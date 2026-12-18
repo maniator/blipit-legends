@@ -61,7 +61,11 @@ test.describe("3D Broadcast PWA assets", { tag: "@desktop-only" }, () => {
       const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
       return (await fetch(link!.href)).json();
     });
-    expect(appManifest).toMatchObject({ start_url: "/", display: "standalone", orientation: "any" });
+    expect(appManifest).toMatchObject({
+      start_url: "/",
+      display: "standalone",
+      orientation: "any",
+    });
     await page.getByTestId("field-view-mode").selectOption("broadcast");
     await expect(page.getByTestId("broadcast-error")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("field-view-mode")).toHaveValue("classic");
