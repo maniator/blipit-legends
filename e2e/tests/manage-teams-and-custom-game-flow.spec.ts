@@ -3,12 +3,23 @@ import * as path from "path";
 
 import {
   expectNoRawIdsVisible,
+  importTeamsFixture,
   resetAppState,
   saveCurrentGame,
   startGameViaPlayBall,
   waitForLogLines,
   waitForNewGameDialog,
 } from "../utils/helpers";
+
+test("legacy team imports survive reloading exhibition setup", async ({ page }) => {
+  await importTeamsFixture(page, "pr-regression-teams.json", { minTeams: 2 });
+  await page.getByTestId("home-new-game-button").click();
+  const teams = page.getByTestId("new-game-custom-away-team-select").locator("option");
+  const names = ["Boston Pioneers", "Portland Dynamo"];
+  await expect(teams).toHaveText(names);
+  await page.reload();
+  await expect(teams).toHaveText(names);
+});
 
 test.describe("Manage Teams — team list and CRUD", () => {
   test.beforeEach(async ({ page }) => {

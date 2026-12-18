@@ -129,7 +129,11 @@ function buildStore(getDbFn: GetDb) {
       withRoster?: boolean;
     }): Promise<TeamWithRoster[]> {
       const db = await getDbFn();
-      const docs = await db.teams.find({ sort: [{ updatedAt: "desc" }] }).exec();
+      // Dexie omits legacy imports without nameLowercase from the name index.
+      // Use the timestamp index so those teams stay visible after a fresh open.
+      const docs = await db.teams
+        .find({ index: "updatedAt", sort: [{ updatedAt: "desc" }] })
+        .exec();
       const teams = docs.map((d) => d.toJSON() as unknown as TeamWithRoster);
       const filtered = filter?.includeArchived ? teams : teams.filter((t) => !t.metadata?.archived);
       if (filter?.withRoster === false) return filtered;

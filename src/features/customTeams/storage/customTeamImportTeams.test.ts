@@ -10,6 +10,15 @@ import { exportCustomTeams } from "./customTeamTeamBundle";
 // ── importCustomTeams ────────────────────────────────────────────────────────
 
 describe("importCustomTeams", () => {
+  it.each([undefined, "stale"])(
+    "rebuilds the name index when the bundle provides %s",
+    (nameLowercase) => {
+      const team = makeTeam({ name: "Imported Team", nameLowercase });
+      const result = importCustomTeams(exportCustomTeams([team]), []);
+      expect(result.teams[0].nameLowercase).toBe("imported team");
+    },
+  );
+
   it("imports teams with no collisions", () => {
     const team = makeTeam({ id: "ct_unique", name: "New Team" });
     const json = exportCustomTeams([team]);
