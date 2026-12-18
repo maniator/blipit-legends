@@ -1,9 +1,10 @@
 import { makeCustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import type { GeneratedLeagueTeam } from "@feat/league/autogen/generateLeagueTeams";
-import { appLog } from "@shared/utils/logger";
 
 import type { BallgameDb } from "@storage/db";
 import type { TeamPlayer } from "@storage/types";
+
+import { rollbackGeneratedLeagueTeams } from "./rollbackSeason";
 
 interface ExistingIdentities {
   names: readonly string[];
@@ -106,11 +107,7 @@ export async function createGeneratedLeagueTeams(
   } catch (error) {
     // Only delete teams this call successfully inserted. The custom-team
     // store cleans up any partial roster for the team whose insert failed.
-    for (const id of teamIds) {
-      await ctStore.deleteCustomTeam(id).catch((cleanupError: unknown) => {
-        appLog.error(`[leagueStore] Failed to roll back generated team ${id}:`, cleanupError);
-      });
-    }
+    await rollbackGeneratedLeagueTeams(db, teamIds);
     throw error;
   }
   return teamIds;
