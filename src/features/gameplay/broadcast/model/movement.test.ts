@@ -104,6 +104,43 @@ describe("defensive coverage and throw relay", () => {
     expect(ball[1]).toBeGreaterThan(1);
   });
 
+  it("runs out a sacrifice fly, then clears the base path while the lead runner scores", () => {
+    const play = project(
+      { ...game, baseLayout: [0, 1, 1], baseRunnerIds: [null, "held", "scorer"] },
+      {
+        ...game,
+        pitchKey: 1,
+        score: [1, 0],
+        baseLayout: [0, 1, 0],
+        baseRunnerIds: [null, "held", null],
+      },
+      { kind: "flyout", contact: "line" },
+    );
+    const batter = (frame: BroadcastFrame) => frame.players.find((p) => p.role === "batter")!;
+    expect(batter(sampleBroadcastPlay(play, 0.36)).motion).toBe("swing");
+    let previous = batter(sampleBroadcastPlay(play, 0.48)).position;
+    for (let i = 49; i < 100; i++) {
+      const frame = sampleBroadcastPlay(play, i / 100);
+      const hitter = batter(frame);
+      expect(distanceXZ(hitter.position, previous)).toBeLessThan(0.6);
+      if (i <= 67) {
+        expect(hitter.motion).toBe("run");
+        expect(distanceXZ(hitter.position, BASES[1])).toBeLessThan(distanceXZ(previous, BASES[1]));
+      }
+      for (const other of frame.players) {
+        if (other !== hitter)
+          expect(distanceXZ(other.position, hitter.position)).toBeGreaterThan(0.8);
+      }
+      previous = hitter.position;
+    }
+    const scoring = sampleBroadcastPlay(play, 0.98);
+    expect(scoring.players.find((p) => p.id === "scorer")?.position).toEqual(BASES[4]);
+    const hitter = batter(scoring);
+    expect(hitter.motion).toBe("walk");
+    expect(hitter.position[0] + hitter.position[2]).toBeLessThan(-2);
+    expect(distanceXZ(hitter.position, BASES[1])).toBeGreaterThan(8);
+  });
+
   it.each([
     { kind: "groundout", contact: "ground", forceBase: 1 },
     { kind: "fielder-choice", contact: "ground", forceBase: 2 },

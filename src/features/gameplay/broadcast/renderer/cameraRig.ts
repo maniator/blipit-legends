@@ -129,7 +129,7 @@ export class CameraRig {
       this.controls.update(delta / 1000);
       return;
     }
-    const pose = shotPose(next, frame.ball, frame.players);
+    const pose = shotPose(next, frame.ball, frame.players, kind);
     const cut = this.shot !== next || this.camera.position.x !== pose.position[0];
     const portrait = Math.max(1, Math.min(2, 0.92 / this.camera.aspect));
     const fov = Math.min(76, pose.fov * portrait);

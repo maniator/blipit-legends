@@ -104,6 +104,7 @@ export function shotPose(
   shot: Shot,
   ball: Vec3,
   players: BroadcastFrame["players"] = [],
+  kind?: BroadcastPlay["kind"],
 ): CameraPose {
   const batter = players.find((p) => p.role === "batter");
   const side = batter?.handedness === "L" ? -1 : 1;
@@ -124,9 +125,12 @@ export function shotPose(
     return follow([50, 25, 18], [x, Math.max(1.1, y * 0.84), z], Math.max(14, y * 0.85));
   if (shot === "infield") return follow([-30, 22, 1], [x, Math.max(0.88, y), z], 15);
   if (shot === "runner") {
+    const followBatter =
+      kind !== "flyout" &&
+      (batter?.motion === "run" || batter?.motion === "walk" || batter?.motion === "celebrate");
     const runner =
       players.find((p) => p.motion === "slide") ??
-      (batter?.motion === "run" || batter?.motion === "walk" || batter?.motion === "celebrate"
+      (followBatter
         ? batter
         : (advancingRunner(players) ?? players.find((p) => p.role === "runner")));
     const [rx, , rz] = runner?.position ?? ball;

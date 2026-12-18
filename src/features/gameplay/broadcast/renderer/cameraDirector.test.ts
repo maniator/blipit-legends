@@ -72,7 +72,7 @@ describe("broadcast director", () => {
         kind: play.kind,
         reducedMotion,
       });
-      return { frame, shot, target: shotPose(shot, frame.ball, frame.players).target };
+      return { frame, shot, target: shotPose(shot, frame.ball, frame.players, play.kind).target };
     };
     expect(view(0.67).shot).toBe("outfield");
     expect(view(0.85, true).shot).toBe("wide");

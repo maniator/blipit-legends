@@ -192,6 +192,26 @@ export function batterPose(
 ): AnimatedPlayer {
   const dest = hitDestination[play.kind as keyof typeof hitDestination];
   const departure = leaveBox(play.kind);
+  if (play.kind === "flyout" && progress >= departure) {
+    // Run through the catch, then trade forward speed for a walk into
+    // first-base foul territory, leaving the plate clear for a tag-up.
+    const afterCatch = Math.max(0, progress - 0.67);
+    const turnDuration = 0.12;
+    const turn = clamp01(afterCatch / turnDuration);
+    const braking = afterCatch - turnDuration * turn * (1 - turn / 2);
+    const run = basePath(player, 1, progress - braking, departure);
+    if (!turn) return run;
+    const drift = 11 * braking;
+    const position: Vec3 = [run.position[0] - drift, 0, run.position[2] - drift];
+    const foul: Vec3 = [position[0] - 5, 0, position[2] - 5];
+    const walk = turn >= 0.75;
+    return pose(player, {
+      position,
+      facing: interpolate(run.facing, foul, turn),
+      motion: walk ? "walk" : "run",
+      motionProgress: walk ? stride(run.position, position, true) : run.motionProgress,
+    });
+  }
   if (dest && progress >= departure) {
     const homer = play.kind === "home-run";
     const arrival = homer ? 0.94 : 0.98;

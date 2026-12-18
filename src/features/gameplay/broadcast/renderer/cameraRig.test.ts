@@ -151,7 +151,7 @@ describe("camera rig", () => {
       for (const progress of [0.67, 0.93, 0.8, 0.52, 0.61, 0.93]) {
         const frame = sampleBroadcastPlay(play, progress);
         const shot = progress >= 0.8 ? "runner" : "outfield";
-        const pose = shotPose(shot, frame.ball, frame.players);
+        const pose = shotPose(shot, frame.ball, frame.players, play.kind);
         rig.update({ frame, kind: play.kind, delta: 34, reducedMotion: false, seeking: true });
         expect(rig.camera.position.toArray()).toEqual(pose.position);
         expect(rig.camera.fov).toBeCloseTo(pose.fov, 8);
