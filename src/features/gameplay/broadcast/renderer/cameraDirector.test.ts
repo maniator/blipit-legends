@@ -11,6 +11,33 @@ import { event, game, sequence } from "../model/transitionFixtures.testHelpers";
 import { chooseShot, shotPose } from "./cameraDirector";
 
 describe("broadcast director", () => {
+  it.each(["pop", "fly"] as const)(
+    "holds the catch of a third-out %s as stranded runners slow down",
+    (contact) => {
+      const before = {
+        ...game,
+        outs: 2,
+        baseLayout: [1, 0, 0],
+        baseRunnerIds: ["a2", null, null],
+      } as typeof game;
+      const play = event(before, { ...game, atBat: 1 }, { kind: "flyout", contact });
+      const shots = new Set<string>();
+      for (let i = 68; i < 96; i++) {
+        const frame = sampleBroadcastPlay(play, i / 100);
+        shots.add(
+          chooseShot("automatic", {
+            phase: frame.phase,
+            frame,
+            kind: play.kind,
+            contact,
+            thirdOut: true,
+            reducedMotion: false,
+          }),
+        );
+      }
+      expect(shots).toEqual(new Set([contact === "pop" ? "popup" : "outfield"]));
+    },
+  );
   it.each(["R", "L"] as const)("keeps the catcher visible when a %s hitter settles", (side) => {
     const change = sequence(game, {
       ...game,

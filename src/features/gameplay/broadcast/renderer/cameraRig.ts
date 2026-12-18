@@ -9,6 +9,7 @@ interface DirectorFrame {
   frame: BroadcastFrame;
   kind?: BroadcastPlay["kind"];
   contact?: BroadcastPlay["contact"];
+  thirdOut?: boolean;
   delta: number;
   reducedMotion: boolean;
   seeking?: boolean;
@@ -111,10 +112,17 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
-  update({ frame, kind, contact, delta, reducedMotion, seeking }: DirectorFrame) {
+  update({ frame, kind, contact, thirdOut, delta, reducedMotion, seeking }: DirectorFrame) {
     this.controls.enableDamping = !reducedMotion;
     this.timeSinceCut += delta;
-    let next = chooseShot(this.mode, { phase: frame.phase, kind, contact, reducedMotion, frame });
+    let next = chooseShot(this.mode, {
+      phase: frame.phase,
+      kind,
+      contact,
+      thirdOut,
+      reducedMotion,
+      frame,
+    });
     // A paused seek may render just once. Use the exact shot and target
     // in that frame, without holding or easing from the previous position.
     const snap = reducedMotion || seeking;

@@ -89,8 +89,10 @@ describe("presentation cue direction", () => {
     const sample = (progress: number) => director.update({ play: pitch, progress, silent: false });
     expect(sample(0.05)).toBe("anticipation");
     expect(sample(0.36)).toBe("glove");
-    expect(sample(0.54)).toBeUndefined();
-    expect(sample(0.58)).toBe("strike");
+    expect(sample(0.375)).toBeUndefined();
+    expect(sample(0.44)).toBeUndefined();
+    expect(sample(0.46)).toBe("strike");
+    expect(sample(0.58)).toBeUndefined();
     pitch.eventKey = "swing";
     pitch.swung = true;
     expect(sample(0.36)).toBe("glove");

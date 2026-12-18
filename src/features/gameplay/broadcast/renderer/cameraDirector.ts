@@ -18,6 +18,7 @@ interface ShotContext {
   frame?: BroadcastFrame;
   kind?: BroadcastPlay["kind"];
   contact?: BroadcastPlay["contact"];
+  thirdOut?: boolean;
   reducedMotion: boolean;
 }
 
@@ -32,7 +33,7 @@ function advancingRunner(players: AnimatedPlayer[]) {
 
 export function chooseShot(
   mode: CameraMode,
-  { phase, kind, contact, reducedMotion, frame }: ShotContext,
+  { phase, kind, contact, reducedMotion, frame, thirdOut }: ShotContext,
 ): Shot {
   if (mode !== "automatic") return mode;
   if (reducedMotion) return "wide";
@@ -49,6 +50,7 @@ export function chooseShot(
     if (kind === "home-run" && z > 50 && y <= 4.05) return "runner";
     if (
       kind === "flyout" &&
+      !thirdOut &&
       frame.players.some((p) => p.hands?.holding && p.motionProgress >= 0.6) &&
       advancingRunner(frame.players)
     )

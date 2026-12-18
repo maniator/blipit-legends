@@ -190,7 +190,7 @@ export function broadcastOutcomeProgress(outcome: BroadcastTimingOutcome): numbe
     case "other":
       return 0;
     case "strikeout":
-      return 0.55;
+      return PITCH_CONTACT + 0.02;
     case "foul":
     case "flyout":
     case "home-run":

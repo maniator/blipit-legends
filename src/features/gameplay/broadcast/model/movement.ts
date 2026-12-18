@@ -74,9 +74,9 @@ export function sampleBroadcastPlay(play: BroadcastPlay, progress: number): Broa
         if (player.role === "batter") return batterPose(play, player, p);
         if (player.role === "umpire") {
           const foul = play.kind === "foul";
-          const start = foul ? 0.67 : play.kind === "strikeout" ? 0.55 : PITCH_CONTACT + 0.02;
+          const start = foul ? 0.67 : PITCH_CONTACT + 0.02;
           const strike = ["called-strike", "swinging-strike", "strikeout"].includes(play.kind);
-          const span = foul ? 1 - start : 0.21;
+          const span = foul ? 1 - start : play.kind === "strikeout" ? 0.27 : 0.21;
           return pose(player, {
             motion:
               p <= start || p >= start + span

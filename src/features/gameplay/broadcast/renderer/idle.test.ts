@@ -20,6 +20,20 @@ it("signals a called strike after the catch and before the return throw", () => 
   expect(signal(0.48).motion).toBe("call");
   expect(signal(0.48).motionProgress).toBeGreaterThan(0.4);
   expect(signal(0.61).motion).toBe("idle");
+  const third = event(
+    { ...game, strikes: 2 },
+    { ...game, outs: 1 },
+    { kind: "strikeout", swung: false },
+  );
+  expect(sampleBroadcastPlay(third, 0.36).players.find((a) => a.role === "umpire")?.motion).toBe(
+    "idle",
+  );
+  expect(sampleBroadcastPlay(third, 0.47).players.find((a) => a.role === "umpire")?.motion).toBe(
+    "call",
+  );
+  expect(sampleBroadcastPlay(third, 0.66).players.find((a) => a.role === "umpire")?.motion).toBe(
+    "idle",
+  );
   const ball = event(game, { ...game, balls: 1 }, { kind: "ball", swung: false });
   expect(sampleBroadcastPlay(ball, 0.48).players.find((a) => a.role === "umpire")?.motion).toBe(
     "idle",

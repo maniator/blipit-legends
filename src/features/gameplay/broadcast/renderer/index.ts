@@ -323,6 +323,7 @@ export async function createBroadcastRenderer(
           frame,
           kind: play?.kind,
           contact: play?.contact,
+          thirdOut: play?.before.outs === 2,
           delta,
           reducedMotion,
           seeking: Boolean(clip && !replay?.animating),
