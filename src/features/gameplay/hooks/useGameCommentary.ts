@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { commentaryInterval } from "@feat/gameplay/broadcast/commentary/pacing";
 import { buildCommentary } from "@feat/gameplay/broadcast/commentary/plan";
+import type { CommentaryPlan } from "@feat/gameplay/broadcast/commentary/types";
 import { openBooth } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import type { BroadcastPacing } from "@feat/gameplay/broadcast/model/pacing";
 import { SPEED_FAST } from "@feat/gameplay/components/GameControls/constants";
@@ -74,8 +75,15 @@ export function useGameCommentary({
   }, [stop]);
 
   React.useEffect(() => {
-    if (!enabled || paused || cleared) stop();
+    if (!enabled || cleared) stop();
+    // Stop audible speech immediately. An unrevealed outcome still belongs
+    // to the frozen play and can be called if it resumes before the reveal.
+    else if (paused) cancelAnnouncements();
   }, [enabled, paused, cleared, stop]);
+
+  const speakOutcome = React.useEffectEvent((plan: CommentaryPlan, explicit: boolean) => {
+    if (enabled && (!paused || explicit)) speakCommentary(plan);
+  });
 
   React.useEffect(() => {
     const sequence = events.at(-1)?.sequence;
@@ -93,7 +101,7 @@ export function useGameCommentary({
     });
     if (plan) {
       const timed = presentationPacing?.waitForOutcome ? { ...plan, delayMs: 0 } : plan;
-      cue(() => speakCommentary(timed));
+      cue(() => speakOutcome(timed, paused));
     }
   }, [
     events,

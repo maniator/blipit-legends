@@ -78,6 +78,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  localStorage.removeItem("commentaryStyle");
 });
 
 it.each([SPEED_BROADCAST_NORMAL, SPEED_BROADCAST_SLOW])(
@@ -102,8 +103,54 @@ it("catches an immediate reveal before the speech effect", () => {
   expect(speak).toHaveBeenCalledOnce();
 });
 
+it.each(["tv", "radio"])("keeps a held %s call through pause and resume until reveal", (style) => {
+  localStorage.setItem("commentaryStyle", JSON.stringify(style));
+  const view = setup();
+  view.strike();
+  view.rerender({ ...view.settings, paused: true });
+  vi.advanceTimersByTime(20000);
+  view.rerender(view.settings);
+  expect(speak).not.toHaveBeenCalled();
+  view.pacing.reveal(view.key());
+  expect(speak).toHaveBeenCalledOnce();
+  view.rerender({ ...view.settings, paused: true });
+  view.rerender(view.settings);
+  view.pacing.complete(view.key());
+  expect(speak).toHaveBeenCalledOnce();
+});
+
+it.each(["skip", "mute", "hide", "restore", "reveal"] as const)(
+  "does not resurrect a held call after %s while paused",
+  (operation) => {
+    const view = setup();
+    view.strike();
+    const key = view.key();
+    view.rerender({ ...view.settings, paused: true });
+    if (operation === "skip") view.pacing.skip(key);
+    if (operation === "mute") view.rerender({ ...view.settings, paused: true, volume: 0 });
+    if (operation === "hide") {
+      const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+    if (operation === "restore")
+      act(() =>
+        view.result.current.dispatch({
+          type: "restore_game",
+          payload: createFreshGameState(["A", "B"]),
+        }),
+      );
+    if (operation === "reveal") view.pacing.reveal(key);
+    view.rerender(view.settings);
+    view.pacing.complete(key);
+    vi.runAllTimers();
+    expect(speak).not.toHaveBeenCalled();
+  },
+);
+
 it.each(["pause", "skip", "mode change", "mute", "restore", "unmount", "speed"] as const)(
-  "discards an unresolved call on %s",
+  "stays silent when an unresolved play finishes after %s",
   (operation) => {
     const view = setup();
     view.strike();
