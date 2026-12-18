@@ -29,7 +29,7 @@ export function fieldingGlove(side: string, catcher: boolean) {
     const thumbPad =
       MathUtils.smoothstep(-x, 0.23, 0.48) * (1 - MathUtils.smoothstep(Math.abs(y), 0.24, 0.6));
     const z = 0.043 + (0.022 * r * r + lip + 0.016 * thumbPad) * heel;
-    const stall = catcher ? 0 : 0.008 * Math.sin(9 * a) * MathUtils.smoothstep(y, 0.65, 0.98);
+    const stall = catcher ? 0 : 0.002 * Math.sin(9 * a) * MathUtils.smoothstep(y, 0.65, 0.98);
     return new Vector3(
       sign * (x * width * (0.78 + 0.22 * heel) + 0.016 * y - 0.012 * thumb),
       0.105 + y * length - 0.034 * notch + stall,
@@ -44,7 +44,7 @@ export function fieldingGlove(side: string, catcher: boolean) {
     p.z =
       -0.035 +
       0.016 * r * r +
-      (0.036 + flutes * 0.006) * fingers +
+      (0.036 + flutes * 0.003) * fingers +
       (0.055 - 0.035 * fingers) * roll;
     return p;
   }
@@ -88,7 +88,7 @@ export function fieldingGlove(side: string, catcher: boolean) {
       path: (t) => {
         const u = (i + t * 0.57) / 17;
         const p = t < 0.5 ? face(u, 0.7 + 0.6 * t) : rim(u, 1.5 * t - 0.75);
-        if (t < 0.5) p.z += t === 0 ? -0.003 : 0.0018;
+        if (t < 0.5) p.z += t === 0 ? -0.007 : 0.0018;
         else {
           const lift = t === 1 ? -0.004 : 0.002;
           p.x += sign * Math.cos(u * TAU) * lift;

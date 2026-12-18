@@ -52,14 +52,14 @@ const TEXTURES = [
   "cleats.jpg",
 ];
 
-function disposeTree(root: Object3D) {
+function disposeTree(root: Object3D, disposeSkeletons = true) {
   const materials = new Set<Mesh["material"]>();
   const geometries = new Set<Mesh["geometry"]>();
   root.traverse((node) => {
     if (!(node instanceof Mesh)) return;
     geometries.add(node.geometry);
     materials.add(node.material);
-    if (node instanceof SkinnedMesh) node.skeleton.dispose();
+    if (disposeSkeletons && node instanceof SkinnedMesh) node.skeleton.dispose();
   });
   geometries.forEach((geometry) => geometry.dispose());
   materials.forEach((material) => {
@@ -143,12 +143,16 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
   const requiredMeshes = ["Skin", "Uniform", "Hair", "Eyes", "Footwear"];
   const requiredBones = [
     "hips",
+    "spine",
+    "chest",
     "upperChest",
     "head",
     "leftHand",
     "rightHand",
     "leftFoot",
     "rightFoot",
+    "leftShin",
+    "rightShin",
   ];
   const validRig =
     requiredMeshes.every((name) => template.getObjectByName(name) instanceof SkinnedMesh) &&
@@ -323,7 +327,9 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (actorDisposed) return;
         actorDisposed = true;
         group.removeFromParent();
-        equipment.forEach(disposeTree);
+        // The catcher pad borrows the jersey skeleton. Release all shared
+        // skeletons once below, after disposing the equipment meshes.
+        equipment.forEach((item) => disposeTree(item, false));
         skeletons.forEach((skeleton) => skeleton.dispose());
         uniform.dispose();
         uniformMaterial.dispose();
