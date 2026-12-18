@@ -40,6 +40,8 @@ export interface BroadcastPlayer {
   slot?: string;
   /** 1-3 when occupying a base; 0 at the plate. */
   base?: number;
+  /** Legacy occupancy without an authoritative player ID. Visual identity only. */
+  anonymousRunner?: true;
 }
 
 export interface AnimatedPlayer extends BroadcastPlayer {

@@ -24,7 +24,10 @@ export type AnimationName =
   | "prepare";
 
 export interface CharacterOptions {
+  /** Visual seed; actor ownership and simulation identity live outside the factory. */
   id: string;
+  /** Legacy base occupancy has no known player identity or jersey number. */
+  anonymous?: boolean;
   name: string;
   number: number;
   color: string;

@@ -151,16 +151,29 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): Broa
   const runners = state.baseLayout.flatMap((occupied, index) => {
     if (!occupied) return [];
     // Some legacy states and bunt outcomes contain occupancy without identity.
-    const id = state.baseRunnerIds[index] ?? `${state.teams[batting]}:unknown-runner:${index + 1}`;
+    const knownId = state.baseRunnerIds?.[index];
+    const id = knownId ?? `${state.teams[batting]}:unknown-runner:${index + 1}`;
     return [
-      makePlayer({
-        id,
-        team: batting,
-        role: "runner",
-        base: index + 1,
-        position: [...BASES[index + 1]],
-        facing: BASES[index + 2],
-      }),
+      {
+        ...makePlayer({
+          id,
+          team: batting,
+          role: "runner",
+          base: index + 1,
+          position: [...BASES[index + 1]],
+          facing: BASES[index + 2],
+        }),
+        // An anonymous occupied slot is not a fabricated player. Keep its
+        // neutral metadata independent of which base it occupies.
+        ...(knownId == null
+          ? {
+              anonymousRunner: true as const,
+              name: "Unknown runner",
+              number: 0,
+              handedness: "R" as const,
+            }
+          : {}),
+      },
     ];
   });
   const umpire: BroadcastPlayer = {

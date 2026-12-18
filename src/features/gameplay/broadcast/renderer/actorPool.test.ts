@@ -43,6 +43,39 @@ describe("actor ownership", () => {
     expect(actor.dispose).toHaveBeenCalledTimes(1);
   });
 
+  it("uses anonymous occupancy keys for ownership but a neutral unchanged appearance", () => {
+    const factory = {
+      createCharacter: vi.fn(() => ({
+        group: new Group(),
+        setAnimation: vi.fn(),
+        dispose: vi.fn(),
+      })),
+      dispose: vi.fn(),
+    };
+    const scene = new Scene();
+    const pool = new ActorPool(scene, factory);
+    const anonymous = {
+      ...player,
+      role: "runner" as const,
+      anonymousRunner: true as const,
+      name: "Unknown runner",
+      number: 0,
+    };
+    const onFirst = { ...anonymous, id: "away:unknown-runner:1", base: 1 };
+    const onThird = { ...anonymous, id: "away:unknown-runner:3", base: 3 };
+    const frame: BroadcastFrame = { phase: "reset", ball: [0, 1, 0], players: [onFirst] };
+    pool.update(frame, 0);
+    pool.update({ ...frame, players: [onThird] }, 0);
+    expect(factory.createCharacter).toHaveBeenCalledTimes(2);
+    expect(factory.createCharacter.mock.calls[0]).toEqual(factory.createCharacter.mock.calls[1]);
+    expect(factory.createCharacter).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "broadcast:anonymous-runner", anonymous: true }),
+    );
+    pool.update({ ...frame, players: [onFirst, onThird] }, 0);
+    expect(scene.children).toHaveLength(2);
+    pool.dispose();
+  });
+
   it("releases actors when appearances change and when disposed", () => {
     const first = { group: new Group(), setAnimation: vi.fn(), dispose: vi.fn() };
     const second = { group: new Group(), setAnimation: vi.fn(), dispose: vi.fn() };

@@ -2,6 +2,19 @@ import { CanvasTexture, Color, SRGBColorSpace, Texture } from "three";
 
 import type { CharacterOptions } from "./types";
 
+/** Generated roster names end in a list index, not a surname or jersey number. */
+export function jerseyName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (/^\d+$/.test(parts.at(-1) ?? "")) {
+    // Omit a synthetic roster index rather than displaying two conflicting numbers.
+    return parts.slice(0, -1).join(" ").toUpperCase();
+  }
+  if (/^(JR\.?|SR\.?|II|III|IV)$/i.test(parts.at(-1) ?? "") && parts.length > 1) {
+    return parts.at(-2)?.toUpperCase() ?? "";
+  }
+  return parts.at(-1)?.toUpperCase() ?? "";
+}
+
 export function uniformTexture(source: Texture, options: CharacterOptions): CanvasTexture {
   const canvas = document.createElement("canvas");
   // Enough texels to read the number on the close-up cameras, bounded per actor.
@@ -30,11 +43,11 @@ export function uniformTexture(source: Texture, options: CharacterOptions): Canv
   context.globalAlpha = 1;
   context.textAlign = "center";
   const number = String(Math.max(0, Math.min(99, Math.trunc(options.number))));
-  if (options.role !== "umpire") {
+  if (options.role !== "umpire" && !options.anonymous) {
     context.font = "bold 46px sans-serif";
     context.fillText(number, 275, 133, 70);
     context.font = "bold 14px sans-serif";
-    const surname = options.name.trim().split(/\s+/).at(-1)?.toUpperCase() ?? "";
+    const surname = jerseyName(options.name);
     context.fillText(surname, 275, 67, 86);
     context.font = "bold 22px sans-serif";
     context.fillText(number, 65, 112, 36);

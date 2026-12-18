@@ -23,7 +23,12 @@ export class ActorPool {
     const active = new Set<string>();
     for (const player of frame.players) {
       const key = JSON.stringify([player.id, player.role]);
+      // Occupancy keys remain distinct, but missing authoritative identities
+      // share a neutral appearance independent of which bag they occupy.
+      const appearanceId = player.anonymousRunner ? "broadcast:anonymous-runner" : player.id;
       const appearance = JSON.stringify([
+        appearanceId,
+        player.anonymousRunner,
         player.name,
         player.number,
         player.color,
@@ -34,7 +39,8 @@ export class ActorPool {
       if (!entry || entry.appearance !== appearance) {
         if (entry) this.remove(entry);
         const actor = this.factory.createCharacter({
-          id: player.id,
+          id: appearanceId,
+          anonymous: player.anonymousRunner,
           name: player.name,
           role: player.role,
           color: player.color,

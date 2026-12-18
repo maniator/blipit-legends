@@ -128,25 +128,68 @@ const hitDestination = {
   "double-play": 1,
 };
 
-/** Only mark an absent runner as scoring when the official score delta accounts for them. */
-function homeScorers(play: BroadcastPlay): Set<string> {
+/**
+ * Preserve known identities first. Old saved states and a legacy bunt fielder's
+ * choice can leave occupied bases with no player ID. Match only those anonymous
+ * runners to remaining authoritative anonymous slots without allowing passing,
+ * reserving the batter's earned base and accounting for the official score.
+ * This is event-local positioning, not a new identity or simulation decision.
+ */
+function runnerDestinations(play: BroadcastPlay): Map<string, number> {
+  const destinations = new Map<string, number>();
+  if (play.halfChanged) return destinations;
   const runners = play.before.players
     .filter((p) => p.role === "runner")
     .sort((a, b) => (b.base ?? 0) - (a.base ?? 0));
-  const missing = runners.filter(
-    (p) => !play.after.players.some((next) => next.role === "runner" && next.id === p.id),
-  );
-  const count =
+  const after = play.after.players.filter((p) => p.role === "runner");
+  const batterDestination =
+    play.kind === "groundout" || play.kind === "double-play"
+      ? undefined
+      : hitDestination[play.kind as keyof typeof hitDestination];
+  const available = after.filter((p) => p.base !== batterDestination);
+  const forcedRunner =
+    play.kind === "double-play" || play.kind === "fielder-choice"
+      ? (play.forceBase ?? 0) - 1
+      : play.kind === "caught-stealing"
+        ? (play.stealBase ?? 0) - 1
+        : -1;
+  const eligible = runners.filter((p) => p.base !== forcedRunner);
+  for (const player of eligible) {
+    if (player.anonymousRunner) continue;
+    const next = available.find(
+      (p) => !p.anonymousRunner && p.id === player.id && p.base !== undefined,
+    );
+    if (next?.base !== undefined) destinations.set(player.id, next.base);
+  }
+
+  // Only the official score delta can create scoring presentation paths.
+  const scoringCount =
     play.after.score[play.before.atBat] -
     play.before.score[play.before.atBat] -
     (play.kind === "home-run" ? 1 : 0);
-  return new Set((play.halfChanged ? [] : missing).slice(0, Math.max(0, count)).map((p) => p.id));
+  const missing = eligible.filter((p) => !destinations.has(p.id));
+  for (const scorer of missing.slice(0, Math.max(0, scoringCount))) {
+    destinations.set(scorer.id, 4);
+  }
+
+  const anonymousDestinations = available
+    .filter((p) => p.anonymousRunner && p.base !== undefined)
+    .sort((a, b) => (b.base ?? 0) - (a.base ?? 0));
+  for (const player of missing) {
+    if (!player.anonymousRunner || destinations.has(player.id)) continue;
+    const index = anonymousDestinations.findIndex((next) => next.base! >= (player.base ?? 1));
+    if (index < 0) continue;
+    const [next] = anonymousDestinations.splice(index, 1);
+    destinations.set(player.id, next.base!);
+  }
+  return destinations;
 }
 
 function runnerPose(
   play: BroadcastPlay,
   player: BroadcastPlayer,
   progress: number,
+  destinations: Map<string, number>,
 ): AnimatedPlayer {
   const from = player.base ?? 1;
   if (play.stealBase === from + 1 && (play.kind === "steal" || play.kind === "caught-stealing")) {
@@ -158,14 +201,9 @@ function runnerPose(
     const leadForcedFrom = play.forceBase ? play.forceBase - 1 : -1;
     if (from === leadForcedFrom) return basePath(player, from + 1, progress, PITCH_CONTACT);
   }
-  if (!play.halfChanged) {
-    const next = play.after.players.find((p) => p.id === player.id && p.role === "runner");
-    if (next && next.base !== undefined && next.base > from) {
-      return basePath(player, next.base, progress, play.kind === "flyout" ? 0.67 : PITCH_CONTACT);
-    }
-  }
-  if (homeScorers(play).has(player.id)) {
-    return basePath(player, 4, progress, play.kind === "flyout" ? 0.67 : PITCH_CONTACT);
+  const destination = destinations.get(player.id);
+  if (destination !== undefined && destination > from) {
+    return basePath(player, destination, progress, play.kind === "flyout" ? 0.67 : PITCH_CONTACT);
   }
   return pose(player, { motion: "lead", motionProgress: progress });
 }
@@ -195,11 +233,50 @@ function batterPose(
   });
 }
 
+interface BaseCoverage {
+  base: number;
+  player: BroadcastPlayer;
+  source: Vec3;
+  relay: boolean;
+}
+
+/** Pick distinct receivers for every actual throw. If the normal bag defender
+ * fields the ball, a conventional backup covers rather than leaving it empty. */
+function baseCoverage(play: BroadcastPlay, collector?: BroadcastPlayer): BaseCoverage[] {
+  const stealing = play.kind === "steal" || play.kind === "caught-stealing";
+  const target = stealing ? play.stealBase : play.forceBase;
+  if (!target) return [];
+  const candidates = play.before.players.filter(
+    (p) => (p.role === "fielder" || p.role === "pitcher") && (stealing || p.id !== collector?.id),
+  );
+  const covered = new Set<string>();
+  const preferences: Record<number, string[]> = {
+    1: ["1B", "P", "2B", "SS"],
+    2: ["2B", "SS", "CF", "P"],
+    3: ["3B", "SS", "P", "LF"],
+  };
+  function choose(base: number, source: Vec3, relay = false): BaseCoverage[] {
+    const available = candidates.filter((p) => !covered.has(p.id));
+    const player =
+      preferences[base].map((slot) => available.find((p) => p.slot === slot)).find(Boolean) ??
+      available.sort(
+        (a, b) => distanceXZ(a.position, BASES[base]) - distanceXZ(b.position, BASES[base]),
+      )[0];
+    if (!player) return [];
+    covered.add(player.id);
+    return [{ base, player, source, relay }];
+  }
+  const first = choose(target, stealing ? HOME : landingPoint(play), play.kind === "double-play");
+  const second = play.kind === "double-play" ? choose(1, BASES[target]) : [];
+  return [...first, ...second];
+}
+
 function defensePose(
   play: BroadcastPlay,
   player: BroadcastPlayer,
   progress: number,
   nearest: BroadcastPlayer | undefined,
+  coverage: BaseCoverage[],
 ): AnimatedPlayer {
   if (
     player.id === nearest?.id &&
@@ -211,11 +288,10 @@ function defensePose(
     const target = landingPoint(play);
     target[1] = 0;
     const position = interpolate(player.position, target, (progress - PITCH_CONTACT) / 0.31);
-    const throwing =
-      play.kind === "groundout" || play.kind === "double-play" || play.kind === "fielder-choice";
+    const throwing = play.forceBase !== undefined;
     return pose(player, {
       position,
-      facing: progress < 0.67 ? target : BASES[1],
+      facing: progress < 0.67 ? target : play.forceBase ? BASES[play.forceBase] : HOME,
       motion:
         progress < 0.62 && distanceXZ(position, target) > 1
           ? "run"
@@ -225,6 +301,34 @@ function defensePose(
               ? "catch"
               : "field",
       motionProgress: progress < 0.62 ? (progress * 4) % 1 : (progress - 0.62) / 0.3,
+    });
+  }
+  const baseReceiver = coverage.find(({ player: receiver }) => receiver.id === player.id);
+  if (baseReceiver && progress > PITCH_CONTACT) {
+    const { base, source, relay } = baseReceiver;
+    const bag = BASES[base];
+    // Stay a half step to the inside of the incoming throw so the players'
+    // bodies don't occupy the bag's exact center along with the runner/ball.
+    const target = interpolate(bag, source, 0.5 / Math.max(0.5, distanceXZ(bag, source)));
+    target[1] = 0;
+    const arrived = progress >= 0.65;
+    const relaying = relay && progress > 0.82;
+    const position = interpolate(player.position, target, (progress - PITCH_CONTACT) / 0.29);
+    return pose(player, {
+      position,
+      facing: relaying ? BASES[1] : arrived ? source : target,
+      motion: !arrived
+        ? "run"
+        : relaying
+          ? "throw"
+          : play.kind === "caught-stealing"
+            ? "tag"
+            : "catch",
+      motionProgress: !arrived
+        ? ((progress - PITCH_CONTACT) * 4) % 1
+        : relaying
+          ? (progress - 0.82) / 0.15
+          : (progress - 0.65) / 0.2,
     });
   }
   if (player.role === "pitcher")
@@ -250,27 +354,6 @@ function defensePose(
       motionProgress: progress,
       facing: MOUND,
     });
-  const covering =
-    play.kind === "steal" ||
-    play.kind === "caught-stealing" ||
-    play.kind === "double-play" ||
-    play.kind === "groundout" ||
-    (play.kind === "fielder-choice" && play.forceBase !== undefined);
-  const targetBase = play.stealBase ?? play.forceBase ?? 1;
-  const coverageSlot = targetBase === 1 ? "1B" : targetBase === 2 ? "2B" : "3B";
-  if (
-    covering &&
-    (player.slot === coverageSlot || (play.kind === "double-play" && player.slot === "1B")) &&
-    progress > PITCH_CONTACT
-  ) {
-    const target = BASES[play.kind === "double-play" && player.slot === "1B" ? 1 : targetBase];
-    return pose(player, {
-      position: interpolate(player.position, target, (progress - PITCH_CONTACT) / 0.3),
-      facing: HOME,
-      motion: progress < 0.65 ? "run" : play.kind === "caught-stealing" ? "tag" : "catch",
-      motionProgress: (progress * 4) % 1,
-    });
-  }
   return pose(player);
 }
 
@@ -296,9 +379,11 @@ export function sampleBroadcastPlay(play: BroadcastPlay, progress: number): Broa
   if (p >= 1 || play.kind === "other") return sampleBroadcastIdle(play.after);
   if (play.kind === "shift" || play.kind === "substitution") return transitionFrame(play, p);
   const nearest = selectedFielder(play);
+  const coverage = baseCoverage(play, nearest);
+  const destinations = runnerDestinations(play);
   return {
     players: play.before.players.map((player) => {
-      if (player.role === "runner") return runnerPose(play, player, p);
+      if (player.role === "runner") return runnerPose(play, player, p, destinations);
       if (player.role === "batter") return batterPose(play, player, p);
       if (player.role === "umpire")
         return pose(player, {
@@ -309,7 +394,7 @@ export function sampleBroadcastPlay(play: BroadcastPlay, progress: number): Broa
               : "idle",
           motionProgress: (p - 0.55) / 0.45,
         });
-      return defensePose(play, player, p, nearest);
+      return defensePose(play, player, p, nearest, coverage);
     }),
     ball: sampleBall(play, p),
     phase: p < PITCH_CONTACT ? "pitch" : p < 0.52 ? "contact" : "field",
