@@ -148,6 +148,14 @@ it.each(["double", "triple"] as const)(
               Math.max(Math.abs(ball.x), Math.abs(ball.y)),
               pitchKey + " at " + p,
             ).toBeLessThan(0.94);
+            const runner = frame.players.find((a) => a.role === "batter" && a.motion === "run");
+            if (runner && p >= cutoff.catchAt - 0.018) {
+              const [x, , z] = runner.position;
+              for (const y of [0, 2]) {
+                const point = new Vector3(x, y, z).project(rig.camera);
+                expect(Math.max(Math.abs(point.x), Math.abs(point.y))).toBeLessThan(0.95);
+              }
+            }
           }
         }
       } finally {

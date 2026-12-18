@@ -1,8 +1,9 @@
 import { ATTEMPT } from "./actionClock";
 import { airCatch } from "./airCatch";
 import { waypoint } from "./battery";
-import { type Assignment, relative, stance } from "./defensiveStance";
+import { type Assignment, relative, RETURN_STEP, stance } from "./defensiveStance";
 import { BASES, clamp01, distanceXZ, headingTo, interpolate } from "./field";
+import { easeBetween } from "./pitchMotion";
 import { pose } from "./pose";
 import { followCatch, originOf, pursuit } from "./pursuit";
 import { slideHands } from "./slideHands";
@@ -20,6 +21,16 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   const { player, catchAt, pocket, motion, releaseAt, tag, cutoffAt } = a;
   const feet = stance(a);
   const { plant, direction, facing, sign } = feet;
+  // Transfer weight to the back leg, stride at the cutoff, then let
+  // the hips travel over the lead cleat after the ball has left.
+  const returning = a.run && releaseAt && p > catchAt;
+  const gather = releaseAt ? progress(p, catchAt, releaseAt) : 0;
+  const finish = releaseAt ? progress(p, releaseAt, releaseAt + (returning ? 0.035 : 0.1)) : 0;
+  const step = returning
+    ? RETURN_STEP * easeBetween(gather, 0.32, 1) + 0.38 * finish * (2 - finish)
+    : 0;
+  plant[0] += step * Math.sin(direction);
+  plant[2] += step * Math.cos(direction);
   // A relay infielder steps toward the outfield after release, clearing the
   // base for a held runner. Neither the throw origin nor its timing changes.
   if (a.base && releaseAt) plant[2] += 1.35 * progress(p, releaseAt, releaseAt + 0.1);
@@ -67,7 +78,9 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   const tagging = tag && p > catchAt;
   const exchange = releaseAt ? catchAt + (releaseAt - catchAt) * 0.38 : Infinity;
   const turn = releaseAt
-    ? progress(p, catchAt, releaseAt)
+    ? returning
+      ? easeBetween(gather, 0, 0.819)
+      : gather
     : tag
       ? progress(p, catchAt, TAG_CONTACT)
       : 0;
@@ -93,9 +106,8 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     const rising = motion === "field" && p < exchange;
     const arm = progress(p, motion === "field" ? exchange : catchAt, releaseAt);
     action = rising ? "field" : "throw";
-    phase = rising
-      ? 0.5 + 0.5 * progress(p, catchAt, exchange)
-      : arm * 0.58 + 0.42 * progress(p, releaseAt, releaseAt + 0.1);
+    phase = rising ? 0.5 + 0.5 * progress(p, catchAt, exchange) : arm * 0.58 + 0.42 * finish;
+    if (returning && !rising) defense.returnStep = step;
     const transfer = throwHands(a, feet, { p, heading, exchange, releaseAt });
     glove = transfer.glove;
     hands.throwing = transfer.throwing;
@@ -132,6 +144,13 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   }
   // The bare hand protects the pocket as the ball arrives. Hand off at
   // the exact same point used to start the relay, for either handedness.
+  if (a.run && !throwing) {
+    hands.throwing = relative(position, heading, {
+      height: 1.04 - 0.34 * reach,
+      forward: 0.18 + 0.08 * reach,
+      left: -sign * 0.29,
+    });
+  }
   if (motion === "catch" && !throwing && !tagging) {
     const reach = progress(p, arrival, catchAt);
     const cradle = releaseAt || tag ? 0 : progress(p, catchAt, catchAt + 0.12);

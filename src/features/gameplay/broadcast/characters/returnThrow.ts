@@ -1,0 +1,50 @@
+import { type Bone, MathUtils, type Object3D, Vector3 } from "three";
+
+import { solveLimb } from "./grip";
+
+const { smoothstep } = MathUtils;
+
+/** Brace on the throwing side, stride onto the opposite cleat and
+ * let the back leg swing through. The root and shoe offsets use the
+ * same displacement so the forward foot stays planted under load. */
+export function returnThrow(
+  group: Object3D,
+  model: Object3D,
+  bones: ReadonlyMap<string, Bone>,
+  mirror: boolean,
+  p: number,
+  step: number,
+) {
+  const weight = smoothstep(p, 0, 0.15) * (1 - smoothstep(p, 0.83, 1));
+  const land = smoothstep(p, 0, 0.42);
+  const drive = smoothstep(p, 0.36, 0.86);
+  const across = smoothstep(p, 0.42, 0.68) * (1 - smoothstep(p, 0.68, 1));
+  const forward = mirror ? "right" : "left";
+  const hips = bones.get("hips")!;
+  const spine = bones.get("spine")!;
+  model.position.y -= weight * model.scale.y * (0.085 + 0.046 * Math.sin(Math.PI * land));
+  spine.rotation.x += 0.31 * across;
+  for (const side of ["left", "right"]) {
+    const lead = side === forward;
+    const sign = side === "left" ? 1 : -1;
+    const thigh = bones.get(side + "Thigh")!;
+    const shin = bones.get(side + "Shin")!;
+    const foot = bones.get(side + "Foot")!;
+    const lift = lead ? 0.18 * Math.sin(Math.PI * land) : 0.29 * Math.sin(Math.PI * drive);
+    const target = new Vector3(
+      sign * (lead ? 0.154 : 0.188),
+      0.086 * model.scale.y + lift,
+      (lead ? 0.877 * land : 0.06 + 1.09 * drive) - step,
+    );
+    const point = foot.getWorldPosition(new Vector3()).lerp(group.localToWorld(target), weight);
+    const pole = group.localToWorld(new Vector3(sign * 0.35, 0.48, 0.85));
+    solveLimb(thigh, shin, foot, point, pole);
+    const flat = hips.quaternion
+      .clone()
+      .multiply(thigh.quaternion)
+      .multiply(shin.quaternion)
+      .invert();
+    foot.quaternion.slerp(flat, weight);
+    foot.rotation.x += (lead ? -0.45 : 1.72) * lift;
+  }
+}

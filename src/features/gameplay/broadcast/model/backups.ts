@@ -60,7 +60,7 @@ export function supportDefense(play: BroadcastPlay, { fielders, ball, p, collect
   for (const player of play.before.players) {
     const actor = fielders.get(player.id);
     if (actor?.defense) {
-      actor.defense.track = ball;
+      actor.defense.track ??= ball;
       if (actor.defense.role === "pursuit" && play.kind === "flyout" && play.contact !== "line")
         actor.defense.signal = clamp01((p - 0.46) / 0.065) * clamp01((0.61 - p) / 0.05);
       continue;

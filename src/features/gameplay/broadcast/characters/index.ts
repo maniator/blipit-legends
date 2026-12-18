@@ -39,6 +39,7 @@ import { contactRig } from "./handContact";
 import { headfirstPose, reachBase } from "./headfirst";
 import { fitUniform } from "./jersey";
 import { animationPose } from "./poses";
+import { returnThrow } from "./returnThrow";
 import { slidingCatch } from "./slidingCatch";
 import { poseBat } from "./swing";
 import { trackLeap } from "./trackLeap";
@@ -387,6 +388,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (animation === "dive")
           model.position.y += 0.13 * Math.max(0, 1 - ((p - 0.386) / 0.118) ** 2);
         if (hands?.pop) plantCatcher(group, model, bones, mirror, hands.pop);
+        if (defense?.returnStep !== undefined)
+          returnThrow(group, model, bones, mirror, p, defense.returnStep);
         if (defense) fielding.follow(defense, hands);
         if (options.role === "batter")
           poseBat(group, {

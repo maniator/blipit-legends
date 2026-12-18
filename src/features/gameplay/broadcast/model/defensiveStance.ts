@@ -2,6 +2,9 @@ import { FIRST_PLANT, FIRST_REACH, headingTo } from "./field";
 import { originOf } from "./pursuit";
 import type { TurfRun } from "./turf";
 import type { BroadcastPlayer, PlayerMotion, Vec3 } from "./types";
+
+export const RETURN_STEP = 0.62;
+
 export interface Assignment {
   player: BroadcastPlayer;
   pocket: Vec3;
@@ -71,7 +74,12 @@ export function stance(a: Assignment) {
     facing = headingTo(plant, a.pocket) - sign * 0.23;
   }
   const direction = a.throwTo ? headingTo(plant, a.throwTo) : facing;
-  const release = relative(plant, direction, { height: 1.68, forward: 0.52, left: -sign * 0.235 });
+  const step = a.run && a.releaseAt ? RETURN_STEP : 0;
+  const release = relative(plant, direction, {
+    height: 1.68,
+    forward: 0.52 + step,
+    left: -sign * 0.235,
+  });
   return { plant, direction, release, facing, sign };
 }
 

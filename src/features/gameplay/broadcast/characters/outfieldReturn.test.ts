@@ -31,6 +31,7 @@ it.each(["R", "L"] as const)(
         const [outfielder, cutoff] = assignments(play);
         expect(outfielder.run?.carom).toBeDefined();
         for (const step of [outfielder, cutoff]) {
+          let plant: Vector3 | undefined;
           for (let i = 0; i <= 30; i++) {
             const p = step.catchAt + (i * ((step.releaseAt ?? 0.994) - step.catchAt)) / 30;
             const frame = sampleBroadcastPlay(play, p);
@@ -50,6 +51,18 @@ it.each(["R", "L"] as const)(
               socket.distanceTo(new Vector3(...frame.ball)),
               [pitchKey, p].join(" "),
             ).toBeLessThan(0.008);
+            if (step !== outfielder || i < 26) continue;
+            const lead = handedness === "R" ? "leftFoot" : "rightFoot";
+            const foot = actor.group.getObjectByName(lead)!.getWorldPosition(new Vector3());
+            plant ??= foot;
+            expect(foot.distanceTo(plant)).toBeLessThan(0.008);
+            expect(foot.y).toBeCloseTo(0.086, 1);
+            if (i === 30) {
+              expect(pose.defense?.returnStep).toBeGreaterThan(0.55);
+              const rear = handedness === "L" ? "leftFoot" : "rightFoot";
+              const drive = actor.group.getObjectByName(rear)!.getWorldPosition(new Vector3());
+              expect(drive.y).toBeGreaterThan(0.24);
+            }
           }
         }
       }

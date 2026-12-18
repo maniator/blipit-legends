@@ -21,6 +21,7 @@ export function airCatch(
   const reach = clamp01(1 + after / 0.048);
   const brake = clamp01(after / 0.062);
   const pivot = clamp01((after - 0.033) / 0.12);
+  const run = stride(origin, route.position);
   const body = turn(route, route.heading, headingTo(plant, HOME), pivot);
   const [dx, , dz] = followCatch(origin, plant, brake);
   const forward = easeBetween(after, 0.12, 0.258);
@@ -55,7 +56,21 @@ export function airCatch(
     holding: after >= 0 ? "glove" : undefined,
   };
   const finalStride = 0.52 * Math.sin(Math.PI * forward);
-  body.defense = { role: "pursuit", stride: (stride(origin, route.position) + 0.34 * pivot) % 1 };
+  // Use distance *along* the run and the return step. Measuring from
+  // the starting spot here would play the legs backwards on the turn.
+  body.defense = {
+    role: "pursuit",
+    stride:
+      (run + stride([0, 0, 0], [dx, 0, dz]) + 0.34 * pivot + stride([0, 0, 0], [step, 0, 0])) % 1,
+    track:
+      after > 0.052
+        ? interpolate(
+            glove,
+            relative(position, heading, { height: 1.36, forward: 2 }),
+            easeBetween(after, 0.052, 0.15),
+          )
+        : undefined,
+  };
   body.strideWeight =
     clamp01(distance / 9) *
     Math.max(

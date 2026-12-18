@@ -24,6 +24,28 @@ export function pursuitShot(ball: Vec3, players: AnimatedPlayer[], outfield: boo
   return fieldAngle(ball, players, { outfield, replay: false });
 }
 
+function returnShot(ball: Vec3, player: AnimatedPlayer, players: AnimatedPlayer[], side: number) {
+  // Look across the pickup from the line. Keep the lead foot and throwing
+  // shoulder visible until the ball has travelled beyond the follow-through.
+  const [x, , z] = player.position;
+  const batter = players.find(
+    (p) => p.role === "batter" && (p.motion === "run" || p.motion === "slide"),
+  );
+  const away =
+    player.motion === "throw" && !player.hands?.holding && distance(player.position, ball) > 6.5;
+  const wide = away && batter;
+  const eye: Vec3 = wide
+    ? [x < 0 ? 47 : -47, 14, 20]
+    : [side * (player.slot === "CF" ? 31 : 64), 7, 51];
+  const focus: Vec3 = wide ? [batter.position[0], 1, batter.position[2]] : [x, 1, z];
+  const near = distance(eye, ball);
+  const far = distance(eye, focus);
+  const target = interpolate(ball, focus, near / (near + far));
+  target[1] = Math.max(1.05, target[1]);
+  const span = Math.sqrt(Math.max(0, distance(ball, focus) ** 2 - (near - far) ** 2));
+  return follow(eye, target, Math.max(4.35, 3.4 + 1.5 * span), 2);
+}
+
 /** A lower reverse angle for an automatic replay. Stay with the hand
  * through the exchange, then follow the throw to the receiving glove. */
 export function fieldAngle(
@@ -35,6 +57,14 @@ export function fieldAngle(
   // A high home-side camera keeps the grass under both the ball and the
   // runner on a deep flight. Face across the route in the corner fields.
   const side = pursuit?.slot === "RF" ? -1 : 1;
+  if (
+    replay &&
+    outfield &&
+    pursuit &&
+    (pursuit.motion === "field" || pursuit.motion === "throw") &&
+    players.some((a) => a.defense?.role === "cutoff")
+  )
+    return returnShot(ball, pursuit, players, side);
   const eye: Vec3 = replay
     ? outfield
       ? [-side * 46, 15, 19]
