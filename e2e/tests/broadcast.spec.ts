@@ -24,6 +24,7 @@ async function runToFinal(browser: Browser, baseURL: string, broadcast: boolean)
       await page.getByTestId(QUALITY).selectOption("low");
     }
     await page.getByTestId("speed-slider").fill("3");
+    await expect(page.getByTestId("speed-slider")).toHaveAttribute("aria-valuetext", "Instant");
     await resumeGame(page);
     await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 60_000 });
     if (broadcast) {
@@ -259,9 +260,28 @@ test.describe("3D Broadcast functional rendering", { tag: "@chromium-only" }, ()
       const beforeScoreboard = await page.getByTestId("scoreboard").textContent();
       const beforeScores = await scorebug.getByRole("list", { name: "Team scores" }).textContent();
       const skip = viewport.getByRole("button", { name: "Skip current play" });
-      await resumeGame(page);
+      // Click the real pause control on the first committed presentation. A
+      // Playwright round-trip plus two actionability frames can take longer
+      // than the entire windup on a software GPU. Observe the DOM here, not a
+      // renderer timer or an implementation-specific simulation callback.
+      await viewport.evaluate((field) => {
+        const pause = document.querySelector<HTMLButtonElement>(
+          '[data-testid="pause-play-button"]',
+        );
+        if (!pause) throw new Error("Missing pause control");
+        const observer = new MutationObserver(() => {
+          if (!field.querySelector('button[aria-label="Skip current play"]')) return;
+          observer.disconnect();
+          if (pause.getAttribute("aria-label") === "Pause game") pause.click();
+        });
+        observer.observe(field, { childList: true, subtree: true });
+      });
+      await page.getByTestId("pause-play-button").click();
       await expect(skip).toBeVisible({ timeout: 20_000 });
-      await pauseGame(page);
+      await expect(page.getByTestId("pause-play-button")).toHaveAttribute(
+        "aria-label",
+        "Resume game",
+      );
       expect(await logEntries(page).allTextContents()).toEqual(beforeLog);
       await expect(page.getByTestId("scoreboard")).toHaveText(beforeScoreboard ?? "");
       await expect(scorebug.getByRole("list", { name: "Team scores" })).toHaveText(

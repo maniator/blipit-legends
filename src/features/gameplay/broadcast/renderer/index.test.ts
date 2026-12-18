@@ -240,6 +240,48 @@ describe("renderer lifecycle", () => {
     renderer.dispose();
   });
 
+  it("coalesces Instant updates without treating deliberate gaps as GPU stalls", async () => {
+    const complete = vi.fn();
+    const renderer = await mount(vi.fn(), complete);
+    const requests = vi.mocked(requestAnimationFrame);
+    const run = { snapshot, play: null, speed: 0, paused: false };
+    renderer.update(run);
+    rafCallback?.(performance.now());
+    const initialRequests = requests.mock.calls.length;
+    for (let i = 2; i < 100; i++) {
+      renderer.update({ ...run, snapshot: { ...snapshot, pitchKey: i } });
+    }
+    expect(requests).toHaveBeenCalledTimes(initialRequests);
+    expect(graphics.observe).not.toHaveBeenCalled();
+    renderer.update({ ...run, paused: true });
+    expect(requests).toHaveBeenCalledTimes(initialRequests + 1);
+    rafCallback?.(performance.now() + 100);
+    renderer.update({ ...run, snapshot: after, play: homeRun });
+    expect(requests).toHaveBeenCalledTimes(initialRequests + 2);
+    rafCallback?.(performance.now() + 200);
+    expect(complete).toHaveBeenCalledExactlyOnceWith(homeRun.eventKey);
+    expect(graphics.renderer.render).toHaveBeenCalledTimes(3);
+    expect(stadium.setScoreboard).toHaveBeenLastCalledWith(
+      expect.objectContaining({ inning: "FINAL", awayScore: 1 }),
+    );
+    renderer.dispose();
+  });
+
+  it("never charges a new delivery for time spent drawing the previous scene", async () => {
+    const outcome = vi.fn();
+    const renderer = await mount(vi.fn(), vi.fn(), outcome);
+    const run = { snapshot, speed: 6500, paused: false };
+    renderer.update({ ...run, play: null });
+    rafCallback?.(1000);
+    const play = { ...homeRun, kind: "ball" as const, after: snapshot, walkOff: false };
+    renderer.update({ ...run, play });
+    rafCallback?.(5000);
+    expect(outcome).not.toHaveBeenCalled();
+    rafCallback?.(6550);
+    expect(outcome).toHaveBeenCalledExactlyOnceWith(play.eventKey);
+    renderer.dispose();
+  });
+
   it("skips an individual play to the rendered after-state, even when frozen by Pause", async () => {
     const complete = vi.fn();
     const renderer = await mount(vi.fn(), complete);

@@ -45,6 +45,9 @@ interface RendererOptions {
 }
 
 const ASSET_LOAD_TIMEOUT_MS = 25_000;
+// During Instant the DOM still reflects every committed pitch. Sample the
+// expensive stadium at most once per second, with an immediate final frame.
+const INSTANT_SAMPLE_MS = 1000;
 
 function asError(value: unknown) {
   return value instanceof Error ? value : new Error(String(value));
@@ -70,6 +73,9 @@ export async function createBroadcastRenderer(
   let disposed = false;
   let raf = 0;
   let previousTime = 0;
+  let nextSample = 0;
+  let sampleTimer: ReturnType<typeof setTimeout> | undefined;
+  let newDelivery = false;
   let idleTime = 0;
   const clock = new PlaybackClock();
   const cues = new CueDirector();
@@ -89,6 +95,7 @@ export async function createBroadcastRenderer(
     disposed = true;
     rejectInitialization?.(new DOMException("3D initialization canceled", "AbortError"));
     finishInitialization();
+    clearTimeout(sampleTimer);
     cancelAnimationFrame(raf);
     resizeObserver?.disconnect();
     document.removeEventListener("visibilitychange", visibility);
@@ -135,6 +142,8 @@ export async function createBroadcastRenderer(
   }
 
   function schedule() {
+    clearTimeout(sampleTimer);
+    sampleTimer = undefined;
     if (!raf && !disposed && !document.hidden && camera) {
       raf = requestAnimationFrame(render);
     }
@@ -185,6 +194,8 @@ export async function createBroadcastRenderer(
   }
 
   function visibility() {
+    clearTimeout(sampleTimer);
+    sampleTimer = undefined;
     cancelAnimationFrame(raf);
     raf = 0;
     previousTime = 0;
@@ -209,7 +220,10 @@ export async function createBroadcastRenderer(
     try {
       if (clock.current) {
         const { snapshot, play, paused } = clock.current;
-        clock.tick(elapsed, reducedMotion);
+        // A slow prior frame (including shader compilation) predates this
+        // pitch. Show the windup first, even after a lengthy GPU stall.
+        clock.tick(newDelivery ? Math.min(elapsed, 34) : elapsed, reducedMotion);
+        newDelivery = false;
         syncScoreboard();
         const frame =
           play && clock.progress < 1
@@ -249,7 +263,9 @@ export async function createBroadcastRenderer(
       }
       stadium?.setView(camera.camera);
       graphics.renderer.render(scene, camera.camera);
-      if (!clock.current?.paused && !graphics.observe(elapsed)) {
+      const instant = clock.current?.speed === 0;
+      nextSample = instant ? performance.now() + INSTANT_SAMPLE_MS : 0;
+      if (!instant && !clock.current?.paused && !graphics.observe(elapsed)) {
         fail(new Error("The device cannot render 3D reliably at reduced resolution."));
         return;
       }
@@ -258,6 +274,7 @@ export async function createBroadcastRenderer(
       // pitch, resize, settings change or free-view interaction can redraw it.
       const active =
         clock.current &&
+        !instant &&
         !reducedMotion &&
         !clock.current.paused &&
         !clock.current.snapshot.gameOver;
@@ -311,10 +328,26 @@ export async function createBroadcastRenderer(
     return {
       update(state) {
         if (disposed) return;
+        const previous = clock.current;
+        if (state.play && state.play.eventKey !== previous?.play?.eventKey) newDelivery = true;
         clock.update(state);
         if (document.hidden) settleHidden();
         else {
           if (reducedMotion) clock.finish();
+          const delay = nextSample - performance.now();
+          if (
+            state.speed === 0 &&
+            previous?.speed === 0 &&
+            !state.paused &&
+            !previous.paused &&
+            !state.snapshot.gameOver &&
+            delay > 0
+          ) {
+            // Keep only the newest clock state. One trailing draw covers a
+            // manager decision or any other gap in the stream of pitches.
+            if (!raf) sampleTimer ??= setTimeout(schedule, delay);
+            return;
+          }
           syncScoreboard();
           schedule();
         }
