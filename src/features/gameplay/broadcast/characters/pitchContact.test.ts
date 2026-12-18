@@ -20,6 +20,8 @@ import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 async function plate(handedness: "L" | "R", id: string) {
   const state = createFreshGameState(["away", "home"]);
   const before = createBroadcastSnapshot(state);
+  // The visual pitch lane depends on the otherwise random game instance ID.
+  before.gameId = "game_receive929";
   const players = before.players.filter((p) => p.role === "pitcher" || p.role === "catcher");
   for (const p of players) {
     p.handedness = handedness;
@@ -325,6 +327,8 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
     async (id) => {
       const { sample, play, dispose } = await plate(handedness, id);
       try {
+        // Force a low backhand curveball for each throwing side.
+        play.before.pitchKey = handedness === "L" ? 164 : 151;
         if (id.startsWith("actor-")) {
           play.before.players.push({
             ...play.before.players[0],
@@ -371,4 +375,27 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
       }
     },
   );
+  it("receives the corners and cushions the ball with a tall, narrow catcher", async () => {
+    const { sample, play, dispose } = await plate(handedness, "build-5139");
+    try {
+      // Lower left, lower right, upper left and upper right for this matchup.
+      for (const [pitchType, keys] of [
+        ["curveball", [151, 164, 78, 143]],
+        ["slider", [246, 161, 1, 136]],
+        ["changeup", [127, 72, 190, 177]],
+        ["fastball", [242, 240, 8, 175]],
+      ] as const) {
+        play.pitchType = pitchType;
+        for (const key of keys) {
+          play.before.pitchKey = key;
+          for (const p of [PITCH_CONTACT, PITCH_CONTACT + 0.02, PITCH_CONTACT + 0.041]) {
+            const { ball, catcherMitt } = sample(p);
+            expect(catcherMitt.distanceTo(ball), `${pitchType} #${key} at ${p}`).toBeLessThan(0.008);
+          }
+        }
+      }
+    } finally {
+      dispose();
+    }
+  });
 });

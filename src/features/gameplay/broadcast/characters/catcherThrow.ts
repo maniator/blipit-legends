@@ -9,12 +9,15 @@ export function receivePitch(bones: ReadonlyMap<string, Bone>, mirror: boolean, 
   const sign = mirror ? -1 : 1;
   const backhand = MathUtils.smoothstep(-x * sign, 0, 0.23);
   const low = MathUtils.smoothstep(0.91 - y, 0, 0.29);
+  // Rolling across the plate lifts the glove shoulder. Fold forward on low
+  // backhands to keep the wrist in reach, countering at the neck to track the pitch.
+  const fold = 0.17 * low * backhand;
   const spine = bones.get("spine")!;
-  spine.rotation.x += 0.19 * low;
+  spine.rotation.x += 0.19 * low + fold;
   spine.rotation.z += sign * 0.22 * backhand;
   const neck = bones.get("neck")!;
   neck.rotation.z -= sign * 0.14 * backhand;
-  neck.rotation.x -= 0.11 * low;
+  neck.rotation.x -= 0.11 * low + fold;
 }
 
 /** Bring the rear cleat under the hips before the glove-side stride.
