@@ -5,6 +5,7 @@ import { useLocalStorage } from "usehooks-ts";
 
 import { BoothControls } from "./BoothControls";
 import { broadcastVolume } from "./preferences";
+import { PronunciationControls } from "./PronunciationControls";
 import { SoundControls, SoundLevel, SoundPanel } from "./styles";
 
 export function useStadiumLevels() {
@@ -46,6 +47,7 @@ export function StadiumControls({
       <summary>Stadium audio</summary>
       <SoundPanel>
         <BoothControls stopPreview={stopPreview} />
+        <PronunciationControls stopPreview={stopPreview} />
         <SoundLevel>
           Crowd
           <input

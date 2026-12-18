@@ -5,8 +5,10 @@ import { fnv1a } from "@storage/hash";
 import type { TeamWithRoster } from "@storage/types";
 
 import { playTransition } from "../model/play";
+import { cleanName, spokenName } from "./pronunciation";
 
 export interface CommentaryOptions {
+  pronunciations?: ReadonlyMap<string, string>;
   recorded?: boolean;
   style?: "tv" | "radio";
   /** A command that arrived while autoplay was paused. */
@@ -58,20 +60,12 @@ const label = (name?: string) => {
     : undefined;
 };
 
-/* Expand unambiguous generational suffixes for speech. Keep the original
- * spelling, accents and punctuation of the name itself. */
-function spokenName(name: string): string {
-  return name
-    .replace(/,?\s+Jr\.?$/i, " Junior")
-    .replace(/,?\s+Sr\.?$/i, " Senior")
-    .replace(/,?\s+II$/, " the Second")
-    .replace(/,?\s+III$/, " the Third")
-    .replace(/,?\s+IV$/, " the Fourth");
-}
-
 /** All identities come from the pre-play lineup. A third out may already have
  * changed the active side, and a hit may already have advanced the order. */
-export function commentaryFacts(event: SimulationEvent, { rosters = [] }: CommentaryOptions) {
+export function commentaryFacts(
+  event: SimulationEvent,
+  { rosters = [], pronunciations }: CommentaryOptions,
+) {
   const { before, after, outcome } = event;
   const batting = before.atBat;
   const fielding = batting === 0 ? 1 : 0;
@@ -79,11 +73,11 @@ export function commentaryFacts(event: SimulationEvent, { rosters = [] }: Commen
   const roster = (side: 0 | 1) => rosters.find((doc) => doc?.id === before.teams[side]);
   const team = (side: 0 | 1) => {
     const doc = roster(side);
-    return (
+    const name =
       label(before.teamLabels[side]) ??
-      (doc && label([doc.city, doc.name].filter(Boolean).join(" "))) ??
-      (side === 0 ? "The visitors" : "The hosts")
-    );
+      (doc && label([doc.city, doc.name].filter(Boolean).join(" ")));
+    if (!name) return side === 0 ? "The visitors" : "The hosts";
+    return pronunciations?.get(cleanName(name)) ?? name;
   };
   const player = (side: 0 | 1, id: string) => {
     const name = label(resolveGamePlayer(before, side, id, roster(side)).name);
@@ -93,7 +87,7 @@ export function commentaryFacts(event: SimulationEvent, { rosters = [] }: Commen
       name,
     )
       ? `the ${name.toLowerCase()}`
-      : spokenName(name);
+      : spokenName(name, pronunciations);
   };
   // Deliberately exclude sequence, gameInstanceId and simulation RNG. Saved
   // games get the same words on the same pitch after a restore.

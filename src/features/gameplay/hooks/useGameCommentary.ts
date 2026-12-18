@@ -22,6 +22,7 @@ import type { TeamWithRoster } from "@storage/types";
 
 import { useAnnouncer, useCommentaryStyle, useVoicePack } from "./useCommentaryStyle";
 import { useOutcomeCue } from "./useOutcomeCue";
+import { usePronunciations } from "./usePronunciations";
 
 interface CommentarySettings {
   presentationPacing?: BroadcastPacing;
@@ -46,6 +47,7 @@ export function useGameCommentary({
 }: CommentarySettings): void {
   const events = useSimulationEvents();
   const [style] = useCommentaryStyle();
+  const { pronunciations } = usePronunciations();
   const [voicePack] = useVoicePack();
   const { channel: lead } = useAnnouncer("lead");
   const { channel: analyst } = useAnnouncer("analyst");
@@ -106,6 +108,7 @@ export function useGameCommentary({
     const plan = buildCommentary(events, {
       speed,
       style,
+      pronunciations,
       recorded,
       explicit: paused,
       rosters: [awayTeamDoc, homeTeamDoc],
@@ -129,5 +132,6 @@ export function useGameCommentary({
     recorded,
     lead,
     analyst,
+    pronunciations,
   ]);
 }
