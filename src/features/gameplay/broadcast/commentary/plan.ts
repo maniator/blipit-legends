@@ -8,6 +8,7 @@ import {
 import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
 
 import { broadcastOutcomeDelay } from "../model/play";
+import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
 import { analysisLine, scoreLine } from "./analyst";
 import { observation } from "./banter";
 import { playByPlay } from "./calls";
@@ -40,6 +41,7 @@ export function buildCommentary(
   const cadence = commentaryInterval(speed);
   const fast = cadence <= SPEED_FAST;
   const radio = options.style === "radio" && !fast;
+  const stadiumIntro = options.directedBreak && speed >= BROADCAST_REALISTIC_PACE_MS;
   const action = events
     .slice(0, -1)
     .find((e) => management.has(e.outcome.kind) && e.after.pitchKey === before.pitchKey);
@@ -79,7 +81,7 @@ export function buildCommentary(
     call = fast ? change : `${change} ${call}`;
   } else if (!fast) {
     analysis =
-      (radio && !facts.runs && !facts.halfChanged ? radioLine(facts) : undefined) ??
+      (radio && !facts.runs && !facts.halfChanged ? radioLine(facts, stadiumIntro) : undefined) ??
       analysisLine(facts) ??
       fresh?.text;
     if (
@@ -90,7 +92,7 @@ export function buildCommentary(
       !analysis &&
       (!before.pitchKey || facts.pick(true, false, false))
     )
-      analysis = matchup(facts);
+      analysis = matchup(facts, stadiumIntro);
     // The 3D break director owns the inning marker. A score update is
     // still useful here, but avoid announcing the same half twice.
     if (facts.halfChanged && !facts.runs && options.directedBreak && before.inning <= 9)

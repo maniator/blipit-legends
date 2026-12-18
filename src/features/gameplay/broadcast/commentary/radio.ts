@@ -1,8 +1,35 @@
 import { type Facts, ordinal } from "./facts";
 import { batterLine } from "./playerContext";
 
+/** The ballpark PA has the lineup card. Give the analyst a baseball
+ * question to consider, even for a hitter with no recorded history. */
+function approach(facts: Facts, hitter: string, pitcher: string) {
+  const { before, after, pick } = facts;
+  const [first, second, third] = before.baseLayout;
+  if (third && before.outs < 2)
+    return `With a runner at third, I'd look for something ${hitter} can lift.`;
+  if ((second || third) && before.outs === 2)
+    return pick(
+      `${hitter} can bring in a run with a single here.`,
+      `With two down, ${pitcher} can strand that run right here.`,
+    );
+  if (first && before.outs < 2)
+    return `I'd work down to ${hitter}. A ground ball could get them two.`;
+  if (after.balls === 1)
+    return pick(
+      `If I'm ${hitter}, I'm making ${pitcher} throw me a strike.`,
+      `${hitter} can afford to wait for a pitch to drive.`,
+    );
+  if (after.strikes === 1)
+    return pick(
+      `I'd change speeds on ${hitter} now.`,
+      `${pitcher} has room to try the edge against ${hitter}.`,
+    );
+  return `${pitcher} working to ${hitter}.`;
+}
+
 /** One useful detail per plate appearance keeps the next pitch audible. */
-export function matchup(facts: Facts) {
+export function matchup(facts: Facts, stadiumIntro = false) {
   const { before, batting, fielding, batterId, pitcherId, player, position, jersey, team, pick } =
     facts;
   const line = batterLine(facts);
@@ -12,6 +39,7 @@ export function matchup(facts: Facts) {
   const half = `${before.atBat ? "Bottom" : "Top"} of the ${ordinal(before.inning)}.`;
   if (!batter)
     return pitcher ? `${half} ${pitcher} on the mound.` : `${half} ${team(batting)} at bat.`;
+  if (stadiumIntro && pitcher) return approach(facts, batter, pitcher);
   const role = position(batting, batterId);
   const uniform = jersey(batting, batterId);
   const hitter = [role && `the ${role}`, batter, uniform].filter(Boolean).join(", ");
@@ -33,11 +61,11 @@ export function matchup(facts: Facts) {
 
 /** One short radio handoff. Score, side changes, finals and management
  * already have their own calls. Never describe an uncommitted next pitch. */
-export function radioLine(facts: Facts): string | undefined {
+export function radioLine(facts: Facts, stadiumIntro = false): string | undefined {
   const { before, after, outcome, batting, player } = facts;
   if (outcome.kind === "shift" || outcome.kind === "substitution") return;
   if (["foul", "called-strike", "swinging-strike", "ball"].includes(outcome.kind)) {
-    if (!before.balls && !before.strikes) return matchup(facts);
+    if (!before.balls && !before.strikes) return matchup(facts, stadiumIntro);
     return;
   }
   const bases = after.baseLayout.flatMap((taken, index) => (taken ? [ordinal(index + 1)] : []));

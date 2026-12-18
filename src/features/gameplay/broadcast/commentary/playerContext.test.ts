@@ -95,6 +95,21 @@ it("varies later introductions while keeping the verified card short enough to f
   }
 });
 
+it("follows the PA with the actual situation or a verified line rather than a second lineup card", () => {
+  const first = matchup(context({}, undefined, pitch, { balls: 1 }), true);
+  expect(first).toContain("Ana Reyes");
+  expect(first).not.toMatch(/shortstop|number|first base|run/i);
+  expect(matchup(context({ baseLayout: [true, false, false], outs: 1 }), true)).toMatch(
+    /ground ball/i,
+  );
+  expect(matchup(context({ baseLayout: [true, false, false], outs: 2 }), true)).not.toMatch(
+    /ground ball/i,
+  );
+  const scoring = context({ baseLayout: [false, true, false], outs: 2 });
+  expect(matchup(scoring, true)).toMatch(/run/i);
+  expect(matchup(context({}, history), true)).toBe(matchup(context({}, history)));
+});
+
 it("uses broadcast pronunciation for a real average and avoids impossible lines", () => {
   expect(spokenAverage(10, 35)).toBe("two eighty-six");
   expect(spokenAverage(3, 10)).toBe("three hundred");
