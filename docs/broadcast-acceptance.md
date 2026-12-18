@@ -26,6 +26,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 - [UX · Mobile, design and accessibility](#ux)
 - [QA · Regression and release](#qa)
 - [BAT · Batting biomechanics](#bat)
+- [DEF · Infield and outfield defense](#def)
 
 ## PR
 
@@ -55,10 +56,10 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 |---|---|---|---|---|---|
 | SIM-01 | P0 | Verified | Only game actions decide pitch type and result, contact, catches, outs, scoring, steals, advancement, lineup, positions and substitutions. | [Authority](#record-authority) | Keep parity tests on future changes. |
 | SIM-02 | P0 | Verified | Map typed events to player identities, runner paths, defense, substitutions, manager decisions, inning and game boundaries without parsing narration. | [Authority](#record-authority) | Recheck uncommon batches. |
-| SIM-03 | P0 | Verified | Prove cameras, character variation, environment and speech do not advance game RNG. Compare complete seeded command and log sequences in both modes. | [Authority](#record-authority) | Repeat after route retention. |
-| SIM-04 | P0 | Implemented | Keep team, player, custom lineup, batting order, save and season identity stable through reloads, substitutions and switches. | [Authority](#record-authority) | Long custom names and restored manager games. |
+| SIM-03 | P0 | In Progress | Prove cameras, character variation, environment and speech do not advance game RNG. Compare complete seeded command and log sequences in both modes. | [Authority](#record-authority) | Game logs and isolated master fingerprints matched. Prove browser command parity after route retention. |
+| SIM-04 | P0 | Implemented | Keep player appearance, team, custom lineup, batting order and roster identity stable across seasons, save reloads, substitutions and switches. | [Authority](#record-authority) | Long custom names and restored manager games. |
 | SIM-05 | P0 | Implemented | Start a normal exhibition and discover Classic and 3D with onboarding. Persist view, quality, audio and independent Classic and 3D speeds. First 3D start uses Realistic. | [Modes](#record-modes) | Recheck cold profiles and route remount. |
-| SIM-06 | P0 | Verified | Classic loads without initializing Three.js, GLBs or a neural model. Unsupported or failed rendering falls back without losing the game. | [Modes](#record-modes) | Check PiP lazy imports. |
+| SIM-06 | P0 | Verified | Load default Classic without Three.js, GLBs or neural initialization. Preserve opt-in voices and fall back safely on rendering failure. | [Modes](#record-modes) | Check PiP lazy imports. |
 | SIM-07 | P0 | Implemented | League, exhibition, custom and generated teams can change views mid-play, paused and at game over without double dispatch or state loss. | [Modes](#record-modes) | Repeat in a managed season. |
 | SIM-08 | P0 | Verified | Release a single presentation lease on the rendered result. Keep score, stats, logs, graphics, calls and celebrations behind the result cue. | [Timing](#record-timing) | Audit new PiP and transition paths. |
 | SIM-09 | P0 | Implemented | Use event-specific timing, between-pitch rests, plate changes and half-inning breaks. Wait for natural completion at Realistic. | [Timing](#record-timing) | Pitch pace and full-game rewatch. |
@@ -100,11 +101,12 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | PIP-04 | P0 | In Progress | Follow the visible presentation on one active clock. Keep booth, PA, crowd and effects in sync without duplicate renderers, audio, events or simulation. | [Floating](#record-floating) | Check background stalls and transitions. |
 | PIP-05 | P1 | In Progress | Expose pause, resume, mute and return where possible. Respect platform media controls and preserve original volume and speed. | [Floating](#record-floating) | Test pause from external controls. |
 | PIP-06 | P1 | In Progress | Adapt camera, aspect, pixel cost and draw rate to the smaller field. Restore full quality on return. | [Floating](#record-floating) | Compare framing and frame cost. |
-| PIP-07 | P0 | In Progress | Keep the current game mounted during supported in-app navigation. Return without resetting state, timers or focus. | [Floating](#record-floating) | Check setup, stats, saves, league and game replacement. |
-| PIP-08 | P0 | In Progress | Recover on PiP close, tab hiding, suspension, source close or reload from last durable state. Explain what cannot continue after termination. | [Floating](#record-floating) | Verify throttle, interrupted playback and recovery. |
+| PIP-07 | P0 | In Progress | Keep one mounted game while switching modes and routes. Preserve timers, focus, manager prompts and game state when returning. | [Floating](#record-floating) | Check setup, stats, saves, league and game replacement. |
+| PIP-08 | P0 | In Progress | Recover from minimizing, interruption, suspension, close or reload at the last durable state. Repeatedly open and close PiP without leaking tracks, pinned surfaces or handlers. Explain source termination. | [Floating](#record-floating) | Verify throttle, interrupted playback and recovery. |
 | PIP-09 | P0 | Blocked | On physical Pixel Chrome, return Home, open another app, watch advancing plays with uninterrupted sound and return to the exact live game. | [Devices](#record-devices) | No physical device connection in this pass. |
 | PIP-10 | P0 | Blocked | Measure physical Pixel power use, battery drain, warmth and sustained motion against foreground under equivalent play conditions. | [Devices](#record-devices) | Device power measurements unavailable. |
 | PIP-11 | P1 | In Progress | Independently compare desktop Chromium, other desktop engines, Android, iOS and installed PWA support. Document limitations separately from fallback. | [Floating](#record-floating) | Do not promote emulation to device acceptance. |
+| PIP-12 | P0 | Verified | Classic floating fallback advances on a second route and returns. A denied native request stops the unused capture tracks. | [Floating](#record-floating) | Scoped to the tested browser profiles. Native OS entry remains separate. |
 
 ## ART
 
@@ -121,6 +123,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | ART-06 | P1 | In Progress | Compare native Three.js skeleton, mixer, blend and retarget on the actual athlete with Quaternius and cleared motion capture. Check slipping, grip, clipping, time and backward seek. | [Rig](#record-rig) | Review upper-body hybrid in gameplay. |
 | ART-07 | P0 | In Progress | Prototype licensed baseball motion, verify source rights and compare delivery phases against actual pitching footage. Preserve deterministic sampling. | [Pitch](#record-pitch) | Measure two pitch captures and review references. |
 | ART-08 | P1 | In Progress | Retain reproducible build settings, tools, topology, rig mapping, compression, optimization and license trail for each adopted asset. | [Assets](#record-assets) | Update inventory for new prototypes. |
+| ART-09 | P0 | In Progress | Independent wide and close gameplay views show believable people, uniforms, batting and fielding gloves and equipment without mannequin poses or placeholders. | [Players](#record-players) | Review live motion and identity across seasons. |
 
 ## PIT
 
@@ -134,7 +137,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | PIT-03 | P0 | In Progress | Keep the pivot cleat supported and stride foot planted through acceleration with no hopping or sliding. | [Pitch](#record-pitch) | Sample sole vertices over time. |
 | PIT-04 | P0 | In Progress | Track natural elbow, shoulder and wrist acceleration into a single exact ball release. Mirror both sides without detachment or hyperextension. | [Pitch](#record-pitch) | Check release frames against hand targets. |
 | PIT-05 | P0 | In Progress | Continue torso rotation and arm travel across the body. Swing the rear leg through, recover and field the next ball without a pose snap. | [Pitch](#record-pitch) | Review catch and cover transitions. |
-| PIT-06 | P0 | In Progress | Keep windup, delivery and pitch flight at real-time speed at Realistic and Slow. Add extra time between plays. Only explicit replay uses slow motion. | [Timing](#record-timing) | Replace speed multiplier and check elapsed cues. |
+| PIT-06 | P0 | Implemented | Keep windup, delivery and pitch flight at real-time speed at Realistic and Slow. Add extra time between plays. Only explicit replay uses slow motion. | [Timing](#record-timing) | 272 timing and movement checks pass. Review gameplay at both settings. |
 | PIT-07 | P0 | In Progress | Deliver before and after motion from multiple angles, compare with real pitching footage and obtain independent baseball and animation review. | [Pitch](#record-pitch) | Record new build and measure mobile cost. |
 | PIT-08 | P0 | Implemented | Show preparatory batting stance, stride, take, check, swing, exact bat contact and through-swing for both handedness variants. | [Field](#record-field) | Inspect slow-motion bat contact and wrists. |
 | PIT-09 | P0 | Implemented | Give runners leads, turns, natural walk and sprint, steal and slide with ground contact and appropriate braking. | [Field](#record-field) | Review foot plants and repaired sliding heel. |
@@ -207,6 +210,8 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | FAN-12 | P0 | In Progress | Remove shoulder spikes, fractured hands, exposed skin and disconnected shoes from distant crowd geometry. Avoid abrupt visual boundaries. | [Knees](#record-knees) | Far GLB deformation still visible. |
 | FAN-13 | P0 | In Progress | Prioritize detail behind home plate, share animation tracks, batch and cull with deterministic reduced-motion and quality variants. | [Crowd](#record-crowd) | Inspect pitch, wide and close gameplay at all tiers. |
 | FAN-14 | P1 | In Progress | Compare native instancing and Three.ez InstancedMesh2 at fixed cameras and moving cuts. Measure CPU, rendered frames, memory, download and visual equality before adoption. | [Rig](#record-rig) | Hardware comparison outstanding. |
+| FAN-15 | P0 | In Progress | Independently inspect full-resolution center-field pitching, premium close and wide moving gameplay with audio. Check silhouettes, props, clothing, reactions, pause, replay, reduced motion and speed changes. | [Crowd](#record-crowd) | Need updated gameplay, including distant spectators. |
+| FAN-16 | P1 | In Progress | Demonstrate a second original park can be configured without restructuring the renderer. | [Crowd](#record-crowd) | Document a tested alternative. |
 
 ## MIC
 
@@ -229,11 +234,12 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | MIC-12 | P0 | In Progress | Avoid repeated groundouts, first strikes, consecutive scoring-position prompts and empty scripted exchanges. Rotate terminology without contradicting the game. | [Booth](#record-booth) | Whole-game frequency and timing audit. |
 | MIC-13 | P0 | In Progress | Pronounce generated, custom, uncommon and accented player and team names accurately, with usable overrides. | [Voices](#record-voices) | Recheck Cho, Romero, Cruz, Jon and uncommon names. |
 | MIC-14 | P0 | Implemented | Offer independent play-by-play and analyst volume, previews, pairing, PA, device voice selection and TV or radio controls. | [Voices](#record-voices) | Check restoration, keyboard and touch. |
-| MIC-15 | P1 | Implemented | Compare browser, stock recordings, local synthesis, WASM, WebGPU suitability and hybrid caching. Track licensing, intelligibility, latency, bandwidth, memory and CPU. | [Voices](#record-voices) | Add expressive benchmark and device power. |
-| MIC-16 | P0 | Implemented | Use professional stock audio by default where reliable and disclose lightweight fallbacks. No paid service, unauthorized imitation, surprise model download or text upload. | [Voices](#record-voices) | Audit device speech handoffs. |
+| MIC-15 | P1 | Implemented | Compare browser, stock recordings, local synthesis, WASM, WebGPU suitability and hybrid caching. Track licensing, intelligibility, latency, bandwidth, memory and CPU. | [Voices](#record-voices) | WASM tested. Measure expressive alternatives, WebGPU suitability and device power. |
+| MIC-16 | P0 | Implemented | Use professional stock audio where reliable. Disclose device fallbacks, including possible network use by system voices. No paid service, imitation, surprise download or text upload by local synthesis. | [Voices](#record-voices) | Audit device speech handoffs. |
 | MIC-17 | P0 | Implemented | Prepare only known facts, discard expired lines, synchronize speech to visible outcome and bound queues across pause, skip, replay, manager, mute and mode changes. | [Voices](#record-voices) | Check partial game-over interruption. |
 | MIC-18 | P0 | In Progress | No clipped scores, missing walk-off, silent introductions or voice jumps. Verify matching actor before and after dynamic synthesis, even when device audio is outside the recording. | [Voices](#record-voices) | Classic D removed 15 cuts. Recheck 3D B final. |
-| MIC-19 | P0 | In Progress | Independent listeners hear complete TV and radio games, speaker and headphone comparisons, routine calls and high moments. Publish audible samples and limitations. | [Voices](#record-voices) | Physical listening and revised performances pending. |
+| MIC-19 | P0 | In Progress | Independent listeners hear complete TV and radio games, speaker and headphone comparisons, routine calls and high moments. Publish audible samples and limitations. | [Voices](#record-voices) | Physical listening, mobile offline behavior and revised performances pending. |
+| MIC-20 | P1 | In Progress | Sustain conversational variety across a season. Use team and season history only where supported by actual data. | [Booth](#record-booth) | Review repeat games for stale callbacks. |
 
 ## SND
 
@@ -247,7 +253,8 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | SND-03 | P0 | Implemented | Time bat, mitt, backstop, footsteps, slide, umpire, dugout and PA to the actual event, frame or Classic keyframe. | [Audio](#record-audio) | Check tight catches and blocks. |
 | SND-04 | P0 | Implemented | Control commentary, ambience, crowd and effects separately with mute, ducking, balanced loudness and clean transitions without clipping or overlap. | [Audio](#record-audio) | Verify long captures and pause. |
 | SND-05 | P1 | Implemented | Use original or redistributable park music. Check the seventh-inning tune, inning breaks, victory and stop behavior. | [Tradition](#record-tradition) | Verify music rights and sped-up playback. |
-| SND-06 | P0 | Verified | End looping park sources at the final score including late canvas mount and restored completed saves. Avoid replaying old cues. | [Audio](#record-audio) | Repeat on the floating player. |
+| SND-06 | P0 | Implemented | End looping park sources at the final score including late canvas mount and restored completed saves. Avoid replaying old cues. | [Audio](#record-audio) | Repeat on the floating player. |
+| SND-07 | P1 | In Progress | Check camera-relative stereo cues, autoplay restrictions, hidden and resumed playback, replay and speed gating. | [Audio](#record-audio) | Compare recorded stereo and device audio. |
 
 ## GPU
 
@@ -256,17 +263,18 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 <!-- prettier-ignore -->
 | ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
 |---|---|---|---|---|---|
-| GPU-01 | P1 | Implemented | Compare Three.js, React Three Fiber, Babylon, WebGL2, WebGPU and alternatives for fidelity, rig support, TS integration, tooling, compatibility, size, mobile, offline and extension cost. | [Render](#record-render) | Recheck choices after new prototypes. |
-| GPU-02 | P1 | Implemented | Evaluate physical materials, light probes, environment, reflections, shadow quality, occlusion, tone mapping, AA and post-processing under actual camera conditions. | [Render](#record-render) | Review quality tradeoffs at night. |
-| GPU-03 | P1 | Implemented | Check Auto, Low, Medium, High and Ultra resolution, crowd density, geometry, textures, light, shadow, animation and expensive effects with responsive controls. | [Render](#record-render) | Compare costs across hardware. |
+| GPU-01 | P1 | In Progress | Compare Three.js, React Three Fiber, Babylon, WebGL2, WebGPU and alternatives for fidelity, rig support, TS integration, tooling, compatibility, size, mobile, offline and extension cost. | [Render](#record-render) | Recheck choices after new prototypes. |
+| GPU-02 | P1 | In Progress | Evaluate physical materials, light probes, environment, reflections, shadow quality, occlusion, tone mapping, AA and post-processing under actual camera conditions. | [Render](#record-render) | Review quality tradeoffs at night. |
+| GPU-03 | P1 | Implemented | Check Auto, Low, Medium, High and Ultra resolution, crowd density, geometry, textures, light, shadow, animation and expensive effects with responsive controls. | [Render](#record-render) | AA stays on. Identify fixed and omitted effects, compare effective costs. |
 | GPU-04 | P0 | Implemented | Use adaptive resolution, compressed optimized assets, shared materials and geometry, skeletal animation, instancing, culling and LOD without visible gaps or stalls. | [Render](#record-render) | Measure new weight and culling paths. |
-| GPU-05 | P0 | In Progress | Target 60 FPS on capable desktop. Report measured frame times, distribution, 1 percent lows, CPU and simulation overhead per speed, hardware and renderer. | [Render](#record-render) | Current sustained run pending. |
+| GPU-05 | P0 | In Progress | Target 60 FPS on capable desktop. Report measured frame times, distribution, 1 percent lows, CPU and simulation overhead per speed, hardware and renderer. | [Render](#record-render) | One RTX 3060 headless diagnostic completed. Headed hardware and current revisions pending. |
 | GPU-06 | P0 | Blocked | Measure at least 30 FPS on supported mobile hardware with touch response, memory, battery and thermal limits on sustained play. | [Devices](#record-devices) | Physical mobile hardware unavailable. |
 | GPU-07 | P0 | In Progress | Measure startup, transferred bytes, draw calls, triangles, texture memory and resource trends over repeated games, replays, detached views and route changes. | [Render](#record-render) | New integrated measurements pending. |
-| GPU-08 | P0 | Implemented | Detect capabilities, recover gracefully on context loss, reclaim listeners, workers, GPU resources and audio on abort, unmount and remount. | [Render](#record-render) | Repeat stress cases after PiP. |
+| GPU-08 | P0 | Implemented | Detect capabilities, recover gracefully on context loss, reclaim listeners, workers, GPU resources and audio on abort, unmount and remount. | [Render](#record-render) | Classic fallback or retry on context loss. Repeat stress cases after PiP. |
 | GPU-09 | P0 | Implemented | Stop ordinary hidden rendering, bound battery use and only keep one active floating clock when appropriate. | [Render](#record-render) | Check real hidden-tab throttling. |
 | GPU-10 | P0 | Implemented | Audit dependencies and assets across models, uniforms, equipment, animation, capture, park, HDR, sounds and voices. Verify author, license, attribution, modifications and GPL-3.0 distribution rights. | [Assets](#record-assets) | New motion and voice rights review. |
 | GPU-11 | P0 | Implemented | Exclude ripped content, unauthorized likenesses, trademarked branding, copied parks, unlicensed material and required third-party runtime assets. Keep licensed originals reproducible. | [Assets](#record-assets) | Independent inventory audit. |
+| GPU-12 | P0 | In Progress | Compare matched Classic and 3D startup, bytes, simulation CPU, heap, GPU use and input latency at each preset with moving crowds and warm commentary. | [Render](#record-render) | Headless, software and emulated runs are diagnostic only. |
 
 ## PWA
 
@@ -315,7 +323,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | QA-08 | P0 | In Progress | Independent graphics, animation, design, audio, mobile, accessibility, performance and adversarial architecture reviewers document findings, fixes and retests. | [Review](#record-review) | Integrated build and final sign-off pending. |
 | QA-09 | P0 | In Progress | Run Windows and Linux browser tests, Chromium, Firefox and WebKit. Separate emulation, software renderer, native GPU, macOS Safari and unavailable hardware. | [Devices](#record-devices) | Latest browser coverage and native Safari outstanding. |
 | QA-10 | P0 | Blocked | Independently verify real Android, iPhone, tablet and touch hardware where available, including prolonged play, battery, headset and speakers. | [Devices](#record-devices) | Physical platforms unavailable in current pass. |
-| QA-11 | P0 | In Progress | Publish current before and after footage with sound, close-ups, stadium, full innings, motion, replays, commentary and mobile comparisons tied to exact revisions. | [Review](#record-review) | Replace older samples and note missing device audio. |
+| QA-11 | P0 | In Progress | Publish current before and after footage with synchronized sound, difficult plays, replays and mobile comparisons. Identify reviewer, revision, fixture, seed, browser, device, preset, speed and audio. | [Review](#record-review) | Replace older samples and note missing device audio. |
 | QA-12 | P1 | In Progress | Update README, user guide, architecture, typed contracts, asset and animation pipelines, commentary, graphics, offline, performance, testing and changelog. | [Handoff](#record-handoff) | Reconcile after integration. |
 | QA-13 | P0 | In Progress | Report revision, preview, status by workstream, measured results, agent and skill use, known limitations, independent review and blockers on PR #272. | [Handoff](#record-handoff) | Keep synchronized with each meaningful push. |
 | QA-14 | P0 | Not Started | Demonstrate all final criteria in an ordinary playable game. Clear every mandatory finding, every required review, CI and evidence gate. | [Review](#record-review) | No release or owner acceptance yet. |
@@ -342,6 +350,29 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | BAT-13 | P0 | In Progress | Test cleared batting capture and reusable skeletal clips, blending, IK and weighted deformation on the game rig. Record licensing and retain only measured improvements. | [Rig](#record-rig) | Evaluate baseball-specific options. |
 | BAT-14 | P0 | Not Started | Compare live batting to real footage from behind the pitcher and behind home plate at normal speed and slow motion. | [Camera](#record-camera) | Capture both angles before and after. |
 | BAT-15 | P0 | Not Started | Repeat from side-on and close-up views at both speeds with independent baseball and biomechanics review. | [Camera](#record-camera) | Acceptance requires convincing contact, stance and finish. |
+
+## DEF
+
+**Infield and outfield defense** · 6, 10–13, 16, 30, F4 and defensive-play request
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| DEF-01 | P0 | In Progress | Read the ball off the bat from a ready position. Delay the first step by a plausible reaction, then accelerate into a reachable interception without snapping to a pose. | [Field](#record-field) | Measure read delay, sprint speed and braking. |
+| DEF-02 | P0 | In Progress | Track overhead balls along curved outfield routes, change direction and carry momentum through running and reaching catches. | [Field](#record-field) | Inspect the eyes, glove, turning and foot plants. |
+| DEF-03 | P0 | In Progress | Blend dives, slides and over-the-shoulder plays only on appropriate paths, with controlled landing and recovery. | [Field](#record-field) | Compare routine and difficult catches. |
+| DEF-04 | P0 | In Progress | Play deep drives at the actual wall. Show a leap or unsuccessful robbery attempt only if reachable and consistent with the result. | [Field](#record-field) | Verify wall clearance and no false outcome. |
+| DEF-05 | P0 | In Progress | Chase balls through gaps, field rolling balls and retrieve physically consistent caroms, avoiding straight magnetic travel to stationary gloves. | [Field](#record-field) | Test gap hits, wall hits and fielder momentum. |
+| DEF-06 | P0 | In Progress | Coordinate communication, backup pursuit, cutoff positioning, bag coverage and realistic throws between distinct players. | [Field](#record-field) | Review assistance and relay spacing. |
+| DEF-07 | P0 | In Progress | Charge slow rollers and field lateral, backhand and short-hop plays with appropriate approach angle and lowering of the glove. | [Field](#record-field) | Test both sides of the infield. |
+| DEF-08 | P0 | In Progress | Use diving stops, leaps, barehand pickup or off-balance throw only when appropriate. Retain momentum through gather and recovery. | [Field](#record-field) | Evaluate capture or reusable clips and replay. |
+| DEF-09 | P0 | In Progress | Stretch the first baseman toward the throw while one foot stays on the bag until the force. | [Field](#record-field) | Probe cleat, glove and throw timing. |
+| DEF-10 | P0 | In Progress | Coordinate pivots, force plays, tags, coverage and supported rundowns. Keep hands, throws, footwork and runners synchronized. | [Field](#record-field) | Verify double plays, steals and close tags. |
+| DEF-11 | P0 | In Progress | Only depict errors, bobbles, recovery, assists or rundowns consistent with supported game events. Never turn inferred effort into an official achievement. | [Authority](#record-authority) | Audit unsupported cases and language. |
+| DEF-12 | P0 | In Progress | Use varied launch angles, arcs, decaying hops, roll, wall rebounds and throws. Compute a deterministic interception point first. Preserve continuous ball possession and every official result. | [Field](#record-field) | Compare speed and continuity at each boundary. |
+| DEF-13 | P0 | In Progress | Follow the developing play and effort with no early revelation. Align anticipation, stadium audio and commentary with contact, catch or failure. | [Camera](#record-camera) | Compare time-aligned audio and frames. |
+| DEF-14 | P0 | Not Started | Offer suitable exceptional-defense replay angles with consistent geometry and outcome. | [Replay](#record-replay) | Capture live and alternate replay views. |
+| DEF-15 | P0 | Not Started | Independently evaluate routine and exceptional defense from several gameplay cameras at real-time speed, including architecture, licensing and mobile rendering cost. | [Review](#record-review) | Need before and after gameplay evidence. |
 
 ## Evidence records
 
@@ -377,12 +408,16 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Timing
 
+[35e1dd33](https://github.com/maniator/blipit-legends/commit/35e1dd33) moved Slow’s 2.5 seconds of additional rest out of live movement. 272 tests passed across 23 timing, movement and rendering files.
+
 [Implementation](../src/features/gameplay/broadcast/model/pacing.ts) · [42361d7f](https://github.com/maniator/blipit-legends/commit/42361d7f) · [b5dc48de](https://github.com/maniator/blipit-legends/commit/b5dc48de) · [faae5eb4](https://github.com/maniator/blipit-legends/commit/faae5eb4)
 
 - **Automated** — [Timing](../src/features/gameplay/broadcast/model/timing.test.ts), pacing, renderer and scheduler tests
 - **Manual** — [Transport tests](broadcast-qa.md#hardware-and-transport-checkpoint) and full-game observations. Some delivery motion still slow.
 
 ### Record Manager
+
+[3f82d9e2](https://github.com/maniator/blipit-legends/commit/3f82d9e2) protects decisions while off-route and restores focus on return. 107 focused tests passed including [DecisionPanel](../src/features/gameplay/components/DecisionPanel/DecisionPanel.test.tsx).
 
 [Implementation](../src/features/gameplay/components/DecisionPanel/index.tsx) · [5ebdd91d](https://github.com/maniator/blipit-legends/commit/5ebdd91d) · [2ec8fb86](https://github.com/maniator/blipit-legends/commit/2ec8fb86)
 
@@ -397,6 +432,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — [Game B](#complete-game-observations) covered every plate change. Rereview gates and replacements after fixes.
 
 ### Record Floating
+
+[4b1d5603](https://github.com/maniator/blipit-legends/commit/4b1d5603) · [Browser coverage](../e2e/tests/floating-player.spec.ts) passed nine cases across desktop and emulated phone and tablet profiles. Covered moving frames, route aliases and rejected capture cleanup. No physical device was connected.
 
 [Implementation](../src/features/gameplay/broadcast/pip) · [37872ef4](https://github.com/maniator/blipit-legends/commit/37872ef4) · [0c2f6f53](https://github.com/maniator/blipit-legends/commit/0c2f6f53) · [1206c6ef](https://github.com/maniator/blipit-legends/commit/1206c6ef)
 
@@ -510,6 +547,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Voices
 
+[Voice comparison and WASM trials](broadcast-voice-comparison.md)
+
 [Implementation](../src/features/gameplay/broadcast/commentary/pack) · [438521b9](https://github.com/maniator/blipit-legends/commit/438521b9) · [9be813d8](https://github.com/maniator/blipit-legends/commit/9be813d8) · [3bbea5ea](https://github.com/maniator/blipit-legends/commit/3bbea5ea)
 
 - **Automated** — [Worker and pack tests](../src/features/gameplay/broadcast/commentary/pack) and [latency](broadcast-neural-voices.md#measured-comparison)
@@ -517,12 +556,16 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Audio
 
+[Stadium hook tests](../src/features/gameplay/hooks/useStadiumAudio.test.tsx) cover lifecycle and late mounts.
+
 [Implementation](../src/features/gameplay/broadcast/audio) · [ce365f53](https://github.com/maniator/blipit-legends/commit/ce365f53) · [d1564f69](https://github.com/maniator/blipit-legends/commit/d1564f69) · [8b14b0f0](https://github.com/maniator/blipit-legends/commit/8b14b0f0)
 
 - **Automated** — [Mixer tests](../src/features/gameplay/broadcast/audio/index.test.ts) and stadium hooks
 - **Manual** — [Classic radio](broadcast-evidence/classic-radio.mp3), [3D gameplay](broadcast-evidence/studio-gameplay.mp4), [full games](#complete-game-observations).
 
 ### Record Render
+
+[2f4060dd](https://github.com/maniator/blipit-legends/commit/2f4060dd) · Chrome 158 headless, D3D11 RTX 3060, 1280×800 Auto, warmed TV audio, Realistic, r8sk73. 296 events, 2–3 final, 130,136 frames over 2,170.418 seconds, 59.96 FPS mean, 32.65 FPS 1% low, GPU 3D average 17.17%, next frame p95 19.4 ms across 146 UI toggles. Diagnostic only, before the new crowd and PiP.
 
 [Implementation](../src/features/gameplay/broadcast/renderer) · [6d40021e](https://github.com/maniator/blipit-legends/commit/6d40021e) · [b5dc48de](https://github.com/maniator/blipit-legends/commit/b5dc48de) · [37872ef4](https://github.com/maniator/blipit-legends/commit/37872ef4)
 
@@ -554,7 +597,7 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 [Implementation](../e2e/tests) · [13d58029](https://github.com/maniator/blipit-legends/commit/13d58029) · [2ec8fb86](https://github.com/maniator/blipit-legends/commit/2ec8fb86)
 
-- **Automated** — [Earlier workflow](https://github.com/maniator/blipit-legends/actions/runs/50357645490) passed three WebGL shards and league. Other five failed.
+- **Automated** — [Earlier workflow](https://github.com/maniator/blipit-legends/actions/runs/50357645490) passed three WebGL shards, Chromium shard 2 and league. The other five failed.
 - **Manual** — Inspect snapshot changes and all final runs. No waiver for unstable tests.
 
 ## Complete game observations
