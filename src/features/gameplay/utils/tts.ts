@@ -102,6 +102,17 @@ function speak(plan: CommentaryPlan, role: Role) {
       }
       if (!played) return stop("unavailable");
       const detail = recorded && plan.recordings?.detail;
+      const follow = recorded && plan.recordings?.follow;
+      if (lead && follow) {
+        const next = {
+          call: plan.recordings?.detail ?? plan.analysis ?? "",
+          recordings: { call: follow },
+          delayMs: 0,
+          energy: plan.energy,
+        };
+        timer = setTimeout(() => speak(next, "lead"), plan.handoffMs ?? 280);
+        return;
+      }
       // A short studio interjection never replaces a final score or a
       // substitution identity, including when the analyst is switched off.
       if (lead && detail && !level("analyst")) {

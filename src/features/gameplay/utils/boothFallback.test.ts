@@ -173,3 +173,19 @@ it("rotates matching takes on repeat plays without changing the result", () => {
     call[2]();
   }
 });
+
+it("keeps side changes with the lead and discards a skipped handoff", () => {
+  const side = { ...plan, recordings: { call: "ground", follow: "stretch" } } as const;
+  speakCommentary(side);
+  vi.mocked(playClip).mock.calls[0][2]();
+  expect(isSpeechPending()).toBe(true);
+  vi.advanceTimersByTime(600);
+  expect(vi.mocked(playClip).mock.calls[1][0]).toBe("stretch");
+  vi.mocked(playClip).mock.calls[1][2]();
+  expect(isSpeechPending()).toBe(false);
+  speakCommentary(side);
+  vi.mocked(playClip).mock.calls[2][2]();
+  cancelAnnouncements();
+  vi.advanceTimersByTime(600);
+  expect(playClip).toHaveBeenCalledTimes(3);
+});

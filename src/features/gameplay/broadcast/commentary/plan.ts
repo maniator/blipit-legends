@@ -92,6 +92,8 @@ export function buildCommentary(
         ? recordedExchange(facts, {
             radio,
             detailed: radio && !options.noDeviceVoices,
+            noDevice: Boolean(options.noDeviceVoices),
+            classic: speed === SPEED_NORMAL || speed === SPEED_SLOW,
             routine: routine.has(kind),
             callText: call,
           })

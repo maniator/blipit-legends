@@ -22,18 +22,22 @@ function countCall({ outcome, before, after, full }: Facts, radio: boolean) {
 }
 
 /** Studio takes only cover facts known at the exact outcome. */
-function lead({ outcome, runs, before, batting, fielding }: Facts): Clip | undefined {
+function lead(
+  { outcome, runs, before, batting, fielding }: Facts,
+  noDevice: boolean,
+): Clip | undefined {
   switch (outcome.kind) {
     case "strikeout":
       return outcome.swung ? "swing" : "caught";
     case "double-play":
       return "doublePlay";
     case "single":
-      return outcome.bunt ? undefined : "single";
+      if (outcome.bunt) return;
+      return runs === 1 ? (availableClip("runSingle") ?? "single") : "single";
     case "double":
-      return "double";
+      return runs === 1 ? (availableClip("runDouble") ?? "double") : "double";
     case "triple":
-      return "triple";
+      return runs === 1 ? (availableClip("runTriple") ?? "triple") : "triple";
     case "home-run": {
       const gap = before.score[fielding] - before.score[batting];
       if (before.inning >= 9 && gap >= 0 && gap <= runs) {
@@ -45,12 +49,16 @@ function lead({ outcome, runs, before, batting, fielding }: Facts): Clip | undef
       return ([undefined, "solo", "twoRun", "threeRun", "slam"] as const)[runs];
     }
     case "groundout":
-      return outcome.sacrificeBunt ? undefined : "ground";
+      if (outcome.sacrificeBunt) return noDevice ? availableClip("sacrifice") : undefined;
+      return "ground";
+    case "fielder-choice":
+      return noDevice ? availableClip("force") : undefined;
     case "flyout":
       if (outcome.bunt || runs) return;
       return outcome.contact === "pop" ? "pop" : outcome.contact === "line" ? "line" : "fly";
     case "walk":
-      return outcome.intentional ? undefined : runs ? "walkForced" : "walk";
+      if (outcome.intentional) return noDevice ? availableClip("intentionalWalk") : undefined;
+      return runs ? "walkForced" : "walk";
     case "steal":
       return outcome.targetBase === 2 ? "steal" : undefined;
     case "caught-stealing":
@@ -58,12 +66,16 @@ function lead({ outcome, runs, before, batting, fielding }: Facts): Clip | undef
   }
 }
 
-function color({ before, after, full, batting, fielding, runs, outcome }: Facts): Clip | undefined {
+function color(
+  { before, after, full, batting, fielding, runs, outcome }: Facts,
+  noDevice: boolean,
+): Clip | undefined {
   const [first, second, third] = after.baseLayout;
   const diff = after.score[batting] - after.score[fielding];
   if (runs) {
-    // Keep the numerical score and team names in late innings.
-    if (after.inning >= 7) return;
+    // Preserve the numerical score where possible. A recorded tie or lead
+    // change still matters late on hosts with no listed speech voices.
+    if (after.inning >= 7 && !noDevice) return;
     if (diff === 0) return "tied";
     if (diff > 0 && before.score[batting] <= before.score[fielding]) return "newLead";
     if (diff === -1) return "squeeze";
@@ -106,17 +118,36 @@ function color({ before, after, full, batting, fielding, runs, outcome }: Facts)
 interface Options {
   radio: boolean;
   detailed: boolean;
+  noDevice: boolean;
+  classic: boolean;
   routine: boolean;
   callText: string;
 }
 
+function inningBreak({ before, after }: Facts) {
+  if (before.inning > 9) return;
+  if (!before.atBat)
+    return before.inning === 7 ? "stretch" : availableClip(`middle${before.inning}`);
+  if (before.inning < 9) return availableClip(`end${before.inning}`);
+  if (after.inning === 10) return "extras";
+}
+
 export function recordedExchange(
   facts: Facts,
-  { radio, detailed, routine, callText }: Options,
+  { radio, detailed, routine, callText, noDevice, classic }: Options,
 ): CommentaryPlan["recordings"] {
   const { outcome, before, after, walkOff } = facts;
   if (after.gameOver) {
     const homer = walkOff && outcome.kind === "home-run";
+    const [away, home] = after.score;
+    const winner =
+      noDevice && home !== away ? availableClip(home > away ? "homeWins" : "awayWins") : undefined;
+    if (winner && !homer) {
+      const call = lead(facts, noDevice);
+      return call
+        ? { call, follow: winner, detail: scoreLine(facts) }
+        : { call: winner, detail: callText };
+    }
     if (
       !homer &&
       ![
@@ -146,10 +177,12 @@ export function recordedExchange(
     return { call: call[role], detail: callText };
   }
   if (detailed && !routine) return;
-  const call = routine ? countCall(facts, radio) : lead(facts);
+  const call = routine ? countCall(facts, radio) : lead(facts, noDevice);
   if (!call) return;
-  if (facts.halfChanged) return { call };
+  // 3D has its own synchronized, skippable inning-break clock.
+  if (facts.halfChanged)
+    return classic && noDevice ? { call, follow: inningBreak(facts) } : { call };
   if (detailed && ((!before.balls && !before.strikes) || facts.runs)) return { call };
   const note = observation(facts);
-  return { call, analysis: note?.clip ?? color(facts) };
+  return { call, analysis: note?.clip ?? color(facts, noDevice) };
 }
