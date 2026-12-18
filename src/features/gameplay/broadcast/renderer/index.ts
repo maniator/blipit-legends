@@ -75,6 +75,7 @@ export async function createBroadcastRenderer(
   let disposed = false;
   let raf = 0;
   let previousTime = 0;
+  let nextFrameDue = 0;
   let nextSample = 0;
   let sampleTimer: ReturnType<typeof setTimeout> | undefined;
   let newDelivery = false;
@@ -215,11 +216,15 @@ export async function createBroadcastRenderer(
       clock.current?.paused && !clock.animating && !replay?.animating
         ? 1000 / 30
         : graphics.frameBudget;
-    if (previousTime && elapsed < budget - 2) {
-      // Keep previousTime anchored to the last rendered frame.
+    if (previousTime && now < nextFrameDue - 1) {
       schedule();
       return;
     }
+    // Keep the cadence independent of the actual animation timestamps. Rounding
+    // every interval up to a refresh tick would halve the draw rate at 75 Hz
+    // and cause unnecessary downscaling even on a completely idle GPU.
+    const consecutive = previousTime !== 0;
+    nextFrameDue = (consecutive && now - nextFrameDue < budget ? nextFrameDue : now) + budget;
     previousTime = now;
     const delta = Math.min(elapsed, 100);
     let emitCue: (() => void) | undefined;
@@ -276,18 +281,23 @@ export async function createBroadcastRenderer(
         }
       }
       stadium?.setView(camera.camera);
-      graphics.renderer.render(scene, camera.camera);
       const instant = !replay?.getState().clip && clock.current?.speed === 0;
-      nextSample = instant ? performance.now() + INSTANT_SAMPLE_MS : 0;
+      // Changing the pixel ratio clears the drawing buffer. Do it before
+      // rendering, especially when this is the last frame of the game.
       if (
+        consecutive &&
+        !reducedMotion &&
         !instant &&
-        !clock.current?.paused &&
+        clock.current &&
+        !clock.current.paused &&
         !replay?.getState().clip &&
         !graphics.observe(elapsed)
       ) {
         fail(new Error("The device cannot render 3D reliably at reduced resolution."));
         return;
       }
+      graphics.renderer.render(scene, camera.camera);
+      nextSample = instant ? performance.now() + INSTANT_SAMPLE_MS : 0;
       // A failed draw must never announce a catch or scoring reaction.
       emitCue?.();
       notifyPresentation();

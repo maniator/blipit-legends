@@ -126,6 +126,38 @@ afterEach(() => {
 });
 
 describe("renderer lifecycle", () => {
+  it.each([60, 72, 75, 90, 120, 144])("keeps a steady 60 draws per second at %i Hz", async (hz) => {
+    const renderer = await mount();
+    renderer.update({ snapshot, play: null, speed: 6500, paused: false });
+    for (let i = 0; i <= hz * 3; i++) rafCallback?.(1000 + (1000 * i) / hz);
+    expect(graphics.renderer.render).toHaveBeenCalledTimes(181);
+    renderer.dispose();
+  });
+
+  it("resizes before drawing the settling frame and ignores discontinuous samples", async () => {
+    let visible = false;
+    graphics.observe.mockImplementation(() => {
+      visible = false;
+      return true;
+    });
+    graphics.renderer.render.mockImplementation(() => {
+      visible = true;
+    });
+    const complete = vi.fn(() => expect(visible).toBe(true));
+    const renderer = await mount(vi.fn(), complete);
+    renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: false });
+    rafCallback?.(1000);
+    expect(graphics.observe).not.toHaveBeenCalled();
+    rafCallback?.(1000 + broadcastPlayDuration(6500, homeRun));
+    expect(graphics.observe).toHaveBeenCalledTimes(1);
+    expect(visible).toBe(true);
+    expect(complete).toHaveBeenCalledWith("hr");
+    renderer.setReducedMotion(true);
+    rafCallback?.(30000);
+    expect(graphics.observe).toHaveBeenCalledTimes(1);
+    renderer.dispose();
+  });
+
   it("suppresses a forced final-frame reaction without muting a naturally completed play", async () => {
     const cue = vi.fn();
     const renderer = await mount(vi.fn(), vi.fn(), vi.fn(), undefined, cue);
