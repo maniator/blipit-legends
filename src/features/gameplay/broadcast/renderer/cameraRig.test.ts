@@ -4,6 +4,7 @@ import { Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
 
 import { type BroadcastPlay, createBroadcastSnapshot, sampleBroadcastPlay } from "../model";
+import { shotPose } from "./cameraDirector";
 import { CameraRig } from "./cameraRig";
 
 const idle: BroadcastFrame = { players: [], ball: [0, 2, 18], phase: "pitch" };
@@ -127,6 +128,42 @@ describe("camera rig", () => {
     rig.dispose();
   });
 
+  it("shows the exact lens and target in one paused replay frame, even when seeking in reverse", () => {
+    const state = createFreshGameState(["away", "home"]);
+    const play: BroadcastPlay = {
+      kind: "flyout",
+      eventKey: "sac",
+      before: createBroadcastSnapshot({
+        ...state,
+        baseLayout: [0, 0, 1],
+        baseRunnerIds: [null, null, "lead"],
+      }),
+      after: createBroadcastSnapshot({ ...state, score: [1, 0] }),
+      swung: true,
+      contact: "line",
+      intentionalWalk: false,
+      halfChanged: false,
+      walkOff: false,
+    };
+    const rig = new CameraRig(document.createElement("canvas"), "automatic");
+    rig.resize(1280, 720);
+    try {
+      for (const progress of [0.67, 0.93, 0.8, 0.52, 0.61, 0.93]) {
+        const frame = sampleBroadcastPlay(play, progress);
+        const shot = progress >= 0.8 ? "runner" : "outfield";
+        const pose = shotPose(shot, frame.ball, frame.players);
+        rig.update({ frame, kind: play.kind, delta: 34, reducedMotion: false, seeking: true });
+        expect(rig.camera.position.toArray()).toEqual(pose.position);
+        expect(rig.camera.fov).toBeCloseTo(pose.fov, 8);
+        rig.camera.updateMatrixWorld();
+        const { x, y } = new Vector3(...pose.target).project(rig.camera);
+        expect(Math.hypot(x, y)).toBeLessThan(1e-8);
+      }
+    } finally {
+      rig.dispose();
+    }
+  });
+
   it("activates keyboard and touch controls only in free view", () => {
     const canvas = document.createElement("canvas");
     const wake = vi.fn();
@@ -168,6 +205,16 @@ describe("camera rig", () => {
     canvas.dispatchEvent(pan);
     expect(pan.defaultPrevented).toBe(true);
     expect(rig.camera.position.distanceTo(beforePan)).toBeGreaterThan(0.1);
+    expect(rig.camera.quaternion.angleTo(orientation)).toBeLessThan(0.001);
+    const panned = rig.camera.position.clone();
+    rig.update({
+      frame: { ...idle, phase: "field", ball: [8, 15, 62] },
+      kind: "home-run",
+      delta: 34,
+      reducedMotion: false,
+      seeking: true,
+    });
+    expect(rig.camera.position.distanceTo(panned)).toBeLessThan(1e-8);
     expect(rig.camera.quaternion.angleTo(orientation)).toBeLessThan(0.001);
     expect(rig.camera.position.toArray().every(Number.isFinite)).toBe(true);
     rig.setMode("pitcher");

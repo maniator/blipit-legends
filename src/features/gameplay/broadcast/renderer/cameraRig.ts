@@ -10,6 +10,7 @@ interface DirectorFrame {
   kind?: BroadcastPlay["kind"];
   delta: number;
   reducedMotion: boolean;
+  seeking?: boolean;
 }
 
 export class CameraRig {
@@ -108,14 +109,16 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
-  update({ frame, kind, delta, reducedMotion }: DirectorFrame) {
+  update({ frame, kind, delta, reducedMotion, seeking }: DirectorFrame) {
     this.controls.enableDamping = !reducedMotion;
     this.timeSinceCut += delta;
     let next = chooseShot(this.mode, { phase: frame.phase, kind, reducedMotion, frame });
-    // Let a shot breathe briefly. In manual mode a selection takes effect immediately.
+    // A paused seek may render just once. Use the exact shot and target
+    // in that frame, without holding or easing from the previous position.
+    const snap = reducedMotion || seeking;
     if (
       this.mode === "automatic" &&
-      !reducedMotion &&
+      !snap &&
       next !== "pitching" &&
       this.shot &&
       this.timeSinceCut < (this.shot === "pitching" ? 75 : 330)
@@ -131,15 +134,14 @@ export class CameraRig {
     const portrait = Math.max(1, Math.min(2, 0.92 / this.camera.aspect));
     const fov = Math.min(76, pose.fov * portrait);
     this.targetBuffer.fromArray(pose.target);
-    if (cut || reducedMotion) {
+    if (cut || snap) {
       this.camera.position.fromArray(pose.position);
       this.target.copy(this.targetBuffer);
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
       this.timeSinceCut = 0;
     } else {
-      // Dampen frame-to-frame movement but never let a fast throw or
-      // replay seek outrun the central part of the frame.
+      // Dampen movement without letting a fast throw outrun the frame.
       const radius = this.camera.position.distanceTo(this.targetBuffer);
       const slack =
         0.42 * radius * Math.tan((Math.PI * fov) / 360) * Math.min(1, this.camera.aspect);

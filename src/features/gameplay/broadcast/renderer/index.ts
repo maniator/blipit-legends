@@ -283,7 +283,13 @@ export async function createBroadcastRenderer(
             silent: !liveFrame || reducedMotion || clock.current.speed <= 150,
             frame,
           });
-        camera.update({ frame, kind: play?.kind, delta, reducedMotion });
+        camera.update({
+          frame,
+          kind: play?.kind,
+          delta,
+          reducedMotion,
+          seeking: Boolean(clip && !replay?.animating),
+        });
         if (cue && options.onCue) {
           let pan: number | undefined;
           if (["bat", "glove", "backstop", "run", "slide"].includes(cue)) {
