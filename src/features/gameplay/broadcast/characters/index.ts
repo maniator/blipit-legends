@@ -26,8 +26,11 @@ import type { HandTargets } from "../model/types";
 import { appearanceForId } from "./appearance";
 import { battingGloves } from "./battingGloves";
 import { addEquipment } from "./equipment";
+import { addBrows, facePose, irisMap, prepareFace } from "./face";
+import { batterGaze, prepareGaze } from "./gaze";
 import { poseReadyHands, setFingerGrip } from "./grip";
 import { contactRig } from "./handContact";
+import { fitUniform } from "./jersey";
 import { animationPose } from "./poses";
 import { poseBat } from "./swing";
 import type { AnimationName, CharacterFactory, CharacterOptions } from "./types";
@@ -162,15 +165,23 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
     textures.forEach((map) => map.dispose());
     throw new Error("The local baseball player rig is incomplete");
   }
+  const skin = template.getObjectByName("Skin") as SkinnedMesh;
+  prepareFace(skin);
+  prepareGaze(template.getObjectByName("Eyes") as SkinnedMesh);
+  fitUniform(template.getObjectByName("Uniform") as SkinnedMesh);
+  textures.slice(0, 3).forEach(addBrows);
   const relief = microSurface();
   const skinMaterials = textures.slice(0, 3).map((map) =>
     makeMaterial(map, {
       roughness: 0.58,
+      vertexColors: skin.geometry.hasAttribute("color"),
       normalMap: relief,
       normalScale: new Vector2(0.22, 0.22),
     }),
   );
-  const eyeMaterial = makeMaterial(textures[4], { roughness: 0.24 });
+  const eyeMaterials = ["#6f482c", "#947548", "#55705a", "#3e798c"].map((tint) =>
+    makeMaterial(irisMap(textures[4], tint), { roughness: 0.32 }),
+  );
   const gloveMaterials = new Map<number, MeshStandardMaterial>();
   function battingMaterial(skin: number) {
     let material = gloveMaterials.get(skin);
@@ -184,9 +195,16 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
   const footwearMaterial = makeMaterial(textures[6], { color: 0xb9bfc7 });
   // The underlying textured mesh is already shaded dark brown. Multiplying it by
   // nearly-black tint obliterates strands and silhouette detail.
-  const hairMaterials = [0xaba39e, 0xc3a48c, 0xe1c0a4, 0x939ba5].map((color) =>
-    makeMaterial(textures[3], { color, alphaTest: 0.35, roughness: 0.72, side: DoubleSide }),
-  );
+  const hairMaterials = [0xaba39e, 0xc3a48c, 0xe1c0a4, 0x939ba5].map((color, i) => {
+    const hair = makeMaterial(textures[3], {
+      color,
+      alphaTest: 0.35,
+      roughness: 0.72,
+      side: DoubleSide,
+    });
+    hair.color.multiplyScalar([2.1, 3.3, 5.8, 1.9][i]);
+    return hair;
+  });
   const actors = new Set<() => void>();
   let disposed = false;
 
@@ -200,6 +218,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
     const uniform = uniformTexture(textures[5], options);
     const uniformMaterial = makeMaterial(uniform, {
       roughness: 0.87,
+      side: DoubleSide,
       normalMap: relief,
       normalScale: new Vector2(0.3, 0.3),
     });
@@ -223,13 +242,9 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             options.role === "batter" || options.role === "runner"
               ? battingMaterial(appearance.skin)
               : skinMaterials[appearance.skin];
-          if (node.morphTargetInfluences) {
-            node.morphTargetInfluences[0] = appearance.nose;
-            node.morphTargetInfluences[1] = appearance.jaw;
-          }
           break;
         case "Eyes":
-          node.material = eyeMaterial;
+          node.material = eyeMaterials[appearance.iris];
           break;
         case "Hair":
           node.material = hairMaterials[appearance.hair];
@@ -242,6 +257,11 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           break;
       }
     });
+    const express = facePose(model.getObjectByName("Skin") as SkinnedMesh, appearance);
+    const track =
+      options.role === "batter"
+        ? batterGaze(model.getObjectByName("Eyes") as SkinnedMesh, options.handedness === "L")
+        : undefined;
     const equipment = addEquipment(model, options);
     const contact = contactRig(model, {
       bones,
@@ -264,6 +284,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (actorDisposed) return;
         const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
         const pose = animationPose(animation, p, options.role);
+        express?.(animation, p);
+        track?.(animation, p);
         const mirror = options.handedness === "L";
         for (const [name, bone] of bones) {
           let key = name;
@@ -352,7 +374,11 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         material.map?.dispose();
         material.dispose();
       });
-      [...skinMaterials, ...hairMaterials, eyeMaterial, footwearMaterial].forEach((material) =>
+      eyeMaterials.forEach((material) => {
+        if (material.map !== textures[4]) material.map?.dispose();
+        material.dispose();
+      });
+      [...skinMaterials, ...hairMaterials, footwearMaterial].forEach((material) =>
         material.dispose(),
       );
       textures.forEach((texture) => texture.dispose());

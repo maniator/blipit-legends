@@ -6,8 +6,10 @@ export interface VisualAppearance {
   width: number;
   depth: number;
   hair: number;
+  iris: number;
   nose: number;
   jaw: number;
+  blinkPhase: number;
 }
 
 export function appearanceForId(id: string): VisualAppearance {
@@ -20,7 +22,9 @@ export function appearanceForId(id: string): VisualAppearance {
     width: 0.93 + unit(9) * 0.19,
     depth: 0.93 + unit(15) * 0.17,
     hair: (hash >>> 27) % 4,
+    iris: (hash >>> 2) & 3,
     nose: unit(8) * 0.8,
     jaw: unit(16) * 0.8,
+    blinkPhase: 0.12 + unit(22) * 0.76,
   };
 }

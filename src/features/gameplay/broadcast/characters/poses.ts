@@ -20,7 +20,7 @@ const stance: BonePose = {
   leftFoot: [-0.26, 0, 0],
   rightFoot: [-0.26, 0, 0],
   upperChest: [0.13, 0.12, 0],
-  neck: [-0.11, 1.08, 0],
+  neck: [-0.11, 1.21, 0],
   rightUpperArm: [-0.6, -0.6, -0.52],
   rightForearm: [-0.95, 0.15, 0.05],
   leftUpperArm: [-0.65, 0.45, 0.2],
@@ -48,6 +48,8 @@ const pitchingLoad: BonePose = {
   ...idle,
   hips: [0, -0.37, 0],
   upperChest: [0.03, -0.5, 0],
+  // Counter the winding shoulders to keep the plate in view.
+  neck: [0.06, 0.81, -0.04],
   leftThigh: [-1.05, 0, 0.05],
   leftShin: [1.34, 0, 0],
   leftFoot: [-0.22, 0, 0],
@@ -61,6 +63,7 @@ const pitchRelease: BonePose = {
   ...idle,
   hips: [0.12, 0.3, -0.06],
   upperChest: [0.24, 0.46, -0.08],
+  neck: [-0.26, -0.7, 0],
   rightUpperArm: [-1.45, -0.35, -0.75],
   rightForearm: [-0.15, 0.12, 0],
   leftUpperArm: [-0.22, 0.3, -0.3],
@@ -75,17 +78,27 @@ const followThrough: BonePose = {
   ...pitchRelease,
   hips: [0.28, 0.7, 0],
   upperChest: [0.55, 0.28, -0.25],
+  neck: [-0.66, -0.94, -0.11],
   rightUpperArm: [-0.25, 0.8, 0.3],
   rightForearm: [-0.38, 0.35, 0],
   rightThigh: [0.82, 0, -0.1],
   rightShin: [0.5, 0, 0],
 };
 
+// Anticipate the pitch above the front shoulder. The eyes finish tracking
+// the last few degrees as the chin dips toward the point of contact.
+const tracking: BonePose = {
+  ...stance,
+  neck: [-0.025, 1.05, 0],
+  head: [0.055, -0.02, 0],
+};
+const plate: Rotation = [0.22, -0.14, 0];
 const swingContact: BonePose = {
   ...stance,
   spine: [0.12, 0.39, 0.04],
   upperChest: [0.18, 0.46, 0.04],
-  neck: [-0.12, 0.42, 0],
+  neck: [0.145, -0.195, 0.04],
+  head: plate,
   leftUpperArm: [-0.98, 0.6, 0.4],
   leftForearm: [-0.13, 0, 0],
   rightUpperArm: [-0.98, 0.8, -0.25],
@@ -97,6 +110,7 @@ const swingFollow: BonePose = {
   spine: [0.06, 0.65, -0.01],
   upperChest: [0.04, 0.91, -0.14],
   neck: [-0.05, 0.04, 0],
+  head: [0, 0, 0],
   rightForearm: [-0.95, 0.25, 0.1],
   leftForearm: [-0.89, 0, 0.1],
 };
@@ -339,16 +353,48 @@ export function animationPose(
         ],
         progress,
       );
-    case "bunt":
-      return gesture(stance, { ...swingContact, spine: [0.17, 0.28, 0.14] }, progress);
+    case "bunt": {
+      const squared: BonePose = {
+        ...swingContact,
+        spine: [0.17, 0.28, 0.14],
+        neck: [0.12, -0.11, -0.14],
+      };
+      const sightLine: BonePose = { ...squared, neck: [0, 0.36, -0.09], head: [0.1, -0.03, 0] };
+      return keyframes(
+        [
+          [0, stance],
+          [0.42, sightLine],
+          [0.54, squared],
+          [0.7, sightLine],
+          [1, stance],
+        ],
+        progress,
+      );
+    }
+    case "take":
+      if (role !== "batter") return base;
+      return keyframes(
+        [
+          [0, stance],
+          [0.35, tracking],
+          [0.54, { ...stance, neck: [0.3, 0.5, -0.06], head: plate }],
+          [0.88, stance],
+        ],
+        progress,
+      );
     case "miss":
     case "swing":
     case "check":
       return keyframes(
         [
           [0, stance],
-          [0.35, stance],
-          [0.54, animation === "check" ? blend(stance, swingContact, 0.35) : swingContact],
+          [0.35, tracking],
+          [
+            0.54,
+            animation === "check"
+              ? { ...blend(stance, swingContact, 0.35), neck: [0.25, 0.28, -0.05], head: plate }
+              : swingContact,
+          ],
           [0.77, animation === "check" ? stance : swingFollow],
           [1, stance],
         ],
@@ -379,8 +425,8 @@ export function animationPose(
     case "lead":
       return blend(idle, secondaryLead, progress);
     case "prepare":
-    case "take":
     case "idle":
+      if (role === "batter" && animation === "prepare") return stance;
       return { ...base, head: [0, Math.sin(progress * Math.PI * 2) * 0.06, 0] };
   }
 }
