@@ -43,6 +43,10 @@ export function englishText(text: string) {
   return text
     .normalize("NFC")
     .replace(/(?<!\p{L})José(?!\p{L})/giu, "Ho-zay")
+    .replace(/(?<!\p{L})Jon(?!\p{L})/giu, "John")
+    .replace(/(?<!\p{L})Cruz(?!\p{L})/giu, "Cruise")
+    .replace(/(?<!\p{L})Torres(?!\p{L})/giu, "Torrez")
+    .replace(/(?<!\p{L})Dana(?!\p{L})/giu, "Dayna")
     .replaceAll("’", "'")
     .replaceAll("ñ", "ny")
     .replaceAll("Ñ", "Ny")

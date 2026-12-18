@@ -1,5 +1,6 @@
+import { currentPairing } from "./personalities";
 import type { Announcers, CommentaryPlan, Role } from "./types";
-import { playSamples } from "./voiceBank";
+import { getBoothStatus, playSamples } from "./voiceBank";
 
 interface Line {
   text: string;
@@ -117,8 +118,20 @@ export function prepareNeuralExchange(plan: CommentaryPlan, channels: Announcers
     text && !channels[role].voice && channels[role].level
       ? prepareNeuralLine({ role, text, energy: plan.energy })
       : noop;
-  const lead = prepare("lead", plan.call);
-  const analyst = prepare("analyst", plan.analysis ?? plan.recordings?.detail);
+  const reply = plan.analysis ?? plan.recordings?.detail;
+  // A short Classic count is usually due before the worker can finish
+  // reading it. Use its matching take and spend that time on the names.
+  const recordedCount =
+    plan.delayMs <= 700 &&
+    plan.energy === "calm" &&
+    plan.recordings?.call &&
+    reply &&
+    !channels.analyst.voice &&
+    channels.analyst.level &&
+    currentPairing() === "classic" &&
+    getBoothStatus() === "ready";
+  const lead = recordedCount ? noop : prepare("lead", plan.call);
+  const analyst = prepare("analyst", reply);
   return () => {
     lead();
     analyst();

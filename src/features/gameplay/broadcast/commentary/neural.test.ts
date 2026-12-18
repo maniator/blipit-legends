@@ -4,12 +4,16 @@ import {
   installNeuralRenderer,
   type NeuralAudio,
   type NeuralRequest,
+  prepareNeuralExchange,
   prepareNeuralLine,
   tryNeuralLine,
 } from "./neural";
 import { playSamples } from "./voiceBank";
 
-vi.mock("./voiceBank", () => ({ playSamples: vi.fn(() => () => {}) }));
+vi.mock("./voiceBank", () => ({
+  playSamples: vi.fn(() => () => {}),
+  getBoothStatus: () => "ready",
+}));
 
 const lead = { role: "lead", text: "Morgan takes first.", energy: "calm" } as const;
 const wave = { samples: new Float32Array(4800).fill(0.08), sampleRate: 24000 };
@@ -42,6 +46,25 @@ it("only renders the two known lines, never playing a sample before the matching
   expect(playSamples).toHaveBeenCalledExactlyOnceWith(wave, delivery);
   uninstall();
   expect(tryNeuralLine(lead, delivery)).toBeUndefined();
+});
+
+it("gives the dynamic matchup the full Classic pitch when the recorded count can cover the lead", async () => {
+  const render = vi.fn(async (_request: NeuralRequest) => wave);
+  uninstall = installNeuralRenderer(render);
+  const channel = { voice: "", level: 1 };
+  const mix = { lead: channel, analyst: channel };
+  const plan = {
+    call: "Ball one. One and oh.",
+    analysis: "Victor Cruz faces the catcher, Jon Hayes, number sixteen.",
+    delayMs: 630,
+    energy: "calm",
+    recordings: { call: "ball10" },
+  } as const;
+  prepareNeuralExchange(plan, mix);
+  expect(render.mock.calls.map(([request]) => request.role)).toEqual(["analyst"]);
+  await vi.advanceTimersByTimeAsync(1);
+  prepareNeuralExchange({ ...plan, delayMs: 2100 }, mix);
+  expect(render.mock.calls.map(([request]) => request.role)).toEqual(["analyst", "lead"]);
 });
 
 it("aborts work on skip or timeout and ignores a late completion after renderer replacement", async () => {

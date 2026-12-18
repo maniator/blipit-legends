@@ -141,7 +141,9 @@ export function useGameCommentary({
       recorded,
       history: readHistory(),
       conversation: lead.level && analyst.level ? conversation.current : undefined,
-      noDeviceVoices: !voices.length && !neuralAvailable(),
+      // A ready worker can miss a reveal. Keep recorded Radio coverage
+      // when the device cannot supply an immediate reading.
+      noDeviceVoices: !voices.length,
       explicit: paused,
       rosters: [awayTeamDoc, homeTeamDoc],
     });

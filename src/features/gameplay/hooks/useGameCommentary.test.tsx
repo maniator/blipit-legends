@@ -1,6 +1,8 @@
 import * as React from "react";
 
+import { installNeuralRenderer } from "@feat/gameplay/broadcast/commentary/neural";
 import * as commentary from "@feat/gameplay/broadcast/commentary/plan";
+import * as studio from "@feat/gameplay/broadcast/commentary/voiceBank";
 import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import { isSpeechPending } from "@feat/gameplay/utils/announce";
@@ -152,6 +154,33 @@ it("shares only this game's conversation, and forgets it on same-game restores",
     expect(pitch()).not.toBe(opening);
     expect(result.current).not.toHaveProperty("conversation");
   } finally {
+    plan.mockRestore();
+  }
+});
+
+it("keeps the Radio fallback when a local renderer is ready but no native voice is listed", () => {
+  const plan = vi.spyOn(commentary, "buildCommentary");
+  const mixer = vi.spyOn(studio, "openBooth").mockReturnValue(() => {});
+  const remove = installNeuralRenderer(async () => ({
+    sampleRate: 24000,
+    samples: new Float32Array(7200).fill(0.1),
+  }));
+  localStorage.setItem("commentaryStyle", JSON.stringify("radio"));
+  localStorage.setItem("recordedCommentary", "true");
+  try {
+    const { result, unmount } = setup();
+    act(() => result.current.dispatch({ type: "strike" }));
+    expect(plan.mock.calls.at(-1)?.[1]).toMatchObject({
+      style: "radio",
+      recorded: true,
+      noDeviceVoices: true,
+    });
+    unmount();
+  } finally {
+    localStorage.removeItem("commentaryStyle");
+    localStorage.removeItem("recordedCommentary");
+    mixer.mockRestore();
+    remove();
     plan.mockRestore();
   }
 });

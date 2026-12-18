@@ -13,6 +13,11 @@ it("normalizes accents for the US dictionary and preserves explicit phonetic ove
   expect(englishText("José Peña O’Neil")).toBe("Ho-zay Penya O'Neil");
   expect(englishText("Ho-zay Pen-ya")).toBe("Ho-zay Pen-ya");
   expect(englishText("López takes first.")).toBe("Lopez takes first.");
+  expect(englishText("Jon faces Cruz. Torres at third.")).toBe(
+    "John faces Cruise. Torrez at third.",
+  );
+  expect(englishText("Jonathan Cruzado")).toBe("Jonathan Cruzado");
+  expect(englishText("Dana Brooks")).toBe("Dayna Brooks");
 });
 it("chooses contrasting stock speakers and nudges the cadence with the call", () => {
   const lead = voiceFor({ role: "lead", energy: "calm" });
