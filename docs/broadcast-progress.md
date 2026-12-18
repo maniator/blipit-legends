@@ -1,5 +1,13 @@
 # 3D Broadcast development log
 
+The [requirements and acceptance checklist](broadcast-acceptance.md) is the authoritative status record. Entries below are observations at earlier revisions.
+
+## December 18 · Gameplay, booth and multitasking
+
+The lead integrated continuous plate appearances, relief and inning movement, PA and booth introductions, matching local speech banks, the weighted spectator rig, fullscreen manager controls and the first floating player. Independent baseball, animation and listening reviewers covered games A–D. The performance reviewer is comparing instance culling strategies. The PiP specialist owns browser transport and the audio specialist is comparing expressive performances. See [game evidence and remaining defects](broadcast-acceptance.md#complete-game-observations).
+
+At 1206c6ef the PiP integration passed the production build and type check. The native Android gate is still open. The earlier desktop run of the manager revision passed 218 focused cases. A separate 28-case Linux browser run reproduced two no-history test failures. The checklist tracks these under QA-05.
+
 Draft [PR #272](https://github.com/maniator/blipit-legends/pull/272), targeting `master`. Keep in draft until visual, audio, architectural, test and hardware acceptance gates are met. This file records verified milestones, not a claim of completion.
 
 ## Integration checkpoint · December 18

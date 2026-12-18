@@ -1,28 +1,576 @@
-# 3D Broadcast acceptance record
+# PR #272 requirements and acceptance checklist
 
-[Draft PR #272](https://github.com/maniator/blipit-legends/pull/272) · [Branch preview](https://blipit-legends-git-codex-3d-broadcast-maniator.vercel.app) · [Development log](broadcast-progress.md)
+[Draft and dashboard](https://github.com/maniator/blipit-legends/pull/272) · [Branch preview](https://blipit-legends-git-codex-3d-broadcast-maniator.vercel.app) · [Development history](broadcast-progress.md) · [QA evidence](broadcast-qa.md)
 
-## Working acceptance matrix · December 18
+This is the single status record. The numbered sources refer to takeover sections 1–35 and consolidated follow-up F1–F8. The three copies of the follow-up are identical. Later owner requests are included in the relevant workstreams. Use the stable ID to report or reopen a finding. Each section names the responsible workstream. Its evidence link supplies the relevant commits, implementation, automated checks and manual observations for that row. Evidence is scoped to the stated revision and environment. Unrecorded checks are pending.
 
-See the [live review queue](broadcast-review-queue.md) for later owner requests, including native Android PiP, expressive delivery and the anatomy and rendering comparisons.
+**P0** gates review. **P1** is required follow-through. **Not Started** means there is no implementation or trial yet. **In Progress** includes failed checks and open investigations. **Implemented** means code exists and the stated acceptance test is still open. **Verified** means the specific criterion was observed in its stated scope. **Blocked** identifies a concrete dependency. **Accepted** requires the owner's decision. A working test or browser emulation cannot establish subjective or physical-device acceptance.
 
-Checked through [cfa9464a](https://github.com/maniator/blipit-legends/commit/cfa9464a). F1–F8 refer to the consolidated follow-up including the earlier crowd, audio and traditions requests. Verified applies to the named test and environment only. Implemented means still awaiting independent acceptance. Multiple statuses in one row describe different tests.
+Update affected rows and evidence when publishing a milestone. Use `node scripts/report-broadcast-acceptance.mjs` to check references and refresh the counts in the PR description. Reopen a verified row if later evidence contradicts it.
 
-| Scope              | Status and current evidence                                                                                                                                                                                                                                                                                  | Remaining acceptance                                                                                                                                                                            |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1–5, 34–35, F8     | **Verified** existing PR, branch, original history, handoff reproduction and [incremental delivery](broadcast-progress.md).                                                                                                                                                                                  | **Partial** independent multidisciplinary review. Leave draft for the owner's decision.                                                                                                         |
-| 6–7, 17, 30, F4/F7 | **Verified** [typed events](../src/features/gameplay/context/simulationEvents.ts), [shared selectors](../src/features/gameplay/context/rosterSelectors.ts), StrictMode browser parity, [full-game comparisons](broadcast-qa.md#hardware-and-transport-checkpoint), held scores, replay and Instant settling. | **Partial** repeat under new transitions and controls, manager choices, saves and exceptional events.                                                                                           |
-| 8–10, 32, F4       | **Implemented** [identity](broadcast-evidence/faces.jpg), [protective equipment](broadcast-evidence/equipment.jpg), [mitt comparison](broadcast-evidence/mitt-contact.jpg), [day](broadcast-evidence/receive-day.mp4) and [night](broadcast-evidence/receive-night.mp4) receive.                             | **Partial** close-up anatomy, bat and tag contacts, rare plays, full-speed throwing and planting need independent motion review.                                                                |
-| 11, 13, 30, F4     | **Implemented** [play timing](../src/features/gameplay/broadcast/model/play.ts), [long ball](broadcast-evidence/three-run.mp4), [replay transport](broadcast-evidence/replay.mp4) and [field action](broadcast-evidence/field-gameplay.mp4).                                                                 | **Partial** follow developing action, cut timing, ball and fielder speeds across all camera modes.                                                                                              |
-| 12, F2             | **Partial** [park and lighting](broadcast-evidence/park-lighting.jpg), instanced spectators and reactive motion. The catcher camera still shows repeated figures.                                                                                                                                            | Modular people and wardrobes, group seating, hands and props, social activity, walks, differentiated reactions and independent visual review.                                                   |
-| 14–15, F1          | **Partial** [neural exchanges](broadcast-evidence/studio-exchanges.mp3) and [gameplay](broadcast-evidence/studio-gameplay.mp4) in a shared TV/radio service.                                                                                                                                                 | Dynamic names and stats, consistent timbre, expressive calls, configurable previews, optional synthesis measurements and independent listening through whole games.                             |
-| 16, F1/F2/F4       | **Implemented** [mixer](../src/features/gameplay/broadcast/audio/index.ts) with crowd, park, effects, speech ducking and impact offsets. [Phone-sized capture](broadcast-evidence/mobile-inning.mp4).                                                                                                        | **Partial** reaction builds, stadium music, spatial balance, offline and hardware listening.                                                                                                    |
-| F3                 | **Verified** [base replacement and change classification](../src/features/gameplay/context/substitutionRole.test.ts). **Partial** existing substitutions.                                                                                                                                                    | Field entry and exit, change of sides, inning seven, pregame, extra innings, celebrations, final cards and representative full-game footage. No implied manager visit without supporting facts. |
-| 18–20, F6/F7       | **Implemented** lazy Three.js, [assets](broadcast-assets.md), [player pipeline](broadcast-player-pipeline.md) and adaptive quality. **Verified** [desktop hardware samples](broadcast-qa.md#hardware-and-transport-checkpoint).                                                                              | **Partial** new resources, lifecycle, budgets, repeated games, quality comparisons, licensing review.                                                                                           |
-| 21, 23, 31, 33, F5 | **Implemented** [compact field and scorebug](broadcast-evidence/mobile-before-after.jpg), [WebKit wizard fix](broadcast-evidence/league-webkit.jpg), shared responsive layouts, reachable controls and scrolling.                                                                                            | **Partial** final full-app device and assistive-technology sweep including editors, manager decisions, dialogs, landscape and keyboard.                                                         |
-| 22, F6             | **Verified** [installed Chromium offline recovery](broadcast-evidence/installed.jpg), retry handling and [review thread](https://github.com/maniator/blipit-legends/pull/272#discussion_r4976382498) resolved.                                                                                               | **Blocked** physical Android, iPhone, tablet, native mobile PWA, battery and thermal testing without attached hardware. Repeat desktop offline on final build.                                  |
-| 24–26, F6/F7/F8    | **Partial** [test evidence](broadcast-qa.md), [workflow runs](https://github.com/maniator/blipit-legends/actions/workflows/playwright-e2e.yml), adverse review and corrections.                                                                                                                              | Final code and architectural review, current CI, current full games, listening, visual, security, licensing and joint Party Mode review.                                                        |
-| 27–29, F8          | **Partial** working record, dated clips and independent findings below.                                                                                                                                                                                                                                      | Update docs, evidence and PR after changes. No release acceptance while gates are open.                                                                                                         |
+## Workstreams
+
+- [PR · Integration and BMAD](#pr)
+- [SIM · Simulation and playback](#sim)
+- [MGR · Manager Mode](#mgr)
+- [PIP · Floating broadcast](#pip)
+- [ART · Character modeling](#art)
+- [PIT · Pitching and animation](#pit)
+- [AIR · Ball flight, graphics and camera](#air)
+- [AB · Player transitions and traditions](#ab)
+- [FAN · Stadium and crowd](#fan)
+- [MIC · Broadcast writing and performance](#mic)
+- [SND · Stadium audio](#snd)
+- [GPU · Graphics and performance](#gpu)
+- [PWA · Offline and resilience](#pwa)
+- [UX · Mobile, design and accessibility](#ux)
+- [QA · Regression and release](#qa)
+- [BAT · Batting biomechanics](#bat)
+
+## PR
+
+**Integration and BMAD** · 1–5, 26–29, 34–35, F7–F8
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| PR-01 | P0 | Verified | Keep the original draft, master base, branch and commit history with one integrator. No competing implementation, force push, merge or production release. | [Handoff](#record-handoff) | Preserve on every push. |
+| PR-02 | P0 | Verified | Read both specifications, repository guidance, workflows, previous evidence, diff, review threads and failing runs before choosing changes. | [Handoff](#record-handoff) | Repeat for new feedback. |
+| PR-03 | P0 | Verified | Reproduce handoff defects and distinguish regressions from master behavior using isolated builds. | [Handoff](#record-handoff) | Recheck new defects individually. |
+| PR-04 | P1 | In Progress | Use highest available effort and parallel owners with separate file responsibilities, independent critics and actual BMAD workflows. | [Review](#record-review) | Finish role and evidence audit. |
+| PR-05 | P0 | In Progress | Review the entire diff for module boundaries, naming, TypeScript, React hooks, state, theme, selector reuse, storage, assets and dependency isolation. | [Review](#record-review) | Repeat on integrated head. |
+| PR-06 | P0 | In Progress | Verify lifecycle cleanup, security, privacy, input handling, stale async work, migrations, dead files, debug output and bundle impact. | [Review](#record-review) | Recheck PiP, voice and cache code. |
+| PR-07 | P1 | In Progress | Push scoped, independently testable commits, update this register and PR dashboard, preserve the preview and publish playable examples. | [Handoff](#record-handoff) | Reconcile each milestone and preview revision. |
+| PR-08 | P0 | Verified | Resolve the import review thread and verify fallback when a lazy viewer chunk fails. | [Handoff](#record-handoff) | Watch for new threads. |
+| PR-09 | P0 | In Progress | Cross-check this register against all original sections, follow-ups and owner additions. Require a named independent reviewer for each acceptance pass. | [Review](#record-review) | Cross-workstream audit pending. |
+| PR-10 | P0 | Not Started | Run final Party Mode with product, architecture, development, baseball, design, sound, animation, performance, security, licensing and independent QA. Record disagreements and retest fixes. | [Review](#record-review) | Wait for integrated evidence. |
+| PR-11 | P0 | Not Started | Obtain the owner's explicit decision after independent acceptance, green checks and known limitations. Keep PR draft pending that decision. | [Review](#record-review) | Owner gate. |
+
+## SIM
+
+**Simulation and playback** · 6–7, 17, 24, 29–30, 34, F4/F7
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| SIM-01 | P0 | Verified | Only game actions decide pitch type and result, contact, catches, outs, scoring, steals, advancement, lineup, positions and substitutions. | [Authority](#record-authority) | Keep parity tests on future changes. |
+| SIM-02 | P0 | Verified | Map typed events to player identities, runner paths, defense, substitutions, manager decisions, inning and game boundaries without parsing narration. | [Authority](#record-authority) | Recheck uncommon batches. |
+| SIM-03 | P0 | Verified | Prove cameras, character variation, environment and speech do not advance game RNG. Compare complete seeded command and log sequences in both modes. | [Authority](#record-authority) | Repeat after route retention. |
+| SIM-04 | P0 | Implemented | Keep team, player, custom lineup, batting order, save and season identity stable through reloads, substitutions and switches. | [Authority](#record-authority) | Long custom names and restored manager games. |
+| SIM-05 | P0 | Implemented | Start a normal exhibition and discover Classic and 3D with onboarding. Persist view, quality, audio and independent Classic and 3D speeds. First 3D start uses Realistic. | [Modes](#record-modes) | Recheck cold profiles and route remount. |
+| SIM-06 | P0 | Verified | Classic loads without initializing Three.js, GLBs or a neural model. Unsupported or failed rendering falls back without losing the game. | [Modes](#record-modes) | Check PiP lazy imports. |
+| SIM-07 | P0 | Implemented | League, exhibition, custom and generated teams can change views mid-play, paused and at game over without double dispatch or state loss. | [Modes](#record-modes) | Repeat in a managed season. |
+| SIM-08 | P0 | Verified | Release a single presentation lease on the rendered result. Keep score, stats, logs, graphics, calls and celebrations behind the result cue. | [Timing](#record-timing) | Audit new PiP and transition paths. |
+| SIM-09 | P0 | Implemented | Use event-specific timing, between-pitch rests, plate changes and half-inning breaks. Wait for natural completion at Realistic. | [Timing](#record-timing) | Pitch pace and full-game rewatch. |
+| SIM-10 | P0 | Implemented | Verify manual pitch, pause, resume, autoplay, shortcuts, skip, rapid changes and repeated inputs at every speed. | [Timing](#record-timing) | Run through managed games and PiP. |
+| SIM-11 | P0 | Implemented | At accelerated speeds shorten nonessential material, keep significant calls, bound queues and deliver all canonical events. | [Timing](#record-timing) | Stress grouped actions at Fast. |
+| SIM-12 | P0 | Verified | Instant coalesces draws and completes under contention without waiting on speech or animation. | [Timing](#record-timing) | Repeat full shard under load. |
+| SIM-13 | P0 | Implemented | Hidden tabs, slow GPU, failed or aborted loads, context loss, navigation, restored saves and end states leave no stuck lease or stale cues. | [Timing](#record-timing) | Include floating output and OS suspension. |
+| SIM-14 | P0 | Implemented | Keep final score, game statistics, career records, saved progress, seeded event history and alerts consistent across restore. | [Authority](#record-authority) | Resolve statistics CI cases. |
+| SIM-15 | P0 | In Progress | Ensure setup validation, league headless games and other routes cannot steal the live random cursor or overwrite a running game. | [Authority](#record-authority) | Exercise simultaneous navigation and return. |
+
+## MGR
+
+**Manager Mode** · 6, 17, 23–25, 30, F3/F7 and manager request
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| MGR-01 | P0 | Implemented | Render the existing manager decision controls in 3D, including native fullscreen, with no forced exit or view change. | [Manager](#record-manager) | Watch full innings and test keyboard focus. |
+| MGR-02 | P0 | Implemented | Hold autoplay and block manual advance for every outstanding decision. No hidden, inert, offscreen, clipped or dialog-covered countdown expiry. | [Manager](#record-manager) | Test viewport and notification transitions. |
+| MGR-03 | P0 | Implemented | Respond to steals, sacrifice bunts, intentional walks and combined steal or walk prompts with the existing rules. | [Manager](#record-manager) | Record all branches. |
+| MGR-04 | P0 | Implemented | Choose take or swing at 3–0, protect or normal at 0–2, deploy or decline a shift and skip explicitly. | [Manager](#record-manager) | Recheck dispatch and subsequent pitch. |
+| MGR-05 | P0 | Implemented | Open team and strategy controls, threshold tuning, lineup and bullpen while fullscreen. Restore pause state on close. | [Manager](#record-manager) | Check shortest landscape height. |
+| MGR-06 | P0 | Implemented | Replace pitchers, pinch hit, substitute a runner on base, change fielders and honor eligibility, fatigue, no reentry and slot identity. | [Changes](#record-changes) | Complete managed substitution scenarios. |
+| MGR-07 | P0 | Implemented | Show the resulting bullpen, player routes, graphics and relevant booth call without making new decisions. | [Changes](#record-changes) | Review visuals and commentary. |
+| MGR-08 | P0 | In Progress | Preserve pending input across Classic, 3D, fullscreen, PiP, away routes and saves. Do not expose private controls for league spectators. | [Manager](#record-manager) | Exercise restored and PiP paths. |
+| MGR-09 | P0 | In Progress | Deliver actionable notifications when allowed. Reject stale pitch, game or decision actions. Offer return to visible controls otherwise. | [Manager](#record-manager) | Check actual OS actions and unsupported cases. |
+| MGR-10 | P0 | In Progress | Play complete managed games on desktop and phone layouts at every speed, including resume, fullscreen and mode changes. Regressions block release. | [Manager](#record-manager) | Record actions, parity and outcomes for each run. |
+
+## PIP
+
+**Floating broadcast** · 17, 20–23, 30–31 and PiP requests
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| PIP-01 | P0 | In Progress | Prioritize native video PiP on Android Chrome. Capture live 3D WebGL before buffer discard and draw the live Classic field into the same video path. | [Floating](#record-floating) | Verify actual entry, movement and exit. |
+| PIP-02 | P1 | In Progress | Compare Document PiP and video on supported browsers. Offer a labeled in-app player when external windows are unavailable or denied. | [Floating](#record-floating) | Test denied requests and feature detection. |
+| PIP-03 | P0 | In Progress | Keep score, teams, inning half, occupied bases, count, outs, replay state and pending manager alert legible on the floating frame. | [Floating](#record-floating) | Check both modes and long names. |
+| PIP-04 | P0 | In Progress | Follow the visible presentation on one active clock. Keep booth, PA, crowd and effects in sync without duplicate renderers, audio, events or simulation. | [Floating](#record-floating) | Check background stalls and transitions. |
+| PIP-05 | P1 | In Progress | Expose pause, resume, mute and return where possible. Respect platform media controls and preserve original volume and speed. | [Floating](#record-floating) | Test pause from external controls. |
+| PIP-06 | P1 | In Progress | Adapt camera, aspect, pixel cost and draw rate to the smaller field. Restore full quality on return. | [Floating](#record-floating) | Compare framing and frame cost. |
+| PIP-07 | P0 | In Progress | Keep the current game mounted during supported in-app navigation. Return without resetting state, timers or focus. | [Floating](#record-floating) | Check setup, stats, saves, league and game replacement. |
+| PIP-08 | P0 | In Progress | Recover on PiP close, tab hiding, suspension, source close or reload from last durable state. Explain what cannot continue after termination. | [Floating](#record-floating) | Verify throttle, interrupted playback and recovery. |
+| PIP-09 | P0 | Blocked | On physical Pixel Chrome, return Home, open another app, watch advancing plays with uninterrupted sound and return to the exact live game. | [Devices](#record-devices) | No physical device connection in this pass. |
+| PIP-10 | P0 | Blocked | Measure physical Pixel power use, battery drain, warmth and sustained motion against foreground under equivalent play conditions. | [Devices](#record-devices) | Device power measurements unavailable. |
+| PIP-11 | P1 | In Progress | Independently compare desktop Chromium, other desktop engines, Android, iOS and installed PWA support. Document limitations separately from fallback. | [Floating](#record-floating) | Do not promote emulation to device acceptance. |
+
+## ART
+
+**Character modeling** · 8–10, 18–19, 32, F4 and anatomy requests
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| ART-01 | P0 | Implemented | Render skinned, textured 3D humans with distinct faces, eyes, hair, skin, body builds and heights in close and wide views. | [Players](#record-players) | Independent face and silhouette review. |
+| ART-02 | P1 | Implemented | Show roster-specific names, numbers, home and visitor colors and jersey and trouser detail on generated and custom teams across seasons. | [Players](#record-players) | Compare alternate uniforms and customization. |
+| ART-03 | P0 | Implemented | Caps, helmets, cleats, gloves, masks, pads, bats and umpire gear stay attached in both hands and camera directions. | [Players](#record-players) | Check occlusion, contact and grip. |
+| ART-04 | P0 | In Progress | Review shoulder, elbow, wrist, hip, knee and ankle topology, normal continuity, skin weighting, muscles and cloth through extreme poses. | [Players](#record-players) | Eliminate angular limbs in delivery and swing. |
+| ART-05 | P1 | In Progress | Generate varied MPFB2 and CharMorph characters, measure creation time, joint sections, rig size and triangles. Compare matched bent poses visually. | [Rig](#record-rig) | Record reproducible benchmarks and distribution decision. |
+| ART-06 | P1 | In Progress | Compare native Three.js skeleton, mixer, blend and retarget on the actual athlete with Quaternius and cleared motion capture. Check slipping, grip, clipping, time and backward seek. | [Rig](#record-rig) | Review upper-body hybrid in gameplay. |
+| ART-07 | P0 | In Progress | Prototype licensed baseball motion, verify source rights and compare delivery phases against actual pitching footage. Preserve deterministic sampling. | [Pitch](#record-pitch) | Measure two pitch captures and review references. |
+| ART-08 | P1 | In Progress | Retain reproducible build settings, tools, topology, rig mapping, compression, optimization and license trail for each adopted asset. | [Assets](#record-assets) | Update inventory for new prototypes. |
+
+## PIT
+
+**Pitching and animation** · 9–11, 30, 32, F4 and pitching request
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| PIT-01 | P0 | In Progress | Choose windup or shorter stretch from the actual baserunner situation. Vary load, arm slot and rhythm by stable pitcher identity and handedness. | [Pitch](#record-pitch) | Replace segmented key poses with measured motion. |
+| PIT-02 | P0 | In Progress | Maintain balance through leg lift, back-leg load, hip lead and shoulder separation. Transfer weight into a powerful forward stride. | [Pitch](#record-pitch) | Compare marker trajectories to side and center-field views. |
+| PIT-03 | P0 | In Progress | Keep the pivot cleat supported and stride foot planted through acceleration with no hopping or sliding. | [Pitch](#record-pitch) | Sample sole vertices over time. |
+| PIT-04 | P0 | In Progress | Track natural elbow, shoulder and wrist acceleration into a single exact ball release. Mirror both sides without detachment or hyperextension. | [Pitch](#record-pitch) | Check release frames against hand targets. |
+| PIT-05 | P0 | In Progress | Continue torso rotation and arm travel across the body. Swing the rear leg through, recover and field the next ball without a pose snap. | [Pitch](#record-pitch) | Review catch and cover transitions. |
+| PIT-06 | P0 | In Progress | Keep windup, delivery and pitch flight at real-time speed at Realistic and Slow. Add extra time between plays. Only explicit replay uses slow motion. | [Timing](#record-timing) | Replace speed multiplier and check elapsed cues. |
+| PIT-07 | P0 | In Progress | Deliver before and after motion from multiple angles, compare with real pitching footage and obtain independent baseball and animation review. | [Pitch](#record-pitch) | Record new build and measure mobile cost. |
+| PIT-08 | P0 | Implemented | Show preparatory batting stance, stride, take, check, swing, exact bat contact and through-swing for both handedness variants. | [Field](#record-field) | Inspect slow-motion bat contact and wrists. |
+| PIT-09 | P0 | Implemented | Give runners leads, turns, natural walk and sprint, steal and slide with ground contact and appropriate braking. | [Field](#record-field) | Review foot plants and repaired sliding heel. |
+| PIT-10 | P0 | Implemented | Field grounders, jump, dive, catch, recover, transfer, throw and tag in sequence with hands, glove and ball aligned. | [Field](#record-field) | Recheck relays, leaps and dive recoveries. |
+| PIT-11 | P0 | Implemented | Catcher tracks the actual pitch to the receiving pocket. Keep mitt, forearm and body continuous through close and wide shots. | [Receive](#record-receive) | Inspect balls, fouls, strikeouts, swing-throughs and both sides. |
+| PIT-12 | P0 | Implemented | Block low pitches, absorb the catch, transfer to throwing hand and return to mound or throw to a base. No floating or clipping ball. | [Receive](#record-receive) | Repeat day, night and every speed. |
+| PIT-13 | P0 | Implemented | Umpire signals the actual call after reception with natural timing, then resets. No premature third strike or truncated inning-ending catch. | [Receive](#record-receive) | Verify hand signals and camera at full speed. |
+| PIT-14 | P1 | Implemented | Vary ready posture, idle motion, position shifts, celebrations and transitions without frozen clones or player and equipment intersections. | [Field](#record-field) | Full inning close and wide review. |
+
+## AIR
+
+**Ball flight, graphics and camera** · 11–13, 17, 23, 30–32, F4
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| AIR-01 | P0 | Implemented | Fastballs, sliders, curves and changeups have differentiated flight, handed break and timing without deciding the result. | [Pitch](#record-pitch) | Measure actual release and arrival after pace fix. |
+| AIR-02 | P0 | Implemented | Match ground bounces, line drives, fly balls, popups, fouls and home-run arcs to the canonical outcomes and visible wall. | [Field](#record-field) | Check foul poles, landings and rare contact. |
+| AIR-03 | P0 | Implemented | Keep continuous possession across catches, throws, assists, tags, returns and close plays. Show the correct runner and out. | [Field](#record-field) | Test double plays, steals, sacrifices, errors and relays. |
+| AIR-04 | P0 | Implemented | Offer center field, behind plate and pitcher, player close-ups, wide stadium, infield, outfield and baserunner coverage. | [Camera](#record-camera) | Compare automatic and manual shot reachability. |
+| AIR-05 | P0 | Implemented | Establish the matchup, track action, use readable cuts and avoid walls, cables, net posts, score overlays and camera whips. | [Camera](#record-camera) | Recheck low-angle and foul-ball shots. |
+| AIR-06 | P0 | In Progress | Keep the scoring runner and plate in view on singles, doubles, tags and the game-winning run. Hold the final catch before cutting. | [Camera](#record-camera) | Earlier walk-off missed the run. |
+| AIR-07 | P1 | Implemented | Support orbit, zoom, pan, free camera, mouse, touch, keyboard, fullscreen and reduced motion. Keep page scroll usable. | [Camera](#record-camera) | Physical input and gesture pass. |
+| AIR-08 | P0 | Implemented | Play the last play and highlights on an independent replay clock, pause, seek, change rate, skip and return with correct historical score and replay label. | [Replay](#record-replay) | Test interruption, PiP and repeated scrubs. |
+| AIR-09 | P0 | Implemented | Show both team names or abbreviations, colors, scores, inning, half and count with outs on every camera, cut, fullscreen and replay. | [Score](#record-score) | Measure contrast and long names at minimum size. |
+| AIR-10 | P0 | Implemented | Show occupied bases as a diamond, expose all runners accessibly and display the actual pitcher, batter and pitch count. | [Score](#record-score) | Verify bases loaded in small landscape and portrait. |
+| AIR-11 | P0 | Implemented | Show supported pitch type, stats, prior appearance, substitutions, scores, homers, inning summaries, replay and final cards. Omit unsupported velocity or history. | [Score](#record-score) | Confirm timing and shared selector use. |
+| AIR-12 | P0 | In Progress | Keep the scorebug clear of action and reduce the original 43 percent portrait obstruction without dropping essential information. | [Score](#record-score) | Independent accessibility and broadcast design sign-off. |
+
+## AB
+
+**Player transitions and traditions** · 10, 13–17, 30, F3/F4 and at-bat continuity
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| AB-01 | P0 | Implemented | Use a reusable event-driven presentation sequence for each ordinary plate change, substitution and half change. Keep identity, uniform, equipment and position throughout. | [Changes](#record-changes) | Watch every transition in current build. |
+| AB-02 | P0 | Implemented | After completed outs, carry the retired hitter to a credible dugout exit before culling. Prevent duplicated batters and visible disappearance. | [Changes](#record-changes) | Recheck both gate occlusions and third outs. |
+| AB-03 | P0 | Implemented | On a hit or walk, take the same batter to the correct base and keep them there until an authoritative move or replacement. | [Changes](#record-changes) | Verify occupied bases and scoring advances. |
+| AB-04 | P0 | Implemented | Bring the next hitter from on deck, adjust the helmet, practice, settle and show the following batter preparing with no jump. | [Changes](#record-changes) | Watch repeated and pinch appearances. |
+| AB-05 | P1 | Implemented | Reset pitcher, catcher, umpire and defense. Show on-deck, base coach and dugout activity, natural camera changes and a timed PA and graphic. | [Changes](#record-changes) | Check player crowding and bat clearance. |
+| AB-06 | P0 | Implemented | Send the departing pitcher to the dugout while the designated reliever leaves the bullpen. Introduce the new matchup on air and on screen. | [Changes](#record-changes) | Record a full pitching change. |
+| AB-07 | P0 | Implemented | Show pinch hitters entering the box, pinch runners taking the correct bag, replacements and position changes at the correct location. | [Changes](#record-changes) | Record each supported event. |
+| AB-08 | P0 | Implemented | Only stage a mound visit when a structured event specifies it. Never fabricate tactical choices, positions or personnel. | [Changes](#record-changes) | No unsupported visits. Recheck event coverage. |
+| AB-09 | P0 | Implemented | Walk or jog fielders off at the half and route the other team from the bench into position without collisions or team teleportation. | [Changes](#record-changes) | Review both changes of sides, all speeds. |
+| AB-10 | P0 | Implemented | At Realistic allow the change to finish before another pitch. Abbreviate or skip at higher speeds and invalidate stale cues. | [Timing](#record-timing) | Check queue bounds and restore. |
+| AB-11 | P1 | Implemented | Stage establishing shots and named introductions before first pitch. Vary entertainment and booth exchanges between innings. | [Tradition](#record-tradition) | Review initial loading and pregame skip. |
+| AB-12 | P0 | Implemented | Between top and bottom seven only, stand and stretch the crowd, play cleared music, acknowledge it, cut to stands and preparations and display a graphic. | [Tradition](#record-tradition) | Verify shortened and skipped stretch, no lingering audio. |
+| AB-13 | P1 | Implemented | Celebrate home runs, change atmosphere in extras and react to a walk-off without anticipating it. | [Tradition](#record-tradition) | Capture rare moments. |
+| AB-14 | P0 | Implemented | At final out show planted handshakes and celebrations, final score and player of the game from actual game lines. Stop live ambience after completion. | [Tradition](#record-tradition) | Review elevated feet, frozen arms and final narration. |
+
+## FAN
+
+**Stadium and crowd** · 8, 12, 16, 18–20, F2 and crowd requests
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| FAN-01 | P1 | Implemented | Use regulation field dimensions and base distances. Render grass, mowing, dirt, mound, bases, plate, chalk, batters’ and coaches’ boxes. | [Park](#record-park) | Review close and aerial shots. |
+| FAN-02 | P1 | Implemented | Show warning track, walls, foul poles, dugouts, bullpens, backstop and netting with clear field sightlines. | [Park](#record-park) | Verify camera and player clearance. |
+| FAN-03 | P1 | Implemented | Use original signage, accurate stadium scoreboard, stands, chairs, sky, surroundings and believable day, sunset and night lighting. | [Park](#record-park) | Check shadows, exposure and distant views. |
+| FAN-04 | P0 | Implemented | Generate different male and female faces, skin tones, hairstyles, facial hair, heights and builds for children, teens, adults and seniors. | [Crowd](#record-crowd) | Judge variety behind home plate. |
+| FAN-05 | P1 | Implemented | Fit caps, shades, team jerseys, T-shirts, hoodies, jackets, shorts, jeans and merchandise with distinct garment structure, texture and lighting. | [Crowd](#record-crowd) | Check folds, material response and shadows. |
+| FAN-06 | P1 | Implemented | Group families, friends, singles and empty seats naturally. Distinguish home, away and neutral reactions and clothing. | [Crowd](#record-crowd) | Check visible boundaries and repeated designs. |
+| FAN-07 | P1 | Implemented | Attach drinks, popcorn, foam fingers, gloves, phones and homemade signs to moving hands. Show eating, drinking, reading and neighbor conversations. | [Crowd](#record-crowd) | Reduce repeated signs and verify grip. |
+| FAN-08 | P0 | Implemented | Vary seated posture, gaze, head tracking, gestures, walking, standing, applause, waves, boos and disappointment per person. | [Crowd](#record-crowd) | Check aisle steps and elbow clearance. |
+| FAN-09 | P0 | Implemented | Stagger anticipation and reactions by affiliation, significance and person for homers, great catches, close plays and walk-offs. Align with crowd sound and the visible result. | [Crowd](#record-crowd) | Check reversal, replay and pause. |
+| FAN-10 | P0 | Implemented | Use continuous weighted knee and elbow loops with thigh, calf and shoulder taper. Retain natural skin, shorts and bent cloth through rise, cheer and return. | [Knees](#record-knees) | Independent close-up footage across body types. |
+| FAN-11 | P0 | Implemented | Sit against the cushion and plant standing soles at terrace height with no toe overhang, floating feet or chair penetration. | [Knees](#record-knees) | Stress weight, tilt, age and both detail tiers. |
+| FAN-12 | P0 | In Progress | Remove shoulder spikes, fractured hands, exposed skin and disconnected shoes from distant crowd geometry. Avoid abrupt visual boundaries. | [Knees](#record-knees) | Far GLB deformation still visible. |
+| FAN-13 | P0 | In Progress | Prioritize detail behind home plate, share animation tracks, batch and cull with deterministic reduced-motion and quality variants. | [Crowd](#record-crowd) | Inspect pitch, wide and close gameplay at all tiers. |
+| FAN-14 | P1 | In Progress | Compare native instancing and Three.ez InstancedMesh2 at fixed cameras and moving cuts. Measure CPU, rendered frames, memory, download and visual equality before adoption. | [Rig](#record-rig) | Hardware comparison outstanding. |
+
+## MIC
+
+**Broadcast writing and performance** · 14–15, 17, 30, F1 and announcer requests
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| MIC-01 | P0 | Implemented | Introduce the named booth pregame, keep pairings across games and distinguish an American male play-by-play voice from the American analyst and separate PA. | [Booth](#record-booth) | Check all presets and unsupported voices. |
+| MIC-02 | P0 | Implemented | Vary name, jersey, position and lineup introductions. Avoid generic batting-order filler, repeated names and invented details. | [Booth](#record-booth) | Audit full-game intros and late substitutions. |
+| MIC-03 | P0 | Implemented | Use actual batting average, homers, RBI, previous at-bats and recent performance when available. Omit unavailable history. | [Booth](#record-booth) | Listen to restored games and unusual rosters. |
+| MIC-04 | P0 | Implemented | Introduce relief pitchers with pitching lines, matchup, pitch count and verified streaks. Discuss only real managerial actions. | [Booth](#record-booth) | Managed game and relief listening. |
+| MIC-05 | P0 | Implemented | Radio conveys inning, score, count, outs, runners, matchup and play without pictures. TV leaves space for visible action. | [Booth](#record-booth) | Blind full-game listener review. |
+| MIC-06 | P1 | In Progress | Give each announcer a consistent viewpoint and delivery. Alternate questions, answers, friendly disagreement, humor and specific analysis without restating the play. | [Booth](#record-booth) | Review conversational relevance. |
+| MIC-07 | P1 | In Progress | Refer back to a genuine earlier observation or prediction. Allow longer banter during breaks and pitching changes, yield to important live action. | [Booth](#record-booth) | Verify callbacks, interrupts and natural silence. |
+| MIC-08 | P0 | In Progress | Use distinctly performed relaxed routine pitches and outs and surprised or admiring called strikeouts, with natural American emphasis and breaths. | [Voices](#record-voices) | Compare new takes with restrained baseline. |
+| MIC-09 | P0 | In Progress | Build suspense only during visible deep flight. Distinguish home runs, grand slams, exceptional defense and disappointment without revealing outcomes early. | [Voices](#record-voices) | Test with animation and crowd. |
+| MIC-10 | P0 | In Progress | Scale performance with inning, margin, runners, tying and winning runs, comeback, extras, milestones and walk-offs. Use rivalry or postseason context only when supplied. | [Voices](#record-voices) | Check tied triple, walk-off, retirement streaks and final score. |
+| MIC-11 | P0 | In Progress | Use expressive neural performances with changes in emphasis, tempo and intonation, conversational hesitation, laughter or silence where appropriate. No artificial shouting or simple gain-only fix. | [Voices](#record-voices) | Compare selected and rejected readings by ear. |
+| MIC-12 | P0 | In Progress | Avoid repeated groundouts, first strikes, consecutive scoring-position prompts and empty scripted exchanges. Rotate terminology without contradicting the game. | [Booth](#record-booth) | Whole-game frequency and timing audit. |
+| MIC-13 | P0 | In Progress | Pronounce generated, custom, uncommon and accented player and team names accurately, with usable overrides. | [Voices](#record-voices) | Recheck Cho, Romero, Cruz, Jon and uncommon names. |
+| MIC-14 | P0 | Implemented | Offer independent play-by-play and analyst volume, previews, pairing, PA, device voice selection and TV or radio controls. | [Voices](#record-voices) | Check restoration, keyboard and touch. |
+| MIC-15 | P1 | Implemented | Compare browser, stock recordings, local synthesis, WASM, WebGPU suitability and hybrid caching. Track licensing, intelligibility, latency, bandwidth, memory and CPU. | [Voices](#record-voices) | Add expressive benchmark and device power. |
+| MIC-16 | P0 | Implemented | Use professional stock audio by default where reliable and disclose lightweight fallbacks. No paid service, unauthorized imitation, surprise model download or text upload. | [Voices](#record-voices) | Audit device speech handoffs. |
+| MIC-17 | P0 | Implemented | Prepare only known facts, discard expired lines, synchronize speech to visible outcome and bound queues across pause, skip, replay, manager, mute and mode changes. | [Voices](#record-voices) | Check partial game-over interruption. |
+| MIC-18 | P0 | In Progress | No clipped scores, missing walk-off, silent introductions or voice jumps. Verify matching actor before and after dynamic synthesis, even when device audio is outside the recording. | [Voices](#record-voices) | Classic D removed 15 cuts. Recheck 3D B final. |
+| MIC-19 | P0 | In Progress | Independent listeners hear complete TV and radio games, speaker and headphone comparisons, routine calls and high moments. Publish audible samples and limitations. | [Voices](#record-voices) | Physical listening and revised performances pending. |
+
+## SND
+
+**Stadium audio** · 14–16, 30, F1–F3
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| SND-01 | P0 | Implemented | Share one park mix between Classic and 3D. Preserve settings and avoid duplicated cues when switching, restoring or finishing. | [Audio](#record-audio) | Check foreground and PiP together. |
+| SND-02 | P0 | Implemented | Build anticipation and variable ambience, cheers, applause, groans, celebrations and silence from the observed play, home support and leverage. | [Audio](#record-audio) | Listening pass at close outcomes. |
+| SND-03 | P0 | Implemented | Time bat, mitt, backstop, footsteps, slide, umpire, dugout and PA to the actual event, frame or Classic keyframe. | [Audio](#record-audio) | Check tight catches and blocks. |
+| SND-04 | P0 | Implemented | Control commentary, ambience, crowd and effects separately with mute, ducking, balanced loudness and clean transitions without clipping or overlap. | [Audio](#record-audio) | Verify long captures and pause. |
+| SND-05 | P1 | Implemented | Use original or redistributable park music. Check the seventh-inning tune, inning breaks, victory and stop behavior. | [Tradition](#record-tradition) | Verify music rights and sped-up playback. |
+| SND-06 | P0 | Verified | End looping park sources at the final score including late canvas mount and restored completed saves. Avoid replaying old cues. | [Audio](#record-audio) | Repeat on the floating player. |
+
+## GPU
+
+**Graphics and performance** · 8, 18–20, 22, 24–25, F6/F7
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| GPU-01 | P1 | Implemented | Compare Three.js, React Three Fiber, Babylon, WebGL2, WebGPU and alternatives for fidelity, rig support, TS integration, tooling, compatibility, size, mobile, offline and extension cost. | [Render](#record-render) | Recheck choices after new prototypes. |
+| GPU-02 | P1 | Implemented | Evaluate physical materials, light probes, environment, reflections, shadow quality, occlusion, tone mapping, AA and post-processing under actual camera conditions. | [Render](#record-render) | Review quality tradeoffs at night. |
+| GPU-03 | P1 | Implemented | Check Auto, Low, Medium, High and Ultra resolution, crowd density, geometry, textures, light, shadow, animation and expensive effects with responsive controls. | [Render](#record-render) | Compare costs across hardware. |
+| GPU-04 | P0 | Implemented | Use adaptive resolution, compressed optimized assets, shared materials and geometry, skeletal animation, instancing, culling and LOD without visible gaps or stalls. | [Render](#record-render) | Measure new weight and culling paths. |
+| GPU-05 | P0 | In Progress | Target 60 FPS on capable desktop. Report measured frame times, distribution, 1 percent lows, CPU and simulation overhead per speed, hardware and renderer. | [Render](#record-render) | Current sustained run pending. |
+| GPU-06 | P0 | Blocked | Measure at least 30 FPS on supported mobile hardware with touch response, memory, battery and thermal limits on sustained play. | [Devices](#record-devices) | Physical mobile hardware unavailable. |
+| GPU-07 | P0 | In Progress | Measure startup, transferred bytes, draw calls, triangles, texture memory and resource trends over repeated games, replays, detached views and route changes. | [Render](#record-render) | New integrated measurements pending. |
+| GPU-08 | P0 | Implemented | Detect capabilities, recover gracefully on context loss, reclaim listeners, workers, GPU resources and audio on abort, unmount and remount. | [Render](#record-render) | Repeat stress cases after PiP. |
+| GPU-09 | P0 | Implemented | Stop ordinary hidden rendering, bound battery use and only keep one active floating clock when appropriate. | [Render](#record-render) | Check real hidden-tab throttling. |
+| GPU-10 | P0 | Implemented | Audit dependencies and assets across models, uniforms, equipment, animation, capture, park, HDR, sounds and voices. Verify author, license, attribution, modifications and GPL-3.0 distribution rights. | [Assets](#record-assets) | New motion and voice rights review. |
+| GPU-11 | P0 | Implemented | Exclude ripped content, unauthorized likenesses, trademarked branding, copied parks, unlicensed material and required third-party runtime assets. Keep licensed originals reproducible. | [Assets](#record-assets) | Independent inventory audit. |
+
+## PWA
+
+**Offline and resilience** · 7, 19–22, 24–25, F1/F6
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| PWA-01 | P0 | Implemented | Keep startup light. Download 3D progressively with understandable progress and error states. No graphics cost in a Classic-only start. | [Offline](#record-offline) | Check new PiP chunks. |
+| PWA-02 | P0 | Verified | In installed Chromium, reuse cached 3D, matching viewer chunks, effects and local clips offline through a complete game. | [Offline](#record-offline) | Refresh after asset changes. |
+| PWA-03 | P0 | Implemented | Version and verify downloads, recover interrupted, missing, corrupt or evicted assets, bound caches and offer Classic on offline failure. | [Offline](#record-offline) | Repeat after service worker upgrade. |
+| PWA-04 | P0 | Implemented | Play installed speech offline, cancel, retry and remove voice pack without clearing game data or other caches. | [Offline](#record-offline) | Check private browsing and low storage. |
+| PWA-05 | P0 | Blocked | Verify installed Android and iOS home-screen launch, orientation, offline play, interruption, restore and platform PiP limitations independently. | [Devices](#record-devices) | No handset connected. |
+
+## UX
+
+**Mobile, design and accessibility** · 7, 21, 23–25, 31, 33–34, F5
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| UX-01 | P0 | Implemented | Keep field primary, compact controls and collapsible logs, stats and settings. Resolve the original 61 px field and scroll traps on narrow Classic and 3D phones. | [Mobile](#record-mobile) | Repeat beside manager and PiP controls. |
+| UX-02 | P0 | Implemented | Verify Home, navigation and game setup, including invalid forms and keyboard, without overflow or clipped submit controls. | [Mobile](#record-mobile) | New user and short-screen recheck. |
+| UX-03 | P0 | Implemented | Test manager, league wizard, managed schedule, standings and season completion across portrait, landscape, tablet and desktop. | [Mobile](#record-mobile) | Verify live retained game. |
+| UX-04 | P0 | Implemented | Reach all team and roster editor fields, selection dialogs and actions using touch and keyboard. | [Mobile](#record-mobile) | Repeat with long names and virtual keyboard. |
+| UX-05 | P0 | In Progress | Check team summary, leaders, player career, innings pitched, ERA, selection and sortable tables with and without imported history. | [Stats](#record-stats) | Career and leader CI failures. |
+| UX-06 | P0 | Implemented | Exercise saves, settings, import, export, help, modals and alerts. Keep first and last controls reachable without scroll capture. | [Mobile](#record-mobile) | Repeat small screen journeys. |
+| UX-07 | P0 | In Progress | Check accessible targets, hit areas, contrast, focus order, keyboard shortcuts, screen-reader labels and live status. Respect reduced motion. | [Mobile](#record-mobile) | Retest help, save icons and assistive technology. |
+| UX-08 | P0 | Implemented | Verify safe areas, dynamic height, rotation, full view, landscape, page panning, pinch and zoom. Prevent unintended horizontal page overflow. | [Mobile](#record-mobile) | Physical device and touch laptop gaps. |
+| UX-09 | P0 | In Progress | Review every major journey after feature stabilization with independent design, accessibility and new-player feedback plus before and after images. | [Mobile](#record-mobile) | Whole-app polish remains a release gate. |
+
+## QA
+
+**Regression and release** · 24–29, 33–35, F6–F8
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| QA-01 | P0 | In Progress | Pass repository formatting, lint, type check and circular-dependency checks on the same release candidate. | [Checks](#record-checks) | Integrated rerun required. |
+| QA-02 | P0 | In Progress | Pass unit, coverage, integration and production build. Include focused regressions for each found defect and all feature areas. | [Checks](#record-checks) | Reconcile new files and coverage. |
+| QA-03 | P0 | In Progress | Pass all Chromium, WebKit, WebGL and league Playwright shards without increasing timeouts or suppressing assertions. Inspect canonical snapshot changes individually. | [Checks](#record-checks) | Earlier workflow failed five shards. |
+| QA-04 | P0 | In Progress | Verify Instant contention, remount and preferences, manual skip and reveal, saves readiness, manager snapshot stability and final-state audio. | [Checks](#record-checks) | Rerun across CI browser projects. |
+| QA-05 | P0 | In Progress | Resolve stale no-history expectations and inconsistent leader or career navigation, including zero saves, pitching tab and retired players. | [Stats](#record-stats) | Independent fixture and baseline checks. |
+| QA-06 | P0 | In Progress | Resolve Help and save icon target failures by testing actual edges on hover and touch. Ensure adjacent hits never activate the wrong action. | [Mobile](#record-mobile) | Desktop save target probe failed. |
+| QA-07 | P0 | In Progress | Independent functional testers, baseball fans, new players, sports gamers and broadcast reviewers watch complete games and assess understanding, enjoyment and accuracy. | [Review](#record-review) | Repeat managed, rare, extra-inning and revised games. |
+| QA-08 | P0 | In Progress | Independent graphics, animation, design, audio, mobile, accessibility, performance and adversarial architecture reviewers document findings, fixes and retests. | [Review](#record-review) | Integrated build and final sign-off pending. |
+| QA-09 | P0 | In Progress | Run Windows and Linux browser tests, Chromium, Firefox and WebKit. Separate emulation, software renderer, native GPU, macOS Safari and unavailable hardware. | [Devices](#record-devices) | Latest browser coverage and native Safari outstanding. |
+| QA-10 | P0 | Blocked | Independently verify real Android, iPhone, tablet and touch hardware where available, including prolonged play, battery, headset and speakers. | [Devices](#record-devices) | Physical platforms unavailable in current pass. |
+| QA-11 | P0 | In Progress | Publish current before and after footage with sound, close-ups, stadium, full innings, motion, replays, commentary and mobile comparisons tied to exact revisions. | [Review](#record-review) | Replace older samples and note missing device audio. |
+| QA-12 | P1 | In Progress | Update README, user guide, architecture, typed contracts, asset and animation pipelines, commentary, graphics, offline, performance, testing and changelog. | [Handoff](#record-handoff) | Reconcile after integration. |
+| QA-13 | P0 | In Progress | Report revision, preview, status by workstream, measured results, agent and skill use, known limitations, independent review and blockers on PR #272. | [Handoff](#record-handoff) | Keep synchronized with each meaningful push. |
+| QA-14 | P0 | Not Started | Demonstrate all final criteria in an ordinary playable game. Clear every mandatory finding, every required review, CI and evidence gate. | [Review](#record-review) | No release or owner acceptance yet. |
+
+## BAT
+
+**Batting biomechanics** · 9–11, 30, F4 and batting request. Merge blocker
+
+<!-- prettier-ignore -->
+| ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
+|---|---|---|---|---|---|
+| BAT-01 | P0 | In Progress | Choose noticeably different but stable batting stances from actual player identities. Keep handedness correct across at-bats, saves and camera changes. | [Field](#record-field) | Compare a full lineup from both boxes. |
+| BAT-02 | P0 | In Progress | Plant feet naturally at distinct stance widths and angles. Use knee flexion, balanced weight, shoulder tilt and eyes toward the mound. | [Field](#record-field) | Eliminate stiff or awkward resting proportions. |
+| BAT-03 | P0 | In Progress | Wrap both hands around the handle with correct ordering, finger curl and wrist angles. Keep the grip intact through load and finish. | [Field](#record-field) | Inspect both mirrored grips close up. |
+| BAT-04 | P0 | In Progress | Vary breathing, bat waggle, weight shift, practice swing and adjustment between pitches without pose snaps. | [Field](#record-field) | Observe multiple hitters and full innings. |
+| BAT-05 | P0 | In Progress | Coil and load, stride and plant the front foot before transferring weight and leading shoulder rotation with the hips. | [Field](#record-field) | Measure foot slide and hip to shoulder separation. |
+| BAT-06 | P0 | In Progress | Accelerate the bat explosively into the strike zone and carry momentum through follow-through at real speed independent of broadcast rest. | [Field](#record-field) | Compare barrel speed and contact timing with real footage. |
+| BAT-07 | P0 | In Progress | Vary the path and finish of contact and power swings, checks and swinging strikes using supported event context. | [Field](#record-field) | Verify the difference in both boxes. |
+| BAT-08 | P0 | In Progress | Show distinct foul, squared bunt and two-strike defensive mechanics. Never infer an unsupported game decision. | [Field](#record-field) | Record each outcome and check authoritative command. |
+| BAT-09 | P0 | In Progress | Adjust the path to the presented height and lateral location. The sweet spot meets the ball on contact and clears it on a miss. | [Field](#record-field) | Sample barrel separation across pitch types and locations. |
+| BAT-10 | P0 | Implemented | Align ball departure, sound, camera, commentary and score with the existing contact and reveal events. Keep simulation outcomes independent of animation. | [Field](#record-field) | Repeat under replay, skip and speed changes. |
+| BAT-11 | P0 | In Progress | Inspect elbows, shoulders, wrists, spine and leg skinning for angular distortion, hand separation, bat clipping, skating or abrupt changes. | [Players](#record-players) | Review clothing, fingers and equipment through transitions. |
+| BAT-12 | P0 | In Progress | Follow a strikeout, walk, hit or home run with a distinct reaction and continuous move to the correct destination. | [Changes](#record-changes) | Compare routine and decisive outcomes. |
+| BAT-13 | P0 | In Progress | Test cleared batting capture and reusable skeletal clips, blending, IK and weighted deformation on the game rig. Record licensing and retain only measured improvements. | [Rig](#record-rig) | Evaluate baseball-specific options. |
+| BAT-14 | P0 | Not Started | Compare live batting to real footage from behind the pitcher and behind home plate at normal speed and slow motion. | [Camera](#record-camera) | Capture both angles before and after. |
+| BAT-15 | P0 | Not Started | Repeat from side-on and close-up views at both speeds with independent baseball and biomechanics review. | [Camera](#record-camera) | Acceptance requires convincing contact, stance and finish. |
+
+## Evidence records
+
+The implementation and tests are linked for reproducibility. A test file alone is a test target. Results and observations below state what has actually been checked.
+
+### Record Handoff
+
+[Implementation](broadcast-progress.md) · [a12b64fd](https://github.com/maniator/blipit-legends/commit/a12b64fd) · [a05d852c](https://github.com/maniator/blipit-legends/commit/a05d852c)
+
+- **Automated** — [GitHub checks](https://github.com/maniator/blipit-legends/actions) and history
+- **Manual** — [Initial audit](#historical-handoff), review thread and branch preview checked. No production release.
+
+### Record Review
+
+[Implementation](architecture.md) · [a12b64fd](https://github.com/maniator/blipit-legends/commit/a12b64fd) · [2ec8fb86](https://github.com/maniator/blipit-legends/commit/2ec8fb86)
+
+- **Automated** — [QA record](broadcast-qa.md) and [test suite](../e2e/tests)
+- **Manual** — [Working method](#working-method) and initial cross-review. Final independent acceptance remains open.
+
+### Record Authority
+
+[Implementation](../src/features/gameplay/context/simulationEvents.ts) · [c677d0ff](https://github.com/maniator/blipit-legends/commit/c677d0ff) · [57185e2c](https://github.com/maniator/blipit-legends/commit/57185e2c) · [38b7273b](https://github.com/maniator/blipit-legends/commit/38b7273b)
+
+- **Automated** — [Parity](../src/features/gameplay/broadcast/model/masterParity.test.ts), determinism, setup and headless league tests
+- **Manual** — [Seeded desktop games](broadcast-qa.md#hardware-and-transport-checkpoint). Repeat with retained routes.
+
+### Record Modes
+
+[Implementation](../src/features/gameplay/broadcast/ui/FieldView.tsx) · [93a16603](https://github.com/maniator/blipit-legends/commit/93a16603) · [29fbfe3a](https://github.com/maniator/blipit-legends/commit/29fbfe3a)
+
+- **Automated** — [View and league journeys](../e2e/tests/broadcast.spec.ts)
+- **Manual** — [Installed run](broadcast-evidence/installed.jpg), cold fallback and mode switching. New route pending.
+
+### Record Timing
+
+[Implementation](../src/features/gameplay/broadcast/model/pacing.ts) · [42361d7f](https://github.com/maniator/blipit-legends/commit/42361d7f) · [b5dc48de](https://github.com/maniator/blipit-legends/commit/b5dc48de) · [faae5eb4](https://github.com/maniator/blipit-legends/commit/faae5eb4)
+
+- **Automated** — [Timing](../src/features/gameplay/broadcast/model/timing.test.ts), pacing, renderer and scheduler tests
+- **Manual** — [Transport tests](broadcast-qa.md#hardware-and-transport-checkpoint) and full-game observations. Some delivery motion still slow.
+
+### Record Manager
+
+[Implementation](../src/features/gameplay/components/DecisionPanel/index.tsx) · [5ebdd91d](https://github.com/maniator/blipit-legends/commit/5ebdd91d) · [2ec8fb86](https://github.com/maniator/blipit-legends/commit/2ec8fb86)
+
+- **Automated** — 218 focused tests across 12 files, including [manager controls](../src/features/gameplay/components/GameControls/GameControls.test.tsx). Type check and build passed.
+- **Manual** — Existing decision actions retained. Fullscreen and complete managed games still require independent play.
+
+### Record Changes
+
+[Implementation](../src/features/gameplay/broadcast/model/transitions.ts) · [9e7e47f0](https://github.com/maniator/blipit-legends/commit/9e7e47f0) · [a796740e](https://github.com/maniator/blipit-legends/commit/a796740e) · [fa43593c](https://github.com/maniator/blipit-legends/commit/fa43593c) · [2f4060dd](https://github.com/maniator/blipit-legends/commit/2f4060dd)
+
+- **Automated** — [Routes](../src/features/gameplay/broadcast/model/transitionRoutes.test.ts), substitutions and approach tests
+- **Manual** — [Game B](#complete-game-observations) covered every plate change. Rereview gates and replacements after fixes.
+
+### Record Floating
+
+[Implementation](../src/features/gameplay/broadcast/pip) · [37872ef4](https://github.com/maniator/blipit-legends/commit/37872ef4) · [0c2f6f53](https://github.com/maniator/blipit-legends/commit/0c2f6f53) · [1206c6ef](https://github.com/maniator/blipit-legends/commit/1206c6ef)
+
+- **Automated** — [Transport](../src/features/gameplay/broadcast/pip/destination.test.ts), visibility and player tests. 14 PiP cases and 117 visibility-related tests passed at their respective milestones.
+- **Manual** — Real external window, navigation, device continuity and recovery pending. [Browser API](https://developer.chrome.com/blog/watch-video-using-picture-in-picture).
+
+### Record Devices
+
+[Implementation](broadcast-qa.md) · [6dcf67b1](https://github.com/maniator/blipit-legends/commit/6dcf67b1) · [1206c6ef](https://github.com/maniator/blipit-legends/commit/1206c6ef)
+
+- **Automated** — [Playwright configuration](../playwright.config.ts) uses emulation.
+- **Manual** — [Windows measurements](broadcast-qa.md#hardware-and-transport-checkpoint) and [installed desktop app](broadcast-evidence/installed.jpg). No physical handset power or thermals.
+
+### Record Players
+
+[Implementation](../src/features/gameplay/broadcast/characters) · [8cf57b24](https://github.com/maniator/blipit-legends/commit/8cf57b24) · [1783999e](https://github.com/maniator/blipit-legends/commit/1783999e)
+
+- **Automated** — [Character tests and rig](../src/features/gameplay/broadcast/characters)
+- **Manual** — [Faces](broadcast-evidence/faces.jpg), [equipment](broadcast-evidence/equipment.jpg) and [pipeline](broadcast-player-pipeline.md). Motion approval pending.
+
+### Record Rig
+
+[Implementation](../src/features/gameplay/broadcast/stadium/spectators) · [609de1eb](https://github.com/maniator/blipit-legends/commit/609de1eb)
+
+- **Automated** — Geometry tests and local Blender and Three.js comparison probes. No production adoption of alternate packages yet.
+- **Manual** — MPFB and CharMorph working rigs. Independent 11-clip trial found excess full-body slip. [Comparisons](#character-trials) pending on-field validation.
+
+### Record Pitch
+
+[Implementation](../src/features/gameplay/broadcast/model/battery.ts) · [4a8cef5d](https://github.com/maniator/blipit-legends/commit/4a8cef5d) · [a8b58c9b](https://github.com/maniator/blipit-legends/commit/a8b58c9b)
+
+- **Automated** — [Movement](../src/features/gameplay/broadcast/model/movement.test.ts) and timing tests
+- **Manual** — [Initial delivery](broadcast-evidence/receive-day.mp4). [Reference material](#character-trials) collected. New comparison pending.
+
+### Record Assets
+
+[Implementation](broadcast-assets.md) · [091d2df4](https://github.com/maniator/blipit-legends/commit/091d2df4) · [438521b9](https://github.com/maniator/blipit-legends/commit/438521b9)
+
+- **Automated** — Digest and cache tests in [cache](../src/features/gameplay/broadcast/cache)
+- **Manual** — [Asset ledger](broadcast-assets.md), [neural notices](broadcast-neural-voices.md#sources-and-rights). Verify each added artifact before inclusion.
+
+### Record Field
+
+[Implementation](../src/features/gameplay/broadcast/characters/poses.ts) · [d653b6fb](https://github.com/maniator/blipit-legends/commit/d653b6fb) · [b240aaa7](https://github.com/maniator/blipit-legends/commit/b240aaa7) · [0a9c35f7](https://github.com/maniator/blipit-legends/commit/0a9c35f7)
+
+- **Automated** — [Motion](../src/features/gameplay/broadcast/model/movement.test.ts), trajectory, turns and skinned character tests
+- **Manual** — [Field sequence](broadcast-evidence/field-gameplay.mp4), [scoring](broadcast-evidence/three-run.mp4) and [games A and B](#complete-game-observations). Latest swing and slide need review.
+
+### Record Receive
+
+[Implementation](../src/features/gameplay/broadcast/model/battery.ts) · [4a8cef5d](https://github.com/maniator/blipit-legends/commit/4a8cef5d) · [328782f9](https://github.com/maniator/blipit-legends/commit/328782f9)
+
+- **Automated** — [Trajectory](../src/features/gameplay/broadcast/model/trajectory.test.ts) and motion tests
+- **Manual** — [Before](broadcast-evidence/receive-before.webm), [day](broadcast-evidence/receive-day.mp4), [night](broadcast-evidence/receive-night.mp4), [contact](broadcast-evidence/mitt-contact.jpg).
+
+### Record Camera
+
+[Implementation](../src/features/gameplay/broadcast/renderer/cameraDirector.ts) · [94f70783](https://github.com/maniator/blipit-legends/commit/94f70783) · [b15dfbbb](https://github.com/maniator/blipit-legends/commit/b15dfbbb) · [328782f9](https://github.com/maniator/blipit-legends/commit/328782f9)
+
+- **Automated** — [Director](../src/features/gameplay/broadcast/renderer/cameraDirector.test.ts) and camera rig tests
+- **Manual** — [Earlier game](broadcast-evidence/field-gameplay.mp4). Game B missed the winning runner. Complete angle comparisons pending.
+
+### Record Replay
+
+[Implementation](../src/features/gameplay/broadcast/renderer/replay.ts) · [d014ae06](https://github.com/maniator/blipit-legends/commit/d014ae06) · [6363a340](https://github.com/maniator/blipit-legends/commit/6363a340)
+
+- **Automated** — [Replay](../src/features/gameplay/broadcast/renderer/replay.test.ts), renderer lifecycle
+- **Manual** — [Replay demonstration](broadcast-evidence/replay.mp4). Check the new PiP replay label.
+
+### Record Score
+
+[Implementation](../src/features/gameplay/broadcast/ui/Scorebug.tsx) · [dca5b35b](https://github.com/maniator/blipit-legends/commit/dca5b35b) · [0bd32d05](https://github.com/maniator/blipit-legends/commit/0bd32d05)
+
+- **Automated** — [Graphics](../src/features/gameplay/broadcast/model/graphics.test.ts), scorebug and responsive checks
+- **Manual** — [Mobile inning](broadcast-evidence/mobile-inning.mp4) and game B. Recheck minimum field and fullscreen.
+
+### Record Tradition
+
+[Implementation](../src/features/gameplay/broadcast/model/transitions.ts) · [85de400b](https://github.com/maniator/blipit-legends/commit/85de400b) · [cbe0fb3c](https://github.com/maniator/blipit-legends/commit/cbe0fb3c) · [8b14b0f0](https://github.com/maniator/blipit-legends/commit/8b14b0f0)
+
+- **Automated** — [Transition tests](../src/features/gameplay/broadcast/model/transitions.test.ts), audio and timing suites
+- **Manual** — [Game B](#complete-game-observations) reached stretch, final and postgame. New recordings needed for changes and extra innings.
+
+### Record Park
+
+[Implementation](../src/features/gameplay/broadcast/stadium) · [cded1f16](https://github.com/maniator/blipit-legends/commit/cded1f16) · [94f70783](https://github.com/maniator/blipit-legends/commit/94f70783)
+
+- **Automated** — [Venue tests](../src/features/gameplay/broadcast/stadium) and camera tests
+- **Manual** — [Lighting](broadcast-evidence/park-lighting.jpg), [wide view](broadcast-evidence/desktop-high-overview.webp).
+
+### Record Crowd
+
+[Implementation](../src/features/gameplay/broadcast/stadium/spectators) · [7ec4f913](https://github.com/maniator/blipit-legends/commit/7ec4f913) · [cbfc016d](https://github.com/maniator/blipit-legends/commit/cbfc016d) · [1329f5cf](https://github.com/maniator/blipit-legends/commit/1329f5cf)
+
+- **Automated** — [Section tests](../src/features/gameplay/broadcast/stadium/spectators/section.test.ts) and pose tests
+- **Manual** — [Game B](#complete-game-observations) confirmed repetitive signs and far-seat issues. Updated gameplay pending.
+
+### Record Knees
+
+[Implementation](../src/features/gameplay/broadcast/stadium/spectators/personBody.ts) · [609de1eb](https://github.com/maniator/blipit-legends/commit/609de1eb)
+
+- **Automated** — 13 geometry, pose and section tests, including [ground contact](../src/features/gameplay/broadcast/stadium/spectators/pose.test.ts)
+- **Manual** — [Character trials](#character-trials). CPU diagnostics passed standing soles. Independent animated review pending.
+
+### Record Booth
+
+[Implementation](../src/features/gameplay/broadcast/commentary) · [cbe0fb3c](https://github.com/maniator/blipit-legends/commit/cbe0fb3c) · [c8380236](https://github.com/maniator/blipit-legends/commit/c8380236) · [1b3339d4](https://github.com/maniator/blipit-legends/commit/1b3339d4) · [3bbea5ea](https://github.com/maniator/blipit-legends/commit/3bbea5ea)
+
+- **Automated** — [Commentary tests](../src/features/gameplay/broadcast/commentary) and roster checks
+- **Manual** — [Full games](#complete-game-observations), [earlier exchanges](broadcast-evidence/studio-exchanges.mp3). Names and repetition remain open.
+
+### Record Voices
+
+[Implementation](../src/features/gameplay/broadcast/commentary/pack) · [438521b9](https://github.com/maniator/blipit-legends/commit/438521b9) · [9be813d8](https://github.com/maniator/blipit-legends/commit/9be813d8) · [3bbea5ea](https://github.com/maniator/blipit-legends/commit/3bbea5ea)
+
+- **Automated** — [Worker and pack tests](../src/features/gameplay/broadcast/commentary/pack) and [latency](broadcast-neural-voices.md#measured-comparison)
+- **Manual** — [Actor samples](broadcast-evidence/neural-voice-check.mp3), [games A–D](#complete-game-observations). Big calls still lack emphasis.
+
+### Record Audio
+
+[Implementation](../src/features/gameplay/broadcast/audio) · [ce365f53](https://github.com/maniator/blipit-legends/commit/ce365f53) · [d1564f69](https://github.com/maniator/blipit-legends/commit/d1564f69) · [8b14b0f0](https://github.com/maniator/blipit-legends/commit/8b14b0f0)
+
+- **Automated** — [Mixer tests](../src/features/gameplay/broadcast/audio/index.test.ts) and stadium hooks
+- **Manual** — [Classic radio](broadcast-evidence/classic-radio.mp3), [3D gameplay](broadcast-evidence/studio-gameplay.mp4), [full games](#complete-game-observations).
+
+### Record Render
+
+[Implementation](../src/features/gameplay/broadcast/renderer) · [6d40021e](https://github.com/maniator/blipit-legends/commit/6d40021e) · [b5dc48de](https://github.com/maniator/blipit-legends/commit/b5dc48de) · [37872ef4](https://github.com/maniator/blipit-legends/commit/37872ef4)
+
+- **Automated** — [Quality](../src/features/gameplay/broadcast/renderer/quality.test.ts) and renderer lifecycle tests
+- **Manual** — [Desktop hardware](broadcast-qa.md#hardware-and-transport-checkpoint) and [architecture](architecture.md). Remeasure latest code.
+
+### Record Offline
+
+[Implementation](../src/features/gameplay/broadcast/cache) · [29fbfe3a](https://github.com/maniator/blipit-legends/commit/29fbfe3a) · [6dcf67b1](https://github.com/maniator/blipit-legends/commit/6dcf67b1)
+
+- **Automated** — [Corruption and recovery tests](../src/features/gameplay/broadcast/cache)
+- **Manual** — [Installed desktop](broadcast-evidence/installed.jpg), [speech cache](broadcast-neural-voices.md). Repeat after new builds.
+
+### Record Mobile
+
+[Implementation](../src/features/gameplay/components) · [a1934faa](https://github.com/maniator/blipit-legends/commit/a1934faa) · [2fa255b8](https://github.com/maniator/blipit-legends/commit/2fa255b8) · [4e46ed6f](https://github.com/maniator/blipit-legends/commit/4e46ed6f) · [47e4146e](https://github.com/maniator/blipit-legends/commit/47e4146e)
+
+- **Automated** — [Layout](../e2e/tests/layout.spec.ts) and [touch tests](../e2e/tests/touch-targets.spec.ts). Touch failures under repair.
+- **Manual** — [Phone comparison](broadcast-evidence/mobile-before-after.jpg) and [league](broadcast-evidence/league-webkit.jpg). Emulation only.
+
+### Record Stats
+
+[Implementation](../src/features/careerStats) · [47e4146e](https://github.com/maniator/blipit-legends/commit/47e4146e)
+
+- **Automated** — [Career bugs](../e2e/tests/qa-bugs.spec.ts) and [team summary](../e2e/tests/team-summary.spec.ts). 2 of 28 desktop layout and history cases failed.
+- **Manual** — Reproduced no-history expectation mismatch. Investigate intermittent navigation failures.
+
+### Record Checks
+
+[Implementation](../e2e/tests) · [13d58029](https://github.com/maniator/blipit-legends/commit/13d58029) · [2ec8fb86](https://github.com/maniator/blipit-legends/commit/2ec8fb86)
+
+- **Automated** — [Earlier workflow](https://github.com/maniator/blipit-legends/actions/runs/50357645490) passed three WebGL shards and league. Other five failed.
+- **Manual** — Inspect snapshot changes and all final runs. No waiver for unstable tests.
+
+## Complete game observations
+
+The full-length recordings are local review material. Published extracts are linked in the records above. Independent visual and listening passes found the following issues. Each result applies to the recorded build.
+
+- **A** — 3D, sunset, high quality, 2–1, revision 58685946. Native Windows speech was outside the Web Audio recording.
+- **B** — 3D Radio, 44eb0746, seed r8sk73. The reviewers followed 73 plate appearances and 18 half-innings to a two-out 3–2 walk-off. The camera missed the winning runner. The native final call was interrupted. Behind the plate, knees overlapped, fans repeated sign designs and raised elbows intruded into neighboring seats.
+- **C** — Classic TV, 9be813d8, seed v91bq, alternate booth. Fifteen Web Audio lines ended early.
+- **D** — Same Classic case at 3bbea5ea. The reviewer heard all 315 Web Audio takes, including the complete 6–4 finish. One Windows speech interruption remained in the log. The go-ahead triple at 713.5 seconds sounded questioning, and the home runs lacked energy. This is a timing improvement with open performance work.
+
+## Character trials
+
+The direct mesh probe at 609de1eb sampled 48 styles at two resolutions. The pre-fix standing sole gap reached 154 mm for a child at nominal scale. The corrected standing sample measured 0 mm at every sampled age, with no forward toe overhang. Small seated children can have naturally hanging feet. The remote crowd still uses a distinct mesh.
+
+Blender 5.2.4 produced an MPFB2 game rig with 53 bones and 26,756 body triangles and a CharMorph gaming rig with 159 bones and 34,576 triangles. The selected CharMorph database identifies its sample as AGPL3. No experimental character files ship. Independent Three.js retargeting on the game athlete measured median planted-foot slip at 15 mm/s for the game run and 615 mm/s for the full Quaternius sprint. Retaining the game leg solver while mixing upper-body tracks kept 15 mm/s. Visual and hardware comparisons remain open.
 
 ## Historical handoff
 
@@ -33,19 +581,6 @@ GitHub and `git ls-remote` both reported `a0d4339c` against `72cb44eb`. The bran
 - **High, §§7, 22.** [Unresolved chunk import review](https://github.com/maniator/blipit-legends/pull/272#discussion_r4976382498). The old fallback promises retry even when the document retains a failed import.
 - **Blocking, §§21, 23, 31, 33.** Chromium touch emulation found a 61 px Classic field at 320 × 568, zero height at 568 × 320, and a 147 px overlay on a 298 px Broadcast field. Both the document and the game constrain scrolling.
 - **High, §§14–16.** Only the canvas owns a stadium mixer. Reaction cues can precede their result. Glove and bat samples contain leading silence. There is no voice listening sign-off.
-
-## Requirements and gates
-
-A prior result is historical evidence. Each open item needs current verification before acceptance.
-
-| Spec              | Evidence at handoff                                                                                                                                                                                           | Outstanding gate                                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| 1–5, 26–29, 34–35 | [Branch log](broadcast-progress.md), [architecture](architecture.md), [QA](broadcast-qa.md)                                                                                                                   | Incremental delivery, cross-review, current CI, docs and owner review. No merge.                                                         |
-| 6–7, 17, 30       | [Typed events](../src/features/gameplay/context/simulationEvents.ts), [command tests](../src/features/gameplay/context/commandDispatch.test.tsx), [clock](../src/features/gameplay/broadcast/model/pacing.ts) | Multi-seed, multi-speed, manual and manager paths, save/restore, batches, failed loads, hidden tabs and coherent reveals.                |
-| 8–11, 32          | [Player pipeline](broadcast-player-pipeline.md), [before film](broadcast-evidence/receive-before.webm)                                                                                                        | Handedness, pitching and running motion, bat, mitt, relay and tag contact, real-time camera review, close-up realism.                    |
-| 12–13, 18         | [Ballpark](../src/features/gameplay/broadcast/stadium), [director](../src/features/gameplay/broadcast/renderer)                                                                                               | Crowd response, time of day, camera coverage, replay controls, resource checks.                                                          |
-| 14–16, 19         | [Commentary](broadcast-commentary.md), [asset ledger](broadcast-assets.md)                                                                                                                                    | Shared audio, emotional range, pronunciation, situational accuracy, licensed local voices, recorded listening and levels.                |
-| 20–25, 31, 33     | [Browser tests](../e2e/tests), [prior diagnostics](broadcast-qa.md)                                                                                                                                           | Whole-app touch and keyboard reachability, mobile scorebug, offline recovery, current CI, performance, complete games and real hardware. |
 
 ## Working method
 
