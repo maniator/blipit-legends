@@ -65,6 +65,24 @@ function shoulderBat(
   );
 }
 
+/** Interpolate angle, not Cartesian endpoints, through the hitting zone.
+ * A pose easing to rest at contact stalls the bat just as it meets the ball.
+ * Both arcs share their tangent at impact, even on a high inside pitch. */
+function throughZone(p: number, from: Vec3, aim: Vec3, to: Vec3, effort: number): Vec3 {
+  const before = p < 0.54;
+  const span = before ? 0.1 : 0.126;
+  const t = before ? (p - 0.44) / span : (p - 0.54) / span;
+  const bearing = (v: Vec3) => Math.atan2(v[0], v[2]);
+  const advance = MathUtils.smoothstep(t, 0, 1);
+  const start = before ? from : aim;
+  const end = before ? aim : to;
+  const speed = (29.6 + 1.7 * effort) * span;
+  const tangent = before ? t * t * (t - 1) : t * (1 - t) ** 2;
+  const angle = MathUtils.lerp(bearing(start), bearing(end), advance) + speed * tangent;
+  const slope = (v: Vec3) => v[1] / Math.hypot(v[0], v[2]);
+  return [Math.sin(angle), MathUtils.lerp(slope(start), slope(end), advance), Math.cos(angle)];
+}
+
 /** Hands start over the rear shoulder. The barrel trails the hands, crosses
  * the plate on the typed contact frame, then wraps around the lead shoulder.
  * All targets are in the hitter's stance frame, mirrored for lefties. */
@@ -121,23 +139,28 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   const handle = waypoint(p, [
     [0, ready],
     [0.3, bunt ? knob : [-0.199 - 0.035 * effort, 1.395 + high * 0.5, 0.335]],
-    [0.45, bunt ? knob : [0.052, 1.35, 0.36]],
+    [0.45, bunt ? knob : [0.07, 1.35, 0.41]],
     [0.54, knob],
     [0.7, bunt ? knob : [0.252, 1.335 + 0.081 * effort, 0.241]],
     [0.81, bunt ? [-0.04, 1.36, 0.353] : [0.275, 1.53, 0.159]],
     [0.935, bunt ? ready : [0.045, 1.49, 0.387]],
     [1, ready],
   ]);
-  const axis = waypoint(p, [
-    [0, upright],
-    [0.3, bunt ? aim : [-0.46 - 0.14 * effort, 0.76, -0.37]],
-    [0.44, bunt ? aim : [-0.93, 0.105, 0.12]],
-    [0.54, aim],
-    [0.666, bunt ? aim : [0.94, 0.12 + 0.14 * effort, 0.29 - 0.16 * effort]],
-    [0.8, bunt ? [-0.23, 0.65, 0.45] : [0.6, 0.56, -0.65]],
-    [0.91, bunt ? upright : [0.16, 0.91, 0.22]],
-    [1, upright],
-  ]);
+  const trail: Vec3 = [-0.93, 0.105, 0.12];
+  const exit: Vec3 = [0.94, 0.12 + 0.14 * effort, 0.29 - 0.16 * effort];
+  const axis =
+    !bunt && p >= 0.44 && p <= 0.666
+      ? throughZone(p, trail, aim, exit, effort)
+      : waypoint(p, [
+          [0, upright],
+          [0.3, bunt ? aim : [-0.46 - 0.14 * effort, 0.76, -0.37]],
+          [0.44, bunt ? aim : trail],
+          [0.54, aim],
+          [0.666, bunt ? aim : exit],
+          [0.8, bunt ? [-0.23, 0.65, 0.45] : [0.6, 0.56, -0.65]],
+          [0.91, bunt ? upright : [0.16, 0.91, 0.22]],
+          [1, upright],
+        ]);
   const direction = new Vector3(sign * axis[0], axis[1], axis[2]).normalize();
   const grip = new Vector3(sign * handle[0], handle[1], handle[2]);
   const settling = animation === "settle";
@@ -163,8 +186,14 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     const target = grip.clone().addScaledVector(direction, distance);
     // Keep the bend plane relative to the turning ribcage. Project the
     // forearm approach onto the plane across the handle for the wrist roll.
+    const extension =
+      MathUtils.smoothstep(p, 0.38, 0.485) * (1 - MathUtils.smoothstep(p, 0.5, 0.58));
     const pole = chest.localToWorld(
-      new Vector3(across * (lead ? 0.31 : 0.385), lead ? -0.16 : -0.24, lead ? 0.47 : 0.39),
+      new Vector3(
+        across * (lead ? 0.31 + 0.12 * extension : 0.385),
+        lead ? -0.16 : -0.24,
+        lead ? 0.47 + 0.1 * extension : 0.39,
+      ),
     );
     const approach = chest.localToWorld(
       new Vector3(across * (lead ? 0.315 : 0.265), lead ? -0.19 : -0.105, lead ? 0.29 : 0.345),

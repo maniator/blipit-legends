@@ -1,8 +1,10 @@
-import { ATTEMPT, attemptTime } from "./actionClock";
+import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
+import { ATTEMPT, attemptTime, mapTime } from "./actionClock";
 import { isSteal, PITCH_CONTACT, RELEASE } from "./battery";
 import { BASES, clamp01, distanceXZ, headingTo, HOME, interpolate, MOUND } from "./field";
 import { TAG_CONTACT } from "./fielding";
 import { hittingPlan } from "./hitting";
+import { broadcastElapsedAtProgress } from "./play";
 import { pose, stepDistance, stride, turn as face } from "./pose";
 import { leaveBox, travelFraction } from "./postContact";
 import { releaseBat, travel } from "./sideline";
@@ -263,6 +265,29 @@ export function runnerPose(
   return lead(player, progress, { clearPivot: play.kind === "double-play" && from === 2 });
 }
 
+/** Only the load absorbs differences between pitch speeds. The final
+ * rotation through the zone takes the same time on a foul and a homer.
+ * Swing phase 0.54 is the immutable pitch-contact frame. */
+function cutPhase(play: BroadcastPlay, progress: number, departure: number) {
+  const time = (p: number) => broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, p);
+  const contact = time(PITCH_CONTACT);
+  const ms = time(progress) - contact;
+  const stay = play.kind === "foul" || !isBatted(play);
+  const finish = stay ? 640 : time(departure) - contact;
+  return mapTime(
+    [
+      [time(RELEASE) - contact, 0],
+      [-80, 0.44],
+      [0, 0.54],
+      [100, 0.665],
+      [220, 0.766],
+      [finish, stay ? 1 : 0.849],
+    ],
+    ms,
+    0,
+  );
+}
+
 export function batterPose(
   play: BroadcastPlay,
   player: BroadcastPlayer,
@@ -347,15 +372,14 @@ export function batterPose(
   const take = play.kind === "ball" && play.pitchType === "slider" ? "check" : "take";
   const motion = play.swung ? swing : take;
   const follow = (progress - PITCH_CONTACT) / (departure - PITCH_CONTACT);
-  // Carry the barrel through fair contact, then slow it before the first step.
-  // A foul stays in the box and needs the full recovery beyond departure.
-  const finish = motion === "swing" && play.kind !== "foul" ? 1 - (1 - follow) ** 3 : follow;
   return pose(player, {
     motion,
     hands: motion === "swing" || motion === "bunt" ? { hitting: hittingPlan(play) } : undefined,
     motionProgress:
-      progress <= PITCH_CONTACT
-        ? (0.54 * (progress - RELEASE)) / (PITCH_CONTACT - RELEASE)
-        : 0.54 + (0.46 * finish) / 1.5,
+      motion === "swing" || motion === "miss"
+        ? cutPhase(play, progress, departure)
+        : progress <= PITCH_CONTACT
+          ? (0.54 * (progress - RELEASE)) / (PITCH_CONTACT - RELEASE)
+          : 0.54 + (0.46 * follow) / 1.5,
   });
 }

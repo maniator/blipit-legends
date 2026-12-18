@@ -40,6 +40,13 @@ it.each(["R", "L"] as const)(
       const at = broadcastElapsedAtProgress(pace, play, PITCH_CONTACT);
       const contact = sample(PITCH_CONTACT);
       expect(contact.barrel.distanceTo(contact.ball)).toBeCloseTo(0.069, 2);
+      const barrelAt = (ms: number) =>
+        sample(broadcastProgressAtElapsed(pace, play, at + ms)).barrel;
+      const incoming = contact.barrel.clone().sub(barrelAt(-3)).divideScalar(0.003);
+      const outgoing = barrelAt(3).sub(contact.barrel).divideScalar(0.003);
+      expect(incoming.length()).toBeGreaterThan(16);
+      expect(incoming.length()).toBeLessThan(32);
+      expect(outgoing.distanceTo(incoming)).toBeLessThan(5);
       const after = sample(broadcastProgressAtElapsed(pace, play, at + 100));
       // Roughly one bat length of follow-through while the plate is still in view.
       const travel = after.barrel.distanceTo(contact.barrel);
@@ -65,7 +72,12 @@ it("preserves foul recovery, misses, and bunts", () => {
     const batter = (p: number) =>
       sampleBroadcastPlay(play, p).players.find((player) => player.role === "batter")!;
     expect(batter(PITCH_CONTACT).motionProgress).toBeCloseTo(0.54);
-    expect(batter(0.42).motionProgress).toBeCloseTo(0.54 + 0.46 / 3);
+    const at = broadcastElapsedAtProgress(pace, play, PITCH_CONTACT);
+    if (play.bunt) expect(batter(0.42).motionProgress).toBeCloseTo(0.54 + 0.46 / 3);
+    else
+      expect(batter(broadcastProgressAtElapsed(pace, play, at + 100)).motionProgress).toBeCloseTo(
+        0.665,
+      );
     if (play.kind === "foul") expect(batter(0.54).motionProgress).toBeCloseTo(1);
   }
 });
