@@ -305,11 +305,16 @@ export function batterPose(
     return pose(player, { motion: "prepare", motionProgress: progress });
   const swing = play.bunt || play.sacrificeBunt ? "bunt" : isBatted(play) ? "swing" : "miss";
   const take = play.kind === "ball" && play.pitchType === "slider" ? "check" : "take";
+  const motion = play.swung ? swing : take;
+  const follow = (progress - PITCH_CONTACT) / (departure - PITCH_CONTACT);
+  // Carry the barrel through fair contact, then slow it before the first step.
+  // A foul stays in the box and needs the full recovery beyond departure.
+  const finish = motion === "swing" && play.kind !== "foul" ? 1 - (1 - follow) ** 3 : follow;
   return pose(player, {
-    motion: play.swung ? swing : take,
+    motion,
     motionProgress:
       progress <= PITCH_CONTACT
         ? (0.54 * (progress - RELEASE)) / (PITCH_CONTACT - RELEASE)
-        : 0.54 + (0.46 * (progress - PITCH_CONTACT)) / (1.5 * (departure - PITCH_CONTACT)),
+        : 0.54 + (0.46 * finish) / 1.5,
   });
 }
