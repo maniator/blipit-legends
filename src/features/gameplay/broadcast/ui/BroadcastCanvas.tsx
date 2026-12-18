@@ -326,7 +326,14 @@ export default function BroadcastCanvas({
           speed >= BROADCAST_REALISTIC_PACE_MS &&
           (transition || cue.substitution === "batter")
         )
-          callWalkup(incoming.current);
+          // The final three quarters of an ordinary exchange follow the
+          // incoming batter. Leave four seconds for the name and number.
+          callWalkup(
+            incoming.current,
+            transition && (cue.kind === "next-batter" || cue.kind === "home-run")
+              ? fieldTransitionDuration(speed, transition) * 0.75 * (1 - cue.progress) - 4000
+              : 0,
+          );
         if (!cue || !transition || speed < BROADCAST_REALISTIC_PACE_MS) {
           audio.current?.music?.();
           cancelTradition();

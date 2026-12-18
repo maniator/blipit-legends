@@ -27,6 +27,13 @@ let batch: string[] = [];
 let ignoreStaleFlags = false;
 let interlude: "flight" | "tradition" | "opening" | "preview" | "walkup" | undefined;
 let pendingTradition: Break | undefined;
+let walkup: { line: string; until: number } | undefined;
+let paTimer: ReturnType<typeof setTimeout> | undefined;
+
+function dropEntrance() {
+  clearTimeout(paTimer);
+  walkup = paTimer = undefined;
+}
 export type PreviewResult = "busy" | "muted" | "unavailable" | "done";
 interface Preview {
   recorded: boolean;
@@ -37,6 +44,15 @@ let preview: Preview | undefined;
 let cancelName: (() => void) | undefined;
 
 function clearSpeech(result: PreviewResult = "done") {
+  const waiting = walkup;
+  dropEntrance();
+  if (waiting && !pendingTradition && result === "done") {
+    // Give the final word a little space. This is never an autoplay gate.
+    paTimer = setTimeout(() => {
+      paTimer = undefined;
+      if (performance.now() <= waiting.until) callWalkup(waiting.line);
+    }, 170);
+  }
   clearTimeout(timer);
   clearTimeout(watchdog);
   timer = watchdog = interlude = undefined;
@@ -51,6 +67,7 @@ function clearSpeech(result: PreviewResult = "done") {
 }
 
 function stop(result: PreviewResult) {
+  dropEntrance();
   closeMic();
   clearSpeech(result);
   ignoreStaleFlags = Boolean(synth?.speaking || synth?.pending);
@@ -161,6 +178,7 @@ function speak(plan: CommentaryPlan, role: Role, answered = false) {
 /** One exchange owns the channel until its last speaker finishes. A winding
  * play can itself take several seconds before the first line is due. */
 export function speakCommentary(plan: CommentaryPlan): void {
+  dropEntrance();
   if (interlude || isSpeechPending()) cancelAnnouncements();
   if (
     (!level("lead") && !hasAnalysis(plan)) ||
@@ -198,14 +216,21 @@ export function cancelFlight() {
 }
 
 /** A late PA call must never spill into the pitch, or preempt the booth. */
-export function callWalkup(line?: string) {
-  if (!line || !canInterject()) return;
+export function callWalkup(line?: string, availableMs = 0) {
+  dropEntrance();
+  if (!line || broadcastHidden() || !level("lead") || interlude) return;
+  if (isSpeechPending()) {
+    if (availableMs > 0 && deadline !== undefined)
+      walkup = { line, until: performance.now() + availableMs };
+    return;
+  }
   interlude = "walkup";
   watchdog = setTimeout(cancelAnnouncements, 5200);
   introduce(line, () => clearSpeech());
 }
 
 export function cancelWalkup() {
+  dropEntrance();
   discardWalkup();
   if (interlude === "walkup") cancelAnnouncements();
 }

@@ -289,7 +289,11 @@ describe("BroadcastCanvas presentation boundary", () => {
       act(() => creation.onTransition?.({ kind: "next-batter", phase: "leaving", progress: 0 }));
       expect(pa).not.toHaveBeenCalled();
       act(() => creation.onTransition?.({ kind: "next-batter", phase: "entering", progress: 0 }));
-      expect(pa).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Ada Harper"));
+      expect(pa).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("Ada Harper"),
+        expect.any(Number),
+      );
+      expect(pa.mock.calls[0][1]).toBeGreaterThan(2400);
       expect(pacer.canAdvance()).toBe(false);
       act(() => {
         creation.onTransition?.();

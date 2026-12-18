@@ -207,6 +207,36 @@ it("never queues a walk-up over a live call or leaks a late model completion", a
   expect(isSpeechPending()).toBe(true);
 });
 
+it("hands the PA the remaining entrance after the booth finishes with a breath", async () => {
+  uninstall = installNeuralRenderer(async () => wave);
+  const name = "Now batting, Ana Reyes.";
+  speakCommentary({ ...plan, recordings: { call: "ground" } });
+  prepareWalkup(name);
+  callWalkup(name, 2500);
+  await vi.advanceTimersByTimeAsync(1600);
+  expect(playSamples).not.toHaveBeenCalled();
+  vi.mocked(playClip).mock.calls[0][2]();
+  expect(isSpeechPending()).toBe(false);
+  expect(playSamples).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(180);
+  expect(playSamples).toHaveBeenCalledWith(wave, expect.objectContaining({ pa: true }));
+  expect(isSpeechPending()).toBe(false);
+});
+
+it.each(["late", "skip", "pitch"] as const)("drops a pending PA name on %s", async (reason) => {
+  uninstall = installNeuralRenderer(async () => wave);
+  const name = "Now batting, Ana Reyes.";
+  speakCommentary({ ...plan, recordings: { call: "ground" } });
+  prepareWalkup(name);
+  callWalkup(name, 2500);
+  await vi.advanceTimersByTimeAsync(reason === "late" ? 2400 : 100);
+  vi.mocked(playClip).mock.calls[0][2]();
+  if (reason === "skip") cancelWalkup();
+  if (reason === "pitch") speakCommentary(plan);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(playSamples).not.toHaveBeenCalled();
+});
+
 it("rotates matching takes on repeat plays without changing the result", () => {
   for (const expected of ["ground", "groundAlt", "ground"]) {
     speakCommentary({ ...plan, recordings: { call: "ground" } });
