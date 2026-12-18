@@ -173,6 +173,9 @@ describe.each([BROADCAST_REALISTIC_PACE_MS, BROADCAST_SLOW_PACE_MS])(
         expect(peak).toBeLessThan(9.6);
         expect(distanceXZ(last, runner(arrival - 0.01).position)).toBeLessThan(0.13);
         expect(distanceXZ(last, BASES[stealBase])).toBeCloseTo(kind === "steal" ? 0 : 0.36);
+        expect(runner(arrival).motionProgress).toBeCloseTo(0.72);
+        expect(runner(0.99).motionProgress).toBeGreaterThan(0.9);
+        expect(runner(0.99).position).toEqual(last);
         if (kind === "caught-stealing")
           expect(distanceXZ(last, sampleBroadcastPlay(play, TAG_CONTACT).ball)).toBeLessThan(0.01);
       }

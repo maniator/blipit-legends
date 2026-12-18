@@ -89,7 +89,10 @@ function runAndTag(
     return {
       ...running,
       motion: "slide",
-      motionProgress: clamp01((progress - arrival + slide) / slide),
+      motionProgress:
+        progress < arrival
+          ? 0.72 * clamp01((progress - arrival + slide) / slide)
+          : 0.72 + 0.28 * clamp01((progress - arrival) / (1 - arrival)),
     };
   }
   return running;

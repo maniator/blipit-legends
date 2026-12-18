@@ -219,14 +219,26 @@ const highCatch: BonePose = {
 
 const slidePose: BonePose = {
   ...idle,
-  hips: [-0.85, 0, 0],
-  upperChest: [-0.2, 0.1, 0],
-  leftThigh: [-0.58, 0, -0.08],
-  rightThigh: [-1.35, 0, -0.7],
-  leftShin: [0.12, 0, 0],
-  rightShin: [1.75, 0, 0],
-  leftUpperArm: [-0.55, 0, 0.35],
-  rightUpperArm: [-0.4, 0, -0.4],
+  hips: [-0.91, 0, 0],
+  upperChest: [0.07, 0.05, 0],
+  neck: [0.32, -0.09, 0],
+  leftThigh: [-0.635, 0, -0.08],
+  rightThigh: [-1.61, 0, -0.48],
+  leftShin: [0.1, 0, 0],
+  rightShin: [1.83, 0, 0],
+  leftUpperArm: [-0.55, 0, -0.19],
+  rightUpperArm: [-0.4, 0, 0.09],
+};
+const sitUp: BonePose = {
+  ...slidePose,
+  spine: [0.31, 0.09, 0],
+  upperChest: [0.35, -0.13, 0.03],
+  neck: [0.12, 0.09, 0],
+  leftUpperArm: [1.2, 0.1, -0.73],
+  leftHand: [1.4, 0.18, 0],
+  leftForearm: [-0.25, 0, 0],
+  rightUpperArm: [-0.71, 0.18, 0.72],
+  rightForearm: [-0.49, 0, 0],
 };
 const strikeCall: BonePose = {
   ...idle,
@@ -475,8 +487,16 @@ export function animationPose(
     case "field":
     case "block":
       return gesture(base, fieldPose, progress);
-    case "slide":
-      return blend(base, slidePose, progress / 0.72);
+    case "slide": {
+      if (progress <= 0.72) return blend(base, slidePose, progress / 0.72);
+      // Keep the heel over the bag as the torso comes up. Sweep the
+      // supporting arm around the hip instead of through the infield.
+      const u = (progress - 0.72) / 0.28;
+      const frame = blend(slidePose, sitUp, u);
+      const [x, y, z] = frame.leftUpperArm;
+      frame.leftUpperArm = [x, y, z + (0.12 + u) * Math.sin(Math.PI * u)];
+      return frame;
+    }
     case "dive":
       return keyframes(divingCatch(base), progress);
     case "tag":
