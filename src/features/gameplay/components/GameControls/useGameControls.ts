@@ -141,9 +141,10 @@ export const useGameControls = ({
     }) as [Record<string, PitchingRole>, Record<string, PitchingRole>];
   }, [awayTeamDoc, homeTeamDoc]);
 
-  const presentationPacing =
-    inBroadcast && safeSpeed >= SPEED_BROADCAST_NORMAL ? broadcastPacing : undefined;
-  useGameAudio(inning, atBat, gameOver, dispatchLog, presentationPacing);
+  // All animated 3D speeds wait for the result frame before playing a call.
+  // Only Slow and Realistic also wait for playback before the next pitch.
+  const outcomePacing = inBroadcast ? broadcastPacing : undefined;
+  useGameAudio(inning, atBat, gameOver, dispatchLog, outcomePacing);
 
   const handlePitch = usePitchDispatch({
     dispatch,
@@ -164,7 +165,7 @@ export const useGameControls = ({
     gameOver,
     muted: safeAnnouncementVolume === 0,
     speed: safeSpeed,
-    presentationPacing,
+    presentationPacing: safeSpeed >= SPEED_BROADCAST_NORMAL ? outcomePacing : undefined,
     paused,
     handlePitch,
     inning,
@@ -174,7 +175,7 @@ export const useGameControls = ({
   useWakeLock(gameStarted && !gameOver);
 
   useGameCommentary({
-    presentationPacing,
+    presentationPacing: outcomePacing,
     speed: safeSpeed,
     paused: paused || (safeManagerMode && pendingDecision !== null),
     volume: safeAnnouncementVolume,

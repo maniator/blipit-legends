@@ -20,8 +20,8 @@ The original v1 glove and bat recordings have roughly 228 ms and 54 ms of room t
 
 - `useGameCommentary` listens once per committed event batch in both views. The game provider keeps the original accessible log while suppressing a second spoken reading of that log.
 - `broadcast/commentary/plan.ts` selects the lead call and at most one follow-up. It looks up the batter, runner and pitcher from the pre-play roster and reads the count, score, hits and strikeout totals from the resulting state. A stable hash varies the wording without advancing the simulation generator. No text classifier or language service runs.
-- In Realistic Broadcast and Slow 3D playback, `useOutcomeCue` waits for the renderer to display the result for that exact play. The scoreboard, commentary and special music share this signal. Scoring plays, side changes and finals wait for the settled frame. A skipped play drops its pending audio.
-- Classic and Fast 3D use the planner’s estimated timing. A double play waits for the relay. A steal waits for the throw. A substitution needs no pitch. The lead voice finishes before the analyst begins, with a brief pause between them.
+- In Slow, Realistic Broadcast and Fast 3D playback, `useOutcomeCue` waits for the renderer to display the result for that exact play. The scoreboard, commentary and special music share this signal. Scoring plays, side changes and finals wait for the settled frame. A skipped play drops its pending audio. Fast keeps its regular pitch interval and drops any outstanding call if the next play arrives first.
+- Classic uses the planner’s estimated timing. A double play waits for the relay. A steal waits for the throw. A substitution needs no pitch. The lead voice finishes before the analyst begins, with a brief pause between them.
 - Pausing, muting, changing speed, restoring, leaving the game or hiding the tab discards pending speech. A new manager move can still be called while autoplay is paused. A stale browser callback cannot resume an abandoned call. The exchange times out 7.6 seconds after its scheduled start if the speech engine stalls.
 
 ## Voice availability and testing

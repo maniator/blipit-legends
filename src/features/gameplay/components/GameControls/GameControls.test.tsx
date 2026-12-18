@@ -2,13 +2,14 @@ import * as React from "react";
 
 import { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import type { ContextValue } from "@feat/gameplay/context/index";
-import { GameContext } from "@feat/gameplay/context/index";
+import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import { playVictoryFanfare, speakCommentary } from "@feat/gameplay/utils/announce";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeContextValue } from "@test/testHelpers";
+import { makeContextValue, makeState } from "@test/testHelpers";
 
 import GameControls from ".";
 
@@ -24,6 +25,7 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   canAnnounce: vi.fn().mockReturnValue(true),
   setSpeechRate: vi.fn(),
   playVictoryFanfare: vi.fn(),
+  speakCommentary: vi.fn(),
   play7thInningStretch: vi.fn(),
 }));
 
@@ -71,6 +73,45 @@ describe("GameControls", () => {
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
     });
+  });
+
+  it("holds Fast walk-off speech and victory music for the corresponding frame", () => {
+    localStorage.setItem("broadcastSpeed", "2200");
+    const pacer = new BroadcastPacer();
+    pacer.setReady(true);
+    let dispatch: ContextValue["dispatch"];
+    const Controls = () => {
+      dispatch = useGameContext().dispatch;
+      return <GameControls gameStarted fieldViewMode="broadcast" broadcastPacing={pacer} />;
+    };
+    render(
+      <GameProviderWrapper typedCommentary>
+        <Controls />
+      </GameProviderWrapper>,
+    );
+    act(() =>
+      dispatch({
+        type: "restore_game",
+        payload: makeState({
+          gameInstanceId: "fast",
+          inning: 9,
+          atBat: 1,
+          score: [2, 2],
+          inningRuns: [[2], [2]],
+          baseLayout: [1, 1, 1],
+          baseRunnerIds: ["first", "second", "third"],
+        }),
+      }),
+    );
+    pacer.begin("fast:1", 0, vi.fn());
+    act(() => dispatch({ type: "intentional_walk" }));
+    expect(playVictoryFanfare).not.toHaveBeenCalled();
+    expect(speakCommentary).not.toHaveBeenCalled();
+    pacer.reveal("fast:1");
+    expect(playVictoryFanfare).toHaveBeenCalledTimes(1);
+    expect(speakCommentary).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ delayMs: 0 }),
+    );
   });
 
   it("advances one paused command only once the field has settled", () => {

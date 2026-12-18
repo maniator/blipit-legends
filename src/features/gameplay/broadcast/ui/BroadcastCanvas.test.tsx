@@ -132,7 +132,7 @@ describe("BroadcastCanvas lifecycle", () => {
 
 // Exercise the real command provider: the renderer is mocked, but event
 // identity, before/after snapshots and canonical simulation state are genuine.
-async function playbackHarness() {
+async function playbackHarness(speed = 6500) {
   let dispatch: (action: GameAction) => void = () => {
     throw new Error("Provider not mounted");
   };
@@ -153,7 +153,7 @@ async function playbackHarness() {
       <BroadcastCanvas
         {...props}
         pacer={pacer}
-        playback={{ speed: 6500, paused: false }}
+        playback={{ speed, paused: false }}
         onPresentedState={onPresentedState}
       />
     );
@@ -286,24 +286,49 @@ describe("BroadcastCanvas presentation boundary", () => {
     expect(onPresentedState.mock.calls.at(-1)?.[0]).toBeNull();
   });
 
-  it("a user skip cancels cues and announces no spoiler, but releases held UI only at the settled frame", async () => {
-    const { pacer, creation, count, strike, playKey } = await playbackHarness();
+  it.each([2200, 6500, 9000])(
+    "skip at %d ms cancels cues but holds the result until the settled frame",
+    async (speed) => {
+      const { pacer, creation, count, strike, playKey } = await playbackHarness(speed);
+      strike();
+      const key = playKey();
+      const spoken = vi.fn();
+      pacer.waitForOutcome(key, spoken);
+      fireEvent.click(screen.getByRole("button", { name: "Skip current play" }));
+      expect(renderer.skipPlay).toHaveBeenCalledTimes(1);
+      expect(audio.clearCues).toHaveBeenCalledTimes(1);
+      expect(count(0)).toBeVisible();
+      expect(spoken).not.toHaveBeenCalled();
+      expect(pacer.remaining()).toBeGreaterThan(0);
+      act(() => creation.onOutcomePresented?.(key));
+      expect(spoken).toHaveBeenCalledExactlyOnceWith(true);
+      expect(count(1)).toBeVisible();
+      act(() => creation.onPlayComplete?.(key));
+      expect(pacer.remaining()).toBe(0);
+      expect(screen.queryByRole("button", { name: "Skip current play" })).not.toBeInTheDocument();
+    },
+  );
+
+  it("holds a Fast call through slow frames and cancels it if the next event overtakes it", async () => {
+    const { pacer, creation, count, strike, playKey, advance } = await playbackHarness(2200);
     strike();
-    const key = playKey();
-    const spoken = vi.fn();
-    pacer.waitForOutcome(key, spoken);
-    fireEvent.click(screen.getByRole("button", { name: "Skip current play" }));
-    expect(renderer.skipPlay).toHaveBeenCalledTimes(1);
-    expect(audio.clearCues).toHaveBeenCalledTimes(1);
+    const first = playKey();
+    const skipped = vi.fn();
+    pacer.waitForOutcome(first, skipped);
+    advance(2250);
+    expect(skipped).not.toHaveBeenCalled();
     expect(count(0)).toBeVisible();
+    strike();
+    const second = playKey();
+    const spoken = vi.fn();
+    pacer.waitForOutcome(second, spoken);
+    act(() => creation.onOutcomePresented?.(first));
+    expect(skipped).not.toHaveBeenCalled();
     expect(spoken).not.toHaveBeenCalled();
-    expect(pacer.remaining()).toBeGreaterThan(0);
-    act(() => creation.onOutcomePresented?.(key));
-    expect(spoken).toHaveBeenCalledExactlyOnceWith(true);
     expect(count(1)).toBeVisible();
-    act(() => creation.onPlayComplete?.(key));
-    expect(pacer.remaining()).toBe(0);
-    expect(screen.queryByRole("button", { name: "Skip current play" })).not.toBeInTheDocument();
+    act(() => creation.onOutcomePresented?.(second));
+    expect(spoken).toHaveBeenCalledExactlyOnceWith(false);
+    expect(count(2)).toBeVisible();
   });
 
   it("ignores an older completion after a newer play or restore and never replays old commentary", async () => {

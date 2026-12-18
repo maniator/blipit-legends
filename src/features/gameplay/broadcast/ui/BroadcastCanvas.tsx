@@ -9,7 +9,6 @@ import {
 } from "@feat/gameplay/broadcast/model";
 import { selectBroadcastGraphic } from "@feat/gameplay/broadcast/model/graphics";
 import { type BroadcastPacer, broadcastRest } from "@feat/gameplay/broadcast/model/pacing";
-import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
 import type { BroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import { Replay } from "@feat/gameplay/broadcast/renderer/replay";
@@ -149,8 +148,8 @@ export default function BroadcastCanvas({
           pendingOutcome.current = next.eventKey;
           setHeldSnapshot(next.before);
           onPresentedState?.(event?.before ?? null, priorLog);
-        }
-        if (playback.speed >= BROADCAST_REALISTIC_PACE_MS) {
+          // Fast still needs frame-based audio and may switch to Realistic
+          // while the ball is in flight. Both share this single lease.
           pacer.begin(next.eventKey, broadcastRest(next, playback.speed), () => {
             cancelAnnouncements();
             audio.current?.clearCues();
@@ -159,24 +158,11 @@ export default function BroadcastCanvas({
         }
       }
     }
-    if (playback.speed < BROADCAST_REALISTIC_PACE_MS) pacer.clear();
-    // Entering Realistic mid-flight must wait for the already-running play.
-    if (
-      sameEvent &&
-      play &&
-      activePlay === play.eventKey &&
-      playback.speed >= BROADCAST_REALISTIC_PACE_MS
-    ) {
-      pacer.begin(play.eventKey, broadcastRest(play, playback.speed), () => {
-        cancelAnnouncements();
-        audio.current?.clearCues();
-        renderer.current?.skipPlay();
-      });
-    }
+    if (play && broadcastPlayDuration(playback.speed, play) === 0) pacer.clear();
     currentFrame.current = { snapshot, play, ...playback };
     previous.current = snapshot;
     renderer.current?.update(currentFrame.current);
-  }, [snapshot, playback, pacer, event, activePlay, onPresentedState, context.log, replay, audio]);
+  }, [snapshot, playback, pacer, event, onPresentedState, context.log, replay, audio]);
 
   const skip = () => {
     if (activePlay === null) return;
