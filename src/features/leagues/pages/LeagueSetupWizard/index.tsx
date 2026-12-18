@@ -174,6 +174,7 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
                 <span style={{ fontSize: "12px", opacity: 0.7 }}>Lopsided</span>
                 <RangeInput
                   type="range"
+                  aria-label="Team parity"
                   min={0}
                   max={100}
                   value={state.autogenParity}

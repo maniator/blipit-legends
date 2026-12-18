@@ -12,7 +12,9 @@ export const ModalDialog = styled.dialog`
   max-height: min(90dvh, 820px);
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
-  overflow: hidden;
+  /* Permit the entire dialog to scroll if an on-screen keyboard leaves
+     insufficient room for the header, one control and the footer. */
+  overflow-y: auto;
 
   &[open] {
     display: flex;
@@ -24,7 +26,7 @@ export const ModalDialog = styled.dialog`
   }
 
   ${mq.mobile} {
-    max-height: min(96dvh, 820px);
+    max-height: min(calc(96dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 820px);
     border-radius: ${({ theme }) => theme.radii.card};
   }
 `;
@@ -36,10 +38,15 @@ export const ModalHeader = styled.div`
   padding: ${({ theme }) => `${theme.spacing.xl} ${theme.spacing.xxxl} ${theme.spacing.lg}`};
   border-bottom: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
   flex-shrink: 0;
+  gap: ${({ theme }) => theme.spacing.sm};
+  ${mq.mobile} {
+    padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.md};
+  }
 `;
 
 export const ModalTitle = styled.h2`
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
   color: ${({ theme }) => theme.colors.accentPrimary};
 `;
@@ -60,6 +67,10 @@ export const ModalCloseButton = styled.button`
   line-height: 1;
   padding: 0;
   flex-shrink: 0;
+  ${mq.noHover} {
+    width: ${({ theme }) => theme.sizes.btnLg};
+    height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   &:hover {
     background: ${({ theme }) => theme.colors.bgFormAlpha60};
@@ -74,12 +85,19 @@ export const ModalCloseButton = styled.button`
 
 export const ModalBody = styled.div`
   overflow-y: auto;
+  min-height: ${({ theme }) => theme.sizes.btnXl};
   flex: 1;
   padding: ${({ theme }) => `${theme.spacing.xl} ${theme.spacing.xxxl}`};
+  ${mq.mobile} {
+    padding: ${({ theme }) => theme.spacing.md};
+  }
 `;
 
 export const ModalFooter = styled.div`
   flex-shrink: 0;
   border-top: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
   padding: ${({ theme }) => `${theme.spacing.lg} ${theme.spacing.xxxl}`};
+  ${mq.mobile} {
+    padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
+  }
 `;

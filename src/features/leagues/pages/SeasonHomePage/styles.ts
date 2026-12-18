@@ -95,6 +95,9 @@ export const StandingsTh = styled.th`
 `;
 
 export const StandingsTd = styled.td`
+  ${mq.noHover} {
+    height: ${({ theme }) => theme.sizes.btnLg};
+  }
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
   color: ${({ theme }) => theme.colors.textBody};
   border-bottom: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
@@ -124,6 +127,7 @@ export const StandingsRow = styled.tr<{ $rank: number }>`
 `;
 
 export const StandingsTeamName = styled.span`
+  overflow-wrap: anywhere;
   font-weight: 500;
   color: ${({ theme }) => theme.colors.textPrimary};
 `;
@@ -133,6 +137,7 @@ export const SimulateSection = styled.div`
 `;
 
 export const SimulateButton = styled.button`
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   background: ${({ theme }) => theme.colors.accentPrimary};
   color: ${({ theme }) => theme.colors.btnPrimaryText};
   border: none;
