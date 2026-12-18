@@ -4,6 +4,10 @@ import { resumeGame } from "../utils/helpers";
 import { canvas, ERROR, logEntries, MODE, startPausedGame } from "./broadcast-test-helpers";
 
 test.describe("3D Broadcast failure and loading isolation", () => {
+  // Intercept the browser's module requests directly. Worker caching and
+  // offline recovery have a separate production-worker test.
+  test.use({ serviceWorkers: "block" });
+
   test("Classic starts without fetching 3D models or stadium assets", async ({ page }) => {
     const requests: string[] = [];
     page.on("request", (request) => {
@@ -21,6 +25,20 @@ test.describe("3D Broadcast failure and loading isolation", () => {
     await expect(page.getByTestId("field-view")).toBeVisible();
     await expect(canvas(page)).toHaveCount(0);
     expect(requests).toEqual([]);
+  });
+
+  test("an interrupted viewer import keeps the paused game and explains recovery", async ({
+    page,
+  }) => {
+    await page.route("**/assets/BroadcastCanvas-*.js", (route) => route.abort());
+    await startPausedGame(page);
+    const playLog = await logEntries(page).allTextContents();
+    await page.getByTestId(MODE).selectOption("broadcast");
+    await expect(page.getByTestId(ERROR)).toContainText("save your game");
+    await expect(page.getByTestId(ERROR)).toContainText("reload");
+    await expect(page.getByTestId(MODE)).toHaveValue("classic");
+    await expect(page.getByTestId("pause-play-button")).toHaveAccessibleName("Resume game");
+    expect(await logEntries(page).allTextContents()).toEqual(playLog);
   });
 
   test("unsupported WebGL falls back without resetting the simulation", async ({ page }) => {

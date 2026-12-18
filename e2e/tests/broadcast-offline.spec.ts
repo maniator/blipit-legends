@@ -51,18 +51,22 @@ test.describe("3D Broadcast PWA assets", { tag: "@desktop-only" }, () => {
     };
 
     // Cold 3D mode must fail gracefully without uncached optional payloads.
+    const score = await page.getByTestId("scoreboard").textContent();
     await context.setOffline(true);
     await page.getByTestId("field-view-mode").selectOption("broadcast");
     await expect(page.getByTestId("broadcast-error")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("field-view-mode")).toHaveValue("classic");
     await expect(page.getByTestId("field-view")).toBeVisible();
 
-    // A fresh document permits dynamic import retries after the offline failure.
+    // Reconnect without a reload. Chromium remembers rejected module imports
+    // for the life of a document, so reloading here used to hide a dead end.
+    await expect(page.getByTestId("broadcast-error")).toContainText("Reconnect");
     await context.setOffline(false);
-    await restoreSavedGame();
     await page.getByTestId("field-view-mode").selectOption("broadcast");
     const viewport = page.getByTestId("broadcast-viewport");
     await expect(viewport).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
+    await expect(page.getByTestId("scoreboard")).toHaveText(score ?? "");
+    await expect(page.getByTestId("pause-play-button")).toHaveAccessibleName("Resume game");
 
     await expect
       .poll(getBroadcastCacheEntries)

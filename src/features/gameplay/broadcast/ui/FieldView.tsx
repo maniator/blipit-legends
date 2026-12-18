@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { BroadcastVolumes } from "@feat/gameplay/broadcast/audio";
+import { viewerAvailable } from "@feat/gameplay/broadcast/cache/viewerChunks";
 import type { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import Diamond from "@feat/gameplay/components/Diamond";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
@@ -81,14 +82,14 @@ export default function FieldView({
     [crowd, ambience, effects],
   );
   const [Canvas, setCanvas] = React.useState<CanvasComponent | null>(null);
-  const [error, setError] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   const quality = graphicsQuality(storedQuality);
   const camera = cameraMode(storedCamera);
 
   const onFailure = React.useCallback(
-    (cause: unknown) => {
+    (cause: unknown, recovery = "You can try Broadcast again.") => {
       appLog.warn("Broadcast unavailable; returning to Classic", cause);
-      setError(true);
+      setError(recovery);
       setMode("classic");
     },
     [setMode],
@@ -97,16 +98,34 @@ export default function FieldView({
   React.useEffect(() => {
     if (mode !== "broadcast" || Canvas) return;
     let cancelled = false;
+    const recovery =
+      "The 3D viewer could not load. Once online, save your game, reload the page, then load the save and select 3D Broadcast.";
     const timeout = setTimeout(() => {
-      if (!cancelled) onFailure(new Error("Broadcast bundle loading timed out"));
+      if (!cancelled) {
+        cancelled = true;
+        onFailure(new Error("Broadcast bundle loading timed out"), recovery);
+      }
     }, 25_000);
-    import("./BroadcastCanvas")
-      .then((module) => {
+    const load = async () => {
+      try {
+        const available = await viewerAvailable();
+        if (cancelled) return;
+        if (!available) {
+          onFailure(
+            new Error("Offline"),
+            "Reconnect and select 3D Broadcast to download the viewer.",
+          );
+          return;
+        }
+        const module = await import("./BroadcastCanvas");
         if (!cancelled) setCanvas(() => module.default);
-      })
-      .catch((cause: unknown) => {
-        if (!cancelled) onFailure(cause);
-      });
+      } catch (cause) {
+        if (!cancelled) onFailure(cause, recovery);
+      } finally {
+        clearTimeout(timeout);
+      }
+    };
+    void load();
     return () => {
       cancelled = true;
       clearTimeout(timeout);
@@ -121,7 +140,7 @@ export default function FieldView({
           aria-label="Viewing mode"
           value={mode}
           onChange={(event) => {
-            setError(false);
+            setError(null);
             setMode(viewMode(event.target.value));
           }}
         >
@@ -200,8 +219,7 @@ export default function FieldView({
       </ViewToolbar>
       {error && (
         <ErrorMessage role="alert" data-testid="broadcast-error">
-          3D Broadcast is unavailable. Classic mode is active; your game has not been restarted. You
-          can try Broadcast again.
+          3D Broadcast is unavailable. Your game continues in Classic. {error}
         </ErrorMessage>
       )}
       {mode === "classic" ? (

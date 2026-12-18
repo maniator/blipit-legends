@@ -2,6 +2,7 @@
 
 import { BROADCAST_ASSET_VERSION } from "@feat/gameplay/broadcast/cache/assetDigests";
 import { isVerifiedBroadcastAsset } from "@feat/gameplay/broadcast/cache/integrity";
+import { isViewerChunk, VIEWER_CHUNK_CACHE } from "@feat/gameplay/broadcast/cache/viewerChunks";
 import { createLogger } from "@shared/utils/logger";
 import { clientsClaim } from "workbox-core";
 import { ExpirationPlugin } from "workbox-expiration";
@@ -49,7 +50,6 @@ cleanupOutdatedCaches();
 // caches independently without impacting saved games or core PWA startup.
 // ---------------------------------------------------------------------------
 const broadcastAssetCache = `blipit-broadcast-assets-${BROADCAST_ASSET_VERSION}`;
-const broadcastChunkCache = "blipit-broadcast-chunks-v2";
 registerRoute(
   ({ url }) => url.origin === self.location.origin && url.pathname.startsWith("/broadcast/"),
   new CacheFirst({
@@ -71,11 +71,9 @@ registerRoute(
 // Content-hashed optional JS: prefer a fresh online response so a malformed
 // code download is not permanently pinned, but retain offline reuse.
 registerRoute(
-  ({ url }) =>
-    url.origin === self.location.origin &&
-    /^\/assets\/(?:broadcast-|BroadcastCanvas-).*\.js$/.test(url.pathname),
+  ({ url }) => url.origin === self.location.origin && isViewerChunk(url.pathname),
   new NetworkFirst({
-    cacheName: broadcastChunkCache,
+    cacheName: VIEWER_CHUNK_CACHE,
     networkTimeoutSeconds: 4,
     plugins: [
       {
@@ -105,7 +103,7 @@ self.addEventListener("activate", (event) => {
               (key) =>
                 key.startsWith("blipit-broadcast-") &&
                 key !== broadcastAssetCache &&
-                key !== broadcastChunkCache,
+                key !== VIEWER_CHUNK_CACHE,
             )
             .map((key) => caches.delete(key)),
         ),
