@@ -2,7 +2,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 
 import { FloatingGameRoute } from "@feat/gameplay/broadcast/pip/route";
-import { Strategy, useGameContext } from "@feat/gameplay/context/index";
+import { type PinchHitterCandidate, Strategy, useGameContext } from "@feat/gameplay/context/index";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
 
@@ -21,20 +21,53 @@ type Props = {
   deferred?: boolean;
 };
 
+const covered = (target: HTMLDivElement) =>
+  document.hidden ||
+  target.closest('[inert], [hidden], [aria-hidden="true"]') ||
+  (document.fullscreenElement && !document.fullscreenElement.contains(target)) ||
+  document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]');
+
+const fullyVisible = (target: HTMLDivElement): boolean => {
+  const bounds = target.getBoundingClientRect();
+  const host = target.closest("[data-manager-host]")?.getBoundingClientRect();
+  return (
+    bounds.height > 0 &&
+    bounds.width > 0 &&
+    target.scrollHeight <= target.clientHeight + 1 &&
+    target.scrollWidth <= target.clientWidth + 1 &&
+    bounds.top >= Math.max(0, host?.top ?? 0) - 1 &&
+    bounds.bottom <= Math.min(window.innerHeight, host?.bottom ?? window.innerHeight) + 1 &&
+    bounds.left >= Math.max(0, host?.left ?? 0) - 1 &&
+    bounds.right <= Math.min(window.innerWidth, host?.right ?? window.innerWidth) + 1
+  );
+};
+
 const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferred }) => {
   const { dispatch, gameInstanceId, pendingDecision: decision, pitchKey } = useGameContext();
   const pendingDecision = deferred ? null : decision;
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
+  // The portal subtree remounts when the field changes. Own the choice above it.
+  const [candidate, selectCandidate] = React.useState<PinchHitterCandidate>();
   const panel = React.useRef<HTMLDivElement>(null);
   const { away } = React.useContext(FloatingGameRoute);
   const wasAway = React.useRef(away);
+  const lastHost = React.useRef(host);
   React.useLayoutEffect(() => {
     const returning = wasAway.current && !away;
+    const moved = lastHost.current !== host;
+    lastHost.current = host;
     wasAway.current = away;
-    if (!returning || !pendingDecision || document.hidden || !panel.current) return;
+    if (
+      (!returning && !moved) ||
+      away ||
+      !pendingDecision ||
+      !panel.current ||
+      covered(panel.current)
+    )
+      return;
     panel.current.focus({ preventScroll: true });
     panel.current.scrollIntoView?.({ block: "nearest" });
-  }, [away, pendingDecision]);
+  }, [away, host, pendingDecision]);
 
   // Keep refs current so the SW message handler (registered once) always reads
   // the latest values without being torn down and re-added every pitch.
@@ -162,15 +195,9 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
 
     // A native PiP window may still be playing from an inert source route.
     // Its scorebug cannot substitute for an actionable decision panel.
-    const covered = () =>
-      document.hidden ||
-      wasAway.current ||
-      panel.current?.closest('[inert], [hidden], [aria-hidden="true"]') ||
-      (document.fullscreenElement && !document.fullscreenElement.contains(panel.current)) ||
-      document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]');
     let revealed = false;
     const reveal = () => {
-      if (revealed || !panel.current || covered()) return;
+      if (!panel.current || wasAway.current || covered(panel.current)) return;
       revealed = true;
       panel.current.focus({ preventScroll: true });
       panel.current.scrollIntoView?.({ block: "nearest" });
@@ -179,22 +206,9 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
     document.addEventListener("fullscreenchange", reveal);
     let remaining = DECISION_TIMEOUT_SEC;
     const id = setInterval(() => {
-      if (!panel.current || covered()) return;
-      reveal();
-      const bounds = panel.current.getBoundingClientRect();
-      const hostBounds = panel.current.closest("[data-manager-host]")?.getBoundingClientRect();
-      if (
-        hostBounds &&
-        (bounds.height === 0 ||
-          panel.current.scrollHeight > panel.current.clientHeight + 1 ||
-          bounds.top < Math.max(0, hostBounds.top) - 1 ||
-          bounds.bottom > Math.min(window.innerHeight, hostBounds.bottom) + 1 ||
-          bounds.left < -1 ||
-          bounds.right > window.innerWidth + 1)
-      )
-        return;
-      const visible = Math.min(bounds.bottom, window.innerHeight) - Math.max(bounds.top, 0);
-      if (visible < Math.min(bounds.height, window.innerHeight) / 2) return;
+      if (!panel.current || wasAway.current || covered(panel.current)) return;
+      if (!revealed) reveal();
+      if (!fullyVisible(panel.current)) return;
       remaining -= 1;
       setSecondsLeft(remaining);
       if (remaining === 0) {
@@ -224,6 +238,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
     >
       <DecisionButtons
         pendingDecision={pendingDecision}
+        hitterSelection={{ candidate, selectCandidate }}
         strategy={strategy}
         onSkip={skip}
         onDispatch={dispatch}

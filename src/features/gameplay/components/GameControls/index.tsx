@@ -182,13 +182,14 @@ const GameControls: React.FunctionComponent<Props> = ({
         typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
         window.matchMedia("(max-width: 768px)").matches;
-      if (!isMobile) return;
       if (open) {
+        if (!isMobile) return;
         if (pausedBeforePanelRef.current === null) {
           pausedBeforePanelRef.current = paused;
           if (!paused) setPaused(true);
         }
       } else if (pausedBeforePanelRef.current !== null) {
+        // Rotation can move the sheet past the mobile breakpoint before close.
         const prior = pausedBeforePanelRef.current;
         pausedBeforePanelRef.current = null;
         if (paused !== prior) setPaused(prior);

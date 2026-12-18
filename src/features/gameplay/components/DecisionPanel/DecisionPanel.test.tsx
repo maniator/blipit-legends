@@ -33,6 +33,68 @@ const setDocumentHidden = (hidden: boolean) => {
 };
 
 describe("DecisionPanel", () => {
+  it("keeps the chosen pinch hitter and returns focus when switching views", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const dispatch = vi.fn();
+    const ctx = makeContextValue({
+      dispatch,
+      pendingDecision: {
+        kind: "pinch_hitter",
+        teamIdx: 0,
+        lineupIdx: 5,
+        candidates: [
+          { id: "b1", name: "Lee", contactMod: 10, powerMod: 0 },
+          { id: "b2", name: "Patel", contactMod: 0, powerMod: 10 },
+        ],
+      },
+    });
+    const scene = (target?: HTMLDivElement) => (
+      <GameContext.Provider value={ctx}>
+        <DecisionPanel host={target} strategy="balanced" />
+      </GameContext.Provider>
+    );
+    try {
+      const { rerender } = render(scene());
+      fireEvent.change(screen.getByTestId("pinch-hitter-select"), { target: { value: "b2" } });
+      for (const destination of [host, undefined]) {
+        rerender(scene(destination));
+        expect(screen.getByTestId("pinch-hitter-select")).toHaveValue("b2");
+        expect(screen.getByTestId("manager-decision-panel")).toHaveFocus();
+      }
+      fireEvent.click(screen.getByRole("button", { name: /send up pinch hitter/i }));
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "make_substitution",
+        payload: { kind: "batter", teamIdx: 0, lineupIdx: 5, benchPlayerId: "b2" },
+      });
+    } finally {
+      host.remove();
+    }
+  });
+
+  it("does not auto-skip a partly visible Classic prompt or an empty layout", () => {
+    vi.useFakeTimers();
+    try {
+      const dispatch = vi.fn();
+      renderWithContext(
+        <DecisionPanel strategy="balanced" />,
+        makeContextValue({ dispatch, pendingDecision: { kind: "count30" } }),
+      );
+      const panel = screen.getByTestId("manager-decision-panel");
+      const bounds = vi.spyOn(panel, "getBoundingClientRect");
+      for (const rect of [new DOMRect(0, -35, 320, 100), new DOMRect(0, 0, 0, 0)]) {
+        bounds.mockReturnValue(rect);
+        act(() => vi.advanceTimersByTime(12000));
+        expect(dispatch).not.toHaveBeenCalled();
+      }
+      bounds.mockReturnValue(new DOMRect(0, 10, 320, 100));
+      act(() => vi.advanceTimersByTime(10000));
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "skip_decision" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("holds the same fullscreen decision while away and focuses it on return", () => {
     vi.useFakeTimers();
     const host = document.createElement("div");
@@ -261,6 +323,9 @@ describe("DecisionPanel", () => {
       <DecisionPanel strategy="balanced" />,
       makeContextValue({ pendingDecision: { kind: "bunt" }, dispatch }),
     );
+    vi.spyOn(screen.getByTestId("manager-decision-panel"), "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 10, 320, 100),
+    );
     act(() => {
       vi.advanceTimersByTime(10000);
     });
@@ -285,6 +350,9 @@ describe("DecisionPanel", () => {
         act(() => {
           vi.advanceTimersByTime(ms);
         });
+      const panel = screen.getByRole("region", { name: "Manager decision" });
+      const bounds = vi.spyOn(panel, "getBoundingClientRect");
+      bounds.mockReturnValue(new DOMRect(0, 10, 300, 120));
       advance(2000);
       setDocumentHidden(true);
       advance(11000);
@@ -298,12 +366,10 @@ describe("DecisionPanel", () => {
       modal.open = true;
       advance(11000);
       modal.open = false;
-      const panel = screen.getByRole("region", { name: "Manager decision" });
       expect(panel).toHaveFocus();
-      const bounds = vi.spyOn(panel, "getBoundingClientRect");
       bounds.mockReturnValue(new DOMRect(0, -100, 300, 120));
       advance(11000);
-      bounds.mockRestore();
+      bounds.mockReturnValue(new DOMRect(0, 10, 300, 120));
       expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "8");
       expect(dispatch).not.toHaveBeenCalled();
       advance(8000);

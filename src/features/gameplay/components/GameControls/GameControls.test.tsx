@@ -348,6 +348,28 @@ describe("GameControls", () => {
     expect(screen.getByTestId("pause-play-button")).toHaveAttribute("aria-label", "Pause game");
   });
 
+  it.each([false, true])(
+    "restores paused=%s after rotating out of mobile Decision Tuning",
+    (paused) => {
+      let mobile = true;
+      const media = vi
+        .spyOn(window, "matchMedia")
+        .mockImplementation(() => ({ matches: mobile }) as MediaQueryList);
+      try {
+        renderWithContext(<GameControls gameStarted />);
+        const transport = screen.getByTestId("pause-play-button");
+        if (paused) fireEvent.click(transport);
+        fireEvent.click(screen.getByTestId("manager-decision-tuning-toggle"));
+        expect(transport).toHaveAccessibleName("Resume game");
+        mobile = false;
+        fireEvent.click(screen.getByTestId("manager-decision-tuning-close"));
+        expect(transport).toHaveAccessibleName(paused ? "Resume game" : "Pause game");
+      } finally {
+        media.mockRestore();
+      }
+    },
+  );
+
   it("does NOT show pause/play button when gameStarted=false", () => {
     renderWithContext(<GameControls gameStarted={false} />);
     expect(screen.queryByTestId("pause-play-button")).not.toBeInTheDocument();

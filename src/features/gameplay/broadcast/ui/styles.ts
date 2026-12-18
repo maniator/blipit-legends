@@ -92,6 +92,11 @@ export const ManagerHost = styled.div`
   position: absolute;
   grid-row: 2;
   inset: 0;
+  /* Keep the transport and fullscreen row reachable below a scrollable decision. */
+  bottom: calc(
+    max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-bottom)) +
+      ${({ theme }) => theme.sizes.btnLg}
+  );
   pointer-events: none;
   z-index: 3;
   padding: ${({ theme }) => theme.spacing.sm};
