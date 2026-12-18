@@ -13,7 +13,7 @@ import {
 import { appearanceForId } from "./appearance";
 import { catcherThrow } from "./catcherThrow";
 import { clamp01, interpolate, waypoint } from "./field";
-import { hittingPlan } from "./hitting";
+import { flightFraction, hittingPlan, throughPlate } from "./hitting";
 import {
   capture,
   DELIVERY,
@@ -124,9 +124,22 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
   const windup = delivery(pitcher, recovery ?? pitch, stretch);
   const outside = play.kind === "ball" || play.kind === "walk";
   const high = play.pitchType === "fastball";
-  const target: Vec3 = outside
-    ? [throwingSide * 0.33, high ? 1.07 : 0.86, -1.005]
-    : [throwingSide * (high ? 0.05 : 0.13), high ? 1.08 : 0.925, -0.97];
+  const lift =
+    play.pitchType === "curveball"
+      ? 0.36
+      : play.pitchType === "changeup"
+        ? 0.22
+        : high
+          ? 0.105
+          : 0.16;
+  const bend =
+    side(pitcher) *
+    (play.pitchType === "slider" ? 0.15 : play.pitchType === "curveball" ? 0.068 : -0.042);
+  const strike =
+    returning && !outside
+      ? throughPlate(windup.release, hittingPlan(play).location, bend, lift)
+      : undefined;
+  const target: Vec3 = strike?.pocket ?? [throwingSide * 0.33, high ? 1.07 : 0.86, -1.005];
   const exchange: Vec3 = [-0.035 * throwingSide, 1.02, -1.01];
   // A steal starts with the runner's break. Gather, transfer and then
   // fire to the bag on the existing release beat.
@@ -180,22 +193,12 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
     ball = windup.hand;
   } else if (pitch < PITCH_CONTACT) {
     const u = clamp01((pitch - RELEASE) / (PITCH_CONTACT - RELEASE));
-    const t = u + 0.045 * u * (1 - u);
-    const lift =
-      play.pitchType === "curveball"
-        ? 0.36
-        : play.pitchType === "changeup"
-          ? 0.22
-          : high
-            ? 0.105
-            : 0.16;
+    const t = flightFraction(u);
     ball = arc(windup.release, returning || stealing ? reach : hittingPlan(play).location, {
       progress: t,
       height: lift,
     });
-    const breakX =
-      play.pitchType === "slider" ? 0.15 : play.pitchType === "curveball" ? 0.068 : -0.042;
-    ball[0] += side(pitcher) * breakX * 4 * t * (1 - t);
+    ball[0] += bend * 4 * t * (1 - t);
   } else if (!returning && !stealing) ball = hittingPlan(play).location;
   else if (p <= transfer) {
     receiver.holding = "glove";
@@ -228,6 +231,7 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
       : 0.58 + 0.42 * clamp01((p - toss) / 0.18);
   return {
     ball,
+    crossing: strike?.crossing ?? PITCH_CONTACT,
     pitcher: windup.hands,
     pitch,
     delivery: windup.progress,

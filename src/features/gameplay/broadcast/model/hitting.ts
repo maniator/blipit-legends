@@ -1,5 +1,6 @@
 import { fnv1a } from "@storage/hash";
 
+import { PITCH_CONTACT, RELEASE } from "./actionClock";
 import type { BroadcastPlay, Vec3 } from "./types";
 
 export const CONTACT: Vec3 = [0, 1.04, 0.22];
@@ -21,4 +22,20 @@ export function hittingPlan({ before, pitchType }: BroadcastPlay) {
   // A hitter can take a full cut and ground out or shorten up and go deep.
   const approach = before.strikes === 2 ? "protect" : (bits >>> 20) % 3 === 0 ? "drive" : "contact";
   return { location, approach } as const;
+}
+
+const drag = 0.045;
+export const flightFraction = (u: number) => u + drag * u * (1 - u);
+
+/** On a miss the pitch crosses the swing plane before the mitt closes.
+ * Extend the same curved flight through that lane, including its break.
+ * Solve u + drag*u*(1-u) = t for the corresponding swing instant. */
+export function throughPlate(release: Vec3, lane: Vec3, bend: number, lift: number) {
+  const pocketZ = -0.97;
+  const t = (release[2] - lane[2]) / (release[2] - pocketZ);
+  const u = (2 * t) / (1 + drag + Math.sqrt((1 + drag) ** 2 - 4 * drag * t));
+  const atPocket = (i: 0 | 1, height: number) =>
+    release[i] + (lane[i] - release[i]) / t - 4 * height * (1 - t);
+  const pocket: Vec3 = [atPocket(0, bend), atPocket(1, lift), pocketZ];
+  return { pocket, crossing: RELEASE + u * (PITCH_CONTACT - RELEASE) };
 }

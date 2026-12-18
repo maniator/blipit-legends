@@ -88,7 +88,7 @@ export function sampleBroadcastPlay(play: BroadcastPlay, progress: number): Broa
             actor.runningHome = true;
           return actor;
         }
-        if (player.role === "batter") return batterPose(play, player, p);
+        if (player.role === "batter") return batterPose(play, player, p, battery.crossing);
         if (player.role === "umpire" || player.role === "catcher") {
           const watching = watchDrive(play, player, p);
           if (watching && !defense.fielders.has(player.id)) return watching;

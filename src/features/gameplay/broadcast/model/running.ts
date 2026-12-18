@@ -267,10 +267,10 @@ export function runnerPose(
 
 /** Only the load absorbs differences between pitch speeds. The final
  * rotation through the zone takes the same time on a foul and a homer.
- * Swing phase 0.54 is the immutable pitch-contact frame. */
-function cutPhase(play: BroadcastPlay, progress: number, departure: number) {
+ * Swing phase 0.54 meets the pitch plane, ahead of the mitt on a miss. */
+function cutPhase(play: BroadcastPlay, progress: number, departure: number, crossing: number) {
   const time = (p: number) => broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, p);
-  const contact = time(PITCH_CONTACT);
+  const contact = time(crossing);
   const ms = time(progress) - contact;
   const stay = play.kind === "foul" || !isBatted(play);
   const finish = stay ? 640 : time(departure) - contact;
@@ -292,10 +292,11 @@ export function batterPose(
   play: BroadcastPlay,
   player: BroadcastPlayer,
   progress: number,
+  crossing = PITCH_CONTACT,
 ): AnimatedPlayer {
   const dest = hitDestination[play.kind as keyof typeof hitDestination];
   const departure = play.intentionalWalk ? 0.04 : leaveBox(play.kind);
-  const actor = battingAction(play, player, progress, departure, dest);
+  const actor = battingAction(play, player, progress, departure, dest, crossing);
   if ((!dest && play.kind !== "flyout") || (!play.intentionalWalk && progress < PITCH_CONTACT))
     return actor;
   // Anchor the discarded bat to the box, not the moving runner. Compute
@@ -338,6 +339,7 @@ function battingAction(
   progress: number,
   departure: number,
   dest: number | undefined,
+  crossing: number,
 ): AnimatedPlayer {
   if (play.kind === "flyout" && progress >= departure) {
     // Run through the catch, then trade forward speed for a walk into
@@ -419,10 +421,10 @@ function battingAction(
   const follow = (progress - PITCH_CONTACT) / (departure - PITCH_CONTACT);
   return pose(player, {
     motion,
-    hands: motion === "swing" || motion === "bunt" ? { hitting: hittingPlan(play) } : undefined,
+    hands: play.swung ? { hitting: hittingPlan(play) } : undefined,
     motionProgress:
       motion === "swing" || motion === "miss"
-        ? cutPhase(play, progress, departure)
+        ? cutPhase(play, progress, departure, crossing)
         : progress <= PITCH_CONTACT
           ? (0.54 * (progress - RELEASE)) / (PITCH_CONTACT - RELEASE)
           : 0.54 + (0.46 * follow) / 1.5,

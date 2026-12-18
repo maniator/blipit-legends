@@ -26,7 +26,7 @@ import type { AnimatedPlayer, HandTargets } from "../model/types";
 import { appearanceForId } from "./appearance";
 import { batFinish } from "./bat";
 import { battingGloves } from "./battingGloves";
-import { plantCatcher } from "./catcherThrow";
+import { plantCatcher, receivePitch } from "./catcherThrow";
 import { defensiveRig } from "./defensiveRig";
 import { blendToStride, pitchRig } from "./delivery";
 import { enterDive } from "./diveEntry";
@@ -399,6 +399,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (animation === "dive")
           model.position.y += 0.13 * Math.max(0, 1 - ((p - 0.386) / 0.118) ** 2);
         if (hands?.pop) plantCatcher(group, model, bones, mirror, hands.pop);
+        else if (options.role === "catcher" && animation === "receive" && hands?.glove && !defense)
+          receivePitch(bones, mirror, hands.glove);
         if (defense?.returnStep !== undefined)
           returnThrow(group, model, bones, mirror, p, defense.returnStep);
         if (defense) fielding.follow(defense, hands);

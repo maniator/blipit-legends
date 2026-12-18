@@ -1,7 +1,21 @@
-import { type Bone, type Object3D, Vector3 } from "three";
+import { type Bone, MathUtils, type Object3D, Vector3 } from "three";
 
-import type { HandTargets } from "../model/types";
+import type { HandTargets, Vec3 } from "../model/types";
 import { solveLimb } from "./grip";
+
+/** Get the chest behind a low or backhand reception before solving the arm.
+ * The knees and cleats stay in their original squat. */
+export function receivePitch(bones: ReadonlyMap<string, Bone>, mirror: boolean, [x, y]: Vec3) {
+  const sign = mirror ? -1 : 1;
+  const backhand = MathUtils.smoothstep(-x * sign, 0, 0.23);
+  const low = MathUtils.smoothstep(0.91 - y, 0, 0.29);
+  const spine = bones.get("spine")!;
+  spine.rotation.x += 0.19 * low;
+  spine.rotation.z += sign * 0.22 * backhand;
+  const neck = bones.get("neck")!;
+  neck.rotation.z -= sign * 0.14 * backhand;
+  neck.rotation.x -= 0.11 * low;
+}
 
 /** Bring the rear cleat under the hips before the glove-side stride.
  * The plant is in field space, so rotating to third cannot drag both shoes. */

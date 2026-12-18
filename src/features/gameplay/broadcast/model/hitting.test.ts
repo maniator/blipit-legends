@@ -1,11 +1,42 @@
 import { expect, it } from "vitest";
 
-import { PITCH_CONTACT, RELEASE } from "./battery";
+import { PITCH_CONTACT, RELEASE, sampleBattery } from "./battery";
 import { hittingPlan } from "./hitting";
 import { sampleBroadcastPlay } from "./movement";
 import { sampleBall } from "./trajectory";
 import { event, game } from "./transitionFixtures.testHelpers";
 import type { Vec3 } from "./types";
+
+it.each(["fastball", "slider", "changeup", "curveball"] as const)(
+  "follows the same %s to the mitt on a take and a miss, swinging at the actual crossing",
+  (pitchType) => {
+    for (const kind of ["swinging-strike", "strikeout"] as const) {
+      for (const pitchKey of [3, 17, 33, 51]) {
+        const before = { ...game, pitchKey, strikes: kind === "strikeout" ? 2 : 0 };
+        const play = event(before, game, { kind, swung: true, pitchType });
+        const take = event(before, game, { kind: "called-strike", swung: false, pitchType });
+        const { crossing } = sampleBattery(play, 0);
+        expect(crossing).toBeLessThan(PITCH_CONTACT);
+        const frame = sampleBroadcastPlay(play, crossing);
+        const path = hittingPlan(play);
+        expect(frame.players.find((a) => a.role === "batter")).toMatchObject({
+          motion: "miss",
+          motionProgress: 0.54,
+          hands: { hitting: path },
+        });
+        for (const [i, x] of frame.ball.entries()) expect(x).toBeCloseTo(path.location[i], 7);
+        for (const p of [RELEASE, 0.29, crossing, PITCH_CONTACT])
+          expect(sampleBall(take, p)).toEqual(sampleBall(play, p));
+        const receipt = sampleBroadcastPlay(play, PITCH_CONTACT);
+        expect(receipt.players.find((a) => a.role === "catcher")?.hands).toMatchObject({
+          holding: "glove",
+          glove: receipt.ball,
+        });
+        expect(frame.players.some((a) => a.hands?.holding)).toBe(false);
+      }
+    }
+  },
+);
 
 it("shares a varied reproducible crossing with the bat without tipping the result", () => {
   const locations: Vec3[] = [];
