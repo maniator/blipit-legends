@@ -1,3 +1,4 @@
+import { broadcastHidden } from "@feat/gameplay/broadcast/pip/visibility";
 import { appLog } from "@shared/utils/logger";
 
 import { BROADCAST_SLOW_PACE_MS } from "../pacingConstants";
@@ -57,7 +58,7 @@ export class BroadcastPacer implements BroadcastPacing {
 
   constructor(
     private now = () => performance.now(),
-    private hidden = () => typeof document !== "undefined" && document.hidden,
+    private hidden = broadcastHidden,
   ) {
     this.loadingSince = this.now();
   }

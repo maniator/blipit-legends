@@ -12,6 +12,7 @@ import { neuralAvailable, prepareNamePreview } from "@feat/gameplay/broadcast/co
 import type { Announcers, CommentaryPlan, Role } from "@feat/gameplay/broadcast/commentary/types";
 import { availableClip, getBoothStatus } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import { discardWalkup, introduce } from "@feat/gameplay/broadcast/commentary/walkup";
+import { broadcastHidden } from "@feat/gameplay/broadcast/pip/visibility";
 
 export { setSpeechRate } from "@feat/gameplay/broadcast/commentary/device";
 export { prepareWalkup } from "@feat/gameplay/broadcast/commentary/walkup";
@@ -175,7 +176,7 @@ export function speakCommentary(plan: CommentaryPlan): void {
 }
 
 function canInterject() {
-  return !document.hidden && !interlude && !isSpeechPending() && level("lead") > 0;
+  return !broadcastHidden() && !interlude && !isSpeechPending() && level("lead") > 0;
 }
 
 export function callFlight(kind: "deepFlight" | "inTheGap") {
@@ -225,7 +226,7 @@ export function callTradition(kind: Break, classic = false) {
   // speaker finish, then yield the analyst's slot rather than talking over it.
   if (
     (kind === "stretch" || kind === "extras") &&
-    !document.hidden &&
+    !broadcastHidden() &&
     level("lead") &&
     isSpeechPending()
   ) {
@@ -240,7 +241,7 @@ export function callTradition(kind: Break, classic = false) {
 }
 
 function startTradition(kind: Break, checks = 0) {
-  if (document.hidden || !level("lead")) return clearSpeech();
+  if (broadcastHidden() || !level("lead")) return clearSpeech();
   // Let the first MP3 decode finish before choosing voices. Skip a late
   // introduction instead of naming the wrong booth or missing the walk-up.
   const opening = kind === "pregame";
@@ -257,7 +258,7 @@ function startTradition(kind: Break, checks = 0) {
   function next() {
     timer = undefined;
     const line = turns.shift();
-    if (!line || document.hidden || !level(line.role)) return clearSpeech();
+    if (!line || broadcastHidden() || !level(line.role)) return clearSpeech();
     takeMic({
       ...line,
       deadline,
@@ -282,7 +283,7 @@ export function cancelTradition() {
 export function previewAnnouncer(role: Role, request: Preview) {
   if (preview) cancelAnnouncements();
   if (!level(role)) request.onFinish("muted");
-  else if (document.hidden || interlude || isSpeechPending()) request.onFinish("busy");
+  else if (broadcastHidden() || interlude || isSpeechPending()) request.onFinish("busy");
   else {
     interlude = "preview";
     preview = request;
@@ -299,7 +300,7 @@ export function previewAnnouncer(role: Role, request: Preview) {
     } as const;
     function start() {
       if (preview !== request) return;
-      if (!level(role) || document.hidden) return clearSpeech("muted");
+      if (!level(role) || broadcastHidden()) return clearSpeech("muted");
       clearTimeout(watchdog);
       watchdog = setTimeout(() => stop("unavailable"), 6000);
       takeMic({

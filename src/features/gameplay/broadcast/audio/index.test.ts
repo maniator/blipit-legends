@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setFloatingWindow } from "../pip/visibility";
 import { createBroadcastAudio } from "./index";
 
 const makeSource = () => ({
@@ -269,6 +270,28 @@ describe("broadcast sound mixer", () => {
     expect(context.panners[0].disconnect).toHaveBeenCalledOnce();
     expect(context.gains.at(-1)?.disconnect).toHaveBeenCalledOnce();
     audio.dispose();
+  });
+
+  it("keeps the same crowd and effects in native PiP, then suspends on hidden close", async () => {
+    const audio = createBroadcastAudio();
+    try {
+      audio.setVolumes({ crowd: 1, ambience: 0, effects: 1 });
+      await flush();
+      const context = contexts[0];
+      setFloatingWindow("video");
+      vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      audio.cue("cheer");
+      expect(context.sources).toHaveLength(2);
+      expect(context.sources[0].stop).not.toHaveBeenCalled();
+      expect(context.suspend).not.toHaveBeenCalled();
+      setFloatingWindow(null);
+      expect(context.sources[0].stop).toHaveBeenCalledOnce();
+      expect(context.suspend).toHaveBeenCalledOnce();
+    } finally {
+      audio.dispose();
+      setFloatingWindow(null);
+    }
   });
 
   it("stops on background, resumes on visibility, and cleans up idempotently", async () => {

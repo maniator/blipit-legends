@@ -13,6 +13,7 @@ import { buildCommentary } from "@feat/gameplay/broadcast/commentary/plan";
 import type { CommentaryPlan } from "@feat/gameplay/broadcast/commentary/types";
 import { openBooth } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import type { BroadcastPacing } from "@feat/gameplay/broadcast/model/pacing";
+import { broadcastHidden, onBroadcastVisibility } from "@feat/gameplay/broadcast/pip/visibility";
 import { SPEED_FAST } from "@feat/gameplay/components/GameControls/constants";
 import {
   useGameContext,
@@ -105,10 +106,9 @@ export function useGameCommentary({
 
   React.useEffect(() => {
     const onVisibility = () => {
-      if (document.hidden) stop();
+      if (broadcastHidden()) stop();
     };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    return onBroadcastVisibility(onVisibility);
   }, [stop]);
 
   React.useEffect(() => {
@@ -130,7 +130,7 @@ export function useGameCommentary({
     const sequence = events.at(-1)?.sequence;
     if (!sequence || sequence <= consumed.current) return;
     consumed.current = sequence;
-    if (!enabled || document.hidden) return;
+    if (!enabled || broadcastHidden()) return;
     // Pause cancels stale speech, but the scheduler stops dispatching. A new
     // event while paused is an explicit action (e.g. a manager substitution).
     const plan = buildCommentary(events, {

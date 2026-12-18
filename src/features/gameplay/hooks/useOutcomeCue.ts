@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { broadcastEventKey } from "@feat/gameplay/broadcast/model/eventKey";
 import type { BroadcastPacing } from "@feat/gameplay/broadcast/model/pacing";
+import { broadcastHidden } from "@feat/gameplay/broadcast/pip/visibility";
 import { useSimulationEvent } from "@feat/gameplay/context/index";
 
 /** Keep at most one cue attached to this event. The renderer acknowledges
@@ -18,12 +19,12 @@ export function useOutcomeCue(pacing?: BroadcastPacing) {
   const cue = React.useCallback(
     (play: () => void) => {
       if (!pacing?.waitForOutcome) return play();
-      if (!event || document.hidden) return;
+      if (!event || broadcastHidden()) return;
       const { after, sequence } = event;
       cancel();
       const key = broadcastEventKey(after.gameInstanceId, after.teams, sequence);
       unsubscribe.current = pacing.waitForOutcome(key, (skipped) => {
-        if (!skipped && !document.hidden) play();
+        if (!skipped && !broadcastHidden()) play();
       });
     },
     [cancel, event, pacing],

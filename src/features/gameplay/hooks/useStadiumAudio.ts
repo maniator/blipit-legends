@@ -6,6 +6,7 @@ import {
   createBroadcastAudio,
 } from "@feat/gameplay/broadcast/audio";
 import { crowdReaction, prePitchCue, umpireCue } from "@feat/gameplay/broadcast/audio/reaction";
+import { broadcastHidden, onBroadcastVisibility } from "@feat/gameplay/broadcast/pip/visibility";
 import type { PlaybackState, ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
 import { classicContactMs } from "@feat/gameplay/components/Ball/constants";
 import { SPEED_FAST, SPEED_SLOW } from "@feat/gameplay/components/GameControls/constants";
@@ -56,7 +57,7 @@ export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
     const fresh = event && event.sequence !== consumed.current;
     consumed.current = event?.sequence;
     if (!mixer || mode !== "classic") return;
-    const play = fresh && !muted && !document.hidden && speed > SPEED_FAST;
+    const play = fresh && !muted && !broadcastHidden() && speed > SPEED_FAST;
     // Restoring a final score or switching views must not restart the
     // ballpark. Only a newly delivered event owns a final reaction.
     mixer.setPaused(speed <= SPEED_FAST || ((paused || gameOver) && !play));
@@ -69,7 +70,7 @@ export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
       if (paused || gameOver) mixer.setPaused(true);
     };
     const hide = () => {
-      if (document.hidden) cancel();
+      if (broadcastHidden()) cancel();
     };
     const contact = classicContactMs(outcome);
     if (contact !== null) {
@@ -88,10 +89,10 @@ export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
     if (gameOver)
       timers.push(setTimeout(() => mixer.setPaused(true, { finishCues: true }), speed + 100));
     else if (paused) timers.push(setTimeout(() => mixer.setPaused(true), speed + 1000));
-    document.addEventListener("visibilitychange", hide);
+    const unsubscribeVisibility = onBroadcastVisibility(hide);
     return () => {
       cancel();
-      document.removeEventListener("visibilitychange", hide);
+      unsubscribeVisibility();
     };
   }, [event, mode, muted, paused, speed, gameOver]);
 

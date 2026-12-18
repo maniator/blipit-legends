@@ -8,6 +8,11 @@ import {
   sampleFieldTransition,
 } from "@feat/gameplay/broadcast/model";
 import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
+import {
+  broadcastHidden,
+  onBroadcastVisibility,
+  requestBroadcastFrame,
+} from "@feat/gameplay/broadcast/pip/visibility";
 import { createStadium } from "@feat/gameplay/broadcast/stadium";
 import type { TimeOfDay } from "@feat/gameplay/broadcast/ui/preferences";
 import { Scene, Vector3 } from "three";
@@ -85,7 +90,8 @@ export async function createBroadcastRenderer(
   let cameraMode = options.camera;
   let reducedMotion = options.reducedMotion;
   let disposed = false;
-  let raf = 0;
+  let raf: (() => void) | undefined;
+  let unsubscribeVisibility: (() => void) | undefined;
   let previousTime = 0;
   let nextFrameDue = 0;
   let nextSample = 0;
@@ -126,9 +132,9 @@ export async function createBroadcastRenderer(
     finishInitialization();
     assets.abort();
     clearTimeout(sampleTimer);
-    cancelAnimationFrame(raf);
+    raf?.();
     resizeObserver?.disconnect();
-    document.removeEventListener("visibilitychange", visibility);
+    unsubscribeVisibility?.();
     graphics.canvas.removeEventListener("webglcontextlost", contextLost);
     signal?.removeEventListener("abort", dispose);
     camera?.dispose();
@@ -174,8 +180,8 @@ export async function createBroadcastRenderer(
   function schedule() {
     clearTimeout(sampleTimer);
     sampleTimer = undefined;
-    if (!raf && !disposed && !document.hidden && camera) {
-      raf = requestAnimationFrame(render);
+    if (!raf && !disposed && !broadcastHidden() && camera) {
+      raf = requestBroadcastFrame(render);
     }
   }
 
@@ -220,16 +226,16 @@ export async function createBroadcastRenderer(
   function visibility() {
     clearTimeout(sampleTimer);
     sampleTimer = undefined;
-    cancelAnimationFrame(raf);
-    raf = 0;
+    raf?.();
+    raf = undefined;
     previousTime = 0;
-    if (document.hidden) settleHidden();
+    if (broadcastHidden()) settleHidden();
     else schedule();
   }
 
   function render(now: number) {
-    raf = 0;
-    if (disposed || document.hidden || !camera || !pool || !ball) return;
+    raf = undefined;
+    if (disposed || broadcastHidden() || !camera || !pool || !ball) return;
     const elapsed = previousTime ? now - previousTime : 34;
     // Cap refresh to 30 FPS on touch devices and paused sessions; desktop up
     // to 60 FPS. Preserve elapsed playback time when skipping display frames.
@@ -428,7 +434,7 @@ export async function createBroadcastRenderer(
     host.append(graphics.canvas);
     resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(host);
-    document.addEventListener("visibilitychange", visibility);
+    unsubscribeVisibility = onBroadcastVisibility(visibility);
     resize();
     visibility();
     return {
@@ -437,7 +443,7 @@ export async function createBroadcastRenderer(
         const previous = clock.current;
         if (state.play && state.play.eventKey !== previous?.play?.eventKey) newDelivery = true;
         clock.update(state);
-        if (document.hidden) settleHidden();
+        if (broadcastHidden()) settleHidden();
         else {
           if (reducedMotion) clock.finish();
           const delay = nextSample - performance.now();
@@ -484,7 +490,7 @@ export async function createBroadcastRenderer(
         reducedMotion = value;
         if (value && replay?.animating) replay.toggle();
         if (value) clock.finish();
-        if (document.hidden) settleHidden();
+        if (broadcastHidden()) settleHidden();
         else {
           syncScoreboard();
           schedule();
@@ -495,7 +501,7 @@ export async function createBroadcastRenderer(
         crowd.reset();
         clock.finish();
         syncScoreboard();
-        if (document.hidden) notifyPresentation();
+        if (broadcastHidden()) notifyPresentation();
         else schedule();
       },
       dispose,

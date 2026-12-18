@@ -1,3 +1,5 @@
+import { broadcastHidden, onBroadcastVisibility } from "@feat/gameplay/broadcast/pip/visibility";
+
 import { type AudioGraph, openAudioGraph, type Source, start, stop, updateMix } from "./mixer";
 import { BallparkOrgan } from "./organ";
 import { SoundBank } from "./soundBank";
@@ -43,7 +45,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
   let finishUntil = 0;
   const organ = new BallparkOrgan();
 
-  const active = (): boolean => !disposed && !paused && !document.hidden;
+  const active = (): boolean => !disposed && !paused && !broadcastHidden();
   const enabled = (): boolean => Boolean(volumes.crowd || volumes.ambience || volumes.effects);
   const running = (): boolean => active() && !suspending && graph?.context.state === "running";
 
@@ -104,7 +106,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     // suspends on their last end event, with a bound for lost end events.
     if (
       paused &&
-      !document.hidden &&
+      !broadcastHidden() &&
       finishUntil > performance.now() &&
       [effect, reaction, field, umpire].some((source) => source && !source.ended)
     ) {
@@ -170,7 +172,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
   }
 
   window.addEventListener("online", sync);
-  document.addEventListener("visibilitychange", sync);
+  const unsubscribeVisibility = onBroadcastVisibility(sync);
   document.addEventListener("pointerdown", sync, { passive: true });
   document.addEventListener("keydown", sync);
 
@@ -231,7 +233,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       if (disposed) return;
       disposed = true;
       window.removeEventListener("online", sync);
-      document.removeEventListener("visibilitychange", sync);
+      unsubscribeVisibility();
       document.removeEventListener("pointerdown", sync);
       document.removeEventListener("keydown", sync);
       stopAll();

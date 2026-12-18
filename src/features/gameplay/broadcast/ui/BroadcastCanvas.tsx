@@ -21,6 +21,7 @@ import {
   introductionKey,
 } from "@feat/gameplay/broadcast/model/pacing";
 import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
+import { broadcastHidden } from "@feat/gameplay/broadcast/pip/visibility";
 import type {
   BroadcastRenderer,
   BroadcastSceneState,
@@ -350,7 +351,7 @@ export default function BroadcastCanvas({
         instance.setReducedMotion(settings.current.reducedMotion);
         const { snapshot, speed, paused } = currentFrame.current;
         const intro =
-          paused || document.hidden || settings.current.reducedMotion || snapshot.event
+          paused || broadcastHidden() || settings.current.reducedMotion || snapshot.event
             ? null
             : createFieldTransition(snapshot);
         const key = introductionKey(snapshot);

@@ -4,6 +4,7 @@ import {
   broadcastPlayDuration,
   type BroadcastSnapshot,
 } from "@feat/gameplay/broadcast/model";
+import { setFloatingWindow } from "@feat/gameplay/broadcast/pip/visibility";
 import { createStadium } from "@feat/gameplay/broadcast/stadium";
 import { Group } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -452,6 +453,29 @@ describe("renderer lifecycle", () => {
       expect.objectContaining({ awayScore: 1, inning: "FINAL" }),
     );
     renderer.dispose();
+  });
+
+  it("keeps the live play and score gated while video PiP has the only visible field", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    try {
+      const complete = vi.fn();
+      const renderer = await mount(vi.fn(), complete);
+      const output = vi.fn();
+      renderer.setFrameOutput(output);
+      renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: false });
+      rafCallback?.(1000);
+      setFloatingWindow("video");
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(complete).not.toHaveBeenCalled();
+      expect(output.mock.calls.at(-1)?.[1]).toEqual(homeRun.before);
+      setFloatingWindow(null);
+      expect(complete).toHaveBeenCalledExactlyOnceWith(homeRun.eventKey);
+      renderer.dispose();
+    } finally {
+      setFloatingWindow(null);
+      hidden.mockRestore();
+    }
   });
 
   it("does not strand the scheduler when the tab becomes hidden", async () => {

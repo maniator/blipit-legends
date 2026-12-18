@@ -1,3 +1,4 @@
+import { broadcastHidden } from "@feat/gameplay/broadcast/pip/visibility";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import {
   resolveGameMatchup,
@@ -51,7 +52,7 @@ export function discardWalkup() {
 /** A change to the upcoming lineup invalidates only that pending reading. */
 export function prepareWalkup(text?: string) {
   discardWalkup();
-  if (!text || document.hidden || !level("lead")) return () => {};
+  if (!text || broadcastHidden() || !level("lead")) return () => {};
   const cancel = prepareNeuralLine(paLine(text));
   release = cancel;
   return () => {
