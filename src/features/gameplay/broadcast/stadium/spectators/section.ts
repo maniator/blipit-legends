@@ -151,6 +151,7 @@ export function createBoxSeats(group: THREE.Group, seats: Seat[], aisles: Aisle[
       input.anticipation = anticipation;
       input.reaction = reaction;
       input.stretch = stretch;
+      input.music = frame.music;
       input.reducedMotion = reducedMotion;
       writeFanPose(fabric.poses.image.data as Float32Array, i, input);
     }

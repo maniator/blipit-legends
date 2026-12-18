@@ -20,6 +20,7 @@ interface Sample {
   reducedMotion: boolean;
   frame?: BroadcastFrame;
   snapshot?: BroadcastSnapshot;
+  music?: CrowdFrame["music"];
 }
 
 const DURATION = 2700;
@@ -72,6 +73,7 @@ export class CrowdDirector {
       "";
     result.colors = [teamColor(0), teamColor(1)];
     if (result.reducedMotion) return result;
+    if (!params.replay && frame.transition?.kind === "changeover") result.music = params.music;
     if (frame.phase !== "reset") {
       result.ball = frame.ball;
       // A shared neutral swell follows visible height and distance only.

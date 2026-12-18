@@ -64,6 +64,7 @@ describe("instanced crowd poses", () => {
   it("drives each animated sector with the same reversible clock without writing instances", () => {
     const { parts, meshes, crowd } = fixture();
     const versions = meshes.map((mesh) => mesh.instanceMatrix.version);
+    let music: THREE.Vector3;
     const compile = (mesh: THREE.InstancedMesh) => {
       const material = mesh.material as THREE.MeshStandardMaterial;
       const program = {
@@ -71,6 +72,7 @@ describe("instanced crowd poses", () => {
         uniforms: {},
       } as Parameters<typeof material.onBeforeCompile>[0];
       material.onBeforeCompile(program, {} as THREE.WebGLRenderer);
+      music = program.uniforms.crowdMusic.value as THREE.Vector3;
       expect(program.vertexShader).toContain("crowdPosition");
       return program.uniforms.crowdFrame.value as THREE.Vector4;
     };
@@ -82,7 +84,10 @@ describe("instanced crowd poses", () => {
     const frame = compile(meshes[0]);
     expect(compile(meshes[1])).toBe(frame);
     const pose = { time: 1240, anticipation: 0.6, reaction: -0.85, reducedMotion: false };
+    crowd.setCrowdFrame({ ...pose, music: { ready: 1, clap: 0.82, cheer: 0.11 } });
+    expect(music!.toArray()).toEqual([0.82, 0.11, 1]);
     crowd.setCrowdFrame(pose);
+    expect(music!.toArray()).toEqual([0, 0, 0]);
     const original = frame.clone();
     expect(original.toArray()).toEqual([1.24, 0.6, -0.85, 2]);
     crowd.setCrowdFrame({ ...pose, time: 1400, reaction: 1 });

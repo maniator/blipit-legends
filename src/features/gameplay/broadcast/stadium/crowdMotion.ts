@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import type { AudienceBeat } from "../audio/audience";
 import type { StadiumQuality } from "./materials";
 
 export interface CrowdFrame {
@@ -10,6 +11,7 @@ export interface CrowdFrame {
   ball?: readonly [number, number, number];
   colors?: readonly [string, string];
   stretch?: number;
+  music?: AudienceBeat;
 }
 
 // The five pieces of each person share the same seat transform, so phases
@@ -17,6 +19,7 @@ export interface CrowdFrame {
 const declarations = /* glsl */ `
 uniform vec4 crowdFrame;
 uniform float crowdStretch;
+uniform vec3 crowdMusic;
 attribute vec2 crowdBody;
 attribute vec3 crowdClap;
 attribute vec3 crowdLift;
@@ -29,7 +32,8 @@ vec3 moveSpectator(vec3 p, inout vec3 n) {
   vec2 offset = seat - cameraPosition.xz;
   // Distant Low viewers need only the broad lean and changing silhouette.
   bool distant = crowdFrame.w == 1.0 && dot(offset, offset) > 2500.0;
-  if (distant && crowdFrame.y == 0.0 && crowdFrame.z == 0.0 && crowdStretch == 0.) return p;
+  if (distant && crowdFrame.y == 0.0 && crowdFrame.z == 0.0 && crowdStretch == 0.
+      && crowdMusic.z + crowdMusic.y == 0.) return p;
   float seed = fract(dot(seat, vec2(0.37, 0.93)) + seat.x * seat.y * 0.113);
   float style = fract(seed * 23.71);
   float t = crowdFrame.x;
@@ -54,7 +58,17 @@ vec3 moveSpectator(vec3 p, inout vec3 n) {
     rise = stretching;
     p += crowdLift * rise * (.78+.16*sin(t*1.66+style*8.));
     sway += rise*.14*sin(t*1.39+seed*7.);
-  } else if (localResponse > 0.0) {
+  } else if (crowdMusic.z > 0.0 && party > .19 && style < .74) {
+    // Hands meet on the audio transient, with different approaches by seat.
+    float beat = smoothstep(.08*seed, .87+.12*seed, crowdMusic.x);
+    float raised = smoothstep(.07*seed, .88+.11*seed, crowdMusic.z);
+    rest *= 1.0-raised;
+    p += raised * crowdClap;
+    p.x += crowdBody.y * raised * (0.123 * (1.-beat));
+    n += raised * crowdClapNormal;
+    bend += beat * .048;
+  } else if (localResponse > 0.0 || (crowdMusic.y > 0.0 && party > .19)) {
+    localResponse = max(localResponse, crowdMusic.y);
     // Vary onset, tempo and gesture across the section.
     float cheer = smoothstep(0.16 * seed, 0.36 + seed * 0.58, localResponse);
     float pulse = distant ? 0.5 : 0.5 + 0.5 * sin(t * (13.1 + 5.2 * seed) + style * 6.283);
@@ -91,6 +105,7 @@ const finite = (n: number) => (Number.isFinite(n) ? n : 0);
 export function createCrowdMotion() {
   const frame = new THREE.Vector4(0, 0, 0, 0);
   const stretch = { value: 0 };
+  const music = { value: new THREE.Vector3() };
   let quality = 2;
   let reduced = true;
   return {
@@ -110,6 +125,7 @@ export function createCrowdMotion() {
           );
         shader.uniforms.crowdFrame = { value: frame };
         shader.uniforms.crowdStretch = stretch;
+        shader.uniforms.crowdMusic = music;
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>", "#include <common>\n" + declarations)
           .replace(
@@ -127,8 +143,20 @@ export function createCrowdMotion() {
       quality = next === "low" ? 1 : 2;
       frame.w = reduced ? 0 : quality;
     },
-    setCrowdFrame({ time, anticipation, reaction, reducedMotion, stretch: rise = 0 }: CrowdFrame) {
+    setCrowdFrame({
+      time,
+      anticipation,
+      reaction,
+      reducedMotion,
+      stretch: rise = 0,
+      music: beat,
+    }: CrowdFrame) {
       stretch.value = reducedMotion ? 0 : finite(rise);
+      music.value.set(
+        reducedMotion ? 0 : finite(beat?.clap ?? 0),
+        reducedMotion ? 0 : finite(beat?.cheer ?? 0),
+        reducedMotion ? 0 : finite(beat?.ready ?? 0),
+      );
       reduced = reducedMotion;
       frame.set(
         Math.max(0, finite(time)) / 1000,

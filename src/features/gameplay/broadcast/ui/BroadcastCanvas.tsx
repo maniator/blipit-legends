@@ -305,7 +305,8 @@ export default function BroadcastCanvas({
       signal: controller.signal,
       onCue: (cue, options) => audio.current?.cue(cue, options),
       onFlight: callFlight,
-      onMusic: (cue, speed) => audio.current?.music?.(cue, speed),
+      onMusic: (cue) => audio.current?.music?.(cue),
+      audienceBeat: () => audio.current?.audience?.(),
       onTransition: (cue) => {
         if (controller.signal.aborted) return;
         // Keep the new matchup during the rest between this entrance and

@@ -1,47 +1,85 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { AudioGraph } from "./mixer";
-import { BallparkOrgan, organSamples } from "./organ";
+import { BallparkOrgan } from "./organ";
+import { OrganBook } from "./score";
+
+function setup() {
+  const node = { connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn() };
+  const graph = {
+    musicGain: {},
+    reactionGain: {},
+    context: {
+      currentTime: 0,
+      createBufferSource: () => node,
+      createBuffer: vi.fn((_channels: number, n: number, sr: number) => ({
+        duration: n / sr,
+        getChannelData: () => new Float32Array(n),
+      })),
+    },
+  };
+  return {
+    node,
+    context: graph.context,
+    graph: graph as unknown as AudioGraph,
+    organ: new BallparkOrgan(),
+  };
+}
 
 describe("ballpark organ", () => {
-  it.each(["celebration", "entertainment", "stretch"] as const)(
-    "plays an original bounded %s part in time at both speeds",
-    (song) => {
-      const pcm = organSamples(song, 1);
-      const slow = organSamples(song, 9000 / 6500);
-      expect(slow.length / pcm.length).toBeCloseTo(9000 / 6500, 4);
-      expect(pcm.length / 22050).toBeLessThan(
-        song === "stretch" ? 9.72 : song === "entertainment" ? 2.53 : 3.15,
-      );
-      expect(pcm[0]).toBe(0);
-      expect(pcm.at(-1)).toBe(0);
-      expect(pcm.reduce((m, n) => Math.max(m, Math.abs(n)), 0)).toBeLessThan(0.98);
-      expect(pcm.reduce((s, n) => s + n * n, 0) / pcm.length).toBeGreaterThan(0.01);
-    },
-  );
+  const cue = { song: "stretch", key: "7th", park: "Comets", elapsed: 0 } as const;
 
-  it("seeks on resume and never layers multiple organ sources or continues after skip", () => {
-    const node = { connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn() };
-    const graph = {
-      context: {
-        createBufferSource: () => node,
-        createBuffer: (_channels: number, n: number, sr: number) => ({
-          duration: n / sr,
-          getChannelData: () => new Float32Array(n),
-        }),
-      },
-    } as unknown as AudioGraph;
-    const organ = new BallparkOrgan();
-    const phase = { kind: "changeover", phase: "stretch", progress: 0 } as const;
-    organ.follow(graph, phase, 6500);
-    organ.follow(graph, { ...phase, progress: 0.2 }, 6500);
+  it("seeks on resume, never layers sources and does not continue after skip", () => {
+    const { node, graph, organ, context } = setup();
+    expect(organ.follow(graph, { cue })).toBeCloseTo(9.648);
+    organ.follow(graph, { cue: { ...cue, elapsed: 0.2 } });
     expect(node.start).toHaveBeenCalledOnce();
     organ.silence();
-    organ.follow(graph, { ...phase, progress: 0.5 }, 6500);
+    organ.follow(graph, { cue: { ...cue, elapsed: 4.824 } });
     expect(node.start.mock.calls[1][1]).toBeCloseTo(4.824);
-    organ.follow(graph, undefined);
-    organ.follow(graph, phase, 150);
+    expect(context.createBuffer).toHaveBeenCalledOnce();
+    organ.silence();
+    expect(organ.follow(graph, { cue: { ...cue, elapsed: 9.647 } })).toBe(0);
     expect(node.start).toHaveBeenCalledTimes(2);
     expect(node.stop).toHaveBeenCalledTimes(2);
+  });
+
+  it("switches to the new event even when both are entrances and fails quietly on allocation error", () => {
+    const { node, graph, organ, context } = setup();
+    const entry = { ...cue, song: "entrance" } as const;
+    organ.follow(graph, { cue: entry });
+    organ.follow(graph, { cue: { ...entry, key: "next" } });
+    expect(node.stop).toHaveBeenCalledOnce();
+    expect(node.start).toHaveBeenCalledTimes(2);
+    context.createBuffer.mockImplementationOnce(() => {
+      throw new Error("no space");
+    });
+    expect(organ.follow(graph, { cue })).toBe(0);
+    expect(organ.follow(graph, { cue })).toBe(0);
+    expect(context.createBuffer).toHaveBeenCalledTimes(3);
+    expect(node.stop).toHaveBeenCalledTimes(2);
+  });
+
+  it("plays a separate crowd track on the same beat, and drops just that track on crowd mute", () => {
+    const { graph, node, organ, context } = setup();
+    const book = new OrganBook();
+    for (let i = 1; i <= 18; i++) {
+      const next = { ...cue, song: "break", key: "inning" + i } as const;
+      const piece = book.choose(next);
+      organ.follow(graph, { cue: next, crowd: {} });
+      if (!piece.responses.length) continue;
+      expect(node.connect.mock.calls.at(-1)?.[0]).toBe(graph.reactionGain);
+      context.currentTime = piece.responses[0].at;
+      expect(organ.audience(graph)?.clap).toBe(1);
+      node.stop.mockClear();
+      organ.muteAudience();
+      expect(node.stop).toHaveBeenCalledOnce();
+      expect(organ.active).toBe(true);
+      organ.silence();
+      expect(organ.audience(graph)).toBeUndefined();
+      expect(organ.active).toBe(false);
+      return;
+    }
+    throw new Error("No audience answer in eighteen inning changes");
   });
 });

@@ -1,4 +1,5 @@
-import type { FieldTransitionCue } from "../model/types";
+import type { AudienceBeat } from "./audience";
+import type { MusicCue } from "./musicCue";
 
 export type BroadcastCue =
   | "anticipation"
@@ -48,7 +49,9 @@ export interface BroadcastAudio {
   setVolumes(volumes: BroadcastVolumes): void;
   setPaused(paused: boolean, options?: { finishCues: boolean }): void;
   clearCues(): void;
-  music?(cue?: FieldTransitionCue, speed?: number): void;
+  /** Returns seconds remaining in the current performance, zero if silent. */
+  music?(cue?: MusicCue): number;
+  audience?(): AudienceBeat | undefined;
   cue(cue: BroadcastCue, options?: CueOptions): void;
   dispose(): void;
 }

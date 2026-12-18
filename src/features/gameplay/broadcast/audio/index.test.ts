@@ -264,12 +264,12 @@ describe("broadcast sound mixer", () => {
 
   it("plays the organ offline with every sample muted and releases it on music mute", () => {
     const audio = createBroadcastAudio();
-    const cue = { kind: "changeover", phase: "stretch", progress: 0 } as const;
+    const cue = { key: "stretch", song: "stretch", park: "Home", elapsed: 0 } as const;
     const levels = { crowd: 0, ambience: 0, effects: 0 };
     audio.setVolumes({ ...levels, music: Number.NaN });
     expect(contexts).toHaveLength(0);
     audio.setVolumes({ ...levels, music: 0.7 });
-    audio.music?.(cue, 6500);
+    audio.music?.(cue);
     const { sources, gains } = contexts[0];
     expect(sources).toHaveLength(1);
     expect(sources[0].connect).toHaveBeenCalledWith(gains[4]);
@@ -278,7 +278,7 @@ describe("broadcast sound mixer", () => {
     expect(sources[0].stop).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
     audio.setVolumes({ ...levels, ambience: 1, music: 0 });
-    audio.music?.(cue, 6500);
+    audio.music?.(cue);
     expect(sources[0].stop).toHaveBeenCalledOnce();
     expect(sources).toHaveLength(1);
     audio.dispose();

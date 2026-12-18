@@ -113,7 +113,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       paused &&
       !broadcastHidden() &&
       finishUntil > performance.now() &&
-      [effect, reaction, field, umpire].some((source) => source && !source.ended)
+      (organ.active || [effect, reaction, field, umpire].some((source) => source && !source.ended))
     ) {
       stopLoops();
       return;
@@ -143,6 +143,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     } else {
       stop(crowd);
       stop(reaction);
+      organ.muteAudience();
       crowd = reaction = null;
     }
     if (!volumes.music) organ.silence();
@@ -197,9 +198,18 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       clearCues();
       if (paused) sync();
     },
-    music(cue, speed) {
-      if (!running() || !graph || !volumes.music) return organ.silence();
-      organ.follow(graph, cue, speed);
+    music(cue) {
+      if (!cue || !running() || !graph || !volumes.music) {
+        organ.silence();
+        return 0;
+      }
+      const audience = volumes.crowd
+        ? { applause: bank?.get("applause"), cheer: bank?.get("cheer") }
+        : undefined;
+      return organ.follow(graph, { cue, crowd: audience });
+    },
+    audience() {
+      return graph && running() ? organ.audience(graph) : undefined;
     },
     cue(sound, cueOptions: CueOptions = {}) {
       const buffer = bank?.get(sound);

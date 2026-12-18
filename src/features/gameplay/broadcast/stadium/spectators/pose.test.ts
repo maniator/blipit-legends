@@ -49,6 +49,33 @@ function palms(data: Float32Array) {
   ];
 }
 
+it("raises free hands between musical responses and closes the palms on the clap", () => {
+  const music = { ready: 1, clap: 1, cheer: 0 };
+  const reach = (data: Float32Array) => {
+    const [left, right] = palms(data);
+    return { height: left.y, gap: right.distanceTo(left) };
+  };
+  let participants = 0;
+  for (let seed = 0; seed < 48; seed++) {
+    const idle = pose({ seed });
+    const onBeat = pose({ seed, music });
+    // Some spectators clasp their hands in their lap even while idle.
+    if (onBeat.every((value, i) => value === idle[i])) continue;
+    participants++;
+    const together = reach(onBeat);
+    expect(together.gap).toBeLessThan(0.1);
+    const apart = reach(pose({ seed, music: { ...music, clap: 0 } }));
+    expect(apart.height).toBeGreaterThan(0.89);
+    expect(apart.gap).toBeGreaterThan(0.22);
+    expect(together.height).toBeGreaterThan(0.89);
+  }
+  expect(participants).toBeGreaterThan(20);
+  expect(participants).toBeLessThan(48);
+  expect(pose({ music, reducedMotion: true })).toEqual(pose({ reducedMotion: true }));
+  const away = { ...fan, team: "away" } as const;
+  expect(pose({ music, style: away })).toEqual(pose({ style: away }));
+});
+
 it("writes exactly one track with finite, deterministic orthogonal transforms", () => {
   const data = new Float32Array(stride * 3).fill(NaN);
   writeFanPose(data, 1, rest);

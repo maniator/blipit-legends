@@ -1,4 +1,6 @@
 import type { BroadcastCue, CueOptions } from "@feat/gameplay/broadcast/audio";
+import type { AudienceBeat } from "@feat/gameplay/broadcast/audio/audience";
+import type { MusicCue } from "@feat/gameplay/broadcast/audio/musicCue";
 import { loadCharacterFactory } from "@feat/gameplay/broadcast/characters";
 import {
   broadcastElapsedAtProgress,
@@ -26,6 +28,7 @@ import { CameraRig } from "./cameraRig";
 import { CrowdDirector } from "./crowdDirector";
 import { CueDirector, timedFlightCall } from "./cueDirector";
 import { makeGraphics } from "./graphics";
+import { liveMusic } from "./liveMusic";
 import { type BroadcastSceneState, PlaybackClock } from "./playback";
 import type { GraphicsQuality } from "./quality";
 import { type Replay, revealProgress } from "./replay";
@@ -60,7 +63,8 @@ interface RendererOptions {
   onPlayComplete?: (eventKey: string) => void;
   onOutcomePresented?: (eventKey: string) => void;
   onTransition?: (cue?: FieldTransitionCue) => void;
-  onMusic?: (cue: FieldTransitionCue, speed: number) => void;
+  onMusic?: (cue?: MusicCue) => void;
+  audienceBeat?: () => AudienceBeat | undefined;
   onFlight?: (call: "deepFlight" | "inTheGap") => void;
 }
 
@@ -322,6 +326,7 @@ export async function createBroadcastRenderer(
             progress,
             delta,
             liveFrame,
+            music: !clip && clock.transition ? options.audienceBeat?.() : undefined,
             paused: clock.current.paused,
             replay: Boolean(clip),
             reducedMotion: reducedMotion || (!clip && clock.current.speed <= 150),
@@ -398,8 +403,8 @@ export async function createBroadcastRenderer(
       // A failed draw must never announce a catch or scoring reaction.
       emitCue?.();
       if (observation) options.onFlight?.(observation);
-      if (transition && clock.animating && clock.current)
-        options.onMusic?.(transition, clock.current.speed);
+      if (!replay?.getState().clip && clock.animating && !reducedMotion)
+        options.onMusic?.(liveMusic(clock));
       if (transition?.phase !== phase || transition?.kind !== phaseKind) {
         phase = transition?.phase;
         phaseKind = transition?.kind;

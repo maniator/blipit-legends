@@ -1,5 +1,6 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 
+import type { AudienceBeat } from "../../audio/audience";
 import { ankleY, type FanStyle, Joint, kneeY, seatHeight } from "./fan";
 
 export interface FanPoseInput {
@@ -13,6 +14,7 @@ export interface FanPoseInput {
   reaction: number;
   anticipation: number;
   stretch: number;
+  music?: AudienceBeat;
   yaw: number;
   pitch: number;
   walking: boolean;
@@ -127,6 +129,7 @@ const motion = {
   cheer: 0,
   groan: 0,
   clap: 0,
+  onBeat: 0,
   wave: 0,
   talk: 0,
   activity: 0,
@@ -147,7 +150,10 @@ function sample(input: FanPoseInput) {
     ? 0
     : input.reaction * (style.team === "home" ? 1 : style.team === "away" ? -1 : 0.28);
   const enthusiasm = 0.78 + 0.38 * varying(seed, 2);
-  const cheer = (m.cheer = clamp(enthusiasm * reaction, 0, 1));
+  const participates =
+    !reducedMotion && !input.walking && style.team !== "away" && varying(seed, 34) < 0.74;
+  const reply = participates ? input.music : undefined;
+  const cheer = (m.cheer = clamp(enthusiasm * Math.max(reaction, reply?.cheer ?? 0), 0, 1));
   const groan = (m.groan = clamp(-enthusiasm * reaction, 0, 1));
   const lag = 0.18 * varying(seed, 33);
   const stretch = (m.stretch = reducedMotion ? 0 : smoothstep(input.stretch, lag, 0.82 + lag));
@@ -159,7 +165,10 @@ function sample(input: FanPoseInput) {
   const rise = (m.rise = walking
     ? 1
     : Math.max(stretch, stands ? smoothstep(cheer, 0.39 + severe, 0.87 + severe) : 0));
-  const idle = walking || reducedMotion ? 0 : 1 - Math.max(stretch, focus, Math.abs(reaction));
+  const idle =
+    walking || reducedMotion
+      ? 0
+      : 1 - Math.max(stretch, focus, Math.abs(reaction), reply?.ready ?? 0, reply?.cheer ?? 0);
   const activity = (m.activity =
     idle *
     bout(t, 8.3 + varying(seed, 4) * 6.7, varying(seed, 5), style.prop === "phone" ? 4.7 : 2.8));
@@ -171,7 +180,8 @@ function sample(input: FanPoseInput) {
   const eat = (m.eat = activity * bout(t, 2.64, varying(seed, 8), 1.47));
   const free = style.prop === "none";
   const applause = free && varying(seed, 9) < 0.46;
-  m.clap = applause ? smoothstep(cheer, 0.05, 0.59) : 0;
+  m.onBeat = free && reply ? smoothstep(reply.clap, lag, 0.82 + lag) : 0;
+  m.clap = Math.max(free ? (reply?.ready ?? 0) : 0, applause ? smoothstep(cheer, 0.05, 0.59) : 0);
   m.wave = applause ? 0 : Math.max(smoothstep(cheer, 0.11, 0.83), free ? activity * 0.68 : 0);
   const breath = Math.sin(phase + t * (1.33 + 0.61 * varying(seed, 10)));
   const sway = Math.sin(phase + t * (0.49 + 0.21 * varying(seed, 11)));
@@ -355,7 +365,9 @@ function destination(out: Vector3, input: FanPoseInput, s: number) {
     );
   }
   if (clap > 0) {
-    const beat = 0.5 + 0.5 * Math.sin(phase + t * (15.4 + 3.1 * varying(seed, 29)));
+    const beat = input.music?.ready
+      ? 1 - motion.onBeat
+      : 0.5 + 0.5 * Math.sin(phase + t * (15.4 + 3.1 * varying(seed, 29)));
     out.lerp(
       target.set(s * (0.031 + 0.123 * beat), 0.955 + 0.022 * drift, 0.295 + 0.029 * beat),
       clap,

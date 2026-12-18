@@ -29,6 +29,29 @@ const result = { ...pitch, progress: 1 };
 const rest = { ...result, liveFrame: false, delta: 400 };
 
 describe("stadium audience", () => {
+  it("shares a live organ answer only with a visible changeover", () => {
+    const music = { ready: 1, clap: 0.9, cheer: 0 };
+    const change = {
+      ...result,
+      music,
+      snapshot,
+      frame: {
+        phase: "reset" as const,
+        players: [],
+        ball: [0, 0, 0] as [number, number, number],
+        transition: {
+          kind: "changeover" as const,
+          phase: "entertainment" as const,
+          progress: 0.45,
+        },
+      },
+    };
+    const crowd = new CrowdDirector();
+    expect(crowd.sample(change).music).toEqual(music);
+    expect(crowd.sample({ ...change, replay: true }).music).toBeUndefined();
+    expect(crowd.sample({ ...change, reducedMotion: true }).music).toBeUndefined();
+    expect(crowd.sample({ ...pitch, music }).music).toBeUndefined();
+  });
   it("follows visible flight without hinting whether a deep drive stays in the park", () => {
     const frame = { players: [], phase: "field", ball: [10, 24, 86] } as const;
     const props = {
