@@ -1,4 +1,4 @@
-import { arriveInHole, walkToCircle } from "./benchRoutes";
+import { arriveInHole, circleSchedule, walkToCircle } from "./benchRoutes";
 import { clamp01, distanceXZ, headingTo, HOME, MOUND } from "./field";
 import { directionPoint, pose, stride, turn } from "./pose";
 import {
@@ -82,12 +82,12 @@ function arrive(
   prior: AnimatedPlayer | undefined,
   p: number,
   pitchKey: number,
-  gateBusy: boolean,
+  circle: ReturnType<typeof circleSchedule>,
 ) {
   if (player.role === "on-deck") {
     const prepared = prior?.slot === "in-hole" ? prior : undefined;
     // Wait for a returning runner at the near gate on the first-base side.
-    const start = gateBusy
+    const start = circle.busy
       ? prepared
         ? 0.49
         : 0.68
@@ -96,13 +96,10 @@ function arrive(
           ? 0.15
           : 0.035
         : 0.295;
-    const arrival = gateBusy ? 0.817 : 0.515;
+    const { arrival, set, rehearsal, finish } = circle;
     if (p < start) return prepared;
     if (p < arrival) return walkToCircle(player, { prior: prepared, t: phase(p, start, arrival) });
-    if (p < arrival + 0.065)
-      return pose(player, { motion: "settle", motionProgress: phase(p, arrival, arrival + 0.065) });
-    const rehearsal = gateBusy ? 0.882 : 0.71;
-    const finish = gateBusy ? 0.995 : 0.86;
+    if (p < set) return pose(player, { motion: "settle", motionProgress: phase(p, arrival, set) });
     if (p > rehearsal && p < finish)
       return pose(player, { motion: "practice", motionProgress: phase(p, rehearsal, finish) });
     return waiting(player);
@@ -301,12 +298,11 @@ export function introduceHitter(
   const current = [...snapshot.players, ...(snapshot.sideline ?? [])];
   const actors: AnimatedPlayer[] = [];
   const hitter = previous.find((actor) => actor.role === "batter");
-  const gateBusy =
-    transition.kind === "home-run" || (transition.play?.kind === "flyout" && hitter?.team === 1);
+  const circle = circleSchedule(transition.play);
   for (const [index, player] of current.entries()) {
     const prior = previous.find((actor) => same(actor, player));
     if (player.role === "batter" || player.role === "on-deck") {
-      const actor = arrive(player, prior, p, snapshot.pitchKey, gateBusy);
+      const actor = arrive(player, prior, p, snapshot.pitchKey, circle);
       if (!actor) continue;
       if (player.role === "batter" && cue.phase === "entering") cue.focus = actor.position;
       actors.push(actor);

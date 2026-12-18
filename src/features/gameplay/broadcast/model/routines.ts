@@ -1,6 +1,7 @@
 import { fnv1a } from "@storage/hash";
 
 import { BROADCAST_REALISTIC_PACE_MS, BROADCAST_SLOW_PACE_MS } from "../pacingConstants";
+import { circleSchedule } from "./benchRoutes";
 import { brushRoute } from "./brushRoute";
 import { dugout } from "./sideline";
 import type {
@@ -181,6 +182,7 @@ export function sampleRoutines(frame: BroadcastFrame, clock: RoutineClock): Rout
     return frame;
   const p = clock.transitionProgress ?? 0;
   const change = frame.transition?.kind === "next-batter" || frame.transition?.kind === "home-run";
+  const circle = circleSchedule(clock.play);
   const exchange =
     change &&
     p > 0.58 &&
@@ -205,21 +207,25 @@ export function sampleRoutines(frame: BroadcastFrame, clock: RoutineClock): Rout
     if (
       change &&
       player.role === "on-deck" &&
-      p >= 0.58 &&
+      !circle.busy &&
+      player.motion !== "walk" &&
+      p >= circle.set &&
       p < 0.998 &&
       clock.snapshot.pitchKey % 3 !== 2
     ) {
-      if (p >= 0.71 && p < 0.86)
+      if (p >= circle.rehearsal && p < circle.finish)
         return {
           ...player,
           routine: { kind: "practice" as const, time: player.motionProgress, weighted: true },
         };
-      const removing = p >= 0.86;
+      const removing = p >= circle.finish;
       return {
         ...player,
         routine: {
           kind: "weight" as const,
-          time: removing ? (p - 0.86) / 0.138 : (p - 0.58) / 0.13,
+          time: removing
+            ? (p - circle.finish) / (0.998 - circle.finish)
+            : (p - circle.set) / (circle.rehearsal - circle.set),
           removing,
         },
       };

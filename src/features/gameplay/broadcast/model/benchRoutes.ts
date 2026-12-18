@@ -1,7 +1,7 @@
 import { clamp01, distanceXZ, interpolate } from "./field";
 import { pose, stepDistance, turn } from "./pose";
 import { benchMark, dugout, inHole, onDeck, travel, waiting } from "./sideline";
-import type { AnimatedPlayer, BroadcastPlayer, Vec3 } from "./types";
+import type { AnimatedPlayer, BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
 type Team = 0 | 1;
 const smooth = (t: number) => clamp01(t) ** 2 * (3 - 2 * clamp01(t));
@@ -41,6 +41,17 @@ function circlePath(team: Team) {
 }
 
 const paths = [circlePath(0), circlePath(1)];
+
+// Allow the full weighted routine only when there is time to fit and
+// remove the sleeve on the turf. A late arrival still gets a normal swing.
+const open = { busy: false, arrival: 0.515, set: 0.58, rehearsal: 0.71, finish: 0.86 };
+const occupied = { busy: true, arrival: 0.817, set: 0.882, rehearsal: 0.882, finish: 0.995 };
+
+export function circleSchedule(play?: BroadcastPlay | null) {
+  return play?.kind === "home-run" || (play?.kind === "flyout" && play.before.atBat === 1)
+    ? occupied
+    : open;
+}
 
 /** The in-hole player keeps the same bat, jersey and handedness all the
  * way to the circle. Opening lineups start at the gate instead. */

@@ -119,6 +119,34 @@ it("staggers the dugout and field only after ordinary pitches settle", () => {
   expect(actors(0.997).some((a) => a.routine)).toBe(false);
 });
 
+it.each(["home-run", "flyout"] as const)(
+  "keeps the bat in the carry hand through a late %s entrance",
+  (kind) => {
+    const change = sequence(
+      { ...game, atBat: 1 },
+      { ...game, atBat: 1, pitchKey: 15, batterIndex: [0, 1] },
+      { kind, contact: "deep" },
+    );
+    const seen = new Set<string>();
+    for (let i = 50; i < 100; i++) {
+      const p = i / 100;
+      const frame = sampleRoutines(sampleFieldTransition(change, p), {
+        snapshot: change.snapshot,
+        play: change.play!,
+        speed: 6500,
+        progress: 1,
+        restMs: 0,
+        transitionProgress: p,
+      });
+      const hitter = frame.players.find((a) => a.role === "on-deck")!;
+      seen.add(hitter.motion);
+      if (hitter.motion === "walk") expect(hitter.hands?.carryBat).toBe(true);
+      expect(hitter.routine).toBeUndefined();
+    }
+    expect([...seen]).toEqual(["walk", "settle", "practice"]);
+  },
+);
+
 it("uses the plate change to work equipment without overriding travel", () => {
   const change = sequence(game, { ...game, pitchKey: 4, batterIndex: [1, 0] });
   const seen = new Set<string>();
