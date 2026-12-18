@@ -219,7 +219,12 @@ describe("camera rig", () => {
     rig.update({ frame: action, kind: "home-run", delta: 10, reducedMotion: false });
     expect(rig.camera.position.z).toBe(62);
     rig.update({ frame: action, kind: "home-run", delta: 350, reducedMotion: false });
-    expect(rig.camera.position.toArray()).toEqual([50, 25, 18]);
+    // Even without a pursuer, hold the same home-side camera used to
+    // keep the playing surface visible behind a deep drive.
+    expect(rig.camera.position.toArray()).toEqual([30, 31, -16]);
+    rig.camera.updateMatrixWorld();
+    const projected = new Vector3(...action.ball).project(rig.camera);
+    expect(Math.abs(projected.y)).toBeLessThan(0.9);
     const initial = rig.camera.quaternion.clone();
     rig.update({
       frame: { ...action, ball: [14, 11, 86] },
