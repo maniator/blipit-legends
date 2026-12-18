@@ -208,6 +208,55 @@ describe("DecisionPanel", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "skip_decision" });
     vi.useRealTimers();
   });
+
+  it("charges only seconds when the decision is visible outside fullscreen and dialogs", () => {
+    vi.useFakeTimers();
+    const dispatch = vi.fn();
+    const fullscreen = document.createElement("div");
+    const modal = document.createElement("dialog");
+    document.body.append(modal);
+    try {
+      renderWithContext(
+        <React.StrictMode>
+          <DecisionPanel strategy="balanced" />
+        </React.StrictMode>,
+        makeContextValue({ pendingDecision: { kind: "bunt" }, dispatch }),
+      );
+      const advance = (ms: number) =>
+        act(() => {
+          vi.advanceTimersByTime(ms);
+        });
+      advance(2000);
+      setDocumentHidden(true);
+      advance(11000);
+      setDocumentHidden(false);
+      Object.defineProperty(document, "fullscreenElement", {
+        configurable: true,
+        value: fullscreen,
+      });
+      advance(11000);
+      Reflect.deleteProperty(document, "fullscreenElement");
+      modal.open = true;
+      advance(11000);
+      modal.open = false;
+      const panel = screen.getByRole("region", { name: "Manager decision" });
+      expect(panel).toHaveFocus();
+      const bounds = vi.spyOn(panel, "getBoundingClientRect");
+      bounds.mockReturnValue(new DOMRect(0, -100, 300, 120));
+      advance(11000);
+      bounds.mockRestore();
+      expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "8");
+      expect(dispatch).not.toHaveBeenCalled();
+      advance(8000);
+      advance(10000);
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "skip_decision" });
+    } finally {
+      modal.remove();
+      Reflect.deleteProperty(document, "fullscreenElement");
+      setDocumentHidden(false);
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("DecisionPanel — service worker notification paths", () => {

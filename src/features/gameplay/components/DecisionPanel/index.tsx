@@ -20,6 +20,7 @@ type Props = {
 const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
   const { dispatch, gameInstanceId, pendingDecision, pitchKey } = useGameContext();
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
+  const panel = React.useRef<HTMLDivElement>(null);
 
   // Keep refs current so the SW message handler (registered once) always reads
   // the latest values without being torn down and re-added every pitch.
@@ -145,17 +146,38 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
+    // Fullscreen exits asynchronously. Don't spend the manager's time while
+    // the action buttons are hidden by the field, a dialog or a background tab.
+    const covered = () =>
+      document.hidden ||
+      (document.fullscreenElement && !document.fullscreenElement.contains(panel.current)) ||
+      document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]');
+    let revealed = false;
+    const reveal = () => {
+      if (revealed || !panel.current || covered()) return;
+      revealed = true;
+      panel.current.focus({ preventScroll: true });
+      panel.current.scrollIntoView?.({ block: "nearest" });
+    };
+    reveal();
+    document.addEventListener("fullscreenchange", reveal);
+    let remaining = DECISION_TIMEOUT_SEC;
     const id = setInterval(() => {
-      setSecondsLeft((s) => {
-        if (s <= 1) {
-          dispatch({ type: "skip_decision" });
-          return DECISION_TIMEOUT_SEC;
-        }
-        return s - 1;
-      });
+      if (!panel.current || covered()) return;
+      reveal();
+      const bounds = panel.current.getBoundingClientRect();
+      const visible = Math.min(bounds.bottom, window.innerHeight) - Math.max(bounds.top, 0);
+      if (visible < Math.min(bounds.height, window.innerHeight) / 2) return;
+      remaining -= 1;
+      setSecondsLeft(remaining);
+      if (remaining === 0) {
+        clearInterval(id);
+        dispatch({ type: "skip_decision" });
+      }
     }, 1000);
     return () => {
       clearInterval(id);
+      document.removeEventListener("fullscreenchange", reveal);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [pendingDecision, dispatch, gameInstanceId, pitchKey]);
@@ -166,7 +188,13 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
   const pct = (secondsLeft / DECISION_TIMEOUT_SEC) * 100;
 
   return (
-    <Panel data-testid="manager-decision-panel">
+    <Panel
+      ref={panel}
+      tabIndex={-1}
+      role="region"
+      aria-label="Manager decision"
+      data-testid="manager-decision-panel"
+    >
       <DecisionButtons
         pendingDecision={pendingDecision}
         strategy={strategy}
