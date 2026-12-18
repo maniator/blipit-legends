@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { installNeuralRenderer, prepareNeuralExchange } from "./neural";
 import type { CommentaryPlan } from "./types";
-import { getBoothStatus, openBooth, playClip } from "./voiceBank";
+import { getBoothStatus, openBooth, playClip, playSamples } from "./voiceBank";
 import { BOOTH_BYTES, BOOTH_CLIPS } from "./voiceIndex";
 
 const makeSource = () => ({
@@ -185,6 +185,20 @@ it("falls back when the audio cannot be decoded", async () => {
   vi.advanceTimersByTime(250);
   expect(fallback).toHaveBeenCalledOnce();
   expect(close).toHaveBeenCalledOnce();
+});
+
+it("keeps the neural mixer available when only the optional studio file is missing", async () => {
+  request.mockRejectedValueOnce(new Error("offline"));
+  dispose = openBooth({ neural: true });
+  await flush();
+  expect(getBoothStatus()).toBe("local");
+  expect(playClip("full", 0.5, vi.fn())).toBeUndefined();
+  const stop = playSamples(
+    { samples: new Float32Array(4800).fill(0.1), sampleRate: 24000 },
+    { volume: 1, done: vi.fn() },
+  );
+  expect(nodes[0].start).toHaveBeenCalledOnce();
+  stop?.();
 });
 
 it("retains the 7.6-second watchdog on stalled Web Audio", async () => {

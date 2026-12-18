@@ -8,6 +8,7 @@ import {
   VIEWER_CHUNK_CACHE,
   VIEWER_MAX_AGE_SECONDS,
 } from "@feat/gameplay/broadcast/cache/viewerChunks";
+import { WORKER_CACHE } from "@feat/gameplay/broadcast/commentary/pack/protocol";
 import { createLogger } from "@shared/utils/logger";
 import { clientsClaim } from "workbox-core";
 import { ExpirationPlugin } from "workbox-expiration";
@@ -48,6 +49,24 @@ precacheAndRoute(self.__WB_MANIFEST);
 // previous builds). This only cleans up Workbox-managed caches; legacy
 // CacheStorage entries from the previous hand-rolled SW are not affected.
 cleanupOutdatedCaches();
+
+// The optional speech worker owns its separately verified data cache. Cache
+// only the hashed, same-origin module here, after its first requested use.
+registerRoute(
+  ({ url }) =>
+    url.origin === self.location.origin && /^\/assets\/voiceWorker-[\w-]+\.js$/.test(url.pathname),
+  new CacheFirst({
+    cacheName: WORKER_CACHE,
+    plugins: [
+      {
+        async cacheWillUpdate({ response }) {
+          return isViewerResponse(response) ? response : null;
+        },
+      },
+      new ExpirationPlugin({ maxEntries: 2 }),
+    ],
+  }),
+);
 
 // ---------------------------------------------------------------------------
 // Optional broadcast assets are cached only when requested. Static models and

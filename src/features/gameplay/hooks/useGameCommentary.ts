@@ -5,6 +5,7 @@ import {
   prepareNeuralExchange,
 } from "@feat/gameplay/broadcast/commentary/neural";
 import { commentaryInterval } from "@feat/gameplay/broadcast/commentary/pacing";
+import { connectPack } from "@feat/gameplay/broadcast/commentary/pack/controller";
 import { buildCommentary } from "@feat/gameplay/broadcast/commentary/plan";
 import type { CommentaryPlan } from "@feat/gameplay/broadcast/commentary/types";
 import { openBooth } from "@feat/gameplay/broadcast/commentary/voiceBank";
@@ -21,6 +22,7 @@ import {
 import type { TeamWithRoster } from "@storage/types";
 
 import { useAnnouncer, useCommentaryStyle, useVoicePack } from "./useCommentaryStyle";
+import { useNeuralVoices } from "./useNeuralVoices";
 import { useOutcomeCue } from "./useOutcomeCue";
 import { usePronunciations } from "./usePronunciations";
 
@@ -49,6 +51,7 @@ export function useGameCommentary({
   const [style] = useCommentaryStyle();
   const { pronunciations } = usePronunciations();
   const [voicePack] = useVoicePack();
+  const { neural, pair } = useNeuralVoices();
   const { channel: lead, voices } = useAnnouncer("lead");
   const { channel: analyst } = useAnnouncer("analyst");
   const { event: latest, cue, cancel } = useOutcomeCue(presentationPacing);
@@ -67,8 +70,12 @@ export function useGameCommentary({
     commentaryInterval(speed) > SPEED_FAST;
 
   React.useEffect(() => {
-    if (recorded) return openBooth();
-  }, [recorded]);
+    if (recorded) return openBooth({ neural });
+  }, [recorded, neural]);
+
+  React.useEffect(() => {
+    if (recorded && neural) return connectPack(pair);
+  }, [recorded, neural, pair]);
 
   React.useEffect(() => {
     setAnnouncementVolume(volume, { lead, analyst });
@@ -77,7 +84,7 @@ export function useGameCommentary({
   React.useEffect(() => {
     setSpeechRate(speed);
     return stop;
-  }, [speed, stop, presentationPacing, style, recorded]);
+  }, [speed, stop, presentationPacing, style, recorded, neural, pair]);
 
   React.useEffect(() => {
     const onVisibility = () => {

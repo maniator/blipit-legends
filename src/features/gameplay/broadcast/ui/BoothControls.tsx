@@ -1,5 +1,8 @@
 import * as React from "react";
 
+import { packStatus, subscribePack } from "@feat/gameplay/broadcast/commentary/pack/controller";
+import { PACK_MIB } from "@feat/gameplay/broadcast/commentary/pack/protocol";
+import { personalities } from "@feat/gameplay/broadcast/commentary/personalities";
 import type { Role } from "@feat/gameplay/broadcast/commentary/types";
 import {
   boothKiB,
@@ -12,10 +15,12 @@ import {
   useCommentaryStyle,
   useVoicePack,
 } from "@feat/gameplay/hooks/useCommentaryStyle";
+import { useNeuralVoices } from "@feat/gameplay/hooks/useNeuralVoices";
 import { previewAnnouncer } from "@feat/gameplay/utils/announce";
 import styled from "styled-components";
 import { useLocalStorage } from "usehooks-ts";
 
+import { NeuralControls } from "./NeuralControls";
 import { SoundLevel, ViewSelect } from "./styles";
 
 const VoiceRow = styled.div`
@@ -42,7 +47,7 @@ const VoiceRow = styled.div`
 `;
 
 const labels = { lead: "Play-by-play", analyst: "Color commentator" };
-const studioVoices = { lead: "Grant", analyst: "June" };
+const ready = () => packStatus().phase === "ready";
 const feedback = {
   done: "",
   busy: "A call is in progress. Try again between plays.",
@@ -57,6 +62,9 @@ interface Props {
 export function BoothControls({ stopPreview }: Props) {
   const [style, setStyle] = useCommentaryStyle();
   const [recorded, setRecorded] = useVoicePack();
+  const { neural, pair, setNeural } = useNeuralVoices();
+  const installed = React.useSyncExternalStore(subscribePack, ready);
+  const local = recorded && neural && installed;
   const [master] = useLocalStorage("announcementVolume", 1);
   const status = React.useSyncExternalStore(subscribeBooth, getBoothStatus);
   const [playing, setPlaying] = React.useState<Role>();
@@ -70,6 +78,7 @@ export function BoothControls({ stopPreview }: Props) {
       : "Studio calls ready. No device voices listed. Names and scores may be silent.",
     gesture: "Tap to enable studio voices.",
     unavailable: "Studio voices unavailable. Using device speech.",
+    local: "Studio recordings unavailable. Local voices can still play.",
   }[status];
 
   function preview(role: Role) {
@@ -104,14 +113,23 @@ export function BoothControls({ stopPreview }: Props) {
         Voices
         <ViewSelect
           aria-label={style === "tv" ? "TV voices" : "Radio voices"}
-          value={recorded ? "studio" : "device"}
-          onChange={(event) => setRecorded(event.target.value === "studio")}
+          data-testid="commentary-voices"
+          value={recorded ? (neural ? "neural" : "studio") : "device"}
+          onChange={(event) => {
+            stopPreview.current?.();
+            setRecorded(event.target.value !== "device");
+            setNeural(event.target.value === "neural");
+          }}
         >
           <option value="device">Device</option>
           <option value="studio">Studio + device ({boothKiB} KiB)</option>
+          <option value="neural">Neural ({PACK_MIB} MiB)</option>
         </ViewSelect>
       </SoundLevel>
-      {recorded && <small role="status">{notice}</small>}
+      {recorded && (!neural || status === "gesture" || status === "unavailable") && (
+        <small role="status">{notice}</small>
+      )}
+      {recorded && neural && <NeuralControls />}
       {!master && <small>Turn up Announcement volume to hear previews.</small>}
       {(["lead", "analyst"] as const).map((role) => {
         const { channel, voices, setVoice, setLevel } = channels[role];
@@ -144,7 +162,11 @@ export function BoothControls({ stopPreview }: Props) {
                   setVoice(event.target.value);
                 }}
               >
-                {recorded && <option value="">Studio · {studioVoices[role]}</option>}
+                {recorded && (
+                  <option value="">
+                    {local ? "Neural" : "Studio"} · {personalities[local ? pair : "classic"][role]}
+                  </option>
+                )}
                 <option value={recorded ? "device" : ""}>Device · Auto</option>
                 {voices.map((voice) => (
                   <option key={voice.voiceURI} value={voice.voiceURI}>

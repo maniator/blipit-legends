@@ -1,4 +1,4 @@
-import type { NeuralRequest } from "../neural";
+import type { Line } from "./protocol";
 
 // KittenTTS 0.8's ordered IPA vocabulary. Repeated quotation marks have
 // distinct positions in the training vocabulary, even though the last wins.
@@ -54,12 +54,19 @@ export const styles = {
   lead: "expr-voice-3-m.npy",
   analyst: "expr-voice-3-f.npy",
   pa: "expr-voice-4-f.npy",
+  alternateLead: "expr-voice-5-m.npy",
+  alternateAnalyst: "expr-voice-2-f.npy",
 };
 
-export function voiceFor({ role, energy, pa }: Pick<NeuralRequest, "role" | "energy" | "pa">) {
+export function voiceFor({ role, energy, pa, pair }: Omit<Line, "text">) {
   // Bruno, then Luna. Their stock 0.8 speed priors leave room for a
   // small push into a call and a more measured reply.
   if (pa) return { key: styles.pa, speed: 0.96 };
+  if (pair === "alternate") {
+    if (role === "analyst")
+      return { key: styles.alternateAnalyst, speed: energy === "excited" ? 1.15 : 1.08 };
+    return { key: styles.alternateLead, speed: { calm: 1.1, normal: 1.14, excited: 1.19 }[energy] };
+  }
   if (role === "analyst") return { key: styles.analyst, speed: energy === "excited" ? 0.92 : 0.88 };
   return { key: styles.lead, speed: { calm: 0.91, normal: 0.94, excited: 1.0 }[energy] };
 }

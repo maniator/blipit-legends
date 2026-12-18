@@ -1,6 +1,6 @@
 import { BOOTH_BYTES, BOOTH_CLIPS } from "./voiceIndex";
 
-type Status = "off" | "loading" | "ready" | "gesture" | "unavailable";
+type Status = "off" | "loading" | "ready" | "gesture" | "unavailable" | "local";
 export type Clip = keyof typeof BOOTH_CLIPS;
 export const boothKiB = Math.ceil(BOOTH_BYTES / 1024);
 
@@ -49,7 +49,7 @@ export function volumeBooth(volume: number) {
 
 /** The signed-off takes are one same-origin MP3 with a generated offset table.
  * Never wait for a download, decode or autoplay unlock before calling a pitch. */
-export function openBooth() {
+export function openBooth({ neural = false } = {}) {
   const request = new AbortController();
   let context: AudioContext | undefined;
   function dispose() {
@@ -71,6 +71,15 @@ export function openBooth() {
 
   function failed() {
     if (request.signal.aborted) return;
+    // Offline installations can outlive a separately cached studio MP3.
+    // Keep their PCM mixer and user-gesture unlock alive until teardown.
+    if (neural && context && bank?.context === context) {
+      const mixer = context;
+      const refresh = () => update(mixer.state === "running" ? "local" : "gesture");
+      mixer.onstatechange = refresh;
+      refresh();
+      return;
+    }
     dispose();
     update("unavailable");
   }

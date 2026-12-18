@@ -29,6 +29,7 @@ const viewerManifest: Plugin = {
 
 export default defineConfig(({ mode }) => ({
   root: "src",
+  worker: { format: "es" },
   publicDir: path.resolve(__dirname, "public"),
   build: {
     outDir: path.resolve(__dirname, "dist"),
@@ -89,7 +90,12 @@ export default defineConfig(({ mode }) => ({
       injectManifest: {
         rollupFormat: "es",
         globPatterns: ["**/*.{js,css,html,woff2}", "images/**", "manifest.webmanifest"],
-        globIgnores: ["**/broadcast/**", "assets/broadcast-*.js", "assets/BroadcastCanvas-*.js"],
+        globIgnores: [
+          "**/broadcast/**",
+          "assets/broadcast-*.js",
+          "assets/BroadcastCanvas-*.js",
+          "assets/voiceWorker-*.js",
+        ],
       },
     }),
   ] as ViteUserConfig["plugins"],
