@@ -1,9 +1,36 @@
+import * as React from "react";
+
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { useGameRefs } from "./useGameRefs";
 
 describe("useGameRefs", () => {
+  it("publishes the new batter's eligibility in the first commit, before an Instant tick", () => {
+    // mgrfull5, top 7. After the pinch hitter strikes out, the walk prompt
+    // must precede the next pitch even if the scheduler runs before effects.
+    const commits: boolean[] = [];
+    const { rerender } = renderHook(
+      ({ pending, strikes }) => {
+        const { skipDecision } = useGameRefs({
+          balls: 0,
+          strikes,
+          pendingDecision: pending
+            ? { kind: "pinch_hitter", candidates: [], teamIdx: 0, lineupIdx: 3 }
+            : null,
+        });
+        React.useLayoutEffect(() => {
+          commits.push(skipDecision);
+        });
+      },
+      { initialProps: { pending: true, strikes: 0 } },
+    );
+    rerender({ pending: false, strikes: 0 });
+    rerender({ pending: false, strikes: 2 });
+    rerender({ pending: false, strikes: 0 });
+    expect(commits).toEqual([false, true, true, false]);
+  });
+
   it("returns skipDecision false initially", () => {
     const { result } = renderHook(() =>
       useGameRefs({
