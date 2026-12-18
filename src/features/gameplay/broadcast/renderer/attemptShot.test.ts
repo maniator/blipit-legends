@@ -1,0 +1,64 @@
+import { Vector3 } from "three";
+import { expect, it } from "vitest";
+
+import { sampleBroadcastPlay } from "../model";
+import { ATTEMPT } from "../model/actionClock";
+import { BASES } from "../model/field";
+import { event, game } from "../model/transitionFixtures.testHelpers";
+import { CameraRig } from "./cameraRig";
+
+it.each([
+  [1440, 810],
+  [390, 800],
+])("frames the lane from the open side through the steal and tag at %i by %i", (width, height) => {
+  const rig = new CameraRig(document.createElement("canvas"), "automatic");
+  rig.resize(width, height);
+  try {
+    for (const targetBase of [2, 3] as const) {
+      const before: typeof game = {
+        ...game,
+        baseLayout: targetBase === 2 ? [1, 0, 0] : [0, 1, 0],
+        baseRunnerIds: targetBase === 2 ? ["test", null, null] : [null, "Hunt", null],
+      };
+      for (const kind of ["steal", "caught-stealing"] as const) {
+        const play = event(before, before, { kind, targetBase });
+        for (let n = ATTEMPT.throw * 1000; n <= 995; n += 5) {
+          const p = n / 1000;
+          const frame = sampleBroadcastPlay(play, p);
+          rig.update({
+            frame,
+            kind,
+            seeking: true,
+            replaying: true,
+            reducedMotion: false,
+            delta: 33,
+          });
+          rig.camera.updateMatrixWorld();
+          const runner = frame.players.find((p) => p.attempt)!;
+          if (p < ATTEMPT.throw + 0.02) {
+            expect(rig.camera.position.z).toBeLessThan(0);
+            continue;
+          }
+          const bag = new Vector3(...BASES[targetBase]);
+          const lane = new Vector3(...BASES[targetBase - 1]).sub(bag).normalize();
+          const eye = rig.camera.position.clone().sub(bag);
+          expect(Math.abs(eye.clone().normalize().dot(lane))).toBeLessThan(0.18);
+          const project = (point: Vector3) => point.clone().project(rig.camera);
+          const at = new Vector3(...runner.position);
+          const tail = runner.motion === "slide" ? 1.93 : 0.38;
+          const label = [targetBase, kind, p].join(" ");
+          for (const point of [bag, at.addScaledVector(lane, tail)]) {
+            expect(Math.abs(project(point).x), label).toBeLessThan(0.98);
+            expect(Math.abs(project(point).y), label).toBeLessThan(0.94);
+          }
+          if (p === ATTEMPT.tag) {
+            const fielder = frame.players.find((p) => p.hands?.holding === "glove")!;
+            expect(eye.dot(new Vector3(...fielder.position).sub(bag)), label).toBeLessThan(0);
+          }
+        }
+      }
+    }
+  } finally {
+    rig.dispose();
+  }
+});

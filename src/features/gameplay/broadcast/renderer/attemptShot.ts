@@ -17,24 +17,18 @@ export function attemptShot(runner: AnimatedPlayer, ball: Vec3) {
     center[1] = 1;
     return follow(eye, center, Math.max(12, 1.11 * distanceXZ(chest, MOUND)));
   }
-  if (phase < ATTEMPT.throw) {
+  // Stay with the throwing hand for the first 100 ms of ball flight.
+  if (phase < ATTEMPT.throw + 0.02) {
     return follow([-6.75, 3.65, -9.6], [0, 1.12, -0.38], 5.6);
   }
-  const eye: Vec3 = destination === 2 ? [24, 8, 15] : [29.5, 8.3, 16];
-  const gap = distanceXZ(chest, ball);
+  // Look across each basepath. From behind third the receiver's torso
+  // hides the runner's leading limb at precisely the moment of the tag.
+  const eye: Vec3 = destination === 2 ? [18, 6, 20.8] : [5.3, 5.1, 7.9];
   const mix = clamp01((phase - ATTEMPT.throw) / 0.14);
   // Begin on the closing lane so the lens never has to chase the throw
   // across the entire infield. Both runner and receiver stay in the crop.
-  const middle = interpolate(chest, BASES[destination], 0.39);
+  const middle = interpolate(chest, BASES[destination], runner.motion === "slide" ? 0.31 : 0.47);
   middle[1] = runner.motion === "slide" ? 0.74 : 1;
-  const target = interpolate(
-    middle,
-    ball,
-    Math.min(0.24, 0.24 * mix) * clamp01((ATTEMPT.catch - phase) / 0.085),
-  );
-  return follow(
-    eye,
-    target,
-    Math.max(5.7, 5 + distanceXZ(chest, BASES[destination]) * 1.3, Math.min(14, gap * 0.74)),
-  );
+  const target = interpolate(middle, ball, 0.07 * mix * clamp01((ATTEMPT.catch - phase) / 0.085));
+  return follow(eye, target, Math.max(4.84, 4.21 + distanceXZ(chest, BASES[destination]) * 1.44));
 }
