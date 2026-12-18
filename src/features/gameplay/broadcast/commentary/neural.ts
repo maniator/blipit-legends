@@ -103,8 +103,7 @@ export function prepareNeuralLine(line: Line) {
   };
 }
 
-/** Only an explicit audition can wait on a model. Normal gameplay has
- * to meet the reveal deadline, even when the renderer is still working. */
+/** Only auditions may request synthesis and wait for the entire result. */
 export function prepareNamePreview(line: Line, ready: () => void) {
   const cancel = prepareNeuralLine(line);
   const pending = cache.get(keyFor(line))?.pending;
@@ -126,8 +125,28 @@ export function prepareNeuralExchange(plan: CommentaryPlan, channels: Announcers
   };
 }
 
-/** A missed deadline always falls through to the already available voices.
- * No delayed worker result may start speaking over a subsequent event. */
+/** At the reveal, allow a short reaction beat for an important reading
+ * already being rendered. Never begin a new job, or wait on an installation.
+ * The mic owns cancellation and the original exchange watchdog still applies. */
+export function waitForNeuralLine(line: Line, deliver: () => void) {
+  const take = cache.get(keyFor(line));
+  if (!take?.pending || take.audio) return;
+  let waiting = true;
+  function cancel() {
+    waiting = false;
+    clearTimeout(timer);
+  }
+  function finish() {
+    if (!waiting) return;
+    cancel();
+    deliver();
+  }
+  const timer = setTimeout(finish, line.role === "lead" ? 720 : 300);
+  void take.pending.then(finish);
+  return cancel;
+}
+
+/** A missed deadline falls through to the already available voices. */
 export function tryNeuralLine(
   line: Line,
   delivery: { volume: number; done: () => void; pa?: boolean },

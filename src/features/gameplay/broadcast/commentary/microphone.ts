@@ -1,5 +1,5 @@
 import { deviceLine, devicePair, getDeviceVoices } from "./device";
-import { tryNeuralLine } from "./neural";
+import { tryNeuralLine, waitForNeuralLine } from "./neural";
 import { currentPairing } from "./personalities";
 import type { Announcers, CommentaryPlan, Role } from "./types";
 import { availableClip, type Clip, playClip, volumeBooth } from "./voiceBank";
@@ -21,7 +21,8 @@ let channels: Announcers = {
   lead: { voice: "", level: 1 },
   analyst: { voice: "", level: 1 },
 };
-let active: { role: Role; cancel?: () => void } | undefined;
+type Microphone = { role: Role; cancel?: () => void };
+let active: Microphone | undefined;
 export const masterVolume = () => master;
 export const level = (role: Role) => master * channels[role].level;
 export const studioVoice = (role: Role) => !channels[role].voice;
@@ -46,9 +47,23 @@ export function closeMic() {
 
 /** One mic, one callback. Even synchronous stop/end events from a previous
  * browser voice or Web Audio node cannot finish a newer turn. */
-export function takeMic({ role, energy, clip, text, finish, pa }: Turn) {
-  const turn: NonNullable<typeof active> = { role };
+export function takeMic(request: Turn) {
+  const { role, energy, clip, text, pa } = request;
+  const turn: Microphone = { role };
   active = turn;
+  // Counts with a matching studio take can go straight to air. A walk-up
+  // must fit the current entrance, including when a loading voice misses it.
+  const routine = energy === "calm" && clip && currentPairing() === "classic";
+  if (text && !pa && !routine && studioVoice(role)) {
+    turn.cancel = waitForNeuralLine({ text, role, energy }, () => {
+      if (active === turn) deliver(request, turn);
+    });
+    if (turn.cancel) return;
+  }
+  deliver(request, turn);
+}
+
+function deliver({ role, energy, clip, text, finish, pa }: Turn, turn: Microphone) {
   function done(played: boolean, recorded = false) {
     if (active !== turn) return;
     active = undefined;

@@ -2,6 +2,8 @@ import * as React from "react";
 
 import type { BroadcastAudio } from "@feat/gameplay/broadcast/audio";
 import { prepareOpening } from "@feat/gameplay/broadcast/commentary/intermission";
+import { neuralAvailable } from "@feat/gameplay/broadcast/commentary/neural";
+import { subscribePack } from "@feat/gameplay/broadcast/commentary/pack/controller";
 import { walkupLine } from "@feat/gameplay/broadcast/commentary/walkup";
 import {
   broadcastPlayDuration,
@@ -221,6 +223,7 @@ export default function BroadcastCanvas({
   // Prepare only known roster facts. The first visible entrance owns the
   // loudspeaker cue. Restoring, changing views and replay never start a call.
   const paced = playback.speed >= BROADCAST_REALISTIC_PACE_MS && !reducedMotion;
+  const voicesReady = React.useSyncExternalStore(subscribePack, neuralAvailable);
   React.useEffect(() => {
     const { transition, play } = currentFrame.current;
     if (
@@ -245,11 +248,11 @@ export default function BroadcastCanvas({
       cancelTalk?.();
       cancelPA();
     };
-  }, [activePlay, introduction, paced]);
+  }, [activePlay, introduction, paced, voicesReady]);
   React.useEffect(() => {
     if (activePlay && paced && currentFrame.current.play?.substitutionRole === "pitcher")
       return prepareOpening("bullpen");
-  }, [activePlay, paced]);
+  }, [activePlay, paced, voicesReady]);
 
   const skip = () => {
     if (activePlay === null) return;

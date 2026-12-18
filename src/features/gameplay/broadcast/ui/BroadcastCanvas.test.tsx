@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { installNeuralRenderer } from "@feat/gameplay/broadcast/commentary/neural";
+import * as pack from "@feat/gameplay/broadcast/commentary/pack/controller";
 import { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import type { GameAction } from "@feat/gameplay/context/gameStateTypes";
@@ -219,6 +221,12 @@ describe("BroadcastCanvas presentation boundary", () => {
 
   it("introduces the active player by name on entry and keeps the matchup through the rest", async () => {
     const pa = vi.spyOn(announce, "callWalkup").mockImplementation(() => {});
+    let notify = () => {};
+    const subscribe = vi.spyOn(pack, "subscribePack").mockImplementation((listener) => {
+      notify = listener;
+      return () => {};
+    });
+    let remove: (() => void) | undefined;
     try {
       const { creation, dispatch, initial, strike, playKey, scorebug, pacer } =
         await playbackHarness();
@@ -239,6 +247,18 @@ describe("BroadcastCanvas presentation boundary", () => {
       strike();
       const key = playKey();
       expect(renderer.update.mock.lastCall?.[0].transition.kind).toBe("next-batter");
+      // A cached voice pack may finish opening after the walk-up was planned.
+      const renderPA = vi.fn(async () => ({
+        samples: new Float32Array(7200).fill(0.1),
+        sampleRate: 24000,
+      }));
+      await act(async () => {
+        remove = installNeuralRenderer(renderPA);
+        notify();
+      });
+      expect(renderPA).toHaveBeenCalledWith(
+        expect.objectContaining({ pa: true, text: expect.stringContaining("Ada Harper") }),
+      );
       expect(pa).not.toHaveBeenCalled();
       act(() => creation.onOutcomePresented?.(key));
       act(() => creation.onTransition?.({ kind: "next-batter", phase: "leaving", progress: 0 }));
@@ -255,6 +275,8 @@ describe("BroadcastCanvas presentation boundary", () => {
       ).toHaveTextContent(/Matchup/i);
       expect(pa).toHaveBeenCalledOnce();
     } finally {
+      remove?.();
+      subscribe.mockRestore();
       pa.mockRestore();
     }
   });

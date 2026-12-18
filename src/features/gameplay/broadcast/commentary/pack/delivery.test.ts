@@ -21,6 +21,12 @@ it("chooses contrasting stock speakers and nudges the cadence with the call", ()
   expect(analyst.key).toMatch(/-f\.npy$/);
   const pa = voiceFor({ role: "lead", energy: "normal", pa: true });
   expect(new Set([lead.key, analyst.key, pa.key]).size).toBe(3);
+  const alternateLead = voiceFor({ role: "lead", energy: "normal", pair: "alternate" });
+  const alternateAnalyst = voiceFor({ role: "analyst", energy: "normal", pair: "alternate" });
+  expect(
+    new Set([lead.key, analyst.key, pa.key, alternateLead.key, alternateAnalyst.key]).size,
+  ).toBe(5);
+  expect(voiceFor({ role: "lead", energy: "normal", pa: true, pair: "alternate" })).toEqual(pa);
   expect(voiceFor({ role: "lead", energy: "excited" }).speed).toBeGreaterThan(lead.speed);
 });
 it("trims quiet padding while preserving the attack and final consonant", () => {
