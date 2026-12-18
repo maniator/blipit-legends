@@ -24,7 +24,7 @@ import { loadModel, loadTextureMap } from "../cache/loadAssets";
 import { trackLift } from "../model/trackLeap";
 import type { AnimatedPlayer, HandTargets } from "../model/types";
 import { appearanceForId } from "./appearance";
-import { touchBag } from "./baseTouch";
+import { pushFromBag, touchBag } from "./baseTouch";
 import { batFinish } from "./bat";
 import { battingGloves } from "./battingGloves";
 import { plantCatcher, receivePitch } from "./catcherThrow";
@@ -373,8 +373,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             // onto world Y rather than treating both ankles as upright.
             const matrix = bone.matrixWorld.elements;
             const support =
-              animation === "dive" || defense?.wall || slide || moving
-                ? soleHeight(matrix[5], -matrix[9])
+              animation === "lead" || animation === "dive" || defense?.wall || slide || moving
+                ? soleHeight(matrix[5], -matrix[9], animation === "lead" ? matrix[1] : 0)
                 : 0.085 * appearance.height;
             return position.y - support;
           });
@@ -407,6 +407,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (defense) fielding.follow(defense, hands);
         if (hands?.throughFirst !== undefined || hands?.corner)
           touchBag(group, model, bones, hands);
+        if (hands?.tagUp) pushFromBag(group, model, bones, hands.tagUp, mirror);
         if (hitting) {
           hitting.plant(animation, p, hands?.hitting);
           poseBat(group, {

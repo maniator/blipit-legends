@@ -75,9 +75,10 @@ export const soleProfile = [
 ] as const;
 
 /** Take the lowest point as the foot rolls over the studs. */
-export function soleHeight(c: number, s: number) {
+export function soleHeight(c: number, s: number, lateral = 0) {
   let height = -Infinity;
-  for (const [depth, z] of soleProfile) height = Math.max(height, depth * c + z * s);
+  for (const [depth, z, halfWidth] of soleProfile)
+    height = Math.max(height, depth * c + z * s + halfWidth * Math.abs(lateral));
   return height;
 }
 

@@ -76,6 +76,8 @@ export interface HandTargets {
   };
   /** Signed run-through distance from first, for the inside cleat plant. */
   throughFirst?: number;
+  /** Support the trailing cleat on the bag before accelerating from a tag-up. */
+  tagUp?: { base: number; departing: boolean };
   /** Signed route distance from a bag being rounded, not a stopping point. */
   corner?: { base: number; metres: number; heading: number };
   /** Shared pitch crossing and swing intent in the hitter's box. */

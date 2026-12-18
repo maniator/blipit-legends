@@ -1,7 +1,7 @@
 import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
 import { ATTEMPT, isAttempt, RETURN_CATCH } from "./actionClock";
 import { initialBall, PITCH_CONTACT, returnsToPitcher, sampleBattery } from "./battery";
-import { clamp01, HOME, interpolate, MOUND } from "./field";
+import { clamp01, distanceXZ, HOME, interpolate, MOUND } from "./field";
 import { easeBetween, LANDING } from "./pitchMotion";
 import { watchDrive } from "./plateCrew";
 import { broadcastElapsedAtProgress } from "./play";
@@ -81,6 +81,15 @@ export function sampleBroadcastPlay(play: BroadcastPlay, progress: number): Broa
       ...play.before.players.map((player) => {
         if (player.role === "runner") {
           const actor = runnerPose(play, player, p, destinations);
+          if (
+            play.kind === "flyout" &&
+            play.before.outs < 2 &&
+            p > 0.42 &&
+            player.base &&
+            distanceXZ(actor.position, player.position) < 1.15
+          ) {
+            actor.hands = { tagUp: { base: player.base, departing: actor.motion === "run" } };
+          }
           if (
             destinations.get(player.id) === 4 &&
             (actor.motion === "run" || actor.motion === "walk")
