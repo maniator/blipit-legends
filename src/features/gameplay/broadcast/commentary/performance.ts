@@ -27,6 +27,16 @@ export const performanceText = {
 
 export type PerformanceClip = keyof typeof performanceText;
 
+/** A mid-flight observation can describe only the visible trajectory. */
+export const flightText = {
+  deepFlight: performanceText.deepFlight,
+  deepLeft: performanceText.deepLeft,
+  deepRight: performanceText.deepRight,
+  deepCenter: performanceText.deepCenter,
+  inTheGap: "Headed for the gap!",
+} as const;
+export type FlightCall = keyof typeof flightText;
+
 export function isPerformance(clip?: string): clip is PerformanceClip {
   return clip !== undefined && Object.hasOwn(performanceText, clip);
 }

@@ -9,6 +9,7 @@ import {
   updateMix,
 } from "@feat/gameplay/broadcast/commentary/microphone";
 import { neuralAvailable, prepareNamePreview } from "@feat/gameplay/broadcast/commentary/neural";
+import { type FlightCall, flightText } from "@feat/gameplay/broadcast/commentary/performance";
 import type { Announcers, CommentaryPlan, Role } from "@feat/gameplay/broadcast/commentary/types";
 import { availableClip, getBoothStatus } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import { discardWalkup, introduce } from "@feat/gameplay/broadcast/commentary/walkup";
@@ -179,11 +180,17 @@ function canInterject() {
   return !broadcastHidden() && !interlude && !isSpeechPending() && level("lead") > 0;
 }
 
-export function callFlight(kind: "deepFlight" | "inTheGap") {
+export function callFlight(kind: FlightCall) {
   if (!canInterject()) return;
   interlude = "flight";
   watchdog = setTimeout(cancelAnnouncements, 3000);
-  takeMic({ role: "lead", energy: "excited", clip: kind, finish: () => clearSpeech() });
+  takeMic({
+    role: "lead",
+    energy: "excited",
+    clip: kind,
+    text: flightText[kind],
+    finish: () => clearSpeech(),
+  });
 }
 
 export function cancelFlight() {

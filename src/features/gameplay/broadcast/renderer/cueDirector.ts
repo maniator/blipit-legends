@@ -30,7 +30,13 @@ export function flightObservation(frame: BroadcastFrame, progress: number) {
   const [x, height, depth] = frame.ball;
   const radius = Math.hypot(x, depth);
   if (depth < 22 || Math.abs(x) >= depth) return;
-  if (radius >= 38 && height > 13) return "deepFlight";
+  if (radius >= 38 && height > 13) {
+    // Looking out from home, positive X is toward the third-base line.
+    // Leave the alleys general while the ball is still curving.
+    if (Math.abs(x) < depth * 0.155) return "deepCenter";
+    if (Math.abs(x) > depth * 0.45) return x > 0 ? "deepLeft" : "deepRight";
+    return "deepFlight";
+  }
   if (radius >= 43 && height > 2 && Math.abs(x) / depth > 0.24 && Math.abs(x) / depth < 0.68)
     return "inTheGap";
 }

@@ -2,6 +2,7 @@ import type { BroadcastCue, CueOptions } from "@feat/gameplay/broadcast/audio";
 import type { AudienceBeat } from "@feat/gameplay/broadcast/audio/audience";
 import type { MusicCue } from "@feat/gameplay/broadcast/audio/musicCue";
 import { loadCharacterFactory } from "@feat/gameplay/broadcast/characters";
+import type { FlightCall } from "@feat/gameplay/broadcast/commentary/performance";
 import {
   broadcastElapsedAtProgress,
   type BroadcastSnapshot,
@@ -65,7 +66,7 @@ interface RendererOptions {
   onTransition?: (cue?: FieldTransitionCue) => void;
   onMusic?: (cue?: MusicCue) => void;
   audienceBeat?: () => AudienceBeat | undefined;
-  onFlight?: (call: "deepFlight" | "inTheGap") => void;
+  onFlight?: (call: FlightCall) => void;
 }
 
 const ASSET_LOAD_TIMEOUT_MS = 25_000;
@@ -263,7 +264,7 @@ export async function createBroadcastRenderer(
     const delta = Math.min(elapsed, 100);
     let emitCue: (() => void) | undefined;
     let transition: FieldTransitionCue | undefined;
-    let observation: "deepFlight" | "inTheGap" | undefined;
+    let observation: FlightCall | undefined;
     try {
       if (clock.current) {
         const clip = replay?.getState().clip;

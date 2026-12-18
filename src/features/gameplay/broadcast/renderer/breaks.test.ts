@@ -119,6 +119,10 @@ it("only describes visible trajectories and makes no prediction before contact o
   const flight: BroadcastFrame = { ball: [12, 19, 46], phase: "field", players: [] };
   expect(flightObservation(flight, 0.2)).toBeUndefined();
   expect(flightObservation(flight, 0.57)).toBe("deepFlight");
+  expect(flightObservation({ ...flight, ball: [3, 16, 54] }, 0.53)).toBe("deepCenter");
+  expect(flightObservation({ ...flight, ball: [31, 16, 54] }, 0.53)).toBe("deepLeft");
+  expect(flightObservation({ ...flight, ball: [-31, 16, 54] }, 0.53)).toBe("deepRight");
+  expect(flightObservation({ ...flight, ball: [31, 16, 54] }, 0.67)).toBeUndefined();
   expect(flightObservation({ ...flight, ball: [22, 5, 44] }, 0.6)).toBe("inTheGap");
   expect(flightObservation({ ...flight, ball: [56, 18, 36] }, 0.57)).toBeUndefined();
   expect(flightObservation({ ...flight, phase: "reset" }, 0.57)).toBeUndefined();
