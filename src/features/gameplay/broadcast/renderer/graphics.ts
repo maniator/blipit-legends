@@ -80,8 +80,8 @@ export function makeGraphics(host: HTMLElement, preference: GraphicsQuality) {
     get preset() {
       return preset;
     },
-    observe(delta: number) {
-      if (resolution.observe(delta)) renderer.setPixelRatio(resolution.value);
+    observe(delta: number, budget?: number) {
+      if (resolution.observe(delta, budget)) renderer.setPixelRatio(resolution.value);
       return viability.observe(delta, resolution.value <= 0.46);
     },
     dispose() {

@@ -134,6 +134,40 @@ function expectAssetCancellation() {
 }
 
 describe("renderer lifecycle", () => {
+  it("passes only drawn frames with their presented scores to a single floating output", async () => {
+    const renderer = await mount();
+    const frame = vi.fn();
+    renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: false });
+    renderer.setFrameOutput(frame);
+    rafCallback?.(1000);
+    expect(frame).toHaveBeenCalledExactlyOnceWith(graphics.canvas, snapshot);
+    expect(graphics.renderer.render.mock.invocationCallOrder[0]).toBeLessThan(
+      frame.mock.invocationCallOrder[0],
+    );
+    rafCallback?.(1000 + broadcastPlayDuration(6500, homeRun));
+    expect(frame).toHaveBeenLastCalledWith(graphics.canvas, after);
+    renderer.setFrameOutput(undefined);
+    rafCallback?.(30000);
+    expect(frame).toHaveBeenCalledTimes(2);
+    renderer.dispose();
+  });
+
+  it("wakes a settled picture when entering PiP without restarting a play", async () => {
+    const complete = vi.fn();
+    const renderer = await mount(vi.fn(), complete);
+    renderer.update({ snapshot, play: null, speed: 6500, paused: true });
+    rafCallback?.(1000);
+    const frame = vi.fn();
+    vi.mocked(requestAnimationFrame).mockClear();
+    renderer.setFrameOutput(frame);
+    expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
+    rafCallback?.(2000);
+    expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
+    expect(frame).toHaveBeenCalledExactlyOnceWith(graphics.canvas, snapshot);
+    expect(complete).not.toHaveBeenCalled();
+    renderer.dispose();
+  });
+
   it.each([60, 72, 75, 90, 120, 144])("keeps a steady 60 draws per second at %i Hz", async (hz) => {
     const renderer = await mount();
     renderer.update({ snapshot, play: null, speed: 6500, paused: false });

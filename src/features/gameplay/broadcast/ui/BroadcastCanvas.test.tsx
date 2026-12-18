@@ -18,6 +18,7 @@ import BroadcastCanvas, { type BroadcastCanvasProps } from "./BroadcastCanvas";
 vi.mock("@feat/gameplay/broadcast/renderer", () => ({ createBroadcastRenderer: vi.fn() }));
 
 const renderer = {
+  setFrameOutput: vi.fn(),
   update: vi.fn(),
   skipPlay: vi.fn(),
   dispose: vi.fn(),
@@ -96,6 +97,16 @@ describe("BroadcastCanvas lifecycle", () => {
     vi.mocked(createBroadcastRenderer).mockRejectedValueOnce(error);
     render(scene());
     await waitFor(() => expect(failure).toHaveBeenCalledWith(error));
+  });
+
+  it("connects and releases a floating picture without remounting the renderer", async () => {
+    const capture = vi.fn();
+    const { rerender } = render(scene({ frameOutput: capture }));
+    await waitFor(() => expect(renderer.setFrameOutput).toHaveBeenCalledWith(capture));
+    rerender(scene());
+    expect(renderer.setFrameOutput).toHaveBeenLastCalledWith(undefined);
+    expect(createBroadcastRenderer).toHaveBeenCalledTimes(1);
+    expect(renderer.dispose).not.toHaveBeenCalled();
   });
 
   it("disposes an asynchronously loaded renderer after the view has been unmounted", async () => {

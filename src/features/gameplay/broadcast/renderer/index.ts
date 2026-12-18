@@ -27,8 +27,12 @@ export type { CameraMode } from "./cameraDirector";
 export type { BroadcastSceneState } from "./playback";
 export type { GraphicsQuality } from "./quality";
 
+/** Consume the actual drawing buffer synchronously, before WebGL discards it. */
+export type FrameOutput = (canvas: HTMLCanvasElement, score: BroadcastSnapshot) => void;
+
 export interface BroadcastRenderer {
   update(state: BroadcastSceneState): void;
+  setFrameOutput(output?: FrameOutput): void;
   setQuality(quality: GraphicsQuality): void;
   setCamera(camera: CameraMode): void;
   setTimeOfDay(value: TimeOfDay): void;
@@ -104,6 +108,7 @@ export async function createBroadcastRenderer(
   let phase: FieldTransitionCue["phase"] | undefined;
   let phaseKind: FieldTransitionCue["kind"] | undefined;
   let displayedScore: BroadcastSnapshot | undefined;
+  let frameOutput: FrameOutput | undefined;
   let rejectInitialization: ((error: Error) => void) | undefined;
   let assetTimeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -229,7 +234,7 @@ export async function createBroadcastRenderer(
     // Cap refresh to 30 FPS on touch devices and paused sessions; desktop up
     // to 60 FPS. Preserve elapsed playback time when skipping display frames.
     const budget =
-      clock.current?.paused && !clock.animating && !replay?.animating
+      frameOutput || (clock.current?.paused && !clock.animating && !replay?.animating)
         ? 1000 / 30
         : graphics.frameBudget;
     if (previousTime && now < nextFrameDue - 1) {
@@ -352,12 +357,13 @@ export async function createBroadcastRenderer(
         clock.current &&
         !clock.current.paused &&
         !replay?.getState().clip &&
-        !graphics.observe(elapsed)
+        !graphics.observe(elapsed, budget)
       ) {
         fail(new Error("The device cannot render 3D reliably at reduced resolution."));
         return;
       }
       graphics.renderer.render(scene, camera.camera);
+      if (displayedScore) frameOutput?.(graphics.canvas, displayedScore);
       nextSample = instant ? performance.now() + INSTANT_SAMPLE_MS : 0;
       // A failed draw must never announce a catch or scoring reaction.
       emitCue?.();
@@ -451,6 +457,12 @@ export async function createBroadcastRenderer(
           syncScoreboard();
           schedule();
         }
+      },
+      setFrameOutput(output) {
+        if (disposed || output === frameOutput) return;
+        frameOutput = output;
+        // A paused or completed scene has no scheduled draw. Deliver it once.
+        schedule();
       },
       setQuality(value) {
         if (disposed || value === quality) return;

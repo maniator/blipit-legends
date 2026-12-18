@@ -149,7 +149,7 @@ export const BroadcastViewport = styled.div`
   }
 `;
 
-export const ViewportHost = styled.div`
+export const ViewportHost = styled.div<{ $floating?: boolean }>`
   position: relative;
   grid-row: 2;
   width: 100%;
@@ -159,6 +159,7 @@ export const ViewportHost = styled.div`
     aspect-ratio: 4 / 3;
     min-height: min(300px, 68dvh);
   }
+  ${({ $floating }) => $floating && "aspect-ratio: 16 / 9; min-height: 0; max-height: none;"}
   ${BroadcastViewport}:fullscreen & {
     aspect-ratio: auto;
     min-height: 0;

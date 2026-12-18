@@ -21,7 +21,11 @@ import {
   introductionKey,
 } from "@feat/gameplay/broadcast/model/pacing";
 import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
-import type { BroadcastRenderer, BroadcastSceneState } from "@feat/gameplay/broadcast/renderer";
+import type {
+  BroadcastRenderer,
+  BroadcastSceneState,
+  FrameOutput,
+} from "@feat/gameplay/broadcast/renderer";
 import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import { Replay } from "@feat/gameplay/broadcast/renderer/replay";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
@@ -58,6 +62,7 @@ import {
 import { useFrameField } from "./useFrameField";
 
 export interface BroadcastCanvasProps {
+  frameOutput?: FrameOutput;
   onFullscreenControls?: (host: HTMLDivElement | null) => void;
   pacer: BroadcastPacer;
   onPresentedState?: (state: State | null, log?: readonly string[]) => void;
@@ -85,6 +90,7 @@ function useReducedMotion() {
 }
 
 export default function BroadcastCanvas({
+  frameOutput,
   onFullscreenControls,
   pacer,
   onPresentedState,
@@ -375,6 +381,10 @@ export default function BroadcastCanvas({
     };
   }, [onFailure, pacer, releaseOutcome, onPresentedState, replay, audio]);
 
+  React.useLayoutEffect(() => {
+    if (ready) renderer.current?.setFrameOutput(frameOutput);
+  }, [frameOutput, ready]);
+
   React.useEffect(() => {
     renderer.current?.setQuality(quality);
   }, [quality]);
@@ -440,7 +450,7 @@ export default function BroadcastCanvas({
         data-ready={ready}
         aria-busy={!ready}
       >
-        <ViewportHost ref={host} />
+        <ViewportHost ref={host} $floating={Boolean(frameOutput)} />
         {!ready && <LoadingOverlay role="status">Loading players and stadium…</LoadingOverlay>}
         {ready && (
           <Scorebug

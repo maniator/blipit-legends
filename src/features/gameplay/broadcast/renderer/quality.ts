@@ -71,9 +71,8 @@ export class AdaptiveResolution {
     this.stableWindows = 0;
   }
 
-  observe(elapsed: number): boolean {
+  observe(elapsed: number, budget = 1000 / this.targetFps): boolean {
     if (elapsed <= 0 || !Number.isFinite(elapsed)) return false;
-    const budget = 1000 / this.targetFps;
     this.average += Math.min(500, elapsed);
     if (elapsed > budget * 1.25) this.slowSamples++;
     if (++this.samples < 40 && (this.samples < 8 || this.average < 2000)) return false;
