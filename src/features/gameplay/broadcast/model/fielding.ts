@@ -12,6 +12,9 @@ import type {
 } from "./types";
 
 export const TAG_CONTACT = 0.945;
+// The pivot releases at .88. At Realistic the 90-foot relay takes
+// ~0.81 s, leaving ~0.27 s before the batter reaches first.
+export const RELAY_CATCH = 0.955;
 export interface Assignment {
   player: BroadcastPlayer;
   pocket: Vec3;

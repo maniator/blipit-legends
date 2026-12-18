@@ -2,7 +2,7 @@ import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingCons
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 
 import { broadcastEventKey } from "./eventKey";
-import { TAG_CONTACT } from "./fielding";
+import { RELAY_CATCH, TAG_CONTACT } from "./fielding";
 import { flyoutTiming, phaseAfterContact, timeAfterContact } from "./postContact";
 import { PITCH_CONTACT, RELEASE } from "./trajectory";
 import type { BroadcastPlay, BroadcastSnapshot } from "./types";
@@ -199,7 +199,7 @@ export function broadcastOutcomeProgress(outcome: BroadcastTimingOutcome): numbe
     case "fielder-choice":
       return outcome.forceBase === undefined ? 0.69 : 0.82;
     case "double-play":
-      return 0.97;
+      return RELAY_CATCH;
     case "single":
     case "double":
     case "triple":

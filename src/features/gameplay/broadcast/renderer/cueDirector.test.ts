@@ -75,7 +75,9 @@ describe("presentation cue direction", () => {
     expect(cue("single", 0.979)).toBeUndefined();
     expect(cue("single", 0.98)).toBe("applause");
     expect(cue("double-play", 0.91)).toBe("glove");
-    expect(cue("double-play", 0.97)).toBe("glove");
+    expect(cue("double-play", 0.954)).toBeUndefined();
+    expect(cue("double-play", 0.955)).toBe("glove");
+    expect(cue("double-play", 0.97)).toBeUndefined();
     expect(cue("double-play", 0.99)).toBe("groan");
   });
 

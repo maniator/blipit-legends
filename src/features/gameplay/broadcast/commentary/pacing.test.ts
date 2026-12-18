@@ -58,7 +58,7 @@ it("waits for a play to resolve before reporting the result at 3D pace", () => {
   expect(delay({ kind: "walk", intentional: true })).toBe(0);
   expect(delay({ kind: "single", contact: "line" })).toBeGreaterThan(delay(strike));
   expect(progress({ kind: "steal", targetBase: 2 })).toBeCloseTo(0.85, 3);
-  expect(progress({ kind: "double-play", contact: "ground" })).toBeCloseTo(0.97, 3);
+  expect(progress({ kind: "double-play", contact: "ground" })).toBeCloseTo(0.955, 3);
   expect(progress({ kind: "flyout", contact: "fly" })).toBeCloseTo(0.67, 3);
 });
 

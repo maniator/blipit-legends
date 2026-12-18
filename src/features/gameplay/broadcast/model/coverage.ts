@@ -1,6 +1,6 @@
 import { isSteal } from "./battery";
 import { BASES, distanceXZ, HOME, interpolate } from "./field";
-import { type Assignment } from "./fielding";
+import { type Assignment, RELAY_CATCH } from "./fielding";
 import { isBatted, landingPoint, selectedFielder } from "./spray";
 import type { BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
@@ -75,7 +75,11 @@ export function assignments(play: BroadcastPlay): Assignment[] {
   const assignments = collector ? [collectorAssignment(play, collector)] : [];
   for (const { base, source, player, relay } of baseCoverage(play, collector)) {
     const [x, , z] = BASES[base];
-    const catchAt = stealing ? 0.85 : play.kind === "double-play" && base === 1 ? 0.97 : 0.82;
+    const catchAt = stealing
+      ? 0.85
+      : play.kind === "double-play" && base === 1
+        ? RELAY_CATCH
+        : 0.82;
     let tag: Vec3 | undefined;
     if (stealing) {
       const prior = BASES[base - 1];

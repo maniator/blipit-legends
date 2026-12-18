@@ -54,7 +54,7 @@ it.each(["L", "R"] as const)(
       const local =
         holding === "glove" ? new Vector3(0, 0.105, 0.083) : new Vector3(0, 0.099, 0.055);
       expect(glove.localToWorld(local).distanceTo(ball)).toBeLessThan(0.001);
-      if (play.kind === "double-play" && (p === 0.82 || p === 0.97)) {
+      if (play.kind === "double-play" && (p === 0.82 || p === 0.955 || p === 0.97)) {
         const bag = new Vector3(...BASES[p === 0.82 ? 2 : 1]);
         const feet = ["leftFoot", "rightFoot"].map((name) =>
           scene.children[owner].getObjectByName(name)!.getWorldPosition(new Vector3()),
@@ -70,10 +70,16 @@ it.each(["L", "R"] as const)(
       const turn = sample(base, 0.82, "glove");
       expect(turn.owner.id).not.toBe(field.owner.id);
       expect(sample(base, 0.88, "throwing").owner.id).toBe(turn.owner.id);
-      const first = sample(base, 0.97, "glove");
+      const first = sample(base, 0.955, "glove");
+      const hitter = first.frame.players.findIndex((player) => player.role === "batter");
+      for (const foot of ["leftFoot", "rightFoot"]) {
+        const cleat = scene.children[hitter].getObjectByName(foot)!.getWorldPosition(new Vector3());
+        expect(cleat.distanceTo(new Vector3(...BASES[1]))).toBeGreaterThan(0.65);
+      }
+      expect(sample(base, 0.97, "glove").owner.id).toBe(first.owner.id);
       expect(first.owner.id).not.toBe(turn.owner.id);
       expect(first.owner.id).not.toBe(field.owner.id);
-      for (const p of [0.67, 0.69, 0.7109, 0.745, 0.82, 0.8428, 0.88, 0.97]) {
+      for (const p of [0.67, 0.69, 0.7109, 0.745, 0.82, 0.8428, 0.88, 0.955, 0.97]) {
         const start = new Vector3(...sampleBall(base, p - 0.000001));
         const end = new Vector3(...sampleBall(base, p + 0.000001));
         expect(end.distanceTo(start), String(p)).toBeLessThan(0.003);
