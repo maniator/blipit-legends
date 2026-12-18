@@ -1,3 +1,4 @@
+import { divingCatch } from "./dive";
 import { locomotion } from "./gait";
 import type { AnimationName, CharacterRole } from "./types";
 
@@ -204,16 +205,6 @@ const slidePose: BonePose = {
   rightShin: [1.75, 0, 0],
   leftUpperArm: [-0.55, 0, 0.35],
   rightUpperArm: [-0.4, 0, -0.4],
-};
-const divePose: BonePose = {
-  ...idle,
-  hips: [1.32, 0, 0],
-  leftUpperArm: [-1.75, -0.2, 0.45],
-  rightUpperArm: [-1.45, 0.2, -0.35],
-  leftForearm: [-0.12, 0, 0],
-  rightForearm: [-0.3, 0, 0],
-  leftThigh: [0.15, 0, 0],
-  rightThigh: [0.3, 0, 0],
 };
 const strikeCall: BonePose = {
   ...idle,
@@ -460,7 +451,7 @@ export function animationPose(
     case "slide":
       return blend(base, slidePose, progress / 0.72);
     case "dive":
-      return gesture(base, divePose, progress);
+      return keyframes(divingCatch(base), progress);
     case "tag":
       return gesture(base, gloveTag, progress);
     case "catch":

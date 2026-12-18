@@ -28,6 +28,8 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
   }
   const socket = new Vector3(0, 0.105, 0.083);
   const grip = new Vector3(0, 0.099, 0.055);
+  const heel = new Vector3(0, 0.066, 0.026);
+  const palmDown = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
   const destination = new Vector3();
   const offset = new Vector3();
   const rotation = new Quaternion();
@@ -44,7 +46,12 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
 
   function reach(
     target: Vec3,
-    { mitt = false, roll = 0, throwing }: { mitt?: boolean; roll?: number; throwing?: Vec3 },
+    {
+      mitt = false,
+      roll = 0,
+      throwing,
+      brace = 0,
+    }: { mitt?: boolean; roll?: number; throwing?: Vec3; brace?: number },
     delivery = 0,
   ) {
     const side = mitt ? gloveSide : palmSide;
@@ -82,7 +89,13 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     tilt.slerp(parentRotation.identity(), mitt ? 0.34 + 0.42 * faceOut : 0.15);
     rotation.premultiply(tilt);
     if (mitt && cover) rotation.slerp(inward, cover);
-    offset.copy(mitt ? socket : grip).applyQuaternion(rotation);
+    offset.copy(mitt ? socket : grip);
+    if (brace) {
+      // A diving fielder bears weight through the heel of the open hand.
+      rotation.slerp(palmDown, brace);
+      offset.lerp(heel, brace);
+    }
+    offset.applyQuaternion(rotation);
     destination.sub(offset);
     model.localToWorld(destination);
     bend.x += sign * 0.2;
@@ -132,7 +145,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
         glove.morphTargetInfluences[0] = squeeze;
       if (targets?.glove)
         reach(targets.glove, { mitt: true, roll: targets.roll, throwing: targets.throwing });
-      if (targets?.throwing) reach(targets.throwing, {}, delivery);
+      if (targets?.throwing) reach(targets.throwing, { brace: targets.brace }, delivery);
     },
     ballPosition(): Vec3 | undefined {
       if (holding === "glove" && glove) return glove.localToWorld(position.copy(socket)).toArray();

@@ -150,9 +150,13 @@ export function setFingerGrip(
     // Fingers extend into the stalls of the fielding glove. Clenching a
     // bare fist here pushes the fingertips out through the leather pocket.
     if (!axes) continue;
-    const curl = axes.inGlove ? 0.15 : flexion;
+    const brace = animation === "dive" && !axes.inGlove;
+    const curl = brace ? -0.17 : axes.inGlove ? 0.15 : flexion;
     for (const finger of axes.fingers) {
-      finger.bone.quaternion.setFromAxisAngle(finger.axis, finger.angle * curl);
+      // Spread the opposed thumb alongside the palm for ground support.
+      if (brace && finger === axes.fingers[0])
+        finger.bone.quaternion.setFromAxisAngle(axes.long, side === "left" ? -0.83 : 0.83);
+      else finger.bone.quaternion.setFromAxisAngle(finger.axis, finger.angle * curl);
     }
   }
 }

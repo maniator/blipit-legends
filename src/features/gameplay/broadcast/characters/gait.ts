@@ -61,7 +61,7 @@ export function locomotion(progress: number, walk: boolean): BonePose {
 
 /** Support points on the v1 sole, from heel to toe. Take the lowest point
  * as the foot rolls over the studs, in the shoe's unscaled local frame. */
-function soleHeight(c: number, s: number) {
+export function soleHeight(c: number, s: number) {
   return Math.max(
     0.079 * c - 0.06 * s,
     0.084 * c - 0.035 * s,

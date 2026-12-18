@@ -37,7 +37,7 @@ function stance(a: Assignment) {
   const forward =
     a.motion === "dive" ? -0.86 : a.motion === "field" ? -0.39 : a.base ? -0.18 : -0.36;
   const sign = a.player.handedness === "L" ? -1 : 1;
-  const left = a.tag ? 0 : sign * -0.12;
+  const left = a.tag ? 0 : sign * (a.motion === "dive" ? -0.26 : -0.12);
   const plant = relative(a.pocket, facing, { forward, left });
   const direction = a.throwTo ? headingTo(plant, a.throwTo) : facing;
   const release = relative(plant, direction, { height: 1.68, forward: 0.52, left: -sign * 0.235 });
@@ -134,6 +134,20 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       [0, pocket],
       [0.22, relative(pocket, facing, { height: pocket[1] - 0.018, forward: -0.065 })],
       [1, relative(plant, facing, { height: 1.3, forward: 0.35, left: sign * 0.16 })],
+    ]);
+  }
+  if (motion === "dive") {
+    // Keep the free palm planted under the shoulder until the lead knee
+    // clears the ground. Carry the secured ball in the other hand.
+    const brace = relative(plant, facing, { height: 0.006, forward: 0.5, left: -sign * 0.32 });
+    hands.brace = progress(phase, 0.35, 0.55) * (1 - progress(phase, 0.66, 0.78));
+    hands.throwing = waypoint(phase, [
+      [0, relative(plant, facing, { height: 0.93, forward: 0.2, left: -sign * 0.3 })],
+      [0.46, relative(plant, facing, { height: 0.14, forward: 0.75, left: -sign * 0.32 })],
+      [0.56, brace],
+      [0.66, brace],
+      [0.75, relative(plant, facing, { height: 0.42, forward: 0.54, left: -sign * 0.31 })],
+      [1, relative(plant, facing, { height: 0.88, forward: 0.24, left: -sign * 0.27 })],
     ]);
   }
   hands.glove = glove;

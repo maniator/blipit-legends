@@ -1,5 +1,5 @@
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
-import { Scene, Vector3 } from "three";
+import { Scene, type SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -87,6 +87,42 @@ it.each(["L", "R"] as const)(
           // both arm orientations, including the descent and push-up.
           for (const time of [0.71, 0.75, 0.81, 0.85, 0.89, 0.93, 0.97])
             sample(play, time, "glove");
+          const actor = scene.children[out.frame.players.indexOf(out.owner)];
+          const free = side === "R" ? "right" : "left";
+          const lead = side === "R" ? "left" : "right";
+          const joint = (key: string) =>
+            actor.getObjectByName(key)!.getWorldPosition(new Vector3());
+          // Brace on the bare hand as the glove stays clear of the turf.
+          sample(play, 0.72, "glove");
+          const hand = joint(free + "Hand");
+          expect(hand.y).toBeLessThan(0.07);
+          expect(joint(free + "Finger3_2").distanceTo(hand)).toBeGreaterThan(0.13);
+          actor.updateMatrixWorld(true);
+          const v = new Vector3();
+          for (const name of ["Footwear", "Skin"]) {
+            const mesh = actor.getObjectByName(name) as SkinnedMesh;
+            let floor = Infinity;
+            for (let i = 0; i < mesh.geometry.attributes.position.count; i++)
+              floor = Math.min(
+                floor,
+                mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).y,
+              );
+            expect(Math.abs(floor), name + " in contact with the grass").toBeLessThan(0.012);
+          }
+          sample(play, 0.75, "glove");
+          expect(joint(free + "Hand").distanceTo(hand)).toBeLessThan(0.055);
+          expect(joint(free + "UpperArm").y).toBeGreaterThan(hand.y + 0.32);
+          // Bring the opposite foot under the body, then extend the knee.
+          sample(play, 0.81, "glove");
+          const knee = joint(lead + "Shin");
+          const thigh = joint(lead + "Thigh").sub(knee);
+          const shin = joint(lead + "Foot").sub(knee);
+          expect(thigh.angleTo(shin)).toBeLessThan(Math.PI / 2);
+          expect(joint(free + "Shin").y).toBeLessThan(0.17);
+          expect(joint(lead + "Foot").y).toBeLessThan(0.13);
+          const hips = joint("hips").y;
+          sample(play, 0.94, "glove");
+          expect(joint("hips").y).toBeGreaterThan(hips + 0.28);
         }
         if (contact === "deep") expect(out.owner.motion).toBe("jump");
         sample(play, 0.79, "glove");

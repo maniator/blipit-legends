@@ -68,6 +68,8 @@ export interface HandTargets {
   carryBat?: true;
   glove?: Vec3;
   throwing?: Vec3;
+  /** Weight on the bare palm while pushing off the grass. */
+  brace?: number;
   squeeze?: number;
   /** Roll the fingers down to scoop or tag. */
   roll?: number;

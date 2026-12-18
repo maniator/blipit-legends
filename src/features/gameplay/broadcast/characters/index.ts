@@ -28,7 +28,7 @@ import { batFinish } from "./bat";
 import { battingGloves } from "./battingGloves";
 import { addEquipment } from "./equipment";
 import { addBrows, facePose, irisMap, prepareFace } from "./face";
-import { plantStride, prepareCleats } from "./gait";
+import { plantStride, prepareCleats, soleHeight } from "./gait";
 import { batterGaze, prepareGaze } from "./gaze";
 import { poseReadyHands, setFingerGrip } from "./grip";
 import { contactRig } from "./handContact";
@@ -319,9 +319,14 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             if (!bone) return 0;
             bone.getWorldPosition(position);
             group.worldToLocal(position);
-            return position.y;
+            // Prone cleats roll onto the toes. Project their local sole
+            // onto world Y rather than treating both ankles as upright.
+            const matrix = bone.matrixWorld.elements;
+            const support =
+              animation === "dive" ? soleHeight(matrix[5], -matrix[9]) : 0.085 * appearance.height;
+            return position.y - support;
           });
-          model.position.y = 0.085 * appearance.height - Math.min(...feet);
+          model.position.y = -Math.min(...feet);
         }
         if (hands && (animation === "pitch" || animation === "stretch")) {
           // Lock the planted cleat as the torso rotates through release.
