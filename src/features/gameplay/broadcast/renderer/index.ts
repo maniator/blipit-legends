@@ -11,6 +11,7 @@ import {
   sampleBroadcastPlay,
   sampleFieldTransition,
 } from "@feat/gameplay/broadcast/model";
+import { isAttempt } from "@feat/gameplay/broadcast/model/actionClock";
 import { sampleRoutines } from "@feat/gameplay/broadcast/model/routines";
 import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
 import {
@@ -35,6 +36,7 @@ import { liveMusic } from "./liveMusic";
 import { type BroadcastSceneState, PlaybackClock } from "./playback";
 import type { GraphicsQuality } from "./quality";
 import { type Replay, revealProgress } from "./replay";
+import { createSlideClay } from "./slideClay";
 
 export type { CameraMode } from "./cameraDirector";
 export type { BroadcastSceneState } from "./playback";
@@ -95,6 +97,7 @@ export async function createBroadcastRenderer(
   let pool: ActorPool | undefined;
   let camera: CameraRig | undefined;
   let ball: ReturnType<typeof createBall> | undefined;
+  let clay: ReturnType<typeof createSlideClay> | undefined;
   let resizeObserver: ResizeObserver | undefined;
   let quality = options.quality;
   let cameraMode = options.camera;
@@ -152,6 +155,7 @@ export async function createBroadcastRenderer(
     camera?.dispose();
     pool?.dispose();
     ball?.dispose();
+    clay?.dispose();
     stadium?.dispose();
     factory?.dispose();
     graphics.dispose();
@@ -347,6 +351,15 @@ export async function createBroadcastRenderer(
           ? broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, clip, progress)
           : idleTime;
         const position = pool.update(frame, motionTime / 2500);
+        const slider =
+          !reducedMotion && isAttempt(play?.kind)
+            ? frame.players.find((player) => player.hands?.slide)
+            : undefined;
+        if (slider && !clay && (graphics.preset === "high" || graphics.preset === "ultra")) {
+          clay = createSlideClay();
+          scene.add(clay.points);
+        }
+        clay?.update(slider, graphics.preset);
         ball.group.position.fromArray(position);
         const gripping =
           frame.phase === "reset" &&
