@@ -4,7 +4,7 @@ import { type Facts, number, ordinal } from "./facts";
 
 /** The logs track hits and outs separately. Report earlier results without
  * guessing which at-bat came last or assigning them to a replacement. */
-function matchup({ before, batting, batter, batterId, pitcher, pick }: Facts) {
+export function matchup({ before, batting, batter, batterId, pitcher, pick }: Facts) {
   const stats = computeBattingStatsFromLogs(
     batting,
     before.playLog,
@@ -33,7 +33,7 @@ function matchup({ before, batting, batter, batterId, pitcher, pick }: Facts) {
 /** One short radio handoff. Score, side changes, finals and management
  * already have their own calls. Never describe an uncommitted next pitch. */
 export function radioLine(facts: Facts): string | undefined {
-  const { before, after, outcome } = facts;
+  const { before, after, outcome, batting, player } = facts;
   if (outcome.kind === "shift" || outcome.kind === "substitution") return;
   if (["foul", "called-strike", "swinging-strike", "ball"].includes(outcome.kind)) {
     if (!before.balls && !before.strikes) return matchup(facts);
@@ -44,5 +44,11 @@ export function radioLine(facts: Facts): string | undefined {
   if (!outs) return;
   if (!bases.length) return `${outs}. Bases empty.`;
   if (bases.length === 3) return `${outs}, bases loaded.`;
+  if (bases.length === 1) {
+    const id = after.baseRunnerIds[after.baseLayout.findIndex(Boolean)];
+    const runner = id && player(batting, id);
+    if (runner && outcome.kind !== "steal" && runner !== facts.batter)
+      return `${outs}. ${runner} at ${bases[0]}.`;
+  }
   return `${outs}. ${bases.length > 1 ? "Runners" : "Runner"} on ${bases.join(" and ")}.`;
 }

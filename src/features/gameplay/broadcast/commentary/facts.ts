@@ -10,6 +10,8 @@ import { cleanName, spokenName } from "./pronunciation";
 export interface CommentaryOptions {
   pronunciations?: ReadonlyMap<string, string>;
   recorded?: boolean;
+  /** A device without any listed speech voices can still call radio results. */
+  noDeviceVoices?: boolean;
   style?: "tv" | "radio";
   /** A command that arrived while autoplay was paused. */
   explicit?: boolean;
@@ -94,7 +96,7 @@ export function commentaryFacts(
   const variation =
     parseInt(fnv1a(`${before.teams.join(":")}:${before.inning}:${batting}:${outcome.kind}`), 16) +
     after.pitchKey;
-  const pick = (...lines: string[]) => lines[variation % lines.length];
+  const pick = <T>(...choices: T[]) => choices[variation % choices.length];
   const runs = after.score[batting] - before.score[batting];
   return {
     before,

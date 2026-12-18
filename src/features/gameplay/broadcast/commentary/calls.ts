@@ -1,3 +1,5 @@
+import { getSubstitutionRole } from "@feat/gameplay/context/substitutionRole";
+
 import { type Facts, number, ordinal } from "./facts";
 
 const start = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -152,10 +154,17 @@ export function playByPlay(facts: Facts, radio = false): string {
     case "substitution": {
       const incoming = player(outcome.team, outcome.playerInId);
       const outgoing = player(outcome.team, outcome.playerOutId);
-      if (outcome.substitution === "pitcher")
+      const role = getSubstitutionRole(outcome, before, after);
+      if (role === "pitcher")
         return incoming
           ? `${start(incoming)} takes the mound for ${team(outcome.team)}.`
           : `A pitching change for ${team(outcome.team)}.`;
+      if (incoming && outgoing && role === "runner")
+        return `${start(incoming)} comes in to run for ${outgoing}.`;
+      if (incoming && outgoing && role === "batter")
+        return `${start(incoming)} will pinch hit for ${outgoing}.`;
+      if (incoming && outgoing && role === "defense")
+        return `${start(incoming)} replaces ${outgoing} on defense.`;
       return incoming && outgoing
         ? `${start(incoming)} replaces ${outgoing} in the lineup.`
         : `A lineup change for ${team(outcome.team)}.`;

@@ -3,11 +3,12 @@ import {
   level,
   masterVolume,
   onAir,
+  studioVoice,
   takeMic,
   updateMix,
 } from "@feat/gameplay/broadcast/commentary/microphone";
+import { neuralAvailable, prepareNamePreview } from "@feat/gameplay/broadcast/commentary/neural";
 import type { Announcers, CommentaryPlan, Role } from "@feat/gameplay/broadcast/commentary/types";
-import { availableClip } from "@feat/gameplay/broadcast/commentary/voiceBank";
 
 export { setSpeechRate } from "@feat/gameplay/broadcast/commentary/device";
 export { masterVolume as getAnnouncementVolume, onAir as isAnnouncementPlaying };
@@ -26,6 +27,7 @@ interface Preview {
   onFinish: (result: PreviewResult) => void;
 }
 let preview: Preview | undefined;
+let cancelName: (() => void) | undefined;
 
 function clearSpeech(result: PreviewResult = "done") {
   clearTimeout(timer);
@@ -35,6 +37,8 @@ function clearSpeech(result: PreviewResult = "done") {
   batch = [];
   const old = preview;
   preview = undefined;
+  cancelName?.();
+  cancelName = undefined;
   old?.onFinish(result);
 }
 
@@ -64,7 +68,12 @@ export function isSpeechPending(): boolean {
 export const canAnnounce = () => !isSpeechPending();
 
 function hasAnalysis(plan: CommentaryPlan) {
-  return level("analyst") > 0 && Boolean(plan.analysis || plan.recordings?.analysis);
+  return (
+    level("analyst") > 0 &&
+    Boolean(
+      plan.analysis || plan.recordings?.analysis || (!level("lead") && plan.recordings?.detail),
+    )
+  );
 }
 
 function speak(plan: CommentaryPlan, role: Role) {
@@ -79,8 +88,8 @@ function speak(plan: CommentaryPlan, role: Role) {
     role,
     energy: plan.energy,
     clip: lead ? plan.recordings?.call : plan.recordings?.analysis,
-    text: lead ? plan.call : plan.analysis,
-    finish(played) {
+    text: lead ? plan.call : (plan.analysis ?? plan.recordings?.detail),
+    finish(played, recorded) {
       if (pendingTradition) {
         const kind = pendingTradition;
         clearSpeech();
@@ -89,8 +98,22 @@ function speak(plan: CommentaryPlan, role: Role) {
         return;
       }
       if (!played) return stop("unavailable");
-      if (!lead || !hasAnalysis(plan)) return clearSpeech();
-      timer = setTimeout(() => speak(plan, "analyst"), plan.energy === "excited" ? 400 : 260);
+      const detail = recorded && plan.recordings?.detail;
+      // A short studio interjection never replaces a final score or a
+      // substitution identity, including when the analyst is switched off.
+      if (lead && detail && !level("analyst")) {
+        timer = setTimeout(
+          () => speak({ call: detail, delayMs: 0, energy: plan.energy }, "lead"),
+          plan.handoffMs ?? 260,
+        );
+        return;
+      }
+      const next = detail ? { ...plan, analysis: detail } : plan;
+      if (!lead || !hasAnalysis(next)) return clearSpeech();
+      timer = setTimeout(
+        () => speak(next, "analyst"),
+        plan.handoffMs ?? (plan.energy === "excited" ? 400 : 260),
+      );
     },
   });
 }
@@ -101,7 +124,9 @@ export function speakCommentary(plan: CommentaryPlan): void {
   if (interlude || isSpeechPending()) cancelAnnouncements();
   if (
     (!level("lead") && !hasAnalysis(plan)) ||
-    (!plan.recordings && (!synth?.speak || typeof SpeechSynthesisUtterance === "undefined"))
+    (!plan.recordings &&
+      !neuralAvailable() &&
+      (!synth?.speak || typeof SpeechSynthesisUtterance === "undefined"))
   )
     return;
   watchdog = setTimeout(cancelAnnouncements, plan.delayMs + 7600);
@@ -115,11 +140,10 @@ function canInterject() {
 }
 
 export function callFlight(kind: "deepFlight" | "inTheGap") {
-  const clip = availableClip(kind);
-  if (!clip || !canInterject()) return;
+  if (!canInterject()) return;
   interlude = "flight";
   watchdog = setTimeout(cancelAnnouncements, 3000);
-  takeMic({ role: "lead", energy: "excited", clip, finish: () => clearSpeech() });
+  takeMic({ role: "lead", energy: "excited", clip: kind, finish: () => clearSpeech() });
 }
 
 export function cancelFlight() {
@@ -150,7 +174,7 @@ function startTradition(kind: keyof typeof traditions) {
   takeMic({
     role: "lead",
     energy: "normal",
-    clip: availableClip(kind),
+    clip: kind,
     text: traditions[kind],
     finish: () => clearSpeech(),
   });
@@ -171,18 +195,30 @@ export function previewAnnouncer(role: Role, request: Preview) {
     preview = request;
     watchdog = setTimeout(() => stop("unavailable"), 6000);
     const lead = role === "lead";
-    const sample = availableClip(lead ? "previewLead" : "previewColor");
-    takeMic({
+    const line = {
       role,
-      energy: lead ? "excited" : "normal",
-      clip: request.recorded ? (sample ?? (lead ? "double" : "doublePlayThreat")) : undefined,
+      energy: !request.text && lead ? "excited" : "normal",
       text:
         request.text ??
         (lead
           ? "Extra bases! In at second with a double!"
           : "With a runner on first, the double play is an option."),
-      finish: (played) => clearSpeech(played ? "done" : "unavailable"),
-    });
+    } as const;
+    function start() {
+      if (preview !== request) return;
+      if (!level(role) || document.hidden) return clearSpeech("muted");
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => stop("unavailable"), 6000);
+      takeMic({
+        ...line,
+        clip:
+          request.recorded && !request.text ? (lead ? "previewLead" : "previewColor") : undefined,
+        finish: (played) => clearSpeech(played ? "done" : "unavailable"),
+      });
+    }
+    if (request.recorded && request.text && studioVoice(role))
+      cancelName = prepareNamePreview(line, start);
+    if (!cancelName) start();
   }
   return () => {
     if (preview === request) cancelAnnouncements();

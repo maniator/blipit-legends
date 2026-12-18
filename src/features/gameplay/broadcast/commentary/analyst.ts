@@ -63,6 +63,10 @@ export function analysisLine(facts: Facts): string | undefined {
       (p) => p.team === batting && p.playerId === batterId && p.event !== Hit.Walk,
     ).length;
     if (hits >= 2) return `That's the ${ordinal(hits)} hit of the game for ${batter}.`;
+    const teamHits = after.playLog.filter((p) => p.team === batting && p.event !== Hit.Walk).length;
+    if (teamHits === 1 && after.inning >= 4) return `First hit of the game for ${team(batting)}.`;
+    if (teamHits && teamHits % 5 === 0)
+      return `That's ${number(teamHits)} hits for ${team(batting)}.`;
   }
   if (newRunner) {
     if (second && third) return "Two in scoring position.";
@@ -71,7 +75,7 @@ export function analysisLine(facts: Facts): string | undefined {
     if (second && !first) return "Now a single could bring the runner home.";
   }
   const workload = after.pitcherPitchCount[fielding];
-  if (workload >= 75 && workload % 25 === 0 && workload !== before.pitcherPitchCount[fielding])
+  if (workload >= 50 && workload % 25 === 0 && workload !== before.pitcherPitchCount[fielding])
     return `That's ${workload} pitches for ${pitcher}.`;
   if (after.outs === 2 && before.outs < 2 && (second || third))
     return "Two away. A hit here could cash in that run.";

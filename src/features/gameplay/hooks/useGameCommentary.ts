@@ -49,7 +49,7 @@ export function useGameCommentary({
   const [style] = useCommentaryStyle();
   const { pronunciations } = usePronunciations();
   const [voicePack] = useVoicePack();
-  const { channel: lead } = useAnnouncer("lead");
+  const { channel: lead, voices } = useAnnouncer("lead");
   const { channel: analyst } = useAnnouncer("analyst");
   const { event: latest, cue, cancel } = useOutcomeCue(presentationPacing);
   const stop = React.useCallback(() => {
@@ -110,6 +110,7 @@ export function useGameCommentary({
       style,
       pronunciations,
       recorded,
+      noDeviceVoices: !voices.length,
       explicit: paused,
       rosters: [awayTeamDoc, homeTeamDoc],
     });
@@ -133,5 +134,6 @@ export function useGameCommentary({
     lead,
     analyst,
     pronunciations,
+    voices,
   ]);
 }

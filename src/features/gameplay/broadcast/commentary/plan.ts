@@ -9,11 +9,12 @@ import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
 
 import { broadcastOutcomeDelay } from "../model/play";
 import { analysisLine, scoreLine } from "./analyst";
+import { observation } from "./banter";
 import { playByPlay } from "./calls";
 import { recordedExchange } from "./exchange";
 import { commentaryFacts, type CommentaryOptions } from "./facts";
 import { commentaryInterval } from "./pacing";
-import { radioLine } from "./radio";
+import { matchup, radioLine } from "./radio";
 import type { CommentaryPlan } from "./types";
 
 const routine = new Set(["ball", "called-strike", "swinging-strike", "foul"]);
@@ -53,7 +54,12 @@ export function buildCommentary(
   )
     return null;
   const facts = commentaryFacts(event, options);
-  const excited = facts.runs > 0 || highlights.has(kind) || after.gameOver;
+  const pressure = before.inning >= 7 && Math.abs(before.score[0] - before.score[1]) <= 1;
+  const excited =
+    facts.runs > 0 ||
+    highlights.has(kind) ||
+    after.gameOver ||
+    (pressure && (kind === "strikeout" || kind === "double" || fullCount));
   let call = playByPlay(facts, radio);
   let analysis: string | undefined;
   if (after.gameOver || (fast && facts.runs)) {
@@ -64,7 +70,17 @@ export function buildCommentary(
   } else if (!fast) {
     analysis =
       (radio && !facts.runs && !facts.halfChanged ? radioLine(facts) : undefined) ??
-      analysisLine(facts);
+      analysisLine(facts) ??
+      observation(facts)?.text;
+    if (
+      !analysis &&
+      !radio &&
+      routine.has(kind) &&
+      !before.balls &&
+      !before.strikes &&
+      facts.pick(true, false, false, false, false)
+    )
+      analysis = matchup(facts);
   }
   const contact =
     speed === SPEED_NORMAL || speed === SPEED_SLOW ? classicContactMs(event.outcome) : null;
@@ -72,7 +88,21 @@ export function buildCommentary(
     call,
     analysis,
     recordings:
-      options.recorded && !radio && !fast && !action ? recordedExchange(facts) : undefined,
+      options.recorded && !fast && !action
+        ? recordedExchange(facts, {
+            radio,
+            detailed: radio && !options.noDeviceVoices,
+            routine: routine.has(kind),
+            callText: call,
+          })
+        : undefined,
+    handoffMs: excited
+      ? facts.walkOff
+        ? 540
+        : 400
+      : fullCount
+        ? 320
+        : facts.pick(210, 240, 280, 310),
     delayMs: Math.max(
       contact ?? 0,
       broadcastOutcomeDelay(speed, {

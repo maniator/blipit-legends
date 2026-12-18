@@ -1,9 +1,28 @@
-import type { Facts } from "./facts";
-import type { Clip } from "./voiceBank";
+import { getSubstitutionRole } from "@feat/gameplay/context/substitutionRole";
 
-/** The fixed takes cover only outcomes that can be described without new names.
- * Retain device delivery for final scores, inning changes and manager actions. */
-function lead({ outcome, runs, before, full }: Facts): Clip | undefined {
+import { scoreLine } from "./analyst";
+import { observation } from "./banter";
+import type { Facts } from "./facts";
+import type { CommentaryPlan } from "./types";
+import { availableClip, type Clip } from "./voiceBank";
+
+function countCall({ outcome, before, after, full }: Facts, radio: boolean) {
+  const repeat = outcome.kind === "foul" && before.strikes === 2;
+  if (!radio && full && !repeat) return "full";
+  const prefix = repeat
+    ? "alive"
+    : outcome.kind === "ball"
+      ? "ball"
+      : outcome.kind === "foul"
+        ? "foul"
+        : "strike";
+  const take = availableClip(`${prefix}${after.balls}${after.strikes}`);
+  if (repeat && !radio && (!take || after.pitchKey % 2 === 0)) return "foulTwo";
+  return take;
+}
+
+/** Studio takes only cover facts known at the exact outcome. */
+function lead({ outcome, runs, before, batting, fielding }: Facts): Clip | undefined {
   switch (outcome.kind) {
     case "strikeout":
       return outcome.swung ? "swing" : "caught";
@@ -15,8 +34,16 @@ function lead({ outcome, runs, before, full }: Facts): Clip | undefined {
       return "double";
     case "triple":
       return "triple";
-    case "home-run":
+    case "home-run": {
+      const gap = before.score[fielding] - before.score[batting];
+      if (before.inning >= 9 && gap >= 0 && gap <= runs) {
+        const late = ([undefined, "lateSolo", "lateTwoRun", "lateThreeRun", "lateSlam"] as const)[
+          runs
+        ];
+        if (late) return late;
+      }
       return ([undefined, "solo", "twoRun", "threeRun", "slam"] as const)[runs];
+    }
     case "groundout":
       return outcome.sacrificeBunt ? undefined : "ground";
     case "flyout":
@@ -28,11 +55,7 @@ function lead({ outcome, runs, before, full }: Facts): Clip | undefined {
       return outcome.targetBase === 2 ? "steal" : undefined;
     case "caught-stealing":
       return "tag";
-    case "foul":
-      if (before.strikes === 2) return "foulTwo";
-    // A foul with one strike can also bring the count full.
   }
-  if (full && (before.balls !== 3 || before.strikes !== 2)) return "full";
 }
 
 function color({ before, after, full, batting, fielding, runs, outcome }: Facts): Clip | undefined {
@@ -51,7 +74,8 @@ function color({ before, after, full, batting, fielding, runs, outcome }: Facts)
     if (first && after.outs === 2) return "moving";
     return;
   }
-  if (outcome.kind === "foul") return after.pitchKey % 3 === 0 ? "fought" : undefined;
+  if (outcome.kind === "foul")
+    return before.strikes === 2 && after.pitchKey % 3 === 0 ? "fought" : undefined;
   if (after.outs === 2 && before.outs < 2) {
     if (after.atBat === 1 && after.inning >= 9 && diff < 0) return "one";
     if (second || third) return "twoAway";
@@ -79,9 +103,53 @@ function color({ before, after, full, batting, fielding, runs, outcome }: Facts)
   if (first && after.outs < 2 && !second && after.pitchKey % 2) return "doublePlayThreat";
 }
 
-export function recordedExchange(facts: Facts) {
-  if (facts.halfChanged || facts.after.gameOver) return;
-  const call = lead(facts);
+interface Options {
+  radio: boolean;
+  detailed: boolean;
+  routine: boolean;
+  callText: string;
+}
+
+export function recordedExchange(
+  facts: Facts,
+  { radio, detailed, routine, callText }: Options,
+): CommentaryPlan["recordings"] {
+  const { outcome, before, after, walkOff } = facts;
+  if (after.gameOver) {
+    const homer = walkOff && outcome.kind === "home-run";
+    if (
+      !homer &&
+      ![
+        "groundout",
+        "flyout",
+        "strikeout",
+        "double-play",
+        "caught-stealing",
+        "fielder-choice",
+      ].includes(outcome.kind)
+    )
+      return;
+    return {
+      call: homer ? "walkOffHomer" : "finalOut",
+      detail: homer ? scoreLine(facts) : callText,
+    };
+  }
+  if (outcome.kind === "substitution") {
+    const role = getSubstitutionRole(outcome, before, after);
+    if (role === "lineup") return;
+    const call = {
+      pitcher: "newArm",
+      batter: "pinchHitter",
+      runner: "pinchRunner",
+      defense: "defenseChange",
+    } as const;
+    return { call: call[role], detail: callText };
+  }
+  if (detailed && !routine) return;
+  const call = routine ? countCall(facts, radio) : lead(facts);
   if (!call) return;
-  return { call, analysis: color(facts) };
+  if (facts.halfChanged) return { call };
+  if (detailed && ((!before.balls && !before.strikes) || facts.runs)) return { call };
+  const note = observation(facts);
+  return { call, analysis: note?.clip ?? color(facts) };
 }

@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { cleanName, validName } from "@feat/gameplay/broadcast/commentary/pronunciation";
 import { Button } from "@feat/gameplay/components/GameControls/styles";
-import { useAnnouncer } from "@feat/gameplay/hooks/useCommentaryStyle";
+import { useAnnouncer, useVoicePack } from "@feat/gameplay/hooks/useCommentaryStyle";
 import { usePronunciations } from "@feat/gameplay/hooks/usePronunciations";
 import { previewAnnouncer } from "@feat/gameplay/utils/announce";
 import styled from "styled-components";
@@ -59,6 +59,7 @@ export function PronunciationControls({ stopPreview }: Props) {
   const [message, setMessage] = React.useState("");
   const { pronunciations, change } = usePronunciations();
   const [master] = useLocalStorage("announcementVolume", 1);
+  const [recorded] = useVoicePack();
   const lead = useAnnouncer("lead").channel;
   const analyst = useAnnouncer("analyst").channel;
   const key = cleanName(name);
@@ -78,7 +79,7 @@ export function PronunciationControls({ stopPreview }: Props) {
     setPlaying(true);
     setMessage("");
     stopPreview.current = previewAnnouncer(lead.level ? "lead" : "analyst", {
-      recorded: false,
+      recorded,
       text,
       onFinish(result) {
         setPlaying(false);

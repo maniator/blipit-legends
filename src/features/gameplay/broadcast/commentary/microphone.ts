@@ -8,7 +8,7 @@ interface Turn {
   energy: CommentaryPlan["energy"];
   clip?: Clip;
   text?: string;
-  finish: (played: boolean) => void;
+  finish: (played: boolean, recorded?: boolean) => void;
 }
 
 let master = 1;
@@ -19,6 +19,7 @@ let channels: Announcers = {
 let active: { role: Role; cancel?: () => void } | undefined;
 export const masterVolume = () => master;
 export const level = (role: Role) => master * channels[role].level;
+export const studioVoice = (role: Role) => !channels[role].voice;
 export const onAir = () => Boolean(active);
 
 export function updateMix(volume: number, next = channels) {
@@ -43,16 +44,16 @@ export function closeMic() {
 export function takeMic({ role, energy, clip, text, finish }: Turn) {
   const turn: NonNullable<typeof active> = { role };
   active = turn;
-  function done(played: boolean) {
+  function done(played: boolean, recorded = false) {
     if (active !== turn) return;
     active = undefined;
-    finish(played);
+    finish(played, recorded);
   }
   const volume = level(role);
-  if (!channels[role].voice) {
+  if (studioVoice(role)) {
     const complete = () => done(true);
     if (text) turn.cancel = tryNeuralLine({ text, role, energy }, { volume, done: complete });
-    if (!turn.cancel && clip) turn.cancel = playClip(clip, volume, complete);
+    if (!turn.cancel && clip) turn.cancel = playClip(clip, volume, () => done(true, true));
     if (turn.cancel) return;
   }
   if (!text || !window.speechSynthesis?.speak || typeof SpeechSynthesisUtterance === "undefined") {

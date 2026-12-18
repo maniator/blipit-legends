@@ -19,12 +19,14 @@ interface Take {
   job: AbortController;
   timer: ReturnType<typeof setTimeout>;
   audio?: NeuralAudio;
+  pending?: Promise<void>;
 }
 
 // At most six mono turns, including in-flight work, under 8 MiB at 48 kHz.
 // Keep only this short-lived working set. Never persist generated names.
 const cache = new Map<string, Take>();
 let renderer: NeuralRenderer | undefined;
+export const neuralAvailable = () => Boolean(renderer);
 const keyFor = ({ role, text, energy }: Line) => JSON.stringify([role, energy, text]);
 const noop = () => {};
 
@@ -92,10 +94,20 @@ export function prepareNeuralLine(line: Line) {
       discard(key, entry);
     }
   }
-  void renderTake(render);
+  entry.pending = renderTake(render);
   return () => {
     if (!entry.audio) discard(key, entry);
   };
+}
+
+/** Only an explicit audition can wait on a model. Normal gameplay has
+ * to meet the reveal deadline, even when the renderer is still working. */
+export function prepareNamePreview(line: Line, ready: () => void) {
+  const cancel = prepareNeuralLine(line);
+  const pending = cache.get(keyFor(line))?.pending;
+  if (!pending) return;
+  void pending.then(ready);
+  return cancel;
 }
 
 export function prepareNeuralExchange(plan: CommentaryPlan, channels: Announcers) {
@@ -104,7 +116,7 @@ export function prepareNeuralExchange(plan: CommentaryPlan, channels: Announcers
       ? prepareNeuralLine({ role, text, energy: plan.energy })
       : noop;
   const lead = prepare("lead", plan.call);
-  const analyst = prepare("analyst", plan.analysis);
+  const analyst = prepare("analyst", plan.analysis ?? plan.recordings?.detail);
   return () => {
     lead();
     analyst();
