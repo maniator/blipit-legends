@@ -223,6 +223,27 @@ describe("DecisionButtons", () => {
   // ---------------------------------------------------------------------------
   // ibb
   // ---------------------------------------------------------------------------
+  it("keeps all three actions in a restored combined walk or steal prompt", () => {
+    const onDispatch = vi.fn();
+    const onSkip = vi.fn();
+    render(
+      <DecisionButtons
+        pendingDecision={{ kind: "ibb_or_steal", base: 1, successPct: 78 }}
+        strategy="balanced"
+        onSkip={onSkip}
+        onDispatch={onDispatch}
+      />,
+    );
+    screen.getByRole("button", { name: /intentional walk/i }).click();
+    screen.getByRole("button", { name: /steal/i }).click();
+    screen.getByRole("button", { name: /skip/i }).click();
+    expect(onDispatch.mock.calls).toEqual([
+      [{ type: "intentional_walk" }],
+      [{ type: "steal_attempt", payload: { base: 1, successPct: 78 } }],
+    ]);
+    expect(onSkip).toHaveBeenCalledOnce();
+  });
+
   describe("ibb", () => {
     const decision: DecisionType = { kind: "ibb" };
 

@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { PinchHitterCandidate, Strategy } from "@feat/gameplay/context/index";
 
+import { sendPinchHitter } from "./sendPinchHitter";
 import { ActionButton, Odds, Prompt, SkipButton } from "./styles";
 
 export interface HitterSelection {
@@ -62,14 +63,7 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
   // A new decision owns a new candidate list, even when player IDs recur.
   const selectedCandidate = candidate && candidates.includes(candidate) ? candidate : candidates[0];
   const selectedCandidateId = selectedCandidate.id;
-  const handleConfirm = () => {
-    if (!selectedCandidateId) return;
-    onDispatch({
-      type: "make_substitution",
-      payload: { teamIdx, kind: "batter", lineupIdx, benchPlayerId: selectedCandidateId },
-    });
-    onDispatch({ type: "set_pinch_hitter_strategy", payload: "contact" });
-  };
+  const handleConfirm = () => sendPinchHitter(onDispatch, teamIdx, lineupIdx, selectedCandidateId);
 
   const candidateLabel = (c: PinchHitterCandidate) => {
     const name = c.position ? `${c.name} (${c.position})` : c.name;

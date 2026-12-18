@@ -133,20 +133,81 @@ describe("showManagerNotification", () => {
     expect(Notification).toHaveBeenCalled();
   });
 
-  it("uses plain Notification when serviceWorker is undefined (no-SW fallback)", () => {
-    (Notification as unknown as { permission: NotificationPermission }).permission = "granted";
-    // Redefine serviceWorker as a non-ready object so the SW path errors,
-    // triggering the plain-Notification fallback
+  it("opens the pending controls from a plain notification when no worker is available", () => {
     Object.defineProperty(navigator, "serviceWorker", {
-      value: { ready: Promise.reject(new Error("no SW")) },
+      value: undefined,
       configurable: true,
     });
-    // Just verify no throw — the fallback fires asynchronously
-    expect(() => showManagerNotification({ kind: "ibb" }, { pitchKey: 0 })).not.toThrow();
+    const focus = vi.spyOn(window, "focus").mockImplementation(() => {});
+    const open = vi.fn();
+    try {
+      const dispose = showManagerNotification({ kind: "ibb" }, { pitchKey: 0 }, open);
+      const note = vi.mocked(Notification).mock.results.at(-1)?.value as Notification;
+      note.onclick?.(new Event("click"));
+      expect(open).toHaveBeenCalledOnce();
+      expect(focus).toHaveBeenCalledOnce();
+      dispose?.();
+      note.onclick?.(new Event("click"));
+      expect(open).toHaveBeenCalledOnce();
+      expect(note.close).toHaveBeenCalled();
+    } finally {
+      focus.mockRestore();
+    }
+  });
+
+  it("does not publish a resolved decision after the worker becomes ready", async () => {
+    const showNotification = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "serviceWorker", {
+      value: { ready: Promise.resolve({ showNotification }) },
+      configurable: true,
+    });
+    const dispose = showManagerNotification({ kind: "bunt" }, { pitchKey: 8 });
+    dispose?.();
+    await Promise.resolve();
+    expect(showNotification).not.toHaveBeenCalled();
+  });
+
+  it("keeps the notification body usable when the device limits action buttons", async () => {
+    const showNotification = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "serviceWorker", {
+      value: { ready: Promise.resolve({ showNotification }) },
+      configurable: true,
+    });
+    Object.defineProperty(Notification, "maxActions", { value: 1, configurable: true });
+    try {
+      showManagerNotification({ kind: "count30" }, { pitchKey: 0 });
+      await Promise.resolve();
+      expect(showNotification).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          body: expect.stringMatching(/open the game/i),
+          actions: [{ action: "take", title: "🤚 Take" }],
+        }),
+      );
+    } finally {
+      Reflect.deleteProperty(Notification, "maxActions");
+    }
   });
 });
 
 describe("closeManagerNotification", () => {
+  it("leaves a newer pitch or another game's notification open", async () => {
+    const closing = { data: { gameInstanceId: "this", pitchKey: 7 }, close: vi.fn() };
+    const newer = { data: { gameInstanceId: "this", pitchKey: 8 }, close: vi.fn() };
+    const other = { data: { gameInstanceId: "other", pitchKey: 7 }, close: vi.fn() };
+    const getNotifications = () => [closing, newer, other];
+    Object.defineProperty(navigator, "serviceWorker", {
+      value: { ready: Promise.resolve({ getNotifications }) },
+      configurable: true,
+    });
+    closeManagerNotification({ gameInstanceId: "this", pitchKey: 7 });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(closing.close).toHaveBeenCalledOnce();
+    expect(newer.close).not.toHaveBeenCalled();
+    expect(other.close).not.toHaveBeenCalled();
+  });
+
   it("calls getNotifications and closes each notification", async () => {
     const mockClose = vi.fn();
     const mockNotif = { close: mockClose };
@@ -178,6 +239,23 @@ describe("getNotificationBody – new decision types", () => {
 });
 
 describe("getNotificationActions – new decision types", () => {
+  it("offers the actual bench players when pinch hitters are available", () => {
+    const actions = getNotificationActions({
+      kind: "pinch_hitter",
+      candidates: [
+        { id: "b1", name: "Lee", contactMod: 10, powerMod: 0 },
+        { id: "b2", name: "Patel", contactMod: 0, powerMod: 10 },
+      ],
+      teamIdx: 1,
+      lineupIdx: 3,
+    });
+    expect(actions).toEqual([
+      { action: "sub_0", title: "Send up Lee" },
+      { action: "sub_1", title: "Send up Patel" },
+      { action: "skip", title: "⏭ Skip" },
+    ]);
+  });
+
   it("returns pinch_hitter actions with all 5 strategies and skip", () => {
     const actions = getNotificationActions({
       kind: "pinch_hitter",

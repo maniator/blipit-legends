@@ -8,12 +8,9 @@ import { appLog } from "@shared/utils/logger";
 
 import { DECISION_TIMEOUT_SEC } from "./constants";
 import DecisionButtons from "./DecisionButtons";
-import {
-  closeManagerNotification,
-  type ManagerNotificationData,
-  showManagerNotification,
-} from "./notificationHelpers";
+import { closeManagerNotification, showManagerNotification } from "./notificationHelpers";
 import { CountdownFill, CountdownLabel, CountdownRow, CountdownTrack, Panel } from "./styles";
+import { useNotificationActions } from "./useNotificationActions";
 
 type Props = {
   strategy: Strategy;
@@ -49,125 +46,29 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
   // The portal subtree remounts when the field changes. Own the choice above it.
   const [candidate, selectCandidate] = React.useState<PinchHitterCandidate>();
   const panel = React.useRef<HTMLDivElement>(null);
-  const { away } = React.useContext(FloatingGameRoute);
+  const { away, returnToGame } = React.useContext(FloatingGameRoute);
   const wasAway = React.useRef(away);
   const lastHost = React.useRef(host);
+  const focusPanel = () => {
+    if (!panel.current || covered(panel.current)) return;
+    panel.current.focus({ preventScroll: true });
+    panel.current.scrollIntoView?.({ block: "nearest" });
+  };
+  const openDecision = away ? returnToGame : focusPanel;
+  useNotificationActions(pendingDecision, strategy, openDecision);
+  const openFromPlainNotification = React.useEffectEvent(openDecision);
   React.useLayoutEffect(() => {
     const returning = wasAway.current && !away;
     const moved = lastHost.current !== host;
     lastHost.current = host;
     wasAway.current = away;
-    if (
-      (!returning && !moved) ||
-      away ||
-      !pendingDecision ||
-      !panel.current ||
-      covered(panel.current)
-    )
-      return;
-    panel.current.focus({ preventScroll: true });
-    panel.current.scrollIntoView?.({ block: "nearest" });
+    if ((returning || moved) && !away && pendingDecision) focusPanel();
   }, [away, host, pendingDecision]);
-
-  // Keep refs current so the SW message handler (registered once) always reads
-  // the latest values without being torn down and re-added every pitch.
-  const pendingDecisionRef = React.useRef(pendingDecision);
-  pendingDecisionRef.current = pendingDecision;
-  const pitchKeyRef = React.useRef(pitchKey);
-  pitchKeyRef.current = pitchKey;
-  const gameInstanceIdRef = React.useRef(gameInstanceId);
-  gameInstanceIdRef.current = gameInstanceId;
-
-  // Listen for actions dispatched from the service worker (notification button taps).
-  // Validate the message origin so only same-origin SW messages are processed.
-  // SW-to-page postMessages have event.origin === "" (empty string), so we only
-  // reject messages whose origin is explicitly a different, non-empty origin.
-  // Registered once with [dispatch] (stable) — reads pitchKey/pendingDecision from refs.
-  React.useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
-    const handler = (event: MessageEvent) => {
-      if (event.origin && typeof window !== "undefined" && event.origin !== window.location.origin)
-        return;
-      if (event.data?.type !== "NOTIFICATION_ACTION") return;
-      const currentPendingDecision = pendingDecisionRef.current;
-      if (!currentPendingDecision) return;
-      const {
-        action,
-        gameInstanceId: sourceGameInstanceId,
-        payload,
-        pitchKey: sourcePitchKey,
-      } = event.data as {
-        action?: string;
-        gameInstanceId?: string;
-        payload?: ManagerNotificationData["decision"];
-        pitchKey?: number;
-      };
-      if (
-        sourcePitchKey !== pitchKeyRef.current ||
-        sourceGameInstanceId !== gameInstanceIdRef.current ||
-        !payload ||
-        payload.kind !== currentPendingDecision.kind
-      )
-        return;
-      switch (action) {
-        case "steal":
-          dispatch({ type: "steal_attempt", payload });
-          break;
-        case "bunt":
-          dispatch({ type: "bunt_attempt", payload });
-          break;
-        case "take":
-          dispatch({ type: "set_one_pitch_modifier", payload: "take" });
-          break;
-        case "swing":
-          dispatch({ type: "set_one_pitch_modifier", payload: "swing" });
-          break;
-        case "protect":
-          dispatch({ type: "set_one_pitch_modifier", payload: "protect" });
-          break;
-        case "normal":
-          dispatch({ type: "set_one_pitch_modifier", payload: "normal" });
-          break;
-        case "ibb":
-          dispatch({ type: "intentional_walk" });
-          break;
-        case "skip":
-          dispatch({ type: "skip_decision" });
-          break;
-        case "ph_contact":
-          dispatch({ type: "set_pinch_hitter_strategy", payload: "contact" });
-          break;
-        case "ph_patient":
-          dispatch({ type: "set_pinch_hitter_strategy", payload: "patient" });
-          break;
-        case "ph_power":
-          dispatch({ type: "set_pinch_hitter_strategy", payload: "power" });
-          break;
-        case "ph_aggressive":
-          dispatch({ type: "set_pinch_hitter_strategy", payload: "aggressive" });
-          break;
-        case "ph_balanced":
-          dispatch({ type: "set_pinch_hitter_strategy", payload: "balanced" });
-          break;
-        case "shift_on":
-          dispatch({ type: "set_defensive_shift", payload: true });
-          break;
-        case "shift_off":
-          dispatch({ type: "set_defensive_shift", payload: false });
-          break;
-        default:
-          break; // "focus" — just brings tab to front, no game action needed
-      }
-    };
-    navigator.serviceWorker.addEventListener("message", handler);
-    return () => navigator.serviceWorker.removeEventListener("message", handler);
-  }, [dispatch]);
 
   // Countdown timer + chime + notification on new decision
   React.useEffect(() => {
     if (!pendingDecision) {
       setSecondsLeft(DECISION_TIMEOUT_SEC);
-      closeManagerNotification();
       return;
     }
     appLog.log("pendingDecision set:", pendingDecision.kind);
@@ -176,21 +77,21 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
     // Sound alert (respects mute)
     playDecisionChime();
 
-    if (document.hidden) {
-      showManagerNotification(pendingDecision, { gameInstanceId, pitchKey });
-    }
-
-    // Re-send if the user switches away while the decision is still pending
-    // (e.g. they saw the in-page panel but then tabbed away).
+    const metadata = { gameInstanceId, pitchKey };
+    let dismiss: (() => void) | undefined;
+    // A replacement notification should supersede the old one even while its
+    // worker is still registering. Tapping the body never answers the prompt.
     const handleVisibility = () => {
       if (document.hidden) {
-        appLog.log(
-          "visibilitychange — tab hidden, re-sending notification for:",
-          pendingDecision.kind,
+        dismiss?.();
+        dismiss = showManagerNotification(pendingDecision, metadata, () =>
+          openFromPlainNotification(),
         );
-        showManagerNotification(pendingDecision, { gameInstanceId, pitchKey });
+      } else if (!wasAway.current && !panel.current?.contains(document.activeElement)) {
+        focusPanel();
       }
     };
+    if (document.hidden) handleVisibility();
     document.addEventListener("visibilitychange", handleVisibility);
 
     // A native PiP window may still be playing from an inert source route.
@@ -199,8 +100,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
     const reveal = () => {
       if (!panel.current || wasAway.current || covered(panel.current)) return;
       revealed = true;
-      panel.current.focus({ preventScroll: true });
-      panel.current.scrollIntoView?.({ block: "nearest" });
+      focusPanel();
     };
     reveal();
     document.addEventListener("fullscreenchange", reveal);
@@ -218,6 +118,8 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
     }, 1000);
     return () => {
       clearInterval(id);
+      dismiss?.();
+      closeManagerNotification(metadata);
       document.removeEventListener("fullscreenchange", reveal);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
