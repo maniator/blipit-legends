@@ -1,4 +1,5 @@
 import { BROADCAST_ASSET_DIGESTS } from "./assetDigests";
+import { matchesDigest } from "./sha256";
 
 /** Reject corrupted or unexpected assets before CacheFirst can pin them offline. */
 export async function isVerifiedBroadcastAsset(
@@ -10,10 +11,7 @@ export async function isVerifiedBroadcastAsset(
   const expected = BROADCAST_ASSET_DIGESTS[new URL(requestUrl).pathname];
   if (!expected || !globalThis.crypto?.subtle) return false;
   try {
-    const hash = new Uint8Array(
-      await crypto.subtle.digest("SHA-256", await response.clone().arrayBuffer()),
-    );
-    return Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("") === expected;
+    return await matchesDigest(await response.clone().arrayBuffer(), expected);
   } catch {
     return false;
   }

@@ -36,6 +36,7 @@ it("only renders the two known lines, never playing a sample before the matching
   await vi.advanceTimersByTimeAsync(1);
   expect(playSamples).not.toHaveBeenCalled();
   expect(tryNeuralLine({ ...lead, role: "analyst" }, delivery)).toBeUndefined();
+  expect(tryNeuralLine({ ...lead, pa: true }, delivery)).toBeUndefined();
   expect(tryNeuralLine({ ...lead, energy: "excited" }, delivery)).toBeUndefined();
   expect(tryNeuralLine(lead, delivery)).toBeTypeOf("function");
   expect(playSamples).toHaveBeenCalledExactlyOnceWith(wave, delivery);

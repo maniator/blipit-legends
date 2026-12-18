@@ -5,6 +5,8 @@ interface Line {
   text: string;
   role: Role;
   energy: CommentaryPlan["energy"];
+  /** The stadium PA uses a third speaker even though it shares the lead fader. */
+  pa?: boolean;
 }
 export interface NeuralRequest extends Line {
   signal: AbortSignal;
@@ -27,7 +29,8 @@ interface Take {
 const cache = new Map<string, Take>();
 let renderer: NeuralRenderer | undefined;
 export const neuralAvailable = () => Boolean(renderer);
-const keyFor = ({ role, text, energy }: Line) => JSON.stringify([role, energy, text]);
+const keyFor = ({ role, text, energy, pa = false }: Line) =>
+  JSON.stringify([role, energy, text, pa]);
 const noop = () => {};
 
 function discard(key: string, entry: Take) {
