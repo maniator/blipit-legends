@@ -98,6 +98,10 @@ export function createField(group: THREE.Group, materials: StadiumMaterials) {
   });
 
   // Dirt basepaths and skin on the outside of the infield grass.
+  // The aerial camera cannot reliably resolve millimetres of depth between
+  // overlapping surfaces. Use one common boundary instead.
+  const elevation = 0.027;
+  const inner = [point(0, 5.6), point(16.7, 19.4), point(0, 35.6), point(-16.7, 19.4)];
   const outerSkin = Array.from({ length: 53 }, (_, i) => {
     const a = -1.33 + (2.66 * i) / 52;
     return point(Math.sin(a) * 27.5, 18.44 + Math.cos(a) * 27.5);
@@ -111,13 +115,13 @@ export function createField(group: THREE.Group, materials: StadiumMaterials) {
       point(2.7, 1.8),
       point(0, -1.5),
     ],
-    elevation: 0.027,
+    holes: [inner],
+    elevation,
     material: materials.clay,
   });
-  const inner = [point(0, 5.6), point(16.7, 19.4), point(0, 35.6), point(-16.7, 19.4)];
   const infieldGrass = materials.turf.clone();
   infieldGrass.vertexColors = false;
-  addGround(group, { points: inner, elevation: 0.035, material: infieldGrass, tile: 1.4 });
+  addGround(group, { points: inner, elevation, material: infieldGrass, tile: 1.4 });
   addGround(group, {
     points: circlePoints(point(0, 0), 3.8),
     elevation: 0.041,
