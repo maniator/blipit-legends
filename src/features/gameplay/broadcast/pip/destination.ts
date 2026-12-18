@@ -20,12 +20,15 @@ const inline: Destination = { kind: "inline" };
  * existing booth and ballpark, never play a second copy through the video. */
 function mediaControls(video: HTMLVideoElement, { signal, setPaused, close }: WindowOptions) {
   const session = navigator.mediaSession;
-  // A late initial play event must never resume an already paused game.
+  const current = () => !signal.aborted && document.pictureInPictureElement === video;
+  // Capture stays live to show the score even while the game is paused.
+  // A platform restart may only undo a pause caused by the video itself.
+  let gamePaused = true;
   let interrupted = false;
   video.addEventListener(
     "pause",
     () => {
-      if (document.pictureInPictureElement !== video || signal.aborted) return;
+      if (!current() || gamePaused) return;
       interrupted = true;
       setPaused(true);
     },
@@ -34,8 +37,7 @@ function mediaControls(video: HTMLVideoElement, { signal, setPaused, close }: Wi
   video.addEventListener(
     "play",
     () => {
-      if (interrupted && document.pictureInPictureElement === video && !signal.aborted)
-        setPaused(false);
+      if (interrupted && current()) setPaused(false);
       interrupted = false;
     },
     { signal },
@@ -49,7 +51,12 @@ function mediaControls(video: HTMLVideoElement, { signal, setPaused, close }: Wi
   if (session?.setActionHandler) {
     for (const action of ["play", "pause"] as const) {
       try {
-        session.setActionHandler(action, () => setPaused(action === "pause"));
+        session.setActionHandler(action, () => {
+          if (!current()) return;
+          interrupted = false;
+          gamePaused = action === "pause";
+          setPaused(gamePaused);
+        });
         signal.addEventListener("abort", () => session.setActionHandler(action, null), {
           once: true,
         });
@@ -66,9 +73,13 @@ function mediaControls(video: HTMLVideoElement, { signal, setPaused, close }: Wi
     );
   }
   return (paused: boolean) => {
-    if (signal.aborted) return;
+    if (!current()) return;
+    gamePaused = paused;
     if (session) session.playbackState = paused ? "paused" : "playing";
-    if (!paused) resume();
+    if (!paused) {
+      interrupted = false;
+      resume();
+    }
   };
 }
 

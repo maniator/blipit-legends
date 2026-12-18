@@ -93,6 +93,41 @@ describe("floating broadcast destination", () => {
     expect((await pending).kind).toBe("video");
     controls.controller.abort();
   });
+  it("restores only a game that the native video interruption actually paused", async () => {
+    const { canvas, video, mediaSession } = nativeVideo();
+    const controls = options();
+    const player = await openDestination(canvas, controls);
+    if (player.kind !== "video") throw new Error("Expected a video destination");
+    player.sync(true);
+    video.dispatchEvent(new Event("pause"));
+    video.dispatchEvent(new Event("play"));
+    expect(controls.setPaused).not.toHaveBeenCalled();
+    expect(mediaSession.playbackState).toBe("paused");
+
+    player.sync(false);
+    video.dispatchEvent(new Event("pause"));
+    player.sync(true);
+    video.dispatchEvent(new Event("play"));
+    expect(controls.setPaused.mock.calls).toEqual([[true], [false]]);
+    controls.controller.abort();
+  });
+  it("honors an explicit media pause during interruption and ignores stale controls", async () => {
+    const { canvas, video, handlers } = nativeVideo();
+    const controls = options();
+    const player = await openDestination(canvas, controls);
+    if (player.kind !== "video") throw new Error("Expected a video destination");
+    player.sync(false);
+    video.dispatchEvent(new Event("pause"));
+    player.sync(true);
+    handlers.get("pause")?.({ action: "pause" });
+    controls.setPaused.mockClear();
+    video.dispatchEvent(new Event("play"));
+    expect(controls.setPaused).not.toHaveBeenCalled();
+    const oldPlay = handlers.get("play");
+    controls.controller.abort();
+    oldPlay?.({ action: "play" });
+    expect(controls.setPaused).not.toHaveBeenCalled();
+  });
   it("tears down denied requests and uses the in-app view", async () => {
     const { canvas, request, stop } = nativeVideo();
     request.mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"));
