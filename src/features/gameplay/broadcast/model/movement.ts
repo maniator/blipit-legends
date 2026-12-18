@@ -62,7 +62,15 @@ export function sampleBroadcastPlay(play: BroadcastPlay, progress: number): Broa
   return {
     players: [
       ...play.before.players.map((player) => {
-        if (player.role === "runner") return runnerPose(play, player, p, destinations);
+        if (player.role === "runner") {
+          const actor = runnerPose(play, player, p, destinations);
+          if (
+            destinations.get(player.id) === 4 &&
+            (actor.motion === "run" || actor.motion === "walk")
+          )
+            actor.runningHome = true;
+          return actor;
+        }
         if (player.role === "batter") return batterPose(play, player, p);
         if (player.role === "umpire") {
           const foul = play.kind === "foul";

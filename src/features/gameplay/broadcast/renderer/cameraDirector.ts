@@ -185,19 +185,32 @@ export function shotPose(
     return follow([50, 25, 18], [x, Math.max(1.1, y * 0.84), z], Math.max(14, y * 0.85));
   if (shot === "infield") return follow([-30, 22, 1], [x, Math.max(0.88, y), z], 15);
   if (shot === "runner") {
+    // After the outfielder controls the ball, keep the runner rounding
+    // third in view until the plate crossing. Let a following runner take
+    // over once the first has slowed to a walk beyond the plate.
+    const crossing =
+      kind === "single" || kind === "double" || kind === "triple"
+        ? (advancingRunner(
+            players.filter((player) => player.runningHome && player.motion === "run"),
+          ) ?? players.find((player) => player.runningHome))
+        : undefined;
     const followBatter =
       kind !== "flyout" &&
       (batter?.motion === "run" || batter?.motion === "walk" || batter?.motion === "celebrate");
     const runner =
       players.find((p) => p.motion === "slide") ??
+      crossing ??
       (followBatter
         ? batter
         : (advancingRunner(players) ?? players.find((p) => p.role === "runner")));
     const [rx, , rz] = runner?.position ?? ball;
     return follow(
-      [39, 13, 16],
+      // The third-base cable is at x=31.27 here. Shoot on the field
+      // side of the screen for an unobstructed view of the tag.
+      [29.5, 8.3, 16],
       [rx, runner?.motion === "slide" ? 0.62 : 1, rz],
-      runner?.motion === "slide" ? 5 : 8,
+      // Ease the lens in as the runner approaches the camera at third.
+      runner?.motion === "slide" ? 5 : Math.max(5.3, 8 - Math.max(0, rx - 10) * 0.3),
     );
   }
   return fixed[shot] ?? fixed.pitching!;

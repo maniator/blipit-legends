@@ -77,6 +77,8 @@ export interface HandTargets {
 }
 
 export interface AnimatedPlayer extends BroadcastPlayer {
+  /** This path crosses the plate. Derived only from the official run delta. */
+  runningHome?: boolean;
   motion: PlayerMotion;
   motionProgress: number;
   /** Shrink a stride to a planted stance when starting or stopping. */

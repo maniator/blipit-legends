@@ -7,7 +7,7 @@ import {
   sampleBroadcastPlay,
   sampleFieldTransition,
 } from "../model";
-import { game, sequence } from "../model/transitionFixtures.testHelpers";
+import { event, game, sequence } from "../model/transitionFixtures.testHelpers";
 import { chooseShot, shotPose } from "./cameraDirector";
 
 describe("broadcast director", () => {
@@ -105,6 +105,55 @@ describe("broadcast director", () => {
     expect(first.target).not.toEqual(second.target);
     expect(first.position).toEqual(second.position);
     expect(shotPose("runner", [10, 0, 15]).target[1]).toBeGreaterThan(0.5);
+  });
+  it("sees third inside the net and follows the go-ahead runner from second through home", () => {
+    const play = event(
+      {
+        ...game,
+        inning: 9,
+        score: [1, 1],
+        baseLayout: [1, 1, 0],
+        baseRunnerIds: ["trail", "lead", null],
+      },
+      {
+        ...game,
+        inning: 9,
+        score: [2, 1],
+        baseLayout: [1, 0, 1],
+        baseRunnerIds: ["a0", null, "trail"],
+        batterIndex: [1, 0],
+      },
+      { kind: "single", contact: "ground" },
+    );
+    const approach = sampleBroadcastPlay(play, 0.76);
+    expect(
+      chooseShot("automatic", {
+        frame: approach,
+        kind: play.kind,
+        phase: approach.phase,
+        reducedMotion: false,
+      }),
+    ).toBe("infield");
+    for (const p of [0.83, 0.88, 0.97, 0.985]) {
+      const frame = sampleBroadcastPlay(play, p);
+      const mode = chooseShot("automatic", {
+        frame,
+        kind: play.kind,
+        phase: frame.phase,
+        reducedMotion: false,
+      });
+      expect(mode).toBe("runner");
+      const { position, target } = shotPose(mode, frame.ball, frame.players, play.kind);
+      const [x, , z] = position;
+      const cableX = 25.7 + ((35.6 - 25.7) * (z - 7)) / 16;
+      expect(x).toBeLessThan(cableX - 1);
+      const lead = frame.players.find((player) => player.id === "lead")!;
+      expect(target[0]).toBeCloseTo(lead.position[0]);
+      expect(target[2]).toBeCloseTo(lead.position[2]);
+    }
+    const held = { ...play, after: play.before };
+    const frame = sampleBroadcastPlay(held, 0.78);
+    expect(frame.players.some((p) => p.runningHome)).toBe(false);
   });
   it("holds the catch then follows the lead runner tagging from third on a sacrifice fly", () => {
     const state = createFreshGameState(["away", "home"]);
