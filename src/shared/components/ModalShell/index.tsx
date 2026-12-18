@@ -27,6 +27,13 @@ const ModalShell: React.FunctionComponent<ModalShellProps> = ({
   className,
 }) => {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
+  const bodyRef = React.useRef<HTMLDivElement>(null);
+  const titleId = React.useId();
+
+  // Changing steps must not inherit the scroll position of a longer form.
+  React.useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [title, open]);
 
   React.useEffect(() => {
     const dialog = dialogRef.current;
@@ -54,14 +61,16 @@ const ModalShell: React.FunctionComponent<ModalShellProps> = ({
   }, [onClose]);
 
   return (
-    <ModalDialog ref={dialogRef} className={className}>
+    <ModalDialog ref={dialogRef} className={className} aria-labelledby={titleId}>
       <ModalHeader>
-        <ModalTitle>{title}</ModalTitle>
+        <ModalTitle id={titleId}>{title}</ModalTitle>
         <ModalCloseButton type="button" onClick={onClose} aria-label="Close dialog">
           ×
         </ModalCloseButton>
       </ModalHeader>
-      <ModalBody>{children}</ModalBody>
+      <ModalBody ref={bodyRef} data-testid="modal-body">
+        {children}
+      </ModalBody>
       {footer !== undefined && <ModalFooter>{footer}</ModalFooter>}
     </ModalDialog>
   );

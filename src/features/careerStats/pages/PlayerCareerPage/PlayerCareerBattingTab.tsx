@@ -23,7 +23,7 @@ const PlayerCareerBattingTab: React.FunctionComponent<Props> = ({ battingRows, b
   return (
     <>
       <SectionLabel>Career Totals</SectionLabel>
-      <TableWrapper>
+      <TableWrapper aria-label="Batting career totals">
         <StatsTable>
           <thead>
             <tr>
@@ -57,7 +57,7 @@ const PlayerCareerBattingTab: React.FunctionComponent<Props> = ({ battingRows, b
       </TableWrapper>
 
       <SectionLabel style={{ marginTop: "24px" }}>Game Log</SectionLabel>
-      <TableWrapper>
+      <TableWrapper aria-label="Batting game log">
         <StatsTable>
           <thead>
             <tr>

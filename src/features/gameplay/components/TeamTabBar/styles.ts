@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 export const Tabs = styled.div`
@@ -20,4 +21,16 @@ export const TabBtn = styled.button<{ $active: boolean }>`
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
+
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: ${({ theme }) => theme.fontSizes.base};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: -2px;
+  }
 `;

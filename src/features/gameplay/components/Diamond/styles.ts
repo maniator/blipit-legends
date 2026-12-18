@@ -15,7 +15,7 @@ export const FieldWrapper = styled.div`
      * The height is proportional (280/300 ≈ 0.933) to maintain the same
      * visible crop of the outfield that the design uses.
      */
-    --desktop-field: clamp(300px, min(38vw, 52vh), 560px);
+    --desktop-field: clamp(300px, min(38vw, 52dvh), 560px);
     height: calc(var(--desktop-field) * 0.933);
   }
 
@@ -25,13 +25,15 @@ export const FieldWrapper = styled.div`
      * narrower of viewport-width and viewport-height so the field is large
      * but doesn't overflow the screen vertically.
      */
-    --desktop-field: clamp(300px, min(60vw, 38vh), 520px);
+    --desktop-field: clamp(300px, min(60vw, 38dvh), 520px);
     height: calc(var(--desktop-field) * 0.933);
   }
 
   ${mq.mobile} {
-    flex: 1;
-    height: auto;
+    /* Reserve space for the absolute diamond, including the home-plate
+       corner after rotation. Never squeeze it into leftover viewport space. */
+    --mobile-field: min(64vw, 300px);
+    height: calc(var(--mobile-field) * 1.03);
   }
 `;
 
@@ -58,12 +60,6 @@ export const OutfieldDiv = styled.div`
   }
 
   ${mq.mobile} {
-    /*
-     * --mobile-field scales the whole field with the viewport width and is
-     * inherited by DiamondDiv, Mound, and their children via CSS cascade.
-     * At 320 px → 189 px; 375 px → 221 px; 414 px → 244 px; capped at 260 px.
-     */
-    --mobile-field: min(59vw, 260px);
     height: var(--mobile-field);
     width: var(--mobile-field);
     top: 0;

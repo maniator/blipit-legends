@@ -13,6 +13,17 @@ export const Panel = styled.div`
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.s10} ${({ theme }) => theme.spacing.md};
     max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  ${mq.noHover} {
+    button,
+    select {
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+    }
+    button {
+      min-width: ${({ theme }) => theme.sizes.btnLg};
+    }
   }
 `;
 
@@ -90,6 +101,12 @@ export const SelectField = styled.select`
   min-height: 30px;
   flex: 1;
   min-width: 100px;
+
+  ${mq.mobile} {
+    /* Two short fields obscure the names of both the outgoing and incoming players. */
+    flex-basis: 100%;
+    max-width: 100%;
+  }
 
   &:focus {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};

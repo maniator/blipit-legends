@@ -1,9 +1,10 @@
 import * as React from "react";
 
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { useGameContext } from "@feat/gameplay/context/index";
-import { Hit } from "@shared/constants/hitTypes";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
+import { countTeamHits } from "@shared/utils/stats/countTeamHits";
 
 import {
   BsoGroup,
@@ -40,7 +41,10 @@ function getCellValue(
   return inningRuns[team][n - 1] ?? 0;
 }
 
-const LineScore: React.FunctionComponent = () => {
+const LineScore: React.FunctionComponent<{ presentationState?: State | null }> = ({
+  presentationState,
+}) => {
+  const context = useGameContext();
   const {
     teams,
     teamLabels,
@@ -53,7 +57,7 @@ const LineScore: React.FunctionComponent = () => {
     balls,
     strikes,
     outs,
-  } = useGameContext();
+  } = presentationState ?? context;
   const awayTeamDoc = useTeamWithRoster(teams[0]);
   const homeTeamDoc = useTeamWithRoster(teams[1]);
   const teamDocs = [awayTeamDoc, homeTeamDoc] as const;
@@ -86,12 +90,10 @@ const LineScore: React.FunctionComponent = () => {
   const displayInnings = gameOver && atBat === 0 ? inning - 1 : inning;
   const totalInnings = Math.max(9, displayInnings);
   const inningCols = Array.from({ length: totalInnings }, (_, i) => i + 1);
-  const hits = (team: 0 | 1) =>
-    playLog.filter((e) => e.team === team && e.event !== Hit.Walk).length;
   const countText = `Count: ${balls} ball${balls !== 1 ? "s" : ""}, ${strikes} strike${strikes !== 1 ? "s" : ""}, ${outs} out${outs !== 1 ? "s" : ""}`;
 
   return (
-    <Wrapper data-testid="scoreboard">
+    <Wrapper data-testid="scoreboard" role="region" aria-label="Line score" tabIndex={0}>
       <Table>
         <thead>
           <tr>
@@ -123,7 +125,7 @@ const LineScore: React.FunctionComponent = () => {
               })}
               <DividerTd />
               <Td $accent>{score[team]}</Td>
-              <Td $accent>{hits(team)}</Td>
+              <Td $accent>{countTeamHits(playLog, { team })}</Td>
             </tr>
           ))}
         </tbody>

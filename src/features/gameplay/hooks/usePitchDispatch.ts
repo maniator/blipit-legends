@@ -6,7 +6,13 @@ import {
   makeAiStrategyDecision,
   makeAiTacticalDecision,
 } from "@feat/gameplay/context/aiManager";
-import { GameAction, LogAction, State, Strategy } from "@feat/gameplay/context/index";
+import {
+  GameAction,
+  LogAction,
+  State,
+  Strategy,
+  useSimulationCommandReader,
+} from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { resolvePitch } from "@feat/gameplay/context/pitchResolutionPipeline";
@@ -18,7 +24,7 @@ import { detectDecision } from "@feat/gameplay/context/reducer";
  */
 export const usePitchDispatch = ({
   dispatch,
-  currentState,
+  currentState: renderedState,
   managerMode,
   strategy,
   managedTeam,
@@ -38,8 +44,13 @@ export const usePitchDispatch = ({
   /** Runtime manager/AI decision tuning values. Defaults to DEFAULT_MANAGER_DECISION_VALUES. */
   decisionValues?: ManagerDecisionValues;
 }): (() => void) => {
+  const commandReader = useSimulationCommandReader();
   const handlePitch = React.useCallback(() => {
-    if (currentState.gameOver) return;
+    // The real provider exposes the authoritative, published state. Do not roll
+    // the PRNG while a previous pitch/decision is still awaiting publication.
+    // Standalone hooks and legacy test providers continue using their props.
+    const currentState = commandReader ? commandReader.readForPitch() : renderedState;
+    if (!currentState || currentState.gameOver) return;
     if (managerMode && currentState.pendingDecision) return;
 
     // Defensive shift: offered once per half-inning when the managed team is FIELDING.
@@ -211,6 +222,10 @@ export const usePitchDispatch = ({
 
     // ── Pitch resolution pipeline ─────────────────────────────────────────────
 
+    // Preserve the legacy command's start-of-tick snapshot for its pitch odds
+    // and RNG ordering, including ticks that contain an AI substitution. The
+    // resulting hit/pitch is reduced against the updated roster, so the typed
+    // event identifies the player actually credited by the simulation.
     // For unmanaged batting teams, use the AI's context-aware strategy.
     // For the human-managed team, use the human's configured strategy.
     // This applies regardless of whether the opposing team has a human manager.
@@ -226,7 +241,8 @@ export const usePitchDispatch = ({
   }, [
     dispatch,
     dispatchLog,
-    currentState,
+    commandReader,
+    renderedState,
     managedTeam,
     managerMode,
     allTeamPitcherRoles,

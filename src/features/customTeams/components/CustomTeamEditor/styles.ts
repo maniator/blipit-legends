@@ -13,6 +13,17 @@ export const EditorContainer = styled.div`
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.lg};
   }
+  ${mq.noHover} {
+    button,
+    select,
+    input:enabled {
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+    }
+    input:not([type="range"]),
+    select {
+      font-size: ${({ theme }) => theme.fontSizes.display};
+    }
+  }
 `;
 
 export const EditorTitle = styled.h2`
@@ -93,19 +104,19 @@ export const StatRow = styled.div<{ $locked?: boolean }>`
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
   width: 100%;
-  opacity: ${({ $locked }) => ($locked ? 0.5 : 1)};
   pointer-events: ${({ $locked }) => ($locked ? "none" : "auto")};
 `;
 
 export const StatLabel = styled.label`
   font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.textHint};
-  width: ${({ theme }) => theme.spacing.s40};
+  color: ${({ theme }) => theme.colors.textDimmer};
+  width: 6em;
   flex-shrink: 0;
 `;
 
 export const StatInput = styled.input`
   flex: 1;
+  min-width: 0;
   accent-color: ${({ theme }) => theme.colors.accentPrimary};
   cursor: pointer;
 
@@ -135,9 +146,49 @@ export const PlayerHeader = styled.div`
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
   margin-bottom: ${({ theme }) => theme.spacing.sm};
+  ${mq.mobile} {
+    flex-wrap: wrap;
+  }
+  input {
+    flex: 1;
+    min-width: 9em;
+  }
+`;
+
+export const PlayerActions = styled.div`
+  display: flex;
+  margin-left: auto;
+  gap: ${({ theme }) => theme.spacing.sm};
+`;
+
+export const DragHandle = styled.span<{ $dragging: boolean }>`
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  cursor: ${({ $dragging }) => ($dragging ? "grabbing" : "grab")};
+  color: ${({ theme }) => theme.colors.textSecondaryLink};
+  font-size: ${({ theme }) => theme.fontSizes.display};
+  line-height: 1;
+  padding: 0 ${({ theme }) => theme.spacing.xs};
+  touch-action: none;
+  ${mq.noHover} {
+    width: ${({ theme }) => theme.sizes.btnLg};
+    height: ${({ theme }) => theme.sizes.btnLg};
+    border: 1px solid ${({ theme }) => theme.colors.borderForm};
+    border-radius: ${({ theme }) => theme.radii.md};
+    font-size: ${({ theme }) => theme.fontSizes.f20};
+  }
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 1px;
+  }
 `;
 
 export const SmallIconBtn = styled.button`
+  ${mq.noHover} {
+    min-width: ${({ theme }) => theme.sizes.btnLg};
+  }
   background: transparent;
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   color: ${({ theme }) => theme.colors.textSecondaryLink};
@@ -199,6 +250,7 @@ export const AddPlayerBtn = styled.button`
 `;
 
 export const ErrorMsg = styled.p`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textWarn};
   font-size: ${({ theme }) => theme.fontSizes.base};
   margin: 0 0 ${({ theme }) => theme.spacing.md};
@@ -262,6 +314,9 @@ export const MetaGroup = styled.div`
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.xxs};
   min-width: 0;
+  ${mq.noHover} {
+    flex-grow: 1;
+  }
 `;
 
 export const ButtonRow = styled.div`
@@ -348,21 +403,15 @@ export const StatBudgetRow = styled.div<{ $overCap: boolean }>`
 `;
 
 export const ReadOnlyInput = styled(TextInput)`
-  opacity: 0.7;
   cursor: default;
   background: ${({ theme }) => theme.colors.bgSubtle};
   color: ${({ theme }) => theme.colors.textReadOnly};
   border-color: ${({ theme }) => theme.colors.borderPanel};
-
-  &[readonly] {
-    cursor: default;
-    opacity: 0.7;
-  }
 `;
 
 export const IdentityLockHint = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.textNavMid};
+  color: ${({ theme }) => theme.colors.textDimmer};
   margin: ${({ theme }) => theme.spacing.xxs} 0 ${({ theme }) => theme.spacing.sm};
 `;
 

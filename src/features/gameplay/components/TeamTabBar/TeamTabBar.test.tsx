@@ -71,6 +71,23 @@ describe("TeamTabBar", () => {
     expect(screen.getByRole("tablist")).toBeInTheDocument();
   });
 
+  it.each([
+    ["ArrowRight", 0, 1],
+    ["ArrowLeft", 0, 1],
+    ["ArrowRight", 1, 0],
+    ["Home", 1, 0],
+    ["End", 0, 1],
+  ] as const)("selects and focuses the other tab with %s from tab %i", (key, active, next) => {
+    const onSelect = vi.fn();
+    renderTabBar(active, onSelect);
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs[active]).toHaveAttribute("tabindex", "0");
+    expect(tabs[next]).toHaveAttribute("tabindex", "-1");
+    fireEvent.keyDown(tabs[active], { key });
+    expect(onSelect).toHaveBeenCalledWith(next);
+    expect(tabs[next]).toHaveFocus();
+  });
+
   it("each tab button has role='tab'", () => {
     renderTabBar();
     const tabs = screen.getAllByRole("tab");

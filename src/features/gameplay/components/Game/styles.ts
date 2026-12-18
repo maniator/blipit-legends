@@ -1,13 +1,7 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-/**
- * Height of the fixed log panel on mobile.  Must stay in sync between
- * `LogPanel` (height) and `GameDiv` (padding-bottom) so the field area
- * is never obscured by the log.
- */
-const MOBILE_LOG_HEIGHT = "33dvh";
-
+/** Both fields use document scrolling. The log follows the field on small screens. */
 export const GameDiv = styled.main`
   color: ${({ theme }) => theme.colors.textPrimary};
   display: flex;
@@ -18,17 +12,15 @@ export const GameDiv = styled.main`
   margin: 0 auto;
 
   ${mq.tablet} {
-    height: 100dvh;
-    overflow: hidden;
     padding: ${({ theme }) => theme.spacing.lg};
+    padding-bottom: calc(${({ theme }) => theme.spacing.lg} + env(safe-area-inset-bottom));
   }
 
   ${mq.mobile} {
-    height: 100dvh;
-    overflow: hidden;
-    overflow-anchor: none;
-    padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
-    padding-bottom: calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
+    width: 100%;
+    border: 0;
+    padding: ${({ theme }) => theme.spacing.sm};
+    padding-bottom: calc(${({ theme }) => theme.spacing.lg} + env(safe-area-inset-bottom));
   }
 `;
 
@@ -47,30 +39,16 @@ export const GameBody = styled.div`
   }
 
   ${mq.tablet} {
-    flex: 1;
-    min-height: 0;
     margin-top: ${({ theme }) => theme.spacing.s10};
-    gap: ${({ theme }) => theme.spacing.md};
   }
 
   ${mq.mobile} {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
     margin-top: ${({ theme }) => theme.spacing.sm};
-    gap: 0;
   }
 `;
 
 export const FieldPanel = styled.div`
   min-width: 0;
-
-  ${mq.mobile} {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
 `;
 
 export const LoadingScreen = styled.p`
@@ -139,7 +117,7 @@ export const StealClampNotice = styled.div`
 
 export const LogPanel = styled.div`
   min-width: 0;
-  overflow-y: auto;
+  overflow-wrap: anywhere;
   border-top: 1px solid ${({ theme }) => theme.colors.borderGameSection};
   padding-top: ${({ theme }) => theme.spacing.sm};
 
@@ -148,27 +126,5 @@ export const LogPanel = styled.div`
     border-left: 1px solid ${({ theme }) => theme.colors.borderGameSection};
     padding-left: ${({ theme }) => theme.spacing.lg};
     padding-top: 0;
-  }
-
-  ${mq.tablet} {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  ${mq.mobile} {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    height: ${MOBILE_LOG_HEIGHT};
-    overflow-y: auto;
-    background: ${({ theme }) => theme.colors.bgVoid};
-    border-top: 1px solid ${({ theme }) => theme.colors.borderLog};
-    border-left: none;
-    padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.lg};
-    padding-bottom: env(safe-area-inset-bottom);
-    box-shadow: 0 -6px 12px ${({ theme }) => theme.colors.shadowDark};
-    z-index: 10;
   }
 `;

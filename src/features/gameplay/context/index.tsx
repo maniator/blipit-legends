@@ -5,6 +5,8 @@ import { createFreshGameState } from "./initialState";
 import type { LogAction } from "./logReducer";
 import { logReducer } from "./logReducer";
 import reducer from "./reducer";
+import type { SimulationEvent } from "./simulationEvents";
+import { observeReduction } from "./simulationEvents";
 
 export type { DecisionType, OnePitchModifier } from "./decisionTypes";
 export type { PitcherLogEntry, PlayLogEntry, StrikeoutEntry } from "./gameLogTypes";
@@ -21,6 +23,37 @@ export type {
 
 export const GameContext = React.createContext<ContextValue | undefined>(undefined);
 
+/** Deliberately separate from GameContext: ephemeral events must never be spread into saved State. */
+const SimulationEventContext = React.createContext<SimulationEvent | null>(null);
+export const useSimulationEvent = (): SimulationEvent | null =>
+  React.useContext(SimulationEventContext);
+
+const EMPTY_EVENTS: readonly SimulationEvent[] = [];
+const SimulationEventsContext = React.createContext<readonly SimulationEvent[]>(EMPTY_EVENTS);
+/** Ordered events published in the latest React batch, including AI decisions
+ * preceding the pitch. Consumers deduplicate with sequence; not replay history. */
+export const useSimulationEvents = (): readonly SimulationEvent[] =>
+  React.useContext(SimulationEventsContext);
+// Each normal tick issues at most a few commands. Bound even synthetic batches
+// of thousands of commands, so unmounted or slow views never build a backlog.
+const MAX_PUBLICATION_EVENTS = 8;
+type GamePublication = Parameters<typeof observeReduction>[1] & {
+  events: readonly SimulationEvent[];
+  restoreVersion: number;
+};
+
+/** A timer can fire while React is still publishing the last command. Read from the
+ * command boundary rather than a stale render closure. Null means yield this tick. */
+interface SimulationCommandReader {
+  /** Changes even when restoring the same game and pitch. Never persisted. */
+  readonly restoreVersion: number;
+  readForPitch: () => State | null;
+  readLatest: () => State;
+}
+const SimulationCommandContext = React.createContext<SimulationCommandReader | null>(null);
+export const useSimulationCommandReader = (): SimulationCommandReader | null =>
+  React.useContext(SimulationCommandContext);
+
 export const useGameContext = (): ContextValue => {
   const ctx = React.useContext(GameContext);
   if (!ctx) throw new Error("useGameContext must be used within GameProviderWrapper");
@@ -33,8 +66,25 @@ export const GameProviderWrapper: React.FunctionComponent<{
   children?: React.ReactNode;
   onDispatch?: (action: GameAction) => void;
   announcePreprocessor?: (text: string) => string;
-}> = ({ children, onDispatch, announcePreprocessor }) => {
-  const [logState, dispatchLogger] = React.useReducer(logReducer, { announcements: [] });
+  /** Typed commentary consumes committed SimulationEvents and owns gameplay speech. */
+  typedCommentary?: boolean;
+}> = ({ children, onDispatch, announcePreprocessor, typedCommentary = false }) => {
+  // Both legacy reducers perform side effects (seeded RNG and narration). Execute
+  // each command exactly once outside React's replayable render/reducer phase.
+  // Publish concrete snapshots, never side-effecting React updater functions.
+  const [logState, setLogState] = React.useState<{ announcements: string[] }>({
+    announcements: [],
+  });
+  const logRef = React.useRef(logState);
+  const typedCommentaryRef = React.useRef(typedCommentary);
+  typedCommentaryRef.current = typedCommentary;
+  const dispatchLogger = React.useCallback((action: LogAction) => {
+    // Always retain the original accessible/canonical log. Only one source is
+    // allowed to speak: legacy logs or the typed commentary director.
+    const next = logReducer(logRef.current, action, !typedCommentaryRef.current);
+    logRef.current = next;
+    setLogState(next);
+  }, []);
 
   // Use a ref so the wrapped dispatch is stable even if onDispatch identity changes.
   const onDispatchRef = React.useRef(onDispatch);
@@ -47,7 +97,7 @@ export const GameProviderWrapper: React.FunctionComponent<{
   // Stable injecting dispatcher: reads preprocessorRef on every call, composing
   // with any action-level preprocessor, then forwards to dispatchLogger.
   // Stored in a ref so the *same function identity* is passed to reducer(...)
-  // (which captures it once at useReducer initialization) AND exposed as
+  // (which captures it at initialization) AND exposed as
   // dispatchLog — ensuring all log paths (game reducer + external callers) go
   // through the preprocessor.
   const injectingDispatch = React.useRef<React.Dispatch<LogAction>>((action: LogAction) => {
@@ -64,12 +114,57 @@ export const GameProviderWrapper: React.FunctionComponent<{
     dispatchLogger({ ...action, preprocessor: combined });
   }).current;
 
-  const [state, rawDispatch] = React.useReducer(reducer(injectingDispatch), initialState);
+  const reduceGame = React.useRef(reducer(injectingDispatch)).current;
+  const [observedGame, setObservedGame] = React.useState<GamePublication>({
+    state: initialState,
+    latestEvent: null,
+    sequence: 0,
+    events: EMPTY_EVENTS,
+    restoreVersion: 0,
+  });
+  const gameRef = React.useRef(observedGame);
+  const publishedRef = React.useRef(observedGame);
+  const { state, latestEvent, events } = observedGame;
 
-  const dispatch: React.Dispatch<GameAction> = React.useCallback((action) => {
-    onDispatchRef.current?.(action);
-    rawDispatch(action);
-  }, []);
+  // Passive effects in descendants (including snapshot persistence) must see
+  // the RNG and state of the same command. Instant autoplay may yield a timer
+  // tick under load instead of advancing over an unpublished snapshot.
+  React.useEffect(() => {
+    publishedRef.current = observedGame;
+  }, [observedGame]);
+
+  const commandReader = React.useMemo<SimulationCommandReader>(
+    () => ({
+      restoreVersion: observedGame.restoreVersion,
+      readForPitch: () => (gameRef.current === publishedRef.current ? gameRef.current.state : null),
+      readLatest: () => gameRef.current.state,
+    }),
+    [observedGame.restoreVersion],
+  );
+
+  const dispatch: React.Dispatch<GameAction> = React.useCallback(
+    (action) => {
+      onDispatchRef.current?.(action);
+      const previous = gameRef.current;
+      const next = observeReduction(reduceGame, previous, action);
+      if (next === previous) return;
+      let events = previous === publishedRef.current ? EMPTY_EVENTS : previous.events;
+      if (!next.latestEvent)
+        events = EMPTY_EVENTS; // lifecycle transition clears old cues
+      else if (next.sequence !== previous.sequence) {
+        events = [...events, next.latestEvent].slice(-MAX_PUBLICATION_EVENTS);
+      }
+      // Saves retain structured play data, but no play-by-play text. Later
+      // results in the current session must never appear below a restored log.
+      const restoring = action.type === "restore_game";
+      if (restoring) dispatchLogger({ type: "reset" });
+      const restoreVersion = previous.restoreVersion + (restoring ? 1 : 0);
+      const publication = { ...next, events, restoreVersion };
+      gameRef.current = publication;
+      setObservedGame(publication);
+    },
+    [dispatchLogger, reduceGame],
+  );
 
   return (
     <GameContext.Provider
@@ -80,7 +175,13 @@ export const GameProviderWrapper: React.FunctionComponent<{
         dispatchLog: injectingDispatch,
       }}
     >
-      {children}
+      <SimulationEventContext.Provider value={latestEvent}>
+        <SimulationEventsContext.Provider value={events}>
+          <SimulationCommandContext.Provider value={commandReader}>
+            {children}
+          </SimulationCommandContext.Provider>
+        </SimulationEventsContext.Provider>
+      </SimulationEventContext.Provider>
     </GameContext.Provider>
   );
 };

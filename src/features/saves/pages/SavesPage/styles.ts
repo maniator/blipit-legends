@@ -66,6 +66,10 @@ export const PasteTextarea = styled.textarea`
   resize: vertical;
   box-sizing: border-box;
 
+  ${mq.noHover} {
+    font-size: ${({ theme }) => theme.fontSizes.bodyLg};
+  }
+
   &::placeholder {
     color: ${({ theme }) => theme.colors.textNavFaint};
   }
@@ -79,9 +83,21 @@ export const PasteTextarea = styled.textarea`
 
 export const PasteActions = styled.div`
   display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
+  gap: ${({ theme }) => theme.spacing.md};
   flex-wrap: wrap;
   align-items: center;
+  margin-top: ${({ theme }) => theme.spacing.sm};
+
+  /* Only save-card actions rely on the extra hit area around compact buttons. */
+  ${mq.noHover} {
+    button {
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+      flex-grow: 1;
+      &::before {
+        content: none;
+      }
+    }
+  }
 `;
 
 export const ImportLabel = styled.label`
@@ -94,6 +110,7 @@ export const ImportLabel = styled.label`
 `;
 
 export const FileInput = styled.input`
+  max-width: 100%;
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.label};
   color: ${({ theme }) => theme.colors.textSecondaryLink};
@@ -109,6 +126,10 @@ export const FileInput = styled.input`
     cursor: pointer;
     margin-right: ${({ theme }) => theme.spacing.sm};
 
+    ${mq.noHover} {
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+    }
+
     &:hover {
       background: ${({ theme }) => theme.colors.bgSurface};
     }
@@ -116,6 +137,7 @@ export const FileInput = styled.input`
 `;
 
 export const ErrorMessage = styled.p`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.dangerText};
   background: ${({ theme }) => theme.colors.errorBgTransparent};
   border: 1px solid ${({ theme }) => theme.colors.borderDanger};

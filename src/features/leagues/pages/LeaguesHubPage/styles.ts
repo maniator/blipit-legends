@@ -73,6 +73,12 @@ export const ActionLink = styled.a`
   padding: ${({ theme }) => theme.spacing.sm} 0;
   cursor: pointer;
 
+  ${mq.noHover} {
+    display: inline-flex;
+    align-items: center;
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
+
   &:hover {
     text-decoration: underline;
   }
@@ -84,23 +90,8 @@ export const ActionLink = styled.a`
   }
 `;
 
-export const SecondaryLink = styled.a`
-  display: inline-block;
+export const SecondaryLink = styled(ActionLink)`
   color: ${({ theme }) => theme.colors.textSecondaryLink};
-  font-size: ${({ theme }) => theme.fontSizes.body};
-  text-decoration: none;
-  padding: ${({ theme }) => theme.spacing.sm} 0;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-    border-radius: ${({ theme }) => theme.radii.sm};
-  }
 `;
 
 export const PastSeasonsDetails = styled.details`
@@ -113,6 +104,11 @@ export const PastSeasonsDetails = styled.details`
     list-style: none;
     padding: ${({ theme }) => theme.spacing.sm} 0;
     user-select: none;
+    ${mq.noHover} {
+      display: flex;
+      align-items: center;
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+    }
 
     &::-webkit-details-marker {
       display: none;
@@ -148,22 +144,10 @@ export const SeasonListItem = styled.li`
   }
 `;
 
-export const SeasonItemLink = styled.a`
-  color: ${({ theme }) => theme.colors.textSecondaryLink};
-  text-decoration: none;
-  font-size: ${({ theme }) => theme.fontSizes.body};
+export const SeasonItemLink = styled(SecondaryLink)`
   flex: 1;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-    border-radius: ${({ theme }) => theme.radii.sm};
-  }
+  overflow-wrap: anywhere;
+  padding: 0;
 `;
 
 export const SeasonItemMeta = styled.span`

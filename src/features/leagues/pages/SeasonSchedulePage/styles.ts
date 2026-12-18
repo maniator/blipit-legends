@@ -25,6 +25,7 @@ export const DayHeader = styled.h2`
 
 export const GameRow = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
   padding: ${({ theme }) => theme.spacing.sm} 0;

@@ -1,0 +1,111 @@
+/** Four-bar original interludes. The stop-time bars leave the answer to the stands. */
+export const innings = [
+  [
+    ["C6", "G E . G A c - A"],
+    ["F", "c A F A - c d -"],
+    ["G7", "B d . B G F D -"],
+    ["C", "C . E G c - - ."],
+  ],
+  [
+    ["C7", "E E G Bb c . G ."],
+    ["stop", "! . ! . ! ! ! ."],
+    ["G7", "B B d f d . G ."],
+    ["stop", "! . ! . * . . ."],
+  ],
+  [
+    ["F", "F c A c F c A c"],
+    ["C", "E G - c d - e -"],
+    ["Dm", "f e d . A G F -"],
+    ["C6", "G A G E C - - -"],
+  ],
+  [
+    ["Am", "E . E A - B c -"],
+    ["D7", "A . F# A c - d -"],
+    ["G7", "B A G . D F A B"],
+    ["C", "c . G E C - - ."],
+  ],
+  [
+    ["C", "C G E G c G E G"],
+    ["C7", "Bb . A G E - C -"],
+    ["F7", "F A c eb d c A -"],
+    ["C6", "G . E D C - - -"],
+  ],
+  [
+    ["G7", "G - B - d d . ."],
+    ["stop", "! . ! . ! ! . ."],
+    ["C6", "c - e - g g . ."],
+    ["stop", "! . ! . * . . ."],
+  ],
+  [
+    ["Bb", "F - D F Bb - c d"],
+    ["F", "c - A - F - E F"],
+    ["G7", "G . B d f e d B"],
+    ["C6", "c G . A G - C ."],
+  ],
+  [
+    ["C6", ". E G A c - A G"],
+    ["A7", "E . G A C# E G -"],
+    ["Dm", "A F . A d c A F"],
+    ["C", "E G . D C - - -"],
+  ],
+  [
+    ["F", "A - . c d c A F"],
+    ["Fm", "Ab - . c d c Ab F"],
+    ["C", "G - E G c d e -"],
+    ["G7", "d B G . B - G ."],
+  ],
+  [
+    ["C", "c c . G c . . ."],
+    ["stop", "! ! . ! ! . . ."],
+    ["F7", "f f . c f . . ."],
+    ["stop", "! ! . ! * . . ."],
+  ],
+  [
+    ["C7", "C Eb E G . Bb c -"],
+    ["F7", "A c . eb c A F -"],
+    ["G7", "G Bb B d f d B -"],
+    ["C", "c - G E G . C -"],
+  ],
+  [
+    ["Em", "B - G E . G B d"],
+    ["Am", "c . E A c - B A"],
+    ["Dm", "A - F D . F A c"],
+    ["G", "B . D G G - - ."],
+  ],
+  [
+    ["Eb", "Eb G Bb eb d - Bb -"],
+    ["Bb", "F - Bb c d - c -"],
+    ["F", "A c A G F . A c"],
+    ["C", "e - d - c - - ."],
+  ],
+  [
+    ["F", "F . A c . c . ."],
+    ["stop", "! . ! ! . ! . ."],
+    ["G7", "G . B d . d . ."],
+    ["stop", "! . ! ! . * . ."],
+  ],
+  [
+    ["C", "c - B c G E G -"],
+    ["Am", "A B c e A . E -"],
+    ["D7", "F# . A c d c A -"],
+    ["G7", "B A G F G - - ."],
+  ],
+  [
+    ["Ab", "c Ab . Eb Ab c eb -"],
+    ["G7", "d B . G B d f -"],
+    ["C7", "e c Bb G E . G Bb"],
+    ["C6", "c e g . c - - -"],
+  ],
+  [
+    ["C6", "C . G . c G . ."],
+    ["stop", "! . ! . ! ! . ."],
+    ["G7", "G . d . g d . ."],
+    ["stop", "! . ! . ! ! * ."],
+  ],
+  [
+    ["Dm", "D - F A c d - A"],
+    ["G7", "B . A G F D G -"],
+    ["C6", "G A c e . d c A"],
+    ["C", "G E G . c - - -"],
+  ],
+] as const;

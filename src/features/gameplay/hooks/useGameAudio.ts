@@ -1,7 +1,10 @@
 import * as React from "react";
 
-import { LogAction } from "@feat/gameplay/context/index";
+import type { BroadcastPacing } from "@feat/gameplay/broadcast/model/pacing";
+import { type LogAction, useSimulationCommandReader } from "@feat/gameplay/context/index";
 import { play7thInningStretch, playVictoryFanfare } from "@feat/gameplay/utils/announce";
+
+import { useOutcomeCue } from "./useOutcomeCue";
 
 /**
  * Plays audio for special game moments: 7th inning stretch and victory fanfare.
@@ -12,7 +15,12 @@ export const useGameAudio = (
   atBat: number,
   gameOver: boolean,
   dispatchLog: (action: LogAction) => void,
+  presentationPacing?: BroadcastPacing,
+  stadium: Pick<BroadcastPacing, "hasStadiumMusic"> | undefined = presentationPacing,
 ): void => {
+  const { cue, event } = useOutcomeCue(presentationPacing);
+  // A restored inning or FINAL snapshot has no new play to celebrate.
+  const live = useSimulationCommandReader() === null || event !== null;
   const log = React.useCallback(
     (msg: string) => dispatchLog({ type: "log", payload: msg }),
     [dispatchLog],
@@ -24,18 +32,22 @@ export const useGameAudio = (
     const sig = `${inning}-${atBat}`;
     if (sig !== prevInningSignatureRef.current) {
       prevInningSignatureRef.current = sig;
-      if (inning === 7 && atBat === 1) {
+      if (live && inning === 7 && atBat === 1) {
         log("⚾ Seventh inning stretch! Take me out to the ball game!");
-        play7thInningStretch();
+        cue(() => {
+          if (!stadium?.hasStadiumMusic?.()) play7thInningStretch();
+        });
       }
     }
-  }, [inning, atBat, log]);
+  }, [inning, atBat, log, cue, live, stadium]);
 
   const prevGameOverRef = React.useRef(gameOver);
   React.useEffect(() => {
-    if (!prevGameOverRef.current && gameOver) {
-      playVictoryFanfare();
+    if (live && !prevGameOverRef.current && gameOver) {
+      cue(() => {
+        if (!stadium?.hasStadiumMusic?.()) playVictoryFanfare();
+      });
     }
     prevGameOverRef.current = gameOver;
-  }, [gameOver]);
+  }, [gameOver, cue, live, stadium]);
 };

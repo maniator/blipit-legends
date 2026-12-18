@@ -21,7 +21,11 @@ export const PageContainer = styled.div`
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.lg};
     padding-bottom: calc(
-      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomBar}
+      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomBar} +
+        env(safe-area-inset-bottom)
+    );
+    scroll-padding-bottom: calc(
+      ${({ theme }) => theme.sizes.bottomBar} + env(safe-area-inset-bottom)
     );
     height: 100dvh;
     overflow-y: auto;
@@ -51,6 +55,11 @@ export const BackBtn = styled.button`
   cursor: pointer;
   padding: ${({ theme }) => theme.spacing.xs} 0;
   min-height: ${({ theme }) => theme.sizes.btnMd};
+
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    overflow-wrap: anywhere;
+  }
 
   &:hover {
     color: ${({ theme }) => theme.colors.textLink};

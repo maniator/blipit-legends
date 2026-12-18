@@ -11,9 +11,16 @@
  * 5. Invalid import format version error is user-friendly (Bug 5 — cryptic message)
  * 6. Help page documents the Protect swing on 0-2 counts (Bug 6)
  */
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-import { importTeamsFixture, resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import {
+  EFFECTIVELY_PAUSED_SPEED,
+  importHistoryFixture,
+  importTeamsFixture,
+  loadFixture,
+  resetAppState,
+  startGameViaPlayBall,
+} from "../utils/helpers";
 
 // ─── 1. /career-stats redirects to /stats ────────────────────────────────────
 
@@ -41,35 +48,46 @@ test.describe(
   "Career Stats — SV leader card suppressed when value is 0",
   { tag: "@desktop-only" },
   () => {
+    async function expectNoSavesLeader(page: Page) {
+      const summary = page.getByTestId("team-summary-section");
+      await expect(summary.getByText("SV — no data", { exact: true })).toBeVisible();
+      await expect(page.getByTestId("saves-leader-card")).not.toBeAttached();
+    }
+
     test("SV leader card shows placeholder when team has no game history (Bug 2 regression)", async ({
       page,
     }) => {
-      // Import a team with NO game history — no game stats exist, so there are 0 saves.
-      // This directly tests the fix: savesLeader.value > 0 required to show the card.
       await resetAppState(page);
       await importTeamsFixture(page, "career-stats-e2e-team-with-bench.json");
-      // No history import — team exists but has played 0 games.
 
       await page.goto("/stats");
       await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
-      // Current behavior: without completed game history, stats view shows a
-      // no-teams guidance message and does not render tab/leader surfaces.
-      await expect(page.getByTestId("career-stats-no-teams")).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByTestId("career-stats-team-select")).not.toBeVisible();
+      const teamSelect = page.getByTestId("career-stats-team-select");
+      await expect(teamSelect).toBeVisible();
+      await expect(teamSelect).toHaveValue("ct_e2e_career_bench");
+      await expect(page.getByTestId("summary-gp")).toHaveText("0");
+      await expect(page.getByTestId("career-stats-empty-no-games")).toBeVisible();
+      await expect(page.getByTestId("career-stats-no-teams")).not.toBeAttached();
+      await expectNoSavesLeader(page);
     });
 
-    test("SV leader card shows 'SV — no data' placeholder when team has no save history", async ({
-      page,
-    }) => {
-      // Duplicate of the above but kept for naming clarity — both verify Bug 2.
-      await resetAppState(page);
-      await importTeamsFixture(page, "career-stats-e2e-team-with-bench.json");
+    test("SV leader card shows a placeholder for a pitcher with zero saves", async ({ page }) => {
+      await page.addInitScript(
+        (speed) => localStorage.setItem("speed", speed),
+        EFFECTIVELY_PAUSED_SPEED,
+      );
+      await loadFixture(page, "sample-save.json");
+      await importHistoryFixture(page, "team-summary-history.json");
+      await page.goto("/stats/e2e_summary_team");
+      await expect(page.getByTestId("saves-leader-card")).toContainText("R. Reliever", {
+        timeout: 10_000,
+      });
 
-      await page.goto("/stats");
-      await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
-
-      await expect(page.getByTestId("career-stats-no-teams")).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByTestId("career-stats-team-select")).not.toBeVisible();
+      // The opponent's starter pitched a complete game, so there is a real row with SV = 0.
+      await page.getByTestId("career-stats-team-select").selectOption("e2e_opp_team");
+      await expect(page.getByTestId("summary-wl")).toHaveText("1-2");
+      await expect(page.getByTestId("k-leader-card")).toContainText("C. Complete");
+      await expectNoSavesLeader(page);
     });
   },
 );

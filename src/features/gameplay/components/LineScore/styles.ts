@@ -10,6 +10,11 @@ export const Wrapper = styled.div`
     background: ${({ theme }) => theme.colors.bgVoid};
     margin: 0 0 ${({ theme }) => theme.spacing.xs};
     padding-bottom: ${({ theme }) => theme.spacing.xs};
+
+    th,
+    td {
+      padding-inline: ${({ theme }) => theme.spacing.xs};
+    }
   }
 `;
 
@@ -101,6 +106,7 @@ export const DividerTd = styled.td`
 
 export const BsoRow = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   column-gap: ${({ theme }) => theme.spacing.s14};
   padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.sm}

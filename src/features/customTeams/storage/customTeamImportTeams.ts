@@ -139,7 +139,8 @@ export function importCustomTeams(
     // bundle with identical content is also skipped (intra-bundle deduplication).
     existingFingerprints.set(incomingFp, team.name);
 
-    let finalTeam = { ...team };
+    // Older bundles lack the derived lookup key. Rebuild it after signature validation.
+    let finalTeam = { ...team, nameLowercase: team.name.toLowerCase() };
     let anyIdCollision = false;
 
     // ── Duplicate player detection (before ID remapping, using sigs from export) ──

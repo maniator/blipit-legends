@@ -1,12 +1,12 @@
 import * as React from "react";
 
 import type { ContextValue } from "@feat/gameplay/context/index";
-import { GameContext } from "@feat/gameplay/context/index";
+import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import { Hit } from "@shared/constants/hitTypes";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { makeContextValue } from "@test/testHelpers";
+import { makeContextValue, makeState } from "@test/testHelpers";
 
 import Ball from ".";
 
@@ -44,5 +44,29 @@ describe("Ball", () => {
       makeContextValue({ hitType: Hit.Walk, pitchKey: 3 }),
     );
     expect(container.firstChild).not.toBeNull();
+  });
+  it("only animates new physical events, not restored or remounted pitches", () => {
+    let context!: ContextValue;
+    const Probe = ({ show }: { show: boolean }) => {
+      context = useGameContext();
+      return show ? <Ball /> : null;
+    };
+    const page = (show: boolean) => (
+      <GameProviderWrapper>
+        <Probe show={show} />
+      </GameProviderWrapper>
+    );
+    const { container, rerender } = render(page(true));
+    const ball = () => container.querySelector("[data-animation-active]");
+    expect(ball()).toHaveAttribute("data-animation-active", "false");
+    act(() => context.dispatch({ type: "wait", payload: { pitchType: "fastball" } }));
+    expect(ball()).toHaveAttribute("data-animation-active", "true");
+    rerender(page(false));
+    rerender(page(true));
+    expect(ball()).toHaveAttribute("data-animation-active", "false");
+    act(() => context.dispatch({ type: "restore_game", payload: makeState({ pitchKey: 15 }) }));
+    expect(ball()).toHaveAttribute("data-animation-active", "false");
+    act(() => context.dispatch({ type: "wait", payload: { pitchType: "fastball" } }));
+    expect(ball()).toHaveAttribute("data-animation-active", "true");
   });
 });

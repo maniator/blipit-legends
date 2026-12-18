@@ -3,6 +3,7 @@ import styled from "styled-components";
 
 export {
   EmptyState,
+  CareerContainer as PlayerCareerContainer,
   SectionLabel,
   StatsTable,
   TabBar,
@@ -13,35 +14,9 @@ export {
   TotalsRow,
 } from "../../styles";
 
-/** Full-height page container for the player career page. */
-export const PlayerCareerContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-  padding: ${({ theme }) => theme.spacing.xxl};
-  padding-bottom: calc(
-    ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomBar}
-  );
-  max-width: 900px;
-  margin: 0 auto;
-  width: 100%;
-
-  ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.lg};
-    padding-bottom: calc(
-      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomBar}
-    );
-    height: 100dvh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    > * {
-      flex-shrink: 0;
-    }
-  }
-`;
-
 /** Player name heading. */
 export const PlayerName = styled.h1`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textPrimary};
   font-size: ${({ theme }) => theme.fontSizes.h2};
   margin: 0 0 ${({ theme }) => theme.spacing.xs};
@@ -67,6 +42,9 @@ export const NavRow = styled.div`
 
 /** Prev/Next button. */
 export const NavBtn = styled.button`
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
   background: ${({ theme }) => theme.colors.bgSurfaceAlt};
   border: 1px solid ${({ theme }) => theme.colors.borderLog};
   color: ${({ theme }) => theme.colors.textLight};

@@ -2,7 +2,13 @@
  * Shared styled-components for career stats tables.
  * Used by CareerStatsPage and PlayerCareerPage.
  */
-import styled from "styled-components";
+import { PageContainer } from "@shared/components/PageLayout/styles";
+import { mq } from "@shared/utils/mediaQueries";
+import styled, { css } from "styled-components";
+
+export const CareerContainer = styled(PageContainer)`
+  max-width: 900px;
+`;
 
 /** Row of tab buttons. */
 export const TabBar = styled.div`
@@ -25,6 +31,9 @@ export const TabBtn = styled.button<{ $active: boolean }>`
   font-weight: ${({ $active }) => ($active ? "600" : "400")};
   cursor: pointer;
   min-height: ${({ theme }) => theme.sizes.btnMd};
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   &:hover {
     background: ${({ $active, theme }) =>
@@ -42,9 +51,35 @@ export const TabBtn = styled.button<{ $active: boolean }>`
 `;
 
 /** Scrollable wrapper for the stats table on mobile. */
-export const TableWrapper = styled.div`
+export const TableWrapper = styled.div.attrs({ role: "region", tabIndex: 0 })<{
+  $playerNames?: boolean;
+}>`
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  &:focus-visible,
+  th:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: -2px;
+  }
+
+  /* Keep the player in view as the rest of their stats scroll horizontally. */
+  ${({ $playerNames }) =>
+    $playerNames &&
+    css`
+      ${mq.mobile} {
+        --name-width: min(35vw, 9rem);
+        scroll-padding-inline-start: var(--name-width);
+        th:first-child,
+        td:first-child {
+          position: sticky;
+          left: 0;
+          width: var(--name-width);
+          min-width: var(--name-width);
+          max-width: var(--name-width);
+          background: ${({ theme }) => theme.colors.bgGame};
+        }
+      }
+    `}
 `;
 
 /** Full-width stats table. */
@@ -65,7 +100,17 @@ export const Th = styled.th<{ $sortable?: boolean }>`
   white-space: nowrap;
   ${({ $sortable, theme }) =>
     $sortable &&
-    `cursor: pointer; user-select: none; &:hover { color: ${theme.colors.textLight}; }`}
+    css`
+      cursor: pointer;
+      user-select: none;
+      &:hover {
+        color: ${theme.colors.textLight};
+      }
+      ${mq.noHover} {
+        height: ${theme.sizes.btnLg};
+        min-width: ${theme.sizes.btnLg};
+      }
+    `}
 `;
 
 /** Table data cell. */
@@ -116,6 +161,15 @@ export const PlayerLink = styled.button`
   cursor: pointer;
   padding: 0;
   text-align: left;
+  ${mq.noHover} {
+    min-width: ${({ theme }) => theme.sizes.btnLg};
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
+  ${mq.mobile} {
+    width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 
   &:hover {
     color: ${({ theme }) => theme.colors.textBody};

@@ -1,5 +1,7 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 
+import { FloatingGameRoute } from "@feat/gameplay/broadcast/pip/route";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useOutletContext } from "react-router";
@@ -62,8 +64,25 @@ function TeamsRouteEl() {
  */
 function GameRouteEl() {
   const ctx = useOutletContext<AppShellOutletContext>();
+  const floating = React.useContext(FloatingGameRoute);
   return (
     <div data-testid="game-page-mock">
+      <button onClick={() => floating.setPinned(true)}>Float</button>
+      {floating.away &&
+        createPortal(
+          <>
+            <button
+              onClick={() => {
+                floating.returnToGame();
+                floating.setPinned(false);
+              }}
+            >
+              Return
+            </button>
+            <button onClick={() => floating.setPinned(false)}>Dismiss</button>
+          </>,
+          document.body,
+        )}
       <button onClick={ctx.onBackToHome} data-testid="back-to-home-mock">
         Back to Home
       </button>
@@ -100,6 +119,38 @@ function renderAppShell(initialPath = "/") {
 }
 
 describe("AppShell", () => {
+  it("recognizes every game URL matched by the router before pinning the field", async () => {
+    const user = userEvent.setup();
+    renderAppShell("/GAME/");
+    const game = screen.getByTestId("game-page-mock");
+    await user.click(screen.getByText("Float"));
+    expect(screen.getByTestId("game-page-mock")).toBe(game);
+    expect(game.closest("[inert]")).toBeNull();
+    expect(screen.queryByTestId("app-volume-bar")).toBeNull();
+  });
+
+  it("retains the one game across routes only until the player returns or closes", async () => {
+    const user = userEvent.setup();
+    renderAppShell("/game");
+    const first = screen.getByTestId("game-page-mock");
+    await user.click(screen.getByText("Float"));
+    await user.click(screen.getByTestId("back-to-home-mock"));
+    expect(screen.getByTestId("home-screen-mock")).toBeVisible();
+    expect(first).toBeInTheDocument();
+    expect(first.closest("[inert]")).not.toBeNull();
+    expect(screen.queryByTestId("app-volume-bar")).toBeNull();
+    await user.click(screen.getByText("Help"));
+    expect(screen.getByTestId("help-page-mock")).toBeVisible();
+    await user.click(screen.getByText("Return"));
+    expect(screen.getByTestId("game-page-mock")).toBe(first);
+    expect(first.closest("[inert]")).toBeNull();
+    await user.click(screen.getByText("Float"));
+    await user.click(screen.getByTestId("back-to-home-mock"));
+    await user.click(screen.getByText("Dismiss"));
+    expect(first).not.toBeInTheDocument();
+    expect(screen.getByTestId("app-volume-bar")).toBeVisible();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();

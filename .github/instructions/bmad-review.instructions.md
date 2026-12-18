@@ -2,6 +2,7 @@
 applyTo: "**/*"
 excludeAgent: "cloud-agent"
 ---
+
 # BMAD-Style Code Review Instructions
 
 When reviewing code in this repository, apply a **two-step BMAD review process**:
@@ -43,3 +44,7 @@ Activate only the personas implied by the changed files. Do not activate a perso
 - For UI changes, explicitly check accessibility (WCAG AA) and mobile/responsive behavior.
 - If no meaningful issue exists in a lane, skip that lane — do not create filler comments.
 - Do not claim BMAD skills were invoked unless runtime logs explicitly show skill loading or execution.
+
+### Simulation and broadcast boundary
+
+When reviewing presentation changes, verify that outcomes originate from structured simulation events, never from parsing play-by-play English. Check that rendering, audio, commentary, and replay cannot advance the simulation or consume its RNG, that roster and handedness resolution is shared, and that transient presentation metadata does not leak into saved state or persisted action payloads. Require a narration-wording independence regression and inspect mode switching and event batching.

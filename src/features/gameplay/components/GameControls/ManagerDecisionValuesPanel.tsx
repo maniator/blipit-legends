@@ -73,14 +73,13 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
   const toggleRef = React.useRef<HTMLButtonElement>(null);
   const closeBtnRef = React.useRef<HTMLButtonElement>(null);
   const resetBtnRef = React.useRef<HTMLButtonElement>(null);
-  const focusTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Cancel any pending focus-restore timer (if any) on unmount.
-  React.useEffect(() => {
-    return () => {
-      if (focusTimerRef.current !== null) clearTimeout(focusTimerRef.current);
-    };
-  }, []);
+  const cancelBtnRef = React.useRef<HTMLButtonElement>(null);
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  const wasConfirming = React.useRef(false);
+  React.useLayoutEffect(() => {
+    if (open && wasConfirming.current && !confirmReset) resetBtnRef.current?.focus();
+    wasConfirming.current = confirmReset;
+  }, [open, confirmReset]);
   const titleId = React.useId();
   const pitchingTicksHintId = React.useId();
 
@@ -106,6 +105,8 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Let the nested tooltip consume the first Escape.
+        if (panelRef.current?.querySelector('[role="tooltip"]:not([hidden])')) return;
         e.stopPropagation();
         setOpen(false);
         toggleRef.current?.focus();
@@ -159,17 +160,20 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
           <DecisionTuningBackdrop
             as="button"
             type="button"
+            tabIndex={-1}
             aria-label="Close Decision Tuning panel"
             onClick={closePanel}
           />
-          {/*
-           * TODO (accessibility): A full focus trap is recommended for aria-modal dialogs
-           * (WCAG APG dialog pattern). Currently focus is moved into the dialog on open
-           * and restored on close, but keyboard users can Tab out of the panel without
-           * dismissing it. A future pass should wrap the panel content in a focus-trap
-           * library or a custom useFocusTrap hook.
-           */}
           <DecisionTuningPanel
+            ref={panelRef}
+            onKeyDown={(event) => {
+              if (event.key !== "Tab") return;
+              const first = closeBtnRef.current;
+              const last = cancelBtnRef.current ?? resetBtnRef.current;
+              if (event.target !== (event.shiftKey ? first : last)) return;
+              event.preventDefault();
+              (event.shiftKey ? last : first)?.focus();
+            }}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -437,29 +441,12 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                   >
                     Yes, reset
                   </button>
-                  {/* autoFocus so keyboard users land on the safe option when
-                       the confirm row mounts (WCAG 2.4.3 focus order).
-                       onClick restores focus to the reset button so the
-                       dismiss cycle completes cleanly for keyboard users.
-                       NOTE: autoFocus fails silently if this component is ever
-                       made lazy-loaded and the button mounts during a Suspense
-                       fallback phase. If that happens, replace autoFocus with a
-                       useEffect-based focus call to preserve the a11y contract. */}
+                  {/* Start on the safe option. Both choices restore focus to Reset. */}
                   <button
                     type="button"
                     autoFocus
-                    onClick={() => {
-                      setConfirmReset(false);
-                      // Restore focus to the reset button after the confirm row
-                      // unmounts so keyboard users don't lose their place.
-                      // Track the timer so it can be cancelled if the panel
-                      // unmounts before the 0 ms delay fires.
-                      if (focusTimerRef.current !== null) clearTimeout(focusTimerRef.current);
-                      focusTimerRef.current = setTimeout(() => {
-                        focusTimerRef.current = null;
-                        resetBtnRef.current?.focus();
-                      }, 0);
-                    }}
+                    ref={cancelBtnRef}
+                    onClick={() => setConfirmReset(false)}
                     data-testid="manager-decision-tuning-reset-cancel"
                   >
                     Cancel

@@ -29,7 +29,7 @@ const CareerStatsBattingTable: React.FunctionComponent<Props> = ({
   onHeaderKeyDown,
   onPlayerSelect,
 }) => (
-  <TableWrapper>
+  <TableWrapper $playerNames aria-label="Team batting statistics">
     <StatsTable>
       <thead>
         <tr>

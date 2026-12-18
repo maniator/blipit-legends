@@ -1,11 +1,6 @@
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import { selectPitchType } from "@feat/gameplay/constants/pitchTypes";
-import {
-  buildHandednessMatchup,
-  getHandednessOutcomeModifiers,
-  resolvePitcherHandedness,
-  resolvePlayerHandedness,
-} from "@feat/gameplay/context/handednessMatchup";
+import { getHandednessOutcomeModifiers } from "@feat/gameplay/context/handednessMatchup";
 import {
   computeBatterFatigueFactor,
   computeFatigueFactor,
@@ -14,6 +9,7 @@ import {
   resolveSwingOutcome,
 } from "@feat/gameplay/context/pitchSimulation";
 import { ZERO_MODS } from "@feat/gameplay/context/resolvePlayerMods";
+import { resolveConfiguredGameMatchup } from "@feat/gameplay/context/rosterSelectors";
 import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 
 import type { OnePitchModifier } from "./decisionTypes";
@@ -46,32 +42,19 @@ export function resolvePitch({
 
   // Look up batter contact/power mods.
   const battingTeam = currentState.atBat as 0 | 1;
-  const batterSlotIdx = currentState.batterIndex[battingTeam];
-  const batterId = currentState.lineupOrder[battingTeam]?.[batterSlotIdx];
+  const matchup = resolveConfiguredGameMatchup(currentState);
+  const batterId = matchup.configuredBatterId;
   const batterMods = batterId
     ? (currentState.resolvedMods?.[battingTeam]?.[batterId] ?? ZERO_MODS)
     : ZERO_MODS;
 
   // Look up active pitcher mods (velocity, movement, stamina).
   const pitchingTeam = (1 - (currentState.atBat as number)) as 0 | 1;
-  const activePitcherId =
-    currentState.rosterPitchers?.[pitchingTeam]?.[
-      currentState.activePitcherIdx?.[pitchingTeam] ?? 0
-    ];
+  const activePitcherId = matchup.configuredPitcherId;
   const pitcherMods = activePitcherId
     ? (currentState.resolvedMods?.[pitchingTeam]?.[activePitcherId] ?? ZERO_MODS)
     : ZERO_MODS;
 
-  const batterHandedness = batterId
-    ? resolvePlayerHandedness(currentState.handednessByTeam[battingTeam]?.[batterId], batterId)
-    : "R";
-  const pitcherHandedness = activePitcherId
-    ? resolvePitcherHandedness(
-        currentState.handednessByTeam[pitchingTeam]?.[activePitcherId],
-        activePitcherId,
-      )
-    : "R";
-  const matchup = buildHandednessMatchup(batterHandedness, pitcherHandedness);
   const matchupMods = getHandednessOutcomeModifiers(matchup);
 
   // Compute pitcher fatigue factor from pitch count (primary) and batters faced (secondary).
@@ -126,7 +109,11 @@ export function resolvePitch({
         fatigueFactor,
         hardContactMultiplier: matchupMods.hardContactMultiplier,
       });
-      dispatch({ type: "hit", payload: { battedBallType, strategy: effectiveStrategy } });
+      dispatch({
+        type: "hit",
+        payload: { battedBallType, strategy: effectiveStrategy },
+        presentation: { pitchType },
+      });
     }
   } else {
     // 5. Batter takes the pitch — resolve ball or called strike.

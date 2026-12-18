@@ -1,32 +1,7 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export { BackBtn } from "@shared/components/PageLayout/styles";
-
-export const ScreenContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-  padding: ${({ theme }) => theme.spacing.xxl};
-  padding-bottom: calc(
-    ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomBar}
-  );
-  gap: 0;
-  max-width: 680px;
-  margin: 0 auto;
-  width: 100%;
-
-  ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.lg};
-    padding-bottom: calc(
-      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomBar}
-    );
-    /* On mobile body has overflow:hidden (game styles). Provide own scroll. */
-    height: 100dvh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-`;
+export { BackBtn, PageContainer as ScreenContainer } from "@shared/components/PageLayout/styles";
 
 export const ScreenHeader = styled.div`
   display: flex;
@@ -99,11 +74,17 @@ export const TeamListItemCard = styled.li`
   align-items: center;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing.md};
+
+  ${mq.mobile} {
+    flex-direction: column;
+    align-items: stretch;
+  }
 `;
 
 export const TeamInfo = styled.div`
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 `;
 
 export const TeamName = styled.div`
@@ -122,6 +103,11 @@ export const TeamActions = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.sm};
   flex-shrink: 0;
+
+  ${mq.mobile} {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 `;
 
 export const ActionBtn = styled.button<{ $danger?: boolean }>`
@@ -136,6 +122,10 @@ export const ActionBtn = styled.button<{ $danger?: boolean }>`
   font-family: inherit;
   cursor: pointer;
   min-height: ${({ theme }) => theme.sizes.inputMd};
+
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   &:hover {
     background: ${({ $danger, theme }) =>
@@ -170,6 +160,10 @@ export const EditorShell = styled.div`
   ${mq.mobile} {
     height: 100dvh;
     overflow-y: auto;
+    padding-bottom: calc(${({ theme }) => theme.sizes.bottomBar} + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(
+      ${({ theme }) => theme.sizes.bottomBar} + env(safe-area-inset-bottom)
+    );
     -webkit-overflow-scrolling: touch;
   }
 `;
@@ -204,6 +198,9 @@ export const NotFoundMsg = styled.p`
 `;
 
 export const TeamListLink = styled.button`
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
   background: transparent;
   color: ${({ theme }) => theme.colors.textHint};
   border: none;
@@ -232,7 +229,8 @@ export const ImportExportTitle = styled.p`
   margin: 0 0 ${({ theme }) => theme.spacing.sm};
 `;
 
-export const SuccessMessage = styled.p`
+export const SuccessMessage = styled.p.attrs({ role: "status" })`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.accentPrimary};
   background: ${({ theme }) => theme.colors.bgSuccess};
   border: 1px solid ${({ theme }) => theme.colors.borderAccent};
@@ -263,6 +261,9 @@ export const ImportExportBtn = styled.button`
   font-family: inherit;
   cursor: pointer;
   min-height: ${({ theme }) => theme.sizes.btnMd};
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   &:hover {
     background: ${({ theme }) => theme.colors.bgSurface};
@@ -280,7 +281,8 @@ export const ImportExportBtn = styled.button`
   }
 `;
 
-export const ErrorMessage = styled.p`
+export const ErrorMessage = styled.p.attrs({ role: "alert" })`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textWarnStrong};
   font-size: ${({ theme }) => theme.fontSizes.base};
   margin-top: ${({ theme }) => theme.spacing.sm};
@@ -299,6 +301,9 @@ export const PasteTextarea = styled.textarea`
   resize: vertical;
   box-sizing: border-box;
   margin-top: ${({ theme }) => theme.spacing.s10};
+  ${mq.noHover} {
+    font-size: ${({ theme }) => theme.fontSizes.display};
+  }
 
   &::placeholder {
     color: ${({ theme }) => theme.colors.textNavFaint};
@@ -321,6 +326,7 @@ export const PasteActions = styled.div`
 
 /** Banner shown when a team import is blocked due to duplicate players. */
 export const DuplicateConfirmBanner = styled.div`
+  overflow-wrap: anywhere;
   background: ${({ theme }) => theme.colors.bgWarnSurface};
   border: 1px solid ${({ theme }) => theme.colors.borderWarn};
   border-radius: ${({ theme }) => theme.radii.lg};

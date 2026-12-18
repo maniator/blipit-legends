@@ -1,9 +1,11 @@
-import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
+import "fake-indexeddb/auto";
+
+import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
 import type { CreateCustomTeamInput } from "@storage/types";
-import { makePlayer } from "@test/helpers/customTeams";
+import { makePlayer, makeTeam } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
 
 import { makeCustomTeamStore } from "./customTeamStore";
@@ -22,7 +24,9 @@ let db: BallgameDb;
 let store: ReturnType<typeof makeCustomTeamStore>;
 
 beforeEach(async () => {
-  db = await createTestDb(getRxStorageMemory());
+  // Exercise the same sparse indexes as the browser. In-memory storage
+  // returns records even when an indexed field is missing.
+  db = await createTestDb(getRxStorageDexie());
   store = makeCustomTeamStore(() => Promise.resolve(db));
 });
 
@@ -44,6 +48,17 @@ describe("getCustomTeam", () => {
 });
 
 describe("listCustomTeams", () => {
+  it("lists legacy team records that predate the normalized name index", async () => {
+    // Simulate a team persisted by an older version of the bundle importer.
+    const team = makeTeam({ name: "Original", nameLowercase: undefined });
+    await db.teams.insert(team);
+    const databaseName = db.name;
+    await db.close();
+    db = await createTestDb(getRxStorageDexie(), databaseName);
+    const teams = await store.listCustomTeams({ withRoster: false });
+    expect(teams.map(({ id }) => id)).toEqual([team.id]);
+  });
+
   it("returns all non-archived teams by default", async () => {
     await store.createCustomTeam(makeInput({ name: "Active Team" }));
     await store.createCustomTeam(

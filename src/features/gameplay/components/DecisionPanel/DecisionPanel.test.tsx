@@ -1,7 +1,8 @@
 import * as React from "react";
 
+import { FloatingGameRoute } from "@feat/gameplay/broadcast/pip/route";
 import type { ContextValue, DecisionType } from "@feat/gameplay/context/index";
-import { GameContext } from "@feat/gameplay/context/index";
+import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,6 +33,156 @@ const setDocumentHidden = (hidden: boolean) => {
 };
 
 describe("DecisionPanel", () => {
+  it("keeps the chosen pinch hitter and returns focus when switching views", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const dispatch = vi.fn();
+    const ctx = makeContextValue({
+      dispatch,
+      pendingDecision: {
+        kind: "pinch_hitter",
+        teamIdx: 0,
+        lineupIdx: 5,
+        candidates: [
+          { id: "b1", name: "Lee", contactMod: 10, powerMod: 0 },
+          { id: "b2", name: "Patel", contactMod: 0, powerMod: 10 },
+        ],
+      },
+    });
+    const scene = (target?: HTMLDivElement) => (
+      <GameContext.Provider value={ctx}>
+        <DecisionPanel host={target} strategy="balanced" />
+      </GameContext.Provider>
+    );
+    try {
+      const { rerender } = render(scene());
+      fireEvent.change(screen.getByTestId("pinch-hitter-select"), { target: { value: "b2" } });
+      for (const destination of [host, undefined]) {
+        rerender(scene(destination));
+        expect(screen.getByTestId("pinch-hitter-select")).toHaveValue("b2");
+        expect(screen.getByTestId("manager-decision-panel")).toHaveFocus();
+      }
+      fireEvent.click(screen.getByRole("button", { name: /send up pinch hitter/i }));
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "make_substitution",
+        payload: { kind: "batter", teamIdx: 0, lineupIdx: 5, benchPlayerId: "b2" },
+      });
+    } finally {
+      host.remove();
+    }
+  });
+
+  it("holds the countdown in the dugout and resumes the same decision on close", () => {
+    vi.useFakeTimers();
+    try {
+      const state = makeContextValue({ pendingDecision: { kind: "bunt" } });
+      const scene = (managing: boolean) => (
+        <GameContext.Provider value={state}>
+          <DecisionPanel strategy="balanced" managing={managing} />
+        </GameContext.Provider>
+      );
+      const { rerender } = render(scene(false));
+      const visible = () =>
+        vi
+          .spyOn(screen.getByTestId("manager-decision-panel"), "getBoundingClientRect")
+          .mockReturnValue(new DOMRect(0, 10, 320, 100));
+      visible();
+      act(() => vi.advanceTimersByTime(3000));
+      rerender(scene(true));
+      act(() => vi.advanceTimersByTime(12000));
+      expect(state.dispatch).not.toHaveBeenCalled();
+      rerender(scene(false));
+      visible();
+      expect(screen.getByTestId("manager-decision-panel")).toHaveFocus();
+      expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "7");
+      act(() => vi.advanceTimersByTime(7000));
+      expect(state.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "skip_decision" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not auto-skip a partly visible Classic prompt or an empty layout", () => {
+    vi.useFakeTimers();
+    try {
+      const dispatch = vi.fn();
+      renderWithContext(
+        <DecisionPanel strategy="balanced" />,
+        makeContextValue({ dispatch, pendingDecision: { kind: "count30" } }),
+      );
+      const panel = screen.getByTestId("manager-decision-panel");
+      const bounds = vi.spyOn(panel, "getBoundingClientRect");
+      for (const rect of [new DOMRect(0, -35, 320, 100), new DOMRect(0, 0, 0, 0)]) {
+        bounds.mockReturnValue(rect);
+        act(() => vi.advanceTimersByTime(12000));
+        expect(dispatch).not.toHaveBeenCalled();
+      }
+      bounds.mockReturnValue(new DOMRect(0, 10, 320, 100));
+      act(() => vi.advanceTimersByTime(10000));
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "skip_decision" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("holds the same fullscreen decision while away and focuses it on return", () => {
+    vi.useFakeTimers();
+    const host = document.createElement("div");
+    document.body.append(host);
+    try {
+      const dispatch = vi.fn();
+      const state = makeContextValue({ dispatch, pendingDecision: { kind: "bunt" } });
+      const scene = (away: boolean, deferred = false) => (
+        <FloatingGameRoute.Provider value={{ away, setPinned: vi.fn(), returnToGame: vi.fn() }}>
+          <GameContext.Provider value={state}>
+            <DecisionPanel host={host} deferred={deferred} strategy="balanced" />
+          </GameContext.Provider>
+        </FloatingGameRoute.Provider>
+      );
+      const { rerender } = render(scene(false, true));
+      expect(host).toBeEmptyDOMElement();
+      rerender(scene(true));
+      const panel = screen.getByTestId("manager-decision-panel");
+      expect(host).toContainElement(panel);
+      act(() => vi.advanceTimersByTime(120000));
+      expect(dispatch).not.toHaveBeenCalled();
+      rerender(scene(false));
+      expect(panel).toHaveFocus();
+      fireEvent.click(screen.getByRole("button", { name: /yes, bunt/i }));
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith({
+        type: "bunt_attempt",
+        payload: { strategy: "balanced" },
+      });
+    } finally {
+      host.remove();
+      vi.useRealTimers();
+    }
+  });
+
+  it("never auto-skips a clipped decision inside a short broadcast viewport", () => {
+    vi.useFakeTimers();
+    const host = document.createElement("div");
+    host.setAttribute("data-manager-host", "");
+    document.body.append(host);
+    try {
+      const dispatch = vi.fn();
+      renderWithContext(
+        <DecisionPanel host={host} strategy="balanced" />,
+        makeContextValue({ dispatch, pendingDecision: { kind: "ibb" } }),
+      );
+      const panel = screen.getByTestId("manager-decision-panel");
+      Object.defineProperty(panel, "scrollHeight", { value: 300 });
+      Object.defineProperty(panel, "clientHeight", { value: 140 });
+      vi.spyOn(panel, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 280, 140));
+      vi.spyOn(host, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 150));
+      act(() => vi.advanceTimersByTime(120000));
+      expect(dispatch).not.toHaveBeenCalled();
+    } finally {
+      host.remove();
+      vi.useRealTimers();
+    }
+  });
+
   it("renders nothing when pendingDecision is null", () => {
     const { container } = renderWithContext(
       <DecisionPanel strategy="balanced" />,
@@ -202,11 +353,64 @@ describe("DecisionPanel", () => {
       <DecisionPanel strategy="balanced" />,
       makeContextValue({ pendingDecision: { kind: "bunt" }, dispatch }),
     );
+    vi.spyOn(screen.getByTestId("manager-decision-panel"), "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 10, 320, 100),
+    );
     act(() => {
       vi.advanceTimersByTime(10000);
     });
     expect(dispatch).toHaveBeenCalledWith({ type: "skip_decision" });
     vi.useRealTimers();
+  });
+
+  it("charges only seconds when the decision is visible outside fullscreen and dialogs", () => {
+    vi.useFakeTimers();
+    const dispatch = vi.fn();
+    const fullscreen = document.createElement("div");
+    const modal = document.createElement("dialog");
+    document.body.append(modal);
+    try {
+      renderWithContext(
+        <React.StrictMode>
+          <DecisionPanel strategy="balanced" />
+        </React.StrictMode>,
+        makeContextValue({ pendingDecision: { kind: "bunt" }, dispatch }),
+      );
+      const advance = (ms: number) =>
+        act(() => {
+          vi.advanceTimersByTime(ms);
+        });
+      const panel = screen.getByRole("region", { name: "Manager decision" });
+      const bounds = vi.spyOn(panel, "getBoundingClientRect");
+      bounds.mockReturnValue(new DOMRect(0, 10, 300, 120));
+      advance(2000);
+      setDocumentHidden(true);
+      advance(11000);
+      setDocumentHidden(false);
+      Object.defineProperty(document, "fullscreenElement", {
+        configurable: true,
+        value: fullscreen,
+      });
+      advance(11000);
+      Reflect.deleteProperty(document, "fullscreenElement");
+      modal.open = true;
+      advance(11000);
+      modal.open = false;
+      expect(panel).toHaveFocus();
+      bounds.mockReturnValue(new DOMRect(0, -100, 300, 120));
+      advance(11000);
+      bounds.mockReturnValue(new DOMRect(0, 10, 300, 120));
+      expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "8");
+      expect(dispatch).not.toHaveBeenCalled();
+      advance(8000);
+      advance(10000);
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "skip_decision" });
+    } finally {
+      modal.remove();
+      Reflect.deleteProperty(document, "fullscreenElement");
+      setDocumentHidden(false);
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -314,13 +518,16 @@ describe("DecisionPanel — service worker notification paths", () => {
         data: notificationMessage("steal", decision).data,
       } as MessageEvent);
     });
-    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "steal_attempt" }));
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith({
+      type: "steal_attempt",
+      payload: { base: 0, successPct: 80 },
+    });
   });
 
-  it("handles bunt SW notification action", () => {
+  it("uses the current strategy for a bunt from the notification", () => {
     const dispatch = vi.fn();
     renderWithContext(
-      <DecisionPanel strategy="balanced" />,
+      <DecisionPanel strategy="contact" />,
       makeContextValue({ pendingDecision: { kind: "bunt" }, dispatch }),
     );
     const handler = getRegisteredMessageHandler();
@@ -329,37 +536,142 @@ describe("DecisionPanel — service worker notification paths", () => {
         data: notificationMessage("bunt", { kind: "bunt" }).data,
       } as MessageEvent);
     });
-    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "bunt_attempt" }));
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith({
+      type: "bunt_attempt",
+      payload: { strategy: "contact" },
+    });
   });
 
-  it("handles take/swing/protect/normal/ibb/skip SW actions", () => {
+  it.each([
+    ["count30", "take", { type: "set_one_pitch_modifier", payload: "take" }],
+    ["count30", "swing", { type: "set_one_pitch_modifier", payload: "swing" }],
+    ["count02", "protect", { type: "set_one_pitch_modifier", payload: "protect" }],
+    ["count02", "normal", { type: "set_one_pitch_modifier", payload: "normal" }],
+    ["ibb", "ibb", { type: "intentional_walk" }],
+    ["bunt", "skip", { type: "skip_decision" }],
+    ["defensive_shift", "shift_on", { type: "set_defensive_shift", payload: true }],
+  ] as const)("accepts the %s notification action %s", (kind, action, expected) => {
     const dispatch = vi.fn();
     renderWithContext(
       <DecisionPanel strategy="balanced" />,
-      makeContextValue({ pendingDecision: { kind: "count30" }, dispatch }),
+      makeContextValue({ pendingDecision: { kind }, dispatch }),
     );
     const handler = getRegisteredMessageHandler();
-    const cases = [
-      { action: "take", expected: { type: "set_one_pitch_modifier", payload: "take" } },
-      { action: "swing", expected: { type: "set_one_pitch_modifier", payload: "swing" } },
-      { action: "protect", expected: { type: "set_one_pitch_modifier", payload: "protect" } },
-      { action: "normal", expected: { type: "set_one_pitch_modifier", payload: "normal" } },
-      { action: "ibb", expected: { type: "intentional_walk" } },
-      { action: "skip", expected: { type: "skip_decision" } },
-    ];
-    for (const { action, expected } of cases) {
-      dispatch.mockClear();
-      act(() => {
-        handler({ data: notificationMessage(action, { kind: "count30" }).data } as MessageEvent);
-      });
-      expect(dispatch).toHaveBeenCalledWith(expected);
-    }
+    act(() => handler(notificationMessage(action, { kind })));
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith(expected);
   });
 
-  it("ignores unknown SW notification action (focus)", () => {
+  it("rejects an unoffered command and stale runner or odds at the same pitch", () => {
     const dispatch = vi.fn();
+    const steal: DecisionType = { kind: "steal", base: 1, successPct: 74 };
     renderWithContext(
       <DecisionPanel strategy="balanced" />,
+      makeContextValue({ pendingDecision: steal, dispatch }),
+    );
+    const handler = getRegisteredMessageHandler();
+    act(() => {
+      handler(
+        new MessageEvent("message", {
+          origin: "https://another.example",
+          data: notificationMessage("steal", steal).data,
+        }),
+      );
+      handler(notificationMessage("ibb", steal));
+      handler(notificationMessage("steal", { ...steal, base: 0 }));
+      handler(notificationMessage("steal", { ...steal, successPct: 99 }));
+    });
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["ibb", { type: "intentional_walk" }],
+    ["steal", { type: "steal_attempt", payload: { base: 1, successPct: 77 } }],
+    ["skip", { type: "skip_decision" }],
+  ] as const)("supports %s on the combined walk and steal notification", (action, expected) => {
+    const dispatch = vi.fn();
+    const pendingDecision: DecisionType = { kind: "ibb_or_steal", base: 1, successPct: 77 };
+    renderWithContext(
+      <DecisionPanel strategy="balanced" />,
+      makeContextValue({ pendingDecision, dispatch }),
+    );
+    const handler = getRegisteredMessageHandler();
+    act(() => handler(notificationMessage(action, pendingDecision)));
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith(expected);
+  });
+
+  it("ignores a duplicate tap before React publishes the first answer", () => {
+    const onDispatch = vi.fn();
+    const decision: DecisionType = { kind: "count30" };
+    let gameInstanceId: string | undefined;
+    const Game = () => {
+      const { dispatch, gameInstanceId: currentId } = useGameContext();
+      React.useEffect(() => {
+        gameInstanceId = currentId;
+        dispatch({ type: "set_pending_decision", payload: decision });
+      }, [dispatch, currentId]);
+      return <DecisionPanel strategy="balanced" />;
+    };
+    render(
+      <GameProviderWrapper onDispatch={onDispatch} typedCommentary>
+        <Game />
+      </GameProviderWrapper>,
+    );
+    onDispatch.mockClear();
+    const handler = getRegisteredMessageHandler();
+    const event = notificationMessage("take", decision, { gameInstanceId });
+    act(() => {
+      handler(event);
+      handler(event);
+    });
+    expect(onDispatch).toHaveBeenCalledExactlyOnceWith({
+      type: "set_one_pitch_modifier",
+      payload: "take",
+    });
+  });
+
+  it("makes a real pinch substitution and rejects obsolete choices for this lineup slot", () => {
+    const dispatch = vi.fn();
+    const pinch: DecisionType = {
+      kind: "pinch_hitter",
+      teamIdx: 1,
+      lineupIdx: 6,
+      candidates: [
+        { id: "b1", name: "Lee", contactMod: 10, powerMod: 0 },
+        { id: "b2", name: "Patel", contactMod: 0, powerMod: 10 },
+      ],
+    };
+    renderWithContext(
+      <DecisionPanel strategy="balanced" />,
+      makeContextValue({ pendingDecision: pinch, dispatch }),
+    );
+    const handler = getRegisteredMessageHandler();
+    act(() => {
+      handler(notificationMessage("ph_power", pinch));
+      handler(notificationMessage("sub_1", { ...pinch, lineupIdx: 3 }));
+      handler(
+        notificationMessage("sub_1", { ...pinch, candidates: [...pinch.candidates].reverse() }),
+      );
+    });
+    expect(dispatch).not.toHaveBeenCalled();
+    act(() => handler(notificationMessage("sub_1", pinch)));
+    expect(dispatch.mock.calls).toEqual([
+      [
+        {
+          type: "make_substitution",
+          payload: { kind: "batter", teamIdx: 1, lineupIdx: 6, benchPlayerId: "b2" },
+        },
+      ],
+      [{ type: "set_pinch_hitter_strategy", payload: "contact" }],
+    ]);
+  });
+
+  it("returns to the retained game on a notification body click without answering", () => {
+    const dispatch = vi.fn();
+    const returnToGame = vi.fn();
+    renderWithContext(
+      <FloatingGameRoute.Provider value={{ away: true, setPinned: vi.fn(), returnToGame }}>
+        <DecisionPanel strategy="balanced" />
+      </FloatingGameRoute.Provider>,
       makeContextValue({ pendingDecision: { kind: "bunt" }, dispatch }),
     );
     const handler = getRegisteredMessageHandler();
@@ -369,6 +681,7 @@ describe("DecisionPanel — service worker notification paths", () => {
       } as MessageEvent);
     });
     expect(dispatch).not.toHaveBeenCalled();
+    expect(returnToGame).toHaveBeenCalledOnce();
   });
 
   it("ignores stale notification actions from a different pitch or decision", () => {
@@ -421,7 +734,7 @@ describe("DecisionPanel — service worker notification paths", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("handles ph_* and shift_on SW notification actions", () => {
+  it("handles pinch strategies when the bench is empty", () => {
     const dispatch = vi.fn();
     renderWithContext(
       <DecisionPanel strategy="balanced" />,
@@ -443,7 +756,6 @@ describe("DecisionPanel — service worker notification paths", () => {
         action: "ph_balanced",
         expected: { type: "set_pinch_hitter_strategy", payload: "balanced" },
       },
-      { action: "shift_on", expected: { type: "set_defensive_shift", payload: true } },
     ];
     for (const { action, expected } of cases) {
       dispatch.mockClear();

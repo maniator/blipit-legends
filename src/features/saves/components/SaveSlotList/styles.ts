@@ -54,6 +54,10 @@ export const SaveName = styled.div`
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  ${mq.mobile} {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 `;
 
 export const SaveDate = styled.div`
@@ -64,6 +68,7 @@ export const SaveDate = styled.div`
 
 export const SaveActions = styled.div`
   display: flex;
+  flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.md};
   flex-shrink: 0;
 

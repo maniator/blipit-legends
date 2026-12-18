@@ -19,8 +19,8 @@ import { computeBatterFatigueFactor } from "./pitchSimulation";
 import type { Strategy } from "./playerTypes";
 import { PINCH_HITTER_CONTACT_WEIGHT, PINCH_HITTER_POWER_WEIGHT } from "./playerTypes";
 import { applyHandlersInOrder } from "./reducerHelpers";
-import { ZERO_MODS } from "./resolvePlayerMods";
-import { stratMod } from "./strategy";
+import type { ReportSimulationOutcome } from "./simulationEvents";
+import { computeStealSuccessPct } from "./stealOdds";
 
 // Re-export stratMod so existing consumers (e.g. tests) can import from this module.
 export { stratMod } from "./strategy";
@@ -38,17 +38,6 @@ export const canProcessActionAfterGameOver = (action: GameAction): boolean =>
 
 const createLogger = (dispatchLogger: (action: LogAction) => void) => (message: string) => {
   dispatchLogger({ type: "log", payload: message });
-};
-
-const computeStealSuccessPct = (base: 0 | 1, strategy: Strategy, state: State): number => {
-  const base_pct = base === 0 ? 70 : 60;
-  const runnerId = state.baseRunnerIds?.[base] ?? null;
-  const runnerSpeedMod = runnerId
-    ? (state.resolvedMods?.[state.atBat as 0 | 1]?.[runnerId] ?? ZERO_MODS).speedMod
-    : 0;
-  // speedMod: +20 → 10% better steal odds; -20 → 10% worse
-  const speedFactor = 1 + runnerSpeedMod / 200;
-  return Math.round(base_pct * stratMod(strategy, "steal") * speedFactor);
 };
 
 /**
@@ -256,7 +245,7 @@ export const detectDecision = (
 const reducer = (dispatchLogger: (action: LogAction) => void) => {
   const log = createLogger(dispatchLogger);
 
-  function apply(state: State, action: GameAction): State {
+  function apply(state: State, action: GameAction, reportOutcome?: ReportSimulationOutcome): State {
     if (state.gameOver && !canProcessActionAfterGameOver(action)) {
       return state;
     }
@@ -264,15 +253,19 @@ const reducer = (dispatchLogger: (action: LogAction) => void) => {
     // Handler precedence is intentional: sim actions are most common and checked
     // first; lifecycle (reset/restore) second; manager decisions third; setup last.
     return applyHandlersInOrder(state, action, [
-      (s, a) => handleSimAction(s, a, { log }),
+      (s, a) => handleSimAction(s, a, { log, reportOutcome }),
       handleLifecycleAction,
-      (s, a) => handleDecisionsAction(s, a, { log }),
+      (s, a) => handleDecisionsAction(s, a, { log, reportOutcome }),
       handleSetupAction,
     ]);
   }
 
-  return function reducer(state: State, action: GameAction): State {
-    const next = apply(state, action);
+  return function reducer(
+    state: State,
+    action: GameAction,
+    reportOutcome?: ReportSimulationOutcome,
+  ): State {
+    const next = apply(state, action, reportOutcome);
     if (import.meta.env.DEV) warnIfImpossible(next, { pitchKey: next.pitchKey ?? 0 });
     return next;
   };

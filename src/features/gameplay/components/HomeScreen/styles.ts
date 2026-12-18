@@ -23,10 +23,18 @@ export const HomeContainer = styled.div`
 
   ${mq.mobile} {
     justify-content: flex-start;
+    padding-top: ${({ theme }) => theme.spacing.sm};
+    padding-bottom: calc(
+      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomBar} +
+        env(safe-area-inset-bottom)
+    );
     max-height: 100dvh;
     overflow-y: auto;
+    scroll-padding-bottom: calc(
+      ${({ theme }) => theme.sizes.bottomBar} + env(safe-area-inset-bottom)
+    );
     -webkit-overflow-scrolling: touch;
-    gap: ${({ theme }) => theme.spacing.md};
+    gap: ${({ theme }) => theme.spacing.sm};
 
     > * {
       flex-shrink: 0;
@@ -46,8 +54,9 @@ export const HomeLogo = styled.h1`
   }
 
   ${mq.mobile} {
-    width: ${({ theme }) => theme.sizes.logoXs};
-    height: ${({ theme }) => theme.sizes.logoXs};
+    width: clamp(4rem, 12dvh, ${({ theme }) => theme.sizes.logoXs});
+    height: auto;
+    aspect-ratio: 1;
   }
 `;
 
@@ -71,7 +80,7 @@ export const MenuGroup = styled.div`
 
   ${mq.mobile} {
     margin-top: 0;
-    gap: ${({ theme }) => theme.spacing.s10};
+    gap: ${({ theme }) => theme.spacing.sm};
   }
 `;
 
@@ -87,6 +96,11 @@ export const PrimaryBtn = styled.button`
   cursor: pointer;
   min-height: ${({ theme }) => theme.sizes.btnXxl};
   text-align: center;
+
+  ${mq.mobile} {
+    min-height: ${({ theme }) => theme.sizes.btnXl};
+    padding-block: ${({ theme }) => theme.spacing.sm};
+  }
 
   &:hover {
     background: ${({ theme }) => theme.colors.btnPrimaryBgHover};
@@ -113,6 +127,11 @@ export const SecondaryBtn = styled.button`
   cursor: pointer;
   min-height: ${({ theme }) => theme.sizes.btnXl};
   text-align: center;
+
+  ${mq.mobile} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    padding-block: ${({ theme }) => theme.spacing.sm};
+  }
 
   &:hover {
     background: ${({ theme }) => theme.colors.bgSurface};
@@ -191,6 +210,10 @@ export const LeagueTeaserBox = styled.div`
   border-radius: ${({ theme }) => theme.radii.lg};
   width: min(100%, 300px);
   text-align: center;
+  ${mq.mobile} {
+    padding-block: ${({ theme }) => theme.spacing.sm};
+    overflow-wrap: anywhere;
+  }
 `;
 
 /** Small muted label that visually groups the exhibition buttons below the league card. */
@@ -224,11 +247,19 @@ export const Attribution = styled.p`
   color: ${({ theme }) => theme.colors.textMuted};
   font-size: ${({ theme }) => theme.fontSizes.sub};
   text-align: center;
+  ${mq.mobile} {
+    margin-top: 0;
+  }
 `;
 
 export const AttributionLink = styled.a`
   color: ${({ theme }) => theme.colors.textLink};
   text-underline-offset: 2px;
+  ${mq.noHover} {
+    display: inline-flex;
+    align-items: center;
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   &:hover {
     color: ${({ theme }) => theme.colors.textSecondaryLink};

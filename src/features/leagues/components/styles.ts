@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 /** Compact action button used on league season pages (Watch / Play in Manager Mode). */
@@ -8,14 +9,18 @@ export const GameActionBtn = styled.button<{ $variant?: "primary" | "secondary" 
   border: 1px solid
     ${({ theme, $variant }) =>
       $variant === "primary" ? theme.colors.borderAccent : theme.colors.borderForm};
-  border-radius: 6px;
-  padding: 4px 10px;
+  border-radius: ${({ theme }) => theme.radii.md};
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.s10};
   font-size: ${({ theme }) => theme.fontSizes.sm};
   font-weight: 600;
   min-height: 32px;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s;
+
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   &:hover:not(:disabled) {
     background: ${({ theme, $variant }) =>

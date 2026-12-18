@@ -1,7 +1,8 @@
 import * as React from "react";
 
 import type { ContextValue, GameAction } from "@feat/gameplay/context/index";
-import { GameContext } from "@feat/gameplay/context/index";
+import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import { useManagerSession } from "@feat/gameplay/hooks/useManagerSession";
 import * as saveStoreModule from "@feat/saves/storage/saveStore";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,7 +58,78 @@ describe("useRxdbGameSync", () => {
     expect(saveStoreModule.SaveStore.updateProgress).not.toHaveBeenCalled();
   });
 
-  it("flushes game events to appendEvents when pitchKey advances", () => {
+  it("checkpoints a changed hitter despite an earlier save of the same prompt", async () => {
+    const refs = makeRefs();
+    const candidates = [
+      { id: "b1", name: "Lee", contactMod: 10, powerMod: 0 },
+      { id: "b2", name: "Patel", contactMod: 0, powerMod: 10 },
+    ];
+    const pendingDecision = { kind: "pinch_hitter", teamIdx: 0, lineupIdx: 0, candidates };
+    const { result, unmount } = renderHook(
+      () => {
+        const game = useGameContext();
+        const { captureInput, selection } = useManagerSession(game, true);
+        useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { captureInput });
+        return { dispatch: game.dispatch, selection };
+      },
+      {
+        wrapper: ({ children }: React.PropsWithChildren) => (
+          <GameProviderWrapper typedCommentary>{children}</GameProviderWrapper>
+        ),
+      },
+    );
+    await act(async () =>
+      result.current.dispatch({ type: "set_pending_decision", payload: pendingDecision }),
+    );
+    expect(saveStoreModule.SaveStore.updateProgress).toHaveBeenCalledOnce();
+    act(() => result.current.selection.selectCandidate(candidates[1]));
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+      document.dispatchEvent(new Event("freeze"));
+    });
+    unmount();
+    expect(saveStoreModule.SaveStore.updateProgress).toHaveBeenCalledTimes(2);
+    const snapshot = vi.mocked(saveStoreModule.SaveStore.updateProgress).mock.lastCall?.[2]
+      ?.stateSnapshot;
+    expect(snapshot).toMatchObject({
+      managerInput: { kind: "pinch_hitter", benchPlayerId: "b2" },
+      state: { pendingDecision, pitchKey: 0 },
+      rngState: 42,
+    });
+    expect(saveStoreModule.SaveStore.appendEvents).not.toHaveBeenCalled();
+  });
+
+  it("checkpoints current manager choices together with the pending decision on navigation", () => {
+    const refs = makeRefs();
+    const ctx = makeContextValue({
+      pitchKey: 5,
+      pendingDecision: { kind: "defensive_shift" },
+    });
+    const managerControls = { managerMode: true, managedTeam: 1, strategy: "power" } as const;
+    const { rerender, unmount } = renderHook(
+      ({ enabled }) =>
+        useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, {
+          managerControls: enabled ? managerControls : undefined,
+        }),
+      {
+        initialProps: { enabled: false },
+        wrapper: ({ children }: React.PropsWithChildren) => (
+          <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
+        ),
+      },
+    );
+    rerender({ enabled: true });
+    unmount();
+    const summary = vi.mocked(saveStoreModule.SaveStore.updateProgress).mock.lastCall?.[2];
+    expect(summary?.stateSnapshot).toMatchObject({
+      state: { pitchKey: 5, pendingDecision: { kind: "defensive_shift" } },
+      rngState: 42,
+      managerControls,
+    });
+    expect(summary).not.toHaveProperty("setup");
+  });
+
+  it("flushes game events to appendEvents without transient presentation metadata", () => {
     const refs = makeRefs();
     let ctx = makeContextValue({ pitchKey: 0, inning: 1, atBat: 0, gameOver: false });
     const { rerender } = renderHook(() => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef), {
@@ -66,7 +138,11 @@ describe("useRxdbGameSync", () => {
       ),
     });
 
-    refs.actionBufferRef.current.push({ type: "hit", payload: { hitType: "single" } });
+    refs.actionBufferRef.current.push({
+      type: "hit",
+      payload: { hitType: "single" },
+      presentation: { pitchType: "slider" },
+    });
     act(() => {
       ctx = makeContextValue({ pitchKey: 1, inning: 1, atBat: 0, gameOver: false });
       rerender();
@@ -74,6 +150,32 @@ describe("useRxdbGameSync", () => {
 
     expect(saveStoreModule.SaveStore.appendEvents).toHaveBeenCalledWith("save_1", [
       { type: "hit", at: 0, payload: { hitType: "single" } },
+    ]);
+  });
+
+  it.each([0, 8])("drops previous manager actions when restoring at pitch %d", (pitchKey) => {
+    const refs = makeRefs();
+    let ctx = makeContextValue({ pitchKey: 0 });
+    const { rerender } = renderHook(() => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef), {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
+      ),
+    });
+    refs.actionBufferRef.current.push(
+      { type: "set_pending_decision", payload: { kind: "defensive_shift" } },
+      { type: "skip_decision" },
+      { type: "restore_game", payload: makeContextValue({ pitchKey }) },
+    );
+    refs.rxSaveIdRef.current = "loaded";
+    ctx = makeContextValue({ pitchKey });
+    rerender();
+    expect(saveStoreModule.SaveStore.appendEvents).not.toHaveBeenCalled();
+
+    refs.actionBufferRef.current.push({ type: "foul" });
+    ctx = makeContextValue({ pitchKey: pitchKey + 1 });
+    rerender();
+    expect(saveStoreModule.SaveStore.appendEvents).toHaveBeenCalledExactlyOnceWith("loaded", [
+      { type: "foul", at: pitchKey, payload: {} },
     ]);
   });
 

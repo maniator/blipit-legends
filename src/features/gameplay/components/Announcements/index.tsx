@@ -7,8 +7,11 @@ import { AnnouncementsArea, EmptyState, HeadingRow, Log, Toggle } from "./styles
 /** Pixels from the top edge within which auto-scroll to newest entry fires. */
 const SCROLL_THRESHOLD = 60;
 
-const Announcements: React.FunctionComponent = () => {
-  const { log, teams, teamLabels } = useGameContext();
+const Announcements: React.FunctionComponent<{ presentationLog?: readonly string[] }> = ({
+  presentationLog,
+}) => {
+  const { log: authoritativeLog, teams, teamLabels } = useGameContext();
+  const log = presentationLog ?? authoritativeLog;
   const [expanded, setExpanded] = React.useState(false);
   const areaRef = React.useRef<HTMLDivElement>(null);
 
@@ -40,6 +43,7 @@ const Announcements: React.FunctionComponent = () => {
         <span>Play-by-play</span>
         <Toggle
           onClick={() => setExpanded((e) => !e)}
+          aria-expanded={expanded}
           aria-label={expanded ? "Collapse play-by-play" : "Expand play-by-play"}
         >
           {expanded ? "▼ hide" : "▶ show"}
@@ -48,6 +52,9 @@ const Announcements: React.FunctionComponent = () => {
       {expanded && (
         <AnnouncementsArea
           ref={areaRef}
+          role="region"
+          tabIndex={0}
+          aria-label="Play-by-play"
           aria-live="polite"
           aria-atomic="false"
           data-testid="play-by-play-log"

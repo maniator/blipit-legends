@@ -2,10 +2,17 @@ import * as React from "react";
 
 import type { PinchHitterCandidate, Strategy } from "@feat/gameplay/context/index";
 
+import { sendPinchHitter } from "./sendPinchHitter";
 import { ActionButton, Odds, Prompt, SkipButton } from "./styles";
+
+export interface HitterSelection {
+  candidate?: PinchHitterCandidate;
+  selectCandidate: (candidate?: PinchHitterCandidate) => void;
+}
 
 type Props = {
   candidates: PinchHitterCandidate[];
+  selection?: HitterSelection;
   teamIdx: 0 | 1;
   lineupIdx: number;
   pitcherHandedness?: "R" | "L";
@@ -19,6 +26,7 @@ type Props = {
 
 const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
   candidates,
+  selection,
   teamIdx,
   lineupIdx,
   pitcherHandedness,
@@ -29,13 +37,11 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
   onSkip,
   onDispatch,
 }) => {
-  const [selectedCandidateId, setSelectedCandidateId] = React.useState<string>(() =>
-    candidates.length > 0 ? candidates[0].id : "",
-  );
-
-  React.useEffect(() => {
-    setSelectedCandidateId(candidates.length > 0 ? candidates[0].id : "");
-  }, [candidates, teamIdx, lineupIdx]);
+  const [localCandidate, setLocalCandidate] = React.useState<PinchHitterCandidate>();
+  const { candidate, selectCandidate } = selection ?? {
+    candidate: localCandidate,
+    selectCandidate: setLocalCandidate,
+  };
 
   if (candidates.length === 0) {
     return (
@@ -54,14 +60,10 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
     );
   }
 
-  const handleConfirm = () => {
-    if (!selectedCandidateId) return;
-    onDispatch({
-      type: "make_substitution",
-      payload: { teamIdx, kind: "batter", lineupIdx, benchPlayerId: selectedCandidateId },
-    });
-    onDispatch({ type: "set_pinch_hitter_strategy", payload: "contact" });
-  };
+  // A new decision owns a new candidate list, even when player IDs recur.
+  const selectedCandidate = candidate && candidates.includes(candidate) ? candidate : candidates[0];
+  const selectedCandidateId = selectedCandidate.id;
+  const handleConfirm = () => sendPinchHitter(onDispatch, teamIdx, lineupIdx, selectedCandidateId);
 
   const candidateLabel = (c: PinchHitterCandidate) => {
     const name = c.position ? `${c.name} (${c.position})` : c.name;
@@ -71,7 +73,6 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
     const fatigue = (c.fatigueContactPenalty ?? 0) + (c.fatiguePowerPenalty ?? 0);
     return `${name} [C ${effectiveContact >= 0 ? "+" : ""}${effectiveContact}, P ${effectivePower >= 0 ? "+" : ""}${effectivePower}, PA ${pa}${fatigue > 0 ? `, fatigue -${fatigue}` : ""}]`;
   };
-  const selectedCandidate = candidates.find((c) => c.id === selectedCandidateId) ?? candidates[0];
   const formatPct = (value: number) => `${value >= 0 ? "+" : ""}${value}%`;
 
   return (
@@ -104,7 +105,7 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
       )}
       <select
         value={selectedCandidateId}
-        onChange={(e) => setSelectedCandidateId(e.target.value)}
+        onChange={(e) => selectCandidate(candidates.find((c) => c.id === e.target.value))}
         aria-label="Select pinch hitter"
         data-testid="pinch-hitter-select"
       >

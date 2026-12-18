@@ -2,11 +2,12 @@ import * as React from "react";
 
 import type { DecisionType, Strategy } from "@feat/gameplay/context/index";
 
-import PinchHitterDecisionButtons from "./PinchHitterDecisionButtons";
+import PinchHitterDecisionButtons, { type HitterSelection } from "./PinchHitterDecisionButtons";
 import { ActionButton, Odds, Prompt, SkipButton } from "./styles";
 
 type Props = {
   pendingDecision: DecisionType;
+  hitterSelection?: HitterSelection;
   strategy: Strategy;
   onSkip: () => void;
   onDispatch: (action: { type: string; payload?: unknown }) => void;
@@ -14,6 +15,7 @@ type Props = {
 
 const DecisionButtons: React.FunctionComponent<Props> = ({
   pendingDecision,
+  hitterSelection,
   strategy,
   onSkip,
   onDispatch,
@@ -109,6 +111,7 @@ const DecisionButtons: React.FunctionComponent<Props> = ({
     case "pinch_hitter":
       return (
         <PinchHitterDecisionButtons
+          selection={hitterSelection}
           candidates={pendingDecision.candidates}
           teamIdx={pendingDecision.teamIdx}
           lineupIdx={pendingDecision.lineupIdx}

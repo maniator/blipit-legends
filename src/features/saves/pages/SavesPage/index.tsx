@@ -126,6 +126,7 @@ const SavesPage: React.FunctionComponent = () => {
             type="file"
             accept=".json,application/json"
             onChange={handleFileImport}
+            aria-label="Import save from file"
             disabled={importing}
             data-testid="import-save-file-input"
           />
@@ -162,7 +163,11 @@ const SavesPage: React.FunctionComponent = () => {
         </div>
       </ImportSection>
 
-      {importError && <ErrorMessage data-testid="import-error">{importError}</ErrorMessage>}
+      {importError && (
+        <ErrorMessage role="alert" data-testid="import-error">
+          {importError}
+        </ErrorMessage>
+      )}
     </PageContainer>
   );
 };

@@ -12,6 +12,8 @@ import { describe, expect, it } from "vitest";
 
 import { makeLogs, makeState } from "@test/testHelpers";
 
+import type { DecisionType } from "../decisionTypes";
+import { ZERO_MODS } from "../resolvePlayerMods";
 import { handleDecisionsAction } from "./decisions";
 
 // ---------------------------------------------------------------------------
@@ -250,6 +252,66 @@ describe("handleDecisionsAction — set_defensive_shift", () => {
 // ---------------------------------------------------------------------------
 
 describe("handleDecisionsAction — make_substitution (batter)", () => {
+  const replaceRunner = (pendingDecision: DecisionType) => {
+    const state = makeState({
+      pendingDecision,
+      atBat: 0,
+      batterIndex: [1, 0],
+      lineupOrder: [["runner", "hitter"], []],
+      rosterBench: [["fast", "reserve"], []],
+      baseLayout: [0, 1, 0],
+      baseRunnerIds: [null, "runner", null],
+      resolvedMods: [{ fast: { ...ZERO_MODS, speedMod: 20 } }, {}],
+    });
+    return handleDecisionsAction(
+      state,
+      {
+        type: "make_substitution",
+        payload: {
+          teamIdx: 0,
+          kind: "batter",
+          lineupIdx: 0,
+          benchPlayerId: "fast",
+          strategy: "aggressive",
+        },
+      },
+      makeLogs(),
+    );
+  };
+
+  it("removes the pinch runner from the bench without answering the pinch-hitter prompt", () => {
+    const reserve = { id: "reserve", name: "Patel", contactMod: 0, powerMod: 10 };
+    const after = replaceRunner({
+      kind: "pinch_hitter",
+      teamIdx: 0,
+      lineupIdx: 1,
+      candidates: [{ ...reserve, id: "fast", name: "Lee" }, reserve],
+    });
+    expect(after?.pendingDecision).toEqual({
+      kind: "pinch_hitter",
+      teamIdx: 0,
+      lineupIdx: 1,
+      candidates: [reserve],
+    });
+    if (after?.pendingDecision?.kind === "pinch_hitter")
+      expect(after.pendingDecision.candidates[0]).toBe(reserve);
+    expect(after?.baseRunnerIds).toEqual([null, "fast", null]);
+    expect(after?.decisionLog).toEqual([]);
+  });
+
+  it.each(["steal", "ibb_or_steal"] as const)(
+    "keeps %s with the new runner's speed and the manager's strategy",
+    (kind) => {
+      const after = replaceRunner({ kind, base: 1, successPct: 78 });
+      expect(after?.pendingDecision).toEqual({ kind, base: 1, successPct: 86 });
+    },
+  );
+
+  it("keeps an unrelated pending decision on the same pitch", () => {
+    const count = { kind: "count02" } as const;
+    expect(replaceRunner(count)?.pendingDecision).toBe(count);
+  });
+
   it("swaps bench player into lineup and sends old player to bench", () => {
     const { log } = makeLogs();
     const state = makeState({

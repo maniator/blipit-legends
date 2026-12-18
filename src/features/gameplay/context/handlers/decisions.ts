@@ -4,6 +4,7 @@ import { createPitcherLogEntry, pushPitcherLogEntry } from "../pitcherLog";
 import type { Strategy } from "../playerTypes";
 import type { ReducerCtx } from "../reducerHelpers";
 import { withDecisionLog } from "../reducerHelpers";
+import { computeStealSuccessPct } from "../stealOdds";
 
 /**
  * Handles manager/UI decision state actions.
@@ -15,7 +16,7 @@ export const handleDecisionsAction = (
   action: GameAction,
   ctx: ReducerCtx,
 ): State | undefined => {
-  const { log } = ctx;
+  const { log, reportOutcome } = ctx;
 
   switch (action.type) {
     case "set_one_pitch_modifier": {
@@ -66,6 +67,7 @@ export const handleDecisionsAction = (
         return result;
       }
       const fieldingTeam = state.teamLabels[(1 - (state.atBat as number)) as 0 | 1];
+      reportOutcome?.({ kind: "shift", shifted: shiftOn });
       if (shiftOn)
         log(`${fieldingTeam} manager: Defensive shift deployed — outfield repositioned.`);
       else log(`${fieldingTeam} manager: Normal alignment restored.`);
@@ -83,6 +85,7 @@ export const handleDecisionsAction = (
         kind: "batter" | "pitcher";
         lineupIdx?: number;
         benchPlayerId?: string;
+        strategy?: Strategy;
         pitcherIdx?: number;
         reason?: string;
       };
@@ -108,6 +111,14 @@ export const handleDecisionsAction = (
         }
         const newLineup = [...state.lineupOrder[teamIdx]];
         newLineup[lineupIdx] = benchPlayerId;
+        // A manager replacing the player on an occupied bag has sent in a
+        // pinch runner. Preserve the exact base and all other runners.
+        const base = teamIdx === state.atBat ? state.baseRunnerIds.indexOf(oldPlayerId) : -1;
+        let baseRunnerIds = state.baseRunnerIds;
+        if (base >= 0 && state.baseLayout[base]) {
+          baseRunnerIds = [...state.baseRunnerIds];
+          baseRunnerIds[base] = benchPlayerId;
+        }
         // Remove incoming player from bench; return old player to bench but mark as substituted out.
         const newBench = state.rosterBench[teamIdx].filter((id) => id !== benchPlayerId);
         newBench.push(oldPlayerId);
@@ -124,19 +135,47 @@ export const handleDecisionsAction = (
           teamIdx === 0 ? [...state.substitutedOut[0], oldPlayerId] : state.substitutedOut[0],
           teamIdx === 1 ? [...state.substitutedOut[1], oldPlayerId] : state.substitutedOut[1],
         ];
+        reportOutcome?.({
+          kind: "substitution",
+          team: teamIdx,
+          playerInId: benchPlayerId,
+          playerOutId: oldPlayerId,
+          substitution: "batter",
+        });
         const reasonSuffix = p.reason ? ` (${p.reason})` : "";
         const teamName = state.teamLabels[teamIdx];
         log(
           `${teamName}: ${getPlayerName(benchPlayerId)} in for ${getPlayerName(oldPlayerId)}${reasonSuffix}.`,
         );
-        return {
+        const next = {
           ...state,
           lineupOrder: newLineupOrder,
+          baseRunnerIds,
           rosterBench: newRosterBench,
           substitutedOut: newSubOut,
-          // Clear the pending decision so the new batter's at-bat proceeds immediately.
-          pendingDecision: null,
         };
+        // Only a change at the requested slot answers a pinch-hitter prompt.
+        // A pinch runner can consume a bench option while that choice is still open.
+        const decision = state.pendingDecision;
+        if (decision?.kind === "pinch_hitter" && decision.teamIdx === teamIdx) {
+          next.pendingDecision =
+            decision.lineupIdx === lineupIdx
+              ? null
+              : {
+                  ...decision,
+                  candidates: decision.candidates.filter((player) => player.id !== benchPlayerId),
+                };
+        } else if (
+          (decision?.kind === "steal" || decision?.kind === "ibb_or_steal") &&
+          decision.base === base &&
+          baseRunnerIds !== state.baseRunnerIds
+        ) {
+          next.pendingDecision = {
+            ...decision,
+            successPct: computeStealSuccessPct(decision.base, p.strategy ?? "balanced", next),
+          };
+        }
+        return next;
       }
 
       if (kind === "pitcher") {
@@ -173,6 +212,13 @@ export const handleDecisionsAction = (
           teamIdx === 0 ? 0 : (state.pitcherPitchCount ?? [0, 0])[0],
           teamIdx === 1 ? 0 : (state.pitcherPitchCount ?? [0, 0])[1],
         ];
+        reportOutcome?.({
+          kind: "substitution",
+          team: teamIdx,
+          playerInId: newPitcherId,
+          playerOutId: oldPitcherId,
+          substitution: "pitcher",
+        });
         const reasonSuffix = p.reason ? ` (${p.reason})` : "";
         const teamName = state.teamLabels[teamIdx];
         log(`${teamName} manager: ${getPlayerName(newPitcherId)} now pitching${reasonSuffix}.`);

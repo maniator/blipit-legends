@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
 
 export type BannerVariant = "info" | "warn" | "neutral";
@@ -25,6 +26,11 @@ export const BannerRoot = styled.div<{ $variant: BannerVariant }>`
   border-radius: ${({ theme }) => theme.radii.card};
   border: 1px solid;
   ${({ $variant }) => variantStyles[$variant]}
+  ${mq.mobile} {
+    flex-direction: column;
+    align-items: stretch;
+    overflow-wrap: anywhere;
+  }
 `;
 
 export const BannerContent = styled.div`
@@ -46,4 +52,5 @@ export const BannerBody = styled.div`
 
 export const BannerAction = styled.div`
   flex-shrink: 0;
+  max-width: 100%;
 `;

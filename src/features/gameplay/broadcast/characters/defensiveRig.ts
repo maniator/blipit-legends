@@ -1,0 +1,175 @@
+import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
+
+import { BAG_TOP, FIRST_SHIFT } from "../model/field";
+import type { AnimatedPlayer, HandTargets, Vec3 } from "../model/types";
+import { solveArm, solveLimb } from "./grip";
+
+type Fielding = NonNullable<AnimatedPlayer["defense"]>;
+
+/** A deterministic additive layer on top of the current stride or catch.
+ * Angles are relative to this frame's body heading, never the next play. */
+export function defensiveRig(
+  group: Object3D,
+  model: Object3D,
+  bones: ReadonlyMap<string, Bone>,
+  mirror: boolean,
+) {
+  const sign = mirror ? -1 : 1;
+  const side = mirror ? "left" : "right";
+  const shoulder = bones.get(side + "UpperArm");
+  const hand = bones.get(side + "Hand");
+  const palm = hand?.getObjectByName("throwingPalm");
+  const fingers = [...bones.values()].filter((bone) => bone.name.startsWith(side + "Finger"));
+  const rest = new Quaternion();
+  const neck = bones.get("neck");
+  const chest = bones.get("upperChest");
+  const point = new Vector3(),
+    target = new Vector3(),
+    pole = new Vector3();
+  const orientation = new Quaternion();
+  const yaw = new Quaternion(),
+    vertical = new Vector3(0, 1, 0);
+
+  function ready(weight: number) {
+    // Split the feet and sit back into the hips. Compensate at both
+    // ankles and at the neck so the sole stays flat and eyes stay level.
+    for (const leg of ["left", "right"]) {
+      const direction = leg === "left" ? 1 : -1;
+      const thigh = bones.get(leg + "Thigh"),
+        shin = bones.get(leg + "Shin");
+      const foot = bones.get(leg + "Foot");
+      if (!thigh || !shin || !foot) continue;
+      thigh.rotation.x -= 0.36 * weight;
+      thigh.rotation.z += direction * 0.21 * weight;
+      shin.rotation.x += 0.72 * weight;
+      foot.rotation.x -= 0.36 * weight;
+      foot.rotation.z -= direction * 0.21 * weight;
+    }
+    if (chest) chest.rotation.x += 0.29 * weight;
+    if (neck) neck.rotation.x -= 0.27 * weight;
+  }
+
+  function plant(bag: Vec3, weight: number) {
+    // The runner-side foot stays clear of the throwing lane. Reach with
+    // the glove-side foot while the other cleat holds the edge of the bag.
+    const sink = weight * 0.195 * model.scale.y;
+    model.position.y -= sink;
+    model.position.z += weight * FIRST_SHIFT;
+    if (chest) chest.rotation.x += weight * 0.31;
+    for (const leg of ["left", "right"]) {
+      const thigh = bones.get(leg + "Thigh"),
+        shin = bones.get(leg + "Shin");
+      const foot = bones.get(leg + "Foot");
+      if (!thigh || !shin || !foot) continue;
+      const anchor = leg === side;
+      if (anchor) {
+        group.worldToLocal(target.fromArray(bag));
+        target.z += 0.031;
+        target.x -= sign * 0.067;
+      } else target.set(sign * 0.193, 0, 0.45 + FIRST_SHIFT);
+      target.y = 0.089 * model.scale.y;
+      pole.set(anchor ? -sign * 0.49 : sign * 0.32, 0.46, 0.88);
+      foot.getWorldPosition(point);
+      point.y += sink;
+      point.lerp(group.localToWorld(target), weight);
+      // Clear the edge before the weight transfers. Use the real pad
+      // height, independent of the player's vertical scale.
+      if (anchor)
+        point.y +=
+          BAG_TOP * MathUtils.smoothstep(weight, 0, 0.33) + 0.032 * Math.sin(Math.PI * weight);
+      solveLimb(thigh, shin, foot, point, group.localToWorld(pole));
+      // Keep the soles horizontal even when the knee tracks outwards.
+      orientation
+        .copy(bones.get("hips")!.quaternion)
+        .multiply(thigh.quaternion)
+        .multiply(shin.quaternion)
+        .invert();
+      foot.quaternion.slerp(orientation, weight);
+    }
+  }
+
+  function tagPlant({
+    center,
+    heading,
+    weight: load,
+    recovery,
+  }: NonNullable<Fielding["tagPlant"]>) {
+    // The hips turn over the plant, while each ankle retains its original
+    // position and orientation on the dirt. Let the knees track outwards.
+    const sin = Math.sin(heading),
+      cos = Math.cos(heading);
+    for (const leg of ["left", "right"]) {
+      // Step back with the free-hand side while the glove side still
+      // supports the torso. Then lift the remaining cleat off the dirt.
+      const start = leg === side ? 0 : 0.46;
+      const step = MathUtils.smoothstep(recovery, start, start + 0.46);
+      const weight = load * (1 - step);
+      if (!weight) continue;
+      const direction = leg === "left" ? 1 : -1;
+      const thigh = bones.get(leg + "Thigh"),
+        shin = bones.get(leg + "Shin");
+      const foot = bones.get(leg + "Foot");
+      if (!thigh || !shin || !foot) continue;
+      const offset = direction * 0.31;
+      target.set(
+        center[0] + cos * offset - 0.095 * sin,
+        0.085 * model.scale.y,
+        center[2] - sin * offset - 0.095 * cos,
+      );
+      foot.getWorldPosition(point).lerp(target, weight);
+      point.y += 0.055 * Math.sin(Math.PI * step);
+      shin
+        .getWorldPosition(pole)
+        .lerp(group.localToWorld(target.set(direction * 0.18, 0.45, 0.7)), weight);
+      solveLimb(thigh, shin, foot, point, pole);
+      yaw.setFromAxisAngle(vertical, heading - group.rotation.y + direction * 0.13);
+      orientation
+        .copy(bones.get("hips")!.quaternion)
+        .multiply(thigh.quaternion)
+        .multiply(shin.quaternion)
+        .invert()
+        .multiply(yaw);
+      foot.quaternion.slerp(orientation, weight);
+    }
+  }
+
+  function balanceHand({ weight, recovery }: NonNullable<Fielding["tagPlant"]>) {
+    const blend = weight * (1 - MathUtils.smoothstep(recovery, 0.4, 1));
+    if (!hand || !palm || !blend) return;
+    // A lefty has the bare arm on the runner's side. Draw it back
+    // so the fingertips clear the runner's raised hands.
+    if (mirror && shoulder) shoulder.rotation.x += 0.62 * blend;
+    // The hand solver aims a ball socket. The empty hand instead follows
+    // the forearm, with loose fingers until the fielder regains balance.
+    point.copy(vertical).applyQuaternion(palm.quaternion).applyQuaternion(hand.quaternion);
+    target.copy(hand.position).normalize();
+    orientation.setFromUnitVectors(point, target).slerp(rest, 1 - 0.72 * blend);
+    hand.quaternion.premultiply(orientation);
+    for (const finger of fingers) finger.quaternion.slerp(rest, 0.7 * blend);
+  }
+
+  function follow(cue: Fielding, hands?: HandTargets) {
+    if (cue.bag && cue.stretch) plant(cue.bag, cue.stretch);
+    if (cue.tagPlant?.weight) tagPlant(cue.tagPlant);
+    if (neck && cue.track) {
+      neck.getWorldPosition(point);
+      group.worldToLocal(point);
+      group.worldToLocal(target.fromArray(cue.track)).sub(point);
+      const range = Math.hypot(target.x, target.z);
+      // A ball overhead can cross the yaw singularity in one frame. Tip
+      // the head up, easing the turn out as it passes directly above.
+      const yaw = Math.atan2(target.x, Math.max(0.12, target.z));
+      const pitch = -Math.atan2(target.y, range);
+      neck.rotation.y += MathUtils.clamp(yaw, -1.12, 1.12) * MathUtils.smoothstep(range, 0.1, 1.5);
+      neck.rotation.x += MathUtils.clamp(pitch, -0.89, 0.52);
+    }
+    if (cue.signal && chest && !hands?.throwing) {
+      if (!hand) return;
+      chest.localToWorld(target.set(-sign * 0.38, 0.635, 0.065));
+      chest.localToWorld(pole.set(-sign * 0.64, 0.24, 0.06));
+      hand.getWorldPosition(point).lerp(target, cue.signal);
+      solveArm(bones, side, point, pole);
+    }
+  }
+  return { ready, follow, balanceHand };
+}

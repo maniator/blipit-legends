@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
@@ -18,6 +19,7 @@ HTMLDialogElement.prototype.showModal = vi.fn();
 HTMLDialogElement.prototype.close = vi.fn();
 
 vi.mock("@feat/gameplay/utils/announce", () => ({
+  callTradition: vi.fn(),
   playDecisionChime: vi.fn(),
   setAnnouncementVolume: vi.fn(),
   setAlertVolume: vi.fn(),
@@ -26,6 +28,7 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   announce: vi.fn(),
   cancelAnnouncements: vi.fn(),
   isSpeechPending: vi.fn().mockReturnValue(false),
+  isAnnouncementPlaying: vi.fn().mockReturnValue(false),
   canAnnounce: vi.fn().mockReturnValue(true),
   setSpeechRate: vi.fn(),
   playVictoryFanfare: vi.fn(),
@@ -173,6 +176,108 @@ describe("GameInner — auto-save resume", () => {
     vi.mocked(rngModule.restoreRng).mockClear();
     vi.mocked(rngModule.restoreSeed).mockClear();
     vi.mocked(rngModule.getSeed).mockReturnValue(SEED_NUM);
+  });
+
+  it("resumes a decision made available after enabling Manager Mode midgame", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const slot = makeAutoSaveSlot();
+    const save: SaveRecord = {
+      ...slot,
+      setup: { ...slot.setup, managedTeam: null, managerMode: false, strategy: "balanced" },
+      stateSnapshot: {
+        ...slot.stateSnapshot,
+        state: { ...slot.stateSnapshot.state, pendingDecision: { kind: "defensive_shift" } },
+        managerControls: {
+          managerMode: true,
+          managedTeam: 1,
+          strategy: "power",
+          decisionValues: {
+            ...getDefaultDecisionValues(),
+            stealMinOfferPct: 81,
+            buntEnabled: false,
+          },
+        },
+      },
+    };
+    vi.mocked(useSaveStore).mockReturnValue({
+      ...renderHook(useSaveStore).result.current,
+      saves: [save],
+    });
+    await act(async () => {
+      render(
+        <GameProviderWrapper>
+          <GameInner />
+        </GameProviderWrapper>,
+      );
+    });
+    expect(await screen.findByTestId("manager-decision-panel")).toHaveTextContent(
+      "defensive shift",
+    );
+    expect(screen.getByTestId("manager-mode-toggle")).toBeChecked();
+    expect(screen.getByRole("combobox", { name: "Team" })).toHaveValue("1");
+    expect(screen.getByRole("combobox", { name: "Strategy" })).toHaveValue("power");
+    expect(JSON.parse(localStorage.getItem("managerDecisionValues")!)).toMatchObject({
+      stealMinOfferPct: 81,
+      buntEnabled: false,
+    });
+  });
+
+  it("restores an explicitly disabled manager and a zero-valued team from the saves page", () => {
+    const slot = makeAutoSaveSlot();
+    const save: SaveRecord = {
+      ...slot,
+      stateSnapshot: {
+        ...slot.stateSnapshot,
+        managerControls: { managerMode: false, managedTeam: 0, strategy: "contact" },
+      },
+    };
+    render(
+      <GameProviderWrapper>
+        <GameInner pendingLoadSave={save} />
+      </GameProviderWrapper>,
+    );
+    expect(screen.getByTestId("manager-mode-toggle")).not.toBeChecked();
+    expect(localStorage.getItem("managedTeam")).toBe("0");
+    expect(localStorage.getItem("strategy")).toBe('"contact"');
+    expect(rngModule.restoreRng).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to the save header when the checkpoint controls are invalid", () => {
+    const slot = makeAutoSaveSlot();
+    const save: SaveRecord = {
+      ...slot,
+      stateSnapshot: {
+        ...slot.stateSnapshot,
+        managerControls: { managerMode: false, managedTeam: 0, strategy: "bad" as Strategy },
+      },
+    };
+    render(
+      <GameProviderWrapper>
+        <GameInner pendingLoadSave={save} />
+      </GameProviderWrapper>,
+    );
+    expect(screen.getByTestId("manager-mode-toggle")).toBeChecked();
+    expect(localStorage.getItem("managedTeam")).toBe("1");
+    expect(localStorage.getItem("strategy")).toBe('"power"');
+  });
+
+  it("never grants a league spectator manager access from checkpoint metadata", () => {
+    const slot = makeAutoSaveSlot();
+    const save: SaveRecord = {
+      ...slot,
+      setup: { ...slot.setup, seasonGameId: "fixture", managedTeam: null, managerMode: false },
+      stateSnapshot: {
+        ...slot.stateSnapshot,
+        managerControls: { managerMode: true, managedTeam: 1, strategy: "aggressive" },
+      },
+    };
+    render(
+      <GameProviderWrapper>
+        <GameInner pendingLoadSave={save} />
+      </GameProviderWrapper>,
+    );
+    expect(screen.queryByTestId("manager-mode-toggle")).not.toBeInTheDocument();
+    expect(localStorage.getItem("managerMode")).toBe("false");
   });
 
   it("auto-restores from rxAutoSave without dialog when snapshot exists", async () => {
@@ -603,6 +708,19 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     expect(screen.queryByTestId("new-game-dialog")).not.toBeInTheDocument();
   });
 
+  it.each(["", "testseed"])("initializes a requested exhibition seed %j exactly once", (seed) => {
+    vi.mocked(rngModule.reinitSeed).mockClear();
+    const setup = { ...pendingSetup, seed };
+    const scene = () => (
+      <GameProviderWrapper>
+        <GameInner pendingGameSetup={setup} />
+      </GameProviderWrapper>
+    );
+    const { rerender } = render(scene());
+    rerender(scene());
+    expect(rngModule.reinitSeed).toHaveBeenCalledExactlyOnceWith(seed);
+  });
+
   it("calls onConsumeGameSetup after consuming the setup", () => {
     const onConsumeGameSetup = vi.fn();
     act(() => {
@@ -754,6 +872,17 @@ const makeModalSaveSlot = (): SaveRecord => ({
 });
 
 describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
+  async function openSaves() {
+    // Suspense shows a disabled placeholder with the same accessible name.
+    // Only the actual SavesModal button carries the interaction test id.
+    const button = await screen.findByTestId("saves-button");
+    expect(button).toBe(screen.getByRole("button", { name: /open saves panel/i }));
+    expect(button).toBeEnabled();
+    await act(async () => {
+      fireEvent.click(button);
+    });
+  }
+
   beforeEach(async () => {
     // Need the dialog to actually open so we can interact with SavesModal.
     HTMLDialogElement.prototype.showModal = vi.fn().mockImplementation(function (
@@ -807,11 +936,7 @@ describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
       );
     });
 
-    // Wait for the lazy-loaded SavesModal button to appear.
-    const savesButton = await screen.findByRole("button", { name: /open saves panel/i });
-    await act(async () => {
-      fireEvent.click(savesButton);
-    });
+    await openSaves();
 
     // Wait for SaveSlotList to render, then find Load button via data-testid
     await screen.findByTestId("saves-modal-list");
@@ -857,10 +982,7 @@ describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
       );
     });
 
-    const savesButton = await screen.findByRole("button", { name: /open saves panel/i });
-    await act(async () => {
-      fireEvent.click(savesButton);
-    });
+    await openSaves();
     const loadButtons = await screen.findAllByRole("button", { name: /^load$/i });
     await act(async () => {
       fireEvent.click(loadButtons[0]);

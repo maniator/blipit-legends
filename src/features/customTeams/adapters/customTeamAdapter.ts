@@ -14,7 +14,7 @@ export function customTeamToGameId(team: TeamWithRoster): string {
 /**
  * Returns the display name for a custom team (city + name, or just name).
  */
-export function customTeamToDisplayName(team: TeamWithRoster): string {
+export function customTeamToDisplayName(team: Pick<TeamRecord, "city" | "name">): string {
   if (team.city) return `${team.city} ${team.name}`;
   return team.name;
 }
@@ -36,7 +36,7 @@ export function customTeamToLineupOrder(team: TeamWithRoster): string[] {
  */
 export function customTeamToAbbreviation(
   gameId: string,
-  teams: TeamWithRoster[],
+  teams: readonly TeamWithRoster[],
 ): string | undefined {
   const doc = teams.find((t) => t.id === gameId);
   if (!doc) return undefined;
@@ -57,8 +57,13 @@ export function resolveTeamLabel(
   teams: Pick<TeamRecord, "id" | "name" | "city" | "abbreviation">[],
 ): string {
   const doc = teams.find((t) => t.id === gameId);
-  if (!doc) return "Unknown Team";
-  return doc.city ? `${doc.city} ${doc.name}` : doc.name;
+  if (doc) return customTeamToDisplayName(doc);
+  // Older snapshots stored names in the team slots. Only accept an exact
+  // match against an imported team, never an unrecognized ID.
+  if (!gameId.startsWith("ct_") && teams.some((team) => customTeamToDisplayName(team) === gameId)) {
+    return gameId;
+  }
+  return "Unknown Team";
 }
 
 /**

@@ -1,10 +1,35 @@
 import react from "@vitejs/plugin-react";
 import path from "path";
+import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
+import {
+  isViewerChunk,
+  isViewerManifest,
+  VIEWER_META,
+} from "./src/features/gameplay/broadcast/cache/viewerChunks";
+
+// The shell needs the current optional hashes offline, without fetching or
+// precaching the corresponding modules until the player selects Broadcast.
+const viewerManifest: Plugin = {
+  name: "broadcast-viewer-manifest",
+  apply: "build",
+  transformIndexHtml(_html, { bundle }) {
+    const paths = Object.keys(bundle ?? {})
+      .map((file) => "/" + file)
+      .filter(isViewerChunk)
+      .sort();
+    if (!isViewerManifest(paths)) throw new Error("Missing optional broadcast viewer chunks");
+    return [
+      { tag: "meta", attrs: { name: VIEWER_META, content: paths.join(" ") }, injectTo: "head" },
+    ];
+  },
+};
+
 export default defineConfig(({ mode }) => ({
   root: "src",
+  worker: { format: "es" },
   publicDir: path.resolve(__dirname, "public"),
   build: {
     outDir: path.resolve(__dirname, "dist"),
@@ -13,6 +38,8 @@ export default defineConfig(({ mode }) => ({
       output: {
         manualChunks(id) {
           const normalizedId = id.split(path.sep).join("/");
+          // Keep optional broadcast code out of the core and Workbox precache.
+          if (normalizedId.includes("/node_modules/three/")) return "broadcast-three";
           if (
             normalizedId.includes("/node_modules/react/") ||
             normalizedId.includes("/node_modules/react-dom/") ||
@@ -53,6 +80,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    viewerManifest,
     VitePWA({
       strategies: "injectManifest",
       srcDir: ".",
@@ -62,6 +90,12 @@ export default defineConfig(({ mode }) => ({
       injectManifest: {
         rollupFormat: "es",
         globPatterns: ["**/*.{js,css,html,woff2}", "images/**", "manifest.webmanifest"],
+        globIgnores: [
+          "**/broadcast/**",
+          "assets/broadcast-*.js",
+          "assets/BroadcastCanvas-*.js",
+          "assets/voiceWorker-*.js",
+        ],
       },
     }),
   ] as ViteUserConfig["plugins"],

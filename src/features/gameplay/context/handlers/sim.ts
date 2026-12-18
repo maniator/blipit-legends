@@ -23,29 +23,42 @@ export const handleSimAction = (
   action: GameAction,
   ctx: ReducerCtx,
 ): State | undefined => {
-  const { log } = ctx;
+  const { log, reportOutcome } = ctx;
 
   switch (action.type) {
     case "hit": {
-      const p = action.payload as { battedBallType: BattedBallType; strategy?: Strategy };
+      const p = action.payload as {
+        battedBallType: BattedBallType;
+        strategy?: Strategy;
+      };
       const strategy: Strategy = p?.strategy ?? "balanced";
       // Count this pitch (ball in play) before resolving the hit.
       const stateWithPitch = incrementPitchCount(state);
       // Saves restore from stateSnapshot (not event replay), so all "hit" actions
       // in active play carry a battedBallType — no legacy hitType fallback needed.
       return checkWalkoff(
-        handleBallInPlay(p.battedBallType, stateWithPitch, log, { strategy }),
+        handleBallInPlay(p.battedBallType, stateWithPitch, log, {
+          strategy,
+          reportOutcome: (outcome) =>
+            reportOutcome?.({ ...outcome, pitchType: action.presentation?.pitchType }),
+        }),
         log,
       );
     }
     case "strike": {
       const sp = action.payload as { swung?: boolean; pitchType?: PitchType };
+      reportOutcome?.({
+        kind: state.strikes === 2 ? "strikeout" : sp?.swung ? "swinging-strike" : "called-strike",
+        swung: sp?.swung ?? false,
+        pitchType: sp?.pitchType,
+      });
       const result = playerStrike(state, log, sp?.swung ?? false, false, sp?.pitchType);
       return withStrikeoutLog(state, result);
     }
     case "foul": {
       const fp = action.payload as { pitchType?: PitchType };
       const pt = fp?.pitchType;
+      reportOutcome?.({ kind: "foul", pitchType: pt, swung: true });
       if (state.strikes < 2) return playerStrike(state, log, true, true, pt);
       const msg = pt ? `${pitchName(pt)} — foul ball — count stays.` : "Foul ball — count stays.";
       log(msg);
@@ -74,6 +87,7 @@ export const handleSimAction = (
         {
           walkRateMultiplier: wp?.walkRateMultiplier,
           calledStrikeRateMultiplier: wp?.calledStrikeRateMultiplier,
+          reportOutcome,
         },
       );
       // checkWalkoff is required here: a 4th ball (walk) can score the game-winning run
@@ -83,15 +97,19 @@ export const handleSimAction = (
     }
     case "steal_attempt": {
       const { successPct, base } = action.payload as { successPct: number; base: 0 | 1 };
-      const result = stealAttempt(state, log, successPct, base);
+      const result = stealAttempt(state, log, successPct, base, reportOutcome);
       return withDecisionLog(state, result, `${state.pitchKey}:steal:${base}:${successPct}`);
     }
     case "bunt_attempt": {
       const bp = action.payload as { strategy?: Strategy };
-      const result = checkWalkoff(buntAttempt(state, log, bp?.strategy ?? "balanced"), log);
+      const result = checkWalkoff(
+        buntAttempt(state, log, bp?.strategy ?? "balanced", reportOutcome),
+        log,
+      );
       return withDecisionLog(state, result, `${state.pitchKey}:bunt`);
     }
     case "intentional_walk": {
+      reportOutcome?.({ kind: "walk", intentional: true });
       const fieldingTeam = state.teamLabels[(1 - (state.atBat as number)) as 0 | 1];
       log(`${fieldingTeam} manager issues an intentional walk.`);
       // Count as a single pitch event — the engine models the full IBB sequence as one pitch.

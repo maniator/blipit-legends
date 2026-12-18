@@ -24,6 +24,63 @@ const defaultProps = {
 };
 
 describe("SubstitutionPanel", () => {
+  it("shows the assigned position and the occupied base for a pinch runner", async () => {
+    const user = userEvent.setup();
+    const onSubstitute = vi.fn();
+    render(
+      <SubstitutionPanel
+        {...defaultProps}
+        lineupPositions={["SS", "CF", "3B"]}
+        baseRunnerIds={[null, "p2", null]}
+        playerOverrides={{
+          ...defaultProps.playerOverrides,
+          p2: { nickname: "Beta", position: "LF" },
+          b1: { nickname: "Bench A", position: "DH" },
+        }}
+        onSubstitute={onSubstitute}
+      />,
+    );
+    expect(screen.getByRole("option", { name: "2. Beta (CF) · on 2nd" })).toBeVisible();
+    expect(screen.getByRole("option", { name: "Bench A (DH)" })).toBeVisible();
+    await user.selectOptions(screen.getByLabelText("Player to replace"), "1");
+    expect(screen.getByText("Pinch runner on 2nd")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Sub In" }));
+    expect(onSubstitute).toHaveBeenCalledExactlyOnceWith({
+      kind: "batter",
+      lineupIdx: 1,
+      benchPlayerId: "b1",
+    });
+  });
+
+  it("keeps selected players through a roster refresh, then excludes ineligible replacements", async () => {
+    const user = userEvent.setup();
+    const onSubstitute = vi.fn();
+    const panel = (pitchers: string[], out: string[] = []) => (
+      <SubstitutionPanel
+        {...defaultProps}
+        onSubstitute={onSubstitute}
+        rosterBench={["b1", "b2"]}
+        rosterPitchers={pitchers}
+        substitutedOut={out}
+        pitcherRoles={{ rp1: "RP", rp2: "SP/RP", reserve: "SP" }}
+      />
+    );
+    const { rerender } = render(panel(["sp1", "rp1", "rp2", "reserve"]));
+    const bench = screen.getByLabelText("Bench player to bring in");
+    const pitcher = screen.getByLabelText("Replacement pitcher");
+    await user.selectOptions(bench, "b2");
+    await user.selectOptions(pitcher, "2");
+    rerender(panel(["sp1", "rp1", "reserve", "rp2"]));
+    expect(bench).toHaveValue("b2");
+    expect(pitcher).toHaveValue("3");
+    await user.click(screen.getByRole("button", { name: "Change Pitcher" }));
+    expect(onSubstitute).toHaveBeenCalledExactlyOnceWith({ kind: "pitcher", pitcherIdx: 3 });
+    rerender(panel(["sp1", "rp1", "reserve", "rp2"], ["rp2", "b2"]));
+    expect(bench).toHaveValue("b1");
+    expect(pitcher).toHaveValue("1");
+    expect(screen.queryByRole("option", { name: "reserve" })).not.toBeInTheDocument();
+  });
+
   it("renders the panel with team name in the title", () => {
     render(<SubstitutionPanel {...defaultProps} />);
     expect(screen.getByTestId("substitution-panel")).toBeInTheDocument();

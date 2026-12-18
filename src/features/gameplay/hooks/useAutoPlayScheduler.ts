@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { type BroadcastPacing, PACING_POLL_MS } from "@feat/gameplay/broadcast/model/pacing";
+import { SPEED_FAST } from "@feat/gameplay/components/GameControls/constants";
 import { DecisionType } from "@feat/gameplay/context/index";
 import { isSpeechPending } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
@@ -23,6 +25,8 @@ export const useAutoPlayScheduler = ({
   gameOver,
   muted,
   speed,
+  presentationPacing,
+  classicMusicRemaining,
   paused,
   handlePitch,
   inning,
@@ -34,6 +38,10 @@ export const useAutoPlayScheduler = ({
   gameOver: boolean;
   muted: boolean;
   speed: number;
+  /** Optional presentation-only readiness gate for natural broadcast viewing. */
+  presentationPacing?: BroadcastPacing;
+  /** Time left on an audible Classic phrase, in milliseconds. */
+  classicMusicRemaining?: () => number;
   /** When true the scheduler does not fire — the game is user-paused. */
   paused: boolean;
   handlePitch: () => void;
@@ -51,7 +59,10 @@ export const useAutoPlayScheduler = ({
   // adding an extra render-time delay to the configured `speed` interval.
   // Using a ref means the effect always invokes the latest version without re-mounting.
   const handlePitchRef = React.useRef(handlePitch);
-  handlePitchRef.current = handlePitch;
+  // Never publish a callback from an abandoned concurrent render.
+  React.useLayoutEffect(() => {
+    handlePitchRef.current = handlePitch;
+  }, [handlePitch]);
 
   React.useEffect(() => {
     if (!gameStarted) return;
@@ -83,6 +94,12 @@ export const useAutoPlayScheduler = ({
         // Instant mode (speed === 0): skip all speech/inning delays.
         const isInstant = speed === 0;
 
+        const presentationDelay = presentationPacing?.remaining() ?? 0;
+        if (!isInstant && presentationDelay > 0) {
+          tick(presentationDelay);
+          return;
+        }
+
         if (!isInstant && !muted && isSpeechPending() && extraWait < MAX_SPEECH_WAIT_MS) {
           extraWait += SPEECH_POLL_MS;
           tick(SPEECH_POLL_MS);
@@ -99,6 +116,7 @@ export const useAutoPlayScheduler = ({
             prevAtBatRef.current = atBat;
           }
 
+          if (presentationPacing) needsInningPause = false; // the presentation supplies its own half-inning rest
           if (muted && needsInningPause) {
             needsInningPause = false;
             extraWait = 0;
@@ -112,9 +130,17 @@ export const useAutoPlayScheduler = ({
           prevAtBatRef.current = atBat;
         }
 
+        // Speech and the inning pause can already have covered all of the tune.
+        const musicDelay = speed > SPEED_FAST ? classicMusicRemaining?.() : 0;
+        if (musicDelay && musicDelay > 0) {
+          tick(musicDelay);
+          return;
+        }
+
         // Reset extraWait so the next speech-wait window starts fresh for the new pitch.
         extraWait = 0;
         try {
+          presentationPacing?.requested();
           handlePitchRef.current();
         } catch (err) {
           // An exception in the pitch handler must not silently kill the autoplay
@@ -122,11 +148,11 @@ export const useAutoPlayScheduler = ({
           // recover or at least surface a visible error rather than freezing.
           appLog.error("[autoplay] handlePitch threw — continuing scheduler:", err);
         }
-        tick(isInstant ? 0 : speed);
+        tick(isInstant ? 0 : presentationPacing ? PACING_POLL_MS : speed);
       }, delay);
     };
 
-    tick(speed === 0 ? 0 : speed);
+    tick(speed === 0 ? 0 : presentationPacing ? PACING_POLL_MS : speed);
     return () => {
       cancelled = true;
       clearTimeout(timerId);
@@ -141,6 +167,8 @@ export const useAutoPlayScheduler = ({
     // does not restart on every pitch (handlePitch is recreated each render).
     muted,
     speed,
+    presentationPacing,
+    classicMusicRemaining,
     inning,
     atBat,
   ]);

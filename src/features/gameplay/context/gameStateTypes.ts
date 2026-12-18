@@ -1,3 +1,4 @@
+import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import type { Hit } from "@shared/constants/hitTypes";
 import type * as React from "react";
 
@@ -125,4 +126,9 @@ export interface ContextValue extends State {
   log: string[];
 }
 
-export type GameAction = { type: string; payload?: unknown };
+export type GameAction = {
+  type: string;
+  payload?: unknown;
+  /** Live presentation observation only; persisted command payloads remain unchanged. */
+  presentation?: { pitchType: PitchType };
+};

@@ -53,6 +53,24 @@ test.describe("Visual — empty states", () => {
   });
 });
 
+// Tapping a tab can leave its table below the audio bar on short viewports.
+// Use the route's own scroll area so the last row is visible in the snapshot.
+async function revealTeamStats(page: Page) {
+  const stats = page.getByTestId("career-stats-page");
+  const scrollable = await stats.evaluate((el) => {
+    if (el.scrollHeight <= el.clientHeight) return false;
+    el.scrollTop = el.scrollHeight;
+    return true;
+  });
+  if (!scrollable) return;
+  const row = stats.getByRole("row").last();
+  // Numeric columns can scroll horizontally, but the pinned name must remain fully visible.
+  await expect(row.getByRole("button")).toBeInViewport({ ratio: 1 });
+  const box = (await row.boundingBox())!;
+  const bar = (await page.getByTestId("app-volume-bar").boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+}
+
 // ── Seeded data ─────────────────────────────────────────────────────────────
 
 test.describe("Visual — seeded history data", () => {
@@ -133,6 +151,7 @@ test.describe("Visual — seeded history data", () => {
     await page.getByTestId("career-stats-batting-tab").click();
     // Use exact role to target the table-row PlayerLink, not the HR/RBI leader cards.
     await expect(playerRowButton(page, "J. Slugger")).toBeVisible({ timeout: 5_000 });
+    await revealTeamStats(page);
     await expect(page.getByTestId("career-stats-page")).toHaveScreenshot(
       "career-stats-batting-data.png",
       { maxDiffPixelRatio: 0.05 },
@@ -144,6 +163,7 @@ test.describe("Visual — seeded history data", () => {
     await page.getByTestId("career-stats-pitching-tab").click();
     // A. Ace is both the K leader card and in the pitching table; use exact role to target table row.
     await expect(playerRowButton(page, "A. Ace")).toBeVisible({ timeout: 10_000 });
+    await revealTeamStats(page);
     await expect(page.getByTestId("career-stats-page")).toHaveScreenshot(
       "career-stats-pitching-data.png",
       { maxDiffPixelRatio: 0.05 },
@@ -235,6 +255,7 @@ test.describe("Visual — Team Summary and Leaders", () => {
     await page.getByTestId("career-stats-batting-tab").click();
     // J. Qualify is in all three batting leader cards AND the batting table; use exact role to target table row.
     await expect(playerRowButton(page, "J. Qualify")).toBeVisible({ timeout: 10_000 });
+    await revealTeamStats(page);
     await expect(page.getByTestId("career-stats-page")).toHaveScreenshot(
       "career-stats-team-summary-batting.png",
       { maxDiffPixelRatio: 0.05 },
@@ -247,6 +268,7 @@ test.describe("Visual — Team Summary and Leaders", () => {
     // A. Starter appears in both ERA and K leader cards AND the pitching table.
     // Use exact role to target the table-row PlayerLink button only.
     await expect(playerRowButton(page, "A. Starter")).toBeVisible({ timeout: 10_000 });
+    await revealTeamStats(page);
     await expect(page.getByTestId("career-stats-page")).toHaveScreenshot(
       "career-stats-team-summary-pitching.png",
       { maxDiffPixelRatio: 0.05 },

@@ -42,6 +42,8 @@ vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 
+import { makeTeam } from "@test/helpers/customTeams";
+
 import PlayerCareerPage from "./index";
 
 const NOW = 1700000000000; // fixed timestamp for deterministic date formatting
@@ -390,6 +392,14 @@ describe("PlayerCareerPage", () => {
     await act(async () => {});
     await user.click(screen.getByTestId("player-career-next"));
     expect(mockNavigate).toHaveBeenCalledWith("/stats/players/plyr_2");
+  });
+
+  it("hides both navigation buttons for a former player outside the current roster", async () => {
+    vi.mocked(useTeamWithRoster).mockReturnValue(makeTeam({ id: "ct_1" }));
+    renderPage("former_player", "ct_1");
+    await act(async () => {});
+    expect(screen.queryByTestId("player-career-prev")).toBeNull();
+    expect(screen.queryByTestId("player-career-next")).toBeNull();
   });
 
   it("does not render Prev/Next when team has no roster loaded", async () => {

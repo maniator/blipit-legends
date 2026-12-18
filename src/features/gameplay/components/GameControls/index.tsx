@@ -1,12 +1,20 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
+import type { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
+import type { PlaybackState, ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
 import { Strategy } from "@feat/gameplay/context/index";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
 
-import { SPEED_STEP_LABELS, SPEED_STEPS } from "./constants";
+import {
+  BROADCAST_SPEED_STEP_LABELS,
+  BROADCAST_SPEED_STEPS,
+  SPEED_STEP_LABELS,
+  SPEED_STEPS,
+} from "./constants";
 import ManagerDecisionValuesPanel from "./ManagerDecisionValuesPanel";
 import ManagerModeControls from "./ManagerModeControls";
 import {
@@ -14,6 +22,7 @@ import {
   Button,
   Controls,
   HelpButton,
+  ManagerDrawer,
   PausePlayButton,
   SpeedLabel,
   SpeedRow,
@@ -37,7 +46,42 @@ type Props = {
   isCommitting?: boolean;
   /** When false, manager controls are hidden and cannot be enabled (spectator/watch sessions). */
   managerModeAllowed?: boolean;
+  /** Read-only playback settings for presentation (never controls simulation). */
+  onPlaybackChange?: (playback: PlaybackState) => void;
+  pauseRef?: React.Ref<(paused: boolean) => void>;
+  muted?: boolean;
+  fullscreenControls?: HTMLDivElement | null;
+  managerHost?: HTMLDivElement | null;
+  fieldViewMode?: ViewMode;
+  broadcastPacing?: BroadcastPacer;
+  presentationGameOver?: boolean;
 };
+
+const alwaysReady = () => true;
+const noUpdates = () => () => {};
+
+function NextPitch({
+  pacer,
+  onPitch,
+  blocked,
+  compact,
+}: {
+  pacer?: BroadcastPacer;
+  compact?: boolean;
+  onPitch: () => void;
+  blocked: boolean;
+}) {
+  const ready = React.useSyncExternalStore(
+    pacer?.subscribeStep ?? noUpdates,
+    pacer?.canAdvance ?? alwaysReady,
+  );
+  if (compact && (blocked || !ready)) return null;
+  return (
+    <Button type="button" data-testid="next-pitch" disabled={blocked || !ready} onClick={onPitch}>
+      Next pitch
+    </Button>
+  );
+}
 
 const GameControls: React.FunctionComponent<Props> = ({
   onNewGame,
@@ -46,7 +90,19 @@ const GameControls: React.FunctionComponent<Props> = ({
   onBackToHome,
   isCommitting = false,
   managerModeAllowed = true,
+  onPlaybackChange,
+  pauseRef,
+  muted,
+  fullscreenControls,
+  managerHost,
+  fieldViewMode = "classic",
+  broadcastPacing,
+  presentationGameOver,
 }) => {
+  const [showDugout, setShowDugout] = React.useState(false);
+  const [substituting, setSubstituting] = React.useState(false);
+  const dugoutOpen = Boolean(managerHost && showDugout);
+  const managing = dugoutOpen || substituting;
   const {
     speed,
     setSpeed,
@@ -64,6 +120,8 @@ const GameControls: React.FunctionComponent<Props> = ({
     resetDecisionValues,
     teams,
     gameOver,
+    handlePitch,
+    pendingDecision,
     notifPermission,
     handleManagerModeChange,
     handleRequestNotifPermission,
@@ -73,15 +131,45 @@ const GameControls: React.FunctionComponent<Props> = ({
     handleToggleAlertMute,
     currentSaveId,
     setCurrentSaveId,
-  } = useGameControls({ gameStarted });
+  } = useGameControls({ gameStarted, fieldViewMode, broadcastPacing, managing, muted });
 
+  React.useImperativeHandle(pauseRef, () => setPaused, [setPaused]);
+
+  React.useLayoutEffect(() => {
+    onPlaybackChange?.({ speed, paused });
+  }, [speed, paused, onPlaybackChange]);
+
+  const displayedGameOver = presentationGameOver ?? gameOver;
+  // Native fullscreen makes siblings of the viewport inert. Move the same
+  // controls into it so both layouts always use the same dispatch and gate.
+  const pauseButton = gameStarted && !displayedGameOver && (
+    <PausePlayButton
+      onClick={() => setPaused(!paused)}
+      aria-label={paused ? "Resume game" : "Pause game"}
+      data-testid="pause-play-button"
+      title={paused ? "Resume" : "Pause"}
+    >
+      {paused ? "▶" : "⏸"}
+    </PausePlayButton>
+  );
+  const nextPitch = paused && gameStarted && !displayedGameOver && (
+    <NextPitch
+      pacer={fieldViewMode === "broadcast" ? broadcastPacing : undefined}
+      blocked={managing || gameOver || (managerMode && Boolean(pendingDecision))}
+      compact={Boolean(fullscreenControls)}
+      onPitch={handlePitch}
+    />
+  );
   const { teams: customTeamDocs } = useCustomTeams();
   // Resolve display labels for raw game-state team IDs (e.g. `ct_...` -> team name)
   const resolvedTeamLabels: [string, string] = [
     resolveTeamLabel(teams[0], customTeamDocs),
     resolveTeamLabel(teams[1], customTeamDocs),
   ];
-  const speedIndex = Math.max(0, (SPEED_STEPS as readonly number[]).indexOf(speed));
+  const speedSteps = fieldViewMode === "broadcast" ? BROADCAST_SPEED_STEPS : SPEED_STEPS;
+  const speedLabels =
+    fieldViewMode === "broadcast" ? BROADCAST_SPEED_STEP_LABELS : SPEED_STEP_LABELS;
+  const speedIndex = Math.max(0, (speedSteps as readonly number[]).indexOf(speed));
 
   // Auto-pause the simulation while the Decision Tuning bottom-sheet is open
   // on mobile (where it covers the field and the pause button), then restore
@@ -94,13 +182,14 @@ const GameControls: React.FunctionComponent<Props> = ({
         typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
         window.matchMedia("(max-width: 768px)").matches;
-      if (!isMobile) return;
       if (open) {
+        if (!isMobile) return;
         if (pausedBeforePanelRef.current === null) {
           pausedBeforePanelRef.current = paused;
           if (!paused) setPaused(true);
         }
       } else if (pausedBeforePanelRef.current !== null) {
+        // Rotation can move the sheet past the mobile breakpoint before close.
         const prior = pausedBeforePanelRef.current;
         pausedBeforePanelRef.current = null;
         if (paused !== prior) setPaused(prior);
@@ -109,8 +198,71 @@ const GameControls: React.FunctionComponent<Props> = ({
     [paused, setPaused],
   );
 
+  const waiting = Boolean(managerMode && pendingDecision);
+  const canManage =
+    gameStarted && managerModeAllowed && !displayedGameOver && (!waiting || !!fullscreenControls);
+  React.useEffect(() => {
+    if (!managerHost || !canManage) setShowDugout(false);
+  }, [managerHost, canManage]);
+  const toggle = React.useRef<HTMLButtonElement>(null);
+  React.useLayoutEffect(() => {
+    if (waiting && dugoutOpen) toggle.current?.focus();
+  }, [waiting, dugoutOpen]);
+  const manageButton = (
+    <Button
+      ref={toggle}
+      type="button"
+      aria-expanded={dugoutOpen}
+      data-testid="broadcast-manage"
+      onClick={() => setShowDugout((open) => !open)}
+    >
+      {dugoutOpen ? (waiting ? "Back to decision" : "Back to field") : "Manage"}
+    </Button>
+  );
+  const managerTools = (
+    <>
+      {gameStarted && managerModeAllowed && (
+        <ManagerModeControls
+          managerMode={managerMode}
+          onSubstitutionChange={setSubstituting}
+          onSubstituted={() => setShowDugout(false)}
+          strategy={strategy}
+          managedTeam={managedTeam}
+          teams={resolvedTeamLabels}
+          notifPermission={notifPermission}
+          gameStarted={gameStarted}
+          gameOver={displayedGameOver}
+          onManagerModeChange={handleManagerModeChange}
+          onStrategyChange={(e) => setStrategy(e.target.value as Strategy)}
+          onManagedTeamChange={(e) => setManagedTeam(Number(e.target.value) === 1 ? 1 : 0)}
+          onRequestNotifPermission={handleRequestNotifPermission}
+        />
+      )}
+      {gameStarted && (
+        <ManagerDecisionValuesPanel
+          spectatorMode={!managerModeAllowed}
+          values={decisionValues}
+          onChange={setDecisionValues}
+          onReset={resetDecisionValues}
+          onOpenChange={handleDecisionPanelOpenChange}
+        />
+      )}
+    </>
+  );
+
   return (
     <>
+      {managerHost &&
+        canManage &&
+        (managerMode || fullscreenControls) &&
+        (!waiting || dugoutOpen) &&
+        createPortal(
+          <ManagerDrawer $open={dugoutOpen}>
+            {manageButton}
+            {dugoutOpen && managerTools}
+          </ManagerDrawer>,
+          managerHost,
+        )}
       <Controls>
         {onBackToHome && (
           <Button
@@ -122,7 +274,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             ← Home
           </Button>
         )}
-        {gameOver &&
+        {displayedGameOver &&
           onNewGame &&
           (isCommitting ? (
             <Button $variant="new" disabled data-testid="new-game-button">
@@ -162,37 +314,38 @@ const GameControls: React.FunctionComponent<Props> = ({
         </React.Suspense>
         <AutoPlayGroup>
           <SpeedRow>
-            {gameStarted && !gameOver && (
-              <PausePlayButton
-                onClick={() => setPaused(!paused)}
-                aria-label={paused ? "Resume game" : "Pause game"}
-                data-testid="pause-play-button"
-                title={paused ? "Resume" : "Pause"}
-              >
-                {paused ? "▶" : "⏸"}
-              </PausePlayButton>
-            )}
+            {fullscreenControls
+              ? createPortal(
+                  <>
+                    {pauseButton}
+                    {nextPitch}
+                  </>,
+                  fullscreenControls,
+                )
+              : pauseButton}
             <ToggleLabel>
               Speed
               <SpeedSlider
                 type="range"
                 min={0}
-                max={SPEED_STEPS.length - 1}
+                max={speedSteps.length - 1}
                 step={1}
                 value={speedIndex}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                   const idx = Math.min(
-                    SPEED_STEPS.length - 1,
+                    speedSteps.length - 1,
                     Math.max(0, parseInt(e.target.value, 10)),
                   );
-                  setSpeed(SPEED_STEPS[idx]);
+                  setSpeed(speedSteps[idx]);
                 }}
                 aria-label="Game speed"
+                aria-valuetext={speedLabels[speedIndex]}
                 data-testid="speed-slider"
               />
-              <SpeedLabel>{SPEED_STEP_LABELS[speedIndex]}</SpeedLabel>
+              <SpeedLabel>{speedLabels[speedIndex]}</SpeedLabel>
             </ToggleLabel>
           </SpeedRow>
+          {!fullscreenControls && nextPitch}
           <VolumeControls
             announcementVolume={announcementVolume}
             alertVolume={alertVolume}
@@ -201,35 +354,18 @@ const GameControls: React.FunctionComponent<Props> = ({
             onToggleAnnouncementMute={handleToggleAnnouncementMute}
             onToggleAlertMute={handleToggleAlertMute}
           />
-          {gameStarted && managerModeAllowed && (
-            <ManagerModeControls
-              managerMode={managerMode}
-              strategy={strategy}
-              managedTeam={managedTeam}
-              teams={resolvedTeamLabels}
-              notifPermission={notifPermission}
-              gameStarted={gameStarted}
-              gameOver={gameOver}
-              onManagerModeChange={handleManagerModeChange}
-              onStrategyChange={(e) => setStrategy(e.target.value as Strategy)}
-              onManagedTeamChange={(e) => setManagedTeam(Number(e.target.value) === 1 ? 1 : 0)}
-              onRequestNotifPermission={handleRequestNotifPermission}
-            />
-          )}
-          {gameStarted && (
-            <ManagerDecisionValuesPanel
-              spectatorMode={!managerModeAllowed}
-              values={decisionValues}
-              onChange={setDecisionValues}
-              onReset={resetDecisionValues}
-              onOpenChange={handleDecisionPanelOpenChange}
-            />
-          )}
+          {!dugoutOpen && managerTools}
         </AutoPlayGroup>
       </Controls>
       {gameStarted && managerMode && (
         <React.Suspense fallback={null}>
-          <DecisionPanel strategy={strategy} />
+          <DecisionPanel
+            strategy={strategy}
+            host={managerHost}
+            deferred={presentationGameOver !== undefined}
+            managing={managing}
+            manageButton={managerHost && canManage && fullscreenControls ? manageButton : null}
+          />
         </React.Suspense>
       )}
     </>

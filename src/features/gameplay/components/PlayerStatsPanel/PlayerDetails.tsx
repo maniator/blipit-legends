@@ -28,6 +28,7 @@ export type BatterStat = {
 };
 
 interface Props {
+  statsMode: "career" | "game";
   slot: number | null;
   name: string;
   teamName: string;
@@ -52,6 +53,7 @@ const fmtRate = (value: number): string => {
 };
 
 const PlayerDetails: React.FunctionComponent<Props> = ({
+  statsMode,
   slot,
   name,
   teamName,
@@ -93,7 +95,9 @@ const PlayerDetails: React.FunctionComponent<Props> = ({
 
       <DetailPlayerName>{name}</DetailPlayerName>
       <DetailSubLabel>
-        {teamName} · {position ? `${position} · ` : ""}#{slot} in lineup · This game
+        {teamName && `${teamName} · `}
+        {position ? `${position} · ` : ""}#{slot} in lineup ·{" "}
+        {statsMode === "career" ? "Career" : "This game"}
       </DetailSubLabel>
 
       {/* Counting stats */}

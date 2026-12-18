@@ -1,32 +1,13 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export const HeadingRow = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: ${({ theme }) => theme.fontSizes.label};
-  text-transform: uppercase;
-  letter-spacing: ${({ theme }) => theme.letterSpacing.widest};
-  color: ${({ theme }) => theme.colors.textSubdued};
-  margin-bottom: ${({ theme }) => theme.spacing.s6};
-  padding-bottom: ${({ theme }) => theme.spacing.xs};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.borderLog};
-  position: sticky;
-  top: 0;
-  background: ${({ theme }) => theme.colors.bgVoid};
-  z-index: 1;
-`;
+import { LogHeadingRow } from "../PanelControls/styles";
 
-export const Toggle = styled.button`
-  background: none;
-  border: none;
-  color: ${({ theme }) => theme.colors.textDisabled};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  cursor: pointer;
-  padding: 0 ${({ theme }) => theme.spacing.xxs};
-  &:hover {
-    color: ${({ theme }) => theme.colors.textMuted};
+export { PanelToggle as Toggle } from "../PanelControls/styles";
+
+export const HeadingRow = styled(LogHeadingRow)`
+  ${mq.noHover} {
+    position: static;
   }
 `;
 
@@ -62,7 +43,7 @@ export const Runs = styled.span`
 `;
 
 export const EmptyState = styled.div`
-  color: ${({ theme }) => theme.colors.textDisabled};
+  color: ${({ theme }) => theme.colors.textDimmer};
   font-size: ${({ theme }) => theme.fontSizes.label};
   padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.s5};
 `;

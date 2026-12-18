@@ -156,11 +156,20 @@ test.describe("Visual — Help page", () => {
       // Help page now has 13 sections (11 gameplay sections + 2 new League Mode sections).
       await expect(page.locator('[data-testid="help-page"] details[open]')).toHaveCount(13);
 
-      // Snapshot at the initial scroll position (top of page).
-      await expect(page.getByTestId("help-page")).toHaveScreenshot(
-        "help-page-mobile-all-sections.png",
-        { maxDiffPixelRatio: 0.05 },
-      );
+      // Clicks scroll through the headings. Check the expanded final entry is reachable
+      // above the fixed audio controls before returning to the top for the snapshot.
+      const help = page.getByTestId("help-page");
+      await help.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      const last = help.locator("details").last();
+      await expect(last).toBeInViewport({ ratio: 1 });
+      const entry = (await last.boundingBox())!;
+      const bar = (await page.getByTestId("app-volume-bar").boundingBox())!;
+      expect(entry.y + entry.height).toBeLessThanOrEqual(bar.y);
+      await help.evaluate((el) => el.scrollTo(0, 0));
+      await expect(help.getByTestId("help-page-back-button")).toBeInViewport({ ratio: 1 });
+      await expect(help).toHaveScreenshot("help-page-mobile-all-sections.png", {
+        maxDiffPixelRatio: 0.05,
+      });
     },
   );
 });

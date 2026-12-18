@@ -42,6 +42,7 @@ const renderScheduler = ({
   gameOver = false,
   muted = false,
   speed = 700,
+  classicMusicRemaining = undefined as (() => number) | undefined,
   paused = false,
   handlePitch = vi.fn(),
   inning = 1,
@@ -55,6 +56,7 @@ const renderScheduler = ({
       gameOver,
       muted,
       speed,
+      ...(classicMusicRemaining && { classicMusicRemaining }),
       paused,
       handlePitch,
       inning,
@@ -63,6 +65,31 @@ const renderScheduler = ({
   });
 
 describe("useAutoPlayScheduler", () => {
+  it("waits only for the remainder of a Classic phrase, then restores normal cadence", () => {
+    const handlePitch = vi.fn();
+    const classicMusicRemaining = vi
+      .fn()
+      .mockReturnValueOnce(100)
+      .mockReturnValueOnce(35)
+      .mockReturnValue(0);
+    renderScheduler({ gameStarted: true, handlePitch, classicMusicRemaining, muted: true });
+    vi.advanceTimersByTime(834);
+    expect(handlePitch).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(handlePitch).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(700);
+    expect(handlePitch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([0, 150])("does not check music for fast play at %ims", (speed) => {
+    const handlePitch = vi.fn();
+    const classicMusicRemaining = vi.fn(() => 100);
+    renderScheduler({ gameStarted: true, handlePitch, classicMusicRemaining, muted: true, speed });
+    vi.advanceTimersToNextTimer();
+    expect(handlePitch).toHaveBeenCalledOnce();
+    expect(classicMusicRemaining).not.toHaveBeenCalled();
+  });
+
   it("does not call handleClick when game has not started", () => {
     const handleClick = vi.fn();
     renderScheduler({ gameStarted: false, handlePitch: handleClick });
@@ -376,5 +403,40 @@ describe("paused parameter", () => {
 
     vi.advanceTimersByTime(200);
     expect(handlePitch).toHaveBeenCalled();
+  });
+});
+
+describe("presentation-paced autoplay", () => {
+  it("waits for a complex play and speech, without accumulating missed pitches", () => {
+    const handlePitch = vi.fn();
+    const gate = { remaining: vi.fn(() => 100), requested: vi.fn() };
+    const pending = vi.spyOn(announceModule, "isSpeechPending").mockReturnValue(true);
+    renderHook(() =>
+      useAutoPlayScheduler({
+        gameStarted: true,
+        pendingDecision: null,
+        managerMode: false,
+        gameOver: false,
+        muted: false,
+        speed: 6500,
+        paused: false,
+        handlePitch,
+        inning: 1,
+        atBat: 0,
+        presentationPacing: gate,
+      }),
+    );
+    vi.advanceTimersByTime(15_000);
+    expect(handlePitch).not.toHaveBeenCalled();
+    gate.remaining.mockReturnValue(0);
+    vi.advanceTimersByTime(600);
+    expect(handlePitch).not.toHaveBeenCalled();
+    pending.mockReturnValue(false);
+    handlePitch.mockImplementation(() => gate.remaining.mockReturnValue(100));
+    vi.advanceTimersByTime(600);
+    expect(handlePitch).toHaveBeenCalledTimes(1);
+    expect(gate.requested).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(9000);
+    expect(handlePitch).toHaveBeenCalledTimes(1);
   });
 });

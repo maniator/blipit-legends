@@ -1,13 +1,24 @@
 /// <reference lib="webworker" />
 
+import { BROADCAST_ASSET_VERSION } from "@feat/gameplay/broadcast/cache/assetDigests";
+import { isVerifiedBroadcastAsset } from "@feat/gameplay/broadcast/cache/integrity";
+import {
+  isViewerChunk,
+  isViewerResponse,
+  VIEWER_CHUNK_CACHE,
+  VIEWER_MAX_AGE_SECONDS,
+} from "@feat/gameplay/broadcast/cache/viewerChunks";
+import { WORKER_CACHE } from "@feat/gameplay/broadcast/commentary/pack/protocol";
 import { createLogger } from "@shared/utils/logger";
 import { clientsClaim } from "workbox-core";
+import { ExpirationPlugin } from "workbox-expiration";
 import {
   cleanupOutdatedCaches,
   createHandlerBoundToURL,
   precacheAndRoute,
 } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
+import { CacheFirst, NetworkFirst } from "workbox-strategies";
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
@@ -38,6 +49,88 @@ precacheAndRoute(self.__WB_MANIFEST);
 // previous builds). This only cleans up Workbox-managed caches; legacy
 // CacheStorage entries from the previous hand-rolled SW are not affected.
 cleanupOutdatedCaches();
+
+// The optional speech worker owns its separately verified data cache. Cache
+// only the hashed, same-origin module here, after its first requested use.
+registerRoute(
+  ({ url }) =>
+    url.origin === self.location.origin && /^\/assets\/voiceWorker-[\w-]+\.js$/.test(url.pathname),
+  new CacheFirst({
+    cacheName: WORKER_CACHE,
+    plugins: [
+      {
+        async cacheWillUpdate({ response }) {
+          return isViewerResponse(response) ? response : null;
+        },
+      },
+      new ExpirationPlugin({ maxEntries: 2 }),
+    ],
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// Optional broadcast assets are cached only when requested. Static models and
+// textures use versioned paths; JS has content hashes. Expiration bounds both
+// caches independently without impacting saved games or core PWA startup.
+// ---------------------------------------------------------------------------
+const broadcastAssetCache = `blipit-broadcast-assets-${BROADCAST_ASSET_VERSION}`;
+registerRoute(
+  ({ url }) => url.origin === self.location.origin && url.pathname.startsWith("/broadcast/"),
+  new CacheFirst({
+    cacheName: broadcastAssetCache,
+    plugins: [
+      {
+        async cacheWillUpdate({ request, response }) {
+          return (await isVerifiedBroadcastAsset(request.url, response)) ? response : null;
+        },
+      },
+      new ExpirationPlugin({
+        maxEntries: 40,
+        maxAgeSeconds: 30 * 24 * 60 * 60,
+        purgeOnQuotaError: true,
+      }),
+    ],
+  }),
+);
+// Content-hashed optional JS: prefer a fresh online response so a malformed
+// code download is not permanently pinned, but retain offline reuse.
+registerRoute(
+  ({ url }) => url.origin === self.location.origin && isViewerChunk(url.pathname),
+  new NetworkFirst({
+    cacheName: VIEWER_CHUNK_CACHE,
+    networkTimeoutSeconds: 4,
+    plugins: [
+      {
+        async cacheWillUpdate({ response }) {
+          return isViewerResponse(response) ? response : null;
+        },
+      },
+      new ExpirationPlugin({
+        maxEntries: 8,
+        maxAgeSeconds: VIEWER_MAX_AGE_SECONDS,
+        purgeOnQuotaError: true,
+      }),
+    ],
+  }),
+);
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter(
+              (key) =>
+                key.startsWith("blipit-broadcast-") &&
+                key !== broadcastAssetCache &&
+                key !== VIEWER_CHUNK_CACHE,
+            )
+            .map((key) => caches.delete(key)),
+        ),
+      ),
+  );
+});
 
 // ---------------------------------------------------------------------------
 // SPA navigation fallback — serve the precached index.html for every

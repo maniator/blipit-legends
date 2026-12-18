@@ -1,19 +1,38 @@
 import * as React from "react";
 
-import { useGameContext } from "@feat/gameplay/context/index";
-import { Hit } from "@shared/constants/hitTypes";
+import { useGameContext, useSimulationEvent } from "@feat/gameplay/context/index";
 
-import { hitDistances } from "./constants";
+import { classicContactMs, HIT_TYPES, hitDistances } from "./constants";
 import { Baseball } from "./styles";
 
 const Ball: React.FunctionComponent = () => {
-  const { hitType, pitchKey } = useGameContext();
-
-  const isHit = hitType !== undefined && hitType !== Hit.Walk;
-  const dist = isHit ? hitDistances[hitType!] : 0;
-
-  // key={pitchKey} forces a remount on every pitch, restarting the animation cleanly.
-  return <Baseball key={pitchKey ?? 0} $isHit={isHit} $dist={dist} />;
+  const { pitchKey, gameInstanceId } = useGameContext();
+  const event = useSimulationEvent();
+  // A mounted Classic viewer starts settled. Never replay the last pitch merely
+  // because a user switched from 3D or restored a save. Only new physical events
+  // animate; substitutions, shifts and steals do not create a fictional pitch.
+  const initialSequence = React.useRef(event?.sequence);
+  const outcome = event?.outcome;
+  const active = Boolean(
+    event &&
+    outcome &&
+    event.sequence !== initialSequence.current &&
+    event.after.gameInstanceId === gameInstanceId &&
+    event.after.pitchKey === pitchKey &&
+    classicContactMs(outcome) !== null,
+  );
+  const hit = outcome ? HIT_TYPES[outcome.kind] : undefined;
+  const dist = hit !== undefined ? hitDistances[hit] : 0;
+  return (
+    <Baseball
+      key={event?.sequence ?? pitchKey}
+      $active={active}
+      $isHit={dist > 0}
+      $dist={dist}
+      aria-hidden="true"
+      data-animation-active={active}
+    />
+  );
 };
 
 export default Ball;

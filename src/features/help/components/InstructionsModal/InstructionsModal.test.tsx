@@ -51,6 +51,9 @@ describe("InstructionsModal", () => {
       y: 100,
       toJSON: () => ({}),
     }));
+    // A keyboard activation bubbles from its control with no pointer coordinates.
+    fireEvent.click(screen.getByText("Basics"));
+    expect(HTMLDialogElement.prototype.close).not.toHaveBeenCalled();
     fireEvent.click(dialog, { clientX: 0, clientY: 0 });
     expect(HTMLDialogElement.prototype.close).toHaveBeenCalled();
   });

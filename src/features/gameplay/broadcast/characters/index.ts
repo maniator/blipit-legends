@@ -1,0 +1,492 @@
+import {
+  Bone,
+  DataTexture,
+  DoubleSide,
+  Group,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  RepeatWrapping,
+  RGBAFormat,
+  SkinnedMesh,
+  Sphere,
+  SRGBColorSpace,
+  Texture,
+  TextureLoader,
+  Vector2,
+  Vector3,
+} from "three";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+
+import { loadModel, loadTextureMap } from "../cache/loadAssets";
+import { trackLift } from "../model/trackLeap";
+import type { AnimatedPlayer, HandTargets } from "../model/types";
+import { appearanceForId } from "./appearance";
+import { pushFromBag, touchBag } from "./baseTouch";
+import { batFinish } from "./bat";
+import { battingGloves } from "./battingGloves";
+import { plantCatcher, receivePitch } from "./catcherThrow";
+import { defensiveRig } from "./defensiveRig";
+import { blendToStride, pitchRig } from "./delivery";
+import { enterDive } from "./diveEntry";
+import { addEquipment } from "./equipment";
+import { addBrows, facePose, irisMap, prepareFace } from "./face";
+import { feetFirstPose, plantHeel } from "./feetFirst";
+import { plantStride, prepareCleats, soleHeight } from "./gait";
+import { batterGaze, prepareGaze } from "./gaze";
+import { poseReadyHands, setFingerGrip } from "./grip";
+import { contactRig } from "./handContact";
+import { headfirstPose, reachBase } from "./headfirst";
+import { hitterRig } from "./hitter";
+import { fitUniform } from "./jersey";
+import { moundFooting } from "./mound";
+import { animationPose } from "./poses";
+import { returnPose, returnThrow } from "./returnThrow";
+import { slidingCatch } from "./slidingCatch";
+import { poseBat } from "./swing";
+import { trackLeap } from "./trackLeap";
+import type { AnimationName, CharacterFactory, CharacterOptions } from "./types";
+import { uniformTexture } from "./uniform";
+
+export type {
+  AnimationName,
+  CharacterActor,
+  CharacterFactory,
+  CharacterOptions,
+  CharacterRole,
+} from "./types";
+
+const ASSETS = import.meta.env.BASE_URL + "broadcast/players/v1/";
+const TEXTURES = [
+  "skin-light.jpg",
+  "skin-medium.jpg",
+  "skin-dark.jpg",
+  "hair.webp",
+  "eyes.jpg",
+  "uniform.jpg",
+  "cleats.jpg",
+];
+
+function disposeTree(root: Object3D, disposeSkeletons = true) {
+  const materials = new Set<Mesh["material"]>();
+  const geometries = new Set<Mesh["geometry"]>();
+  root.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    geometries.add(node.geometry);
+    materials.add(node.material);
+    if (disposeSkeletons && node instanceof SkinnedMesh) node.skeleton.dispose();
+  });
+  geometries.forEach((geometry) => geometry.dispose());
+  materials.forEach((material) => {
+    if (Array.isArray(material)) material.forEach((entry) => entry.dispose());
+    else material.dispose();
+  });
+}
+
+function makeMaterial(
+  map: Texture,
+  properties: ConstructorParameters<typeof MeshStandardMaterial>[0] = {},
+) {
+  return new MeshStandardMaterial({ map, roughness: 0.76, ...properties });
+}
+
+/** Shared micro-surface relief, generated without network or simulation RNG. */
+function microSurface(): DataTexture {
+  const size = 64;
+  const bytes = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = 4 * (y * size + x);
+      const hash = Math.imul(1 + x, 16843009) ^ Math.imul(1 + y, 48271);
+      // Very subtle irregular relief rather than painting fixed lighting into the albedo.
+      bytes[i] = 128 + ((hash >>> 5) % 37) - 18;
+      bytes[i + 1] = 128 + ((hash >>> 13) % 37) - 18;
+      bytes[i + 2] = 253;
+      bytes[i + 3] = 255;
+    }
+  }
+  const texture = new DataTexture(bytes, size, size, RGBAFormat);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.repeat.set(12, 12);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function loadTexture(loader: TextureLoader, file: string, signal?: AbortSignal) {
+  return loadTextureMap(loader, ASSETS + file, signal).then((texture) => {
+    texture.flipY = false;
+    texture.colorSpace = SRGBColorSpace;
+    return texture;
+  });
+}
+
+/** Asset data is shared per renderer; each actor retains its own pose and uniform. */
+export async function loadCharacterFactory(signal?: AbortSignal): Promise<CharacterFactory> {
+  signal?.throwIfAborted();
+  const loader = new TextureLoader();
+  const requests = await Promise.allSettled([
+    loadModel(ASSETS + "player.glb", signal),
+    ...TEXTURES.map((name) => loadTexture(loader, name, signal)),
+  ]);
+  const failed = requests.find((result) => result.status === "rejected");
+  if (failed || signal?.aborted) {
+    for (const entry of requests) {
+      if (entry.status !== "fulfilled") continue;
+      if (entry.value instanceof Texture) entry.value.dispose();
+      else disposeTree(entry.value.scene);
+    }
+    signal?.throwIfAborted();
+    throw new Error("Could not load the local baseball player assets", { cause: failed?.reason });
+  }
+  const loaded = requests.map((entry) => {
+    if (entry.status !== "fulfilled") throw new Error("Missing player asset");
+    return entry.value;
+  });
+  const [gltf, ...maps] = loaded;
+  if (gltf instanceof Texture || maps.some((map) => !(map instanceof Texture))) {
+    for (const asset of loaded) {
+      if (asset instanceof Texture) asset.dispose();
+      else disposeTree(asset.scene);
+    }
+    throw new Error("Unexpected player asset format");
+  }
+  const textures = maps as Texture[];
+  const template = gltf.scene;
+  const requiredMeshes = ["Skin", "Uniform", "Hair", "Eyes", "Footwear"];
+  const requiredBones = [
+    "hips",
+    "spine",
+    "chest",
+    "upperChest",
+    "head",
+    "leftHand",
+    "rightHand",
+    "leftFoot",
+    "rightFoot",
+    "leftShin",
+    "rightShin",
+  ];
+  const validRig =
+    requiredMeshes.every((name) => template.getObjectByName(name) instanceof SkinnedMesh) &&
+    requiredBones.every((name) => template.getObjectByName(name) instanceof Bone);
+  if (!validRig) {
+    disposeTree(template);
+    textures.forEach((map) => map.dispose());
+    throw new Error("The local baseball player rig is incomplete");
+  }
+  const skin = template.getObjectByName("Skin") as SkinnedMesh;
+  prepareFace(skin);
+  prepareGaze(template.getObjectByName("Eyes") as SkinnedMesh);
+  prepareCleats(template.getObjectByName("Footwear") as SkinnedMesh);
+  fitUniform(template.getObjectByName("Uniform") as SkinnedMesh);
+  textures.slice(0, 3).forEach(addBrows);
+  const relief = microSurface();
+  let batMap: DataTexture | undefined;
+  const getBatMap = () => (batMap ??= batFinish());
+  const skinMaterials = textures.slice(0, 3).map((map) =>
+    makeMaterial(map, {
+      roughness: 0.58,
+      vertexColors: skin.geometry.hasAttribute("color"),
+      normalMap: relief,
+      normalScale: new Vector2(0.22, 0.22),
+    }),
+  );
+  const eyeMaterials = ["#6f482c", "#947548", "#55705a", "#3e798c"].map((tint) =>
+    makeMaterial(irisMap(textures[4], tint), { roughness: 0.32 }),
+  );
+  const gloveMaterials = new Map<number, MeshStandardMaterial>();
+  function battingMaterial(skin: number) {
+    let material = gloveMaterials.get(skin);
+    if (!material) {
+      material = skinMaterials[skin].clone();
+      material.map = battingGloves(textures[skin]);
+      gloveMaterials.set(skin, material);
+    }
+    return material;
+  }
+  const footwearMaterial = makeMaterial(textures[6], { color: 0xb9bfc7 });
+  // The underlying textured mesh is already shaded dark brown. Multiplying it by
+  // nearly-black tint obliterates strands and silhouette detail.
+  const hairMaterials = [0xaba39e, 0xc3a48c, 0xe1c0a4, 0x939ba5].map((color, i) => {
+    const hair = makeMaterial(textures[3], {
+      color,
+      alphaTest: 0.35,
+      roughness: 0.72,
+      side: DoubleSide,
+    });
+    hair.color.multiplyScalar([2.1, 3.3, 5.8, 1.9][i]);
+    return hair;
+  });
+  const actors = new Set<() => void>();
+  let disposed = false;
+
+  function createCharacter(options: CharacterOptions) {
+    if (disposed) throw new Error("The baseball player factory is disposed");
+    const group = new Group();
+    const appearance = appearanceForId(options.id);
+    const model = clone(template);
+    model.scale.set(appearance.width, appearance.height, appearance.depth);
+    group.add(model);
+    const uniform = uniformTexture(textures[5], options);
+    const uniformMaterial = makeMaterial(uniform, {
+      roughness: 0.87,
+      side: DoubleSide,
+      normalMap: relief,
+      normalScale: new Vector2(0.3, 0.3),
+    });
+    const bones = new Map<string, Bone>();
+    const skeletons = new Set<SkinnedMesh["skeleton"]>();
+    model.traverse((node) => {
+      if (node instanceof Bone) bones.set(node.name, node);
+      if (!(node instanceof Mesh)) return;
+      node.castShadow = node.receiveShadow = true;
+      if (node instanceof SkinnedMesh) {
+        // All GLB mesh sections are in the same model-local coordinates. A
+        // conservative fixed whole-body envelope contains animated limbs even
+        // when diving/jumping and avoids per-frame skinned-vertex bound updates.
+        node.boundingSphere = new Sphere(new Vector3(0, 0.88, 0), 1.6);
+        node.frustumCulled = true;
+        skeletons.add(node.skeleton);
+      }
+      switch (node.name) {
+        case "Skin":
+          node.material =
+            options.role === "batter" || options.role === "runner"
+              ? battingMaterial(appearance.skin)
+              : skinMaterials[appearance.skin];
+          break;
+        case "Eyes":
+          node.material = eyeMaterials[appearance.iris];
+          break;
+        case "Hair":
+          node.material = hairMaterials[appearance.hair];
+          break;
+        case "Uniform":
+          node.material = uniformMaterial;
+          break;
+        case "Footwear":
+          node.material = footwearMaterial;
+          break;
+      }
+    });
+    const express = facePose(model.getObjectByName("Skin") as SkinnedMesh, appearance);
+    const track =
+      options.role === "batter"
+        ? batterGaze(model.getObjectByName("Eyes") as SkinnedMesh, options.handedness === "L")
+        : undefined;
+    const equipment = addEquipment(model, options, getBatMap);
+    const contact = contactRig(model, {
+      bones,
+      leftHanded: options.handedness === "L",
+      pitcher: options.role === "pitcher",
+    });
+    equipment.forEach((object) =>
+      object.traverse((node) => {
+        if (node instanceof Mesh) node.castShadow = node.receiveShadow = true;
+      }),
+    );
+    const position = new Vector3();
+    const fielding = defensiveRig(group, model, bones, options.handedness === "L");
+    const hitting =
+      options.role === "batter"
+        ? hitterRig(group, model, bones, options.id, options.handedness === "L")
+        : undefined;
+    const drive =
+      options.role === "pitcher"
+        ? pitchRig(group, model, bones, options.handedness === "L")
+        : undefined;
+    const depart = (drive || hitting) && blendToStride(model, bones);
+    const footing = drive && moundFooting(group, model, bones);
+    let actorDisposed = false;
+
+    const actor = {
+      group,
+      ballPosition: contact.ballPosition,
+      setAnimation(
+        animation: AnimationName,
+        progress: number,
+        hands?: HandTargets,
+        strideWeight = 1,
+        defense?: AnimatedPlayer["defense"],
+      ) {
+        if (actorDisposed) return;
+        const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+        const slide = animation === "slide" ? hands?.slide : undefined;
+        const dive = slide?.style === "headfirst";
+        const pose =
+          defense?.returnStep !== undefined
+            ? returnPose(p)
+            : defense?.wall
+              ? trackLeap(p)
+              : slide
+                ? (dive ? headfirstPose : feetFirstPose)(p, slide.stride)
+                : animation === "slide" && defense
+                  ? slidingCatch(p)
+                  : animationPose(animation, p, options.role, strideWeight, hands?.celebration);
+        express?.(animation, p);
+        track?.(animation, p);
+        const mirror = options.handedness === "L";
+        for (const [name, bone] of bones) {
+          let key = name;
+          if (mirror && name.startsWith("left")) key = "right" + name.slice(4);
+          if (mirror && name.startsWith("right")) key = "left" + name.slice(5);
+          const rotation = pose[key] ?? [0, 0, 0];
+          bone.rotation.set(
+            rotation[0],
+            mirror ? -rotation[1] : rotation[1],
+            mirror ? -rotation[2] : rotation[2],
+          );
+        }
+        if (defense?.ready) fielding.ready(defense.ready);
+        setFingerGrip(bones, options.role, dive ? "dive" : animation);
+        if (!hands) poseReadyHands(bones, options.role, animation, p, mirror);
+        // Recenter the posed skeleton on its supporting foot; the scene owns
+        // horizontal movement and the authoritative base/outcome positions.
+        model.position.set(0, 0, 0);
+        const moving = animation === "run" || animation === "walk" || defense?.stride !== undefined;
+        if (moving) {
+          model.position.y =
+            appearance.height *
+            plantStride(
+              bones,
+              defense?.stride ?? p,
+              animation === "walk",
+              mirror,
+              appearance.depth,
+              strideWeight,
+            );
+        }
+        if (!moving || strideWeight < 1) {
+          model.position.y = 0;
+          group.updateWorldMatrix(true, true);
+          const feet = ["leftFoot", "rightFoot"].map((name) => {
+            const bone = bones.get(name);
+            if (!bone) return 0;
+            bone.getWorldPosition(position);
+            group.worldToLocal(position);
+            // Prone cleats roll onto the toes. Project their local sole
+            // onto world Y rather than treating both ankles as upright.
+            const matrix = bone.matrixWorld.elements;
+            const support =
+              animation === "lead" || animation === "dive" || defense?.wall || slide || moving
+                ? soleHeight(matrix[5], -matrix[9], animation === "lead" ? matrix[1] : 0)
+                : 0.085 * appearance.height;
+            return position.y - support;
+          });
+          model.position.y = -Math.min(...feet);
+        }
+        if (hands && (animation === "pitch" || animation === "stretch")) {
+          drive?.(p, animation === "stretch");
+        }
+        if (slide)
+          (dive ? reachBase : plantHeel)(group, model, bones, { progress: p, mirror, ...slide });
+        else if (animation === "slide" && !defense) {
+          // The sampled runner position represents the leading cleat.
+          // Offset the hips so the foot reaches the base at that instant.
+          const foot = bones.get(mirror ? "rightFoot" : "leftFoot")!;
+          foot.getWorldPosition(position);
+          group.worldToLocal(position);
+          const slide = Math.min(1, p / 0.72);
+          model.position.z = -position.z * slide;
+          model.position.x = -position.x * slide;
+        }
+        if (animation === "jump")
+          model.position.y += defense?.wall ? trackLift(p) : Math.sin(p * Math.PI) * 0.28;
+        if (animation === "dive")
+          model.position.y += 0.13 * Math.max(0, 1 - ((p - 0.386) / 0.118) ** 2);
+        if (hands?.pop) plantCatcher(group, model, bones, mirror, hands.pop);
+        else if (options.role === "catcher" && animation === "receive" && hands?.glove && !defense)
+          receivePitch(bones, mirror, hands.glove);
+        if (defense?.returnStep !== undefined)
+          returnThrow(group, model, bones, mirror, p, defense.returnStep);
+        if (defense) fielding.follow(defense, hands);
+        if (hands?.throughFirst !== undefined || hands?.corner)
+          touchBag(group, model, bones, hands);
+        if (hands?.tagUp) pushFromBag(group, model, bones, hands.tagUp, mirror);
+        if (hitting) {
+          hitting.plant(animation, p, hands?.hitting);
+          poseBat(group, {
+            stance: hitting.stance,
+            bones,
+            animation,
+            progress: p,
+            leftHanded: mirror,
+            carry: hands?.carryBat,
+            hitting: hands?.hitting,
+            barrel: hands?.barrel,
+            exit: hands?.boxExit,
+          });
+          const exit = hands?.boxExit;
+          if (depart && moving && exit && exit.step >= 0 && exit.step < 0.32) {
+            const t = exit.step / 0.32;
+            depart(1 - t * t * (3 - 2 * t), () => {
+              // A single non-locomotion sample at the end of the swing.
+              // Preserve hand spacing, pivot and weight on the lead leg.
+              actor.setAnimation(exit.finish, exit.finish === "swing" ? 0.849 : 0.54 + 0.46 / 1.5, {
+                boxExit: exit,
+                hitting: hands?.hitting,
+              });
+            });
+          }
+        }
+        const delivery = defense?.delivery;
+        if (moving && !delivery) footing?.();
+        contact.apply(hands, animation === "pitch" || animation === "stretch" ? p : 0);
+        if (defense?.tagPlant?.weight) fielding.balanceHand(defense.tagPlant);
+        if (defense?.diveStride !== undefined)
+          enterDive(group, model, bones, mirror, p, defense.diveStride);
+        if (delivery && drive && depart) {
+          depart(delivery.weight, () => {
+            drive(delivery.progress, false);
+            contact.apply(delivery.hands, delivery.progress);
+          });
+          footing?.(delivery.weight);
+        }
+      },
+      dispose() {
+        if (actorDisposed) return;
+        actorDisposed = true;
+        group.removeFromParent();
+        // The catcher pad borrows the jersey skeleton. Release all shared
+        // skeletons once below, after disposing the equipment meshes.
+        equipment.forEach((item) => disposeTree(item, false));
+        skeletons.forEach((skeleton) => skeleton.dispose());
+        uniform.dispose();
+        uniformMaterial.dispose();
+        actors.delete(actor.dispose);
+      },
+    };
+    actors.add(actor.dispose);
+    actor.setAnimation("idle", 0);
+    return actor;
+  }
+
+  return {
+    createCharacter,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      [...actors].forEach((dispose) => dispose());
+      disposeTree(template);
+      gloveMaterials.forEach((material) => {
+        material.map?.dispose();
+        material.dispose();
+      });
+      eyeMaterials.forEach((material) => {
+        if (material.map !== textures[4]) material.map?.dispose();
+        material.dispose();
+      });
+      [...skinMaterials, ...hairMaterials, footwearMaterial].forEach((material) =>
+        material.dispose(),
+      );
+      textures.forEach((texture) => texture.dispose());
+      relief.dispose();
+      batMap?.dispose();
+    },
+  };
+}

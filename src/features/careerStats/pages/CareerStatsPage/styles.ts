@@ -2,6 +2,7 @@ import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 export {
+  CareerContainer,
   EmptyState,
   PlayerLink,
   StatsTable,
@@ -11,33 +12,6 @@ export {
   Td,
   Th,
 } from "../../styles";
-
-/** Wider page container for the career stats tables (up to 900px). */
-export const CareerContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-  padding: ${({ theme }) => theme.spacing.xxl};
-  padding-bottom: calc(
-    ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomBar}
-  );
-  max-width: 900px;
-  margin: 0 auto;
-  width: 100%;
-
-  ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.lg};
-    padding-bottom: calc(
-      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomBar}
-    );
-    height: 100dvh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    > * {
-      flex-shrink: 0;
-    }
-  }
-`;
 
 /** Team selector row. */
 export const TeamSelectorRow = styled.div`
@@ -64,6 +38,11 @@ export const TeamSelect = styled.select`
   font-family: inherit;
   cursor: pointer;
   min-width: 200px;
+  max-width: 100%;
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    font-size: ${({ theme }) => theme.fontSizes.display};
+  }
 
   &:focus {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
@@ -77,6 +56,9 @@ export const TeamSelect = styled.select`
 `;
 
 export const TeamEditorLinkBtn = styled.button`
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
   background: transparent;
   color: ${({ theme }) => theme.colors.textLink};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
@@ -179,11 +161,11 @@ export const LeadersGroupLabel = styled.h3`
 
 export const LeaderCardsRow = styled.div`
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: ${({ theme }) => theme.spacing.sm};
 
   ${mq.mobile} {
-    grid-template-columns: repeat(1, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
@@ -235,6 +217,10 @@ export const LeaderName = styled.span`
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  ${mq.mobile} {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 `;
 
 export const LeaderValue = styled.span`

@@ -1,0 +1,176 @@
+import { Bone, MathUtils, Mesh, Object3D, Quaternion, Vector3 } from "three";
+
+import { capture } from "../model/pitchMotion";
+import type { HandTargets, Vec3 } from "../model/types";
+import { handBasis } from "./equipment";
+import { solveArm } from "./grip";
+
+interface ContactRig {
+  bones: ReadonlyMap<string, Bone>;
+  leftHanded: boolean;
+  pitcher: boolean;
+}
+
+/** A measured center of the ball inside the leather and one in the bare hand.
+ * Offsets are authored in glove/palm axes. Both sockets inherit the skinned
+ * hand, athlete proportions, grounding, stride and world heading. */
+export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: ContactRig) {
+  const glove = model.getObjectByName("fieldingGlove");
+  const palmSide = leftHanded ? "left" : "right";
+  const gloveSide = leftHanded ? "right" : "left";
+  const hand = bones.get(palmSide + "Hand");
+  const chest = bones.get("upperChest");
+  const elbow = bones.get(palmSide + "Forearm");
+  const palm = new Object3D();
+  palm.name = "throwingPalm";
+  if (hand) {
+    hand.add(palm);
+    palm.quaternion.copy(handBasis(hand, palmSide));
+  }
+  const socket = new Vector3(0, 0.105, 0.083);
+  const grip = new Vector3(0, 0.099, 0.055);
+  const heel = new Vector3(0, 0.066, 0.026);
+  const palmDown = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
+  const destination = new Vector3();
+  const offset = new Vector3();
+  const rotation = new Quaternion();
+  const bend = new Vector3();
+  const rollAxis = new Vector3(0, 0, 1);
+  const aim = new Vector3();
+  const fingers = new Vector3();
+  const tilt = new Quaternion();
+  const parentRotation = new Quaternion();
+  const position = new Vector3();
+  const arc = new Vector3();
+  const inward = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), leftHanded ? 2.85 : -2.85);
+  let holding: HandTargets["holding"];
+
+  function reach(
+    target: Vec3,
+    {
+      mitt = false,
+      roll = 0,
+      throwing,
+      brace = 0,
+    }: { mitt?: boolean; roll?: number; throwing?: Vec3; brace?: number },
+    delivery = 0,
+  ) {
+    const side = mitt ? gloveSide : palmSide;
+    const node = mitt ? glove : palm;
+    const wrist = bones.get(side + "Hand");
+    const shoulder = bones.get(side + "UpperArm");
+    if (!wrist || !shoulder || !node) return;
+    const sign = side === "left" ? 1 : -1;
+    destination.fromArray(target);
+    // Turn the pitcher's glove inward at the set. The throwing hand
+    // owns the ball until release, then the glove owns the return.
+    let cover = 0;
+    if (pitcher && throwing) {
+      const gap = position.fromArray(throwing).distanceTo(destination);
+      cover = 1 - MathUtils.smoothstep(gap, 0.16, 0.49);
+      if (holding === "throwing") destination.lerp(position, cover);
+    }
+    model.worldToLocal(destination);
+    shoulder.localToWorld(bend.set(0, 0, 0));
+    model.worldToLocal(bend);
+    // Aim down the reach, retaining wrist flexion for the pocket to face
+    // the approaching ball. Bias in front of the elbow to avoid twisting
+    // around the vertical when the bare hand hangs at the hip.
+    aim.subVectors(destination, bend);
+    // During hand separation the ball crosses shoulder height. Switching
+    // elbow poles there can flip the upper arm in a single frame.
+    const pitch = pitcher && delivery > 0;
+    const raised = pitch ? MathUtils.smoothstep(aim.y, 0, 0.28) : Number(aim.y > 0.08);
+    aim.x -= sign * 0.1;
+    aim.y += 0.12 - 0.08 * raised;
+    const cock =
+      pitch && !mitt
+        ? MathUtils.smoothstep(delivery, 0.374, 0.492) *
+          (1 - MathUtils.smoothstep(delivery, 0.55, 0.582))
+        : 0;
+    aim.z = MathUtils.lerp(Math.max(0.12, aim.z + 0.1), aim.z, cock);
+    rotation.setFromAxisAngle(rollAxis, sign * roll);
+    fingers.set(0, 1, 0).applyQuaternion(rotation);
+    tilt.setFromUnitVectors(fingers, aim.normalize());
+    // Above the waist the pocket needs to face out, even though the
+    // forearm is foreshortened. Relax it progressively on the follow-through.
+    const faceOut = Math.min(1, Math.max(0, (aim.y + 0.65) * 1.8));
+    tilt.slerp(parentRotation.identity(), mitt ? 0.34 + 0.42 * faceOut : 0.15);
+    rotation.premultiply(tilt);
+    if (mitt && cover) rotation.slerp(inward, cover);
+    offset.copy(mitt ? socket : grip);
+    if (brace) {
+      // A diving fielder bears weight through the heel of the open hand.
+      rotation.slerp(palmDown, brace);
+      offset.lerp(heel, brace);
+    }
+    offset.applyQuaternion(rotation);
+    destination.sub(offset);
+    model.localToWorld(destination);
+    bend.x += sign * 0.2;
+    bend.y -= pitch ? 0.3 : 0.3 - 0.26 * raised;
+    bend.z -= 0.18;
+    model.localToWorld(bend);
+    if (pitcher && !mitt && delivery > 0.26 && delivery < 0.66) {
+      const blend =
+        MathUtils.smoothstep(delivery, 0.314, 0.44) *
+        (1 - MathUtils.smoothstep(delivery, 0.59, 0.66));
+      const [x, y, z] = capture(delivery).elbow;
+      shoulder.getWorldPosition(arc);
+      bend.lerp(arc.add(position.set(-sign * x, y, z)), blend);
+    }
+    // Once the ball leaves the hand, the wrist travels around the ribs.
+    // A world-space target would cut through the turning torso as the
+    // stride foot stays planted. Return to that target before the relay.
+    const follow =
+      pitcher && !mitt && !holding && chest && elbow
+        ? MathUtils.smoothstep(delivery, 0.62, 0.675) *
+          (1 - MathUtils.smoothstep(delivery, 0.91, 0.995))
+        : 0;
+    if (follow && chest) {
+      const across = MathUtils.smoothstep(delivery, 0.63, 0.795);
+      const recover = MathUtils.smoothstep(delivery, 0.795, 0.982);
+      arc.set(
+        sign * (0.366 - 0.338 * across + 0.283 * recover),
+        0.004 - 0.161 * across - 0.182 * recover,
+        0.472 - 0.045 * across - 0.289 * recover,
+      );
+      destination.lerp(chest.localToWorld(arc), follow);
+      bend.lerp(chest.localToWorld(arc.set(sign * 0.466, -0.151, 0.424)), follow);
+    }
+    solveArm(bones, side, destination, bend);
+    if (follow && elbow) {
+      model.worldToLocal(wrist.getWorldPosition(aim));
+      model.worldToLocal(elbow.getWorldPosition(arc));
+      aim.sub(arc).normalize();
+      fingers.set(0, 1, 0).applyQuaternion(rotation);
+      tilt.setFromUnitVectors(fingers, aim).slerp(parentRotation.identity(), 1 - follow * 0.88);
+      rotation.premultiply(tilt);
+    }
+    // Avoid decomposing non-uniformly scaled world matrices into quaternions.
+    rotation.multiply(node.quaternion.clone().invert());
+    parentRotation.identity();
+    for (let bone = wrist.parent; bone && bone !== model; bone = bone.parent)
+      parentRotation.premultiply(bone.quaternion);
+    wrist.quaternion.copy(parentRotation.invert().multiply(rotation));
+  }
+  return {
+    apply(targets?: HandTargets, delivery = 0) {
+      holding = targets?.holding;
+      const squeeze = targets?.squeeze ?? 0;
+      if (glove instanceof Mesh && glove.morphTargetInfluences)
+        glove.morphTargetInfluences[0] = squeeze;
+      if (targets?.glove)
+        reach(
+          targets.glove,
+          { mitt: true, roll: targets.roll, throwing: targets.throwing },
+          delivery,
+        );
+      if (targets?.throwing) reach(targets.throwing, { brace: targets.brace }, delivery);
+    },
+    ballPosition(): Vec3 | undefined {
+      if (holding === "glove" && glove) return glove.localToWorld(position.copy(socket)).toArray();
+      if (holding === "throwing") return palm.localToWorld(position.copy(grip)).toArray();
+    },
+  };
+}

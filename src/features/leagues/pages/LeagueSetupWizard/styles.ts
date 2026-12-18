@@ -6,7 +6,20 @@ export const StepContainer = styled.div`
   max-width: 560px;
 
   ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.sm};
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  ${mq.noHover} {
+    input:not([type="radio"], [type="checkbox"]),
+    select,
+    button {
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+    }
+    input:not([type="radio"], [type="checkbox"]),
+    select {
+      font-size: ${({ theme }) => theme.fontSizes.display};
+    }
   }
 `;
 
@@ -35,6 +48,9 @@ export const RadioRow = styled.div`
   gap: ${({ theme }) => theme.spacing.md};
   align-items: center;
   flex-wrap: wrap;
+  ${mq.mobile} {
+    row-gap: ${({ theme }) => theme.spacing.xs};
+  }
 `;
 
 export const RadioOption = styled.label`
@@ -44,6 +60,11 @@ export const RadioOption = styled.label`
   cursor: pointer;
   font-size: ${({ theme }) => theme.fontSizes.base};
   color: ${({ theme }) => theme.colors.textBody};
+
+  ${mq.noHover} {
+    min-width: ${({ theme }) => theme.sizes.btnLg};
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   & input[type="radio"] {
     accent-color: ${({ theme }) => theme.colors.accentPrimary};
@@ -59,6 +80,7 @@ export const SeedRow = styled.div`
 `;
 
 export const SeedInput = styled.input`
+  min-width: 0;
   background: ${({ theme }) => theme.colors.bgInput};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   color: ${({ theme }) => theme.colors.textPrimary};
@@ -133,6 +155,9 @@ export const CheckboxRow = styled.label`
   font-size: ${({ theme }) => theme.fontSizes.base};
   color: ${({ theme }) => theme.colors.textBody};
   padding: ${({ theme }) => theme.spacing.xs} 0;
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   & input[type="checkbox"] {
     accent-color: ${({ theme }) => theme.colors.accentPrimary};
@@ -141,6 +166,7 @@ export const CheckboxRow = styled.label`
 `;
 
 export const ActionButton = styled.button`
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   background: ${({ theme }) => theme.colors.accentPrimary};
   color: ${({ theme }) => theme.colors.btnPrimaryText};
   border: none;
@@ -162,6 +188,10 @@ export const ActionButton = styled.button`
 `;
 
 export const SecondaryButton = styled.button`
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  ${mq.mobile} {
+    padding-inline: ${({ theme }) => theme.spacing.md};
+  }
   background: none;
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   color: ${({ theme }) => theme.colors.textBody};
@@ -182,7 +212,17 @@ export const SecondaryButton = styled.button`
   }
 `;
 
+export const ActiveSeasonActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.sm};
+  ${mq.mobile} {
+    flex-direction: column;
+  }
+`;
+
 export const DangerButton = styled.button`
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   background: none;
   border: 1px solid ${({ theme }) => theme.colors.borderDanger};
   color: ${({ theme }) => theme.colors.dangerText};
@@ -200,7 +240,7 @@ export const DangerButton = styled.button`
 
 export const SummaryTable = styled.dl`
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.lg};
   font-size: ${({ theme }) => theme.fontSizes.base};
   margin: 0;
@@ -213,12 +253,14 @@ export const SummaryKey = styled.dt`
 `;
 
 export const SummaryValue = styled.dd`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textBody};
   margin: 0;
 `;
 
 export const RangeInput = styled.input`
   flex: 1;
+  min-width: 0;
   accent-color: ${({ theme }) => theme.colors.accentPrimary};
 `;
 
@@ -229,6 +271,9 @@ export const AbandonDialog = styled.dialog`
   border-radius: ${({ theme }) => theme.radii.dialog};
   padding: ${({ theme }) => theme.spacing.xl};
   max-width: min(400px, 92vw);
+  max-height: 96dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
   width: 100%;
 
   &::backdrop {
@@ -238,6 +283,7 @@ export const AbandonDialog = styled.dialog`
 
 export const AbandonDialogActions = styled.div`
   display: flex;
+  flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.md};
   justify-content: flex-end;
   margin-top: ${({ theme }) => theme.spacing.lg};

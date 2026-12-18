@@ -73,10 +73,18 @@ export const getNotificationActions = (d: DecisionType): { action: string; title
     case "ibb_or_steal":
       return [
         { action: "ibb", title: "🥾 Walk Them" },
-        { action: "steal", title: `⚡ Steal! (${(d as { successPct: number }).successPct}%)` },
+        { action: "steal", title: `⚡ Steal! (${d.successPct}%)` },
         { action: "skip", title: "⏭ Skip" },
       ];
     case "pinch_hitter":
+      if (d.candidates.length > 0)
+        return [
+          ...d.candidates.map((player, index) => ({
+            action: `sub_${index}`,
+            title: `Send up ${player.name}`,
+          })),
+          { action: "skip", title: "⏭ Skip" },
+        ];
       return [
         { action: "ph_contact", title: "🎯 Contact" },
         { action: "ph_patient", title: "👀 Patient" },
@@ -96,67 +104,78 @@ export const getNotificationActions = (d: DecisionType): { action: string; title
   }
 };
 
-/** Show a service-worker notification with action buttons.
- *  requireInteraction: true keeps the notification visible until acted upon.
- *  Falls back to a plain Notification if the SW path fails. */
-export const showManagerNotification = (
-  d: DecisionType,
-  metadata: { gameInstanceId?: string; pitchKey: number },
-): void => {
-  const permission = typeof Notification !== "undefined" ? Notification.permission : "unavailable";
-  appLog.log(`showManagerNotification — kind="${d.kind}" permission="${permission}"`);
+type NotificationKey = Pick<ManagerNotificationData, "gameInstanceId" | "pitchKey">;
 
-  if (typeof Notification === "undefined" || Notification.permission !== "granted") {
-    appLog.warn(`showManagerNotification — skipped (permission="${permission}")`);
-    return;
-  }
+/** Returns a cleanup for late worker registration and the plain notification fallback. */
+export const showManagerNotification = (
+  decision: DecisionType,
+  metadata: NotificationKey,
+  onFocus?: () => void,
+): (() => void) | undefined => {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
 
   const title = "⚾ Your turn, Manager!";
-  const body = getNotificationBody(d);
+  const body = getNotificationBody(decision);
+  const openGame = `${body} Open the game for all options.`;
+  let disposed = false;
+  let fallback: Notification | undefined;
+  const showPlain = () => {
+    if (disposed) return;
+    try {
+      const note = new Notification(title, { body: openGame, tag: NOTIF_TAG });
+      fallback = note;
+      note.onclick = () => {
+        if (disposed) return;
+        note.close();
+        window.focus();
+        onFocus?.();
+      };
+    } catch (error) {
+      appLog.error("Plain manager notification failed", error);
+    }
+  };
 
-  if ("serviceWorker" in navigator) {
-    appLog.log("showManagerNotification — awaiting navigator.serviceWorker.ready");
+  if (navigator.serviceWorker) {
     navigator.serviceWorker.ready
       .then((reg) => {
-        appLog.log("SW ready — calling reg.showNotification");
+        if (disposed) return;
+        const options = getNotificationActions(decision);
+        const limit = (Notification as typeof Notification & { maxActions?: number }).maxActions;
+        const actions = options.slice(0, limit);
         return reg.showNotification(title, {
-          body,
+          body: actions.length < options.length ? openGame : body,
           tag: NOTIF_TAG,
-          actions: getNotificationActions(d),
-          data: { decision: d, ...metadata } satisfies ManagerNotificationData,
+          actions,
+          data: { decision, ...metadata } satisfies ManagerNotificationData,
           requireInteraction: true,
         } as ServiceWorkerNotificationOptions);
       })
-      .then(() => appLog.log("showNotification resolved — notification delivered to OS"))
-      .catch((err) => {
-        appLog.error("SW showNotification failed:", err, "— falling back to plain Notification");
-        try {
-          new Notification(title, { body, tag: NOTIF_TAG });
-          appLog.log("plain Notification fallback sent");
-        } catch (e) {
-          appLog.error("plain Notification fallback also failed:", e);
-        }
+      .catch((error) => {
+        appLog.warn("Manager notification buttons unavailable", error);
+        showPlain();
       });
   } else {
-    appLog.log("showManagerNotification — no SW support, using plain Notification");
-    try {
-      new Notification(title, { body });
-      appLog.log("plain Notification sent");
-    } catch (e) {
-      appLog.error("plain Notification failed:", e);
-    }
+    showPlain();
   }
+
+  return () => {
+    disposed = true;
+    fallback?.close();
+  };
 };
 
-/** Close any open manager-decision notification (called when decision resolves). */
-export const closeManagerNotification = (): void => {
-  if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.ready
+/** Cleanup may run after a new pitch or another game has replaced the notification. */
+export const closeManagerNotification = (resolved?: NotificationKey): void => {
+  navigator.serviceWorker?.ready
     .then((reg) => reg.getNotifications({ tag: NOTIF_TAG }))
     .then((list) => {
-      if (list.length > 0) {
-        appLog.log(`closeManagerNotification — closing ${list.length} notification(s)`);
-        list.forEach((n) => n.close());
+      for (const note of list) {
+        const data: ManagerNotificationData | undefined = note.data;
+        if (
+          !resolved ||
+          (data?.gameInstanceId === resolved.gameInstanceId && data?.pitchKey === resolved.pitchKey)
+        )
+          note.close();
       }
     })
     .catch(() => {});

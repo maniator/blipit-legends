@@ -2,7 +2,9 @@ import * as React from "react";
 
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { ManagerSession, useManagerSession } from "@feat/gameplay/hooks/useManagerSession";
+import { getRngState } from "@shared/utils/rng";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { downloadJson } from "@storage/saveIO";
@@ -148,6 +150,43 @@ describe("SavesModal", () => {
     expect(screen.getByRole("button", { name: /update save/i })).toBeInTheDocument();
   });
 
+  it.each([null, "existing"])(
+    "captures an answered prompt in manual save %s",
+    async (currentSaveId) => {
+      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+      const updateProgress = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ updateProgress }));
+      const game = makeContextValue({ pitchKey: 42, pendingDecision: { kind: "bunt" } });
+      const { result, rerender } = renderHook((state) => useManagerSession(state, true), {
+        initialProps: game,
+      });
+      const answered = { ...game, pendingDecision: null };
+      rerender(answered);
+      render(
+        <GameContext.Provider value={answered}>
+          <ManagerSession.Provider value={result.current}>
+            <SavesModal
+              gameStarted
+              managerMode
+              managedTeam={0}
+              strategy="balanced"
+              currentSaveId={currentSaveId}
+              onSaveIdChange={noop}
+            />
+          </ManagerSession.Provider>
+        </GameContext.Provider>,
+      );
+      await openPanel();
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("save-game-button"));
+      });
+      expect(updateProgress.mock.lastCall?.[2].stateSnapshot).toMatchObject({
+        managerInput: { kind: "answered" },
+        state: { pendingDecision: null, pitchKey: 42 },
+      });
+    },
+  );
+
   it("calls createSave and onSaveIdChange when save button is clicked", async () => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const mockCreateSave = vi.fn().mockResolvedValue("save_1");
@@ -160,6 +199,37 @@ describe("SavesModal", () => {
       await vi.waitFor(() => expect(mockCreateSave).toHaveBeenCalled());
     });
     expect(onSaveIdChange).toHaveBeenCalledWith("save_1");
+  });
+
+  it("captures the RNG position at the same moment as state, before createSave resolves", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    let completeSave!: (id: string) => void;
+    const createSave = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          completeSave = resolve;
+        }),
+    );
+    const updateProgress = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ createSave, updateProgress }));
+    vi.mocked(getRngState).mockReturnValue(42);
+    renderModal({ gameStarted: true }, { pitchKey: 17 });
+    await openPanel();
+    fireEvent.click(screen.getByRole("button", { name: /save current game/i }));
+    // A later autoplay command advances the PRNG while the DB write is in flight.
+    vi.mocked(getRngState).mockReturnValue(987654);
+    await act(async () => completeSave("save_async"));
+    expect(updateProgress).toHaveBeenCalledWith(
+      "save_async",
+      17,
+      expect.objectContaining({
+        stateSnapshot: expect.objectContaining({
+          state: expect.objectContaining({ pitchKey: 17 }),
+          rngState: 42,
+        }),
+      }),
+    );
+    vi.mocked(getRngState).mockReturnValue(42);
   });
 
   it("shows saved slot name after opening", async () => {
@@ -424,6 +494,17 @@ describe("SavesModal", () => {
     renderModal();
     await openPanel();
     expect(screen.getByTestId("saves-modal-close-button")).toHaveTextContent("Close");
+  });
+
+  it("distinguishes a keyboard click inside the dialog from a backdrop click", async () => {
+    renderModal();
+    await openPanel();
+    const dialog = screen.getByTestId("saves-modal");
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 10, 300, 400));
+    fireEvent.click(screen.getByTestId("import-save-textarea"));
+    expect(dialog).toHaveAttribute("open");
+    fireEvent.click(dialog, { clientX: 0, clientY: 0 });
+    expect(dialog).not.toHaveAttribute("open");
   });
 
   it("does not close twice when dialog is already closed (post-programmatic-close click bubbling guard)", async () => {

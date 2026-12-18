@@ -18,6 +18,7 @@ import {
 import type { Strategy } from "./playerTypes";
 import { resolveBatterPlayerId } from "./resolveBatterPlayerId";
 import { ZERO_MODS } from "./resolvePlayerMods";
+import { BATTED_HIT_KIND, type ContactShape, type ReportBattedOutcome } from "./simulationEvents";
 import { stratMod } from "./strategy";
 
 // Vivid hit callouts — logged before processConfirmedHit (by callers).
@@ -51,7 +52,12 @@ const getSpeedMod = (state: State, playerId: string | null | undefined): number 
  * DP probability is context-aware: slow batter and slow runner increase DP likelihood;
  * fast batter or fast runner reduce it.
  */
-const handleGrounder = (state: State, log: (msg: string) => void, pitchKey: number): State => {
+const handleGrounder = (
+  state: State,
+  log: (msg: string) => void,
+  pitchKey: number,
+  reportOutcome?: ReportBattedOutcome,
+): State => {
   const { baseLayout, outs } = state;
   const groundedState = { ...state, pitchKey, hitType: undefined as Hit | undefined };
 
@@ -72,6 +78,7 @@ const handleGrounder = (state: State, log: (msg: string) => void, pitchKey: numb
 
     if (getRandomInt(100) < dpChance) {
       // 6-4-3 / 5-4-3 double play: runner from 1st forced out at 2nd, batter out at 1st.
+      reportOutcome?.({ kind: "double-play", contact: "ground", forceBase: 2 });
       log("Ground ball to the infield — double play!");
       const dpBase: [number, number, number] = [0, baseLayout[1], baseLayout[2]];
       // Clear the runner ID from 1st (they were forced out); batter is also out.
@@ -89,6 +96,7 @@ const handleGrounder = (state: State, log: (msg: string) => void, pitchKey: numb
       // Second out: batter thrown out at 1st, at-bat is over (advance lineup).
       return playerOut(afterFirst, log, true);
     }
+    reportOutcome?.({ kind: "fielder-choice", contact: "ground", forceBase: 2 });
     log("Ground ball to the infield — fielder's choice.");
     const fcBase: [number, number, number] = [1, 0, 0];
     let runsScored = 0;
@@ -126,6 +134,7 @@ const handleGrounder = (state: State, log: (msg: string) => void, pitchKey: numb
     return playerOut(afterRuns, log, true);
   }
 
+  reportOutcome?.({ kind: "groundout", contact: "ground", forceBase: 1 });
   log("Ground ball to the infield — out at first.");
   return playerOut(groundedState, log, true);
 };
@@ -421,6 +430,7 @@ const processConfirmedHit = (
 export interface HandleBallInPlayOptions {
   /** Batter's active strategy. Defaults to `"balanced"`. */
   strategy?: Strategy;
+  reportOutcome?: ReportBattedOutcome;
 }
 
 /**
@@ -441,7 +451,7 @@ export const handleBallInPlay = (
   battedBallType: BattedBallType,
   state: State,
   log: (msg: string) => void,
-  { strategy = "balanced" }: HandleBallInPlayOptions = {},
+  { strategy = "balanced", reportOutcome }: HandleBallInPlayOptions = {},
 ): State => {
   const pitchKey = (state.pitchKey ?? 0) + 1;
   const base = {
@@ -454,8 +464,28 @@ export const handleBallInPlay = (
     pitchKey,
   };
 
+  const contact: ContactShape =
+    battedBallType === "pop_up"
+      ? "pop"
+      : battedBallType === "weak_grounder" || battedBallType === "hard_grounder"
+        ? "ground"
+        : battedBallType === "line_drive"
+          ? "line"
+          : battedBallType === "deep_fly"
+            ? "deep"
+            : "fly";
+  const confirmed = (type: Exclude<Hit, Hit.Walk>): State => {
+    reportOutcome?.({ kind: BATTED_HIT_KIND[type], contact });
+    return processConfirmedHit(type, base, log, strategy);
+  };
+  const caught = (options: FlyOutOptions): State => {
+    reportOutcome?.({ kind: "flyout", contact });
+    return handleFlyOut(state, log, pitchKey, options);
+  };
+
   // Pop-up: batter is out; runners hold (infield fly rule — no sac fly or tag-up).
   if (battedBallType === "pop_up") {
+    reportOutcome?.({ kind: "flyout", contact: "pop" });
     log("Popped it up — that's an out.");
     return playerOut({ ...state, pitchKey, hitType: undefined }, log, true);
   }
@@ -478,67 +508,67 @@ export const handleBallInPlay = (
   switch (battedBallType) {
     case "weak_grounder":
       // 65% ground out (may produce FC or DP if runner on 1st); +10% with defensive shift.
-      if (roll < 650 + shiftBoost) return handleGrounder(state, log, pitchKey);
+      if (roll < 650 + shiftBoost) return handleGrounder(state, log, pitchKey, reportOutcome);
       log("Tapper sneaks through — infield single!");
-      return processConfirmedHit(Hit.Single, base, log, strategy);
+      return confirmed(Hit.Single);
 
     case "hard_grounder":
       // 50% ground out (may produce FC or DP if runner on 1st); +10% with defensive shift.
-      if (roll < 500 + shiftBoost) return handleGrounder(state, log, pitchKey);
+      if (roll < 500 + shiftBoost) return handleGrounder(state, log, pitchKey, reportOutcome);
       log("Sharp grounder finds a hole — single!");
-      return processConfirmedHit(Hit.Single, base, log, strategy);
+      return confirmed(Hit.Single);
 
     case "line_drive":
       // 20% liner caught (sac fly: 40%, tag-up from 2nd: 10%); 80% hit spread.
       if (roll < 200) {
         log("Line drive — snagged for the out!");
-        return handleFlyOut(state, log, pitchKey, { sacFlyPct: 40, tagUp2ndPct: 10 });
+        return caught({ sacFlyPct: 40, tagUp2ndPct: 10 });
       }
       if (roll < 650) {
         log(HIT_CALLOUTS[Hit.Single]);
-        return processConfirmedHit(Hit.Single, base, log, strategy);
+        return confirmed(Hit.Single);
       }
       if (roll < 850) {
         log(HIT_CALLOUTS[Hit.Double]);
-        return processConfirmedHit(Hit.Double, base, log, strategy);
+        return confirmed(Hit.Double);
       }
       if (roll < 930) {
         log(HIT_CALLOUTS[Hit.Triple]);
-        return processConfirmedHit(Hit.Triple, base, log, strategy);
+        return confirmed(Hit.Triple);
       }
       log(HIT_CALLOUTS[Hit.Homerun]);
-      return processConfirmedHit(Hit.Homerun, base, log, strategy);
+      return confirmed(Hit.Homerun);
 
     case "medium_fly":
       // 70% fly out (sac fly: 65%, tag-up from 2nd: 20%); 30% hit: Single (18%), Double (12%).
       if (roll < 700) {
         log("Fly ball — caught for the out.");
-        return handleFlyOut(state, log, pitchKey, { sacFlyPct: 65, tagUp2ndPct: 20 });
+        return caught({ sacFlyPct: 65, tagUp2ndPct: 20 });
       }
       if (roll < 880) {
         log(HIT_CALLOUTS[Hit.Single]);
-        return processConfirmedHit(Hit.Single, base, log, strategy);
+        return confirmed(Hit.Single);
       }
       log(HIT_CALLOUTS[Hit.Double]);
-      return processConfirmedHit(Hit.Double, base, log, strategy);
+      return confirmed(Hit.Double);
 
     case "deep_fly":
       // 35% warning-track out (sac fly: 80%, tag-up from 2nd: 35%); 65% hit spread.
       // HR threshold shifts by strategy: power → more HRs; contact → fewer HRs.
       if (roll < 350) {
         log("Long fly ball — hauled in at the warning track.");
-        return handleFlyOut(state, log, pitchKey, { sacFlyPct: 80, tagUp2ndPct: 35 });
+        return caught({ sacFlyPct: 80, tagUp2ndPct: 35 });
       }
       if (roll < 650) {
         log(HIT_CALLOUTS[Hit.Double]);
-        return processConfirmedHit(Hit.Double, base, log, strategy);
+        return confirmed(Hit.Double);
       }
       if (roll < hrThreshold) {
         log(HIT_CALLOUTS[Hit.Triple]);
-        return processConfirmedHit(Hit.Triple, base, log, strategy);
+        return confirmed(Hit.Triple);
       }
       log(HIT_CALLOUTS[Hit.Homerun]);
-      return processConfirmedHit(Hit.Homerun, base, log, strategy);
+      return confirmed(Hit.Homerun);
   }
 };
 
@@ -554,6 +584,7 @@ export const hitBall = (
   state: State,
   log: (msg: string) => void,
   strategy: Strategy = "balanced",
+  reportOutcome?: ReportBattedOutcome,
 ): State => {
   const pitchKey = (state.pitchKey ?? 0) + 1;
   const base = {
@@ -614,14 +645,20 @@ export const hitBall = (
       log("Power hitter turns it around — Home Run!");
     } else if (getRandomInt(100) < 40) {
       // ~40% of non-HR outs are ground balls; rest are fly balls / pop-ups.
-      return handleGrounder(state, log, pitchKey);
+      return handleGrounder(state, log, pitchKey, reportOutcome);
     } else {
+      reportOutcome?.({ kind: "flyout", contact: "pop" });
       log("Popped it up — that's an out.");
       // batterCompleted=true: the batter's at-bat ended with a pop-out.
       return playerOut({ ...state, pitchKey, hitType: undefined }, log, true);
     }
   }
 
+  if (type !== Hit.Walk)
+    reportOutcome?.({
+      kind: BATTED_HIT_KIND[type],
+      contact: type === Hit.Homerun ? "deep" : "ground",
+    });
   if (HIT_CALLOUTS[type]) log(HIT_CALLOUTS[type]);
   return processConfirmedHit(type, base, log, strategy);
 };

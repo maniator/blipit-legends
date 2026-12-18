@@ -1,65 +1,65 @@
 import { expect, test } from "@playwright/test";
 
-import {
-  loadFixture,
-  resetAppState,
-  startGameViaPlayBall,
-  waitForNewGameDialog,
-} from "../utils/helpers";
+import { loadFixture, resetAppState, startGameViaPlayBall } from "../utils/helpers";
 
-/**
- * Notification / service-worker smoke tests.
- *
- * These tests verify that the app's manager-mode notification path is wired
- * correctly, without relying on real OS-level notification delivery.
- *
- * Strategy:
- * - Select a managed team in the New Game dialog so that GameInner's
- *   handleStart enables manager mode properly (no localStorage race).
- * - Grant `notifications` permission via the Playwright BrowserContext.
- * - Wait for the DecisionPanel to appear — this confirms the full path:
- *     detectDecision → set_pending_decision → DecisionPanel renders →
- *     showManagerNotification called → notification delivered (or attempted).
- * - Verify the app logged the notification attempt via console output.
- *
- * CI safety: no real OS notification appears; we only assert on in-page state
- * and console messages.  WebKit (Safari) does not reliably support the
- * Notification API in headless mode, so these tests are Chromium-only.
- */
+interface NotificationWindow extends Window {
+  notices: { title: string; options?: NotificationOptions }[];
+}
 
-/**
- * Decision panel test — manager mode enabled via the dialog so it is active
- * from the first pitch.  Waiting 120 s means we need a 150 s test timeout.
- */
+/** Observe the worker request itself without displaying a system notification. */
 test.describe("Notifications smoke — decision panel", { tag: "@chromium-only" }, () => {
-  test.beforeEach(async ({ context }) => {
-    await context.grantPermissions(["notifications"]);
-  });
-
-  test("decision panel appears when notification permission is granted", async ({ page }) => {
-    // Collect app console output to verify the notification attempt.
-    const consoleMsgs: string[] = [];
-    page.on("console", (msg) => consoleMsgs.push(msg.text()));
-
-    // Load a fixture with pendingDecision=defensive_shift and managerMode=true.
-    // The DecisionPanel mounts immediately on restore.
-    await loadFixture(page, "pending-decision.json");
-    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
-
-    // Notifications are only sent when the tab is hidden (document.hidden === true).
-    // Simulate the user switching away so the visibilitychange handler fires and
-    // showManagerNotification is called — this is the in-process signal we verify.
-    await page.evaluate(() => {
-      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
-      document.dispatchEvent(new Event("visibilitychange"));
+  test("only a hidden, permitted decision sends its actions to the worker", async ({ page }) => {
+    await page.addInitScript(() => {
+      // In headless Chromium, grantPermissions can change navigator.permissions
+      // while Notification.permission stays denied. Control the API the panel reads.
+      Object.defineProperty(Notification, "permission", { configurable: true, value: "denied" });
+      const notices: NotificationWindow["notices"] = [];
+      (window as unknown as NotificationWindow).notices = notices;
+      ServiceWorkerRegistration.prototype.showNotification = async (title, options) => {
+        notices.push({ title, options });
+      };
     });
-
-    // Give the async notification code path a moment to run.
-    await page.waitForTimeout(500);
-
-    // The app logs the notification attempt via appLog.log before sending it.
-    // This is a reliable in-process signal that the notification code path ran.
-    expect(consoleMsgs.some((m) => m.includes("showManagerNotification"))).toBe(true);
+    await loadFixture(page, "pending-decision.json");
+    const panel = page.getByTestId("manager-decision-panel");
+    await expect(panel).toBeVisible({ timeout: 10_000 });
+    const read = () => page.evaluate(() => (window as unknown as NotificationWindow).notices);
+    const setHidden = (hidden: boolean) =>
+      page.evaluate(async (value) => {
+        await navigator.serviceWorker.ready;
+        Object.defineProperty(document, "hidden", { configurable: true, value });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    await setHidden(true);
+    await setHidden(false);
+    expect(await read()).toEqual([]);
+    const limit = await page.evaluate(() => {
+      Object.defineProperty(Notification, "permission", { value: "granted" });
+      return (Notification as typeof Notification & { maxActions?: number }).maxActions;
+    });
+    await setHidden(false);
+    expect(await read()).toEqual([]);
+    await setHidden(true);
+    await expect.poll(read).toHaveLength(1);
+    const [notice] = await read();
+    expect(notice).toMatchObject({
+      title: expect.stringContaining("Manager"),
+      options: {
+        tag: "manager-decision",
+        body: expect.stringContaining("defensive shift"),
+        requireInteraction: true,
+        data: {
+          decision: { kind: "defensive_shift" },
+          gameInstanceId: expect.any(String),
+          pitchKey: 28,
+        },
+        actions: ["shift_on", "shift_off", "skip"]
+          .slice(0, limit)
+          .map((action) => expect.objectContaining({ action })),
+      },
+    });
+    if (limit !== undefined && limit < 3)
+      expect(notice.options?.body).toContain("Open the game for all options.");
+    await expect(panel).toBeVisible();
   });
 });
 

@@ -27,7 +27,10 @@ export const breakpoints = {
  * `;
  * ```
  */
+export const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+
 export const mq = {
+  reducedMotion: `@media ${reducedMotionQuery}`,
   mobile: `@media (max-width: ${breakpoints.mobile}px)`,
   desktop: `@media (min-width: ${breakpoints.desktop}px)`,
   tablet: `@media (min-width: ${breakpoints.mobile + 1}px) and (max-width: ${breakpoints.desktop - 1}px)`,

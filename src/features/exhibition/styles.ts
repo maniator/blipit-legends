@@ -48,6 +48,7 @@ export const FieldGroup = styled.div`
 
 export const FieldLabel = styled.label`
   display: block;
+  overflow-wrap: anywhere;
   font-size: ${({ theme }) => theme.fontSizes.label};
   text-transform: uppercase;
   letter-spacing: ${({ theme }) => theme.letterSpacing.wider};
@@ -70,6 +71,10 @@ export const Input = styled.input`
   font-size: ${({ theme }) => theme.fontSizes.md};
   width: 100%;
 
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    font-size: ${({ theme }) => theme.fontSizes.bodyLg};
+  }
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.s10};
   }
@@ -86,6 +91,10 @@ export const Select = styled.select`
   width: 100%;
   cursor: pointer;
 
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    font-size: ${({ theme }) => theme.fontSizes.bodyLg};
+  }
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.s10};
   }
@@ -104,6 +113,27 @@ export const SectionLabel = styled.p`
   }
 `;
 
+export const MatchupHint = styled.p`
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  margin: 0;
+  line-height: 1.4;
+`;
+
+export const ManageTeamsButton = styled.button`
+  background: none;
+  border: 0;
+  color: ${({ theme }) => theme.colors.textLink};
+  font-size: ${({ theme }) => theme.fontSizes.md};
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  min-height: ${({ theme }) => theme.sizes.btnMd};
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
+`;
+
 export const RadioLabel = styled.label`
   display: flex;
   align-items: center;
@@ -118,9 +148,10 @@ export const RadioLabel = styled.label`
     cursor: pointer;
   }
 
-  ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.xxs} 0;
-    font-size: ${({ theme }) => theme.fontSizes.label};
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    font-size: ${({ theme }) => theme.fontSizes.md};
+    overflow-wrap: anywhere;
   }
 `;
 
@@ -180,6 +211,9 @@ export const PlayBallButton = styled.button`
 
   ${mq.mobile} {
     margin-top: ${({ theme }) => theme.spacing.s6};
+  }
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
   }
 `;
 

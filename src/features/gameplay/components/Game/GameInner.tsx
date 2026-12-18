@@ -2,13 +2,22 @@ import * as React from "react";
 
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
+import { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
+import FieldView from "@feat/gameplay/broadcast/ui/FieldView";
+import type { PlaybackState, ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
+import { useFieldViewMode } from "@feat/gameplay/broadcast/ui/useFieldViewMode";
 import Announcements from "@feat/gameplay/components/Announcements";
-import Diamond from "@feat/gameplay/components/Diamond";
 import GameControls from "@feat/gameplay/components/GameControls";
+import { SPEED_NORMAL } from "@feat/gameplay/components/GameControls/constants";
+import {
+  managerSetupForRestore,
+  VALID_STRATEGIES,
+} from "@feat/gameplay/components/GameControls/managerSettings";
 import HitLog from "@feat/gameplay/components/HitLog";
 import LineScore from "@feat/gameplay/components/LineScore";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -17,6 +26,7 @@ import {
   sanitizeManagerDecisionValues,
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
+import { ManagerSession, useManagerSession } from "@feat/gameplay/hooks/useManagerSession";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import { useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -28,7 +38,7 @@ import { useLocalStorage } from "usehooks-ts";
 
 import type { ExhibitionGameSetup } from "@storage/types";
 import type { PlayerOverrides } from "@storage/types";
-import type { GameSaveSetup, SaveRecord } from "@storage/types";
+import type { GameSaveSetup, SaveRecord, StateSnapshot } from "@storage/types";
 
 import { FieldPanel, GameBody, GameDiv, LogPanel, StealClampNotice } from "./styles";
 
@@ -119,9 +129,10 @@ const GameInner: React.FunctionComponent<Props> = ({
   onSavingStateChange,
   onGameOver,
 }) => {
-  const { dispatch, dispatchLog, teams, gameOver } = useGameContext();
-  const [, setManagerMode] = useLocalStorage("managerMode", false);
-  const [, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
+  const game = useGameContext();
+  const { dispatch, dispatchLog, teams, gameOver, pendingDecision } = game;
+  const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
+  const [managedTeam, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
   const [currentDecisionValues, setDecisionValues] = useLocalStorage<ManagerDecisionValues>(
     "managerDecisionValues",
@@ -135,8 +146,35 @@ const GameInner: React.FunctionComponent<Props> = ({
   // resolveRestoreLabels returns existing labels unchanged for new saves.
   const { teams: customTeams, loading: customTeamsLoading } = useCustomTeams();
 
+  const { mode: fieldViewMode, setMode: setFieldViewMode } = useFieldViewMode();
+  const [presentation, setPresentation] = React.useState<{
+    state: State;
+    log?: readonly string[];
+  } | null>(null);
+  const setPresentedState = React.useCallback((state: State | null, log?: readonly string[]) => {
+    setPresentation(state ? { state, log } : null);
+  }, []);
+  const presentedState = fieldViewMode === "broadcast" ? presentation?.state : undefined;
+  const [broadcastPacer] = React.useState(() => new BroadcastPacer());
+  const changeFieldMode = React.useCallback(
+    (next: ViewMode) => {
+      broadcastPacer.setReady(false);
+      setPresentation(null);
+      setFieldViewMode(next);
+    },
+    [broadcastPacer, setFieldViewMode],
+  );
   const [gameKey, setGameKey] = React.useState(0);
+  const [fullscreenControls, setFullscreenControls] = React.useState<HTMLDivElement | null>(null);
+  const [managerHost, setManagerHost] = React.useState<HTMLDivElement | null>(null);
+  const [playback, setPlayback] = React.useState<PlaybackState>({
+    speed: SPEED_NORMAL,
+    paused: false,
+  });
   const [gameActive, setGameActive] = React.useState(false);
+  const [muted, setMuted] = React.useState(false);
+  const pauseRef = React.useRef<((paused: boolean) => void) | null>(null);
+  const setPaused = React.useCallback((paused: boolean) => pauseRef.current?.(paused), []);
   const [managerModeAllowed, setManagerModeAllowed] = React.useState(true);
   const [activeTeam, setActiveTeam] = React.useState<0 | 1>(0);
   // One-time dismissible toast shown when a loaded save's steal threshold is clamped.
@@ -150,14 +188,33 @@ const GameInner: React.FunctionComponent<Props> = ({
   const rxSaveIdRef = React.useRef<string | null>(null);
 
   // Tracks the season game ID for the current session (undefined for exhibition games).
-  // Set when a league season game setup is consumed; cleared on new-game reset.
+  // Only a launch from the schedule owns a fixture. Exhibition saves (including
+  // imported files) cannot inherit or confer permission to post a league result.
   const seasonGameIdRef = React.useRef<string | undefined>(undefined);
 
   // True when the currently-loaded save was already in FINAL state on load.
   // Prevents useGameHistorySync from re-committing stats for a completed game.
   const [wasAlreadyFinalOnLoad, setWasAlreadyFinalOnLoad] = React.useState(false);
 
-  useRxdbGameSync(rxSaveIdRef, actionBufferRef, { wasAlreadyFinalOnLoad });
+  const managerControls = React.useMemo<StateSnapshot["managerControls"]>(
+    () =>
+      gameActive && managerModeAllowed
+        ? {
+            managerMode: managerMode === true,
+            managedTeam: managedTeam === 1 ? 1 : 0,
+            strategy: VALID_STRATEGIES.includes(strategy) ? strategy : "balanced",
+            decisionValues: sanitizeManagerDecisionValues(currentDecisionValues ?? {}),
+          }
+        : undefined,
+    [gameActive, managerModeAllowed, managerMode, managedTeam, strategy, currentDecisionValues],
+  );
+  const session = useManagerSession(game, managerControls?.managerMode === true);
+  const { restoreInput } = session;
+  useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
+    wasAlreadyFinalOnLoad,
+    managerControls,
+    captureInput: session.captureInput,
+  });
   const { isCommitting } = useGameHistorySync(rxSaveIdRef, wasAlreadyFinalOnLoad);
   useSeasonGameSync(seasonGameIdRef);
 
@@ -204,8 +261,11 @@ const GameInner: React.FunctionComponent<Props> = ({
     if (!rxAutoSave || rxAutoSave === prevRxAutoSaveRef.current) return;
     if (customTeamsLoading) return; // defer until custom teams are loaded
     prevRxAutoSaveRef.current = rxAutoSave;
-    const { stateSnapshot: snap, setup } = rxAutoSave;
+    const { stateSnapshot: snap } = rxAutoSave;
     if (!snap) return;
+    const setup = managerSetupForRestore(rxAutoSave);
+    restoreInput(snap, setup.managerMode && setup.managedTeam !== null);
+    seasonGameIdRef.current = undefined;
     if (snap.rngState !== null) {
       restoreSeed(rxAutoSave.seed);
       restoreRng(snap.rngState);
@@ -237,6 +297,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   }, [
     dispatch,
     rxAutoSave,
+    restoreInput,
     customTeams,
     customTeamsLoading,
     setStrategy,
@@ -385,7 +446,11 @@ const GameInner: React.FunctionComponent<Props> = ({
   // Restore game state when AppShell delivers a save loaded from the /saves page.
   const prevPendingLoad = React.useRef<SaveRecord | null>(null);
   React.useEffect(() => {
-    if (!pendingLoadSave) return;
+    if (!pendingLoadSave) {
+      prevPendingLoad.current = null;
+      return;
+    }
+    if (customTeamsLoading) return;
     if (pendingLoadSave === prevPendingLoad.current) return;
     prevPendingLoad.current = pendingLoadSave;
 
@@ -396,6 +461,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       return;
     }
 
+    seasonGameIdRef.current = undefined;
     if (snap.rngState !== null) {
       restoreSeed(pendingLoadSave.seed);
       restoreRng(snap.rngState);
@@ -410,7 +476,8 @@ const GameInner: React.FunctionComponent<Props> = ({
       },
     });
 
-    const setup = pendingLoadSave.setup;
+    const setup = managerSetupForRestore(pendingLoadSave);
+    restoreInput(snap, setup.managerMode && setup.managedTeam !== null);
     setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
     setManagerMode(setup.managerMode && setup.managedTeam !== null);
     setManagedTeam(setup.managedTeam ?? 0);
@@ -428,13 +495,12 @@ const GameInner: React.FunctionComponent<Props> = ({
     setGameActive(true);
     onGameSessionStarted?.();
     onConsumePendingLoad?.();
-    return () => {
-      prevPendingLoad.current = null;
-    };
   }, [
     pendingLoadSave,
     dispatch,
+    restoreInput,
     customTeams,
+    customTeamsLoading,
     setManagerMode,
     setManagedTeam,
     setStrategy,
@@ -456,6 +522,7 @@ const GameInner: React.FunctionComponent<Props> = ({
 
       // Prevent the auto-resume effect from re-running while we restore.
       restoredRef.current = true;
+      seasonGameIdRef.current = undefined;
 
       if (snap.rngState !== null) {
         restoreSeed(slot.seed);
@@ -471,7 +538,8 @@ const GameInner: React.FunctionComponent<Props> = ({
         },
       });
 
-      const { setup } = slot;
+      const setup = managerSetupForRestore(slot);
+      restoreInput(snap, setup.managerMode && setup.managedTeam !== null);
       setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
       setManagerMode(setup.managerMode && setup.managedTeam !== null);
       setManagedTeam(setup.managedTeam ?? 0);
@@ -491,6 +559,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     },
     [
       dispatch,
+      restoreInput,
       customTeams,
       setManagerMode,
       setManagedTeam,
@@ -516,25 +585,52 @@ const GameInner: React.FunctionComponent<Props> = ({
         </StealClampNotice>
       )}
       <GameDiv>
-        <LineScore />
-        <GameControls
-          key={gameKey}
-          onNewGame={handleNewGame}
-          gameStarted={gameActive}
-          onLoadSave={handleModalLoad}
-          onBackToHome={onBackToHome}
-          isCommitting={isCommitting}
-          managerModeAllowed={managerModeAllowed}
-        />
+        <LineScore presentationState={presentedState} />
+        <ManagerSession.Provider value={session}>
+          <GameControls
+            key={gameKey}
+            onNewGame={handleNewGame}
+            gameStarted={gameActive}
+            onLoadSave={handleModalLoad}
+            onBackToHome={onBackToHome}
+            isCommitting={isCommitting}
+            managerModeAllowed={managerModeAllowed}
+            onPlaybackChange={setPlayback}
+            pauseRef={pauseRef}
+            muted={muted}
+            fullscreenControls={fullscreenControls}
+            managerHost={managerHost}
+            fieldViewMode={fieldViewMode}
+            broadcastPacing={broadcastPacer}
+            presentationGameOver={presentedState?.gameOver}
+          />
+        </ManagerSession.Provider>
         <GameBody>
           <FieldPanel>
-            <Diamond />
+            <FieldView
+              playback={playback}
+              player={{
+                setPaused,
+                muted,
+                setMuted,
+                decision: Boolean(pendingDecision && !presentedState),
+              }}
+              gameStarted={gameActive}
+              gameOver={presentedState?.gameOver ?? gameOver}
+              onFullscreenControls={setFullscreenControls}
+              onManagerControls={setManagerHost}
+              customTeams={customTeams}
+              mode={fieldViewMode}
+              onModeChange={changeFieldMode}
+              pacer={broadcastPacer}
+              onPresentedState={setPresentedState}
+            />
           </FieldPanel>
           <LogPanel data-testid="log-panel">
             <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
-            <PlayerStatsPanel activeTeam={activeTeam} />
-            <HitLog activeTeam={activeTeam} />
-            <Announcements />
+            <PlayerStatsPanel activeTeam={activeTeam} presentationState={presentedState} />
+            <HitLog activeTeam={activeTeam} presentationState={presentedState} />
+            <Announcements presentationLog={presentedState ? presentation?.log : undefined} />
           </LogPanel>
         </GameBody>
       </GameDiv>

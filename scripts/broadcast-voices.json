@@ -1,0 +1,1246 @@
+{
+  "safe": {
+    "model": "chatterbox",
+    "seed": 274,
+    "script": "Safe!"
+  },
+  "dugout": {
+    "model": "chatterbox",
+    "seed": 275,
+    "script": "Come on now! Let's go, let's go!"
+  },
+  "park": {
+    "model": "chatterbox",
+    "seed": 276,
+    "script": "Welcome to the ballpark, fans!"
+  },
+  "caught": {
+    "model": "chatterbox",
+    "seed": 277,
+    "script": "Strike three, called! Caught looking."
+  },
+  "swing": {
+    "model": "chatterbox",
+    "seed": 278,
+    "script": "Swing and a miss! Strike three."
+  },
+  "doublePlay": {
+    "model": "chatterbox",
+    "seed": 279,
+    "script": "What a turn! That's a double play!"
+  },
+  "double": {
+    "model": "chatterbox",
+    "seed": 280,
+    "script": "Extra bases! In at second with a double!"
+  },
+  "walk": {
+    "model": "chatterbox",
+    "seed": 282,
+    "script": "Ball four! Take your base."
+  },
+  "walkForced": {
+    "model": "chatterbox",
+    "seed": 283,
+    "script": "Ball four! That forces in a run!"
+  },
+  "solo": {
+    "model": "chatterbox",
+    "seed": 724,
+    "script": "That one's way back! GONE! A solo home run!",
+    "exaggeration": 1.18,
+    "guidance": 0.31,
+    "temperature": 0.91
+  },
+  "twoRun": {
+    "model": "chatterbox",
+    "seed": 285,
+    "script": "It's gone! A two run homer!"
+  },
+  "threeRun": {
+    "model": "chatterbox",
+    "seed": 726,
+    "script": "Way back! And it's outta here! A three run homer!",
+    "exaggeration": 1.18,
+    "guidance": 0.31,
+    "temperature": 0.91
+  },
+  "slam": {
+    "model": "chatterbox",
+    "seed": 723,
+    "script": "Out of here! A GRAND SLAM!",
+    "exaggeration": 1.18,
+    "guidance": 0.31,
+    "temperature": 0.91
+  },
+  "full": {
+    "model": "chatterbox",
+    "seed": 288,
+    "script": "Three balls, two strikes. A full count."
+  },
+  "foulTwo": {
+    "model": "chatterbox",
+    "seed": 289,
+    "script": "Fouled away. Still two strikes."
+  },
+  "ground": {
+    "model": "chatterbox",
+    "seed": 290,
+    "script": "On the ground, and out at first."
+  },
+  "fly": {
+    "model": "chatterbox",
+    "seed": 291,
+    "script": "A fly ball, and the catch is made."
+  },
+  "line": {
+    "model": "chatterbox",
+    "seed": 292,
+    "script": "Line drive, caught!"
+  },
+  "pop": {
+    "model": "chatterbox",
+    "seed": 293,
+    "script": "Popped up, and caught."
+  },
+  "triple": {
+    "model": "chatterbox",
+    "seed": 294,
+    "script": "All the way around to third! A triple!"
+  },
+  "steal": {
+    "model": "chatterbox",
+    "seed": 295,
+    "script": "Safe at second! A stolen base!"
+  },
+  "tag": {
+    "model": "chatterbox",
+    "seed": 296,
+    "script": "And the tag's there! Caught stealing!"
+  },
+  "previewLead": {
+    "model": "chatterbox",
+    "seed": 1272,
+    "script": "Good evening, everybody! The lights are on, and we're ready for baseball.",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "deepFlight": {
+    "model": "chatterbox",
+    "seed": 3974,
+    "script": "Hit high, and deep!",
+    "exaggeration": 0.97,
+    "guidance": 0.33,
+    "temperature": 0.79
+  },
+  "inTheGap": {
+    "model": "chatterbox",
+    "seed": 1274,
+    "script": "Headed for the gap!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "lateSlam": {
+    "model": "chatterbox",
+    "seed": 4273,
+    "script": "Oh, my! It's gone! A grand slam!",
+    "exaggeration": 1.08,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "lateThreeRun": {
+    "model": "chatterbox",
+    "seed": 1276,
+    "script": "That ball is gone! A three-run homer, here in the late innings!",
+    "exaggeration": 1.08,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "lateTwoRun": {
+    "model": "chatterbox",
+    "seed": 1277,
+    "script": "Gone! A two-run shot!",
+    "exaggeration": 1.08,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "lateSolo": {
+    "model": "chatterbox",
+    "seed": 1278,
+    "script": "There it goes! A solo home run!",
+    "exaggeration": 1.08,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "ball10": {
+    "model": "chatterbox",
+    "seed": 1279,
+    "script": "Ball one. One and oh.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "ball20": {
+    "model": "chatterbox",
+    "seed": 1280,
+    "script": "Two balls, no strikes.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "ball30": {
+    "model": "chatterbox",
+    "seed": 1281,
+    "script": "And it's three and oh.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "ball11": {
+    "model": "chatterbox",
+    "seed": 1282,
+    "script": "A ball and a strike.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "ball21": {
+    "model": "chatterbox",
+    "seed": 1283,
+    "script": "Ball two. Two and one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "ball31": {
+    "model": "chatterbox",
+    "seed": 1284,
+    "script": "That misses. Three and one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "ball12": {
+    "model": "chatterbox",
+    "seed": 1285,
+    "script": "Ball one. One and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "ball22": {
+    "model": "chatterbox",
+    "seed": 1286,
+    "script": "Two balls and two strikes.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "ball32": {
+    "model": "chatterbox",
+    "seed": 1287,
+    "script": "Ball three, and the count goes full.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "strike01": {
+    "model": "chatterbox",
+    "seed": 4277,
+    "script": "And that's strike one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "strike02": {
+    "model": "chatterbox",
+    "seed": 1289,
+    "script": "And there's strike two. Oh and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "strike11": {
+    "model": "chatterbox",
+    "seed": 1290,
+    "script": "Strike. One and one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "strike12": {
+    "model": "chatterbox",
+    "seed": 1291,
+    "script": "A strike, one and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "strike21": {
+    "model": "chatterbox",
+    "seed": 1292,
+    "script": "Strike one. Two and one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "strike22": {
+    "model": "chatterbox",
+    "seed": 1293,
+    "script": "Strike two. Even at two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "strike31": {
+    "model": "chatterbox",
+    "seed": 4278,
+    "script": "There's a strike. Three and one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "strike32": {
+    "model": "chatterbox",
+    "seed": 1295,
+    "script": "Strike two. Three and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "foul01": {
+    "model": "chatterbox",
+    "seed": 4280,
+    "script": "Foul. Oh and one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "foul02": {
+    "model": "chatterbox",
+    "seed": 1297,
+    "script": "Fouled away. Oh and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "foul11": {
+    "model": "chatterbox",
+    "seed": 1298,
+    "script": "Fouled off. One and one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "foul12": {
+    "model": "chatterbox",
+    "seed": 1299,
+    "script": "Foul ball. One and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "foul21": {
+    "model": "chatterbox",
+    "seed": 1300,
+    "script": "That's foul, two and one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "foul22": {
+    "model": "chatterbox",
+    "seed": 1301,
+    "script": "Fouled away. Two and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "foul31": {
+    "model": "chatterbox",
+    "seed": 1302,
+    "script": "That's foul. Three and one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "foul32": {
+    "model": "chatterbox",
+    "seed": 1303,
+    "script": "Fouled off, and it's three and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "alive02": {
+    "model": "chatterbox",
+    "seed": 1304,
+    "script": "Fouled off. Still oh and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "alive12": {
+    "model": "chatterbox",
+    "seed": 1305,
+    "script": "Foul. Still one and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "alive22": {
+    "model": "chatterbox",
+    "seed": 1306,
+    "script": "Another pitch coming. Two and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "alive32": {
+    "model": "chatterbox",
+    "seed": 1307,
+    "script": "Fouled away. We'll do it again at three and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "stretch": {
+    "model": "chatterbox",
+    "seed": 3272,
+    "script": "It's time for the seventh-inning stretch!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "pregame": {
+    "model": "chatterbox",
+    "seed": 3273,
+    "script": "Welcome to the ballpark. Let's play ball!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "extras": {
+    "model": "chatterbox",
+    "seed": 3274,
+    "script": "We're going to extra innings!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "caughtBig": {
+    "model": "chatterbox",
+    "seed": 21272,
+    "script": "He GOT him looking!",
+    "exaggeration": 1.36,
+    "guidance": 0.28,
+    "temperature": 0.83
+  },
+  "swingingBig": {
+    "model": "chatterbox",
+    "seed": 5274,
+    "script": "He struck him out!!",
+    "exaggeration": 1.15,
+    "guidance": 0.35,
+    "temperature": 0.72
+  },
+  "deepLeft": {
+    "model": "chatterbox",
+    "seed": 2775,
+    "script": "Deep to left!",
+    "exaggeration": 0.83,
+    "guidance": 0.39,
+    "temperature": 0.74
+  },
+  "deepRight": {
+    "model": "chatterbox",
+    "seed": 2776,
+    "script": "Deep to right!",
+    "exaggeration": 0.83,
+    "guidance": 0.39,
+    "temperature": 0.74
+  },
+  "deepCenter": {
+    "model": "chatterbox",
+    "seed": 2777,
+    "script": "Deep to center!",
+    "exaggeration": 0.83,
+    "guidance": 0.39,
+    "temperature": 0.74
+  },
+  "gone": {
+    "model": "chatterbox",
+    "seed": 21974,
+    "script": "That ball is gone!!",
+    "exaggeration": 1.62,
+    "guidance": 0.23,
+    "temperature": 0.95,
+    "startMs": 800
+  },
+  "bigHomer": {
+    "model": "chatterbox",
+    "seed": 2273,
+    "script": "That ball is gone!",
+    "exaggeration": 1,
+    "guidance": 0.43,
+    "temperature": 0.74
+  },
+  "grandSlam": {
+    "model": "chatterbox",
+    "seed": 22073,
+    "script": "A grand SLAM!",
+    "exaggeration": 1.1,
+    "guidance": 0.32,
+    "temperature": 0.88
+  },
+  "walkOff": {
+    "model": "chatterbox",
+    "seed": 22175,
+    "script": "Oh, my! They win it!",
+    "exaggeration": 1.2,
+    "guidance": 0.29,
+    "temperature": 0.86,
+    "startMs": 1000
+  },
+  "greatCatch": {
+    "model": "chatterbox",
+    "seed": 21974,
+    "script": "What a catch!!",
+    "exaggeration": 1.22,
+    "guidance": 0.41,
+    "temperature": 0.84
+  },
+  "tieGame": {
+    "model": "chatterbox",
+    "seed": 1273,
+    "script": "We're tied!",
+    "exaggeration": 1.06,
+    "guidance": 0.34,
+    "temperature": 0.84
+  },
+  "leadChange": {
+    "model": "chatterbox",
+    "seed": 3985,
+    "script": "They take the lead!",
+    "exaggeration": 0.97,
+    "guidance": 0.33,
+    "temperature": 0.79
+  },
+  "justShort": {
+    "model": "chatterbox",
+    "seed": 22673,
+    "script": "Oh ... just short.",
+    "exaggeration": 0.44,
+    "guidance": 0.31,
+    "temperature": 0.87
+  },
+  "stealSafe": {
+    "model": "chatterbox",
+    "seed": 2273,
+    "script": "He's safe!",
+    "exaggeration": 1,
+    "guidance": 0.43,
+    "temperature": 0.74
+  },
+  "caughtStealing": {
+    "model": "chatterbox",
+    "seed": 2773,
+    "script": "They got him!",
+    "exaggeration": 0.85,
+    "guidance": 0.38,
+    "temperature": 0.78
+  },
+  "walkOffHomer": {
+    "model": "chatterbox",
+    "script": "Gone! They win it!",
+    "parts": ["gone", "walkOff"],
+    "gapMs": 370
+  },
+  "newArm": {
+    "model": "chatterbox",
+    "seed": 3276,
+    "script": "A call to the bullpen. Here comes the new pitcher.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "pinchHitter": {
+    "model": "chatterbox",
+    "seed": 3277,
+    "script": "A pinch hitter steps in.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "pinchRunner": {
+    "model": "chatterbox",
+    "seed": 3278,
+    "script": "They'll go to a pinch runner here.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "defenseChange": {
+    "model": "chatterbox",
+    "seed": 3279,
+    "script": "A change on defense.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "finalOut": {
+    "model": "chatterbox",
+    "seed": 3280,
+    "script": "And that's the ballgame!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "groundAlt": {
+    "model": "chatterbox",
+    "seed": 6272,
+    "script": "A ground ball, and there's the out.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "popAlt": {
+    "model": "chatterbox",
+    "seed": 6273,
+    "script": "Popped up! They've got it.",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "strike01Alt": {
+    "model": "chatterbox",
+    "seed": 6274,
+    "script": "Strike one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "ball10Alt": {
+    "model": "chatterbox",
+    "seed": 6275,
+    "script": "Ball one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "singleAlt": {
+    "model": "chatterbox",
+    "seed": 6276,
+    "script": "Base hit! A single.",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "swingAlt": {
+    "model": "chatterbox",
+    "seed": 6277,
+    "script": "Strike three swinging!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "flyAlt": {
+    "model": "chatterbox",
+    "seed": 6278,
+    "script": "Fly ball, caught.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "caughtAlt": {
+    "model": "chatterbox",
+    "seed": 6279,
+    "script": "Strike three called!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "soloAlt": {
+    "model": "chatterbox",
+    "seed": 6285,
+    "script": "It's out of here! Solo home run!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "foulTwoAlt": {
+    "model": "chatterbox",
+    "seed": 6287,
+    "script": "Fights it off. Still two strikes.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "alive02Alt": {
+    "model": "chatterbox",
+    "seed": 8272,
+    "script": "Another foul. Still oh and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "alive12Alt": {
+    "model": "chatterbox",
+    "seed": 8273,
+    "script": "Another foul. Still one and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "alive22Alt": {
+    "model": "chatterbox",
+    "seed": 8274,
+    "script": "Another foul. Still two and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "alive32Alt": {
+    "model": "chatterbox",
+    "seed": 8275,
+    "script": "Fouled back. Still a full count.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "homeWins": {
+    "model": "chatterbox",
+    "seed": 8276,
+    "script": "The home team wins it!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "awayWins": {
+    "model": "chatterbox",
+    "seed": 8277,
+    "script": "The visitors win it!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "runSingle": {
+    "model": "chatterbox",
+    "seed": 8278,
+    "script": "A base hit! A run scores!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "runDouble": {
+    "model": "chatterbox",
+    "seed": 8279,
+    "script": "It's a double! A run scores!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "runTriple": {
+    "model": "chatterbox",
+    "seed": 8280,
+    "script": "In with a triple! A run scores!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle1": {
+    "model": "chatterbox",
+    "seed": 8283,
+    "script": "Middle of the first.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end1": {
+    "model": "chatterbox",
+    "seed": 8284,
+    "script": "That's the end of the first.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle2": {
+    "model": "chatterbox",
+    "seed": 8285,
+    "script": "Middle of the second.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end2": {
+    "model": "chatterbox",
+    "seed": 8286,
+    "script": "That's the end of the second.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle3": {
+    "model": "chatterbox",
+    "seed": 8287,
+    "script": "Middle of the third.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end3": {
+    "model": "chatterbox",
+    "seed": 8288,
+    "script": "That's the end of the third.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle4": {
+    "model": "chatterbox",
+    "seed": 8289,
+    "script": "Middle of the fourth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end4": {
+    "model": "chatterbox",
+    "seed": 8290,
+    "script": "That's the end of the fourth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle5": {
+    "model": "chatterbox",
+    "seed": 8291,
+    "script": "Middle of the fifth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle6": {
+    "model": "chatterbox",
+    "seed": 8293,
+    "script": "Middle of the sixth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end6": {
+    "model": "chatterbox",
+    "seed": 8294,
+    "script": "That's the end of the sixth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end7": {
+    "model": "chatterbox",
+    "seed": 8295,
+    "script": "That's the end of the seventh.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle8": {
+    "model": "chatterbox",
+    "seed": 8296,
+    "script": "Middle of the eighth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle9": {
+    "model": "chatterbox",
+    "seed": 8298,
+    "script": "Middle of the ninth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "intentionalWalk": {
+    "model": "chatterbox",
+    "seed": 8299,
+    "script": "An intentional walk. They put the batter on.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "force": {
+    "model": "chatterbox",
+    "seed": 8300,
+    "script": "A fielder’s choice.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "sacrifice": {
+    "model": "chatterbox",
+    "seed": 8301,
+    "script": "A sacrifice bunt.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end5": {
+    "model": "chatterbox",
+    "seed": 8302,
+    "script": "Five innings complete.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end8": {
+    "model": "chatterbox",
+    "seed": 8303,
+    "script": "Eight innings in the books.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "doubleAlt": {
+    "model": "chatterbox",
+    "seed": 8304,
+    "script": "In there with a double!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "single": {
+    "model": "chatterbox",
+    "seed": 8305,
+    "script": "A base hit, safe at first.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "grant": {
+    "model": "chatterbox",
+    "seed": 9422,
+    "script": "Welcome in! I'm Grant Ellis with Tess Morgan.",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "chance": {
+    "model": "chatterbox",
+    "seed": 9424,
+    "script": "Would you give the green light here, Tess?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "patienceBall": {
+    "model": "chatterbox",
+    "seed": 9426,
+    "script": "And there's ball four. Good call.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "wantedFight": {
+    "model": "chatterbox",
+    "seed": 9429,
+    "script": "Two strikes. What's the plan now?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "twoFoul": {
+    "model": "chatterbox",
+    "seed": 9430,
+    "script": "Still hanging in there.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "stretchTalk": {
+    "model": "chatterbox",
+    "seed": 9431,
+    "script": "Seventh inning stretch. Getting up, Tess?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "extraTalk": {
+    "model": "chatterbox",
+    "seed": 9432,
+    "script": "Extra innings. How's the coffee?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "leadPressure": {
+    "model": "chatterbox",
+    "seed": 9433,
+    "script": "Two aboard. Do you change the plan?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "freshTalk": {
+    "model": "chatterbox",
+    "seed": 9434,
+    "script": "A fresh arm. What are you watching?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "firstTalk": {
+    "model": "chatterbox",
+    "seed": 9435,
+    "script": "Tess, are you running here?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "quietGround": {
+    "model": "chatterbox",
+    "seed": 9436,
+    "script": "A ground ball. Out at first.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "quietK": {
+    "model": "chatterbox",
+    "seed": 9437,
+    "script": "Strike three called!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "quietFly": {
+    "model": "chatterbox",
+    "seed": 9438,
+    "script": "And it's caught for the out.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "loaded": {
+    "model": "chatterbox-turbo",
+    "seed": 272,
+    "script": "Look at this. The bases are loaded. A walk will force in a run."
+  },
+  "moving": {
+    "model": "chatterbox-turbo",
+    "seed": 273,
+    "script": "With two out, the runner at first can go on the pitch."
+  },
+  "runners": {
+    "model": "chatterbox-turbo",
+    "seed": 274,
+    "script": "Two in scoring position now. A base hit could bring them both in."
+  },
+  "corners": {
+    "model": "chatterbox-turbo",
+    "seed": 275,
+    "script": "Runners on the corners. A lot of options here."
+  },
+  "third": {
+    "model": "chatterbox-turbo",
+    "seed": 276,
+    "script": "With fewer than two outs, a fly ball could bring that run home."
+  },
+  "second": {
+    "model": "chatterbox-turbo",
+    "seed": 277,
+    "script": "Now a single could bring that runner home."
+  },
+  "newLead": {
+    "model": "chatterbox-turbo",
+    "seed": 279,
+    "script": "And just like that, they've taken the lead!"
+  },
+  "tied": {
+    "model": "chatterbox-turbo",
+    "seed": 280,
+    "script": "That changes things! We're all even!"
+  },
+  "one": {
+    "model": "chatterbox-turbo",
+    "seed": 281,
+    "script": "Now there's just one out to go."
+  },
+  "goAhead": {
+    "model": "chatterbox-turbo",
+    "seed": 282,
+    "script": "The go ahead run is in scoring position."
+  },
+  "tieRun": {
+    "model": "chatterbox-turbo",
+    "seed": 283,
+    "script": "The tying run's in scoring position."
+  },
+  "loadedFresh": {
+    "model": "chatterbox-turbo",
+    "seed": 285,
+    "script": "And that loads the bases. Now there's a force at every bag."
+  },
+  "doublePlayThreat": {
+    "model": "chatterbox-turbo",
+    "seed": 286,
+    "script": "And with a runner on first, the double play is in order."
+  },
+  "twoAway": {
+    "model": "chatterbox-turbo",
+    "seed": 287,
+    "script": "Two away, but a hit could cash in that run."
+  },
+  "leading": {
+    "model": "chatterbox-turbo",
+    "seed": 288,
+    "script": "That's how you want to start an inning. Get somebody on."
+  },
+  "dpEmpty": {
+    "model": "chatterbox-turbo",
+    "seed": 289,
+    "script": "Two outs on one play, and the bases are empty."
+  },
+  "firstOut": {
+    "model": "chatterbox-turbo",
+    "seed": 290,
+    "script": "That's a big first out with a runner on third."
+  },
+  "fought": {
+    "model": "chatterbox-turbo",
+    "seed": 291,
+    "script": "Good two strike approach. Just keep that at bat alive."
+  },
+  "squeeze": {
+    "model": "chatterbox-turbo",
+    "seed": 292,
+    "script": "Back to a one run game."
+  },
+  "out": {
+    "model": "chatterbox",
+    "seed": 727,
+    "script": "Out! You're out! Out at first!",
+    "exaggeration": 1.18,
+    "guidance": 0.31,
+    "temperature": 0.91
+  },
+  "strike": {
+    "model": "chatterbox",
+    "seed": 728,
+    "script": "Strike! Strike three!",
+    "exaggeration": 1.18,
+    "guidance": 0.31,
+    "temperature": 0.91
+  },
+  "previewColor": {
+    "model": "chatterbox-turbo",
+    "seed": 2272,
+    "script": "The matchup I want to see? Who makes the first adjustment."
+  },
+  "payoff": {
+    "model": "chatterbox-turbo",
+    "seed": 2273,
+    "script": "Three and two. Something's gotta give. Unless it's foul, of course."
+  },
+  "offMenu": {
+    "model": "chatterbox-turbo",
+    "seed": 5273,
+    "script": "Three and oh. Make the pitcher come to you."
+  },
+  "spoiled": {
+    "model": "chatterbox-turbo",
+    "seed": 2275,
+    "script": "You don't have to like that pitch. You just have to stay alive."
+  },
+  "savingBaseballs": {
+    "model": "chatterbox-turbo",
+    "seed": 2276,
+    "script": "Two outs for the price of one. I like that kind of shopping."
+  },
+  "noChase": {
+    "model": "chatterbox-turbo",
+    "seed": 2277,
+    "script": "Oh and two. Tough spot. You still have to make 'em throw a strike."
+  },
+  "runnerOn": {
+    "model": "chatterbox-turbo",
+    "seed": 2278,
+    "script": "There's a walk, and now ball one. Time to find the zone."
+  },
+  "tess": {
+    "model": "chatterbox-turbo",
+    "seed": 9622,
+    "script": "Good to be here, Grant. Let's play some ball."
+  },
+  "green": {
+    "model": "chatterbox-turbo",
+    "seed": 9624,
+    "script": "Only if it's the one pitch you want. Otherwise, take it."
+  },
+  "strikeAnswer": {
+    "model": "chatterbox-turbo",
+    "seed": 9626,
+    "script": "That's the price of patience, Grant."
+  },
+  "batBack": {
+    "model": "chatterbox-turbo",
+    "seed": 9627,
+    "script": "I don't think I have a vote down there."
+  },
+  "safeBall": {
+    "model": "chatterbox-turbo",
+    "seed": 9628,
+    "script": "I'd love to take credit. I didn't throw it."
+  },
+  "shorten": {
+    "model": "chatterbox-turbo",
+    "seed": 9629,
+    "script": "I'd shorten up. Give yourself a little extra time."
+  },
+  "makingWork": {
+    "model": "chatterbox-turbo",
+    "seed": 9630,
+    "script": "And every foul costs that arm another pitch."
+  },
+  "sitTight": {
+    "model": "chatterbox-turbo",
+    "seed": 9631,
+    "script": "Already up. You're the one glued to the scorecard."
+  },
+  "oldCoffee": {
+    "model": "chatterbox-turbo",
+    "seed": 9632,
+    "script": "It was fresh in the first. That's all I'll say."
+  },
+  "pressureReply": {
+    "model": "chatterbox-turbo",
+    "seed": 9633,
+    "script": "I want contact here. The defense has to make a play."
+  },
+  "freshAnswer": {
+    "model": "chatterbox-turbo",
+    "seed": 9634,
+    "script": "First pitch command. Can you get ahead right away?"
+  },
+  "stay": {
+    "model": "chatterbox-turbo",
+    "seed": 9635,
+    "script": "I'd stay put, Grant. Make them turn two."
+  },
+  "go": {
+    "model": "chatterbox-turbo",
+    "seed": 9636,
+    "script": "I'd go. Take the double play out of it."
+  },
+  "disbelief": {
+    "model": "chatterbox-turbo",
+    "seed": 22772,
+    "script": "[surprised] Oh, my!"
+  },
+  "disappointment": {
+    "model": "chatterbox-turbo",
+    "seed": 22874,
+    "script": "[groan] Oh, so close."
+  }
+}

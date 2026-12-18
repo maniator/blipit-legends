@@ -93,3 +93,11 @@ setManagerModeAllowed(seasonGameId == null || managedTeam !== null);
 
 - **`appLog`** — singleton for the main-app context. Import this directly; do not call `createLogger("app")` again.
 - **SW logger** — `sw.ts` creates its own: `const log = createLogger(\`SW ${version.slice(0, 8)}\`)`where`version`is derived from`self.\_\_WB_MANIFEST` content hashes.
+
+## Broadcast presentation (draft)
+
+The existing reducer remains authoritative. `context/simulationEvents.ts` records the selected typed outcome and its before/after state separately from the saved game. `context/rosterSelectors.ts` shares stable lineup, pitcher and defense assignment resolution with the existing stats UI and pitch pipeline. The Classic ball component consumes the same source events; no visual code parses announcements.
+
+`features/gameplay/broadcast/model/` projects events into read-only player and game snapshots and deterministic visual trajectories. Three.js is isolated behind `broadcast/renderer/`, with stadium geometry, characters and audio in sibling modules. Direct Three.js was chosen over React Three Fiber and Babylon.js to keep per-frame state outside React and minimize React reconciliation and dependency overhead. WebGL 2 is the baseline; WebGPU is not required. The renderer never dispatches a game action or consumes simulation randomness. `FieldView` dynamically imports the canvas only on opt-in; mode/quality/camera and audio settings are local UI preferences. The `sw.ts` runtime cache stores versioned 3D assets and lazy chunks on demand, not in the core precache.
+
+The [development log](broadcast-progress.md), [asset inventory](broadcast-assets.md) and [QA notes](broadcast-qa.md) track outstanding acceptance gates. This draft is not a claim of photorealistic production readiness.

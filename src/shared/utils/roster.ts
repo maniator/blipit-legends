@@ -22,7 +22,7 @@ export type Roster = {
 
 export const BATTING_POSITIONS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"] as const;
 
-const POSITION_NAMES: Record<string, string> = {
+export const POSITION_NAMES: Readonly<Record<string, string>> = {
   C: "Catcher",
   "1B": "First Baseman",
   "2B": "Second Baseman",

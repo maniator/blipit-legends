@@ -119,10 +119,11 @@ const CareerStatsPage: React.FunctionComponent = () => {
             teamSummary={teamSummary}
           />
 
-          <TabBar>
+          <TabBar role="group" aria-label="Team statistics">
             <TabBtn
               type="button"
               $active={activeTab === "batting"}
+              aria-pressed={activeTab === "batting"}
               onClick={() => setActiveTab("batting")}
               data-testid="career-stats-batting-tab"
             >
@@ -131,6 +132,7 @@ const CareerStatsPage: React.FunctionComponent = () => {
             <TabBtn
               type="button"
               $active={activeTab === "pitching"}
+              aria-pressed={activeTab === "pitching"}
               onClick={() => setActiveTab("pitching")}
               data-testid="career-stats-pitching-tab"
             >

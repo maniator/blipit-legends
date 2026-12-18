@@ -94,6 +94,7 @@ describe("ManagerModeControls", () => {
   it("shows click-to-enable badge when notifPermission is default", () => {
     render(<ManagerModeControls {...defaultProps} managerMode={true} notifPermission="default" />);
     expect(screen.getByText(/click to enable/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Enable decision notifications" })).toBeVisible();
   });
 
   it("calls onRequestNotifPermission when click-to-enable badge is clicked", async () => {
@@ -129,6 +130,58 @@ describe("ManagerModeControls", () => {
       />,
     );
     expect(screen.getByRole("button", { name: /substitution/i })).toBeTruthy();
+  });
+
+  it("marks runners only for the team at bat and only on occupied bases", async () => {
+    const game = (atBat: 0 | 1) => (
+      <GameContext.Provider
+        value={makeContextValue({
+          atBat,
+          baseLayout: [1, 0, 0],
+          baseRunnerIds: ["p1", "p2", null],
+          lineupOrder: [["p1", "p2"], []],
+          lineupPositions: [["SS", "CF"], []],
+          rosterBench: [["b1"], []],
+        })}
+      >
+        <ManagerModeControls {...defaultProps} managerMode gameStarted />
+      </GameContext.Provider>
+    );
+    const { rerender } = render(game(0));
+    await userEvent.click(screen.getByRole("button", { name: "Substitution" }));
+    expect(screen.getByRole("option", { name: "1. p1 (SS) · on 1st" })).toBeVisible();
+    expect(screen.getByRole("option", { name: "2. p2 (CF)" })).toBeVisible();
+    rerender(game(1));
+    expect(screen.getByRole("option", { name: "1. p1 (SS)" })).toBeVisible();
+    expect(screen.queryByText(/Pinch runner/)).not.toBeInTheDocument();
+  });
+
+  it("passes the active strategy when replacing a runner with a steal pending", async () => {
+    const game = makeContextValue({
+      atBat: 0,
+      baseLayout: [1, 0, 0],
+      baseRunnerIds: ["runner", null, null],
+      lineupOrder: [["runner", "hitter"], []],
+      rosterBench: [["fast"], []],
+      pendingDecision: { kind: "steal", base: 0, successPct: 91 },
+    });
+    render(
+      <GameContext.Provider value={game}>
+        <ManagerModeControls {...defaultProps} managerMode gameStarted strategy="aggressive" />
+      </GameContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Substitution" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sub In" }));
+    expect(game.dispatch).toHaveBeenCalledWith({
+      type: "make_substitution",
+      payload: {
+        teamIdx: 0,
+        kind: "batter",
+        lineupIdx: 0,
+        benchPlayerId: "fast",
+        strategy: "aggressive",
+      },
+    });
   });
 
   it("hides substitution button when gameStarted is false", () => {

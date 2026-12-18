@@ -33,6 +33,34 @@ test.describe("Manager Mode — Decision Tuning panel", () => {
     });
   });
 
+  test(
+    "setting explanations stay readable and dismissible after rotation",
+    { tag: "@mobile-only" },
+    async ({ page }) => {
+      const panel = page.getByTestId("manager-decision-tuning-panel");
+      const triggers = panel.getByRole("button", { name: "More info" });
+      const tooltip = panel.getByRole("tooltip");
+      for (const [width, height] of [
+        [320, 568],
+        [568, 320],
+      ]) {
+        await page.setViewportSize({ width, height });
+        for (const trigger of [triggers.first(), triggers.last()]) {
+          await trigger.tap();
+          await expect(tooltip).toBeInViewport({ ratio: 1 });
+          const dismiss = tooltip.getByRole("button", { name: "Dismiss tooltip" });
+          for (const button of [trigger, dismiss]) {
+            const box = (await button.boundingBox())!;
+            expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+          }
+          await dismiss.tap();
+          await expect(tooltip).toBeHidden();
+          await expect(trigger).toBeFocused();
+        }
+      }
+    },
+  );
+
   test("TouchTooltip ⓘ buttons toggle on tap and only one is open at a time", async ({ page }) => {
     // TouchTooltip triggers now use a short generic aria-label ("More info"),
     // so we scope each one within its corresponding setting row label and

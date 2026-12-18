@@ -1,0 +1,157 @@
+import { classicContactMs } from "@feat/gameplay/components/Ball/constants";
+import {
+  SPEED_FAST,
+  SPEED_INSTANT,
+  SPEED_NORMAL,
+  SPEED_SLOW,
+} from "@feat/gameplay/components/GameControls/constants";
+import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
+
+import { broadcastOutcomeDelay } from "../model/play";
+import { BROADCAST_REALISTIC_PACE_MS, HOME_RUN_EXCHANGE_MS } from "../pacingConstants";
+import { analysisLine, scoreLine } from "./analyst";
+import { observation } from "./banter";
+import { playByPlay } from "./calls";
+import { conversation } from "./conversation";
+import { recordedExchange } from "./exchange";
+import { commentaryFacts, type CommentaryOptions } from "./facts";
+import { commentaryInterval } from "./pacing";
+import { isPerformance } from "./performance";
+import { matchup, radioLine } from "./radio";
+import { linkSteals } from "./stealReply";
+import type { CommentaryPlan } from "./types";
+
+const routine = new Set(["ball", "called-strike", "swinging-strike", "foul"]);
+const highlights = new Set(["double-play", "steal", "caught-stealing", "triple", "home-run"]);
+const management = new Set(["substitution", "shift"]);
+
+/** Collapse a tick to one call. There is no historical commentary queue.
+ * The renderer and announcers share the contact clock, not a control channel. */
+export function buildCommentary(
+  events: readonly SimulationEvent[],
+  options: CommentaryOptions,
+): CommentaryPlan | null {
+  const event = events.at(-1);
+  const { speed } = options;
+  if (!event || event.before.gameOver || speed <= SPEED_INSTANT) return null;
+  const {
+    outcome: { kind },
+    before,
+    after,
+  } = event;
+  const cadence = commentaryInterval(speed);
+  const fast = cadence <= SPEED_FAST;
+  const radio = options.style === "radio" && !fast;
+  const stadiumIntro = options.directedBreak && speed >= BROADCAST_REALISTIC_PACE_MS;
+  const action = events
+    .slice(0, -1)
+    .find((e) => management.has(e.outcome.kind) && e.after.pitchKey === before.pitchKey);
+  const fullCount =
+    after.balls === 3 && after.strikes === 2 && (before.balls !== 3 || before.strikes !== 2);
+  const returning = options.conversation?.last?.pitch === before.pitchKey;
+  // Leave air between pitches. At Fast skip routine calls entirely, including
+  // two-strike fouls, so the speech gate doesn't turn every pitch into a delay.
+  if (
+    routine.has(kind) &&
+    !action &&
+    !options.explicit &&
+    !radio &&
+    (fast || (!returning && !fullCount && after.pitchKey % (cadence >= SPEED_SLOW ? 6 : 4) === 0))
+  )
+    return null;
+  const facts = commentaryFacts(event, options);
+  const memory = options.conversation;
+  const recent = Math.max(memory?.last?.pitch ?? -10, memory?.asidePitch ?? -10);
+  const note =
+    after.pitchKey - recent > 7 && !facts.halfChanged && !(before.inning >= 7 && fullCount)
+      ? observation(facts)
+      : undefined;
+  const fresh = note && !memory?.observations?.has(note.clip) ? note : undefined;
+  const pressure = before.inning >= 7 && Math.abs(before.score[0] - before.score[1]) <= 1;
+  const excited =
+    facts.runs > 0 ||
+    highlights.has(kind) ||
+    after.gameOver ||
+    (pressure && (kind === "strikeout" || kind === "double" || fullCount));
+  let call = playByPlay(facts, radio);
+  let analysis: string | undefined;
+  if (after.gameOver || (fast && facts.runs)) {
+    call += " " + scoreLine(facts);
+  } else if (action && routine.has(kind)) {
+    const change = playByPlay(commentaryFacts(action, options));
+    call = fast ? change : `${change} ${call}`;
+  } else if (!fast) {
+    analysis =
+      (radio && !facts.runs && !facts.halfChanged ? radioLine(facts, stadiumIntro) : undefined) ??
+      analysisLine(facts, options.directedBreak) ??
+      fresh?.text;
+    if (
+      !radio &&
+      routine.has(kind) &&
+      !before.balls &&
+      !before.strikes &&
+      !analysis &&
+      (!before.pitchKey || facts.pick(true, false, false))
+    )
+      analysis = matchup(facts, stadiumIntro);
+  }
+  const contact =
+    speed === SPEED_NORMAL || speed === SPEED_SLOW ? classicContactMs(event.outcome) : null;
+  const plan: CommentaryPlan = {
+    call,
+    analysis,
+    recordings:
+      options.recorded && !fast && !action
+        ? recordedExchange(facts, {
+            observation: fresh?.clip,
+            radio,
+            detailed: radio && !options.noDeviceVoices,
+            noDevice: Boolean(options.noDeviceVoices),
+            classic: speed === SPEED_NORMAL || speed === SPEED_SLOW,
+            routine: routine.has(kind),
+            callText: call,
+          })
+        : undefined,
+    handoffMs: excited
+      ? facts.walkOff
+        ? 540
+        : 400
+      : fullCount
+        ? 320
+        : facts.pick(210, 240, 280, 310),
+    delayMs: Math.max(
+      contact ?? 0,
+      broadcastOutcomeDelay(speed, {
+        ...event.outcome,
+        walkOff: facts.walkOff,
+        scoreChanged: facts.runs > 0,
+        halfChanged: facts.halfChanged,
+        gameOver: after.gameOver,
+      }),
+    ),
+    energy: excited ? "excited" : routine.has(kind) ? "calm" : "normal",
+  };
+  if (isPerformance(plan.recordings?.call)) {
+    // A full homer detail can take seven seconds after the reaction and crowd beat.
+    // Use the changeover already on screen, only when the field directs the reveal.
+    if (stadiumIntro && kind === "home-run" && plan.recordings?.detail)
+      plan.exchangeMs = HOME_RUN_EXCHANGE_MS;
+    plan.energy = "excited";
+    // Give the crowd room before the other voice comes back in.
+    plan.handoffMs = facts.walkOff ? 840 : facts.runs ? 610 : 340;
+  }
+  if (fast || action || options.explicit || !memory) return plan;
+  if (kind === "steal" || (kind === "flyout" && facts.runs)) return linkSteals(facts, memory, plan);
+  const exchange = conversation(facts, memory, plan, radio);
+  if (
+    exchange === plan &&
+    fresh &&
+    (plan.analysis === fresh.text || plan.recordings?.analysis === fresh.clip)
+  ) {
+    exchange.afterReply = () => {
+      (memory.observations ??= new Set()).add(fresh.clip);
+      memory.asidePitch = after.pitchKey;
+    };
+  }
+  return exchange;
+}

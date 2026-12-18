@@ -1,6 +1,33 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
 
+export const ManagerDrawer = styled.div<{ $open: boolean }>`
+  display: flex;
+  width: fit-content;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  border-radius: ${({ theme }) => theme.radii.lg};
+  background: ${({ theme, $open }) => ($open ? theme.colors.bgGame : "transparent")};
+  color: ${({ theme }) => theme.colors.textPrimary};
+  padding: ${({ theme, $open }) => ($open ? theme.spacing.sm : "0")};
+  > * {
+    flex-shrink: 0;
+    max-width: 100%;
+  }
+  label {
+    flex-wrap: wrap;
+  }
+  button,
+  select {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    max-width: 100%;
+  }
+  select {
+    min-width: 0;
+  }
+`;
+
 export const Controls = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -15,6 +42,12 @@ export const Controls = styled.div`
 `;
 
 type ButtonVariant = "default" | "new" | "saves" | "home";
+
+const touchHeight = css`
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
+`;
 
 const variantStyles: Record<ButtonVariant, ReturnType<typeof css>> = {
   default: css`
@@ -55,6 +88,7 @@ export const Button = styled.button<{ $variant?: ButtonVariant }>`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   ${({ $variant = "default" }) => variantStyles[$variant]}
+  ${touchHeight}
 
   ${mq.desktop} {
     font-size: ${({ theme }) => theme.fontSizes.lg};
@@ -63,6 +97,11 @@ export const Button = styled.button<{ $variant?: ButtonVariant }>`
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
     font-size: ${({ theme }) => theme.fontSizes.base};
+    ${mq.noHover} {
+      /* Leave room for all four navigation buttons after the final out. */
+      padding-inline: ${({ theme, $variant = "default" }) =>
+        $variant === "default" ? theme.spacing.md : theme.spacing.sm};
+    }
   }
 `;
 
@@ -76,6 +115,7 @@ export const AutoPlayGroup = styled.div`
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
 
   ${mq.mobile} {
+    max-width: 100%;
     padding: ${({ theme }) => theme.spacing.s5} ${({ theme }) => theme.spacing.sm};
     gap: ${({ theme }) => theme.spacing.s6};
   }
@@ -87,6 +127,11 @@ export const ToggleLabel = styled.label`
   gap: ${({ theme }) => theme.spacing.s6};
   font-size: ${({ theme }) => theme.fontSizes.base};
   cursor: pointer;
+
+  ${touchHeight}
+  ${mq.mobile} {
+    max-width: 100%;
+  }
 
   & input[type="checkbox"] {
     accent-color: ${({ theme }) => theme.colors.accentPrimary};
@@ -126,13 +171,20 @@ export const HelpButton = styled.button`
   flex-shrink: 0;
   position: relative;
 
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -5px;
+  ${mq.noHover} {
+    width: ${({ theme }) => theme.sizes.btnLg};
+    height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
-    ${mq.mobile} {
-      inset: -3px;
+  ${mq.canHover} {
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -5px;
+
+      ${mq.mobile} {
+        inset: -3px;
+      }
     }
   }
 
@@ -151,6 +203,11 @@ export const Select = styled.select`
   cursor: pointer;
   font-size: ${({ theme }) => theme.fontSizes.base};
   font-family: inherit;
+
+  ${mq.noHover} {
+    min-width: 0;
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 `;
 
 export const SpeedRow = styled.div`
@@ -174,6 +231,11 @@ export const PausePlayButton = styled.button`
   padding: 0;
   flex-shrink: 0;
 
+  ${mq.noHover} {
+    width: ${({ theme }) => theme.sizes.btnLg};
+    height: ${({ theme }) => theme.sizes.btnLg};
+  }
+
   &:hover:not(:disabled) {
     background: ${({ theme }) => theme.colors.bgDropdown};
     border-color: ${({ theme }) => theme.colors.accentPrimary};
@@ -187,7 +249,7 @@ export const PausePlayButton = styled.button`
 
 // ── VolumeControls ───────────────────────────────────────────────────────────
 
-export const VolumeRow = styled.label`
+export const VolumeRow = styled.div`
   display: inline-flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.s5};
@@ -204,6 +266,11 @@ export const VolumeIcon = styled.button`
   font-size: ${({ theme }) => theme.fontSizes.md};
   line-height: 1;
   color: inherit;
+  ${mq.noHover} {
+    min-width: ${({ theme }) => theme.sizes.btnLg};
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    font-size: ${({ theme }) => theme.fontSizes.lg};
+  }
   &:hover {
     opacity: 0.75;
   }
@@ -215,6 +282,10 @@ export const RangeInput = styled.input`
   width: 72px;
   height: ${({ theme }) => theme.sizes.progressBar};
   vertical-align: middle;
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    margin: 0;
+  }
 `;
 
 export const SpeedSlider = styled(RangeInput)`
@@ -241,8 +312,16 @@ export const SpeedLabel = styled.span`
 export const NotifBadge = styled.span<{ $ok: boolean }>`
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ $ok, theme }) => ($ok ? theme.colors.statusSuccess : theme.colors.statusWarn)};
-  cursor: ${({ $ok }) => ($ok ? "default" : "pointer")};
   white-space: nowrap;
+
+  &:enabled {
+    background: transparent;
+    border: 1px solid ${({ theme }) => theme.colors.borderForm};
+    border-radius: ${({ theme }) => theme.radii.md};
+    padding-inline: ${({ theme }) => theme.spacing.sm};
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    cursor: pointer;
+  }
 `;
 
 export const SubButton = styled.button`
@@ -256,6 +335,7 @@ export const SubButton = styled.button`
   cursor: pointer;
   min-height: ${({ theme }) => theme.sizes.inputSm};
   flex-shrink: 0;
+  ${touchHeight}
 
   &:hover {
     background: ${({ theme }) => theme.colors.bgSurface};
@@ -279,6 +359,7 @@ export const DecisionTuningToggle = styled.button`
   cursor: pointer;
   min-height: ${({ theme }) => theme.sizes.inputSm};
   white-space: nowrap;
+  ${touchHeight}
 
   &:hover {
     background: ${({ theme }) => theme.colors.bgSurface};
@@ -305,7 +386,7 @@ export const DecisionTuningBackdrop = styled.div`
     position: fixed;
     inset: 0;
     z-index: 200;
-    background: rgba(0, 0, 0, 0.4);
+    background: ${({ theme }) => theme.colors.overlayDark};
     cursor: pointer;
   }
 
@@ -333,10 +414,23 @@ export const DecisionTuningPanel = styled.div`
     z-index: 201;
     min-width: 0;
     max-width: 100%;
-    max-height: 75dvh;
+    background: ${({ theme }) => theme.colors.bgSurface};
+    max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top)));
     overflow-y: auto;
-    border-radius: 12px 12px 0 0;
+    overscroll-behavior: contain;
+    border-radius: ${({ theme }) => theme.radii.card} ${({ theme }) => theme.radii.card} 0 0;
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.md} 0;
+
+    input[type="range"],
+    label,
+    button:not([aria-describedby], [aria-expanded]) {
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+    }
+    label {
+      display: flex;
+      align-items: center;
+      flex: 1;
+    }
   }
 `;
 
@@ -371,6 +465,9 @@ export const DecisionPanelClose = styled.button`
   border-radius: ${({ theme }) => theme.radii.sm};
   flex-shrink: 0;
   position: relative;
+  ${mq.mobile} {
+    width: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   &::before {
     content: "";

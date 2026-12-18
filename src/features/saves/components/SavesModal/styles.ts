@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 export { Button as SavesButton } from "@feat/gameplay/components/GameControls/styles";
@@ -10,12 +11,19 @@ export const Dialog = styled.dialog`
   padding: ${({ theme }) => theme.spacing.xxl} ${({ theme }) => theme.spacing.s28}
     ${({ theme }) => theme.spacing.xl};
   max-width: min(520px, 94vw);
+  max-height: calc(96dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   width: 100%;
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
 
   &::backdrop {
     background: ${({ theme }) => theme.colors.overlayMedDark};
+  }
+
+  ${mq.noHover} {
+    padding: ${({ theme }) => theme.spacing.lg};
   }
 `;
 
@@ -67,6 +75,11 @@ export const SmallButton = styled.button`
   cursor: pointer;
   flex-shrink: 0;
 
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    padding-inline: ${({ theme }) => theme.spacing.md};
+  }
+
   &:hover {
     background: ${({ theme }) => theme.colors.bgFormAlpha40};
   }
@@ -100,10 +113,17 @@ export const ImportArea = styled.textarea`
   padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.sm};
   resize: vertical;
   box-sizing: border-box;
+
+  ${mq.noHover} {
+    margin-top: ${({ theme }) => theme.spacing.sm};
+    font-size: ${({ theme }) => theme.fontSizes.bodyLg};
+  }
 `;
 
-export const ErrorMsg = styled.p`
-  color: ${({ theme }) => theme.colors.textDanger};
+export const ErrorMsg = styled.p<{ $success?: boolean }>`
+  color: ${({ theme, $success }) =>
+    $success ? theme.colors.statusSuccess : theme.colors.textDanger};
+  overflow-wrap: anywhere;
   font-size: ${({ theme }) => theme.fontSizes.label};
   margin: ${({ theme }) => theme.spacing.xs} 0 0;
 `;
@@ -128,6 +148,10 @@ export const CloseButton = styled.button`
   font-size: ${({ theme }) => theme.fontSizes.md};
   font-weight: 600;
   cursor: pointer;
+
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 `;
 
 export const EmptyMsg = styled.p`
@@ -137,7 +161,22 @@ export const EmptyMsg = styled.p`
 `;
 
 export const FileInput = styled.input`
+  min-width: 0;
+  max-width: 100%;
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.label};
   color: ${({ theme }) => theme.colors.textLink};
+
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    &::file-selector-button {
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+      background: ${({ theme }) => theme.colors.bgInput};
+      border: 1px solid ${({ theme }) => theme.colors.borderForm};
+      border-radius: ${({ theme }) => theme.radii.md};
+      color: ${({ theme }) => theme.colors.textLink};
+      padding-inline: ${({ theme }) => theme.spacing.s10};
+      margin-right: ${({ theme }) => theme.spacing.sm};
+    }
+  }
 `;
