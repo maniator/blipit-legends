@@ -1,35 +1,18 @@
 import * as THREE from "three";
 
-import { beam, box, type GroundPoint, outfieldArc, outsideNormal, point } from "./geometry";
-import type { StadiumMaterials } from "./materials";
+import { type GroundPoint, lerpPoint, outfieldArc, outsideNormal, point } from "./geometry";
+import { createLightingTowers } from "./lightingTowers";
+import { type StadiumMaterials, visualNoise } from "./materials";
+import type { SpectatorPart } from "./spectators";
 import { outline, stadiumBowl } from "./stands";
-
-type BoxSpec = {
-  size: readonly [number, number, number];
-  at: readonly [number, number, number];
-  yaw?: number;
-};
-
-function batchBoxes(group: THREE.Group, material: THREE.Material, items: BoxSpec[]) {
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, items.length);
-  const dummy = new THREE.Object3D();
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    dummy.scale.set(...item.size);
-    dummy.position.set(...item.at);
-    dummy.rotation.y = item.yaw ?? 0;
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
-  }
-  mesh.receiveShadow = true;
-  group.add(mesh);
-}
+import { createTeamAreas } from "./teamAreas";
+import { batch, installSigns, type NetPanel, netting, type Part } from "./venueParts";
 
 function wallSegment(
   a: GroundPoint,
   b: GroundPoint,
   options: { height: number; depth: number; y: number },
-): BoxSpec {
+): Part {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   return {
@@ -39,29 +22,44 @@ function wallSegment(
   };
 }
 
-function walls(group: THREE.Group, materials: StadiumMaterials) {
+function walls(group: THREE.Group, materials: StadiumMaterials, signs: Part[]) {
   const arc = outfieldArc();
   const bowl = stadiumBowl();
-  const concrete: BoxSpec[] = [];
-  const padding: BoxSpec[] = [];
-  const caps: BoxSpec[] = [];
-  const foulCaps: BoxSpec[] = [];
-  const rails: BoxSpec[] = [];
-  const seams: BoxSpec[] = [];
+  const concrete: Part[] = [];
+  const padding: Part[] = [];
+  const caps: Part[] = [];
+  const foulCaps: Part[] = [];
+  const rails: Part[] = [];
+  const seams: Part[] = [];
   for (let i = 0; i < bowl.length; i++) {
     const a = bowl[i];
     const b = bowl[(i + 1) % bowl.length];
     const height = i < arc.length - 1 ? 3 : 1.1;
-    padding.push(wallSegment(a, b, { height, depth: 0.38, y: height / 2 }));
+    const count = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 1.65);
+    const normal = outsideNormal(a, b);
+    const yaw = -Math.atan2(b.z - a.z, b.x - a.x);
+    for (let j = 0; j < count; j++) {
+      const start = lerpPoint(a, b, j / count),
+        end = lerpPoint(a, b, (j + 1) / count);
+      const pad = wallSegment(start, end, { height, depth: 0.38, y: height / 2 });
+      padding.push({
+        ...pad,
+        size: [pad.size[0] - 0.125, height, 0.38],
+        tint: visualNoise(i, j) < 0.5 ? 0xf7f3ed : 0xffffff,
+      });
+      seams.push({ size: [0.028, height - 0.04, 0.398], at: [start.x, height / 2, start.z], yaw });
+    }
+    if ([6, 12, 23, 29].includes(i)) {
+      const mid = lerpPoint(a, b, 0.5);
+      signs.push({
+        size: [4.35, 0.91, 1],
+        at: [mid.x - 0.205 * normal.x, 1.55, mid.z - 0.205 * normal.z],
+        yaw,
+      });
+    }
     const cap = wallSegment(a, b, { height: 0.11, depth: 0.42, y: height });
     if (i < arc.length - 1) caps.push(cap);
     else foulCaps.push(cap);
-    const normal = outsideNormal(a, b);
-    seams.push({
-      size: [0.09, height - 0.1, 0.41],
-      at: [a.x, height / 2, a.z],
-      yaw: Math.atan2(normal.x, normal.z),
-    });
   }
   // Walkways, deck fascias and guardrails, outside foul territory.
   for (const [offset, y, h] of [
@@ -72,6 +70,13 @@ function walls(group: THREE.Group, materials: StadiumMaterials) {
   ]) {
     const path = outline(bowl, offset);
     for (let i = 0; i < path.length; i++) {
+      const a = path[i],
+        b = path[(i + 1) % path.length];
+      const spans = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 2.6);
+      for (let k = 0; k < spans; k++) {
+        const p = lerpPoint(a, b, k / spans);
+        rails.push({ size: [0.055, 0.83, 0.055], at: [p.x, y + h / 2 + 0.41, p.z] });
+      }
       concrete.push(
         wallSegment(path[i], path[(i + 1) % path.length], { height: h, depth: 0.55, y }),
       );
@@ -84,18 +89,18 @@ function walls(group: THREE.Group, materials: StadiumMaterials) {
       );
     }
   }
-  batchBoxes(group, materials.concrete, concrete);
-  batchBoxes(group, materials.wall, padding);
-  batchBoxes(group, materials.yellow, caps);
-  batchBoxes(group, materials.canopy, foulCaps);
-  batchBoxes(group, materials.rail, rails);
-  batchBoxes(group, materials.wallSeam, seams);
+  batch(group, "Tier fascias", materials.concrete, concrete);
+  batch(group, "Wall padding", materials.wall, padding);
+  batch(group, "Home run stripe", materials.yellow, caps);
+  batch(group, "Foul territory coping", materials.canopy, foulCaps);
+  batch(group, "Guardrails", materials.rail, rails);
+  batch(group, "Panel seams", materials.wallSeam, seams);
 }
 
 function suites(group: THREE.Group, materials: StadiumMaterials) {
   const path = outline(stadiumBowl(), 20.0);
-  const windows: BoxSpec[] = [];
-  const frames: BoxSpec[] = [];
+  const windows: Part[] = [];
+  const frames: Part[] = [];
   const glass = new THREE.MeshStandardMaterial({
     color: 0x436c73,
     metalness: 0.28,
@@ -106,7 +111,7 @@ function suites(group: THREE.Group, materials: StadiumMaterials) {
     metalness: 0.15,
     roughness: 0.52,
   });
-  const awnings: BoxSpec[] = [];
+  const awnings: Part[] = [];
   for (let i = 0; i < path.length; i++) {
     const a = path[i];
     const b = path[(i + 1) % path.length];
@@ -118,121 +123,118 @@ function suites(group: THREE.Group, materials: StadiumMaterials) {
       const x = a.x + (b.x - a.x) * t - normal.x * 0.3;
       const z = a.z + (b.z - a.z) * t - normal.z * 0.3;
       const yaw = -Math.atan2(b.z - a.z, b.x - a.x);
-      windows.push({ size: [length / segments - 0.14, 1.45, 0.15], at: [x, 11.4, z], yaw });
-      frames.push({ size: [0.09, 1.52, 0.2], at: [x, 11.4, z], yaw });
+      windows.push({
+        size: [length / segments - 0.125, 1.45, 0.15],
+        at: [x, 11.4, z],
+        yaw,
+        tint: visualNoise(i, j, 114) > 0.5 ? 0xeee2d8 : 0xcbe0e6,
+      });
+      const mullion = lerpPoint(a, b, j / segments);
+      frames.push({
+        size: [0.14, 1.62, 0.22],
+        at: [mullion.x - normal.x * 0.3, 11.4, mullion.z - normal.z * 0.3],
+        yaw,
+      });
     }
     awnings.push(wallSegment(a, b, { height: 0.2, depth: 1.2, y: 12.35 }));
   }
-  batchBoxes(group, glass, windows);
-  batchBoxes(group, light, frames);
-  batchBoxes(group, materials.canopy, awnings);
+  batch(group, "Suite windows", glass, windows);
+  batch(group, "Window mullions", light, frames);
+  batch(group, "Suite awnings", materials.canopy, awnings);
 }
 
-function dugouts(group: THREE.Group, materials: StadiumMaterials) {
-  for (const sign of [-1, 1]) {
-    const x = sign * 20;
-    const z = 8.7;
-    const yaw = (-sign * Math.PI) / 3.9;
-    box(group, { size: [17, 1.35, 4], at: [x, 0.7, z], material: materials.dark, yaw });
-    box(group, { size: [17.4, 0.24, 4.45], at: [x, 1.5, z], material: materials.canopy, yaw });
-    box(group, { size: [16, 0.25, 0.55], at: [x, 0.5, z], material: materials.concrete, yaw });
-    // Protected bullpen area outside the respective foul line.
-    box(group, { size: [12, 0.9, 4.2], at: [sign * 54, 0.5, 39], material: materials.wall, yaw });
-    box(group, {
-      size: [11.6, 0.14, 3.8],
-      at: [sign * 54, 1.01, 39],
-      material: materials.clay,
-      yaw,
-    });
-  }
-}
-
-function backstop(group: THREE.Group, materials: StadiumMaterials) {
+function backstop(group: THREE.Group, materials: StadiumMaterials, signs: Part[]) {
   const points = [
+    point(-35.6, 23),
+    point(-25.7, 7),
     point(-18, -6),
     point(-12, -14),
     point(-5, -17.5),
     point(5, -17.5),
     point(12, -14),
     point(18, -6),
+    point(25.7, 7),
+    point(35.6, 23),
   ];
-  const positions: number[] = [];
+  const panels: NetPanel[] = [],
+    supports: Part[] = [],
+    pads: Part[] = [];
   for (let i = 0; i < points.length - 1; i++) {
-    const a = points[i];
-    const b = points[i + 1];
-    const width = Math.hypot(a.x - b.x, a.z - b.z);
-    const height = 8.6;
-    const segments = Math.ceil(width / 0.2);
-    for (let n = 0; n <= segments; n++) {
-      const t = n / segments;
-      const x = a.x + (b.x - a.x) * t;
-      const z = a.z + (b.z - a.z) * t;
-      positions.push(x, 1.1, z, x, height, z);
+    const a = points[i],
+      b = points[i + 1];
+    const high = 8.6;
+    panels.push({ a, b, low: 1.1, high });
+    supports.push(
+      { size: [0.105, high, 0.105], at: [a.x, high / 2, a.z] },
+      wallSegment(a, b, { height: 0.044, depth: 0.044, y: high }),
+    );
+    if (i === points.length - 2)
+      supports.push({ size: [0.105, high, 0.105], at: [b.x, high / 2, b.z] });
+    if (i >= 2 && i <= 6) {
+      const count = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 1.4);
+      for (let j = 0; j < count; j++) {
+        const panel = wallSegment(lerpPoint(a, b, j / count), lerpPoint(a, b, (j + 1) / count), {
+          height: 1.1,
+          depth: 0.35,
+          y: 0.55,
+        });
+        pads.push({ ...panel, size: [panel.size[0] - 0.138, 1.1, 0.35] });
+      }
+      supports.push(wallSegment(a, b, { height: 0.065, depth: 0.37, y: 1.12 }));
     }
-    for (let y = 1.1; y <= height; y += 0.2) positions.push(a.x, y, a.z, b.x, y, b.z);
-    box(group, {
-      size: [0.12, height, 0.12],
-      at: [a.x, height / 2, a.z],
-      material: materials.rail,
-    });
-    beam(group, {
-      start: a,
-      end: b,
-      y: height,
-      height: 0.06,
-      depth: 0.06,
-      material: materials.rail,
-    });
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  group.add(
-    new THREE.LineSegments(
-      geometry,
-      new THREE.LineBasicMaterial({ color: 0x495b58, transparent: true, opacity: 0.19 }),
-    ),
-  );
+  for (const x of [-2.52, 2.52]) signs.push({ size: [4.45, 0.83, 1], at: [x, 0.55, -17.315] });
+  batch(group, "Backstop padding", materials.wallSeam, pads);
+  batch(group, "Backstop posts", materials.rail, supports);
+  netting(group, "Backstop net", panels, 0.17, 0.155);
 }
 
 function poles(group: THREE.Group, materials: StadiumMaterials) {
   const arc = outfieldArc();
-  for (const p of [arc[0], arc[arc.length - 1]]) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.115, 13, 12), materials.yellow);
-    pole.position.set(p.x, 6.5, p.z);
-    group.add(pole);
-    box(group, {
-      size: [0.7, 10, 0.035],
-      at: [p.x + Math.sign(p.x) * 0.38, 8, p.z],
-      material: materials.yellow,
-    });
-  }
-  // Stadium lights: six trussed towers with individual reflector heads.
-  const lights: BoxSpec[] = [];
-  const frames: BoxSpec[] = [];
-  for (const [x, z] of [
-    [-88, 87],
-    [88, 87],
-    [-58, 18],
-    [58, 18],
-    [-31, -31],
-    [31, -31],
+  const masts: Part[] = [],
+    lattice: Part[] = [];
+  for (const [base, neighbor] of [
+    [arc[0], arc[1]],
+    [arc[arc.length - 1], arc[arc.length - 2]],
   ]) {
-    frames.push({ size: [0.58, 38, 0.58], at: [x, 19, z] });
-    frames.push({ size: [7.3, 3.5, 0.75], at: [x, 37.5, z] });
-    for (let row = 0; row < 3; row++) {
-      for (let i = 0; i < 8; i++) {
-        lights.push({ size: [0.72, 0.78, 0.28], at: [x - 3.15 + i * 0.9, 36.5 + row, z - 0.45] });
-      }
+    // Perforated yellow screen on the fair side of each pole.
+    const angle = Math.atan2(neighbor.z - base.z, neighbor.x - base.x);
+    const u = Math.cos(angle),
+      v = Math.sin(angle);
+    masts.push({ size: [1, 1, 1], at: [base.x, 7.5, base.z] });
+    for (let i = 0; i < 8; i++) {
+      const d = 0.11 + i * 0.11;
+      lattice.push({ size: [0.035, 11.9, 0.035], at: [base.x + d * u, 9, base.z + d * v] });
+    }
+    for (let h = 3.2; h <= 15; h += 0.3) {
+      lattice.push({
+        size: [0.89, 0.025, 0.04],
+        at: [base.x + 0.445 * u, h, base.z + 0.445 * v],
+        yaw: -angle,
+      });
     }
   }
-  batchBoxes(group, materials.rail, frames);
-  batchBoxes(group, materials.chalk, lights);
+  batch(
+    group,
+    "Foul poles",
+    materials.yellow,
+    masts,
+    new THREE.CylinderGeometry(0.075, 0.123, 15, 12),
+  );
+  batch(group, "Fair-side screens", materials.yellow, lattice);
 }
 
-export function createArchitecture(group: THREE.Group, materials: StadiumMaterials) {
-  walls(group, materials);
+export function createArchitecture(
+  group: THREE.Group,
+  materials: StadiumMaterials,
+  spectators: SpectatorPart[] = [],
+) {
+  const signs: Part[] = [];
+  walls(group, materials, signs);
   suites(group, materials);
-  dugouts(group, materials);
-  backstop(group, materials);
+  createTeamAreas(group, materials, spectators, signs);
+  backstop(group, materials, signs);
   poles(group, materials);
+  createLightingTowers(group, materials);
+  installSigns(group, signs);
 }

@@ -69,7 +69,7 @@ export async function createStadium(
       spectators: spectatorParts,
     });
     chairGeometries = stands.geometries;
-    createArchitecture(group, materials);
+    createArchitecture(group, materials, spectatorParts);
     const skyline = createScenery(group);
     const floodlights = new Set<THREE.MeshStandardMaterial>();
     group.traverse((child) => {
