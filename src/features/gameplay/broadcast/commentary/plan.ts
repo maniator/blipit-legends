@@ -8,8 +8,10 @@ import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
 import { broadcastOutcomeDelay } from "../model/play";
 import { analysisLine, scoreLine } from "./analyst";
 import { playByPlay } from "./calls";
+import { recordedExchange } from "./exchange";
 import { commentaryFacts, type CommentaryOptions } from "./facts";
 import { commentaryInterval } from "./pacing";
+import { radioLine } from "./radio";
 import type { CommentaryPlan } from "./types";
 
 const routine = new Set(["ball", "called-strike", "swinging-strike", "foul"]);
@@ -32,6 +34,7 @@ export function buildCommentary(
   } = event;
   const cadence = commentaryInterval(speed);
   const fast = cadence <= SPEED_FAST;
+  const radio = options.style === "radio" && !fast;
   const action = events
     .slice(0, -1)
     .find((e) => management.has(e.outcome.kind) && e.after.pitchKey === before.pitchKey);
@@ -43,12 +46,13 @@ export function buildCommentary(
     routine.has(kind) &&
     !action &&
     !options.explicit &&
+    !radio &&
     (fast || (!fullCount && after.pitchKey % (cadence >= SPEED_SLOW ? 6 : 4) === 0))
   )
     return null;
   const facts = commentaryFacts(event, options);
   const excited = facts.runs > 0 || highlights.has(kind) || after.gameOver;
-  let call = playByPlay(facts);
+  let call = playByPlay(facts, radio);
   let analysis: string | undefined;
   if (after.gameOver || (fast && facts.runs)) {
     call += " " + scoreLine(facts);
@@ -56,11 +60,15 @@ export function buildCommentary(
     const change = playByPlay(commentaryFacts(action, options));
     call = fast ? change : `${change} ${call}`;
   } else if (!fast) {
-    analysis = analysisLine(facts);
+    analysis =
+      (radio && !facts.runs && !facts.halfChanged ? radioLine(facts) : undefined) ??
+      analysisLine(facts);
   }
   return {
     call,
     analysis,
+    recordings:
+      options.recorded && !radio && !fast && !action ? recordedExchange(facts) : undefined,
     delayMs: broadcastOutcomeDelay(speed, {
       ...event.outcome,
       walkOff: facts.walkOff,

@@ -1,5 +1,6 @@
 import { commentaryInterval } from "@feat/gameplay/broadcast/commentary/pacing";
 import type { CommentaryPlan } from "@feat/gameplay/broadcast/commentary/types";
+import { playClip, volumeBooth } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import { SPEED_FAST, SPEED_SLOW } from "@feat/gameplay/components/GameControls/constants";
 
 const synth = window.speechSynthesis;
@@ -36,6 +37,7 @@ function pickVoices() {
 pickVoices();
 synth?.addEventListener?.("voiceschanged", pickVoices);
 
+let cancelClip: (() => void) | undefined;
 let active: SpeechSynthesisUtterance | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let watchdog: ReturnType<typeof setTimeout> | undefined;
@@ -44,6 +46,9 @@ let ignoreStaleFlags = false;
 
 function clearSpeech() {
   active = undefined;
+  const stop = cancelClip;
+  cancelClip = undefined;
+  stop?.();
   clearTimeout(timer);
   clearTimeout(watchdog);
   timer = watchdog = undefined;
@@ -59,6 +64,7 @@ export function cancelAnnouncements() {
 
 export function setAnnouncementVolume(value: number) {
   volume = Math.max(0, Math.min(1, value));
+  volumeBooth(volume);
   if (!volume) cancelAnnouncements();
 }
 
@@ -73,12 +79,13 @@ export function setSpeechRate(intervalMs: number) {
 export function isSpeechPending(): boolean {
   const busy = Boolean(synth?.speaking || synth?.pending);
   if (!busy) ignoreStaleFlags = false;
-  return timer !== undefined || active !== undefined || (busy && !ignoreStaleFlags);
+  return timer !== undefined || isAnnouncementPlaying() || (busy && !ignoreStaleFlags);
 }
 
 /** The field mix should stay audible while the scheduler awaits a play's
  * outcome. Duck only while an utterance is with the speech engine. */
-export const isAnnouncementPlaying = (): boolean => active !== undefined;
+export const isAnnouncementPlaying = (): boolean =>
+  active !== undefined || cancelClip !== undefined;
 
 export const canAnnounce = () => !isSpeechPending();
 
@@ -91,6 +98,34 @@ const delivery = {
 
 function speak(plan: CommentaryPlan, second = false) {
   timer = undefined;
+  function finish(recorded: boolean) {
+    if (second || (!plan.analysis && !(recorded && plan.recordings?.analysis))) {
+      clearSpeech();
+      return;
+    }
+    const next = recorded ? plan : { ...plan, recordings: undefined };
+    timer = setTimeout(() => speak(next, true), plan.energy === "excited" ? 400 : 260);
+  }
+  const clip = second ? plan.recordings?.analysis : plan.recordings?.call;
+  if (clip) {
+    const stop = playClip(clip, volume, () => {
+      if (stop !== cancelClip) return;
+      cancelClip = undefined;
+      finish(true);
+    });
+    if (stop) {
+      cancelClip = stop;
+      return;
+    }
+  }
+  if (
+    (second && !plan.analysis) ||
+    !synth?.speak ||
+    typeof SpeechSynthesisUtterance === "undefined"
+  ) {
+    clearSpeech();
+    return;
+  }
   try {
     const voice = second ? analyst : lead;
     const tone = delivery[second ? "analyst" : plan.energy];
@@ -104,8 +139,7 @@ function speak(plan: CommentaryPlan, second = false) {
     utterance.onend = () => {
       if (active !== utterance) return;
       active = undefined;
-      if (second || !plan.analysis) clearSpeech();
-      else timer = setTimeout(() => speak(plan, true), plan.energy === "excited" ? 400 : 260);
+      finish(false);
     };
     utterance.onerror = () => {
       if (active === utterance) cancelAnnouncements();
@@ -120,7 +154,11 @@ function speak(plan: CommentaryPlan, second = false) {
 /** A single exchange owns the speech channel. Only hand the browser one
  * utterance at a time. Release even a stalled engine before autoplay's 8 s cap. */
 export function speakCommentary(plan: CommentaryPlan): void {
-  if (!volume || !synth?.speak || typeof SpeechSynthesisUtterance === "undefined") return;
+  if (
+    !volume ||
+    (!plan.recordings && (!synth?.speak || typeof SpeechSynthesisUtterance === "undefined"))
+  )
+    return;
   if (isSpeechPending()) cancelAnnouncements();
   // A winding play may itself take several seconds before the call is due.
   watchdog = setTimeout(cancelAnnouncements, plan.delayMs + 7600);

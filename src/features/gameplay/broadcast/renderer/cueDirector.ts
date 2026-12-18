@@ -1,37 +1,23 @@
 import type { BroadcastCue } from "@feat/gameplay/broadcast/audio";
+import { crowdReaction, prePitchCue, umpireCue } from "@feat/gameplay/broadcast/audio/reaction";
 import {
   type BroadcastFrame,
   type BroadcastPlay,
+  hitsBackstop,
   isBatted,
   PITCH_CONTACT,
+  RETURN_CATCH,
+  returnsToPitcher,
 } from "@feat/gameplay/broadcast/model";
+import { assignments } from "@feat/gameplay/broadcast/model/coverage";
+
+import { revealProgress } from "./replay";
 
 interface CueSample {
   play: BroadcastPlay | null;
   progress: number;
   silent: boolean;
   frame?: BroadcastFrame;
-}
-
-/** Cheer for the home team; never infer the result from narration or geometry. */
-function crowdReaction(play: BroadcastPlay): BroadcastCue | undefined {
-  const homeBatting = play.before.atBat === 1;
-  const scored = play.after.score[play.before.atBat] > play.before.score[play.before.atBat];
-  if (play.kind === "home-run" || play.walkOff || scored) return homeBatting ? "cheer" : "groan";
-  switch (play.kind) {
-    case "single":
-    case "double":
-    case "triple":
-    case "steal":
-      return homeBatting ? "applause" : "gasp";
-    case "flyout":
-    case "groundout":
-    case "double-play":
-    case "fielder-choice":
-    case "strikeout":
-    case "caught-stealing":
-      return homeBatting ? "groan" : "applause";
-  }
 }
 
 /** Presentation-local cue timing, never called by the gameplay engine.
@@ -41,6 +27,7 @@ export class CueDirector {
   private previous = 0;
   private ran = false;
   private slid = false;
+  private catches: number[] = [];
 
   update({ play, progress, silent, frame }: CueSample): BroadcastCue | undefined {
     if (!play) return;
@@ -48,15 +35,11 @@ export class CueDirector {
       this.eventKey = play.eventKey;
       this.previous = 0;
       this.ran = this.slid = false;
+      this.catches = assignments(play).map(({ catchAt }) => catchAt);
     }
     const before = this.previous;
     this.previous = Math.max(this.previous, progress);
-    if (
-      progress <= before ||
-      silent ||
-      progress >= 1 ||
-      ["other", "shift", "substitution"].includes(play.kind)
-    ) {
+    if (progress <= before || silent || ["other", "shift", "substitution"].includes(play.kind)) {
       if (silent) this.ran = this.slid = true;
       return;
     }
@@ -64,25 +47,30 @@ export class CueDirector {
     const crossed = (point: number) => before < point && progress >= point;
     // Reaction after actual fielding or scoring; the crowd doesn't independently
     // decide how the play ended. Intentional walks only react if a run scores.
-    if (crossed(0.9)) {
+    const reactionAt = Math.max(
+      play.kind === "strikeout" ? 0.8 : play.kind === "double-play" ? 0.985 : 0.9,
+      revealProgress(play),
+    );
+    if (crossed(reactionAt)) {
       const reaction = crowdReaction(play);
       if (reaction) return reaction;
     }
+    if (progress >= 1) return;
+    if (crossed(0.67) && hitsBackstop(play)) return "backstop";
     const stealing = play.kind === "steal" || play.kind === "caught-stealing";
-    if (
-      (stealing && crossed(0.85)) ||
-      (play.kind === "double-play" && crossed(0.97)) ||
-      (["groundout", "double-play", "fielder-choice"].includes(play.kind) &&
-        play.forceBase !== undefined &&
-        crossed(0.82)) ||
-      (["groundout", "double-play", "fielder-choice", "flyout"].includes(play.kind) &&
-        crossed(0.69)) ||
-      (["single", "double", "triple"].includes(play.kind) && crossed(0.87))
-    ) {
+    if ((returnsToPitcher(play) && crossed(RETURN_CATCH)) || this.catches.some(crossed)) {
       return "glove";
     }
     if (!play.intentionalWalk && !stealing && crossed(PITCH_CONTACT)) {
       return isBatted(play) ? "bat" : "glove";
+    }
+    if (crossed(Math.max(0.45, revealProgress(play) + 0.025))) {
+      const call = umpireCue(play.kind, play.swung);
+      if (call) return call;
+    }
+    if (progress < PITCH_CONTACT && !play.intentionalWalk && !stealing && crossed(0.045)) {
+      const field = prePitchCue(play.before);
+      if (field) return field;
     }
     // Only play footstep or dirt Foley when a corresponding actor's animation
     // is actually sampled. Never imply a slide/catch that was not presented.

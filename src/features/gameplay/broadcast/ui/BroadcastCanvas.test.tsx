@@ -1,6 +1,5 @@
 import * as React from "react";
 
-import { createBroadcastAudio } from "@feat/gameplay/broadcast/audio";
 import { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import type { GameAction } from "@feat/gameplay/context/gameStateTypes";
@@ -14,7 +13,6 @@ import { makeContextValue, makeState } from "@test/testHelpers";
 import BroadcastCanvas, { type BroadcastCanvasProps } from "./BroadcastCanvas";
 
 vi.mock("@feat/gameplay/broadcast/renderer", () => ({ createBroadcastRenderer: vi.fn() }));
-vi.mock("@feat/gameplay/broadcast/audio", () => ({ createBroadcastAudio: vi.fn() }));
 
 const renderer = {
   update: vi.fn(),
@@ -37,7 +35,7 @@ const props: BroadcastCanvasProps = {
   quality: "automatic",
   camera: "automatic",
   playback: { speed: 700, paused: true },
-  volumes: { crowd: 0.5, ambience: 0.2, effects: 0.3 },
+  audio: { current: audio },
   customTeams: [],
   onFailure: failure,
 };
@@ -54,10 +52,9 @@ describe("BroadcastCanvas lifecycle", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(createBroadcastRenderer).mockResolvedValue(renderer);
-    vi.mocked(createBroadcastAudio).mockReturnValue(audio);
   });
 
-  it("initializes once, applies settings and sound changes, and disposes on unmount", async () => {
+  it("disposes only the renderer and leaves the shared mixer alive for Classic", async () => {
     const { rerender, unmount } = render(scene());
     expect(screen.getByRole("status")).toHaveTextContent("Loading players and stadium");
     await waitFor(() =>
@@ -66,7 +63,7 @@ describe("BroadcastCanvas lifecycle", () => {
     expect(renderer.update).toHaveBeenLastCalledWith(
       expect.objectContaining({ play: null, paused: true }),
     );
-    expect(audio.setVolumes).toHaveBeenCalledWith(props.volumes);
+    expect(audio.setVolumes).not.toHaveBeenCalled();
     const creation = vi.mocked(createBroadcastRenderer).mock.calls[0][0];
     creation.onCue?.("bat", { pan: 0.3 });
     expect(audio.cue).toHaveBeenCalledWith("bat", { pan: 0.3 });
@@ -78,7 +75,7 @@ describe("BroadcastCanvas lifecycle", () => {
     expect(createBroadcastRenderer).toHaveBeenCalledTimes(1);
     unmount();
     expect(renderer.dispose).toHaveBeenCalledTimes(1);
-    expect(audio.dispose).toHaveBeenCalledTimes(1);
+    expect(audio.dispose).not.toHaveBeenCalled();
     expect(creation.signal?.aborted).toBe(true);
   });
 
@@ -208,7 +205,6 @@ describe("BroadcastCanvas presentation boundary", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(createBroadcastRenderer).mockResolvedValue(renderer);
-    vi.mocked(createBroadcastAudio).mockReturnValue(audio);
   });
 
   it("holds count, graphics and commentary until the matching outcome frame, then waits for completion", async () => {

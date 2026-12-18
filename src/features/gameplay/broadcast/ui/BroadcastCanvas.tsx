@@ -1,10 +1,6 @@
 import * as React from "react";
 
-import {
-  type BroadcastAudio,
-  type BroadcastVolumes,
-  createBroadcastAudio,
-} from "@feat/gameplay/broadcast/audio";
+import type { BroadcastAudio } from "@feat/gameplay/broadcast/audio";
 import {
   broadcastPlayDuration,
   type BroadcastSnapshot,
@@ -19,7 +15,7 @@ import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import { Replay } from "@feat/gameplay/broadcast/renderer/replay";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { useGameContext, useSimulationEvent } from "@feat/gameplay/context/index";
-import { cancelAnnouncements, isAnnouncementPlaying } from "@feat/gameplay/utils/announce";
+import { cancelAnnouncements } from "@feat/gameplay/utils/announce";
 import { reducedMotionQuery } from "@shared/utils/mediaQueries";
 
 import type { TeamWithRoster } from "@storage/types";
@@ -44,7 +40,7 @@ export interface BroadcastCanvasProps {
   camera: CameraMode;
   quality: GraphicsQuality;
   playback: PlaybackState;
-  volumes: BroadcastVolumes;
+  audio: React.RefObject<BroadcastAudio | null>;
   customTeams: readonly TeamWithRoster[];
   onFailure: (error: unknown) => void;
 }
@@ -69,7 +65,7 @@ export default function BroadcastCanvas({
   camera,
   quality,
   playback,
-  volumes,
+  audio,
   customTeams,
   onFailure,
 }: BroadcastCanvasProps) {
@@ -78,7 +74,6 @@ export default function BroadcastCanvas({
   const host = React.useRef<HTMLDivElement>(null);
   const viewport = React.useRef<HTMLDivElement>(null);
   const renderer = React.useRef<BroadcastRenderer | null>(null);
-  const audio = React.useRef<BroadcastAudio | null>(null);
   const [activePlay, setActivePlay] = React.useState<string | null>(null);
   const [heldSnapshot, setHeldSnapshot] = React.useState<BroadcastSnapshot | null>(null);
   const pendingOutcome = React.useRef<string | null>(null);
@@ -181,7 +176,7 @@ export default function BroadcastCanvas({
     currentFrame.current = { snapshot, play, ...playback };
     previous.current = snapshot;
     renderer.current?.update(currentFrame.current);
-  }, [snapshot, playback, pacer, event, activePlay, onPresentedState, context.log, replay]);
+  }, [snapshot, playback, pacer, event, activePlay, onPresentedState, context.log, replay, audio]);
 
   const skip = () => {
     if (activePlay === null) return;
@@ -192,19 +187,10 @@ export default function BroadcastCanvas({
   };
 
   React.useEffect(() => {
-    const instance = createBroadcastAudio({ isCommentaryPending: isAnnouncementPlaying });
-    audio.current = instance;
-    return () => {
-      instance.dispose();
-      audio.current = null;
-    };
-  }, []);
-  React.useEffect(() => {
-    audio.current?.setVolumes(volumes);
     audio.current?.setPaused(
       playback.speed <= 150 || (playback.paused && !(manualPlay.current && activePlay !== null)),
     );
-  }, [volumes, playback, activePlay]);
+  }, [audio, playback, activePlay]);
 
   React.useEffect(() => {
     if (!host.current) return;
@@ -252,7 +238,7 @@ export default function BroadcastCanvas({
       renderer.current?.dispose();
       renderer.current = null;
     };
-  }, [onFailure, pacer, releaseOutcome, onPresentedState, replay]);
+  }, [onFailure, pacer, releaseOutcome, onPresentedState, replay, audio]);
 
   React.useEffect(() => {
     renderer.current?.setQuality(quality);

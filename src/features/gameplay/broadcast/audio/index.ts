@@ -4,8 +4,10 @@ import {
   type BroadcastAudio,
   type BroadcastAudioOptions,
   type BroadcastCue,
+  CALLS,
   type CueOptions,
   EFFECTS,
+  FIELD,
   type MixVolumes,
   normalizeVolumes,
   REACTIONS,
@@ -33,6 +35,8 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
   let ambience: Source | null = null;
   let effect: Source | null = null;
   let effectKind: BroadcastCue | null = null;
+  let field: Source | null = null;
+  let umpire: Source | null = null;
   let reaction: Source | null = null;
   let mixTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -44,13 +48,20 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     if (graph && active()) updateMix(graph, volumes, options.isCommentaryPending?.() ?? false);
   }
 
+  function clearCues() {
+    stop(effect);
+    stop(reaction);
+    stop(field);
+    stop(umpire);
+    effect = reaction = field = umpire = null;
+    effectKind = null;
+  }
+
   function stopAll() {
     stop(crowd);
     stop(ambience);
-    stop(effect);
-    stop(reaction);
-    crowd = ambience = effect = reaction = null;
-    effectKind = null;
+    crowd = ambience = null;
+    clearCues();
     if (mixTimer !== undefined) {
       clearInterval(mixTimer);
       mixTimer = undefined;
@@ -102,15 +113,21 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       stop(reaction);
       crowd = reaction = null;
     }
-    if (volumes.ambience) load("stadium");
-    else {
+    if (volumes.ambience) {
+      load("stadium");
+      FIELD.forEach(load);
+    } else {
       stop(ambience);
-      ambience = null;
+      stop(field);
+      field = ambience = null;
     }
-    if (volumes.effects) EFFECTS.forEach(load);
-    else {
+    if (volumes.effects) {
+      EFFECTS.forEach(load);
+      CALLS.forEach(load);
+    } else {
       stop(effect);
-      effect = null;
+      stop(umpire);
+      umpire = effect = null;
       effectKind = null;
     }
     playLoops();
@@ -139,16 +156,19 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       paused = next;
       sync();
     },
-    clearCues() {
-      stop(effect);
-      stop(reaction);
-      effect = reaction = null;
-      effectKind = null;
-    },
+    clearCues,
     cue(sound, cueOptions: CueOptions = {}) {
       const buffer = bank?.get(sound);
       if (!running() || !graph || !buffer) return;
-      if (REACTIONS.includes(sound)) {
+      if (FIELD.includes(sound)) {
+        if (!volumes.ambience || options.isCommentaryPending?.()) return;
+        stop(field);
+        field = start(graph.context, buffer, { gain: graph.ambienceGain });
+      } else if (CALLS.includes(sound)) {
+        if (!volumes.effects || (field && !field.ended) || options.isCommentaryPending?.()) return;
+        stop(umpire);
+        umpire = start(graph.context, buffer, { gain: graph.effectsGain, strength: 0.28 });
+      } else if (REACTIONS.includes(sound)) {
         if (!volumes.crowd) return;
         stop(reaction);
         reaction = start(graph.context, buffer, { ...cueOptions, gain: graph.reactionGain });
@@ -159,12 +179,15 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
           sound === "run" &&
           effect &&
           !effect.ended &&
-          (effectKind === "bat" || effectKind === "glove")
+          (effectKind === "bat" || effectKind === "glove" || effectKind === "backstop")
         )
           return;
         stop(effect);
         effectKind = sound;
-        effect = start(graph.context, buffer, { ...cueOptions, gain: graph.effectsGain });
+        // The v1 recordings include room tone before the first impact at
+        // 228 ms (glove) and 54 ms (bat). Preserve 4 ms of the attack.
+        const offset = sound === "glove" ? 0.224 : sound === "bat" ? 0.05 : 0;
+        effect = start(graph.context, buffer, { ...cueOptions, offset, gain: graph.effectsGain });
       }
     },
     dispose() {

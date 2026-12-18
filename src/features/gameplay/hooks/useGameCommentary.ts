@@ -1,7 +1,10 @@
 import * as React from "react";
 
+import { commentaryInterval } from "@feat/gameplay/broadcast/commentary/pacing";
 import { buildCommentary } from "@feat/gameplay/broadcast/commentary/plan";
+import { openBooth } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import type { BroadcastPacing } from "@feat/gameplay/broadcast/model/pacing";
+import { SPEED_FAST } from "@feat/gameplay/components/GameControls/constants";
 import { useSimulationEvents } from "@feat/gameplay/context/index";
 import {
   cancelAnnouncements,
@@ -12,6 +15,7 @@ import {
 
 import type { TeamWithRoster } from "@storage/types";
 
+import { useCommentaryStyle, useVoicePack } from "./useCommentaryStyle";
 import { useOutcomeCue } from "./useOutcomeCue";
 
 interface CommentarySettings {
@@ -36,6 +40,8 @@ export function useGameCommentary({
   homeTeamDoc,
 }: CommentarySettings): void {
   const events = useSimulationEvents();
+  const [style] = useCommentaryStyle();
+  const [voicePack] = useVoicePack();
   const { event: latest, cue, cancel } = useOutcomeCue(presentationPacing);
   const stop = React.useCallback(() => {
     cancel();
@@ -44,6 +50,11 @@ export function useGameCommentary({
   const consumed = React.useRef(latest?.sequence ?? 0);
   const enabled = gameStarted && speed > 0 && volume > 0;
   const cleared = latest === null;
+  const recorded = enabled && voicePack && style === "tv" && commentaryInterval(speed) > SPEED_FAST;
+
+  React.useEffect(() => {
+    if (recorded) return openBooth();
+  }, [recorded]);
 
   React.useEffect(() => {
     setAnnouncementVolume(volume);
@@ -52,7 +63,7 @@ export function useGameCommentary({
   React.useEffect(() => {
     setSpeechRate(speed);
     return stop;
-  }, [speed, stop, presentationPacing]);
+  }, [speed, stop, presentationPacing, style, recorded]);
 
   React.useEffect(() => {
     const onVisibility = () => {
@@ -75,6 +86,8 @@ export function useGameCommentary({
     // event while paused is an explicit action (e.g. a manager substitution).
     const plan = buildCommentary(events, {
       speed,
+      style,
+      recorded,
       explicit: paused,
       rosters: [awayTeamDoc, homeTeamDoc],
     });
@@ -82,5 +95,16 @@ export function useGameCommentary({
       const timed = presentationPacing?.waitForOutcome ? { ...plan, delayMs: 0 } : plan;
       cue(() => speakCommentary(timed));
     }
-  }, [events, enabled, paused, speed, awayTeamDoc, homeTeamDoc, cue, presentationPacing]);
+  }, [
+    events,
+    enabled,
+    paused,
+    speed,
+    awayTeamDoc,
+    homeTeamDoc,
+    cue,
+    presentationPacing,
+    style,
+    recorded,
+  ]);
 }

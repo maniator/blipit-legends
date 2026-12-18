@@ -220,6 +220,9 @@ export async function createBroadcastRenderer(
         const snapshot = clip?.after ?? clock.current.snapshot;
         // A slow prior frame (including shader compilation) predates this
         // pitch. Show the windup first, even after a lengthy GPU stall.
+        // A natural final frame may carry the crowd reaction. A forced
+        // settle (Skip, background, reduced motion) must stay silent.
+        const liveFrame = clock.animating;
         if (clip) replay?.tick(delta);
         else clock.tick(newDelivery ? Math.min(elapsed, 34) : elapsed, reducedMotion);
         newDelivery = false;
@@ -246,17 +249,17 @@ export async function createBroadcastRenderer(
           cues.update({
             play,
             progress: clock.progress,
-            silent: reducedMotion || clock.current.speed <= 150,
+            silent: !liveFrame || reducedMotion || clock.current.speed <= 150,
             frame,
           });
         camera.update({ frame, kind: play?.kind, delta, reducedMotion });
         if (cue && options.onCue) {
           let pan: number | undefined;
-          if (["bat", "glove", "run", "slide"].includes(cue)) {
+          if (["bat", "glove", "backstop", "run", "slide"].includes(cue)) {
             const actor = frame.players.find(({ motion }) => motion === cue);
             camera.camera.updateMatrixWorld();
             // Local Foley comes from the on-screen ball/actor; crowd is diffuse.
-            cuePosition.fromArray(actor?.position ?? frame.ball).project(camera.camera);
+            cuePosition.fromArray(actor?.position ?? position).project(camera.camera);
             pan = Math.max(-1, Math.min(1, cuePosition.x));
           }
           options.onCue(cue, { pan, strength: play?.walkOff ? 1 : undefined });

@@ -1,10 +1,10 @@
 import * as React from "react";
 
-import type { BroadcastVolumes } from "@feat/gameplay/broadcast/audio";
 import { viewerAvailable } from "@feat/gameplay/broadcast/cache/viewerChunks";
 import type { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import Diamond from "@feat/gameplay/components/Diamond";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
+import { useStadiumAudio } from "@feat/gameplay/hooks/useStadiumAudio";
 import { appLog } from "@shared/utils/logger";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -12,7 +12,6 @@ import type { TeamWithRoster } from "@storage/types";
 
 import type { BroadcastCanvasProps } from "./BroadcastCanvas";
 import {
-  broadcastVolume,
   CAMERA_OPTIONS,
   cameraMode,
   GRAPHICS_QUALITIES,
@@ -21,16 +20,8 @@ import {
   type ViewMode,
   viewMode,
 } from "./preferences";
-import {
-  ErrorMessage,
-  FieldViewLayout,
-  SoundControls,
-  SoundLevel,
-  SoundPanel,
-  ViewMessage,
-  ViewSelect,
-  ViewToolbar,
-} from "./styles";
+import { StadiumControls, useStadiumLevels } from "./StadiumControls";
+import { ErrorMessage, FieldViewLayout, ViewMessage, ViewSelect, ViewToolbar } from "./styles";
 
 interface Props {
   playback: PlaybackState;
@@ -69,18 +60,8 @@ export default function FieldView({
 }: Props) {
   const [storedQuality, setQuality] = useLocalStorage<unknown>("broadcastQuality", "automatic");
   const [storedCamera, setCamera] = useLocalStorage<unknown>("broadcastCamera", "automatic");
-  const [legacyCrowd] = useLocalStorage<unknown>("broadcastAmbience", false);
-  const [crowd, setCrowd] = useLocalStorage<unknown>("broadcastCrowdLevel", legacyCrowd);
-  const [ambience, setAmbience] = useLocalStorage<unknown>("broadcastStadiumLevel", 0);
-  const [effects, setEffects] = useLocalStorage<unknown>("broadcastEffects", false);
-  const volumes: BroadcastVolumes = React.useMemo(
-    () => ({
-      crowd: broadcastVolume(crowd),
-      ambience: broadcastVolume(ambience),
-      effects: broadcastVolume(effects),
-    }),
-    [crowd, ambience, effects],
-  );
+  const levels = useStadiumLevels();
+  const audio = useStadiumAudio({ mode, playback, volumes: levels.volumes });
   const [Canvas, setCanvas] = React.useState<CanvasComponent | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const quality = graphicsQuality(storedQuality);
@@ -173,49 +154,9 @@ export default function FieldView({
                 </option>
               ))}
             </ViewSelect>
-            <SoundControls>
-              <summary>Stadium audio</summary>
-              <SoundPanel>
-                <SoundLevel>
-                  Crowd
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={volumes.crowd}
-                    aria-label="Crowd volume"
-                    onChange={(event) => setCrowd(Number(event.target.value))}
-                  />
-                </SoundLevel>
-                <SoundLevel>
-                  Ambience
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={volumes.ambience}
-                    aria-label="Stadium ambience volume"
-                    onChange={(event) => setAmbience(Number(event.target.value))}
-                  />
-                </SoundLevel>
-                <SoundLevel>
-                  Effects
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={volumes.effects}
-                    aria-label="Sound effects volume"
-                    onChange={(event) => setEffects(Number(event.target.value))}
-                  />
-                </SoundLevel>
-              </SoundPanel>
-            </SoundControls>
           </>
         )}
+        <StadiumControls key={mode} {...levels} />
       </ViewToolbar>
       {error && (
         <ErrorMessage role="alert" data-testid="broadcast-error">
@@ -232,7 +173,7 @@ export default function FieldView({
             camera={camera}
             quality={quality}
             playback={playback}
-            volumes={volumes}
+            audio={audio}
             customTeams={customTeams}
             onFailure={onFailure}
           />

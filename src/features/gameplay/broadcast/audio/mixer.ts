@@ -9,6 +9,7 @@ export interface Source {
 interface PlayOptions extends CueOptions {
   gain: GainNode;
   loop?: boolean;
+  offset?: number;
 }
 
 export interface AudioGraph {
@@ -27,6 +28,10 @@ export function openAudioGraph(): AudioGraph | null {
       (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return null;
     context = new Ctx();
+    if (!context.createBufferSource || !context.decodeAudioData) {
+      void context.close?.().catch(() => {});
+      return null;
+    }
     const crowdGain = context.createGain();
     const ambienceGain = context.createGain();
     const effectsGain = context.createGain();
@@ -75,7 +80,7 @@ export function stop(source: Source | null) {
 export function start(
   context: AudioContext,
   buffer: AudioBuffer,
-  { gain, loop = false, pan, strength }: PlayOptions,
+  { gain, loop = false, pan, strength, offset = 0 }: PlayOptions,
 ): Source {
   const node = context.createBufferSource();
   const nodes: AudioNode[] = [node];
@@ -103,6 +108,6 @@ export function start(
   tail.connect(gain);
   const source: Source = { node, nodes, ended: false };
   node.onended = () => release(source);
-  node.start();
+  node.start(0, offset);
   return source;
 }

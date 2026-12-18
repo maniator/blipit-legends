@@ -109,7 +109,7 @@ describe("broadcast sound mixer", () => {
     expect(context.gains[0].gain.value).toBeCloseTo(0.22 * 0.94);
     expect(context.gains[1].gain.value).toBe(0);
     expect(context.gains[2].gain.value).toBe(0);
-    expect(fetch).toHaveBeenCalledTimes(5);
+    expect(fetch).toHaveBeenCalledTimes(6);
     expect(fetch).toHaveBeenCalledWith("/broadcast/audio/v1/crowd.mp3", expect.anything());
     await flush();
     expect(context.sources).toHaveLength(1);
@@ -121,7 +121,8 @@ describe("broadcast sound mixer", () => {
     expect(context.gains[0].gain.value).toBeCloseTo(0.11 * 0.94);
     expect(context.gains[1].gain.value).toBeCloseTo(0.06);
     expect(context.gains[2].gain.value).toBeCloseTo(0.2);
-    expect(fetch).toHaveBeenCalledTimes(10);
+    expect(fetch).toHaveBeenCalledTimes(17);
+    expect(fetch).toHaveBeenCalledWith("/broadcast/audio/v1/backstop.mp3", expect.anything());
     audio.cue("bat"); // Not decoded yet: no backlog.
     await flush();
     expect(context.sources).toHaveLength(2);
@@ -145,6 +146,44 @@ describe("broadcast sound mixer", () => {
     expect(context.sources[5].stop).toHaveBeenCalledOnce();
     audio.dispose();
     expect(context.close).toHaveBeenCalledOnce();
+  });
+
+  it("separates field voices from impact effects and mutes an active source immediately", async () => {
+    let speaking = false;
+    const audio = createBroadcastAudio({ isCommentaryPending: () => speaking });
+    audio.setVolumes({ crowd: 0, ambience: 1, effects: 1 });
+    await flush();
+    const context = contexts[0];
+    audio.cue("park");
+    expect(context.sources[1].connect).toHaveBeenCalledWith(context.gains[1]);
+    audio.cue("strike");
+    expect(context.sources).toHaveLength(2);
+    context.sources[1].onended?.();
+    audio.cue("glove");
+    audio.cue("strike");
+    expect(context.sources[2].stop).not.toHaveBeenCalled();
+    audio.setVolumes({ crowd: 0, ambience: 1, effects: 0 });
+    expect(context.sources[3].stop).toHaveBeenCalledOnce();
+    speaking = true;
+    audio.cue("dugout");
+    expect(context.sources).toHaveLength(4);
+    speaking = false;
+    audio.cue("dugout");
+    audio.clearCues();
+    expect(context.sources[4].stop).toHaveBeenCalledOnce();
+    expect(context.sources[0].stop).not.toHaveBeenCalled();
+    audio.dispose();
+  });
+  it("skips recording lead-ins when the glove or bat makes contact", async () => {
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 0, effects: 1, ambience: 0 });
+    await flush();
+    audio.cue("glove");
+    audio.cue("bat");
+    const { sources } = contexts[0];
+    expect(sources[0].start).toHaveBeenCalledExactlyOnceWith(0, 0.224);
+    expect(sources[1].start).toHaveBeenCalledExactlyOnceWith(0, 0.05);
+    audio.dispose();
   });
 
   it("smoothly ducks every channel during speech and restores when finished", async () => {
@@ -225,7 +264,7 @@ describe("broadcast sound mixer", () => {
     await flush();
     audio.cue("bat");
     audio.setVolumes({ crowd: 0.5, ambience: 0.5, effects: 0.5 });
-    expect(fetch).toHaveBeenCalledTimes(10);
+    expect(fetch).toHaveBeenCalledTimes(17);
     expect(contexts[0].sources).toHaveLength(0);
     audio.dispose();
   });
@@ -260,6 +299,21 @@ describe("broadcast sound mixer", () => {
     audio.dispose();
   });
 
+  it("closes an incomplete audio context before loading media", () => {
+    const close = vi.fn(async () => {});
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        close = close;
+      },
+    );
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 1, ambience: 1, effects: 1 });
+    expect(close).toHaveBeenCalledOnce();
+    expect(fetch).not.toHaveBeenCalled();
+    audio.dispose();
+  });
+
   it("is a no-op if Web Audio is unavailable", () => {
     vi.stubGlobal("AudioContext", undefined);
     const audio = createBroadcastAudio();
@@ -272,7 +326,7 @@ describe("broadcast sound mixer", () => {
   it("preserves the first draft's two-setting caller semantics", () => {
     const audio = createBroadcastAudio();
     audio.setVolumes({ ambience: 0.5, effects: 0 });
-    expect(fetch).toHaveBeenCalledTimes(5);
+    expect(fetch).toHaveBeenCalledTimes(6);
     expect(contexts[0].gains[1].gain.value).toBe(0);
     audio.dispose();
   });

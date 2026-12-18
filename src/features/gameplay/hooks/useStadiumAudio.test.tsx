@@ -1,0 +1,128 @@
+import * as React from "react";
+
+import { createBroadcastAudio } from "@feat/gameplay/broadcast/audio";
+import type { ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
+import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { useStadiumAudio } from "./useStadiumAudio";
+
+vi.mock("@feat/gameplay/broadcast/audio", () => ({ createBroadcastAudio: vi.fn() }));
+
+const mixer = {
+  cue: vi.fn(),
+  setVolumes: vi.fn(),
+  clearCues: vi.fn(),
+  dispose: vi.fn(),
+  setPaused: vi.fn(),
+};
+const props = {
+  volumes: { crowd: 0.7, effects: 0.3, ambience: 0.1 },
+  playback: { speed: 700, paused: false },
+  mode: "classic" as ViewMode,
+};
+
+const mount = () =>
+  renderHook(
+    (settings) => {
+      const audio = useStadiumAudio(settings);
+      return { audio, dispatch: useGameContext().dispatch };
+    },
+    {
+      initialProps: props,
+      wrapper: ({ children }) => (
+        <GameProviderWrapper typedCommentary>{children}</GameProviderWrapper>
+      ),
+    },
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers();
+  vi.mocked(createBroadcastAudio).mockReturnValue(mixer);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it("keeps one mixer across modes and leaves 3D timing to the renderer", () => {
+  const { result, rerender, unmount } = mount();
+  expect(result.current.audio.current).toBe(mixer);
+  expect(mixer.setVolumes).toHaveBeenCalledWith(props.volumes);
+  const pitch = () => act(() => result.current.dispatch({ type: "strike" }));
+  pitch();
+  rerender({ ...props, volumes: { ...props.volumes, effects: 0.8 } });
+  vi.advanceTimersByTime(700);
+  expect(mixer.cue).toHaveBeenCalledExactlyOnceWith("glove");
+  pitch();
+  rerender({ ...props, mode: "broadcast" });
+  pitch();
+  rerender(props);
+  vi.advanceTimersByTime(2000);
+  expect(mixer.cue).toHaveBeenCalledTimes(1);
+  expect(createBroadcastAudio).toHaveBeenCalledOnce();
+  expect(mixer.dispose).not.toHaveBeenCalled();
+  unmount();
+  expect(mixer.dispose).toHaveBeenCalledOnce();
+});
+
+it("drops cues on pause, hide, restore and Instant but allows a fresh manual pitch", () => {
+  const { result, rerender } = mount();
+  const pitch = () => act(() => result.current.dispatch({ type: "strike" }));
+  pitch();
+  rerender({ ...props, playback: { ...props.playback, paused: true } });
+  vi.advanceTimersByTime(2000);
+  expect(mixer.cue).not.toHaveBeenCalled();
+  pitch();
+  vi.advanceTimersByTime(2500);
+  expect(mixer.cue).toHaveBeenCalledExactlyOnceWith("glove");
+  expect(mixer.setPaused).toHaveBeenLastCalledWith(true);
+  rerender(props);
+  pitch();
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  document.dispatchEvent(new Event("visibilitychange"));
+  hidden.mockRestore();
+  vi.advanceTimersByTime(2000);
+  pitch();
+  act(() =>
+    result.current.dispatch({ type: "restore_game", payload: createFreshGameState(["A", "B"]) }),
+  );
+  vi.advanceTimersByTime(2000);
+  rerender({ ...props, playback: { speed: 0, paused: false } });
+  pitch();
+  rerender(props);
+  vi.advanceTimersByTime(2000);
+  expect(mixer.cue).toHaveBeenCalledTimes(1);
+});
+
+it("doesn't invent a pitch for manager changes or an intentional walk", () => {
+  const { result } = mount();
+  act(() => result.current.dispatch({ type: "set_defensive_shift", payload: true }));
+  vi.advanceTimersByTime(2000);
+  act(() => result.current.dispatch({ type: "intentional_walk" }));
+  vi.advanceTimersByTime(2000);
+  expect(mixer.cue).not.toHaveBeenCalled();
+});
+
+it("opens the park on the first Slow pitch and cancels the pending call on mode change", () => {
+  const { result, rerender } = mount();
+  rerender({ ...props, playback: { speed: 1200, paused: false } });
+  act(() => result.current.dispatch({ type: "strike" }));
+  expect(mixer.cue).toHaveBeenCalledExactlyOnceWith("park");
+  vi.advanceTimersByTime(650);
+  expect(mixer.cue).toHaveBeenLastCalledWith("glove");
+  rerender({ ...props, mode: "broadcast" });
+  vi.advanceTimersByTime(1200);
+  expect(mixer.cue).toHaveBeenCalledTimes(2);
+});
+
+it("preserves an in-flight manual 3D pitch while unmuting", () => {
+  const { rerender } = mount();
+  const paused = { ...props, mode: "broadcast" as const, playback: { speed: 6500, paused: true } };
+  rerender({ ...paused, volumes: { crowd: 0, ambience: 0, effects: 0 } });
+  mixer.setPaused(false); // Canvas starts a manual play.
+  rerender(paused);
+  expect(mixer.setPaused).toHaveBeenLastCalledWith(false);
+});

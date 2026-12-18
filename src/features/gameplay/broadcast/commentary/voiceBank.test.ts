@@ -1,0 +1,166 @@
+import {
+  cancelAnnouncements,
+  isAnnouncementPlaying,
+  isSpeechPending,
+  setAnnouncementVolume,
+  speakCommentary,
+} from "@feat/gameplay/utils/tts";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import type { CommentaryPlan } from "./types";
+import { getBoothStatus, openBooth } from "./voiceBank";
+import { BOOTH_BYTES, BOOTH_CLIPS } from "./voiceIndex";
+
+const makeSource = () => ({
+  buffer: null,
+  connect: vi.fn(),
+  disconnect: vi.fn(),
+  start: vi.fn(),
+  stop: vi.fn(),
+  onended: null as (() => void) | null,
+});
+const nodes: ReturnType<typeof makeSource>[] = [];
+const gain = { value: 0 };
+const close = vi.fn(async () => {});
+const decode = vi.fn(async () => ({ duration: 95 }));
+const request = vi.fn(async (_url: string, _options: RequestInit) => ({
+  ok: true,
+  arrayBuffer: async () => new ArrayBuffer(BOOTH_BYTES),
+}));
+const resume = vi.fn(async () => {});
+let state: AudioContextState = "running";
+const fallback = vi.mocked(window.speechSynthesis.speak);
+const play: CommentaryPlan = {
+  call: "Full count.",
+  analysis: "Two out.",
+  recordings: { call: "full", analysis: "moving" },
+  delayMs: 250,
+  energy: "normal",
+};
+const flush = async () => {
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+};
+let dispose: () => void;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  state = "running";
+  nodes.length = 0;
+  setAnnouncementVolume(1);
+  vi.stubGlobal("fetch", request);
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      destination = {};
+      get state() {
+        return state;
+      }
+      close = close;
+      resume = resume;
+      createGain = () => ({ gain, connect: vi.fn() });
+      decodeAudioData = decode;
+      createBufferSource() {
+        const node = makeSource();
+        nodes.push(node);
+        return node;
+      }
+    },
+  );
+});
+afterEach(() => {
+  cancelAnnouncements();
+  dispose?.();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it("uses one same-origin pack and sequences the two voices after reveal", async () => {
+  dispose = openBooth();
+  expect(request).toHaveBeenCalledExactlyOnceWith(
+    "/broadcast/voices/v1/booth.mp3",
+    expect.anything(),
+  );
+  expect(getBoothStatus()).toBe("loading");
+  await flush();
+  expect(getBoothStatus()).toBe("ready");
+  speakCommentary(play);
+  expect(isSpeechPending()).toBe(true);
+  expect(isAnnouncementPlaying()).toBe(false);
+  vi.advanceTimersByTime(250);
+  expect(isAnnouncementPlaying()).toBe(true);
+  expect(nodes[0].start).toHaveBeenCalledExactlyOnceWith(0, ...BOOTH_CLIPS.full);
+  nodes[0].onended?.();
+  vi.advanceTimersByTime(259);
+  expect(isSpeechPending()).toBe(true);
+  expect(isAnnouncementPlaying()).toBe(false);
+  expect(nodes).toHaveLength(1);
+  vi.advanceTimersByTime(1);
+  expect(nodes[1].start).toHaveBeenCalledExactlyOnceWith(0, ...BOOTH_CLIPS.moving);
+  nodes[1].onended?.();
+  expect(isSpeechPending()).toBe(false);
+  expect(fallback).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("ignores callbacks after cancellation and updates a playing clip's gain", async () => {
+  dispose = openBooth();
+  await flush();
+  speakCommentary(play);
+  vi.advanceTimersByTime(250);
+  const late = nodes[0].onended;
+  setAnnouncementVolume(0.5);
+  expect(gain.value).toBeCloseTo(0.41);
+  setAnnouncementVolume(0);
+  expect(nodes[0].stop).toHaveBeenCalledOnce();
+  late?.();
+  vi.advanceTimersByTime(300);
+  expect(isSpeechPending()).toBe(false);
+  expect(nodes).toHaveLength(1);
+});
+
+it("aborts on opt-out and discards even an already-resolved response", async () => {
+  dispose = openBooth();
+  const signal = request.mock.calls[0][1].signal;
+  dispose();
+  await flush();
+  expect(signal?.aborted).toBe(true);
+  expect(getBoothStatus()).toBe("off");
+  expect(close).toHaveBeenCalledOnce();
+  expect(decode).not.toHaveBeenCalled();
+});
+
+it("falls back immediately if a gesture is needed and retries on pointer input", async () => {
+  state = "suspended";
+  dispose = openBooth();
+  await flush();
+  expect(getBoothStatus()).toBe("gesture");
+  speakCommentary(play);
+  vi.advanceTimersByTime(250);
+  expect(fallback).toHaveBeenCalledOnce();
+  document.dispatchEvent(new Event("pointerdown"));
+  expect(resume).toHaveBeenCalledTimes(2);
+  expect(nodes).toHaveLength(0);
+});
+
+it("falls back when the audio cannot be decoded", async () => {
+  decode.mockRejectedValueOnce(new Error("invalid media"));
+  dispose = openBooth();
+  await flush();
+  expect(getBoothStatus()).toBe("unavailable");
+  speakCommentary(play);
+  vi.advanceTimersByTime(250);
+  expect(fallback).toHaveBeenCalledOnce();
+  expect(close).toHaveBeenCalledOnce();
+});
+
+it("retains the 7.6-second watchdog on stalled Web Audio", async () => {
+  dispose = openBooth();
+  await flush();
+  speakCommentary(play);
+  vi.advanceTimersByTime(7849);
+  expect(isSpeechPending()).toBe(true);
+  vi.advanceTimersByTime(1);
+  expect(isSpeechPending()).toBe(false);
+  expect(nodes[0].stop).toHaveBeenCalledOnce();
+});

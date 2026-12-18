@@ -7,6 +7,8 @@ import type { TeamWithRoster } from "@storage/types";
 import { playTransition } from "../model/play";
 
 export interface CommentaryOptions {
+  recorded?: boolean;
+  style?: "tv" | "radio";
   /** A command that arrived while autoplay was paused. */
   explicit?: boolean;
   speed: number;
@@ -56,6 +58,17 @@ const label = (name?: string) => {
     : undefined;
 };
 
+/* Expand unambiguous generational suffixes for speech. Keep the original
+ * spelling, accents and punctuation of the name itself. */
+function spokenName(name: string): string {
+  return name
+    .replace(/,?\s+Jr\.?$/i, " Junior")
+    .replace(/,?\s+Sr\.?$/i, " Senior")
+    .replace(/,?\s+II$/, " the Second")
+    .replace(/,?\s+III$/, " the Third")
+    .replace(/,?\s+IV$/, " the Fourth");
+}
+
 /** All identities come from the pre-play lineup. A third out may already have
  * changed the active side, and a hit may already have advanced the order. */
 export function commentaryFacts(event: SimulationEvent, { rosters = [] }: CommentaryOptions) {
@@ -80,7 +93,7 @@ export function commentaryFacts(event: SimulationEvent, { rosters = [] }: Commen
       name,
     )
       ? `the ${name.toLowerCase()}`
-      : name;
+      : spokenName(name);
   };
   // Deliberately exclude sequence, gameInstanceId and simulation RNG. Saved
   // games get the same words on the same pitch after a restore.

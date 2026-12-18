@@ -1,7 +1,16 @@
 import type { BroadcastFrame, BroadcastPlay } from "@feat/gameplay/broadcast/model";
+import {
+  createBroadcastSnapshot,
+  hitsBackstop,
+  PITCH_CONTACT,
+  RETURN_CATCH,
+} from "@feat/gameplay/broadcast/model";
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import { describe, expect, it } from "vitest";
 
 import { CueDirector } from "./cueDirector";
+
+const snapshot = createBroadcastSnapshot(createFreshGameState(["Away", "Home"]));
 
 const play = (
   kind: BroadcastPlay["kind"],
@@ -12,8 +21,10 @@ const play = (
     kind,
     eventKey,
     intentionalWalk: false,
-    before: { atBat, score: [0, 0] },
-    after: { score: [0, 0] },
+    before: { ...snapshot, atBat, pitchKey: 4, score: [0, 0] },
+    after: { ...snapshot, score: [0, 0], pitchKey: 5 },
+    forceBase: kind === "double-play" ? 2 : undefined,
+    stealBase: kind === "steal" || kind === "caught-stealing" ? 2 : undefined,
   }) as BroadcastPlay;
 
 describe("presentation cue direction", () => {
@@ -39,11 +50,107 @@ describe("presentation cue direction", () => {
       director.update({ play: play("strikeout", "away-out", 0), progress: 0.91, silent: false }),
     ).toBe("applause");
     expect(
-      director.update({ play: play("double", "away-hit", 0), progress: 0.91, silent: false }),
+      director.update({ play: play("double", "away-hit", 0), progress: 0.99, silent: false }),
     ).toBe("gasp");
     expect(
       director.update({ play: play("steal", "home-steal"), progress: 0.91, silent: false }),
     ).toBe("applause");
+  });
+
+  it("times pitch, return and fly-ball impacts to the visible glove contacts", () => {
+    const director = new CueDirector();
+    const cue = (kind: BroadcastPlay["kind"], progress: number) =>
+      director.update({ play: play(kind), progress, silent: false });
+    expect(cue("called-strike", PITCH_CONTACT - 0.001)).toBeUndefined();
+    expect(cue("called-strike", PITCH_CONTACT)).toBe("glove");
+    expect(cue("called-strike", 0.45)).toBe("strike");
+    expect(cue("called-strike", RETURN_CATCH - 0.001)).toBeUndefined();
+    expect(cue("called-strike", RETURN_CATCH)).toBe("glove");
+    expect(cue("called-strike", RETURN_CATCH + 0.001)).toBeUndefined();
+    expect(cue("flyout", PITCH_CONTACT)).toBe("bat");
+    expect(cue("flyout", 0.669)).toBeUndefined();
+    expect(cue("flyout", 0.67)).toBe("glove");
+    expect(cue("flyout", 0.7)).toBeUndefined();
+    expect(cue("single", 0.91)).toBe("glove");
+    expect(cue("single", 0.979)).toBeUndefined();
+    expect(cue("single", 0.98)).toBe("applause");
+    expect(cue("double-play", 0.91)).toBe("glove");
+    expect(cue("double-play", 0.97)).toBe("glove");
+    expect(cue("double-play", 0.99)).toBe("groan");
+  });
+
+  it("builds anticipation from the previous count and waits for the visible umpire result", () => {
+    const director = new CueDirector();
+    const pitch = play("strikeout");
+    Object.assign(pitch.before, { balls: 3, strikes: 2 });
+    pitch.swung = false;
+    const sample = (progress: number) => director.update({ play: pitch, progress, silent: false });
+    expect(sample(0.05)).toBe("anticipation");
+    expect(sample(0.36)).toBe("glove");
+    expect(sample(0.54)).toBeUndefined();
+    expect(sample(0.58)).toBe("strike");
+    pitch.eventKey = "swing";
+    pitch.swung = true;
+    expect(sample(0.36)).toBe("glove");
+    expect(sample(0.58)).toBeUndefined();
+    pitch.eventKey = "third out";
+    pitch.swung = false;
+    pitch.halfChanged = true;
+    expect(sample(0.36)).toBe("glove");
+    expect(sample(0.58)).toBeUndefined();
+  });
+  it("does not invent a relay impact for a legacy double play missing a force target", () => {
+    const director = new CueDirector();
+    const legacy = { ...play("double-play"), forceBase: undefined };
+    const sample = (progress: number) => director.update({ play: legacy, progress, silent: false });
+    expect(sample(0.69)).toBe("glove");
+    expect(sample(0.82)).toBeUndefined();
+    expect(sample(0.97)).toBeUndefined();
+  });
+
+  it("plays the backstop only for fouls actually deflected into the mesh", () => {
+    const variants = new Set<boolean>();
+    for (let pitchKey = 1; pitchKey < 20; pitchKey++) {
+      const director = new CueDirector();
+      const foul = play("foul");
+      foul.after.pitchKey = pitchKey;
+      const collision = hitsBackstop(foul);
+      variants.add(collision);
+      const sample = (progress: number) => director.update({ play: foul, progress, silent: false });
+      expect(sample(PITCH_CONTACT)).toBe("bat");
+      expect(sample(0.669)).toBeUndefined();
+      expect(sample(0.67)).toBe(collision ? "backstop" : undefined);
+      expect(sample(0.68)).toBeUndefined();
+    }
+    expect(variants.size).toBe(2);
+  });
+
+  it("calls a steal safe after the bag or out only after the tag", () => {
+    const director = new CueDirector();
+    const caught = play("caught-stealing");
+    const sample = (progress: number) => director.update({ play: caught, progress, silent: false });
+    expect(sample(0.85)).toBe("glove");
+    expect(sample(0.944)).toBeUndefined();
+    expect(sample(0.948)).toBe("groan");
+    expect(sample(0.98)).toBe("out");
+    const steal = play("steal");
+    expect(director.update({ play: steal, progress: 0.85, silent: false })).toBe("glove");
+    expect(director.update({ play: steal, progress: 0.88, silent: false })).toBe("safe");
+  });
+  it("holds a scoring cheer for the settled frame and drops it if skipped", () => {
+    const director = new CueDirector();
+    const scoring = play("home-run");
+    scoring.after.score = [0, 1];
+    const update = (progress: number, silent = false) =>
+      director.update({ play: scoring, progress, silent });
+    expect(update(0.36)).toBe("bat");
+    expect(update(0.99)).toBeUndefined();
+    expect(update(1)).toBe("cheer");
+    expect(update(1)).toBeUndefined();
+    scoring.eventKey = "skipped";
+    expect(update(0.36)).toBe("bat");
+    expect(update(1, true)).toBeUndefined();
+    expect(update(1)).toBeUndefined();
   });
 
   it("emits footsteps and slides only when the corresponding actor is sampled", () => {

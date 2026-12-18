@@ -85,8 +85,14 @@ describe("FieldView", () => {
   it("persists independent stadium sound levels and migrates the original toggle", async () => {
     localStorage.setItem("broadcastAmbience", "true");
     const { unmount } = mount();
+    expect(screen.getByLabelText("Crowd volume")).toHaveValue("1");
+    const panel = () => screen.getByText("Stadium audio").closest("details")!;
+    panel().open = true;
+    fireEvent.change(screen.getByLabelText("Sound effects volume"), { target: { value: "0.6" } });
     fireEvent.change(screen.getByTestId("field-view-mode"), { target: { value: "broadcast" } });
     await screen.findByTestId("broadcast-viewport");
+    expect(panel().open).toBe(false);
+    expect(screen.getByLabelText("Sound effects volume")).toHaveValue("0.6");
     expect(screen.getByLabelText("Crowd volume")).toHaveValue("1");
     expect(screen.getByLabelText("Stadium ambience volume")).toHaveValue("0");
     fireEvent.change(screen.getByLabelText("Stadium ambience volume"), {
@@ -98,6 +104,26 @@ describe("FieldView", () => {
     await screen.findByTestId("broadcast-viewport");
     expect(screen.getByLabelText("Stadium ambience volume")).toHaveValue("0.4");
     expect(screen.getByLabelText("Sound effects volume")).toHaveValue("0.7");
+  });
+
+  it("keeps a consistent commentary style across views and restores", async () => {
+    localStorage.setItem("commentaryStyle", JSON.stringify("unsupported"));
+    const { unmount } = mount();
+    const style = () => screen.getByLabelText("Commentary style");
+    expect(style()).toHaveValue("tv");
+    const voices = () => screen.getByLabelText("TV voices");
+    expect(voices()).toHaveValue("device");
+    fireEvent.change(voices(), { target: { value: "studio" } });
+    fireEvent.change(style(), { target: { value: "radio" } });
+    fireEvent.change(screen.getByTestId("field-view-mode"), { target: { value: "broadcast" } });
+    await screen.findByTestId("broadcast-viewport");
+    expect(style()).toHaveValue("radio");
+    unmount();
+    mount();
+    expect(style()).toHaveValue("radio");
+    expect(screen.queryByLabelText("TV voices")).toBeNull();
+    fireEvent.change(style(), { target: { value: "tv" } });
+    expect(voices()).toHaveValue("studio");
   });
   it("returns to Classic and permits retry even if preference storage cannot be written", async () => {
     localStorage.setItem("fieldViewMode", '"broadcast"');

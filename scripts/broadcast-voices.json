@@ -1,0 +1,237 @@
+{
+  "safe": {
+    "model": "chatterbox",
+    "seed": 274,
+    "script": "Safe!"
+  },
+  "dugout": {
+    "model": "chatterbox",
+    "seed": 275,
+    "script": "Come on now! Let's go, let's go!"
+  },
+  "park": {
+    "model": "chatterbox",
+    "seed": 276,
+    "script": "Welcome to the ballpark, fans!"
+  },
+  "caught": {
+    "model": "chatterbox",
+    "seed": 277,
+    "script": "Strike three, called! Caught looking."
+  },
+  "swing": {
+    "model": "chatterbox",
+    "seed": 278,
+    "script": "Swing and a miss! Strike three."
+  },
+  "doublePlay": {
+    "model": "chatterbox",
+    "seed": 279,
+    "script": "What a turn! That's a double play!"
+  },
+  "double": {
+    "model": "chatterbox",
+    "seed": 280,
+    "script": "Extra bases! In at second with a double!"
+  },
+  "single": {
+    "model": "chatterbox",
+    "seed": 281,
+    "script": "That'll get through for a base hit!"
+  },
+  "walk": {
+    "model": "chatterbox",
+    "seed": 282,
+    "script": "Ball four! Take your base."
+  },
+  "walkForced": {
+    "model": "chatterbox",
+    "seed": 283,
+    "script": "Ball four! That forces in a run!"
+  },
+  "solo": {
+    "model": "chatterbox",
+    "seed": 724,
+    "script": "That one's way back! GONE! A solo home run!",
+    "exaggeration": 1.18,
+    "guidance": 0.31,
+    "temperature": 0.91
+  },
+  "twoRun": {
+    "model": "chatterbox",
+    "seed": 285,
+    "script": "It's gone! A two run homer!"
+  },
+  "threeRun": {
+    "model": "chatterbox",
+    "seed": 726,
+    "script": "Way back! And it's outta here! A three run homer!",
+    "exaggeration": 1.18,
+    "guidance": 0.31,
+    "temperature": 0.91
+  },
+  "slam": {
+    "model": "chatterbox",
+    "seed": 723,
+    "script": "Out of here! A GRAND SLAM!",
+    "exaggeration": 1.18,
+    "guidance": 0.31,
+    "temperature": 0.91
+  },
+  "full": {
+    "model": "chatterbox",
+    "seed": 288,
+    "script": "Three balls, two strikes. A full count."
+  },
+  "foulTwo": {
+    "model": "chatterbox",
+    "seed": 289,
+    "script": "Fouled away. Still two strikes."
+  },
+  "ground": {
+    "model": "chatterbox",
+    "seed": 290,
+    "script": "On the ground, and out at first."
+  },
+  "fly": {
+    "model": "chatterbox",
+    "seed": 291,
+    "script": "A fly ball, and the catch is made."
+  },
+  "line": {
+    "model": "chatterbox",
+    "seed": 292,
+    "script": "Line drive, caught!"
+  },
+  "pop": {
+    "model": "chatterbox",
+    "seed": 293,
+    "script": "Popped up, and caught."
+  },
+  "triple": {
+    "model": "chatterbox",
+    "seed": 294,
+    "script": "All the way around to third! A triple!"
+  },
+  "steal": {
+    "model": "chatterbox",
+    "seed": 295,
+    "script": "Safe at second! A stolen base!"
+  },
+  "tag": {
+    "model": "chatterbox",
+    "seed": 296,
+    "script": "And the tag's there! Caught stealing!"
+  },
+  "loaded": {
+    "model": "chatterbox-turbo",
+    "seed": 272,
+    "script": "Look at this. The bases are loaded. A walk will force in a run."
+  },
+  "moving": {
+    "model": "chatterbox-turbo",
+    "seed": 273,
+    "script": "With two out, the runner at first can go on the pitch."
+  },
+  "runners": {
+    "model": "chatterbox-turbo",
+    "seed": 274,
+    "script": "Two in scoring position now. A base hit could bring them both in."
+  },
+  "corners": {
+    "model": "chatterbox-turbo",
+    "seed": 275,
+    "script": "Runners on the corners. A lot of options here."
+  },
+  "third": {
+    "model": "chatterbox-turbo",
+    "seed": 276,
+    "script": "With fewer than two outs, a fly ball could bring that run home."
+  },
+  "second": {
+    "model": "chatterbox-turbo",
+    "seed": 277,
+    "script": "Now a single could bring that runner home."
+  },
+  "newLead": {
+    "model": "chatterbox-turbo",
+    "seed": 279,
+    "script": "And just like that, they've taken the lead!"
+  },
+  "tied": {
+    "model": "chatterbox-turbo",
+    "seed": 280,
+    "script": "That changes things! We're all even!"
+  },
+  "one": {
+    "model": "chatterbox-turbo",
+    "seed": 281,
+    "script": "Now there's just one out to go."
+  },
+  "goAhead": {
+    "model": "chatterbox-turbo",
+    "seed": 282,
+    "script": "The go ahead run is in scoring position."
+  },
+  "tieRun": {
+    "model": "chatterbox-turbo",
+    "seed": 283,
+    "script": "The tying run's in scoring position."
+  },
+  "loadedFresh": {
+    "model": "chatterbox-turbo",
+    "seed": 285,
+    "script": "And that loads the bases. Now there's a force at every bag."
+  },
+  "doublePlayThreat": {
+    "model": "chatterbox-turbo",
+    "seed": 286,
+    "script": "And with a runner on first, the double play is in order."
+  },
+  "twoAway": {
+    "model": "chatterbox-turbo",
+    "seed": 287,
+    "script": "Two away, but a hit could cash in that run."
+  },
+  "leading": {
+    "model": "chatterbox-turbo",
+    "seed": 288,
+    "script": "That's how you want to start an inning. Get somebody on."
+  },
+  "dpEmpty": {
+    "model": "chatterbox-turbo",
+    "seed": 289,
+    "script": "Two outs on one play, and the bases are empty."
+  },
+  "firstOut": {
+    "model": "chatterbox-turbo",
+    "seed": 290,
+    "script": "That's a big first out with a runner on third."
+  },
+  "fought": {
+    "model": "chatterbox-turbo",
+    "seed": 291,
+    "script": "Good two strike approach. Just keep that at bat alive."
+  },
+  "squeeze": {
+    "model": "chatterbox-turbo",
+    "seed": 292,
+    "script": "Back to a one run game."
+  },
+  "out": {
+    "model": "chatterbox",
+    "seed": 727,
+    "script": "Out! You're out! Out at first!",
+    "exaggeration": 1.18,
+    "guidance": 0.31,
+    "temperature": 0.91
+  },
+  "strike": {
+    "model": "chatterbox",
+    "seed": 728,
+    "script": "Strike! Strike three!",
+    "exaggeration": 1.18,
+    "guidance": 0.31,
+    "temperature": 0.91
+  }
+}

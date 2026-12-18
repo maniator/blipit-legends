@@ -3,7 +3,7 @@ import { type Facts, number, ordinal } from "./facts";
 const start = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Only use location, contact and delivery details actually known to the engine. */
-export function playByPlay(facts: Facts): string {
+export function playByPlay(facts: Facts, radio = false): string {
   const { before, after, batter, outcome, pick, runs, player, team, fielding, batting, full } =
     facts;
   const hitter = start(batter);
@@ -41,6 +41,12 @@ export function playByPlay(facts: Facts): string {
         `The ${pitch} gets a swing and a miss. ${count}`,
       );
     case "foul":
+      if (radio && before.strikes === 2)
+        return pick(
+          `Fouled off. Still ${count.toLowerCase()}`,
+          `Another foul. ${count}`,
+          `${hitter} fouls it away. ${count}`,
+        );
       return before.strikes === 2
         ? pick(
             `${hitter} stays alive.`,

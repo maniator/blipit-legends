@@ -1,5 +1,12 @@
 export type BroadcastCue =
+  | "anticipation"
+  | "park"
+  | "dugout"
+  | "out"
+  | "strike"
+  | "safe"
   | "bat"
+  | "backstop"
   | "glove"
   | "cheer"
   | "groan"
@@ -42,8 +49,10 @@ export interface BroadcastAudio {
 
 export type Sound = BroadcastCue | "crowd" | "stadium";
 
-export const REACTIONS: BroadcastCue[] = ["cheer", "groan", "applause", "gasp"];
-export const EFFECTS: BroadcastCue[] = ["bat", "glove", "run", "slide"];
+export const REACTIONS: BroadcastCue[] = ["cheer", "groan", "applause", "gasp", "anticipation"];
+export const FIELD: BroadcastCue[] = ["park", "dugout"];
+export const CALLS: BroadcastCue[] = ["strike", "safe", "out"];
+export const EFFECTS: BroadcastCue[] = ["bat", "glove", "backstop", "run", "slide"];
 
 export const clamp = (value: number): number =>
   Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;

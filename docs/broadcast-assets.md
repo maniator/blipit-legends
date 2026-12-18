@@ -36,7 +36,7 @@ No attribution is legally required for CC0 assets; credit is provided for transp
 
 ## Stadium atmosphere audio
 
-All ten files are locally hosted under `public/broadcast/audio/v1/`. Each source item declares CC0 1.0; the downloaded high-quality public MP3 preview encodings are used instead of the larger original recording formats. They were transcoded with FFmpeg, stripping metadata and retaining the sound recordings rather than adding third-party music.
+These ten source recordings are locally hosted under `public/broadcast/audio/v1/`. Each source item declares CC0 1.0; the downloaded high-quality public MP3 preview encodings are used instead of the larger original recording formats. They were transcoded with FFmpeg, stripping metadata and retaining the sound recordings rather than adding third-party music.
 
 | File           | Original recording / author                                                                                              | License | Modifications                                                                                                                                                                                |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -51,9 +51,38 @@ All ten files are locally hosted under `public/broadcast/audio/v1/`. Each source
 | `run.mp3`      | [Group running on dirt.mp3](https://freesound.org/people/dlanders/sounds/508410/), dlanders                              | CC0 1.0 | 1.7-second mid-clip section beginning 4.7 seconds in; mono 32 kHz, 48 kbps MP3, high-pass, limiter and fades.                                                                                |
 | `slide.mp3`    | [Falling In Dirt.wav](https://freesound.org/people/FocusBay/sounds/210867/), FocusBay                                    | CC0 1.0 | 1.8-second impact/scrape interval beginning 0.4 seconds in; mono 32 kHz, 48 kbps MP3, high-pass, limiter and fades. This is general dirt-slide Foley, not an actual game-specific recording. |
 
-The ten optimized audio assets total 524,370 bytes (approximately 512 KiB). Credit is retained here although attribution is not required by CC0. Playback is opt-in and independent of the existing game narration; media assets aren't requested until their corresponding audio channel is enabled. The Web Audio mixer keeps separate crowd, outdoor ambience, reaction, and field-impact gain buses, ducks the mix while commentary is pending, and prevents unbounded sound queues. The exact subjective quality and mix on physical speakers and headphones has not yet been independently validated. Dedicated backstop, dugout, PA and individual umpire recordings are not bundled.
+The complete stadium pack has 17 MP3 files totaling 611,265 bytes. The seven additions are project-authored derivatives and synthesized field voices.
 
-## Commentary voice options (investigated, not bundled)
+| File                                | Material                         | Treatment                                                                                       |
+| ----------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `backstop.mp3`                      | CC0 glove and bat sources above  | Trimmed transients, seeded mesh and frame resonance. See `scripts/build-broadcast-backstop.py`. |
+| `anticipation.mp3`                  | CC0 Crowd2 above                 | Two-second mono swell, resampled at 24 kHz.                                                     |
+| `park.mp3`                          | Original line, stock Chatterbox  | Filtered PA with multiple delayed reflections.                                                  |
+| `dugout.mp3`                        | Original line, stock Chatterbox  | Staggered voices at three pitches with outdoor reflections.                                     |
+| `strike.mp3`, `safe.mp3`, `out.mp3` | Original lines, stock Chatterbox | Short umpire calls with pitch treatment and field reflections.                                  |
+
+Each channel is opt-in. The Web Audio mixer limits the number of simultaneously active sounds and ducks the stadium during commentary. Field voices are synthetic. No live stadium or broadcaster recording is represented as a recording of this game.
+
+## Generated speech and licensing
+
+The dialogue is original project writing. The offline generator uses [Chatterbox 0.1.7](https://github.com/resemble-ai/chatterbox/blob/master/LICENSE) (MIT, © 2025 Resemble AI) and the stock conditioning included with two MIT model releases.
+
+| Model                                                                  | Local revision                             | Rendered use                                     |
+| ---------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------ |
+| [Resemble AI Chatterbox](https://huggingface.co/ResembleAI/chatterbox) | `5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18` | Primary announcer, umpire, dugout and stadium PA |
+| [Chatterbox Turbo](https://huggingface.co/ResembleAI/chatterbox-turbo) | `749d1c1a46eb10492095d68fbcf55691ccf137cd` | Color analyst                                    |
+
+The game distributes the rendered audio under the project license. The shipped speech pack, `public/broadcast/voices/v1/booth.mp3`, is a mono 24 kHz MP3 at 64 kbps (763,053 bytes). No model, inference code, tokenizer, conditioning data, personal voice sample or broadcaster recording is bundled. Generation uses the models’ native Perth watermarking step. Watermark survival after filtering and MP3 encoding has not been assessed. The MIT references document the tools and checkpoints. They do not constitute an individual speaker endorsement.
+
+### Rebuilding speech assets
+
+1. Start with [the prompt and seed inventory](../scripts/broadcast-voices.json) and the listed checkpoints. Use a private working directory outside the output assets. Call the relevant `from_local` loader and `generate` without an audio prompt. Save the single-channel result as a 24 kHz WAV named after its key. For each key, set the listed Torch seed. Standard Chatterbox defaults for this render were `cfg_weight=0.35`, `temperature=0.8` and `exaggeration=0.68` on exclamations or `0.48` otherwise. Explicit values override those defaults, with `guidance` mapped to `cfg_weight`. Turbo uses its defaults.
+2. The local Turbo snapshot lacked a GPT-2 vocabulary file. Its 50,000 merge pairs, standard GPT-2 byte alphabet, end token and supplied special-token configuration reconstruct the expected 50,276-token vocabulary without changing the checkpoint. No token files are needed in the game.
+3. Listen to each take. Recheck cuts on the umpire calls and the second sentence of `caught.wav` if inference differs. Short takes and abbreviations can be mispronounced. Rejected takes are excluded.
+4. Run `python scripts/build-broadcast-voices.py path/to/reviewed-takes` from the repository root with NumPy, SoundFile and FFmpeg available. It renders the stadium clips and the 39-take booth MP3, plus `voiceIndex.ts` with the exact byte size and clip boundaries. The 180 ms spacers accommodate decoder padding. Studio takes get a high-pass filter, presence EQ, light compression, peak and RMS caps, and short fades.
+5. Run `node scripts/generate-broadcast-integrity.mjs`, then format the generated TypeScript. The service worker verifies broadcast asset hashes before caching. New audio revisions need an updated index and digest table. See the [listening notes](broadcast-commentary.md) for the two live recordings and the exchange sample.
+
+## Commentary voice options
 
 - The existing browser speech service requires no additional model download or paid provider. Voice availability, quality, supported languages, and whether the selected service is local depend on the browser and OS ([`SpeechSynthesisVoice.localService`](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService)). Do not claim a particular professional announcer voice or guaranteed offline speech availability.
 - [Kokoro.js](https://github.com/hexgrad/kokoro/blob/main/kokoro.js/README.md) can run its neural TTS model locally through ONNX Runtime (WASM or WebGPU). The [Kokoro 82M ONNX model card](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) identifies the model as Apache-2.0; [model weights](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/main/onnx) include roughly 86–92 MB quantized variants and a 326 MB FP32 model. That download, memory, startup, and battery cost is significant beside gameplay and should remain an explicit opt-in if considered later. Validate every voice/style asset and runtime dependency separately before redistribution. No Kokoro files are included.

@@ -125,6 +125,22 @@ afterEach(() => {
 });
 
 describe("renderer lifecycle", () => {
+  it("suppresses a forced final-frame reaction without muting a naturally completed play", async () => {
+    const cue = vi.fn();
+    const renderer = await mount(vi.fn(), vi.fn(), vi.fn(), undefined, cue);
+    const run = { snapshot: after, play: homeRun, speed: 6500, paused: false };
+    renderer.update(run);
+    rafCallback?.(1000);
+    renderer.skipPlay();
+    rafCallback?.(1100);
+    expect(cue).not.toHaveBeenCalled();
+    renderer.update({ ...run, play: { ...homeRun, eventKey: "second" } });
+    rafCallback?.(1200);
+    rafCallback?.(1200 + broadcastPlayDuration(6500, homeRun));
+    expect(cue).toHaveBeenCalledExactlyOnceWith("groan", expect.anything());
+    renderer.dispose();
+  });
+
   it("synchronizes the in-park board on replay without cueing or completing live events", async () => {
     const callback = vi.fn();
     const replay = new Replay();
