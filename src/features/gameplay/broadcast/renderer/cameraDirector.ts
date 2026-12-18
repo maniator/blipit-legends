@@ -206,7 +206,7 @@ export function shotPose(
     return pursuitShot(ball, players, shot === "outfield");
   if (shot === "runner") {
     const breaker = players.find((player) => player.attempt);
-    if (breaker) return attemptShot(breaker, ball);
+    if (breaker) return attemptShot(breaker, ball, side);
     // After the outfielder controls the ball, keep the runner rounding
     // third in view until the plate crossing. Let a following runner take
     // over once the first has slowed to a walk beyond the plate.

@@ -7,6 +7,40 @@ import { BASES } from "../model/field";
 import { event, game } from "../model/transitionFixtures.testHelpers";
 import { CameraRig } from "./cameraRig";
 
+it.each(["L", "R"] as const)(
+  "shows the mitt clear of a %s batter at receipt and transfer",
+  (side) => {
+    const rig = new CameraRig(document.createElement("canvas"), "automatic");
+    rig.resize(1440, 810);
+    try {
+      for (const targetBase of [2, 3] as const) {
+        const play = event(game, game, { kind: "steal", targetBase });
+        const batter = play.before.players.find((a) => a.role === "batter")!;
+        batter.handedness = side;
+        batter.position[0] = side === "L" ? -0.87 : 0.87;
+        play.before.players.push({
+          ...batter,
+          id: "breaker",
+          role: "runner",
+          base: targetBase - 1,
+          position: BASES[targetBase - 1],
+        });
+        for (const progress of [ATTEMPT.receive, ATTEMPT.transfer, ATTEMPT.throw]) {
+          const frame = sampleBroadcastPlay(play, progress);
+          rig.update({ frame, kind: play.kind, seeking: true, reducedMotion: false, delta: 33 });
+          rig.camera.updateMatrixWorld();
+          const ball = new Vector3(...frame.ball).project(rig.camera);
+          const torso = new Vector3(...batter.position).setY(frame.ball[1]).project(rig.camera);
+          expect(Math.abs(ball.x - torso.x), targetBase + " " + progress).toBeGreaterThan(0.095);
+          expect(Math.abs(ball.x)).toBeLessThan(0.7);
+        }
+      }
+    } finally {
+      rig.dispose();
+    }
+  },
+);
+
 it.each([
   [1440, 810],
   [390, 800],

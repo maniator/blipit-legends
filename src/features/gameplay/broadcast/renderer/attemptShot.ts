@@ -6,7 +6,7 @@ import { follow } from "./actionShots";
 /** Establish the steal before the runner breaks. Cut on release, then
  * show the runner racing the throw. The cut list is identical for both
  * rulings and contains no reference to the post-event snapshot. */
-export function attemptShot(runner: AnimatedPlayer, ball: Vec3) {
+export function attemptShot(runner: AnimatedPlayer, ball: Vec3, batterSide: number) {
   const { phase, destination } = runner.attempt!;
   const [x, , z] = runner.position;
   const chest: Vec3 = [x, 1, z];
@@ -19,8 +19,10 @@ export function attemptShot(runner: AnimatedPlayer, ball: Vec3) {
   }
   // Stay with the throwing hand for the first 100 ms of ball flight.
   if (phase < ATTEMPT.throw + 0.02) {
+    // From the far box a batter can hide the mitt right at receipt.
+    // Shoot across the box from the batting side to separate the two.
     return follow(
-      destination === 3 ? [7.35, 3.45, -8.9] : [-6.75, 3.65, -9.6],
+      destination === 3 ? [batterSide * 7.35, 3.45, -8.9] : [batterSide * 10.2, 4.5, -7.1],
       [0, 1.12, -0.38],
       5.6,
     );
