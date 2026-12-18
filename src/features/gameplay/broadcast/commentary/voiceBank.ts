@@ -1,4 +1,5 @@
 import { localBanks } from "./localBanks";
+import { type FlightCall, type LocalFlight, localFlightText } from "./performance";
 import { currentPairing, type Pairing } from "./personalities";
 import { BOOTH_BYTES, BOOTH_CLIPS } from "./voiceIndex";
 
@@ -24,11 +25,12 @@ export function availableClip(key: string, seconds = Infinity): Clip | undefined
   return (bank?.clips ?? BOOTH_CLIPS)[clip][1] <= seconds ? clip : undefined;
 }
 
+type Cue = readonly [number, number];
 interface Bank {
   context: AudioContext;
   output: GainNode;
   pair: Pairing;
-  clips: Record<Clip, readonly [number, number]>;
+  clips: Record<Clip, Cue> & Partial<Record<LocalFlight, Cue>>;
   samples?: AudioBuffer;
 }
 
@@ -36,6 +38,15 @@ let bank: Bank | undefined;
 let status: Status = "off";
 const listeners = new Set<() => void>();
 export const getBoothStatus = () => status;
+
+/** A missing pair or suspended mixer must still allow the prepared live read. */
+export function availableLocalFlight(key: FlightCall) {
+  if (status !== "ready" || !bank?.samples || bank.pair !== currentPairing()) return;
+  if (!Object.hasOwn(localFlightText, key)) return;
+  const clip = key as LocalFlight;
+  if (bank.clips[clip]) return clip;
+}
+
 export function subscribeBooth(listener: () => void) {
   listeners.add(listener);
   return () => {
@@ -139,9 +150,11 @@ export function openBooth({
   return dispose;
 }
 
-export function playClip(clip: Clip, volume: number, done: () => void, pa = false) {
+export function playClip(clip: Clip | LocalFlight, volume: number, done: () => void, pa = false) {
   if (!bank?.samples || bank.context.state !== "running" || bank.pair !== currentPairing()) return;
-  const [offset, length] = bank.clips[clip];
+  const cue = bank.clips[clip];
+  if (!cue) return;
+  const [offset, length] = cue;
   if (bank.samples.duration < offset + length) return;
   return playBuffer(bank.samples, { offset, length, volume, done, pa });
 }

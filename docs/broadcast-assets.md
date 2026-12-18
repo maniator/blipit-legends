@@ -86,13 +86,13 @@ The dialogue is original project writing. The offline generator uses [Chatterbox
 | [Resemble AI Chatterbox](https://huggingface.co/ResembleAI/chatterbox) | `5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18` | Primary announcer, umpire, dugout and stadium PA |
 | [Chatterbox Turbo](https://huggingface.co/ResembleAI/chatterbox-turbo) | `749d1c1a46eb10492095d68fbcf55691ccf137cd` | Color analyst                                    |
 
-The game distributes the generated speech under GPL-3.0-only. Each booth uses one 24 kHz mono MP3 at 64 kbps with 173 cue points. All three files live in `public/broadcast/voices/v1/`.
+The game distributes the generated speech under GPL-3.0-only. Each booth uses one 24 kHz mono MP3 at 64 kbps. Studio has 173 cues. Both local pairings have 175, including two additional live calls for the ball clearing the infield and a runner breaking for home. The local voice build appends those takes after the shared cues to preserve the original offsets. All three files live in `public/broadcast/voices/v1/`.
 
 | File            | Speech                                                         |     Bytes |
 | --------------- | -------------------------------------------------------------- | --------: |
 | `booth.mp3`     | Studio lead and analyst from the two Chatterbox releases above | 2,849,516 |
-| `classic.mp3`   | Grant Ellis and Tess Morgan using Kitten Bruno and Luna        | 2,638,316 |
-| `alternate.mp3` | Miles Reed and Dana Brooks using Kitten Leo and Bella          | 2,953,004 |
+| `classic.mp3`   | Grant Ellis and Tess Morgan using Kitten Bruno and Luna        | 2,662,316 |
+| `alternate.mp3` | Miles Reed and Dana Brooks using Kitten Leo and Bella          | 2,978,924 |
 
 Studio uses Chatterbox's native Perth watermarking step. Watermark survival after filtering and MP3 encoding has not been assessed. The MIT references document the tools and checkpoints. The recordings carry no speaker endorsement.
 

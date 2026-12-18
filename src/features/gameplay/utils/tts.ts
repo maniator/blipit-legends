@@ -12,7 +12,11 @@ import { neuralAvailable, prepareNamePreview } from "@feat/gameplay/broadcast/co
 import { discardWalkup, introduce, walkupDurationMs } from "@feat/gameplay/broadcast/commentary/pa";
 import { type FlightCall, flightText } from "@feat/gameplay/broadcast/commentary/performance";
 import type { Announcers, CommentaryPlan, Role } from "@feat/gameplay/broadcast/commentary/types";
-import { availableClip, getBoothStatus } from "@feat/gameplay/broadcast/commentary/voiceBank";
+import {
+  availableClip,
+  availableLocalFlight,
+  getBoothStatus,
+} from "@feat/gameplay/broadcast/commentary/voiceBank";
 import { broadcastHidden } from "@feat/gameplay/broadcast/pip/visibility";
 
 export { setSpeechRate } from "@feat/gameplay/broadcast/commentary/device";
@@ -210,6 +214,7 @@ export function callFlight(kind: FlightCall) {
     role: "lead",
     energy: "excited",
     clip: availableClip(kind),
+    localFlight: availableLocalFlight(kind),
     text: flightText[kind],
     finish: () => clearSpeech(),
   });

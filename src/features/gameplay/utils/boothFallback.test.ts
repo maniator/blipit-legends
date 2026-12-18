@@ -26,6 +26,7 @@ const cancel = vi.fn();
 vi.mock("@feat/gameplay/broadcast/commentary/voiceBank", () => ({
   playClip: vi.fn(() => cancel),
   playSamples: vi.fn(() => cancel),
+  availableLocalFlight: () => undefined,
   availableClip: (key: string) => (key.endsWith("Alt") && key !== "groundAlt" ? undefined : key),
   volumeBooth: vi.fn(),
 }));

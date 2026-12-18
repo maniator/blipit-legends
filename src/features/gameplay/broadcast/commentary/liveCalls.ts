@@ -2,6 +2,7 @@ import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
 
 import { prepareNeuralLine } from "./neural";
 import { type FlightCall, flightText } from "./performance";
+import { availableLocalFlight } from "./voiceBank";
 
 /** Prepare short reads without scheduling them. Only the renderer can
  * release one, after the associated movement is on screen. */
@@ -18,9 +19,9 @@ export function prepareLiveReads({ before, outcome }: SimulationEvent) {
     lines.push("through");
     if (before.baseLayout[1] || before.baseLayout[2]) lines.push("comingHome");
   }
-  const clear = lines.map((key) =>
-    prepareNeuralLine({ role: "lead", energy: "excited", text: flightText[key] }),
-  );
+  const clear = lines
+    .filter((key) => !availableLocalFlight(key))
+    .map((key) => prepareNeuralLine({ role: "lead", energy: "excited", text: flightText[key] }));
   return () => {
     for (const discard of clear) discard();
   };

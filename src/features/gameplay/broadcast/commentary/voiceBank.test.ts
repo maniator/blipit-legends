@@ -1,6 +1,8 @@
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import {
+  callFlight,
   cancelAnnouncements,
+  cancelFlight,
   isAnnouncementPlaying,
   isSpeechPending,
   setAnnouncementVolume,
@@ -10,6 +12,7 @@ import { statSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { prepareOpening } from "./intermission";
+import { prepareLiveReads } from "./liveCalls";
 import { localBanks } from "./localBanks";
 import { installNeuralRenderer, prepareNeuralExchange } from "./neural";
 import { isPerformance, performanceText } from "./performance";
@@ -124,7 +127,7 @@ it.each(["classic", "alternate"] as const)(
   "loads only %s and never crosses hosts at a deadline",
   async (pair) => {
     const clips = await openPair(pair);
-    expect(Object.keys(clips)).toEqual(Object.keys(BOOTH_CLIPS));
+    expect(Object.keys(clips)).toEqual([...Object.keys(BOOTH_CLIPS), "through", "comingHome"]);
     expect(clips.grant[1] + clips.tess[1] + 0.21).toBeLessThan(6.9);
     expect(request).toHaveBeenCalledExactlyOnceWith(
       "/broadcast/voices/v1/" + pair + ".mp3",
@@ -148,6 +151,69 @@ it.each(["classic", "alternate"] as const)(
     }
     setActivePairing(pair === "classic" ? "alternate" : "classic");
     expect(playClip("grant", 1, vi.fn())).toBeUndefined();
+  },
+);
+
+it.each(["classic", "alternate"] as const)(
+  "reserves the %s worker for the outcome and plays only the observed live cue",
+  async (pair) => {
+    const clips = await openPair(pair);
+    const render = vi.fn(async () => ({ samples: mono, sampleRate: 24000 }));
+    const uninstall = installNeuralRenderer(render);
+    const before = createFreshGameState(["A", "B"]);
+    before.inning = 9;
+    before.baseLayout = [1, 1, 0];
+    const clear = prepareLiveReads({
+      before,
+      after: before,
+      sequence: 22,
+      outcome: { kind: "single", contact: "ground" },
+    });
+    try {
+      await flush();
+      expect(render).not.toHaveBeenCalled();
+      expect(nodes).toHaveLength(0);
+      expect(clips.through[1]).toBeLessThan(2.1);
+      expect(clips.comingHome[1]).toBeLessThan(1.75);
+      callFlight("through");
+      expect(nodes[0].start).toHaveBeenCalledExactlyOnceWith(0, ...clips.through);
+      expect(isSpeechPending()).toBe(false);
+      callFlight("comingHome");
+      expect(nodes).toHaveLength(1);
+      nodes[0].onended?.();
+      callFlight("comingHome");
+      expect(nodes[1].start).toHaveBeenCalledExactlyOnceWith(0, ...clips.comingHome);
+      cancelFlight();
+      expect(nodes[1].stop).toHaveBeenCalledOnce();
+      expect(fallback).not.toHaveBeenCalled();
+    } finally {
+      clear();
+      uninstall();
+    }
+  },
+);
+
+it.each(["studio", "device", "offline"])(
+  "keeps the live text available to the %s fallback without borrowing another booth",
+  async (mode) => {
+    const channel = { voice: "", level: 1 };
+    try {
+      if (mode === "device") {
+        await openPair("alternate");
+        setAnnouncementVolume(1, { lead: { ...channel, voice: "selected" }, analyst: channel });
+      } else {
+        if (mode === "offline") request.mockRejectedValueOnce(new Error("offline"));
+        dispose = openBooth({ neural: mode === "offline" });
+        await flush();
+      }
+      callFlight("comingHome");
+      expect(nodes).toHaveLength(0);
+      expect(fallback).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ text: "He's coming home!" }),
+      );
+    } finally {
+      setAnnouncementVolume(1, { lead: channel, analyst: channel });
+    }
   },
 );
 

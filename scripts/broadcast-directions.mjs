@@ -5,7 +5,10 @@ import {
   encodePhones,
   voiceFor,
 } from "../src/features/gameplay/broadcast/commentary/pack/delivery.ts";
-import { performanceText } from "../src/features/gameplay/broadcast/commentary/performance.ts";
+import {
+  localFlightText,
+  performanceText,
+} from "../src/features/gameplay/broadcast/commentary/performance.ts";
 
 const score = {
   caughtBig: ["hi ɡˈɑ^^t hɪm lˈʊ^kɪŋ!", [2, 4, 8, 6, 4, 3, 8, 6, 2, -1]],
@@ -14,6 +17,9 @@ const score = {
   deepLeft: ["dˈi^^p tə lˈɛ^^ft!", [2, 6, 5, 2, 1, 3, 5, 8, 7]],
   deepRight: ["dˈi^^p tə ɹˈa^^ɪt!", [2, 6, 5, 2, 1, 3, 5, 8, 7]],
   deepCenter: ["dˈi^^p tə sˈɛ^^ntɚ!", [2, 5, 5, 3, 2, 3, 5, 8, 7, 6]],
+  // Build toward the plate, saving the full accent for the outcome.
+  through: ["θɹˈu^^ ði ˈɪnfˌi^^^ld!", [1, 4, 7, 6, 3, 3, 4, 7, 8, 8, 9, 8, 6]],
+  comingHome: ["hiz kˈʌ^^mɪŋ hˈo^^^^ʊm!", [3, 4, 7, 8, 6, 4, 3, 5, 8, 10, 10, 9, 8, 7]],
   gone: ["ɡˈɔ^^n!", [4, 8, 10.5, 11, 10, 10.5, 10, 8, 4, 0]],
   bigHomer: ["ðˈæt bˈɔ^l ɪz ɡˈɔ^^^^^^n!", [2, 3, 5, 4, 3, 6, 9, 11, 10, 9, 6, 1]],
   grandSlam: ["ə ɡɹˈæ^^nd slˈæ^^^m!", [3, 6, 9, 9, 6, 4, 8, 11, 12, 11, 8, 4, 0]],
@@ -33,13 +39,14 @@ const accents = new Set([
   "caughtBig",
   "swingingBig",
   "deepFlight",
+  "through",
   "grandSlam",
   "greatCatch",
   "disbelief",
 ]);
 
 const output = {};
-for (const [key, text] of Object.entries(performanceText)) {
+for (const [key, text] of Object.entries({ ...performanceText, ...localFlightText })) {
   // This one uses two separately rendered sentences with a beat between them.
   if (key === "walkOffHomer") continue;
   const [phonemes, contour] = score[key];

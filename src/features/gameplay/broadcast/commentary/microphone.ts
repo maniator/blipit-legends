@@ -1,6 +1,6 @@
 import { deviceLine, devicePair, getDeviceVoices } from "./device";
 import { tryNeuralLine, waitForNeuralLine } from "./neural";
-import { isPerformance } from "./performance";
+import { isPerformance, type LocalFlight } from "./performance";
 import type { Announcers, CommentaryPlan, Role } from "./types";
 import { availableClip, type Clip, playClip, volumeBooth } from "./voiceBank";
 
@@ -9,6 +9,7 @@ interface Turn {
   role: Role;
   energy: CommentaryPlan["energy"];
   clip?: Clip;
+  localFlight?: LocalFlight;
   pa?: boolean;
   /** A short PA window can fit only the already measured local take. */
   preparedOnly?: boolean;
@@ -63,8 +64,10 @@ export function takeMic(request: Turn) {
   active = turn;
   // These readings carry the performance. Never let a plain rendition
   // replace one because the worker won a race, or wait before the reveal.
-  if (!pa && studioVoice(role) && isPerformance(clip) && availableClip(clip, timeLeft(request))) {
-    turn.cancel = playClip(clip, level(role), () => turn.finish(true, true));
+  const directed =
+    request.localFlight ?? (isPerformance(clip) && availableClip(clip, timeLeft(request)));
+  if (!pa && studioVoice(role) && directed) {
+    turn.cancel = playClip(directed, level(role), () => turn.finish(true, true));
     if (turn.cancel) return;
     // A missing or suspended bank can still have a working local renderer.
     request = { ...request, clip: undefined };

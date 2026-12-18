@@ -27,12 +27,18 @@ export const performanceText = {
 
 export type PerformanceClip = keyof typeof performanceText;
 
+/** Only the two local booth pairings have directed takes for these lines. */
+export const localFlightText = {
+  through: "Through the infield!",
+  comingHome: "He's coming home!",
+} as const;
+export type LocalFlight = keyof typeof localFlightText;
+
 /** A mid-flight observation can describe only the visible trajectory. */
 export const flightText = {
   runnerGoes: "There he goes!",
   triesThird: "He's going for third!",
-  through: "Through the infield!",
-  comingHome: "He's coming home!",
+  ...localFlightText,
   deepFlight: performanceText.deepFlight,
   deepLeft: performanceText.deepLeft,
   deepRight: performanceText.deepRight,

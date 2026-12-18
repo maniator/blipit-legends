@@ -8,7 +8,10 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { build, preview } from "vite";
 
-import { isPerformance } from "../src/features/gameplay/broadcast/commentary/performance.ts";
+import {
+  isPerformance,
+  localFlightText,
+} from "../src/features/gameplay/broadcast/commentary/performance.ts";
 import { BOOTH_CLIPS } from "../src/features/gameplay/broadcast/commentary/voiceIndex.ts";
 
 const scratch = process.argv[3] ?? "tmp-local-voices";
@@ -19,9 +22,12 @@ const scripts = JSON.parse(fs.readFileSync("scripts/broadcast-voices.json", "utf
 const overrides = JSON.parse(fs.readFileSync("scripts/broadcast-local-lines.json", "utf8"));
 const keys = Object.keys(BOOTH_CLIPS);
 if (keys.length !== Object.keys(scripts).length - 5) throw Error("Check the studio cue sheet");
+// Append local-only calls after the shared cues to preserve every existing offset.
+keys.push(...Object.keys(localFlightText));
+const directed = (key) => isPerformance(key) || Object.hasOwn(localFlightText, key);
 
 const input = (pair, key) =>
-  path.join(scratch, (isPerformance(key) ? "directed-" : "kit-") + pair, key + ".f32");
+  path.join(scratch, (directed(key) ? "directed-" : "kit-") + pair, key + ".f32");
 function reading(pair, key) {
   const role = scripts[key].model === "chatterbox-turbo" ? "analyst" : "lead";
   const energy = /^(ball\d|strike\d|foul|alive)/.test(key)
@@ -72,7 +78,7 @@ async function render() {
     for (const pair of pairs) {
       fs.mkdirSync(path.join(scratch, "kit-" + pair), { recursive: true });
       for (const key of keys) {
-        if (isPerformance(key)) continue;
+        if (directed(key)) continue;
         process.stdout.write(pair + " " + key + "\n");
         const line = reading(pair, key);
         const data = await page.evaluate((req) => window.send(req), {
@@ -125,8 +131,8 @@ function pack(pair) {
     // Keep the three-part question and answer inside the booth watchdog.
     // Shorten longer takes with pitch-preserving time compression.
     const seconds = pcm.length / (4 * rate);
-    const target = Math.max(BOOTH_CLIPS[key][1] - 0.08, 1.62);
-    if (!isPerformance(key) && seconds > target)
+    const target = directed(key) ? Infinity : Math.max(BOOTH_CLIPS[key][1] - 0.08, 1.62);
+    if (seconds > target)
       pcm = encode(pcm, [
         "-af",
         "atempo=" + Math.min(1.19, seconds / target),
