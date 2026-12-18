@@ -362,7 +362,7 @@ export async function createBroadcastRenderer(
         ) {
           ball.group.rotation.x += delta * 0.025;
         }
-        const cue =
+        const marker =
           !clip &&
           cues.update({
             play,
@@ -370,6 +370,7 @@ export async function createBroadcastRenderer(
             silent: !liveFrame || reducedMotion || clock.current.speed <= 150,
             frame,
           });
+        const cue = typeof marker === "object" ? marker.impact : marker;
         camera.update({
           frame,
           kind: play?.kind,
@@ -390,7 +391,10 @@ export async function createBroadcastRenderer(
             cuePosition.fromArray(actor?.position ?? position).project(camera.camera);
             pan = Math.max(-1, Math.min(1, cuePosition.x));
           }
-          emitCue = () => options.onCue?.(cue, { pan, strength: play?.walkOff ? 1 : undefined });
+          emitCue = () => {
+            options.onCue?.(cue, { pan, strength: play?.walkOff ? 1 : undefined });
+            if (typeof marker === "object") options.onCue?.(marker.crowd);
+          };
         }
       }
       stadium?.setView(camera.camera);

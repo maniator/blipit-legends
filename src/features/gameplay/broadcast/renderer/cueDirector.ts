@@ -69,7 +69,12 @@ export class CueDirector {
   private slid = false;
   private catches: number[] = [];
 
-  update({ play, progress, silent, frame }: CueSample): BroadcastCue | undefined {
+  update({
+    play,
+    progress,
+    silent,
+    frame,
+  }: CueSample): BroadcastCue | { impact: "glove"; crowd: BroadcastCue } | undefined {
     if (!play) return;
     if (this.eventKey !== play.eventKey) {
       this.eventKey = play.eventKey;
@@ -89,8 +94,14 @@ export class CueDirector {
     const crossed = (point: number) => before < point && progress >= point;
     // Reaction after actual fielding or scoring; the crowd doesn't independently
     // decide how the play ended. Intentional walks only react if a run scores.
-    if (crossed(reactionProgress(play))) {
+    const reactionAt = reactionProgress(play);
+    if (crossed(reactionAt)) {
       const reaction = crowdReaction(play);
+      // A third out closes the glove on the same frame as the crowd
+      // reacts. Mix the two independent buses. Never replay a missed
+      // impact from an earlier marker on a skip or late settlement.
+      if (reaction && progress < 1 && this.catches.includes(reactionAt))
+        return { impact: "glove", crowd: reaction };
       if (reaction) return reaction;
     }
     if (progress >= 1) return;

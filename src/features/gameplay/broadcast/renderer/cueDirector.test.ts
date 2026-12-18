@@ -57,6 +57,27 @@ describe("presentation cue direction", () => {
     ).toBe("applause");
   });
 
+  it.each([0, 1] as const)(
+    "mixes the third-out glove and reaction once for batting side %d",
+    (side) => {
+      const director = new CueDirector();
+      const catchPlay = play("flyout", "third-out", side);
+      catchPlay.before.outs = 2;
+      catchPlay.contact = "line";
+      catchPlay.halfChanged = true;
+      const sample = (progress: number, silent = false) =>
+        director.update({ play: catchPlay, progress, silent });
+      expect(sample(PITCH_CONTACT)).toBe("bat");
+      expect(sample(0.669)).toBeUndefined();
+      expect(sample(0.67)).toEqual({ impact: "glove", crowd: side ? "groan" : "applause" });
+      expect(sample(0.68)).toBeUndefined();
+      expect(sample(1)).toBeUndefined();
+      catchPlay.eventKey = "skip";
+      expect(sample(1, true)).toBeUndefined();
+      expect(sample(1)).toBeUndefined();
+    },
+  );
+
   it("times pitch, return and fly-ball impacts to the visible glove contacts", () => {
     const director = new CueDirector();
     const cue = (kind: BroadcastPlay["kind"], progress: number) =>
