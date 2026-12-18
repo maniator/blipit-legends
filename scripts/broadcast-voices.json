@@ -34,11 +34,6 @@
     "seed": 280,
     "script": "Extra bases! In at second with a double!"
   },
-  "single": {
-    "model": "chatterbox",
-    "seed": 281,
-    "script": "That'll get through for a base hit!"
-  },
   "walk": {
     "model": "chatterbox",
     "seed": 282,
@@ -639,6 +634,246 @@
     "model": "chatterbox",
     "seed": 7281,
     "script": "Now batting, the number nine hitter.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "alive02Alt": {
+    "model": "chatterbox",
+    "seed": 8272,
+    "script": "Another foul. Still oh and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "alive12Alt": {
+    "model": "chatterbox",
+    "seed": 8273,
+    "script": "Another foul. Still one and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "alive22Alt": {
+    "model": "chatterbox",
+    "seed": 8274,
+    "script": "Another foul. Still two and two.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "alive32Alt": {
+    "model": "chatterbox",
+    "seed": 8275,
+    "script": "Fouled back. Still a full count.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "homeWins": {
+    "model": "chatterbox",
+    "seed": 8276,
+    "script": "The home team wins it!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "awayWins": {
+    "model": "chatterbox",
+    "seed": 8277,
+    "script": "The visitors win it!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "runSingle": {
+    "model": "chatterbox",
+    "seed": 8278,
+    "script": "A base hit! A run scores!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "runDouble": {
+    "model": "chatterbox",
+    "seed": 8279,
+    "script": "It's a double! A run scores!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "runTriple": {
+    "model": "chatterbox",
+    "seed": 8280,
+    "script": "In with a triple! A run scores!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle1": {
+    "model": "chatterbox",
+    "seed": 8283,
+    "script": "Middle of the first.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end1": {
+    "model": "chatterbox",
+    "seed": 8284,
+    "script": "That's the end of the first.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle2": {
+    "model": "chatterbox",
+    "seed": 8285,
+    "script": "Middle of the second.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end2": {
+    "model": "chatterbox",
+    "seed": 8286,
+    "script": "That's the end of the second.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle3": {
+    "model": "chatterbox",
+    "seed": 8287,
+    "script": "Middle of the third.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end3": {
+    "model": "chatterbox",
+    "seed": 8288,
+    "script": "That's the end of the third.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle4": {
+    "model": "chatterbox",
+    "seed": 8289,
+    "script": "Middle of the fourth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end4": {
+    "model": "chatterbox",
+    "seed": 8290,
+    "script": "That's the end of the fourth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle5": {
+    "model": "chatterbox",
+    "seed": 8291,
+    "script": "Middle of the fifth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle6": {
+    "model": "chatterbox",
+    "seed": 8293,
+    "script": "Middle of the sixth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end6": {
+    "model": "chatterbox",
+    "seed": 8294,
+    "script": "That's the end of the sixth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end7": {
+    "model": "chatterbox",
+    "seed": 8295,
+    "script": "That's the end of the seventh.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle8": {
+    "model": "chatterbox",
+    "seed": 8296,
+    "script": "Middle of the eighth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "middle9": {
+    "model": "chatterbox",
+    "seed": 8298,
+    "script": "Middle of the ninth.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "intentionalWalk": {
+    "model": "chatterbox",
+    "seed": 8299,
+    "script": "An intentional walk. They put the batter on.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "force": {
+    "model": "chatterbox",
+    "seed": 8300,
+    "script": "A fielder’s choice.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "sacrifice": {
+    "model": "chatterbox",
+    "seed": 8301,
+    "script": "A sacrifice bunt.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end5": {
+    "model": "chatterbox",
+    "seed": 8302,
+    "script": "Five innings complete.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "end8": {
+    "model": "chatterbox",
+    "seed": 8303,
+    "script": "Eight innings in the books.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "doubleAlt": {
+    "model": "chatterbox",
+    "seed": 8304,
+    "script": "In there with a double!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "single": {
+    "model": "chatterbox",
+    "seed": 8305,
+    "script": "A base hit, safe at first.",
     "exaggeration": 0.47,
     "guidance": 0.32,
     "temperature": 0.85
