@@ -32,6 +32,8 @@ function update(phase: Phase, percent = 0) {
 }
 
 let owner: { pair: Pairing } | undefined;
+export const awaitingAlternate = () =>
+  owner?.pair === "alternate" && (state.phase === "checking" || state.phase === "downloading");
 let disconnect: (() => void) | undefined;
 export function stopPack() {
   disconnect?.();

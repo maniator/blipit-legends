@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { neuralAvailable, prepareNeuralLine, tryNeuralLine } from "../neural";
 import { currentPairing } from "../personalities";
 import {
+  awaitingAlternate,
   connectPack,
   downloadPack,
   packStatus,
@@ -53,11 +54,13 @@ it("requires consent, reports progress and rejects a late startup after cancella
   expect(packStatus().phase).toBe("available");
   expect(workers).toHaveLength(0);
   downloadPack();
+  expect(awaitingAlternate()).toBe(true);
   const first = workers[0];
   expect(first.postMessage).toHaveBeenCalledExactlyOnceWith({ type: "open", download: true });
   first.reply({ type: "progress", percent: 41 });
   expect(packStatus()).toEqual({ phase: "downloading", percent: 41 });
   stopPack();
+  expect(awaitingAlternate()).toBe(false);
   expect(first.terminate).toHaveBeenCalledOnce();
   first.reply({ type: "ready" });
   expect(neuralAvailable()).toBe(false);

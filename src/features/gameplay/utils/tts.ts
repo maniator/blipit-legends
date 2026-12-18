@@ -9,8 +9,9 @@ import {
   updateMix,
 } from "@feat/gameplay/broadcast/commentary/microphone";
 import { neuralAvailable, prepareNamePreview } from "@feat/gameplay/broadcast/commentary/neural";
+import { awaitingAlternate } from "@feat/gameplay/broadcast/commentary/pack/controller";
 import type { Announcers, CommentaryPlan, Role } from "@feat/gameplay/broadcast/commentary/types";
-import { availableClip } from "@feat/gameplay/broadcast/commentary/voiceBank";
+import { availableClip, getBoothStatus } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import { discardWalkup, introduce } from "@feat/gameplay/broadcast/commentary/walkup";
 
 export { setSpeechRate } from "@feat/gameplay/broadcast/commentary/device";
@@ -234,8 +235,17 @@ export function callTradition(kind: Break, classic = false) {
   startTradition(kind);
 }
 
-function startTradition(kind: Break) {
+function startTradition(kind: Break, checks = 0) {
   if (document.hidden || !level("lead")) return clearSpeech();
+  // Let the first MP3 decode finish before choosing voices. Skip a late
+  // introduction instead of naming the wrong booth or missing the walk-up.
+  const opening = kind === "pregame";
+  if (opening && (awaitingAlternate() || (studioVoice("lead") && getBoothStatus() === "loading"))) {
+    if (checks >= 10) return clearSpeech();
+    timer = setTimeout(() => startTradition(kind, checks + 1), 100);
+    return;
+  }
+  const studioOpening = opening && getBoothStatus() === "ready";
   watchdog = setTimeout(cancelAnnouncements, kind === "stretch" ? 8700 : 6900);
   const turns = intermission(kind, level("analyst") > 0);
   function next() {
@@ -244,6 +254,9 @@ function startTradition(kind: Break) {
     if (!line || document.hidden || !level(line.role)) return clearSpeech();
     takeMic({
       ...line,
+      // Keep both readings from the same session even if neural becomes
+      // available between them. Alternate voices do not have studio clips.
+      text: studioOpening && line.clip && studioVoice(line.role) ? undefined : line.text,
       finish(played) {
         if (!played || !turns.length) return clearSpeech();
         timer = setTimeout(next, kind === "stretch" ? 360 : 210);
