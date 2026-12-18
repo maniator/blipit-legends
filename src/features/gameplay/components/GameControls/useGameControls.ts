@@ -12,7 +12,7 @@ import {
 import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler";
 import { useGameAudio } from "@feat/gameplay/hooks/useGameAudio";
 import { useGameCommentary } from "@feat/gameplay/hooks/useGameCommentary";
-import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
+import { ManagerSession } from "@feat/gameplay/hooks/useManagerSession";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { usePlayerControls } from "@feat/gameplay/hooks/usePlayerControls";
 import { useWakeLock } from "@feat/gameplay/hooks/useWakeLock";
@@ -122,7 +122,7 @@ export const useGameControls = ({
     if (gameOver) setPaused(false);
   }, [gameOver]);
 
-  const { skipDecision } = useGameRefs(currentState);
+  const skipDecision = React.useContext(ManagerSession)?.skipDecision ?? false;
 
   const awayTeamDoc = useTeamWithRoster(teams[0]);
   const homeTeamDoc = useTeamWithRoster(teams[1]);

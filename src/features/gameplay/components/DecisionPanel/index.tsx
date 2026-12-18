@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 
 import { FloatingGameRoute } from "@feat/gameplay/broadcast/pip/route";
 import { type PinchHitterCandidate, Strategy, useGameContext } from "@feat/gameplay/context/index";
+import { ManagerSession } from "@feat/gameplay/hooks/useManagerSession";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
 
@@ -45,6 +46,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
   // The portal subtree remounts when the field changes. Own the choice above it.
   const [candidate, selectCandidate] = React.useState<PinchHitterCandidate>();
+  const selection = React.useContext(ManagerSession)?.selection ?? { candidate, selectCandidate };
   const panel = React.useRef<HTMLDivElement>(null);
   const { away, returnToGame } = React.useContext(FloatingGameRoute);
   const wasAway = React.useRef(away);
@@ -140,7 +142,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
     >
       <DecisionButtons
         pendingDecision={pendingDecision}
-        hitterSelection={{ candidate, selectCandidate }}
+        hitterSelection={selection}
         strategy={strategy}
         onSkip={skip}
         onDispatch={dispatch}

@@ -1,7 +1,8 @@
 import * as React from "react";
 
 import type { ContextValue, GameAction } from "@feat/gameplay/context/index";
-import { GameContext } from "@feat/gameplay/context/index";
+import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import { useManagerSession } from "@feat/gameplay/hooks/useManagerSession";
 import * as saveStoreModule from "@feat/saves/storage/saveStore";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,6 +56,47 @@ describe("useRxdbGameSync", () => {
     const refs = makeRefs();
     renderSync(refs);
     expect(saveStoreModule.SaveStore.updateProgress).not.toHaveBeenCalled();
+  });
+
+  it("checkpoints a changed hitter despite an earlier save of the same prompt", async () => {
+    const refs = makeRefs();
+    const candidates = [
+      { id: "b1", name: "Lee", contactMod: 10, powerMod: 0 },
+      { id: "b2", name: "Patel", contactMod: 0, powerMod: 10 },
+    ];
+    const pendingDecision = { kind: "pinch_hitter", teamIdx: 0, lineupIdx: 0, candidates };
+    const { result, unmount } = renderHook(
+      () => {
+        const game = useGameContext();
+        const { captureInput, selection } = useManagerSession(game, true);
+        useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { captureInput });
+        return { dispatch: game.dispatch, selection };
+      },
+      {
+        wrapper: ({ children }: React.PropsWithChildren) => (
+          <GameProviderWrapper typedCommentary>{children}</GameProviderWrapper>
+        ),
+      },
+    );
+    await act(async () =>
+      result.current.dispatch({ type: "set_pending_decision", payload: pendingDecision }),
+    );
+    expect(saveStoreModule.SaveStore.updateProgress).toHaveBeenCalledOnce();
+    act(() => result.current.selection.selectCandidate(candidates[1]));
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+      document.dispatchEvent(new Event("freeze"));
+    });
+    unmount();
+    expect(saveStoreModule.SaveStore.updateProgress).toHaveBeenCalledTimes(2);
+    const snapshot = vi.mocked(saveStoreModule.SaveStore.updateProgress).mock.lastCall?.[2]
+      ?.stateSnapshot;
+    expect(snapshot).toMatchObject({
+      managerInput: { kind: "pinch_hitter", benchPlayerId: "b2" },
+      state: { pendingDecision, pitchKey: 0 },
+      rngState: 42,
+    });
+    expect(saveStoreModule.SaveStore.appendEvents).not.toHaveBeenCalled();
   });
 
   it("checkpoints current manager choices together with the pending decision on navigation", () => {

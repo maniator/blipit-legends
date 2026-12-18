@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { GameAction } from "@feat/gameplay/context/index";
+import type { GameAction, State } from "@feat/gameplay/context/index";
 import { useGameContext, useSimulationCommandReader } from "@feat/gameplay/context/index";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { appLog } from "@shared/utils/logger";
@@ -30,6 +30,7 @@ type UseRxdbGameSyncOptions = {
   /** When true, skips the game-over updateProgress write (save is already FINAL). */
   wasAlreadyFinalOnLoad?: boolean;
   managerControls?: StateSnapshot["managerControls"];
+  captureInput?: (state: State) => StateSnapshot["managerInput"];
 };
 
 /**
@@ -43,7 +44,7 @@ type UseRxdbGameSyncOptions = {
 export const useRxdbGameSync = (
   rxSaveIdRef: React.MutableRefObject<string | null>,
   actionBufferRef: React.MutableRefObject<GameAction[]>,
-  { wasAlreadyFinalOnLoad = false, managerControls }: UseRxdbGameSyncOptions = {},
+  { wasAlreadyFinalOnLoad = false, managerControls, captureInput }: UseRxdbGameSyncOptions = {},
 ): void => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver, pendingDecision } = gameState;
@@ -58,10 +59,12 @@ export const useRxdbGameSync = (
     const state = commands?.readLatest() ?? gameState;
     // A slot replacement may still be publishing its new manager settings.
     if (state.gameInstanceId !== gameState.gameInstanceId) return;
+    const managerInput = captureInput?.(state);
     save(saveId, {
       state,
       rngState: getRngState(),
       ...(managerControls && { managerControls }),
+      ...(managerInput && { managerInput }),
     });
   });
 

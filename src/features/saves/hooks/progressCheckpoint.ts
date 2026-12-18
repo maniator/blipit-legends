@@ -33,7 +33,8 @@ export function createProgressWriter() {
       last?.id === id &&
       last.snapshot.state === snapshot.state &&
       last.snapshot.rngState === snapshot.rngState &&
-      last.snapshot.managerControls === snapshot.managerControls
+      last.snapshot.managerControls === snapshot.managerControls &&
+      last.snapshot.managerInput === snapshot.managerInput
     )
       return;
     last = { id, snapshot };

@@ -2,8 +2,9 @@ import * as React from "react";
 
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { ManagerSession, useManagerSession } from "@feat/gameplay/hooks/useManagerSession";
 import { getRngState } from "@shared/utils/rng";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { downloadJson } from "@storage/saveIO";
@@ -148,6 +149,43 @@ describe("SavesModal", () => {
     await openPanel();
     expect(screen.getByRole("button", { name: /update save/i })).toBeInTheDocument();
   });
+
+  it.each([null, "existing"])(
+    "captures an answered prompt in manual save %s",
+    async (currentSaveId) => {
+      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+      const updateProgress = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ updateProgress }));
+      const game = makeContextValue({ pitchKey: 42, pendingDecision: { kind: "bunt" } });
+      const { result, rerender } = renderHook((state) => useManagerSession(state, true), {
+        initialProps: game,
+      });
+      const answered = { ...game, pendingDecision: null };
+      rerender(answered);
+      render(
+        <GameContext.Provider value={answered}>
+          <ManagerSession.Provider value={result.current}>
+            <SavesModal
+              gameStarted
+              managerMode
+              managedTeam={0}
+              strategy="balanced"
+              currentSaveId={currentSaveId}
+              onSaveIdChange={noop}
+            />
+          </ManagerSession.Provider>
+        </GameContext.Provider>,
+      );
+      await openPanel();
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("save-game-button"));
+      });
+      expect(updateProgress.mock.lastCall?.[2].stateSnapshot).toMatchObject({
+        managerInput: { kind: "answered" },
+        state: { pendingDecision: null, pitchKey: 42 },
+      });
+    },
+  );
 
   it("calls createSave and onSaveIdChange when save button is clicked", async () => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");

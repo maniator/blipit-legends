@@ -11,6 +11,7 @@ import {
   getDefaultDecisionValues,
   type ManagerDecisionValues,
 } from "@feat/gameplay/context/managerDecisionValues";
+import { ManagerSession } from "@feat/gameplay/hooks/useManagerSession";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -74,6 +75,7 @@ export const useSavesModal = ({
   // State fields must reach fullState; functions cannot be stored in IndexedDB (DataCloneError).
   const { dispatch: _dispatch, log: _log, dispatchLog, ...renderedState } = useGameContext();
   const commands = useSimulationCommandReader();
+  const session = React.useContext(ManagerSession);
   // Reactive saves list — auto-updates when any save is mutated in RxDB.
   const { saves, createSave, updateProgress, deleteSave, exportRxdbSave, importRxdbSave } =
     useSaveStore();
@@ -92,7 +94,12 @@ export const useSavesModal = ({
     // Capture state and its PRNG position together, before any asynchronous DB
     // work. Autoplay may advance while an explicit save slot is being created.
     const fullState: State = commands?.readLatest() ?? renderedState;
-    const rngState = getRngState();
+    const managerInput = session?.captureInput(fullState);
+    const stateSnapshot = {
+      state: fullState,
+      rngState: getRngState(),
+      ...(managerInput && { managerInput }),
+    };
     const { teams, inning, pitchKey } = fullState;
     const teamLabel = (id: string) => resolveTeamLabel(id, customTeams);
     const name = `${teamLabel(teams[0])} vs ${teamLabel(teams[1])} · Inning ${inning}`;
@@ -113,7 +120,7 @@ export const useSavesModal = ({
       updateProgress(currentSaveId, pitchKey, {
         scoreSnapshot: { away: fullState.score[0], home: fullState.score[1] },
         inningSnapshot: { inning: fullState.inning, atBat: fullState.atBat },
-        stateSnapshot: { state: fullState, rngState },
+        stateSnapshot,
         setup,
       })
         .then(() => {
@@ -137,7 +144,7 @@ export const useSavesModal = ({
           await updateProgress(id, pitchKey, {
             scoreSnapshot: { away: fullState.score[0], home: fullState.score[1] },
             inningSnapshot: { inning: fullState.inning, atBat: fullState.atBat },
-            stateSnapshot: { state: fullState, rngState },
+            stateSnapshot,
           });
           onSaveIdChange(id);
           log("Game saved!");

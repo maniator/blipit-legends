@@ -26,6 +26,7 @@ import {
   sanitizeManagerDecisionValues,
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
+import { ManagerSession, useManagerSession } from "@feat/gameplay/hooks/useManagerSession";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import { useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -128,7 +129,8 @@ const GameInner: React.FunctionComponent<Props> = ({
   onSavingStateChange,
   onGameOver,
 }) => {
-  const { dispatch, dispatchLog, teams, gameOver, pendingDecision } = useGameContext();
+  const game = useGameContext();
+  const { dispatch, dispatchLog, teams, gameOver, pendingDecision } = game;
   const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
   const [managedTeam, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
@@ -206,7 +208,13 @@ const GameInner: React.FunctionComponent<Props> = ({
         : undefined,
     [gameActive, managerModeAllowed, managerMode, managedTeam, strategy, currentDecisionValues],
   );
-  useRxdbGameSync(rxSaveIdRef, actionBufferRef, { wasAlreadyFinalOnLoad, managerControls });
+  const session = useManagerSession(game, managerControls?.managerMode === true);
+  const { restoreInput } = session;
+  useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
+    wasAlreadyFinalOnLoad,
+    managerControls,
+    captureInput: session.captureInput,
+  });
   const { isCommitting } = useGameHistorySync(rxSaveIdRef, wasAlreadyFinalOnLoad);
   useSeasonGameSync(seasonGameIdRef);
 
@@ -256,6 +264,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     const { stateSnapshot: snap } = rxAutoSave;
     if (!snap) return;
     const setup = managerSetupForRestore(rxAutoSave);
+    restoreInput(snap, setup.managerMode && setup.managedTeam !== null);
     seasonGameIdRef.current = undefined;
     if (snap.rngState !== null) {
       restoreSeed(rxAutoSave.seed);
@@ -288,6 +297,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   }, [
     dispatch,
     rxAutoSave,
+    restoreInput,
     customTeams,
     customTeamsLoading,
     setStrategy,
@@ -467,6 +477,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     });
 
     const setup = managerSetupForRestore(pendingLoadSave);
+    restoreInput(snap, setup.managerMode && setup.managedTeam !== null);
     setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
     setManagerMode(setup.managerMode && setup.managedTeam !== null);
     setManagedTeam(setup.managedTeam ?? 0);
@@ -487,6 +498,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   }, [
     pendingLoadSave,
     dispatch,
+    restoreInput,
     customTeams,
     customTeamsLoading,
     setManagerMode,
@@ -527,6 +539,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       });
 
       const setup = managerSetupForRestore(slot);
+      restoreInput(snap, setup.managerMode && setup.managedTeam !== null);
       setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
       setManagerMode(setup.managerMode && setup.managedTeam !== null);
       setManagedTeam(setup.managedTeam ?? 0);
@@ -546,6 +559,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     },
     [
       dispatch,
+      restoreInput,
       customTeams,
       setManagerMode,
       setManagedTeam,
@@ -572,23 +586,25 @@ const GameInner: React.FunctionComponent<Props> = ({
       )}
       <GameDiv>
         <LineScore presentationState={presentedState} />
-        <GameControls
-          key={gameKey}
-          onNewGame={handleNewGame}
-          gameStarted={gameActive}
-          onLoadSave={handleModalLoad}
-          onBackToHome={onBackToHome}
-          isCommitting={isCommitting}
-          managerModeAllowed={managerModeAllowed}
-          onPlaybackChange={setPlayback}
-          pauseRef={pauseRef}
-          muted={muted}
-          fullscreenControls={fullscreenControls}
-          managerHost={managerHost}
-          fieldViewMode={fieldViewMode}
-          broadcastPacing={broadcastPacer}
-          presentationGameOver={presentedState?.gameOver}
-        />
+        <ManagerSession.Provider value={session}>
+          <GameControls
+            key={gameKey}
+            onNewGame={handleNewGame}
+            gameStarted={gameActive}
+            onLoadSave={handleModalLoad}
+            onBackToHome={onBackToHome}
+            isCommitting={isCommitting}
+            managerModeAllowed={managerModeAllowed}
+            onPlaybackChange={setPlayback}
+            pauseRef={pauseRef}
+            muted={muted}
+            fullscreenControls={fullscreenControls}
+            managerHost={managerHost}
+            fieldViewMode={fieldViewMode}
+            broadcastPacing={broadcastPacer}
+            presentationGameOver={presentedState?.gameOver}
+          />
+        </ManagerSession.Provider>
         <GameBody>
           <FieldPanel>
             <FieldView
