@@ -141,7 +141,7 @@ export function buildCommentary(
     plan.handoffMs = facts.walkOff ? 840 : facts.runs ? 610 : 340;
   }
   if (fast || action || options.explicit || !memory) return plan;
-  if (kind === "steal") return linkSteals(facts, memory, plan);
+  if (kind === "steal" || (kind === "flyout" && facts.runs)) return linkSteals(facts, memory, plan);
   const exchange = conversation(facts, memory, plan, radio);
   if (
     exchange === plan &&

@@ -33,6 +33,16 @@ export interface Remark {
 /** Per-game memory. Only a completed exchange earns a callback. */
 export interface Conversation {
   stolenSecond?: { game?: string; inning: number; batting: 0 | 1; runner: string; pitch: number };
+  flyAtThird?: {
+    game?: string;
+    inning: number;
+    batting: 0 | 1;
+    runner: string;
+    batter: string;
+    outs: number;
+    pitch: number;
+    pairing: Pairing;
+  };
   last?: Remark;
   discussed?: Set<Topic>;
   observations?: Set<Clip>;

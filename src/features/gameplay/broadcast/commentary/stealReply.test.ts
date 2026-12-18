@@ -1,6 +1,7 @@
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import { expect, it } from "vitest";
 
+import { setActivePairing } from "./personalities";
 import { buildCommentary } from "./plan";
 import type { Conversation } from "./types";
 
@@ -12,7 +13,14 @@ first.score = [2, 1];
 first.baseLayout = [1, 0, 0];
 first.baseRunnerIds = ["hunt", null, null];
 first.lineupOrder = [["away"], ["bat", "hunt", "sub"]];
-first.playerOverrides = [{}, { hunt: { nickname: "Lee Hunt" }, sub: { nickname: "Ben West" } }];
+first.playerOverrides = [
+  {},
+  {
+    hunt: { nickname: "Lee Hunt" },
+    sub: { nickname: "Ben West" },
+    bat: { nickname: "Marcus Rivera" },
+  },
+];
 function take(
   targetBase: 2 | 3,
   conversation: Conversation,
@@ -73,5 +81,61 @@ it("says a fly ball can win it only for the winning run in the home ninth or lat
     expect(take(3, memory, tied).analysis).toBe(
       inning === 7 ? "A fly ball could give them the lead." : "A fly ball could win it.",
     );
+  }
+});
+
+function sacrifice(memory: Conversation, changes: Partial<typeof first> = {}, official = true) {
+  const before: typeof first = {
+    ...first,
+    pitchKey: 196,
+    strikes: 1,
+    baseLayout: [0, 0, 1],
+    baseRunnerIds: [null, null, "hunt"],
+    ...changes,
+  };
+  const after: typeof first = {
+    ...before,
+    score: [2, 2],
+    outs: 2,
+    baseLayout: [0, 0, 0],
+    baseRunnerIds: [null, null, null],
+    pitchKey: 197,
+    outLog: [...before.outLog, { team: 1, batterNum: 1, playerId: "bat", isSacFly: official }],
+  };
+  return buildCommentary(
+    [{ before, after, outcome: { kind: "flyout", contact: "deep" }, sequence: 4 }],
+    { conversation: memory, speed: 6500, recorded: true },
+  )!;
+}
+
+it("answers the heard analyst after a pitch and the official sacrifice fly, preserving the score and reveal", () => {
+  const memory: Conversation = {};
+  take(2, memory).afterReply?.();
+  const suggestion = take(3, memory);
+  const plain = sacrifice(memory);
+  expect(plain.call).not.toContain("Tess");
+  suggestion.afterReply?.();
+  const response = sacrifice(memory);
+  expect(response.call).toBe("There's your sacrifice fly, Tess! Marcus Rivera brings him in!");
+  expect(response.delayMs).toBe(plain.delayMs);
+  expect(response.analysis).toBe("We're tied at two.");
+  expect(response.recordings).toBeUndefined();
+  expect(sacrifice(memory, {}, false).call).not.toContain("Tess");
+  for (const changes of [
+    { baseRunnerIds: [null, null, "sub"] as typeof first.baseRunnerIds },
+    { outs: 0 },
+    { inning: 7 },
+    { gameInstanceId: "another" },
+    { pitchKey: 193 },
+    { batterIndex: [0, 2] as typeof first.batterIndex },
+  ])
+    expect(sacrifice(memory, changes).call).not.toContain("Tess");
+  try {
+    setActivePairing("alternate");
+    expect(sacrifice(memory).call).toBe(plain.call);
+    take(3, memory).afterReply?.();
+    expect(sacrifice(memory).call).toContain("Dana!");
+  } finally {
+    setActivePairing("classic");
   }
 });
