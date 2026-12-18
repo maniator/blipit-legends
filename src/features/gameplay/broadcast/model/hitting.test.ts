@@ -5,9 +5,10 @@ import { hittingPlan } from "./hitting";
 import { sampleBroadcastPlay } from "./movement";
 import { sampleBall } from "./trajectory";
 import { event, game } from "./transitionFixtures.testHelpers";
+import type { Vec3 } from "./types";
 
 it("shares a varied reproducible crossing with the bat without tipping the result", () => {
-  const locations = [];
+  const locations: Vec3[] = [];
   const approaches = new Set();
   for (let pitchKey = 1; pitchKey <= 36; pitchKey++) {
     const before = { ...game, pitchKey };
