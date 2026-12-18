@@ -8,11 +8,13 @@ import { addInningRuns, hitBall } from "./hitBall";
 import { updateActivePitcherLog } from "./pitcherLog";
 import { incrementPitchCount, playerOut } from "./playerOut";
 import type { Strategy } from "./playerTypes";
+import type { ReportBattedOutcome } from "./simulationEvents";
 
 export const buntAttempt = (
   state: State,
   log: (msg: string) => void,
   strategy: Strategy = "balanced",
+  reportOutcome?: ReportBattedOutcome,
 ): State => {
   // Count this pitch — the pitcher is throwing to the batter on the bunt.
   const stateWithPitch = incrementPitchCount(state);
@@ -22,13 +24,25 @@ export const buntAttempt = (
 
   if (roll < singleChance) {
     log("Bunt single!");
-    return hitBall(Hit.Single, { ...stateWithPitch, pendingDecision: null }, log, strategy);
+    return hitBall(
+      Hit.Single,
+      { ...stateWithPitch, pendingDecision: null },
+      log,
+      strategy,
+      (outcome) => reportOutcome?.({ ...outcome, bunt: outcome.kind !== "home-run" }),
+    );
   }
 
   const fcChance = singleChance + 12;
   if (roll < fcChance) {
     log("Fielder's choice! Lead runner thrown out — batter reaches first safely.");
     const oldBase = stateWithPitch.baseLayout;
+    reportOutcome?.({
+      kind: "fielder-choice",
+      contact: "ground",
+      bunt: true,
+      forceBase: oldBase[0] ? 2 : oldBase[1] ? 3 : undefined,
+    });
     const newBase: [number, number, number] = [1, 0, 0];
     let runsScored = 0;
     if (oldBase[0]) {
@@ -87,6 +101,13 @@ export const buntAttempt = (
   }
 
   if (roll < 80) {
+    reportOutcome?.({
+      kind: "groundout",
+      contact: "ground",
+      bunt: true,
+      sacrificeBunt: true,
+      forceBase: 1,
+    });
     log("Sacrifice bunt! Runner(s) advance.");
     const oldBase = stateWithPitch.baseLayout;
     const newBase: [number, number, number] = [0, 0, 0];
@@ -132,6 +153,7 @@ export const buntAttempt = (
     return checkWalkoff(playerOut(afterBunt, log, true), log);
   }
 
+  reportOutcome?.({ kind: "flyout", contact: "pop", bunt: true });
   log("Bunt popped up — out!");
   return playerOut(
     {

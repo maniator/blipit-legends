@@ -4,6 +4,7 @@ import {
   isBatted,
   landingPoint,
   PITCH_CONTACT,
+  RELEASE,
   sampleBall,
   selectedFielder,
 } from "./trajectory";
@@ -92,7 +93,7 @@ function basePath(
     facing,
     motion: progress <= start ? (player.role === "runner" ? "lead" : "swing") : "run",
     motionProgress:
-      progress <= start ? progress / Math.max(start, 0.001) : ((progress - start) * 12) % 1,
+      progress <= start ? progress / Math.max(start, 0.001) : ((progress - start) * 4) % 1,
   });
 }
 
@@ -154,9 +155,7 @@ function runnerPose(
   if (play.kind === "double-play" && from === 1)
     return basePath(player, 2, progress, PITCH_CONTACT);
   if (play.kind === "fielder-choice") {
-    const leadForcedFrom = play.before.players.some((p) => p.role === "runner" && p.base === 1)
-      ? 1
-      : 2;
+    const leadForcedFrom = play.forceBase ? play.forceBase - 1 : -1;
     if (from === leadForcedFrom) return basePath(player, from + 1, progress, PITCH_CONTACT);
   }
   if (!play.halfChanged) {
@@ -225,13 +224,19 @@ function defensePose(
             : play.kind === "flyout"
               ? "catch"
               : "field",
-      motionProgress: progress < 0.62 ? (progress * 12) % 1 : (progress - 0.62) / 0.3,
+      motionProgress: progress < 0.62 ? (progress * 4) % 1 : (progress - 0.62) / 0.3,
     });
   }
   if (player.role === "pitcher")
     return pose(player, {
-      motion: play.intentionalWalk ? "idle" : "pitch",
-      motionProgress: progress / 0.6,
+      motion:
+        play.intentionalWalk || play.kind === "steal" || play.kind === "caught-stealing"
+          ? "idle"
+          : "pitch",
+      motionProgress:
+        progress <= RELEASE
+          ? (progress / RELEASE) * 0.58
+          : 0.58 + ((progress - RELEASE) / (0.52 - RELEASE)) * 0.42,
       facing: HOME,
     });
   if (player.role === "catcher")
@@ -250,9 +255,8 @@ function defensePose(
     play.kind === "caught-stealing" ||
     play.kind === "double-play" ||
     play.kind === "groundout" ||
-    play.kind === "fielder-choice";
-  const targetBase =
-    play.stealBase ?? (play.kind === "double-play" || play.kind === "fielder-choice" ? 2 : 1);
+    (play.kind === "fielder-choice" && play.forceBase !== undefined);
+  const targetBase = play.stealBase ?? play.forceBase ?? 1;
   const coverageSlot = targetBase === 1 ? "1B" : targetBase === 2 ? "2B" : "3B";
   if (
     covering &&
@@ -264,7 +268,7 @@ function defensePose(
       position: interpolate(player.position, target, (progress - PITCH_CONTACT) / 0.3),
       facing: HOME,
       motion: progress < 0.65 ? "run" : play.kind === "caught-stealing" ? "tag" : "catch",
-      motionProgress: (progress * 8) % 1,
+      motionProgress: (progress * 4) % 1,
     });
   }
   return pose(player);

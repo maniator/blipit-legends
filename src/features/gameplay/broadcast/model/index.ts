@@ -10,5 +10,6 @@ export type {
   BroadcastSnapshot,
   PlayerMotion,
   PlayKind,
+  ProjectedBroadcastEvent,
   Vec3,
 } from "./types";

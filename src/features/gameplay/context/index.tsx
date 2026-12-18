@@ -5,6 +5,8 @@ import { createFreshGameState } from "./initialState";
 import type { LogAction } from "./logReducer";
 import { logReducer } from "./logReducer";
 import reducer from "./reducer";
+import type { SimulationEvent } from "./simulationEvents";
+import { observeReduction } from "./simulationEvents";
 
 export type { DecisionType, OnePitchModifier } from "./decisionTypes";
 export type { PitcherLogEntry, PlayLogEntry, StrikeoutEntry } from "./gameLogTypes";
@@ -20,6 +22,11 @@ export type {
 } from "./playerTypes";
 
 export const GameContext = React.createContext<ContextValue | undefined>(undefined);
+
+/** Deliberately separate from GameContext: ephemeral events must never be spread into saved State. */
+const SimulationEventContext = React.createContext<SimulationEvent | null>(null);
+export const useSimulationEvent = (): SimulationEvent | null =>
+  React.useContext(SimulationEventContext);
 
 export const useGameContext = (): ContextValue => {
   const ctx = React.useContext(GameContext);
@@ -64,7 +71,13 @@ export const GameProviderWrapper: React.FunctionComponent<{
     dispatchLogger({ ...action, preprocessor: combined });
   }).current;
 
-  const [state, rawDispatch] = React.useReducer(reducer(injectingDispatch), initialState);
+  const reduceGame = React.useRef(reducer(injectingDispatch)).current;
+  const [observedGame, rawDispatch] = React.useReducer(
+    (observed: Parameters<typeof observeReduction>[1], action: GameAction) =>
+      observeReduction(reduceGame, observed, action),
+    { state: initialState, latestEvent: null, sequence: 0 },
+  );
+  const { state, latestEvent } = observedGame;
 
   const dispatch: React.Dispatch<GameAction> = React.useCallback((action) => {
     onDispatchRef.current?.(action);
@@ -80,7 +93,9 @@ export const GameProviderWrapper: React.FunctionComponent<{
         dispatchLog: injectingDispatch,
       }}
     >
-      {children}
+      <SimulationEventContext.Provider value={latestEvent}>
+        {children}
+      </SimulationEventContext.Provider>
     </GameContext.Provider>
   );
 };

@@ -126,3 +126,9 @@ yarn build         # Production build to dist/
 ## Sub-Agent Push Rule
 
 Sub-agents must **never** run `git push`, `gh`, or `report_progress`. Sub-agents may create local commits, then must report the commit SHA back to the root Copilot agent so the root Copilot agent can push using `report_progress`.
+
+### Broadcast presentation boundary
+
+- Simulation outcomes are emitted as typed events from their actual reducer branches. Classic, 3D, commentary, audio and future replay consumers must not parse English announcements to infer outcomes.
+- The event stream is ephemeral and separate from saved state. Rendering and audio do not dispatch simulation decisions or consume simulation randomness.
+- Share canonical roster, position and handedness selectors rather than creating renderer-specific player resolution. Presentation-only trajectories, appearances and camera/animation timing belong under `features/gameplay/broadcast`.

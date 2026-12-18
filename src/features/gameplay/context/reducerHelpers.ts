@@ -1,10 +1,12 @@
 import type { StrikeoutEntry } from "./gameLogTypes";
 import type { GameAction, State } from "./gameStateTypes";
 import { resolveBatterPlayerId } from "./resolveBatterPlayerId";
+import type { ReportSimulationOutcome } from "./simulationEvents";
 
 /** Shared logger context passed to handlers that emit play-by-play messages. */
 export interface ReducerCtx {
   log: (msg: string) => void;
+  reportOutcome?: ReportSimulationOutcome;
 }
 
 /**

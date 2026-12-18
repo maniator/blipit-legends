@@ -1,5 +1,5 @@
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
-import type { PlayLogEntry } from "@feat/gameplay/context/gameLogTypes";
+import type { ContactShape, SimulationOutcome } from "@feat/gameplay/context/simulationEvents";
 
 export type Vec3 = [number, number, number];
 
@@ -63,33 +63,18 @@ export interface BroadcastSnapshot {
   gameOver: boolean;
   defensiveShift: boolean;
   players: BroadcastPlayer[];
-  /** Newest-first original announcements (limited to a small recent window). */
-  log: string[];
-  logCount: number;
-  playCount: number;
-  latestHit?: PlayLogEntry;
+  event?: ProjectedBroadcastEvent;
 }
 
-export type PlayKind =
-  | "ball"
-  | "called-strike"
-  | "swinging-strike"
-  | "strikeout"
-  | "foul"
-  | "walk"
-  | "single"
-  | "double"
-  | "triple"
-  | "home-run"
-  | "groundout"
-  | "flyout"
-  | "double-play"
-  | "fielder-choice"
-  | "steal"
-  | "caught-stealing"
-  | "substitution"
-  | "shift"
-  | "other";
+/** Source event, projected directly from its own before and after game states. */
+export interface ProjectedBroadcastEvent {
+  sequence: number;
+  outcome: SimulationOutcome;
+  before: BroadcastSnapshot;
+  after: BroadcastSnapshot;
+}
+
+export type PlayKind = SimulationOutcome["kind"] | "other";
 
 export interface BroadcastPlay {
   eventKey: string;
@@ -98,12 +83,15 @@ export interface BroadcastPlay {
   kind: PlayKind;
   pitchType?: PitchType;
   swung: boolean;
-  /** Bunt/grounder, low liner, normal fly, or deep drive; inferred from existing calls. */
-  contact: "ground" | "line" | "fly" | "deep" | "pop";
+  /** Batted-ball shape from the actual simulation branch. */
+  contact: ContactShape;
+  bunt?: boolean;
+  sacrificeBunt?: boolean;
+  forceBase?: 1 | 2 | 3;
   halfChanged: boolean;
   walkOff: boolean;
   intentionalWalk: boolean;
-  /** Target base 2 or 3 for an explicitly announced steal attempt. */
+  /** Target base 2 or 3 for an actually resolved steal attempt. */
   stealBase?: 2 | 3;
 }
 

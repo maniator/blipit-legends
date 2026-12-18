@@ -2,16 +2,19 @@ import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 
 import type { State } from "./gameStateTypes";
 import { playerOut } from "./playerOut";
+import type { ReportSimulationOutcome } from "./simulationEvents";
 
 export const stealAttempt = (
   state: State,
   log: (msg: string) => void,
   successPct: number,
   base: 0 | 1,
+  reportOutcome?: ReportSimulationOutcome,
 ): State => {
   log(`Steal attempt from ${base === 0 ? "1st" : "2nd"}...`);
   const roll = getRandomInt(100);
   if (roll < successPct) {
+    reportOutcome?.({ kind: "steal", targetBase: base === 0 ? 2 : 3 });
     log("Safe! Steal successful!");
     const newBase: [number, number, number] = [...state.baseLayout] as [number, number, number];
     newBase[base] = 0;
@@ -32,6 +35,7 @@ export const stealAttempt = (
       pitchKey: (state.pitchKey ?? 0) + 1,
     };
   }
+  reportOutcome?.({ kind: "caught-stealing", targetBase: base === 0 ? 2 : 3 });
   log("Caught stealing!");
   const clearedBases: [number, number, number] = [...state.baseLayout] as [number, number, number];
   clearedBases[base] = 0;

@@ -15,7 +15,7 @@ export const handleDecisionsAction = (
   action: GameAction,
   ctx: ReducerCtx,
 ): State | undefined => {
-  const { log } = ctx;
+  const { log, reportOutcome } = ctx;
 
   switch (action.type) {
     case "set_one_pitch_modifier": {
@@ -66,6 +66,7 @@ export const handleDecisionsAction = (
         return result;
       }
       const fieldingTeam = state.teamLabels[(1 - (state.atBat as number)) as 0 | 1];
+      reportOutcome?.({ kind: "shift", shifted: shiftOn });
       if (shiftOn)
         log(`${fieldingTeam} manager: Defensive shift deployed — outfield repositioned.`);
       else log(`${fieldingTeam} manager: Normal alignment restored.`);
@@ -124,6 +125,13 @@ export const handleDecisionsAction = (
           teamIdx === 0 ? [...state.substitutedOut[0], oldPlayerId] : state.substitutedOut[0],
           teamIdx === 1 ? [...state.substitutedOut[1], oldPlayerId] : state.substitutedOut[1],
         ];
+        reportOutcome?.({
+          kind: "substitution",
+          team: teamIdx,
+          playerInId: benchPlayerId,
+          playerOutId: oldPlayerId,
+          substitution: "batter",
+        });
         const reasonSuffix = p.reason ? ` (${p.reason})` : "";
         const teamName = state.teamLabels[teamIdx];
         log(
@@ -173,6 +181,13 @@ export const handleDecisionsAction = (
           teamIdx === 0 ? 0 : (state.pitcherPitchCount ?? [0, 0])[0],
           teamIdx === 1 ? 0 : (state.pitcherPitchCount ?? [0, 0])[1],
         ];
+        reportOutcome?.({
+          kind: "substitution",
+          team: teamIdx,
+          playerInId: newPitcherId,
+          playerOutId: oldPitcherId,
+          substitution: "pitcher",
+        });
         const reasonSuffix = p.reason ? ` (${p.reason})` : "";
         const teamName = state.teamLabels[teamIdx];
         log(`${teamName} manager: ${getPlayerName(newPitcherId)} now pitching${reasonSuffix}.`);

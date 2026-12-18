@@ -4,6 +4,11 @@ import * as React from "react";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import { useGameContext } from "@feat/gameplay/context/index";
+import {
+  resolveGameLineup,
+  resolveGamePlayer,
+  resolveGameSlotPosition,
+} from "@feat/gameplay/context/rosterSelectors";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { appLog } from "@shared/utils/logger";
 import {
@@ -59,16 +64,8 @@ const warnBattingStatsInvariant = (
 };
 
 const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ activeTeam = 0 }) => {
-  const {
-    playLog,
-    strikeoutLog,
-    outLog,
-    teams,
-    lineupOrder,
-    playerOverrides,
-    lineupPositions,
-    gameInstanceId,
-  } = useGameContext();
+  const context = useGameContext();
+  const { playLog, strikeoutLog, outLog, teams, gameInstanceId } = context;
   const teamDoc = useTeamWithRoster(teams[activeTeam]);
   const [collapsed, setCollapsed] = React.useState(false);
   const [selectedSlot, setSelectedSlot] = React.useState<number | null>(null);
@@ -85,14 +82,10 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
   const gameStats = computeBattingStatsFromLogs(activeTeam, playLog, strikeoutLog, outLog);
   warnBattingStatsInvariant(gameStats, activeTeam, teamDisplayName);
 
-  // Build the lineup ID list — always sourced from lineupOrder in v1 (populated at game-start).
-  // Falls back to the teamDoc roster order if lineupOrder isn't populated yet.
+  // Use the same authoritative lineup selector as the renderer.
   const lineupIds = React.useMemo(
-    () =>
-      lineupOrder[activeTeam].length > 0
-        ? lineupOrder[activeTeam]
-        : (teamDoc?.roster.lineup ?? []).map((p) => p.id),
-    [lineupOrder, activeTeam, teamDoc],
+    () => resolveGameLineup({ teams, lineupOrder: context.lineupOrder }, activeTeam),
+    [teams, context.lineupOrder, activeTeam],
   );
 
   // Fetch persisted career stats (from previously COMPLETED games, NOT the current game)
@@ -167,31 +160,17 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
     }
   };
 
-  // Build slot→name map — names come from playerOverrides (set at game-start from PlayerRecord.name).
-  const slotNames = React.useMemo(() => {
-    const overrides = playerOverrides[activeTeam];
-    return lineupIds.slice(0, 9).map((id, idx) => {
-      const nickname = overrides[id]?.nickname?.trim();
-      return nickname || `Batter ${idx + 1}`;
-    });
-  }, [activeTeam, lineupIds, playerOverrides]);
-
-  // Build slot→position map for the active team.
-  // lineupPositions holds the in-game defensive slot assignment set at game-start
-  // (which stays fixed on substitution, preventing duplicate positions after a sub).
-  // Falls back to per-player natural positions for stock teams / older saves where
-  // lineupPositions is empty.
-  const slotPositions = React.useMemo(() => {
-    const storedPositions = lineupPositions[activeTeam];
-    if (storedPositions.length > 0) {
-      return storedPositions.slice(0, 9);
-    }
-    // Fallback: derive positions from the team doc (already fetched by useTeamWithRoster).
-    const all = [...(teamDoc?.roster.lineup ?? []), ...(teamDoc?.roster.bench ?? [])];
-    const customPositions = new Map(all.map((p) => [p.id, p.position ?? ""]));
-
-    return lineupIds.slice(0, 9).map((id) => customPositions.get(id) ?? "");
-  }, [lineupPositions, activeTeam, lineupIds, teamDoc]);
+  // The assigned defensive slot is retained after a substitution. Names and
+  // positions use shared metadata resolution for the same stable player IDs.
+  const slotNames = lineupIds
+    .slice(0, 9)
+    .map(
+      (id, index) =>
+        resolveGamePlayer(context, activeTeam, id, teamDoc).name ?? `Batter ${index + 1}`,
+    );
+  const slotPositions = lineupIds
+    .slice(0, 9)
+    .map((_, index) => resolveGameSlotPosition(context, activeTeam, index, teamDoc) ?? "");
 
   // Look up stats for a slot by player ID. Always returns a defined BatterStat.
   const getSlotStats = React.useCallback(

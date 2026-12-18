@@ -142,10 +142,8 @@ export function sampleBall(play: BroadcastPlay, progress: number): Vec3 {
       play.kind === "fielder-choice"
     ) {
       if (p < 0.69) return interpolate(landing, inGlove(landing), (p - 0.67) / 0.02);
-      const forceBase =
-        play.kind === "groundout"
-          ? BASES[1]
-          : BASES[play.before.players.some((runner) => runner.base === 1) ? 2 : 3];
+      if (play.forceBase === undefined) return inGlove(landing);
+      const forceBase = BASES[play.forceBase];
       if (play.kind === "double-play" && p > 0.82)
         return arc(inGlove(forceBase), inGlove(BASES[1]), (p - 0.82) / 0.15, 0.9);
       return arc(inGlove(landing), inGlove(forceBase), (p - 0.69) / 0.13, 1.1);

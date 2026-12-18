@@ -1,10 +1,13 @@
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import {
-  resolveEffectiveBatterSide,
-  resolvePitcherHandedness,
-  resolvePlayerHandedness,
-} from "@feat/gameplay/context/handednessMatchup";
-import { BATTING_POSITIONS, generateRoster } from "@shared/utils/roster";
+  resolveGameLineup,
+  resolveGameMatchup,
+  resolveGamePlayer,
+  resolveGameSlotPosition,
+  resolveGameThrowingSide,
+} from "@feat/gameplay/context/rosterSelectors";
+import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
+import { BATTING_POSITIONS } from "@shared/utils/roster";
 
 import { fnv1a } from "@storage/hash";
 import type { TeamWithRoster } from "@storage/types";
@@ -12,7 +15,6 @@ import type { TeamWithRoster } from "@storage/types";
 import { BASES, DEFENSE, headingTo, HOME, MOUND } from "./field";
 import type { BroadcastPlayer, BroadcastSnapshot, PlayerRole, Vec3 } from "./types";
 
-const LOG_WINDOW = 24;
 const TEAM_PALETTE = [
   "#244469",
   "#803938",
@@ -38,7 +40,7 @@ interface PlayerDetails {
   facing: Vec3;
   slot?: string;
   base?: number;
-  batterHandedness?: "R" | "L";
+  effectiveHandedness?: "R" | "L";
 }
 
 /** The existing game has no configured uniform colors. Use a stable team-ID palette. */
@@ -53,12 +55,8 @@ function colorsFor(teams: [string, string]): [string, string] {
 function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): BroadcastPlayer[] {
   const batting = state.atBat;
   const fielding = (1 - batting) as 0 | 1;
-  const rosters = state.teams.map(generateRoster);
   const colors = colorsFor(state.teams);
-  const customRosters = state.teams.map((teamId) => {
-    const roster = customTeams.find((team) => team.id === teamId)?.roster;
-    return [...(roster?.lineup ?? []), ...(roster?.bench ?? []), ...(roster?.pitchers ?? [])];
-  });
+  const teamDocs = state.teams.map((id) => customTeams.find((team) => team.id === id));
   const makePlayer = ({
     id,
     team,
@@ -67,16 +65,11 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): Broa
     facing,
     slot,
     base,
-    batterHandedness,
+    effectiveHandedness,
   }: PlayerDetails): BroadcastPlayer => {
-    const generated = [...rosters[team].batters, rosters[team].pitcher].find((p) => p.id === id);
-    const override = state.playerOverrides[team]?.[id];
-    const custom = customRosters[team].find((p) => p.id === id);
-    const jersey = custom?.jerseyNumber;
-    const handedness = resolvePitcherHandedness(
-      state.handednessByTeam[team]?.[id] ?? override?.handedness ?? custom?.handedness,
-      id,
-    );
+    const metadata = resolveGamePlayer(state, team, id, teamDocs[team]);
+    const jersey = metadata.jerseyNumber;
+    const handedness = resolveGameThrowingSide(state, team, id);
     return {
       id,
       team,
@@ -86,20 +79,14 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): Broa
       base,
       heading: headingTo(position, facing),
       color: colors[team],
-      name: override?.nickname?.trim() || custom?.name || generated?.name || "Player",
+      name: metadata.name || "Player",
       number: typeof jersey === "number" && Number.isFinite(jersey) ? jersey : hashNumber(id) % 100,
-      handedness: batterHandedness ?? handedness,
+      handedness: effectiveHandedness ?? handedness,
     };
   };
 
-  const lineup = (team: 0 | 1): string[] =>
-    state.lineupOrder[team].length > 0
-      ? state.lineupOrder[team]
-      : rosters[team].batters.map((p) => p.id);
-
-  const pitcherId =
-    state.rosterPitchers[fielding][state.activePitcherIdx[fielding]] ??
-    rosters[fielding].pitcher.id;
+  const matchup = resolveGameMatchup(state);
+  const pitcherId = matchup.pitcherId;
   const pitcher = makePlayer({
     id: pitcherId,
     team: fielding,
@@ -107,20 +94,11 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): Broa
     position: [...MOUND],
     facing: HOME,
     slot: "P",
+    effectiveHandedness: matchup.pitcherHandedness,
   });
 
-  const battingLineup = lineup(batting);
-  const batterId =
-    battingLineup[state.batterIndex[batting]] ??
-    rosters[batting].batters[state.batterIndex[batting] % 9].id;
-  const batterSide = resolveEffectiveBatterSide(
-    resolvePlayerHandedness(
-      state.handednessByTeam[batting]?.[batterId] ??
-        state.playerOverrides[batting]?.[batterId]?.handedness,
-      batterId,
-    ),
-    pitcher.handedness,
-  );
+  const batterId = matchup.batterId;
+  const batterSide = matchup.effectiveBatterSide;
   // Facing the pitcher, a right-handed batter stands on the negative-X side of home.
   const batterPos: Vec3 = [batterSide === "R" ? -0.96 : 0.96, 0, 0.04];
   const batter = makePlayer({
@@ -130,16 +108,14 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): Broa
     position: batterPos,
     facing: MOUND,
     base: 0,
-    batterHandedness: batterSide,
+    effectiveHandedness: batterSide,
   });
 
-  const fieldLineup = lineup(fielding);
+  const fieldLineup = resolveGameLineup(state, fielding);
   const candidates = fieldLineup.map((id, index) => ({
     id,
     slot:
-      state.lineupPositions[fielding]?.[index] ||
-      state.playerOverrides[fielding]?.[id]?.position ||
-      rosters[fielding].batters.find((p) => p.id === id)?.position ||
+      resolveGameSlotPosition(state, fielding, index, teamDocs[fielding]) ??
       BATTING_POSITIONS[index],
   }));
   const assigned = new Map<string, string>();
@@ -153,7 +129,9 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): Broa
   const fielders = Object.entries(DEFENSE).flatMap(([slot, point]) => {
     // Invalid or legacy slot assignments are resolved deterministically from available players.
     // Never put the DH on defense if the actual eight assigned fielders are present.
-    const id = assigned.get(slot) ?? fieldLineup.find((pid) => !used.has(pid));
+    const id =
+      assigned.get(slot) ??
+      candidates.find((candidate) => candidate.slot !== "DH" && !used.has(candidate.id))?.id;
     if (!id) return [];
     used.add(id);
     const position: Vec3 = [...point];
@@ -199,11 +177,8 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): Broa
   return [pitcher, batter, ...fielders, ...runners, umpire];
 }
 
-/** Read-only snapshot. Never calls the game's PRNG or retains a mutable simulation collection. */
-export function createBroadcastSnapshot(
-  state: State & { log: string[] },
-  customTeams: readonly TeamWithRoster[] = [],
-): BroadcastSnapshot {
+/** Project only the authoritative state; no log, RNG, or renderer references. */
+function projectSnapshot(state: State, customTeams: readonly TeamWithRoster[]): BroadcastSnapshot {
   return {
     gameId: state.gameInstanceId,
     teams: [...state.teams],
@@ -218,9 +193,25 @@ export function createBroadcastSnapshot(
     gameOver: state.gameOver,
     defensiveShift: state.defensiveShift,
     players: makePlayers(state, customTeams),
-    log: state.log.slice(0, LOG_WINDOW),
-    logCount: state.log.length,
-    playCount: state.playLog.length,
-    latestHit: state.playLog.length ? { ...state.playLog[state.playLog.length - 1] } : undefined,
+  };
+}
+
+/** Typed events are projected from their actual before/after states so batched
+ * React updates never pair a real result with a different batter or baserunners. */
+export function createBroadcastSnapshot(
+  state: State,
+  customTeams: readonly TeamWithRoster[] = [],
+  event?: SimulationEvent | null,
+): BroadcastSnapshot {
+  const snapshot = projectSnapshot(state, customTeams);
+  if (!event || event.after.gameInstanceId !== state.gameInstanceId) return snapshot;
+  return {
+    ...snapshot,
+    event: {
+      sequence: event.sequence,
+      outcome: event.outcome,
+      before: projectSnapshot(event.before, customTeams),
+      after: projectSnapshot(event.after, customTeams),
+    },
   };
 }

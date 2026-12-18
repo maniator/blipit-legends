@@ -2,8 +2,11 @@ import type { GameAction, State } from "@feat/gameplay/context/gameStateTypes";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import { resolvePitch } from "@feat/gameplay/context/pitchResolutionPipeline";
 import reducer from "@feat/gameplay/context/reducer";
+import { observeReduction } from "@feat/gameplay/context/simulationEvents";
 import { getRngState, restoreRng } from "@shared/utils/rng";
 import { expect, it } from "vitest";
+
+import { fnv1a } from "@storage/hash";
 
 import {
   createBroadcastSnapshot,
@@ -12,33 +15,50 @@ import {
   sampleBroadcastPlay,
 } from "./index";
 
-/** Simulates the same game through actual dispatch and resolution paths, with and without the presentation. */
-function playGame(seed: number, broadcastEnabled: boolean) {
+/** Actual reducer/pitch pipeline; optionally completely change the narration without touching events. */
+function playGame(seed: number, broadcastEnabled: boolean, alternateNarration = false) {
   restoreRng(seed);
   let game: State = { ...createFreshGameState(["A", "B"]), gameInstanceId: "same-game" };
+  let observed: ReturnType<typeof observeReduction> = {
+    state: game,
+    sequence: 0,
+    latestEvent: null,
+  };
   const log: string[] = [];
+  const frameHashes: string[] = [];
+  const events: string[] = [];
   const reduce = reducer((action) => {
-    if (action.type === "log") log.unshift(action.payload);
+    if (action.type === "log")
+      log.unshift(
+        alternateNarration
+          ? `実況 changed ${log.length}: double play? caught stealing? `
+          : action.payload,
+      );
   });
-  let rendered = 0;
   const dispatch = (action: GameAction) => {
-    const previous = broadcastEnabled ? createBroadcastSnapshot({ ...game, log }) : null;
-    game = reduce(game, action);
-    if (broadcastEnabled) {
-      const randomState = getRngState();
-      const current = createBroadcastSnapshot({ ...game, log });
-      const play = deriveBroadcastPlay(previous, current);
-      if (play) {
-        // Simulate arbitrary frame rates and dropped frames, not a fixed cadence.
-        for (const progress of [0, 0.23, 0.527, 0.832, 1]) {
-          const frame = sampleBroadcastPlay(play, progress);
-          expect(frame.ball.every(Number.isFinite)).toBe(true);
-          if (progress === 1) expect(frame).toEqual(sampleBroadcastIdle(current));
-        }
-        rendered++;
-      }
-      expect(getRngState()).toBe(randomState);
+    const previous = broadcastEnabled
+      ? createBroadcastSnapshot(game, [], observed.latestEvent)
+      : null;
+    if (!broadcastEnabled) {
+      game = reduce(game, action);
+      return;
     }
+    observed = observeReduction(reduce, observed, action);
+    game = observed.state;
+    const randomState = getRngState();
+    const current = createBroadcastSnapshot(game, [], observed.latestEvent);
+    const play = deriveBroadcastPlay(previous, current);
+    if (play) {
+      events.push(JSON.stringify(observed.latestEvent!.outcome));
+      // Simulate arbitrary frame rates and dropped frames, not a fixed cadence.
+      for (const progress of [0, 0.23, 0.527, 0.832, 1]) {
+        const frame = sampleBroadcastPlay(play, progress);
+        expect(frame.ball.every(Number.isFinite)).toBe(true);
+        if (progress === 1) expect(frame).toEqual(sampleBroadcastIdle(current));
+        frameHashes.push(fnv1a(JSON.stringify(frame)));
+      }
+    }
+    expect(getRngState()).toBe(randomState);
   };
 
   let ticks = 0;
@@ -59,17 +79,49 @@ function playGame(seed: number, broadcastEnabled: boolean) {
     }
   }
   expect(game.gameOver).toBe(true);
-  return { game, log, rng: getRngState(), rendered };
+  return { game, log, rng: getRngState(), events, frameHashes };
 }
 
 it.each([2, 271828, 1000000])(
-  "produces the same complete seeded game (%s) with either view",
+  "preserves a complete seeded game (%s) and its typed presentation after all narration changes",
   (seed) => {
     const classic = playGame(seed, false);
     const broadcast = playGame(seed, true);
-    expect(broadcast.rendered).toBeGreaterThan(100);
+    const localized = playGame(seed, true, true);
+    expect(broadcast.events.length).toBeGreaterThan(100);
     expect(broadcast.game).toEqual(classic.game);
     expect(broadcast.log).toEqual(classic.log);
     expect(broadcast.rng).toEqual(classic.rng);
+    expect(localized.log).not.toEqual(classic.log);
+    expect(localized.game).toEqual(classic.game);
+    expect(localized.rng).toEqual(classic.rng);
+    expect(localized.events).toEqual(broadcast.events);
+    expect(localized.frameHashes).toEqual(broadcast.frameHashes);
   },
 );
+
+it("collects an event atomically with its before/after state and clears it on restore without persisting metadata", () => {
+  const game = createFreshGameState(["A", "B"]);
+  const reduce = reducer(() => {});
+  const observed = { state: game, sequence: 0, latestEvent: null };
+  const next = observeReduction(reduce, observed, {
+    type: "strike",
+    payload: { swung: true, pitchType: "slider" },
+  });
+  expect(next.latestEvent).toMatchObject({
+    sequence: 1,
+    outcome: { kind: "swinging-strike", pitchType: "slider", swung: true },
+  });
+  expect(next.latestEvent?.before).toBe(game);
+  expect(next.latestEvent?.after).toBe(next.state);
+  expect(Object.keys(next.state)).not.toContain("latestEvent");
+  expect(Object.keys(next.state)).not.toContain("presentationEvent");
+  const restored = observeReduction(reduce, next, { type: "restore_game", payload: game });
+  expect(restored.latestEvent).toBeNull();
+  expect(restored.sequence).toBe(1);
+  const future = observeReduction(reduce, restored, {
+    type: "foul",
+    payload: { pitchType: "curveball" },
+  });
+  expect(future.latestEvent?.sequence).toBe(2);
+});

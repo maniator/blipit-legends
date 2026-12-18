@@ -11,6 +11,7 @@ import { computeFatigueFactor } from "./pitchSimulation";
 import { incrementPitchCount, playerOut } from "./playerOut";
 import type { Strategy } from "./playerTypes";
 import { ZERO_MODS } from "./resolvePlayerMods";
+import type { ReportSimulationOutcome } from "./simulationEvents";
 import { stratMod } from "./strategy";
 
 export { buntAttempt } from "./buntAttempt";
@@ -148,6 +149,7 @@ const computeWaitOutcome = (
 };
 
 interface PlayerWaitOptions {
+  reportOutcome?: ReportSimulationOutcome;
   walkRateMultiplier?: number;
   calledStrikeRateMultiplier?: number;
 }
@@ -158,7 +160,7 @@ export const playerWait = (
   strategy: Strategy = "balanced",
   modifier: OnePitchModifier = null,
   pitchType?: PitchType,
-  { walkRateMultiplier = 1, calledStrikeRateMultiplier = 1 }: PlayerWaitOptions = {},
+  { walkRateMultiplier = 1, calledStrikeRateMultiplier = 1, reportOutcome }: PlayerWaitOptions = {},
 ): State => {
   const random = getRandomInt(1000);
   // Look up active pitcher's control and velocity mods
@@ -191,7 +193,15 @@ export const playerWait = (
     walkRateMultiplier,
     calledStrikeRateMultiplier,
   });
-  return outcome === "ball"
-    ? playerBall(state, log, pitchType)
-    : playerStrike(state, log, false, false, pitchType);
+  if (outcome === "ball") {
+    if (state.balls === 3) reportOutcome?.({ kind: "walk", pitchType, intentional: false });
+    else reportOutcome?.({ kind: "ball", pitchType, swung: false });
+    return playerBall(state, log, pitchType);
+  }
+  reportOutcome?.({
+    kind: state.strikes === 2 ? "strikeout" : "called-strike",
+    pitchType,
+    swung: false,
+  });
+  return playerStrike(state, log, false, false, pitchType);
 };
