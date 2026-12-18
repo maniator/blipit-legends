@@ -14,7 +14,8 @@ import { reducedMotionQuery } from "@shared/utils/mediaQueries";
 
 import type { TeamWithRoster } from "@storage/types";
 
-import { FIELD_HEIGHT, type Picture, SCORE_HEIGHT, WIDTH } from "./picture";
+import { FIELD_HEIGHT, SCORE_HEIGHT, WIDTH } from "./layout";
+import type { Picture } from "./picture";
 import { broadcastHidden, onBroadcastVisibility, requestBroadcastFrame } from "./visibility";
 
 const { colors } = theme;

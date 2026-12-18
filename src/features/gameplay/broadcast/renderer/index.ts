@@ -15,6 +15,7 @@ import { sampleRoutines } from "@feat/gameplay/broadcast/model/routines";
 import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
 import {
   broadcastHidden,
+  floatingFrameBudget,
   onBroadcastVisibility,
   requestBroadcastFrame,
 } from "@feat/gameplay/broadcast/pip/visibility";
@@ -124,6 +125,7 @@ export async function createBroadcastRenderer(
   let phaseKind: FieldTransitionCue["kind"] | undefined;
   let displayedScore: BroadcastSnapshot | undefined;
   let frameOutput: FrameOutput | undefined;
+  let floatingOnly = false;
   let rejectInitialization: ((error: Error) => void) | undefined;
   let assetTimeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -181,7 +183,7 @@ export async function createBroadcastRenderer(
       // Automatic quality may change after reorienting a device.
       stadium?.setQuality(graphics.preset);
     }
-    const { width, height } = graphics.resize();
+    const { width, height } = graphics.resize(floatingOnly);
     camera?.resize(width, height);
     schedule();
   }
@@ -232,6 +234,13 @@ export async function createBroadcastRenderer(
     notifyPresentation();
   }
 
+  function refreshOutput() {
+    const detached = Boolean(frameOutput && document.hidden && !broadcastHidden());
+    if (detached === floatingOnly) return schedule();
+    floatingOnly = detached;
+    resize();
+  }
+
   function visibility() {
     clearTimeout(sampleTimer);
     sampleTimer = undefined;
@@ -239,7 +248,7 @@ export async function createBroadcastRenderer(
     raf = undefined;
     previousTime = 0;
     if (broadcastHidden()) settleHidden();
-    else schedule();
+    else refreshOutput();
   }
 
   function render(now: number) {
@@ -248,8 +257,9 @@ export async function createBroadcastRenderer(
     const elapsed = previousTime ? now - previousTime : 34;
     // Cap refresh to 30 FPS on touch devices and paused sessions; desktop up
     // to 60 FPS. Preserve elapsed playback time when skipping display frames.
-    const budget =
-      frameOutput || (clock.current?.paused && !clock.animating && !replay?.animating)
+    const budget = frameOutput
+      ? floatingFrameBudget()
+      : clock.current?.paused && !clock.animating && !replay?.animating
         ? 1000 / 30
         : graphics.frameBudget;
     if (previousTime && now < nextFrameDue - 1) {
@@ -503,7 +513,7 @@ export async function createBroadcastRenderer(
         if (disposed || output === frameOutput) return;
         frameOutput = output;
         // A paused or completed scene has no scheduled draw. Deliver it once.
-        schedule();
+        refreshOutput();
       },
       setQuality(value) {
         if (disposed || value === quality) return;

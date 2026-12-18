@@ -455,6 +455,34 @@ describe("renderer lifecycle", () => {
     renderer.dispose();
   });
 
+  it("matches the hidden video timer and restores the opener without remounting", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    try {
+      const renderer = await mount();
+      renderer.setFrameOutput(vi.fn());
+      renderer.update({ snapshot, play: null, speed: 6500, paused: false });
+      setFloatingWindow("video");
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(graphics.resize).toHaveBeenLastCalledWith(true);
+      vi.advanceTimersByTime(160);
+      expect(graphics.observe).toHaveBeenLastCalledWith(50, 50);
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(graphics.resize).toHaveBeenLastCalledWith(false);
+      rafCallback?.(1000);
+      rafCallback?.(1034);
+      expect(graphics.observe).toHaveBeenLastCalledWith(34, 1000 / 30);
+      expect(makeGraphics).toHaveBeenCalledOnce();
+      renderer.dispose();
+    } finally {
+      setFloatingWindow(null);
+      hidden.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps the live play and score gated while video PiP has the only visible field", async () => {
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
     try {

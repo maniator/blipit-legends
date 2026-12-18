@@ -1,5 +1,7 @@
 import styled, { css } from "styled-components";
 
+import { FIELD_HEIGHT, SCORE_HEIGHT, WIDTH } from "./layout";
+
 export const Player = styled.section<{ $external: boolean; $top: boolean }>`
   position: fixed;
   z-index: 30;
@@ -36,7 +38,7 @@ export const PictureHost = styled.div`
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   flex: 1 1 auto;
-  aspect-ratio: 320 / 226;
+  aspect-ratio: ${WIDTH} / ${FIELD_HEIGHT + SCORE_HEIGHT};
   & canvas {
     display: block;
     width: 100%;

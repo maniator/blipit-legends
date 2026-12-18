@@ -1,3 +1,4 @@
+import { CAPTURE_SCALE, FIELD_HEIGHT, WIDTH } from "@feat/gameplay/broadcast/pip/layout";
 import { ACESFilmicToneMapping, PCFSoftShadowMap, SRGBColorSpace, WebGLRenderer } from "three";
 
 import {
@@ -46,17 +47,21 @@ export function makeGraphics(host: HTMLElement, preference: GraphicsQuality) {
   const resolution = new AdaptiveResolution(1, coarsePointer ? 30 : 60);
   const viability = new FrameViability();
 
-  function resize() {
-    const width = Math.max(host.clientWidth, 1);
-    const height = Math.max(host.clientHeight, 1);
+  function resize(floatingOnly = false) {
+    // Give the sole visible field its own aspect, even if the opener is in
+    // portrait or fullscreen. On touch devices render one pixel per logical
+    // field pixel and keep the score rail at the full capture resolution.
+    const width = floatingOnly ? WIDTH * CAPTURE_SCALE : Math.max(host.clientWidth, 1);
+    const height = floatingOnly ? FIELD_HEIGHT * CAPTURE_SCALE : Math.max(host.clientHeight, 1);
+    const ratio =
+      software && preset === "low"
+        ? Math.min(0.6, window.devicePixelRatio)
+        : window.devicePixelRatio;
     resolution.reset(
       targetResolution(preset, {
         width,
         height,
-        pixelRatio:
-          software && preset === "low"
-            ? Math.min(0.6, window.devicePixelRatio)
-            : window.devicePixelRatio,
+        pixelRatio: floatingOnly ? Math.min(coarsePointer ? 1 / CAPTURE_SCALE : 1, ratio) : ratio,
       }),
     );
     renderer.setPixelRatio(resolution.value);

@@ -32,6 +32,26 @@ vi.mock("three", async (importActual) => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("graphics lifecycle", () => {
+  it.each([
+    { coarse: true, ratio: 0.5 },
+    { coarse: false, ratio: 0.85 },
+  ])(
+    "limits a floating field to its actual picture on coarse=$coarse and restores the host",
+    ({ coarse, ratio }) => {
+      vi.spyOn(window, "matchMedia").mockReturnValue({ matches: coarse } as MediaQueryList);
+      const host = document.createElement("div");
+      Object.defineProperty(host, "clientWidth", { value: 394 });
+      Object.defineProperty(host, "clientHeight", { value: 300 });
+      const graphics = makeGraphics(host, "low");
+      expect(graphics.resize(true)).toEqual({ width: 640, height: 360 });
+      expect(mocks.setSize).toHaveBeenLastCalledWith(640, 360, false);
+      expect(mocks.setPixelRatio).toHaveBeenLastCalledWith(ratio);
+      expect(graphics.resize(false)).toEqual({ width: 394, height: 300 });
+      expect(mocks.setPixelRatio).toHaveBeenLastCalledWith(0.85);
+      graphics.dispose();
+    },
+  );
+
   it("starts a software rasterizer within the low budget and honors explicit overrides", () => {
     mocks.getContext.mockReturnValueOnce({
       getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }),

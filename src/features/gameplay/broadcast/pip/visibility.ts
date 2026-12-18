@@ -3,6 +3,12 @@
 type Output = Window | "video" | null;
 let output: Output = null;
 const subscribers = new Set<() => void>();
+const videoInterval = 1000 / 20;
+
+/** The adaptive renderer must use the same budget as the floating clock. */
+export function floatingFrameBudget() {
+  return output === "video" && document.hidden ? videoInterval : 1000 / 30;
+}
 
 function notify() {
   for (const listener of subscribers) listener();
@@ -51,7 +57,7 @@ export function onBroadcastVisibility(listener: () => void) {
 export function requestBroadcastFrame(callback: FrameRequestCallback): () => void {
   const target = output;
   if (target === "video" && document.hidden) {
-    const timer = window.setTimeout(() => callback(performance.now()), 1000 / 20);
+    const timer = window.setTimeout(() => callback(performance.now()), videoInterval);
     return () => window.clearTimeout(timer);
   }
   if (target && target !== "video" && !target.closed && !target.document.hidden) {

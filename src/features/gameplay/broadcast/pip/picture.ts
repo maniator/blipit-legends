@@ -2,6 +2,8 @@ import type { ScoreboardSnapshot } from "@feat/gameplay/broadcast/model/graphics
 import type { FrameOutput } from "@feat/gameplay/broadcast/renderer";
 import { theme } from "@shared/theme";
 
+import { CAPTURE_SCALE, FIELD_HEIGHT, SCORE_HEIGHT, WIDTH } from "./layout";
+
 export type Score = Pick<
   ScoreboardSnapshot,
   | "teamLabels"
@@ -23,9 +25,6 @@ const sides = [0, 1] as const;
 const countLabels = ["B", "S", "O"];
 const countColors = [colors.bsoBall, colors.bsoStrike, colors.bsoOut];
 const countNames = ["ball", "strike", "out"];
-export const WIDTH = 320;
-export const FIELD_HEIGHT = 180;
-export const SCORE_HEIGHT = 46;
 
 /** A dedicated score rail outside the picture preserves the action, even in
  * a small Android system window. Coordinates are logical pixels at 2x. */
@@ -134,11 +133,11 @@ export function createPicture(onError: () => void) {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", "Live baseball broadcast");
-  canvas.width = WIDTH * 2;
-  canvas.height = (FIELD_HEIGHT + SCORE_HEIGHT) * 2;
+  canvas.width = WIDTH * CAPTURE_SCALE;
+  canvas.height = (FIELD_HEIGHT + SCORE_HEIGHT) * CAPTURE_SCALE;
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) return null;
-  ctx.scale(2, 2);
+  ctx.scale(CAPTURE_SCALE, CAPTURE_SCALE);
   let last: ScoreboardSnapshot | undefined;
   let score: Score | undefined;
   let status: Status = "LIVE";

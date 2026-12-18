@@ -184,8 +184,7 @@ export const ViewportHost = styled.div<{ $floating?: boolean }>`
   aspect-ratio: 16 / 10;
   max-height: 68dvh;
   ${mq.mobile} {
-    aspect-ratio: 4 / 3;
-    min-height: min(300px, 68dvh);
+    ${({ $floating }) => !$floating && "aspect-ratio: 4 / 3; min-height: min(300px, 68dvh);"}
   }
   ${({ $floating }) => $floating && "aspect-ratio: 16 / 9; min-height: 0; max-height: none;"}
   ${BroadcastViewport}:fullscreen & {
