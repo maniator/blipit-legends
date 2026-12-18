@@ -201,9 +201,31 @@
         "schemaVersion": 1,
         "pitchesThrown": 0,
         "playerId": "e2e_pitcher_reliever"
+      },
+      {
+        "id": "sum_game_002:e2e_opp_team:e2e_pitcher_complete",
+        "gameId": "sum_game_002",
+        "teamId": "e2e_opp_team",
+        "opponentTeamId": "e2e_summary_team",
+        "nameAtGameTime": "C. Complete",
+        "outsPitched": 27,
+        "battersFaced": 36,
+        "hitsAllowed": 7,
+        "walksAllowed": 2,
+        "strikeoutsRecorded": 8,
+        "homersAllowed": 0,
+        "runsAllowed": 3,
+        "earnedRuns": 3,
+        "saves": 0,
+        "holds": 0,
+        "blownSaves": 0,
+        "createdAt": 1700000002000,
+        "schemaVersion": 1,
+        "pitchesThrown": 109,
+        "playerId": "e2e_pitcher_complete"
       }
     ],
     "requiredTeamIds": []
   },
-  "sig": "bcfd2e70"
+  "sig": "8f57da9f"
 }
