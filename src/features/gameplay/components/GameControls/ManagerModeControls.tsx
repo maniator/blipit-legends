@@ -139,6 +139,9 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
         )}
         {notifPermission === "default" && (
           <NotifBadge
+            as="button"
+            type="button"
+            aria-label="Enable decision notifications"
             $ok={false}
             onClick={onRequestNotifPermission}
             title="Click to grant notification permission"

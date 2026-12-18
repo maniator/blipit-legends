@@ -94,6 +94,7 @@ describe("ManagerModeControls", () => {
   it("shows click-to-enable badge when notifPermission is default", () => {
     render(<ManagerModeControls {...defaultProps} managerMode={true} notifPermission="default" />);
     expect(screen.getByText(/click to enable/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Enable decision notifications" })).toBeVisible();
   });
 
   it("calls onRequestNotifPermission when click-to-enable badge is clicked", async () => {

@@ -241,8 +241,16 @@ export const SpeedLabel = styled.span`
 export const NotifBadge = styled.span<{ $ok: boolean }>`
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ $ok, theme }) => ($ok ? theme.colors.statusSuccess : theme.colors.statusWarn)};
-  cursor: ${({ $ok }) => ($ok ? "default" : "pointer")};
   white-space: nowrap;
+
+  &:enabled {
+    background: transparent;
+    border: 1px solid ${({ theme }) => theme.colors.borderForm};
+    border-radius: ${({ theme }) => theme.radii.md};
+    padding-inline: ${({ theme }) => theme.spacing.sm};
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    cursor: pointer;
+  }
 `;
 
 export const SubButton = styled.button`
@@ -305,7 +313,7 @@ export const DecisionTuningBackdrop = styled.div`
     position: fixed;
     inset: 0;
     z-index: 200;
-    background: rgba(0, 0, 0, 0.4);
+    background: ${({ theme }) => theme.colors.overlayDark};
     cursor: pointer;
   }
 
@@ -333,10 +341,23 @@ export const DecisionTuningPanel = styled.div`
     z-index: 201;
     min-width: 0;
     max-width: 100%;
-    max-height: 75dvh;
+    background: ${({ theme }) => theme.colors.bgSurface};
+    max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top)));
     overflow-y: auto;
-    border-radius: 12px 12px 0 0;
+    overscroll-behavior: contain;
+    border-radius: ${({ theme }) => theme.radii.card} ${({ theme }) => theme.radii.card} 0 0;
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.md} 0;
+
+    input[type="range"],
+    label,
+    button:not([aria-describedby], [aria-expanded]) {
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+    }
+    label {
+      display: flex;
+      align-items: center;
+      flex: 1;
+    }
   }
 `;
 
@@ -371,6 +392,9 @@ export const DecisionPanelClose = styled.button`
   border-radius: ${({ theme }) => theme.radii.sm};
   flex-shrink: 0;
   position: relative;
+  ${mq.mobile} {
+    width: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   &::before {
     content: "";

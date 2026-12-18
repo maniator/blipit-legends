@@ -1,32 +1,7 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export { BackBtn } from "@shared/components/PageLayout/styles";
-
-export const ScreenContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-  padding: ${({ theme }) => theme.spacing.xxl};
-  padding-bottom: calc(
-    ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomBar}
-  );
-  gap: 0;
-  max-width: 680px;
-  margin: 0 auto;
-  width: 100%;
-
-  ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.lg};
-    padding-bottom: calc(
-      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomBar}
-    );
-    /* On mobile body has overflow:hidden (game styles). Provide own scroll. */
-    height: 100dvh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-`;
+export { BackBtn, PageContainer as ScreenContainer } from "@shared/components/PageLayout/styles";
 
 export const ScreenHeader = styled.div`
   display: flex;
@@ -99,11 +74,17 @@ export const TeamListItemCard = styled.li`
   align-items: center;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing.md};
+
+  ${mq.mobile} {
+    flex-direction: column;
+    align-items: stretch;
+  }
 `;
 
 export const TeamInfo = styled.div`
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 `;
 
 export const TeamName = styled.div`
@@ -122,6 +103,11 @@ export const TeamActions = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.sm};
   flex-shrink: 0;
+
+  ${mq.mobile} {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 `;
 
 export const ActionBtn = styled.button<{ $danger?: boolean }>`
@@ -136,6 +122,10 @@ export const ActionBtn = styled.button<{ $danger?: boolean }>`
   font-family: inherit;
   cursor: pointer;
   min-height: ${({ theme }) => theme.sizes.inputMd};
+
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   &:hover {
     background: ${({ $danger, theme }) =>
