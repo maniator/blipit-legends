@@ -2,6 +2,7 @@ import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingCons
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 
 import { broadcastEventKey } from "./eventKey";
+import { TAG_CONTACT } from "./fielding";
 import { PITCH_CONTACT, RELEASE } from "./trajectory";
 import type { BroadcastPlay, BroadcastSnapshot } from "./types";
 
@@ -184,8 +185,9 @@ export function broadcastOutcomeProgress(outcome: BroadcastTimingOutcome): numbe
     case "triple":
       return 0.98;
     case "steal":
-    case "caught-stealing":
       return 0.85;
+    case "caught-stealing":
+      return TAG_CONTACT;
     default:
       return PITCH_CONTACT;
   }

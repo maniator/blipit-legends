@@ -48,8 +48,18 @@ async function plate(handedness: "L" | "R", id: string) {
       actor.getObjectByName(side + "Finger3_1")!.getWorldPosition(new Vector3());
     const mitt = (actor: typeof pitcher) =>
       actor.getObjectByName("fieldingGlove")!.localToWorld(new Vector3(0, 0.105, 0.083));
+    const wristFlexion = (actor: typeof pitcher) => {
+      const wrist = actor.getObjectByName(side + "Hand")!.getWorldPosition(new Vector3());
+      const elbow = actor.getObjectByName(side + "Forearm")!.getWorldPosition(new Vector3());
+      return hand(actor).sub(wrist).angleTo(wrist.sub(elbow));
+    };
     return {
       ball: new Vector3(...frame.ball),
+      palm: pitcher.getObjectByName("throwingPalm")!.localToWorld(new Vector3(0, 0.099, 0.055)),
+      leadFoot: pitcher
+        .getObjectByName((side === "left" ? "right" : "left") + "Foot")!
+        .getWorldPosition(new Vector3()),
+      flexion: [wristFlexion(pitcher), wristFlexion(catcher)],
       pitcherHand: hand(pitcher),
       catcherHand: hand(catcher),
       catcherMitt: mitt(catcher),
@@ -70,9 +80,37 @@ beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
 
 describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton", (handedness) => {
+  it("plants the stride foot through release and shortens the leg kick from the stretch", async () => {
+    const { sample, play, dispose } = await plate(handedness, "player-42");
+    try {
+      const full = sample(0.09).leadFoot;
+      for (const occupied of [false, true]) {
+        if (occupied) {
+          const runner = {
+            ...play.before.players[0],
+            id: "base",
+            role: "runner" as const,
+            base: 1,
+          };
+          play.before.players.push(runner);
+          expect(sample(0.09).leadFoot.y).toBeLessThan(full.y - 0.07);
+        }
+        const foot = sample(RELEASE).leadFoot;
+        for (const p of [0.19, 0.26, 0.32, 0.34]) {
+          expect(sample(p).leadFoot.distanceTo(foot)).toBeLessThan(0.012);
+        }
+      }
+    } finally {
+      dispose();
+    }
+  });
   it("keeps the baseball in the pitcher's hand through delivery and catches the return", async () => {
     const { sample, dispose } = await plate(handedness, "player-42");
     try {
+      for (const p of [0, 0.075, 0.16, 0.35, 0.4, 0.505, 0.6, 0.655, 0.78, 0.91]) {
+        for (const radians of sample(p).flexion)
+          expect(radians, String(p)).toBeLessThan(Math.PI * 0.5);
+      }
       for (const p of [0, 0.06, 0.1, 0.145, RELEASE]) {
         const frame = sample(p);
         expect(frame.pitcherHand.distanceTo(frame.ball), String(p)).toBeLessThan(0.085);
@@ -96,11 +134,23 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
       dispose();
     }
   });
-  it.each(["player-42", "short", "long", "A", "Wild"])(
+  it.each(["player-42", "short", "long", "A", "Wild", "actor-45", "actor-126"])(
     "lands all takes and swinging misses in %s's mitt",
     async (id) => {
       const { sample, play, dispose } = await plate(handedness, id);
       try {
+        if (id.startsWith("actor-")) {
+          play.before.players.push({
+            ...play.before.players[0],
+            id: "base",
+            role: "runner",
+            base: 1,
+          });
+        }
+        for (const p of [0.095, 0.125, 0.135, 0.138, 0.14, 0.15, RELEASE]) {
+          const { palm, ball } = sample(p);
+          expect(palm.distanceTo(ball), id + " " + p).toBeLessThan(0.008);
+        }
         for (const kind of [
           "called-strike",
           "swinging-strike",

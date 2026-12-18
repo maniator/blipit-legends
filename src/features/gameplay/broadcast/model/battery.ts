@@ -7,6 +7,8 @@ export const RELEASE = 0.16;
 export const PITCH_CONTACT = 0.36;
 export const RETURN_CATCH = 0.9;
 export const CONTACT: Vec3 = [0, 1.04, 0.22];
+// Stride-foot location on the slope, mirrored for left-handed deliveries.
+export const STRIDE_PLANT: Vec3 = [-0.32, 0.25, 17.75];
 
 export const returnsToPitcher = (play: BroadcastPlay) =>
   !play.intentionalWalk &&
@@ -53,7 +55,7 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
     [0, set],
     [0.065, [sign * 0.08, 1.64 + rise, 18.2]],
     [0.106, [sign * 0.42, 1.47, 18.34]],
-    [0.136, [sign * 0.48, 1.89 - slot, 18.02]],
+    [0.136, [sign * 0.415, 1.815 - slot, 17.91]],
     [RELEASE, release],
     [0.2, [-sign * 0.09, 1.43, 17.06]],
     [0.32, [-sign * 0.25, 1.16, 17.28]],
@@ -77,7 +79,7 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
   const step = waypoint(p, [
     [0, [...MOUND]],
     [0.088, [...MOUND]],
-    [0.155, [0, 0.25, 17.76]],
+    [0.155, [0, 0.25, STRIDE_PLANT[2]]],
     [0.34, [0, 0.246, 17.51]],
     [0.57, [...MOUND]],
   ]);
@@ -96,11 +98,8 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
   const throwingSide = side(catcher);
   const returning = returnsToPitcher(play);
   const stealing = isSteal(play);
-  const windup = delivery(
-    pitcher,
-    stealing || play.intentionalWalk ? 0 : p,
-    players.some((player) => player.role === "runner"),
-  );
+  const stretch = players.some((player) => player.role === "runner");
+  const windup = delivery(pitcher, stealing || play.intentionalWalk ? 0 : p, stretch);
   const outside = play.kind === "ball" || play.kind === "walk";
   const high = play.pitchType === "fastball";
   const target: Vec3 = outside
@@ -123,7 +122,7 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
     [toss + 0.15, ready],
   ]);
   const throwing: Vec3 = [-throwingSide * 0.255, 1.635, -0.89];
-  const safe: Vec3 = [-throwingSide * 0.25, 0.74, -1.38];
+  const safe: Vec3 = [-throwingSide * 0.285, 0.515, -1.26];
   const hand = waypoint(p, [
     [0, safe],
     [catchAt + 0.03, safe],
@@ -189,6 +188,7 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
   return {
     ball,
     pitcher: windup.hands,
+    stretch,
     step: windup.step,
     catcher: receiver,
     returningThrow,

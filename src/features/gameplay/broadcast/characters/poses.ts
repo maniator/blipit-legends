@@ -12,14 +12,15 @@ const idle: BonePose = {
 
 const stance: BonePose = {
   ...idle,
-  hips: [0, 0.18, 0],
-  leftThigh: [-0.17, 0, 0.08],
-  rightThigh: [-0.17, 0, -0.08],
-  leftShin: [0.31, 0, 0],
-  rightShin: [0.31, 0, 0],
-  leftFoot: [-0.14, 0, 0],
-  rightFoot: [-0.14, 0, 0],
-  upperChest: [0.04, 0.25, 0],
+  hips: [0, 0, 0],
+  leftThigh: [-0.31, 0, 0.11],
+  rightThigh: [-0.31, 0, -0.11],
+  leftShin: [0.57, 0, 0],
+  rightShin: [0.57, 0, 0],
+  leftFoot: [-0.26, 0, 0],
+  rightFoot: [-0.26, 0, 0],
+  upperChest: [0.13, 0.12, 0],
+  neck: [-0.11, 1.08, 0],
   rightUpperArm: [-0.6, -0.6, -0.52],
   rightForearm: [-0.95, 0.15, 0.05],
   leftUpperArm: [-0.65, 0.45, 0.2],
@@ -82,8 +83,9 @@ const followThrough: BonePose = {
 
 const swingContact: BonePose = {
   ...stance,
-  hips: [0, -0.85, 0.02],
-  upperChest: [0.12, -0.76, 0.03],
+  spine: [0.12, 0.39, 0.04],
+  upperChest: [0.18, 0.46, 0.04],
+  neck: [-0.12, 0.42, 0],
   leftUpperArm: [-0.98, 0.6, 0.4],
   leftForearm: [-0.13, 0, 0],
   rightUpperArm: [-0.98, 0.8, -0.25],
@@ -92,8 +94,9 @@ const swingContact: BonePose = {
 
 const swingFollow: BonePose = {
   ...swingContact,
-  hips: [0, -1.28, 0.05],
-  upperChest: [0.04, -0.73, 0.18],
+  spine: [0.06, 0.65, -0.01],
+  upperChest: [0.04, 0.91, -0.14],
+  neck: [-0.05, 0.04, 0],
   rightForearm: [-0.95, 0.25, 0.1],
   leftForearm: [-0.89, 0, 0.1],
 };
@@ -151,12 +154,12 @@ const umpireReady: BonePose = {
   hips: [0.29, 0, 0],
   upperChest: [0.08, 0, 0],
   neck: [-0.35, 0, 0],
-  leftThigh: [-0.7, 0, 0.19],
-  rightThigh: [-0.7, 0, -0.19],
-  leftShin: [1.05, 0, 0],
-  rightShin: [1.05, 0, 0],
-  leftFoot: [-0.65, 0, 0],
-  rightFoot: [-0.65, 0, 0],
+  leftThigh: [-1.09, 0, 0.22],
+  rightThigh: [-1.09, 0, -0.22],
+  leftShin: [1.42, 0, 0],
+  rightShin: [1.42, 0, 0],
+  leftFoot: [-0.62, 0, 0],
+  rightFoot: [-0.62, 0, 0],
   leftUpperArm: [0.08, -0.3, -0.65],
   rightUpperArm: [0.08, 0.3, 0.65],
 };
@@ -177,7 +180,13 @@ function getBasePose(role: CharacterRole) {
 
 const fieldPose: BonePose = {
   ...catcher,
-  hips: [0.4, 0, 0],
+  hips: [0.77, 0, 0],
+  upperChest: [0.23, 0, 0],
+  neck: [-0.71, 0, 0],
+  leftThigh: [-1.9, 0, 0.31],
+  rightThigh: [-1.9, 0, -0.31],
+  leftShin: [2.18, 0, 0],
+  rightShin: [2.18, 0, 0],
   leftUpperArm: [-0.35, 0.25, -0.35],
   leftForearm: [0.1, 0, 0],
   rightUpperArm: [-0.45, -0.1, 0.35],
@@ -193,12 +202,12 @@ const highCatch: BonePose = {
 
 const slidePose: BonePose = {
   ...idle,
-  hips: [-0.85, 0, -0.15],
+  hips: [-0.85, 0, 0],
   upperChest: [-0.2, 0.1, 0],
-  leftThigh: [-0.72, 0, 0.08],
-  rightThigh: [-0.35, 0, -0.2],
+  leftThigh: [-0.58, 0, -0.08],
+  rightThigh: [-1.35, 0, -0.7],
   leftShin: [0.12, 0, 0],
-  rightShin: [0.35, 0, 0],
+  rightShin: [1.75, 0, 0],
   leftUpperArm: [-0.55, 0, 0.35],
   rightUpperArm: [-0.4, 0, -0.4],
 };
@@ -213,16 +222,37 @@ const divePose: BonePose = {
   rightThigh: [0.3, 0, 0],
 };
 const strikeCall: BonePose = {
-  ...umpireReady,
-  hips: [0, 0, 0],
-  rightUpperArm: [-0.25, -0.12, -1.18],
-  rightForearm: [-1.1, 0.1, -0.4],
+  ...idle,
+  hips: [0.06, 0, 0],
+  leftThigh: [-0.27, 0, 0.19],
+  rightThigh: [-0.27, 0, -0.19],
+  leftShin: [0.4, 0, 0],
+  rightShin: [0.4, 0, 0],
+  rightUpperArm: [-0.6, 0.12, -0.52],
+  rightForearm: [-0.82, 0.1, 0.24],
 };
 const celebration: BonePose = {
-  ...highCatch,
+  ...idle,
+  spine: [-0.1, 0.14, 0],
   rightUpperArm: [-1.3, 0, -1.1],
   leftUpperArm: [-1.3, 0, 1.1],
   rightForearm: [-0.38, 0, 0],
+};
+const secondaryLead: BonePose = {
+  ...idle,
+  hips: [0.21, 0, 0],
+  upperChest: [0.17, 0, 0],
+  neck: [-0.36, 0, 0],
+  leftThigh: [-0.64, 0, 0.19],
+  rightThigh: [-0.64, 0, -0.19],
+  leftShin: [0.88, 0, 0],
+  rightShin: [0.88, 0, 0],
+  leftFoot: [-0.45, 0, 0],
+  rightFoot: [-0.45, 0, 0],
+  leftUpperArm: [-0.24, 0.3, -0.38],
+  rightUpperArm: [-0.24, -0.3, 0.38],
+  leftForearm: [-0.32, 0, 0],
+  rightForearm: [-0.32, 0, 0],
 };
 const gloveTag: BonePose = {
   ...fieldPose,
@@ -265,27 +295,53 @@ export function animationPose(
           ],
           progress,
         );
+      // An infielder takes a short pivot step through the relay. A full
+      // pitching leg lift here would pull the covering foot off the bag.
       return keyframes(
         [
-          [0, base],
-          [0.33, pitchingLoad],
-          [0.58, pitchRelease],
-          [0.8, followThrough],
-          [1, base],
+          [0, idle],
+          [0.33, { ...idle, hips: [0.08, -0.18, 0], upperChest: [0.05, -0.39, 0] }],
+          [
+            0.58,
+            {
+              ...idle,
+              hips: [0.11, 0.11, 0],
+              upperChest: [0.15, 0.39, 0],
+              leftThigh: [-0.31, 0, 0.07],
+              leftShin: [0.26, 0, 0],
+              rightThigh: [0.11, 0, -0.06],
+            },
+          ],
+          [
+            0.78,
+            {
+              ...idle,
+              hips: [0.17, 0.25, 0],
+              upperChest: [0.24, 0.41, -0.1],
+              leftThigh: [-0.35, 0, 0.05],
+              leftShin: [0.32, 0, 0],
+              rightThigh: [0.14, 0, -0.06],
+            },
+          ],
+          [1, idle],
         ],
         progress,
       );
+    case "stretch":
     case "pitch":
       return keyframes(
         [
           [0, base],
-          [0.33, pitchingLoad],
+          [0.33, animation === "stretch" ? blend(base, pitchingLoad, 0.5) : pitchingLoad],
           [0.58, pitchRelease],
           [0.8, followThrough],
           [1, base],
         ],
         progress,
       );
+    case "bunt":
+      return gesture(stance, { ...swingContact, spine: [0.17, 0.28, 0.14] }, progress);
+    case "miss":
     case "swing":
     case "check":
       return keyframes(
@@ -305,7 +361,7 @@ export function animationPose(
     case "block":
       return gesture(base, fieldPose, progress);
     case "slide":
-      return gesture(base, slidePose, progress);
+      return blend(base, slidePose, progress / 0.72);
     case "dive":
       return gesture(base, divePose, progress);
     case "tag":
@@ -314,13 +370,15 @@ export function animationPose(
     case "jump":
       return gesture(base, highCatch, progress);
     case "celebrate":
-      return gesture(base, celebration, progress);
+      return gesture(idle, celebration, progress);
+    case "foul-call":
     case "call":
       return gesture(base, strikeCall, progress);
     case "receive":
       return gesture(base, receiving, progress);
-    case "prepare":
     case "lead":
+      return blend(idle, secondaryLead, progress);
+    case "prepare":
     case "take":
     case "idle":
       return { ...base, head: [0, Math.sin(progress * Math.PI * 2) * 0.06, 0] };

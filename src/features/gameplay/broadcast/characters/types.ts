@@ -2,34 +2,15 @@ import type { Object3D } from "three";
 
 import type { HandTargets } from "../model/types";
 
-export type CharacterRole = "pitcher" | "batter" | "catcher" | "fielder" | "runner" | "umpire";
-export type AnimationName =
-  | "idle"
-  | "pitch"
-  | "swing"
-  | "take"
-  | "run"
-  | "slide"
-  | "field"
-  | "catch"
-  | "throw"
-  | "celebrate"
-  | "walk"
-  | "call"
-  | "lead"
-  | "block"
-  | "tag"
-  | "dive"
-  | "jump"
-  | "check"
-  | "receive"
-  | "prepare";
+export type { PlayerMotion as AnimationName, PlayerRole as CharacterRole } from "../model/types";
+import type { PlayerMotion as AnimationName, PlayerRole as CharacterRole } from "../model/types";
 
 export interface CharacterOptions {
   /** Visual seed; actor ownership and simulation identity live outside the factory. */
   id: string;
   /** Legacy base occupancy has no known player identity or jersey number. */
   anonymous?: boolean;
+  home?: boolean;
   name: string;
   number: number;
   color: string;

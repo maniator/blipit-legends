@@ -8,7 +8,10 @@ export type PlayerMotion =
   | "idle"
   | "prepare"
   | "pitch"
+  | "stretch"
   | "swing"
+  | "miss"
+  | "bunt"
   | "take"
   | "check"
   | "receive"
@@ -23,6 +26,7 @@ export type PlayerMotion =
   | "throw"
   | "tag"
   | "call"
+  | "foul-call"
   | "celebrate"
   | "walk";
 

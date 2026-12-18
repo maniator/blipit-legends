@@ -1,0 +1,120 @@
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
+import { Scene, Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { type BroadcastPlay, createBroadcastSnapshot, sampleBroadcastPlay } from "../model";
+import { BASES } from "../model/field";
+import { sampleBall } from "../model/trajectory";
+import { ActorPool } from "../renderer/actorPool";
+import { loadCharacterFactory } from "./index";
+import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
+
+beforeEach(mockPlayerTextures);
+afterEach(() => vi.restoreAllMocks());
+
+it.each(["L", "R"] as const)(
+  "connects %s-handed fielders to pickups, throws and catches on the skinned rig",
+  async (side) => {
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    const scene = new Scene();
+    const pool = new ActorPool(scene, factory);
+    const before = createBroadcastSnapshot({
+      ...createFreshGameState(["a", "b"]),
+      baseLayout: [1, 0, 0],
+      baseRunnerIds: ["test", null, null],
+    });
+    for (const player of before.players) player.handedness = side;
+    const base: BroadcastPlay = {
+      eventKey: "test",
+      before,
+      after: before,
+      kind: "double-play",
+      forceBase: 2,
+      contact: "ground",
+      swung: true,
+      intentionalWalk: false,
+      halfChanged: false,
+      walkOff: false,
+    };
+    const sample = (play: BroadcastPlay, p: number, holding: "glove" | "throwing") => {
+      const frame = sampleBroadcastPlay(play, p);
+      const owner = frame.players.findIndex((player) => player.hands?.holding === holding);
+      expect(owner, play.kind + " " + p).toBeGreaterThanOrEqual(0);
+      expect(frame.players.filter((player) => player.hands?.holding)).toHaveLength(1);
+      const ball = new Vector3(...pool.update(frame, 0));
+      expect(
+        ball.distanceTo(new Vector3(...sampleBall(play, p))),
+        play.kind + " " + p,
+      ).toBeLessThan(0.008);
+      const glove = scene.children[owner].getObjectByName(
+        holding === "glove" ? "fieldingGlove" : "throwingPalm",
+      )!;
+      const local =
+        holding === "glove" ? new Vector3(0, 0.105, 0.083) : new Vector3(0, 0.099, 0.055);
+      expect(glove.localToWorld(local).distanceTo(ball)).toBeLessThan(0.001);
+      if (play.kind === "double-play" && (p === 0.82 || p === 0.97)) {
+        const bag = new Vector3(...BASES[p === 0.82 ? 2 : 1]);
+        const feet = ["leftFoot", "rightFoot"].map((name) =>
+          scene.children[owner].getObjectByName(name)!.getWorldPosition(new Vector3()),
+        );
+        expect(Math.min(...feet.map((foot) => foot.distanceTo(bag)))).toBeLessThan(0.23);
+      }
+      return { frame, ball, owner: frame.players[owner] };
+    };
+    try {
+      const field = sample(base, 0.69, "glove");
+      expect(field.ball.y).toBeLessThan(0.4);
+      expect(sample(base, 0.745, "throwing").owner.id).toBe(field.owner.id);
+      const turn = sample(base, 0.82, "glove");
+      expect(turn.owner.id).not.toBe(field.owner.id);
+      expect(sample(base, 0.88, "throwing").owner.id).toBe(turn.owner.id);
+      const first = sample(base, 0.97, "glove");
+      expect(first.owner.id).not.toBe(turn.owner.id);
+      expect(first.owner.id).not.toBe(field.owner.id);
+      for (const p of [0.67, 0.69, 0.7109, 0.745, 0.82, 0.8428, 0.88, 0.97]) {
+        const start = new Vector3(...sampleBall(base, p - 0.000001));
+        const end = new Vector3(...sampleBall(base, p + 0.000001));
+        expect(end.distanceTo(start), String(p)).toBeLessThan(0.003);
+      }
+      for (const contact of ["pop", "line", "deep", "fly"] as const) {
+        const play: BroadcastPlay = { ...base, kind: "flyout", contact, forceBase: undefined };
+        const out = sample(play, 0.67, "glove");
+        if (contact === "line") expect(out.owner.motion).toBe("dive");
+        if (contact === "deep") expect(out.owner.motion).toBe("jump");
+        sample(play, 0.79, "glove");
+      }
+      for (const contact of ["ground", "line"] as const) {
+        const play: BroadcastPlay = { ...base, kind: "single", contact, forceBase: undefined };
+        expect(sampleBall(play, 0.67)[1]).toBeLessThan(0.06);
+        sample(play, contact === "ground" ? 0.82 : 0.87, "glove");
+      }
+      const steal: BroadcastPlay = {
+        ...base,
+        kind: "caught-stealing",
+        forceBase: undefined,
+        stealBase: 2,
+      };
+      sample(steal, 0.85, "glove");
+      const tag = sample(steal, 0.945, "glove");
+      const runner = scene.children[tag.frame.players.findIndex((p) => p.role === "runner")];
+      const foot = runner
+        .getObjectByName((side === "L" ? "right" : "left") + "Foot")!
+        .getWorldPosition(new Vector3());
+      const bag = new Vector3(...BASES[2]);
+      expect(foot.distanceTo(bag)).toBeGreaterThan(0.21);
+      expect(tag.ball.distanceTo(foot)).toBeLessThan(0.2);
+      sample({ ...steal, kind: "steal" }, 0.85, "glove");
+      expect(
+        runner
+          .getObjectByName((side === "L" ? "right" : "left") + "Foot")!
+          .getWorldPosition(new Vector3())
+          .distanceTo(bag),
+      ).toBeLessThan(0.22);
+    } finally {
+      pool.dispose();
+      factory.dispose();
+    }
+  },
+);

@@ -107,7 +107,7 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): Broa
     team: batting,
     role: "batter",
     position: batterPos,
-    facing: MOUND,
+    facing: [0, 0, batterPos[2]],
     base: 0,
     effectiveHandedness: batterSide,
   });
@@ -184,7 +184,8 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): Broa
     team: fielding,
     color: "#20262c",
     role: "umpire",
-    position: [0, 0, -2.6],
+    // Work in the slot between the batter and the catcher's inside shoulder.
+    position: [batterSide === "R" ? 0.32 : -0.32, 0, -2.32],
     heading: 0,
     handedness: "R",
   };

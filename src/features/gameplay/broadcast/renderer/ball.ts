@@ -5,6 +5,7 @@ import {
   LineBasicMaterial,
   Mesh,
   MeshStandardMaterial,
+  PerspectiveCamera,
   SphereGeometry,
   Vector3,
 } from "three";
@@ -34,6 +35,22 @@ export function createBall() {
   const seam = new BufferGeometry().setFromPoints(seamPoints);
   const group = new Group();
   group.add(mesh, new Line(seam, seamMaterial));
+  const view = new Vector3();
+  const scale = new Vector3();
+  // A regulation ball projects to less than one pixel on some wide shots.
+  // Apply the same bounded screen-space correction to leather and stitches
+  // for the colour pass only. The group, grip and shadow retain true size.
+  for (const part of group.children) {
+    part.onBeforeRender = (renderer, _scene, camera) => {
+      if (!(camera instanceof PerspectiveCamera)) return;
+      view.setFromMatrixPosition(group.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+      const pixels =
+        (radius * renderer.domElement.height * camera.projectionMatrix.elements[5]) /
+        Math.max(0.01, -view.z);
+      const size = Math.min(4, Math.max(1, 2.4 / pixels));
+      part.matrixWorld.copy(group.matrixWorld).scale(scale.setScalar(size));
+    };
+  }
 
   return {
     group,

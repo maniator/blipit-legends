@@ -1,5 +1,7 @@
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import { describe, expect, it } from "vitest";
 
+import { type BroadcastPlay, createBroadcastSnapshot, sampleBroadcastPlay } from "../model";
 import { chooseShot, shotPose } from "./cameraDirector";
 
 describe("broadcast director", () => {
@@ -37,5 +39,37 @@ describe("broadcast director", () => {
     expect(first.target).not.toEqual(second.target);
     expect(first.position).toEqual(second.position);
     expect(shotPose("runner", [10, 0, 15]).target[1]).toBeGreaterThan(0.5);
+  });
+  it("holds contact, follows a drive over the wall and finds the hitter rounding the bases", () => {
+    const before = createBroadcastSnapshot(createFreshGameState(["Home", "Away"]));
+    const play: BroadcastPlay = {
+      kind: "home-run",
+      eventKey: "hr",
+      before,
+      after: before,
+      swung: true,
+      contact: "deep",
+      intentionalWalk: false,
+      halfChanged: false,
+      walkOff: false,
+    };
+    const shot = (p: number) => {
+      const frame = sampleBroadcastPlay(play, p);
+      return chooseShot("automatic", {
+        frame,
+        phase: frame.phase,
+        kind: play.kind,
+        reducedMotion: false,
+      });
+    };
+    expect(shot(0.36)).toBe("pitching");
+    expect(shot(0.5)).toBe("outfield");
+    expect(shot(0.85)).toBe("runner");
+    const { ball, players } = sampleBroadcastPlay(play, 0.85);
+    const batter = players.find((player) => player.role === "batter")!;
+    const view = shotPose("runner", ball, players);
+    expect(view.target[0]).toBeCloseTo(batter.position[0]);
+    expect(view.target[2]).toBeCloseTo(batter.position[2]);
+    expect(view.fov).toBeLessThan(26);
   });
 });

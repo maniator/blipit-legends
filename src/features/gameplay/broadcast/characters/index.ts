@@ -21,12 +21,15 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 
+import { STRIDE_PLANT } from "../model/battery";
 import type { HandTargets } from "../model/types";
 import { appearanceForId } from "./appearance";
+import { battingGloves } from "./battingGloves";
 import { addEquipment } from "./equipment";
-import { poseBat, poseReadyHands, setFingerGrip } from "./grip";
+import { poseReadyHands, setFingerGrip } from "./grip";
 import { contactRig } from "./handContact";
 import { animationPose } from "./poses";
+import { poseBat } from "./swing";
 import type { AnimationName, CharacterFactory, CharacterOptions } from "./types";
 import { uniformTexture } from "./uniform";
 
@@ -162,6 +165,16 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
     }),
   );
   const eyeMaterial = makeMaterial(textures[4], { roughness: 0.24 });
+  const gloveMaterials = new Map<number, MeshStandardMaterial>();
+  function battingMaterial(skin: number) {
+    let material = gloveMaterials.get(skin);
+    if (!material) {
+      material = skinMaterials[skin].clone();
+      material.map = battingGloves(textures[skin]);
+      gloveMaterials.set(skin, material);
+    }
+    return material;
+  }
   const footwearMaterial = makeMaterial(textures[6], { color: 0xb9bfc7 });
   // The underlying textured mesh is already shaded dark brown. Multiplying it by
   // nearly-black tint obliterates strands and silhouette detail.
@@ -200,7 +213,10 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
       }
       switch (node.name) {
         case "Skin":
-          node.material = skinMaterials[appearance.skin];
+          node.material =
+            options.role === "batter" || options.role === "runner"
+              ? battingMaterial(appearance.skin)
+              : skinMaterials[appearance.skin];
           if (node.morphTargetInfluences) {
             node.morphTargetInfluences[0] = appearance.nose;
             node.morphTargetInfluences[1] = appearance.jaw;
@@ -228,6 +244,7 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
       }),
     );
     const position = new Vector3();
+    const plant = new Vector3();
     let actorDisposed = false;
 
     const actor = {
@@ -255,11 +272,10 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
             animation !== "run" &&
             animation !== "walk",
         );
-        if (options.role === "batter") poseBat(model, bones, animation, p, mirror);
-        else if (!hands) poseReadyHands(bones, options.role, animation, p, mirror);
+        if (!hands) poseReadyHands(bones, options.role, animation, p, mirror);
         // Recenter the posed skeleton on its supporting foot; the scene owns
         // horizontal movement and the authoritative base/outcome positions.
-        model.position.y = 0;
+        model.position.set(0, 0, 0);
         group.updateWorldMatrix(true, true);
         const feet = ["leftFoot", "rightFoot"].map((name) => {
           const bone = bones.get(name);
@@ -269,7 +285,32 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
           return position.y;
         });
         model.position.y = 0.085 * appearance.height - Math.min(...feet);
+        if (hands && (animation === "pitch" || animation === "stretch")) {
+          // Lock the planted cleat as the torso rotates through release.
+          // Recompute from local joints on every sample, including seeks.
+          const weight = Math.max(0, Math.min(1, (p - 0.46) / 0.11, (1 - p) / 0.2));
+          const foot = bones.get(mirror ? "rightFoot" : "leftFoot")!;
+          foot.getWorldPosition(position);
+          group.worldToLocal(position);
+          plant.fromArray(STRIDE_PLANT);
+          if (mirror) plant.x *= -1;
+          group.worldToLocal(plant);
+          model.position.x = (plant.x - position.x) * weight;
+          model.position.z = (plant.z - position.z) * weight;
+        }
+        if (animation === "slide") {
+          // The sampled runner position represents the leading cleat.
+          // Offset the hips so the foot reaches the base at that instant.
+          const foot = bones.get(mirror ? "rightFoot" : "leftFoot")!;
+          foot.getWorldPosition(position);
+          group.worldToLocal(position);
+          const slide = Math.min(1, p / 0.72);
+          model.position.z = -position.z * slide;
+          model.position.x = -position.x * slide;
+        }
         if (animation === "jump") model.position.y += Math.sin(p * Math.PI) * 0.28;
+        if (options.role === "batter")
+          poseBat(group, { bones, animation, progress: p, leftHanded: mirror });
         contact.apply(hands);
       },
       dispose() {
@@ -295,6 +336,10 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
       disposed = true;
       [...actors].forEach((dispose) => dispose());
       disposeTree(template);
+      gloveMaterials.forEach((material) => {
+        material.map?.dispose();
+        material.dispose();
+      });
       [...skinMaterials, ...hairMaterials, eyeMaterial, footwearMaterial].forEach((material) =>
         material.dispose(),
       );

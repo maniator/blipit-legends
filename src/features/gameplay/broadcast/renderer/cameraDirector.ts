@@ -12,15 +12,31 @@ interface CameraPose {
 
 interface ShotContext {
   phase: BroadcastFrame["phase"];
+  frame?: BroadcastFrame;
   kind?: BroadcastPlay["kind"];
   reducedMotion: boolean;
 }
 
-export function chooseShot(mode: CameraMode, { phase, kind, reducedMotion }: ShotContext): Shot {
+export function chooseShot(
+  mode: CameraMode,
+  { phase, kind, reducedMotion, frame }: ShotContext,
+): Shot {
   if (mode !== "automatic") return mode;
   if (reducedMotion) return "wide";
   if (kind === "shift" || kind === "substitution") return "wide";
   if (phase === "pitch" || phase === "reset") return "pitching";
+  if (frame) {
+    // Keep the actual point of contact on the centre-field shot. Use
+    // sampled positions so replay seeking selects the same camera.
+    const [x, y, z] = frame.ball;
+    if (phase === "contact" && Math.abs(z) < 2 && Math.abs(x) < 1.6 && y < 1.65) return "pitching";
+    if (kind === "home-run" && z > 50 && y <= 4.05) return "runner";
+    if (
+      (kind === "single" || kind === "double" || kind === "triple") &&
+      frame.players.some((p) => p.hands?.holding)
+    )
+      return "runner";
+  }
   switch (kind) {
     case "home-run":
     case "double":
@@ -36,7 +52,7 @@ export function chooseShot(mode: CameraMode, { phase, kind, reducedMotion }: Sho
     case "caught-stealing":
       return "runner";
     case "foul":
-      return "home";
+      return "infield";
     default:
       return "pitching";
   }
@@ -53,24 +69,53 @@ const fixed: Partial<Record<Shot, CameraPose>> = {
   free: { position: [40, 24, -15], target: [0, 0, 28], fov: 48 },
 };
 
-function trackedTarget(ball: Vec3, height: number, maxZ: number): Vec3 {
-  // Keep key field context in view, even when a high fly ball reaches the stands.
-  return [
-    Math.max(-42, Math.min(42, ball[0])),
-    Math.max(height, ball[1]),
-    Math.min(maxZ, Math.max(7, ball[2])),
-  ];
+/** Set the lens for the width of the play, preserving field context at
+ * the plate while keeping deep fly balls large enough to track. */
+function follow(position: Vec3, target: Vec3, span: number): CameraPose {
+  const radius = Math.hypot(
+    position[0] - target[0],
+    position[1] - target[1],
+    position[2] - target[2],
+  );
+  const fov = (360 / Math.PI) * Math.atan(span / (2 * radius));
+  return { position, target, fov: Math.max(6, Math.min(52, fov)) };
 }
-
-export function shotPose(shot: Shot, ball: Vec3): CameraPose {
-  if (shot === "outfield") {
-    return { position: [50, 25, 18], target: trackedTarget(ball, 1.5, 117), fov: 52 };
+export function shotPose(
+  shot: Shot,
+  ball: Vec3,
+  players: BroadcastFrame["players"] = [],
+): CameraPose {
+  const batter = players.find((p) => p.role === "batter");
+  const side = batter?.handedness === "L" ? -1 : 1;
+  if (shot === "pitching") {
+    const view = fixed.pitching!;
+    return { ...view, position: [view.position[0] * side, view.position[1], view.position[2]] };
   }
-  if (shot === "infield") {
-    return { position: [-30, 22, 1], target: trackedTarget(ball, 1, 50), fov: 54 };
+  if (shot === "batter") {
+    const view = fixed.batter!;
+    return {
+      ...view,
+      position: [view.position[0] * side, view.position[1], view.position[2]],
+      target: [view.target[0] * side, view.target[1], 0],
+    };
   }
+  const [x, y, z] = ball;
+  if (shot === "outfield")
+    return follow([50, 25, 18], [x, Math.max(1.1, y * 0.84), z], Math.max(14, y * 0.85));
+  if (shot === "infield") return follow([-30, 22, 1], [x, Math.max(0.88, y), z], 15);
   if (shot === "runner") {
-    return { position: [39, 13, 16], target: trackedTarget(ball, 1, 48), fov: 52 };
+    const runner =
+      players.find((p) => p.motion === "slide") ??
+      (batter?.motion === "run" || batter?.motion === "walk" || batter?.motion === "celebrate"
+        ? batter
+        : (players.find((p) => p.role === "runner" && p.motion === "run") ??
+          players.find((p) => p.role === "runner")));
+    const [rx, , rz] = runner?.position ?? ball;
+    return follow(
+      [39, 13, 16],
+      [rx, runner?.motion === "slide" ? 0.62 : 1, rz],
+      runner?.motion === "slide" ? 5 : 8,
+    );
   }
   return fixed[shot] ?? fixed.pitching!;
 }

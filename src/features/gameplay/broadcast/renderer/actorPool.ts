@@ -30,6 +30,7 @@ export class ActorPool {
       const appearance = JSON.stringify([
         appearanceId,
         player.anonymousRunner,
+        player.team,
         player.name,
         player.number,
         player.color,
@@ -41,6 +42,7 @@ export class ActorPool {
         if (entry) this.remove(entry);
         const actor = this.factory.createCharacter({
           id: appearanceId,
+          home: player.team === 1,
           anonymous: player.anonymousRunner,
           name: player.name,
           role: player.role,

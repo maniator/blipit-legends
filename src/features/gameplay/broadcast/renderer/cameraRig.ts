@@ -32,7 +32,10 @@ export class CameraRig {
     this.controls.minDistance = 3;
     this.controls.maxDistance = 155;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.06;
-    this.controls.enablePan = false;
+    this.controls.enablePan = true;
+    this.controls.screenSpacePanning = false;
+    this.controls.cursor.set(0, 0, 40);
+    this.controls.maxTargetRadius = 92;
     this.controls.addEventListener("change", this.changed);
     canvas.addEventListener("keydown", this.keydown);
     this.setMode(mode);
@@ -47,7 +50,9 @@ export class CameraRig {
     this.canvas.style.touchAction = free ? "none" : "pan-y";
     this.canvas.setAttribute(
       "aria-label",
-      free ? "Free camera: arrow keys orbit, plus and minus zoom" : "3D baseball field",
+      free
+        ? "Free camera: arrow keys orbit, Shift and arrows pan, plus and minus zoom"
+        : "3D baseball field",
     );
   }
 
@@ -57,29 +62,42 @@ export class CameraRig {
 
   private keydown = (event: KeyboardEvent) => {
     if (this.mode !== "free" || event.ctrlKey || event.metaKey || event.altKey) return;
-    switch (event.key) {
-      case "ArrowLeft":
-        this.controls.rotateLeft(0.09);
-        break;
-      case "ArrowRight":
-        this.controls.rotateLeft(-0.09);
-        break;
-      case "ArrowUp":
-        this.controls.rotateUp(0.09);
-        break;
-      case "ArrowDown":
-        this.controls.rotateUp(-0.09);
-        break;
-      case "+":
-      case "=":
-        this.controls.dollyIn(0.9);
-        break;
-      case "-":
-        this.controls.dollyOut(0.9);
-        break;
-      default:
-        return;
-    }
+    if (event.shiftKey && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+      const offset = this.camera.getWorldDirection(new Vector3());
+      offset.y = 0;
+      offset.normalize();
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") offset.cross(this.camera.up);
+      offset.multiplyScalar(
+        this.controls.getDistance() *
+          0.045 *
+          (event.key === "ArrowDown" || event.key === "ArrowLeft" ? -1 : 1),
+      );
+      this.camera.position.add(offset);
+      this.controls.target.add(offset);
+    } else
+      switch (event.key) {
+        case "ArrowLeft":
+          this.controls.rotateLeft(0.09);
+          break;
+        case "ArrowRight":
+          this.controls.rotateLeft(-0.09);
+          break;
+        case "ArrowUp":
+          this.controls.rotateUp(0.09);
+          break;
+        case "ArrowDown":
+          this.controls.rotateUp(-0.09);
+          break;
+        case "+":
+        case "=":
+          this.controls.dollyIn(0.9);
+          break;
+        case "-":
+          this.controls.dollyOut(0.9);
+          break;
+        default:
+          return;
+      }
     event.preventDefault();
     event.stopPropagation();
     this.controls.update();
@@ -93,14 +111,14 @@ export class CameraRig {
   update({ frame, kind, delta, reducedMotion }: DirectorFrame) {
     this.controls.enableDamping = !reducedMotion;
     this.timeSinceCut += delta;
-    let next = chooseShot(this.mode, { phase: frame.phase, kind, reducedMotion });
+    let next = chooseShot(this.mode, { phase: frame.phase, kind, reducedMotion, frame });
     // Let a shot breathe briefly. In manual mode a selection takes effect immediately.
     if (
       this.mode === "automatic" &&
       !reducedMotion &&
       next !== "pitching" &&
       this.shot &&
-      this.timeSinceCut < 330
+      this.timeSinceCut < (this.shot === "pitching" ? 75 : 330)
     ) {
       next = this.shot;
     }
@@ -108,17 +126,32 @@ export class CameraRig {
       this.controls.update(delta / 1000);
       return;
     }
-    const pose = shotPose(next, frame.ball);
-    const cut = this.shot !== next;
+    const pose = shotPose(next, frame.ball, frame.players);
+    const cut = this.shot !== next || this.camera.position.x !== pose.position[0];
+    const portrait = Math.max(1, Math.min(2, 0.92 / this.camera.aspect));
+    const fov = Math.min(76, pose.fov * portrait);
     this.targetBuffer.fromArray(pose.target);
     if (cut || reducedMotion) {
       this.camera.position.fromArray(pose.position);
       this.target.copy(this.targetBuffer);
-      this.camera.fov = pose.fov;
+      this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
       this.timeSinceCut = 0;
     } else {
-      this.target.lerp(this.targetBuffer, 1 - Math.exp(-delta / 55));
+      // Dampen frame-to-frame movement but never let a fast throw or
+      // replay seek outrun the central part of the frame.
+      const radius = this.camera.position.distanceTo(this.targetBuffer);
+      const slack =
+        0.42 * radius * Math.tan((Math.PI * fov) / 360) * Math.min(1, this.camera.aspect);
+      const lag = this.target.distanceTo(this.targetBuffer);
+      this.target.lerp(
+        this.targetBuffer,
+        1 - Math.min(Math.exp(-delta / 55), lag ? slack / lag : 1),
+      );
+      if (Math.abs(this.camera.fov - fov) > 0.01) {
+        this.camera.fov += (fov - this.camera.fov) * (1 - Math.exp(-delta / 140));
+        this.camera.updateProjectionMatrix();
+      }
     }
     this.camera.lookAt(this.target);
     this.shot = next;

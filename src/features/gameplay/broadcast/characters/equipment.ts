@@ -42,7 +42,7 @@ function line(points: Vector3[], radius: number, material: MeshStandardMaterial)
 }
 
 /** Original fitted cap and curved brim with crown-seam piping. */
-function headwear(color: string, helmet: boolean) {
+function headwear(color: string, helmet: boolean, earSide: number) {
   const material = new MeshStandardMaterial({
     color,
     roughness: helmet ? 0.33 : 0.85,
@@ -90,7 +90,7 @@ function headwear(color: string, helmet: boolean) {
         surface(8, 14, (u, v) => {
           const angle = (u + 0.1) * Math.PI * 0.75;
           return new Vector3(
-            -0.086 - Math.sin(v * Math.PI) * 0.009,
+            earSide * (0.093 + Math.sin(v * Math.PI) * 0.009),
             0.08 - 0.095 * v,
             Math.cos(angle) * 0.053,
           );
@@ -213,42 +213,47 @@ export function handBasis(hand: Object3D, side: string) {
 }
 
 /** Contoured catcher pads and face cage carried by the anatomical skeleton. */
-function catcherGear(actor: Object3D) {
+function catcherGear(actor: Object3D, umpire = false) {
   const material = new MeshStandardMaterial({ color: 0x242b34, roughness: 0.62, side: DoubleSide });
   const metal = new MeshStandardMaterial({ color: 0x434d55, metalness: 0.6, roughness: 0.35 });
   const chest = actor.getObjectByName("upperChest");
-  if (chest) {
+  if (chest && !umpire) {
     const protector = new Mesh(
       surface(15, 18, (u, v) => {
         const width = 0.145 * (1 - 0.26 * v);
         return new Vector3(
           (u - 0.5) * width * 2,
           0.16 - v * 0.39,
-          0.24 + Math.sin(u * Math.PI) * 0.055 + Math.sin(v * Math.PI * 7) * 0.006,
+          0.162 + Math.sin(u * Math.PI) * 0.05 + Math.sin(v * Math.PI * 7) * 0.006,
         );
       }),
       material,
     );
     chest.add(protector);
   }
-  for (const side of ["left", "right"]) {
-    const shin = actor.getObjectByName(side + "Shin");
-    shin?.add(
-      new Mesh(
-        surface(
-          12,
-          16,
-          (u, v) => new Vector3((u - 0.5) * 0.13, -v * 0.37, 0.065 + Math.sin(u * Math.PI) * 0.035),
+  if (!umpire)
+    for (const side of ["left", "right"]) {
+      const shin = actor.getObjectByName(side + "Shin");
+      shin?.add(
+        new Mesh(
+          surface(
+            12,
+            16,
+            (u, v) =>
+              new Vector3((u - 0.5) * 0.13, -v * 0.37, 0.065 + Math.sin(u * Math.PI) * 0.035),
+          ),
+          material,
         ),
-        material,
-      ),
-    );
-  }
+      );
+    }
   const head = actor.getObjectByName("head");
   if (head) {
+    const cage = new Group();
+    cage.name = "faceGuard";
+    head.add(cage);
     for (let i = 0; i < 5; i++) {
       const y = -0.055 + i * 0.033;
-      head.add(
+      cage.add(
         line(
           [
             new Vector3(-0.086, y, 0.09),
@@ -262,7 +267,7 @@ function catcherGear(actor: Object3D) {
       );
     }
     for (const x of [-0.084, 0.084]) {
-      head.add(
+      cage.add(
         line(
           [new Vector3(x, -0.074, 0.1), new Vector3(x, 0.018, 0.16), new Vector3(x, 0.095, 0.1)],
           0.004,
@@ -280,6 +285,7 @@ export function addEquipment(actor: Object3D, options: CharacterOptions): Object
     const cap = headwear(
       options.role === "umpire" ? "#161d25" : options.color,
       ["batter", "runner", "catcher"].includes(options.role),
+      options.handedness === "L" ? -1 : 1,
     );
     head.add(cap);
     added.push(cap);
@@ -288,7 +294,9 @@ export function addEquipment(actor: Object3D, options: CharacterOptions): Object
   const other = hand === "left" ? "right" : "left";
   if (options.role === "batter") {
     const bat = baseballBat();
-    actor.getObjectByName(hand + "Hand")?.add(bat);
+    // The unscaled actor frame owns the bat. Both wrists grip this rigid
+    // handle, so a player's body proportions cannot distort the barrel.
+    actor.parent?.add(bat);
     added.push(bat);
   } else if (["fielder", "pitcher", "catcher"].includes(options.role)) {
     const gloveHand = actor.getObjectByName(other + "Hand");
@@ -298,12 +306,12 @@ export function addEquipment(actor: Object3D, options: CharacterOptions): Object
       added.push(glove);
     }
   }
-  if (options.role === "catcher") {
+  if (options.role === "catcher" || options.role === "umpire") {
     const bones = ["upperChest", "leftShin", "rightShin", "head"].map((name) =>
       actor.getObjectByName(name),
     );
     const before = bones.map((bone) => bone?.children.length ?? 0);
-    catcherGear(actor);
+    catcherGear(actor, options.role === "umpire");
     bones.forEach((bone, i) => added.push(...(bone?.children.slice(before[i]) ?? [])));
   }
   return added;

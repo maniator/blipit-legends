@@ -23,7 +23,11 @@ describe("broadcast athlete visuals", () => {
     const actions: AnimationName[] = [
       "idle",
       "pitch",
+      "stretch",
       "swing",
+      "bunt",
+      "miss",
+      "foul-call",
       "take",
       "run",
       "slide",

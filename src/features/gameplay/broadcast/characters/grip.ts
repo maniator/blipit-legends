@@ -104,7 +104,7 @@ export function setFingerGrip(bones: ReadonlyMap<string, Bone>, closed: boolean)
 }
 
 /** Align the hand's palm to a cylindrical handle, rather than pinning the wrist through it. */
-function gripHandle(
+export function gripHandle(
   bones: ReadonlyMap<string, Bone>,
   side: Side,
   grip: Vector3,
@@ -126,53 +126,6 @@ function gripHandle(
   solveArm(bones, side, target, elbowPole);
   setWorldQuaternion(wrist, rotation);
   wrist.updateWorldMatrix(true, true);
-}
-
-/** Coordinate both arms with one bat, extending through contact. */
-export function poseBat(
-  model: Object3D,
-  bones: ReadonlyMap<string, Bone>,
-  animation: AnimationName,
-  progress: number,
-  leftHanded: boolean,
-) {
-  const bat = model.getObjectByName("baseballBat");
-  const chest = bones.get("upperChest");
-  if (!bat || !chest) return;
-  const active = animation !== "run" && animation !== "walk" && animation !== "slide";
-  bat.visible = active;
-  if (!active) return;
-  const side = leftHanded ? 1 : -1;
-  const swing = animation === "swing" ? Math.max(0, Math.sin(progress * Math.PI)) : 0;
-  const check = animation === "check" ? Math.max(0, Math.sin(progress * Math.PI)) * 0.32 : 0;
-  const amount = swing + check;
-  const grip = new Vector3(
-    side * (0.15 - amount * 0.26),
-    0.14 - amount * 0.1,
-    0.26 + amount * 0.16,
-  );
-  const top = grip
-    .clone()
-    .add(new Vector3(side * (0.18 - amount * 0.38), 0.36 - amount * 0.3, -0.1 + amount * 0.25));
-  chest.localToWorld(grip);
-  chest.localToWorld(top);
-  const direction = top.sub(grip).normalize();
-  const rightTarget = grip.clone().addScaledVector(direction, leftHanded ? 0.085 : 0);
-  const leftTarget = grip.clone().addScaledVector(direction, leftHanded ? 0 : 0.085);
-  const chestRotation = chest.getWorldQuaternion(new Quaternion());
-  const rightOut = new Vector3(-1, 0, 0).applyQuaternion(chestRotation);
-  const leftOut = new Vector3(1, 0, 0).applyQuaternion(chestRotation);
-  const rightPole = chest.localToWorld(new Vector3(-0.48, 0.08, -0.04));
-  const leftPole = chest.localToWorld(new Vector3(0.48, -0.04, -0.02));
-  gripHandle(bones, "right", rightTarget, direction, rightOut, rightPole);
-  gripHandle(bones, "left", leftTarget, direction, leftOut, leftPole);
-  const primary = bones.get(leftHanded ? "leftHand" : "rightHand");
-  if (primary) {
-    // Orient the bat around the actual grip rather than the player's wrist.
-    setWorldQuaternion(bat, new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction));
-    const offset = primary.worldToLocal(grip.clone().addScaledVector(direction, -0.055));
-    bat.position.copy(offset);
-  }
 }
 
 function facePalm(bones: ReadonlyMap<string, Bone>, side: Side, normal: Vector3, long: Vector3) {
@@ -203,7 +156,9 @@ export function poseReadyHands(
   if (!chest) return;
   const ready = animation === "idle" || animation === "prepare";
   if (role !== "pitcher" && role !== "catcher" && role !== "umpire") return;
-  if (!ready && !(role === "catcher" && animation === "receive")) return;
+  const foul = animation === "foul-call";
+  const call = (animation === "call" || foul) && role === "umpire";
+  if (!ready && !call && !(role === "catcher" && animation === "receive")) return;
   const gloveSide = leftHanded ? "right" : "left";
   const throwSide = leftHanded ? "left" : "right";
   const sign = leftHanded ? -1 : 1;
@@ -228,13 +183,22 @@ export function poseReadyHands(
       chest.localToWorld(new Vector3(-sign * 0.38, -0.14, -0.07)),
     );
     facePalm(bones, gloveSide, new Vector3(0, 0, 1).applyQuaternion(chestRotation), up);
-  } else if (role === "umpire" && ready) {
+  } else if (role === "umpire" && (ready || call)) {
     for (const side of ["left", "right"] as const) {
       const shin = bones.get(side + "Shin");
       const direction = side === "left" ? 1 : -1;
       if (!shin) continue;
       const knee = shin.localToWorld(new Vector3(0, 0.075, 0.055));
+      const lift = call ? Math.min(1, Math.sin(Math.PI * progress) * 1.16) : 0;
+      const signal = foul
+        ? new Vector3(direction * 0.32, 0.49, 0.08)
+        : side === "right"
+          ? new Vector3(-0.37, 0.195, 0.21)
+          : new Vector3(0.27, -0.26, 0.2);
+      knee.lerp(chest.localToWorld(signal), lift * lift);
       solveArm(bones, side, knee, chest.localToWorld(new Vector3(direction * 0.38, -0.24, 0.04)));
+      const wrist = bones.get(side + "Hand");
+      if (wrist && side === "right") wrist.rotation.x = -lift * 0.27;
     }
   }
 }

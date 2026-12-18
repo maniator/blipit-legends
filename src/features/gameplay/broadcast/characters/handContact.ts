@@ -31,6 +31,10 @@ export function contactRig(model: Object3D, { bones, leftHanded }: ContactRig) {
   const rotation = new Quaternion();
   const bend = new Vector3();
   const rollAxis = new Vector3(0, 0, 1);
+  const aim = new Vector3();
+  const fingers = new Vector3();
+  const tilt = new Quaternion();
+  const parentRotation = new Quaternion();
   const position = new Vector3();
   let holding: HandTargets["holding"];
 
@@ -41,21 +45,35 @@ export function contactRig(model: Object3D, { bones, leftHanded }: ContactRig) {
     const shoulder = bones.get(side + "UpperArm");
     if (!wrist || !shoulder || !node) return;
     const sign = side === "left" ? 1 : -1;
-    rotation.setFromAxisAngle(rollAxis, sign * roll);
-    offset.copy(mitt ? socket : grip).applyQuaternion(rotation);
     model.worldToLocal(destination.fromArray(target));
-    destination.sub(offset);
-    model.localToWorld(destination);
-    const raised = destination.y > shoulder.getWorldPosition(position).y + 0.08;
     shoulder.localToWorld(bend.set(0, 0, 0));
     model.worldToLocal(bend);
-    bend.x += sign * 0.3;
-    bend.y -= raised ? 0.04 : 0.35;
-    bend.z -= 0.1;
+    // Aim down the reach, retaining wrist flexion for the pocket to face
+    // the approaching ball. Bias in front of the elbow to avoid twisting
+    // around the vertical when the bare hand hangs at the hip.
+    aim.subVectors(destination, bend);
+    const raised = aim.y > 0.08;
+    aim.x -= sign * 0.1;
+    aim.y += raised ? 0.04 : 0.12;
+    aim.z = Math.max(0.12, aim.z + 0.1);
+    rotation.setFromAxisAngle(rollAxis, sign * roll);
+    fingers.set(0, 1, 0).applyQuaternion(rotation);
+    tilt.setFromUnitVectors(fingers, aim.normalize());
+    // Above the waist the pocket needs to face out, even though the
+    // forearm is foreshortened. Relax it progressively on the follow-through.
+    const faceOut = Math.min(1, Math.max(0, (aim.y + 0.65) * 1.8));
+    tilt.slerp(parentRotation.identity(), mitt ? 0.34 + 0.42 * faceOut : 0.15);
+    rotation.premultiply(tilt);
+    offset.copy(mitt ? socket : grip).applyQuaternion(rotation);
+    destination.sub(offset);
+    model.localToWorld(destination);
+    bend.x += sign * 0.2;
+    bend.y -= raised ? 0.04 : 0.3;
+    bend.z -= 0.18;
     solveArm(bones, side, destination, model.localToWorld(bend));
     // Avoid decomposing non-uniformly scaled world matrices into quaternions.
     rotation.multiply(node.quaternion.clone().invert());
-    const parentRotation = new Quaternion();
+    parentRotation.identity();
     for (let bone = wrist.parent; bone && bone !== model; bone = bone.parent)
       parentRotation.premultiply(bone.quaternion);
     wrist.quaternion.copy(parentRotation.invert().multiply(rotation));

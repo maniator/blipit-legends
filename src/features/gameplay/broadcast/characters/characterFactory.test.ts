@@ -46,6 +46,12 @@ describe("player asset factory", () => {
     expect(skin.geometry.getAttribute("position").count).toBeGreaterThan(1000);
     expect(skin.skeleton).not.toBe(secondSkin.skeleton);
     expect(skin.geometry).toBe(secondSkin.geometry);
+    const battingSkin = skin.material as MeshStandardMaterial;
+    const fieldSkin = (pitcher.group.getObjectByName("Skin") as SkinnedMesh)
+      .material as MeshStandardMaterial;
+    expect(battingSkin.map).not.toBe(fieldSkin.map);
+    expect(battingSkin.map?.image).toMatchObject({ width: 1024 });
+    const releaseGloves = vi.spyOn(battingSkin.map!, "dispose");
     expect(skin.morphTargetInfluences).toEqual(secondSkin.morphTargetInfluences);
     expect(batter.group.getObjectByName("baseballBat")).toBeInstanceOf(Mesh);
     expect(pitcher.group.getObjectByName("fieldingGlove")?.parent?.name).toBe("leftHand");
@@ -78,6 +84,7 @@ describe("player asset factory", () => {
     expect(dispose).not.toHaveBeenCalled();
     factory.dispose();
     factory.dispose();
+    expect(releaseGloves).toHaveBeenCalledTimes(1);
     expect(dispose).toHaveBeenCalled();
     expect(() => factory.createCharacter(options)).toThrow("disposed");
   });
@@ -96,7 +103,11 @@ describe("player asset factory", () => {
       "idle",
       "prepare",
       "pitch",
+      "stretch",
+      "foul-call",
       "swing",
+      "miss",
+      "bunt",
       "check",
       "take",
       "run",

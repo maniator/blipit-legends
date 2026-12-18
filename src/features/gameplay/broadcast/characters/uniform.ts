@@ -28,7 +28,10 @@ export function uniformTexture(source: Texture, options: CharacterOptions): Canv
   context.globalCompositeOperation = "multiply";
   context.fillStyle = jersey;
   context.fillRect(0, 0, 512, 229);
-  context.fillStyle = options.role === "umpire" ? "#778087" : "#f6f3ec";
+  // Teams have no stored uniform palette. Keep the stable colour on both
+  // shirts and use traditional road greys for visiting players.
+  context.fillStyle =
+    options.role === "umpire" ? "#778087" : options.home === false ? "#bfc7cd" : "#f6f3ec";
   context.fillRect(0, 229, 512, 283);
   context.globalCompositeOperation = "source-over";
   // UV atlas: left upper island is the front, middle upper island is the back.
@@ -56,6 +59,18 @@ export function uniformTexture(source: Texture, options: CharacterOptions): Canv
   context.fillStyle = "#33383b";
   context.fillRect(20, 229, 165, 3);
   context.fillRect(213, 229, 147, 3);
+  if (options.role !== "umpire") {
+    context.fillStyle = jersey;
+    context.globalAlpha = 0.72;
+    // Each leg occupies its own wraparound UV island. Trace the
+    // outside seam from waistband to cuff on the exported mesh.
+    for (let y = 241; y < 502; y += 4) {
+      const t = (y - 241) / 261;
+      context.fillRect(97 + t * 9, y, 2.4, 4);
+      context.fillRect(294 + t * 18, y, 2.4, 4);
+    }
+    context.globalAlpha = 1;
+  }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.flipY = false;

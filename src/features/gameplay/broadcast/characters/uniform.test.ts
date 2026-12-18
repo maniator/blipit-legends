@@ -46,4 +46,26 @@ describe("uniform identity labels", () => {
     expect(context.fillText).not.toHaveBeenCalled();
     source.dispose();
   });
+  it("keeps the team shirt and varies the trousers between home and road", () => {
+    const paints: string[] = [];
+    const context = {
+      set fillStyle(color: string) {
+        paints.push(color);
+      },
+      drawImage: vi.fn(),
+      fillRect: vi.fn(),
+      beginPath: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+      fillText: vi.fn(),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+    const source = new Texture(document.createElement("img"));
+    uniformTexture(source, { ...options, home: true }).dispose();
+    expect(paints.slice(0, 2)).toEqual(["#123456", "#f6f3ec"]);
+    paints.length = 0;
+    uniformTexture(source, { ...options, home: false }).dispose();
+    expect(paints.slice(0, 2)).toEqual(["#123456", "#bfc7cd"]);
+    source.dispose();
+  });
 });

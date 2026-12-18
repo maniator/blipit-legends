@@ -1,0 +1,227 @@
+import { isSteal, PITCH_CONTACT, RELEASE } from "./battery";
+import { BASES, clamp01, distanceXZ, HOME, interpolate, MOUND } from "./field";
+import { TAG_CONTACT } from "./fielding";
+import { pose, stride } from "./pose";
+import { isBatted } from "./spray";
+import type { AnimatedPlayer, BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
+
+/** A secondary lead is presentation only. A tagging runner returns to
+ * their original base before breaking on the catch. */
+function lead(player: BroadcastPlayer, p: number) {
+  const base = player.base ?? 1;
+  const t = clamp01(p / 0.18) * clamp01((0.63 - p) / 0.21);
+  const position = interpolate(player.position, BASES[base + 1], t * (base === 3 ? 0.053 : 0.082));
+  return pose(player, { motion: "lead", motionProgress: t, position, facing: MOUND });
+}
+/** Follow real bases in order, never interpolate a runner straight across the diamond. */
+function basePath(
+  player: BroadcastPlayer,
+  to: number,
+  progress: number,
+  start: number,
+): AnimatedPlayer {
+  const from = player.base ?? 0;
+  const n = Math.max(1, to - from);
+  const t = clamp01((progress - start) / (0.98 - start)) * n;
+  const step = Math.min(n - 1, Math.floor(t));
+  const takingLead = from > 0 && start >= PITCH_CONTACT;
+  if (takingLead && progress <= start) return lead(player, progress);
+  const current =
+    step === 0 ? (takingLead ? lead(player, start).position : player.position) : BASES[from + step];
+  const target = BASES[Math.min(4, from + step + 1)];
+  const position = interpolate(current, target, t - step);
+  const facing: Vec3 = [
+    position[0] + target[0] - current[0],
+    position[1],
+    position[2] + target[2] - current[2],
+  ];
+  return pose(player, {
+    position,
+    facing,
+    motion: progress <= start ? (player.role === "runner" ? "lead" : "swing") : "run",
+    motionProgress:
+      progress <= start ? progress / Math.max(start, 0.001) : stride(current, position),
+  });
+}
+
+function runAndTag(
+  play: BroadcastPlay,
+  player: BroadcastPlayer,
+  progress: number,
+  target: number,
+): AnimatedPlayer {
+  // A successful steal reaches the bag before the throw. A caught
+  // runner stops a cleat short as the infielder applies the tag.
+  const arrival = play.kind === "steal" ? 0.78 : TAG_CONTACT;
+  const short = play.kind === "steal" ? 0 : 0.36 / distanceXZ(player.position, BASES[target]);
+  const t = 0.1 + clamp01((progress - 0.1) / (arrival - 0.1)) * (0.98 - 0.1) * (1 - short);
+  const running = basePath(player, target, t, 0.1);
+  if (progress > arrival - 0.18) {
+    return {
+      ...running,
+      motion: "slide",
+      motionProgress: clamp01((progress - arrival + 0.18) / 0.18),
+    };
+  }
+  return running;
+}
+
+const hitDestination = {
+  single: 1,
+  double: 2,
+  triple: 3,
+  "home-run": 4,
+  walk: 1,
+  "fielder-choice": 1,
+  groundout: 1,
+  "double-play": 1,
+};
+
+/**
+ * Preserve known identities first. Old saved states and a legacy bunt fielder's
+ * choice can leave occupied bases with no player ID. Match only those anonymous
+ * runners to remaining authoritative anonymous slots without allowing passing,
+ * reserving the batter's earned base and accounting for the official score.
+ * This is event-local positioning, not a new identity or simulation decision.
+ */
+export function runnerDestinations(play: BroadcastPlay): Map<string, number> {
+  const destinations = new Map<string, number>();
+  if (play.halfChanged) return destinations;
+  const runners = play.before.players
+    .filter((p) => p.role === "runner")
+    .sort((a, b) => (b.base ?? 0) - (a.base ?? 0));
+  const after = play.after.players.filter((p) => p.role === "runner");
+  const batterDestination =
+    play.kind === "groundout" || play.kind === "double-play"
+      ? undefined
+      : hitDestination[play.kind as keyof typeof hitDestination];
+  const available = after.filter((p) => p.base !== batterDestination);
+  const forcedRunner =
+    play.kind === "double-play" || play.kind === "fielder-choice"
+      ? (play.forceBase ?? 0) - 1
+      : play.kind === "caught-stealing"
+        ? (play.stealBase ?? 0) - 1
+        : -1;
+  const eligible = runners.filter((p) => p.base !== forcedRunner);
+  for (const player of eligible) {
+    if (player.anonymousRunner) continue;
+    const next = available.find(
+      (p) => !p.anonymousRunner && p.id === player.id && p.base !== undefined,
+    );
+    if (next?.base !== undefined) destinations.set(player.id, next.base);
+  }
+
+  // Only the official score delta can create scoring presentation paths.
+  const scoringCount =
+    play.after.score[play.before.atBat] -
+    play.before.score[play.before.atBat] -
+    (play.kind === "home-run" ? 1 : 0);
+  const missing = eligible.filter((p) => !destinations.has(p.id));
+  for (const scorer of missing.slice(0, Math.max(0, scoringCount))) {
+    destinations.set(scorer.id, 4);
+  }
+
+  const anonymousDestinations = available
+    .filter((p) => p.anonymousRunner && p.base !== undefined)
+    .sort((a, b) => (b.base ?? 0) - (a.base ?? 0));
+  for (const player of missing) {
+    if (!player.anonymousRunner || destinations.has(player.id)) continue;
+    const index = anonymousDestinations.findIndex((next) => next.base! >= (player.base ?? 1));
+    if (index < 0) continue;
+    const [next] = anonymousDestinations.splice(index, 1);
+    destinations.set(player.id, next.base!);
+  }
+  return destinations;
+}
+
+export function runnerPose(
+  play: BroadcastPlay,
+  player: BroadcastPlayer,
+  progress: number,
+  destinations: Map<string, number>,
+): AnimatedPlayer {
+  const from = player.base ?? 1;
+  if (play.stealBase === from + 1 && (play.kind === "steal" || play.kind === "caught-stealing")) {
+    return runAndTag(play, player, progress, play.stealBase);
+  }
+  if (play.kind === "double-play" && from === 1)
+    return basePath(player, 2, progress, PITCH_CONTACT);
+  if (play.kind === "fielder-choice") {
+    const leadForcedFrom = play.forceBase ? play.forceBase - 1 : -1;
+    if (from === leadForcedFrom) return basePath(player, from + 1, progress, PITCH_CONTACT);
+  }
+  const destination = destinations.get(player.id);
+  if (destination !== undefined && destination > from) {
+    const start = play.kind === "flyout" ? 0.67 : PITCH_CONTACT;
+    if (destination === 4) {
+      const trailing = play.before.players.filter(
+        (p) => p.role === "runner" && (p.base ?? 0) < from && destinations.get(p.id) === 4,
+      ).length;
+      const arrival = (play.kind === "home-run" ? 0.83 : 0.98) - trailing * 0.1;
+      if (progress > arrival) {
+        const exit: Vec3 = [player.team === 0 ? 7 : -7, 0, -2.4];
+        const position = interpolate(HOME, exit, (progress - arrival) / 0.32);
+        return pose(player, {
+          motion: "walk",
+          position,
+          facing: exit,
+          motionProgress: stride(HOME, position, true),
+        });
+      }
+      if (progress > start)
+        progress = start + ((progress - start) * (0.98 - start)) / (arrival - start);
+    }
+    return basePath(player, destination, progress, start);
+  }
+  return lead(player, progress);
+}
+
+export function batterPose(
+  play: BroadcastPlay,
+  player: BroadcastPlayer,
+  progress: number,
+): AnimatedPlayer {
+  const dest = hitDestination[play.kind as keyof typeof hitDestination];
+  if (dest && progress >= 0.48) {
+    const homer = play.kind === "home-run";
+    const arrival = homer ? 0.94 : 0.98;
+    const t = 0.48 + ((progress - 0.48) * 0.5) / (arrival - 0.48);
+    const running = basePath(player, dest, t, 0.48);
+    if (homer && progress >= arrival) {
+      return pose(player, {
+        position: [...HOME],
+        facing: MOUND,
+        motion: "celebrate",
+        motionProgress: (progress - arrival) / (1 - arrival),
+      });
+    }
+    return {
+      ...running,
+      motion: play.kind === "walk" ? "walk" : "run",
+      motionProgress:
+        play.kind === "walk"
+          ? stride(player.position, running.position, true)
+          : running.motionProgress,
+    };
+  }
+  if (play.kind === "strikeout" && progress > 0.6) {
+    const side: Vec3 = [player.position[0] < 0 ? -5 : 5, 0, -3];
+    return pose(player, {
+      position: interpolate(player.position, side, (progress - 0.6) / 0.4),
+      facing: side,
+      motion: "walk",
+      motionProgress: (progress * 3) % 1,
+    });
+  }
+  if (progress < RELEASE || play.intentionalWalk || isSteal(play))
+    return pose(player, { motion: "prepare", motionProgress: progress });
+  const swing = play.bunt || play.sacrificeBunt ? "bunt" : isBatted(play) ? "swing" : "miss";
+  const take = play.kind === "ball" && play.pitchType === "slider" ? "check" : "take";
+  return pose(player, {
+    motion: play.swung ? swing : take,
+    motionProgress:
+      progress <= PITCH_CONTACT
+        ? (0.54 * (progress - RELEASE)) / (PITCH_CONTACT - RELEASE)
+        : 0.54 + (0.46 * (progress - PITCH_CONTACT)) / 0.18,
+  });
+}
