@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import type { GameAction } from "@feat/gameplay/context/index";
-import { useGameContext } from "@feat/gameplay/context/index";
+import { useGameContext, useSimulationCommandReader } from "@feat/gameplay/context/index";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
@@ -43,6 +43,7 @@ export const useRxdbGameSync = (
 ): void => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver } = gameState;
+  const commands = useSimulationCommandReader();
 
   // Always-current ref of game state — read by effects without re-creating them.
   const gameStateRef = React.useRef(gameState);
@@ -164,7 +165,9 @@ export const useRxdbGameSync = (
     return () => {
       const saveId = rxSaveIdRef.current; // eslint-disable-line react-hooks/exhaustive-deps -- intentional: reading latest ref value at unmount
       if (!saveId || !gameStateRef.current) return;
-      const state = gameStateRef.current;
+      // Navigation can interrupt publication after a synchronous command has
+      // changed the PRNG. Persist its authoritative snapshot, not stale render props.
+      const state = commands?.readLatest() ?? gameStateRef.current;
       SaveStore.updateProgress(saveId, state.pitchKey, {
         scoreSnapshot: { away: state.score[0], home: state.score[1] },
         inningSnapshot: { inning: state.inning, atBat: state.atBat },

@@ -30,7 +30,6 @@ export const handleSimAction = (
       const p = action.payload as {
         battedBallType: BattedBallType;
         strategy?: Strategy;
-        pitchType?: PitchType;
       };
       const strategy: Strategy = p?.strategy ?? "balanced";
       // Count this pitch (ball in play) before resolving the hit.
@@ -40,7 +39,8 @@ export const handleSimAction = (
       return checkWalkoff(
         handleBallInPlay(p.battedBallType, stateWithPitch, log, {
           strategy,
-          reportOutcome: (outcome) => reportOutcome?.({ ...outcome, pitchType: p.pitchType }),
+          reportOutcome: (outcome) =>
+            reportOutcome?.({ ...outcome, pitchType: action.presentation?.pitchType }),
         }),
         log,
       );

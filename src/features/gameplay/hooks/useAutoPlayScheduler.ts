@@ -51,7 +51,10 @@ export const useAutoPlayScheduler = ({
   // adding an extra render-time delay to the configured `speed` interval.
   // Using a ref means the effect always invokes the latest version without re-mounting.
   const handlePitchRef = React.useRef(handlePitch);
-  handlePitchRef.current = handlePitch;
+  // Never publish a callback from an abandoned concurrent render.
+  React.useLayoutEffect(() => {
+    handlePitchRef.current = handlePitch;
+  }, [handlePitch]);
 
   React.useEffect(() => {
     if (!gameStarted) return;

@@ -111,7 +111,8 @@ export function resolvePitch({
       });
       dispatch({
         type: "hit",
-        payload: { battedBallType, strategy: effectiveStrategy, pitchType },
+        payload: { battedBallType, strategy: effectiveStrategy },
+        presentation: { pitchType },
       });
     }
   } else {

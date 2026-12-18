@@ -125,3 +125,33 @@ it("collects an event atomically with its before/after state and clears it on re
   });
   expect(future.latestEvent?.sequence).toBe(2);
 });
+
+it("reports contact pitch type as transient metadata without changing the saved hit payload or replay", () => {
+  const game = createFreshGameState(["A", "B"]);
+  restoreRng(791);
+  let hit: GameAction | undefined;
+  for (let attempts = 0; attempts < 100 && !hit; attempts++) {
+    resolvePitch({
+      currentState: game,
+      effectiveStrategy: "balanced",
+      onePitchMod: null,
+      dispatch: (action) => {
+        if (action.type === "hit") hit = action;
+      },
+    });
+  }
+  expect(hit?.presentation?.pitchType).toBeDefined();
+  expect(Object.keys(hit!.payload as object).sort()).toEqual(["battedBallType", "strategy"]);
+  const rng = getRngState()!;
+  const reduce = reducer(() => {});
+  const initial = { state: game, sequence: 0, latestEvent: null };
+  const live = observeReduction(reduce, initial, hit!);
+  expect(live.latestEvent?.outcome).toMatchObject({ pitchType: hit!.presentation!.pitchType });
+  const liveRng = getRngState();
+  // Persistence stores only the historical command shape, with no new metadata.
+  restoreRng(rng);
+  const restored = observeReduction(reduce, initial, { type: hit!.type, payload: hit!.payload });
+  expect(restored.state).toEqual(live.state);
+  expect(getRngState()).toBe(liveRng);
+  expect(restored.latestEvent?.outcome.kind).toBe(live.latestEvent?.outcome.kind);
+});

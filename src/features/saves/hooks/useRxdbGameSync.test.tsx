@@ -57,7 +57,7 @@ describe("useRxdbGameSync", () => {
     expect(saveStoreModule.SaveStore.updateProgress).not.toHaveBeenCalled();
   });
 
-  it("flushes game events to appendEvents when pitchKey advances", () => {
+  it("flushes game events to appendEvents without transient presentation metadata", () => {
     const refs = makeRefs();
     let ctx = makeContextValue({ pitchKey: 0, inning: 1, atBat: 0, gameOver: false });
     const { rerender } = renderHook(() => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef), {
@@ -66,7 +66,11 @@ describe("useRxdbGameSync", () => {
       ),
     });
 
-    refs.actionBufferRef.current.push({ type: "hit", payload: { hitType: "single" } });
+    refs.actionBufferRef.current.push({
+      type: "hit",
+      payload: { hitType: "single" },
+      presentation: { pitchType: "slider" },
+    });
     act(() => {
       ctx = makeContextValue({ pitchKey: 1, inning: 1, atBat: 0, gameOver: false });
       rerender();

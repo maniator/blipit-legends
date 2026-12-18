@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { getRngState } from "@shared/utils/rng";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -160,6 +161,37 @@ describe("SavesModal", () => {
       await vi.waitFor(() => expect(mockCreateSave).toHaveBeenCalled());
     });
     expect(onSaveIdChange).toHaveBeenCalledWith("save_1");
+  });
+
+  it("captures the RNG position at the same moment as state, before createSave resolves", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    let completeSave!: (id: string) => void;
+    const createSave = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          completeSave = resolve;
+        }),
+    );
+    const updateProgress = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ createSave, updateProgress }));
+    vi.mocked(getRngState).mockReturnValue(42);
+    renderModal({ gameStarted: true }, { pitchKey: 17 });
+    await openPanel();
+    fireEvent.click(screen.getByRole("button", { name: /save current game/i }));
+    // A later autoplay command advances the PRNG while the DB write is in flight.
+    vi.mocked(getRngState).mockReturnValue(987654);
+    await act(async () => completeSave("save_async"));
+    expect(updateProgress).toHaveBeenCalledWith(
+      "save_async",
+      17,
+      expect.objectContaining({
+        stateSnapshot: expect.objectContaining({
+          state: expect.objectContaining({ pitchKey: 17 }),
+          rngState: 42,
+        }),
+      }),
+    );
+    vi.mocked(getRngState).mockReturnValue(42);
   });
 
   it("shows saved slot name after opening", async () => {
