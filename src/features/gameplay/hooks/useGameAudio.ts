@@ -33,16 +33,20 @@ export const useGameAudio = (
       prevInningSignatureRef.current = sig;
       if (live && inning === 7 && atBat === 1) {
         log("⚾ Seventh inning stretch! Take me out to the ball game!");
-        cue(play7thInningStretch);
+        cue(() => {
+          if (!presentationPacing?.hasStadiumMusic?.()) play7thInningStretch();
+        });
       }
     }
-  }, [inning, atBat, log, cue, live]);
+  }, [inning, atBat, log, cue, live, presentationPacing]);
 
   const prevGameOverRef = React.useRef(gameOver);
   React.useEffect(() => {
     if (live && !prevGameOverRef.current && gameOver) {
-      cue(playVictoryFanfare);
+      cue(() => {
+        if (!presentationPacing?.hasStadiumMusic?.()) playVictoryFanfare();
+      });
     }
     prevGameOverRef.current = gameOver;
-  }, [gameOver, cue, live]);
+  }, [gameOver, cue, live, presentationPacing]);
 };

@@ -2,9 +2,12 @@ import type { BroadcastCue, CueOptions } from "@feat/gameplay/broadcast/audio";
 import { loadCharacterFactory } from "@feat/gameplay/broadcast/characters";
 import {
   type BroadcastSnapshot,
+  type FieldTransitionCue,
   sampleBroadcastIdle,
   sampleBroadcastPlay,
+  sampleFieldTransition,
 } from "@feat/gameplay/broadcast/model";
+import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
 import { createStadium } from "@feat/gameplay/broadcast/stadium";
 import type { TimeOfDay } from "@feat/gameplay/broadcast/ui/preferences";
 import { Scene, Vector3 } from "three";
@@ -14,7 +17,7 @@ import { createBall } from "./ball";
 import type { CameraMode } from "./cameraDirector";
 import { CameraRig } from "./cameraRig";
 import { CrowdDirector } from "./crowdDirector";
-import { CueDirector } from "./cueDirector";
+import { CueDirector, flightObservation } from "./cueDirector";
 import { makeGraphics } from "./graphics";
 import { type BroadcastSceneState, PlaybackClock } from "./playback";
 import type { GraphicsQuality } from "./quality";
@@ -45,6 +48,9 @@ interface RendererOptions {
   onCue?: (cue: BroadcastCue, options?: CueOptions) => void;
   onPlayComplete?: (eventKey: string) => void;
   onOutcomePresented?: (eventKey: string) => void;
+  onTransition?: (cue?: FieldTransitionCue) => void;
+  onMusic?: (cue: FieldTransitionCue, speed: number) => void;
+  onFlight?: (call: "deepFlight" | "inTheGap") => void;
 }
 
 const ASSET_LOAD_TIMEOUT_MS = 25_000;
@@ -94,6 +100,9 @@ export async function createBroadcastRenderer(
   const cues = new CueDirector();
   const crowd = new CrowdDirector();
   const cuePosition = new Vector3();
+  let flightKey: string | undefined;
+  let phase: FieldTransitionCue["phase"] | undefined;
+  let phaseKind: FieldTransitionCue["kind"] | undefined;
   let displayedScore: BroadcastSnapshot | undefined;
   let rejectInitialization: ((error: Error) => void) | undefined;
   let assetTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -193,6 +202,8 @@ export async function createBroadcastRenderer(
 
   function settleHidden() {
     crowd.reset();
+    if (phase) options.onTransition?.();
+    phase = phaseKind = undefined;
     if (replay?.getState().clip) return;
     clock.finish();
     syncScoreboard();
@@ -233,6 +244,8 @@ export async function createBroadcastRenderer(
     previousTime = now;
     const delta = Math.min(elapsed, 100);
     let emitCue: (() => void) | undefined;
+    let transition: FieldTransitionCue | undefined;
+    let observation: "deepFlight" | "inTheGap" | undefined;
     try {
       if (clock.current) {
         const clip = replay?.getState().clip;
@@ -248,6 +261,25 @@ export async function createBroadcastRenderer(
         newDelivery = false;
         syncScoreboard();
         const progress = clip && replay ? replay.progress : clock.progress;
+        const frame =
+          play && progress < 1
+            ? sampleBroadcastPlay(play, progress)
+            : !clip && clock.transition
+              ? sampleFieldTransition(clock.transition, clock.transitionProgress)
+              : sampleBroadcastIdle(snapshot);
+        if (!clip) transition = frame.transition;
+        if (
+          play &&
+          !clip &&
+          liveFrame &&
+          !reducedMotion &&
+          clock.current.speed >= BROADCAST_REALISTIC_PACE_MS &&
+          flightKey !== play.eventKey &&
+          progress < revealProgress(play)
+        ) {
+          observation = flightObservation(frame, progress);
+          if (observation) flightKey = play.eventKey;
+        }
         stadium?.setCrowdFrame(
           crowd.sample({
             play,
@@ -259,10 +291,6 @@ export async function createBroadcastRenderer(
             reducedMotion: reducedMotion || (!clip && clock.current.speed <= 150),
           }),
         );
-        const frame =
-          play && progress < 1
-            ? sampleBroadcastPlay(play, progress)
-            : sampleBroadcastIdle(snapshot);
         if (!reducedMotion && !clock.current.paused && !clip) idleTime += delta;
         const position = pool.update(frame, (idleTime % 2500) / 2500);
         ball.group.position.fromArray(position);
@@ -322,6 +350,14 @@ export async function createBroadcastRenderer(
       nextSample = instant ? performance.now() + INSTANT_SAMPLE_MS : 0;
       // A failed draw must never announce a catch or scoring reaction.
       emitCue?.();
+      if (observation) options.onFlight?.(observation);
+      if (transition && clock.animating && clock.current)
+        options.onMusic?.(transition, clock.current.speed);
+      if (transition?.phase !== phase || transition?.kind !== phaseKind) {
+        phase = transition?.phase;
+        phaseKind = transition?.kind;
+        options.onTransition?.(transition);
+      }
       notifyPresentation();
       // A settled paused (or completed) game needs no frame loop. A manual
       // pitch, resize, settings change or free-view interaction can redraw it.

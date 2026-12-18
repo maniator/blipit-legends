@@ -4,11 +4,15 @@ import {
   broadcastPlayDuration,
   broadcastProgressAtElapsed,
   type BroadcastSnapshot,
+  type FieldTransition,
+  fieldTransitionDuration,
 } from "@feat/gameplay/broadcast/model";
+import { introductionKey } from "@feat/gameplay/broadcast/model/pacing";
 
 export interface BroadcastSceneState {
   snapshot: BroadcastSnapshot;
   play: BroadcastPlay | null;
+  transition?: FieldTransition | null;
   speed: number;
   paused: boolean;
 }
@@ -17,6 +21,7 @@ export interface BroadcastSceneState {
 export class PlaybackClock {
   current: BroadcastSceneState | undefined;
   progress = 1;
+  transitionProgress = 1;
   private eventKey?: string;
   private completedEventKey?: string;
   private presentedEventKey?: string;
@@ -24,36 +29,50 @@ export class PlaybackClock {
 
   /** A manual play started while paused can finish; an existing paused play freezes. */
   get animating(): boolean {
-    return this.progress < 1 && !this.frozen;
+    return (this.progress < 1 || this.transitionProgress < 1) && !this.frozen;
+  }
+
+  get transition() {
+    if (this.progress === 1 && this.transitionProgress < 1) return this.current?.transition;
   }
 
   update(state: BroadcastSceneState) {
     const previous = this.current;
     this.current = state;
-    const { play, speed, paused } = state;
-    if (!play) {
+    const { play, speed, paused, transition } = state;
+    const key =
+      play?.eventKey ??
+      (transition?.kind === "pregame" ? introductionKey(state.snapshot) : undefined);
+    if (!key) {
+      this.eventKey = undefined;
       this.finish();
       return;
     }
 
-    if (this.eventKey !== play.eventKey) {
-      this.eventKey = play.eventKey;
-      this.progress = broadcastPlayDuration(speed, play) > 0 ? 0 : 1;
+    const cut = fieldTransitionDuration(speed, transition ?? null);
+    if (this.eventKey !== key) {
+      this.eventKey = key;
+      this.progress = play && broadcastPlayDuration(speed, play) > 0 ? 0 : 1;
+      this.transitionProgress = cut ? 0 : 1;
       this.frozen = false;
-    } else if (broadcastPlayDuration(speed, play) === 0) {
-      this.finish();
-    } else if (paused && !previous?.paused && this.progress < 1) {
-      this.frozen = true;
-    } else if (!paused) {
-      this.frozen = false;
+    } else {
+      if (!cut) this.transitionProgress = 1;
+      if (play && broadcastPlayDuration(speed, play) === 0) this.finish();
+      if (paused && !previous?.paused && this.animating) this.frozen = true;
+      else if (!paused) this.frozen = false;
     }
   }
 
   tick(delta: number, reducedMotion = false) {
     const { speed, play } = this.current ?? { speed: 0, play: null };
-    if (reducedMotion || !play || broadcastPlayDuration(speed, play) === 0) {
+    if (reducedMotion) {
       this.finish();
-    } else if (this.animating) {
+    } else if (this.animating && this.transition) {
+      const duration = fieldTransitionDuration(speed, this.transition);
+      this.transitionProgress = duration
+        ? Math.min(1, this.transitionProgress + Math.max(0, delta) / duration)
+        : 1;
+    } else if (this.animating && play) {
       // Keep normalized animation position across speed changes, then use the
       // new timeline for the remaining time. Never restart or rewind the play.
       const elapsed = broadcastElapsedAtProgress(speed, play, this.progress) + Math.max(0, delta);
@@ -63,6 +82,7 @@ export class PlaybackClock {
 
   finish() {
     this.progress = 1;
+    this.transitionProgress = 1;
     this.frozen = false;
   }
 
@@ -76,8 +96,14 @@ export class PlaybackClock {
 
   /** Only the latest event can complete; call after its settled frame is rendered. */
   takeCompletion(): string | undefined {
-    const eventKey = this.current?.play?.eventKey;
-    if (this.progress < 1 || !eventKey || eventKey === this.completedEventKey) return;
+    const eventKey = this.eventKey;
+    if (
+      this.progress < 1 ||
+      this.transitionProgress < 1 ||
+      !eventKey ||
+      eventKey === this.completedEventKey
+    )
+      return;
     this.completedEventKey = eventKey;
     return eventKey;
   }

@@ -20,6 +20,18 @@ interface CueSample {
   frame?: BroadcastFrame;
 }
 
+/** Only describe what a viewer has seen. The same path produces the same
+ * call on a catch, a hit or a drive leaving the yard. */
+export function flightObservation(frame: BroadcastFrame, progress: number) {
+  if (progress <= PITCH_CONTACT || progress >= 0.64 || frame.phase === "reset") return;
+  const [x, height, depth] = frame.ball;
+  const radius = Math.hypot(x, depth);
+  if (depth < 22 || Math.abs(x) >= depth) return;
+  if (radius >= 38 && height > 13) return "deepFlight";
+  if (radius >= 43 && height > 2 && Math.abs(x) / depth > 0.24 && Math.abs(x) / depth < 0.68)
+    return "inTheGap";
+}
+
 /** Presentation-local cue timing, never called by the gameplay engine.
  * A late frame emits the latest crossed cue, not a backlog of missed sounds. */
 export class CueDirector {

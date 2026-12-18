@@ -5,16 +5,30 @@ import {
   broadcastPlayDuration,
   type BroadcastSnapshot,
   createBroadcastSnapshot,
+  createFieldTransition,
   deriveBroadcastPlay,
+  type FieldTransitionCue,
+  fieldTransitionDuration,
 } from "@feat/gameplay/broadcast/model";
 import { selectBroadcastGraphic } from "@feat/gameplay/broadcast/model/graphics";
-import { type BroadcastPacer, broadcastRest } from "@feat/gameplay/broadcast/model/pacing";
-import type { BroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
+import {
+  type BroadcastPacer,
+  broadcastRest,
+  introductionKey,
+} from "@feat/gameplay/broadcast/model/pacing";
+import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
+import type { BroadcastRenderer, BroadcastSceneState } from "@feat/gameplay/broadcast/renderer";
 import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import { Replay } from "@feat/gameplay/broadcast/renderer/replay";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { useGameContext, useSimulationEvent } from "@feat/gameplay/context/index";
-import { cancelAnnouncements } from "@feat/gameplay/utils/announce";
+import {
+  callFlight,
+  callTradition,
+  cancelAnnouncements,
+  cancelFlight,
+  cancelTradition,
+} from "@feat/gameplay/utils/announce";
 import { reducedMotionQuery } from "@shared/utils/mediaQueries";
 
 import type { TeamWithRoster } from "@storage/types";
@@ -79,6 +93,7 @@ export default function BroadcastCanvas({
   const viewport = React.useRef<HTMLDivElement>(null);
   const renderer = React.useRef<BroadcastRenderer | null>(null);
   const [activePlay, setActivePlay] = React.useState<string | null>(null);
+  const [phase, setPhase] = React.useState<FieldTransitionCue>();
   const [heldSnapshot, setHeldSnapshot] = React.useState<BroadcastSnapshot | null>(null);
   const pendingOutcome = React.useRef<string | null>(null);
   const manualPlay = React.useRef(false);
@@ -105,7 +120,7 @@ export default function BroadcastCanvas({
   const previousLog = React.useRef<readonly string[]>(context.log);
   const settings = React.useRef({ quality, camera, reducedMotion, lighting });
   settings.current = { quality, camera, reducedMotion, lighting };
-  const currentFrame = React.useRef({
+  const currentFrame = React.useRef<BroadcastSceneState>({
     snapshot,
     play: null as ReturnType<typeof deriveBroadcastPlay>,
     ...playback,
@@ -136,6 +151,13 @@ export default function BroadcastCanvas({
       prior?.event?.sequence === snapshot.event?.sequence;
     const next = prior ? deriveBroadcastPlay(prior, snapshot) : null;
     const play = next ?? (sameEvent ? currentFrame.current.play : null);
+    const transition = context.pendingDecision
+      ? null
+      : sameEvent
+        ? currentFrame.current.transition
+        : next && renderer.current && playback.speed >= BROADCAST_REALISTIC_PACE_MS
+          ? createFieldTransition(snapshot, next)
+          : null;
     if (!sameEvent) {
       if (!next) replay.reset();
       else if (renderer.current) replay.remember(next);
@@ -144,6 +166,7 @@ export default function BroadcastCanvas({
       setHeldSnapshot(null);
       onPresentedState?.(null);
       setActivePlay(null);
+      setPhase(undefined);
       manualPlay.current = false;
       if (next && renderer.current) {
         const duration = broadcastPlayDuration(playback.speed, next);
@@ -155,19 +178,34 @@ export default function BroadcastCanvas({
           onPresentedState?.(event?.before ?? null, priorLog);
           // Fast still needs frame-based audio and may switch to Realistic
           // while the ball is in flight. Both share this single lease.
-          pacer.begin(next.eventKey, broadcastRest(next, playback.speed), () => {
-            cancelAnnouncements();
-            audio.current?.clearCues();
-            renderer.current?.skipPlay();
-          });
+          pacer.begin(
+            next.eventKey,
+            broadcastRest(next, playback.speed),
+            () => {
+              cancelAnnouncements();
+              audio.current?.clearCues();
+              renderer.current?.skipPlay();
+            },
+            Boolean(transition && !settings.current.reducedMotion),
+          );
         }
       }
     }
     if (play && broadcastPlayDuration(playback.speed, play) === 0) pacer.clear();
-    currentFrame.current = { snapshot, play, ...playback };
+    currentFrame.current = { snapshot, play, transition, ...playback };
     previous.current = snapshot;
     renderer.current?.update(currentFrame.current);
-  }, [snapshot, playback, pacer, event, onPresentedState, context.log, replay, audio]);
+  }, [
+    snapshot,
+    playback,
+    pacer,
+    event,
+    onPresentedState,
+    context.log,
+    context.pendingDecision,
+    replay,
+    audio,
+  ]);
 
   const skip = () => {
     if (activePlay === null) return;
@@ -190,6 +228,7 @@ export default function BroadcastCanvas({
   React.useEffect(() => {
     if (!host.current) return;
     const controller = new AbortController();
+    const mixer = audio.current;
     pacer.setReady(false);
     pacer.setPaused(currentFrame.current.paused);
     const onError = (cause: unknown) => {
@@ -202,6 +241,23 @@ export default function BroadcastCanvas({
       onError,
       signal: controller.signal,
       onCue: (cue, options) => audio.current?.cue(cue, options),
+      onFlight: callFlight,
+      onMusic: (cue, speed) => audio.current?.music?.(cue, speed),
+      onTransition: (cue) => {
+        if (controller.signal.aborted) return;
+        setPhase(cue);
+        const { play, transition, snapshot, speed } = currentFrame.current;
+        if (!cue || !transition || speed < BROADCAST_REALISTIC_PACE_MS) {
+          audio.current?.music?.();
+          cancelTradition();
+          return;
+        }
+        if (play) pacer.beginBreak(play.eventKey);
+        if (cue.phase === "establishing") callTradition("pregame");
+        if (cue.phase === "stretch") callTradition("stretch");
+        if (cue.phase === "entertainment" && snapshot.inning === 10 && snapshot.atBat === 0)
+          callTradition("extras");
+      },
       onOutcomePresented: releaseOutcome,
       onPlayComplete: (key) => {
         pacer.complete(key);
@@ -219,16 +275,31 @@ export default function BroadcastCanvas({
         instance.setCamera(settings.current.camera);
         instance.setTimeOfDay(settings.current.lighting);
         instance.setReducedMotion(settings.current.reducedMotion);
-        currentFrame.current = { ...currentFrame.current, play: null };
-        instance.update(currentFrame.current);
+        const { snapshot, speed, paused } = currentFrame.current;
+        const intro =
+          paused || document.hidden || settings.current.reducedMotion || snapshot.event
+            ? null
+            : createFieldTransition(snapshot);
+        const key = introductionKey(snapshot);
+        const transition =
+          fieldTransitionDuration(speed, intro) && pacer.introduce(key) ? intro : null;
+        currentFrame.current = { ...currentFrame.current, play: null, transition };
         pacer.setReady(true);
         pacer.setPaused(currentFrame.current.paused);
+        if (transition) {
+          setActivePlay(key);
+          pacer.begin(key, 350, () => instance.skipPlay());
+        }
+        instance.update(currentFrame.current);
         setReady(true);
       })
       .catch(onError);
 
     return () => {
       controller.abort();
+      cancelFlight();
+      cancelTradition();
+      mixer?.music?.();
       pacer.setReady(false);
       onPresentedState?.(null);
       renderer.current?.dispose();
@@ -266,8 +337,14 @@ export default function BroadcastCanvas({
   const displayed = replayFrame ?? heldSnapshot ?? snapshot;
   const graphic = React.useMemo(
     () =>
-      selectBroadcastGraphic({ snapshot, state: context, event, reveal: heldSnapshot === null }),
-    [snapshot, context, event, heldSnapshot],
+      selectBroadcastGraphic({
+        snapshot,
+        state: context,
+        event,
+        reveal: heldSnapshot === null,
+        phase,
+      }),
+    [snapshot, context, event, heldSnapshot, phase],
   );
   const occupied = displayed.players.flatMap((player) =>
     player.role === "runner" && player.base ? [player.base] : [],
@@ -305,8 +382,12 @@ export default function BroadcastCanvas({
           />
         )}
         {ready && activePlay && (
-          <SkipPlayButton type="button" onClick={skip} aria-label="Skip current play">
-            Skip play
+          <SkipPlayButton
+            type="button"
+            onClick={skip}
+            aria-label={activePlay.startsWith("pregame/") ? "Skip pregame" : "Skip current play"}
+          >
+            {phase?.phase === "stretch" ? "Skip stretch" : phase ? "Skip sequence" : "Skip play"}
           </SkipPlayButton>
         )}
         <FullscreenActions>

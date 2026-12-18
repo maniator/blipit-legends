@@ -1,7 +1,11 @@
 import { appLog } from "@shared/utils/logger";
 
 import { BROADCAST_SLOW_PACE_MS } from "../pacingConstants";
-import type { BroadcastPlay } from "./types";
+import type { BroadcastPlay, BroadcastSnapshot } from "./types";
+
+export function introductionKey(snapshot: BroadcastSnapshot) {
+  return `pregame/${snapshot.gameId ?? snapshot.teams.join("/")}`;
+}
 
 export const PACING_POLL_MS = 100;
 const LOAD_TIMEOUT_MS = 35_000;
@@ -14,6 +18,8 @@ interface PlaybackLease {
   rest: number;
   settled: boolean;
   skipped: boolean;
+  inBreak?: boolean;
+  stadiumMusic?: boolean;
   expire: () => void;
 }
 
@@ -21,6 +27,7 @@ interface PlaybackLease {
 export interface BroadcastPacing {
   remaining(): number;
   requested(): void;
+  hasStadiumMusic?(): boolean;
   waitForOutcome?(key: string, callback: (skipped: boolean) => void): () => void;
 }
 
@@ -43,6 +50,7 @@ export class BroadcastPacer implements BroadcastPacing {
   private loadingSince: number;
   private lease?: PlaybackLease;
   private awaitingUntil = 0;
+  private introduced?: string;
   private pausedAt?: number;
   private lastOutcome?: { key: string; skipped: boolean };
   private listeners = new Set<(skipped: boolean) => void>();
@@ -61,6 +69,23 @@ export class BroadcastPacer implements BroadcastPacing {
     this.loadingSince = this.now();
     this.awaitingUntil = ready ? this.now() + 500 : 0;
     if (!ready) this.pausedAt = undefined;
+  }
+
+  /** Owned by the game, so a camera remount or view change cannot reintroduce it. */
+  introduce(key: string) {
+    if (this.introduced === key) return false;
+    this.introduced = key;
+    return true;
+  }
+
+  /** The final out can follow a long play. Give the subsequent on-field
+   * sequence its own bounded presentation budget, once per committed play. */
+  beginBreak(key: string) {
+    const lease = this.lease;
+    if (!lease || lease.key !== key || lease.inBreak || lease.settled || lease.skipped) return;
+    lease.inBreak = true;
+    lease.started = this.now();
+    lease.deadline = lease.started + MAX_PLAY_WAIT_MS;
   }
 
   // Manual stepping also needs a settled frame at Fast, where the autoplay
@@ -86,7 +111,11 @@ export class BroadcastPacer implements BroadcastPacing {
     }
   }
 
-  begin(key: string, rest: number, expire: () => void) {
+  hasStadiumMusic() {
+    return !!this.lease?.stadiumMusic;
+  }
+
+  begin(key: string, rest: number, expire: () => void, stadiumMusic = false) {
     if (this.lease?.key === key) return;
     this.clear();
     const started = this.now();
@@ -97,6 +126,7 @@ export class BroadcastPacer implements BroadcastPacing {
       rest,
       settled: false,
       skipped: false,
+      stadiumMusic,
       expire,
     };
     this.awaitingUntil = 0;
