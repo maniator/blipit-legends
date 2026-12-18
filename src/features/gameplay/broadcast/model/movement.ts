@@ -1,5 +1,6 @@
-import { initialBall, isSteal, PITCH_CONTACT, RELEASE, sampleBattery } from "./battery";
+import { initialBall, isSteal, PITCH_CONTACT, sampleBattery } from "./battery";
 import { clamp01, HOME, MOUND } from "./field";
+import { pitchMotionProgress } from "./pitchMotion";
 import { pose } from "./pose";
 import { finalFrame } from "./postgame";
 import { batterPose, runnerDestinations, runnerPose } from "./running";
@@ -35,10 +36,7 @@ function defensePose(
       position: battery.step,
       motion:
         play.intentionalWalk || isSteal(play) ? "idle" : battery.stretch ? "stretch" : "pitch",
-      motionProgress:
-        progress <= RELEASE
-          ? (progress / RELEASE) * 0.58
-          : 0.58 + ((progress - RELEASE) / (0.52 - RELEASE)) * 0.42,
+      motionProgress: pitchMotionProgress(progress),
       facing: HOME,
     });
   if (player.role === "catcher")

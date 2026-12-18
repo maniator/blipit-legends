@@ -1,14 +1,23 @@
 import { fnv1a } from "@storage/hash";
 
-import { BASES, clamp01, interpolate, MOUND } from "./field";
+import { BASES, clamp01, interpolate } from "./field";
+import {
+  capture,
+  DELIVERY,
+  deliveryOrigin,
+  easeBetween,
+  pitchMotionProgress,
+  RELEASE,
+  throwingPath,
+} from "./pitchMotion";
 import type { BroadcastPlay, BroadcastPlayer, HandTargets, Vec3 } from "./types";
 
-export const RELEASE = 0.16;
+export { RELEASE };
 export const PITCH_CONTACT = 0.36;
 export const RETURN_CATCH = 0.9;
 export const CONTACT: Vec3 = [0, 1.04, 0.22];
 // Stride-foot location on the slope, mirrored for left-handed deliveries.
-export const STRIDE_PLANT: Vec3 = [-0.32, 0.25, 17.75];
+export const STRIDE_PLANT: Vec3 = [-0.26, 0.23, 17.13];
 
 export const returnsToPitcher = (play: BroadcastPlay) =>
   !play.intentionalWalk &&
@@ -47,40 +56,36 @@ export function initialBall(players: BroadcastPlayer[]): Vec3 {
 
 /** Shared origin for pitchers who must field or cover a base after contact. */
 export function pitcherStep(p: number) {
-  return waypoint(p, [
-    [0, [...MOUND]],
-    [0.088, [...MOUND]],
-    [0.155, [0, 0.25, STRIDE_PLANT[2]]],
-    [0.34, [0, 0.246, 17.51]],
-    [0.52, [...MOUND]],
-  ]);
+  return deliveryOrigin(pitchMotionProgress(p));
 }
 
 function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: boolean) {
   const sign = side(pitcher);
-  const slot = (parseInt(fnv1a(pitcher?.id ?? ""), 16) % 3) * 0.055;
-  const rise = stretch ? 0.06 : 0.15;
-  const release: Vec3 = [sign * (0.25 + slot), 1.89 - slot, 17.22];
+  const style = parseInt(fnv1a(pitcher?.id ?? ""), 16);
+  const slot = (style % 5) * 0.022;
+  const q = pitchMotionProgress(p);
+  const motion = capture(q);
+  const rise = stretch ? 0.06 : 0.12 + ((style >> 4) & 3) * 0.018;
+  const release = throwingPath(DELIVERY, sign, slot);
   const set: Vec3 = [sign * 0.05, 1.64, 18.12];
-  const hand = waypoint(p, [
+  const rest = waypoint(p, [
     [0, set],
     [0.065, [sign * 0.08, 1.64 + rise, 18.2]],
-    [0.106, [sign * 0.42, 1.47, 18.34]],
-    [0.136, [sign * 0.415, 1.815 - slot, 17.91]],
-    [RELEASE, release],
-    [0.2, [-sign * 0.09, 1.43, 17.06]],
+    [0.18, [-sign * 0.09, 1.43, 17.06]],
     [0.32, [-sign * 0.25, 1.16, 17.28]],
     [0.54, [sign * 0.34, 1.29, 18.2]],
     [0.89, [sign * 0.3, 1.43, 18.24]],
     [1, set],
   ]);
+  const blend = easeBetween(p, 0.065, 0.091) * (1 - easeBetween(p, 0.192, 0.247));
+  const hand = blend ? interpolate(rest, throwingPath(q, sign, slot, motion), blend) : rest;
   const returned: Vec3 = [-sign * 0.17, 1.65, 17.99];
   const mitt = waypoint(p, [
     [0, [-sign * 0.05, 1.64, 18.08]],
     [0.065, [-sign * 0.06, 1.64 + rise, 18.15]],
-    [0.112, [-sign * 0.27, 1.68, 17.74]],
-    [RELEASE, [-sign * 0.31, 1.5, 17.46]],
-    [0.32, [-sign * 0.28, 1.35, 17.32]],
+    [0.112, [-sign * 0.27, 1.68, 17.65]],
+    [RELEASE, [-sign * 0.31, 1.47, 17.35]],
+    [0.32, [-sign * 0.28, 1.35, 17.12]],
     [0.55, [-sign * 0.25, 1.38, 18.16]],
     [0.85, returned],
     [RETURN_CATCH, returned],
@@ -92,7 +97,7 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
     glove: mitt,
     squeeze: p < 0.07 ? 1 : clamp01((p - RETURN_CATCH) / 0.023),
   };
-  return { hands, hand, release, returned, mitt, step: pitcherStep(p) };
+  return { hands, hand, release, returned, mitt, step: deliveryOrigin(q, motion) };
 }
 
 export function sampleBattery(play: BroadcastPlay, p: number) {

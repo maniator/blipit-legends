@@ -15,6 +15,18 @@ Color and roughness use WebP quality 80, normals quality 86. Original downloaded
 
 The surrounding stadium geometry, chalk, mowing pattern, walls, seats, structures, lighting, sky, and other procedural environmental elements are original project artwork unless separately listed. `spectator.glb` (513 triangles) and `spectator-low.glb` (121 triangles) are decimated, seated, low-detail crowd meshes derived from the same CC0 MakeHuman character described below (five meshes each, no skin or embedded image references), intended for instanced distant spectators, not close-up players. The reproducible transformation is in `scripts/build-broadcast-spectator.py`.
 
+## Pitching motion
+
+Motion data came from the [Carnegie Mellon University Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/), collected with support from NSF grant 0196217. The lab allows all uses and [explicitly permits copying, modification and redistribution](http://mocap.cs.cmu.edu/faqs.php). The project distributes derived measurements with this credit. The source recordings retain the lab's terms.
+
+Download [124.asf](http://mocap.cs.cmu.edu/subjects/124/124.asf), [124_01.amc](http://mocap.cs.cmu.edu/subjects/124/124_01.amc) and [124_02.amc](http://mocap.cs.cmu.edu/subjects/124/124_02.amc) into one directory. From the repository root, run the following command with that directory as the argument. The converter checks the SHA-256 digest of every input.
+
+```sh
+node scripts/build-pitch-motion.mjs /path/to/124 > src/features/gameplay/broadcast/model/deliverySamples.ts
+```
+
+The [converter](../scripts/build-pitch-motion.mjs) evaluates the original joint axes and hierarchy at 120 Hz. It retains 29 samples of pelvic and shoulder rotation, forward displacement, knee lift, elbow and throwing hand. The smaller knee lift comes from the second take. The runtime mirrors the measurements, adjusts the mound stride and arm slot, and solves foot and hand constraints on the game's skeleton. The chosen release alignment illustrates the pitch. The source did not track the baseball. No external video or performer likeness ships.
+
 ## Rigged fictional player model
 
 The eight files in `public/broadcast/players/v1/` derive from MakeHuman's CC0 core assets, not its program code or third-party community exports. Credit: MakeHuman Team; Data Collection AB, Joel Palmius, and Jonas Hauquier (the copyright holders identified at the September 2020 CC0 release in the source asset headers).

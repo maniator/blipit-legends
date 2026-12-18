@@ -1,5 +1,6 @@
 import { Bone, MathUtils, Mesh, Object3D, Quaternion, Vector3 } from "three";
 
+import { capture } from "../model/pitchMotion";
 import type { HandTargets, Vec3 } from "../model/types";
 import { handBasis } from "./equipment";
 import { solveArm } from "./grip";
@@ -102,6 +103,14 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     bend.y -= raised ? 0.04 : 0.3;
     bend.z -= 0.18;
     model.localToWorld(bend);
+    if (pitcher && !mitt && delivery > 0.26 && delivery < 0.66) {
+      const blend =
+        MathUtils.smoothstep(delivery, 0.26, 0.44) *
+        (1 - MathUtils.smoothstep(delivery, 0.59, 0.66));
+      const [x, y, z] = capture(delivery).elbow;
+      shoulder.getWorldPosition(arc);
+      bend.lerp(arc.add(position.set(-sign * x, y, z)), blend);
+    }
     // Once the ball leaves the hand, the wrist travels around the ribs.
     // A world-space target would cut through the turning torso as the
     // stride foot stays planted. Return to that target before the relay.

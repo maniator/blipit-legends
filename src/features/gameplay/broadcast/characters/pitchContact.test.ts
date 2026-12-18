@@ -200,6 +200,18 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
             base: 1,
           });
         }
+        let largest = 0,
+          worst = 0;
+        for (let index = 0; index <= 132; index++) {
+          const p = (RELEASE * index) / 132;
+          const frame = sample(p);
+          const error = frame.palm.distanceTo(frame.ball);
+          if (error > largest) {
+            largest = error;
+            worst = p;
+          }
+        }
+        expect(largest, id + " worst at " + worst).toBeLessThan(0.008);
         for (const p of [0.095, 0.125, 0.135, 0.138, 0.14, 0.15, RELEASE]) {
           const { palm, ball } = sample(p);
           expect(palm.distanceTo(ball), id + " " + p).toBeLessThan(0.008);
