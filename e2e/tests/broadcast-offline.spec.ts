@@ -56,6 +56,12 @@ test.describe("3D Broadcast PWA assets", { tag: "@desktop-only" }, () => {
     // Cold 3D mode must fail gracefully without uncached optional payloads.
     const score = await page.getByTestId("scoreboard").textContent();
     await context.setOffline(true);
+    // The installed shell must support both field orientations offline.
+    const appManifest = await page.evaluate(async () => {
+      const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+      return (await fetch(link!.href)).json();
+    });
+    expect(appManifest).toMatchObject({ start_url: "/", display: "standalone", orientation: "any" });
     await page.getByTestId("field-view-mode").selectOption("broadcast");
     await expect(page.getByTestId("broadcast-error")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("field-view-mode")).toHaveValue("classic");
