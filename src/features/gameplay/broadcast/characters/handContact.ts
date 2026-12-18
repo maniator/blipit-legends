@@ -18,6 +18,8 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
   const palmSide = leftHanded ? "left" : "right";
   const gloveSide = leftHanded ? "right" : "left";
   const hand = bones.get(palmSide + "Hand");
+  const chest = bones.get("upperChest");
+  const elbow = bones.get(palmSide + "Forearm");
   const palm = new Object3D();
   palm.name = "throwingPalm";
   if (hand) {
@@ -36,12 +38,14 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
   const tilt = new Quaternion();
   const parentRotation = new Quaternion();
   const position = new Vector3();
+  const arc = new Vector3();
   const inward = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), leftHanded ? 2.85 : -2.85);
   let holding: HandTargets["holding"];
 
   function reach(
     target: Vec3,
     { mitt = false, roll = 0, throwing }: { mitt?: boolean; roll?: number; throwing?: Vec3 },
+    delivery = 0,
   ) {
     const side = mitt ? gloveSide : palmSide;
     const node = mitt ? glove : palm;
@@ -84,7 +88,35 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     bend.x += sign * 0.2;
     bend.y -= raised ? 0.04 : 0.3;
     bend.z -= 0.18;
-    solveArm(bones, side, destination, model.localToWorld(bend));
+    model.localToWorld(bend);
+    // Once the ball leaves the hand, the wrist travels around the ribs.
+    // A world-space target would cut through the turning torso as the
+    // stride foot stays planted. Return to that target before the relay.
+    const follow =
+      pitcher && !mitt && !holding && chest && elbow
+        ? MathUtils.smoothstep(delivery, 0.62, 0.675) *
+          (1 - MathUtils.smoothstep(delivery, 0.91, 0.995))
+        : 0;
+    if (follow && chest) {
+      const across = MathUtils.smoothstep(delivery, 0.63, 0.795);
+      const recover = MathUtils.smoothstep(delivery, 0.795, 0.982);
+      arc.set(
+        sign * (0.366 - 0.338 * across + 0.283 * recover),
+        0.004 - 0.161 * across - 0.182 * recover,
+        0.472 - 0.045 * across - 0.289 * recover,
+      );
+      destination.lerp(chest.localToWorld(arc), follow);
+      bend.lerp(chest.localToWorld(arc.set(sign * 0.466, -0.151, 0.424)), follow);
+    }
+    solveArm(bones, side, destination, bend);
+    if (follow && elbow) {
+      model.worldToLocal(wrist.getWorldPosition(aim));
+      model.worldToLocal(elbow.getWorldPosition(arc));
+      aim.sub(arc).normalize();
+      fingers.set(0, 1, 0).applyQuaternion(rotation);
+      tilt.setFromUnitVectors(fingers, aim).slerp(parentRotation.identity(), 1 - follow * 0.88);
+      rotation.premultiply(tilt);
+    }
     // Avoid decomposing non-uniformly scaled world matrices into quaternions.
     rotation.multiply(node.quaternion.clone().invert());
     parentRotation.identity();
@@ -93,14 +125,14 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     wrist.quaternion.copy(parentRotation.invert().multiply(rotation));
   }
   return {
-    apply(targets?: HandTargets) {
+    apply(targets?: HandTargets, delivery = 0) {
       holding = targets?.holding;
       const squeeze = targets?.squeeze ?? 0;
       if (glove instanceof Mesh && glove.morphTargetInfluences)
         glove.morphTargetInfluences[0] = squeeze;
       if (targets?.glove)
         reach(targets.glove, { mitt: true, roll: targets.roll, throwing: targets.throwing });
-      if (targets?.throwing) reach(targets.throwing, {});
+      if (targets?.throwing) reach(targets.throwing, {}, delivery);
     },
     ballPosition(): Vec3 | undefined {
       if (holding === "glove" && glove) return glove.localToWorld(position.copy(socket)).toArray();

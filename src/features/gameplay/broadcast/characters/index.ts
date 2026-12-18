@@ -355,7 +355,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             leftHanded: mirror,
             carry: hands?.carryBat,
           });
-        contact.apply(hands);
+        contact.apply(hands, animation === "pitch" || animation === "stretch" ? p : 0);
       },
       dispose() {
         if (actorDisposed) return;

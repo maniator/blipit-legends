@@ -1,5 +1,5 @@
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
-import { Scene, Vector3 } from "three";
+import { Scene, type SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -69,6 +69,9 @@ async function plate(handedness: "L" | "R", id: string) {
   return {
     sample,
     play,
+    get pitcher() {
+      return scene.children[0];
+    },
     dispose: () => {
       pool.dispose();
       factory.dispose();
@@ -80,6 +83,38 @@ beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
 
 describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton", (handedness) => {
+  it("sweeps the released arm past the jersey and clears the glove during recovery", async () => {
+    const fixture = await plate(handedness, "player-42");
+    try {
+      const side = handedness === "R" ? "right" : "left";
+      const point = new Vector3();
+      const vertex = new Vector3();
+      let clearance = 1;
+      for (let i = 20; i <= 50; i++) {
+        const frame = fixture.sample(i / 100);
+        const pitcher = fixture.pitcher;
+        pitcher.updateMatrixWorld(true);
+        const elbow = pitcher.getObjectByName(side + "Forearm")!.getWorldPosition(new Vector3());
+        const wrist = pitcher.getObjectByName(side + "Hand")!.getWorldPosition(new Vector3());
+        const jersey = pitcher.getObjectByName("Uniform") as SkinnedMesh;
+        const uv = jersey.geometry.getAttribute("uv");
+        for (let j = 0; j < uv.count; j++) {
+          // Front and back jersey panels in the uniform atlas, excluding the sleeves.
+          if (uv.getX(j) * 512 >= 369 || uv.getY(j) * 512 >= 170) continue;
+          jersey.getVertexPosition(j, vertex).applyMatrix4(jersey.matrixWorld);
+          for (let k = 0; k <= 6; k++) {
+            point.lerpVectors(elbow, wrist, k / 6);
+            clearance = Math.min(clearance, vertex.distanceToSquared(point));
+          }
+        }
+        expect(frame.flexion[0]).toBeLessThan(Math.PI / 2);
+        expect(frame.pitcherHand.distanceTo(frame.pitcherMitt)).toBeGreaterThan(0.12);
+      }
+      expect(Math.sqrt(clearance)).toBeGreaterThan(0.052);
+    } finally {
+      fixture.dispose();
+    }
+  });
   it("hides the pitch in the mitt until the hands separate", async () => {
     const { sample, dispose } = await plate(handedness, "player-42");
     try {
