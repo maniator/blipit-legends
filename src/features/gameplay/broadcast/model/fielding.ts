@@ -7,7 +7,7 @@ import { easeBetween } from "./pitchMotion";
 import { pose } from "./pose";
 import { followCatch, originOf, pursuit } from "./pursuit";
 import { slideHands } from "./slideHands";
-import { throwHands } from "./throwHands";
+import { coverScoop, throwHands } from "./throwHands";
 import type { AnimatedPlayer, BroadcastPlay, HandTargets, PlayerMotion } from "./types";
 
 export const TAG_CONTACT = ATTEMPT.tag;
@@ -154,11 +154,12 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   // The bare hand protects the pocket as the ball arrives. Hand off at
   // the exact same point used to start the relay, for either handedness.
   if ((a.run || feet.sidearm) && !throwing) {
-    hands.throwing = relative(position, heading, {
-      height: 1.04 - 0.34 * reach,
-      forward: 0.18 + 0.08 * reach,
-      left: -sign * 0.29,
-    });
+    // The common approach below adds the runner's remaining offset
+    // to both hands. Author the targets at the plant exactly once.
+    const ready = relative(plant, heading, { height: 1.04, forward: 0.28, left: -sign * 0.29 });
+    const cover = coverScoop(plant, heading, sign, pocket[1]);
+    hands.throwing = interpolate(ready, cover, easeBetween(reach, 0, 0.9));
+    if (caught) hands.throwing = interpolate(cover, ready, progress(p, catchAt, catchAt + 0.13));
   }
   if (motion === "catch" && !throwing && !tagging) {
     const reach = progress(p, arrival, catchAt);

@@ -1,5 +1,12 @@
 import { waypoint } from "./battery";
 import { type Assignment, relative, type stance } from "./defensiveStance";
+import type { Vec3 } from "./types";
+
+/** Meet the ball with the bare hand just above the open mitt. The
+ * fielder's shoulders move ahead of the hips as the knees bend. */
+export function coverScoop(plant: Vec3, heading: number, sign: number, height: number) {
+  return relative(plant, heading, { height: height + 0.18, forward: 0.565, left: -sign * 0.082 });
+}
 
 interface Exchange {
   p: number;
@@ -17,7 +24,7 @@ export function throwHands(
 ) {
   const gather = relative(plant, heading, {
     height: sidearm ? 1.02 : run ? 1.12 : 1.28,
-    forward: 0.39,
+    forward: run || sidearm ? 0.54 : 0.39,
   });
   const finish = run || sidearm ? 0.035 : 0.1;
   const glove = waypoint(p, [
@@ -28,11 +35,13 @@ export function throwHands(
   const throwing = waypoint(p, [
     [
       catchAt,
-      relative(plant, facing, {
-        height: motion === "field" ? 0.7 : 1.19,
-        forward: 0.26,
-        left: -sign * 0.29,
-      }),
+      run || sidearm
+        ? coverScoop(plant, facing, sign, pocket[1])
+        : relative(plant, facing, {
+            height: motion === "field" ? 0.7 : 1.19,
+            forward: 0.26,
+            left: -sign * 0.29,
+          }),
     ],
     [exchange, gather],
     [

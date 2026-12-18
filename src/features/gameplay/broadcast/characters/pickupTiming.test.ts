@@ -103,6 +103,35 @@ it.each([11, 16])(
       const captured = sample(take);
       expect(captured.fielder.hands?.holding).toBe("glove");
       if (ground) {
+        // The free hand covers the pocket while the torso leans into
+        // the scoop. Keep the forearm outside the jersey throughout the
+        // transfer, then let the elbow lead the hand away from the chest.
+        for (let frame = -36; frame <= 35; frame++) {
+          const { glove } = sample(phase(frame));
+          const elbow = joint("rightForearm");
+          const hand = joint("rightHand");
+          const local = (point: Vector3) => actor.group.worldToLocal(point.clone());
+          if (frame <= 22) {
+            const shoulder = local(joint("rightUpperArm"));
+            expect(local(hand).z - shoulder.z, String(frame)).toBeGreaterThan(0.08);
+          }
+          for (const torso of ["spine", "chest", "upperChest"]) {
+            const center = joint(torso);
+            for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+              const point = elbow.clone().lerp(hand, t);
+              expect(point.distanceTo(center), torso + " " + frame).toBeGreaterThan(0.185);
+            }
+          }
+          if (frame === 0) {
+            expect(hand.y - glove.y).toBeGreaterThan(0.12);
+            expect(hand.distanceTo(glove)).toBeLessThan(0.36);
+          }
+          if (frame === 20) expect(joint("rightFinger3_2").distanceTo(glove)).toBeLessThan(0.08);
+          if (frame === 35) {
+            expect(local(elbow).x).toBeLessThan(-0.29);
+            expect(hand.distanceTo(glove)).toBeGreaterThan(0.46);
+          }
+        }
         const release = sample(assignment.releaseAt!);
         // At 133 ms the outstretched hand and head should still be low.
         expect(at(16).head.y).toBeLessThan(1.16);
