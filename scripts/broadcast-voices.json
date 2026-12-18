@@ -798,6 +798,110 @@
     "guidance": 0.32,
     "temperature": 0.85
   },
+  "grant": {
+    "model": "chatterbox",
+    "seed": 9422,
+    "script": "Welcome in! I'm Grant Ellis with Tess Morgan.",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "chance": {
+    "model": "chatterbox",
+    "seed": 9424,
+    "script": "Would you give the green light here, Tess?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "patienceBall": {
+    "model": "chatterbox",
+    "seed": 9426,
+    "script": "And there's ball four. Good call.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "wantedFight": {
+    "model": "chatterbox",
+    "seed": 9429,
+    "script": "Two strikes. What's the plan now?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "twoFoul": {
+    "model": "chatterbox",
+    "seed": 9430,
+    "script": "Still hanging in there.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "stretchTalk": {
+    "model": "chatterbox",
+    "seed": 9431,
+    "script": "Seventh inning stretch. Getting up, Tess?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "extraTalk": {
+    "model": "chatterbox",
+    "seed": 9432,
+    "script": "Extra innings. How's the coffee?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "leadPressure": {
+    "model": "chatterbox",
+    "seed": 9433,
+    "script": "Two aboard. Do you change the plan?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "freshTalk": {
+    "model": "chatterbox",
+    "seed": 9434,
+    "script": "A fresh arm. What are you watching?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "firstTalk": {
+    "model": "chatterbox",
+    "seed": 9435,
+    "script": "Tess, are you running here?",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "quietGround": {
+    "model": "chatterbox",
+    "seed": 9436,
+    "script": "A ground ball. Out at first.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "quietK": {
+    "model": "chatterbox",
+    "seed": 9437,
+    "script": "Strike three called!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "quietFly": {
+    "model": "chatterbox",
+    "seed": 9438,
+    "script": "And it's caught for the out.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
   "loaded": {
     "model": "chatterbox-turbo",
     "seed": 272,
@@ -943,5 +1047,70 @@
     "model": "chatterbox-turbo",
     "seed": 2278,
     "script": "There's a walk, and now ball one. Time to find the zone."
+  },
+  "tess": {
+    "model": "chatterbox-turbo",
+    "seed": 9622,
+    "script": "Good to be here, Grant. Let's play some ball."
+  },
+  "green": {
+    "model": "chatterbox-turbo",
+    "seed": 9624,
+    "script": "Only if it's the one pitch you want. Otherwise, take it."
+  },
+  "strikeAnswer": {
+    "model": "chatterbox-turbo",
+    "seed": 9626,
+    "script": "That's the price of patience, Grant."
+  },
+  "batBack": {
+    "model": "chatterbox-turbo",
+    "seed": 9627,
+    "script": "I don't think I have a vote down there."
+  },
+  "safeBall": {
+    "model": "chatterbox-turbo",
+    "seed": 9628,
+    "script": "I'd love to take credit. I didn't throw it."
+  },
+  "shorten": {
+    "model": "chatterbox-turbo",
+    "seed": 9629,
+    "script": "I'd shorten up. Give yourself a little extra time."
+  },
+  "makingWork": {
+    "model": "chatterbox-turbo",
+    "seed": 9630,
+    "script": "And every foul costs that arm another pitch."
+  },
+  "sitTight": {
+    "model": "chatterbox-turbo",
+    "seed": 9631,
+    "script": "Already up. You're the one glued to the scorecard."
+  },
+  "oldCoffee": {
+    "model": "chatterbox-turbo",
+    "seed": 9632,
+    "script": "It was fresh in the first. That's all I'll say."
+  },
+  "pressureReply": {
+    "model": "chatterbox-turbo",
+    "seed": 9633,
+    "script": "I want contact here. The defense has to make a play."
+  },
+  "freshAnswer": {
+    "model": "chatterbox-turbo",
+    "seed": 9634,
+    "script": "First pitch command. Can you get ahead right away?"
+  },
+  "stay": {
+    "model": "chatterbox-turbo",
+    "seed": 9635,
+    "script": "I'd stay put, Grant. Make them turn two."
+  },
+  "go": {
+    "model": "chatterbox-turbo",
+    "seed": 9636,
+    "script": "I'd go. Take the double play out of it."
   }
 }
