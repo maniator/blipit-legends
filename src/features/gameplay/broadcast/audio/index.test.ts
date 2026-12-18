@@ -273,6 +273,29 @@ describe("broadcast sound mixer", () => {
     audio.dispose();
   });
 
+  it.each(["result", "skip", "mute"])(
+    "ducks anticipation under the booth and releases it on %s",
+    async (action) => {
+      const audio = createBroadcastAudio({ isCommentaryPending: () => true });
+      audio.setVolumes({ crowd: 1, ambience: 0, effects: 0 });
+      await flush();
+      const context = contexts[0];
+      audio.cue("anticipation");
+      const [, swell] = context.sources;
+      expect(context.gains[3].gain.value).toBeCloseTo(0.25 * 0.35);
+      context.currentTime = 1;
+      if (action === "result") audio.cue("cheer", { celebration: "rally" });
+      else if (action === "skip") audio.clearCues();
+      else audio.setVolumes({ crowd: 0, ambience: 0, effects: 0 });
+      if (action === "mute") expect(swell.stop).toHaveBeenCalledExactlyOnceWith();
+      else {
+        expect(context.gains[6].gain.setTargetAtTime).toHaveBeenCalledWith(0, 1, 0.014);
+        expect(swell.stop).toHaveBeenCalledExactlyOnceWith(1.07);
+      }
+      audio.dispose();
+    },
+  );
+
   it("crossfades a walk-off under speech, finishes the result and cancels both sources on mute", async () => {
     const audio = createBroadcastAudio({ isCommentaryPending: () => true });
     audio.setVolumes({ crowd: 1, ambience: 0, effects: 0 });

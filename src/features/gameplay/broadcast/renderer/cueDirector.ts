@@ -67,6 +67,7 @@ export class CueDirector {
   private previous = 0;
   private ran = false;
   private slid = false;
+  private swelled = false;
   private catches: number[] = [];
 
   update({
@@ -82,7 +83,7 @@ export class CueDirector {
     if (this.eventKey !== play.eventKey) {
       this.eventKey = play.eventKey;
       this.previous = 0;
-      this.ran = this.slid = false;
+      this.ran = this.slid = this.swelled = false;
       this.catches = assignments(play)
         .filter((a) => !a.barehand)
         .map(({ catchAt }) => catchAt);
@@ -90,7 +91,7 @@ export class CueDirector {
     const before = this.previous;
     this.previous = Math.max(this.previous, progress);
     if (progress <= before || silent || ["other", "shift", "substitution"].includes(play.kind)) {
-      if (silent) this.ran = this.slid = true;
+      if (silent) this.ran = this.slid = this.swelled = true;
       return;
     }
 
@@ -144,6 +145,30 @@ export class CueDirector {
     if (!this.ran && frame?.players.some(({ motion }) => motion === "run")) {
       this.ran = true;
       return "run";
+    }
+    // In a close late game the neutral swell crests about 1.3 s into
+    // the final eight metres. Watch the third-base line and direction,
+    // never the runner's projected destination or the post-play score.
+    if (
+      !this.swelled &&
+      progress > PITCH_CONTACT &&
+      progress < reactionAt &&
+      play.before.inning >= 7 &&
+      Math.abs(play.before.score[0] - play.before.score[1]) <= 1 &&
+      isBatted(play) &&
+      frame?.players.some(
+        ({ role, motion, position: [x, , z], heading }) =>
+          role === "runner" &&
+          motion === "run" &&
+          x > 0 &&
+          x <= 6 &&
+          Math.abs(x - z) < 1.4 &&
+          Math.sin(heading) < -0.4 &&
+          Math.cos(heading) < -0.4,
+      )
+    ) {
+      this.swelled = true;
+      return "anticipation";
     }
   }
 }

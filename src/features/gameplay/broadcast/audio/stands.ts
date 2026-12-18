@@ -59,6 +59,9 @@ export class StandResponse {
       this.sources = [fans, park];
       return;
     }
+    // An early ruling or cut can interrupt the swell at its loudest.
+    // Keep a fadeable trim even when no explicit level was requested.
+    if (sound === "anticipation") options = { strength: 1, ...options };
     const section = sound === "applause" ? applause[this.turn++ % applause.length] : undefined;
     this.sources = [
       start(context, buffer, {

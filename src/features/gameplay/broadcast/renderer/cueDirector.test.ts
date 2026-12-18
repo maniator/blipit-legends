@@ -7,6 +7,8 @@ import {
   PITCH_CONTACT,
   RETURN_CATCH,
 } from "@feat/gameplay/broadcast/model";
+import { sampleBroadcastPlay } from "@feat/gameplay/broadcast/model/movement";
+import { event, game } from "@feat/gameplay/broadcast/model/transitionFixtures.testHelpers";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import { describe, expect, it } from "vitest";
 
@@ -30,6 +32,78 @@ const play = (
   }) as BroadcastPlay;
 
 describe("presentation cue direction", () => {
+  it.each(["flyout", "single"] as const)(
+    "builds once on the last strides home after a %s and holds the cheer for the ruling",
+    (kind) => {
+      const tag = kind === "flyout";
+      const before: typeof game = {
+        ...game,
+        inning: tag ? 8 : 9,
+        atBat: 1,
+        outs: tag ? 1 : 2,
+        score: [2, tag ? 1 : 2],
+        baseLayout: tag ? [0, 0, 1] : [1, 1, 0],
+        baseRunnerIds: tag ? [null, null, "h1"] : ["h2", "h1", null],
+      };
+      const attempt = event(
+        before,
+        {
+          ...before,
+          score: [2, tag ? 2 : 3],
+          outs: 2,
+          gameOver: !tag,
+          baseLayout: tag ? [0, 0, 0] : [1, 1, 0],
+          baseRunnerIds: tag ? [null, null, null] : ["h0", "h2", null],
+        },
+        { kind, contact: tag ? "fly" : "ground" },
+      );
+      for (const fps of [15, 60]) {
+        const director = new CueDirector();
+        const duration = broadcastPlayDuration(6500, attempt);
+        const swells = [];
+        for (let i = 1; (i * 1000) / fps < duration; i++) {
+          const ms = (i * 1000) / fps;
+          const progress = broadcastProgressAtElapsed(6500, attempt, ms);
+          const frame = sampleBroadcastPlay(attempt, progress);
+          const cue = director.update({ play: attempt, progress, frame, silent: false });
+          if (cue === "anticipation") swells.push(duration - ms);
+          expect(cue).not.toBe("cheer");
+        }
+        expect(swells).toHaveLength(1);
+        // The neutral recording crests after 1.3 s and tails off at 2 s.
+        expect(swells[0]).toBeGreaterThan(1100);
+        expect(swells[0]).toBeLessThan(1600);
+        expect(director.update({ play: attempt, progress: 1, silent: false })).toBe("cheer");
+      }
+    },
+  );
+
+  it("follows the visible approach equally with or without a run on the final ledger", () => {
+    for (const scored of [false, true]) {
+      const attempt = play("single");
+      attempt.before.inning = 9;
+      if (scored) attempt.after.score = [0, 1];
+      const director = new CueDirector();
+      const sample = (progress: number, x: number, heading: number, silent = false) =>
+        director.update({
+          play: attempt,
+          progress,
+          silent,
+          frame: {
+            players: [{ motion: "run", role: "runner", position: [x, 0, x], heading }],
+          } as BroadcastFrame,
+        });
+      expect(sample(0.4, 15, -2.35)).toBe("bat");
+      expect(sample(0.5, 14, -2.35)).toBe("run");
+      expect(sample(0.76, 5, 0.79)).toBeUndefined();
+      expect(sample(0.8, 5, -2.35)).toBe("anticipation");
+      expect(sample(0.81, 4, -2.35)).toBeUndefined();
+      attempt.eventKey = "silent";
+      expect(sample(0.8, 5, -2.35, true)).toBeUndefined();
+      expect(sample(0.81, 4, -2.35)).toBeUndefined();
+    }
+  });
+
   it.each([15, 30, 60])(
     "does not lose an umpire when the throw arrives on the same frame at %d fps",
     (fps) => {

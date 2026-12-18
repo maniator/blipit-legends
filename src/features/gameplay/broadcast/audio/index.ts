@@ -65,11 +65,11 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     else if (active()) updateFaders();
   }
 
-  function clearCues() {
+  function clearCues(fadeAt?: number) {
     organ.silence();
     finishUntil = 0;
     stop(effect);
-    stands.stop();
+    stands.stop(fadeAt);
     stop(field);
     stop(umpire);
     effect = field = umpire = null;
@@ -209,7 +209,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       sync();
     },
     clearCues() {
-      clearCues();
+      clearCues(running() ? graph?.context.currentTime : undefined);
       if (paused) sync();
     },
     music(cue) {
