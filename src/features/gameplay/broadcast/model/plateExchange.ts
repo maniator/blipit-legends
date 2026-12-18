@@ -89,20 +89,22 @@ function arrive(
     // Wait for a returning runner at the near gate on the first-base side.
     const start = gateBusy
       ? prepared
-        ? 0.455
+        ? 0.49
         : 0.68
       : prepared
         ? player.team === 1
           ? 0.15
           : 0.035
         : 0.295;
-    const arrival = gateBusy ? 0.875 : 0.515;
+    const arrival = gateBusy ? 0.817 : 0.515;
     if (p < start) return prepared;
     if (p < arrival) return walkToCircle(player, { prior: prepared, t: phase(p, start, arrival) });
     if (p < arrival + 0.065)
       return pose(player, { motion: "settle", motionProgress: phase(p, arrival, arrival + 0.065) });
-    if (!gateBusy && p > 0.71 && p < 0.86)
-      return pose(player, { motion: "practice", motionProgress: phase(p, 0.71, 0.86) });
+    const rehearsal = gateBusy ? 0.882 : 0.71;
+    const finish = gateBusy ? 0.995 : 0.86;
+    if (p > rehearsal && p < finish)
+      return pose(player, { motion: "practice", motionProgress: phase(p, rehearsal, finish) });
     return waiting(player);
   }
   const from = prior?.position ?? onDeck(player.team);
