@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 
 import { distanceXZ, HOME } from "./field";
 import { sampleBroadcastPlay, sampleFieldTransition } from "./index";
+import { broadcastRevealProgress } from "./play";
 import { event, game, sequence } from "./transitionFixtures.testHelpers";
 
 for (const atBat of [0, 1] as const) {
@@ -67,3 +68,45 @@ for (const atBat of [0, 1] as const) {
     }
   });
 }
+
+// r8sk73 #229, Kim scores from second on Alvarez's two-out single.
+it("runs through the walk-off plate touch without stopping or revealing the win early", () => {
+  const before = {
+    ...game,
+    inning: 9,
+    atBat: 1,
+    outs: 2,
+    baseLayout: [1, 1, 0],
+    baseRunnerIds: ["h6", "h5", null],
+    score: [2, 2],
+  } as typeof game;
+  const play = event(
+    before,
+    {
+      ...before,
+      batterIndex: [0, 1],
+      baseRunnerIds: ["h0", "h6", null],
+      score: [2, 3],
+      gameOver: true,
+    },
+    { kind: "single", contact: "line" },
+  );
+  const runner = (p: number) => sampleBroadcastPlay(play, p).players.find((a) => a.id === "h5")!;
+  const touch = runner(0.98);
+  const past = runner(0.999);
+  const approach = runner(0.961);
+  expect(play.walkOff).toBe(true);
+  expect(broadcastRevealProgress(play)).toBe(1);
+  expect(touch.position).toEqual(HOME);
+  expect(past.motion).toBe("run");
+  expect(past.runningHome).toBe(true);
+  expect(past.heading).toBeCloseTo(approach.heading);
+  expect(distanceXZ(HOME, past.position)).toBeCloseTo(distanceXZ(approach.position, HOME), 3);
+  expect(past.position[0]).toBeLessThan(-0.8);
+  expect(past.position[2]).toBeLessThan(-0.8);
+  expect((past.motionProgress - touch.motionProgress + 1) % 1).toBeCloseTo(
+    (touch.motionProgress - approach.motionProgress + 1) % 1,
+    4,
+  );
+  expect(runner(0.999)).toEqual(past);
+});

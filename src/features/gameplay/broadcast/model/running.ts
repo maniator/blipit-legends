@@ -6,7 +6,7 @@ import { TAG_CONTACT } from "./fielding";
 import { hittingPlan } from "./hitting";
 import { broadcastElapsedAtProgress } from "./play";
 import { pose, stepDistance, stride, turn as face } from "./pose";
-import { leaveBox, travelFraction } from "./postContact";
+import { leaveBox, timeAfterContact, travelFraction } from "./postContact";
 import { roundBase } from "./roundBase";
 import { releaseBat, travel } from "./sideline";
 import { isBatted } from "./spray";
@@ -40,6 +40,7 @@ function basePath(
   to: number,
   progress: number,
   start: number,
+  throughHome = 0,
 ): AnimatedPlayer {
   const from = player.base ?? 0;
   const n = Math.max(1, to - from);
@@ -48,11 +49,16 @@ function basePath(
   // A secondary lead shortens the first leg. Allocate time by remaining
   // metres so the runner does not speed up after rounding the next bag.
   const headStart = takingLead ? leadFraction(start) * leadSize(from) : 0;
-  const t = headStart + clamp01((progress - start) / (0.98 - start)) * (n - headStart);
+  const fraction = clamp01((progress - start) / (0.98 - start)) + throughHome;
+  const t = headStart + fraction * (n - headStart);
   const step = Math.min(n - 1, Math.floor(t));
   const current = step === 0 ? player.position : BASES[from + step];
   const target = BASES[Math.min(4, from + step + 1)];
   const position = interpolate(current, target, t - step);
+  if (throughHome > 0) {
+    position[0] += (target[0] - current[0]) * (t - n);
+    position[2] += (target[2] - current[2]) * (t - n);
+  }
   // Nine full strides per 90-foot leg. Play one continuous gait across
   // the corner instead of restarting a new cycle at each bag.
   const phase = n > 1 ? leftSupport(player, 9 * t) : stride(current, position);
@@ -250,6 +256,15 @@ export function runnerPose(
       ).length;
       arrival = (play.kind === "home-run" ? 0.83 : 0.98) - trailing * 0.1;
       if (progress > arrival) {
+        // The final scorer has only a fraction of a stride before the cut.
+        // Keep the third-base line and cadence through the plate, even when
+        // the ball's flight has a nonlinear clock.
+        if (arrival === 0.98) {
+          const touch = timeAfterContact(play, arrival);
+          const through =
+            (timeAfterContact(play, progress) - touch) / (touch - timeAfterContact(play, start));
+          return basePath(player, 4, arrival, start, through);
+        }
         const exit: Vec3 = [player.team === 0 ? 7 : -7, 0, -2.4];
         const position = interpolate(HOME, exit, (progress - arrival) / 0.32);
         return pose(player, {
