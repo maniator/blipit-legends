@@ -8,7 +8,7 @@ import {
 import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
 
 import { broadcastOutcomeDelay } from "../model/play";
-import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
+import { BROADCAST_REALISTIC_PACE_MS, HOME_RUN_EXCHANGE_MS } from "../pacingConstants";
 import { analysisLine, scoreLine } from "./analyst";
 import { observation } from "./banter";
 import { playByPlay } from "./calls";
@@ -135,6 +135,10 @@ export function buildCommentary(
     energy: excited ? "excited" : routine.has(kind) ? "calm" : "normal",
   };
   if (isPerformance(plan.recordings?.call)) {
+    // A full homer detail can take seven seconds after the reaction and crowd beat.
+    // Use the changeover already on screen, only when the field directs the reveal.
+    if (stadiumIntro && kind === "home-run" && plan.recordings?.detail)
+      plan.exchangeMs = HOME_RUN_EXCHANGE_MS;
     plan.energy = "excited";
     // Give the crowd room before the other voice comes back in.
     plan.handoffMs = facts.walkOff ? 840 : facts.runs ? 610 : 340;

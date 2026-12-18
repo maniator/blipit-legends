@@ -27,6 +27,12 @@ export function reaction(facts: Facts, noDevice: boolean): CommentaryPlan["recor
   const runnerInPosition = Boolean(before.baseLayout[1] || before.baseLayout[2]);
   const named = batter !== "the batter";
   const score = () => scoreLine(facts);
+  // The name and run count already establish the lead change. Keep the
+  // score short enough to follow the call, even with a full player name.
+  const homerScore = () =>
+    result > 0
+      ? `${team(batting)}, ${number(after.score[batting])} to ${after.score[fielding] ? number(after.score[fielding]) : "nothing"}.`
+      : score();
   const finish = () =>
     `${team(batting)}, ${number(after.score[batting])} to ${number(after.score[fielding])}!`;
   if (walkOff && outcome.kind === "home-run") {
@@ -56,7 +62,7 @@ export function reaction(facts: Facts, noDevice: boolean): CommentaryPlan["recor
         };
       return {
         call: "grandSlam",
-        detail: named ? `${batter} clears the bases. ${score()}` : score(),
+        detail: named ? `${batter} clears the bases. ${homerScore()}` : score(),
       };
     }
     // The studio has dedicated ninth-inning, run-count-specific takes.
@@ -65,7 +71,9 @@ export function reaction(facts: Facts, noDevice: boolean): CommentaryPlan["recor
     const dramatic = late && margin <= 0 && result >= 0;
     const count = ["", "solo shot", "two-run homer", "three-run homer"][runs];
     if (!count) return;
-    const detail = named ? `A ${count} for ${batter}. ${score()}` : `A ${count}. ${score()}`;
+    const detail = named
+      ? `A ${count} for ${batter}. ${homerScore()}`
+      : `A ${count}. ${homerScore()}`;
     return { call: dramatic || runs === 3 ? "bigHomer" : pick("gone", "bigHomer", "gone"), detail };
   }
   if (outcome.kind === "steal" || outcome.kind === "caught-stealing") {

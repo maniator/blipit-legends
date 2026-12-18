@@ -1,6 +1,7 @@
 import {
   installNeuralRenderer,
   type NeuralAudio,
+  prepareNeuralLine,
 } from "@feat/gameplay/broadcast/commentary/neural";
 import { playClip, playSamples } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -89,6 +90,27 @@ it("uses the active announcer for the final score even with the partner muted", 
   vi.mocked(playClip).mock.calls[0][2]();
   vi.advanceTimersByTime(650);
   expect(speak.mock.calls[0]?.[0].text).toBe(plan.recordings.detail);
+});
+
+it("lets an analyst finish a six-second homer detail but cancels at once on skip", async () => {
+  const detail = "A three-run homer for Bryce Long. Lakewood, three to nothing.";
+  const take = { samples: new Float32Array(144000).fill(0.1), sampleRate: 24000 };
+  uninstall = installNeuralRenderer(async () => take);
+  prepareNeuralLine({ role: "analyst", energy: "excited", text: detail });
+  await vi.advanceTimersByTimeAsync(1);
+  const play = { ...plan, recordings: { call: "bigHomer" as const, detail }, handoffMs: 610 };
+  for (const exchangeMs of [undefined, 10000]) {
+    speakCommentary({ ...play, exchangeMs });
+    await vi.advanceTimersByTimeAsync(1560);
+    vi.mocked(playClip).mock.calls.at(-1)![2]();
+    await vi.advanceTimersByTimeAsync(610);
+    expect(playSamples).toHaveBeenCalledTimes(exchangeMs ? 1 : 0);
+    expect(isSpeechPending()).toBe(Boolean(exchangeMs));
+    cancelAnnouncements();
+    expect(isSpeechPending()).toBe(false);
+  }
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(speak).not.toHaveBeenCalled();
 });
 
 it("uses the ordinary full call exactly once if the studio pack misses its deadline", () => {

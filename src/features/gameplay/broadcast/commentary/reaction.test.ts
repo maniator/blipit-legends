@@ -75,6 +75,23 @@ it("supports a safe and a caught runner at third, even when the order changes af
   );
   expect(behindAnother.recordings?.detail).toContain("go-ahead run");
 });
+it("uses the trot for the full name, run count and score only with a paced 3D reveal", () => {
+  const hr = { kind: "home-run", contact: "deep" } as const;
+  const before: Partial<typeof state> = { baseLayout: [0, 1, 1] };
+  const after = { score: [3, 0] as [number, number] };
+  const paced = call(hr, before, after, { directedBreak: true });
+  expect(paced.recordings?.detail).toBe("A three-run homer for Bea Ford. Pines, three to nothing.");
+  expect(paced.exchangeMs).toBeGreaterThanOrEqual(9500);
+  for (const speed of [150, 700, 1200, 2200])
+    expect(call(hr, before, after, { speed, directedBreak: true }).exchangeMs).toBeUndefined();
+  expect(call(hr, before, after).exchangeMs).toBeUndefined();
+  const behind = call(hr, { ...before, score: [0, 4] }, { score: [3, 4] }, { directedBreak: true });
+  expect(behind.recordings?.detail).toContain("Bears on top, four to three.");
+  expect(call(hr, { ...before, score: [0, 3] }, { score: [3, 3] }).recordings?.detail).toContain(
+    "tied at three",
+  );
+});
+
 it("orders homer calls by the score and never describes an unearned win or a grand slam", () => {
   const hr = { kind: "home-run", contact: "deep" } as const;
   const lead = call(hr, { inning: 7, score: [1, 2] }, { score: [3, 2] });

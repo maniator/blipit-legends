@@ -12,6 +12,8 @@ export interface CommentaryPlan {
   /** Runs only after the audience has heard both speakers finish. */
   afterReply?: () => void;
   handoffMs?: number;
+  /** Maximum time from the reveal through the reply. Does not schedule the next pitch. */
+  exchangeMs?: number;
   analysis?: string;
   energy: "calm" | "normal" | "excited";
   delayMs: number;

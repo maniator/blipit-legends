@@ -187,8 +187,9 @@ export function speakCommentary(plan: CommentaryPlan): void {
       (!synth?.speak || typeof SpeechSynthesisUtterance === "undefined"))
   )
     return;
-  deadline = performance.now() + plan.delayMs + 7600;
-  watchdog = setTimeout(cancelAnnouncements, plan.delayMs + 7600);
+  const budget = plan.delayMs + (plan.exchangeMs ?? 7600);
+  deadline = performance.now() + budget;
+  watchdog = setTimeout(cancelAnnouncements, budget);
   const first = level("lead") ? "lead" : "analyst";
   if (plan.delayMs) timer = setTimeout(() => speak(plan, first), plan.delayMs);
   else speak(plan, first);

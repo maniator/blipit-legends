@@ -1,3 +1,4 @@
+import { HOME_RUN_EXCHANGE_MS } from "../pacingConstants";
 import { arriveInHole, circleSchedule, walkToCircle } from "./benchRoutes";
 import { clamp01, distanceXZ, headingTo, HOME, MOUND } from "./field";
 import { directionPoint, pose, stride, turn } from "./pose";
@@ -44,7 +45,7 @@ const turnsAtFirst = (transition: FieldTransition, player: BroadcastPlayer) =>
 
 /** A retirement at first can mean crossing almost the entire infield. */
 export function exchangeDuration(transition: FieldTransition) {
-  let ms = transition.kind === "home-run" ? 9900 : 8900;
+  let ms = transition.kind === "home-run" ? HOME_RUN_EXCHANGE_MS : 8900;
   for (const prior of transition.source?.players ?? []) {
     if (prior.role === "on-deck" || prior.slot === "in-hole" || prior.role === "coach") continue;
     const after = transition.snapshot.players.find((player) => same(player, prior));
