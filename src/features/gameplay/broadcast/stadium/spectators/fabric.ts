@@ -88,30 +88,32 @@ export function createFanFabric(tracks: number, seats: number) {
         "#include <begin_vertex>\ntransformed = (fanPose*vec4(position,1.)).xyz;",
       );
   };
-  function dress(row: number, style: FanStyle, id: number) {
+  function dress(row: number, style: FanStyle, id: number, uniform = false) {
     const team = style.team === "home" ? 1 : style.team === "away" ? -1 : 0;
     const casual = shade(clothing, id, 317);
     const jersey = style.shirt === "jersey";
-    const white = jersey && visualNoise(id, 441) < 0.38;
+    const white = !uniform && jersey && visualNoise(id, 441) < 0.38;
     const supporter = visualNoise(id, 703);
-    const affinity = white
-      ? 0.035
-      : jersey
-        ? 0.96
-        : supporter < 0.43
-          ? 0.8
-          : supporter < 0.74
-            ? 0.32
-            : 0;
+    const affinity = uniform
+      ? 1
+      : white
+        ? 0.035
+        : jersey
+          ? 0.96
+          : supporter < 0.43
+            ? 0.8
+            : supporter < 0.74
+              ? 0.32
+              : 0;
     const colors = [
       0xffffff,
       shade(skin, id, 35),
       shade(style.age === "senior" ? gray : hair, id, 36),
       white ? 0xf7f2e8 : casual,
-      shade(style.pants === "shorts" ? twill : denim, id, 112),
+      uniform ? 0xd6d9d8 : shade(style.pants === "shorts" ? twill : denim, id, 112),
       jersey && white ? 0x27364c : 0xeee9d9,
       team ? 0x30374a : shade(clothing, id, 72),
-      shade(shoes, id, 71),
+      uniform ? 0x242635 : shade(shoes, id, 71),
     ];
     for (let k = 0; k < colors.length; k++) {
       const offset = (row * 8 + k) * 4;

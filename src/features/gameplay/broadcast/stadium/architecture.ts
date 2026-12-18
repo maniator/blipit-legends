@@ -3,7 +3,6 @@ import * as THREE from "three";
 import { type GroundPoint, lerpPoint, outfieldArc, outsideNormal, point } from "./geometry";
 import { createLightingTowers } from "./lightingTowers";
 import { type StadiumMaterials, visualNoise } from "./materials";
-import type { SpectatorPart } from "./spectators";
 import { outline, stadiumBowl } from "./stands";
 import { createTeamAreas } from "./teamAreas";
 import { batch, installSigns, type NetPanel, netting, type Part } from "./venueParts";
@@ -245,17 +244,14 @@ function poles(group: THREE.Group, materials: StadiumMaterials) {
   batch(group, "Fair-side screens", materials.yellow, lattice);
 }
 
-export function createArchitecture(
-  group: THREE.Group,
-  materials: StadiumMaterials,
-  spectators: SpectatorPart[] = [],
-) {
+export function createArchitecture(group: THREE.Group, materials: StadiumMaterials) {
   const signs: Part[] = [];
   walls(group, materials, signs);
   suites(group, materials);
-  createTeamAreas(group, materials, spectators, signs);
   backstop(group, materials, signs);
   poles(group, materials);
   createLightingTowers(group, materials);
+  const bench = createTeamAreas(group, materials, signs);
   installSigns(group, signs);
+  return bench;
 }

@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
+import { createBench } from "./bench";
 import { point } from "./geometry";
 import { type StadiumMaterials, visualNoise } from "./materials";
-import type { SpectatorPart } from "./spectators";
 import { batch, type Dimensions, type NetPanel, netting, type Part } from "./venueParts";
 
 // Coordinates along each foul line from the plate, then outward into foul territory.
@@ -24,19 +24,13 @@ function sideline(side: number) {
   return { position, piece };
 }
 
-function dugouts(
-  group: THREE.Group,
-  materials: StadiumMaterials,
-  parts: SpectatorPart[],
-  signs: Part[],
-) {
+function dugouts(group: THREE.Group, materials: StadiumMaterials, signs: Part[]) {
   const structure: Part[] = [],
     bench: Part[] = [],
     cubbies: Part[] = [],
     supplies: Part[] = [],
     deck: Part[] = [];
   const crew: Part[] = [],
-    caps: Part[] = [],
     panels: NetPanel[] = [];
   for (const side of [-1, 1]) {
     const { piece, position } = sideline(side);
@@ -69,25 +63,12 @@ function dugouts(
     for (let s = 11.8; s < 27; s += 0.77)
       cubbies.push(piece(s, 11.24, 1.83, [0.044, 0.42, 0.48], 0x937358));
 
-    // Reuse the park's seated meshes. Neutral home whites and road greys keep
-    // these background players independent of a game's changing lineup.
-    const seats = parts.length
-      ? [-5.65, -4.83, -3.46, -2.54, -1.59, 0.9, 1.71, 3.45, 4.45, 5.4]
-      : [];
+    const seats = [-5.65, -4.83, -3.46, -2.54, -1.59, 0.9, 1.71, 3.45, 4.45, 5.4];
     for (const offset of seats) {
       const scale = 0.958 + visualNoise(crew.length, 21) * 0.08;
       const body = piece(19.4 + offset, 10.75, 0.097, [scale, scale, scale]);
       const yaw = body.yaw! + (visualNoise(crew.length, 29) - 0.5) * 0.38;
       crew.push({ ...body, yaw });
-      const [x, y, z] = body.at;
-      const tint = 0x224847;
-      caps.push({ size: [0.093, 0.1, 0.103], at: [x, y + 1.29 * scale, z], yaw, tint });
-      cubbies.push({
-        size: [0.157, 0.017, 0.102],
-        at: [x + 0.106 * Math.sin(yaw), y + 1.259 * scale, z + 0.106 * Math.cos(yaw)],
-        yaw,
-        tint,
-      });
     }
     for (const s of [12.15, 26.65]) {
       cubbies.push(piece(s, 10.55, 0.31, [0.9, 0.43, 0.7], 0x465958));
@@ -116,27 +97,7 @@ function dugouts(
   batch(group, "Equipment storage", finish, cubbies);
   batch(group, "Bats and coolers", finish, supplies, new THREE.CylinderGeometry(1, 1, 1, 10));
   netting(group, "Dugout rail mesh", panels, 0.088, 0.32);
-  if (parts.length) {
-    batch(group, "Dugout caps", finish, caps, new THREE.SphereGeometry(1, 9, 5));
-    for (const [index, part] of parts.entries()) {
-      const uniform = part.geometry.name === "SpectatorUniform";
-      const team = crew.map((pose, i) => ({
-        ...pose,
-        tint: uniform
-          ? pose.at[0] < 0
-            ? 0xf1eada
-            : 0xc1c8ce
-          : part.palette[Math.floor(visualNoise(i, 72 + index) * part.palette.length)],
-      }));
-      batch(
-        group,
-        uniform ? "Dugout uniforms" : "Dugout crew " + index,
-        finish,
-        team,
-        part.geometry,
-      );
-    }
-  }
+  return createBench(group, crew);
 }
 
 function bullpens(group: THREE.Group, materials: StadiumMaterials) {
@@ -219,12 +180,7 @@ function bullpens(group: THREE.Group, materials: StadiumMaterials) {
   netting(group, "Bullpen netting", screens, 0.14, 0.25);
 }
 
-export function createTeamAreas(
-  group: THREE.Group,
-  materials: StadiumMaterials,
-  parts: SpectatorPart[],
-  signs: Part[],
-) {
-  dugouts(group, materials, parts, signs);
+export function createTeamAreas(group: THREE.Group, materials: StadiumMaterials, signs: Part[]) {
   bullpens(group, materials);
+  return dugouts(group, materials, signs);
 }

@@ -25,6 +25,7 @@ function locations(mesh: THREE.InstancedMesh) {
 
 describe("Legends Ballpark architecture", () => {
   let group: THREE.Group;
+  let bench: ReturnType<typeof createArchitecture>;
   beforeEach(async () => {
     vi.spyOn(THREE.TextureLoader.prototype, "loadAsync").mockResolvedValue(new THREE.Texture());
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
@@ -32,20 +33,49 @@ describe("Legends Ballpark architecture", () => {
       fillText: vi.fn(),
     } as unknown as CanvasRenderingContext2D);
     group = new THREE.Group();
-    const parts = ["Skin", "Uniform", "Hair", "Eyes", "Footwear"].map((name) => ({
-      geometry: Object.assign(new THREE.BoxGeometry(0.4, 1.25, 0.4), { name: "Spectator" + name }),
-      lowGeometry: new THREE.PlaneGeometry(),
-      material: new THREE.MeshStandardMaterial({ name }),
-      palette: [0xffffff],
-    }));
-    createArchitecture(group, await createMaterials("low"), parts);
+    bench = createArchitecture(group, await createMaterials("low"));
     group.updateMatrixWorld(true);
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    bench.dispose();
+    vi.restoreAllMocks();
+  });
+
+  it("uses both club colors and reusable poses for the staff and freezes for reduced motion", () => {
+    const mesh = batch(group, "Dugout uniforms");
+    const shader = {
+      vertexShader: THREE.ShaderLib.standard.vertexShader,
+      uniforms: {},
+    } as Parameters<THREE.Material["onBeforeCompile"]>[0];
+    (mesh.material as THREE.Material).onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    const frame = {
+      time: 1500,
+      anticipation: 0.8,
+      reaction: 0,
+      colors: ["#b52b5c", "#5c7628"],
+      reducedMotion: false,
+    } as const;
+    const poses = shader.uniforms.fanBones.value as THREE.DataTexture;
+    const initial = (poses.image.data as Float32Array).slice();
+    bench.update(frame);
+    expect(shader.uniforms.fanHome.value.getHexString()).toBe("5c7628");
+    expect(shader.uniforms.fanAway.value.getHexString()).toBe("b52b5c");
+    expect(poses.image.data).not.toEqual(initial);
+    bench.update({ ...frame, reducedMotion: true });
+    const frozen = poses.version;
+    bench.update({ ...frame, time: 7200, reaction: -1, reducedMotion: true });
+    expect(poses.version).toBe(frozen);
+  });
 
   it("keeps benches accessible from the field and gives each team a sheltered crew", () => {
     const benches = locations(batch(group, "Dugout benches"));
-    const reserves = locations(batch(group, "Dugout uniforms"));
+    const members = group.children.filter(
+      (mesh): mesh is THREE.InstancedMesh =>
+        mesh instanceof THREE.InstancedMesh && mesh.name === "Dugout uniforms",
+    );
+    expect(new Set(members.map((m) => m.geometry)).size).toBeGreaterThanOrEqual(4);
+    expect(new Set(members.map((m) => m.material)).size).toBe(1);
+    const reserves = members.flatMap(locations);
     expect(benches).toHaveLength(2);
     for (const bench of benches) {
       const team = reserves.filter((p) => p.distanceTo(bench) < 7);
