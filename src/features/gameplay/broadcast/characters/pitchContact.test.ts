@@ -365,6 +365,10 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
           for (const pitchType of ["slider", "curveball", "changeup", "fastball"] as const) {
             play.pitchType = pitchType;
             const frame = sample(PITCH_CONTACT);
+            if (kind === "called-strike" && pitchType === "curveball") {
+              expect(frame.ball.x * (handedness === "L" ? 1 : -1)).toBeGreaterThan(0.18);
+              expect(frame.ball.y).toBeLessThan(0.65);
+            }
             expect(frame.catcherMitt.distanceTo(frame.ball), kind + " " + pitchType).toBeLessThan(
               0.008,
             );
@@ -390,7 +394,8 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
           play.before.pitchKey = key;
           for (const p of [PITCH_CONTACT, PITCH_CONTACT + 0.02, PITCH_CONTACT + 0.041]) {
             const { ball, catcherMitt } = sample(p);
-            expect(catcherMitt.distanceTo(ball), `${pitchType} #${key} at ${p}`).toBeLessThan(0.008);
+            const label = `${pitchType} #${key} at ${p}`;
+            expect(catcherMitt.distanceTo(ball), label).toBeLessThan(0.008);
           }
         }
       }
