@@ -20,6 +20,7 @@ export { masterVolume as getAnnouncementVolume, onAir as isAnnouncementPlaying }
 const synth = window.speechSynthesis;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let watchdog: ReturnType<typeof setTimeout> | undefined;
+let deadline: number | undefined;
 let batch: string[] = [];
 let ignoreStaleFlags = false;
 let interlude: "flight" | "tradition" | "opening" | "preview" | "walkup" | undefined;
@@ -37,6 +38,7 @@ function clearSpeech(result: PreviewResult = "done") {
   clearTimeout(timer);
   clearTimeout(watchdog);
   timer = watchdog = interlude = undefined;
+  deadline = undefined;
   pendingTradition = undefined;
   batch = [];
   const old = preview;
@@ -91,6 +93,7 @@ function speak(plan: CommentaryPlan, role: Role, answered = false) {
   }
   takeMic({
     role,
+    deadline,
     energy: plan.energy,
     clip: lead ? plan.recordings?.call : plan.recordings?.analysis,
     text: lead ? plan.call : (plan.analysis ?? plan.recordings?.detail),
@@ -111,6 +114,7 @@ function speak(plan: CommentaryPlan, role: Role, answered = false) {
           if (!level("lead") || !level("analyst")) return clearSpeech();
           takeMic({
             role: "lead",
+            deadline,
             energy: plan.energy,
             clip: prompt,
             finish(asked) {
@@ -163,6 +167,7 @@ export function speakCommentary(plan: CommentaryPlan): void {
       (!synth?.speak || typeof SpeechSynthesisUtterance === "undefined"))
   )
     return;
+  deadline = performance.now() + plan.delayMs + 7600;
   watchdog = setTimeout(cancelAnnouncements, plan.delayMs + 7600);
   const first = level("lead") ? "lead" : "analyst";
   if (plan.delayMs) timer = setTimeout(() => speak(plan, first), plan.delayMs);
@@ -245,7 +250,9 @@ function startTradition(kind: Break, checks = 0) {
     return;
   }
   const studioOpening = opening && getBoothStatus() === "ready";
-  watchdog = setTimeout(cancelAnnouncements, kind === "stretch" ? 8700 : 6900);
+  const budget = kind === "stretch" ? 8700 : 6900;
+  deadline = performance.now() + budget;
+  watchdog = setTimeout(cancelAnnouncements, budget);
   const turns = intermission(kind, level("analyst") > 0);
   function next() {
     timer = undefined;
@@ -253,6 +260,7 @@ function startTradition(kind: Break, checks = 0) {
     if (!line || document.hidden || !level(line.role)) return clearSpeech();
     takeMic({
       ...line,
+      deadline,
       // Keep both readings from the same session even if neural becomes
       // available between them. The bank is scoped to the selected pair.
       text: studioOpening && line.clip && studioVoice(line.role) ? undefined : line.text,

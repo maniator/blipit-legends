@@ -4,6 +4,7 @@ import type { Announcers, CommentaryPlan, Role } from "./types";
 import { availableClip, type Clip, playClip, volumeBooth } from "./voiceBank";
 
 interface Turn {
+  deadline?: number;
   role: Role;
   energy: CommentaryPlan["energy"];
   clip?: Clip;
@@ -62,20 +63,31 @@ export function takeMic(request: Turn) {
   deliver(request, turn);
 }
 
-function deliver({ role, energy, clip, text, finish, pa }: Turn, turn: Microphone) {
+function deliver(
+  { role, energy, clip, text, finish, pa, deadline = Infinity }: Turn,
+  turn: Microphone,
+) {
   function done(played: boolean, recorded = false) {
     if (active !== turn) return;
     active = undefined;
     finish(played, recorded);
   }
   const volume = level(role);
+  // Measure after any wait on the worker, including the handoff and the
+  // preceding speaker. Leave one mixer tick for the final consonant.
+  const remaining = (deadline - performance.now() - 120) / 1000;
+  if (remaining <= 0) return done(false);
   if (pa || studioVoice(role)) {
     const complete = () => done(true);
-    if (text)
-      turn.cancel = tryNeuralLine({ text, role, energy, pa }, { volume, done: complete, pa });
+    const local = text
+      ? tryNeuralLine({ text, role, energy, pa }, { volume, done: complete, pa }, remaining)
+      : undefined;
+    turn.cancel = local ?? undefined;
     if (!turn.cancel && clip) {
-      const alternate = availableClip(`${clip}Alt`);
-      const take = alternate && alternateNext.has(clip) ? alternate : clip;
+      const alternate = availableClip(`${clip}Alt`, remaining);
+      const primary = availableClip(clip, remaining);
+      const take = alternate && (alternateNext.has(clip) || !primary) ? alternate : primary;
+      if (!take) return done(false);
       const ended = () => {
         if (active !== turn) return;
         if (alternate && take === clip) alternateNext.add(clip);
@@ -85,6 +97,7 @@ function deliver({ role, energy, clip, text, finish, pa }: Turn, turn: Microphon
       turn.cancel = pa ? playClip(take, volume, ended, true) : playClip(take, volume, ended);
     }
     if (turn.cancel) return;
+    if (local === null) return done(false);
   }
   if (!text || !window.speechSynthesis?.speak || typeof SpeechSynthesisUtterance === "undefined") {
     done(false);

@@ -16,7 +16,15 @@ export function matchup(facts: Facts) {
   const uniform = jersey(batting, batterId);
   const hitter = [role && `the ${role}`, batter, uniform].filter(Boolean).join(", ");
   if (!pitcher) return `At the plate for ${team(batting)}, ${hitter}.`;
-  if (role || uniform) return `${pitcher} faces ${hitter}.`;
+  if (role || uniform) {
+    if (!before.pitchKey) return `${pitcher} faces ${hitter}.`;
+    const card = [uniform, batter, role].filter(Boolean).join(", ");
+    return pick(
+      `Here's ${hitter}.`,
+      `${batter}, ${[role, uniform].filter(Boolean).join(", ")}.`,
+      `Now up, ${card}.`,
+    );
+  }
   return pick(
     `${half} ${pitcher} faces ${batter}.`,
     `${pitcher} working to ${batter} here in the ${ordinal(before.inning)}.`,

@@ -11,7 +11,7 @@ import { localBanks } from "./localBanks";
 import { installNeuralRenderer, prepareNeuralExchange } from "./neural";
 import { setActivePairing } from "./personalities";
 import type { CommentaryPlan } from "./types";
-import { getBoothStatus, openBooth, playClip, playSamples } from "./voiceBank";
+import { availableClip, getBoothStatus, openBooth, playClip, playSamples } from "./voiceBank";
 import { BOOTH_BYTES, BOOTH_CLIPS } from "./voiceIndex";
 
 const makeSource = () => ({
@@ -107,6 +107,8 @@ it.each(["classic", "alternate"] as const)(
       expect.anything(),
     );
     expect(getBoothStatus()).toBe("ready");
+    expect(availableClip("stay", clips.stay[1] - 0.01)).toBeUndefined();
+    expect(availableClip("stay", clips.stay[1] + 0.01)).toBe("stay");
     for (const key of ["grant", "tess", "strike02", "doublePlay", "stretchTalk"] as const) {
       const cancel = playClip(key, 0.5, vi.fn());
       expect(nodes.at(-1)?.start).toHaveBeenCalledWith(0, ...clips[key]);

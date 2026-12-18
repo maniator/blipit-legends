@@ -48,6 +48,6 @@ export function observation({
   if (!balls && strikes === 2 && before.strikes === 1)
     return {
       clip: "noChase",
-      text: "Oh and two. Tough spot. You still have to make 'em throw a strike.",
+      text: "Oh and two. Make 'em throw a strike.",
     };
 }

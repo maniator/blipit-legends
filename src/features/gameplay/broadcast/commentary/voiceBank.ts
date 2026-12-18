@@ -18,8 +18,10 @@ export function defaultStudio() {
   );
 }
 
-export function availableClip(key: string): Clip | undefined {
-  return Object.hasOwn(BOOTH_CLIPS, key) ? (key as Clip) : undefined;
+export function availableClip(key: string, seconds = Infinity): Clip | undefined {
+  if (!Object.hasOwn(BOOTH_CLIPS, key)) return;
+  const clip = key as Clip;
+  return (bank?.clips ?? BOOTH_CLIPS)[clip][1] <= seconds ? clip : undefined;
 }
 
 interface Bank {

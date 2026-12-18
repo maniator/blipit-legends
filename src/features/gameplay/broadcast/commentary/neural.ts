@@ -161,7 +161,11 @@ export function waitForNeuralLine(line: Line, deliver: () => void) {
 export function tryNeuralLine(
   line: Line,
   delivery: { volume: number; done: () => void; pa?: boolean },
+  seconds = Infinity,
 ) {
   const audio = cache.get(keyFor(line))?.audio;
+  // Distinguish an overlong take from a missing one. A matching short
+  // recording can still fit, but reading the same long text again cannot.
+  if (audio && audio.samples.length > seconds * audio.sampleRate) return null;
   return audio ? playSamples(audio, delivery) : undefined;
 }

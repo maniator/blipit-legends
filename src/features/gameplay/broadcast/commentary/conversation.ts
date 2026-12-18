@@ -202,7 +202,7 @@ export function conversation(
       classic ? "What's the plan now?" : "How do you protect here?",
       classic
         ? "I'd shorten up. Give yourself a little extra time."
-        : "I'd give up a little power to cover that outside edge.",
+        : "Shorten up. Cover that outside edge.",
       "wantedFight",
       "shorten",
     );
@@ -217,7 +217,7 @@ export function conversation(
         ? "I'd go. Take the double play out of it."
         : classic
           ? "I'd stay put, Grant. Make them turn two."
-          : "I wouldn't, Miles. Give the hitter a chance to find a gap.",
+          : "No, Miles. Let the hitter swing.",
       "firstTalk",
       go ? "go" : "stay",
     );

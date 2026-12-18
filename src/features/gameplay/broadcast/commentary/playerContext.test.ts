@@ -82,6 +82,19 @@ it("introduces the assigned shortstop and official jersey zero, never the natura
     expect(rosterNumber(invalid)).toBeUndefined();
 });
 
+it("varies later introductions while keeping the verified card short enough to finish", () => {
+  const lines = Array.from({ length: 6 }, (_, i) =>
+    matchup(context({ pitchKey: i + 15 }, undefined, pitch, { pitchKey: i + 16 })),
+  );
+  expect(new Set(lines).size).toBe(3);
+  for (const line of lines) {
+    expect(line).toContain("Ana Reyes");
+    expect(line).toMatch(/shortstop/i);
+    expect(line).toContain("number 0");
+    expect(line).not.toMatch(/Joe Sharp faces|number five|Old label/);
+  }
+});
+
 it("uses broadcast pronunciation for a real average and avoids impossible lines", () => {
   expect(spokenAverage(10, 35)).toBe("two eighty-six");
   expect(spokenAverage(3, 10)).toBe("three hundred");

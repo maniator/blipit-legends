@@ -68,6 +68,29 @@ it.each([
   },
 );
 
+it("uses the short matching take when a rendered 4.77s answer would be clipped after 4 seconds", async () => {
+  const line = { ...lead, role: "analyst" as const };
+  prepareNeuralLine(line);
+  takeMic({ ...line, clip: "double", deadline: performance.now() + 4250, finish });
+  await vi.advanceTimersByTimeAsync(250);
+  job.resolve({ samples: new Float32Array(114504).fill(0.1), sampleRate: 24000 });
+  await vi.advanceTimersByTimeAsync(300);
+  expect(playClip).toHaveBeenCalledOnce();
+  expect(playSamples).not.toHaveBeenCalled();
+  expect(window.speechSynthesis.speak).not.toHaveBeenCalled();
+});
+
+it("leaves air instead of cutting a two-digit jersey number in half", async () => {
+  const line = { ...lead, role: "analyst" as const, text: "Marco Moreno, number twenty one." };
+  prepareNeuralLine(line);
+  takeMic({ ...line, deadline: performance.now() + 5766, finish });
+  job.resolve({ samples: new Float32Array(157920).fill(0.1), sampleRate: 24000 });
+  await vi.advanceTimersByTimeAsync(300);
+  expect(playSamples).not.toHaveBeenCalled();
+  expect(window.speechSynthesis.speak).not.toHaveBeenCalled();
+  expect(finish).toHaveBeenCalledWith(false, false);
+});
+
 it("revokes the mic on pause or skip even if a job completes in the same tick", async () => {
   prepareNeuralLine(lead);
   takeMic({ ...lead, clip: "double", finish });
