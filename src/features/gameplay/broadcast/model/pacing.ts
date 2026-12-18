@@ -4,7 +4,7 @@ import { appLog } from "@shared/utils/logger";
 import { BROADCAST_REALISTIC_PACE_MS, BROADCAST_SLOW_PACE_MS } from "../pacingConstants";
 import type { BroadcastPlay, BroadcastSnapshot } from "./types";
 
-export function introductionKey(snapshot: BroadcastSnapshot) {
+export function introductionKey(snapshot: Pick<BroadcastSnapshot, "gameId" | "teams">) {
   return `pregame/${snapshot.gameId ?? snapshot.teams.join("/")}`;
 }
 
@@ -29,6 +29,7 @@ export interface BroadcastPacing {
   remaining(): number;
   requested(): void;
   hasStadiumMusic?(): boolean;
+  classicMusicRemaining?(): number;
   waitForOutcome?(key: string, callback: (skipped: boolean) => void): () => void;
 }
 
@@ -49,6 +50,8 @@ export function broadcastRest(play: BroadcastPlay, speed: number): number {
  * release a different play, including a manager action at the same pitchKey. */
 export class BroadcastPacer implements BroadcastPacing {
   private ready = false;
+  private stadiumMixer = false;
+  private classicUntil = 0;
   private presenting = false;
   private readonly stepListeners = new Set<() => void>();
   private loadingSince: number;
@@ -116,8 +119,25 @@ export class BroadcastPacer implements BroadcastPacing {
   }
 
   hasStadiumMusic() {
-    return !!this.lease?.stadiumMusic;
+    return this.stadiumMixer || !!this.lease?.stadiumMusic;
   }
+
+  /** A field mixer, including a muted one, owns both the stretch and finale. */
+  setStadiumMixer(present: boolean) {
+    this.stadiumMixer = present;
+    this.classicUntil = 0;
+  }
+
+  /** Only a successfully started Classic phrase may use the space between
+   * pitches. The stretch is the longest at 9.65 seconds. No renderer lease. */
+  holdClassicMusic(ms: number) {
+    this.classicUntil = Number.isFinite(ms) && ms > 0 ? this.now() + Math.min(ms, 10_000) : 0;
+  }
+
+  classicMusicRemaining = () =>
+    this.classicUntil && !this.hidden()
+      ? Math.max(0, Math.min(PACING_POLL_MS, this.classicUntil - this.now()))
+      : 0;
 
   begin(key: string, rest: number, expire: () => void, stadiumMusic = false) {
     if (this.lease?.key === key) return;

@@ -24,6 +24,29 @@ function harness() {
 }
 
 describe("BroadcastPacer", () => {
+  it("bounds Classic music independently of 3D readiness and releases it on hide or disposal", () => {
+    const { pacer, advance, setHidden } = harness();
+    expect(pacer.classicMusicRemaining()).toBe(0);
+    pacer.setStadiumMixer(true);
+    expect(pacer.hasStadiumMusic()).toBe(true);
+    pacer.holdClassicMusic(50_000);
+    expect(pacer.classicMusicRemaining()).toBe(100);
+    advance(9993);
+    expect(pacer.classicMusicRemaining()).toBe(7);
+    advance(7);
+    expect(pacer.classicMusicRemaining()).toBe(0);
+    pacer.holdClassicMusic(1200);
+    setHidden(true);
+    expect(pacer.classicMusicRemaining()).toBe(0);
+    setHidden(false);
+    pacer.holdClassicMusic(Infinity);
+    expect(pacer.classicMusicRemaining()).toBe(0);
+    pacer.holdClassicMusic(9000);
+    pacer.setStadiumMixer(false);
+    expect(pacer.hasStadiumMusic()).toBe(false);
+    expect(pacer.classicMusicRemaining()).toBe(0);
+  });
+
   it("waits for readiness, a single matching completed frame, and natural rest", () => {
     const { pacer, advance } = harness();
     const expire = vi.fn();

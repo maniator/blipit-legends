@@ -1,6 +1,8 @@
 import * as React from "react";
 
 import { createBroadcastAudio } from "@feat/gameplay/broadcast/audio";
+import type { MusicCue } from "@feat/gameplay/broadcast/audio/musicCue";
+import { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import type { ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
 import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
@@ -12,13 +14,14 @@ import { useStadiumAudio } from "./useStadiumAudio";
 vi.mock("@feat/gameplay/broadcast/audio", () => ({ createBroadcastAudio: vi.fn() }));
 
 const mixer = {
+  music: vi.fn((cue?: MusicCue) => (cue ? 1.6 : 0)),
   cue: vi.fn(),
   setVolumes: vi.fn(),
   clearCues: vi.fn(),
   dispose: vi.fn(),
   setPaused: vi.fn(),
 };
-const props = {
+const props: Parameters<typeof useStadiumAudio>[0] = {
   volumes: { crowd: 0.7, effects: 0.3, ambience: 0.1 },
   playback: { speed: 700, paused: false },
   mode: "classic" as ViewMode,
@@ -45,6 +48,112 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+});
+
+function classic() {
+  const pacer = new BroadcastPacer();
+  const settings = {
+    ...props,
+    volumes: { ...props.volumes, music: 0.6 },
+    gameStarted: true,
+    pacer,
+  };
+  const mounted = mount();
+  mounted.rerender(settings);
+  const dispatch = mounted.result.current.dispatch;
+  const restore = (changes = {}) =>
+    act(() =>
+      dispatch({
+        type: "restore_game",
+        payload: { ...createFreshGameState(["Visitors", "Comets"]), ...changes },
+      }),
+    );
+  const strike = () => act(() => dispatch({ type: "strike" }));
+  return { ...mounted, pacer, settings, restore, strike };
+}
+
+it("opens once per live Classic game and releases the timer when muted or hidden", () => {
+  const { pacer, settings, rerender, unmount, restore } = classic();
+  restore();
+  vi.advanceTimersByTime(120);
+  expect(mixer.music).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      song: "opening",
+      park: "Comets",
+      elapsed: 0,
+    }),
+  );
+  expect(pacer.hasStadiumMusic()).toBe(true);
+  expect(pacer.classicMusicRemaining()).toBeGreaterThan(0);
+  rerender({ ...settings, volumes: { ...settings.volumes, music: 0 } });
+  expect(pacer.classicMusicRemaining()).toBe(0);
+  rerender(settings);
+  vi.advanceTimersByTime(1000);
+  expect(mixer.music.mock.calls.filter(([cue]) => cue)).toHaveLength(1);
+  restore();
+  vi.advanceTimersByTime(120);
+  expect(pacer.classicMusicRemaining()).toBeGreaterThan(0);
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  document.dispatchEvent(new Event("visibilitychange"));
+  hidden.mockRestore();
+  expect(pacer.classicMusicRemaining()).toBe(0);
+  unmount();
+  expect(pacer.hasStadiumMusic()).toBe(false);
+});
+
+it("starts the stretch after Classic contact and keeps the music clock through fader changes", () => {
+  const { pacer, settings, rerender, restore, strike } = classic();
+  restore({ inning: 7, strikes: 2, outs: 2 });
+  strike();
+  vi.advanceTimersByTime(629);
+  expect(mixer.music).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(45);
+  expect(mixer.music).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ song: "stretch", park: "Comets" }),
+  );
+  rerender({ ...settings, volumes: { ...settings.volumes, music: 0.25 } });
+  expect(pacer.classicMusicRemaining()).toBeGreaterThan(0);
+  vi.advanceTimersByTime(1700);
+  expect(pacer.classicMusicRemaining()).toBe(0);
+  expect(mixer.music).toHaveBeenCalledOnce();
+});
+
+it("never waits on an ordinary pitch, a silent browser, a manual pitch or a restored game", () => {
+  const { pacer, settings, restore, rerender, strike } = classic();
+  restore({ inning: 3 });
+  strike();
+  vi.advanceTimersByTime(800);
+  expect(mixer.music).not.toHaveBeenCalled();
+  expect(pacer.classicMusicRemaining()).toBe(0);
+  mixer.music.mockReturnValueOnce(0);
+  restore({ inning: 3, strikes: 2 });
+  strike();
+  vi.advanceTimersByTime(800);
+  expect(mixer.music).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ song: "strikeout" }),
+  );
+  expect(pacer.classicMusicRemaining()).toBe(0);
+  rerender({ ...settings, playback: { ...props.playback, paused: true } });
+  restore({ inning: 3, strikes: 2 });
+  strike();
+  vi.advanceTimersByTime(800);
+  expect(pacer.classicMusicRemaining()).toBe(0);
+  restore({ inning: 7, atBat: 1, gameOver: true });
+  rerender(settings);
+  vi.advanceTimersByTime(800);
+  expect(
+    mixer.music.mock.calls.some(([cue]) => cue?.song === "victory" || cue?.song === "closing"),
+  ).toBe(false);
+});
+
+it("plays a home win only for a newly settled game and never reserves extra play time", () => {
+  const { pacer, restore, strike } = classic();
+  restore({ inning: 9, score: [1, 3], inningRuns: [[1], [3]], strikes: 2, outs: 2 });
+  strike();
+  vi.advanceTimersByTime(800);
+  expect(mixer.music).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ song: "victory" }));
+  expect(mixer.setPaused).toHaveBeenLastCalledWith(true, { finishCues: true });
+  expect(pacer.classicMusicRemaining()).toBe(0);
 });
 
 it("keeps one mixer across modes and leaves 3D timing to the renderer", () => {
@@ -80,7 +189,7 @@ it("drops cues on pause, hide, restore and Instant but allows a fresh manual pit
   pitch();
   vi.advanceTimersByTime(2500);
   expect(mixer.cue).toHaveBeenCalledExactlyOnceWith("glove");
-  expect(mixer.setPaused).toHaveBeenLastCalledWith(true);
+  expect(mixer.setPaused).toHaveBeenLastCalledWith(true, { finishCues: true });
   rerender(props);
   pitch();
   const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
@@ -151,6 +260,7 @@ it("lets the fresh final reaction finish before suspending the Classic mixer", (
         inning: 9,
         atBat: 1,
         score: [1, 0],
+        inningRuns: [[1], []],
         strikes: 2,
         outs: 2,
       },

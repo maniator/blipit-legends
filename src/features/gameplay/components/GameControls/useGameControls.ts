@@ -150,7 +150,7 @@ export const useGameControls = ({
   // All animated 3D speeds wait for the result frame before playing a call.
   // Only Slow and Realistic also wait for playback before the next pitch.
   const outcomePacing = inBroadcast ? broadcastPacing : undefined;
-  useGameAudio(inning, atBat, gameOver, dispatchLog, outcomePacing);
+  useGameAudio(inning, atBat, gameOver, dispatchLog, outcomePacing, broadcastPacing);
 
   const handlePitch = usePitchDispatch({
     dispatch,
@@ -172,6 +172,7 @@ export const useGameControls = ({
     muted: speechVolume === 0,
     speed: safeSpeed,
     presentationPacing: safeSpeed >= SPEED_BROADCAST_NORMAL ? outcomePacing : undefined,
+    classicMusicRemaining: inBroadcast ? undefined : broadcastPacing?.classicMusicRemaining,
     paused: paused || managing,
     handlePitch,
     inning,

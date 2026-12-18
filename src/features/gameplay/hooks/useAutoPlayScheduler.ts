@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { type BroadcastPacing, PACING_POLL_MS } from "@feat/gameplay/broadcast/model/pacing";
+import { SPEED_FAST } from "@feat/gameplay/components/GameControls/constants";
 import { DecisionType } from "@feat/gameplay/context/index";
 import { isSpeechPending } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
@@ -25,6 +26,7 @@ export const useAutoPlayScheduler = ({
   muted,
   speed,
   presentationPacing,
+  classicMusicRemaining,
   paused,
   handlePitch,
   inning,
@@ -38,6 +40,8 @@ export const useAutoPlayScheduler = ({
   speed: number;
   /** Optional presentation-only readiness gate for natural broadcast viewing. */
   presentationPacing?: BroadcastPacing;
+  /** Time left on an audible Classic phrase, in milliseconds. */
+  classicMusicRemaining?: () => number;
   /** When true the scheduler does not fire — the game is user-paused. */
   paused: boolean;
   handlePitch: () => void;
@@ -126,6 +130,13 @@ export const useAutoPlayScheduler = ({
           prevAtBatRef.current = atBat;
         }
 
+        // Speech and the inning pause can already have covered all of the tune.
+        const musicDelay = speed > SPEED_FAST ? classicMusicRemaining?.() : 0;
+        if (musicDelay && musicDelay > 0) {
+          tick(musicDelay);
+          return;
+        }
+
         // Reset extraWait so the next speech-wait window starts fresh for the new pitch.
         extraWait = 0;
         try {
@@ -157,6 +168,7 @@ export const useAutoPlayScheduler = ({
     muted,
     speed,
     presentationPacing,
+    classicMusicRemaining,
     inning,
     atBat,
   ]);

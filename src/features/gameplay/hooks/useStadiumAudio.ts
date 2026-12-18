@@ -6,6 +6,7 @@ import {
   createBroadcastAudio,
 } from "@feat/gameplay/broadcast/audio";
 import { crowdReaction, prePitchCue, umpireCue } from "@feat/gameplay/broadcast/audio/reaction";
+import type { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import { broadcastHidden, onBroadcastVisibility } from "@feat/gameplay/broadcast/pip/visibility";
 import type { PlaybackState, ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
 import { classicContactMs } from "@feat/gameplay/components/Ball/constants";
@@ -13,15 +14,25 @@ import { SPEED_FAST, SPEED_SLOW } from "@feat/gameplay/components/GameControls/c
 import { useGameContext, useSimulationEvent } from "@feat/gameplay/context/index";
 import { isAnnouncementPlaying } from "@feat/gameplay/utils/announce";
 
+import { useClassicMusic } from "./useClassicMusic";
+
 interface StadiumSettings {
   volumes: BroadcastVolumes;
   mode: ViewMode;
   playback: PlaybackState;
+  gameStarted?: boolean;
+  pacer?: BroadcastPacer;
 }
 
 /** One mixer per field, including while the 3D bundle loads or falls back.
  * Only Classic needs timers. The renderer samples its own visible contacts. */
-export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
+export function useStadiumAudio({
+  volumes,
+  mode,
+  playback,
+  gameStarted = false,
+  pacer,
+}: StadiumSettings) {
   const audio = React.useRef<BroadcastAudio | null>(null);
   const event = useSimulationEvent();
   const { gameOver } = useGameContext();
@@ -29,6 +40,12 @@ export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
   const { speed, paused } = playback;
   const cleared = event === null;
   const muted = !volumes.ambience && !volumes.effects && !volumes.crowd && !volumes.music;
+  const classicMusic = mode === "classic" && Boolean(volumes.music);
+
+  React.useLayoutEffect(() => {
+    pacer?.setStadiumMixer(true);
+    return () => pacer?.setStadiumMixer(false);
+  }, [pacer]);
 
   React.useLayoutEffect(() => {
     const instance = createBroadcastAudio({ isCommentaryPending: isAnnouncementPlaying });
@@ -86,9 +103,10 @@ export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
     }
     const reaction = crowdReaction({ kind, before, after });
     if (reaction) timers.push(setTimeout(() => mixer.cue(reaction), speed - 35));
-    if (gameOver)
+    // A manual result, like the final out, can finish an existing phrase.
+    // Pause the looping beds immediately after the reaction starts.
+    if (gameOver || paused)
       timers.push(setTimeout(() => mixer.setPaused(true, { finishCues: true }), speed + 100));
-    else if (paused) timers.push(setTimeout(() => mixer.setPaused(true), speed + 1000));
     const unsubscribeVisibility = onBroadcastVisibility(hide);
     return () => {
       cancel();
@@ -99,6 +117,8 @@ export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
   React.useLayoutEffect(() => {
     audio.current?.setVolumes(volumes);
   }, [volumes]);
+
+  useClassicMusic({ audio, enabled: classicMusic, gameStarted, pacer, paused, speed });
 
   return audio;
 }

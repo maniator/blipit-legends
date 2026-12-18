@@ -42,6 +42,7 @@ const renderScheduler = ({
   gameOver = false,
   muted = false,
   speed = 700,
+  classicMusicRemaining = undefined as (() => number) | undefined,
   paused = false,
   handlePitch = vi.fn(),
   inning = 1,
@@ -55,6 +56,7 @@ const renderScheduler = ({
       gameOver,
       muted,
       speed,
+      ...(classicMusicRemaining && { classicMusicRemaining }),
       paused,
       handlePitch,
       inning,
@@ -63,6 +65,31 @@ const renderScheduler = ({
   });
 
 describe("useAutoPlayScheduler", () => {
+  it("waits only for the remainder of a Classic phrase, then restores normal cadence", () => {
+    const handlePitch = vi.fn();
+    const classicMusicRemaining = vi
+      .fn()
+      .mockReturnValueOnce(100)
+      .mockReturnValueOnce(35)
+      .mockReturnValue(0);
+    renderScheduler({ gameStarted: true, handlePitch, classicMusicRemaining, muted: true });
+    vi.advanceTimersByTime(834);
+    expect(handlePitch).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(handlePitch).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(700);
+    expect(handlePitch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([0, 150])("does not check music for fast play at %ims", (speed) => {
+    const handlePitch = vi.fn();
+    const classicMusicRemaining = vi.fn(() => 100);
+    renderScheduler({ gameStarted: true, handlePitch, classicMusicRemaining, muted: true, speed });
+    vi.advanceTimersToNextTimer();
+    expect(handlePitch).toHaveBeenCalledOnce();
+    expect(classicMusicRemaining).not.toHaveBeenCalled();
+  });
+
   it("does not call handleClick when game has not started", () => {
     const handleClick = vi.fn();
     renderScheduler({ gameStarted: false, handlePitch: handleClick });

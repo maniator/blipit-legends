@@ -98,6 +98,8 @@ export default function FieldView({
   const audio = useStadiumAudio({
     mode,
     playback,
+    gameStarted,
+    pacer,
     volumes: player.muted ? silent : levels.volumes,
   });
   const floating = useFloatingPlayer(player, playback.paused);
