@@ -3,6 +3,7 @@ import { type Assignment, relative, stance } from "./defensiveStance";
 import { BASES, clamp01, distanceXZ, headingTo, interpolate } from "./field";
 import { pose } from "./pose";
 import { followCatch, originOf, pursuit } from "./pursuit";
+import { slideHands } from "./slideHands";
 import type { AnimatedPlayer, BroadcastPlay, HandTargets, PlayerMotion } from "./types";
 
 export const TAG_CONTACT = 0.945;
@@ -20,7 +21,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   if (a.base && releaseAt) plant[2] += 1.35 * progress(p, releaseAt, releaseAt + 0.1);
   const arrival = catchAt - (a.base ? 0.055 : 0.048);
   const origin = originOf(player);
-  const through = !a.base && motion === "catch";
+  const through = !a.base && (motion === "catch" || motion === "slide");
   const route = pursuit(play, {
     player,
     p,
@@ -107,6 +108,9 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       [catchAt, pocket],
       [TAG_CONTACT, tag],
     ]);
+  } else if (motion === "slide") {
+    if (caught) phase = 0.5 + 0.5 * progress(p, catchAt, catchAt + 0.25);
+    glove = slideHands(a, hands, phase);
   } else if (caught) {
     // Allow a diving player time to absorb the landing and push up from
     // the grass while bringing the secured ball back toward the chest.

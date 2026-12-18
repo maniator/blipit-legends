@@ -123,6 +123,13 @@ export function landingPoint(play: BroadcastPlay): Vec3 {
       if (play.forceBase === 1 && nearest.slot === "1B") point[2] = Math.max(21.3, point[2]);
       if (play.forceBase === 2 && Math.abs(point[0]) < 7) point[2] = Math.min(33.5, point[2]);
       const meters = distanceXZ(nearest.position, point);
+      if (play.kind === "flyout" && play.contact === "line" && height > 1) {
+        // A low liner caught on the run can take the outfielder to a knee.
+        // Infielders play the higher version of the same line above the cap.
+        const reach = sampleHash(play, "dive");
+        if (reach > 0.48 && nearest.position[2] > 50 && meters >= 8.5) point[1] = 0.52;
+        if (reach > 0.48 && nearest.position[2] < 45) point[1] = 2.03;
+      }
       const range =
         play.kind === "flyout" ? Math.min(32.5, flyoutTiming(play.contact).range) : 10.8;
       if (meters > range) {

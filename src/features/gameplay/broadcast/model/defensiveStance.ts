@@ -8,7 +8,7 @@ export interface Assignment {
   source: Vec3;
   base?: number;
   catchAt: number;
-  motion: Extract<PlayerMotion, "field" | "catch" | "jump" | "dive">;
+  motion: Extract<PlayerMotion, "field" | "catch" | "jump" | "dive" | "slide">;
   releaseAt?: number;
   throwTo?: Vec3;
   tag?: Vec3;
@@ -28,7 +28,7 @@ export function stance(a: Assignment) {
   const origin = originOf(a.player);
   const runningBack = !a.base && a.motion === "catch" && a.pocket[2] > origin[2] + 9;
   const facing =
-    a.motion === "dive" || runningBack
+    a.motion === "dive" || a.motion === "slide" || runningBack
       ? headingTo(origin, a.pocket)
       : headingTo(a.pocket, a.source);
   const forward =
@@ -55,7 +55,11 @@ export function stance(a: Assignment) {
             : a.base === 1
               ? -0.1
               : -0.12);
-  const plant = relative(a.pocket, facing, { forward, left });
+  const plant = relative(
+    a.pocket,
+    facing,
+    a.motion === "slide" ? { forward: -0.24, left: -sign * 0.37 } : { forward, left },
+  );
   const direction = a.throwTo ? headingTo(plant, a.throwTo) : facing;
   const release = relative(plant, direction, { height: 1.68, forward: 0.52, left: -sign * 0.235 });
   return { plant, direction, release, facing, sign };

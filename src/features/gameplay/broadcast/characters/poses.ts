@@ -133,7 +133,7 @@ function blend(a: BonePose, b: BonePose, amount: number): BonePose {
   return result;
 }
 
-function keyframes(frames: readonly [number, BonePose][], progress: number): BonePose {
+export function keyframes(frames: readonly [number, BonePose][], progress: number): BonePose {
   for (let i = 1; i < frames.length; i++) {
     const [end, pose] = frames[i];
     if (progress <= end) {

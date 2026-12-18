@@ -50,7 +50,8 @@ function collectorAssignment(
 ): Assignment {
   const pocket = run?.pocket ?? landingPoint(play);
   if (play.kind === "flyout") {
-    const motion = pocket[1] < 0.5 ? "dive" : pocket[1] > 1.95 ? "jump" : "catch";
+    const motion =
+      pocket[1] < 0.5 ? "dive" : pocket[1] < 0.8 ? "slide" : pocket[1] > 1.95 ? "jump" : "catch";
     return { player, source: HOME, pocket, motion, catchAt: 0.67 };
   }
   const barehand = !!play.forceBase && !!(play.bunt || play.sacrificeBunt);

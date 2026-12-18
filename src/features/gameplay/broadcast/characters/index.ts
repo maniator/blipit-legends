@@ -35,6 +35,7 @@ import { poseReadyHands, setFingerGrip } from "./grip";
 import { contactRig } from "./handContact";
 import { fitUniform } from "./jersey";
 import { animationPose } from "./poses";
+import { slidingCatch } from "./slidingCatch";
 import { poseBat } from "./swing";
 import type { AnimationName, CharacterFactory, CharacterOptions } from "./types";
 import { uniformTexture } from "./uniform";
@@ -299,7 +300,9 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
       ) {
         if (actorDisposed) return;
         const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
-        const pose = animationPose(animation, p, options.role, strideWeight);
+        const pose = animation === "slide" && defense
+          ? slidingCatch(p)
+          : animationPose(animation, p, options.role, strideWeight);
         express?.(animation, p);
         track?.(animation, p);
         const mirror = options.handedness === "L";
@@ -348,7 +351,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (hands && (animation === "pitch" || animation === "stretch")) {
           drive?.(p, animation === "stretch");
         }
-        if (animation === "slide") {
+        if (animation === "slide" && !defense) {
           // The sampled runner position represents the leading cleat.
           // Offset the hips so the foot reaches the base at that instant.
           const foot = bones.get(mirror ? "rightFoot" : "leftFoot")!;

@@ -208,7 +208,7 @@ export function shotPose(
       kind !== "flyout" &&
       (batter?.motion === "run" || batter?.motion === "walk" || batter?.motion === "celebrate");
     const runner =
-      players.find((p) => p.motion === "slide") ??
+      players.find((p) => p.motion === "slide" && p.role === "runner") ??
       crossing ??
       (followBatter
         ? batter
