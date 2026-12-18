@@ -12,26 +12,37 @@ const HIT_TYPES: Partial<Record<SimulationOutcome["kind"], Hit>> = {
   double: Hit.Double,
   triple: Hit.Triple,
   "home-run": Hit.Homerun,
-  walk: Hit.Walk,
 };
 
 const Ball: React.FunctionComponent = () => {
-  const { hitType, pitchKey, gameInstanceId } = useGameContext();
+  const { pitchKey, gameInstanceId } = useGameContext();
   const event = useSimulationEvent();
-  // Restored/legacy states still have the original authoritative hitType. A live
-  // physical event uses the same typed result as 3D, not the narration string.
-  const result =
+  // A mounted Classic viewer starts settled. Never replay the last pitch merely
+  // because a user switched from 3D or restored a save. Only new physical events
+  // animate; substitutions, shifts and steals do not create a fictional pitch.
+  const initialSequence = React.useRef(event?.sequence);
+  const outcome = event?.outcome;
+  const active = Boolean(
     event &&
+    outcome &&
+    event.sequence !== initialSequence.current &&
     event.after.gameInstanceId === gameInstanceId &&
     event.after.pitchKey === pitchKey &&
-    !["shift", "substitution"].includes(event.outcome.kind)
-      ? HIT_TYPES[event.outcome.kind]
-      : hitType;
-  const isHit = result !== undefined && result !== Hit.Walk;
-  const dist = isHit ? hitDistances[result!] : 0;
-
-  // key={pitchKey} forces a remount on every pitch, restarting the animation cleanly.
-  return <Baseball key={pitchKey ?? 0} $isHit={isHit} $dist={dist} />;
+    !["shift", "substitution", "steal", "caught-stealing"].includes(outcome.kind) &&
+    !(outcome.kind === "walk" && outcome.intentional),
+  );
+  const hit = outcome ? HIT_TYPES[outcome.kind] : undefined;
+  const dist = hit !== undefined ? hitDistances[hit] : 0;
+  return (
+    <Baseball
+      key={event?.sequence ?? pitchKey}
+      $active={active}
+      $isHit={dist > 0}
+      $dist={dist}
+      aria-hidden="true"
+      data-animation-active={active}
+    />
+  );
 };
 
 export default Ball;

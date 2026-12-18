@@ -10,6 +10,7 @@ import type { BroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import { useGameContext, useSimulationEvent } from "@feat/gameplay/context/index";
 import { isSpeechPending } from "@feat/gameplay/utils/announce";
+import { reducedMotionQuery } from "@shared/utils/mediaQueries";
 
 import type { TeamWithRoster } from "@storage/types";
 
@@ -34,13 +35,11 @@ export interface BroadcastCanvasProps {
 
 function useReducedMotion() {
   const [reduced, setReduced] = React.useState(
-    () =>
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => typeof window.matchMedia === "function" && window.matchMedia(reducedMotionQuery).matches,
   );
   React.useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const query = window.matchMedia(reducedMotionQuery);
     const onChange = () => setReduced(query.matches);
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
