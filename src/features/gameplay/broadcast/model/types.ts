@@ -81,7 +81,7 @@ export interface HandTargets {
   /** Contact around the barrel, independent of the pitch lane and swing effort. */
   barrel?: ContactShape | "glance";
   /** The moving root follows the leading wrist or cleat through arrival. */
-  slide?: { style: "headfirst" | "feet-first"; stride: number; onBag: boolean };
+  slide?: { style: "headfirst" | "feet-first"; stride: number; onBag: boolean; hook?: boolean };
   /** World-space feet and weight transfer on a throw down to a base. */
   pop?: { load: number; stride: number; hip: number; lead: Vec3; trail: Vec3 };
   /** Hold the bat with one hand when approaching or leaving the box. */

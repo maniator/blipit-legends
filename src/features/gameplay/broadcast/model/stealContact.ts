@@ -11,10 +11,16 @@ export function stealPocket(base: number): Vec3 {
 
 /** Use a separate preference per bag. No outcome, score, playback time
  * or simulation random draw can telegraph the ruling through the approach. */
-export function slideStyle(id: string, destination: number) {
+function approach(id: string, destination: number) {
   const preferences = parseInt(fnv1a(id), 16);
-  const shift = destination === 2 ? 0 : 8;
-  return (preferences >>> shift) & 1 ? "headfirst" : "feet-first";
+  const lane = (preferences >>> (destination === 2 ? 0 : 8)) & 7;
+  // Retain the existing head/feet preference bit. One in four feet-first
+  // approaches now loops outside the tag before drawing the heel back in.
+  return { style: lane & 1 ? "headfirst" : "feet-first", hook: lane === 0 } as const;
+}
+
+export function slideStyle(id: string, destination: number) {
+  return approach(id, destination).style;
 }
 
 /** Tag pocket above the wrist or ankle in metres. A caught runner
@@ -22,10 +28,11 @@ export function slideStyle(id: string, destination: number) {
 export function stealContact(play: BroadcastPlay) {
   const bag = play.stealBase ?? 2;
   const runner = play.before.players.find((p) => p.role === "runner" && p.base === bag - 1);
-  const style = slideStyle(runner?.id ?? "", bag);
+  const { style, hook } = approach(runner?.id ?? "", bag);
   const caught = play.kind === "caught-stealing";
   return {
     style,
+    hook,
     height: style === "headfirst" ? (caught ? 0.193 : 0.261) : caught ? 0.2 : 0.296,
     reach: caught ? 0.36 : 0.06,
   } as const;

@@ -8,9 +8,14 @@ import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
 
-it.each(["L", "R"] as const)(
-  "folds the trailing leg and rolls the %s runner upright without losing contact",
-  async (handedness) => {
+it.each([
+  ["L", false],
+  ["R", false],
+  ["L", true],
+  ["R", true],
+] as const)(
+  "folds the trailing leg and rolls the %s runner upright without losing contact (hook %s)",
+  async (handedness, hook) => {
     vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
     const factory = await loadCharacterFactory();
     try {
@@ -28,7 +33,9 @@ it.each(["L", "R"] as const)(
         const joint = (name: string) =>
           actor.group.getObjectByName(name)!.getWorldPosition(new Vector3());
         function sample(p: number, onBag = true) {
-          actor.setAnimation("slide", p, { slide: { style: "feet-first", stride: 0.83, onBag } });
+          actor.setAnimation("slide", p, {
+            slide: { style: "feet-first", stride: 0.83, onBag, hook },
+          });
           actor.group.updateMatrixWorld(true);
           return {
             hip: joint("hips"),
@@ -43,7 +50,15 @@ it.each(["L", "R"] as const)(
         const point = new Vector3();
         const contact = sample(0.72);
         expect(contact.head.z).toBeLessThan(contact.hip.z - 0.35);
-        expect(contact.foot.z - contact.hip.z).toBeGreaterThan(0.69);
+        expect(contact.foot.distanceTo(contact.hip)).toBeGreaterThan(0.69);
+        if (hook) {
+          const sign = handedness === "R" ? 1 : -1;
+          const wide = sample(0.53);
+          expect(wide.foot.x * sign).toBeLessThan(-0.29);
+          expect(contact.hip.x * sign).toBeLessThan(-0.31);
+          expect((contact.foot.x - wide.foot.x) * sign).toBeGreaterThan(0.3);
+          expect(Math.abs(sample(0.96).hip.x)).toBeLessThan(0.12);
+        } else expect(contact.foot.z - contact.hip.z).toBeGreaterThan(0.69);
         expect(contact.toe.y - contact.foot.y).toBeGreaterThan(0.1);
         expect(contact.hip.y).toBeLessThan(0.16);
         expect(contact.trail.z).toBeLessThan(-0.38);

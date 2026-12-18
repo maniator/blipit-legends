@@ -7,6 +7,7 @@ export interface Reach {
   progress: number;
   mirror: boolean;
   onBag: boolean;
+  hook?: boolean;
   stride: number;
 }
 

@@ -37,6 +37,7 @@ it.each([
       for (const [id, style] of [
         ["test", "headfirst"],
         ["Hunt", "feet-first"],
+        ["Vega", "feet-first"],
       ] as const)
         for (const side of ["R", "L"] as const) {
           const runner = factory.createCharacter({
@@ -57,9 +58,10 @@ it.each([
             for (const kind of ["steal", "caught-stealing"] as const) {
               const play = event(match, match, { kind, targetBase: stealBase });
               expect(stealContact(play).style).toBe(style);
+              expect(stealContact(play).hook).toBe(id === "Vega");
               for (const player of play.before.players)
                 player.handedness = player.role === "runner" ? side : handedness;
-              const label = [style, side, kind, stealBase].join(" ");
+              const label = [id, style, side, kind, stealBase].join(" ");
               const receipt = attemptCatch(stealBase);
               let tall = 0;
               let cleats: Vector3[] = [];

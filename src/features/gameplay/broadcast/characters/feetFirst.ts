@@ -108,12 +108,18 @@ export function plantHeel(
   const hips = bones.get("hips")!;
   const { x: width, y: height, z: depth } = model.scale;
   const hipHeight = 0.116 + 0.204 * turn + 0.512 * rise;
+  // The hook takes the hips past the throwing lane on the folded-leg
+  // side. The extended shoe curves in independently and stays anchored
+  // while the torso rolls back over it. Mirror with the support leg.
+  const wide = state.hook ? drop * (1 - easeBetween(p, 0.74, 0.968)) : 0;
+  const outside = 0.28 * wide;
+  const sweep = 0.38 * wide * (1 - easeBetween(p, 0.495, 0.718));
   // The sink keyframe on the v1 rig puts the pelvis at 753 mm. Its
   // ankle and knee centers seed both solves at the end of the stride.
   model.position.set(
-    -sign * 0.094 * drop,
+    -sign * (0.094 * drop + outside),
     height * (0.753 * (1 - drop) + hipHeight * drop - hips.position.y),
-    -depth * (0.817 - 0.449 * turn - 0.227 * rise) * drop,
+    -depth * (0.817 - 0.449 * turn - 0.227 * rise) * drop + 0.073 * wide,
   );
   for (const lead of [true, false]) {
     const side = lead !== mirror ? "left" : "right";
@@ -128,12 +134,13 @@ export function plantHeel(
     const point = new Vector3(
       sign *
         ((lead ? 0.259 : -0.27) * width * (1 - drop) +
-          (lead ? 0.025 : -width * (0.055 + 0.217 * turn)) * drop),
+          (lead ? 0.025 : -width * (0.055 + 0.217 * turn)) * drop -
+          (lead ? sweep : outside)),
       top + ground + (lead ? 0.106 * height * (1 - drop) : 0),
       (lead ? 0.455 : -0.131) * depth * (1 - drop) + (lead ? -0.06 : -depth * 0.485) * drop,
     );
     const knee = new Vector3(
-      sign * (lead ? 0.09 : -0.64 + 0.31 * rise),
+      sign * (lead ? 0.09 - 0.5 * (outside + sweep) : -0.64 + 0.31 * rise - outside),
       lead ? 0.58 : 0.155 + 0.25 * turn,
       lead ? 0.14 : -0.25 + 0.23 * turn,
     );

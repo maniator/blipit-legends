@@ -121,7 +121,12 @@ function runAndTag(
   const actor = pose(player, { position, motion: sliding ? "slide" : "run", motionProgress });
   if (sliding)
     actor.hands = {
-      slide: { style: contact.style, stride: stride(player.position, position), onBag: safe },
+      slide: {
+        style: contact.style,
+        hook: contact.hook,
+        stride: stride(player.position, position),
+        onBag: safe,
+      },
     };
   actor.attempt = attempt;
   if (!sliding) actor.strideWeight = clamp01(t / 0.17);

@@ -48,7 +48,7 @@ it.each([2, 3] as const)(
 it("retains each runner's preferred slide per bag across replay, handedness and both rulings", () => {
   for (const targetBase of [2, 3] as const) {
     const seen = new Set<string>();
-    for (const id of ["test", "Hunt", "p_fix_home_9"]) {
+    for (const id of ["test", "Hunt", "Vega", "p_fix_home_9"]) {
       const state: typeof game = {
         ...game,
         baseLayout: targetBase === 2 ? [1, 0, 0] : [0, 1, 0],
@@ -62,7 +62,11 @@ it("retains each runner's preferred slide per bag across replay, handedness and 
         const sample = () =>
           sampleBroadcastPlay(play, ATTEMPT.tag).players.find((p) => p.role === "runner")!;
         const tag = sample();
-        expect(tag.hands?.slide).toMatchObject({ style, onBag: kind === "steal" });
+        expect(tag.hands?.slide).toMatchObject({
+          style,
+          hook: id === "Vega",
+          onBag: kind === "steal",
+        });
         sampleBroadcastPlay(play, 0.36);
         expect(sample()).toEqual(tag);
       }
