@@ -17,6 +17,17 @@ import {
   type Sound,
 } from "./types";
 
+// Alternate the swell, crest and receding sections of the 4.5 s CC0 stand
+// recording. A succession of home outs should not replay one identical yell.
+const applause = [
+  { offset: 0, level: 0.83, attack: 0.024 },
+  { offset: 1.72, level: 0.91, attack: 0.08 },
+  { offset: 0.33, level: 0.62, attack: 0.055 },
+  { offset: 2.06, level: 0.98, attack: 0.043 },
+  { offset: 0.86, level: 0.67, attack: 0.068 },
+  { offset: 1.42, level: 0.74, attack: 0.045 },
+];
+
 export type {
   BroadcastAudio,
   BroadcastAudioOptions,
@@ -41,6 +52,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
   let field: Source | null = null;
   let umpire: Source | null = null;
   let reaction: Source | null = null;
+  let applauseTurn = 0;
   let mixTimer: ReturnType<typeof setInterval> | undefined;
   let finishUntil = 0;
   const organ = new BallparkOrgan();
@@ -236,8 +248,16 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
         mix();
       } else if (REACTIONS.includes(sound)) {
         if (!volumes.crowd) return;
-        stop(reaction);
-        reaction = start(graph.context, buffer, { ...cueOptions, gain: graph.reactionGain });
+        stop(reaction, graph.context.currentTime);
+        const section =
+          sound === "applause" ? applause[applauseTurn++ % applause.length] : undefined;
+        reaction = start(graph.context, buffer, {
+          ...cueOptions,
+          gain: graph.reactionGain,
+          offset: section?.offset,
+          attack: section?.attack,
+          strength: section ? (cueOptions.strength ?? 1) * section.level : cueOptions.strength,
+        });
       } else {
         if (!volumes.effects) return;
         // Low-priority footsteps should not cut off bat-to-ball or glove impacts.

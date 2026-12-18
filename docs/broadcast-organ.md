@@ -20,6 +20,8 @@ The [arranger](../src/features/gameplay/broadcast/audio/score.ts) voices three p
 
 The [crowd answers](../src/features/gameplay/broadcast/audio/audience.ts) use the existing CC0 recordings of [applause by jayfrosting and cheers by jasinski](broadcast-assets.md#stadium-atmosphere-audio) from `public/broadcast/audio/v1/`. The clap attacks use changing excerpts starting at 523, 756, 1061 and 863 ms, a high-pass treatment, synthesized hand transients and short decays. A response cheer begins at 1030 ms in the existing recording with a new attack and release. The synthesized transients also work with a cold offline cache. No additional recording is redistributed.
 
+During ordinary play, the [mixer](../src/features/gameplay/broadcast/audio/index.ts) rotates through six parts of the same 4.5-second CC0 applause recording. The different start positions and short gain envelopes vary how the stands arrive and settle on consecutive outs without changing the play or the organ's timing.
+
 ## Audition
 
 With the repository dependencies and FFmpeg installed, run the following from the repository root. Use a new output path for each audition.

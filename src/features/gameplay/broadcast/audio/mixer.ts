@@ -15,6 +15,7 @@ interface PlayOptions extends CueOptions {
   gain: GainNode;
   loop?: boolean;
   offset?: number;
+  attack?: number;
 }
 
 export interface AudioGraph {
@@ -108,7 +109,7 @@ export function stop(source: Source | null, fadeAt?: number) {
 export function start(
   context: AudioContext,
   buffer: AudioBuffer,
-  { gain, loop = false, pan, strength, offset = 0 }: PlayOptions,
+  { gain, loop = false, pan, strength, offset = 0, attack }: PlayOptions,
 ): Source {
   const node = context.createBufferSource();
   const nodes: AudioNode[] = [node];
@@ -129,7 +130,8 @@ export function start(
   let trim: GainNode | undefined;
   if (strength !== undefined) {
     trim = context.createGain();
-    trim.gain.value = clamp(strength);
+    trim.gain.value = attack ? 0 : clamp(strength);
+    if (attack) trim.gain.setTargetAtTime(clamp(strength), context.currentTime, attack);
     tail.connect(trim);
     tail = trim;
     nodes.push(trim);

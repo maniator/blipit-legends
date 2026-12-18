@@ -263,6 +263,35 @@ describe("broadcast sound mixer", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("rotates the room response without repeating a close roar on consecutive outs", async () => {
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 1, effects: 0, ambience: 0 });
+    await flush();
+    const context = contexts[0];
+    const starts: number[] = [];
+    const levels: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      context.currentTime += 2;
+      audio.cue("applause", { strength: 0.7 });
+      const source = context.sources.at(-1)!;
+      starts.push(source.start.mock.calls[0][1]);
+      const trim = context.gains.at(-1)!.gain;
+      expect(trim.setTargetAtTime).toHaveBeenCalledWith(
+        expect.any(Number),
+        context.currentTime,
+        expect.any(Number),
+      );
+      levels.push(trim.value);
+    }
+    expect(new Set(starts.slice(0, 6)).size).toBe(6);
+    expect(starts[6]).toBe(starts[0]);
+    expect(Math.max(...starts)).toBeLessThan(2.5);
+    expect(new Set(levels).size).toBeGreaterThan(3);
+    expect(Math.max(...levels)).toBeLessThanOrEqual(0.7);
+    expect(Math.min(...levels)).toBeGreaterThan(0.4);
+    audio.dispose();
+  });
+
   it("leaves every other fader alone and makes room for a field or umpire call", async () => {
     vi.useFakeTimers();
     const audio = createBroadcastAudio();
