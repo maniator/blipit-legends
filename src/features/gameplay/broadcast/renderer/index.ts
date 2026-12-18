@@ -257,7 +257,13 @@ export async function createBroadcastRenderer(
         // settle (Skip, background, reduced motion) must stay silent.
         const liveFrame = clock.animating;
         if (clip) replay?.tick(delta);
-        else clock.tick(newDelivery ? Math.min(elapsed, 34) : elapsed, reducedMotion);
+        // Compiling the first stadium view or resuming after a GPU stall
+        // must not consume the walk-up before a second frame can be seen.
+        else
+          clock.tick(
+            newDelivery ? Math.min(elapsed, 34) : clock.transition ? delta : elapsed,
+            reducedMotion,
+          );
         newDelivery = false;
         syncScoreboard();
         const progress = clip && replay ? replay.progress : clock.progress;

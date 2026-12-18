@@ -14,7 +14,7 @@ import type {
 } from "./types";
 
 const duration = {
-  pregame: 4500,
+  pregame: 8500,
   changeover: 11500,
   "next-batter": 8900,
   "home-run": 9900,

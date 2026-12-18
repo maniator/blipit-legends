@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
   callFlight,
+  callInningBreak,
   callWalkup,
   cancelAnnouncements,
   cancelFlight,
@@ -116,6 +117,20 @@ it("discards a generating preview on Stop and cannot speak after a late completi
   expect(playSamples).not.toHaveBeenCalled();
   expect(speak).not.toHaveBeenCalled();
   expect(onFinish).toHaveBeenCalledOnce();
+});
+
+it("calls the completed half once, yielding to live calls, the stretch and extras", () => {
+  callInningBreak(7, 0);
+  callInningBreak(9, 1);
+  expect(playClip).not.toHaveBeenCalled();
+  callInningBreak(1, 0);
+  expect(vi.mocked(playClip).mock.calls[0][0]).toBe("middle1");
+  callInningBreak(1, 1);
+  expect(playClip).toHaveBeenCalledOnce();
+  vi.mocked(playClip).mock.calls[0][2]();
+  callInningBreak(1, 1);
+  expect(vi.mocked(playClip).mock.calls[1][0]).toBe("end1");
+  expect(isSpeechPending()).toBe(false);
 });
 
 it("introduces the real next hitter on the PA only after the walk-up begins", async () => {

@@ -27,6 +27,7 @@ import { resolveGameLineup } from "@feat/gameplay/context/rosterSelectors";
 import { usePronunciations } from "@feat/gameplay/hooks/usePronunciations";
 import {
   callFlight,
+  callInningBreak,
   callTradition,
   callWalkup,
   cancelAnnouncements,
@@ -273,7 +274,7 @@ export default function BroadcastCanvas({
         const { play, transition, snapshot, speed } = currentFrame.current;
         if (!cue || speed < BROADCAST_REALISTIC_PACE_MS) cancelWalkup();
         if (
-          cue?.phase === "entering" &&
+          (cue?.phase === "entering" || cue?.phase === "lineup") &&
           speed >= BROADCAST_REALISTIC_PACE_MS &&
           (transition || cue.substitution === "batter")
         )
@@ -286,8 +287,10 @@ export default function BroadcastCanvas({
         if (play) pacer.beginBreak(play.eventKey);
         if (cue.phase === "establishing") callTradition("pregame");
         if (cue.phase === "stretch") callTradition("stretch");
-        if (cue.phase === "entertainment" && snapshot.inning === 10 && snapshot.atBat === 0)
-          callTradition("extras");
+        if (cue.phase === "entertainment" && play?.halfChanged) {
+          if (snapshot.inning === 10 && snapshot.atBat === 0) callTradition("extras");
+          else callInningBreak(play.before.inning, play.before.atBat);
+        }
       },
       onOutcomePresented: releaseOutcome,
       onPlayComplete: (key) => {

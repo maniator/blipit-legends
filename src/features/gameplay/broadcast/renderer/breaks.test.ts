@@ -83,6 +83,8 @@ describe("live inning changes", () => {
     expect(clock.transition?.kind).toBe("pregame");
     expect(clock.takeOutcome(0)).toBeUndefined();
     clock.tick(4600);
+    expect(clock.takeCompletion()).toBeUndefined();
+    clock.tick(3900);
     expect(clock.takeCompletion()).toBe(key);
     pacer.setReady(false);
     pacer.setReady(true);

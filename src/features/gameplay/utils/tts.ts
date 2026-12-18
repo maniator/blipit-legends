@@ -9,6 +9,7 @@ import {
 } from "@feat/gameplay/broadcast/commentary/microphone";
 import { neuralAvailable, prepareNamePreview } from "@feat/gameplay/broadcast/commentary/neural";
 import type { Announcers, CommentaryPlan, Role } from "@feat/gameplay/broadcast/commentary/types";
+import { availableClip } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import { discardWalkup, introduce } from "@feat/gameplay/broadcast/commentary/walkup";
 
 export { setSpeechRate } from "@feat/gameplay/broadcast/commentary/device";
@@ -175,6 +176,24 @@ export function callWalkup(name?: string, slot?: number) {
 export function cancelWalkup() {
   discardWalkup();
   if (interlude === "walkup") cancelAnnouncements();
+}
+
+/** Called during the scoreboard cutaway, after the third out. The seventh
+ * and the start of extras have longer, separately directed introductions. */
+export function callInningBreak(inning: number, atBat: 0 | 1) {
+  if (!canInterject() || inning < 1 || inning > 9 || !Number.isInteger(inning)) return;
+  if ((!atBat && inning === 7) || (atBat && inning === 9)) return;
+  const clip = availableClip(`${atBat ? "end" : "middle"}${inning}`);
+  if (!clip) return;
+  interlude = "tradition";
+  watchdog = setTimeout(cancelAnnouncements, 3500);
+  takeMic({
+    role: "lead",
+    energy: "calm",
+    clip,
+    text: `${atBat ? "End" : "Middle"} of inning ${inning}.`,
+    finish: () => clearSpeech(),
+  });
 }
 
 const traditions = {

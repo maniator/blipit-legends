@@ -17,7 +17,7 @@ describe("game presentation on the broadcast clock", () => {
     const start = createBroadcastSnapshot(game);
     const intro = createFieldTransition(start)!;
     expect(intro.kind).toBe("pregame");
-    expect(fieldTransitionDuration(6500, intro)).toBe(4500);
+    expect(fieldTransitionDuration(6500, intro)).toBe(8500);
     expect(sampleFieldTransition(intro, 0).transition?.phase).toBe("establishing");
     const lineup = sampleFieldTransition(intro, 0.8);
     expect(lineup.transition?.phase).toBe("lineup");

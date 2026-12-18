@@ -1,4 +1,3 @@
-import { getDeviceVoices } from "./device";
 import { level, studioVoice, takeMic } from "./microphone";
 import { prepareNeuralLine } from "./neural";
 import { cleanName, validName } from "./pronunciation";
@@ -12,7 +11,7 @@ function introduction(name?: string, slot?: number) {
   const hitter = named ? cleaned : position ? `The number ${position} hitter` : undefined;
   const text = hitter ? `Now batting. ${hitter}.` : "Now batting.";
   const line = { role: "lead", energy: "normal", text } as const;
-  return { line, position, named };
+  return { line, position };
 }
 
 let release: (() => void) | undefined;
@@ -34,10 +33,9 @@ export function prepareWalkup(name?: string, slot?: number) {
 }
 
 export function introduce(name: string | undefined, slot: number | undefined, finish: () => void) {
-  const { line, position, named } = introduction(name, slot);
-  const clip =
-    named && getDeviceVoices().length
-      ? undefined
-      : (position && availableClip(`batting${position}`)) || availableClip("nowBatting");
+  const { line, position } = introduction(name, slot);
+  // A prepared name has priority. If it misses its deadline, stay in
+  // the studio booth. Explicitly chosen device voices still get the name.
+  const clip = (position && availableClip(`batting${position}`)) || availableClip("nowBatting");
   takeMic({ ...line, pa: true, clip, finish });
 }
