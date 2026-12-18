@@ -220,6 +220,7 @@ export async function createBroadcastRenderer(
     }
     previousTime = now;
     const delta = Math.min(elapsed, 100);
+    let emitCue: (() => void) | undefined;
     try {
       if (clock.current) {
         const clip = replay?.getState().clip;
@@ -269,7 +270,7 @@ export async function createBroadcastRenderer(
             cuePosition.fromArray(actor?.position ?? position).project(camera.camera);
             pan = Math.max(-1, Math.min(1, cuePosition.x));
           }
-          options.onCue(cue, { pan, strength: play?.walkOff ? 1 : undefined });
+          emitCue = () => options.onCue?.(cue, { pan, strength: play?.walkOff ? 1 : undefined });
         }
       }
       stadium?.setView(camera.camera);
@@ -285,6 +286,8 @@ export async function createBroadcastRenderer(
         fail(new Error("The device cannot render 3D reliably at reduced resolution."));
         return;
       }
+      // A failed draw must never announce a catch or scoring reaction.
+      emitCue?.();
       notifyPresentation();
       // A settled paused (or completed) game needs no frame loop. A manual
       // pitch, resize, settings change or free-view interaction can redraw it.

@@ -138,7 +138,24 @@ describe("renderer lifecycle", () => {
     rafCallback?.(1200);
     rafCallback?.(1200 + broadcastPlayDuration(6500, homeRun));
     expect(cue).toHaveBeenCalledExactlyOnceWith("groan", expect.anything());
+    expect(graphics.renderer.render.mock.invocationCallOrder.at(-1)!).toBeLessThan(
+      cue.mock.invocationCallOrder[0],
+    );
     renderer.dispose();
+  });
+
+  it("never plays a crowd reaction for a failed outcome frame", async () => {
+    const onError = vi.fn();
+    const cue = vi.fn();
+    const renderer = await mount(onError, vi.fn(), vi.fn(), undefined, cue);
+    renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: false });
+    rafCallback?.(1000);
+    graphics.renderer.render.mockImplementationOnce(() => {
+      throw new Error("GPU render error");
+    });
+    rafCallback?.(1000 + broadcastPlayDuration(6500, homeRun));
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(cue).not.toHaveBeenCalled();
   });
 
   it("synchronizes the in-park board on replay without cueing or completing live events", async () => {
