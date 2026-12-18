@@ -57,6 +57,7 @@ afterEach(() => {
   for (const name of ["pictureInPictureEnabled", "pictureInPictureElement", "exitPictureInPicture"])
     Reflect.deleteProperty(document, name);
   Reflect.deleteProperty(navigator, "mediaSession");
+  Reflect.deleteProperty(navigator, "userAgentData");
 });
 
 describe("floating broadcast destination", () => {
@@ -172,6 +173,39 @@ describe("floating broadcast destination", () => {
     expect(request).not.toHaveBeenCalled();
     target.dispatchEvent(new Event("pagehide"));
     expect(controls.close).toHaveBeenCalledTimes(1);
+  });
+  it.each(["platform", "user agent"])(
+    "prefers native Android video by %s when both APIs exist",
+    async (source) => {
+      const { canvas, request } = nativeVideo();
+      const requestWindow = vi.fn();
+      vi.stubGlobal("documentPictureInPicture", { requestWindow });
+      if (source === "platform")
+        Object.defineProperty(navigator, "userAgentData", {
+          configurable: true,
+          value: { platform: "Android" },
+        });
+      else
+        vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 14)");
+      const controls = options();
+      expect((await openDestination(canvas, controls)).kind).toBe("video");
+      expect(request).toHaveBeenCalledOnce();
+      expect(requestWindow).not.toHaveBeenCalled();
+      controls.controller.abort();
+    },
+  );
+  it("releases denied Android capture before trying Document PiP", async () => {
+    const { canvas, request, stop } = nativeVideo();
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android");
+    request.mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"));
+    const target = Object.assign(new EventTarget(), { close: vi.fn() });
+    const requestWindow = vi.fn(async () => target);
+    vi.stubGlobal("documentPictureInPicture", { requestWindow });
+    const controls = options();
+    expect((await openDestination(canvas, controls)).kind).toBe("document");
+    expect(stop).toHaveBeenCalledBefore(requestWindow);
+    controls.controller.abort();
+    expect(target.close).toHaveBeenCalledOnce();
   });
   it("closes an asynchronous document after unmount", async () => {
     const target = { close: vi.fn() };

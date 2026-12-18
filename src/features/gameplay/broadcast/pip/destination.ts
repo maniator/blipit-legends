@@ -1,8 +1,4 @@
-interface WindowOptions {
-  signal: AbortSignal;
-  close: () => void;
-  setPaused: (paused: boolean) => void;
-}
+import { mediaControls, type WindowOptions } from "./mediaControls";
 
 export type Destination =
   | { kind: "document"; window: Window }
@@ -14,74 +10,6 @@ type DocumentPiP = {
 };
 
 const inline: Destination = { kind: "inline" };
-
-/** A MediaStream has no duration. Chrome exposes transport buttons for it
- * only when both Media Session actions are installed. Keep audio with the
- * existing booth and ballpark, never play a second copy through the video. */
-function mediaControls(video: HTMLVideoElement, { signal, setPaused, close }: WindowOptions) {
-  const session = navigator.mediaSession;
-  const current = () => !signal.aborted && document.pictureInPictureElement === video;
-  // Capture stays live to show the score even while the game is paused.
-  // A platform restart may only undo a pause caused by the video itself.
-  let gamePaused = true;
-  let interrupted = false;
-  video.addEventListener(
-    "pause",
-    () => {
-      if (!current() || gamePaused) return;
-      interrupted = true;
-      setPaused(true);
-    },
-    { signal },
-  );
-  video.addEventListener(
-    "play",
-    () => {
-      if (interrupted && current()) setPaused(false);
-      interrupted = false;
-    },
-    { signal },
-  );
-  const resume = () => {
-    if (video.paused)
-      void video.play().catch(() => {
-        if (!signal.aborted) close();
-      });
-  };
-  if (session?.setActionHandler) {
-    for (const action of ["play", "pause"] as const) {
-      try {
-        session.setActionHandler(action, () => {
-          if (!current()) return;
-          interrupted = false;
-          gamePaused = action === "pause";
-          setPaused(gamePaused);
-        });
-        signal.addEventListener("abort", () => session.setActionHandler(action, null), {
-          once: true,
-        });
-      } catch {
-        /* Some platforms expose a subset of actions. */
-      }
-    }
-    signal.addEventListener(
-      "abort",
-      () => {
-        session.playbackState = "none";
-      },
-      { once: true },
-    );
-  }
-  return (paused: boolean) => {
-    if (!current()) return;
-    gamePaused = paused;
-    if (session) session.playbackState = paused ? "paused" : "playing";
-    if (!paused) {
-      interrupted = false;
-      resume();
-    }
-  };
-}
 
 /** A newly captured canvas has no video track metadata until its first
  * frame. Request PiP as soon as the track is ready, without waiting on
@@ -160,44 +88,54 @@ async function openVideo(canvas: HTMLCanvasElement, controls: WindowOptions): Pr
   }
 }
 
-/** Called directly by the user gesture. Document PiP provides our own
- * controls on desktop. Android Chrome uses the native video path. */
+async function openDocument(
+  api: DocumentPiP,
+  { signal, close }: WindowOptions,
+): Promise<Destination> {
+  const target = await api.requestWindow({ width: 400, height: 330 });
+  if (signal.aborted || target.closed) {
+    target.close();
+    return inline;
+  }
+  target.addEventListener("pagehide", close, { once: true, signal });
+  signal.addEventListener(
+    "abort",
+    () => {
+      if (!target.closed) target.close();
+    },
+    { once: true },
+  );
+  return { kind: "document", window: target };
+}
+
+/** Platform only breaks ties between supported APIs. Use native video on
+ * Android, and prefer the interactive Document PiP controls on desktop. */
+function preferVideo() {
+  const { userAgentData } = navigator as Navigator & { userAgentData?: { platform?: string } };
+  return userAgentData?.platform === "Android" || /\bAndroid\b/i.test(navigator.userAgent);
+}
+
+/** Start the first supported request directly in the user gesture. */
 export async function openDestination(
   canvas: HTMLCanvasElement,
   controls: WindowOptions,
 ): Promise<Destination> {
-  const { signal, close } = controls;
   const api = (window as Window & { documentPictureInPicture?: DocumentPiP })
     .documentPictureInPicture;
-  if (api?.requestWindow) {
-    try {
-      const target = await api.requestWindow({ width: 400, height: 330 });
-      if (signal.aborted || target.closed) {
-        target.close();
-        return inline;
-      }
-      target.addEventListener("pagehide", close, { once: true, signal });
-      signal.addEventListener(
-        "abort",
-        () => {
-          if (!target.closed) target.close();
-        },
-        { once: true },
-      );
-      return { kind: "document", window: target };
-    } catch {
-      /* A browser can deny document windows but allow video. */
-    }
+  const requests: Array<() => Promise<Destination>> = [];
+  if (api?.requestWindow) requests.push(() => openDocument(api, controls));
+  if (document.pictureInPictureEnabled && typeof canvas.captureStream === "function") {
+    const capture = () => openVideo(canvas, controls);
+    if (requests.length && preferVideo()) requests.unshift(capture);
+    else requests.push(capture);
   }
-  if (
-    !signal.aborted &&
-    document.pictureInPictureEnabled &&
-    typeof canvas.captureStream === "function"
-  ) {
+  for (const request of requests) {
+    if (controls.signal.aborted) break;
     try {
-      return await openVideo(canvas, controls);
+      const destination = await request();
+      if (destination.kind !== "inline") return destination;
     } catch {
-      /* Capture or a permission policy may be unavailable. */
+      // Permission policies may allow one kind of window but deny the other.
     }
   }
   return inline;
