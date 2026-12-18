@@ -88,7 +88,7 @@ export function fieldTransitionDuration(speed: number, transition: FieldTransiti
 }
 
 export function fieldTransitionCue(
-  { kind, seventhInningStretch }: FieldTransition,
+  { kind, seventhInningStretch, play }: FieldTransition,
   progress: number,
 ): FieldTransitionCue {
   const p = clamp01(progress);
@@ -104,7 +104,11 @@ export function fieldTransitionCue(
       const cut = seventhInningStretch ? 0.23 : 0.38;
       const back = seventhInningStretch ? 0.77 : 0.6;
       if (p < cut) return part("leaving", 0, cut);
-      if (p < back) return part(seventhInningStretch ? "stretch" : "entertainment", cut, back);
+      if (p < back) {
+        const cue = part(seventhInningStretch ? "stretch" : "entertainment", cut, back);
+        if (play) cue.halfIndex = (play.before.inning - 1) * 2 + play.before.atBat;
+        return cue;
+      }
       return part("entering", back);
     }
     case "next-batter":

@@ -124,9 +124,17 @@ function presentation(cue: FieldTransitionCue, players: AnimatedPlayer[]): Camer
       // through seven fill the lens, including the nearest detailed fans.
       const stretch = cue.phase === "stretch";
       const pan = Math.cos(Math.PI * cue.progress);
-      return stretch
-        ? follow([0, 4.25, -18.35], [2.95 * pan, 4.25, -27.5], 4.25)
-        : follow([-5.8, 5.2, -18.25], [-10.8 + 0.9 * pan, 4.7, -25.35], 6.2);
+      if (stretch) return follow([0, 4.25, -18.35], [2.95 * pan, 4.25, -27.5], 4.25);
+      const half = cue.halfIndex ?? 0;
+      const side = half % 2 ? 1 : -1;
+      switch (Math.floor(half / 2) % 3) {
+        case 1:
+          return follow([side * 1.6, 3.95, -18.4], [side * 2.4 + 0.72 * pan, 3.85, -26.2], 4.1);
+        case 2:
+          return follow([side * 6.8, 6.5, -18.25], [side * 12.9 - 0.95 * pan, 6.7, -27.4], 6.9);
+        default:
+          return follow([side * 5.8, 5.2, -18.25], [side * 10.8 + 0.9 * pan, 4.7, -25.35], 6.2);
+      }
     }
     return follow([2.1, 20, -21], [0, 0, 22], 42);
   }

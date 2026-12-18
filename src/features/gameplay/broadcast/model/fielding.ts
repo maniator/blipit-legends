@@ -139,6 +139,17 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       [1, relative(plant, facing, { height: 1.3, forward: 0.35, left: sign * 0.16 })],
     ]);
   }
+  // The bare hand protects the pocket as the ball arrives. Hand off at
+  // the exact same point used to start the relay, for either handedness.
+  if (motion === "catch" && !throwing && !tagging) {
+    const reach = progress(p, arrival, catchAt);
+    const cradle = releaseAt || tag ? 0 : progress(p, catchAt, catchAt + 0.12);
+    hands.throwing = relative(position, facing, {
+      height: 0.89 + 0.3 * reach + 0.13 * cradle,
+      forward: 0.09 + 0.17 * reach + 0.035 * cradle,
+      left: -sign * (0.29 - 0.24 * cradle),
+    });
+  }
   if (motion === "dive") {
     // Keep the free palm planted under the shoulder until the lead knee
     // clears the ground. Carry the secured ball in the other hand.
@@ -167,6 +178,10 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     position[0] += dx;
     position[2] += dz;
     hands.glove = [glove[0] + dx, glove[1], glove[2] + dz];
+    if (hands.throwing) {
+      hands.throwing[0] += dx;
+      hands.throwing[2] += dz;
+    }
   }
   return pose(player, {
     position,

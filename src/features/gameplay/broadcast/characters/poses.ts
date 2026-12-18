@@ -505,8 +505,24 @@ export function animationPose(
     case "lead":
       return blend(idle, secondaryLead, progress);
     case "prepare":
+      return base;
     case "idle":
-      if (role === "batter" && animation === "prepare") return stance;
-      return { ...base, head: [0, Math.sin(progress * Math.PI * 2) * 0.06, 0] };
+      return readyPose(base, role, progress);
   }
+}
+
+function readyPose(base: BonePose, role: CharacterRole, progress: number): BonePose {
+  const weight = Math.sin(progress * Math.PI * 2);
+  const shoulder = base.upperChest ?? [0, 0, 0];
+  const breath = Math.sin(progress * Math.PI) ** 2;
+  const glance = role === "batter" ? 0.025 : role === "pitcher" ? 0.14 : 0.08;
+  return {
+    ...base,
+    upperChest: [
+      shoulder[0] - 0.045 * breath,
+      shoulder[1] + weight * (role === "batter" ? 0.07 : 0.035),
+      shoulder[2] + weight * 0.025,
+    ],
+    head: [0.035 * breath, -weight * glance, 0],
+  };
 }

@@ -240,15 +240,23 @@ export function poseReadyHands(
   const chestRotation = chest.getWorldQuaternion(new Quaternion());
   const up = new Vector3(0, 1, 0).applyQuaternion(chestRotation);
   if (role === "pitcher" && ready) {
-    const glove = chest.localToWorld(new Vector3(sign * 0.018, -0.035, 0.365));
-    const throwing = chest.localToWorld(new Vector3(-sign * 0.035, -0.065, 0.225));
+    const settle = animation === "idle" ? Math.sin(progress * Math.PI) ** 4 : 0;
+    const glove = chest.localToWorld(
+      new Vector3(sign * 0.018, -0.035 - settle * 0.118, 0.365 - settle * 0.045),
+    );
+    const throwing = chest.localToWorld(
+      new Vector3(-sign * 0.035, -0.065 - settle * 0.118, 0.225 - settle * 0.045),
+    );
     solveArm(bones, gloveSide, glove, chest.localToWorld(new Vector3(sign * 0.44, -0.3, 0.03)));
     solveArm(bones, throwSide, throwing, chest.localToWorld(new Vector3(-sign * 0.44, -0.3, 0.03)));
     facePalm(bones, gloveSide, new Vector3(0, 0, -1).applyQuaternion(chestRotation), up);
     facePalm(bones, throwSide, new Vector3(0, 0, 1).applyQuaternion(chestRotation), up);
   } else if (role === "catcher" && (ready || animation === "receive")) {
     const reach = animation === "receive" ? Math.sin(progress * Math.PI) * 0.05 : 0;
-    const glove = chest.localToWorld(new Vector3(sign * 0.085, -0.13, 0.32 + reach));
+    const target = animation === "idle" ? Math.sin(progress * 2 * Math.PI) : 0;
+    const glove = chest.localToWorld(
+      new Vector3(sign * (0.085 + target * 0.095), -0.13 - 0.04 * target * target, 0.32 + reach),
+    );
     const throwing = chest.localToWorld(new Vector3(-sign * 0.16, -0.34, -0.01));
     solveArm(bones, gloveSide, glove, chest.localToWorld(new Vector3(sign * 0.42, -0.23, 0.12)));
     solveArm(
@@ -268,7 +276,7 @@ export function poseReadyHands(
       const signal = foul
         ? new Vector3(direction * 0.32, 0.49, 0.08)
         : side === "right"
-          ? new Vector3(-0.37, 0.195, 0.21)
+          ? new Vector3(-0.55, 0.31, 0.13)
           : new Vector3(0.27, -0.26, 0.2);
       knee.lerp(chest.localToWorld(signal), lift * lift);
       solveArm(bones, side, knee, chest.localToWorld(new Vector3(direction * 0.38, -0.24, 0.04)));

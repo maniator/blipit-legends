@@ -178,6 +178,8 @@ export interface FieldTransitionCue {
     | "final";
   /** Local fraction of this phase, stable when paused or seeking. */
   progress: number;
+  /** Which half just ended, for alternate crowd views between innings. */
+  halfIndex?: number;
   focus?: Vec3;
   substitution?: BroadcastPlay["substitutionRole"];
 }

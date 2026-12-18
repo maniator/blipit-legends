@@ -84,8 +84,12 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
       : animation === "check"
         ? 0.43 * Math.sin(progress * Math.PI)
         : 0;
-  const ready: Vec3 = [-0.136, 1.43, 0.31];
-  const upright: Vec3 = [-0.27, 0.895, -0.36];
+  // Waggle from the wrists before the pitch. Both hands still solve
+  // against the same moving handle and return to the real swing grip.
+  const waggle =
+    animation === "idle" ? Math.sin(4 * Math.PI * progress) * Math.sin(progress * Math.PI) ** 2 : 0;
+  const ready: Vec3 = [-0.136, 1.43 + 0.035 * waggle, 0.31 + 0.027 * waggle];
+  const upright: Vec3 = [-0.27 + 0.16 * waggle, 0.895, -0.36 - 0.12 * waggle];
   // A miss drops the barrel below the ball while the hands stay up.
   const aim: Vec3 = bunt
     ? [0, -0.16, 0.987]

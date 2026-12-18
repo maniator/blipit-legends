@@ -247,11 +247,12 @@ it("keeps the masked umpire in the slot, rising for the call after the pitch", a
     const ready = head(0.35);
     expect(Math.abs(ready.x)).toBeGreaterThan(0.22);
     expect(ready.y).toBeLessThan(1.55);
-    expect(head(0.765).y).toBeGreaterThan(ready.y + 0.1);
+    expect(head(0.485).y).toBeGreaterThan(ready.y + 0.1);
     expect(scene.getObjectByName("faceGuard")).toBeDefined();
     const wrist = (side: string) =>
       scene.getObjectByName(side + "Hand")!.getWorldPosition(new Vector3()).y;
     expect(wrist("right")).toBeGreaterThan(wrist("left") + 0.26);
+    expect(head(0.765).y).toBeCloseTo(ready.y);
     play.kind = "foul";
     const foul = head(0.835);
     for (const side of ["right", "left"]) expect(wrist(side)).toBeGreaterThan(foul.y);

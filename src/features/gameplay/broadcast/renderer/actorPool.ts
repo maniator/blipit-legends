@@ -59,6 +59,25 @@ export class ActorPool {
       }
       entry.actor.group.position.fromArray(player.position);
       entry.actor.group.rotation.y = player.heading;
+      if (
+        frame.phase === "reset" &&
+        !frame.transition &&
+        !player.hands &&
+        (player.motion === "prepare" || player.motion === "receive" || player.motion === "idle")
+      ) {
+        // Keep the battery moving during a long call, using the same
+        // frozen clock as the audience on pause or reduced motion.
+        const offset =
+          player.role === "pitcher"
+            ? 0
+            : player.role === "batter"
+              ? 0.19
+              : player.role === "catcher"
+                ? 0.47
+                : (player.number % 11) / 11;
+        entry.actor.setAnimation("idle", (idleProgress + offset) % 1);
+        continue;
+      }
       const progress = player.motion === "idle" ? idleProgress : player.motionProgress;
       if (player.strideWeight !== undefined) {
         entry.actor.setAnimation(player.motion, progress, player.hands, player.strideWeight);
