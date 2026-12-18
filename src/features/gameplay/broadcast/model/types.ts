@@ -77,6 +77,15 @@ export interface HandTargets {
 }
 
 export interface AnimatedPlayer extends BroadcastPlayer {
+  /** Visible fielding cues only. The ball target is sampled at this frame. */
+  defense?: {
+    role: "pursuit" | "backup" | "cutoff" | "cover" | "read";
+    track?: Vec3;
+    bag?: Vec3;
+    stretch?: number;
+    ready?: number;
+    signal?: number;
+  };
   /** This path crosses the plate. Derived only from the official run delta. */
   runningHome?: boolean;
   motion: PlayerMotion;

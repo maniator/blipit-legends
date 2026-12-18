@@ -23,10 +23,11 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { loadModel, loadTextureMap } from "../cache/loadAssets";
 import { STRIDE_PLANT } from "../model/battery";
 import { MOUND } from "../model/field";
-import type { HandTargets } from "../model/types";
+import type { AnimatedPlayer, HandTargets } from "../model/types";
 import { appearanceForId } from "./appearance";
 import { batFinish } from "./bat";
 import { battingGloves } from "./battingGloves";
+import { defensiveRig } from "./defensiveRig";
 import { addEquipment } from "./equipment";
 import { addBrows, facePose, irisMap, prepareFace } from "./face";
 import { plantStride, prepareCleats, soleHeight } from "./gait";
@@ -281,6 +282,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
     );
     const position = new Vector3();
     const plant = new Vector3();
+    const fielding = defensiveRig(group, model, bones, options.handedness === "L");
     const trailingFoot = bones.get(options.handedness === "L" ? "leftFoot" : "rightFoot");
     const rest =
       options.role === "pitcher" && trailingFoot
@@ -296,6 +298,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         progress: number,
         hands?: HandTargets,
         strideWeight = 1,
+        defense?: AnimatedPlayer["defense"],
       ) {
         if (actorDisposed) return;
         const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
@@ -314,6 +317,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             mirror ? -rotation[2] : rotation[2],
           );
         }
+        if (defense?.ready) fielding.ready(defense.ready);
         setFingerGrip(bones, options.role, animation);
         if (!hands) poseReadyHands(bones, options.role, animation, p, mirror);
         // Recenter the posed skeleton on its supporting foot; the scene owns
@@ -379,6 +383,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           model.position.x = -position.x * slide;
         }
         if (animation === "jump") model.position.y += Math.sin(p * Math.PI) * 0.28;
+        if (defense) fielding.follow(defense, hands);
         if (options.role === "batter")
           poseBat(group, {
             bones,

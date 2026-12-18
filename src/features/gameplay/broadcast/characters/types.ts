@@ -1,6 +1,6 @@
 import type { Object3D } from "three";
 
-import type { HandTargets } from "../model/types";
+import type { AnimatedPlayer, HandTargets } from "../model/types";
 
 export type { PlayerMotion as AnimationName, PlayerRole as CharacterRole } from "../model/types";
 import type { PlayerMotion as AnimationName, PlayerRole as CharacterRole } from "../model/types";
@@ -25,6 +25,7 @@ export interface CharacterActor {
     progress: number,
     hands?: HandTargets,
     strideWeight?: number,
+    defense?: AnimatedPlayer["defense"],
   ): void;
   ballPosition?(): [number, number, number] | undefined;
   dispose(): void;

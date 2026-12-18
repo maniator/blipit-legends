@@ -1,0 +1,100 @@
+import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
+
+import type { AnimatedPlayer, HandTargets, Vec3 } from "../model/types";
+import { solveArm, solveLimb } from "./grip";
+
+type Fielding = NonNullable<AnimatedPlayer["defense"]>;
+
+/** A deterministic additive layer on top of the current stride or catch.
+ * Angles are relative to this frame's body heading, never the next play. */
+export function defensiveRig(
+  group: Object3D,
+  model: Object3D,
+  bones: ReadonlyMap<string, Bone>,
+  mirror: boolean,
+) {
+  const sign = mirror ? -1 : 1;
+  const side = mirror ? "left" : "right";
+  const neck = bones.get("neck");
+  const chest = bones.get("upperChest");
+  const point = new Vector3(),
+    target = new Vector3(),
+    pole = new Vector3();
+  const orientation = new Quaternion();
+
+  function ready(weight: number) {
+    // Split the feet and sit back into the hips. Compensate at both
+    // ankles and at the neck so the sole stays flat and eyes stay level.
+    for (const leg of ["left", "right"]) {
+      const direction = leg === "left" ? 1 : -1;
+      const thigh = bones.get(leg + "Thigh"),
+        shin = bones.get(leg + "Shin");
+      const foot = bones.get(leg + "Foot");
+      if (!thigh || !shin || !foot) continue;
+      thigh.rotation.x -= 0.36 * weight;
+      thigh.rotation.z += direction * 0.21 * weight;
+      shin.rotation.x += 0.72 * weight;
+      foot.rotation.x -= 0.36 * weight;
+      foot.rotation.z -= direction * 0.21 * weight;
+    }
+    if (chest) chest.rotation.x += 0.29 * weight;
+    if (neck) neck.rotation.x -= 0.27 * weight;
+  }
+
+  function plant(bag: Vec3, weight: number) {
+    // The runner-side foot stays clear of the throwing lane. Reach with
+    // the glove-side foot while the other cleat holds the edge of the bag.
+    model.position.y -= weight * 0.147 * model.scale.y;
+    if (chest) chest.rotation.x += weight * 0.22;
+    for (const leg of ["left", "right"]) {
+      const thigh = bones.get(leg + "Thigh"),
+        shin = bones.get(leg + "Shin");
+      const foot = bones.get(leg + "Foot");
+      if (!thigh || !shin || !foot) continue;
+      const anchor = leg === side;
+      if (anchor) {
+        group.worldToLocal(target.fromArray(bag));
+        target.z += 0.065;
+        target.x -= sign * 0.08;
+      } else target.set(sign * 0.19, 0, 0.435);
+      target.y = 0.085 * model.scale.y;
+      pole.set(anchor ? -sign * 0.49 : sign * 0.32, 0.46, 0.88);
+      foot.getWorldPosition(point);
+      point.y += weight * 0.147 * model.scale.y;
+      point.lerp(group.localToWorld(target), weight);
+      solveLimb(thigh, shin, foot, point, group.localToWorld(pole));
+      // Keep the soles horizontal even when the knee tracks outwards.
+      orientation
+        .copy(bones.get("hips")!.quaternion)
+        .multiply(thigh.quaternion)
+        .multiply(shin.quaternion)
+        .invert();
+      foot.quaternion.slerp(orientation, weight);
+    }
+  }
+
+  function follow(cue: Fielding, hands?: HandTargets) {
+    if (cue.bag && cue.stretch) plant(cue.bag, cue.stretch);
+    if (neck && cue.track) {
+      neck.getWorldPosition(point);
+      group.worldToLocal(point);
+      group.worldToLocal(target.fromArray(cue.track)).sub(point);
+      const range = Math.hypot(target.x, target.z);
+      // A ball overhead can cross the yaw singularity in one frame. Tip
+      // the head up, easing the turn out as it passes directly above.
+      const yaw = Math.atan2(target.x, Math.max(0.12, target.z));
+      const pitch = -Math.atan2(target.y, range);
+      neck.rotation.y += MathUtils.clamp(yaw, -1.12, 1.12) * MathUtils.smoothstep(range, 0.1, 1.5);
+      neck.rotation.x += MathUtils.clamp(pitch, -0.89, 0.52);
+    }
+    if (cue.signal && chest && !hands?.throwing) {
+      const hand = bones.get(side + "Hand");
+      if (!hand) return;
+      chest.localToWorld(target.set(-sign * 0.38, 0.635, 0.065));
+      chest.localToWorld(pole.set(-sign * 0.64, 0.24, 0.06));
+      hand.getWorldPosition(point).lerp(target, cue.signal);
+      solveArm(bones, side, point, pole);
+    }
+  }
+  return { ready, follow };
+}

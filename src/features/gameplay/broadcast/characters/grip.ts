@@ -15,8 +15,19 @@ export function solveArm(
   const shoulder = bones.get(side + "UpperArm");
   const elbow = bones.get(side + "Forearm");
   const hand = bones.get(side + "Hand");
-  const parent = shoulder?.parent;
-  if (!parent || !shoulder || !elbow || !hand) return;
+  if (shoulder && elbow && hand) solveLimb(shoulder, elbow, hand, target, elbowPole);
+}
+
+/** The same model-space two-link solver drives cleat plants and hand sockets. */
+export function solveLimb(
+  shoulder: Bone,
+  elbow: Bone,
+  hand: Bone,
+  target: Vector3,
+  elbowPole: Vector3,
+) {
+  const parent = shoulder.parent;
+  if (!parent) return;
   const upper = elbow.position.length();
   const lower = hand.position.length();
   const delta = parent.worldToLocal(target.clone()).sub(shoulder.position);

@@ -75,11 +75,21 @@ export class ActorPool {
               : player.role === "catcher"
                 ? 0.47
                 : (player.number % 11) / 11;
-        entry.actor.setAnimation("idle", (idleProgress + offset) % 1);
+        const phase = (idleProgress + offset) % 1;
+        if (player.defense) entry.actor.setAnimation("idle", phase, undefined, 1, player.defense);
+        else entry.actor.setAnimation("idle", phase);
         continue;
       }
       const progress = player.motion === "idle" ? idleProgress : player.motionProgress;
-      if (player.strideWeight !== undefined) {
+      if (player.defense) {
+        entry.actor.setAnimation(
+          player.motion,
+          progress,
+          player.hands,
+          player.strideWeight,
+          player.defense,
+        );
+      } else if (player.strideWeight !== undefined) {
         entry.actor.setAnimation(player.motion, progress, player.hands, player.strideWeight);
       } else if (player.hands) entry.actor.setAnimation(player.motion, progress, player.hands);
       else entry.actor.setAnimation(player.motion, progress);
