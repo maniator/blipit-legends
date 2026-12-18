@@ -26,6 +26,8 @@ export type PitchingRole = "SP" | "RP" | "SP/RP";
 type Props = {
   teamName: string;
   lineupOrder: string[];
+  lineupPositions?: string[];
+  baseRunnerIds?: readonly (string | null)[];
   rosterBench: string[];
   rosterPitchers: string[];
   activePitcherIdx: number;
@@ -43,9 +45,13 @@ type Props = {
 const getPlayerName = (id: string, overrides: TeamCustomPlayerOverrides): string =>
   overrides[id]?.nickname ?? id.slice(0, 8);
 
-const getPlayerLabel = (id: string, overrides: TeamCustomPlayerOverrides): string => {
+const getPlayerLabel = (
+  id: string,
+  overrides: TeamCustomPlayerOverrides,
+  assignedPosition?: string,
+): string => {
   const name = getPlayerName(id, overrides);
-  const pos = overrides[id]?.position;
+  const pos = assignedPosition || overrides[id]?.position;
   return pos ? `${name} (${pos})` : name;
 };
 
@@ -60,6 +66,8 @@ const FATIGUE_MED = 12;
 const SubstitutionPanel: React.FunctionComponent<Props> = ({
   teamName,
   lineupOrder,
+  lineupPositions,
+  baseRunnerIds = [],
   rosterBench,
   rosterPitchers,
   activePitcherIdx,
@@ -72,46 +80,14 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
 }) => {
   // Filter bench to only players who haven't been substituted out (no-reentry).
   const eligibleBench = rosterBench.filter((id) => !substitutedOut.includes(id));
-  const [selectedLineupIdx, setSelectedLineupIdx] = React.useState(0);
-  const [selectedBenchId, setSelectedBenchId] = React.useState(eligibleBench[0] ?? "");
-  const [selectedPitcherIdx, setSelectedPitcherIdx] = React.useState<number>(() => {
-    const alt = rosterPitchers.findIndex(
-      (id, i) => i !== activePitcherIdx && isRelieverEligible(pitcherRoles[id]),
-    );
-    return alt >= 0 ? alt : activePitcherIdx;
-  });
-
-  // Re-clamp lineup index when lineup length changes (e.g. team change or substitution).
-  React.useEffect(() => {
-    setSelectedLineupIdx((prev) => {
-      if (lineupOrder.length === 0) return 0;
-      const max = lineupOrder.length - 1;
-      return prev > max ? max : prev < 0 ? 0 : prev;
-    });
-  }, [lineupOrder.length]);
-
-  // Re-sync bench selection when bench roster changes.
-  React.useEffect(() => {
-    setSelectedBenchId(() => {
-      if (eligibleBench.length === 0) return "";
-      return eligibleBench[0];
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rosterBench, substitutedOut]);
-
-  // Re-sync pitcher selection when pitcher roster, active pitcher, or roles change.
-  React.useEffect(() => {
-    setSelectedPitcherIdx(() => {
-      const alt = rosterPitchers.findIndex(
-        (id, i) =>
-          i !== activePitcherIdx &&
-          !substitutedOut.includes(id) &&
-          isRelieverEligible(pitcherRoles[id]),
-      );
-      return alt >= 0 ? alt : activePitcherIdx;
-    });
-  }, [rosterPitchers, activePitcherIdx, substitutedOut, pitcherRoles]);
-
+  // Preserve selected identities if a roster refresh reorders the choices.
+  // The reducer receives current indices only when the manager confirms.
+  const [outgoing, setOutgoing] = React.useState(lineupOrder[0]);
+  const [incoming, setIncoming] = React.useState(eligibleBench[0]);
+  const selectedLineupIdx = Math.max(0, lineupOrder.indexOf(outgoing));
+  const selectedBenchId = eligibleBench.includes(incoming) ? incoming : eligibleBench[0];
+  const occupiedBase = (id: string) => ["1st", "2nd", "3rd"][baseRunnerIds.indexOf(id)];
+  const selectedBase = occupiedBase(lineupOrder[selectedLineupIdx]);
   const hasBench = eligibleBench.length > 0;
   const currentPitcherId = rosterPitchers[activePitcherIdx] ?? "";
   // Only show reliever-eligible pitchers that haven't been substituted out.
@@ -123,7 +99,9 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
         !substitutedOut.includes(id) &&
         isRelieverEligible(pitcherRoles[id]),
     );
-  const hasPitcherReplacement = availablePitcherOptions.length > 0;
+  const [pitcher, setPitcher] = React.useState(availablePitcherOptions[0]?.id);
+  const replacement =
+    availablePitcherOptions.find(({ id }) => id === pitcher) ?? availablePitcherOptions[0];
 
   // Fatigue UI: show the current pitcher's batters-faced and a warning if high.
   const fatigueLevel =
@@ -134,13 +112,12 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
         : "low";
 
   const handleBatterSub = () => {
-    if (!hasBench || !selectedBenchId) return;
+    if (!lineupOrder[selectedLineupIdx] || !selectedBenchId) return;
     onSubstitute({ kind: "batter", lineupIdx: selectedLineupIdx, benchPlayerId: selectedBenchId });
   };
 
   const handlePitcherChange = () => {
-    if (!hasPitcherReplacement) return;
-    onSubstitute({ kind: "pitcher", pitcherIdx: selectedPitcherIdx });
+    if (replacement) onSubstitute({ kind: "pitcher", pitcherIdx: replacement.idx });
   };
 
   return (
@@ -153,27 +130,28 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
       </PanelHeader>
 
       <Section>
-        <SectionTitle>Batter Substitution</SectionTitle>
+        <SectionTitle aria-live="polite">
+          {selectedBase ? `Pinch runner on ${selectedBase}` : "Batter Substitution"}
+        </SectionTitle>
         {hasBench ? (
           <Row>
             <SelectField
               value={selectedLineupIdx}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-                setSelectedLineupIdx(Number(e.target.value))
+                setOutgoing(lineupOrder[Number(e.target.value)])
               }
               aria-label="Player to replace"
             >
               {lineupOrder.map((id, i) => (
                 <option key={id} value={i}>
-                  {i + 1}. {getPlayerLabel(id, playerOverrides)}
+                  {i + 1}. {getPlayerLabel(id, playerOverrides, lineupPositions?.[i])}
+                  {occupiedBase(id) && ` · on ${occupiedBase(id)}`}
                 </option>
               ))}
             </SelectField>
             <SelectField
               value={selectedBenchId}
-              onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-                setSelectedBenchId(e.target.value)
-              }
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setIncoming(e.target.value)}
               aria-label="Bench player to bring in"
             >
               {eligibleBench.map((id) => (
@@ -182,7 +160,11 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
                 </option>
               ))}
             </SelectField>
-            <ActionButton type="button" onClick={handleBatterSub} disabled={!selectedBenchId}>
+            <ActionButton
+              type="button"
+              onClick={handleBatterSub}
+              disabled={!selectedBenchId || !lineupOrder[selectedLineupIdx]}
+            >
               Sub In
             </ActionButton>
           </Row>
@@ -206,12 +188,12 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
                 </FatigueLabel>
               )}
             </Row>
-            {hasPitcherReplacement ? (
+            {replacement ? (
               <Row>
                 <SelectField
-                  value={selectedPitcherIdx}
+                  value={replacement.idx}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-                    setSelectedPitcherIdx(Number(e.target.value))
+                    setPitcher(rosterPitchers[Number(e.target.value)])
                   }
                   aria-label="Replacement pitcher"
                 >

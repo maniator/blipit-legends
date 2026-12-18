@@ -132,6 +132,30 @@ describe("ManagerModeControls", () => {
     expect(screen.getByRole("button", { name: /substitution/i })).toBeTruthy();
   });
 
+  it("marks runners only for the team at bat and only on occupied bases", async () => {
+    const game = (atBat: 0 | 1) => (
+      <GameContext.Provider
+        value={makeContextValue({
+          atBat,
+          baseLayout: [1, 0, 0],
+          baseRunnerIds: ["p1", "p2", null],
+          lineupOrder: [["p1", "p2"], []],
+          lineupPositions: [["SS", "CF"], []],
+          rosterBench: [["b1"], []],
+        })}
+      >
+        <ManagerModeControls {...defaultProps} managerMode gameStarted />
+      </GameContext.Provider>
+    );
+    const { rerender } = render(game(0));
+    await userEvent.click(screen.getByRole("button", { name: "Substitution" }));
+    expect(screen.getByRole("option", { name: "1. p1 (SS) · on 1st" })).toBeVisible();
+    expect(screen.getByRole("option", { name: "2. p2 (CF)" })).toBeVisible();
+    rerender(game(1));
+    expect(screen.getByRole("option", { name: "1. p1 (SS)" })).toBeVisible();
+    expect(screen.queryByText(/Pinch runner/)).not.toBeInTheDocument();
+  });
+
   it("hides substitution button when gameStarted is false", () => {
     renderWithContext(
       <ManagerModeControls

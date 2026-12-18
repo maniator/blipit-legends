@@ -34,6 +34,10 @@ const SubstitutionButton: React.FunctionComponent<{
   const {
     dispatch,
     lineupOrder,
+    lineupPositions,
+    atBat,
+    baseLayout,
+    baseRunnerIds,
     rosterBench,
     rosterPitchers,
     activePitcherIdx,
@@ -71,6 +75,12 @@ const SubstitutionButton: React.FunctionComponent<{
           key={managedTeam}
           teamName={teams[managedTeam] ?? "Team"}
           lineupOrder={lineupOrder[managedTeam]}
+          lineupPositions={lineupPositions[managedTeam]}
+          baseRunnerIds={
+            managedTeam === atBat
+              ? baseRunnerIds.map((id, base) => (baseLayout[base] ? id : null))
+              : undefined
+          }
           rosterBench={rosterBench[managedTeam]}
           rosterPitchers={rosterPitchers[managedTeam]}
           activePitcherIdx={activePitcherIdx[managedTeam]}
