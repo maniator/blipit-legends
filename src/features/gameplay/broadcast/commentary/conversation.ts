@@ -1,28 +1,10 @@
 import type { Facts } from "./facts";
-import { currentPairing, type Pairing } from "./personalities";
-import type { CommentaryPlan } from "./types";
+import { currentPairing } from "./personalities";
+import type { CommentaryPlan, Conversation, Remark, Topic } from "./types";
 import type { Clip } from "./voiceBank";
 import { BOOTH_CLIPS } from "./voiceIndex";
 
-type Topic = "patience" | "protect" | "traffic" | "run";
-interface Remark {
-  pairing: Pairing;
-  topic: Topic;
-  inning: number;
-  batting: 0 | 1;
-  batterId: string;
-  pitcherId: string;
-  pitch: number;
-}
-
-/** Per-game memory. Only a completed exchange earns a callback. */
-export interface Conversation {
-  last?: Remark;
-  discussed?: Set<Topic>;
-  observations?: Set<Clip>;
-  asidePitch?: number;
-  earlierWalk?: Remark;
-}
+export type { Conversation } from "./types";
 
 /** A question can follow a short recorded count. A synthesized lead reads
  * the count and the question in one breath. Allow room for both handoffs. */

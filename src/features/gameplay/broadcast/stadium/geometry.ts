@@ -5,6 +5,8 @@ export interface GroundPoint {
   z: number;
 }
 
+export type Seat = { p: GroundPoint; y: number; yaw: number; index: number };
+
 export const point = (x: number, z: number): GroundPoint => ({ x, z });
 
 export function outsideNormal(a: GroundPoint, b: GroundPoint): GroundPoint {

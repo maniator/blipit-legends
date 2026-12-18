@@ -1,6 +1,6 @@
 import { type Bone, MathUtils, Quaternion, type SkinnedMesh, Vector3 } from "three";
 
-import type { BonePose } from "./poses";
+import type { BonePose } from "./types";
 
 const { smoothstep } = MathUtils;
 const turn = 2 * Math.PI;

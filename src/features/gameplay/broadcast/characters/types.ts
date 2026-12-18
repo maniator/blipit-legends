@@ -5,6 +5,9 @@ import type { AnimatedPlayer, HandTargets } from "../model/types";
 export type { PlayerMotion as AnimationName, PlayerRole as CharacterRole } from "../model/types";
 import type { PlayerMotion as AnimationName, PlayerRole as CharacterRole } from "../model/types";
 
+export type Rotation = readonly [number, number, number];
+export type BonePose = Record<string, Rotation>;
+
 export interface CharacterOptions {
   /** Visual seed; actor ownership and simulation identity live outside the factory. */
   id: string;

@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import type { CrowdFrame } from "../crowdMotion";
+import type { Seat } from "../geometry";
 import { type StadiumQuality, visualNoise } from "../materials";
-import type { Seat } from "../spectators";
 import { type PartySeat, planAttendance, styles } from "./attendance";
 import { createFanFabric } from "./fabric";
 import type { FanStyle } from "./fan";

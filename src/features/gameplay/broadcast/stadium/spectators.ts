@@ -3,11 +3,11 @@ import * as THREE from "three";
 import { loadModel } from "../cache/loadAssets";
 import { createCrowdMotion } from "./crowdMotion";
 import { prepareCrowdPoses } from "./crowdPoses";
-import type { GroundPoint } from "./geometry";
+import type { Seat } from "./geometry";
 import { disposeMaterials, type StadiumQuality, visualNoise } from "./materials";
 import { planAttendance } from "./spectators/attendance";
 
-export type Seat = { p: GroundPoint; y: number; yaw: number; index: number };
+export type { Seat } from "./geometry";
 export interface SpectatorPart {
   geometry: THREE.BufferGeometry;
   lowGeometry: THREE.BufferGeometry;

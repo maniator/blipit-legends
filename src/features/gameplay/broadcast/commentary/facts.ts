@@ -9,10 +9,10 @@ import { fnv1a } from "@storage/hash";
 import type { TeamWithRoster } from "@storage/types";
 
 import { playTransition } from "../model/play";
-import type { Conversation } from "./conversation";
 import type { CommentaryHistory } from "./history";
 import { namedPlayer, positionName, rosterNumber } from "./identity";
 import { cleanName } from "./pronunciation";
+import type { Conversation } from "./types";
 
 export interface CommentaryOptions {
   /** A live changeover shot will announce the inning break separately. */

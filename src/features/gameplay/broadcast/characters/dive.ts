@@ -1,4 +1,4 @@
-import type { BonePose } from "./poses";
+import type { BonePose } from "./types";
 
 // Authored for a right-handed thrower. The actor mirrors the whole chain,
 // including which knee stays down and which foot steps past the hip.

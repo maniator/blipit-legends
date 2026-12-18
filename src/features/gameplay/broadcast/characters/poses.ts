@@ -1,9 +1,8 @@
 import { divingCatch } from "./dive";
 import { locomotion } from "./gait";
-import type { AnimationName, CharacterRole } from "./types";
+import type { AnimationName, BonePose, CharacterRole, Rotation } from "./types";
 
-export type Rotation = readonly [number, number, number];
-export type BonePose = Record<string, Rotation>;
+export type { BonePose, Rotation } from "./types";
 
 const idle: BonePose = {
   leftUpperArm: [0, 0, -0.48],

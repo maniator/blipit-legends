@@ -1,5 +1,5 @@
+import type { Seat } from "../geometry";
 import { visualNoise } from "../materials";
-import type { Seat } from "../spectators";
 import type { FanStyle } from "./fan";
 
 export interface PartySeat {

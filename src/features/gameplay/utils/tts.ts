@@ -9,14 +9,14 @@ import {
   updateMix,
 } from "@feat/gameplay/broadcast/commentary/microphone";
 import { neuralAvailable, prepareNamePreview } from "@feat/gameplay/broadcast/commentary/neural";
+import { discardWalkup, introduce } from "@feat/gameplay/broadcast/commentary/pa";
 import { type FlightCall, flightText } from "@feat/gameplay/broadcast/commentary/performance";
 import type { Announcers, CommentaryPlan, Role } from "@feat/gameplay/broadcast/commentary/types";
 import { availableClip, getBoothStatus } from "@feat/gameplay/broadcast/commentary/voiceBank";
-import { discardWalkup, introduce } from "@feat/gameplay/broadcast/commentary/walkup";
 import { broadcastHidden } from "@feat/gameplay/broadcast/pip/visibility";
 
 export { setSpeechRate } from "@feat/gameplay/broadcast/commentary/device";
-export { prepareWalkup } from "@feat/gameplay/broadcast/commentary/walkup";
+export { prepareWalkup } from "@feat/gameplay/broadcast/commentary/pa";
 export { masterVolume as getAnnouncementVolume, onAir as isAnnouncementPlaying };
 
 const synth = window.speechSynthesis;

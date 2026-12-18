@@ -1,3 +1,4 @@
+import type { Pairing } from "./personalities";
 import type { Clip } from "./voiceBank";
 
 export type Role = "lead" | "analyst";
@@ -14,4 +15,24 @@ export interface CommentaryPlan {
   analysis?: string;
   energy: "calm" | "normal" | "excited";
   delayMs: number;
+}
+
+export type Topic = "patience" | "protect" | "traffic" | "run";
+export interface Remark {
+  pairing: Pairing;
+  topic: Topic;
+  inning: number;
+  batting: 0 | 1;
+  batterId: string;
+  pitcherId: string;
+  pitch: number;
+}
+
+/** Per-game memory. Only a completed exchange earns a callback. */
+export interface Conversation {
+  last?: Remark;
+  discussed?: Set<Topic>;
+  observations?: Set<Clip>;
+  asidePitch?: number;
+  earlierWalk?: Remark;
 }
