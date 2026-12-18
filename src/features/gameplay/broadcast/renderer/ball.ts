@@ -9,10 +9,9 @@ import {
   Vector3,
 } from "three";
 
-// A regulation baseball is ~7.3cm in diameter. Slightly increased display radius
-// preserves legibility when the director holds a wide shot.
+// The hands and pocket are fitted to a regulation ball at close range.
 export function createBall() {
-  const radius = 0.048;
+  const radius = 0.037;
   const geometry = new SphereGeometry(radius, 24, 16);
   const leather = new MeshStandardMaterial({ color: 0xf5eddb, roughness: 0.74 });
   const mesh = new Mesh(geometry, leather);

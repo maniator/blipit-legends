@@ -3,7 +3,6 @@ import { loadCharacterFactory } from "@feat/gameplay/broadcast/characters";
 import {
   broadcastRevealProgress,
   type BroadcastSnapshot,
-  RELEASE,
   sampleBroadcastIdle,
   sampleBroadcastPlay,
 } from "@feat/gameplay/broadcast/model";
@@ -230,16 +229,10 @@ export async function createBroadcastRenderer(
             ? sampleBroadcastPlay(play, clock.progress)
             : sampleBroadcastIdle(snapshot);
         if (!reducedMotion && !paused) idleTime += delta;
-        pool.update(frame, (idleTime % 2500) / 2500);
-        ball.group.position.fromArray(frame.ball);
-        // In the settled state the pitcher holds the ball inside the glove;
-        // don't show an unattached release-point sphere floating in midair.
-        const stealing = play?.kind === "steal" || play?.kind === "caught-stealing";
-        ball.group.visible =
-          frame.phase !== "reset" &&
-          !play?.intentionalWalk &&
-          (stealing || clock.progress >= RELEASE);
-        if (!reducedMotion && ball.group.visible && clock.progress < 1) {
+        const position = pool.update(frame, (idleTime % 2500) / 2500);
+        ball.group.position.fromArray(position);
+        ball.group.visible = frame.phase !== "reset" && !play?.intentionalWalk;
+        if (!reducedMotion && ball.group.visible && position === frame.ball && clock.animating) {
           ball.group.rotation.x += delta * 0.025;
         }
         const cue = cues.update({

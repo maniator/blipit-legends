@@ -21,9 +21,11 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 
+import type { HandTargets } from "../model/types";
 import { appearanceForId } from "./appearance";
 import { addEquipment } from "./equipment";
 import { poseBat, poseReadyHands, setFingerGrip } from "./grip";
+import { contactRig } from "./handContact";
 import { animationPose } from "./poses";
 import type { AnimationName, CharacterFactory, CharacterOptions } from "./types";
 import { uniformTexture } from "./uniform";
@@ -219,6 +221,7 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
       }
     });
     const equipment = addEquipment(model, options);
+    const contact = contactRig(model, { bones, leftHanded: options.handedness === "L" });
     equipment.forEach((object) =>
       object.traverse((node) => {
         if (node instanceof Mesh) node.castShadow = node.receiveShadow = true;
@@ -229,7 +232,8 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
 
     const actor = {
       group,
-      setAnimation(animation: AnimationName, progress: number) {
+      ballPosition: contact.ballPosition,
+      setAnimation(animation: AnimationName, progress: number, hands?: HandTargets) {
         if (actorDisposed) return;
         const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
         const pose = animationPose(animation, p, options.role);
@@ -252,7 +256,7 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
             animation !== "walk",
         );
         if (options.role === "batter") poseBat(model, bones, animation, p, mirror);
-        else poseReadyHands(bones, options.role, animation, p, mirror);
+        else if (!hands) poseReadyHands(bones, options.role, animation, p, mirror);
         // Recenter the posed skeleton on its supporting foot; the scene owns
         // horizontal movement and the authoritative base/outcome positions.
         model.position.y = 0;
@@ -266,6 +270,7 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
         });
         model.position.y = 0.085 * appearance.height - Math.min(...feet);
         if (animation === "jump") model.position.y += Math.sin(p * Math.PI) * 0.28;
+        contact.apply(hands);
       },
       dispose() {
         if (actorDisposed) return;

@@ -1,5 +1,7 @@
 import type { Object3D } from "three";
 
+import type { HandTargets } from "../model/types";
+
 export type CharacterRole = "pitcher" | "batter" | "catcher" | "fielder" | "runner" | "umpire";
 export type AnimationName =
   | "idle"
@@ -37,7 +39,8 @@ export interface CharacterOptions {
 
 export interface CharacterActor {
   group: Object3D;
-  setAnimation(animation: AnimationName, progress: number): void;
+  setAnimation(animation: AnimationName, progress: number, hands?: HandTargets): void;
+  ballPosition?(): [number, number, number] | undefined;
   dispose(): void;
 }
 

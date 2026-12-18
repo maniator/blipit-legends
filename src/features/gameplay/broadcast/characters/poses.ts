@@ -253,8 +253,29 @@ export function animationPose(
 ): BonePose {
   const base = getBasePose(role);
   switch (animation) {
-    case "pitch":
     case "throw":
+      if (role === "catcher")
+        return keyframes(
+          [
+            [0, catcher],
+            [0.35, { ...idle, hips: [0.12, -0.22, 0], upperChest: [0.1, -0.26, 0] }],
+            [0.58, { ...idle, hips: [0.13, 0.18, 0], upperChest: [0.2, 0.32, 0] }],
+            [0.76, { ...idle, hips: [0.18, 0.28, 0], upperChest: [0.25, 0.4, 0] }],
+            [1, catcher],
+          ],
+          progress,
+        );
+      return keyframes(
+        [
+          [0, base],
+          [0.33, pitchingLoad],
+          [0.58, pitchRelease],
+          [0.8, followThrough],
+          [1, base],
+        ],
+        progress,
+      );
+    case "pitch":
       return keyframes(
         [
           [0, base],

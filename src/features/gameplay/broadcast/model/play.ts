@@ -65,6 +65,7 @@ export function deriveBroadcastPlay(
 
 /** Structural timing input shared by the typed simulation outcome and 3D play. */
 export type BroadcastTimingOutcome = Pick<BroadcastPlay, "kind"> & {
+  pitchType?: BroadcastPlay["pitchType"];
   forceBase?: 1 | 2 | 3;
   intentional?: boolean;
   intentionalWalk?: boolean;
@@ -118,9 +119,12 @@ function realisticPitch(speed: number, outcome?: BroadcastTimingOutcome) {
 
 /** Actual pitching time should not stretch with a home run or extra-base hit.
  * Only the post-contact action window scales with the complexity of the play. */
-function pitchMoments(speed: number) {
+function pitchMoments(speed: number, outcome?: BroadcastTimingOutcome) {
   const pace = speed / BROADCAST_REALISTIC_PACE_MS;
-  return { releaseMs: 1100 * pace, contactMs: 1550 * pace };
+  // Illustrative flight times only. The simulation does not supply radar readings.
+  const flight = { fastball: 423, slider: 460, changeup: 481, curveball: 510 };
+  const flightMs = outcome?.pitchType ? flight[outcome.pitchType] : 450;
+  return { releaseMs: 1100 * pace, contactMs: (1100 + flightMs) * pace };
 }
 
 export function broadcastElapsedAtProgress(
@@ -131,7 +135,7 @@ export function broadcastElapsedAtProgress(
   const duration = broadcastPlayDuration(speed, outcome);
   const p = Math.max(0, Math.min(1, progress));
   if (!duration || !realisticPitch(speed, outcome)) return p * duration;
-  const { releaseMs, contactMs } = pitchMoments(speed);
+  const { releaseMs, contactMs } = pitchMoments(speed, outcome);
   if (p <= RELEASE) return (p / RELEASE) * releaseMs;
   if (p <= PITCH_CONTACT)
     return releaseMs + ((p - RELEASE) / (PITCH_CONTACT - RELEASE)) * (contactMs - releaseMs);
@@ -148,7 +152,7 @@ export function broadcastProgressAtElapsed(
   const ms = Math.max(0, Math.min(duration, elapsed));
   if (ms === duration) return 1;
   if (!realisticPitch(speed, outcome)) return ms / duration;
-  const { releaseMs, contactMs } = pitchMoments(speed);
+  const { releaseMs, contactMs } = pitchMoments(speed, outcome);
   if (ms <= releaseMs) return (ms / releaseMs) * RELEASE;
   if (ms <= contactMs)
     return RELEASE + ((ms - releaseMs) / (contactMs - releaseMs)) * (PITCH_CONTACT - RELEASE);

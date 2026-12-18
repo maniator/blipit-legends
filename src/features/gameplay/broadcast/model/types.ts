@@ -44,10 +44,21 @@ export interface BroadcastPlayer {
   anonymousRunner?: true;
 }
 
+/** Equipment centers in field meters. The rig solves wrist and elbow positions. */
+export interface HandTargets {
+  glove?: Vec3;
+  throwing?: Vec3;
+  squeeze?: number;
+  /** Roll the fingers down to scoop or tag. */
+  roll?: number;
+  holding?: "glove" | "throwing";
+}
+
 export interface AnimatedPlayer extends BroadcastPlayer {
   motion: PlayerMotion;
   motionProgress: number;
   facing: Vec3;
+  hands?: HandTargets;
 }
 
 /** Compact, immutable projection of simulation data needed for presentation only. */

@@ -130,8 +130,8 @@ export function createField(group: THREE.Group, materials: StadiumMaterials) {
   }
   // Three-foot running lane beyond the midpoint of the first-base line.
   chalkLine(group, {
-    from: point(10.34, 9.05),
-    to: point(20.04, 18.75),
+    from: point(-10.34, 9.05),
+    to: point(-20.04, 18.75),
     material: materials.chalk,
   });
   for (const x of [-0.93, 0.93]) batterBox(group, { x, material: materials.chalk });

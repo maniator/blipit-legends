@@ -4,15 +4,9 @@ import type { AnimationName, CharacterRole } from "./types";
 
 type Side = "left" | "right";
 
-/** Aim a real shoulder/elbow/hand chain at a target without moving the joints. */
-function aimBone(bone: Bone, child: Bone, goal: Vector3) {
-  if (!bone.parent) return;
-  const local = bone.parent.worldToLocal(goal.clone()).sub(bone.position).normalize();
-  bone.quaternion.setFromUnitVectors(child.position.clone().normalize(), local);
-  bone.updateWorldMatrix(true, true);
-}
-
-function solveArm(
+/** Solve in the joint parent's space. Non-uniform body scales distort the
+ * lengths of bones in world space and otherwise leave the hand off target. */
+export function solveArm(
   bones: ReadonlyMap<string, Bone>,
   side: Side,
   target: Vector3,
@@ -21,25 +15,30 @@ function solveArm(
   const shoulder = bones.get(side + "UpperArm");
   const elbow = bones.get(side + "Forearm");
   const hand = bones.get(side + "Hand");
-  if (!shoulder || !elbow || !hand) return;
-  const start = shoulder.getWorldPosition(new Vector3());
-  const middle = elbow.getWorldPosition(new Vector3());
-  const end = hand.getWorldPosition(new Vector3());
-  const upper = start.distanceTo(middle);
-  const lower = middle.distanceTo(end);
-  const delta = target.clone().sub(start);
+  const parent = shoulder?.parent;
+  if (!parent || !shoulder || !elbow || !hand) return;
+  const upper = elbow.position.length();
+  const lower = hand.position.length();
+  const delta = parent.worldToLocal(target.clone()).sub(shoulder.position);
   const distance = Math.max(
     Math.abs(upper - lower) + 0.001,
-    Math.min(upper + lower - 0.002, delta.length()),
+    Math.min(upper + lower - 0.001, delta.length()),
   );
   const axis = delta.normalize();
-  const pole = elbowPole.clone().sub(start);
+  const pole = parent.worldToLocal(elbowPole.clone()).sub(shoulder.position);
   pole.addScaledVector(axis, -pole.dot(axis)).normalize();
   const along = (upper * upper - lower * lower + distance * distance) / (2 * distance);
   const bend = Math.sqrt(Math.max(0, upper * upper - along * along));
-  const joint = start.clone().addScaledVector(axis, along).addScaledVector(pole, bend);
-  aimBone(shoulder, elbow, joint);
-  aimBone(elbow, hand, start.clone().addScaledVector(axis, distance));
+  const joint = axis.clone().multiplyScalar(along).addScaledVector(pole, bend);
+  shoulder.quaternion.setFromUnitVectors(
+    elbow.position.clone().normalize(),
+    joint.clone().normalize(),
+  );
+  const forearm = axis
+    .multiplyScalar(distance)
+    .sub(joint)
+    .applyQuaternion(shoulder.quaternion.clone().invert());
+  elbow.quaternion.setFromUnitVectors(hand.position.clone().normalize(), forearm.normalize());
 }
 
 function setWorldQuaternion(object: Object3D, rotation: Quaternion) {

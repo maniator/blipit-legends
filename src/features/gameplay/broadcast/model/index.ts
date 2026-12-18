@@ -10,7 +10,14 @@ export {
   deriveBroadcastPlay,
 } from "./play";
 export { createBroadcastSnapshot } from "./snapshot";
-export { isBatted, PITCH_CONTACT, RELEASE } from "./trajectory";
+export {
+  hitsBackstop,
+  isBatted,
+  PITCH_CONTACT,
+  RELEASE,
+  RETURN_CATCH,
+  returnsToPitcher,
+} from "./trajectory";
 export type {
   AnimatedPlayer,
   BroadcastFrame,

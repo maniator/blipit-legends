@@ -1,6 +1,6 @@
+import { initialBall, isSteal, sampleBattery } from "./battery";
 import { BASES, clamp01, distanceXZ, headingTo, HOME, interpolate, MOUND } from "./field";
 import {
-  initialBall,
   isBatted,
   landingPoint,
   PITCH_CONTACT,
@@ -14,6 +14,7 @@ import type {
   BroadcastPlay,
   BroadcastPlayer,
   BroadcastSnapshot,
+  HandTargets,
   PlayerMotion,
   Vec3,
 } from "./types";
@@ -26,6 +27,7 @@ const directionPoint = ({ position, heading }: BroadcastPlayer): Vec3 => [
 
 interface PoseOptions {
   motion?: PlayerMotion;
+  hands?: HandTargets;
   motionProgress?: number;
   position?: Vec3;
   facing?: Vec3;
@@ -34,6 +36,7 @@ interface PoseOptions {
 function pose(
   player: BroadcastPlayer,
   {
+    hands,
     motion = "idle",
     motionProgress = 0,
     position = player.position,
@@ -46,6 +49,7 @@ function pose(
     facing,
     heading: headingTo(position, facing),
     motion,
+    hands,
     motionProgress: clamp01(motionProgress),
   };
 }
@@ -277,6 +281,7 @@ function defensePose(
   progress: number,
   nearest: BroadcastPlayer | undefined,
   coverage: BaseCoverage[],
+  battery: ReturnType<typeof sampleBattery>,
 ): AnimatedPlayer {
   if (
     player.id === nearest?.id &&
@@ -333,10 +338,9 @@ function defensePose(
   }
   if (player.role === "pitcher")
     return pose(player, {
-      motion:
-        play.intentionalWalk || play.kind === "steal" || play.kind === "caught-stealing"
-          ? "idle"
-          : "pitch",
+      hands: battery.pitcher,
+      position: battery.step,
+      motion: play.intentionalWalk || isSteal(play) ? "idle" : "pitch",
       motionProgress:
         progress <= RELEASE
           ? (progress / RELEASE) * 0.58
@@ -345,13 +349,9 @@ function defensePose(
     });
   if (player.role === "catcher")
     return pose(player, {
-      motion:
-        (play.kind === "steal" || play.kind === "caught-stealing") && progress > 0.4
-          ? "throw"
-          : play.kind === "ball"
-            ? "block"
-            : "receive",
-      motionProgress: progress,
+      motion: battery.returningThrow ? "throw" : "receive",
+      motionProgress: battery.returningThrow ? battery.motionProgress : progress,
+      hands: battery.catcher,
       facing: MOUND,
     });
   return pose(player);
@@ -378,6 +378,7 @@ export function sampleBroadcastPlay(play: BroadcastPlay, progress: number): Broa
   const p = clamp01(progress);
   if (p >= 1 || play.kind === "other") return sampleBroadcastIdle(play.after);
   if (play.kind === "shift" || play.kind === "substitution") return transitionFrame(play, p);
+  const battery = sampleBattery(play, p);
   const nearest = selectedFielder(play);
   const coverage = baseCoverage(play, nearest);
   const destinations = runnerDestinations(play);
@@ -394,9 +395,9 @@ export function sampleBroadcastPlay(play: BroadcastPlay, progress: number): Broa
               : "idle",
           motionProgress: (p - 0.55) / 0.45,
         });
-      return defensePose(play, player, p, nearest, coverage);
+      return defensePose(play, player, p, nearest, coverage, battery);
     }),
-    ball: sampleBall(play, p),
+    ball: p >= PITCH_CONTACT && isBatted(play) ? sampleBall(play, p) : battery.ball,
     phase: p < PITCH_CONTACT ? "pitch" : p < 0.52 ? "contact" : "field",
   };
 }

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import {
   Bone,
   Frustum,
@@ -16,6 +14,7 @@ import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadCharacterFactory } from "./index";
+import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 import type { AnimationName, CharacterOptions } from "./types";
 
 const options: CharacterOptions = {
@@ -26,27 +25,7 @@ const options: CharacterOptions = {
   role: "batter",
 };
 
-async function loadExport() {
-  const data = readFileSync(resolve(process.cwd(), "public/broadcast/players/v1/player.glb"));
-  const bytes = new Uint8Array(data).buffer;
-  return new GLTFLoader().parseAsync(bytes, "");
-}
-
-beforeEach(() => {
-  const context = {
-    drawImage: vi.fn(),
-    fillRect: vi.fn(),
-    beginPath: vi.fn(),
-    arc: vi.fn(),
-    fill: vi.fn(),
-    fillText: vi.fn(),
-  };
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
-  vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(
-    async () => new Texture(document.createElement("img")),
-  );
-});
-
+beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
 
 describe("player asset factory", () => {

@@ -9,6 +9,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   Object3D,
+  Quaternion,
   TubeGeometry,
   Vector2,
   Vector3,
@@ -161,7 +162,9 @@ function fieldingGlove(hand: Object3D, side: string) {
       0.04 + Math.sin(a) * radius * 0.65,
     );
   }
-  group.add(new Mesh(surface(15, 24, thumbLobe), leather));
+  const thumbPad = new Mesh(surface(15, 24, thumbLobe), leather);
+  thumbPad.name = "thumbPad";
+  group.add(thumbPad);
   // Sewn outer edge and four stylized channels, following the glove shell.
   for (const u of [0.04, 0.17, 0.31, 0.44, 0.56, 0.81]) {
     group.add(
@@ -181,7 +184,12 @@ function fieldingGlove(hand: Object3D, side: string) {
       ),
     );
   }
-  // Orient the glove using the actual MCP joint positions in the rig.
+  group.quaternion.copy(handBasis(hand, side));
+  return group;
+}
+
+/** +Y follows the fingers and +Z points out through the palm. */
+export function handBasis(hand: Object3D, side: string) {
   const long = new Vector3();
   for (let digit = 2; digit <= 5; digit++) {
     const finger = hand.getObjectByName(side + "Finger" + digit + "_1");
@@ -197,11 +205,11 @@ function fieldingGlove(hand: Object3D, side: string) {
       .clone()
       .cross(across)
       .multiplyScalar(side === "left" ? 1 : -1);
-    group.quaternion.setFromRotationMatrix(
+    return new Quaternion().setFromRotationMatrix(
       new Matrix4().makeBasis(long.clone().cross(normal), long, normal),
     );
   }
-  return group;
+  return new Quaternion();
 }
 
 /** Contoured catcher pads and face cage carried by the anatomical skeleton. */

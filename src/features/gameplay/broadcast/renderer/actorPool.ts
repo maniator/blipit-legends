@@ -21,6 +21,7 @@ export class ActorPool {
 
   update(frame: BroadcastFrame, idleProgress: number) {
     const active = new Set<string>();
+    let ball = frame.ball;
     for (const player of frame.players) {
       const key = JSON.stringify([player.id, player.role]);
       // Occupancy keys remain distinct, but missing authoritative identities
@@ -53,10 +54,11 @@ export class ActorPool {
       }
       entry.actor.group.position.fromArray(player.position);
       entry.actor.group.rotation.y = player.heading;
-      entry.actor.setAnimation(
-        player.motion,
-        player.motion === "idle" ? idleProgress : player.motionProgress,
-      );
+      const progress = player.motion === "idle" ? idleProgress : player.motionProgress;
+      if (player.hands) {
+        entry.actor.setAnimation(player.motion, progress, player.hands);
+        if (player.hands.holding) ball = entry.actor.ballPosition?.() ?? ball;
+      } else entry.actor.setAnimation(player.motion, progress);
     }
     for (const [key, entry] of this.actors) {
       if (!active.has(key)) {
@@ -64,6 +66,7 @@ export class ActorPool {
         this.actors.delete(key);
       }
     }
+    return ball;
   }
 
   private remove(entry: Entry) {

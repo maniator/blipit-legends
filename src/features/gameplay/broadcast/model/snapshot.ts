@@ -100,8 +100,8 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): Broa
 
   const batterId = matchup.batterId;
   const batterSide = matchup.effectiveBatterSide;
-  // Facing the pitcher, a right-handed batter stands on the negative-X side of home.
-  const batterPos: Vec3 = [batterSide === "R" ? -0.96 : 0.96, 0, 0.04];
+  // Right-handed hitters stand on the third-base side of the plate.
+  const batterPos: Vec3 = [batterSide === "R" ? 0.87 : -0.87, 0, -0.03];
   const batter = makePlayer({
     id: batterId,
     team: batting,
@@ -136,7 +136,7 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): Broa
     if (!id) return [];
     used.add(id);
     const position: Vec3 = [...point];
-    if (state.defensiveShift && slot !== "C") position[0] += batterSide === "R" ? -5 : 5;
+    if (state.defensiveShift && slot !== "C") position[0] += batterSide === "R" ? 5 : -5;
     return [
       makePlayer({
         id,

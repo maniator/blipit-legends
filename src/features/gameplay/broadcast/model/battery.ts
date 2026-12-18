@@ -1,0 +1,197 @@
+import { fnv1a } from "@storage/hash";
+
+import { BASES, clamp01, interpolate, MOUND } from "./field";
+import type { BroadcastPlay, BroadcastPlayer, HandTargets, Vec3 } from "./types";
+
+export const RELEASE = 0.16;
+export const PITCH_CONTACT = 0.36;
+export const RETURN_CATCH = 0.9;
+export const CONTACT: Vec3 = [0, 1.04, 0.22];
+
+export const returnsToPitcher = (play: BroadcastPlay) =>
+  !play.intentionalWalk &&
+  ["called-strike", "swinging-strike", "strikeout", "ball", "walk"].includes(play.kind);
+
+export const isSteal = (play: BroadcastPlay) =>
+  play.kind === "steal" || play.kind === "caught-stealing";
+
+export function arc(
+  from: Vec3,
+  to: Vec3,
+  { progress, height }: { progress: number; height: number },
+): Vec3 {
+  const t = clamp01(progress);
+  const point = interpolate(from, to, t);
+  point[1] += 4 * height * t * (1 - t);
+  return point;
+}
+
+export function waypoint(p: number, keys: readonly [number, Vec3][]): Vec3 {
+  for (let i = 1; i < keys.length; i++) {
+    const [end, to] = keys[i];
+    if (p <= end) {
+      const [start, from] = keys[i - 1];
+      const t = clamp01((p - start) / (end - start));
+      return interpolate(from, to, t * t * (3 - 2 * t));
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+
+const side = (p?: BroadcastPlayer) => (p?.handedness === "L" ? -1 : 1);
+export function initialBall(players: BroadcastPlayer[]): Vec3 {
+  return [side(players.find((p) => p.role === "pitcher")) * 0.05, 1.64, 18.12];
+}
+
+function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: boolean) {
+  const sign = side(pitcher);
+  const slot = (parseInt(fnv1a(pitcher?.id ?? ""), 16) % 3) * 0.055;
+  const rise = stretch ? 0.06 : 0.15;
+  const release: Vec3 = [sign * (0.25 + slot), 1.89 - slot, 17.22];
+  const set: Vec3 = [sign * 0.05, 1.64, 18.12];
+  const hand = waypoint(p, [
+    [0, set],
+    [0.065, [sign * 0.08, 1.64 + rise, 18.2]],
+    [0.106, [sign * 0.42, 1.47, 18.34]],
+    [0.136, [sign * 0.48, 1.89 - slot, 18.02]],
+    [RELEASE, release],
+    [0.2, [-sign * 0.09, 1.43, 17.06]],
+    [0.32, [-sign * 0.25, 1.16, 17.28]],
+    [0.54, [sign * 0.34, 1.29, 18.2]],
+    [0.89, [sign * 0.3, 1.43, 18.24]],
+    [1, set],
+  ]);
+  const returned: Vec3 = [-sign * 0.17, 1.65, 17.99];
+  const mitt = waypoint(p, [
+    [0, [-sign * 0.05, 1.64, 18.08]],
+    [0.065, [-sign * 0.06, 1.64 + rise, 18.15]],
+    [0.112, [-sign * 0.27, 1.68, 17.74]],
+    [RELEASE, [-sign * 0.31, 1.5, 17.46]],
+    [0.32, [-sign * 0.28, 1.35, 17.32]],
+    [0.55, [-sign * 0.25, 1.38, 18.16]],
+    [0.85, returned],
+    [RETURN_CATCH, returned],
+    [0.935, [-sign * 0.15, 1.62, 18.1]],
+    [1, set],
+  ]);
+  const step = waypoint(p, [
+    [0, [...MOUND]],
+    [0.088, [...MOUND]],
+    [0.155, [0, 0.25, 17.76]],
+    [0.34, [0, 0.246, 17.51]],
+    [0.57, [...MOUND]],
+  ]);
+  const hands: HandTargets = {
+    throwing: hand,
+    glove: mitt,
+    squeeze: p < 0.07 ? 1 : clamp01((p - RETURN_CATCH) / 0.023),
+  };
+  return { hands, hand, release, returned, mitt, step };
+}
+
+export function sampleBattery(play: BroadcastPlay, p: number) {
+  const players = play.before.players;
+  const pitcher = players.find((player) => player.role === "pitcher");
+  const catcher = players.find((player) => player.role === "catcher");
+  const throwingSide = side(catcher);
+  const returning = returnsToPitcher(play);
+  const stealing = isSteal(play);
+  const windup = delivery(
+    pitcher,
+    stealing || play.intentionalWalk ? 0 : p,
+    players.some((player) => player.role === "runner"),
+  );
+  const outside = play.kind === "ball" || play.kind === "walk";
+  const high = play.pitchType === "fastball";
+  const target: Vec3 = outside
+    ? [throwingSide * 0.33, high ? 1.07 : 0.86, -1.005]
+    : [throwingSide * (high ? 0.05 : 0.13), high ? 1.08 : 0.925, -0.97];
+  const exchange: Vec3 = [-0.035 * throwingSide, 1.02, -1.01];
+  const catchAt = stealing ? 0.1 : PITCH_CONTACT;
+  const transfer = stealing ? 0.25 : 0.505;
+  const toss = stealing ? 0.42 : 0.655;
+  const ready: Vec3 = [0.14 * throwingSide, 0.91, -1.06];
+  const reach = stealing ? ready : target;
+  const glove = waypoint(p, [
+    [0, ready],
+    [catchAt * 0.52, ready],
+    [catchAt - 0.014, reach],
+    [catchAt, reach],
+    [catchAt + 0.041, [reach[0], reach[1] - 0.028, reach[2] - 0.098]],
+    [transfer, exchange],
+    [toss, [0.25 * throwingSide, 1.25, -1.15]],
+    [toss + 0.15, ready],
+  ]);
+  const throwing: Vec3 = [-throwingSide * 0.255, 1.635, -0.89];
+  const safe: Vec3 = [-throwingSide * 0.25, 0.74, -1.38];
+  const hand = waypoint(p, [
+    [0, safe],
+    [catchAt + 0.03, safe],
+    [transfer, exchange],
+    [transfer + 0.078, [-0.39 * throwingSide, 1.69, -1.48]],
+    [toss, throwing],
+    [toss + 0.055, [0.06 * throwingSide, 1.29, -0.86]],
+    [toss + 0.18, safe],
+  ]);
+  const receiver: HandTargets =
+    returning || stealing
+      ? {
+          glove,
+          throwing: hand,
+          squeeze: clamp01((p - catchAt) / 0.021) * clamp01((transfer + 0.02 - p) / 0.039),
+        }
+      : { glove: ready, throwing: safe };
+  let ball: Vec3;
+  if (play.intentionalWalk || play.kind === "shift" || play.kind === "substitution")
+    ball = windup.hand;
+  else if (!stealing && p <= RELEASE) {
+    windup.hands.holding = "throwing";
+    ball = windup.hand;
+  } else if (!stealing && p < PITCH_CONTACT) {
+    const u = clamp01((p - RELEASE) / (PITCH_CONTACT - RELEASE));
+    const t = u + 0.045 * u * (1 - u);
+    const lift =
+      play.pitchType === "curveball"
+        ? 0.36
+        : play.pitchType === "changeup"
+          ? 0.22
+          : high
+            ? 0.105
+            : 0.16;
+    ball = arc(windup.release, returning ? target : CONTACT, { progress: t, height: lift });
+    const breakX =
+      play.pitchType === "slider" ? 0.15 : play.pitchType === "curveball" ? 0.068 : -0.042;
+    ball[0] += side(pitcher) * breakX * 4 * t * (1 - t);
+  } else if (!returning && !stealing) ball = [...CONTACT];
+  else if (p <= transfer) {
+    receiver.holding = "glove";
+    ball = glove;
+  } else if (p <= toss) {
+    receiver.holding = "throwing";
+    ball = hand;
+  } else if (stealing) {
+    const [x, , z] = BASES[play.stealBase ?? 2];
+    ball = arc(throwing, [x, 1.35, z], { progress: (p - toss) / (0.85 - toss), height: 2.2 });
+  } else if (p < RETURN_CATCH)
+    ball = arc(throwing, windup.returned, {
+      progress: (p - toss) / (RETURN_CATCH - toss),
+      height: 1.17,
+    });
+  else {
+    windup.hands.holding = "glove";
+    ball = windup.mitt;
+  }
+  const returningThrow = (returning || stealing) && p > transfer && p < toss + 0.18;
+  const motionProgress =
+    p <= toss
+      ? 0.58 * clamp01((p - transfer) / (toss - transfer))
+      : 0.58 + 0.42 * clamp01((p - toss) / 0.18);
+  return {
+    ball,
+    pitcher: windup.hands,
+    step: windup.step,
+    catcher: receiver,
+    returningThrow,
+    motionProgress,
+  };
+}

@@ -1,18 +1,10 @@
 import { fnv1a } from "@storage/hash";
 
-import { BASES, clamp01, distanceXZ, HOME, interpolate } from "./field";
+import { arc as flight, CONTACT, PITCH_CONTACT, sampleBattery } from "./battery";
+import { BASES, clamp01, distanceXZ, interpolate } from "./field";
 import type { BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
-const CONTACT: Vec3 = [0, 0.95, 0.22];
-export const PITCH_CONTACT = 0.36;
-export const RELEASE = 0.16;
-export const CATCHER_GLOVE: Vec3 = [0, 0.85, -1.13];
-
-export const ballRelease = (pitcher?: BroadcastPlayer): Vec3 => [
-  pitcher?.handedness === "L" ? 0.65 : -0.65,
-  2.08,
-  17.1,
-];
+export { PITCH_CONTACT, RELEASE, RETURN_CATCH, returnsToPitcher } from "./battery";
 
 export const isBatted = (play: BroadcastPlay): boolean =>
   [
@@ -34,6 +26,9 @@ const sampleHash = (play: BroadcastPlay, purpose: string): number =>
     16,
   ) / 0xffffffff;
 
+export const hitsBackstop = (play: BroadcastPlay) =>
+  play.kind === "foul" && sampleHash(play, "backstop") < 0.44;
+
 /** Outfield bounds agree with the original stadium layout (315' lines, 400' center field). */
 export function landingPoint(play: BroadcastPlay): Vec3 {
   const angle = (sampleHash(play, "spray") * 2 - 1) * (Math.PI * 0.21);
@@ -43,7 +38,7 @@ export function landingPoint(play: BroadcastPlay): Vec3 {
   switch (play.kind) {
     case "foul": {
       const side = sampleHash(play, "foul-side") < 0.5 ? -1 : 1;
-      return [side * 27, 0.045, -8];
+      return hitsBackstop(play) ? [side * 3.9, 4.7, -17.5] : [side * 27, 0.045, -8];
     }
     case "groundout":
     case "double-play":
@@ -89,47 +84,15 @@ export function selectedFielder(play: BroadcastPlay): BroadcastPlayer | undefine
     >((nearest, p) => (!nearest || distanceXZ(p.position, point) < distanceXZ(nearest.position, point) ? p : nearest), undefined);
 }
 
-const arc = (from: Vec3, to: Vec3, t: number, height: number): Vec3 => {
-  const u = clamp01(t);
-  const point = interpolate(from, to, u);
-  point[1] += 4 * height * u * (1 - u);
-  return point;
-};
+const arc = (from: Vec3, to: Vec3, t: number, height: number) =>
+  flight(from, to, { progress: t, height });
 
 const inGlove = (position: Vec3): Vec3 => [position[0], 1.35, position[2]];
 
 /** Samples flight in world space. Catches and throw targets follow the supplied outcome. */
 export function sampleBall(play: BroadcastPlay, progress: number): Vec3 {
   const p = clamp01(progress);
-  const release = ballRelease(play.before.players.find((player) => player.role === "pitcher"));
-  if (play.kind === "substitution" || play.kind === "shift" || play.intentionalWalk) return release;
-
-  if (play.kind === "steal" || play.kind === "caught-stealing") {
-    const target = inGlove(BASES[play.stealBase ?? 2]);
-    return p < 0.42 ? CATCHER_GLOVE : arc(CATCHER_GLOVE, target, (p - 0.42) / 0.43, 3.4);
-  }
-
-  if (p < RELEASE) return release;
-  const batted = isBatted(play);
-  if (p < PITCH_CONTACT) {
-    const u = clamp01((p - RELEASE) / (PITCH_CONTACT - RELEASE));
-    const endpoint: Vec3 = batted
-      ? CONTACT
-      : play.kind === "ball" || play.kind === "walk"
-        ? [0.63, 0.56, CATCHER_GLOVE[2]]
-        : CATCHER_GLOVE;
-    const position = interpolate(release, endpoint, u);
-    const bend = Math.sin(Math.PI * u);
-    if (play.pitchType === "curveball") position[1] += 0.38 * bend;
-    if (play.pitchType === "slider") position[0] += 0.36 * bend;
-    if (play.pitchType === "changeup") position[1] -= 0.18 * bend;
-    return position;
-  }
-  if (!batted)
-    return play.kind === "ball" || play.kind === "walk"
-      ? [0.63, 0.56, CATCHER_GLOVE[2]]
-      : CATCHER_GLOVE;
-
+  if (p < PITCH_CONTACT || !isBatted(play)) return sampleBattery(play, p).ball;
   const landing = landingPoint(play);
   const t = clamp01((p - PITCH_CONTACT) / 0.31);
   if (play.contact === "ground" && play.kind !== "foul") {
@@ -152,13 +115,12 @@ export function sampleBall(play: BroadcastPlay, progress: number): Vec3 {
   }
   const apex =
     play.kind === "home-run" ? 27 : play.contact === "deep" ? 18 : play.contact === "line" ? 4 : 13;
+  if (hitsBackstop(play)) {
+    if (p < 0.67) return arc(CONTACT, landing, t, 1.75);
+    return arc(landing, [landing[0] * 0.95, 0.08, -16.1], (p - 0.67) / 0.205, 1.05);
+  }
   if (p < 0.67) return arc(CONTACT, landing, t, apex);
   if (play.kind === "flyout" || play.kind === "foul" || play.kind === "home-run") return landing;
   // A confirmed hit lands before being collected; unlike an out, it is never caught in flight.
   return arc(landing, inGlove(landing), (p - 0.67) / 0.2, 0.24);
-}
-
-export function initialBall(players: BroadcastPlayer[]): Vec3 {
-  const pitcher = players.find((p) => p.role === "pitcher");
-  return pitcher ? ballRelease(pitcher) : [...HOME];
 }

@@ -230,7 +230,8 @@ describe("read-only broadcast model", () => {
       expect(play.stealBase).toBe(2);
       expect(frame.ball[2]).toBeGreaterThan(20);
       if (success) expect(Math.abs(player.position[0])).toBeLessThan(0.1);
-      else expect(player.position[0]).toBeGreaterThan(1);
+      // First base is to the catcher's right (-X) in Three's right-handed world.
+      else expect(player.position[0]).toBeLessThan(-1);
     },
   );
 });
