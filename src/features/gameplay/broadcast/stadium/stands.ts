@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 import { type GroundPoint, lerpPoint, outfieldArc, outsideNormal, point } from "./geometry";
 import { type StadiumMaterials, type StadiumQuality, visualNoise } from "./materials";
@@ -133,7 +134,12 @@ function createSeats(
 ) {
   const { sectors, material } = options;
   const backGeometry = new THREE.BoxGeometry(0.46, 0.42, 0.09);
-  const cushionGeometry = new THREE.BoxGeometry(0.46, 0.09, 0.38);
+  // Close crowd shots expose the under-seat gap. Merge the metal riser
+  // into the cushion so it costs no extra draws or distant triangles.
+  const cushionGeometry = mergeGeometries([
+    new THREE.BoxGeometry(0.46, 0.09, 0.38),
+    new THREE.BoxGeometry(0.12, 0.37, 0.16).translate(0, -0.22, -0.055),
+  ]);
   // Far chair components retain their two orthogonal 3D surfaces but can
   // omit imperceptible thickness, reducing overview geometry.
   const backLow = new THREE.PlaneGeometry(0.46, 0.42);

@@ -13,7 +13,9 @@ export function createExteriorGround(group: THREE.Group, materials: StadiumMater
   natural.vertexColors = false;
   natural.color.set(0x789160);
   addGround(group, {
-    points: [point(-260, -220), point(260, -220), point(260, 270), point(-260, 270)],
+    // The aerial pregame camera can see well beyond the tree line.
+    // Carry the lawn past the fog plane, including on ultrawide screens.
+    points: [point(-650, -650), point(650, -650), point(650, 650), point(-650, 650)],
     holes: [outside],
     material: natural,
     elevation: 0.012,
