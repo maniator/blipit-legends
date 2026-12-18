@@ -319,6 +319,10 @@ export function introduceHitter(
     if (current.some((player) => same(player, prior))) continue;
     const actor = depart(prior, p, seconds, transition);
     if (!actor) continue;
+    // The home camera stays on the scorer. Clear the discarded bat only
+    // on the cut to the next hitter so it never blinks out on the dirt.
+    if (cue.phase === "celebration" && prior.role === "batter" && prior.hands?.boxExit)
+      actor.hands = { ...actor.hands, boxExit: prior.hands.boxExit };
     // A new anonymous occupant can reuse this runner's old base key.
     // Keep the retired runner's neutral appearance on a separate route.
     const reused =
