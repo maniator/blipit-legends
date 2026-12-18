@@ -403,6 +403,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           returnThrow(group, model, bones, mirror, p, defense.returnStep);
         if (defense) fielding.follow(defense, hands);
         if (hitting) {
+          if (hands?.throughFirst !== undefined) hitting.stepOnFirst(hands.throughFirst);
           hitting.plant(animation, p, hands?.hitting);
           poseBat(group, {
             stance: hitting.stance,

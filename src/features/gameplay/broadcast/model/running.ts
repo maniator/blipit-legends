@@ -306,6 +306,13 @@ export function batterPose(
       const through = clamp01((progress - arrival) / (1 - arrival));
       running.position[0] -= foul + 0.77 * through;
       running.position[2] += 0.56 * through - foul;
+      // Place the left foot in its support phase at first. Carry the
+      // same stride past the bag instead of freezing at the end of the path.
+      const [x, , z] = BASES[1];
+      const metres = (running.position[2] - z - (running.position[0] - x)) * Math.SQRT1_2;
+      const plant = player.handedness === "L" ? 0.64 : 0.14;
+      running.motionProgress = (4 + (metres / 3.05 + plant) / 3) % 1;
+      if (Math.abs(metres) < 1) running.hands = { throughFirst: metres };
     }
     if (homer && progress >= arrival) {
       return pose(player, {

@@ -2,6 +2,7 @@ import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three"
 
 import { fnv1a } from "@storage/hash";
 
+import { BAG_TOP, BASES } from "../model/field";
 import { CONTACT } from "../model/hitting";
 import type { HandTargets } from "../model/types";
 import { soleHeight } from "./gait";
@@ -160,5 +161,25 @@ export function hitterRig(
         .multiply(turn.setFromAxisAngle(across, roll * weight));
     }
   }
-  return { stance, plant };
+  function stepOnFirst(metres: number) {
+    const w = smoothstep(metres, -0.96, -0.36) * (1 - smoothstep(metres, 0.28, 0.92));
+    if (!w) return;
+    // A runner stays in the lane outside the covering fielder. Reach
+    // across with the inside shoe and push off the foul edge of the pad.
+    const leg = feet.find(({ foot }) => foot.name === "leftFoot")!;
+    const { thigh, shin, foot, ankle, knee } = leg;
+    model.position.y += w * 0.047;
+    const [x, , z] = BASES[1];
+    const mark = point.set(x - 0.065, BAG_TOP + 0.089 * model.scale.y, z - 0.163);
+    foot.getWorldPosition(ankle).lerp(mark, w);
+    knee.set(0.32, 0.56, 1);
+    const rotation = correction
+      .copy(thigh.quaternion)
+      .multiply(shin.quaternion)
+      .multiply(foot.quaternion);
+    rotation.slerp(turn.identity(), w);
+    solveLimb(thigh, shin, foot, ankle, group.localToWorld(knee));
+    foot.quaternion.copy(thigh.quaternion).multiply(shin.quaternion).invert().multiply(rotation);
+  }
+  return { stance, plant, stepOnFirst };
 }

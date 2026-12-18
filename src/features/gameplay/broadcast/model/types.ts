@@ -64,6 +64,8 @@ export interface BroadcastPlayer {
 
 /** Equipment centers in field meters. The rig solves wrist and elbow positions. */
 export interface HandTargets {
+  /** Signed run-through distance from first, for the inside cleat plant. */
+  throughFirst?: number;
   /** Shared pitch crossing and swing intent in the hitter's box. */
   hitting?: { location: Vec3; approach: "contact" | "drive" | "protect" };
   /** The moving root follows the leading wrist or cleat through arrival. */
