@@ -1,3 +1,4 @@
+import { locomotion } from "./gait";
 import type { AnimationName, CharacterRole } from "./types";
 
 export type Rotation = readonly [number, number, number];
@@ -140,27 +141,6 @@ function keyframes(frames: readonly [number, BonePose][], progress: number): Bon
     }
   }
   return frames[frames.length - 1][1];
-}
-
-function locomotion(progress: number, walk: boolean): BonePose {
-  const cycle = progress * Math.PI * 2 * (walk ? 2 : 3);
-  const wave = Math.sin(cycle);
-  const stride = walk ? 0.42 : 0.8;
-  return {
-    ...idle,
-    hips: [walk ? 0.05 : 0.17, wave * 0.05, 0],
-    upperChest: [0, -wave * 0.14, 0],
-    leftThigh: [wave * stride, 0, 0],
-    rightThigh: [-wave * stride, 0, 0],
-    leftShin: [0.13 + Math.max(0, wave) * 1.12, 0, 0],
-    rightShin: [0.13 + Math.max(0, -wave) * 1.12, 0, 0],
-    leftFoot: [-0.12 - Math.max(0, wave) * 0.32, 0, 0],
-    rightFoot: [-0.12 - Math.max(0, -wave) * 0.32, 0, 0],
-    leftUpperArm: [-0.5 * wave, 0, -0.34],
-    rightUpperArm: [0.5 * wave, 0, 0.34],
-    leftForearm: [-0.5, 0, 0],
-    rightForearm: [-0.5, 0, 0],
-  };
 }
 
 const umpireReady: BonePose = {

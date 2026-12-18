@@ -132,13 +132,25 @@ function getHandAxes(bones: ReadonlyMap<string, Bone>, side: Side) {
   return result;
 }
 
-export function setFingerGrip(bones: ReadonlyMap<string, Bone>, closed: boolean) {
+export function setFingerGrip(
+  bones: ReadonlyMap<string, Bone>,
+  role: CharacterRole,
+  animation: AnimationName,
+) {
+  const flexion =
+    animation === "run"
+      ? 0.86
+      : animation === "walk"
+        ? 0.47
+        : ["batter", "catcher", "pitcher", "fielder"].includes(role)
+          ? 1
+          : 0.15;
   for (const side of ["left", "right"] as const) {
     const axes = getHandAxes(bones, side);
     // Fingers extend into the stalls of the fielding glove. Clenching a
     // bare fist here pushes the fingertips out through the leather pocket.
     if (!axes) continue;
-    const curl = closed && !axes.inGlove ? 1 : 0.15;
+    const curl = axes.inGlove ? 0.15 : flexion;
     for (const finger of axes.fingers) {
       finger.bone.quaternion.setFromAxisAngle(finger.axis, finger.angle * curl);
     }

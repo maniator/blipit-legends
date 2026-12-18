@@ -28,6 +28,7 @@ import { batFinish } from "./bat";
 import { battingGloves } from "./battingGloves";
 import { addEquipment } from "./equipment";
 import { addBrows, facePose, irisMap, prepareFace } from "./face";
+import { plantStride, prepareCleats } from "./gait";
 import { batterGaze, prepareGaze } from "./gaze";
 import { poseReadyHands, setFingerGrip } from "./grip";
 import { contactRig } from "./handContact";
@@ -169,6 +170,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
   const skin = template.getObjectByName("Skin") as SkinnedMesh;
   prepareFace(skin);
   prepareGaze(template.getObjectByName("Eyes") as SkinnedMesh);
+  prepareCleats(template.getObjectByName("Footwear") as SkinnedMesh);
   fitUniform(template.getObjectByName("Uniform") as SkinnedMesh);
   textures.slice(0, 3).forEach(addBrows);
   const relief = microSurface();
@@ -301,25 +303,26 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             mirror ? -rotation[2] : rotation[2],
           );
         }
-        setFingerGrip(
-          bones,
-          ["batter", "catcher", "pitcher", "fielder"].includes(options.role) &&
-            animation !== "run" &&
-            animation !== "walk",
-        );
+        setFingerGrip(bones, options.role, animation);
         if (!hands) poseReadyHands(bones, options.role, animation, p, mirror);
         // Recenter the posed skeleton on its supporting foot; the scene owns
         // horizontal movement and the authoritative base/outcome positions.
         model.position.set(0, 0, 0);
-        group.updateWorldMatrix(true, true);
-        const feet = ["leftFoot", "rightFoot"].map((name) => {
-          const bone = bones.get(name);
-          if (!bone) return 0;
-          bone.getWorldPosition(position);
-          group.worldToLocal(position);
-          return position.y;
-        });
-        model.position.y = 0.085 * appearance.height - Math.min(...feet);
+        if (animation === "run" || animation === "walk") {
+          model.position.y =
+            appearance.height *
+            plantStride(bones, p, animation === "walk", mirror, appearance.depth);
+        } else {
+          group.updateWorldMatrix(true, true);
+          const feet = ["leftFoot", "rightFoot"].map((name) => {
+            const bone = bones.get(name);
+            if (!bone) return 0;
+            bone.getWorldPosition(position);
+            group.worldToLocal(position);
+            return position.y;
+          });
+          model.position.y = 0.085 * appearance.height - Math.min(...feet);
+        }
         if (hands && (animation === "pitch" || animation === "stretch")) {
           // Lock the planted cleat as the torso rotates through release.
           // Recompute from local joints on every sample, including seeks.
