@@ -52,7 +52,7 @@ export const SoundPanel = styled.div`
   top: 100%;
   right: 0;
   z-index: 5;
-  width: min(260px, 77vw);
+  width: min(336px, 77vw);
   max-height: 42dvh;
   ${mq.mobile} {
     width: min(286px, calc(100vw - 32px));
@@ -71,6 +71,10 @@ export const SoundLevel = styled.label`
   justify-content: space-between;
   min-height: ${({ theme }) => theme.sizes.btnLg};
   gap: ${({ theme }) => theme.spacing.sm};
+  & input,
+  & select {
+    min-width: 0;
+  }
   & input {
     accent-color: ${({ theme }) => theme.colors.accentPrimary};
     flex: 1;
