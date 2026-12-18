@@ -1,6 +1,7 @@
 import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 
+import { ATTEMPT, attemptDuration, attemptPhase, attemptTime, isAttempt } from "./actionClock";
 import { broadcastEventKey } from "./eventKey";
 import { RELAY_CATCH, TAG_CONTACT } from "./fielding";
 import { flyoutTiming, phaseAfterContact, timeAfterContact } from "./postContact";
@@ -126,6 +127,7 @@ function durationScale(outcome?: BroadcastTimingOutcome) {
 export function broadcastPlayDuration(speed: number, outcome?: BroadcastTimingOutcome): number {
   if (speed <= 150 || !Number.isFinite(speed)) return 0;
   if (speed < BROADCAST_REALISTIC_PACE_MS) return Math.min(speed * 0.96, 4200);
+  if (outcome && isAttempt(outcome.kind)) return attemptDuration(outcome.kind);
   const factor = durationScale(outcome);
   return Math.round(
     BROADCAST_REALISTIC_PACE_MS * (outcome?.walkOff ? Math.max(factor, 1.4) : factor),
@@ -156,6 +158,8 @@ export function broadcastElapsedAtProgress(
 ): number {
   const duration = broadcastPlayDuration(speed, outcome);
   const p = Math.max(0, Math.min(1, progress));
+  if (duration && outcome && isAttempt(outcome.kind))
+    return (duration * attemptTime(outcome.kind, p)) / attemptDuration(outcome.kind);
   if (!duration || !realisticPitch(speed, outcome)) return p * duration;
   const { releaseMs, contactMs } = pitchMoments(outcome);
   if (p <= RELEASE) return (p / RELEASE) * releaseMs;
@@ -173,6 +177,8 @@ export function broadcastProgressAtElapsed(
   if (!duration) return 1;
   const ms = Math.max(0, Math.min(duration, elapsed));
   if (ms === duration) return 1;
+  if (outcome && isAttempt(outcome.kind))
+    return attemptPhase(outcome.kind, (ms * attemptDuration(outcome.kind)) / duration);
   if (!realisticPitch(speed, outcome)) return ms / duration;
   const { releaseMs, contactMs } = pitchMoments(outcome);
   if (ms <= releaseMs) return (ms / releaseMs) * RELEASE;
@@ -206,7 +212,7 @@ export function broadcastOutcomeProgress(outcome: BroadcastTimingOutcome): numbe
     case "triple":
       return 0.98;
     case "steal":
-      return 0.85;
+      return ATTEMPT.catch;
     case "caught-stealing":
       return TAG_CONTACT;
     default:

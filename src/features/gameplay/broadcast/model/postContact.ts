@@ -1,4 +1,4 @@
-import { PITCH_CONTACT, RETURN_CATCH } from "./battery";
+import { type Curve, mapTime, PITCH_CONTACT, RETURN_CATCH } from "./actionClock";
 import { clamp01 } from "./field";
 import type { BroadcastPlay, PlayKind } from "./types";
 
@@ -7,7 +7,6 @@ type Timing = Pick<BroadcastPlay, "kind"> &
 
 // Each pair links an existing scene phase with its share of the elapsed
 // time since contact. Replay and live playback invert the same table.
-type Curve = readonly (readonly [phase: number, time: number])[];
 const landing = (flight: number): Curve => [[0.67, flight]];
 const extraBases: Partial<Record<PlayKind, Curve>> = {
   double: landing(0.264),
@@ -52,14 +51,7 @@ function curveFor(play?: Timing): Curve | undefined {
 const start = [PITCH_CONTACT, 0] as const;
 const end = [1, 1] as const;
 function convert(curve: Curve | undefined, value: number, from: 0 | 1) {
-  const to = 1 - from;
-  let a: readonly [number, number] = start;
-  for (const b of curve ?? []) {
-    if (value <= b[from])
-      return a[to] + (b[to] - a[to]) * ((value - a[from]) / (b[from] - a[from]));
-    a = b;
-  }
-  return a[to] + (end[to] - a[to]) * ((value - a[from]) / (end[from] - a[from]));
+  return mapTime(curve ?? [], value, from, start, end);
 }
 
 export const timeAfterContact = (play: Timing | undefined, phase: number) =>

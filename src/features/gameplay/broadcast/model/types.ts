@@ -77,6 +77,8 @@ export interface HandTargets {
 }
 
 export interface AnimatedPlayer extends BroadcastPlayer {
+  /** Only the actual runner taking off supplies the steal-camera subject. */
+  attempt?: { phase: number; destination: number };
   /** Visible fielding cues only. The ball target is sampled at this frame. */
   defense?: {
     role: "pursuit" | "backup" | "cutoff" | "cover" | "read";

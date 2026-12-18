@@ -1,3 +1,4 @@
+import { ATTEMPT } from "./actionClock";
 import { isSteal } from "./battery";
 import { BASES, distanceXZ, HOME, interpolate } from "./field";
 import { type Assignment, RELAY_CATCH } from "./fielding";
@@ -88,7 +89,7 @@ export function assignments(play: BroadcastPlay): Assignment[] {
   for (const { base, source, player, relay } of baseCoverage(play, collector)) {
     const [x, , z] = BASES[base];
     const catchAt = stealing
-      ? 0.85
+      ? ATTEMPT.catch
       : play.kind === "double-play" && base === 1
         ? RELAY_CATCH
         : 0.82;

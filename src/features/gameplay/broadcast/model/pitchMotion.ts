@@ -1,8 +1,8 @@
+import { RELEASE } from "./actionClock";
 import { deliverySamples } from "./deliverySamples";
 import { clamp01 } from "./field";
 import type { Vec3 } from "./types";
 
-export const RELEASE = 0.16;
 export const DELIVERY = 0.58;
 
 /** 120 Hz capture. Align the driving hand with the existing release clock.

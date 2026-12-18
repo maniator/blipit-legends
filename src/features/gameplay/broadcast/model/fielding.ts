@@ -1,3 +1,4 @@
+import { ATTEMPT } from "./actionClock";
 import { waypoint } from "./battery";
 import { type Assignment, relative, stance } from "./defensiveStance";
 import { BASES, clamp01, distanceXZ, headingTo, interpolate } from "./field";
@@ -6,7 +7,7 @@ import { followCatch, originOf, pursuit } from "./pursuit";
 import { slideHands } from "./slideHands";
 import type { AnimatedPlayer, BroadcastPlay, HandTargets, PlayerMotion } from "./types";
 
-export const TAG_CONTACT = 0.945;
+export const TAG_CONTACT = ATTEMPT.tag;
 // The pivot releases at .88. At Realistic the 90-foot relay takes
 // ~0.81 s, leaving ~0.27 s before the batter reaches first.
 export const RELAY_CATCH = 0.955;
@@ -38,12 +39,12 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
 
   const caught = p >= catchAt;
   const throwing = releaseAt !== undefined && p > catchAt;
-  const tagging = tag && p > 0.85;
+  const tagging = tag && p > catchAt;
   const exchange = releaseAt ? catchAt + (releaseAt - catchAt) * 0.38 : Infinity;
   const turn = releaseAt
     ? progress(p, catchAt, releaseAt)
     : tag
-      ? progress(p, 0.85, TAG_CONTACT)
+      ? progress(p, catchAt, TAG_CONTACT)
       : 0;
   const rotate = tag ? headingTo(plant, tag) : direction;
   const delta = Math.atan2(Math.sin(rotate - facing), Math.cos(rotate - facing));

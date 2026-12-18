@@ -11,6 +11,7 @@ import {
   RETURN_CATCH,
   returnsToPitcher,
 } from "@feat/gameplay/broadcast/model";
+import { ATTEMPT } from "@feat/gameplay/broadcast/model/actionClock";
 import { assignments } from "@feat/gameplay/broadcast/model/coverage";
 
 import { reactionProgress, revealProgress } from "./replay";
@@ -95,6 +96,7 @@ export class CueDirector {
     if (!play.intentionalWalk && !stealing && crossed(PITCH_CONTACT)) {
       return isBatted(play) ? "bat" : "glove";
     }
+    if (stealing && crossed(ATTEMPT.receive) && progress < ATTEMPT.transfer) return "glove";
     if (crossed(Math.max(0.45, revealProgress(play) + 0.025))) {
       const call = umpireCue(play.kind, play.swung);
       if (call) return call;

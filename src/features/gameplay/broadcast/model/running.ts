@@ -1,3 +1,4 @@
+import { ATTEMPT, attemptTime } from "./actionClock";
 import { isSteal, PITCH_CONTACT, RELEASE } from "./battery";
 import { BASES, clamp01, distanceXZ, headingTo, HOME, interpolate, MOUND } from "./field";
 import { TAG_CONTACT } from "./fielding";
@@ -79,23 +80,40 @@ function runAndTag(
 ): AnimatedPlayer {
   // A successful steal reaches the bag before the throw. A caught
   // runner stops a cleat short as the infielder applies the tag.
-  const arrival = play.kind === "steal" ? 0.78 : TAG_CONTACT;
-  const short = play.kind === "steal" ? 0 : 0.36 / distanceXZ(player.position, BASES[target]);
-  const t =
-    0.1 + stepDistance((progress - 0.1) / (arrival - 0.1), 0.1) * (0.98 - 0.1) * (1 - short);
-  const running = basePath(player, target, t, 0.1);
-  const slide = 0.11;
-  if (progress > arrival - slide) {
+  const attempt = { phase: progress, destination: target };
+  const safe = play.kind === "steal";
+  const arrival = safe ? ATTEMPT.touch : TAG_CONTACT;
+  const bag = BASES[target];
+  const length = distanceXZ(player.position, bag);
+  const start = leadSize(target - 1);
+  if (progress <= ATTEMPT.break) {
+    const phase = clamp01(progress / ATTEMPT.break);
+    const position = interpolate(player.position, bag, start * stepDistance(phase, 0.23, 0.27));
     return {
-      ...running,
-      motion: "slide",
-      motionProgress:
-        progress < arrival
-          ? 0.72 * clamp01((progress - arrival + slide) / slide)
-          : 0.72 + 0.28 * clamp01((progress - arrival) / (1 - arrival)),
+      ...pose(player, { position, motion: "lead", motionProgress: phase, facing: MOUND }),
+      attempt,
     };
   }
-  return running;
+  const now = attemptTime(play.kind, progress);
+  const begins = attemptTime(play.kind, ATTEMPT.break);
+  const touch = attemptTime(play.kind, arrival);
+  const t = clamp01((now - begins) / (touch - begins));
+  const end = safe ? 1 : 1 - 0.36 / length;
+  const fraction = start + (end - start) * stepDistance(t, 0.17, 0.13);
+  const position = interpolate(player.position, bag, fraction);
+  const travelHeading = headingTo(player.position, bag);
+  const slide = 590;
+  const remaining = touch - now;
+  const sliding = remaining < slide;
+  const motionProgress = sliding
+    ? remaining > 0
+      ? 0.72 * (1 - remaining / slide)
+      : 0.72 + 0.28 * clamp01(-remaining / (attemptTime(play.kind, 1) - touch))
+    : stride(player.position, position);
+  const actor = pose(player, { position, motion: sliding ? "slide" : "run", motionProgress });
+  actor.attempt = attempt;
+  if (!sliding) actor.strideWeight = clamp01(t / 0.17);
+  return face(actor, headingTo(position, MOUND), travelHeading, t / 0.125);
 }
 
 const hitDestination = {
@@ -304,6 +322,11 @@ export function batterPose(
       stop: 0.18,
     });
   }
+  if (isSteal(play) && progress >= ATTEMPT.release && progress < ATTEMPT.throw)
+    return pose(player, {
+      motion: "take",
+      motionProgress: (progress - ATTEMPT.release) / (ATTEMPT.throw - ATTEMPT.release),
+    });
   if (progress < RELEASE || play.intentionalWalk || isSteal(play))
     return pose(player, { motion: "prepare", motionProgress: progress });
   const swing = play.bunt || play.sacrificeBunt ? "bunt" : isBatted(play) ? "swing" : "miss";

@@ -1,4 +1,4 @@
-import { initialBall, isSteal, PITCH_CONTACT, sampleBattery } from "./battery";
+import { initialBall, PITCH_CONTACT, sampleBattery } from "./battery";
 import { clamp01, HOME, MOUND } from "./field";
 import { pitchMotionProgress } from "./pitchMotion";
 import { pose } from "./pose";
@@ -34,9 +34,8 @@ function defensePose(
     return pose(player, {
       hands: battery.pitcher,
       position: battery.step,
-      motion:
-        play.intentionalWalk || isSteal(play) ? "idle" : battery.stretch ? "stretch" : "pitch",
-      motionProgress: pitchMotionProgress(progress),
+      motion: play.intentionalWalk ? "idle" : battery.stretch ? "stretch" : "pitch",
+      motionProgress: pitchMotionProgress(battery.pitch),
       facing: HOME,
     });
   if (player.role === "catcher")

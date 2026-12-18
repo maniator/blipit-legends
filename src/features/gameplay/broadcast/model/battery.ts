@@ -1,5 +1,13 @@
 import { fnv1a } from "@storage/hash";
 
+import {
+  ATTEMPT,
+  deliveryPhase,
+  isAttempt,
+  PITCH_CONTACT,
+  RELEASE,
+  RETURN_CATCH,
+} from "./actionClock";
 import { BASES, clamp01, interpolate } from "./field";
 import {
   capture,
@@ -7,14 +15,11 @@ import {
   deliveryOrigin,
   easeBetween,
   pitchMotionProgress,
-  RELEASE,
   throwingPath,
 } from "./pitchMotion";
 import type { BroadcastPlay, BroadcastPlayer, HandTargets, Vec3 } from "./types";
 
-export { RELEASE };
-export const PITCH_CONTACT = 0.36;
-export const RETURN_CATCH = 0.9;
+export { PITCH_CONTACT, RELEASE, RETURN_CATCH };
 export const CONTACT: Vec3 = [0, 1.04, 0.22];
 // Stride-foot location on the slope, mirrored for left-handed deliveries.
 export const STRIDE_PLANT: Vec3 = [-0.26, 0.23, 17.13];
@@ -23,8 +28,7 @@ export const returnsToPitcher = (play: BroadcastPlay) =>
   !play.intentionalWalk &&
   ["called-strike", "swinging-strike", "strikeout", "ball", "walk"].includes(play.kind);
 
-export const isSteal = (play: BroadcastPlay) =>
-  play.kind === "steal" || play.kind === "caught-stealing";
+export const isSteal = (play: BroadcastPlay) => isAttempt(play.kind);
 
 export function arc(
   from: Vec3,
@@ -108,7 +112,8 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
   const returning = returnsToPitcher(play);
   const stealing = isSteal(play);
   const stretch = players.some((player) => player.role === "runner");
-  const windup = delivery(pitcher, stealing || play.intentionalWalk ? 0 : p, stretch);
+  const pitch = play.intentionalWalk ? 0 : deliveryPhase(play, p);
+  const windup = delivery(pitcher, pitch, stretch);
   const outside = play.kind === "ball" || play.kind === "walk";
   const high = play.pitchType === "fastball";
   const target: Vec3 = outside
@@ -117,9 +122,9 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
   const exchange: Vec3 = [-0.035 * throwingSide, 1.02, -1.01];
   // A steal starts with the runner's break. Gather, transfer and then
   // fire to the bag in the final ~1.4 s before the infielder receives it.
-  const catchAt = stealing ? 0.42 : PITCH_CONTACT;
-  const transfer = stealing ? 0.5 : 0.505;
-  const toss = stealing ? 0.61 : 0.655;
+  const catchAt = stealing ? ATTEMPT.receive : PITCH_CONTACT;
+  const transfer = stealing ? ATTEMPT.transfer : 0.505;
+  const toss = stealing ? ATTEMPT.throw : 0.655;
   const ready: Vec3 = [0.14 * throwingSide, 0.91, -1.06];
   const reach = stealing ? ready : target;
   const glove = waypoint(p, [
@@ -154,11 +159,11 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
   let ball: Vec3;
   if (play.intentionalWalk || play.kind === "shift" || play.kind === "substitution")
     ball = windup.hand;
-  else if (!stealing && p <= RELEASE) {
+  else if (pitch <= RELEASE) {
     windup.hands.holding = "throwing";
     ball = windup.hand;
-  } else if (!stealing && p < PITCH_CONTACT) {
-    const u = clamp01((p - RELEASE) / (PITCH_CONTACT - RELEASE));
+  } else if (pitch < PITCH_CONTACT) {
+    const u = clamp01((pitch - RELEASE) / (PITCH_CONTACT - RELEASE));
     const t = u + 0.045 * u * (1 - u);
     const lift =
       play.pitchType === "curveball"
@@ -168,7 +173,10 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
           : high
             ? 0.105
             : 0.16;
-    ball = arc(windup.release, returning ? target : CONTACT, { progress: t, height: lift });
+    ball = arc(windup.release, returning || stealing ? reach : CONTACT, {
+      progress: t,
+      height: lift,
+    });
     const breakX =
       play.pitchType === "slider" ? 0.15 : play.pitchType === "curveball" ? 0.068 : -0.042;
     ball[0] += side(pitcher) * breakX * 4 * t * (1 - t);
@@ -181,7 +189,10 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
     ball = hand;
   } else if (stealing) {
     const [x, , z] = BASES[play.stealBase ?? 2];
-    ball = arc(throwing, [x, 1.35, z], { progress: (p - toss) / (0.85 - toss), height: 2.2 });
+    ball = arc(throwing, [x, 1.35, z], {
+      progress: (p - toss) / (ATTEMPT.catch - toss),
+      height: 1.72,
+    });
   } else if (p < RETURN_CATCH)
     ball = arc(throwing, windup.returned, {
       progress: (p - toss) / (RETURN_CATCH - toss),
@@ -199,6 +210,7 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
   return {
     ball,
     pitcher: windup.hands,
+    pitch,
     stretch,
     step: windup.step,
     catcher: receiver,

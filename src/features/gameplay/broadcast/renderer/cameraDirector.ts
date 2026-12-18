@@ -7,8 +7,10 @@ import type {
 } from "@feat/gameplay/broadcast/model";
 import type { CameraMode } from "@feat/gameplay/broadcast/ui/preferences";
 
+import { isAttempt } from "../model/actionClock";
 import { wallRadius } from "../model/turf";
 import { type CameraPose, follow, foulShot, popupShot, pursuitShot } from "./actionShots";
+import { attemptShot } from "./attemptShot";
 
 export type { CameraMode } from "@feat/gameplay/broadcast/ui/preferences";
 
@@ -39,6 +41,7 @@ export function chooseShot(
   if (mode !== "automatic") return mode;
   if (reducedMotion) return "wide";
   if (frame?.transition) return "presentation";
+  if (isAttempt(kind) && frame?.players.some((p) => p.attempt)) return "runner";
   if (kind === "shift" || kind === "substitution") return "wide";
   if (kind === "walk" && frame?.players.some((p) => p.role === "batter" && p.motion === "run"))
     return "runner";
@@ -195,6 +198,8 @@ export function shotPose(
   if (shot === "outfield" || shot === "infield")
     return pursuitShot(ball, players, shot === "outfield");
   if (shot === "runner") {
+    const breaker = players.find((player) => player.attempt);
+    if (breaker) return attemptShot(breaker, ball);
     // After the outfielder controls the ball, keep the runner rounding
     // third in view until the plate crossing. Let a following runner take
     // over once the first has slowed to a walk beyond the plate.
