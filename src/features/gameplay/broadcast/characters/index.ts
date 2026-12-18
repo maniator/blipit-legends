@@ -436,6 +436,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         const delivery = defense?.delivery;
         if (moving && !delivery) footing?.();
         contact.apply(hands, animation === "pitch" || animation === "stretch" ? p : 0);
+        if (defense?.tagPlant?.weight) fielding.balanceHand(defense.tagPlant);
         if (defense?.diveStride !== undefined)
           enterDive(group, model, bones, mirror, p, defense.diveStride);
         if (delivery && drive && depart) {

@@ -33,6 +33,7 @@ it.each([
     });
     const joint = (person: typeof fielder, name: string) =>
       person.group.getObjectByName(name)!.getWorldPosition(new Vector3());
+    const free = handedness === "L" ? "left" : "right";
     try {
       for (const [id, style] of [
         ["test", "headfirst"],
@@ -91,6 +92,23 @@ it.each([
                   expect(tall - hip.y, label + " sinks before the catch").toBeGreaterThan(0.11);
                 }
                 if (p < receipt) continue;
+                if (p <= 0.965) {
+                  // Open the bare hand for balance through the first step off the bag.
+                  const elbow = joint(fielder, free + "Forearm");
+                  const wrist = joint(fielder, free + "Hand");
+                  const knuckle = joint(fielder, free + "Finger3_1");
+                  const finger = joint(fielder, free + "Finger3_2");
+                  const palm = knuckle.clone().sub(wrist);
+                  expect(palm.angleTo(wrist.sub(elbow)), label + " wrist " + p).toBeLessThan(0.5);
+                  expect(palm.angleTo(finger.sub(knuckle)), label + " curl " + p).toBeLessThan(
+                    0.85,
+                  );
+                  for (const arm of ["left", "right"])
+                    expect(
+                      knuckle.distanceTo(joint(runner, arm + "Finger3_2")),
+                      label + " free hand clears " + arm + " fingers at " + p,
+                    ).toBeGreaterThan(0.1);
+                }
                 const feet = ["leftFoot", "rightFoot"].map((bone) => joint(fielder, bone));
                 if (p === receipt) cleats = feet;
                 if (p <= ATTEMPT.tag) {

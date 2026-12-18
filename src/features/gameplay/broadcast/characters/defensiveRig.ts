@@ -16,6 +16,11 @@ export function defensiveRig(
 ) {
   const sign = mirror ? -1 : 1;
   const side = mirror ? "left" : "right";
+  const shoulder = bones.get(side + "UpperArm");
+  const hand = bones.get(side + "Hand");
+  const palm = hand?.getObjectByName("throwingPalm");
+  const fingers = [...bones.values()].filter((bone) => bone.name.startsWith(side + "Finger"));
+  const rest = new Quaternion();
   const neck = bones.get("neck");
   const chest = bones.get("upperChest");
   const point = new Vector3(),
@@ -128,6 +133,21 @@ export function defensiveRig(
     }
   }
 
+  function balanceHand({ weight, recovery }: NonNullable<Fielding["tagPlant"]>) {
+    const blend = weight * (1 - MathUtils.smoothstep(recovery, 0.4, 1));
+    if (!hand || !palm || !blend) return;
+    // A lefty has the bare arm on the runner's side. Draw it back
+    // so the fingertips clear the runner's raised hands.
+    if (mirror && shoulder) shoulder.rotation.x += 0.62 * blend;
+    // The hand solver aims a ball socket. The empty hand instead follows
+    // the forearm, with loose fingers until the fielder regains balance.
+    point.copy(vertical).applyQuaternion(palm.quaternion).applyQuaternion(hand.quaternion);
+    target.copy(hand.position).normalize();
+    orientation.setFromUnitVectors(point, target).slerp(rest, 1 - 0.72 * blend);
+    hand.quaternion.premultiply(orientation);
+    for (const finger of fingers) finger.quaternion.slerp(rest, 0.7 * blend);
+  }
+
   function follow(cue: Fielding, hands?: HandTargets) {
     if (cue.bag && cue.stretch) plant(cue.bag, cue.stretch);
     if (cue.tagPlant?.weight) tagPlant(cue.tagPlant);
@@ -144,7 +164,6 @@ export function defensiveRig(
       neck.rotation.x += MathUtils.clamp(pitch, -0.89, 0.52);
     }
     if (cue.signal && chest && !hands?.throwing) {
-      const hand = bones.get(side + "Hand");
       if (!hand) return;
       chest.localToWorld(target.set(-sign * 0.38, 0.635, 0.065));
       chest.localToWorld(pole.set(-sign * 0.64, 0.24, 0.06));
@@ -152,5 +171,5 @@ export function defensiveRig(
       solveArm(bones, side, point, pole);
     }
   }
-  return { ready, follow };
+  return { ready, follow, balanceHand };
 }
