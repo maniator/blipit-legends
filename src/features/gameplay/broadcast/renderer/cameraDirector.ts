@@ -104,11 +104,24 @@ function follow(position: Vec3, target: Vec3, span: number): CameraPose {
   const fov = (360 / Math.PI) * Math.atan(span / (2 * radius));
   return { position, target, fov: Math.max(6, Math.min(52, fov)) };
 }
-function presentation(cue: FieldTransitionCue): CameraPose {
+function presentation(cue: FieldTransitionCue, players: AnimatedPlayer[]): CameraPose {
   const [x, , z] = cue.focus ?? [0, 0, 10];
   const aim: Vec3 = [x, 1.1, z];
   if (cue.kind === "shift") return fixed.wide!;
   if (cue.kind === "substitution") {
+    if (cue.substitution === "pitcher") {
+      // Establish the reliever at the bullpen screen before covering
+      // the departing starter. Keep the mound warmup in a tighter shot.
+      if (cue.phase === "leaving" && cue.progress < 0.3) {
+        const incoming = players.find((p) => p.role === "pitcher" && Math.abs(p.position[0]) > 20);
+        if (incoming) {
+          const [rx, , rz] = incoming.position;
+          return follow([Math.sign(rx) * 9, 4.6, 13], [rx, 1.1, rz], 6.8);
+        }
+      }
+      if (cue.phase === "entering" && cue.progress >= 0.7)
+        return follow([4.6, 2.7, 10.2], aim, 4.1);
+    }
     const infield = cue.substitution === "pitcher" || cue.substitution === "batter";
     return follow([0.5, 10, -11], aim, infield ? 8 : 12);
   }
@@ -126,10 +139,13 @@ function presentation(cue: FieldTransitionCue): CameraPose {
   }
   if (cue.kind === "pregame" && cue.phase === "establishing")
     return { ...fixed.overview!, fov: 54 - cue.progress * 6 };
-  if (cue.kind === "postgame")
-    return cue.phase === "final"
-      ? fixed.wide!
-      : follow([1.3, 5, -10], aim, cue.phase === "handshake" ? 8 : 13);
+  if (cue.kind === "postgame") {
+    if (cue.phase === "final") return fixed.wide!;
+    // Look across both lines so the nearest player does not obscure
+    // the teammate opposite or the contact between their hands.
+    if (cue.phase === "handshake") return follow([11.5, 5.8, z - 11], aim, 5.8);
+    return follow([7.5, 4.7, -8], aim, 8.6);
+  }
   return follow([4, 7, 26], aim, cue.phase === "celebration" ? 6.5 : 9);
 }
 
@@ -140,7 +156,7 @@ export function shotPose(
   kind?: BroadcastPlay["kind"],
   transition?: FieldTransitionCue,
 ): CameraPose {
-  if (shot === "presentation") return transition ? presentation(transition) : fixed.wide!;
+  if (shot === "presentation") return transition ? presentation(transition, players) : fixed.wide!;
   const batter = players.find((p) => p.role === "batter");
   const side = batter?.handedness === "L" ? -1 : 1;
   if (shot === "pitching") {

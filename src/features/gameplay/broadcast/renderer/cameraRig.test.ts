@@ -3,13 +3,84 @@ import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import { Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
 
-import { type BroadcastPlay, createBroadcastSnapshot, sampleBroadcastPlay } from "../model";
+import {
+  type BroadcastPlay,
+  createBroadcastSnapshot,
+  sampleBroadcastPlay,
+  sampleFieldTransition,
+} from "../model";
+import { event, game, sequence } from "../model/transitionFixtures.testHelpers";
 import { shotPose } from "./cameraDirector";
 import { CameraRig } from "./cameraRig";
 
 const idle: BroadcastFrame = { players: [], ball: [0, 2, 18], phase: "pitch" };
 
 describe("camera rig", () => {
+  it.each([
+    [1280, 720],
+    [360, 560],
+  ])("separates each pair of teammates during handshakes at %d × %d", (width, height) => {
+    const rig = new CameraRig(document.createElement("canvas"), "automatic");
+    rig.resize(width, height);
+    try {
+      const ceremony = sequence(
+        { ...game, inning: 9, atBat: 1 },
+        {
+          ...game,
+          inning: 10,
+          atBat: 0,
+          score: [2, 1],
+          gameOver: true,
+        },
+      );
+      const frame = sampleFieldTransition(ceremony, 0.52);
+      rig.update({ frame, delta: 16, reducedMotion: false });
+      rig.camera.updateMatrixWorld();
+      const positions = frame.players.map((p) => {
+        const point = new Vector3(...p.position);
+        point.y += 1.1;
+        return point.project(rig.camera);
+      });
+      for (let i = 0; i < 6; i += 2) {
+        expect(Math.abs(positions[i].x - positions[i + 1].x)).toBeGreaterThan(0.08);
+        expect(Math.max(Math.abs(positions[i].x), Math.abs(positions[i + 1].x))).toBeLessThan(0.94);
+      }
+    } finally {
+      rig.dispose();
+    }
+  });
+
+  it("establishes the bullpen and follows the departing pitcher before covering the dry load", () => {
+    const rig = new CameraRig(document.createElement("canvas"), "automatic");
+    try {
+      const play = event(
+        game,
+        { ...game, activePitcherIdx: [0, 1] },
+        {
+          kind: "substitution",
+          substitution: "pitcher",
+          team: 1,
+          playerInId: "reliefH",
+          playerOutId: "starterH",
+        },
+      );
+      for (const [progress, id] of [
+        [0.05, "reliefH"],
+        [0.27, "starterH"],
+        [0.91, "reliefH"],
+      ] as const) {
+        const frame = sampleBroadcastPlay(play, progress);
+        rig.update({ frame, kind: play.kind, delta: 1, reducedMotion: false });
+        rig.camera.updateMatrixWorld();
+        const focus = frame.players.find((player) => player.id === id)!;
+        const position = new Vector3(...focus.position).project(rig.camera);
+        expect(Math.abs(position.x)).toBeLessThan(0.03);
+        expect(Math.abs(position.y)).toBeLessThan(0.65);
+      }
+    } finally {
+      rig.dispose();
+    }
+  });
   it("cuts directly to the new subject on a presentation phase boundary", () => {
     const rig = new CameraRig(document.createElement("canvas"), "automatic");
     try {
@@ -79,6 +150,8 @@ describe("camera rig", () => {
   });
   it.each([
     [1280, 720],
+    [890, 600],
+    [390, 510],
     [360, 560],
   ])("keeps both sides of the plate in view at %s by %s", (width, height) => {
     const before = createBroadcastSnapshot(createFreshGameState(["Home", "Away"]));
@@ -115,6 +188,19 @@ describe("camera rig", () => {
             const ndc = new Vector3(...point).project(rig.camera);
             expect(Math.abs(ndc.x)).toBeLessThan(0.9);
             expect(Math.abs(ndc.y)).toBeLessThan(0.9);
+          }
+          // Reserve the bottom controls and top scorebug. Keep a full
+          // pitching stride and the hitter's head inside the picture.
+          for (const actor of frame.players.filter(
+            (p) => p.role === "pitcher" || p.role === "batter",
+          )) {
+            const feet = new Vector3(...actor.position);
+            const head = feet.clone().add(new Vector3(0, 1.9, 0));
+            const bottom = ((1 - feet.project(rig.camera).y) * height) / 2;
+            const top = ((1 - head.project(rig.camera).y) * height) / 2;
+            expect(bottom).toBeLessThan(height - 52);
+            expect(top).toBeGreaterThan(54);
+            expect(bottom - top).toBeGreaterThan(height * 0.2);
           }
         }
       }
