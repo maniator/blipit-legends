@@ -21,5 +21,5 @@ export function stealContact(play: BroadcastPlay) {
     style,
     height: style === "headfirst" ? (caught ? 0.193 : 0.261) : caught ? 0.2 : 0.296,
     reach: caught ? 0.36 : 0.06,
-  };
+  } as const;
 }
