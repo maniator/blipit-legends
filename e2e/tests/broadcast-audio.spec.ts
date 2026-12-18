@@ -14,7 +14,9 @@ test(
     await startPausedGame(page);
     for (const mode of ["classic", "broadcast"]) {
       if (mode === "broadcast") await openBroadcast(page);
-      const toggle = page.getByText("Stadium audio", { exact: true });
+      const toggle = page
+        .getByLabel("Game viewing mode", { exact: true })
+        .getByText("Stadium audio", { exact: true });
       await toggle.click();
       for (const [width, height] of [
         [320, 568],

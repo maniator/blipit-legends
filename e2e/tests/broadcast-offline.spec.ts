@@ -126,7 +126,10 @@ test.describe("3D Broadcast PWA assets", { tag: "@desktop-only" }, () => {
     await startGameViaPlayBall(page, { seed: "stadium-offline" });
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     await resumeGame(page);
-    await page.getByText("Stadium audio", { exact: true }).click();
+    await page
+      .getByLabel("Game viewing mode", { exact: true })
+      .getByText("Stadium audio", { exact: true })
+      .click();
     await context.setOffline(true);
     const failed = new Set<string>();
     page.on("requestfailed", (request) => {

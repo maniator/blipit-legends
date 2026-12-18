@@ -78,7 +78,10 @@ test.describe("3D Broadcast functional rendering", { tag: "@chromium-only" }, ()
 
     await page.getByTestId(QUALITY).selectOption("low");
     await page.getByTestId(CAMERA).selectOption("wide");
-    await page.getByText("Stadium audio", { exact: true }).click();
+    await page
+      .getByLabel("Game viewing mode", { exact: true })
+      .getByText("Stadium audio", { exact: true })
+      .click();
     const crowd = page.getByRole("slider", { name: "Crowd volume" });
     const ambience = page.getByRole("slider", { name: "Stadium ambience volume" });
     const effects = page.getByRole("slider", { name: "Sound effects volume" });
@@ -102,7 +105,10 @@ test.describe("3D Broadcast functional rendering", { tag: "@chromium-only" }, ()
     await expect(page.getByTestId(QUALITY)).toHaveValue("low");
     await expect(page.getByTestId(CAMERA)).toHaveValue("wide");
 
-    await page.getByText("Stadium audio", { exact: true }).click();
+    await page
+      .getByLabel("Game viewing mode", { exact: true })
+      .getByText("Stadium audio", { exact: true })
+      .click();
     await expect(crowd).toHaveValue("0.4");
     await expect(ambience).toHaveValue("0.6");
     await expect(effects).toHaveValue("0.8");
@@ -254,7 +260,9 @@ test.describe("3D Broadcast functional rendering", { tag: "@chromium-only" }, ()
       await expect(scorebug).toBeVisible();
       await expect(scorebug.getByRole("group", { name: "Current matchup" })).toBeVisible();
       await expect(scorebug.getByRole("list", { name: "Base occupancy" })).toBeVisible();
-      await expect(page.getByText("Realistic Broadcast", { exact: true })).toBeVisible();
+      await expect(
+        page.getByText("Realistic Broadcast", { exact: true }).filter({ visible: true }),
+      ).toBeVisible();
       await page.getByTestId("speed-slider").fill("0"); // Slow gives enough time to observe the held frame.
       const beforeLog = await logEntries(page).allTextContents();
       const beforeScoreboard = await page.getByTestId("scoreboard").textContent();
