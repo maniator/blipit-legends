@@ -2,6 +2,7 @@ import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingCons
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 
 import { broadcastEventKey } from "./eventKey";
+import { phaseAfterContact, timeAfterContact } from "./extraBases";
 import { TAG_CONTACT } from "./fielding";
 import { PITCH_CONTACT, RELEASE } from "./trajectory";
 import type { BroadcastPlay, BroadcastSnapshot } from "./types";
@@ -84,9 +85,9 @@ const complexity: Record<BroadcastPlay["kind"], number> = {
   foul: 0.75,
   walk: 0.85,
   single: 1.15,
-  double: 1.4,
-  triple: 1.55,
-  "home-run": 1.7,
+  double: 1.58,
+  triple: 2.17,
+  "home-run": 3.26,
   groundout: 1.05,
   flyout: 1.15,
   "fielder-choice": 1.12,
@@ -140,7 +141,7 @@ export function broadcastElapsedAtProgress(
   if (p <= RELEASE) return (p / RELEASE) * releaseMs;
   if (p <= PITCH_CONTACT)
     return releaseMs + ((p - RELEASE) / (PITCH_CONTACT - RELEASE)) * (contactMs - releaseMs);
-  return contactMs + ((p - PITCH_CONTACT) / (1 - PITCH_CONTACT)) * (duration - contactMs);
+  return contactMs + timeAfterContact(outcome?.kind, p) * (duration - contactMs);
 }
 
 export function broadcastProgressAtElapsed(
@@ -157,7 +158,7 @@ export function broadcastProgressAtElapsed(
   if (ms <= releaseMs) return (ms / releaseMs) * RELEASE;
   if (ms <= contactMs)
     return RELEASE + ((ms - releaseMs) / (contactMs - releaseMs)) * (PITCH_CONTACT - RELEASE);
-  return PITCH_CONTACT + ((ms - contactMs) / (duration - contactMs)) * (1 - PITCH_CONTACT);
+  return phaseAfterContact(outcome?.kind, (ms - contactMs) / (duration - contactMs));
 }
 
 /** When the official event is visually recognizable; used by commentary, cues

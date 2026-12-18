@@ -1,4 +1,5 @@
 import { isSteal, PITCH_CONTACT, RELEASE } from "./battery";
+import { leaveBox, runningFraction } from "./extraBases";
 import { BASES, clamp01, distanceXZ, HOME, interpolate, MOUND } from "./field";
 import { TAG_CONTACT } from "./fielding";
 import { pose, stride } from "./pose";
@@ -158,11 +159,12 @@ export function runnerPose(
   const destination = destinations.get(player.id);
   if (destination !== undefined && destination > from) {
     const start = play.kind === "flyout" ? 0.67 : PITCH_CONTACT;
+    let arrival = 0.98;
     if (destination === 4) {
       const trailing = play.before.players.filter(
         (p) => p.role === "runner" && (p.base ?? 0) < from && destinations.get(p.id) === 4,
       ).length;
-      const arrival = (play.kind === "home-run" ? 0.83 : 0.98) - trailing * 0.1;
+      arrival = (play.kind === "home-run" ? 0.83 : 0.98) - trailing * 0.1;
       if (progress > arrival) {
         const exit: Vec3 = [player.team === 0 ? 7 : -7, 0, -2.4];
         const position = interpolate(HOME, exit, (progress - arrival) / 0.32);
@@ -173,9 +175,9 @@ export function runnerPose(
           motionProgress: stride(HOME, position, true),
         });
       }
-      if (progress > start)
-        progress = start + ((progress - start) * (0.98 - start)) / (arrival - start);
     }
+    if (progress > start)
+      progress = start + runningFraction(play.kind, progress, start, arrival) * (0.98 - start);
     return basePath(player, destination, progress, start);
   }
   // An existing runner held at second stays in their secondary lead until
@@ -189,11 +191,13 @@ export function batterPose(
   progress: number,
 ): AnimatedPlayer {
   const dest = hitDestination[play.kind as keyof typeof hitDestination];
-  if (dest && progress >= 0.48) {
+  const departure = leaveBox(play.kind);
+  if (dest && progress >= departure) {
     const homer = play.kind === "home-run";
     const arrival = homer ? 0.94 : 0.98;
-    const t = 0.48 + ((progress - 0.48) * 0.5) / (arrival - 0.48);
-    const running = basePath(player, dest, t, 0.48);
+    const t =
+      departure + runningFraction(play.kind, progress, departure, arrival) * (0.98 - departure);
+    const running = basePath(player, dest, t, departure);
     if (homer && progress >= arrival) {
       return pose(player, {
         position: [...HOME],
@@ -229,6 +233,6 @@ export function batterPose(
     motionProgress:
       progress <= PITCH_CONTACT
         ? (0.54 * (progress - RELEASE)) / (PITCH_CONTACT - RELEASE)
-        : 0.54 + (0.46 * (progress - PITCH_CONTACT)) / 0.18,
+        : 0.54 + (0.46 * (progress - PITCH_CONTACT)) / (1.5 * (departure - PITCH_CONTACT)),
   });
 }
