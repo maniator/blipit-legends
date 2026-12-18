@@ -48,7 +48,7 @@ export function landingPoint(play: BroadcastPlay): Vec3 {
     case "flyout":
       distance =
         play.contact === "pop"
-          ? 22
+          ? 21 + 15 * sampleHash(play, "pop-depth")
           : play.contact === "deep"
             ? wall - 3.5
             : play.contact === "line"
@@ -91,11 +91,16 @@ export function landingPoint(play: BroadcastPlay): Vec3 {
 }
 
 function nearestFielder(play: BroadcastPlay, point: Vec3): BroadcastPlayer | undefined {
+  // Let an infielder call off the pitcher on a reachable pop. Keep
+  // short pops close to the mound, not every popup on the same arc.
+  const distance = (p: BroadcastPlayer) =>
+    distanceXZ(p.position, point) +
+    (play.kind === "flyout" && play.contact === "pop" && p.role === "pitcher" ? 4 : 0);
   return play.before.players
     .filter((p) => p.role === "fielder" || p.role === "pitcher")
     .reduce<
       BroadcastPlayer | undefined
-    >((nearest, p) => (!nearest || distanceXZ(p.position, point) < distanceXZ(nearest.position, point) ? p : nearest), undefined);
+    >((nearest, p) => (!nearest || distance(p) < distance(nearest) ? p : nearest), undefined);
 }
 
 export const selectedFielder = (play: BroadcastPlay) => nearestFielder(play, landingPoint(play));

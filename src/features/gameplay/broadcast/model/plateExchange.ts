@@ -47,18 +47,31 @@ export function exchangeDuration(transition: FieldTransition) {
 }
 
 /** Release the free hand from the brim before taking a two-handed grip. */
-export function setInBox(player: BroadcastPlayer, p: number) {
+export function setInBox(player: BroadcastPlayer, p: number, pitchKey = 0) {
   if (p >= 1) return waiting(player);
-  const adjustment = p < 0.5;
+  // Repeat visits keep a hitter's handedness and grip but change the
+  // amount of time spent checking the brim and settling into the stance.
+  const rhythm = (player.number * 13 + pitchKey * 7) % 11;
+  const end = 0.46 + rhythm * 0.014;
+  const adjustment = p < end;
+  const reach = p / end;
+  const doubleTap = rhythm < 4 && reach > 0.34 && reach < 0.72;
   const actor = pose(player, {
     motion: adjustment ? "adjust-helmet" : "settle",
-    motionProgress: adjustment ? p * 2 : (p - 0.5) * 2,
+    motionProgress: adjustment
+      ? reach - (doubleTap ? 0.235 * Math.sin((Math.PI * (reach - 0.34)) / 0.38) ** 2 : 0)
+      : phase(p, end, 1),
     hands: adjustment ? { carryBat: true } : undefined,
   });
-  return turn(actor, 0, player.heading, phase(p, 0.42, 0.89));
+  return turn(actor, 0, player.heading, phase(p, end - 0.08, 0.89));
 }
 
-function arrive(player: BroadcastPlayer, prior: AnimatedPlayer | undefined, p: number) {
+function arrive(
+  player: BroadcastPlayer,
+  prior: AnimatedPlayer | undefined,
+  p: number,
+  pitchKey: number,
+) {
   const deck = player.role === "on-deck";
   const from = prior?.position ?? (deck ? dugout(player.team) : onDeck(player.team));
   // Allow scoring runners to clear the near gate first.
@@ -90,7 +103,7 @@ function arrive(player: BroadcastPlayer, prior: AnimatedPlayer | undefined, p: n
       stop: deck ? 0.32 : 0.15,
       toHeading: deck ? headingTo(player.position, MOUND) : 0,
     });
-  if (!deck) return setInBox(player, phase(p, end, 0.99));
+  if (!deck) return setInBox(player, phase(p, end, 0.99), pitchKey);
   if (p < 0.67)
     return pose(player, { facing: MOUND, motion: "settle", motionProgress: phase(p, end, 0.67) });
   if (p < 0.835)
@@ -229,7 +242,7 @@ export function introduceHitter(
   for (const [index, player] of current.entries()) {
     const prior = previous.find((actor) => same(actor, player));
     if (player.role === "batter" || player.role === "on-deck") {
-      const actor = arrive(player, prior, p);
+      const actor = arrive(player, prior, p, snapshot.pitchKey);
       if (!actor) continue;
       if (player.role === "batter" && cue.phase === "entering") cue.focus = actor.position;
       actors.push(actor);

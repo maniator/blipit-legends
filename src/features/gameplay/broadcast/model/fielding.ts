@@ -1,6 +1,6 @@
 import { PITCH_CONTACT, pitcherStep, waypoint } from "./battery";
 import { clamp01, distanceXZ, headingTo, interpolate } from "./field";
-import { pose, stride } from "./pose";
+import { pose, stepDistance, stride, turn as turnPlayer } from "./pose";
 import { travelFraction } from "./postContact";
 import type {
   AnimatedPlayer,
@@ -59,14 +59,23 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   if (a.base && releaseAt) plant[2] += 1.35 * progress(p, releaseAt, releaseAt + 0.1);
   const arrival = catchAt - (motion === "catch" ? 0.08 : 0.048);
   const origin = player.role === "pitcher" && !tag ? pitcherStep(PITCH_CONTACT) : player.position;
-  const position = interpolate(origin, plant, travelFraction(play, p, PITCH_CONTACT, arrival));
-  if (p < arrival && distanceXZ(position, plant) > 0.18)
-    return pose(player, {
+  const t = travelFraction(play, p, PITCH_CONTACT, arrival);
+  // Shorten the last two steps and open the hips toward the incoming
+  // ball while still moving. The receiving pose owns the exact contact.
+  const stop = motion === "dive" ? 0 : !a.base && !releaseAt ? 0.12 : 0.055;
+  const position = interpolate(origin, plant, stepDistance(t, 0, stop));
+  if (p < arrival && distanceXZ(origin, plant) > 0.18) {
+    const run = pose(player, {
       position,
       facing: plant,
       motion: "run",
       motionProgress: stride(origin, position),
     });
+    const course = headingTo(origin, plant);
+    if (stop) run.strideWeight = clamp01((1 - t) / (stop * 1.4));
+    if (t < 0.2) return turnPlayer(run, player.heading, course, t / 0.2);
+    return turnPlayer(run, course, facing, (t - 0.69) / 0.31);
+  }
 
   const caught = p >= catchAt;
   const throwing = releaseAt !== undefined && p > catchAt;
