@@ -249,6 +249,9 @@ export function runnerPose(
   const destination = forced ? from + 1 : destinations.get(player.id);
   if (destination !== undefined && destination > from) {
     const start = play.kind === "flyout" ? 0.67 : play.intentionalWalk ? 0.04 : PITCH_CONTACT;
+    // The runner has come to a stop on the bag for a fly. Accelerate
+    // over the first few steps, keeping the catch and touch clocks fixed.
+    const ramp = play.kind === "flyout" ? 0.22 : 0;
     let arrival = 0.98;
     if (destination === 4) {
       const trailing = play.before.players.filter(
@@ -263,7 +266,7 @@ export function runnerPose(
           const touch = timeAfterContact(play, arrival);
           const through =
             (timeAfterContact(play, progress) - touch) / (touch - timeAfterContact(play, start));
-          return basePath(player, 4, arrival, start, through);
+          return basePath(player, 4, arrival, start, through / (1 - ramp / 2));
         }
         const exit: Vec3 = [player.team === 0 ? 7 : -7, 0, -2.4];
         const position = interpolate(HOME, exit, (progress - arrival) / 0.32);
@@ -275,12 +278,14 @@ export function runnerPose(
         });
       }
     }
-    if (progress > start)
-      progress = start + travelFraction(play, progress, start, arrival) * (0.98 - start);
+    const elapsed = travelFraction(play, progress, start, arrival);
+    if (progress > start) progress = start + stepDistance(elapsed, ramp, 0) * (0.98 - start);
     const runner = basePath(player, destination, progress, start);
     if (runner.motion === "run" && destination < 4) {
       runner.strideWeight = clamp01(((0.98 - progress) * (destination - from)) / 0.052);
     }
+    if (ramp && runner.motion === "run")
+      runner.strideWeight = Math.min(runner.strideWeight ?? 1, elapsed / (ramp * 0.6));
     return runner;
   }
   // An existing runner held at second stays in their secondary lead until

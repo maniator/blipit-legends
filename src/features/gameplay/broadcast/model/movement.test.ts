@@ -117,6 +117,15 @@ describe("defensive coverage and throw relay", () => {
       { kind: "flyout", contact: "line" },
     );
     const batter = (frame: BroadcastFrame) => frame.players.find((p) => p.role === "batter")!;
+    const scorer = (p: number) =>
+      sampleBroadcastPlay(play, p).players.find((actor) => actor.id === "scorer")!;
+    const distance = (p: number) => distanceXZ(scorer(p).position, BASES[3]);
+    expect(distance(0.67)).toBeCloseTo(0);
+    expect(distance(0.676)).toBeGreaterThan(0);
+    expect(distance(0.676)).toBeLessThan(0.06);
+    expect(scorer(0.676).strideWeight).toBeLessThan(0.4);
+    expect(distance(0.71) - distance(0.69)).toBeGreaterThan(distance(0.69));
+    expect(distance(0.98) - distance(0.97)).toBeCloseTo(distance(0.99) - distance(0.98));
     expect(batter(sampleBroadcastPlay(play, 0.36)).motion).toBe("swing");
     let previous = batter(sampleBroadcastPlay(play, 0.48)).position;
     for (let i = 49; i < 100; i++) {
