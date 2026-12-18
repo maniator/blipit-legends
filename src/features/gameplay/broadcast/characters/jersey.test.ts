@@ -106,8 +106,22 @@ it("shares tension through the inseam when the thighs move apart", async () => {
       const sum = skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i);
       expect(sum).toBeCloseTo(1, 5);
     }
-    for (const action of ["receive", "run", "field", "slide"] as const) {
-      actor.setAnimation(action, action === "run" ? 0.1 : 0.5);
+    for (const [action, progress, style, hook] of [
+      ["receive", 0.5],
+      ["run", 0.1],
+      ["field", 0.5],
+      ["slide", 0.5],
+      ["slide", 0.87, "feet-first", false],
+      ["slide", 0.87, "feet-first", true],
+      ["slide", 0.85, "headfirst", false],
+    ] as const) {
+      actor.setAnimation(
+        action,
+        progress,
+        style && {
+          slide: { style, hook, stride: 0.83, onBag: true },
+        },
+      );
       actor.group.updateMatrixWorld(true);
       const posed = rest.map((_, i) => cloth.getVertexPosition(i, new Vector3()));
       let stretch = 0;

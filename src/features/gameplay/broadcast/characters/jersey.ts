@@ -13,14 +13,16 @@ function fitInseam({ geometry, skeleton }: SkinnedMesh) {
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i),
       y = position.getY(i);
-    if (y < 0.706 || y > 0.966 || Math.abs(x) > 0.126) continue;
+    // Share the load one ring farther down each leg. The folded thigh
+    // would otherwise pull the whole inseam across a single row of faces.
+    if (y < 0.667 || y > 0.966 || Math.abs(x) > 0.126) continue;
     const blend =
-      smoothstep(y, 0.706, 0.79) *
+      smoothstep(y, 0.667, 0.762) *
       (1 - smoothstep(y, 0.89, 0.966)) *
       (1 - smoothstep(Math.abs(x), 0.048, 0.126));
     const legs =
-      (1 - smoothstep(y, 0.734, 0.97)) * (0.65 + 0.32 * smoothstep(Math.abs(x), 0.008, 0.071));
-    const left = legs * smoothstep(x, -0.064, 0.064);
+      (1 - smoothstep(y, 0.734, 0.97)) * (0.73 + 0.24 * smoothstep(Math.abs(x), 0.008, 0.071));
+    const left = legs * smoothstep(x, -0.054, 0.054);
     const pelvis = (1 - legs) * 0.48;
     const target = [left, legs - left, pelvis, 1 - legs - pelvis];
     const original = [0, 0, 0, 0];

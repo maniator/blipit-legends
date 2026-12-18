@@ -1,6 +1,6 @@
 import { type Bone, type Object3D, Quaternion, Vector3 } from "three";
 
-import { BAG_TOP } from "../model/field";
+import { BAG_TOP, INFIELD_HEIGHT } from "../model/field";
 import { easeBetween } from "../model/pitchMotion";
 import { locomotion, soleHeight } from "./gait";
 import { solveLimb } from "./grip";
@@ -100,14 +100,20 @@ export function plantHeel(
 ) {
   joinRun(group, model, bones, state);
   const { progress: p, mirror, onBag, hook } = state;
-  if (p <= 0.19) return;
+  if (p <= 0.19) {
+    model.position.y += INFIELD_HEIGHT * easeBetween(p, 0, 0.19);
+    return;
+  }
   const sign = mirror ? -1 : 1;
   const drop = easeBetween(p, 0.19, 0.535);
   const turn = easeBetween(p, 0.733, 0.933);
   const rise = easeBetween(p, 0.807, 0.997);
   const hips = bones.get("hips")!;
   const { x: width, y: height, z: depth } = model.scale;
-  const hipHeight = 0.116 + 0.204 * turn + 0.512 * rise;
+  // Settle the seat of the trousers onto the clay after the knee
+  // folds, then unload the hip as the runner rocks onto the heel.
+  const seat = easeBetween(p, 0.415, 0.535) * (1 - easeBetween(p, 0.72, 0.815));
+  const hipHeight = 0.116 - 0.05 * seat + 0.204 * turn + 0.512 * rise;
   // The hook takes the hips past the throwing lane on the folded-leg
   // side. The extended shoe curves in independently and stays anchored
   // while the torso rolls back over it. Mirror with the support leg.
@@ -129,12 +135,12 @@ export function plantHeel(
     front.rotation.z -= sign * 0.17 * pull;
   }
   // After a tag short of the bag the toes need room to roll down.
-  const retreat = hook && !onBag ? 0.055 * easeBetween(p, 0.735, 0.838) : 0;
+  const retreat = !onBag ? 0.055 * easeBetween(p, 0.735, 0.838) : 0;
   // The sink keyframe on the v1 rig puts the pelvis at 753 mm. Its
   // ankle and knee centers seed both solves at the end of the stride.
   model.position.set(
     -sign * (0.094 * drop + outside),
-    height * (0.753 * (1 - drop) + hipHeight * drop - hips.position.y),
+    INFIELD_HEIGHT + height * (0.753 * (1 - drop) + hipHeight * drop - hips.position.y),
     -depth * (0.817 - 0.449 * turn - 0.227 * rise) * drop + 0.073 * wide,
   );
   for (const lead of [true, false]) {
@@ -145,20 +151,22 @@ export function plantHeel(
     const angle = lead
       ? -0.43 * (1 - drop) - 1.22 * drop * (1 - turn)
       : 0.35 * (1 - drop) + 0.38 * drop * (1 - turn);
-    const top = lead && onBag ? BAG_TOP * easeBetween(p, 0.47, hook ? 0.565 : 0.6) : 0;
+    // Clear the near edge before rolling onto the pad. The fixed glove
+    // approaches from negative X even when the runner leads with the other leg.
+    const top = lead && onBag ? (BAG_TOP - INFIELD_HEIGHT) * easeBetween(p, 0.425, 0.515) : 0;
     const ground = soleHeight(height * Math.cos(angle), height * Math.sin(angle));
     const point = new Vector3(
       sign *
         ((lead ? 0.259 : -0.27) * width * (1 - drop) +
-          (lead ? 0.025 : -width * (0.055 + 0.217 * turn) - 0.035 * tuck) * drop -
+          (lead ? sign * 0.025 : -width * (0.055 + 0.217 * turn) - 0.035 * tuck) * drop -
           (lead ? sweep : outside)),
-      top + ground + (lead ? 0.106 * height * (1 - drop) : 0),
+      INFIELD_HEIGHT + top + ground + (lead ? 0.106 * height * (1 - drop) : 0),
       (lead ? 0.455 : -0.131) * depth * (1 - drop) +
         (lead ? -0.06 - retreat : -depth * (0.485 + 0.05 * tuck)) * drop,
     );
     const knee = new Vector3(
       sign * (lead ? 0.09 - 0.5 * (outside + sweep) : -0.64 + 0.31 * rise - outside),
-      lead ? 0.58 : 0.155 + 0.25 * turn,
+      INFIELD_HEIGHT + (lead ? 0.58 : 0.155 + 0.25 * turn),
       lead ? 0.14 : -0.25 + 0.23 * turn - 0.25 * tuck,
     );
     const previous = new Vector3(
@@ -166,6 +174,7 @@ export function plantHeel(
       lead ? 0.63 : 0.406,
       lead ? 0.388 : 0.211,
     ).multiply(model.scale);
+    previous.y += INFIELD_HEIGHT;
     solveLimb(
       thigh,
       shin,

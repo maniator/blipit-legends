@@ -2,6 +2,7 @@ import { SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { BAG_TOP, INFIELD_HEIGHT } from "../model/field";
 import { loadCharacterFactory } from "./index";
 import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 
@@ -93,7 +94,7 @@ it.each([
         }
         expect(sample(1).head.y).toBeGreaterThan(1.43);
         const out = sample(0.72, false);
-        expect(out.foot.y).toBeLessThan(0.095);
+        expect(out.foot.y - INFIELD_HEIGHT).toBeCloseTo(contact.foot.y - BAG_TOP, 3);
         expect(out.foot.z).toBeLessThan(0);
         expect(sample(0.72)).toEqual(contact);
         actor.dispose();

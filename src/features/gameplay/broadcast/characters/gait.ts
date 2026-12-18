@@ -63,6 +63,9 @@ export function locomotion(progress: number, walk: boolean): BonePose {
 /** Depth below the ankle, forward offset and half-width of the v1
  * studs from heel to toe, in the shoe's unscaled local frame. */
 export const soleProfile = [
+  // At a steep feet-first plant the back of the heel takes the load.
+  [0.069, -0.071, 0.01],
+  [0.078, -0.062, 0.015],
   [0.079, -0.06, 0.02],
   [0.084, -0.035, 0.023],
   [0.089, 0.104, 0.033],
