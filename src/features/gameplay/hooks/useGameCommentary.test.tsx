@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import * as commentary from "@feat/gameplay/broadcast/commentary/plan";
 import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import { isSpeechPending } from "@feat/gameplay/utils/announce";
@@ -131,4 +132,26 @@ it("drops a delayed play immediately on a speed change without replay on the new
   expect(isSpeechPending()).toBe(false);
   vi.runAllTimers();
   expect(speak).not.toHaveBeenCalled();
+});
+
+it("shares only this game's conversation, and forgets it on same-game restores", () => {
+  const plan = vi.spyOn(commentary, "buildCommentary");
+  const { result } = setup();
+  const dispatch = result.current.dispatch;
+  const game = createFreshGameState(["A", "B"]);
+  function pitch() {
+    act(() => dispatch({ type: "strike" }));
+    return plan.mock.calls.at(-1)?.[1].conversation;
+  }
+  try {
+    act(() => dispatch({ type: "restore_game", payload: game }));
+    const opening = pitch();
+    expect(opening).toBeDefined();
+    expect(pitch()).toBe(opening);
+    act(() => dispatch({ type: "restore_game", payload: game }));
+    expect(pitch()).not.toBe(opening);
+    expect(result.current).not.toHaveProperty("conversation");
+  } finally {
+    plan.mockRestore();
+  }
 });

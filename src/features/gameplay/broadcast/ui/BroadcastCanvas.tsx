@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { BroadcastAudio } from "@feat/gameplay/broadcast/audio";
+import { prepareOpening } from "@feat/gameplay/broadcast/commentary/intermission";
 import { walkupLine } from "@feat/gameplay/broadcast/commentary/walkup";
 import {
   broadcastPlayDuration,
@@ -229,8 +230,26 @@ export default function BroadcastCanvas({
       transition?.kind === "postgame"
     )
       return;
-    return prepareWalkup(introduction);
+    const talk = transition?.seventhInningStretch
+      ? "stretch"
+      : transition?.kind === "changeover" &&
+          transition.snapshot.inning === 10 &&
+          !transition.snapshot.atBat
+        ? "extras"
+        : transition?.kind === "changeover" && play?.before.inning === 3 && play.before.atBat
+          ? "middle"
+          : null;
+    const cancelTalk = talk ? prepareOpening(talk) : undefined;
+    const cancelPA = prepareWalkup(introduction);
+    return () => {
+      cancelTalk?.();
+      cancelPA();
+    };
   }, [activePlay, introduction, paced]);
+  React.useEffect(() => {
+    if (activePlay && paced && currentFrame.current.play?.substitutionRole === "pitcher")
+      return prepareOpening("bullpen");
+  }, [activePlay, paced]);
 
   const skip = () => {
     if (activePlay === null) return;
@@ -275,6 +294,10 @@ export default function BroadcastCanvas({
         setPhase((old) => cue ?? (old?.phase === "entering" ? old : undefined));
         const { play, transition, snapshot, speed } = currentFrame.current;
         if (!cue || speed < BROADCAST_REALISTIC_PACE_MS) cancelWalkup();
+        if (cue?.substitution === "pitcher" && speed >= BROADCAST_REALISTIC_PACE_MS) {
+          if (cue.phase === "entering") callTradition("bullpen");
+          return;
+        }
         if (
           (cue?.phase === "entering" || cue?.phase === "lineup") &&
           speed >= BROADCAST_REALISTIC_PACE_MS &&
@@ -291,6 +314,7 @@ export default function BroadcastCanvas({
         if (cue.phase === "stretch") callTradition("stretch");
         if (cue.phase === "entertainment" && play?.halfChanged) {
           if (snapshot.inning === 10 && snapshot.atBat === 0) callTradition("extras");
+          else if (play.before.inning === 3 && play.before.atBat) callTradition("middle");
           else callInningBreak(play.before.inning, play.before.atBat);
         }
       },

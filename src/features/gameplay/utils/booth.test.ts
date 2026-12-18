@@ -155,8 +155,25 @@ it("never rolls a delayed extra-inning call into the next play", () => {
   vi.advanceTimersByTime(750);
   expect(speak).toHaveBeenCalledOnce();
   callTradition("pregame");
-  expect(speak.mock.calls[1][0].text).toMatch(/ballpark/);
+  expect(speak.mock.calls[1][0].text).toMatch(/Grant Ellis with Tess Morgan/);
   speakCommentary(plan);
   cancelTradition();
   expect(isSpeechPending()).toBe(true);
+});
+
+it("introduces both people in Classic and yields a break to a live pitch", () => {
+  callTradition("pregame", true);
+  expect(isSpeechPending()).toBe(true);
+  expect(speak.mock.calls[0][0].text).toContain("Grant Ellis with Tess Morgan");
+  finish(speak.mock.calls[0][0]);
+  vi.advanceTimersByTime(220);
+  expect(speak.mock.calls[1][0].text).toContain("Grant");
+  finish(speak.mock.calls[1][0]);
+  expect(isSpeechPending()).toBe(false);
+  callTradition("bullpen");
+  finish(speak.mock.calls[2][0]);
+  speakCommentary(plan);
+  vi.advanceTimersByTime(500);
+  expect(speak).toHaveBeenCalledTimes(4);
+  expect(speak.mock.calls[3][0].text).toEqual(plan.call);
 });

@@ -16,7 +16,7 @@ import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { usePlayerControls } from "@feat/gameplay/hooks/usePlayerControls";
 import { useWakeLock } from "@feat/gameplay/hooks/useWakeLock";
-import { setAlertVolume } from "@feat/gameplay/utils/announce";
+import { callTradition, setAlertVolume } from "@feat/gameplay/utils/announce";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -183,6 +183,47 @@ export const useGameControls = ({
     awayTeamDoc,
     homeTeamDoc,
   });
+  // 3D owns its establishing shot. Classic gives the same booth a short
+  // preroll inside the existing speech gate, without touching the simulator.
+  const opened = React.useRef<string | undefined>(undefined);
+  const { gameInstanceId, pitchKey } = currentState;
+  React.useEffect(() => {
+    if (
+      !gameStarted ||
+      !gameInstanceId ||
+      pitchKey !== 0 ||
+      inning !== 1 ||
+      atBat !== 0 ||
+      opened.current === gameInstanceId ||
+      gameOver ||
+      paused ||
+      pendingDecision ||
+      !safeAnnouncementVolume ||
+      safeSpeed <= SPEED_FAST
+    )
+      return;
+    if (inBroadcast) {
+      opened.current = gameInstanceId;
+      return;
+    }
+    const timer = setTimeout(() => {
+      opened.current = gameInstanceId;
+      callTradition("pregame", true);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [
+    gameStarted,
+    gameInstanceId,
+    pitchKey,
+    inning,
+    atBat,
+    gameOver,
+    paused,
+    pendingDecision,
+    safeAnnouncementVolume,
+    safeSpeed,
+    inBroadcast,
+  ]);
   React.useEffect(() => {
     setAlertVolume(safeAlertVolume);
   }, [safeAlertVolume]);

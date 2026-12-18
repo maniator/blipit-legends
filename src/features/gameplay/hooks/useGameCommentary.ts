@@ -1,17 +1,24 @@
 import * as React from "react";
 
+import type { Conversation } from "@feat/gameplay/broadcast/commentary/conversation";
+import { prepareOpening } from "@feat/gameplay/broadcast/commentary/intermission";
 import {
   clearNeuralLines,
+  neuralAvailable,
   prepareNeuralExchange,
 } from "@feat/gameplay/broadcast/commentary/neural";
 import { commentaryInterval } from "@feat/gameplay/broadcast/commentary/pacing";
-import { connectPack } from "@feat/gameplay/broadcast/commentary/pack/controller";
+import { connectPack, subscribePack } from "@feat/gameplay/broadcast/commentary/pack/controller";
 import { buildCommentary } from "@feat/gameplay/broadcast/commentary/plan";
 import type { CommentaryPlan } from "@feat/gameplay/broadcast/commentary/types";
 import { openBooth } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import type { BroadcastPacing } from "@feat/gameplay/broadcast/model/pacing";
 import { SPEED_FAST } from "@feat/gameplay/components/GameControls/constants";
-import { useSimulationEvents } from "@feat/gameplay/context/index";
+import {
+  useGameContext,
+  useSimulationCommandReader,
+  useSimulationEvents,
+} from "@feat/gameplay/context/index";
 import {
   cancelAnnouncements,
   setAnnouncementVolume,
@@ -21,6 +28,7 @@ import {
 
 import type { TeamWithRoster } from "@storage/types";
 
+import { useCommentaryHistory } from "./useCommentaryHistory";
 import { useAnnouncer, useCommentaryStyle, useVoicePack } from "./useCommentaryStyle";
 import { useNeuralVoices } from "./useNeuralVoices";
 import { useOutcomeCue } from "./useOutcomeCue";
@@ -48,10 +56,14 @@ export function useGameCommentary({
   homeTeamDoc,
 }: CommentarySettings): void {
   const events = useSimulationEvents();
+  const { gameInstanceId, pitchKey } = useGameContext();
+  const restoreVersion = useSimulationCommandReader()?.restoreVersion;
+  const conversation = React.useRef<Conversation>({});
   const [style] = useCommentaryStyle();
   const { pronunciations } = usePronunciations();
   const [voicePack] = useVoicePack();
   const { neural, pair } = useNeuralVoices();
+  const ready = React.useSyncExternalStore(subscribePack, neuralAvailable);
   const { channel: lead, voices } = useAnnouncer("lead");
   const { channel: analyst } = useAnnouncer("analyst");
   const { event: latest, cue, cancel } = useOutcomeCue(presentationPacing);
@@ -63,11 +75,16 @@ export function useGameCommentary({
   const consumed = React.useRef(latest?.sequence ?? 0);
   const enabled = gameStarted && speed > 0 && volume > 0 && (lead.level > 0 || analyst.level > 0);
   const cleared = latest === null;
-  const recorded =
-    enabled &&
-    voicePack &&
-    (!lead.voice || !analyst.voice) &&
-    commentaryInterval(speed) > SPEED_FAST;
+  const fullCommentary = enabled && commentaryInterval(speed) > SPEED_FAST;
+  const recorded = fullCommentary && voicePack && (!lead.voice || !analyst.voice);
+  const readHistory = useCommentaryHistory(
+    fullCommentary &&
+      (voices.length > 0 || ready || (!recorded && !!window.speechSynthesis?.speak)),
+  );
+
+  React.useEffect(() => {
+    conversation.current = {};
+  }, [gameInstanceId, gameStarted, restoreVersion]);
 
   React.useEffect(() => {
     if (recorded) return openBooth({ neural });
@@ -101,6 +118,10 @@ export function useGameCommentary({
     else if (paused) cancelAnnouncements();
   }, [enabled, paused, cleared, stop]);
 
+  React.useEffect(() => {
+    if (ready && recorded && neural && pitchKey === 0) return prepareOpening();
+  }, [ready, recorded, neural, gameInstanceId, pitchKey]);
+
   const speakOutcome = React.useEffectEvent((plan: CommentaryPlan, explicit: boolean) => {
     if (enabled && (!paused || explicit)) speakCommentary(plan);
   });
@@ -117,7 +138,9 @@ export function useGameCommentary({
       style,
       pronunciations,
       recorded,
-      noDeviceVoices: !voices.length,
+      history: readHistory(),
+      conversation: lead.level && analyst.level ? conversation.current : undefined,
+      noDeviceVoices: !voices.length && !neuralAvailable(),
       explicit: paused,
       rosters: [awayTeamDoc, homeTeamDoc],
     });
@@ -142,5 +165,6 @@ export function useGameCommentary({
     analyst,
     pronunciations,
     voices,
+    readHistory,
   ]);
 }

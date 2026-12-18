@@ -1,3 +1,4 @@
+import { type Break, intermission } from "@feat/gameplay/broadcast/commentary/intermission";
 import {
   closeMic,
   level,
@@ -21,8 +22,8 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let watchdog: ReturnType<typeof setTimeout> | undefined;
 let batch: string[] = [];
 let ignoreStaleFlags = false;
-let interlude: "flight" | "tradition" | "preview" | "walkup" | undefined;
-let pendingTradition: keyof typeof traditions | undefined;
+let interlude: "flight" | "tradition" | "opening" | "preview" | "walkup" | undefined;
+let pendingTradition: Break | undefined;
 export type PreviewResult = "busy" | "muted" | "unavailable" | "done";
 interface Preview {
   recorded: boolean;
@@ -63,7 +64,7 @@ export function setAnnouncementVolume(value: number, mix?: Announcers) {
 export function isSpeechPending(): boolean {
   // Optional intros, flight reactions and previews yield to gameplay. They
   // still duck the crowd, but can never hold the autoplay gate open.
-  if (interlude) return false;
+  if (interlude) return interlude === "opening";
   const busy = Boolean(synth?.speaking || synth?.pending);
   if (!busy) ignoreStaleFlags = false;
   return timer !== undefined || onAir() || (busy && !ignoreStaleFlags);
@@ -196,39 +197,47 @@ export function callInningBreak(inning: number, atBat: 0 | 1) {
   });
 }
 
-const traditions = {
-  pregame: "Welcome to the ballpark. We're just about ready for baseball!",
-  stretch: "Time to get up and stretch. It's the middle of the seventh.",
-  extras: "Nine innings weren't enough. We're headed to extras!",
-};
-
-export function callTradition(kind: keyof typeof traditions) {
+export function callTradition(kind: Break, classic = false) {
   // The inning break may begin while the third out is still on air. Let the
   // speaker finish, then yield the analyst's slot rather than talking over it.
-  if (kind !== "pregame" && !document.hidden && level("lead") && isSpeechPending()) {
+  if (
+    (kind === "stretch" || kind === "extras") &&
+    !document.hidden &&
+    level("lead") &&
+    isSpeechPending()
+  ) {
     pendingTradition = kind;
     return;
   }
   if (!canInterject()) return;
-  interlude = "tradition";
+  // Classic has no establishing shot to hold the first pitch. Only the
+  // opening can use its existing bounded autoplay speech gate.
+  interlude = classic && kind === "pregame" ? "opening" : "tradition";
   startTradition(kind);
 }
 
-function startTradition(kind: keyof typeof traditions) {
+function startTradition(kind: Break) {
   if (document.hidden || !level("lead")) return clearSpeech();
-  watchdog = setTimeout(cancelAnnouncements, 5600);
-  takeMic({
-    role: "lead",
-    energy: "normal",
-    clip: kind,
-    text: traditions[kind],
-    finish: () => clearSpeech(),
-  });
+  watchdog = setTimeout(cancelAnnouncements, kind === "stretch" ? 8700 : 6900);
+  const turns = intermission(kind, level("analyst") > 0);
+  function next() {
+    timer = undefined;
+    const line = turns.shift();
+    if (!line || document.hidden || !level(line.role)) return clearSpeech();
+    takeMic({
+      ...line,
+      finish(played) {
+        if (!played || !turns.length) return clearSpeech();
+        timer = setTimeout(next, kind === "stretch" ? 360 : 210);
+      },
+    });
+  }
+  next();
 }
 
 export function cancelTradition() {
   pendingTradition = undefined;
-  if (interlude === "tradition") cancelAnnouncements();
+  if (interlude === "tradition" || interlude === "opening") cancelAnnouncements();
 }
 
 /** Audition only on request. Stop is scoped to this particular preview. */

@@ -14,7 +14,7 @@ import type {
 } from "./types";
 
 const duration = {
-  pregame: 8500,
+  pregame: 12500,
   changeover: 11500,
   "next-batter": 8900,
   "home-run": 9900,
@@ -99,7 +99,7 @@ export function fieldTransitionCue(
   });
   switch (kind) {
     case "pregame":
-      return p < 0.45 ? part("establishing", 0, 0.45) : part("lineup", 0.45);
+      return p < 0.56 ? part("establishing", 0, 0.56) : part("lineup", 0.56);
     case "changeover": {
       const cut = seventhInningStretch ? 0.23 : 0.38;
       const back = seventhInningStretch ? 0.77 : 0.6;

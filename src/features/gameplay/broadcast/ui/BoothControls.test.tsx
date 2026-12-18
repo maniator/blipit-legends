@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { GameProviderWrapper } from "@feat/gameplay/context/index";
 import { useVoicePack } from "@feat/gameplay/hooks/useCommentaryStyle";
 import { useGameCommentary } from "@feat/gameplay/hooks/useGameCommentary";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
@@ -14,6 +15,14 @@ const refresh = vi
   .mock.calls.find(([name]) => name === "voiceschanged")?.[1] as () => void;
 
 function Panel() {
+  return (
+    <GameProviderWrapper typedCommentary>
+      <LivePanel />
+    </GameProviderWrapper>
+  );
+}
+
+function LivePanel() {
   const levels = useStadiumLevels();
   useGameCommentary({
     gameStarted: true,

@@ -1,5 +1,6 @@
 import { deviceLine, devicePair, getDeviceVoices } from "./device";
 import { tryNeuralLine } from "./neural";
+import { currentPairing } from "./personalities";
 import type { Announcers, CommentaryPlan, Role } from "./types";
 import { availableClip, type Clip, playClip, volumeBooth } from "./voiceBank";
 
@@ -58,7 +59,9 @@ export function takeMic({ role, energy, clip, text, finish, pa }: Turn) {
     const complete = () => done(true);
     if (text)
       turn.cancel = tryNeuralLine({ text, role, energy, pa }, { volume, done: complete, pa });
-    if (!turn.cancel && clip) {
+    // The studio takes are Grant and Tess, including the partner's name
+    // in some reads. Never insert their voices into Miles and Dana's booth.
+    if (!turn.cancel && clip && currentPairing() === "classic") {
       const alternate = availableClip(`${clip}Alt`);
       const take = alternate && alternateNext.has(clip) ? alternate : clip;
       const ended = () => {
