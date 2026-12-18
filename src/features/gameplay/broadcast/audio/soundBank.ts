@@ -1,3 +1,4 @@
+import { runningSteps } from "./footsteps";
 import type { Sound } from "./types";
 
 const SOUND_ROOT = import.meta.env.BASE_URL + "broadcast/audio/v1/";
@@ -6,6 +7,7 @@ const SOUND_ROOT = import.meta.env.BASE_URL + "broadcast/audio/v1/";
  * Missing/corrupt audio must never block a pitch or a graphics frame. */
 export class SoundBank {
   private assets = new Map<Sound, AudioBuffer>();
+  private steps: AudioBuffer[] = [];
   private requests = new Map<Sound, "requested" | "offline-miss">();
   private abort = new AbortController();
 
@@ -14,7 +16,8 @@ export class SoundBank {
     private sync: () => void,
   ) {}
 
-  get(sound: Sound): AudioBuffer | undefined {
+  get(sound: Sound, stride = 0): AudioBuffer | undefined {
+    if (sound === "run" && this.steps.length) return this.steps[stride % this.steps.length];
     return this.assets.get(sound);
   }
 
@@ -34,7 +37,8 @@ export class SoundBank {
       })
       .then((buffer) => {
         if (!buffer || this.abort.signal.aborted) return;
-        this.assets.set(sound, buffer);
+        if (sound === "run") this.steps = runningSteps(this.context, buffer);
+        else this.assets.set(sound, buffer);
         onReady();
       })
       .catch(() => {
@@ -50,6 +54,7 @@ export class SoundBank {
   dispose() {
     this.abort.abort();
     this.assets.clear();
+    this.steps = [];
     this.requests.clear();
   }
 }

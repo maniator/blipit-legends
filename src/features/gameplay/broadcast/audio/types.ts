@@ -43,6 +43,9 @@ export interface CueOptions {
   /** Optional screen-space stereo position, -1 (left) to +1 (right). */
   pan?: number;
   strength?: number;
+  /** Deterministic cadence of the visible running play. */
+  stride?: number;
+  slide?: "headfirst" | "feet-first" | "hook";
 }
 
 export interface BroadcastAudio {

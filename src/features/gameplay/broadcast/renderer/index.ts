@@ -382,16 +382,21 @@ export async function createBroadcastRenderer(
         });
         if (observation && !cue) emitCue = () => options.onCue?.("anticipation", { strength: 0.7 });
         if (cue && options.onCue) {
-          let pan: number | undefined;
+          const sound: CueOptions = {};
           if (["bat", "glove", "backstop", "run", "slide"].includes(cue)) {
-            const actor = frame.players.find(({ motion }) => motion === cue);
+            const actor =
+              frame.players.find(({ motion, attempt }) => motion === cue && attempt) ??
+              frame.players.find(({ motion }) => motion === cue);
+            if (cue === "run") sound.stride = play?.stealBase ?? play?.before.pitchKey;
+            const slide = actor?.hands?.slide;
+            if (slide) sound.slide = slide.hook ? "hook" : slide.style;
             camera.camera.updateMatrixWorld();
             // Local Foley comes from the on-screen ball/actor; crowd is diffuse.
             cuePosition.fromArray(actor?.position ?? position).project(camera.camera);
-            pan = Math.max(-1, Math.min(1, cuePosition.x));
+            sound.pan = Math.max(-1, Math.min(1, cuePosition.x));
           }
           emitCue = () => {
-            options.onCue?.(cue, { pan, strength: play?.walkOff ? 1 : undefined });
+            options.onCue?.(cue, sound);
             if (typeof marker === "object") {
               if (marker.ruling) options.onCue?.(marker.ruling);
               if (marker.crowd) options.onCue?.(marker.crowd);

@@ -56,7 +56,8 @@ class AudioContextMock {
     return source;
   }
   createBuffer(_channels: number, n: number, rate: number) {
-    return { duration: n / rate, getChannelData: () => new Float32Array(n) };
+    const data = new Float32Array(n);
+    return { duration: n / rate, getChannelData: () => data };
   }
   createStereoPanner() {
     const panner = { pan: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() };
@@ -235,6 +236,39 @@ describe("broadcast sound mixer", () => {
     const { sources } = contexts[0];
     expect(sources[0].start).toHaveBeenCalledExactlyOnceWith(0, 0.224);
     expect(sources[1].start).toHaveBeenCalledExactlyOnceWith(0, 0.05);
+    audio.dispose();
+  });
+
+  it("caches distinct, voice-free strides and times the dirt landing to the slide", async () => {
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 0, effects: 1, ambience: 0 });
+    const context = contexts[0];
+    const samples = new Float32Array(1700).fill(-1);
+    samples.fill(1, 342, 880);
+    context.decodeAudioData.mockResolvedValue({
+      duration: 1.7,
+      sampleRate: 1000,
+      getChannelData: () => samples,
+    });
+    await flush();
+    const { sources, gains } = context;
+    for (const stride of [2, 3, 2]) audio.cue("run", { stride });
+    expect(sources[0].buffer).toBe(sources[2].buffer);
+    expect(sources[1].buffer).not.toBe(sources[0].buffer);
+    const tracks = sources.map(({ buffer }) =>
+      (buffer as unknown as AudioBuffer).getChannelData(0),
+    );
+    for (const track of tracks) {
+      expect(Math.min(...track)).toBe(0);
+      expect(Math.max(...track)).toBeCloseTo(0.76);
+      expect(track[0]).toBe(0);
+      expect(track.at(-1)).toBe(0);
+    }
+    expect(tracks[0][315]).toBe(0);
+    expect(tracks[1][315]).toBeGreaterThan(0);
+    for (const slide of ["headfirst", "feet-first", "hook"] as const) audio.cue("slide", { slide });
+    expect(sources.slice(3).map((s) => s.start.mock.calls[0][1])).toEqual([0.205, 0, 0]);
+    expect(gains.slice(-3).map((g) => g.gain.value)).toEqual([0.56, 0.46, 0.38]);
     audio.dispose();
   });
 

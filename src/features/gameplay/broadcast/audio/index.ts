@@ -234,7 +234,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       return graph && running() ? organ.audience(graph) : undefined;
     },
     cue(sound, cueOptions: CueOptions = {}) {
-      const buffer = bank?.get(sound);
+      const buffer = bank?.get(sound, cueOptions.stride);
       if (!running() || !graph || !buffer) return;
       if (FIELD.includes(sound)) {
         if (!volumes.ambience || options.isCommentaryPending?.()) return;
@@ -272,7 +272,19 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
         effectKind = sound;
         // The v1 recordings include room tone before the first impact at
         // 228 ms (glove) and 54 ms (bat). Preserve 4 ms of the attack.
-        const offset = sound === "glove" ? 0.224 : sound === "bat" ? 0.05 : 0;
+        let offset = sound === "glove" ? 0.224 : sound === "bat" ? 0.05 : 0;
+        if (sound === "slide" && cueOptions.slide) {
+          // Keep the first scuff for a lead cleat. A chest landing comes
+          // down earlier in the dive and skips that initial heel scrape.
+          const chest = cueOptions.slide === "headfirst";
+          offset = chest ? 0.205 : 0;
+          cueOptions = {
+            ...cueOptions,
+            strength:
+              (cueOptions.strength ?? 1) *
+              (chest ? 0.56 : cueOptions.slide === "hook" ? 0.38 : 0.46),
+          };
+        }
         effect = start(graph.context, buffer, { ...cueOptions, offset, gain: graph.effectsGain });
       }
     },
