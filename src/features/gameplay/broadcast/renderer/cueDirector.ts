@@ -114,7 +114,10 @@ export class CueDirector {
       return isBatted(play) ? "bat" : "glove";
     }
     if (stealing && crossed(ATTEMPT.receive) && progress < ATTEMPT.transfer) return "glove";
-    if (crossed(Math.max(0.45, revealProgress(play) + 0.025))) {
+    // The third-out tag is visible before the teams change. Waiting for
+    // the next lineup would schedule the umpire beyond the end of the play.
+    const ruling = play.kind === "caught-stealing" ? reactionAt : revealProgress(play);
+    if (crossed(Math.max(0.45, ruling + 0.025))) {
       const call = umpireCue(play.kind, play.swung);
       if (call) return call;
     }

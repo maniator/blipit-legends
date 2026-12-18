@@ -22,7 +22,13 @@ export type ScoreboardSnapshot = BroadcastSnapshot & { liveResult?: BroadcastGra
 
 /** Keep the old half and matchup while the play finishes, even on a
  * walk-off. The settled snapshot owns the next batter or final score. */
-export function liveScore({ before, after, kind, contact }: BroadcastPlay): ScoreboardSnapshot {
+export function liveScore({
+  before,
+  after,
+  kind,
+  contact,
+  stealBase,
+}: BroadcastPlay): ScoreboardSnapshot {
   const team = before.atBat;
   const detail = before.players.find((player) => player.role === "batter")?.name ?? "";
   const frame = {
@@ -31,6 +37,23 @@ export function liveScore({ before, after, kind, contact }: BroadcastPlay): Scor
     pitcherPitchCount:
       before.atBat === after.atBat ? after.pitcherPitchCount : after.completedHalfPitchCount,
   };
+  if (kind === "caught-stealing") {
+    const runner = before.players.find(
+      (p) => p.role === "runner" && p.base === (stealBase ?? 2) - 1,
+    );
+    return {
+      ...frame,
+      outs: 3,
+      pitcherPitchCount: before.pitcherPitchCount,
+      liveResult: {
+        kind: "play",
+        team,
+        label: "Third out",
+        title: stealBase === 3 ? "Caught stealing 3rd" : "Caught stealing 2nd",
+        detail: runner?.name ?? "",
+      },
+    };
+  }
   if (kind === "flyout")
     return {
       ...frame,

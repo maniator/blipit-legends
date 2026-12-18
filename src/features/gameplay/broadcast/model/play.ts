@@ -232,7 +232,7 @@ export function broadcastOutcomeProgress(outcome: BroadcastTimingOutcome): numbe
 export function hasLiveResult(play: BroadcastPlay) {
   return (
     play.kind === "home-run" ||
-    (play.kind === "flyout" &&
+    ((play.kind === "flyout" || play.kind === "caught-stealing") &&
       play.halfChanged &&
       play.before.outs === 2 &&
       !play.walkOff &&
