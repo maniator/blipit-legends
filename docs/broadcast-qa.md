@@ -19,6 +19,29 @@ This is a working evidence record, not a visual-quality certification. The 3D Br
 
 The rendering and simulation event boundary is being reviewed independently; baseline visual and functional results are from before the structured-event correction. Tests and screenshots should be regenerated after the final integration.
 
+## Captured gameplay evidence
+
+The following are real browser captures, not concept art or synthetic previews. The before image was captured from a separately built, untouched `master` archive at `72cb44e`. The after images were captured from the integrated typed-event build at 03:08 UTC (before the subsequent command-scheduling correction), using the same deterministic exhibition fixture and headless Chromium 147.0.2 with SwiftShader WebGL2. Images have only been compressed to WebP; the original captures remain in the temporary QA workspace. They do not establish hardware performance or photorealism.
+
+- [Before — Classic field on master](broadcast-evidence/desktop-before-master.webp)
+- [After — desktop center-field pitching camera, High](broadcast-evidence/desktop-high-pitching.webp)
+- [Desktop batter close-up, High](broadcast-evidence/desktop-high-batter.webp)
+- [Desktop pitcher close-up, High](broadcast-evidence/desktop-high-pitcher-close.webp)
+- [Desktop stadium overview, High](broadcast-evidence/desktop-high-overview.webp)
+- [Pixel 7 emulation — automatic broadcast, Low](broadcast-evidence/mobile-broadcast-pitching.webp)
+- [Pixel 7 emulation — wide stadium, Low](broadcast-evidence/mobile-broadcast-wide.webp)
+- [16-second live gameplay recording from the initial integration](broadcast-evidence/desktop-initial-integration-gameplay.webm) — the earlier renderer, before the improved poses and typed-event correction; this recording is silent because Playwright's screen recording does not capture the application's Web Audio output.
+
+The new view improves the field topology, player silhouettes, recognizable catcher and batter stances, crowd shapes and discoverability of camera controls. The phone controls now wrap without truncating their selected values. The players, crowds and environmental lighting are still visibly game-like rather than photorealistic broadcast footage; close-ups show stiff grips and limited facial realism. The 355 × 166 CSS-pixel mobile viewport is usable but small in portrait; full-screen viewing or landscape is preferable. Device hardware tests remain necessary.
+
+The diagnostic capture that combined the current canvas stream with the runtime Web Audio graph crashed the software browser. No synchronized audio recording or professional voice listening certification is claimed.
+
+Additional baseline Playwright diagnostics (noncanonical local Chromium) passed for manager controls, corrupt GLB fallback and retry, WebGL context loss, mode/settings persistence through Home navigation, league spectating, saved-game restore, and free camera using desktop mouse and emulated Pixel 7 touch. No visual snapshot baselines were regenerated; canonical CI-container snapshots remain pending.
+
+A full-game same-seed browser stress test at Instant speed exposed a timing-related divergence on the original implementation. A separate build of untouched master reproduced it between two Classic games: chronological logs first diverged at index 120, and final hit totals and log counts differed (245 versus 240 entries) despite the same seed, fixture teams and controls. This was a pre-existing command/RNG timing issue, not an inference from a render-mode-dependent PRNG call. The revised command path is tested separately below.
+
+The corrected command-scheduling build (03:11 UTC, index HTML SHA-256 `965741deb739bf3249aa60a055fe9ed62a515dffb990fad2b90735e2e62be7e3`) passed the same browser stress test across three independent game contexts: Classic A, Classic B and 3D Broadcast. Each game ended 2–1 Visitors with six hits per team, and all **280 chronological log entries were byte-for-byte identical** (canonical log SHA-256 `ef2da7261b11c03d429b7bc4af884704c8e560bdb3b3bfc1c71f55cac86cee97`). The contexts were paused after different early log counts, so render timing did not affect this outcome. These are complete actual simulated browser games using the same seed and manager settings, but one tested seed is not proof of every possible decision sequence, graphics device or speed.
+
 ## Hardware and quality limitations
 
 - The test container has no `/dev/dri` device and no Docker installation; Chromium used SwiftShader. Real desktop (Windows/macOS), Firefox, Safari/WebKit, actual Android/iPhone/tablet and installed-PWA tests are not yet evidenced. The 30/60 FPS targets cannot be substantiated by software rendering.

@@ -77,12 +77,16 @@ test.describe("3D Broadcast functional rendering", { tag: "@chromium-only" }, ()
 
     await page.getByTestId(QUALITY).selectOption("low");
     await page.getByTestId(CAMERA).selectOption("wide");
-    const ambience = page.getByRole("button", { name: "Stadium ambience" });
-    const effects = page.getByRole("button", { name: "Sound effects" });
-    await ambience.click();
-    await effects.click();
-    await expect(ambience).toHaveAttribute("aria-pressed", "true");
-    await expect(effects).toHaveAttribute("aria-pressed", "true");
+    await page.getByText("Stadium audio", { exact: true }).click();
+    const crowd = page.getByRole("slider", { name: "Crowd volume" });
+    const ambience = page.getByRole("slider", { name: "Stadium ambience volume" });
+    const effects = page.getByRole("slider", { name: "Sound effects volume" });
+    await crowd.fill("0.4");
+    await ambience.fill("0.6");
+    await effects.fill("0.8");
+    await expect(crowd).toHaveValue("0.4");
+    await expect(ambience).toHaveValue("0.6");
+    await expect(effects).toHaveValue("0.8");
     await expect(page.getByTestId(QUALITY)).toHaveValue("low");
     await expect(page.getByTestId(CAMERA)).toHaveValue("wide");
     await expect(page.getByTestId("broadcast-fullscreen")).toBeVisible();
@@ -97,8 +101,10 @@ test.describe("3D Broadcast functional rendering", { tag: "@chromium-only" }, ()
     await expect(page.getByTestId(QUALITY)).toHaveValue("low");
     await expect(page.getByTestId(CAMERA)).toHaveValue("wide");
 
-    await expect(ambience).toHaveAttribute("aria-pressed", "true");
-    await expect(effects).toHaveAttribute("aria-pressed", "true");
+    await page.getByText("Stadium audio", { exact: true }).click();
+    await expect(crowd).toHaveValue("0.4");
+    await expect(ambience).toHaveValue("0.6");
+    await expect(effects).toHaveValue("0.8");
 
     // A restored session should honor persistent preferences as well.
     await page.getByTestId("back-to-home-button").click();

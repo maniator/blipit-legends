@@ -8,7 +8,8 @@ Draft [PR #272](https://github.com/maniator/blipit-legends/pull/272), targeting 
 - Classic ball motion and Broadcast use the structured events; saved legacy games fall back to their authoritative state until a new event occurs. Read-only roster selectors share lineup, defensive position and handedness resolution.
 - Projection, trajectory, appearance, camera, animation and sound timing remain presentation-only. New presenters must not dispatch simulation commands or infer outcomes from log wording.
 - Regression probes run three complete seeded games, including custom rosters, shifts, substitutions, steals, bunts and intentional walks, against pre-feature master. The original state/log/RNG fingerprints are `3324dd60`, `5d595a8f`, and `7745f6a6`. Reworded narration does not change projected plays.
-- Browser QA found a separate Classic-versus-Classic divergence at Instant speed with the same seed. Keep the strict cross-mode end-to-end test; investigate global RNG and React dispatch scheduling separately. Reducer parity alone does not certify runtime parity.
+- Browser QA reproduced a pre-existing Classic-versus-Classic divergence on pristine master at Instant speed. The simulation now executes each command and log reduction exactly once outside React render, publishes a bounded ordered event batch, and yields timer ticks until the prior state is published. Three independent full browser games (Classic A, Classic B, Broadcast) now match all 280 chronological log entries, final score 2–1 and hits 6–6 for the regression seed. Exact log SHA-256: `ef2da7261b11c03d429b7bc4af884704c8e560bdb3b3bfc1c71f55cac86cee97`. This result covers that reproduced seed, not all devices or every seed.
+- Independent adversarial review compared 19,465 reducer transitions including 30 full games against pristine master, with identical state, log, RNG and persisted action payload hashes. Four StrictMode in-memory save/resume probes passed. Review found and corrected transient pitch metadata leaking into event payload, lost batched management events, stale Classic animation on remount, 3D empty-base throw catches and anonymous runner position/appearance discontinuities. The existing same-tick AI substitution odds still use the pre-substitution matchup, intentionally preserving master seeded rules.
 
 ## Integrated development and independent review
 
@@ -26,8 +27,9 @@ The repository's AGENTS.md, architecture, style guide, project context, BMAD per
 
 ## Acceptance gates still open
 
-- [ ] Publish integrated playable version and verify interactive preview deployment.
-- [ ] Strict cross-view full-game browser parity, including Instant speed and incident regression.
+- [x] Publish integrated playable version. [Automatic branch preview](https://blipit-legends-git-codex-3d-broadcast-maniator.vercel.app) supplied by the existing Vercel GitHub integration; GitHub reported a successful deployment. Direct Vercel management is restricted.
+- [x] Document before/after desktop and mobile screenshots and genuine initial silent gameplay recording in [QA evidence](broadcast-qa.md).
+- [x] Strict cross-view full-game browser parity for the reproduced Instant-speed seed; broader multi-seed device validation remains open.
 - [ ] Broader authored motion coverage, real motion capture where licensed, precise foot placement and close-up visual signoff.
 - [ ] Commentary talent/voice quality, factual two-announcer design, cue synchronization, multi-game listening QA.
 - [ ] Full desktop/mobile regression CI, native installed PWA, real GPU benchmarks and Safari/Firefox/device matrix.
