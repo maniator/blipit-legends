@@ -9,7 +9,7 @@ test.use({
 });
 
 interface OrganMonitor extends Window {
-  opening: { starts: number; peak: number; played: number };
+  opening: { starts: number; peak: number; played: number; rendered: number };
 }
 
 for (const mode of ["classic", "broadcast"]) {
@@ -28,26 +28,60 @@ for (const mode of ["classic", "broadcast"]) {
         localStorage.setItem("fieldViewMode", JSON.stringify(view));
         localStorage.setItem("broadcastMusicLevel", "0.6");
         localStorage.setItem("alertVolume", "0");
-        // Tap the actual running source without changing its playback path.
-        const monitor = { starts: 0, peak: 0, played: 0 };
+        // Software WebGL can block main-thread timers for the whole
+        // performance. Measure rendered samples on the audio thread.
+        const monitor = { starts: 0, peak: 0, played: 0, rendered: 0 };
         (window as unknown as OrganMonitor).opening = monitor;
+        const moduleText = `
+          registerProcessor("organ-meter", class extends AudioWorkletProcessor {
+            peak = 0;
+            frames = 0;
+            process([channels]) {
+              // Registration precedes the opening. Stay alive until a
+              // real input arrives, then retire after disconnection.
+              if (!channels.length) return !this.frames;
+              this.frames += channels[0].length;
+              for (const channel of channels)
+                for (const sample of channel) this.peak = Math.max(this.peak, Math.abs(sample));
+              if (this.frames % 4096 === 0) {
+                this.port.postMessage({peak:this.peak,rendered:this.frames/sampleRate});
+              }
+              return true;
+            }
+          });
+        `;
+        const meters = new WeakMap<BaseAudioContext, Promise<AudioWorkletNode>>();
+        window.AudioContext = class extends AudioContext {
+          constructor(options?: AudioContextOptions) {
+            super(options);
+            const url = URL.createObjectURL(new Blob([moduleText], { type: "text/javascript" }));
+            const meter = this.audioWorklet
+              .addModule(url)
+              .then(() => {
+                const node = new AudioWorkletNode(this, "organ-meter", { numberOfOutputs: 0 });
+                node.port.onmessage = ({
+                  data,
+                }: MessageEvent<{ peak: number; rendered: number }>) => {
+                  monitor.peak = Math.max(monitor.peak, data.peak);
+                  monitor.rendered = data.rendered;
+                };
+                return node;
+              })
+              .finally(() => URL.revokeObjectURL(url));
+            meters.set(this, meter);
+          }
+        };
         const start = AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start = function (...args) {
           start.apply(this, args);
           if (this.buffer?.sampleRate !== 22050 || this.buffer.duration < 5) return;
           monitor.starts++;
           const began = this.context.currentTime;
-          const analyser = this.context.createAnalyser();
-          this.connect(analyser);
-          const samples = new Float32Array(analyser.fftSize);
-          const timer = setInterval(() => {
-            analyser.getFloatTimeDomainData(samples);
-            for (const sample of samples) monitor.peak = Math.max(monitor.peak, Math.abs(sample));
-          }, 50);
+          // Tap the running organ without replacing the game's output.
+          void meters.get(this.context)!.then((meter) => this.connect(meter));
           this.addEventListener(
             "ended",
             () => {
-              clearInterval(timer);
               monitor.played = this.context.currentTime - began;
             },
             { once: true },
@@ -62,6 +96,7 @@ for (const mode of ["classic", "broadcast"]) {
       const read = () => page.evaluate(() => (window as unknown as OrganMonitor).opening);
       await expect.poll(async () => (await read()).peak, { timeout: 15_000 }).toBeGreaterThan(0.03);
       await expect.poll(async () => (await read()).played, { timeout: 12_000 }).toBeGreaterThan(5);
+      expect((await read()).rendered).toBeGreaterThan(5);
       expect((await read()).starts).toBe(1);
       expect(requests).toEqual([]);
     },
