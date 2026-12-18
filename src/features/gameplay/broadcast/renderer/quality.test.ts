@@ -24,6 +24,44 @@ describe("graphics quality", () => {
     expect(monitor.observe(16, true)).toBe(true);
   });
 
+  it.each([60, 30])("recovers at actual capped %i FPS after sustained slowdown", (fps) => {
+    const resolution = new AdaptiveResolution(1.5, fps);
+    const budget = 1000 / fps;
+    for (let i = 0; i < 40; i++) resolution.observe(budget * 1.45);
+    const lowered = resolution.value;
+    expect(lowered).toBeLessThan(1.5);
+
+    // One or two good windows do not immediately reverse the downgrade.
+    for (let i = 0; i < 119; i++) {
+      expect(resolution.observe(budget * (i % 2 ? 0.99 : 1.03))).toBe(false);
+      expect(resolution.value).toBe(lowered);
+    }
+    expect(resolution.observe(budget)).toBe(true);
+    expect(resolution.value).toBeGreaterThan(lowered);
+
+    // Every final fractional change is applied, including the exact ceiling.
+    for (let i = 0; i < 600; i++) resolution.observe(budget);
+    expect(resolution.value).toBe(1.5);
+  });
+
+  it("does not oscillate from isolated hitches or a sustained near-miss cadence", () => {
+    const resolution = new AdaptiveResolution(1.5, 60);
+    const budget = 1000 / 60;
+    resolution.observe(350);
+    for (let i = 0; i < 39; i++) resolution.observe(budget);
+    expect(resolution.value).toBe(1.5);
+
+    for (let i = 0; i < 40; i++) resolution.observe(budget * 1.45);
+    const lowered = resolution.value;
+    expect(lowered).toBeLessThan(1.5);
+    // Neutral windows reset recovery and never reduce the ratio further.
+    for (let cycle = 0; cycle < 4; cycle++) {
+      for (let i = 0; i < 80; i++) resolution.observe(budget);
+      for (let i = 0; i < 40; i++) resolution.observe(budget * 1.15);
+      expect(resolution.value).toBe(lowered);
+    }
+  });
+
   it("sustained slow frame rate lowers resolution, fast frame rate restores it", () => {
     const resolution = new AdaptiveResolution(1.5, 60);
     for (let i = 0; i < 40; i++) resolution.observe(45);

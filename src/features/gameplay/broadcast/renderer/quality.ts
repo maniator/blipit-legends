@@ -52,6 +52,8 @@ export class AdaptiveResolution {
   value: number;
   private samples = 0;
   private average = 0;
+  private slowSamples = 0;
+  private stableWindows = 0;
 
   constructor(
     private ceiling: number,
@@ -65,22 +67,36 @@ export class AdaptiveResolution {
     this.value = ceiling;
     this.samples = 0;
     this.average = 0;
+    this.slowSamples = 0;
+    this.stableWindows = 0;
   }
 
   observe(elapsed: number): boolean {
     if (elapsed <= 0 || !Number.isFinite(elapsed)) return false;
+    const budget = 1000 / this.targetFps;
     this.average += Math.min(500, elapsed);
+    if (elapsed > budget * 1.25) this.slowSamples++;
     if (++this.samples < 40 && (this.samples < 8 || this.average < 2000)) return false;
     const previous = this.value;
     const mean = this.average / this.samples;
-    this.samples = this.average = 0;
-    const budget = 1000 / this.targetFps;
-    if (mean > budget * 1.25) {
+    const frequentlySlow = this.slowSamples >= Math.ceil(this.samples / 4);
+    this.samples = this.average = this.slowSamples = 0;
+    if (mean > budget * 1.25 && frequentlySlow) {
+      // React promptly to sustained missed frame deadlines, not one large hitch.
       this.value = Math.max(Math.min(0.45, this.ceiling), this.value * 0.85);
-    } else if (mean < budget * 0.85) {
-      this.value = Math.min(this.ceiling, this.value * 1.05);
+      this.stableWindows = 0;
+    } else if (mean <= budget * 1.08) {
+      // The render loop intentionally caps at the target cadence. A faster-than-
+      // budget mean is neither necessary nor usually observable. Recover slowly
+      // only after three stable windows, with a dead band before degradation.
+      if (++this.stableWindows >= 3) {
+        this.value = Math.min(this.ceiling, this.value * 1.05);
+        this.stableWindows = 0;
+      }
+    } else {
+      this.stableWindows = 0;
     }
-    return Math.abs(this.value - previous) > 0.01;
+    return this.value !== previous;
   }
 }
 
