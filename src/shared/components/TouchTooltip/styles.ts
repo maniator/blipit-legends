@@ -16,16 +16,17 @@ export const Trigger = styled.button`
   color: inherit;
   cursor: help;
   line-height: 1;
-  /**
-   * WCAG 2.5.8 target-size: minimum 24 × 24 px (1.5 rem at base 16px).
-   * We set exactly 1.5 rem to satisfy the guideline without enlarging the
-   * visual glyph size beyond what's needed.
-   */
+  /* Keep the glyph compact while allowing a larger target on touch screens. */
   min-width: 1.5rem;
   min-height: 1.5rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+
+  ${mq.noHover} {
+    min-width: ${({ theme }) => theme.sizes.btnLg};
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
@@ -105,6 +106,30 @@ export const Bubble = styled.span`
     border: 5px solid transparent;
     border-top-color: ${({ theme }) => theme.colors.bgInput};
   }
+
+  ${mq.noHover} {
+    /* The settings sheet scrolls. Pin help inside the visible viewport so
+       the first row and controls near either edge can show the full text. */
+    position: fixed;
+    top: calc(env(safe-area-inset-top) + ${({ theme }) => theme.spacing.sm});
+    bottom: auto;
+    max-width: min(
+      22rem,
+      calc(100vw - 2rem - env(safe-area-inset-left) - env(safe-area-inset-right))
+    );
+    max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    min-height: calc(${({ theme }) => theme.sizes.btnLg} + ${({ theme }) => theme.spacing.sm});
+    padding: ${({ theme }) => theme.spacing.md};
+    padding-inline-end: calc(
+      ${({ theme }) => theme.sizes.btnLg} + ${({ theme }) => theme.spacing.md}
+    );
+    border: 1px solid ${({ theme }) => theme.colors.borderForm};
+
+    &::after {
+      display: none;
+    }
+  }
 `;
 
 /**
@@ -130,11 +155,10 @@ export const BubbleCloseButton = styled.button`
     font: inherit;
     color: ${({ theme }) => theme.colors.textMuted};
     cursor: pointer;
-    /* WCAG 2.5.8: 24 × 24 px minimum tap target */
-    min-width: 1.5rem;
-    min-height: 1.5rem;
+    min-width: ${({ theme }) => theme.sizes.btnLg};
+    min-height: ${({ theme }) => theme.sizes.btnLg};
     line-height: 1;
-    font-size: 0.75rem;
+    font-size: ${({ theme }) => theme.fontSizes.lg};
 
     &:focus-visible {
       outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
