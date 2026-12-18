@@ -37,6 +37,7 @@ export async function createStadium(
   let disposed = false;
   let spectatorParts: SpectatorPart[] = [];
   let chairGeometries: THREE.BufferGeometry[] = [];
+  let boxes: ReturnType<typeof createStands>["boxes"] | undefined;
   let currentQuality = quality;
   const dispose = () => {
     if (disposed) return;
@@ -44,6 +45,8 @@ export async function createStadium(
     scene.remove(group);
     if (scene.fog === atmosphere.fog) scene.fog = previousFog;
     const geometries = new Set<THREE.BufferGeometry>(chairGeometries);
+    boxes?.dispose();
+    boxes?.geometries.forEach((g) => geometries.add(g));
     const uniqueMaterials = new Set<THREE.Material>(Object.values(materials));
     for (const part of spectatorParts) {
       geometries.add(part.geometry);
@@ -75,6 +78,7 @@ export async function createStadium(
       spectators: spectatorParts,
     });
     chairGeometries = stands.geometries;
+    boxes = stands.boxes;
     createArchitecture(group, materials, spectatorParts);
     const skyline = createScenery(group);
     const floodlights = new Set<THREE.MeshStandardMaterial>();

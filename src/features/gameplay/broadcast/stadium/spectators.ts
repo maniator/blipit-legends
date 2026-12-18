@@ -5,6 +5,7 @@ import { createCrowdMotion } from "./crowdMotion";
 import { prepareCrowdPoses } from "./crowdPoses";
 import type { GroundPoint } from "./geometry";
 import { disposeMaterials, type StadiumQuality, visualNoise } from "./materials";
+import { planAttendance } from "./spectators/attendance";
 
 export type Seat = { p: GroundPoint; y: number; yaw: number; index: number };
 export interface SpectatorPart {
@@ -109,7 +110,7 @@ export function createCrowd(
     if (part.geometry.name === "SpectatorFootwear") return part.material;
     prepareCrowdPoses(part.geometry);
     prepareCrowdPoses(part.lowGeometry);
-    const material = motion.material(part.material);
+    const material = motion.material(part.material, part.geometry.name === "SpectatorUniform");
     // The most decimated head and hair meshes are open shells. Keep their
     // silhouettes intact from either viewing direction, including the far LOD.
     if (part.geometry.name === "SpectatorSkin" || part.geometry.name === "SpectatorHair")
@@ -126,19 +127,25 @@ export function createCrowd(
   for (const sector of sectors) {
     const close = sector.some((seat) => seat.p.z < 4);
     const maxDensity = close ? 0.82 : 0.62;
-    const priority = [...sector].sort(
-      (a, b) => visualNoise(a.index, 91) - visualNoise(b.index, 91),
-    );
+    const priority = planAttendance(sector).sort((a, b) => a.priority - b.priority);
     const occupied = priority.slice(0, Math.ceil(priority.length * maxDensity));
     const meshes = parts.map(
       (part, i) => new THREE.InstancedMesh(part.geometry, materials[i], occupied.length),
     );
     for (let i = 0; i < occupied.length; i++) {
-      const { p, y, yaw, index } = occupied[i];
-      const scale = 0.79 + visualNoise(index, 82) * 0.14;
+      const {
+        seat: { p, y, yaw, index },
+        style,
+      } = occupied[i];
+      const height = style.age === "child" ? 0.71 : style.age === "teen" ? 0.9 : 1;
+      const scale = height * (0.79 + visualNoise(index, 82) * 0.16);
       dummy.rotation.y = yaw + (visualNoise(index, 47) - 0.5) * 0.24;
-      dummy.scale.set(scale * (0.86 + visualNoise(index, 38) * 0.22), scale, scale);
-      dummy.position.set(p.x - Math.sin(yaw) * 0.075, y, p.z - Math.cos(yaw) * 0.075);
+      dummy.scale.set(scale * (0.81 + visualNoise(index, 38) * 0.32), scale, scale);
+      dummy.position.set(
+        p.x - Math.sin(yaw) * 0.075,
+        y + 0.47 * (1 - height),
+        p.z - Math.cos(yaw) * 0.075,
+      );
       dummy.updateMatrix();
       for (let part = 0; part < meshes.length; part++) {
         meshes[part].setMatrixAt(i, dummy.matrix);

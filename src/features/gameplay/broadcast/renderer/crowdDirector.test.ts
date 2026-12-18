@@ -29,6 +29,32 @@ const result = { ...pitch, progress: 1 };
 const rest = { ...result, liveFrame: false, delta: 400 };
 
 describe("stadium audience", () => {
+  it("follows visible flight without hinting whether a deep drive stays in the park", () => {
+    const frame = { players: [], phase: "field", ball: [10, 24, 86] } as const;
+    const props = {
+      ...pitch,
+      snapshot,
+      progress: 0.58,
+      frame: { ...frame, players: [], ball: [...frame.ball] as [number, number, number] },
+    };
+    const drive = new CrowdDirector().sample(props);
+    const out = new CrowdDirector().sample({ ...props, play: { ...play, kind: "flyout" } });
+    expect(drive).toEqual(out);
+    expect(drive.anticipation).toBeGreaterThan(0.9);
+    expect(drive.reaction).toBe(0);
+    expect(drive.ball).toEqual(frame.ball);
+    const stretch = new CrowdDirector().sample({
+      ...props,
+      play: null,
+      frame: {
+        ...props.frame,
+        phase: "reset",
+        transition: { kind: "changeover", phase: "stretch", progress: 0.5 },
+      },
+    });
+    expect(stretch.stretch).toBe(1);
+    expect(stretch.ball).toBeUndefined();
+  });
   it("leans in on the count and never signals a future result", () => {
     const crowd = new CrowdDirector();
     const strike = { ...play, kind: "strikeout" as const, after: snapshot };

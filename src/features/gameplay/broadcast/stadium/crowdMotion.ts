@@ -7,12 +7,16 @@ export interface CrowdFrame {
   anticipation: number;
   reaction: number;
   reducedMotion: boolean;
+  ball?: readonly [number, number, number];
+  colors?: readonly [string, string];
+  stretch?: number;
 }
 
 // The five pieces of each person share the same seat transform, so phases
 // survive LOD and density changes without per-instance state or random draws.
 const declarations = /* glsl */ `
 uniform vec4 crowdFrame;
+uniform float crowdStretch;
 attribute vec2 crowdBody;
 attribute vec3 crowdClap;
 attribute vec3 crowdLift;
@@ -25,12 +29,14 @@ vec3 moveSpectator(vec3 p, inout vec3 n) {
   vec2 offset = seat - cameraPosition.xz;
   // Distant Low viewers need only the broad lean and changing silhouette.
   bool distant = crowdFrame.w == 1.0 && dot(offset, offset) > 2500.0;
-  if (distant && crowdFrame.y == 0.0 && crowdFrame.z == 0.0) return p;
+  if (distant && crowdFrame.y == 0.0 && crowdFrame.z == 0.0 && crowdStretch == 0.) return p;
   float seed = fract(dot(seat, vec2(0.37, 0.93)) + seat.x * seat.y * 0.113);
   float style = fract(seed * 23.71);
   float t = crowdFrame.x;
   float breath = distant ? 0.0 : sin(t * (0.94 + style) + seed * 6.283);
-  float concern = max(0.0, -crowdFrame.z);
+  float party = fract(sin(dot(floor(seat/1.8),vec2(3.1,7.9)))*127.1);
+  float localResponse = crowdFrame.z * (party < .19 ? -1. : party > .81 ? .35 : 1.);
+  float concern = max(0.0, -localResponse);
   float focus = crowdFrame.y * (0.62 + 0.38 * seed);
   float bend = 0.025 * breath + 0.19 * focus + concern * (0.18 + 0.2 * seed);
   float sway = 0.032 * breath + concern * (style - 0.5) * 0.2;
@@ -43,9 +49,14 @@ vec3 moveSpectator(vec3 p, inout vec3 n) {
   }
   float rise = 0.0;
   float rest = abs(crowdBody.y);
-  if (crowdFrame.z > 0.0) {
+  float stretching = smoothstep(.07*seed, .48+.5*seed, crowdStretch);
+  if (stretching > .0) {
+    rise = stretching;
+    p += crowdLift * rise * (.78+.16*sin(t*1.66+style*8.));
+    sway += rise*.14*sin(t*1.39+seed*7.);
+  } else if (localResponse > 0.0) {
     // Vary onset, tempo and gesture across the section.
-    float cheer = smoothstep(0.16 * seed, 0.36 + seed * 0.58, crowdFrame.z);
+    float cheer = smoothstep(0.16 * seed, 0.36 + seed * 0.58, localResponse);
     float pulse = distant ? 0.5 : 0.5 + 0.5 * sin(t * (13.1 + 5.2 * seed) + style * 6.283);
     float up = step(0.59, style) * smoothstep(0.20, 0.93, cheer);
     float activeArm = style > 0.83 ? step(0.0, p.x * (seed - 0.5)) : 1.0;
@@ -79,15 +90,26 @@ const finite = (n: number) => (Number.isFinite(n) ? n : 0);
  * absolute elapsed time, so a pause or replay seek needs no integration. */
 export function createCrowdMotion() {
   const frame = new THREE.Vector4(0, 0, 0, 0);
+  const stretch = { value: 0 };
   let quality = 2;
   let reduced = true;
   return {
-    material(source: THREE.MeshStandardMaterial) {
+    material(source: THREE.MeshStandardMaterial, clothing = false) {
       // The dugout reuses the seated model, but never the stands' animation.
       const material = source.clone();
-      material.customProgramCacheKey = () => "stadium-crowd-v1";
+      material.customProgramCacheKey = () =>
+        clothing ? "stadium-clothing-v2" : "stadium-crowd-v2";
       material.onBeforeCompile = (shader) => {
+        if (clothing)
+          shader.vertexShader = shader.vertexShader.replace(
+            "#include <color_vertex>",
+            `#include <color_vertex>
+          // Denim and twill stay distinct from shirts and team tops.
+          float wash = fract(dot(instanceMatrix[3].xz,vec2(.261,.73)));
+          if (crowdBody.x < .1) vColor.rgb = mix(vec3(.028,.046,.074), wash>.78 ? vec3(.53,.44,.31) : vec3(.13,.22,.32), wash);`,
+          );
         shader.uniforms.crowdFrame = { value: frame };
+        shader.uniforms.crowdStretch = stretch;
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>", "#include <common>\n" + declarations)
           .replace(
@@ -105,7 +127,8 @@ export function createCrowdMotion() {
       quality = next === "low" ? 1 : 2;
       frame.w = reduced ? 0 : quality;
     },
-    setCrowdFrame({ time, anticipation, reaction, reducedMotion }: CrowdFrame) {
+    setCrowdFrame({ time, anticipation, reaction, reducedMotion, stretch: rise = 0 }: CrowdFrame) {
+      stretch.value = reducedMotion ? 0 : finite(rise);
       reduced = reducedMotion;
       frame.set(
         Math.max(0, finite(time)) / 1000,

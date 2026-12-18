@@ -9,6 +9,8 @@ import {
   type SpectatorPart,
   visibleDetail,
 } from "./spectators";
+import { behindPlate } from "./spectators/attendance";
+import { type Aisle, createBoxSeats } from "./spectators/section";
 
 export function stadiumBowl(): GroundPoint[] {
   return [
@@ -48,7 +50,7 @@ interface Tier {
 
 function createTerrace(
   group: THREE.Group,
-  options: { path: GroundPoint[]; tier: Tier; material: THREE.Material },
+  options: { path: GroundPoint[]; tier: Tier; material: THREE.Material; aisles?: Aisle[] },
 ): Seat[] {
   const { path, tier, material } = options;
   const positions: number[] = [];
@@ -89,6 +91,20 @@ function createTerrace(
       const length = Math.hypot(a.x - b.x, a.z - b.z);
       const normal = outsideNormal(a, b);
       const count = Math.floor(length / 0.54);
+      // The gap before column two is continuous at the miter, even when
+      // longer outer rows pick up extra seats at the other end.
+      if (options.aisles && count >= 10 && path[i].z <= -17) {
+        const aisle = lerpPoint(a, b, 1 / count);
+        if (!row)
+          options.aisles.push({
+            bottom: new THREE.Vector3(aisle.x, y, aisle.z),
+            top: new THREE.Vector3(),
+          });
+        else if (row === tier.rows - 1) {
+          const bottom = options.aisles.find((lane) => lane.top.y === 0);
+          bottom?.top.set(aisle.x, y, aisle.z);
+        }
+      }
       for (let n = 0; n < count; n++) {
         // Radial aisles and gaps at stadium section edges.
         if (n === 0 || n === count - 1 || n % 16 === 0 || n % 16 === 1) continue;
@@ -168,7 +184,8 @@ export function createStands(
   const { materials, quality } = options;
   const path = stadiumBowl();
   const tier = { offset: 4, elevation: 1.45, rows: 18, depth: 0.82, rise: 0.43 };
-  const lower = createTerrace(group, { path, tier, material: materials.concrete });
+  const aisles: Aisle[] = [];
+  const lower = createTerrace(group, { path, tier, material: materials.concrete, aisles });
   // The upper seating bowl creates a recognizable two-deck silhouette and keeps the field compact.
   const upper = createTerrace(group, {
     path,
@@ -178,15 +195,28 @@ export function createStands(
   const seats = [...lower, ...upper.map((seat) => ({ ...seat, index: seat.index + lower.length }))];
   const sectors = divideSeats(seats);
   const chairs = createSeats(group, { sectors, material: materials.seat });
-  const crowd = createCrowd(group, { sectors, parts: options.spectators });
+  const crowd = createCrowd(group, {
+    sectors: divideSeats(seats.filter((seat) => !behindPlate(seat))),
+    parts: options.spectators,
+  });
+  const boxes = createBoxSeats(group, lower.filter(behindPlate), aisles);
+  boxes.setQuality(quality);
   crowd.setQuality(quality);
   return {
-    geometries: chairs.geometries,
-    setQuality: crowd.setQuality,
-    setCrowdFrame: crowd.setCrowdFrame,
+    geometries: [...chairs.geometries, ...boxes.geometries],
+    boxes,
+    setQuality(quality: StadiumQuality) {
+      crowd.setQuality(quality);
+      boxes.setQuality(quality);
+    },
+    setCrowdFrame(frame: Parameters<typeof crowd.setCrowdFrame>[0]) {
+      crowd.setCrowdFrame(frame);
+      boxes.setCrowdFrame(frame);
+    },
     setView(camera: THREE.PerspectiveCamera, quality: StadiumQuality) {
       chairs.setView(camera, quality);
       crowd.setView(camera);
+      boxes.setView(camera);
     },
   };
 }

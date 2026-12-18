@@ -282,6 +282,8 @@ export async function createBroadcastRenderer(
         }
         stadium?.setCrowdFrame(
           crowd.sample({
+            frame,
+            snapshot,
             play,
             progress,
             delta,
@@ -318,6 +320,7 @@ export async function createBroadcastRenderer(
           reducedMotion,
           seeking: Boolean(clip && !replay?.animating),
         });
+        if (observation && !cue) emitCue = () => options.onCue?.("anticipation", { strength: 0.7 });
         if (cue && options.onCue) {
           let pan: number | undefined;
           if (["bat", "glove", "backstop", "run", "slide"].includes(cue)) {
