@@ -80,6 +80,19 @@ beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
 
 describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton", (handedness) => {
+  it("hides the pitch in the mitt until the hands separate", async () => {
+    const { sample, dispose } = await plate(handedness, "player-42");
+    try {
+      for (const p of [0, 0.03, 0.065]) {
+        const { pitcherMitt, palm, ball } = sample(p);
+        expect(palm.distanceTo(ball)).toBeLessThan(0.008);
+        expect(pitcherMitt.distanceTo(ball)).toBeLessThan(0.008);
+      }
+      expect(sample(0.11).pitcherMitt.distanceTo(sample(0.11).ball)).toBeGreaterThan(0.3);
+    } finally {
+      dispose();
+    }
+  });
   it("plants the stride foot through release and shortens the leg kick from the stretch", async () => {
     const { sample, play, dispose } = await plate(handedness, "player-42");
     try {

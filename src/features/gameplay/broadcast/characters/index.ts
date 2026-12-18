@@ -239,7 +239,11 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
       }
     });
     const equipment = addEquipment(model, options);
-    const contact = contactRig(model, { bones, leftHanded: options.handedness === "L" });
+    const contact = contactRig(model, {
+      bones,
+      leftHanded: options.handedness === "L",
+      pitcher: options.role === "pitcher",
+    });
     equipment.forEach((object) =>
       object.traverse((node) => {
         if (node instanceof Mesh) node.castShadow = node.receiveShadow = true;

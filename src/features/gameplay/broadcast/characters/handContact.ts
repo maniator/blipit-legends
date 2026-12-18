@@ -1,4 +1,4 @@
-import { Bone, Object3D, Quaternion, Vector3 } from "three";
+import { Bone, MathUtils, Mesh, Object3D, Quaternion, Vector3 } from "three";
 
 import type { HandTargets, Vec3 } from "../model/types";
 import { handBasis } from "./equipment";
@@ -7,14 +7,14 @@ import { solveArm } from "./grip";
 interface ContactRig {
   bones: ReadonlyMap<string, Bone>;
   leftHanded: boolean;
+  pitcher: boolean;
 }
 
 /** A measured center of the ball inside the leather and one in the bare hand.
  * Offsets are authored in glove/palm axes. Both sockets inherit the skinned
  * hand, athlete proportions, grounding, stride and world heading. */
-export function contactRig(model: Object3D, { bones, leftHanded }: ContactRig) {
+export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: ContactRig) {
   const glove = model.getObjectByName("fieldingGlove");
-  const thumb = glove?.getObjectByName("thumbPad");
   const palmSide = leftHanded ? "left" : "right";
   const gloveSide = leftHanded ? "right" : "left";
   const hand = bones.get(palmSide + "Hand");
@@ -36,16 +36,29 @@ export function contactRig(model: Object3D, { bones, leftHanded }: ContactRig) {
   const tilt = new Quaternion();
   const parentRotation = new Quaternion();
   const position = new Vector3();
+  const inward = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), leftHanded ? 2.85 : -2.85);
   let holding: HandTargets["holding"];
 
-  function reach(target: Vec3, { mitt = false, roll = 0 }: { mitt?: boolean; roll?: number }) {
+  function reach(
+    target: Vec3,
+    { mitt = false, roll = 0, throwing }: { mitt?: boolean; roll?: number; throwing?: Vec3 },
+  ) {
     const side = mitt ? gloveSide : palmSide;
     const node = mitt ? glove : palm;
     const wrist = bones.get(side + "Hand");
     const shoulder = bones.get(side + "UpperArm");
     if (!wrist || !shoulder || !node) return;
     const sign = side === "left" ? 1 : -1;
-    model.worldToLocal(destination.fromArray(target));
+    destination.fromArray(target);
+    // Turn the pitcher's glove inward at the set. The throwing hand
+    // owns the ball until release, then the glove owns the return.
+    let cover = 0;
+    if (pitcher && throwing) {
+      const gap = position.fromArray(throwing).distanceTo(destination);
+      cover = 1 - MathUtils.smoothstep(gap, 0.16, 0.49);
+      if (holding === "throwing") destination.lerp(position, cover);
+    }
+    model.worldToLocal(destination);
     shoulder.localToWorld(bend.set(0, 0, 0));
     model.worldToLocal(bend);
     // Aim down the reach, retaining wrist flexion for the pocket to face
@@ -64,6 +77,7 @@ export function contactRig(model: Object3D, { bones, leftHanded }: ContactRig) {
     const faceOut = Math.min(1, Math.max(0, (aim.y + 0.65) * 1.8));
     tilt.slerp(parentRotation.identity(), mitt ? 0.34 + 0.42 * faceOut : 0.15);
     rotation.premultiply(tilt);
+    if (mitt && cover) rotation.slerp(inward, cover);
     offset.copy(mitt ? socket : grip).applyQuaternion(rotation);
     destination.sub(offset);
     model.localToWorld(destination);
@@ -82,11 +96,10 @@ export function contactRig(model: Object3D, { bones, leftHanded }: ContactRig) {
     apply(targets?: HandTargets) {
       holding = targets?.holding;
       const squeeze = targets?.squeeze ?? 0;
-      if (thumb) {
-        thumb.rotation.z = (leftHanded ? 1 : -1) * squeeze * 0.42;
-        thumb.rotation.x = squeeze * 0.29;
-      }
-      if (targets?.glove) reach(targets.glove, { mitt: true, roll: targets.roll });
+      if (glove instanceof Mesh && glove.morphTargetInfluences)
+        glove.morphTargetInfluences[0] = squeeze;
+      if (targets?.glove)
+        reach(targets.glove, { mitt: true, roll: targets.roll, throwing: targets.throwing });
       if (targets?.throwing) reach(targets.throwing, {});
     },
     ballPosition(): Vec3 | undefined {

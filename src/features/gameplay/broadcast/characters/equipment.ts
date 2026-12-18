@@ -15,6 +15,7 @@ import {
   Vector3,
 } from "three";
 
+import { fieldingGlove } from "./mitt";
 import type { CharacterOptions } from "./types";
 
 function surface(rows: number, cols: number, point: (u: number, v: number) => Vector3) {
@@ -131,63 +132,6 @@ function baseballBat() {
   return bat;
 }
 
-/** Contoured leather mitt with curved pocket, thumb lobe and sewn finger channels.
- * Geometry is authored in the hand's anatomical coordinates and covers the
- * actual skinned fingers, rather than attaching a tiny patch to the wrist. */
-function fieldingGlove(hand: Object3D, side: string) {
-  const leather = new MeshStandardMaterial({ color: 0x8d542f, roughness: 0.81, side: DoubleSide });
-  const binding = new MeshStandardMaterial({ color: 0x51331e, roughness: 0.92 });
-  const lace = new MeshStandardMaterial({ color: 0x422b1a, roughness: 0.95 });
-  const group = new Group();
-  group.name = "fieldingGlove";
-  const thumb = side === "left" ? -1 : 1;
-  function shell(u: number, v: number) {
-    const azimuth = u * Math.PI * 2;
-    // Swelling from wrist into a broad, rounded finger edge, with a cupped
-    // face and non-symmetric thumb side.
-    const width = 0.036 * (1 - v) + Math.sin(v * Math.PI) * 0.058;
-    const thickness = 0.018 * (1 - v) + Math.sin(v * Math.PI) * 0.022;
-    const y = v * 0.193;
-    const x = Math.cos(azimuth) * width + thumb * Math.sin(v * Math.PI) * 0.014;
-    const z = Math.sin(azimuth) * thickness + 0.015 * v + 0.02 * v * v;
-    return new Vector3(x, y, z);
-  }
-  group.add(new Mesh(surface(18, 32, shell), leather));
-  function thumbLobe(u: number, v: number) {
-    const a = u * Math.PI * 2;
-    const radius = Math.sin(v * Math.PI) * 0.034;
-    return new Vector3(
-      thumb * (0.025 + Math.sin(v * Math.PI * 0.72) * 0.059) + Math.cos(a) * radius,
-      0.018 + v * 0.139,
-      0.04 + Math.sin(a) * radius * 0.65,
-    );
-  }
-  const thumbPad = new Mesh(surface(15, 24, thumbLobe), leather);
-  thumbPad.name = "thumbPad";
-  group.add(thumbPad);
-  // Sewn outer edge and four stylized channels, following the glove shell.
-  for (const u of [0.04, 0.17, 0.31, 0.44, 0.56, 0.81]) {
-    group.add(
-      line(
-        Array.from({ length: 12 }, (_, j) => shell(u, 0.12 + j * 0.075)),
-        0.0019,
-        lace,
-      ),
-    );
-  }
-  for (const v of [0.08, 0.82]) {
-    group.add(
-      line(
-        Array.from({ length: 24 }, (_, j) => shell(j / 23, v)),
-        0.003,
-        binding,
-      ),
-    );
-  }
-  group.quaternion.copy(handBasis(hand, side));
-  return group;
-}
-
 /** +Y follows the fingers and +Z points out through the palm. */
 export function handBasis(hand: Object3D, side: string) {
   const long = new Vector3();
@@ -301,7 +245,8 @@ export function addEquipment(actor: Object3D, options: CharacterOptions): Object
   } else if (["fielder", "pitcher", "catcher"].includes(options.role)) {
     const gloveHand = actor.getObjectByName(other + "Hand");
     if (gloveHand) {
-      const glove = fieldingGlove(gloveHand, other);
+      const glove = fieldingGlove(other, options.role === "catcher");
+      glove.quaternion.copy(handBasis(gloveHand, other));
       gloveHand.add(glove);
       added.push(glove);
     }

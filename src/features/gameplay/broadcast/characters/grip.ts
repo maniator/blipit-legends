@@ -47,6 +47,7 @@ function setWorldQuaternion(object: Object3D, rotation: Quaternion) {
 }
 
 interface HandAxes {
+  inGlove: boolean;
   long: Vector3;
   across: Vector3;
   normal: Vector3;
@@ -89,7 +90,14 @@ function getHandAxes(bones: ReadonlyMap<string, Bone>, side: Side) {
     fingers.push({ bone: first, axis, angle: digit === 1 ? 0.45 : 0.85 });
     fingers.push({ bone: second, axis, angle: digit === 1 ? 0.32 : 0.96 });
   }
-  const result = { long, across, normal, inverseBasis, fingers };
+  const result = {
+    inGlove: Boolean(hand.getObjectByName("fieldingGlove")),
+    long,
+    across,
+    normal,
+    inverseBasis,
+    fingers,
+  };
   handAxesCache.set(hand, result);
   return result;
 }
@@ -97,8 +105,12 @@ function getHandAxes(bones: ReadonlyMap<string, Bone>, side: Side) {
 export function setFingerGrip(bones: ReadonlyMap<string, Bone>, closed: boolean) {
   for (const side of ["left", "right"] as const) {
     const axes = getHandAxes(bones, side);
-    for (const finger of axes?.fingers ?? []) {
-      finger.bone.quaternion.setFromAxisAngle(finger.axis, finger.angle * (closed ? 1 : 0.15));
+    // Fingers extend into the stalls of the fielding glove. Clenching a
+    // bare fist here pushes the fingertips out through the leather pocket.
+    if (!axes) continue;
+    const curl = closed && !axes.inGlove ? 1 : 0.15;
+    for (const finger of axes.fingers) {
+      finger.bone.quaternion.setFromAxisAngle(finger.axis, finger.angle * curl);
     }
   }
 }
@@ -165,8 +177,8 @@ export function poseReadyHands(
   const chestRotation = chest.getWorldQuaternion(new Quaternion());
   const up = new Vector3(0, 1, 0).applyQuaternion(chestRotation);
   if (role === "pitcher" && ready) {
-    const glove = chest.localToWorld(new Vector3(sign * 0.018, -0.035, 0.24));
-    const throwing = chest.localToWorld(new Vector3(-sign * 0.058, -0.065, 0.21));
+    const glove = chest.localToWorld(new Vector3(sign * 0.018, -0.035, 0.365));
+    const throwing = chest.localToWorld(new Vector3(-sign * 0.035, -0.065, 0.225));
     solveArm(bones, gloveSide, glove, chest.localToWorld(new Vector3(sign * 0.44, -0.3, 0.03)));
     solveArm(bones, throwSide, throwing, chest.localToWorld(new Vector3(-sign * 0.44, -0.3, 0.03)));
     facePalm(bones, gloveSide, new Vector3(0, 0, -1).applyQuaternion(chestRotation), up);
