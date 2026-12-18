@@ -180,7 +180,8 @@ export function createPicture(onError: () => void) {
       onError();
     }
   };
-  const prepare = () => {
+  const drawFrame = () => {
+    if (score) return drawScore(ctx, { score, status });
     ctx.fillStyle = colors.bgGame;
     ctx.fillRect(0, 0, WIDTH, FIELD_HEIGHT + SCORE_HEIGHT);
     ctx.fillStyle = colors.textBody;
@@ -188,6 +189,7 @@ export function createPicture(onError: () => void) {
     ctx.textAlign = "center";
     ctx.fillText("Opening broadcast…", WIDTH / 2, (FIELD_HEIGHT + SCORE_HEIGHT) / 2);
   };
-  return { canvas, ctx, setScore, setStatus, draw3D, prepare };
+  drawFrame();
+  return { canvas, ctx, setScore, setStatus, draw3D, drawFrame };
 }
 export type Picture = NonNullable<ReturnType<typeof createPicture>>;

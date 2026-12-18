@@ -9,12 +9,17 @@ type DocumentPiP = {
   requestWindow(options: { width: number; height: number }): Promise<Window>;
 };
 
+type CaptureOptions = WindowOptions & { drawFrame: () => void };
+
 const inline: Destination = { kind: "inline" };
 
 /** A newly captured canvas has no video track metadata until its first
  * frame. Request PiP as soon as the track is ready, without waiting on
  * playback (which itself can be delayed until the tab is visible). */
-async function openVideo(canvas: HTMLCanvasElement, controls: WindowOptions): Promise<Destination> {
+async function openVideo(
+  canvas: HTMLCanvasElement,
+  controls: CaptureOptions,
+): Promise<Destination> {
   const { signal, close } = controls;
   const video = document.createElement("video");
   if (!video.requestPictureInPicture) return inline;
@@ -66,6 +71,9 @@ async function openVideo(canvas: HTMLCanvasElement, controls: WindowOptions): Pr
         );
         void playing.catch(failed);
         (track as CanvasCaptureMediaStreamTrack).requestFrame?.();
+        // A delayed Document PiP rejection can leave a paused canvas with
+        // no future paints. Publish its current frame after capture attaches.
+        controls.drawFrame();
       });
     }
     if (signal.aborted || failedToPlay) throw new Error("No live video");
@@ -118,7 +126,7 @@ function preferVideo() {
 /** Start the first supported request directly in the user gesture. */
 export async function openDestination(
   canvas: HTMLCanvasElement,
-  controls: WindowOptions,
+  controls: CaptureOptions,
 ): Promise<Destination> {
   const api = (window as Window & { documentPictureInPicture?: DocumentPiP })
     .documentPictureInPicture;

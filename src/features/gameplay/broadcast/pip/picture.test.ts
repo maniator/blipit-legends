@@ -37,6 +37,16 @@ function setup() {
 
 afterEach(() => vi.restoreAllMocks());
 
+it("refreshes the settled score without covering it with a startup card", () => {
+  const { picture, labels } = setup();
+  picture.setStatus("PAUSED");
+  picture.setScore(loaded);
+  labels.length = 0;
+  picture.drawFrame();
+  expect(labels).toEqual(expect.arrayContaining(["STM", "WHT", "BOT 17", "PAUSED"]));
+  expect(labels).not.toContain("Opening broadcast…");
+});
+
 it("keeps both scores and the full diamond beside a pending return action", () => {
   const { picture, labels, bases } = setup();
   picture.setStatus("DECIDE");

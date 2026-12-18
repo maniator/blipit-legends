@@ -47,6 +47,7 @@ function options() {
     controller,
     close: vi.fn(() => controller.abort()),
     setPaused: vi.fn(),
+    drawFrame: vi.fn(),
   };
 }
 
@@ -219,13 +220,17 @@ describe("floating broadcast destination", () => {
   it("tries video after document denial and falls back when APIs are missing", async () => {
     const controls = options();
     expect((await openDestination(document.createElement("canvas"), controls)).kind).toBe("inline");
-    const { canvas } = nativeVideo();
+    const { canvas, video } = nativeVideo();
+    Object.defineProperty(video, "readyState", { value: 0 });
+    controls.drawFrame.mockImplementation(() => video.dispatchEvent(new Event("loadedmetadata")));
     vi.stubGlobal("documentPictureInPicture", {
       requestWindow: vi.fn(async () => {
         throw new Error("denied");
       }),
     });
     expect((await openDestination(canvas, controls)).kind).toBe("video");
+    expect(controls.drawFrame).toHaveBeenCalledOnce();
+    expect(canvas.captureStream).toHaveBeenCalledBefore(controls.drawFrame);
     controls.controller.abort();
   });
 });

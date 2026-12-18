@@ -56,9 +56,12 @@ export function useFloatingPlayer(controls: FloatingControls, paused: boolean) {
     );
     window.addEventListener("pagehide", close, { once: true, signal });
     setSession({ picture, destination: null });
-    const pending = openDestination(picture.canvas, { signal, close, setPaused });
-    // Issue a draw after attaching the capture track, even on a paused field.
-    picture.prepare();
+    const pending = openDestination(picture.canvas, {
+      signal,
+      close,
+      setPaused,
+      drawFrame: picture.drawFrame,
+    });
     void pending.then((destination) => {
       if (signal.aborted) return;
       if (destination.kind === "video") setFloatingWindow("video");
