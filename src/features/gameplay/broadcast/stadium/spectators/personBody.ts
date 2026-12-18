@@ -177,6 +177,14 @@ export function body(m: PersonMesh) {
   const shoulder = 0.185 * broad;
   const hip = (female ? 0.176 : 0.161) * (large ? 1.1 : slim ? 0.87 : 1);
   const tilt = (noise(7) - 0.5) * 0.019;
+  // The trouser seat bridges independent thigh pivots as fans stand up.
+  const seat: Ring[] = [
+    [0.398, hip * 0.72, 0.071, 0, 0.012, 0.72],
+    [0.55, hip * 0.93, 0.105, 0, 0.02, 0.78],
+  ];
+  if (detailed)
+    seat.splice(1, 0, [0.454, hip, 0.119, 0, 0.006, 0.9], [0.503, hip, 0.129, 0, 0.014]);
+  loft(Body, Pants, detailed ? 10 : 5, seat);
   const rows: Ring[] = [
     [0.511, hip, 0.122, 0, 0.028, 0.73],
     [0.572, hip * 1.01, 0.121, 0, 0.021, 0.87],
