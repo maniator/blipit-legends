@@ -77,3 +77,43 @@ it("calls a visible grounder and the runner coming home in order, with no early 
   expect(heard).toEqual(["through", "comingHome"]);
   expect(muted).toEqual([]);
 });
+
+it("calls the tag only after a secured fly and an actual break from third", () => {
+  const before: typeof game = {
+    ...game,
+    inning: 8,
+    atBat: 1,
+    outs: 1,
+    score: [2, 1],
+    baseLayout: [0, 0, 1],
+    baseRunnerIds: [null, null, "Hunt"],
+  };
+  const fly = { kind: "flyout", contact: "deep" } as const;
+  const advancing = event(
+    before,
+    { ...before, score: [2, 2], outs: 2, baseLayout: [0, 0, 0], baseRunnerIds: [null, null, null] },
+    fly,
+  );
+  const held = event(before, { ...before, outs: 2 }, fly);
+  for (const play of [advancing, held]) {
+    const calls = new LiveCalls();
+    const heard: number[] = [];
+    for (let i = 35; i <= 98; i++) {
+      const p = i / 100;
+      const frame = sampleBroadcastPlay(play, p);
+      if (calls.observe(frame, p, play, 6500) !== "tagUp") continue;
+      heard.push(p);
+      const runner = frame.players.find((player) => player.id === "Hunt")!;
+      expect(p).toBeGreaterThan(0.67);
+      expect(runner.motion).toBe("run");
+      expect(runner.position[0]).toBeLessThan(18);
+      const loose = {
+        ...frame,
+        players: frame.players.map((player) => ({ ...player, hands: undefined })),
+      };
+      expect(new LiveCalls().observe(loose, p, play, 6500)).not.toBe("tagUp");
+      expect(new LiveCalls().observe(frame, p, play, 700)).not.toBe("tagUp");
+    }
+    expect(heard).toHaveLength(play === advancing ? 1 : 0);
+  }
+});

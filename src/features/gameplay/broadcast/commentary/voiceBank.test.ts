@@ -127,7 +127,12 @@ it.each(["classic", "alternate"] as const)(
   "loads only %s and never crosses hosts at a deadline",
   async (pair) => {
     const clips = await openPair(pair);
-    expect(Object.keys(clips)).toEqual([...Object.keys(BOOTH_CLIPS), "through", "comingHome"]);
+    expect(Object.keys(clips)).toEqual([
+      ...Object.keys(BOOTH_CLIPS),
+      "through",
+      "comingHome",
+      "tagUp",
+    ]);
     expect(clips.grant[1] + clips.tess[1] + 0.21).toBeLessThan(6.9);
     expect(request).toHaveBeenCalledExactlyOnceWith(
       "/broadcast/voices/v1/" + pair + ".mp3",
@@ -190,6 +195,22 @@ it.each(["classic", "alternate"] as const)(
       clear();
       uninstall();
     }
+  },
+);
+
+it.each(["classic", "alternate"] as const)(
+  "uses a short %s tag-up observation and yields to the scoring call",
+  async (pair) => {
+    const clips = await openPair(pair);
+    expect(clips.tagUp[1]).toBeLessThan(1.7);
+    callFlight("tagUp");
+    expect(nodes[0].start).toHaveBeenCalledExactlyOnceWith(0, ...clips.tagUp);
+    expect(isSpeechPending()).toBe(false);
+    speakCommentary({ call: "We're tied at two.", energy: "excited", delayMs: 0 });
+    expect(nodes[0].stop).toHaveBeenCalledOnce();
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ text: "We're tied at two." }),
+    );
   },
 );
 

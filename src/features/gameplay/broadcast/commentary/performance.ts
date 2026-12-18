@@ -31,6 +31,7 @@ export type PerformanceClip = keyof typeof performanceText;
 export const localFlightText = {
   through: "Through the infield!",
   comingHome: "He's coming home!",
+  tagUp: "Tagging from third!",
 } as const;
 export type LocalFlight = keyof typeof localFlightText;
 

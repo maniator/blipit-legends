@@ -1,7 +1,7 @@
 // Generated with scripts/build-broadcast-local.mjs. Times in seconds.
 export const localBanks = {
   classic: {
-    bytes: 2662316,
+    bytes: 2673836,
     clips: {
       caught: [0.18, 0.99275],
       swing: [1.29775, 1.67854],
@@ -178,10 +178,11 @@ export const localBanks = {
       disappointment: [327.95608, 1.62008],
       through: [329.70117, 1.42154],
       comingHome: [331.24771, 1.31858],
+      tagUp: [332.69129, 1.33321],
     },
   },
   alternate: {
-    bytes: 2978924,
+    bytes: 2991212,
     clips: {
       caught: [0.18, 1.14321],
       swing: [1.44821, 1.733],
@@ -358,6 +359,7 @@ export const localBanks = {
       disappointment: [366.90696, 2.01487],
       through: [369.04683, 1.62696],
       comingHome: [370.79879, 1.34746],
+      tagUp: [372.27125, 1.42712],
     },
   },
 } as const;

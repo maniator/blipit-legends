@@ -2,6 +2,7 @@ import type { BroadcastCue } from "@feat/gameplay/broadcast/audio";
 import { crowdReaction, prePitchCue, umpireCue } from "@feat/gameplay/broadcast/audio/reaction";
 import { availableClip } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import {
+  type AnimatedPlayer,
   broadcastElapsedAtProgress,
   type BroadcastFrame,
   type BroadcastPlay,
@@ -15,6 +16,19 @@ import { ATTEMPT } from "@feat/gameplay/broadcast/model/actionClock";
 import { assignments } from "@feat/gameplay/broadcast/model/coverage";
 
 import { reactionProgress, revealProgress } from "./replay";
+
+/** Only use the visible sprint down the third-base line. A score
+ * projection cannot tell us whether the runner has started yet. */
+export function headingHome({ role, motion, position: [x, , z], heading }: AnimatedPlayer) {
+  return (
+    role === "runner" &&
+    motion === "run" &&
+    x > 0 &&
+    Math.abs(x - z) < 1.4 &&
+    Math.sin(heading) < -0.4 &&
+    Math.cos(heading) < -0.4
+  );
+}
 
 interface CueSample {
   play: BroadcastPlay | null;
@@ -156,16 +170,7 @@ export class CueDirector {
       play.before.inning >= 7 &&
       Math.abs(play.before.score[0] - play.before.score[1]) <= 1 &&
       isBatted(play) &&
-      frame?.players.some(
-        ({ role, motion, position: [x, , z], heading }) =>
-          role === "runner" &&
-          motion === "run" &&
-          x > 0 &&
-          x <= 6 &&
-          Math.abs(x - z) < 1.4 &&
-          Math.sin(heading) < -0.4 &&
-          Math.cos(heading) < -0.4,
-      )
+      frame?.players.some((player) => player.position[0] <= 6 && headingHome(player))
     ) {
       this.swelled = true;
       return "anticipation";
