@@ -53,7 +53,7 @@ async function expectUnobstructed(page: Page) {
 test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] }, serviceWorkers: "block" });
 test(
   "scorebug preserves the full camera frame and long identities through rotation and fullscreen",
-  { tag: "@chromium-only" },
+  { tag: ["@chromium-only", "@webgl"] },
   async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await openBasesLoaded(page, testInfo);

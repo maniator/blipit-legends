@@ -42,7 +42,7 @@ jobs:
               --project=desktop
               --project=pixel-7
               --project=pixel-5
-            grepInvert: --grep-invert "@league"
+            grepInvert: --grep-invert "@league|@webgl"
           # Chromium shard 2: determinism + desktop + Pixel devices
           - browser: chromium
             shardIndex: 2
@@ -52,7 +52,7 @@ jobs:
               --project=desktop
               --project=pixel-7
               --project=pixel-5
-            grepInvert: --grep-invert "@league"
+            grepInvert: --grep-invert "@league|@webgl"
           # Chromium shard 3: determinism + desktop + Pixel devices
           - browser: chromium
             shardIndex: 3
@@ -62,7 +62,30 @@ jobs:
               --project=desktop
               --project=pixel-7
               --project=pixel-5
+            grepInvert: --grep-invert "@league|@webgl"
+          # SwiftShader renders on the CPU. Keep one renderer per runner while
+          # allowing ordinary Chromium tests to use the usual four workers.
+          - browser: webgl
+            shardIndex: 1
+            shardTotal: 3
+            projects: --project=desktop --project=pixel-7 --project=pixel-5
+            grep: --grep "@webgl"
             grepInvert: --grep-invert "@league"
+            workers: --workers=1
+          - browser: webgl
+            shardIndex: 2
+            shardTotal: 3
+            projects: --project=desktop --project=pixel-7 --project=pixel-5
+            grep: --grep "@webgl"
+            grepInvert: --grep-invert "@league"
+            workers: --workers=1
+          - browser: webgl
+            shardIndex: 3
+            shardTotal: 3
+            projects: --project=desktop --project=pixel-7 --project=pixel-5
+            grep: --grep "@webgl"
+            grepInvert: --grep-invert "@league"
+            workers: --workers=1
           # WebKit shard 1: tablet + iPhone devices
           - browser: webkit
             shardIndex: 1
@@ -123,7 +146,10 @@ jobs:
         run: yarn build
 
       - name: Run Playwright E2E tests
-        run: npx playwright test ${{ matrix.projects }} ${{ matrix.grep || '' }} ${{ matrix.grepInvert || '' }} --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+        run: >-
+          npx playwright test ${{ matrix.projects }}
+          ${{ matrix.grep || '' }} ${{ matrix.grepInvert || '' }}
+          ${{ matrix.workers || '' }} --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
         env:
           CI: true
 

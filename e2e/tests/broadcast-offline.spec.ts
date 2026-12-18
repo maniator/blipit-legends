@@ -17,7 +17,8 @@ test.describe("3D Broadcast PWA assets", { tag: "@desktop-only" }, () => {
     await context.setOffline(false);
   });
 
-  test("downloads 3D assets only on demand and reuses them offline", async ({ page, context }) => {
+  const offline3D = "downloads 3D assets only on demand and reuses them offline";
+  test(offline3D, { tag: "@webgl" }, async ({ page, context }) => {
     await startGameViaPlayBall(page, { seed: "broadcast-offline" });
     await waitForLogLines(page, 5);
     await pauseGame(page);

@@ -8,9 +8,11 @@ import {
   startPausedGame,
 } from "./broadcast-test-helpers";
 
+test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
+
 test(
   "a manual pitch presents once and never restarts autoplay",
-  { tag: "@chromium-only" },
+  { tag: ["@chromium-only", "@webgl"] },
   async ({ page }) => {
     await startPausedGame(page);
     const step = page.getByRole("button", { name: "Next pitch" });

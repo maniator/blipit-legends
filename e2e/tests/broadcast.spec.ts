@@ -47,7 +47,8 @@ test.use({
   serviceWorkers: "block",
 });
 
-test.describe("3D Broadcast functional rendering", { tag: "@chromium-only" }, () => {
+const renderingTags = ["@chromium-only", "@webgl"];
+test.describe("3D Broadcast functional rendering", { tag: renderingTags }, () => {
   test(
     "identical seed yields identical full-game scoreboard and play-by-play in both modes",
     { tag: "@desktop-only" },

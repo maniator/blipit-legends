@@ -9,7 +9,7 @@ test.use({
 
 test(
   "all stadium audio levels stay on screen when the viewing controls wrap",
-  { tag: "@chromium-only" },
+  { tag: ["@chromium-only", "@webgl"] },
   async ({ page }) => {
     await startPausedGame(page);
     for (const mode of ["classic", "broadcast"]) {

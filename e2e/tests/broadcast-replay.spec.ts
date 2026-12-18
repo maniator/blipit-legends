@@ -9,9 +9,11 @@ import {
   startPausedGame,
 } from "./broadcast-test-helpers";
 
+test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
+
 test(
   "replay seeks and changes camera independently of the paused game",
-  { tag: "@chromium-only" },
+  { tag: ["@chromium-only", "@webgl"] },
   async ({ page }) => {
     await startPausedGame(page);
     await openBroadcast(page);
