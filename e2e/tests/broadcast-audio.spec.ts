@@ -1,11 +1,72 @@
 import { expect, test } from "@playwright/test";
 
+import { startGameViaPlayBall } from "../utils/helpers";
 import { openBroadcast, startPausedGame } from "./broadcast-test-helpers";
 
 test.use({
   launchOptions: { args: ["--enable-unsafe-swiftshader"] },
   serviceWorkers: "block",
 });
+
+interface OrganMonitor extends Window {
+  opening: { starts: number; peak: number; played: number };
+}
+
+for (const mode of ["classic", "broadcast"]) {
+  test(
+    `the ${mode} organ plays a full opening with stadium recordings unavailable`,
+    { tag: ["@desktop-only", "@chromium-only", "@webgl"] },
+    async ({ page }) => {
+      const requests: string[] = [];
+      await page.route("**/broadcast/audio/**", (route) => {
+        requests.push(route.request().url());
+        return route.abort();
+      });
+      await page.addInitScript((view) => {
+        localStorage.setItem("speed", "700");
+        localStorage.setItem("broadcastSpeed", "6500");
+        localStorage.setItem("fieldViewMode", JSON.stringify(view));
+        localStorage.setItem("broadcastMusicLevel", "0.6");
+        localStorage.setItem("alertVolume", "0");
+        // Tap the actual running source without changing its playback path.
+        const monitor = { starts: 0, peak: 0, played: 0 };
+        (window as unknown as OrganMonitor).opening = monitor;
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          start.apply(this, args);
+          if (this.buffer?.sampleRate !== 22050 || this.buffer.duration < 5) return;
+          monitor.starts++;
+          const began = this.context.currentTime;
+          const analyser = this.context.createAnalyser();
+          this.connect(analyser);
+          const samples = new Float32Array(analyser.fftSize);
+          const timer = setInterval(() => {
+            analyser.getFloatTimeDomainData(samples);
+            for (const sample of samples) monitor.peak = Math.max(monitor.peak, Math.abs(sample));
+          }, 50);
+          this.addEventListener(
+            "ended",
+            () => {
+              clearInterval(timer);
+              monitor.played = this.context.currentTime - began;
+            },
+            { once: true },
+          );
+        };
+      }, mode);
+      await startGameViaPlayBall(page, { seed: "organ-opening" });
+      if (mode === "broadcast")
+        await expect(page.getByTestId("broadcast-viewport")).toHaveAttribute("data-ready", "true", {
+          timeout: 30_000,
+        });
+      const read = () => page.evaluate(() => (window as unknown as OrganMonitor).opening);
+      await expect.poll(async () => (await read()).peak, { timeout: 15_000 }).toBeGreaterThan(0.03);
+      await expect.poll(async () => (await read()).played, { timeout: 12_000 }).toBeGreaterThan(5);
+      expect((await read()).starts).toBe(1);
+      expect(requests).toEqual([]);
+    },
+  );
+}
 
 test(
   "all stadium audio levels stay on screen when the viewing controls wrap",
