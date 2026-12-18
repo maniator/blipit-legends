@@ -12,6 +12,16 @@ export { hitsBackstop, isBatted, landingPoint, selectedFielder } from "./spray";
 const arc = (from: Vec3, to: Vec3, t: number, height: number) =>
   flight(from, to, { progress: t, height });
 
+function foulSkip(landing: Vec3, p: number): Vec3 {
+  // The first bounce and the umpire's signal share the reveal frame.
+  // Carry two shorter hops into a slowing roll before the side screen.
+  const t = clamp01((p - 0.67) / 0.31);
+  const carry = 1 + 0.42 * t * (2 - t);
+  const hop = t < 0.35 ? t / 0.35 : clamp01((t - 0.35) / 0.17);
+  const height = 4 * (t < 0.35 ? 0.39 : 0.09) * hop * (1 - hop);
+  return [landing[0] * carry, landing[1] + height, landing[2] * carry];
+}
+
 function battedFlight(play: BroadcastPlay, p: number, collector?: Assignment): Vec3 {
   const landing = play.kind === "flyout" && collector ? collector.pocket : landingPoint(play);
   const t = clamp01((p - PITCH_CONTACT) / (0.67 - PITCH_CONTACT));
@@ -34,6 +44,7 @@ function battedFlight(play: BroadcastPlay, p: number, collector?: Assignment): V
     if (p < 0.67) return arc(CONTACT, landing, t, 1.75);
     return arc(landing, [landing[0] * 0.95, 0.08, -16.1], (p - 0.67) / 0.205, 1.05);
   }
+  if (play.kind === "foul") return p < 0.67 ? arc(CONTACT, landing, t, 3.15) : foulSkip(landing, p);
 
   return arc(CONTACT, landing, t, apex);
 }

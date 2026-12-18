@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { box, outfieldArc } from "./geometry";
+import { box, outfieldArc, outsideNormal } from "./geometry";
 import type { StadiumMaterials } from "./materials";
 
 export interface StadiumScore {
@@ -84,9 +84,11 @@ export function createScoreboard(group: THREE.Group, materials: StadiumMaterials
       new THREE.PlaneGeometry(2.4, 1.2),
       new THREE.MeshBasicMaterial({ map: label }),
     );
-    const length = Math.hypot(p.x, p.z);
-    mesh.position.set(p.x * (1 - 0.29 / length), 1.8, p.z * (1 - 0.29 / length));
-    mesh.rotation.y = Math.atan2(-p.x, -p.z);
+    // The corners curve toward the foul lines. Face along the local
+    // wall normal so both ends of the lettering clear the padded panels.
+    const normal = outsideNormal(arc[index - 1], arc[index + 1]);
+    mesh.position.set(p.x - 0.29 * normal.x, 1.8, p.z - 0.29 * normal.z);
+    mesh.rotation.y = Math.atan2(-normal.x, -normal.z);
     group.add(mesh);
   }
   return update;

@@ -8,7 +8,11 @@ describe("baseball geometry", () => {
     const ball = createBall();
     const scene = new Scene();
     scene.add(ball.group);
-    const renderer = { domElement: { height: 360 } } as unknown as WebGLRenderer;
+    let pixelRatio = 1;
+    const renderer = {
+      domElement: { height: 360 },
+      getPixelRatio: () => pixelRatio,
+    } as unknown as WebGLRenderer;
     const camera = new PerspectiveCamera(25, 1.6, 0.1, 800);
     ball.group.position.set(0, 1, 0);
     ball.group.rotation.x = 0.5;
@@ -38,6 +42,14 @@ describe("baseball geometry", () => {
       expect(distant).toBeGreaterThan(2);
       expect(draw(64)).toBe(distant);
       expect(draw(160)).toBeLessThanOrEqual(4);
+      // A ball over the infield should cover four CSS pixels, even
+      // after a retina resize. Far wides retain the scale cap.
+      for (pixelRatio of [1, 1.5, 2]) {
+        renderer.domElement.height = 360 * pixelRatio;
+        const diameter = (0.037 * 360 * camera.projectionMatrix.elements[5]) / 30;
+        expect(draw(30) * diameter).toBeCloseTo(4);
+        expect(draw(160)).toBeLessThanOrEqual(4);
+      }
       expect(draw(4)).toBe(1);
     } finally {
       ball.dispose();

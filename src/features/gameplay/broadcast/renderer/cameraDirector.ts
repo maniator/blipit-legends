@@ -7,19 +7,17 @@ import type {
 } from "@feat/gameplay/broadcast/model";
 import type { CameraMode } from "@feat/gameplay/broadcast/ui/preferences";
 
+import { type CameraPose, follow, foulShot, popupShot } from "./actionShots";
+
 export type { CameraMode } from "@feat/gameplay/broadcast/ui/preferences";
 
-type Shot = Exclude<CameraMode, "automatic"> | "presentation";
-interface CameraPose {
-  position: Vec3;
-  target: Vec3;
-  fov: number;
-}
+type Shot = Exclude<CameraMode, "automatic"> | "presentation" | "popup" | "foul" | "ruling";
 
 interface ShotContext {
   phase: BroadcastFrame["phase"];
   frame?: BroadcastFrame;
   kind?: BroadcastPlay["kind"];
+  contact?: BroadcastPlay["contact"];
   reducedMotion: boolean;
 }
 
@@ -34,7 +32,7 @@ function advancingRunner(players: AnimatedPlayer[]) {
 
 export function chooseShot(
   mode: CameraMode,
-  { phase, kind, reducedMotion, frame }: ShotContext,
+  { phase, kind, contact, reducedMotion, frame }: ShotContext,
 ): Shot {
   if (mode !== "automatic") return mode;
   if (reducedMotion) return "wide";
@@ -44,10 +42,10 @@ export function chooseShot(
     return "runner";
   if (phase === "pitch" || phase === "reset") return "pitching";
   if (frame) {
-    // Keep the actual point of contact on the centre-field shot. Use
-    // sampled positions so replay seeking selects the same camera.
+    // Let the hitter turn through contact while the ball is still inside
+    // the center-field lens. Cut sooner on a rising or sharply pulled ball.
     const [x, y, z] = frame.ball;
-    if (phase === "contact" && Math.abs(z) < 2 && Math.abs(x) < 1.6 && y < 1.65) return "pitching";
+    if (phase === "contact" && Math.abs(z) < 5 && Math.abs(x) < 1.65 && y < 2.95) return "pitching";
     if (kind === "home-run" && z > 50 && y <= 4.05) return "runner";
     if (
       kind === "flyout" &&
@@ -61,6 +59,7 @@ export function chooseShot(
     )
       return "runner";
   }
+  if (kind === "flyout" && contact === "pop") return "popup";
   switch (kind) {
     case "home-run":
     case "double":
@@ -76,7 +75,12 @@ export function chooseShot(
     case "caught-stealing":
       return "runner";
     case "foul":
-      return "infield";
+      // A ball rebounding off the net is still high when the umpire signals.
+      return frame &&
+        frame.ball[1] < 1.1 &&
+        frame.players.some((p) => p.motion === "foul-call" && p.motionProgress >= 0.42)
+        ? "ruling"
+        : "foul";
     default:
       return "pitching";
   }
@@ -93,17 +97,6 @@ const fixed: Partial<Record<Shot, CameraPose>> = {
   free: { position: [40, 24, -15], target: [0, 0, 28], fov: 48 },
 };
 
-/** Set the lens for the width of the play, preserving field context at
- * the plate while keeping deep fly balls large enough to track. */
-function follow(position: Vec3, target: Vec3, span: number): CameraPose {
-  const radius = Math.hypot(
-    position[0] - target[0],
-    position[1] - target[1],
-    position[2] - target[2],
-  );
-  const fov = (360 / Math.PI) * Math.atan(span / (2 * radius));
-  return { position, target, fov: Math.max(6, Math.min(52, fov)) };
-}
 function presentation(cue: FieldTransitionCue, players: AnimatedPlayer[]): CameraPose {
   const [x, , z] = cue.focus ?? [0, 0, 10];
   const aim: Vec3 = [x, 1.1, z];
@@ -186,6 +179,8 @@ export function shotPose(
     };
   }
   const [x, y, z] = ball;
+  if (shot === "popup") return popupShot(ball, players);
+  if (shot === "foul" || shot === "ruling") return foulShot(ball, shot === "ruling");
   if (shot === "outfield")
     return follow([50, 25, 18], [x, Math.max(1.1, y * 0.84), z], Math.max(14, y * 0.85));
   if (shot === "infield") return follow([-30, 22, 1], [x, Math.max(0.88, y), z], 15);

@@ -322,6 +322,7 @@ export async function createBroadcastRenderer(
         camera.update({
           frame,
           kind: play?.kind,
+          contact: play?.contact,
           delta,
           reducedMotion,
           seeking: Boolean(clip && !replay?.animating),

@@ -36,7 +36,9 @@ export function landingPoint(play: BroadcastPlay): Vec3 {
   switch (play.kind) {
     case "foul": {
       const side = sampleHash(play, "foul-side") < 0.5 ? -1 : 1;
-      return hitsBackstop(play) ? [side * 3.9, 4.7, -17.5] : [side * 27, 0.045, -8];
+      // Leave room for the hop behind the on-deck circle and in front
+      // of the angled screen. A farther ground target is under the seats.
+      return hitsBackstop(play) ? [side * 3.9, 4.7, -17.5] : [side * 9.8, 0.045, -7.2];
     }
     case "groundout":
     case "double-play":

@@ -47,7 +47,10 @@ export function createBall() {
       const pixels =
         (radius * renderer.domElement.height * camera.projectionMatrix.elements[5]) /
         Math.max(0.01, -view.z);
-      const size = Math.min(4, Math.max(1, 2.4 / pixels));
+      // Aim for four CSS pixels on a normal or retina display. If
+      // adaptive resolution drops, retain two covered samples or more.
+      const minimum = Math.max(2.4, 4 * renderer.getPixelRatio());
+      const size = Math.min(4, Math.max(1, minimum / pixels));
       part.matrixWorld.copy(group.matrixWorld).scale(scale.setScalar(size));
     };
   }
