@@ -91,12 +91,23 @@ export function reaction(facts: Facts, noDevice: boolean): CommentaryPlan["recor
     let detail = safe ? `${subject} steals ${bag}.` : `${subject} is caught trying for ${bag}.`;
     if (safe && (tying || goAhead)) {
       const run = tying ? "tying" : batting === 1 && before.inning >= 9 ? "winning" : "go-ahead";
-      detail = runner
-        ? `${runner} is at ${bag} with the ${run} run.`
-        : `The ${run} run is at ${bag}.`;
+      detail = !runner
+        ? `The ${run} run is at ${bag}.`
+        : outcome.targetBase === 2
+          ? `${runner} is the ${run} run.`
+          : `${runner} is at ${bag} with the ${run} run.`;
     }
     if (!safe && halfChanged)
       detail = `The tag at ${bag} ends the ${before.atBat ? "inning" : "top half"}.`;
+    if (safe && outcome.targetBase === 2) {
+      // Give second its own call. The neural lead can name the runner,
+      // while the installed recording already identifies the stolen base.
+      if (runner && !tying && !goAhead)
+        detail = ahead
+          ? `${runner} puts two in scoring position.`
+          : `${runner} is in scoring position.`;
+      return { call: "steal", detail };
+    }
     return { call: safe ? "stealSafe" : "caughtStealing", detail };
   }
   if (outcome.kind === "strikeout") {

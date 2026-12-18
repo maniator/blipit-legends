@@ -18,6 +18,7 @@ import { commentaryFacts, type CommentaryOptions } from "./facts";
 import { commentaryInterval } from "./pacing";
 import { isPerformance } from "./performance";
 import { matchup, radioLine } from "./radio";
+import { linkSteals } from "./stealReply";
 import type { CommentaryPlan } from "./types";
 
 const routine = new Set(["ball", "called-strike", "swinging-strike", "foul"]);
@@ -144,6 +145,7 @@ export function buildCommentary(
     plan.handoffMs = facts.walkOff ? 840 : facts.runs ? 610 : 340;
   }
   if (fast || action || options.explicit || !memory) return plan;
+  if (kind === "steal") return linkSteals(facts, memory, plan);
   const exchange = conversation(facts, memory, plan, radio);
   if (
     exchange === plan &&
