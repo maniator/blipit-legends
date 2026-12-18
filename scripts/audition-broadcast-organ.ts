@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 
 import { audienceSamples } from "../src/features/gameplay/broadcast/audio/audience";
+import { MUSIC_GAIN, REACTION_GAIN } from "../src/features/gameplay/broadcast/audio/mixer";
 import type { Song } from "../src/features/gameplay/broadcast/audio/repertoire";
 import { arrange } from "../src/features/gameplay/broadcast/audio/score";
 import { organSamples, SAMPLE_RATE } from "../src/features/gameplay/broadcast/audio/tonewheel";
@@ -39,8 +40,10 @@ for (const [song, version] of set) {
   const organ = organSamples(piece);
   const answer = audienceSamples(piece, recordings);
   // Monitor the organ and audience buses alone with equal fader settings.
-  const mix = organ.map((value, i) => 0.6 * value + answer[i] * ((0.6 * 0.25) / 0.14));
-  console.log(seconds.toFixed(2), song, version + 1);
+  const mix = organ.map(
+    (value, i) => 0.6 * value + answer[i] * ((0.6 * REACTION_GAIN) / MUSIC_GAIN),
+  );
+  process.stdout.write(`${seconds.toFixed(2)} ${song} ${version + 1}\n`);
   const gap = new Float32Array(Math.round(SAMPLE_RATE * 0.45));
   recordingsOut.push(Buffer.from(mix.buffer), Buffer.from(gap.buffer));
   seconds += (mix.length + gap.length) / SAMPLE_RATE;

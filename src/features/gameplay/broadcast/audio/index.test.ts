@@ -254,12 +254,75 @@ describe("broadcast sound mixer", () => {
       before[2] * 0.45,
       before[3] * 0.35,
       before[4] * 0.24,
+      before[5],
     ]);
     speech = false;
     vi.advanceTimersByTime(200);
     expect(gains.map(({ gain }) => gain.value)).toEqual(before);
     audio.dispose();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("leaves every other fader alone and makes room for a field or umpire call", async () => {
+    vi.useFakeTimers();
+    const audio = createBroadcastAudio();
+    const levels = { crowd: 1, ambience: 0.8, effects: 0.5 };
+    audio.setVolumes(levels);
+    await flush();
+    const { sources, gains } = contexts[0];
+    const neighbours = () => gains.slice(0, 4).map(({ gain }) => gain.value);
+    const before = neighbours();
+    audio.setVolumes({ ...levels, music: 1 });
+    expect(neighbours()).toEqual(before);
+    const full = gains[4].gain.value;
+    for (const cue of ["park", "strike"] as const) {
+      audio.cue(cue);
+      expect(gains[4].gain.value).toBeCloseTo(full * 0.24);
+      sources.at(-1)!.onended?.();
+      vi.advanceTimersByTime(180);
+      expect(gains[4].gain.value).toBe(full);
+    }
+    audio.dispose();
+  });
+
+  it("restores the postgame tune after speech and allows fader moves without truncating it", () => {
+    vi.useFakeTimers();
+    let speech = true;
+    const audio = createBroadcastAudio({ isCommentaryPending: () => speech });
+    const levels = { crowd: 0, ambience: 0, effects: 0 };
+    audio.setVolumes({ ...levels, music: 1 });
+    audio.music?.({ key: "win", song: "victory", park: "Home", elapsed: 0 });
+    const { sources, gains } = contexts[0];
+    const quiet = gains[4].gain.value;
+    audio.setPaused(true, { finishCues: true });
+    speech = false;
+    vi.advanceTimersByTime(200);
+    expect(gains[4].gain.value).toBeGreaterThan(quiet);
+    const full = gains[4].gain.value;
+    audio.setVolumes({ ...levels, music: 0.5 });
+    expect(gains[4].gain.value).toBeCloseTo(full / 2);
+    expect(sources[0].stop).not.toHaveBeenCalled();
+    audio.setVolumes({ ...levels, music: 0 });
+    expect(sources[0].stop).toHaveBeenCalledOnce();
+    audio.dispose();
+  });
+
+  it("releases the organ softly on an early cut without fading other channels", () => {
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 0, ambience: 0, effects: 0, music: 0.8 });
+    audio.music?.({ key: "first", song: "entrance", park: "Home", elapsed: 0 });
+    const context = contexts[0];
+    context.currentTime = 0.47;
+    const trim = context.gains.at(-1)!;
+    audio.music?.();
+    expect(trim.gain.setTargetAtTime).toHaveBeenCalledWith(0, 0.47, expect.any(Number));
+    const stopAt = context.sources[0].stop.mock.calls[0][0];
+    expect(stopAt).toBeGreaterThan(0.5);
+    expect(stopAt).toBeLessThan(0.58);
+    expect(context.gains[4].gain.value).toBeGreaterThan(0);
+    context.sources[0].onended?.();
+    expect(trim.disconnect).toHaveBeenCalledOnce();
+    audio.dispose();
   });
 
   it("plays the organ offline with every sample muted and releases it on music mute", () => {
@@ -272,7 +335,8 @@ describe("broadcast sound mixer", () => {
     audio.music?.(cue);
     const { sources, gains } = contexts[0];
     expect(sources).toHaveLength(1);
-    expect(sources[0].connect).toHaveBeenCalledWith(gains[4]);
+    expect(sources[0].connect).toHaveBeenCalledWith(gains.at(-1));
+    expect(gains.at(-1)!.connect).toHaveBeenCalledWith(gains[4]);
     expect(gains[4].gain.value).toBeGreaterThan(0);
     audio.setVolumes({ ...levels, music: 0.25 });
     expect(sources[0].stop).not.toHaveBeenCalled();
@@ -298,21 +362,26 @@ describe("broadcast sound mixer", () => {
     audio.dispose();
   });
 
-  it("keeps the same crowd and effects in native PiP, then suspends on hidden close", async () => {
+  it("keeps the same organ, crowd and effects in native PiP, then suspends on hidden close", async () => {
     const audio = createBroadcastAudio();
     try {
-      audio.setVolumes({ crowd: 1, ambience: 0, effects: 1 });
+      audio.setVolumes({ crowd: 1, ambience: 0, effects: 1, music: 0.7 });
       await flush();
       const context = contexts[0];
+      const song = { key: "second", song: "entrance", park: "Home", elapsed: 0 } as const;
+      audio.music?.(song);
       setFloatingWindow("video");
       vi.spyOn(document, "hidden", "get").mockReturnValue(true);
       document.dispatchEvent(new Event("visibilitychange"));
+      audio.music?.({ ...song, elapsed: 0.3 });
       audio.cue("cheer");
-      expect(context.sources).toHaveLength(2);
+      expect(context.sources).toHaveLength(3);
       expect(context.sources[0].stop).not.toHaveBeenCalled();
+      expect(context.sources[1].stop).not.toHaveBeenCalled();
       expect(context.suspend).not.toHaveBeenCalled();
       setFloatingWindow(null);
       expect(context.sources[0].stop).toHaveBeenCalledOnce();
+      expect(context.sources[1].stop).toHaveBeenCalledOnce();
       expect(context.suspend).toHaveBeenCalledOnce();
     } finally {
       audio.dispose();

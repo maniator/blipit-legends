@@ -1,8 +1,13 @@
 import { clamp, type CueOptions, type MixVolumes } from "./types";
 
+/** Shared with the local audition script to preserve the in-game balance. */
+export const MUSIC_GAIN = 0.16;
+export const REACTION_GAIN = 0.25;
+
 export interface Source {
   node: AudioBufferSourceNode;
   nodes: AudioNode[];
+  trim?: GainNode;
   ended: boolean;
 }
 
@@ -38,9 +43,14 @@ export function openAudioGraph(): AudioGraph | null {
     const effectsGain = context.createGain();
     const reactionGain = context.createGain();
     const musicGain = context.createGain();
+    // A fixed output margin keeps the sum of the five full-scale buses
+    // under unity. Moving the organ fader never changes the other four.
+    const master = context.createGain();
+    master.gain.value = 0.86;
+    master.connect(context.destination);
     for (const gain of [crowdGain, ambienceGain, effectsGain, reactionGain, musicGain]) {
       gain.gain.value = 0;
-      gain.connect(context.destination);
+      gain.connect(master);
     }
     return { context, crowdGain, ambienceGain, effectsGain, reactionGain, musicGain };
   } catch {
@@ -68,13 +78,11 @@ export function updateMix(
   const time = graph.context.currentTime;
   // A small, slow envelope adds natural variation to the source crowd loop.
   const variation = 0.94 + 0.06 * Math.sin(time * 0.63) * Math.sin(time * 0.21);
-  // Reserve headroom when the organ is enabled, even at full channel levels.
-  const headroom = 1 - 0.14 * volumes.music;
-  setGain(graph.crowdGain, headroom * volumes.crowd * 0.22 * variation * (speech ? 0.28 : 1), time);
-  setGain(graph.reactionGain, headroom * volumes.crowd * 0.25 * (speech ? 0.35 : 1), time);
-  setGain(graph.ambienceGain, headroom * volumes.ambience * 0.12 * (speech ? 0.25 : 1), time);
-  setGain(graph.effectsGain, headroom * volumes.effects * 0.4 * (speech ? 0.45 : 1), time);
-  setGain(graph.musicGain, volumes.music * 0.14 * (speech || fieldCall ? 0.24 : 1), time);
+  setGain(graph.crowdGain, volumes.crowd * 0.22 * variation * (speech ? 0.28 : 1), time);
+  setGain(graph.reactionGain, volumes.crowd * REACTION_GAIN * (speech ? 0.35 : 1), time);
+  setGain(graph.ambienceGain, volumes.ambience * 0.12 * (speech ? 0.25 : 1), time);
+  setGain(graph.effectsGain, volumes.effects * 0.4 * (speech ? 0.45 : 1), time);
+  setGain(graph.musicGain, volumes.music * MUSIC_GAIN * (speech || fieldCall ? 0.24 : 1), time);
 }
 
 function release(source: Source) {
@@ -84,8 +92,15 @@ function release(source: Source) {
   for (const node of source.nodes) node.disconnect();
 }
 
-export function stop(source: Source | null) {
+export function stop(source: Source | null, fadeAt?: number) {
   if (!source || source.ended) return;
+  // A new camera cut or delivery can arrive before the last chord. Use
+  // the audio clock and let onended release just this source after its tail.
+  if (fadeAt !== undefined && source.trim) {
+    source.trim.gain.setTargetAtTime(0, fadeAt, 0.014);
+    source.node.stop(fadeAt + 0.07);
+    return;
+  }
   source.node.stop();
   release(source);
 }
@@ -111,15 +126,16 @@ export function start(
     tail = panner;
     nodes.push(panner);
   }
+  let trim: GainNode | undefined;
   if (strength !== undefined) {
-    const trim = context.createGain();
+    trim = context.createGain();
     trim.gain.value = clamp(strength);
     tail.connect(trim);
     tail = trim;
     nodes.push(trim);
   }
   tail.connect(gain);
-  const source: Source = { node, nodes, ended: false };
+  const source: Source = { node, nodes, trim, ended: false };
   node.onended = () => release(source);
   node.start(0, offset);
   return source;

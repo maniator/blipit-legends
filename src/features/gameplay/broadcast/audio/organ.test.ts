@@ -6,11 +6,17 @@ import { OrganBook } from "./score";
 
 function setup() {
   const node = { connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn() };
+  const trim = {
+    gain: { value: 1, setTargetAtTime: vi.fn() },
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+  };
   const graph = {
     musicGain: {},
     reactionGain: {},
     context: {
       currentTime: 0,
+      createGain: () => trim,
       createBufferSource: () => node,
       createBuffer: vi.fn((_channels: number, n: number, sr: number) => ({
         duration: n / sr,
@@ -20,6 +26,7 @@ function setup() {
   };
   return {
     node,
+    trim,
     context: graph.context,
     graph: graph as unknown as AudioGraph,
     organ: new BallparkOrgan(),
@@ -61,14 +68,14 @@ describe("ballpark organ", () => {
   });
 
   it("plays a separate crowd track on the same beat, and drops just that track on crowd mute", () => {
-    const { graph, node, organ, context } = setup();
+    const { graph, node, organ, context, trim } = setup();
     const book = new OrganBook();
     for (let i = 1; i <= 18; i++) {
       const next = { ...cue, song: "break", key: "inning" + i } as const;
       const piece = book.choose(next);
       organ.follow(graph, { cue: next, crowd: {} });
       if (!piece.responses.length) continue;
-      expect(node.connect.mock.calls.at(-1)?.[0]).toBe(graph.reactionGain);
+      expect(trim.connect.mock.calls.at(-1)?.[0]).toBe(graph.reactionGain);
       context.currentTime = piece.responses[0].at;
       expect(organ.audience(graph)?.clap).toBe(1);
       node.stop.mockClear();

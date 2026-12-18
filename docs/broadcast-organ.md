@@ -2,6 +2,14 @@
 
 Open **Stadium audio** and raise **Music** to hear the organ. It starts off. **Mute** preserves the selected level. **Unmute** restores it or starts at 60% if the slider was at zero. Music uses its own saved level and mute, independent of the menu, announcements, alerts, effects, crowd and outdoor ambience. The crowd slider sets how loudly the stands answer a musical prompt.
 
+## Timing and playback
+
+In Classic, use **Normal** or **Slow**. In 3D, use **Realistic Broadcast** or **Slow** with motion enabled. **Fast** and **Instant** skip the organ. Both views score the same committed results. The home team gets run, home-run and victory music. A visiting win closes more quietly. A new two-strike threat in a close game can earn a short suspense figure. Repeated fouls at the same count leave space for the booth.
+
+Classic waits for contact and starts a response near the end of the pitch. An audible tune can use up to ten seconds before the next automatic pitch, including time already occupied by speech and the inning change. A silent browser adds no wait. Manual play and manager decisions remain under the viewer's control. In 3D, the performance follows an entire transition across camera changes. The stands lift their hands ahead of the clap and respond on the audio clock.
+
+Commentary, PA and umpire calls lower the music while the voice is active. An unexpectedly short cut releases a chord over 70 ms. The final tune can ring out after the beds stop. Muting, leaving play or closing the last visible window stops the sound. Picture-in-Picture uses the same game mixer wherever the browser supports it. After the game shell is available offline, the local instrument needs no connection or recording cache.
+
 ## Music and recording inventory
 
 The [score book](../src/features/gameplay/broadcast/audio/repertoire.ts) and [inning interludes](../src/features/gameplay/broadcast/audio/inningTunes.ts) contain 71 arrangements. They comprise 24 batter entrances, 18 four-bar interludes, two openings, one stretch, four run and four home-run stingers, two home victories, two quieter closings, six strikeout turns, three defensive replies and five suspense figures. Five interludes leave two bars to the stands. Each family cycles independently through its entire book before repeating. Home team IDs set the starting rotation, key, swing, drawbar brightness and rotary-speaker rate. No simulation random numbers, player statistics or stored game data change.

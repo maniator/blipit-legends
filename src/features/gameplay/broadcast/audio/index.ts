@@ -50,16 +50,17 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     Boolean(volumes.crowd || volumes.ambience || volumes.effects || volumes.music);
   const running = (): boolean => active() && !suspending && graph?.context.state === "running";
 
-  function mix() {
-    if (paused && finishUntil) {
-      sync();
-      return;
-    }
-    if (graph && active())
+  function updateFaders() {
+    if (graph)
       updateMix(graph, volumes, {
         speech: options.isCommentaryPending?.() ?? false,
         fieldCall: Boolean((field && !field.ended) || (umpire && !umpire.ended)),
       });
+  }
+
+  function mix() {
+    if (paused && finishUntil) sync();
+    else if (active()) updateFaders();
   }
 
   function clearCues() {
@@ -104,6 +105,27 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     bank?.load(sound, playLoops);
   }
 
+  function muteDisabledChannels() {
+    if (!volumes.crowd) {
+      stop(crowd);
+      stop(reaction);
+      organ.muteAudience();
+      crowd = reaction = null;
+    }
+    if (!volumes.music) organ.silence();
+    if (!volumes.ambience) {
+      stop(ambience);
+      stop(field);
+      field = ambience = null;
+    }
+    if (!volumes.effects) {
+      stop(effect);
+      stop(umpire);
+      umpire = effect = null;
+      effectKind = null;
+    }
+  }
+
   function sync() {
     if (disposed) return;
     // A manual pitch returns to Pause on the same frame that can start a
@@ -116,6 +138,9 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       (organ.active || [effect, reaction, field, umpire].some((source) => source && !source.ended))
     ) {
       stopLoops();
+      // The final call can end well before the cadence. Continue reading
+      // speech and user levels while only the existing voices are ringing out.
+      updateFaders();
       return;
     }
     if (!active() || !enabled()) {
@@ -140,29 +165,14 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     if (volumes.crowd) {
       load("crowd");
       REACTIONS.forEach(load);
-    } else {
-      stop(crowd);
-      stop(reaction);
-      organ.muteAudience();
-      crowd = reaction = null;
     }
-    if (!volumes.music) organ.silence();
     if (volumes.ambience) {
       load("stadium");
       FIELD.forEach(load);
-    } else {
-      stop(ambience);
-      stop(field);
-      field = ambience = null;
     }
     if (volumes.effects) {
       EFFECTS.forEach(load);
       CALLS.forEach(load);
-    } else {
-      stop(effect);
-      stop(umpire);
-      umpire = effect = null;
-      effectKind = null;
     }
     playLoops();
     // Retried by pointer/keyboard gestures if autoplay policy blocks resume.
@@ -184,13 +194,13 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
 
   return {
     setVolumes(next) {
-      finishUntil = 0;
       volumes = normalizeVolumes(next);
+      muteDisabledChannels();
       sync();
     },
     setPaused(next, policy) {
-      // The longest non-looping sample (cheer) is 7.5 s.
-      finishUntil = next && policy?.finishCues ? performance.now() + 8000 : 0;
+      // Bound a lost end event, allowing all 9.65 s of a manual stretch.
+      finishUntil = next && policy?.finishCues ? performance.now() + 10_000 : 0;
       paused = next;
       sync();
     },
@@ -200,7 +210,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     },
     music(cue) {
       if (!cue || !running() || !graph || !volumes.music) {
-        organ.silence();
+        organ.silence(!cue && running() && volumes.music ? graph?.context.currentTime : undefined);
         return 0;
       }
       const audience = volumes.crowd

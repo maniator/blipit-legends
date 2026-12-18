@@ -36,21 +36,21 @@ export class BallparkOrgan {
     return audienceAt(this.piece, graph.context.currentTime - this.downbeat);
   }
 
-  muteAudience() {
-    stop(this.answers);
+  muteAudience(fadeAt?: number) {
+    stop(this.answers, fadeAt);
     this.answers = null;
   }
 
-  silence() {
-    stop(this.source);
+  silence(fadeAt?: number) {
+    stop(this.source, fadeAt);
     this.source = null;
-    this.muteAudience();
+    this.muteAudience(fadeAt);
   }
 
   follow(graph: AudioGraph, { cue, crowd }: Playback) {
     const piece = this.book.choose(cue);
     if (piece !== this.piece) {
-      this.silence();
+      this.silence(graph.context.currentTime);
       this.piece = piece;
       this.music = this.crowd = undefined;
     }
@@ -65,11 +65,19 @@ export class BallparkOrgan {
         this.crowd ??= buffer(context, audienceSamples(piece, crowd));
       if (!this.source) {
         this.downbeat = context.currentTime - elapsed;
-        this.source = start(context, this.music, { gain: graph.musicGain, offset: elapsed });
+        this.source = start(context, this.music, {
+          gain: graph.musicGain,
+          offset: elapsed,
+          strength: 1,
+        });
       }
       const position = context.currentTime - this.downbeat;
       if (crowd && this.crowd && !this.answers && this.active && position < piece.seconds)
-        this.answers = start(context, this.crowd, { gain: graph.reactionGain, offset: position });
+        this.answers = start(context, this.crowd, {
+          gain: graph.reactionGain,
+          offset: position,
+          strength: 1,
+        });
       return this.active ? Math.max(0, piece.seconds - position) : 0;
     } catch {
       // A failed Web Audio allocation cannot take down the renderer or
