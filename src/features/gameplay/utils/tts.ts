@@ -81,7 +81,7 @@ function hasAnalysis(plan: CommentaryPlan) {
   );
 }
 
-function speak(plan: CommentaryPlan, role: Role) {
+function speak(plan: CommentaryPlan, role: Role, answered = false) {
   timer = undefined;
   const lead = role === "lead";
   if (!level(role)) {
@@ -103,6 +103,24 @@ function speak(plan: CommentaryPlan, role: Role) {
         return;
       }
       if (!played) return stop("unavailable");
+      if (!lead && answered) plan.afterReply?.();
+      const prompt = recorded && plan.recordings?.prompt;
+      if (lead && prompt) {
+        timer = setTimeout(() => {
+          timer = undefined;
+          if (!level("lead") || !level("analyst")) return clearSpeech();
+          takeMic({
+            role: "lead",
+            energy: plan.energy,
+            clip: prompt,
+            finish(asked) {
+              if (!asked) return clearSpeech();
+              timer = setTimeout(() => speak(plan, "analyst", true), plan.handoffMs ?? 220);
+            },
+          });
+        }, 110);
+        return;
+      }
       const detail = recorded && plan.recordings?.detail;
       const follow = recorded && plan.recordings?.follow;
       if (lead && follow) {
@@ -127,7 +145,7 @@ function speak(plan: CommentaryPlan, role: Role) {
       const next = detail ? { ...plan, analysis: detail } : plan;
       if (!lead || !hasAnalysis(next)) return clearSpeech();
       timer = setTimeout(
-        () => speak(next, "analyst"),
+        () => speak(next, "analyst", true),
         plan.handoffMs ?? (plan.energy === "excited" ? 400 : 260),
       );
     },

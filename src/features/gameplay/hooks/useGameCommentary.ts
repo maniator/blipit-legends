@@ -134,6 +134,7 @@ export function useGameCommentary({
     // Pause cancels stale speech, but the scheduler stops dispatching. A new
     // event while paused is an explicit action (e.g. a manager substitution).
     const plan = buildCommentary(events, {
+      directedBreak: Boolean(presentationPacing?.waitForOutcome) && fullCommentary,
       speed,
       style,
       pronunciations,
@@ -152,6 +153,7 @@ export function useGameCommentary({
     }
   }, [
     events,
+    fullCommentary,
     enabled,
     paused,
     speed,

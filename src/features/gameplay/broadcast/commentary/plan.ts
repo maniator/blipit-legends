@@ -11,6 +11,7 @@ import { broadcastOutcomeDelay } from "../model/play";
 import { analysisLine, scoreLine } from "./analyst";
 import { observation } from "./banter";
 import { playByPlay } from "./calls";
+import { conversation } from "./conversation";
 import { recordedExchange } from "./exchange";
 import { commentaryFacts, type CommentaryOptions } from "./facts";
 import { commentaryInterval } from "./pacing";
@@ -43,6 +44,7 @@ export function buildCommentary(
     .find((e) => management.has(e.outcome.kind) && e.after.pitchKey === before.pitchKey);
   const fullCount =
     after.balls === 3 && after.strikes === 2 && (before.balls !== 3 || before.strikes !== 2);
+  const returning = options.conversation?.last?.pitch === before.pitchKey;
   // Leave air between pitches. At Fast skip routine calls entirely, including
   // two-strike fouls, so the speech gate doesn't turn every pitch into a delay.
   if (
@@ -50,7 +52,7 @@ export function buildCommentary(
     !action &&
     !options.explicit &&
     !radio &&
-    (fast || (!fullCount && after.pitchKey % (cadence >= SPEED_SLOW ? 6 : 4) === 0))
+    (fast || (!returning && !fullCount && after.pitchKey % (cadence >= SPEED_SLOW ? 6 : 4) === 0))
   )
     return null;
   const facts = commentaryFacts(event, options);
@@ -73,18 +75,22 @@ export function buildCommentary(
       analysisLine(facts) ??
       observation(facts)?.text;
     if (
-      !analysis &&
       !radio &&
       routine.has(kind) &&
       !before.balls &&
       !before.strikes &&
-      facts.pick(true, false, false, false, false)
+      !analysis &&
+      (!before.pitchKey || facts.pick(true, false, false))
     )
       analysis = matchup(facts);
+    // The 3D break director owns the inning marker. A score update is
+    // still useful here, but avoid announcing the same half twice.
+    if (facts.halfChanged && !facts.runs && options.directedBreak && before.inning <= 9)
+      analysis = scoreLine(facts);
   }
   const contact =
     speed === SPEED_NORMAL || speed === SPEED_SLOW ? classicContactMs(event.outcome) : null;
-  return {
+  const plan: CommentaryPlan = {
     call,
     analysis,
     recordings:
@@ -117,4 +123,6 @@ export function buildCommentary(
     ),
     energy: excited ? "excited" : routine.has(kind) ? "calm" : "normal",
   };
+  if (fast || action || options.explicit || !options.conversation) return plan;
+  return conversation(facts, options.conversation, plan, radio);
 }

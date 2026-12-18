@@ -7,7 +7,9 @@ export type Announcers = Record<Role, { voice: string; level: number }>;
 /** Speech delivery needs only the selected lines, independent of game state. */
 export interface CommentaryPlan {
   call: string;
-  recordings?: { call: Clip; analysis?: Clip; detail?: string; follow?: Clip };
+  recordings?: { call: Clip; analysis?: Clip; detail?: string; follow?: Clip; prompt?: Clip };
+  /** Runs only after the audience has heard both speakers finish. */
+  afterReply?: () => void;
   handoffMs?: number;
   analysis?: string;
   energy: "calm" | "normal" | "excited";

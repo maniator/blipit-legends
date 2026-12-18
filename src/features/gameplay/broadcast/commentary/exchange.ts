@@ -28,7 +28,7 @@ function lead(
 ): Clip | undefined {
   switch (outcome.kind) {
     case "strikeout":
-      return outcome.swung ? "swing" : "caught";
+      return outcome.swung ? "swing" : before.outs < 2 && before.pitchKey % 2 ? "quietK" : "caught";
     case "double-play":
       return "doublePlay";
     case "single":
@@ -50,12 +50,18 @@ function lead(
     }
     case "groundout":
       if (outcome.sacrificeBunt) return noDevice ? availableClip("sacrifice") : undefined;
-      return "ground";
+      return !runs && before.outs < 2 && before.pitchKey % 3 === 1 ? "quietGround" : "ground";
     case "fielder-choice":
       return noDevice ? availableClip("force") : undefined;
     case "flyout":
       if (outcome.bunt || runs) return;
-      return outcome.contact === "pop" ? "pop" : outcome.contact === "line" ? "line" : "fly";
+      return outcome.contact === "pop"
+        ? "pop"
+        : outcome.contact === "line"
+          ? "line"
+          : before.outs < 2 && before.pitchKey % 2
+            ? "quietFly"
+            : "fly";
     case "walk":
       if (outcome.intentional) return noDevice ? availableClip("intentionalWalk") : undefined;
       return runs ? "walkForced" : "walk";
@@ -166,6 +172,7 @@ export function recordedExchange(
     };
   }
   if (outcome.kind === "substitution") {
+    if (!noDevice) return;
     const role = getSubstitutionRole(outcome, before, after);
     if (role === "lineup") return;
     const call = {

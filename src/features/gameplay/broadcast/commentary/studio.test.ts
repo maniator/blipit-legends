@@ -61,12 +61,18 @@ it("voices a real substitution and distinguishes the batter from an unrelated li
     playerOutId: "a",
   } as const;
   const event = play(change, { lineupOrder: [["b"], ["d"]] });
-  const current = buildCommentary([event], studio)!;
+  for (const options of [studio, radio]) {
+    const dynamic = buildCommentary([event], { ...options, noDeviceVoices: false })!;
+    expect(dynamic.call).toMatch(/Ana Moon.*Bea Ford/);
+    expect(dynamic.recordings).toBeUndefined();
+  }
+  const offline = { ...studio, noDeviceVoices: true };
+  const current = buildCommentary([event], offline)!;
   expect(current.recordings?.call).toBe("pinchHitter");
   expect(current.call).toMatch(/Ana Moon.*Bea Ford/);
   expect(current.recordings?.detail).toMatch(/Ana Moon/);
-  expect(buildCommentary([play(change, {})], studio)?.recordings).toBeUndefined();
-  expect(buildCommentary([play(change, {}, { atBat: 1 })], studio)?.recordings?.call).toBe(
+  expect(buildCommentary([play(change, {})], offline)?.recordings).toBeUndefined();
+  expect(buildCommentary([play(change, {}, { atBat: 1 })], offline)?.recordings?.call).toBe(
     "defenseChange",
   );
   const runner = play(
@@ -74,9 +80,9 @@ it("voices a real substitution and distinguishes the batter from an unrelated li
     { baseRunnerIds: ["b", null, null] },
     { baseLayout: [1, 0, 0], baseRunnerIds: ["a", null, null] },
   );
-  expect(buildCommentary([runner], studio)?.recordings?.call).toBe("pinchRunner");
+  expect(buildCommentary([runner], offline)?.recordings?.call).toBe("pinchRunner");
   expect(
-    buildCommentary([play({ ...change, substitution: "pitcher" }, {})], studio)?.recordings?.call,
+    buildCommentary([play({ ...change, substitution: "pitcher" }, {})], offline)?.recordings?.call,
   ).toBe("newArm");
 });
 

@@ -1,12 +1,9 @@
 import { SPEED_BROADCAST_NORMAL } from "@feat/gameplay/components/GameControls/constants";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import type { SimulationOutcome } from "@feat/gameplay/context/simulationEvents";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { buildCommentary } from "./plan";
-
-// Exercise the selection independently of when the on-demand MP3 is ready.
-vi.mock("./voiceBank", () => ({ availableClip: (clip: string) => clip }));
 
 const initial = createFreshGameState(["ct_a", "ct_b"], ["Owls", "Bears"]);
 const studio = { recorded: true, speed: 700, style: "radio" as const, noDeviceVoices: true };
@@ -88,6 +85,20 @@ it("distinguishes intentional passes, sacrifices and force plays from generic ou
   expect(buildCommentary(choice, studio)?.recordings?.call).toBe("force");
   const bunt = play({ ...ground, sacrificeBunt: true }, {}, {});
   expect(buildCommentary(bunt, studio)?.recordings?.call).toBe("sacrifice");
+});
+
+it.each([
+  ["double", "runDouble"],
+  ["triple", "runTriple"],
+] as const)("uses the one-run %s recording only for a single run", (kind, clip) => {
+  const hit = { kind, contact: "line" } as const;
+  const one = play(hit, { inning: 8, score: [1, 2] }, { score: [2, 2] });
+  const two = play(hit, { inning: 8, score: [1, 2] }, { score: [3, 2] });
+  expect(buildCommentary(one, studio)?.recordings).toMatchObject({ call: clip, analysis: "tied" });
+  expect(buildCommentary(two, studio)?.recordings).toMatchObject({
+    call: kind,
+    analysis: "newLead",
+  });
 });
 
 it("leaves 3D interludes to the actual renderer clock", () => {

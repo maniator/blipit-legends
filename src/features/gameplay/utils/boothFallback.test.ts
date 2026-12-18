@@ -49,6 +49,34 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("keeps the recorded count before the question and forgets an interrupted answer", () => {
+  const afterReply = vi.fn();
+  const exchange = {
+    ...plan,
+    afterReply,
+    analysis: "I'd take it.",
+    handoffMs: 230,
+    recordings: { call: "ball30", prompt: "chance", analysis: "green" },
+  } as const;
+  const clips = vi.mocked(playClip).mock.calls;
+  speakCommentary(exchange);
+  clips[0][2]();
+  vi.advanceTimersByTime(110);
+  clips[1][2]();
+  vi.advanceTimersByTime(230);
+  expect(clips.map(([id]) => id)).toEqual(["ball30", "chance", "green"]);
+  cancelAnnouncements();
+  clips[2][2]();
+  expect(afterReply).not.toHaveBeenCalled();
+  speakCommentary(exchange);
+  clips[3][2]();
+  vi.advanceTimersByTime(110);
+  clips[4][2]();
+  vi.advanceTimersByTime(230);
+  clips[5][2]();
+  expect(afterReply).toHaveBeenCalledOnce();
+});
+
 it("uses the active announcer for the final score even with the partner muted", () => {
   setAnnouncementVolume(1, { lead: silent, analyst: channel });
   speakCommentary(plan);

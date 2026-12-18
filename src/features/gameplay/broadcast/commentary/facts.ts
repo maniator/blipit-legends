@@ -15,6 +15,8 @@ import { namedPlayer, positionName, rosterNumber } from "./identity";
 import { cleanName } from "./pronunciation";
 
 export interface CommentaryOptions {
+  /** A live changeover shot will announce the inning break separately. */
+  directedBreak?: boolean;
   history?: CommentaryHistory;
   conversation?: Conversation;
   pronunciations?: ReadonlyMap<string, string>;
