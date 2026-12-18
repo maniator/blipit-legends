@@ -62,7 +62,9 @@ export function chooseShot(
       return "runner";
     if (
       (kind === "single" || kind === "double" || kind === "triple") &&
-      frame.players.some((p) => p.hands?.holding)
+      frame.players.some(
+        (p) => p.hands?.holding || (p.defense?.role === "pursuit" && p.motion === "throw"),
+      )
     )
       return "runner";
   }

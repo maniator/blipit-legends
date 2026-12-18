@@ -5,6 +5,7 @@ import { BASES, clamp01, distanceXZ, headingTo, interpolate } from "./field";
 import { pose } from "./pose";
 import { followCatch, originOf, pursuit } from "./pursuit";
 import { slideHands } from "./slideHands";
+import { throwHands } from "./throwHands";
 import type { AnimatedPlayer, BroadcastPlay, HandTargets, PlayerMotion } from "./types";
 
 export const TAG_CONTACT = ATTEMPT.tag;
@@ -15,31 +16,39 @@ export { type Assignment, releasePoint } from "./defensiveStance";
 const progress = (p: number, start: number, end: number) => clamp01((p - start) / (end - start));
 
 export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): AnimatedPlayer {
-  const { player, catchAt, pocket, motion, releaseAt, tag } = a;
-  const { plant, direction, release, facing, sign } = stance(a);
+  const { player, catchAt, pocket, motion, releaseAt, tag, cutoffAt } = a;
+  const feet = stance(a);
+  const { plant, direction, facing, sign } = feet;
   // A relay infielder steps toward the outfield after release, clearing the
   // base for a held runner. Neither the throw origin nor its timing changes.
   if (a.base && releaseAt) plant[2] += 1.35 * progress(p, releaseAt, releaseAt + 0.1);
   if (tag && p > catchAt) {
     // Give the sliding helmet room when the mitt has to come back
     // over the bag. The step begins only after the throw arrives.
-    const clear = (0.36 - distanceXZ(pocket, tag)) * 0.53 * progress(p, catchAt, catchAt + 0.05);
+    const clear =
+      (0.36 - distanceXZ(pocket, tag)) * 0.53 * progress(p, catchAt, catchAt + 0.05) +
+      0.16 * progress(p, 0.96, 0.995);
     plant[0] += a.base === 2 ? -clear : clear;
     plant[2] += clear;
   }
   const arrival = catchAt - (a.base ? 0.055 : 0.048);
   const origin = originOf(player);
-  const through = !a.base && (motion === "catch" || motion === "slide");
+  const through = !a.base && !cutoffAt && (motion === "catch" || motion === "slide");
   const route = pursuit(play, {
     player,
     p,
     destination: plant,
     facing,
-    arrive: a.run ? arrival : a.base ? catchAt - 0.022 : catchAt,
+    arrive: cutoffAt ?? (a.run ? arrival : a.base ? catchAt - 0.022 : catchAt),
     through,
   });
   const defense: NonNullable<AnimatedPlayer["defense"]> = { role: a.base ? "cover" : "pursuit" };
   const position = route.position;
+  if (cutoffAt) {
+    defense.role = "cutoff";
+    defense.signal = progress(p, cutoffAt - 0.06, cutoffAt) * (1 - progress(p, cutoffAt, arrival));
+    if (p >= cutoffAt) route.motion = "idle";
+  }
   if (p < arrival && distanceXZ(origin, plant) > 0.18) {
     return { ...route, defense };
   }
@@ -78,36 +87,9 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     phase = rising
       ? 0.5 + 0.5 * progress(p, catchAt, exchange)
       : arm * 0.58 + 0.42 * progress(p, releaseAt, releaseAt + 0.1);
-    const gather = relative(plant, heading, { height: 1.28, forward: 0.39 });
-    glove = waypoint(p, [
-      [catchAt, pocket],
-      [exchange, gather],
-      [releaseAt, relative(plant, direction, { height: 1.27, forward: 0.2, left: sign * 0.31 })],
-    ]);
-    hands.throwing = waypoint(p, [
-      [
-        catchAt,
-        relative(plant, facing, {
-          height: motion === "field" ? 0.7 : 1.19,
-          forward: 0.26,
-          left: -sign * 0.29,
-        }),
-      ],
-      [exchange, gather],
-      [
-        catchAt + 0.63 * (releaseAt - catchAt),
-        relative(plant, direction, { height: 1.68, forward: 0.08, left: -sign * 0.38 }),
-      ],
-      [releaseAt, release],
-      [
-        releaseAt + 0.056,
-        relative(plant, direction, { height: 1.16, forward: 0.43, left: sign * 0.13 }),
-      ],
-      [
-        releaseAt + 0.1,
-        relative(plant, direction, { height: 1.03, forward: 0.17, left: -sign * 0.24 }),
-      ],
-    ]);
+    const transfer = throwHands(a, feet, { p, heading, exchange, releaseAt });
+    glove = transfer.glove;
+    hands.throwing = transfer.throwing;
     hands.squeeze = squeeze * (1 - progress(p, exchange, releaseAt));
   } else if (tagging) {
     action = "tag";

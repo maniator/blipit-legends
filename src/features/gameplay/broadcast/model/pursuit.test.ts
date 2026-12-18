@@ -53,6 +53,12 @@ it("shows a reach at the fence without possession on an uncaught drive", () => {
     const { players, ball } = sampleBroadcastPlay(run, 0.67);
     const pursuer = players.find((p) => p.defense?.role === "pursuit")!;
     expect(pursuer).toBeDefined();
+    // Only the leap pose raises the body. A high drive must never pull
+    // the actor's root off the ground on the way to the track.
+    for (const p of [0.47, 0.64, 0.67, 0.684, 0.7]) {
+      const runner = sampleBroadcastPlay(run, p).players.find((a) => a.id === pursuer.id)!;
+      expect(runner.position[1]).toBe(0);
+    }
     expect(players.some((p) => p.hands?.holding)).toBe(false);
     if (pursuer.motion === "jump") {
       reaches++;

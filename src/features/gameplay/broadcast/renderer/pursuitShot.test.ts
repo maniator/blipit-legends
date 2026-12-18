@@ -2,7 +2,9 @@ import { Vector3 } from "three";
 import { expect, it } from "vitest";
 
 import { sampleBroadcastPlay, type Vec3 } from "../model";
+import { assignments } from "../model/coverage";
 import { event, game } from "../model/transitionFixtures.testHelpers";
+import { chooseShot } from "./cameraDirector";
 import { CameraRig } from "./cameraRig";
 
 it("replays a catch from the opposite side without overriding a manual or reduced-motion camera", () => {
@@ -112,3 +114,45 @@ it.each(["flyout", "triple"] as const)("frames the ball and pursuing defender on
     }
   }
 });
+
+it.each(["double", "triple"] as const)(
+  "keeps runners live while a replay follows the %s return",
+  (kind) => {
+    for (const [w, h] of [
+      [1440, 847],
+      [360, 560],
+    ]) {
+      const rig = new CameraRig(document.createElement("canvas"), "automatic");
+      rig.resize(w, h);
+      try {
+        for (const pitchKey of [1, 9, 15, 29, 44]) {
+          const play = event(game, { ...game, pitchKey }, { kind, contact: "deep" });
+          const [outfielder, cutoff] = assignments(play);
+          for (let i = 0; i <= 55; i++) {
+            const p = outfielder.catchAt + ((cutoff.catchAt - outfielder.catchAt) * i) / 55;
+            const frame = sampleBroadcastPlay(play, p);
+            expect(
+              chooseShot("automatic", { kind, frame, phase: frame.phase, reducedMotion: false }),
+            ).toBe("runner");
+            rig.update({
+              frame,
+              kind,
+              delta: 33,
+              seeking: i === 0,
+              replaying: true,
+              reducedMotion: false,
+            });
+            rig.camera.updateMatrixWorld();
+            const ball = new Vector3(...frame.ball).project(rig.camera);
+            expect(
+              Math.max(Math.abs(ball.x), Math.abs(ball.y)),
+              pitchKey + " at " + p,
+            ).toBeLessThan(0.94);
+          }
+        }
+      } finally {
+        rig.dispose();
+      }
+    }
+  },
+);

@@ -14,6 +14,8 @@ export interface Assignment {
   tag?: Vec3;
   run?: TurfRun;
   barehand?: boolean;
+  /** The cutoff man sets and signals before the outfielder throws. */
+  cutoffAt?: number;
 }
 
 export function relative(from: Vec3, heading: number, { left = 0, height = 0, forward = 0 }): Vec3 {
@@ -26,7 +28,7 @@ export function relative(from: Vec3, heading: number, { left = 0, height = 0, fo
  * forces and leave room to drop the mitt across the path on a steal. */
 export function stance(a: Assignment) {
   const origin = originOf(a.player);
-  const runningBack = !a.base && a.motion === "catch" && a.pocket[2] > origin[2] + 9;
+  const runningBack = !a.base && !a.cutoffAt && a.motion === "catch" && a.pocket[2] > origin[2] + 9;
   let facing =
     a.motion === "dive" || a.motion === "slide" || runningBack
       ? headingTo(origin, a.pocket)

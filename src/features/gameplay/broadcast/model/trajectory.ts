@@ -119,11 +119,11 @@ export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) 
     const { hands } = actor;
     if (hands?.holding) ball = hands[hands.holding]!;
     else if (a.releaseAt && p > a.releaseAt) {
-      const target = defenders.find((other) => other.base && other.catchAt > a.catchAt);
+      const target = defenders.find((other) => other.catchAt > a.catchAt);
       if (target && p < target.catchAt)
         ball = carry(releasePoint(a), target.pocket, {
           t: (p - a.releaseAt) / (target.catchAt - a.releaseAt),
-          lift: a.base ? 0.72 : target.base === 2 ? 0.42 : 1.15,
+          lift: target.cutoffAt ? 2.92 : a.base ? 0.72 : target.base === 2 ? 0.42 : 1.15,
           drag: 0.035,
           bend: a.player.handedness === "L" ? -0.12 : 0.12,
         });

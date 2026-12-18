@@ -16,7 +16,9 @@ function fenceChase(play: BroadcastPlay, p: number) {
   const ball = landingPoint(play);
   const wall = interpolate(ball, HOME, 1.7 / distanceXZ(HOME, ball));
   const gap = distanceXZ(player.position, wall);
-  const destination = interpolate(player.position, wall, 31 / Math.max(1, gap));
+  // Project the chase onto the warning track. The ball's clearance
+  // above the fence belongs to the flight, never to the running path.
+  const destination = moveToward(player, wall, 31);
   const facing = headingTo(player.position, wall);
   const run = pursuit(play, { player, destination, p, arrive: 0.67, facing });
   if (gap <= 31 && ball[1] <= 5 && p >= 0.645 && p <= 0.685) {
@@ -82,7 +84,7 @@ export function supportDefense(play: BroadcastPlay, { fielders, ball, p, collect
       continue;
     }
     const outfield = player.position[2] > 50;
-    const relay = !!collector?.run && deep && player.slot === cutoff;
+    const relay = !!collector?.run && deep && !play.walkOff && player.slot === cutoff;
     const backup = deep && outfield;
     // Stay on the outfield side of the corner infielders even on a
     // shallow single. The cutoff lines up with the plate.

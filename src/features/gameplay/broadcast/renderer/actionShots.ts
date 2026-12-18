@@ -47,7 +47,11 @@ export function fieldAngle(
     holder ??
     (pursuit?.motion === "throw"
       ? players
-          .filter((player) => player.defense?.role === "cover" && player.motion !== "throw")
+          .filter(
+            (player) =>
+              (player.defense?.role === "cover" || player.defense?.role === "cutoff") &&
+              player.motion !== "throw",
+          )
           .sort((a, b) => distance(a.position, ball) - distance(b.position, ball))[0]
       : pursuit);
   if (!receiver) return follow(eye, start, width);

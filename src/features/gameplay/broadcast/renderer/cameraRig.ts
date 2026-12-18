@@ -134,6 +134,17 @@ export class CameraRig {
       reducedMotion,
       frame,
     });
+    // Live coverage follows the runners after the pickup. The alternate
+    // replay can stay on the outfielder and the return to the cutoff.
+    if (
+      replaying &&
+      !reducedMotion &&
+      this.mode === "automatic" &&
+      next === "runner" &&
+      (kind === "double" || kind === "triple") &&
+      frame.players.some((p) => p.defense?.role === "cutoff")
+    )
+      next = "outfield";
     // A paused seek may render just once. Use the exact shot and target
     // in that frame, without holding or easing from the previous position.
     const snap = reducedMotion || seeking;

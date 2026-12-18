@@ -2,6 +2,7 @@ import { ATTEMPT } from "./actionClock";
 import { isSteal } from "./battery";
 import { BASES, distanceXZ, HOME, interpolate } from "./field";
 import { type Assignment, RELAY_CATCH } from "./fielding";
+import { outfieldReturn } from "./outfieldReturn";
 import { isBatted, landingPoint, sampleHash, selectedFielder, turfRun } from "./spray";
 import { stealContact } from "./stealContact";
 import type { TurfRun } from "./turf";
@@ -86,7 +87,9 @@ export function assignments(play: BroadcastPlay): Assignment[] {
   if (!stealing && (!isBatted(play) || play.kind === "foul" || play.kind === "home-run")) return [];
   const run = turfRun(play);
   const collector = stealing ? undefined : selectedFielder(play, run);
-  const assignments = collector ? [collectorAssignment(play, collector, run)] : [];
+  const assignments = collector
+    ? outfieldReturn(play, collectorAssignment(play, collector, run))
+    : [];
   for (const { base, source, player, relay } of baseCoverage(play, collector)) {
     const [x, , z] = BASES[base];
     const catchAt = stealing
