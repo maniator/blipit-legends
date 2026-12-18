@@ -1,13 +1,21 @@
 import {
   Bone,
+  DataTexture,
+  DoubleSide,
   Group,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   MeshStandardMaterial,
   Object3D,
+  RepeatWrapping,
+  RGBAFormat,
   SkinnedMesh,
+  Sphere,
   SRGBColorSpace,
   Texture,
   TextureLoader,
+  Vector2,
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -15,7 +23,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 
 import { appearanceForId } from "./appearance";
 import { addEquipment } from "./equipment";
-import { poseBat, setFingerGrip } from "./grip";
+import { poseBat, poseReadyHands, setFingerGrip } from "./grip";
 import { animationPose } from "./poses";
 import type { AnimationName, CharacterFactory, CharacterOptions } from "./types";
 import { uniformTexture } from "./uniform";
@@ -60,6 +68,31 @@ function makeMaterial(
   properties: ConstructorParameters<typeof MeshStandardMaterial>[0] = {},
 ) {
   return new MeshStandardMaterial({ map, roughness: 0.76, ...properties });
+}
+
+/** Shared micro-surface relief, generated without network or simulation RNG. */
+function microSurface(): DataTexture {
+  const size = 64;
+  const bytes = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = 4 * (y * size + x);
+      const hash = Math.imul(1 + x, 16843009) ^ Math.imul(1 + y, 48271);
+      // Very subtle irregular relief rather than painting fixed lighting into the albedo.
+      bytes[i] = 128 + ((hash >>> 5) % 37) - 18;
+      bytes[i + 1] = 128 + ((hash >>> 13) % 37) - 18;
+      bytes[i + 2] = 253;
+      bytes[i + 3] = 255;
+    }
+  }
+  const texture = new DataTexture(bytes, size, size, RGBAFormat);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.repeat.set(12, 12);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function loadTexture(loader: TextureLoader, file: string) {
@@ -118,11 +151,20 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
     textures.forEach((map) => map.dispose());
     throw new Error("The local baseball player rig is incomplete");
   }
-  const skinMaterials = textures.slice(0, 3).map((map) => makeMaterial(map, { roughness: 0.64 }));
+  const relief = microSurface();
+  const skinMaterials = textures.slice(0, 3).map((map) =>
+    makeMaterial(map, {
+      roughness: 0.58,
+      normalMap: relief,
+      normalScale: new Vector2(0.22, 0.22),
+    }),
+  );
   const eyeMaterial = makeMaterial(textures[4], { roughness: 0.24 });
   const footwearMaterial = makeMaterial(textures[6], { color: 0xb9bfc7 });
-  const hairMaterials = [0x282222, 0x392b20, 0x72513a, 0x212329].map((color) =>
-    makeMaterial(textures[3], { color, alphaTest: 0.35 }),
+  // The underlying textured mesh is already shaded dark brown. Multiplying it by
+  // nearly-black tint obliterates strands and silhouette detail.
+  const hairMaterials = [0xaba39e, 0xc3a48c, 0xe1c0a4, 0x939ba5].map((color) =>
+    makeMaterial(textures[3], { color, alphaTest: 0.35, roughness: 0.72, side: DoubleSide }),
   );
   const actors = new Set<() => void>();
   let disposed = false;
@@ -135,7 +177,11 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
     model.scale.set(appearance.width, appearance.height, appearance.depth);
     group.add(model);
     const uniform = uniformTexture(textures[5], options);
-    const uniformMaterial = makeMaterial(uniform);
+    const uniformMaterial = makeMaterial(uniform, {
+      roughness: 0.87,
+      normalMap: relief,
+      normalScale: new Vector2(0.3, 0.3),
+    });
     const bones = new Map<string, Bone>();
     const skeletons = new Set<SkinnedMesh["skeleton"]>();
     model.traverse((node) => {
@@ -143,7 +189,11 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
       if (!(node instanceof Mesh)) return;
       node.castShadow = node.receiveShadow = true;
       if (node instanceof SkinnedMesh) {
-        node.frustumCulled = false;
+        // All GLB mesh sections are in the same model-local coordinates. A
+        // conservative fixed whole-body envelope contains animated limbs even
+        // when diving/jumping and avoids per-frame skinned-vertex bound updates.
+        node.boundingSphere = new Sphere(new Vector3(0, 0.88, 0), 1.6);
+        node.frustumCulled = true;
         skeletons.add(node.skeleton);
       }
       switch (node.name) {
@@ -195,8 +245,14 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
             mirror ? -rotation[2] : rotation[2],
           );
         }
-        setFingerGrip(bones, ["batter", "catcher", "pitcher", "fielder"].includes(options.role));
+        setFingerGrip(
+          bones,
+          ["batter", "catcher", "pitcher", "fielder"].includes(options.role) &&
+            animation !== "run" &&
+            animation !== "walk",
+        );
         if (options.role === "batter") poseBat(model, bones, animation, p, mirror);
+        else poseReadyHands(bones, options.role, animation, p, mirror);
         // Recenter the posed skeleton on its supporting foot; the scene owns
         // horizontal movement and the authoritative base/outcome positions.
         model.position.y = 0;
@@ -238,6 +294,7 @@ export async function loadCharacterFactory(): Promise<CharacterFactory> {
         material.dispose(),
       );
       textures.forEach((texture) => texture.dispose());
+      relief.dispose();
     },
   };
 }

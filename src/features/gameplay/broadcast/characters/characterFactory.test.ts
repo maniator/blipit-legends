@@ -1,11 +1,22 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Bone, Mesh, SkinnedMesh, Texture, TextureLoader } from "three";
+import {
+  Bone,
+  Frustum,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  SkinnedMesh,
+  Texture,
+  TextureLoader,
+  Vector3,
+} from "three";
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadCharacterFactory } from "./index";
-import type { CharacterOptions } from "./types";
+import type { AnimationName, CharacterOptions } from "./types";
 
 const options: CharacterOptions = {
   id: "player-42",
@@ -58,6 +69,8 @@ describe("player asset factory", () => {
     expect(skin.geometry).toBe(secondSkin.geometry);
     expect(skin.morphTargetInfluences).toEqual(secondSkin.morphTargetInfluences);
     expect(batter.group.getObjectByName("baseballBat")).toBeInstanceOf(Mesh);
+    expect(pitcher.group.getObjectByName("fieldingGlove")?.parent?.name).toBe("leftHand");
+    expect(catcher.group.getObjectByName("fieldingGlove")?.parent?.name).toBe("leftHand");
     const arm = batter.group.getObjectByName("rightUpperArm") as Bone;
     const original = arm.quaternion.clone();
     batter.setAnimation("swing", 0.55);
@@ -88,6 +101,127 @@ describe("player asset factory", () => {
     factory.dispose();
     expect(dispose).toHaveBeenCalled();
     expect(() => factory.createCharacter(options)).toThrow("disposed");
+  });
+
+  it("maintains a conservative skinned envelope across poses and culls offscreen player meshes", async () => {
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    const actor = factory.createCharacter(options);
+    const meshes: SkinnedMesh[] = [];
+    actor.group.traverse((node) => {
+      if (node instanceof SkinnedMesh) meshes.push(node);
+    });
+    expect(meshes).toHaveLength(5);
+    const sample = new Vector3();
+    const motions: AnimationName[] = [
+      "idle",
+      "prepare",
+      "pitch",
+      "swing",
+      "check",
+      "take",
+      "run",
+      "slide",
+      "field",
+      "catch",
+      "throw",
+      "celebrate",
+      "walk",
+      "call",
+      "lead",
+      "block",
+      "tag",
+      "dive",
+      "jump",
+      "receive",
+    ];
+    let exceeds = false;
+    for (const motion of motions) {
+      for (const p of [0, 0.33, 0.58, 0.8, 1]) {
+        actor.setAnimation(motion, p);
+        actor.group.updateWorldMatrix(true, true);
+        for (const mesh of meshes) {
+          expect(mesh.frustumCulled).toBe(true);
+          const count = mesh.geometry.getAttribute("position").count;
+          const sphere = mesh.boundingSphere!;
+          // Sample real deformed vertices for each mesh and representative
+          // keyframe, not just rest-pose geometry or bone positions.
+          for (let i = 0; i < count; i += 53) {
+            mesh.getVertexPosition(i, sample);
+            exceeds ||= sample.distanceTo(sphere.center) > sphere.radius;
+          }
+        }
+      }
+    }
+    for (const [role, motion] of [
+      ["pitcher", "pitch"],
+      ["catcher", "receive"],
+      ["umpire", "call"],
+      ["runner", "slide"],
+      ["fielder", "dive"],
+    ] as const) {
+      const other = factory.createCharacter({ ...options, role });
+      for (const p of [0, 0.33, 0.58, 0.8, 1]) {
+        other.setAnimation(motion, p);
+        other.group.updateWorldMatrix(true, true);
+        other.group.traverse((node) => {
+          if (!(node instanceof SkinnedMesh)) return;
+          const count = node.geometry.getAttribute("position").count;
+          const sphere = node.boundingSphere!;
+          for (let i = 0; i < count; i += 53) {
+            node.getVertexPosition(i, sample);
+            exceeds ||= sample.distanceTo(sphere.center) > sphere.radius;
+          }
+        });
+      }
+    }
+    expect(exceeds).toBe(false);
+    const camera = new PerspectiveCamera(40, 16 / 9, 0.1, 120);
+    camera.position.set(0, 1, 5);
+    camera.lookAt(0, 1, 0);
+    camera.updateMatrixWorld();
+    const frustum = new Frustum().setFromProjectionMatrix(
+      new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    actor.setAnimation("idle", 0);
+    actor.group.updateWorldMatrix(true, true);
+    expect(meshes.every((mesh) => frustum.intersectsObject(mesh))).toBe(true);
+    actor.group.position.x = 100;
+    actor.group.updateWorldMatrix(true, true);
+    expect(meshes.every((mesh) => !frustum.intersectsObject(mesh))).toBe(true);
+    factory.dispose();
+  });
+
+  it("keeps the actual fingers near the bat handle and shares surface relief", async () => {
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    for (const handedness of ["L", "R"] as const) {
+      const actor = factory.createCharacter({ ...options, handedness });
+      actor.setAnimation("idle", 0);
+      actor.group.updateWorldMatrix(true, true);
+      const bat = actor.group.getObjectByName("baseballBat")!;
+      const handleStart = bat.localToWorld(new Vector3(0, 0.035, 0));
+      const handleAxis = bat
+        .localToWorld(new Vector3(0, 0.23, 0))
+        .sub(handleStart)
+        .normalize();
+      for (const side of ["left", "right"]) {
+        const finger = actor.group.getObjectByName(side + "Finger3_1") as Bone;
+        const curled = finger.quaternion.angleTo(new Bone().quaternion);
+        expect(curled).toBeGreaterThan(0.5);
+        const offset = finger.getWorldPosition(new Vector3()).sub(handleStart);
+        const along = offset.dot(handleAxis);
+        expect(along).toBeGreaterThan(-0.07);
+        expect(along).toBeLessThan(0.27);
+        expect(offset.addScaledVector(handleAxis, -along).length()).toBeLessThan(0.1);
+      }
+      const skin = actor.group.getObjectByName("Skin") as SkinnedMesh;
+      const uniform = actor.group.getObjectByName("Uniform") as SkinnedMesh;
+      const relief = (skin.material as MeshStandardMaterial).normalMap;
+      expect(relief).not.toBeNull();
+      expect(relief).toBe((uniform.material as MeshStandardMaterial).normalMap);
+    }
+    factory.dispose();
   });
 
   it("cleans already loaded assets when another asset fails", async () => {

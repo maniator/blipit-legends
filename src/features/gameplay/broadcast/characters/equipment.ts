@@ -5,6 +5,7 @@ import {
   Float32BufferAttribute,
   Group,
   LatheGeometry,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
   Object3D,
@@ -129,37 +130,77 @@ function baseballBat() {
   return bat;
 }
 
-/** Contoured leather pocket with individual sewn finger channels and webbing. */
-function fieldingGlove() {
-  const leather = new MeshStandardMaterial({ color: 0x78462a, roughness: 0.86, side: DoubleSide });
-  const lace = new MeshStandardMaterial({ color: 0x301d16, roughness: 1 });
+/** Contoured leather mitt with curved pocket, thumb lobe and sewn finger channels.
+ * Geometry is authored in the hand's anatomical coordinates and covers the
+ * actual skinned fingers, rather than attaching a tiny patch to the wrist. */
+function fieldingGlove(hand: Object3D, side: string) {
+  const leather = new MeshStandardMaterial({ color: 0x8d542f, roughness: 0.81, side: DoubleSide });
+  const binding = new MeshStandardMaterial({ color: 0x51331e, roughness: 0.92 });
+  const lace = new MeshStandardMaterial({ color: 0x422b1a, roughness: 0.95 });
   const group = new Group();
-  function pocket(u: number, v: number) {
-    const a = (u - 0.5) * Math.PI * 1.15;
-    const radius = 0.037 + v * 0.06;
+  group.name = "fieldingGlove";
+  const thumb = side === "left" ? -1 : 1;
+  function shell(u: number, v: number) {
+    const azimuth = u * Math.PI * 2;
+    // Swelling from wrist into a broad, rounded finger edge, with a cupped
+    // face and non-symmetric thumb side.
+    const width = 0.036 * (1 - v) + Math.sin(v * Math.PI) * 0.058;
+    const thickness = 0.018 * (1 - v) + Math.sin(v * Math.PI) * 0.022;
+    const y = v * 0.193;
+    const x = Math.cos(azimuth) * width + thumb * Math.sin(v * Math.PI) * 0.014;
+    const z = Math.sin(azimuth) * thickness + 0.015 * v + 0.02 * v * v;
+    return new Vector3(x, y, z);
+  }
+  group.add(new Mesh(surface(18, 32, shell), leather));
+  function thumbLobe(u: number, v: number) {
+    const a = u * Math.PI * 2;
+    const radius = Math.sin(v * Math.PI) * 0.034;
     return new Vector3(
-      Math.sin(a) * radius,
-      -0.035 - Math.cos(a) * radius,
-      0.012 + Math.sin(v * Math.PI) * 0.04,
+      thumb * (0.025 + Math.sin(v * Math.PI * 0.72) * 0.059) + Math.cos(a) * radius,
+      0.018 + v * 0.139,
+      0.04 + Math.sin(a) * radius * 0.65,
     );
   }
-  group.add(new Mesh(surface(13, 32, pocket), leather));
-  for (let i = 0; i < 5; i++) {
+  group.add(new Mesh(surface(15, 24, thumbLobe), leather));
+  // Sewn outer edge and four stylized channels, following the glove shell.
+  for (const u of [0.04, 0.17, 0.31, 0.44, 0.56, 0.81]) {
     group.add(
       line(
-        Array.from({ length: 8 }, (_, j) => pocket(0.12 + i * 0.19, j / 7)),
-        0.0022,
+        Array.from({ length: 12 }, (_, j) => shell(u, 0.12 + j * 0.075)),
+        0.0019,
         lace,
       ),
     );
   }
-  group.add(
-    line(
-      Array.from({ length: 18 }, (_, i) => pocket(i / 17, 1)),
-      0.0026,
-      lace,
-    ),
-  );
+  for (const v of [0.08, 0.82]) {
+    group.add(
+      line(
+        Array.from({ length: 24 }, (_, j) => shell(j / 23, v)),
+        0.003,
+        binding,
+      ),
+    );
+  }
+  // Orient the glove using the actual MCP joint positions in the rig.
+  const long = new Vector3();
+  for (let digit = 2; digit <= 5; digit++) {
+    const finger = hand.getObjectByName(side + "Finger" + digit + "_1");
+    if (finger) long.add(finger.position);
+  }
+  long.normalize();
+  const index = hand.getObjectByName(side + "Finger2_1");
+  const little = hand.getObjectByName(side + "Finger5_1");
+  if (index && little) {
+    const across = index.position.clone().sub(little.position);
+    across.addScaledVector(long, -across.dot(long)).normalize();
+    const normal = long
+      .clone()
+      .cross(across)
+      .multiplyScalar(side === "left" ? 1 : -1);
+    group.quaternion.setFromRotationMatrix(
+      new Matrix4().makeBasis(long.clone().cross(normal), long, normal),
+    );
+  }
   return group;
 }
 
@@ -242,9 +283,12 @@ export function addEquipment(actor: Object3D, options: CharacterOptions): Object
     actor.getObjectByName(hand + "Hand")?.add(bat);
     added.push(bat);
   } else if (["fielder", "pitcher", "catcher"].includes(options.role)) {
-    const glove = fieldingGlove();
-    actor.getObjectByName(other + "Hand")?.add(glove);
-    added.push(glove);
+    const gloveHand = actor.getObjectByName(other + "Hand");
+    if (gloveHand) {
+      const glove = fieldingGlove(gloveHand, other);
+      gloveHand.add(glove);
+      added.push(glove);
+    }
   }
   if (options.role === "catcher") {
     const bones = ["upperChest", "leftShin", "rightShin", "head"].map((name) =>
