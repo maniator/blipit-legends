@@ -1,8 +1,9 @@
 import { isSteal, PITCH_CONTACT, RELEASE } from "./battery";
-import { BASES, clamp01, distanceXZ, HOME, interpolate, MOUND } from "./field";
+import { BASES, clamp01, distanceXZ, headingTo, HOME, interpolate, MOUND } from "./field";
 import { TAG_CONTACT } from "./fielding";
-import { pose, stride } from "./pose";
+import { pose, stepDistance, stride, turn as face } from "./pose";
 import { leaveBox, travelFraction } from "./postContact";
+import { releaseBat, travel } from "./sideline";
 import { isBatted } from "./spray";
 import type { AnimatedPlayer, BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
@@ -44,20 +45,30 @@ function basePath(
     position[1],
     position[2] + target[2] - current[2],
   ];
-  return pose(player, {
+  const actor = pose(player, {
     position,
     facing,
     motion: progress <= start ? (player.role === "runner" ? "lead" : "swing") : "run",
     motionProgress:
       progress <= start ? progress / Math.max(start, 0.001) : stride(current, position),
   });
-}
-
-/** Accelerate and brake over the outer tenths of the trip. */
-function easeSteps(fraction: number) {
-  const edge = Math.min(fraction, 1 - fraction);
-  const covered = (edge < 0.1 ? 5 * edge ** 2 : edge - 0.05) / 0.9;
-  return fraction < 0.5 ? covered : 1 - covered;
+  if (step === 0 && t - headStart < 0.13) {
+    const startHeading = takingLead ? headingTo(position, MOUND) : player.heading;
+    return face(actor, startHeading, actor.heading, (t - headStart) / 0.13);
+  }
+  // Keep the root on the real base while the shoulders turn through
+  // the last two metres in and the first two metres out.
+  const corner = Math.round(t);
+  if (corner > 0 && corner < n && Math.abs(t - corner) < 0.08) {
+    const bag = BASES[from + corner];
+    return face(
+      actor,
+      headingTo(corner === 1 ? player.position : BASES[from + corner - 1], bag),
+      headingTo(bag, BASES[from + corner + 1]),
+      (t - corner + 0.08) / 0.16,
+    );
+  }
+  return actor;
 }
 
 function runAndTag(
@@ -71,7 +82,7 @@ function runAndTag(
   const arrival = play.kind === "steal" ? 0.78 : TAG_CONTACT;
   const short = play.kind === "steal" ? 0 : 0.36 / distanceXZ(player.position, BASES[target]);
   const t =
-    0.1 + easeSteps(clamp01((progress - 0.1) / (arrival - 0.1))) * (0.98 - 0.1) * (1 - short);
+    0.1 + stepDistance((progress - 0.1) / (arrival - 0.1), 0.1) * (0.98 - 0.1) * (1 - short);
   const running = basePath(player, target, t, 0.1);
   const slide = 0.11;
   if (progress > arrival - slide) {
@@ -213,7 +224,11 @@ export function runnerPose(
     }
     if (progress > start)
       progress = start + travelFraction(play, progress, start, arrival) * (0.98 - start);
-    return basePath(player, destination, progress, start);
+    const runner = basePath(player, destination, progress, start);
+    if (runner.motion === "run" && destination < 4) {
+      runner.strideWeight = clamp01(((0.98 - progress) * (destination - from)) / 0.052);
+    }
+    return runner;
   }
   // An existing runner held at second stays in their secondary lead until
   // the relay leaves the bag. Their settled position comes from play.after.
@@ -251,10 +266,12 @@ export function batterPose(
     const homer = play.kind === "home-run";
     const arrival = homer ? 0.94 : 0.98;
     const distance = travelFraction(play, progress, departure, arrival);
-    const fraction = play.kind === "walk" ? easeSteps(distance) : distance;
+    const throughBase = play.kind === "groundout" || play.kind === "double-play";
+    const ramp = play.kind === "walk" ? 0.1 : 0.095 / dest;
+    const fraction = stepDistance(distance, ramp, throughBase ? 0 : ramp);
     const t = departure + fraction * (0.98 - departure);
     const running = basePath(player, dest, t, departure);
-    if (play.kind === "groundout" || play.kind === "double-play") {
+    if (throughBase) {
       // Hit the outside edge of first with the inside foot and continue
       // through the bag, leaving room for the covering fielder.
       const foul = 0.32 * clamp01((distance - 0.75) / 0.25);
@@ -270,16 +287,18 @@ export function batterPose(
         motionProgress: (progress - arrival) / (1 - arrival),
       });
     }
-    return { ...running, motion: "run" };
+    const strideWeight = clamp01(
+      (throughBase ? distance : Math.min(distance, 1 - distance)) / ramp,
+    );
+    return { ...running, motion: "run", strideWeight };
   }
-  if (play.kind === "strikeout" && progress > 0.6) {
-    const side: Vec3 = [player.position[0] < 0 ? -5 : 5, 0, -3];
-    return pose(player, {
-      position: interpolate(player.position, side, (progress - 0.6) / 0.4),
-      hands: { carryBat: true },
-      facing: side,
-      motion: "walk",
-      motionProgress: (progress * 3) % 1,
+  if (play.kind === "strikeout" && progress >= 0.55) {
+    const side: Vec3 = [Math.sign(player.position[0]) * 3.15, 0, -2.93];
+    if (progress < 0.71)
+      return releaseBat(player, player, headingTo(player.position, side), (progress - 0.55) / 0.16);
+    return travel(player, player.position, side, (progress - 0.71) / 0.29, "walk", 0, true, {
+      start: 0.16,
+      stop: 0.18,
     });
   }
   if (progress < RELEASE || play.intentionalWalk || isSteal(play))

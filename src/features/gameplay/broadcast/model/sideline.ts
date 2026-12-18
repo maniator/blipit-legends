@@ -1,5 +1,5 @@
 import { clamp01, distanceXZ, headingTo, HOME, interpolate, MOUND } from "./field";
-import { directionPoint, pose, stride } from "./pose";
+import { directionPoint, pose, stepDistance, stride, turn } from "./pose";
 import type { AnimatedPlayer, BroadcastPlayer, BroadcastSnapshot, Vec3 } from "./types";
 
 type Team = 0 | 1;
@@ -57,6 +57,35 @@ export function sidelineActors(snapshot: BroadcastSnapshot, progress: number) {
   return snapshot.sideline?.map((player) => sidelinePose(player, progress)) ?? [];
 }
 
+interface Steps {
+  start?: number;
+  stop?: number;
+  fromHeading?: number;
+  toHeading?: number;
+  strideOffset?: number;
+}
+
+/** Unwind the same grip the hitter uses to settle. Turn on planted
+ * cleats before the first step with a bat over the rear shoulder. */
+export function releaseBat(
+  player: BroadcastPlayer,
+  start: BroadcastPlayer,
+  toward: number,
+  p: number,
+) {
+  const actor = pose(player, { position: start.position, motion: "settle", motionProgress: 1 - p });
+  return turn(actor, start.heading, toward, p);
+}
+
+/** Shared by the actual gait and the lightweight dugout spacing pass. */
+export function routePoint(from: Vec3, to: Vec3, t: number, lane: number, length: number) {
+  const position = interpolate(from, to, t);
+  const offset = (lane * Math.sin(t * Math.PI)) / length;
+  position[0] -= (to[2] - from[2]) * offset;
+  position[2] += (to[0] - from[0]) * offset;
+  return position;
+}
+
 /** Move along a route by distance, with a lateral offset for passing traffic. */
 export function travel(
   player: BroadcastPlayer,
@@ -66,35 +95,41 @@ export function travel(
   motion: "run" | "walk",
   lane = 0,
   carryBat = false,
+  steps?: Steps,
 ): AnimatedPlayer {
-  const t = clamp01(progress);
+  const { start = 0, stop = 0, fromHeading, toHeading, strideOffset = 0 } = steps ?? {};
+  const t = stepDistance(progress, start, stop);
   const length = distanceXZ(from, to);
   if (length < 0.015) return pose(player, { position: to, facing: directionPoint(player) });
-  const perpendicular = (d: number) => (lane * Math.sin(d * Math.PI)) / length;
   const dx = to[0] - from[0],
     dz = to[2] - from[2];
-  const position = interpolate(from, to, t);
-  position[0] -= dz * perpendicular(t);
-  position[2] += dx * perpendicular(t);
+  const position = routePoint(from, to, t, lane, length);
   // Match the 80cm flat top and the clay slope in stadium/field.
   const radius = distanceXZ(position, MOUND);
   position[1] =
     radius < 2.75 ? 0.025 + 0.225 * Math.cos((clamp01((radius - 0.8) / 1.95) * Math.PI) / 2) : 0;
-  const turn = (lane * Math.PI * Math.cos(t * Math.PI)) / length;
-  const facing: Vec3 = [position[0] + dx - dz * turn, 0, position[2] + dz + dx * turn];
-  return pose(player, {
+  const tangent = (lane * Math.PI * Math.cos(t * Math.PI)) / length;
+  const facing: Vec3 = [position[0] + dx - dz * tangent, 0, position[2] + dz + dx * tangent];
+  const actor = pose(player, {
     position,
     facing,
     motion,
     hands: carryBat ? { carryBat: true } : undefined,
-    motionProgress: stride(from, position, motion === "walk"),
+    motionProgress: (strideOffset + stride(from, position, motion === "walk")) % 1,
   });
+  const startStep = start > 0 ? clamp01(progress / start) : 1;
+  const endStep = stop > 0 ? clamp01((1 - progress) / stop) : 1;
+  if (start || stop) actor.strideWeight = Math.min(startStep, endStep);
+  if (fromHeading !== undefined && startStep < 1)
+    return turn(actor, fromHeading, actor.heading, startStep);
+  if (toHeading !== undefined && endStep < 1) return turn(actor, toHeading, actor.heading, endStep);
+  return actor;
 }
 
 export function waiting(player: BroadcastPlayer) {
   if (player.slot === "on-deck" || player.role === "coach") return sidelinePose(player, 0);
   if (player.role === "batter") return pose(player, { motion: "prepare" });
   if (player.role === "catcher") return pose(player, { motion: "receive", facing: MOUND });
-  if (player.role === "runner") return pose(player, { motion: "lead" });
+  if (player.role === "runner") return pose(player, { motion: "lead", facing: MOUND });
   return pose(player, { facing: player.role === "pitcher" ? HOME : directionPoint(player) });
 }

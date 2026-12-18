@@ -60,10 +60,11 @@ export class ActorPool {
       entry.actor.group.position.fromArray(player.position);
       entry.actor.group.rotation.y = player.heading;
       const progress = player.motion === "idle" ? idleProgress : player.motionProgress;
-      if (player.hands) {
-        entry.actor.setAnimation(player.motion, progress, player.hands);
-        if (player.hands.holding) ball = entry.actor.ballPosition?.() ?? ball;
-      } else entry.actor.setAnimation(player.motion, progress);
+      if (player.strideWeight !== undefined) {
+        entry.actor.setAnimation(player.motion, progress, player.hands, player.strideWeight);
+      } else if (player.hands) entry.actor.setAnimation(player.motion, progress, player.hands);
+      else entry.actor.setAnimation(player.motion, progress);
+      if (player.hands?.holding) ball = entry.actor.ballPosition?.() ?? ball;
     }
     for (const [key, entry] of this.actors) {
       if (!active.has(key)) {

@@ -20,7 +20,12 @@ export interface CharacterOptions {
 
 export interface CharacterActor {
   group: Object3D;
-  setAnimation(animation: AnimationName, progress: number, hands?: HandTargets): void;
+  setAnimation(
+    animation: AnimationName,
+    progress: number,
+    hands?: HandTargets,
+    strideWeight?: number,
+  ): void;
   ballPosition?(): [number, number, number] | undefined;
   dispose(): void;
 }

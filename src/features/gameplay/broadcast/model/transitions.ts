@@ -4,7 +4,7 @@ import { clamp01 } from "./field";
 import { sampleBroadcastIdle, sampleBroadcastPlay } from "./movement";
 import { exchangeDuration, introduceHitter } from "./plateExchange";
 import { postgamePlayers } from "./postgame";
-import { changeEnds, introduceTeams } from "./transitionPlayers";
+import { changeEnds, gateDelays, introduceTeams } from "./transitionPlayers";
 import type {
   BroadcastFrame,
   BroadcastPlay,
@@ -75,6 +75,7 @@ export function createFieldTransition(
   };
   if (kind === "next-batter" || kind === "home-run")
     transition.recoveryMs = exchangeDuration(transition);
+  if (kind === "changeover") transition.gateDelays = gateDelays(transition);
   return transition;
 }
 

@@ -5,6 +5,7 @@ import type { BonePose } from "./poses";
 const { smoothstep } = MathUtils;
 const turn = 2 * Math.PI;
 const pitchAxis = new Vector3(1, 0, 0);
+const planted = new Quaternion();
 
 /** The exported studs inherit some shin rotation and shear under load.
  * Transfer that weight to the ankle, fading out through the shoe upper. */
@@ -104,6 +105,7 @@ export function plantStride(
   walk: boolean,
   mirror: boolean,
   depth: number,
+  strideWeight = 1,
 ) {
   const hips = bones.get("hips")!;
   const t = phase(progress, walk);
@@ -146,6 +148,9 @@ export function plantStride(
       .invert()
       .multiply(inverse)
       .multiply(new Quaternion().setFromAxisAngle(pitchAxis, angle));
+    if (strideWeight < 1) {
+      for (const joint of [thigh, shin, foot]) joint.quaternion.slerp(planted, 1 - strideWeight);
+    }
   }
   return hipHeight - hips.position.y;
 }

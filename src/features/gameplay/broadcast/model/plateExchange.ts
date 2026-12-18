@@ -1,6 +1,6 @@
-import { clamp01, distanceXZ, HOME, interpolate, MOUND } from "./field";
-import { directionPoint, pose, stride } from "./pose";
-import { dugout, onDeck, sidelinePose, teamSide, travel, waiting } from "./sideline";
+import { clamp01, distanceXZ, headingTo, HOME, MOUND } from "./field";
+import { directionPoint, pose, stride, turn } from "./pose";
+import { dugout, onDeck, releaseBat, sidelinePose, teamSide, travel, waiting } from "./sideline";
 import type {
   AnimatedPlayer,
   BroadcastPlayer,
@@ -50,51 +50,56 @@ export function exchangeDuration(transition: FieldTransition) {
 export function setInBox(player: BroadcastPlayer, p: number) {
   if (p >= 1) return waiting(player);
   const adjustment = p < 0.5;
-  const forward: Vec3 = [player.position[0], 0, player.position[2] + 1];
-  const facing = interpolate(forward, directionPoint(player), phase(p, 0.42, 0.89));
-  return pose(player, {
-    facing,
+  const actor = pose(player, {
     motion: adjustment ? "adjust-helmet" : "settle",
     motionProgress: adjustment ? p * 2 : (p - 0.5) * 2,
     hands: adjustment ? { carryBat: true } : undefined,
   });
+  return turn(actor, 0, player.heading, phase(p, 0.42, 0.89));
 }
 
 function arrive(player: BroadcastPlayer, prior: AnimatedPlayer | undefined, p: number) {
   const deck = player.role === "on-deck";
   const from = prior?.position ?? (deck ? dugout(player.team) : onDeck(player.team));
-  const start = deck ? 0.34 : 0.18;
-  const end = deck ? 0.56 : 0.76;
+  // Allow scoring runners to clear the near gate first.
+  const start = deck ? 0.39 : 0.215;
+  const end = deck ? 0.605 : 0.76;
+  const lane = (deck ? 0.9 : -1.5) * teamSide(player.team);
   if (p < start) {
     if (deck) return;
     if (p < 0.02 && prior) return prior;
+    if (p >= 0.135) {
+      const heading = travel(player, from, player.position, 0, "walk", lane).heading;
+      return releaseBat(
+        player,
+        prior ?? { ...player, position: from, heading: headingTo(from, MOUND) },
+        heading,
+        phase(p, 0.135, start),
+      );
+    }
     return pose(player, {
       position: from,
       motion: "practice",
-      motionProgress: phase(p, 0.02, start),
+      motionProgress: phase(p, 0.02, 0.135),
       facing: prior?.facing ?? MOUND,
     });
   }
   if (p < end)
-    return travel(
-      player,
-      from,
-      player.position,
-      phase(p, start, end),
-      "walk",
-      (deck ? 0.9 : -1.5) * teamSide(player.team),
-      true,
-    );
+    return travel(player, from, player.position, phase(p, start, end), "walk", lane, true, {
+      start: 0.09,
+      stop: deck ? 0.32 : 0.15,
+      toHeading: deck ? headingTo(player.position, MOUND) : 0,
+    });
   if (!deck) return setInBox(player, phase(p, end, 0.99));
-  if (p < 0.62)
-    return pose(player, { facing: MOUND, motion: "settle", motionProgress: phase(p, end, 0.62) });
-  if (p < 0.81)
+  if (p < 0.67)
+    return pose(player, { facing: MOUND, motion: "settle", motionProgress: phase(p, end, 0.67) });
+  if (p < 0.835)
     return pose(player, {
       facing: MOUND,
       motion: "practice",
-      motionProgress: phase(p, 0.62, 0.81),
+      motionProgress: phase(p, 0.67, 0.835),
     });
-  return sidelinePose(player, p);
+  return sidelinePose(player, phase(p, 0.835, 1));
 }
 
 /** Return the defense to its assigned spots, then let the plate crew
@@ -109,36 +114,59 @@ function reset(
   const distance = distanceXZ(prior.position, player.position);
   const speed = distance > 11 ? 5.4 : 1.85;
   const start = 0.16 + (index % 4) * 0.075;
-  if (player.role === "runner" && distance < 0.015) return waiting(player);
+  if (player.role === "runner" && distance < 0.015) {
+    const settled = waiting(player);
+    const t = clamp01(time / 0.95);
+    if (t === 1) return settled;
+    const pivot = pose(player, { motion: "walk", motionProgress: t / 2 });
+    pivot.strideWeight = 0.24 * Math.sin(Math.PI * t);
+    return turn(pivot, prior.heading, settled.heading, t);
+  }
   if (time < start) return prior;
   const elapsed = time - start;
-  if (distance > 0.015 && elapsed < distance / speed)
+  const duration = distance > 0.015 ? Math.max(1.9, distance / speed) : 0;
+  if (elapsed < duration) {
+    const ease = Math.min(0.37, Math.max(0.15, 0.85 / duration));
+    // A pitcher covering first and the regular first baseman are
+    // frequently returning along opposite sides of the same lane.
+    const lane = player.role === "pitcher" && distance > 12 ? 1.6 : 0;
     return travel(
       player,
       prior.position,
       player.position,
-      (elapsed * speed) / distance,
+      elapsed / duration,
       speed > 3 ? "run" : "walk",
+      lane,
+      false,
+      { start: ease, stop: ease, fromHeading: prior.heading, toHeading: waiting(player).heading },
     );
+  }
   if (player.role === "runner") return waiting(player);
-  const t = phase(time, start + distance / speed, seconds - 0.08);
+  const t = phase(time, start + duration, seconds - 0.08);
   if (t >= 1) return waiting(player);
   const facing = directionPoint(player);
   facing[0] += (index % 2 ? -1 : 1) * Math.sin(Math.PI * t) * 0.37;
   return pose(player, { motion: "reset-stance", motionProgress: t, facing });
 }
 
-function depart(player: AnimatedPlayer, p: number, seconds: number, transition: FieldTransition) {
+export function depart(
+  player: AnimatedPlayer,
+  p: number,
+  seconds: number,
+  transition: FieldTransition,
+) {
   const homer = transition.kind === "home-run";
   const hitter = player.role === "batter";
   const hold = homer && hitter ? 0.19 : 0;
-  if (p < hold)
-    return pose(player, {
+  if (p < hold) {
+    const actor = pose(player, {
       position: HOME,
       motion: "celebrate",
       motionProgress: p / hold,
       facing: dugout(player.team),
     });
+    return turn(actor, player.heading, actor.heading, phase(p, 0, hold * 0.5));
+  }
   const gate = gateFor(player);
   const speed = exitSpeed(player);
   let covered = (p - hold) * seconds * speed;
@@ -151,12 +179,13 @@ function depart(player: AnimatedPlayer, p: number, seconds: number, transition: 
     from = [x - turnRadius * Math.sin(angle), 0, z - turnRadius * (1 - Math.cos(angle))];
     if (covered < turnDistance) {
       const facing: Vec3 = [from[0] - Math.cos(angle), 0, from[2] - Math.sin(angle)];
-      return pose(player, {
+      const actor = pose(player, {
         position: from,
         facing,
         motion: "run",
-        motionProgress: stride(HOME, [covered, 0, 0]),
+        motionProgress: (player.motionProgress + stride(HOME, [covered, 0, 0])) % 1,
       });
+      return turn(actor, player.heading, actor.heading, covered / 1.8);
     }
     covered -= turnDistance;
   }
@@ -164,8 +193,12 @@ function depart(player: AnimatedPlayer, p: number, seconds: number, transition: 
   if (progress >= 1) return;
   const side = teamSide(player.team);
   const cross = hitter && player.position[0] * side < 0 && player.position[2] < 1;
-  const lane = (cross ? -3.8 : homer ? -2.35 : -1.55) * side;
-  return travel(
+  const lane = (cross ? -2.9 : homer ? -2.35 : -1.55) * side;
+  const arc = turnsAtFirst(transition, player);
+  const continuing = arc || (player.motion === "run" && player.strideWeight !== 0);
+  const fromHeading = arc ? Math.PI / 2 : homer && hitter ? headingTo(HOME, gate) : player.heading;
+  const weightIn = Math.min(0.24, (0.7 * speed) / Math.max(1, distanceXZ(from, gate)));
+  const actor = travel(
     player,
     from,
     gate,
@@ -173,7 +206,13 @@ function depart(player: AnimatedPlayer, p: number, seconds: number, transition: 
     speed < 3 ? "walk" : "run",
     lane,
     player.hands?.carryBat,
+    {
+      start: continuing ? 0 : weightIn,
+      fromHeading,
+      strideOffset: continuing ? (player.motionProgress + (arc ? turnDistance / 9.15 : 0)) % 1 : 0,
+    },
   );
+  return continuing ? turn(actor, fromHeading, actor.heading, progress / weightIn) : actor;
 }
 
 export function introduceHitter(

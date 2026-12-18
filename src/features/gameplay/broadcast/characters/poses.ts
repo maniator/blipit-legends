@@ -265,6 +265,7 @@ export function animationPose(
   animation: AnimationName,
   progress: number,
   role: CharacterRole,
+  strideWeight = 1,
 ): BonePose {
   const base = getBasePose(role);
   switch (animation) {
@@ -443,8 +444,10 @@ export function animationPose(
         progress,
       );
     case "run":
-    case "walk":
-      return locomotion(progress, animation === "walk");
+    case "walk": {
+      const gait = locomotion(progress, animation === "walk");
+      return strideWeight < 1 ? blend(idle, gait, strideWeight) : gait;
+    }
     case "field":
     case "block":
       return gesture(base, fieldPose, progress);

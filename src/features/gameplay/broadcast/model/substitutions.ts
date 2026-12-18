@@ -2,7 +2,7 @@ import { initialBall } from "./battery";
 import { clamp01, distanceXZ, HOME, MOUND } from "./field";
 import { setInBox } from "./plateExchange";
 import { pose } from "./pose";
-import { bullpen, dugout, sidelinePose, teamSide, travel, waiting } from "./sideline";
+import { bullpen, dugout, releaseBat, sidelinePose, teamSide, travel, waiting } from "./sideline";
 import type {
   AnimatedPlayer,
   BroadcastFrame,
@@ -134,9 +134,18 @@ export function sampleSubstitution(play: BroadcastPlay, p: number): BroadcastFra
         ? reliefEntrance(player, p)
         : !old && player.role === "batter"
           ? p < 0.76
-            ? travel(player, from, player.position, p / 0.76, motion, lane, true)
+            ? travel(player, from, player.position, p / 0.76, motion, lane, true, {
+                start: 0.08,
+                stop: 0.13,
+                toHeading: 0,
+              })
             : setInBox(player, (p - 0.76) / 0.23)
-          : travel(player, from, player.position, p, motion, lane, carry);
+          : travel(player, from, player.position, p, motion, lane, carry, {
+              start: 0.13,
+              stop: 0.13,
+              fromHeading: old?.heading,
+              toHeading: waiting(player).heading,
+            });
     if (!leaving && change && (!old || player.id === play.substitution?.playerInId))
       transition.focus = actor.position;
     return actor;
@@ -149,7 +158,18 @@ export function sampleSubstitution(play: BroadcastPlay, p: number): BroadcastFra
         player.role === "pitcher" || distanceXZ(player.position, exit) < 18 ? "walk" : "run";
       const lane = passingLane(player.position, exit, occupied);
       const carry = player.role === "batter" || player.role === "on-deck";
-      const actor = travel(player, player.position, exit, clamp01(p), motion, lane, carry);
+      const walk = travel(
+        player,
+        player.position,
+        exit,
+        carry ? (p - 0.09) / 0.91 : clamp01(p),
+        motion,
+        lane,
+        carry,
+        { start: 0.09, fromHeading: carry ? undefined : waiting(player).heading },
+      );
+      const actor =
+        carry && p < 0.09 ? releaseBat(player, waiting(player), walk.heading, p / 0.09) : walk;
       if (leaving) transition.focus = actor.position;
       players.push(actor);
     }

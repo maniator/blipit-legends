@@ -285,10 +285,15 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
     const actor = {
       group,
       ballPosition: contact.ballPosition,
-      setAnimation(animation: AnimationName, progress: number, hands?: HandTargets) {
+      setAnimation(
+        animation: AnimationName,
+        progress: number,
+        hands?: HandTargets,
+        strideWeight = 1,
+      ) {
         if (actorDisposed) return;
         const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
-        const pose = animationPose(animation, p, options.role);
+        const pose = animationPose(animation, p, options.role, strideWeight);
         express?.(animation, p);
         track?.(animation, p);
         const mirror = options.handedness === "L";
@@ -308,11 +313,14 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         // Recenter the posed skeleton on its supporting foot; the scene owns
         // horizontal movement and the authoritative base/outcome positions.
         model.position.set(0, 0, 0);
-        if (animation === "run" || animation === "walk") {
+        const moving = animation === "run" || animation === "walk";
+        if (moving) {
           model.position.y =
             appearance.height *
-            plantStride(bones, p, animation === "walk", mirror, appearance.depth);
-        } else {
+            plantStride(bones, p, animation === "walk", mirror, appearance.depth, strideWeight);
+        }
+        if (!moving || strideWeight < 1) {
+          model.position.y = 0;
           group.updateWorldMatrix(true, true);
           const feet = ["leftFoot", "rightFoot"].map((name) => {
             const bone = bones.get(name);
@@ -323,7 +331,9 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             // onto world Y rather than treating both ankles as upright.
             const matrix = bone.matrixWorld.elements;
             const support =
-              animation === "dive" ? soleHeight(matrix[5], -matrix[9]) : 0.085 * appearance.height;
+              animation === "dive" || moving
+                ? soleHeight(matrix[5], -matrix[9])
+                : 0.085 * appearance.height;
             return position.y - support;
           });
           model.position.y = -Math.min(...feet);

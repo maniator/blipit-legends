@@ -79,6 +79,8 @@ export interface HandTargets {
 export interface AnimatedPlayer extends BroadcastPlayer {
   motion: PlayerMotion;
   motionProgress: number;
+  /** Shrink a stride to a planted stance when starting or stopping. */
+  strideWeight?: number;
   facing: Vec3;
   hands?: HandTargets;
 }
@@ -154,6 +156,8 @@ export interface FieldTransition {
   extraInnings: boolean;
   /** Time for returning fielders and retiring players to clear their routes. */
   recoveryMs?: number;
+  /** Per-actor gate delays in seconds, in each roster's original order. */
+  gateDelays?: { leaving: number[]; entering: number[] };
   /** Actual last on-field positions, before the settled lineup replaces them. */
   source?: BroadcastFrame;
 }

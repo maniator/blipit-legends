@@ -154,6 +154,17 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   if (motion === "field" || tagging) hands.roll = Math.PI * clamp01((1.08 - glove[1]) / 0.72);
   if (caught && (!releaseAt || p <= releaseAt))
     hands.holding = p <= exchange ? "glove" : "throwing";
+  if (caught && a.base && (play.kind === "groundout" || play.kind === "fielder-choice")) {
+    // Step back onto the infield after securing the force, so the hitter
+    // can clip the outside edge of the bag without crossing the receiver.
+    const clear = progress(p, catchAt + 0.01, 0.95);
+    const retreat = clear * clear * (3 - 2 * clear);
+    const dx = (a.base === 1 ? 0.29 : 0) * retreat;
+    const dz = (a.base === 1 ? 0.29 : 0.8) * retreat;
+    position[0] += dx;
+    position[2] += dz;
+    hands.glove = [glove[0] + dx, glove[1], glove[2] + dz];
+  }
   return pose(player, {
     position,
     facing: relative(plant, heading, { forward: 2 }),
