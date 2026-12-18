@@ -6,6 +6,7 @@ import {
   cameraMode,
   GRAPHICS_QUALITIES,
   graphicsQuality,
+  timeOfDay,
   viewMode,
 } from "./preferences";
 
@@ -18,6 +19,9 @@ describe("broadcast preferences", () => {
   });
 
   it("validates all graphics and camera options", () => {
+    expect(timeOfDay("stadium")).toBe("day");
+    expect(timeOfDay("sunset")).toBe("sunset");
+    expect(timeOfDay("night")).toBe("night");
     for (const quality of GRAPHICS_QUALITIES) expect(graphicsQuality(quality)).toBe(quality);
     for (const [camera] of CAMERA_OPTIONS) expect(cameraMode(camera)).toBe(camera);
     expect(graphicsQuality("invalid")).toBe("automatic");

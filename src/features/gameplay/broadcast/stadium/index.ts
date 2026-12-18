@@ -1,3 +1,4 @@
+import type { TimeOfDay } from "@feat/gameplay/broadcast/ui/preferences";
 import * as THREE from "three";
 
 import { createArchitecture } from "./architecture";
@@ -12,6 +13,7 @@ import { createStands } from "./stands";
 export interface StadiumHandle {
   group: THREE.Group;
   setQuality(quality: StadiumQuality): void;
+  setTimeOfDay(time: TimeOfDay): void;
   setView(camera: THREE.PerspectiveCamera): void;
   setScoreboard(score: StadiumScore): void;
   dispose(): void;
@@ -68,7 +70,16 @@ export async function createStadium(
     });
     chairGeometries = stands.geometries;
     createArchitecture(group, materials);
-    createScenery(group);
+    const skyline = createScenery(group);
+    const floodlights = new Set<THREE.MeshStandardMaterial>();
+    group.traverse((child) => {
+      if (
+        child instanceof THREE.Mesh &&
+        child.material instanceof THREE.MeshStandardMaterial &&
+        child.material.name === "Floodlights"
+      )
+        floodlights.add(child.material);
+    });
     const setScoreboard = createScoreboard(group, materials);
     const setQuality = (value: StadiumQuality) => {
       atmosphere.setQuality(value);
@@ -90,6 +101,12 @@ export async function createStadium(
     return {
       group,
       setQuality,
+      setTimeOfDay(time) {
+        if (disposed) return;
+        const { lamps, windows } = atmosphere.setTimeOfDay(time);
+        skyline.emissiveIntensity = windows;
+        for (const emitter of floodlights) emitter.emissiveIntensity = lamps;
+      },
       setScoreboard,
       setView: (camera) => stands.setView(camera, currentQuality),
       dispose,

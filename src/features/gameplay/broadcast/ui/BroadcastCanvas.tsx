@@ -19,7 +19,7 @@ import { reducedMotionQuery } from "@shared/utils/mediaQueries";
 
 import type { TeamWithRoster } from "@storage/types";
 
-import type { CameraMode, GraphicsQuality, PlaybackState } from "./preferences";
+import type { CameraMode, GraphicsQuality, PlaybackState, TimeOfDay } from "./preferences";
 import ReplayControls from "./ReplayControls";
 import Scorebug from "./Scorebug";
 import {
@@ -37,6 +37,7 @@ export interface BroadcastCanvasProps {
   pacer: BroadcastPacer;
   onPresentedState?: (state: State | null, log?: readonly string[]) => void;
   camera: CameraMode;
+  lighting?: TimeOfDay;
   quality: GraphicsQuality;
   playback: PlaybackState;
   audio: React.RefObject<BroadcastAudio | null>;
@@ -62,6 +63,7 @@ export default function BroadcastCanvas({
   pacer,
   onPresentedState,
   camera,
+  lighting = "day",
   quality,
   playback,
   audio,
@@ -98,8 +100,8 @@ export default function BroadcastCanvas({
     if (!canReplay) replay.stop();
   }, [canReplay, replay]);
   const previousLog = React.useRef<readonly string[]>(context.log);
-  const settings = React.useRef({ quality, camera, reducedMotion });
-  settings.current = { quality, camera, reducedMotion };
+  const settings = React.useRef({ quality, camera, reducedMotion, lighting });
+  settings.current = { quality, camera, reducedMotion, lighting };
   const currentFrame = React.useRef({
     snapshot,
     play: null as ReturnType<typeof deriveBroadcastPlay>,
@@ -208,6 +210,7 @@ export default function BroadcastCanvas({
         renderer.current = instance;
         instance.setQuality(settings.current.quality);
         instance.setCamera(settings.current.camera);
+        instance.setTimeOfDay(settings.current.lighting);
         instance.setReducedMotion(settings.current.reducedMotion);
         currentFrame.current = { ...currentFrame.current, play: null };
         instance.update(currentFrame.current);
@@ -232,6 +235,9 @@ export default function BroadcastCanvas({
   React.useEffect(() => {
     renderer.current?.setCamera(camera);
   }, [camera]);
+  React.useEffect(() => {
+    renderer.current?.setTimeOfDay(lighting);
+  }, [lighting]);
   React.useEffect(() => {
     renderer.current?.setReducedMotion(reducedMotion);
   }, [reducedMotion]);

@@ -17,6 +17,8 @@ import {
   GRAPHICS_QUALITIES,
   graphicsQuality,
   type PlaybackState,
+  timeOfDay,
+  TIMES_OF_DAY,
   type ViewMode,
   viewMode,
 } from "./preferences";
@@ -60,6 +62,8 @@ export default function FieldView({
 }: Props) {
   const [storedQuality, setQuality] = useLocalStorage<unknown>("broadcastQuality", "automatic");
   const [storedCamera, setCamera] = useLocalStorage<unknown>("broadcastCamera", "automatic");
+  const [storedTime, setTime] = useLocalStorage<unknown>("broadcastTimeOfDay", "day");
+  const lighting = timeOfDay(storedTime);
   const levels = useStadiumLevels();
   const audio = useStadiumAudio({ mode, playback, volumes: levels.volumes });
   const [Canvas, setCanvas] = React.useState<CanvasComponent | null>(null);
@@ -154,6 +158,18 @@ export default function FieldView({
                 </option>
               ))}
             </ViewSelect>
+            <ViewSelect
+              aria-label="Time of day"
+              data-testid="broadcast-lighting"
+              value={lighting}
+              onChange={(event) => setTime(timeOfDay(event.target.value))}
+            >
+              {TIMES_OF_DAY.map((period) => (
+                <option key={period} value={period}>
+                  {period[0].toUpperCase() + period.slice(1)}
+                </option>
+              ))}
+            </ViewSelect>
           </>
         )}
         <StadiumControls key={mode} {...levels} />
@@ -171,6 +187,7 @@ export default function FieldView({
             pacer={pacer}
             onPresentedState={onPresentedState}
             camera={camera}
+            lighting={lighting}
             quality={quality}
             playback={playback}
             audio={audio}

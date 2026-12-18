@@ -20,6 +20,7 @@ const renderer = {
   dispose: vi.fn(),
   setQuality: vi.fn(),
   setCamera: vi.fn(),
+  setTimeOfDay: vi.fn(),
   setReducedMotion: vi.fn(),
 };
 const audio = {
@@ -67,7 +68,15 @@ describe("BroadcastCanvas lifecycle", () => {
     const creation = vi.mocked(createBroadcastRenderer).mock.calls[0][0];
     creation.onCue?.("bat", { pan: 0.3 });
     expect(audio.cue).toHaveBeenCalledWith("bat", { pan: 0.3 });
-    rerender(scene({ quality: "low", camera: "free", playback: { speed: 0, paused: false } }));
+    rerender(
+      scene({
+        quality: "low",
+        camera: "free",
+        lighting: "sunset",
+        playback: { speed: 0, paused: false },
+      }),
+    );
+    expect(renderer.setTimeOfDay).toHaveBeenLastCalledWith("sunset");
     expect(renderer.setQuality).toHaveBeenLastCalledWith("low");
     expect(renderer.setCamera).toHaveBeenLastCalledWith("free");
     expect(audio.setPaused).toHaveBeenLastCalledWith(true);

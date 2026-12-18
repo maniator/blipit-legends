@@ -62,11 +62,15 @@ describe("FieldView", () => {
     await screen.findByTestId("broadcast-viewport");
     fireEvent.change(screen.getByTestId("broadcast-camera"), { target: { value: "wide" } });
     fireEvent.change(screen.getByTestId("broadcast-quality"), { target: { value: "low" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Time of day" }), {
+      target: { value: "night" },
+    });
     unmount();
     mount();
     await screen.findByTestId("broadcast-viewport");
     expect(screen.getByTestId("broadcast-camera")).toHaveValue("wide");
     expect(screen.getByTestId("broadcast-quality")).toHaveValue("low");
+    expect(screen.getByRole("combobox", { name: "Time of day" })).toHaveValue("night");
     expect(screen.getByTestId("field-view-mode")).toHaveValue("broadcast");
   });
 

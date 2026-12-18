@@ -59,6 +59,18 @@ describe("Legends Ballpark", () => {
       return count;
     };
     const lowCount = instanceCounts();
+    const fixtures = stadium.group.children.length;
+    const dayFog = (scene.fog as THREE.Fog).color.clone();
+    const key = stadium.group.children.find((child) => child instanceof THREE.DirectionalLight)!;
+    const daylight = key.position.clone();
+    stadium.setTimeOfDay("sunset");
+    expect(key.position.y).toBeLessThan(daylight.y);
+    stadium.setTimeOfDay("night");
+    expect((scene.fog as THREE.Fog).color.r).toBeLessThan(dayFog.r);
+    stadium.setTimeOfDay("day");
+    expect(stadium.group.children).toHaveLength(fixtures);
+    expect(key.position).toEqual(daylight);
+    expect((scene.fog as THREE.Fog).color).toEqual(dayFog);
     stadium.setQuality("ultra");
     expect(instanceCounts()).toBeGreaterThan(lowCount);
     stadium.setQuality("medium");

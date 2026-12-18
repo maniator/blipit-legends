@@ -81,7 +81,9 @@ async function loadPhotographicSurface(loader: THREE.TextureLoader, name: string
     normalMap: loaded[1],
     normalScale: new THREE.Vector2(0.7, 0.7),
     roughnessMap: loaded[2],
-    roughness: 1,
+    // Dry turf and clay scatter grazing light. Scale their relief maps so
+    // the low evening sun doesn't turn foul ground into a mirror.
+    roughness: name === "grass" ? 1.68 : 1.3,
   });
 }
 

@@ -1,4 +1,9 @@
 export const VIEW_MODES = ["classic", "broadcast"] as const;
+export const TIMES_OF_DAY = ["day", "sunset", "night"] as const;
+export type TimeOfDay = (typeof TIMES_OF_DAY)[number];
+export function timeOfDay(value: unknown): TimeOfDay {
+  return TIMES_OF_DAY.find((period) => value === period) ?? "day";
+}
 export const GRAPHICS_QUALITIES = ["automatic", "low", "medium", "high", "ultra"] as const;
 export const CAMERA_OPTIONS = [
   ["automatic", "Automatic broadcast"],

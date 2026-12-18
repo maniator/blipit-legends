@@ -1,25 +1,30 @@
+import type { TimeOfDay } from "@feat/gameplay/broadcast/ui/preferences";
 import * as THREE from "three";
 
+import { createSkyUniforms, lightPark } from "./lighting";
 import type { StadiumQuality } from "./materials";
 import { visualNoise } from "./materials";
 
 export function createAtmosphere(group: THREE.Group) {
+  const uniforms = createSkyUniforms();
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(395, 36, 22),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
-      uniforms: {},
+      uniforms,
       vertexShader: `
         varying vec3 direction;
         void main() {
-          direction = position;
+          direction = position - cameraPosition;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
       `,
       fragmentShader: `
         varying vec3 direction;
+        uniform vec3 horizon,zenith,cloudTint,disc;
+        uniform float dusk,dark;
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453);
         }
@@ -32,15 +37,19 @@ export function createAtmosphere(group: THREE.Group) {
         void main() {
           vec3 d=normalize(direction);
           float h=max(d.y,0.);
-          vec3 horizon=vec3(.82,.88,.91);
-          vec3 zenith=vec3(.23,.50,.79);
           vec3 color=mix(horizon,zenith,pow(h,.48));
+          float alignment=max(dot(d,disc),0.);
+          float glow=pow(alignment,9.);
+          color+=dusk*vec3(1.,.32,.06)*glow;
           vec2 p=(d.xz / max(h+.18,.22))*4.0;
           float f=.60*noise(p)+.24*noise(p*2.1)+.11*noise(p*4.3)+.05*noise(p*8.7);
           float clouds=smoothstep(.57,.76,f)*smoothstep(.04,.25,h);
-          color=mix(color,vec3(.94,.95,.94),clouds*.85);
-          float sun=pow(max(dot(d,normalize(vec3(-.42,.74,.3))),0.),480.);
-          color+=sun*vec3(.22,.15,.07);
+          float stars=step(.998,hash(floor(d.xz*500.)))*smoothstep(.18,.7,h);
+          color+=dark*vec3(.42,.47,.53)*stars;
+          color=mix(color,cloudTint*(.74+.3*f)+dusk*glow*vec3(.55,.23,.11),clouds*.84);
+          float disk=smoothstep(.99979,.99988,alignment);
+          vec3 tint=mix(vec3(1.,.82,.53),vec3(.7,.81,1.),dark);
+          color+=(1.-.8*clouds)*tint*(disk*4.+pow(alignment,180.)*(.3-.24*dark));
           gl_FragColor=vec4(color,1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -65,9 +74,17 @@ export function createAtmosphere(group: THREE.Group) {
   sun.shadow.normalBias = 0.03;
   sun.shadow.bias = -0.00008;
   sun.shadow.radius = 3;
-  group.add(sun, sun.target);
+  const fill = new THREE.DirectionalLight(0xc7deff, 0);
+  fill.position.set(63, 68, 91);
+  fill.target = sun.target;
+  group.add(sun, sun.target, fill);
+  const fog = new THREE.Fog(0xc5d8e5, 120, 350);
+  const setTimeOfDay = (time: TimeOfDay) =>
+    lightPark(time, uniforms, { hemi, key: sun, fill, fog });
+  setTimeOfDay("day");
   return {
-    fog: new THREE.Fog(0xc5d8e5, 120, 350),
+    fog,
+    setTimeOfDay,
     setQuality: (quality: StadiumQuality) => {
       sun.castShadow = quality !== "low";
       const resolution = quality === "ultra" ? 4096 : quality === "high" ? 2048 : 1024;
@@ -85,6 +102,7 @@ export function createAtmosphere(group: THREE.Group) {
 function skylineMaterial() {
   const size = 64;
   const pixels = new Uint8Array(size * size * 4);
+  const lit = new Uint8Array(pixels.length);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const window = x % 8 > 1 && x % 8 < 7 && y % 8 > 2 && y % 8 < 7;
@@ -94,6 +112,9 @@ function skylineMaterial() {
       pixels[i + 1] = tint + (window ? 12 : 0);
       pixels[i + 2] = tint + (window ? 23 : 0);
       pixels[i + 3] = 255;
+      if (window && visualNoise(Math.floor(x / 8), Math.floor(y / 8) + 91) > 0.4) {
+        lit.set([255, 177, 93, 255], i);
+      }
     }
   }
   const texture = new THREE.DataTexture(pixels, size, size);
@@ -104,7 +125,19 @@ function skylineMaterial() {
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.needsUpdate = true;
-  return new THREE.MeshStandardMaterial({ map: texture, roughness: 0.92 });
+  const emissiveMap = new THREE.DataTexture(lit, size, size);
+  emissiveMap.wrapS = emissiveMap.wrapT = THREE.RepeatWrapping;
+  emissiveMap.repeat.copy(texture.repeat);
+  emissiveMap.generateMipmaps = true;
+  emissiveMap.minFilter = THREE.LinearMipmapLinearFilter;
+  emissiveMap.needsUpdate = true;
+  return new THREE.MeshStandardMaterial({
+    map: texture,
+    roughness: 0.92,
+    emissiveMap,
+    emissive: 0xffffff,
+    emissiveIntensity: 0,
+  });
 }
 
 // A tree-lined park and commercial skyline beyond the bleachers; no real team/stadium branding.
@@ -163,4 +196,5 @@ export function createScenery(group: THREE.Group) {
     buildings.setColorAt(i, new THREE.Color().setHSL(0.57, 0.07, 0.4 + visualNoise(i, 28) * 0.25));
   }
   group.add(trunks, leaves, buildings);
+  return buildings.material;
 }

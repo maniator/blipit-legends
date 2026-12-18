@@ -6,6 +6,7 @@ import {
   sampleBroadcastPlay,
 } from "@feat/gameplay/broadcast/model";
 import { createStadium } from "@feat/gameplay/broadcast/stadium";
+import type { TimeOfDay } from "@feat/gameplay/broadcast/ui/preferences";
 import { Scene, Vector3 } from "three";
 
 import { ActorPool } from "./actorPool";
@@ -26,6 +27,7 @@ export interface BroadcastRenderer {
   update(state: BroadcastSceneState): void;
   setQuality(quality: GraphicsQuality): void;
   setCamera(camera: CameraMode): void;
+  setTimeOfDay(value: TimeOfDay): void;
   setReducedMotion(reducedMotion: boolean): void;
   skipPlay(): void;
   dispose(): void;
@@ -380,6 +382,11 @@ export async function createBroadcastRenderer(
         if (disposed || value === cameraMode) return;
         cameraMode = value;
         camera?.setMode(value);
+        schedule();
+      },
+      setTimeOfDay(value) {
+        if (disposed) return;
+        stadium?.setTimeOfDay(value);
         schedule();
       },
       setReducedMotion(value) {
