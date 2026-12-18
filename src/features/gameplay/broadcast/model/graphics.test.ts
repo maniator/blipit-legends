@@ -1,0 +1,225 @@
+import type { State } from "@feat/gameplay/context/gameStateTypes";
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
+import { createPitcherLogEntry } from "@feat/gameplay/context/pitcherLog";
+import type { SimulationEvent, SimulationOutcome } from "@feat/gameplay/context/simulationEvents";
+import { Hit } from "@shared/constants/hitTypes";
+import { expect, it } from "vitest";
+
+import { selectBroadcastGraphic } from "./graphics";
+import { createBroadcastSnapshot } from "./snapshot";
+
+const game = createFreshGameState(["ct_away", "ct_home"], ["Owls", "Bears"]);
+game.lineupOrder = [["a", "b"], ["c"]];
+game.rosterPitchers = [["x"], ["p", "q"]];
+game.playerOverrides = [
+  { a: { nickname: "Mina Jones" }, b: { nickname: "Ava Reed" } },
+  { p: { nickname: "Pat Green" }, q: { nickname: "Kim Park" } },
+];
+const baseHit = {
+  inning: 1,
+  half: 0,
+  batterNum: 1,
+  playerId: "a",
+  team: 0,
+  event: Hit.Single,
+  runs: 0,
+} as const;
+
+function fixture(
+  outcome: SimulationOutcome,
+  patch: { before?: Partial<State>; after?: Partial<State> } = {},
+) {
+  const before = { ...game, ...patch.before };
+  const state = { ...before, pitchKey: before.pitchKey + 1, ...patch.after };
+  const event: SimulationEvent = { sequence: 1, outcome, before, after: state };
+  return { state, event, snapshot: createBroadcastSnapshot(state, [], event) };
+}
+
+it("keeps identities and statistics on the correct side of the visual reveal", () => {
+  const pitchLog = {
+    ...createPitcherLogEntry(1, "p", game),
+    strikeoutsRecorded: 3,
+    battersFaced: 11,
+    walksAllowed: 2,
+  };
+  const data = fixture(
+    { kind: "single", contact: "line", pitchType: "slider" },
+    {
+      before: {
+        handednessByTeam: [{ a: "S", b: "R" }, { p: "R" }],
+        playLog: [
+          { ...baseHit, rbi: 2 },
+          { ...baseHit, event: Hit.Walk },
+        ],
+        outLog: [{ team: 0, batterNum: 1, playerId: "a" }],
+        pitcherPitchCount: [0, 42],
+        pitcherGameLog: [[], [pitchLog]],
+      },
+      after: { playLog: [baseHit, baseHit], batterIndex: [1, 0], pitcherPitchCount: [0, 43] },
+    },
+  );
+  const waiting = selectBroadcastGraphic({ ...data, reveal: false });
+  expect(waiting).toMatchObject({ kind: "matchup", team: 0 });
+  expect(waiting.title).toBe("Bats L · 1 for 2 · 1 BB · 2 RBI");
+  expect(waiting.detail).toBe("Throws R · 3 K · 2 BB");
+  const result = selectBroadcastGraphic({ ...data, reveal: true });
+  expect(result).toMatchObject({ kind: "play", title: "Single", team: 0 });
+  expect(result.detail).toMatch(/Mina Jones.*Slider/);
+  expect(JSON.stringify(result)).not.toMatch(/mph|Ava Reed|ct_/i);
+});
+
+it("hides stale calls on restore, including events with the same pitch key", () => {
+  const data = fixture({ kind: "double", contact: "line" });
+  const restored = createBroadcastSnapshot(data.state);
+  expect(selectBroadcastGraphic({ ...data, snapshot: restored }).kind).toBe("matchup");
+  expect(selectBroadcastGraphic({ ...data, event: null }).kind).toBe("matchup");
+  expect(selectBroadcastGraphic({ ...data, event: { ...data.event, sequence: 2 } }).kind).toBe(
+    "matchup",
+  );
+});
+
+it("identifies the incoming pitcher from the actual substitution", () => {
+  const data = fixture(
+    { kind: "substitution", substitution: "pitcher", team: 1, playerInId: "q", playerOutId: "p" },
+    { after: { activePitcherIdx: [0, 1] } },
+  );
+  const result = selectBroadcastGraphic(data);
+  expect(result).toMatchObject({ kind: "substitution", team: 1, title: "Kim Park" });
+  expect(result.detail).toContain("Pat Green");
+});
+
+it("uses the pre-play inning even when the state rolls over to extras", () => {
+  const data = fixture(
+    { kind: "strikeout", swung: true },
+    {
+      before: { atBat: 1, inning: 9, outs: 2 },
+      after: { atBat: 0, inning: 10, outs: 0, baseLayout: [0, 1, 0] },
+    },
+  );
+  const result = selectBroadcastGraphic(data);
+  expect(result).toMatchObject({ kind: "inning", label: "End 9" });
+  expect(result.title).toMatch(/strikeout/i);
+  expect(result.detail).toMatch(/Owls.*2nd/);
+});
+
+it("reports the winning play without leaking a final score, including a restored FINAL", () => {
+  const data = fixture(
+    { kind: "home-run", contact: "deep" },
+    { before: { atBat: 1, inning: 11, score: [2, 2] }, after: { gameOver: true, score: [2, 4] } },
+  );
+  expect(selectBroadcastGraphic({ ...data, reveal: false }).kind).toBe("matchup");
+  const result = selectBroadcastGraphic(data);
+  expect(result).toMatchObject({ kind: "final", team: 1, title: "Bears win" });
+  expect(result.label).toMatch(/walk-off/i);
+  expect(result.detail).toMatch(/4.*2/);
+  const restored = selectBroadcastGraphic({ ...data, event: null });
+  expect(restored.label).toBe("Final");
+});
+
+it.each<[SimulationOutcome, string]>([
+  [{ kind: "ball", swung: false }, "Ball"],
+  [{ kind: "called-strike", swung: false }, "Called strike"],
+  [{ kind: "swinging-strike", swung: true }, "Swinging strike"],
+  [{ kind: "foul", swung: true }, "Foul ball"],
+  [{ kind: "walk", intentional: false }, "Walk"],
+  [{ kind: "walk", intentional: true }, "Intentional walk"],
+  [{ kind: "double", contact: "line" }, "Double"],
+  [{ kind: "triple", contact: "deep" }, "Triple"],
+  [{ kind: "single", contact: "ground", bunt: true }, "Bunt single"],
+  [{ kind: "groundout", contact: "ground" }, "Groundout"],
+  [{ kind: "flyout", contact: "line" }, "Lineout"],
+  [{ kind: "flyout", contact: "fly" }, "Flyout"],
+  [{ kind: "flyout", contact: "pop" }, "Popout"],
+  [{ kind: "fielder-choice", contact: "ground" }, "Fielder’s choice"],
+  [{ kind: "caught-stealing", targetBase: 2 }, "Caught stealing 2nd"],
+  [{ kind: "shift", shifted: false }, "Standard defense"],
+  [{ kind: "strikeout", swung: false }, "Strikeout looking"],
+  [{ kind: "double-play", contact: "ground" }, "Double play"],
+  [{ kind: "groundout", contact: "ground", sacrificeBunt: true }, "Sacrifice bunt"],
+  [{ kind: "caught-stealing", targetBase: 3 }, "Caught stealing 3rd"],
+  [{ kind: "steal", targetBase: 2 }, "Stolen base · 2nd"],
+  [{ kind: "shift", shifted: true }, "Defensive shift"],
+])("labels %j directly from the simulation", (outcome, title) => {
+  const result = selectBroadcastGraphic(fixture(outcome));
+  expect(result.title).toBe(title);
+});
+
+it("separates a grand slam from a sacrifice fly and never guesses a pitch speed", () => {
+  const slam = fixture(
+    { kind: "home-run", contact: "deep" },
+    { before: { baseLayout: [1, 1, 1] }, after: { score: [4, 0] } },
+  );
+  expect(selectBroadcastGraphic(slam).title).toBe("Grand slam");
+  const sac = fixture(
+    { kind: "flyout", contact: "fly" },
+    {
+      after: { score: [1, 0], outLog: [{ team: 0, playerId: "a", batterNum: 1, isSacFly: true }] },
+    },
+  );
+  expect(selectBroadcastGraphic(sac).title).toBe("Sacrifice fly");
+});
+
+it("uses the actual runner on a steal and keeps anonymous runners anonymous", () => {
+  const attempt = { kind: "steal", targetBase: 3 } as const;
+  const data = fixture(attempt, {
+    before: { baseLayout: [0, 1, 0], baseRunnerIds: [null, "b", null] },
+  });
+  expect(selectBroadcastGraphic(data)).toMatchObject({
+    title: "Stolen base · 3rd",
+    detail: "Ava Reed",
+  });
+  const legacy = fixture(attempt, {
+    before: { baseLayout: [0, 1, 0], teamLabels: ["ct_away", "ct_home"] },
+  });
+  expect(selectBroadcastGraphic(legacy).detail).toBe("Visitors");
+});
+
+it("resolves lineup changes outside the current batter slot without displaying IDs", () => {
+  const change = fixture({
+    kind: "substitution",
+    substitution: "batter",
+    team: 0,
+    playerInId: "b",
+    playerOutId: "old-id",
+  });
+  expect(selectBroadcastGraphic(change)).toMatchObject({
+    label: "Lineup change",
+    title: "Ava Reed",
+    detail: "Replaces Player",
+  });
+});
+
+it("distinguishes the middle of an inning from a final out", () => {
+  const out = { kind: "groundout", contact: "ground" } as const;
+  const mid = fixture(out, { after: { atBat: 1 } });
+  expect(selectBroadcastGraphic(mid)).toMatchObject({ label: "Mid 1", detail: "Bears due up" });
+  const final = fixture(out, {
+    before: { atBat: 1, inning: 9, score: [3, 1] },
+    after: { gameOver: true },
+  });
+  expect(selectBroadcastGraphic(final)).toMatchObject({
+    kind: "final",
+    title: "Owls win",
+    team: 0,
+    label: "Final",
+  });
+});
+
+it("shows the projected matchup without fabricating absent legacy statistics", () => {
+  const data = fixture(
+    { kind: "ball", swung: false },
+    { before: { handednessByTeam: [{ a: "S" }, { p: "L" }] } },
+  );
+  const legacy = {
+    ...data.state,
+    playLog: undefined,
+    strikeoutLog: undefined,
+    outLog: undefined,
+    pitcherGameLog: undefined,
+  } as unknown as State;
+  const matchup = selectBroadcastGraphic({ ...data, state: legacy, event: null });
+  expect(matchup).toMatchObject({ title: "Bats R", detail: "Throws L" });
+  const oldLog = { ...createPitcherLogEntry(1, "q", game), battersFaced: 5, strikeoutsRecorded: 4 };
+  const state: State = { ...data.state, pitcherGameLog: [[], [oldLog]] };
+  expect(selectBroadcastGraphic({ ...data, state, event: null }).detail).toBe("Throws L");
+});
