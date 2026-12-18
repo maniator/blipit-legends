@@ -65,7 +65,9 @@ export function BoothControls({ stopPreview }: Props) {
   const notice = {
     off: "Studio needs Normal, Realistic or Slow speed and a studio voice.",
     loading: "Loading voices… Select Device to cancel.",
-    ready: "Studio calls ready. Device reads names and scores.",
+    ready: channels.lead.voices.length
+      ? "Studio calls ready. Device reads names and scores."
+      : "Studio calls ready. No device voices listed. Names and scores may be silent.",
     gesture: "Tap to enable studio voices.",
     unavailable: "Studio voices unavailable. Using device speech.",
   }[status];

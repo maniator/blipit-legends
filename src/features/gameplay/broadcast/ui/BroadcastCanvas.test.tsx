@@ -5,6 +5,7 @@ import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import type { GameAction } from "@feat/gameplay/context/gameStateTypes";
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import * as announce from "@feat/gameplay/utils/announce";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -214,6 +215,48 @@ describe("BroadcastCanvas presentation boundary", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(createBroadcastRenderer).mockResolvedValue(renderer);
+  });
+
+  it("introduces the correct lineup position on entry and keeps the matchup through the rest", async () => {
+    const pa = vi.spyOn(announce, "callWalkup").mockImplementation(() => {});
+    try {
+      const { creation, dispatch, initial, strike, playKey, scorebug, pacer } =
+        await playbackHarness();
+      act(() =>
+        dispatch({
+          type: "restore_game",
+          payload: {
+            ...initial,
+            strikes: 2,
+            outs: 0,
+            atBat: 0,
+            batterIndex: [0, 0],
+            lineupOrder: [["one", "two", "three"], []],
+            playerOverrides: [{ two: { nickname: "Ada Harper" } }, {}],
+          },
+        }),
+      );
+      strike();
+      const key = playKey();
+      expect(renderer.update.mock.lastCall?.[0].transition.kind).toBe("next-batter");
+      expect(pa).not.toHaveBeenCalled();
+      act(() => creation.onOutcomePresented?.(key));
+      act(() => creation.onTransition?.({ kind: "next-batter", phase: "leaving", progress: 0 }));
+      expect(pa).not.toHaveBeenCalled();
+      act(() => creation.onTransition?.({ kind: "next-batter", phase: "entering", progress: 0 }));
+      expect(pa).toHaveBeenCalledExactlyOnceWith("Ada Harper", 2);
+      expect(pacer.canAdvance()).toBe(false);
+      act(() => {
+        creation.onTransition?.();
+        creation.onPlayComplete?.(key);
+      });
+      expect(
+        scorebug().getByRole("group", { name: "Contextual broadcast graphic" }),
+      ).toHaveTextContent(/Matchup/i);
+      expect(pa).toHaveBeenCalledOnce();
+    } finally {
+      pa.mockRestore();
+    }
   });
 
   it("permits the final cue of a manual pitch to finish during the return to pause", async () => {

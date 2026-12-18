@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { BroadcastAudio } from "@feat/gameplay/broadcast/audio";
+import { spokenName } from "@feat/gameplay/broadcast/commentary/pronunciation";
 import {
   broadcastPlayDuration,
   type BroadcastSnapshot,
@@ -22,12 +23,17 @@ import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import { Replay } from "@feat/gameplay/broadcast/renderer/replay";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { useGameContext, useSimulationEvent } from "@feat/gameplay/context/index";
+import { resolveGameLineup } from "@feat/gameplay/context/rosterSelectors";
+import { usePronunciations } from "@feat/gameplay/hooks/usePronunciations";
 import {
   callFlight,
   callTradition,
+  callWalkup,
   cancelAnnouncements,
   cancelFlight,
   cancelTradition,
+  cancelWalkup,
+  prepareWalkup,
 } from "@feat/gameplay/utils/announce";
 import { reducedMotionQuery } from "@shared/utils/mediaQueries";
 
@@ -89,6 +95,8 @@ export default function BroadcastCanvas({
 }: BroadcastCanvasProps) {
   const context = useGameContext();
   const event = useSimulationEvent();
+  const { pronunciations } = usePronunciations();
+  const incoming = React.useRef<{ name?: string; slot?: number }>({});
   const host = React.useRef<HTMLDivElement>(null);
   const viewport = React.useRef<HTMLDivElement>(null);
   const renderer = React.useRef<BroadcastRenderer | null>(null);
@@ -112,6 +120,16 @@ export default function BroadcastCanvas({
     [context, customTeams, event],
   );
   const previous = React.useRef<typeof snapshot | null>(null);
+  const batter = snapshot.players.find((player) => player.role === "batter");
+  const lineup = resolveGameLineup(context, snapshot.atBat);
+  const slot = context.batterIndex[snapshot.atBat];
+  const order =
+    batter && lineup[slot] === batter.id && slot >= 0 && slot < 9 ? slot + 1 : undefined;
+  const name =
+    batter?.name && batter.name !== "Player" ? spokenName(batter.name, pronunciations) : undefined;
+  React.useLayoutEffect(() => {
+    incoming.current = { name, slot: order };
+  }, [name, order]);
   const canReplay =
     ready && !activePlay && !context.pendingDecision && (playback.paused || snapshot.gameOver);
   React.useLayoutEffect(() => {
@@ -151,14 +169,13 @@ export default function BroadcastCanvas({
       prior?.event?.sequence === snapshot.event?.sequence;
     const next = prior ? deriveBroadcastPlay(prior, snapshot) : null;
     const play = next ?? (sameEvent ? currentFrame.current.play : null);
-    const transition = context.pendingDecision
-      ? null
-      : sameEvent
-        ? currentFrame.current.transition
-        : next && renderer.current && playback.speed >= BROADCAST_REALISTIC_PACE_MS
-          ? createFieldTransition(snapshot, next)
-          : null;
+    const transition = sameEvent
+      ? currentFrame.current.transition
+      : next && renderer.current && playback.speed >= BROADCAST_REALISTIC_PACE_MS
+        ? createFieldTransition(snapshot, next)
+        : null;
     if (!sameEvent) {
+      cancelWalkup();
       if (!next) replay.reset();
       else if (renderer.current) replay.remember(next);
       pacer.clear();
@@ -195,17 +212,22 @@ export default function BroadcastCanvas({
     currentFrame.current = { snapshot, play, transition, ...playback };
     previous.current = snapshot;
     renderer.current?.update(currentFrame.current);
-  }, [
-    snapshot,
-    playback,
-    pacer,
-    event,
-    onPresentedState,
-    context.log,
-    context.pendingDecision,
-    replay,
-    audio,
-  ]);
+  }, [snapshot, playback, pacer, event, onPresentedState, context.log, replay, audio]);
+
+  // Prepare only known roster facts. The first visible entrance owns the
+  // loudspeaker cue. Restoring, changing views and replay never start a call.
+  const paced = playback.speed >= BROADCAST_REALISTIC_PACE_MS && !reducedMotion;
+  React.useEffect(() => {
+    const { transition, play } = currentFrame.current;
+    if (
+      !activePlay ||
+      !paced ||
+      (!transition && play?.substitutionRole !== "batter") ||
+      transition?.kind === "postgame"
+    )
+      return;
+    return prepareWalkup(name, order);
+  }, [activePlay, name, order, paced]);
 
   const skip = () => {
     if (activePlay === null) return;
@@ -245,8 +267,17 @@ export default function BroadcastCanvas({
       onMusic: (cue, speed) => audio.current?.music?.(cue, speed),
       onTransition: (cue) => {
         if (controller.signal.aborted) return;
-        setPhase(cue);
+        // Keep the new matchup during the rest between this entrance and
+        // first pitch. Redisplaying the prior out here looks like a rewind.
+        setPhase((old) => cue ?? (old?.phase === "entering" ? old : undefined));
         const { play, transition, snapshot, speed } = currentFrame.current;
+        if (!cue || speed < BROADCAST_REALISTIC_PACE_MS) cancelWalkup();
+        if (
+          cue?.phase === "entering" &&
+          speed >= BROADCAST_REALISTIC_PACE_MS &&
+          (transition || cue.substitution === "batter")
+        )
+          callWalkup(incoming.current.name, incoming.current.slot);
         if (!cue || !transition || speed < BROADCAST_REALISTIC_PACE_MS) {
           audio.current?.music?.();
           cancelTradition();
@@ -299,6 +330,7 @@ export default function BroadcastCanvas({
       controller.abort();
       cancelFlight();
       cancelTradition();
+      cancelWalkup();
       mixer?.music?.();
       pacer.setReady(false);
       onPresentedState?.(null);
