@@ -1,7 +1,7 @@
 import { type Bone, type Object3D, Quaternion, Vector3 } from "three";
 
 import { STRIDE_PLANT } from "../model/battery";
-import { MOUND } from "../model/field";
+import { MOUND, moundHeight } from "../model/field";
 import { capture, easeBetween, LANDING, READY } from "../model/pitchMotion";
 import { soleHeight } from "./gait";
 import { solveLimb } from "./grip";
@@ -126,10 +126,11 @@ export function pitchRig(
         rise = 0.815 * sweep + 0.115 * swing;
         toe = 1.045 * trailing - 0.094 * swing;
       }
-      const elevation = (STRIDE_PLANT[1] - MOUND[1]) * easeBetween(advance, 0.78, 1.43);
+      target.z = start + advance;
+      const ankle = group.localToWorld(pivot.set(target.x, 0, target.z));
+      const elevation = moundHeight(ankle.x, ankle.z) - group.position.y;
       const support = soleHeight(Math.cos(toe), Math.sin(toe));
       target.y = elevation + height * (0.085 + (support - 0.085) * weight + rise);
-      target.z = start + advance;
       leg.toe = toe;
       // Drop only as far as necessary to avoid stretching either chain.
       group.worldToLocal(thigh.getWorldPosition(pivot));

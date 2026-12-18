@@ -15,6 +15,28 @@ export const BOX_CENTER = 0.93;
 export const BOX_HALF_WIDTH = 0.61;
 export const BOX_EDGE = BOX_CENTER + BOX_HALF_WIDTH;
 export const MOUND: Vec3 = [0, 0.25, 18.44];
+export const MOUND_TOP = 0.8;
+export const MOUND_RADIUS = 2.75;
+export const INFIELD_HEIGHT = 0.027;
+
+/** Radial cross-section used to build the clay and place each cleat.
+ * The outside edge of the clay tucks just beneath the infield grass. */
+export function moundClay(radius: number) {
+  const t = clamp01((radius - MOUND_TOP) / (MOUND_RADIUS - MOUND_TOP));
+  const edge = INFIELD_HEIGHT - 0.002;
+  return edge + (MOUND[1] - edge) * Math.cos(t * Math.PI * 0.5);
+}
+
+/** Stay on the grass for the whole last stride before easing back to
+ * the level-field coordinates used by the other defensive routes. */
+export function moundHeight(x: number, z: number) {
+  const radius = Math.hypot(x - MOUND[0], z - MOUND[2]);
+  if (radius < MOUND_RADIUS) return Math.max(INFIELD_HEIGHT, moundClay(radius));
+  const stride = 3.05;
+  const t = clamp01(radius - MOUND_RADIUS - stride);
+  return INFIELD_HEIGHT * (1 - t * t * (3 - 2 * t));
+}
+
 const CORNER = 27.432 / Math.SQRT2;
 export const BASES: Vec3[] = [
   HOME,

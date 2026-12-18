@@ -1,5 +1,5 @@
 import { PITCH_CONTACT, pitcherStep } from "./battery";
-import { clamp01, distanceXZ, headingTo, interpolate } from "./field";
+import { clamp01, distanceXZ, headingTo, interpolate, moundHeight } from "./field";
 import { pose, stepDistance, stride, turn } from "./pose";
 import { travelFraction } from "./postContact";
 import type { BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
@@ -46,7 +46,8 @@ export function pursuit(play: BroadcastPlay, route: Route) {
     progress >= 1 ? [...destination] : interpolate(origin, destination, fraction);
   position[0] += arc * Math.cos(course);
   position[2] -= arc * Math.sin(course);
-  if (origin[1])
+  if (player.role === "pitcher") position[1] = moundHeight(position[0], position[2]);
+  else if (origin[1])
     position[1] = origin[1] * (1 - clamp01((distance * fraction) / Math.min(2.6, distance || 1)));
   const run = pose(player, {
     position,

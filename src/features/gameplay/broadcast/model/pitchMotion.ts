@@ -1,7 +1,7 @@
 import { PITCH_CONTACT, RELEASE } from "./actionClock";
 import type { VisualAppearance } from "./appearance";
 import { deliverySamples } from "./deliverySamples";
-import { clamp01, MOUND } from "./field";
+import { clamp01, MOUND, moundHeight } from "./field";
 import type { Vec3 } from "./types";
 
 export const DELIVERY = 0.58;
@@ -68,7 +68,8 @@ export function deliveryOrigin(progress: number, motion = capture(progress)): Ve
     0.1 * easeBetween(progress, 0.4, 0.61) +
     0.12 * easeBetween(progress, DELIVERY, 0.769);
   const recovery = easeBetween(progress, READY, 0.995);
-  return [0, MOUND[1], MOUND[2] - advance * (1 - recovery)];
+  const z = MOUND[2] - advance * (1 - recovery);
+  return [MOUND[0], moundHeight(MOUND[0], z), z];
 }
 
 interface ArmPath {

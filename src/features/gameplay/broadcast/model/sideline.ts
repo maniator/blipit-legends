@@ -1,4 +1,4 @@
-import { clamp01, distanceXZ, headingTo, HOME, interpolate, MOUND } from "./field";
+import { clamp01, distanceXZ, headingTo, HOME, interpolate, MOUND, moundHeight } from "./field";
 import { directionPoint, pose, stepDistance, stride, turn } from "./pose";
 import type { AnimatedPlayer, BroadcastPlayer, BroadcastSnapshot, Vec3 } from "./types";
 
@@ -124,10 +124,7 @@ export function travel(
   const dx = to[0] - from[0],
     dz = to[2] - from[2];
   const position = routePoint(from, to, t, lane, length);
-  // Match the 80cm flat top and the clay slope in stadium/field.
-  const radius = distanceXZ(position, MOUND);
-  position[1] =
-    radius < 2.75 ? 0.025 + 0.225 * Math.cos((clamp01((radius - 0.8) / 1.95) * Math.PI) / 2) : 0;
+  position[1] = moundHeight(position[0], position[2]);
   const tangent = (lane * Math.PI * Math.cos(t * Math.PI)) / length;
   const facing: Vec3 = [position[0] + dx - dz * tangent, 0, position[2] + dz + dx * tangent];
   const actor = pose(player, {

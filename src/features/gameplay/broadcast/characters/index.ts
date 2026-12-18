@@ -40,6 +40,7 @@ import { contactRig } from "./handContact";
 import { headfirstPose, reachBase } from "./headfirst";
 import { hitterRig } from "./hitter";
 import { fitUniform } from "./jersey";
+import { moundFooting } from "./mound";
 import { animationPose } from "./poses";
 import { returnPose, returnThrow } from "./returnThrow";
 import { slidingCatch } from "./slidingCatch";
@@ -299,6 +300,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         ? pitchRig(group, model, bones, options.handedness === "L")
         : undefined;
     const depart = drive && pitchTransition(model, bones);
+    const footing = drive && moundFooting(group, model, bones);
     let actorDisposed = false;
 
     const actor = {
@@ -412,15 +414,17 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             hitting: hands?.hitting,
           });
         }
+        const delivery = defense?.delivery;
+        if (moving && !delivery) footing?.();
         contact.apply(hands, animation === "pitch" || animation === "stretch" ? p : 0);
         if (defense?.diveStride !== undefined)
           enterDive(group, model, bones, mirror, p, defense.diveStride);
-        const delivery = defense?.delivery;
         if (delivery && drive && depart) {
           depart(delivery.weight, () => {
             drive(delivery.progress, false);
             contact.apply(delivery.hands, delivery.progress);
           });
+          footing?.(delivery.weight);
         }
       },
       dispose() {

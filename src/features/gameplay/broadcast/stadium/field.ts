@@ -1,6 +1,17 @@
 import * as THREE from "three";
 
-import { BAG_SIZE, BAG_TOP, BOX_CENTER, BOX_HALF_WIDTH, PLATE_HEIGHT } from "../model/field";
+import {
+  BAG_SIZE,
+  BAG_TOP,
+  BOX_CENTER,
+  BOX_HALF_WIDTH,
+  INFIELD_HEIGHT,
+  MOUND,
+  MOUND_RADIUS,
+  MOUND_TOP,
+  moundClay,
+  PLATE_HEIGHT,
+} from "../model/field";
 import { addGround, box, circlePoints, type GroundPoint, outfieldArc, point } from "./geometry";
 import type { StadiumMaterials } from "./materials";
 
@@ -72,17 +83,21 @@ function batterBox(group: THREE.Group, options: { x: number; material: THREE.Mat
 
 function mound(group: THREE.Group, materials: StadiumMaterials) {
   // Surface rises from surrounding grass toward the rubber, without a cylinder edge.
-  const profile = [new THREE.Vector2(0, 0.25), new THREE.Vector2(0.8, 0.25)];
-  for (let i = 1; i <= 10; i++) {
-    const t = i / 10;
-    profile.push(new THREE.Vector2(0.8 + 1.95 * t, 0.025 + 0.225 * Math.cos(t * Math.PI * 0.5)));
+  const profile = [new THREE.Vector2(0, MOUND[1])];
+  for (let i = 0; i <= 10; i++) {
+    const radius = MOUND_TOP + (MOUND_RADIUS - MOUND_TOP) * (i / 10);
+    profile.push(new THREE.Vector2(radius, moundClay(radius)));
   }
   const geometry = new THREE.LatheGeometry(profile.reverse(), 64);
   const surface = new THREE.Mesh(geometry, materials.clay);
-  surface.position.set(0, 0, 18.44);
+  surface.position.set(MOUND[0], 0, MOUND[2]);
   surface.receiveShadow = true;
   group.add(surface);
-  box(group, { size: [0.61, 0.025, 0.153], at: [0, 0.263, 18.44], material: materials.chalk });
+  box(group, {
+    size: [0.61, 0.025, 0.153],
+    at: [MOUND[0], MOUND[1] + 0.013, MOUND[2]],
+    material: materials.chalk,
+  });
 }
 
 export function createField(group: THREE.Group, materials: StadiumMaterials) {
@@ -101,7 +116,7 @@ export function createField(group: THREE.Group, materials: StadiumMaterials) {
   // Dirt basepaths and skin on the outside of the infield grass.
   // The aerial camera cannot reliably resolve millimetres of depth between
   // overlapping surfaces. Use one common boundary instead.
-  const elevation = 0.027;
+  const elevation = INFIELD_HEIGHT;
   const inner = [point(0, 5.6), point(16.7, 19.4), point(0, 35.6), point(-16.7, 19.4)];
   const outerSkin = Array.from({ length: 53 }, (_, i) => {
     const a = -1.33 + (2.66 * i) / 52;

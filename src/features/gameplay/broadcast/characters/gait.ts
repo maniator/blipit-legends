@@ -60,17 +60,22 @@ export function locomotion(progress: number, walk: boolean): BonePose {
   };
 }
 
-/** Support points on the v1 sole, from heel to toe. Take the lowest point
- * as the foot rolls over the studs, in the shoe's unscaled local frame. */
+/** Depth below the ankle, forward offset and half-width of the v1
+ * studs from heel to toe, in the shoe's unscaled local frame. */
+export const soleProfile = [
+  [0.079, -0.06, 0.02],
+  [0.084, -0.035, 0.023],
+  [0.089, 0.104, 0.033],
+  [0.088, 0.139, 0.032],
+  [0.079, 0.193, 0.021],
+  [0.075, 0.205, 0.011],
+] as const;
+
+/** Take the lowest point as the foot rolls over the studs. */
 export function soleHeight(c: number, s: number) {
-  return Math.max(
-    0.079 * c - 0.06 * s,
-    0.084 * c - 0.035 * s,
-    0.089 * c + 0.104 * s,
-    0.088 * c + 0.139 * s,
-    0.079 * c + 0.193 * s,
-    0.075 * c + 0.205 * s,
-  );
+  let height = -Infinity;
+  for (const [depth, z] of soleProfile) height = Math.max(height, depth * c + z * s);
+  return height;
 }
 
 function step(p: number, walk: boolean, depth: number) {
