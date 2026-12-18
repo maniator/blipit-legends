@@ -41,7 +41,7 @@ export function linkSteals(
     const analyst = personalities[note.pairing].analyst.split(" ")[0];
     return {
       ...plan,
-      call: `There's your sacrifice fly, ${analyst}! ${facts.batter} brings him in!`,
+      call: `There's your sacrifice fly from ${facts.batter}, ${analyst}!`,
     };
   }
   if (outcome.kind !== "steal") return plan;

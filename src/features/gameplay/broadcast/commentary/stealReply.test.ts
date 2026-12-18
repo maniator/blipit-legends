@@ -116,7 +116,7 @@ it("answers the heard analyst after a pitch and the official sacrifice fly, pres
   expect(plain.call).not.toContain("Tess");
   suggestion.afterReply?.();
   const response = sacrifice(memory);
-  expect(response.call).toBe("There's your sacrifice fly, Tess! Marcus Rivera brings him in!");
+  expect(response.call).toBe("There's your sacrifice fly from Marcus Rivera, Tess!");
   expect(response.delayMs).toBe(plain.delayMs);
   expect(response.analysis).toBe("We're tied at two.");
   expect(response.recordings).toBeUndefined();
