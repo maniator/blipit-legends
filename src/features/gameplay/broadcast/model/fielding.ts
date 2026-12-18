@@ -27,7 +27,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     // over the bag. The step begins only after the throw arrives.
     const clear =
       (0.36 - distanceXZ(pocket, tag)) * 0.53 * progress(p, catchAt, catchAt + 0.05) +
-      0.16 * progress(p, 0.96, 0.995);
+      0.208 * progress(p, TAG_CONTACT, 0.977);
     plant[0] += a.base === 2 ? -clear : clear;
     plant[2] += clear;
   }
@@ -104,8 +104,8 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     glove = waypoint(p, [
       [catchAt, pocket],
       [TAG_CONTACT, tag],
-      [0.96, tag],
-      [0.976, relative(plant, heading, { height: 0.78, forward: 0.42, left: sign * 0.19 })],
+      [0.957, relative(plant, heading, { height: 0.53, forward: 0.36, left: sign * 0.16 })],
+      [0.976, relative(plant, heading, { height: 0.84, forward: 0.4, left: sign * 0.19 })],
       [0.995, relative(plant, heading, { height: 1.13, forward: 0.32, left: sign * 0.24 })],
     ]);
     hands.throwing = relative(plant, heading, {

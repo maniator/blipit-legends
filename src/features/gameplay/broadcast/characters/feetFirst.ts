@@ -37,15 +37,18 @@ const rock: BonePose = {
   spine: [0.26, -0.03, -0.1],
   upperChest: [0.26, 0.19, 0.05],
   neck: [-0.06, 0.13, 0],
-  leftUpperArm: [-1.05, 0.13, -0.4],
-  rightUpperArm: [-0.92, 0.25, 0.35],
+  // The balance arm stays alongside the hip until the tag clears.
+  leftUpperArm: [-0.32, 0.13, -0.22],
+  leftForearm: [-0.93, -0.02, -0.19],
+  rightUpperArm: [0.4, 0.12, -0.12],
+  rightForearm: [-0.43, 0, 0],
 };
 const rise: BonePose = {
   ...rock,
   hips: [0.21, -0.16, 0.04],
   neck: [-0.52, 0.29, 0],
-  leftUpperArm: [-0.64, -0.2, 0.17],
-  rightUpperArm: [0.12, 0.26, 0.29],
+  leftUpperArm: [-0.08, -0.2, -0.06],
+  rightUpperArm: [0.21, 0.21, 0.11],
 };
 
 export function feetFirstPose(progress: number, stride: number) {

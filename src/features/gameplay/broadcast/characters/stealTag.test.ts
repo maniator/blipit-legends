@@ -77,6 +77,18 @@ it.each(["R", "L"] as const)(
                 const ball = new Vector3(...fielder.ballPosition!()!);
                 expect(ball.distanceTo(new Vector3(...frame.ball)), label).toBeLessThan(0.008);
                 const helmet = joint(runner, "head");
+                if (style === "feet-first" && p >= ATTEMPT.tag) {
+                  for (const side of ["left", "right"]) {
+                    const finger = joint(runner, side + "Finger3_2");
+                    for (const bone of ["chest", "upperChest", "spine", "hips"]) {
+                      expect(
+                        finger.distanceTo(joint(fielder, bone)),
+                        label + " " + p + " " + side + " " + bone,
+                      ).toBeGreaterThan(0.21);
+                    }
+                  }
+                  if (p >= 0.96) expect(ball.y, label + " release").toBeGreaterThan(0.52);
+                }
                 for (const knee of ["leftShin", "rightShin"])
                   expect(joint(fielder, knee).distanceTo(helmet), label).toBeGreaterThan(0.28);
                 if (p === ATTEMPT.tag) {

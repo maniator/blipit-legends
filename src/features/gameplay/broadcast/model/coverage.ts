@@ -100,8 +100,14 @@ export function assignments(play: BroadcastPlay): Assignment[] {
     let tag: Vec3 | undefined;
     if (stealing) {
       const prior = BASES[base - 1];
-      const { reach, height } = stealContact(play);
+      const { reach, height, style } = stealContact(play);
       tag = interpolate(BASES[base], prior, reach / distanceXZ(BASES[base], prior));
+      if (style === "feet-first") {
+        // Sweep the outside of the shoe. Centering the pocket on the
+        // ankle buries the glove's web in the runner's rising shin.
+        tag[0] += base === 2 ? -0.069 : 0.069;
+        tag[2] += 0.069;
+      }
       tag[1] = height;
     }
     const pocket: Vec3 = [x, 1.35, z];

@@ -19,7 +19,11 @@ export function attemptShot(runner: AnimatedPlayer, ball: Vec3) {
   }
   // Stay with the throwing hand for the first 100 ms of ball flight.
   if (phase < ATTEMPT.throw + 0.02) {
-    return follow([-6.75, 3.65, -9.6], [0, 1.12, -0.38], 5.6);
+    return follow(
+      destination === 3 ? [7.35, 3.45, -8.9] : [-6.75, 3.65, -9.6],
+      [0, 1.12, -0.38],
+      5.6,
+    );
   }
   // Look across each basepath. From behind third the receiver's torso
   // hides the runner's leading limb at precisely the moment of the tag.
