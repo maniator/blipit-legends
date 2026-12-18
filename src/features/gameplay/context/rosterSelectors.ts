@@ -27,9 +27,13 @@ type RosterState = Pick<
 export function resolveGameLineup(
   state: Pick<State, "teams" | "lineupOrder">,
   team: 0 | 1,
+  legacyDisplayIds?: string[],
 ): string[] {
   const configured = state.lineupOrder[team];
   if (configured.length > 0) return configured;
+  // The stats panel historically reads roster IDs for old saves with no lineup.
+  // Simulation and Broadcast never supply this display-only fallback.
+  if (legacyDisplayIds) return legacyDisplayIds;
   return generateRoster(state.teams[team]).batters.map((player) => player.id);
 }
 
@@ -60,12 +64,15 @@ export function resolveGamePlayer(
 ) {
   const override = state.playerOverrides[team]?.[id];
   const custom = rosterPlayer(teamDoc, id);
-  const roster = generateRoster(state.teams[team]);
-  const generated = [...roster.batters, roster.pitcher].find((player) => player.id === id);
+  const name = override?.nickname?.trim() || custom?.name;
+  const position = override?.position || custom?.position;
+  const roster = name && position ? undefined : generateRoster(state.teams[team]);
+  const generated =
+    roster && [...roster.batters, roster.pitcher].find((player) => player.id === id);
   return {
     id,
-    name: override?.nickname?.trim() || custom?.name || generated?.name,
-    position: override?.position || custom?.position || generated?.position,
+    name: name || generated?.name,
+    position: position || generated?.position,
     jerseyNumber: custom?.jerseyNumber,
   };
 }
@@ -76,16 +83,17 @@ export function resolveGameSlotPosition(
   team: 0 | 1,
   slot: number,
   teamDoc?: TeamWithRoster | null,
+  displayId?: string,
 ): string | undefined {
   const assigned = state.lineupPositions[team]?.[slot];
   if (assigned) return assigned;
-  const id = resolveGameLineup(state, team)[slot];
+  const id = displayId ?? resolveGameLineup(state, team)[slot];
   return id ? resolveGamePlayer(state, team, id, teamDoc).position : undefined;
 }
 
 /** Match the pitch pipeline's handedness rules, including its legacy R/R defaults.
  * Roster metadata is not an independent authority on simulation handedness. */
-export function resolveGameMatchup(state: State) {
+export function resolveConfiguredGameMatchup(state: State) {
   const battingTeam = state.atBat;
   const pitchingTeam = (1 - battingTeam) as 0 | 1;
   const batterSlot = state.batterIndex[battingTeam];
@@ -106,11 +114,21 @@ export function resolveGameMatchup(state: State) {
       )
     : "R";
   return {
-    batterId: resolveBatterPlayerId(state, battingTeam, batterSlot),
-    pitcherId: resolveGamePitcherId(state, pitchingTeam),
     configuredBatterId: configuredBatter,
     configuredPitcherId: configuredPitcher,
     ...buildHandednessMatchup(batterHandedness, pitcherHandedness),
+  };
+}
+
+/** Consumers that need identities also resolve the canonical legacy fallback. The
+ * pitch pipeline needs only configured IDs and does not generate a roster. */
+export function resolveGameMatchup(state: State) {
+  const battingTeam = state.atBat;
+  const pitchingTeam = (1 - battingTeam) as 0 | 1;
+  return {
+    ...resolveConfiguredGameMatchup(state),
+    batterId: resolveBatterPlayerId(state, battingTeam, state.batterIndex[battingTeam]),
+    pitcherId: resolveGamePitcherId(state, pitchingTeam),
   };
 }
 

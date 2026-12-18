@@ -4,6 +4,7 @@ import { createFreshGameState } from "./initialState";
 import { resolveBatterPlayerId } from "./resolveBatterPlayerId";
 import {
   configuredPitcherId,
+  resolveConfiguredGameMatchup,
   resolveGameLineup,
   resolveGameMatchup,
   resolveGamePitcherId,
@@ -40,6 +41,14 @@ describe("canonical game roster selectors", () => {
   it("uses canonical generated fallback and legacy pitch handedness rules", () => {
     const state = createFreshGameState(["Away Team", "Home Team"]);
     expect(resolveGameLineup(state, 0)).toHaveLength(9);
+    expect(resolveGameLineup(state, 0, ["legacy-custom-id"])).toEqual(["legacy-custom-id"]);
+    expect(resolveGameLineup(state, 0, [])).toEqual([]);
+    expect(resolveConfiguredGameMatchup(state)).toMatchObject({
+      configuredBatterId: undefined,
+      configuredPitcherId: undefined,
+      batterHandedness: "R",
+      pitcherHandedness: "R",
+    });
     expect(resolveGameMatchup(state)).toMatchObject({
       batterId: resolveBatterPlayerId(state, 0, 0),
       pitcherId: "home_team_p0",

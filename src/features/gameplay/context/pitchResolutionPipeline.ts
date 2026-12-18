@@ -9,7 +9,7 @@ import {
   resolveSwingOutcome,
 } from "@feat/gameplay/context/pitchSimulation";
 import { ZERO_MODS } from "@feat/gameplay/context/resolvePlayerMods";
-import { resolveGameMatchup } from "@feat/gameplay/context/rosterSelectors";
+import { resolveConfiguredGameMatchup } from "@feat/gameplay/context/rosterSelectors";
 import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 
 import type { OnePitchModifier } from "./decisionTypes";
@@ -42,7 +42,7 @@ export function resolvePitch({
 
   // Look up batter contact/power mods.
   const battingTeam = currentState.atBat as 0 | 1;
-  const matchup = resolveGameMatchup(currentState);
+  const matchup = resolveConfiguredGameMatchup(currentState);
   const batterId = matchup.configuredBatterId;
   const batterMods = batterId
     ? (currentState.resolvedMods?.[battingTeam]?.[batterId] ?? ZERO_MODS)
