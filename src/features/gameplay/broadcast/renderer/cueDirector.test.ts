@@ -1,5 +1,7 @@
 import type { BroadcastFrame, BroadcastPlay } from "@feat/gameplay/broadcast/model";
 import {
+  broadcastPlayDuration,
+  broadcastProgressAtElapsed,
   createBroadcastSnapshot,
   hitsBackstop,
   PITCH_CONTACT,
@@ -28,6 +30,32 @@ const play = (
   }) as BroadcastPlay;
 
 describe("presentation cue direction", () => {
+  it.each([15, 30, 60])(
+    "does not lose an umpire when the throw arrives on the same frame at %d fps",
+    (fps) => {
+      for (const kind of ["steal", "caught-stealing"] as const)
+        for (const stealBase of [2, 3] as const)
+          for (const speed of [2200, 6500, 9000]) {
+            const attempt = { ...play(kind), stealBase };
+            const director = new CueDirector();
+            const heard: string[] = [];
+            for (let i = 0; (i * 1000) / fps < broadcastPlayDuration(speed, attempt); i++) {
+              const progress = broadcastProgressAtElapsed(speed, attempt, (i * 1000) / fps);
+              const marker = director.update({ play: attempt, progress, silent: false });
+              if (typeof marker === "object") {
+                heard.push(marker.impact);
+                if (marker.ruling) heard.push(marker.ruling);
+                if (marker.crowd) heard.push(marker.crowd);
+              } else if (marker) heard.push(marker);
+            }
+            expect(heard, kind + " " + stealBase + " " + speed).toEqual(
+              kind === "steal"
+                ? ["glove", "glove", "safe", "applause"]
+                : ["glove", "glove", "groan", "out"],
+            );
+          }
+    },
+  );
   it("plays contact and home-team celebration at their respective points only once", () => {
     const director = new CueDirector();
     const homeRun = play("home-run");

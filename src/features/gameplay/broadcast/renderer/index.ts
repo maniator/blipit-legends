@@ -393,7 +393,10 @@ export async function createBroadcastRenderer(
           }
           emitCue = () => {
             options.onCue?.(cue, { pan, strength: play?.walkOff ? 1 : undefined });
-            if (typeof marker === "object") options.onCue?.(marker.crowd);
+            if (typeof marker === "object") {
+              if (marker.ruling) options.onCue?.(marker.ruling);
+              if (marker.crowd) options.onCue?.(marker.crowd);
+            }
           };
         }
       }

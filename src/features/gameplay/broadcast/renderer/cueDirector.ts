@@ -74,7 +74,10 @@ export class CueDirector {
     progress,
     silent,
     frame,
-  }: CueSample): BroadcastCue | { impact: "glove"; crowd: BroadcastCue } | undefined {
+  }: CueSample):
+    | BroadcastCue
+    | { impact: BroadcastCue; crowd?: BroadcastCue; ruling?: BroadcastCue }
+    | undefined {
     if (!play) return;
     if (this.eventKey !== play.eventKey) {
       this.eventKey = play.eventKey;
@@ -95,6 +98,20 @@ export class CueDirector {
     // Reaction after actual fielding or scoring; the crowd doesn't independently
     // decide how the play ended. Intentional walks only react if a run scores.
     const reactionAt = reactionProgress(play);
+    const stealing = play.kind === "steal" || play.kind === "caught-stealing";
+    // At Fast the throw, call and applause can cross the same screen
+    // refresh. Keep each bus once without sending sound on a silent seek.
+    // A third-out tag is conclusive before the next half can be shown.
+    const verdictAt = play.kind === "caught-stealing" ? reactionAt : revealProgress(play);
+    const ruling =
+      progress < 1 && crossed(Math.max(0.45, verdictAt + 0.025))
+        ? umpireCue(play.kind, play.swung)
+        : undefined;
+    if (stealing && ruling && before >= ATTEMPT.throw) {
+      const crowd = crossed(reactionAt) ? crowdReaction(play) : undefined;
+      if (this.catches.some(crossed)) return { impact: "glove", ruling, crowd };
+      return crowd ? { impact: ruling, crowd } : ruling;
+    }
     if (crossed(reactionAt)) {
       const reaction = crowdReaction(play);
       // A third out closes the glove on the same frame as the crowd
@@ -106,7 +123,6 @@ export class CueDirector {
     }
     if (progress >= 1) return;
     if (crossed(0.67) && hitsBackstop(play)) return "backstop";
-    const stealing = play.kind === "steal" || play.kind === "caught-stealing";
     if ((returnsToPitcher(play) && crossed(RETURN_CATCH)) || this.catches.some(crossed)) {
       return "glove";
     }
@@ -114,13 +130,7 @@ export class CueDirector {
       return isBatted(play) ? "bat" : "glove";
     }
     if (stealing && crossed(ATTEMPT.receive) && progress < ATTEMPT.transfer) return "glove";
-    // The third-out tag is visible before the teams change. Waiting for
-    // the next lineup would schedule the umpire beyond the end of the play.
-    const ruling = play.kind === "caught-stealing" ? reactionAt : revealProgress(play);
-    if (crossed(Math.max(0.45, ruling + 0.025))) {
-      const call = umpireCue(play.kind, play.swung);
-      if (call) return call;
-    }
+    if (ruling) return ruling;
     if (progress < PITCH_CONTACT && !play.intentionalWalk && !stealing && crossed(0.045)) {
       const field = prePitchCue(play.before);
       if (field) return field;
