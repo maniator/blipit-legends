@@ -3,8 +3,20 @@ import { Hit } from "@shared/constants/hitTypes";
 import { type Facts, number, ordinal } from "./facts";
 import { changeContext, starterNote } from "./playerContext";
 
-export function scoreLine({ before, after, team, walkOff }: Facts): string {
+export function scoreLine({ before, after, team, walkOff, halfChanged, runs }: Facts): string {
   const [away, home] = after.score;
+  // Rotate by the half just completed, including when resuming a saved game.
+  const half = (before.inning - 1) * 2 + before.atBat;
+  if (halfChanged && !away && !home) {
+    const scoreless = [
+      "No score.",
+      "Neither side has scored.",
+      "Still scoreless.",
+      "No runs yet.",
+      "Still waiting for the first run.",
+    ];
+    return scoreless[half % scoreless.length];
+  }
   if (away === home) return away ? `We're tied at ${number(away)}.` : "Still scoreless.";
   const leader = away > home ? 0 : 1;
   const trailing = after.score[1 - leader];
@@ -12,13 +24,25 @@ export function scoreLine({ before, after, team, walkOff }: Facts): string {
   if (walkOff) return `A walk-off win for ${team(1)}, ${score}!`;
   if (after.gameOver) return `A win for ${team(leader)}, ${score}!`;
   // Labels can be cities, plural nicknames or user-chosen names.
+  if (halfChanged && !runs) {
+    const name = team(leader);
+    const leads = [
+      `${name} in front, ${score}.`,
+      `It's ${score} in favor of ${name}.`,
+      `${name} ahead, ${score}.`,
+      `A ${score} lead for ${name}.`,
+      `${name} with the lead, ${score}.`,
+      `${name}, ${score}.`,
+    ];
+    return leads[half % leads.length];
+  }
   if (before.score[leader] <= before.score[1 - leader])
     return `That puts ${team(leader)} in the lead, ${score}.`;
   return `${team(leader)} on top, ${score}.`;
 }
 
 /** One observation at most. Leverage and game state take priority over statistics. */
-export function analysisLine(facts: Facts): string | undefined {
+export function analysisLine(facts: Facts, directedBreak = false): string | undefined {
   const {
     before,
     after,
@@ -37,6 +61,17 @@ export function analysisLine(facts: Facts): string | undefined {
   if (runs) return scoreLine(facts);
   if (outcome.kind === "substitution") return changeContext(facts);
   if (halfChanged) {
+    if (directedBreak && before.inning <= 9) {
+      // The director names the inning. Once per inning is enough at 0–0.
+      const [away, home] = after.score;
+      if (!away && !home && !batting && before.inning <= 7) return;
+      // Leave room for the stretch or an earlier scoring call. Keep the
+      // ninth-inning stakes even if the score just changed.
+      const stretch = !batting && before.inning === 7;
+      const scored = after.inningRuns[batting][before.inning - 1];
+      if (away !== home && before.inning < 9 && (stretch || scored)) return;
+      return scoreLine(facts);
+    }
     if (after.inning > 9 && after.baseLayout[1])
       return `${after.atBat ? "Bottom" : "Top"} of the ${ordinal(after.inning)}. A runner starts at second.`;
     const end = before.atBat ? "End" : "Middle";

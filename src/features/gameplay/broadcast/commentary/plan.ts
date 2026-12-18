@@ -83,7 +83,7 @@ export function buildCommentary(
   } else if (!fast) {
     analysis =
       (radio && !facts.runs && !facts.halfChanged ? radioLine(facts, stadiumIntro) : undefined) ??
-      analysisLine(facts) ??
+      analysisLine(facts, options.directedBreak) ??
       fresh?.text;
     if (
       !radio &&
@@ -94,10 +94,6 @@ export function buildCommentary(
       (!before.pitchKey || facts.pick(true, false, false))
     )
       analysis = matchup(facts, stadiumIntro);
-    // The 3D break director owns the inning marker. A score update is
-    // still useful here, but avoid announcing the same half twice.
-    if (facts.halfChanged && !facts.runs && options.directedBreak && before.inning <= 9)
-      analysis = scoreLine(facts);
   }
   const contact =
     speed === SPEED_NORMAL || speed === SPEED_SLOW ? classicContactMs(event.outcome) : null;
