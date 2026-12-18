@@ -40,6 +40,52 @@ describe("broadcast director", () => {
     expect(first.position).toEqual(second.position);
     expect(shotPose("runner", [10, 0, 15]).target[1]).toBeGreaterThan(0.5);
   });
+  it("holds the catch then follows the lead runner tagging from third on a sacrifice fly", () => {
+    const state = createFreshGameState(["away", "home"]);
+    const before = createBroadcastSnapshot({
+      ...state,
+      baseLayout: [0, 1, 1],
+      baseRunnerIds: [null, "trail", "lead"],
+    });
+    const after = createBroadcastSnapshot({
+      ...state,
+      score: [1, 0],
+      baseLayout: [0, 0, 1],
+      baseRunnerIds: [null, null, "trail"],
+    });
+    const play: BroadcastPlay = {
+      kind: "flyout",
+      eventKey: "sac",
+      before,
+      after,
+      swung: true,
+      contact: "line",
+      intentionalWalk: false,
+      halfChanged: false,
+      walkOff: false,
+    };
+    const view = (progress: number, reducedMotion = false) => {
+      const frame = sampleBroadcastPlay(play, progress);
+      const shot = chooseShot("automatic", {
+        frame,
+        phase: frame.phase,
+        kind: play.kind,
+        reducedMotion,
+      });
+      return { frame, shot, target: shotPose(shot, frame.ball, frame.players).target };
+    };
+    expect(view(0.67).shot).toBe("outfield");
+    expect(view(0.85, true).shot).toBe("wide");
+    for (const p of [0.78, 0.85, 0.96, 0.99]) {
+      const { frame, shot, target } = view(p);
+      expect(shot).toBe("runner");
+      const lead = frame.players.find((player) => player.id === "lead")!;
+      expect(target[0]).toBeCloseTo(lead.position[0]);
+      expect(target[2]).toBeCloseTo(lead.position[2]);
+    }
+    play.after = before;
+    expect(view(0.85).shot).toBe("outfield");
+  });
   it("holds contact, follows a drive over the wall and finds the hitter rounding the bases", () => {
     const before = createBroadcastSnapshot(createFreshGameState(["Home", "Away"]));
     const play: BroadcastPlay = {

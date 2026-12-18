@@ -1,4 +1,9 @@
-import type { BroadcastFrame, BroadcastPlay, Vec3 } from "@feat/gameplay/broadcast/model";
+import type {
+  AnimatedPlayer,
+  BroadcastFrame,
+  BroadcastPlay,
+  Vec3,
+} from "@feat/gameplay/broadcast/model";
 import type { CameraMode } from "@feat/gameplay/broadcast/ui/preferences";
 
 export type { CameraMode } from "@feat/gameplay/broadcast/ui/preferences";
@@ -17,6 +22,15 @@ interface ShotContext {
   reducedMotion: boolean;
 }
 
+/** When two runners tag up, follow the lead runner through the plate. */
+function advancingRunner(players: AnimatedPlayer[]) {
+  return players.reduce<AnimatedPlayer | undefined>((lead, player) => {
+    if (player.role !== "runner" || (player.motion !== "run" && player.motion !== "walk"))
+      return lead;
+    return (player.base ?? 0) > (lead?.base ?? 0) ? player : lead;
+  }, undefined);
+}
+
 export function chooseShot(
   mode: CameraMode,
   { phase, kind, reducedMotion, frame }: ShotContext,
@@ -31,6 +45,12 @@ export function chooseShot(
     const [x, y, z] = frame.ball;
     if (phase === "contact" && Math.abs(z) < 2 && Math.abs(x) < 1.6 && y < 1.65) return "pitching";
     if (kind === "home-run" && z > 50 && y <= 4.05) return "runner";
+    if (
+      kind === "flyout" &&
+      frame.players.some((p) => p.hands?.holding && p.motionProgress >= 0.6) &&
+      advancingRunner(frame.players)
+    )
+      return "runner";
     if (
       (kind === "single" || kind === "double" || kind === "triple") &&
       frame.players.some((p) => p.hands?.holding)
@@ -108,8 +128,7 @@ export function shotPose(
       players.find((p) => p.motion === "slide") ??
       (batter?.motion === "run" || batter?.motion === "walk" || batter?.motion === "celebrate"
         ? batter
-        : (players.find((p) => p.role === "runner" && p.motion === "run") ??
-          players.find((p) => p.role === "runner")));
+        : (advancingRunner(players) ?? players.find((p) => p.role === "runner")));
     const [rx, , rz] = runner?.position ?? ball;
     return follow(
       [39, 13, 16],

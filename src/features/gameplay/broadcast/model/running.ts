@@ -7,9 +7,10 @@ import type { AnimatedPlayer, BroadcastPlay, BroadcastPlayer, Vec3 } from "./typ
 
 /** A secondary lead is presentation only. A tagging runner returns to
  * their original base before breaking on the catch. */
-function lead(player: BroadcastPlayer, p: number) {
+function lead(player: BroadcastPlayer, p: number, { clearPivot = false } = {}) {
   const base = player.base ?? 1;
-  const t = clamp01(p / 0.18) * clamp01((0.63 - p) / 0.21);
+  const retreat = clearPivot ? (1 - p) / 0.12 : (0.63 - p) / 0.21;
+  const t = clamp01(p / 0.18) * clamp01(retreat);
   const position = interpolate(player.position, BASES[base + 1], t * (base === 3 ? 0.053 : 0.082));
   return pose(player, { motion: "lead", motionProgress: t, position, facing: MOUND });
 }
@@ -144,8 +145,12 @@ export function runnerPose(
   if (play.stealBase === from + 1 && (play.kind === "steal" || play.kind === "caught-stealing")) {
     return runAndTag(play, player, progress, play.stealBase);
   }
-  if (play.kind === "double-play" && from === 1)
-    return basePath(player, 2, progress, PITCH_CONTACT);
+  if (play.kind === "double-play" && from === 1) {
+    // The pivot has the force before the runner arrives. Ease to a stop
+    // short of the bag rather than running through the relay or a held runner.
+    const braking = clamp01((progress - 0.82) / 0.18);
+    return basePath(player, 2, progress - 0.09 * braking ** 2, PITCH_CONTACT);
+  }
   if (play.kind === "fielder-choice") {
     const leadForcedFrom = play.forceBase ? play.forceBase - 1 : -1;
     if (from === leadForcedFrom) return basePath(player, from + 1, progress, PITCH_CONTACT);
@@ -173,7 +178,9 @@ export function runnerPose(
     }
     return basePath(player, destination, progress, start);
   }
-  return lead(player, progress);
+  // An existing runner held at second stays in their secondary lead until
+  // the relay leaves the bag. Their settled position comes from play.after.
+  return lead(player, progress, { clearPivot: play.kind === "double-play" && from === 2 });
 }
 
 export function batterPose(

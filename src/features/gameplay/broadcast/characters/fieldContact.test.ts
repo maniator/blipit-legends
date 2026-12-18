@@ -81,7 +81,13 @@ it.each(["L", "R"] as const)(
       for (const contact of ["pop", "line", "deep", "fly"] as const) {
         const play: BroadcastPlay = { ...base, kind: "flyout", contact, forceBase: undefined };
         const out = sample(play, 0.67, "glove");
-        if (contact === "line") expect(out.owner.motion).toBe("dive");
+        if (contact === "line") {
+          expect(out.owner.motion).toBe("dive");
+          // Verify that recovery keeps the physical pocket on the ball for
+          // both arm orientations, including the descent and push-up.
+          for (const time of [0.71, 0.75, 0.81, 0.85, 0.89, 0.93, 0.97])
+            sample(play, time, "glove");
+        }
         if (contact === "deep") expect(out.owner.motion).toBe("jump");
         sample(play, 0.79, "glove");
       }

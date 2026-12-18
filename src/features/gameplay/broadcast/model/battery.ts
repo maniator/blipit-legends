@@ -45,6 +45,17 @@ export function initialBall(players: BroadcastPlayer[]): Vec3 {
   return [side(players.find((p) => p.role === "pitcher")) * 0.05, 1.64, 18.12];
 }
 
+/** Shared origin for pitchers who must field or cover a base after contact. */
+export function pitcherStep(p: number) {
+  return waypoint(p, [
+    [0, [...MOUND]],
+    [0.088, [...MOUND]],
+    [0.155, [0, 0.25, STRIDE_PLANT[2]]],
+    [0.34, [0, 0.246, 17.51]],
+    [0.57, [...MOUND]],
+  ]);
+}
+
 function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: boolean) {
   const sign = side(pitcher);
   const slot = (parseInt(fnv1a(pitcher?.id ?? ""), 16) % 3) * 0.055;
@@ -76,19 +87,12 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
     [0.935, [-sign * 0.15, 1.62, 18.1]],
     [1, set],
   ]);
-  const step = waypoint(p, [
-    [0, [...MOUND]],
-    [0.088, [...MOUND]],
-    [0.155, [0, 0.25, STRIDE_PLANT[2]]],
-    [0.34, [0, 0.246, 17.51]],
-    [0.57, [...MOUND]],
-  ]);
   const hands: HandTargets = {
     throwing: hand,
     glove: mitt,
     squeeze: p < 0.07 ? 1 : clamp01((p - RETURN_CATCH) / 0.023),
   };
-  return { hands, hand, release, returned, mitt, step };
+  return { hands, hand, release, returned, mitt, step: pitcherStep(p) };
 }
 
 export function sampleBattery(play: BroadcastPlay, p: number) {

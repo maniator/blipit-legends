@@ -1,4 +1,4 @@
-import { PITCH_CONTACT, waypoint } from "./battery";
+import { PITCH_CONTACT, pitcherStep, waypoint } from "./battery";
 import { clamp01, distanceXZ, headingTo, interpolate } from "./field";
 import { pose, stride } from "./pose";
 import type { AnimatedPlayer, BroadcastPlayer, HandTargets, PlayerMotion, Vec3 } from "./types";
@@ -43,14 +43,18 @@ const progress = (p: number, start: number, end: number) => clamp01((p - start) 
 export function fieldPlayer(a: Assignment, p: number): AnimatedPlayer {
   const { player, catchAt, pocket, motion, releaseAt, tag } = a;
   const { plant, direction, release, facing, sign } = stance(a);
+  // A relay infielder steps toward the outfield after release, clearing the
+  // base for a held runner. Neither the throw origin nor its timing changes.
+  if (a.base && releaseAt) plant[2] += 1.35 * progress(p, releaseAt, releaseAt + 0.1);
   const arrival = catchAt - (motion === "field" ? 0.048 : 0.08);
-  const position = interpolate(player.position, plant, progress(p, PITCH_CONTACT, arrival));
+  const origin = player.role === "pitcher" && !tag ? pitcherStep(PITCH_CONTACT) : player.position;
+  const position = interpolate(origin, plant, progress(p, PITCH_CONTACT, arrival));
   if (p < arrival && distanceXZ(position, plant) > 0.18)
     return pose(player, {
       position,
       facing: plant,
       motion: "run",
-      motionProgress: stride(player.position, position),
+      motionProgress: stride(origin, position),
     });
 
   const caught = p >= catchAt;
@@ -113,8 +117,10 @@ export function fieldPlayer(a: Assignment, p: number): AnimatedPlayer {
       [catchAt, pocket],
       [TAG_CONTACT, tag],
     ]);
-  } else if (caught && motion !== "dive") {
-    const recover = progress(p, catchAt, catchAt + 0.15);
+  } else if (caught) {
+    // Allow a diving player time to absorb the landing and push up from
+    // the grass while bringing the secured ball back toward the chest.
+    const recover = progress(p, catchAt, catchAt + (motion === "dive" ? 0.28 : 0.15));
     phase = 0.5 + 0.5 * recover;
     glove = waypoint(recover, [
       [0, pocket],

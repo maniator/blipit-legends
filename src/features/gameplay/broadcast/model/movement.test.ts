@@ -30,6 +30,80 @@ const receiver = (frame: BroadcastFrame, base: number) =>
   );
 
 describe("defensive coverage and throw relay", () => {
+  it("clears the pivot lane on a double play with an existing runner at second", () => {
+    const before: State = {
+      ...game,
+      baseLayout: [1, 1, 0],
+      baseRunnerIds: ["forced", "survivor", null],
+    };
+    restoreRng(7);
+    const { state, latestEvent } = observeReduction(
+      reducer(() => {}),
+      { state: before, latestEvent: null, sequence: 0 },
+      { type: "hit", payload: { battedBallType: "hard_grounder", strategy: "balanced" } },
+    );
+    expect(latestEvent?.outcome.kind).toBe("double-play");
+    expect(state.baseRunnerIds).toEqual([null, "survivor", null]);
+    const play = project(before, state, latestEvent!.outcome);
+    const pivot = receiver(sampleBroadcastPlay(play, 0.82), 2)!;
+    for (let i = 82; i < 100; i++) {
+      const { players } = sampleBroadcastPlay(play, i / 100);
+      const retired = players.find((p) => p.id === "forced")!;
+      const held = players.find((p) => p.id === "survivor")!;
+      const defender = players.find((p) => p.id === pivot.id)!;
+      expect(distanceXZ(retired.position, held.position)).toBeGreaterThan(0.8);
+      expect(distanceXZ(retired.position, defender.position)).toBeGreaterThan(0.8);
+      expect(distanceXZ(held.position, defender.position)).toBeGreaterThan(0.8);
+      if (i === 99) expect(distanceXZ(held.position, BASES[2])).toBeLessThan(0.25);
+    }
+    const settled = sampleBroadcastPlay(play, 1).players.filter((p) => p.role === "runner");
+    expect(settled).toMatchObject([{ id: "survivor", position: BASES[2] }]);
+  });
+
+  it("begins pitching fielders at their delivery follow-through, including first-base cover", () => {
+    const roles = new Set<string>();
+    for (let pitchKey = 1; pitchKey <= 128; pitchKey++) {
+      const play = project(
+        game,
+        { ...game, pitchKey },
+        {
+          kind: "groundout",
+          contact: "ground",
+          forceBase: 1,
+        },
+      );
+      const collector = selectedFielder(play);
+      if (collector?.slot !== "P" && collector?.slot !== "1B") continue;
+      roles.add(collector.slot);
+      const pitcher = (p: number) =>
+        sampleBroadcastPlay(play, p).players.find((player) => player.role === "pitcher")!;
+      expect(distanceXZ(pitcher(0.35999).position, pitcher(0.36001).position)).toBeLessThan(0.01);
+    }
+    expect(roles).toEqual(new Set(["P", "1B"]));
+  });
+
+  it("gathers the ball and recovers after a diving catch instead of freezing on the turf", () => {
+    const play = project(game, { ...game, pitchKey: 1 }, { kind: "flyout", contact: "line" });
+    const catchFrame = sampleBroadcastPlay(play, 0.67);
+    const catcher = catchFrame.players.find((p) => p.hands?.holding)!;
+    expect(catcher.motion).toBe("dive");
+    let phase = catcher.motionProgress;
+    let ball = catchFrame.ball;
+    for (let i = 68; i <= 96; i++) {
+      const frame = sampleBroadcastPlay(play, i / 100);
+      const fielder = frame.players.find((p) => p.id === catcher.id)!;
+      expect(fielder.hands?.holding).toBe("glove");
+      expect(fielder.hands?.glove).toEqual(frame.ball);
+      expect(fielder.motionProgress).toBeGreaterThanOrEqual(phase);
+      expect(distanceXZ(frame.ball, ball)).toBeLessThan(0.1);
+      expect(Math.abs(frame.ball[1] - ball[1])).toBeLessThan(0.12);
+      phase = fielder.motionProgress;
+      ball = frame.ball;
+    }
+    expect(phase).toBeGreaterThan(0.95);
+    expect(ball[1]).toBeGreaterThan(1);
+  });
+
   it.each([
     { kind: "groundout", contact: "ground", forceBase: 1 },
     { kind: "fielder-choice", contact: "ground", forceBase: 2 },
