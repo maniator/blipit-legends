@@ -22,6 +22,8 @@ export function defensiveRig(
     target = new Vector3(),
     pole = new Vector3();
   const orientation = new Quaternion();
+  const yaw = new Quaternion(),
+    vertical = new Vector3(0, 1, 0);
 
   function ready(weight: number) {
     // Split the feet and sit back into the hips. Compensate at both
@@ -81,8 +83,54 @@ export function defensiveRig(
     }
   }
 
+  function tagPlant({
+    center,
+    heading,
+    weight: load,
+    recovery,
+  }: NonNullable<Fielding["tagPlant"]>) {
+    // The hips turn over the plant, while each ankle retains its original
+    // position and orientation on the dirt. Let the knees track outwards.
+    const sin = Math.sin(heading),
+      cos = Math.cos(heading);
+    for (const leg of ["left", "right"]) {
+      // Step back with the free-hand side while the glove side still
+      // supports the torso. Then lift the remaining cleat off the dirt.
+      const start = leg === side ? 0 : 0.46;
+      const step = MathUtils.smoothstep(recovery, start, start + 0.46);
+      const weight = load * (1 - step);
+      if (!weight) continue;
+      const direction = leg === "left" ? 1 : -1;
+      const thigh = bones.get(leg + "Thigh"),
+        shin = bones.get(leg + "Shin");
+      const foot = bones.get(leg + "Foot");
+      if (!thigh || !shin || !foot) continue;
+      const offset = direction * 0.31;
+      target.set(
+        center[0] + cos * offset - 0.095 * sin,
+        0.085 * model.scale.y,
+        center[2] - sin * offset - 0.095 * cos,
+      );
+      foot.getWorldPosition(point).lerp(target, weight);
+      point.y += 0.055 * Math.sin(Math.PI * step);
+      shin
+        .getWorldPosition(pole)
+        .lerp(group.localToWorld(target.set(direction * 0.18, 0.45, 0.7)), weight);
+      solveLimb(thigh, shin, foot, point, pole);
+      yaw.setFromAxisAngle(vertical, heading - group.rotation.y + direction * 0.13);
+      orientation
+        .copy(bones.get("hips")!.quaternion)
+        .multiply(thigh.quaternion)
+        .multiply(shin.quaternion)
+        .invert()
+        .multiply(yaw);
+      foot.quaternion.slerp(orientation, weight);
+    }
+  }
+
   function follow(cue: Fielding, hands?: HandTargets) {
     if (cue.bag && cue.stretch) plant(cue.bag, cue.stretch);
+    if (cue.tagPlant?.weight) tagPlant(cue.tagPlant);
     if (neck && cue.track) {
       neck.getWorldPosition(point);
       group.worldToLocal(point);

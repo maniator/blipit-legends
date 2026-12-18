@@ -13,14 +13,19 @@ import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
 
-it.each(["R", "L"] as const)(
-  "clears the sliding lane and sweeps the %s thrower's mitt to the wrist or ankle",
-  async (handedness) => {
+// F230 produces a tall, broad torso that needs space as the runner sits up.
+it.each([
+  ["R", "fielder"],
+  ["L", "fielder"],
+  ["L", "F230"],
+] as const)(
+  "clears the lane and sweeps the mitt to the wrist or ankle with a %s thrower (%s)",
+  async (handedness, fielderId) => {
     vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
     const factory = await loadCharacterFactory();
     const fielder = factory.createCharacter({
       role: "fielder",
-      id: "fielder",
+      id: fielderId,
       name: "Fielder",
       handedness,
       color: "#224477",
@@ -57,6 +62,8 @@ it.each(["R", "L"] as const)(
               const label = [style, side, kind, stealBase].join(" ");
               const receipt = attemptCatch(stealBase);
               let tall = 0;
+              let cleats: Vector3[] = [];
+              let lastHeight = 0;
               for (let i = 1000 * receipt - 115; i < 1000; i += 5) {
                 const p = i / 1000;
                 const frame = sampleBroadcastPlay(play, p);
@@ -82,6 +89,29 @@ it.each(["R", "L"] as const)(
                   expect(tall - hip.y, label + " sinks before the catch").toBeGreaterThan(0.11);
                 }
                 if (p < receipt) continue;
+                const feet = ["leftFoot", "rightFoot"].map((bone) => joint(fielder, bone));
+                if (p === receipt) cleats = feet;
+                if (p <= ATTEMPT.tag) {
+                  for (const [k, foot] of feet.entries())
+                    expect(foot.distanceTo(cleats[k]), label + " planted at " + p).toBeLessThan(
+                      0.022,
+                    );
+                  if (lastHeight)
+                    expect(hip.y - lastHeight, label + " continuous load at " + p).toBeLessThan(
+                      0.003,
+                    );
+                  lastHeight = hip.y;
+                }
+                if (p === 0.955) {
+                  const lead = handedness === "R" ? 1 : 0;
+                  expect(feet[lead].y - cleats[lead].y, label + " clears the dirt").toBeGreaterThan(
+                    0.028,
+                  );
+                  expect(
+                    feet[1 - lead].distanceTo(cleats[1 - lead]),
+                    label + " holds weight",
+                  ).toBeLessThan(0.022);
+                }
                 const ball = new Vector3(...fielder.ballPosition!()!);
                 expect(ball.distanceTo(new Vector3(...frame.ball)), label + " " + p).toBeLessThan(
                   0.008,

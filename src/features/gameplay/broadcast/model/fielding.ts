@@ -2,11 +2,12 @@ import { ATTEMPT } from "./actionClock";
 import { airCatch } from "./airCatch";
 import { waypoint } from "./battery";
 import { type Assignment, GATHER_POSE, relative, RETURN_STEP, stance } from "./defensiveStance";
-import { BASES, clamp01, distanceXZ, headingTo, interpolate } from "./field";
+import { BASES, clamp01, distanceXZ, interpolate } from "./field";
 import { easeBetween } from "./pitchMotion";
 import { pose } from "./pose";
 import { followCatch, originOf, pursuit } from "./pursuit";
 import { slideHands } from "./slideHands";
+import { stealDefense } from "./stealDefense";
 import { coverScoop, throwHands } from "./throwHands";
 import type { AnimatedPlayer, BroadcastPlay, HandTargets, PlayerMotion } from "./types";
 
@@ -19,6 +20,7 @@ const progress = (p: number, start: number, end: number) => clamp01((p - start) 
 
 export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): AnimatedPlayer {
   const { player, catchAt, pocket, motion, releaseAt, tag, cutoffAt } = a;
+  if (tag) return stealDefense(a, tag, p, play);
   const feet = stance(a);
   const { plant, direction, facing, sign } = feet;
   // Transfer weight to the back leg, stride at the target, then let
@@ -34,18 +36,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   // A relay infielder steps toward the outfield after release, clearing the
   // base for a held runner. Neither the throw origin nor its timing changes.
   if (a.base && releaseAt) plant[2] += 1.35 * progress(p, releaseAt, releaseAt + 0.1);
-  if (tag) {
-    // Open the knees outside the sliding lane. As the mitt sweeps
-    // towards the runner, keep the near knee clear of the helmet.
-    const sweep = easeBetween(p, ATTEMPT.catch, ATTEMPT.catch + 0.05);
-    const clear =
-      0.09 * (1 - sweep) +
-      (0.36 - distanceXZ(pocket, tag)) * 0.53 * sweep +
-      0.208 * progress(p, TAG_CONTACT, 0.977);
-    plant[0] += a.base === 2 ? -clear : clear;
-    plant[2] += clear;
-  }
-  const arrival = catchAt - (motion === "dive" ? 0.096 : tag ? 0.117 : a.base ? 0.055 : 0.048);
+  const arrival = catchAt - (motion === "dive" ? 0.096 : a.base ? 0.055 : 0.048);
   const origin = originOf(player);
   const through =
     !a.base && !cutoffAt && (motion === "catch" || motion === "slide" || motion === "dive");
@@ -54,19 +45,10 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     p,
     destination: plant,
     facing,
-    arrive:
-      cutoffAt ?? (a.run ? arrival : tag ? catchAt - 0.08 : a.base ? catchAt - 0.022 : catchAt),
+    arrive: cutoffAt ?? (a.run ? arrival : a.base ? catchAt - 0.022 : catchAt),
     through,
   });
   const defense: NonNullable<AnimatedPlayer["defense"]> = { role: a.base ? "cover" : "pursuit" };
-  if (tag) {
-    // Set wide for the incoming throw, then hand the bend over to the
-    // tag pose. The mitt still follows the recorded ball arrival.
-    defense.ready =
-      1.65 *
-      easeBetween(p, arrival, catchAt - 0.028) *
-      (1 - easeBetween(p, ATTEMPT.catch, ATTEMPT.catch + 0.062));
-  }
   const position = route.position;
   if (cutoffAt) {
     defense.role = "cutoff";
@@ -80,17 +62,9 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
 
   const caught = p >= catchAt;
   const throwing = releaseAt !== undefined && p > catchAt;
-  const tagging = tag && p > catchAt;
   const exchange = releaseAt ? catchAt + (releaseAt - catchAt) * 0.38 : Infinity;
-  const turn = releaseAt
-    ? returning
-      ? easeBetween(gather, 0, 0.819)
-      : gather
-    : tag
-      ? progress(p, ATTEMPT.catch, TAG_CONTACT)
-      : 0;
-  const rotate = tag ? headingTo(plant, tag) - sign * 0.32 : direction;
-  const delta = Math.atan2(Math.sin(rotate - facing), Math.cos(rotate - facing));
+  const turn = releaseAt ? (returning ? easeBetween(gather, 0, 0.819) : gather) : 0;
+  const delta = Math.atan2(Math.sin(direction - facing), Math.cos(direction - facing));
   const heading = caught ? facing + delta * turn : route.heading;
   const squeeze = progress(p, catchAt, catchAt + 0.015);
   const hands: HandTargets = { squeeze };
@@ -103,7 +77,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     reach,
   );
   if (caught) glove = pocket;
-  if (a.base && !a.tag) {
+  if (a.base) {
     defense.bag = BASES[a.base];
     if (a.base === 1) defense.stretch = reach * (1 - progress(p, catchAt + 0.015, catchAt + 0.085));
   }
@@ -121,22 +95,6 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     glove = transfer.glove;
     hands.throwing = transfer.throwing;
     hands.squeeze = squeeze * (1 - progress(p, exchange, releaseAt));
-  } else if (tagging) {
-    action = "tag";
-    const rise = progress(p, TAG_CONTACT, 0.995);
-    phase = turn * 0.55 + rise * 0.45;
-    glove = waypoint(p, [
-      [ATTEMPT.catch, pocket],
-      [TAG_CONTACT, tag],
-      [0.957, relative(plant, heading, { height: 0.53, forward: 0.36, left: sign * 0.16 })],
-      [0.976, relative(plant, heading, { height: 0.84, forward: 0.4, left: sign * 0.19 })],
-      [0.995, relative(plant, heading, { height: 1.13, forward: 0.32, left: sign * 0.24 })],
-    ]);
-    hands.throwing = relative(plant, heading, {
-      height: 1.19 - 0.56 * turn + rise * 0.42,
-      forward: 0.26,
-      left: -sign * 0.32,
-    });
   } else if (motion === "slide") {
     if (caught) phase = 0.5 + 0.5 * progress(p, catchAt, catchAt + 0.25);
     glove = slideHands(a, hands, phase);
@@ -161,9 +119,9 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     hands.throwing = interpolate(ready, cover, easeBetween(reach, 0, 0.9));
     if (caught) hands.throwing = interpolate(cover, ready, progress(p, catchAt, catchAt + 0.13));
   }
-  if (motion === "catch" && !throwing && !tagging) {
+  if (motion === "catch" && !throwing) {
     const reach = progress(p, arrival, catchAt);
-    const cradle = releaseAt || tag ? 0 : progress(p, catchAt, catchAt + 0.12);
+    const cradle = releaseAt ? 0 : progress(p, catchAt, catchAt + 0.12);
     hands.throwing = relative(position, facing, {
       height: 0.89 + 0.3 * reach + 0.13 * cradle,
       forward: 0.09 + 0.17 * reach + 0.035 * cradle,
@@ -197,7 +155,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     }
   }
   hands.glove = glove;
-  if (motion === "field" || tagging) hands.roll = Math.PI * clamp01((1.08 - glove[1]) / 0.72);
+  if (motion === "field") hands.roll = Math.PI * clamp01((1.08 - glove[1]) / 0.72);
   if (caught && (!releaseAt || p <= releaseAt))
     hands.holding = !a.barehand && p <= exchange ? "glove" : "throwing";
   // Move the hands with the torso on the approach and the run-through.

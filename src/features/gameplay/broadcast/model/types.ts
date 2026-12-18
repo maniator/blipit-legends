@@ -103,6 +103,8 @@ export interface AnimatedPlayer extends BroadcastPlayer {
     track?: Vec3;
     bag?: Vec3;
     stretch?: number;
+    /** World-space stance at receipt. The hips can turn over the planted cleats. */
+    tagPlant?: { center: Vec3; heading: number; weight: number; recovery: number };
     ready?: number;
     signal?: number;
     wall?: boolean;

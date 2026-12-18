@@ -1,9 +1,49 @@
 import { expect, it } from "vitest";
 
-import { ATTEMPT } from "./actionClock";
+import { ATTEMPT, attemptCatch, attemptPhase, attemptTime } from "./actionClock";
 import { sampleBroadcastPlay } from "./movement";
 import { slideStyle, stealContact } from "./stealContact";
 import { event, game } from "./transitionFixtures.testHelpers";
+
+it.each([2, 3] as const)(
+  "takes the throw at base %s straight into the sweep without pausing",
+  (targetBase) => {
+    const state: typeof game = {
+      ...game,
+      baseLayout: targetBase === 2 ? [1, 0, 0] : [0, 1, 0],
+      baseRunnerIds: targetBase === 2 ? ["Hunt", null, null] : [null, "Hunt", null],
+    };
+    const receipt = attemptCatch(targetBase);
+    const start = attemptTime("steal", receipt);
+    const end = attemptTime("steal", ATTEMPT.tag);
+    const secured = [];
+    for (const kind of ["steal", "caught-stealing"] as const) {
+      const play = event(state, state, { kind, targetBase });
+      const cover = (time: number) =>
+        sampleBroadcastPlay(play, attemptPhase(kind, time)).players.find(
+          (p) => p.defense?.role === "cover",
+        )!;
+      const first = cover(start);
+      secured.push(cover(attemptTime(kind, ATTEMPT.catch)).hands);
+      expect(first.hands?.holding).toBe("glove");
+      const before = cover(start - 1).hands!.throwing!;
+      const after = cover(start + 1).hands!.throwing!;
+      expect(Math.hypot(...after.map((n, i) => n - before[i]))).toBeLessThan(0.01);
+      let height = first.hands!.glove![1];
+      for (let time = start + 60; time < end; time += 60) {
+        const pose = cover(time);
+        expect(pose.hands?.holding).toBe("glove");
+        const next = pose.hands!.glove![1];
+        expect(height - next, kind + " at " + time).toBeGreaterThan(0.009);
+        height = next;
+      }
+      expect(cover(end).hands!.glove![1]).toBeCloseTo(stealContact(play).height, 7);
+      expect(cover(start)).toEqual(first);
+    }
+    // A different ruling cannot be read from the initial receiving action.
+    expect(secured[0]).toEqual(secured[1]);
+  },
+);
 
 it("retains each runner's preferred slide per bag across replay, handedness and both rulings", () => {
   for (const targetBase of [2, 3] as const) {
