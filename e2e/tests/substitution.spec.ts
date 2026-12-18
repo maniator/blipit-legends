@@ -7,14 +7,69 @@
  * 3. Substitution panel shows batter and pitcher sections
  * 4. Panel can be closed without making a change
  */
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 
-import { resetAppState, startGameViaPlayBall, waitForLogLines } from "../utils/helpers";
+import {
+  loadFixture,
+  pauseGame,
+  resetAppState,
+  startGameViaPlayBall,
+  waitForLogLines,
+} from "../utils/helpers";
+
+async function expectTouchTarget(control: Locator) {
+  const box = (await control.boundingBox())!;
+  expect(Math.min(box.width, box.height), String(control)).toBeGreaterThanOrEqual(44);
+}
 
 test.describe("Manager Substitution Panel", () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });
+
+  test(
+    "a manager can select a hitter and inspect substitutions after rotation",
+    { tag: "@mobile-only" },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await loadFixture(
+        page,
+        "pending-decision-pinch-hitter.json",
+        "pending-decision-pinch-hitter-teams.json",
+      );
+      const decision = page.getByTestId("manager-decision-panel");
+      const hitter = decision.getByRole("combobox", { name: "Select pinch hitter" });
+      await expect(hitter).toBeVisible();
+      await expectTouchTarget(hitter);
+      for (const button of await decision.getByRole("button").all())
+        await expectTouchTarget(button);
+      await hitter.selectOption({ index: 1 });
+      await decision.getByRole("button", { name: "Send up pinch hitter" }).tap();
+      await expect(hitter).toBeHidden();
+      await pauseGame(page);
+      for (const name of ["Team", "Strategy"]) {
+        await expectTouchTarget(page.getByRole("combobox", { name, exact: true }));
+      }
+      const toggle = page.getByRole("button", { name: "Substitution", exact: true });
+      await expectTouchTarget(toggle);
+      await toggle.tap();
+      const panel = page.getByTestId("substitution-panel");
+      await expect(panel.getByRole("combobox", { name: "Player to replace" })).toBeVisible();
+      for (const [width, height] of [
+        [320, 568],
+        [568, 320],
+      ]) {
+        await page.setViewportSize({ width, height });
+        for (const control of await panel.locator("button, select").all())
+          await expectTouchTarget(control);
+        expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+          1,
+        );
+      }
+      await panel.getByRole("button", { name: "Close substitution panel" }).tap();
+      await expect(panel).toBeHidden();
+    },
+  );
 
   test("substitution button is visible when manager mode is active during a game", async ({
     page,

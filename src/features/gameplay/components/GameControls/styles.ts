@@ -16,6 +16,12 @@ export const Controls = styled.div`
 
 type ButtonVariant = "default" | "new" | "saves" | "home";
 
+const touchHeight = css`
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
+`;
+
 const variantStyles: Record<ButtonVariant, ReturnType<typeof css>> = {
   default: css`
     background: ${({ theme }) => theme.colors.accentPrimary};
@@ -55,6 +61,7 @@ export const Button = styled.button<{ $variant?: ButtonVariant }>`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   ${({ $variant = "default" }) => variantStyles[$variant]}
+  ${touchHeight}
 
   ${mq.desktop} {
     font-size: ${({ theme }) => theme.fontSizes.lg};
@@ -63,6 +70,11 @@ export const Button = styled.button<{ $variant?: ButtonVariant }>`
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
     font-size: ${({ theme }) => theme.fontSizes.base};
+    ${mq.noHover} {
+      /* Leave room for all four navigation buttons after the final out. */
+      padding-inline: ${({ theme, $variant = "default" }) =>
+        $variant === "default" ? theme.spacing.md : theme.spacing.sm};
+    }
   }
 `;
 
@@ -76,6 +88,7 @@ export const AutoPlayGroup = styled.div`
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
 
   ${mq.mobile} {
+    max-width: 100%;
     padding: ${({ theme }) => theme.spacing.s5} ${({ theme }) => theme.spacing.sm};
     gap: ${({ theme }) => theme.spacing.s6};
   }
@@ -88,8 +101,9 @@ export const ToggleLabel = styled.label`
   font-size: ${({ theme }) => theme.fontSizes.base};
   cursor: pointer;
 
-  ${mq.noHover} {
-    min-height: ${({ theme }) => theme.sizes.btnLg};
+  ${touchHeight}
+  ${mq.mobile} {
+    max-width: 100%;
   }
 
   & input[type="checkbox"] {
@@ -130,13 +144,20 @@ export const HelpButton = styled.button`
   flex-shrink: 0;
   position: relative;
 
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -5px;
+  ${mq.noHover} {
+    width: ${({ theme }) => theme.sizes.btnLg};
+    height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
-    ${mq.mobile} {
-      inset: -3px;
+  ${mq.canHover} {
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -5px;
+
+      ${mq.mobile} {
+        inset: -3px;
+      }
     }
   }
 
@@ -155,6 +176,11 @@ export const Select = styled.select`
   cursor: pointer;
   font-size: ${({ theme }) => theme.fontSizes.base};
   font-family: inherit;
+
+  ${mq.noHover} {
+    min-width: 0;
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 `;
 
 export const SpeedRow = styled.div`
@@ -282,6 +308,7 @@ export const SubButton = styled.button`
   cursor: pointer;
   min-height: ${({ theme }) => theme.sizes.inputSm};
   flex-shrink: 0;
+  ${touchHeight}
 
   &:hover {
     background: ${({ theme }) => theme.colors.bgSurface};
@@ -305,6 +332,7 @@ export const DecisionTuningToggle = styled.button`
   cursor: pointer;
   min-height: ${({ theme }) => theme.sizes.inputSm};
   white-space: nowrap;
+  ${touchHeight}
 
   &:hover {
     background: ${({ theme }) => theme.colors.bgSurface};

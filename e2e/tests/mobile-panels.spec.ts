@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { importTeamsFixture, loadFixture, pauseGame } from "../utils/helpers";
 
 test.describe("Narrow phone controls", { tag: "@mobile-only" }, () => {
-  test("speed, pause and both volume controls have touch targets in either orientation", async ({
+  test("navigation, pitch, tuning and audio controls have touch targets in either orientation", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
@@ -15,7 +15,12 @@ test.describe("Narrow phone controls", { tag: "@mobile-only" }, () => {
     ]) {
       await page.setViewportSize({ width, height });
       const controls = [
+        page.getByTestId("back-to-home-button"),
+        page.getByTestId("saves-button"),
+        page.getByTestId("instructions-help-button"),
         page.getByTestId("pause-play-button"),
+        page.getByTestId("next-pitch"),
+        page.getByTestId("manager-decision-tuning-toggle"),
         page.getByTestId("speed-slider"),
         page.getByRole("slider", { name: "Announcement volume" }),
         page.getByRole("slider", { name: "Music volume" }),
@@ -26,12 +31,28 @@ test.describe("Narrow phone controls", { tag: "@mobile-only" }, () => {
         await control.scrollIntoViewIfNeeded();
         await expect(control).toBeInViewport({ ratio: 0.98 });
         const box = (await control.boundingBox())!;
-        expect(Math.min(box.height, box.width)).toBeGreaterThanOrEqual(44);
+        expect(Math.min(box.height, box.width), String(control)).toBeGreaterThanOrEqual(44);
         await control.tap({ trial: true });
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
+    }
+  });
+
+  test("post-game navigation fits on one row on a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await loadFixture(page, "finished-game.json");
+    const home = page.getByTestId("back-to-home-button");
+    await home.scrollIntoViewIfNeeded();
+    const top = (await home.boundingBox())!.y;
+    for (const id of ["new-game-button", "saves-button", "instructions-help-button"]) {
+      const button = page.getByTestId(id);
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const box = (await button.boundingBox())!;
+      expect(box.height, id).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(box.y - top), id).toBeLessThanOrEqual(1);
+      await button.tap({ trial: true });
     }
   });
 

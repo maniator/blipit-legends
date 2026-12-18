@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 export const Panel = styled.div`
@@ -12,6 +13,25 @@ export const Panel = styled.div`
   gap: ${({ theme }) => theme.spacing.s10};
   align-items: center;
   font-size: ${({ theme }) => theme.fontSizes.md};
+
+  ${mq.noHover} {
+    overflow-wrap: anywhere;
+
+    button,
+    select {
+      max-width: 100%;
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+    }
+
+    select {
+      min-width: 0;
+      padding-inline: ${({ theme }) => theme.spacing.sm};
+      background: ${({ theme }) => theme.colors.bgInputSm};
+      border: 1px solid ${({ theme }) => theme.colors.borderForm};
+      border-radius: ${({ theme }) => theme.radii.md};
+      color: ${({ theme }) => theme.colors.textPrimary};
+    }
+  }
 `;
 
 export const CountdownRow = styled.div`
