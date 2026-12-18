@@ -4,7 +4,9 @@ import {
   advanceWizardStep,
   createAutogenSeason,
   createMixedManagedSeason,
+  importSaveFromFixture,
   importTeamsFixture,
+  pauseGame,
   resetAppState,
 } from "../utils/helpers";
 
@@ -14,6 +16,34 @@ import {
 
 test.describe("League QA — watch-mode spectator gating", () => {
   // No beforeEach reset here — createAutogenSeason already calls resetAppState internally.
+
+  test(
+    "importing an exhibition final while watching cannot settle the scheduled game",
+    { tag: "@league" },
+    async ({ page }) => {
+      await createAutogenSeason(page);
+      const season = page.url();
+      await importTeamsFixture(page, "fixture-teams.json");
+      await page.goto(season);
+      await page.getByTestId("season-nav-schedule").click();
+      const watch = page.locator('[data-testid^="watch-game-"]').first();
+      const id = await watch.getAttribute("data-testid");
+      expect(id).toBeTruthy();
+      await watch.click();
+      await expect(page.getByTestId("scoreboard")).toBeVisible();
+      await pauseGame(page);
+      await expect(page.getByTestId("game-over-banner")).toBeHidden();
+
+      await importSaveFromFixture(page, "finished-game.json");
+      await expect(page.getByTestId("game-over-banner")).toBeVisible();
+      await page.getByTestId("back-to-home-button").click();
+      await expect(page.getByTestId("home-screen")).toBeVisible();
+      await page.goto(season);
+      await page.getByTestId("season-nav-schedule").click();
+      // Check this exact fixture after a full reload, not the next scheduled game.
+      await expect(page.getByTestId(id!)).toBeVisible();
+    },
+  );
 
   test(
     "watch launches are spectator-only with no manager controls",

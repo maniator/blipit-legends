@@ -178,7 +178,8 @@ const GameInner: React.FunctionComponent<Props> = ({
   const rxSaveIdRef = React.useRef<string | null>(null);
 
   // Tracks the season game ID for the current session (undefined for exhibition games).
-  // Set when a league season game setup is consumed; cleared on new-game reset.
+  // Only a launch from the schedule owns a fixture. Exhibition saves (including
+  // imported files) cannot inherit or confer permission to post a league result.
   const seasonGameIdRef = React.useRef<string | undefined>(undefined);
 
   // True when the currently-loaded save was already in FINAL state on load.
@@ -234,6 +235,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     prevRxAutoSaveRef.current = rxAutoSave;
     const { stateSnapshot: snap, setup } = rxAutoSave;
     if (!snap) return;
+    seasonGameIdRef.current = undefined;
     if (snap.rngState !== null) {
       restoreSeed(rxAutoSave.seed);
       restoreRng(snap.rngState);
@@ -413,7 +415,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   // Restore game state when AppShell delivers a save loaded from the /saves page.
   const prevPendingLoad = React.useRef<SaveRecord | null>(null);
   React.useEffect(() => {
-    if (!pendingLoadSave) return;
+    if (!pendingLoadSave || customTeamsLoading) return;
     if (pendingLoadSave === prevPendingLoad.current) return;
     prevPendingLoad.current = pendingLoadSave;
 
@@ -424,6 +426,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       return;
     }
 
+    seasonGameIdRef.current = undefined;
     if (snap.rngState !== null) {
       restoreSeed(pendingLoadSave.seed);
       restoreRng(snap.rngState);
@@ -463,6 +466,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     pendingLoadSave,
     dispatch,
     customTeams,
+    customTeamsLoading,
     setManagerMode,
     setManagedTeam,
     setStrategy,
@@ -484,6 +488,7 @@ const GameInner: React.FunctionComponent<Props> = ({
 
       // Prevent the auto-resume effect from re-running while we restore.
       restoredRef.current = true;
+      seasonGameIdRef.current = undefined;
 
       if (snap.rngState !== null) {
         restoreSeed(slot.seed);
