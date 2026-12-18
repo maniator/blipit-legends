@@ -20,6 +20,19 @@ const player: BroadcastFrame["players"][number] = {
 };
 
 describe("actor ownership", () => {
+  it("retains the plate umpire when the defensive side changes", () => {
+    const actor = { group: new Group(), setAnimation: vi.fn(), dispose: vi.fn() };
+    const factory = { createCharacter: vi.fn(() => actor), dispose: vi.fn() };
+    const pool = new ActorPool(new Scene(), factory);
+    for (const team of [1, 0, 1] as const)
+      pool.update(
+        { phase: "reset", ball: [0, 1, 0], players: [{ ...player, role: "umpire", team }] },
+        0,
+      );
+    expect(factory.createCharacter).toHaveBeenCalledOnce();
+    expect(actor.dispose).not.toHaveBeenCalled();
+    pool.dispose();
+  });
   it("keeps the same equipped character from the on-deck circle into the box", () => {
     const actor = { group: new Group(), setAnimation: vi.fn(), dispose: vi.fn() };
     const factory = { createCharacter: vi.fn(() => actor), dispose: vi.fn() };

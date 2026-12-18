@@ -1,4 +1,4 @@
-import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
+import { BROADCAST_REALISTIC_PACE_MS, HOME_RUN_EXCHANGE_MS } from "../pacingConstants";
 import { initialBall } from "./battery";
 import { clamp01 } from "./field";
 import { sampleBroadcastIdle, sampleBroadcastPlay } from "./movement";
@@ -17,7 +17,7 @@ const duration = {
   pregame: 12500,
   changeover: 11500,
   "next-batter": 8900,
-  "home-run": 9900,
+  "home-run": HOME_RUN_EXCHANGE_MS,
   postgame: 9000,
 };
 

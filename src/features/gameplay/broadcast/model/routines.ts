@@ -247,6 +247,10 @@ export function sampleRoutines(frame: BroadcastFrame, clock: RoutineClock): Rout
     )
       return player;
     if (frame.transition) {
+      if (player.role === "umpire" && frame.transition.kind === "changeover") {
+        // No conversation with the incoming catcher while he is still in the dugout.
+        return action(player, { kind: "mask", time: (p - 0.09) / 0.16 });
+      }
       if (player.motion === "reset-stance") return betweenBatters(player, clock);
       if (
         player.role === "runner" &&

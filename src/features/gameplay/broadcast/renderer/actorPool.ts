@@ -32,14 +32,16 @@ export class ActorPool {
       // The player in the on-deck circle carries their batting equipment
       // into the box without being counted as a second active hitter.
       const role = player.role === "on-deck" || player.slot === "in-hole" ? "batter" : player.role;
-      const key = JSON.stringify([player.team, player.id, role]);
+      // The official is listed with the defense, but never changes uniforms.
+      const team = role === "umpire" ? undefined : player.team;
+      const key = JSON.stringify([team, player.id, role]);
       // Occupancy keys remain distinct, but missing authoritative identities
       // share a neutral appearance independent of which bag they occupy.
       const appearanceId = player.anonymousRunner ? "broadcast:anonymous-runner" : player.id;
       const appearance = JSON.stringify([
         appearanceId,
         player.anonymousRunner,
-        player.team,
+        team,
         player.name,
         player.number,
         player.color,
@@ -51,7 +53,7 @@ export class ActorPool {
         if (entry) this.remove(entry);
         const actor = this.factory.createCharacter({
           id: appearanceId,
-          home: player.team === 1,
+          home: team === 1,
           anonymous: player.anonymousRunner,
           name: player.name,
           role,

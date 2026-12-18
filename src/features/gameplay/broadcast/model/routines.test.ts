@@ -24,6 +24,34 @@ function sample(play: BroadcastPlay, progress: number, overrides: Partial<Routin
   });
 }
 
+it.each([1, 7])("stands the umpire up and changes slots continuously in inning %i", (inning) => {
+  const change = sequence({ ...game, inning, outs: 2 }, { ...game, inning, atBat: 1 });
+  const prior = change.source!.players.find((a) => a.role === "umpire")!;
+  const next = change.snapshot.players.find((a) => a.role === "umpire")!;
+  next.position = [-prior.position[0], 0, prior.position[2]];
+  const at = (p: number) =>
+    sampleRoutines(sampleFieldTransition(change, p), {
+      play: change.play!,
+      snapshot: change.snapshot,
+      progress: 1,
+      transitionProgress: p,
+      restMs: 0,
+      speed: 6500,
+    }).players.find((a) => a.role === "umpire")!;
+  expect(at(0.16).routine?.kind).toBe("mask");
+  for (const t of [0.08, 0.32, 0.65, 0.91]) {
+    const official = at(t);
+    expect(official.motion).toBe("reset-stance");
+    expect(official.motionProgress).toBeGreaterThanOrEqual(0.14);
+    expect(official.motionProgress).toBeLessThanOrEqual(0.78);
+    expect(official.routine?.kind).not.toBe("talk");
+  }
+  expect(at(0.5).motion).toBe("walk");
+  expect(at(0.5).position[0]).toBeCloseTo(0, 4);
+  expect(at(0.998).motionProgress).toBeGreaterThan(0.96);
+  expect(at(1).position).toEqual(next.position);
+});
+
 it.each(["ball", "called-strike", "swinging-strike", "foul"] as const)(
   "limits a %s reaction to what is visible, then resets before the next pitch",
   (kind) => {

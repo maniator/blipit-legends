@@ -1,8 +1,40 @@
 import { PITCH_CONTACT } from "./actionClock";
-import { clamp01, headingTo, HOME, interpolate, MOUND } from "./field";
+import { clamp01, distanceXZ, headingTo, HOME, interpolate, MOUND } from "./field";
 import { pose } from "./pose";
 import { teamSide, travel } from "./sideline";
-import type { BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
+import type { BroadcastPlay, BroadcastPlayer, FieldTransition, Vec3 } from "./types";
+
+/** Stay above the catcher while the two defenses trade places. When the
+ * next hitter changes sides the official steps into the new slot during
+ * the break instead of changing position on the center frame. */
+export function changePlateSlot(
+  player: BroadcastPlayer,
+  transition: FieldTransition,
+  p: number,
+  seconds: number,
+) {
+  const prior = transition.source?.players.find((a) => a.role === "umpire");
+  const next = transition.snapshot.players.find((a) => a.role === "umpire");
+  if (!prior || !next) return pose(player);
+  const step = ((p - 0.5) * seconds) / 0.92 + 0.5;
+  if (step > 0 && step < 1 && distanceXZ(prior.position, next.position) > 0.015)
+    return travel(player, prior.position, next.position, step, "walk", 0, false, {
+      start: 0.27,
+      stop: 0.27,
+      fromHeading: prior.heading,
+      toHeading: next.heading,
+    });
+
+  const start = prior.motion === "reset-stance" ? prior.motionProgress : 0;
+  const rise = clamp01((p * seconds) / 0.63);
+  const set = clamp01(1 - ((1 - p) * seconds) / 0.72);
+  const t = clamp01((seconds * p - 0.63) / (seconds - 1.35));
+  return pose(player, {
+    motion: "reset-stance",
+    motionProgress: start + (0.14 - start) * rise + 0.64 * t + 0.22 * set,
+    facing: [2.3 * Math.sin(2 * Math.PI * t), 0, MOUND[2]],
+  });
+}
 
 /** Read the flight from behind the plate on both deep outs and home runs.
  * Only once the ball clears the wall is there no longer a possible throw

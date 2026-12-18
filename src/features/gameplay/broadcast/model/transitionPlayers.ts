@@ -1,6 +1,7 @@
 import { walkToCircle } from "./benchRoutes";
 import { clamp01 } from "./field";
 import { gateRoute, spaceGates } from "./gateSpacing";
+import { changePlateSlot } from "./plateCrew";
 import { depart, setInBox } from "./plateExchange";
 import { pose } from "./pose";
 import { dugout, onDeck, releaseBat, sidelinePose, teamSide, travel, waiting } from "./sideline";
@@ -76,7 +77,8 @@ function plateGroup(
   transition: FieldTransition,
   p: number,
 ) {
-  if (player.role === "umpire") return waiting(player);
+  if (player.role === "umpire")
+    return changePlateSlot(player, transition, p, changeSeconds(transition));
   if (player.slot === "dugout" || player.slot === "in-hole") return sidelinePose(player, p);
   const seconds = changeSeconds(transition);
   const gate = dugout(player.team);
