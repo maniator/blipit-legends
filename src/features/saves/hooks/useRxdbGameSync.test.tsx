@@ -57,6 +57,36 @@ describe("useRxdbGameSync", () => {
     expect(saveStoreModule.SaveStore.updateProgress).not.toHaveBeenCalled();
   });
 
+  it("checkpoints current manager choices together with the pending decision on navigation", () => {
+    const refs = makeRefs();
+    const ctx = makeContextValue({
+      pitchKey: 5,
+      pendingDecision: { kind: "defensive_shift" },
+    });
+    const managerControls = { managerMode: true, managedTeam: 1, strategy: "power" } as const;
+    const { rerender, unmount } = renderHook(
+      ({ enabled }) =>
+        useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, {
+          managerControls: enabled ? managerControls : undefined,
+        }),
+      {
+        initialProps: { enabled: false },
+        wrapper: ({ children }: React.PropsWithChildren) => (
+          <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
+        ),
+      },
+    );
+    rerender({ enabled: true });
+    unmount();
+    const summary = vi.mocked(saveStoreModule.SaveStore.updateProgress).mock.lastCall?.[2];
+    expect(summary?.stateSnapshot).toMatchObject({
+      state: { pitchKey: 5, pendingDecision: { kind: "defensive_shift" } },
+      rngState: 42,
+      managerControls,
+    });
+    expect(summary).not.toHaveProperty("setup");
+  });
+
   it("flushes game events to appendEvents without transient presentation metadata", () => {
     const refs = makeRefs();
     let ctx = makeContextValue({ pitchKey: 0, inning: 1, atBat: 0, gameOver: false });

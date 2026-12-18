@@ -6,6 +6,8 @@ import { SaveStore } from "@feat/saves/storage/saveStore";
 import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
 
+import type { StateSnapshot } from "@storage/types";
+
 /** Action types that represent meaningful game events (stored in the event log). */
 const GAME_EVENT_TYPES = new Set([
   "hit",
@@ -25,6 +27,7 @@ const GAME_EVENT_TYPES = new Set([
 type UseRxdbGameSyncOptions = {
   /** When true, skips the game-over updateProgress write (save is already FINAL). */
   wasAlreadyFinalOnLoad?: boolean;
+  managerControls?: StateSnapshot["managerControls"];
 };
 
 /**
@@ -39,22 +42,30 @@ type UseRxdbGameSyncOptions = {
 export const useRxdbGameSync = (
   rxSaveIdRef: React.MutableRefObject<string | null>,
   actionBufferRef: React.MutableRefObject<GameAction[]>,
-  { wasAlreadyFinalOnLoad = false }: UseRxdbGameSyncOptions = {},
+  { wasAlreadyFinalOnLoad = false, managerControls }: UseRxdbGameSyncOptions = {},
 ): void => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver } = gameState;
   const commands = useSimulationCommandReader();
 
-  // Always-current ref of game state — read by effects without re-creating them.
-  const gameStateRef = React.useRef(gameState);
-  gameStateRef.current = gameState;
-
-  // Always-current ref for wasAlreadyFinalOnLoad so the gameOver effect can read
-  // the latest value without being in its dependency array.  The value can change
-  // during the hook's lifetime when the user loads a different save mid-session
-  // (e.g. FINAL → in-progress), so we keep the ref up-to-date on every render.
-  const wasAlreadyFinalOnLoadRef = React.useRef(wasAlreadyFinalOnLoad);
-  wasAlreadyFinalOnLoadRef.current = wasAlreadyFinalOnLoad;
+  // A command can advance the PRNG before React publishes its new state.
+  // Capture both together and use the latest committed manager settings.
+  const checkpoint = React.useEffectEvent(() => {
+    const saveId = rxSaveIdRef.current;
+    if (!saveId || wasAlreadyFinalOnLoad) return;
+    const state = commands?.readLatest() ?? gameState;
+    SaveStore.updateProgress(saveId, state.pitchKey, {
+      scoreSnapshot: { away: state.score[0], home: state.score[1] },
+      inningSnapshot: { inning: state.inning, atBat: state.atBat },
+      stateSnapshot: {
+        state,
+        rngState: getRngState(),
+        ...(managerControls && { managerControls }),
+      },
+    }).catch((err) => {
+      appLog.error("useRxdbGameSync: failed to update progress", err);
+    });
+  });
 
   const prevPitchKeyRef = React.useRef<number | null>(null);
 
@@ -108,84 +119,14 @@ export const useRxdbGameSync = (
     }
   }, [pitchKey, rxSaveIdRef, actionBufferRef]);
 
-  // Update progress on half-inning transitions — store a full stateSnapshot
-  // so the save can be resumed without replaying all events.
+  // One write even when the game and half-inning end together.
   const halfKey = inning * 2 + atBat;
-  const prevHalfKeyRef = React.useRef<number | null>(null);
+  const prevHalfKeyRef = React.useRef(halfKey);
 
   React.useEffect(() => {
-    if (prevHalfKeyRef.current === null) {
-      prevHalfKeyRef.current = halfKey;
-      return;
-    }
-    if (halfKey === prevHalfKeyRef.current) return;
+    if (gameOver || halfKey !== prevHalfKeyRef.current) checkpoint();
     prevHalfKeyRef.current = halfKey;
+  }, [gameOver, halfKey]);
 
-    // Skip if the game just ended in this same render — the game-over effect
-    // will write the final state.  Both effects fire when halfKey and gameOver
-    // change together (last half-inning + FINAL in one state transition).
-    // Writing from both causes an RxDB CONFLICT on the same document revision.
-    if (gameStateRef.current.gameOver) return;
-
-    const saveId = rxSaveIdRef.current;
-    if (!saveId) return;
-
-    const state = gameStateRef.current;
-    SaveStore.updateProgress(saveId, state.pitchKey, {
-      scoreSnapshot: { away: state.score[0], home: state.score[1] },
-      inningSnapshot: { inning: state.inning, atBat: state.atBat },
-      stateSnapshot: {
-        state: state,
-        rngState: getRngState(),
-      },
-    }).catch((err) => {
-      appLog.error("useRxdbGameSync: failed to update progress (half-inning)", err);
-    });
-  }, [halfKey, rxSaveIdRef]);
-
-  // Update progress when the game ends.
-  React.useEffect(() => {
-    if (!gameOver) return;
-    // Skip if the save was already in FINAL state when loaded — re-marking it
-    // is redundant and triggers a console error from updateProgress.
-    if (wasAlreadyFinalOnLoadRef.current) return;
-    const saveId = rxSaveIdRef.current;
-    if (!saveId) return;
-    const state = gameStateRef.current;
-    SaveStore.updateProgress(saveId, state.pitchKey, {
-      scoreSnapshot: { away: state.score[0], home: state.score[1] },
-      stateSnapshot: {
-        state: state,
-        rngState: getRngState(),
-      },
-    }).catch((err) => {
-      appLog.error(`useRxdbGameSync: failed to update progress (game over) saveId=${saveId}`, err);
-    });
-  }, [gameOver, rxSaveIdRef]);
-
-  // Save current state when the component unmounts (SPA navigation away from /game).
-  // This fires when React Router unmounts the GamePage route element.  It is NOT
-  // a replacement for useBeforeUnload (which fires on tab-close/browser-refresh);
-  // those are handled by the half-inning save above.  Refs are used here so the
-  // cleanup always captures the latest values without re-creating the effect.
-  React.useEffect(() => {
-    return () => {
-      const saveId = rxSaveIdRef.current; // eslint-disable-line react-hooks/exhaustive-deps -- intentional: reading latest ref value at unmount
-      if (!saveId || !gameStateRef.current) return;
-      // Navigation can interrupt publication after a synchronous command has
-      // changed the PRNG. Persist its authoritative snapshot, not stale render props.
-      const state = commands?.readLatest() ?? gameStateRef.current;
-      SaveStore.updateProgress(saveId, state.pitchKey, {
-        scoreSnapshot: { away: state.score[0], home: state.score[1] },
-        inningSnapshot: { inning: state.inning, atBat: state.atBat },
-        stateSnapshot: {
-          state: state,
-          rngState: getRngState(),
-        },
-      }).catch((err) => {
-        appLog.error("useRxdbGameSync: failed to save state on unmount", err);
-      });
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: cleanup-only effect; refs always have latest values
-  }, []);
+  React.useEffect(() => () => checkpoint(), []);
 };

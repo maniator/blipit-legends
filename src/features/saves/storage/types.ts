@@ -38,6 +38,11 @@ export interface InningSnapshot {
 export interface StateSnapshot {
   state: State;
   rngState: number | null;
+  /** Live controls at this checkpoint. Older and explicit saves use the header setup. */
+  managerControls?: Pick<
+    GameSaveSetup,
+    "strategy" | "managerMode" | "managedTeam" | "decisionValues"
+  >;
 }
 
 /** Persisted save-header document (one per save game). */
