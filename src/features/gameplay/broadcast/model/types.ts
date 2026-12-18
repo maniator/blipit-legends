@@ -92,6 +92,8 @@ export interface AnimatedPlayer extends BroadcastPlayer {
     ready?: number;
     signal?: number;
     wall?: boolean;
+    /** Gait phase for a running catch while the arms receive the ball. */
+    stride?: number;
   };
   /** This path crosses the plate. Derived only from the official run delta. */
   runningHome?: boolean;

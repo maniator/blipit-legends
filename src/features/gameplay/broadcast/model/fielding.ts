@@ -1,4 +1,5 @@
 import { ATTEMPT } from "./actionClock";
+import { airCatch } from "./airCatch";
 import { waypoint } from "./battery";
 import { type Assignment, relative, stance } from "./defensiveStance";
 import { BASES, clamp01, distanceXZ, headingTo, interpolate } from "./field";
@@ -33,7 +34,8 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   }
   const arrival = catchAt - (a.base ? 0.055 : 0.048);
   const origin = originOf(player);
-  const through = !a.base && !cutoffAt && (motion === "catch" || motion === "slide");
+  const through =
+    !a.base && !cutoffAt && (motion === "catch" || motion === "slide" || motion === "dive");
   const route = pursuit(play, {
     player,
     p,
@@ -58,6 +60,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   if (p < arrival && distanceXZ(origin, plant) > 0.18) {
     return { ...route, defense };
   }
+  if (through && motion === "catch") return airCatch(a, route, feet, p);
 
   const caught = p >= catchAt;
   const throwing = releaseAt !== undefined && p > catchAt;
@@ -145,7 +148,8 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     hands.brace = progress(phase, 0.35, 0.55) * (1 - progress(phase, 0.66, 0.78));
     hands.throwing = waypoint(phase, [
       [0, relative(plant, facing, { height: 0.93, forward: 0.2, left: -sign * 0.3 })],
-      [0.46, relative(plant, facing, { height: 0.14, forward: 0.75, left: -sign * 0.32 })],
+      [0.2, relative(plant, facing, { height: 0.88, forward: 0.03, left: -sign * 0.44 })],
+      [0.46, relative(plant, facing, { height: 0.23, forward: 0.42, left: -sign * 0.34 })],
       [0.56, brace],
       [0.66, brace],
       [0.75, relative(plant, facing, { height: 0.42, forward: 0.54, left: -sign * 0.31 })],
@@ -169,8 +173,10 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   // Move the hands with the torso on the approach and the run-through.
   if (through && caught) {
     const [dx, , dz] = followCatch(origin, plant, progress(p, catchAt, catchAt + 0.062));
-    position[0] += dx;
-    position[2] += dz;
+    // A diving torso loses speed to the grass well before a cleat slide.
+    const coast = motion === "dive" ? 0.45 : 1;
+    position[0] += coast * dx;
+    position[2] += coast * dz;
   }
   if (!caught || through) {
     const dx = position[0] - plant[0],

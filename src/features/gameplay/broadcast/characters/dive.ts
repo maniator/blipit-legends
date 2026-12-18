@@ -85,10 +85,56 @@ const rise: BonePose = {
 
 // Reuse the prone support chain for a runner's headfirst arrival.
 export const prone = { extended, brace, tuck, transfer, step, drive, rise };
+
+// A fielder drives off the throwing-side foot. Keep the knees staggered
+// until the glove reaches the ball, then let the bare palm take the load.
+const push: BonePose = {
+  hips: [0.43, 0.06, -0.12],
+  spine: [0.26, 0.08, 0],
+  neck: [-0.42, -0.08, 0],
+  leftThigh: [-1.48, 0, 0.22],
+  leftShin: [1.57, 0, 0],
+  leftFoot: [-0.08, 0, 0],
+  rightThigh: [-0.46, 0, -0.13],
+  rightShin: [0.79, 0, 0],
+  rightFoot: [-0.49, 0, 0],
+};
+const spring: BonePose = {
+  ...extended,
+  hips: [0.84, 0.04, -0.09],
+  upperChest: [0.14, 0.16, -0.05],
+  neck: [-0.58, 0, 0],
+  leftThigh: [-0.71, 0, 0.26],
+  leftShin: [1.64, 0, 0],
+  leftFoot: [-0.54, 0, 0],
+  rightThigh: [-0.34, 0, -0.1],
+  rightShin: [0.39, 0, 0],
+  rightFoot: [-0.61, 0, 0],
+};
+const reach: BonePose = {
+  ...extended,
+  hips: [1.25, 0.03, -0.07],
+  upperChest: [0.11, 0.1, -0.08],
+  leftThigh: [-0.16, 0, 0.25],
+  leftShin: [1.12, 0, 0],
+  rightThigh: [0.07, 0, -0.14],
+  rightShin: [0.36, 0, 0],
+};
 export function divingCatch(base: BonePose): [number, BonePose][] {
   return [
     [0, base],
-    [0.48, extended],
+    [0.14, push],
+    [0.28, spring],
+    [0.4, reach],
+    [
+      0.49,
+      {
+        ...extended,
+        leftThigh: [0.09, 0, 0.19],
+        leftShin: [0.78, 0, 0],
+        rightThigh: [0.15, 0, -0.15],
+      },
+    ],
     [0.56, brace],
     [0.66, tuck],
     [0.705, transfer],

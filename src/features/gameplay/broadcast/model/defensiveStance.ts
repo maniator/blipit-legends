@@ -35,7 +35,7 @@ export function stance(a: Assignment) {
       : headingTo(a.pocket, a.source);
   const forward =
     a.motion === "dive"
-      ? -0.86
+      ? -1.02
       : a.motion === "field"
         ? -0.39
         : a.base === 1
@@ -52,8 +52,8 @@ export function stance(a: Assignment) {
         ? 0.18
         : backhand
           ? 0.075
-          : a.motion === "dive"
-            ? -0.26
+          : a.motion === "dive" || runningBack
+            ? -0.37
             : a.base === 1
               ? -0.1
               : -0.12);

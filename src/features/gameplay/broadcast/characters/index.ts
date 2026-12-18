@@ -334,11 +334,18 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         // Recenter the posed skeleton on its supporting foot; the scene owns
         // horizontal movement and the authoritative base/outcome positions.
         model.position.set(0, 0, 0);
-        const moving = animation === "run" || animation === "walk";
+        const moving = animation === "run" || animation === "walk" || defense?.stride !== undefined;
         if (moving) {
           model.position.y =
             appearance.height *
-            plantStride(bones, p, animation === "walk", mirror, appearance.depth, strideWeight);
+            plantStride(
+              bones,
+              defense?.stride ?? p,
+              animation === "walk",
+              mirror,
+              appearance.depth,
+              strideWeight,
+            );
         }
         if (!moving || strideWeight < 1) {
           model.position.y = 0;
@@ -376,6 +383,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         }
         if (animation === "jump")
           model.position.y += defense?.wall ? trackLift(p) : Math.sin(p * Math.PI) * 0.28;
+        if (animation === "dive")
+          model.position.y += 0.13 * Math.max(0, 1 - ((p - 0.386) / 0.118) ** 2);
         if (hands?.pop) plantCatcher(group, model, bones, mirror, hands.pop);
         if (defense) fielding.follow(defense, hands);
         if (options.role === "batter")
