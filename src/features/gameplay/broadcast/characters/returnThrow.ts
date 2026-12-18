@@ -1,8 +1,27 @@
 import { type Bone, MathUtils, type Object3D, Vector3 } from "three";
 
+import { GATHER_POSE } from "../model/defensiveStance";
 import { solveLimb } from "./grip";
+import { animationPose, keyframes } from "./poses";
 
 const { smoothstep } = MathUtils;
+
+const gather = animationPose("field", GATHER_POSE, "fielder");
+const cock = animationPose("throw", 0.32, "fielder");
+
+/** Keep loading the throwing side while the torso comes out of the
+ * pickup. The first pose matches the exchange without passing upright. */
+export function returnPose(p: number) {
+  return p < 0.32
+    ? keyframes(
+        [
+          [0, gather],
+          [0.32, cock],
+        ],
+        p,
+      )
+    : animationPose("throw", p, "fielder");
+}
 
 /** Brace on the throwing side, stride onto the opposite cleat and
  * let the back leg swing through. The root and shoe offsets use the
@@ -15,7 +34,7 @@ export function returnThrow(
   p: number,
   step: number,
 ) {
-  const weight = smoothstep(p, 0, 0.15) * (1 - smoothstep(p, 0.83, 1));
+  const weight = smoothstep(p, 0, 0.26) * (1 - smoothstep(p, 0.83, 1));
   const land = smoothstep(p, 0, 0.42);
   const drive = smoothstep(p, 0.36, 0.86);
   const across = smoothstep(p, 0.42, 0.68) * (1 - smoothstep(p, 0.68, 1));

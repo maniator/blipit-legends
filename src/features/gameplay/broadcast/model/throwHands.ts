@@ -12,11 +12,14 @@ interface Exchange {
  * at the same point as the start of the ball flight, then crosses the body. */
 export function throwHands(
   { motion, catchAt, pocket, run }: Assignment,
-  { plant, facing, direction, sign, release }: ReturnType<typeof stance>,
+  { plant, facing, direction, sign, release, sidearm }: ReturnType<typeof stance>,
   { p, heading, exchange, releaseAt }: Exchange,
 ) {
-  const gather = relative(plant, heading, { height: 1.28, forward: 0.39 });
-  const finish = run ? 0.035 : 0.1;
+  const gather = relative(plant, heading, {
+    height: sidearm ? 1.02 : run ? 1.12 : 1.28,
+    forward: 0.39,
+  });
+  const finish = run || sidearm ? 0.035 : 0.1;
   const glove = waypoint(p, [
     [catchAt, pocket],
     [exchange, gather],
@@ -34,7 +37,11 @@ export function throwHands(
     [exchange, gather],
     [
       catchAt + 0.63 * (releaseAt - catchAt),
-      relative(plant, direction, { height: 1.68, forward: 0.08, left: -sign * 0.38 }),
+      relative(plant, direction, {
+        height: sidearm ? 1.27 : 1.68,
+        forward: 0.08,
+        left: -sign * (sidearm ? 0.58 : 0.38),
+      }),
     ],
     [releaseAt, release],
     [

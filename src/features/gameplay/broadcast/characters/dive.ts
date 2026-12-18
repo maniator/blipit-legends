@@ -122,7 +122,7 @@ const reach: BonePose = {
 };
 export function divingCatch(base: BonePose): [number, BonePose][] {
   return [
-    [0, base],
+    [0, { ...base, spine: [0.19, 0, 0], neck: [-0.15, 0, 0] }],
     [0.14, push],
     [0.28, spring],
     [0.4, reach],

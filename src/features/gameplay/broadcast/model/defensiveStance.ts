@@ -1,9 +1,10 @@
-import { FIRST_PLANT, FIRST_REACH, headingTo } from "./field";
+import { distanceXZ, FIRST_PLANT, FIRST_REACH, headingTo } from "./field";
 import { originOf } from "./pursuit";
 import type { TurfRun } from "./turf";
 import type { BroadcastPlayer, PlayerMotion, Vec3 } from "./types";
 
 export const RETURN_STEP = 0.62;
+export const GATHER_POSE = 0.824;
 
 export interface Assignment {
   player: BroadcastPlayer;
@@ -38,7 +39,7 @@ export function stance(a: Assignment) {
       : headingTo(a.pocket, a.source);
   const forward =
     a.motion === "dive"
-      ? -1.02
+      ? -0.99
       : a.motion === "field"
         ? -0.39
         : a.base === 1
@@ -74,13 +75,26 @@ export function stance(a: Assignment) {
     facing = headingTo(plant, a.pocket) - sign * 0.23;
   }
   const direction = a.throwTo ? headingTo(plant, a.throwTo) : facing;
-  const step = a.run && a.releaseAt ? RETURN_STEP : 0;
+  // Keep the throw low on a lateral pickup with room to step through.
+  // Exclude quick flips, pitchers, bunts and the pivot on a force.
+  const sidearm = !!(
+    a.throwTo &&
+    a.releaseAt &&
+    !a.run &&
+    !a.base &&
+    !a.barehand &&
+    a.player.role === "fielder" &&
+    Math.abs(a.pocket[0] - origin[0]) > 5 &&
+    distanceXZ(plant, a.throwTo) > 12 &&
+    Math.cos(direction - facing) > 0.25
+  );
+  const step = (a.run && a.releaseAt) || sidearm ? RETURN_STEP : 0;
   const release = relative(plant, direction, {
-    height: 1.68,
+    height: sidearm ? 1.21 : 1.68,
     forward: 0.52 + step,
-    left: -sign * 0.235,
+    left: -sign * (sidearm ? 0.43 : 0.235),
   });
-  return { plant, direction, release, facing, sign };
+  return { plant, direction, release, facing, sign, sidearm };
 }
 
 export const releasePoint = (a: Assignment) => stance(a).release;

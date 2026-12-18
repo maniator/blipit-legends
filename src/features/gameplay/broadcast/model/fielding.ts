@@ -1,7 +1,7 @@
 import { ATTEMPT } from "./actionClock";
 import { airCatch } from "./airCatch";
 import { waypoint } from "./battery";
-import { type Assignment, relative, RETURN_STEP, stance } from "./defensiveStance";
+import { type Assignment, GATHER_POSE, relative, RETURN_STEP, stance } from "./defensiveStance";
 import { BASES, clamp01, distanceXZ, headingTo, interpolate } from "./field";
 import { easeBetween } from "./pitchMotion";
 import { pose } from "./pose";
@@ -21,9 +21,9 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   const { player, catchAt, pocket, motion, releaseAt, tag, cutoffAt } = a;
   const feet = stance(a);
   const { plant, direction, facing, sign } = feet;
-  // Transfer weight to the back leg, stride at the cutoff, then let
+  // Transfer weight to the back leg, stride at the target, then let
   // the hips travel over the lead cleat after the ball has left.
-  const returning = a.run && releaseAt && p > catchAt;
+  const returning = (a.run || feet.sidearm) && releaseAt && p > catchAt;
   const gather = releaseAt ? progress(p, catchAt, releaseAt) : 0;
   const finish = releaseAt ? progress(p, releaseAt, releaseAt + (returning ? 0.035 : 0.1)) : 0;
   const step = returning
@@ -45,7 +45,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     plant[0] += a.base === 2 ? -clear : clear;
     plant[2] += clear;
   }
-  const arrival = catchAt - (tag ? 0.117 : a.base ? 0.055 : 0.048);
+  const arrival = catchAt - (motion === "dive" ? 0.096 : tag ? 0.117 : a.base ? 0.055 : 0.048);
   const origin = originOf(player);
   const through =
     !a.base && !cutoffAt && (motion === "catch" || motion === "slide" || motion === "dive");
@@ -111,7 +111,11 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     const rising = motion === "field" && p < exchange;
     const arm = progress(p, motion === "field" ? exchange : catchAt, releaseAt);
     action = rising ? "field" : "throw";
-    phase = rising ? 0.5 + 0.5 * progress(p, catchAt, exchange) : arm * 0.58 + 0.42 * finish;
+    phase = rising
+      ? returning
+        ? 0.7 + (GATHER_POSE - 0.7) * progress(p, catchAt, exchange)
+        : 0.5 + 0.5 * progress(p, catchAt, exchange)
+      : arm * 0.58 + 0.42 * finish;
     if (returning && !rising) defense.returnStep = step;
     const transfer = throwHands(a, feet, { p, heading, exchange, releaseAt });
     glove = transfer.glove;
@@ -149,7 +153,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   }
   // The bare hand protects the pocket as the ball arrives. Hand off at
   // the exact same point used to start the relay, for either handedness.
-  if (a.run && !throwing) {
+  if ((a.run || feet.sidearm) && !throwing) {
     hands.throwing = relative(position, heading, {
       height: 1.04 - 0.34 * reach,
       forward: 0.18 + 0.08 * reach,
@@ -166,6 +170,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     });
   }
   if (motion === "dive") {
+    defense.diveStride = route.motionProgress;
     // Keep the free palm planted under the shoulder until the lead knee
     // clears the ground. Carry the secured ball in the other hand.
     const brace = relative(plant, facing, { height: 0.006, forward: 0.5, left: -sign * 0.32 });

@@ -29,6 +29,7 @@ import { battingGloves } from "./battingGloves";
 import { plantCatcher } from "./catcherThrow";
 import { defensiveRig } from "./defensiveRig";
 import { pitchRig, pitchTransition } from "./delivery";
+import { enterDive } from "./diveEntry";
 import { addEquipment } from "./equipment";
 import { addBrows, facePose, irisMap, prepareFace } from "./face";
 import { feetFirstPose, plantHeel } from "./feetFirst";
@@ -40,7 +41,7 @@ import { headfirstPose, reachBase } from "./headfirst";
 import { hitterRig } from "./hitter";
 import { fitUniform } from "./jersey";
 import { animationPose } from "./poses";
-import { returnThrow } from "./returnThrow";
+import { returnPose, returnThrow } from "./returnThrow";
 import { slidingCatch } from "./slidingCatch";
 import { poseBat } from "./swing";
 import { trackLeap } from "./trackLeap";
@@ -314,13 +315,16 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
         const slide = animation === "slide" ? hands?.slide : undefined;
         const dive = slide?.style === "headfirst";
-        const pose = defense?.wall
-          ? trackLeap(p)
-          : slide
-            ? (dive ? headfirstPose : feetFirstPose)(p, slide.stride)
-            : animation === "slide" && defense
-              ? slidingCatch(p)
-              : animationPose(animation, p, options.role, strideWeight);
+        const pose =
+          defense?.returnStep !== undefined
+            ? returnPose(p)
+            : defense?.wall
+              ? trackLeap(p)
+              : slide
+                ? (dive ? headfirstPose : feetFirstPose)(p, slide.stride)
+                : animation === "slide" && defense
+                  ? slidingCatch(p)
+                  : animationPose(animation, p, options.role, strideWeight);
         express?.(animation, p);
         track?.(animation, p);
         const mirror = options.handedness === "L";
@@ -409,6 +413,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           });
         }
         contact.apply(hands, animation === "pitch" || animation === "stretch" ? p : 0);
+        if (defense?.diveStride !== undefined)
+          enterDive(group, model, bones, mirror, p, defense.diveStride);
         const delivery = defense?.delivery;
         if (delivery && drive && depart) {
           depart(delivery.weight, () => {
