@@ -34,6 +34,9 @@ export const ViewSelect = styled(Select)`
 
 export const SoundControls = styled.details`
   position: relative;
+  /* The panel opens toward the start of the row, even when the lighting
+     selector has pushed its toggle onto a line by itself. */
+  margin-inline-start: auto;
   color: ${({ theme }) => theme.colors.textBody};
   font-size: ${({ theme }) => theme.fontSizes.base};
   & summary {
