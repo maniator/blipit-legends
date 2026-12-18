@@ -168,6 +168,28 @@ export function runnerPose(
     const braking = clamp01((progress - 0.82) / 0.18);
     return basePath(player, 2, progress - 0.09 * braking ** 2, PITCH_CONTACT);
   }
+  if (
+    (play.halfChanged || play.after.gameOver) &&
+    play.before.outs === 2 &&
+    (play.kind === "groundout" || play.kind === "flyout")
+  ) {
+    // With two outs everyone breaks on contact. There is no new base in
+    // the next half's ledger. Ease off at the out, short of the next bag,
+    // and let the changeover start from this runner's actual last position.
+    const out = play.kind === "flyout" ? 0.67 : play.forceBase === undefined ? 0.69 : 0.82;
+    const step = travelFraction(play, progress, PITCH_CONTACT, 0.98);
+    const stop = travelFraction(play, out, PITCH_CONTACT, 0.98);
+    const brake = clamp01((step - stop) / 0.17);
+    const covered = Math.min(step, stop) + 0.17 * brake * (1 - brake / 2);
+    const at = PITCH_CONTACT + covered * (0.98 - PITCH_CONTACT);
+    const run = basePath(
+      player,
+      from + 1,
+      progress <= PITCH_CONTACT ? progress : at,
+      PITCH_CONTACT,
+    );
+    return brake < 1 ? run : { ...run, motion: "idle", motionProgress: 0 };
+  }
   const forced = play.kind === "fielder-choice" && play.forceBase === from + 1;
   const destination = forced ? from + 1 : destinations.get(player.id);
   if (destination !== undefined && destination > from) {

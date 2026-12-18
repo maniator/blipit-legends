@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { distanceXZ, HOME } from "./field";
+import { BASES, distanceXZ, HOME } from "./field";
 import {
   createBroadcastSnapshot,
   createFieldTransition,
   fieldTransitionCue,
   fieldTransitionDuration,
   sampleBroadcastIdle,
+  sampleBroadcastPlay,
   sampleFieldTransition,
 } from "./index";
 import { game, sequence } from "./transitionFixtures.testHelpers";
@@ -75,6 +76,32 @@ describe("game presentation on the broadcast clock", () => {
       sampleBroadcastIdle(change.snapshot).players,
     );
   });
+
+  it.each([
+    { kind: "groundout", contact: "ground", forceBase: 1 },
+    { kind: "flyout", contact: "fly" },
+  ] as const)(
+    "breaks on a two-out $kind and leaves from the last stride, never the cleared bag",
+    (outcome) => {
+      const change = sequence(
+        { ...game, outs: 2, baseLayout: [1, 1, 1], baseRunnerIds: ["a6", "a7", "a8"] },
+        { ...game, atBat: 1, pitchKey: 1 },
+        outcome,
+      );
+      for (const base of [1, 2, 3]) {
+        const runnerAt = (p: number) =>
+          sampleBroadcastPlay(change.play!, p).players.find((actor) => actor.base === base)!;
+        expect(runnerAt(0.55).motion).toBe("run");
+        const end = runnerAt(0.99999);
+        expect(distanceXZ(end.position, BASES[base])).toBeGreaterThan(8);
+        expect(distanceXZ(end.position, BASES[base + 1])).toBeGreaterThan(1.5);
+        const exit = sampleFieldTransition(change, 0.001).players.find((p) => p.id === end.id)!;
+        expect(distanceXZ(exit.position, end.position)).toBeLessThan(0.1);
+      }
+      expect(change.snapshot.players.some((actor) => actor.role === "runner")).toBe(false);
+      expect(change.snapshot.score).toEqual([0, 0]);
+    },
+  );
 
   it("brings the next hitter in from the circle while the retired batter clears the plate", () => {
     const change = sequence(game, { ...game, outs: 1, batterIndex: [1, 0] });
