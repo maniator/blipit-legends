@@ -7,12 +7,14 @@ const mocks = vi.hoisted(() => ({
   dispose: vi.fn(),
   setPixelRatio: vi.fn(),
   setSize: vi.fn(),
+  getContext: vi.fn(),
 }));
 vi.mock("three", async (importActual) => {
   const actual = await importActual<typeof import("three")>();
   return {
     ...actual,
     WebGLRenderer: class {
+      getContext = mocks.getContext;
       domElement = document.createElement("canvas");
       shadowMap = { enabled: false, type: 0 };
       debug = { checkShaderErrors: false, onShaderError: null };
@@ -30,6 +32,23 @@ vi.mock("three", async (importActual) => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("graphics lifecycle", () => {
+  it("starts a software rasterizer within the low budget and honors explicit overrides", () => {
+    mocks.getContext.mockReturnValueOnce({
+      getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }),
+      getParameter: () => "ANGLE (Google, Vulkan 1.3, SwiftShader Device (Subzero))",
+    });
+    const host = document.createElement("div");
+    Object.defineProperty(host, "clientWidth", { value: 1200 });
+    const graphics = makeGraphics(host, "automatic");
+    expect(graphics.preset).toBe("low");
+    graphics.resize();
+    expect(mocks.setPixelRatio.mock.calls.at(-1)?.[0]).toBeLessThanOrEqual(0.6);
+    expect(graphics.renderer.shadowMap.enabled).toBe(false);
+    expect(graphics.setQuality("high")).toBe("high");
+    expect(graphics.renderer.shadowMap.enabled).toBe(true);
+    graphics.dispose();
+  });
+
   it("sizes to host, applies presets, adapts resolution, and releases GPU context", () => {
     const host = document.createElement("div");
     Object.defineProperty(host, "clientWidth", { value: 640 });

@@ -28,7 +28,21 @@ export function makeGraphics(host: HTMLElement, preference: GraphicsQuality) {
   canvas.style.width = "100%";
   canvas.style.height = "100%";
   const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
-  let preset = resolveQuality(preference, { coarsePointer, width: host.clientWidth });
+  // Software WebGL may spend seconds on the first full-resolution shadow
+  // map before adaptive resolution has any samples. Keep detection local.
+  const gl = renderer.getContext();
+  const info = gl?.getExtension("WEBGL_debug_renderer_info");
+  const software = Boolean(
+    info &&
+    /SwiftShader|llvmpipe|softpipe|Microsoft Basic Render/i.test(
+      String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)),
+    ),
+  );
+  const choose = (value: GraphicsQuality) =>
+    software && value === "automatic"
+      ? "low"
+      : resolveQuality(value, { coarsePointer, width: host.clientWidth });
+  let preset = choose(preference);
   const resolution = new AdaptiveResolution(1, coarsePointer ? 30 : 60);
   const viability = new FrameViability();
 
@@ -36,7 +50,14 @@ export function makeGraphics(host: HTMLElement, preference: GraphicsQuality) {
     const width = Math.max(host.clientWidth, 1);
     const height = Math.max(host.clientHeight, 1);
     resolution.reset(
-      targetResolution(preset, { width, height, pixelRatio: window.devicePixelRatio }),
+      targetResolution(preset, {
+        width,
+        height,
+        pixelRatio:
+          software && preset === "low"
+            ? Math.min(0.6, window.devicePixelRatio)
+            : window.devicePixelRatio,
+      }),
     );
     renderer.setPixelRatio(resolution.value);
     renderer.setSize(width, height, false);
@@ -44,7 +65,7 @@ export function makeGraphics(host: HTMLElement, preference: GraphicsQuality) {
   }
 
   function setQuality(value: GraphicsQuality) {
-    preset = resolveQuality(value, { coarsePointer, width: host.clientWidth });
+    preset = choose(value);
     renderer.shadowMap.enabled = preset !== "low";
     return preset;
   }

@@ -78,7 +78,14 @@ export async function createBroadcastRenderer(
   let newDelivery = false;
   let idleTime = 0;
   const clock = new PlaybackClock();
-  const unsubscribeReplay = replay?.subscribe(schedule);
+  // Recording a clip is bookkeeping, including at Instant. Wake a resting
+  // renderer only for transport changes or to restore the live frame on exit.
+  let wasReplaying = false;
+  const unsubscribeReplay = replay?.subscribe(() => {
+    const replaying = Boolean(replay.getState().clip);
+    if (replaying || wasReplaying) schedule();
+    wasReplaying = replaying;
+  });
   const cues = new CueDirector();
   const cuePosition = new Vector3();
   let displayedScore: BroadcastSnapshot | undefined;

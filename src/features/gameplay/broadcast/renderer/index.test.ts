@@ -300,13 +300,15 @@ describe("renderer lifecycle", () => {
 
   it("coalesces Instant updates without treating deliberate gaps as GPU stalls", async () => {
     const complete = vi.fn();
-    const renderer = await mount(vi.fn(), complete);
+    const replay = new Replay();
+    const renderer = await mount(vi.fn(), complete, vi.fn(), replay);
     const requests = vi.mocked(requestAnimationFrame);
     const run = { snapshot, play: null, speed: 0, paused: false };
     renderer.update(run);
     rafCallback?.(performance.now());
     const initialRequests = requests.mock.calls.length;
     for (let i = 2; i < 100; i++) {
+      replay.remember({ ...homeRun, eventKey: String(i) });
       renderer.update({ ...run, snapshot: { ...snapshot, pitchKey: i } });
     }
     expect(requests).toHaveBeenCalledTimes(initialRequests);

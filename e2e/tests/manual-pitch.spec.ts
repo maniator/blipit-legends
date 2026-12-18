@@ -26,19 +26,36 @@ test(
     await page.getByTestId(QUALITY).selectOption("low");
     await page.getByTestId("speed-slider").fill("0");
     const before = await entries.allTextContents();
-    await step.click();
-    // Inspect and activate the short-lived control in the same task, even
-    // when the software renderer takes seconds to draw its next frame.
-    const held = await skip.evaluate((button: HTMLButtonElement) => {
-      const log = document.querySelectorAll('[data-testid="play-by-play-log"] [data-log-index]');
-      const state = {
-        visible: button.getBoundingClientRect().height > 0,
-        disabled: document.querySelector<HTMLButtonElement>('[data-testid="next-pitch"]')?.disabled,
-        entries: Array.from(log, (item) => item.textContent),
-      };
-      button.click();
-      return state;
-    });
+    // Capture the very first committed frame. A locator round trip on a software
+    // renderer can outlive a play and return a detached Skip button.
+    const held = await step.evaluate(
+      (button: HTMLButtonElement) =>
+        new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => {
+            observer.disconnect();
+            reject(new Error("No manual presentation appeared"));
+          }, 20_000);
+          const observer = new MutationObserver(() => {
+            const control = document.querySelector<HTMLButtonElement>(
+              'button[aria-label="Skip current play"]',
+            );
+            if (!control) return;
+            clearTimeout(timeout);
+            observer.disconnect();
+            const log = document.querySelectorAll(
+              '[data-testid="play-by-play-log"] [data-log-index]',
+            );
+            resolve({
+              visible: control.getBoundingClientRect().height > 0,
+              disabled: button.disabled,
+              entries: Array.from(log, (item) => item.textContent),
+            });
+            control.click();
+          });
+          observer.observe(document.body, { childList: true, subtree: true });
+          button.click();
+        }),
+    );
     expect(held).toEqual({ visible: true, disabled: true, entries: before });
     await expect(step).toBeEnabled();
     await expect.poll(() => entries.count()).toBeGreaterThan(before.length);
