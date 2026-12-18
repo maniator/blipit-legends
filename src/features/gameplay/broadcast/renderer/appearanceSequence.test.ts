@@ -125,6 +125,21 @@ it.each(appearances)("completes the entire %o exchange before another pitch", (o
   }
 });
 
+it("never turns a legacy anonymous force-out into a runner travelling back to first", () => {
+  const play = event(
+    { ...game, baseLayout: [1, 1, 0], baseRunnerIds: [null, null, null] },
+    { ...game, batterIndex: [1, 0], baseLayout: [1, 0, 1], baseRunnerIds: [null, null, null] },
+    { kind: "fielder-choice", contact: "ground", forceBase: 2, bunt: true },
+  );
+  const exchange = createFieldTransition(play.after, play)!;
+  const early = sampleFieldTransition(exchange, 0.12).players;
+  const anon = early.filter((p) => p.anonymousRunner);
+  expect(anon.some((p) => distanceXZ(p.position, BASES[1]) < 0.02)).toBe(true);
+  expect(anon.some((p) => distanceXZ(p.position, BASES[3]) < 0.02)).toBe(true);
+  expect(early.some((p) => p.id === "a0")).toBe(false);
+  expect(new Set(anon.map((p) => p.id)).size).toBe(anon.length);
+});
+
 it("keeps the old half's last frame and resumes a paused change from that same point", () => {
   const play = event({ ...game, outs: 2 }, { ...game, atBat: 1, pitchKey: 1 });
   const { read, clock, state, length } = start(play, 6500);

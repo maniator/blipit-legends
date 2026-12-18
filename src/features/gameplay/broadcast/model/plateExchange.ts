@@ -9,7 +9,18 @@ import type {
   Vec3,
 } from "./types";
 
-const same = (a: BroadcastPlayer, b: BroadcastPlayer) => a.id === b.id && a.team === b.team;
+// Legacy anonymous identities name a bag. Match a runner who actually
+// reached that bag in the just-finished play before looking at visual IDs.
+function same(a: BroadcastPlayer, b: BroadcastPlayer) {
+  if (a.team !== b.team) return false;
+  if (a.anonymousRunner || b.anonymousRunner)
+    return (
+      (a.role === "runner" || a.role === "batter") &&
+      (b.role === "runner" || b.role === "batter") &&
+      distanceXZ(a.position, b.position) < 0.035
+    );
+  return a.id === b.id;
+}
 const phase = (p: number, start: number, end: number) => clamp01((p - start) / (end - start));
 const gateFor = (player: BroadcastPlayer) => dugout(player.team, player.position[2] > 10);
 const exitSpeed = (player: AnimatedPlayer) => (player.hands?.carryBat ? 2.05 : 4.7);
@@ -189,7 +200,13 @@ export function introduceHitter(
   for (const prior of previous) {
     if (current.some((player) => same(player, prior))) continue;
     const actor = depart(prior, p, seconds, transition);
-    if (actor) actors.push(actor);
+    if (!actor) continue;
+    // A new anonymous occupant can reuse this runner's old base key.
+    // Keep the retired runner's neutral appearance on a separate route.
+    const reused =
+      actor.anonymousRunner &&
+      current.some((player) => player.id === actor.id && player.team === actor.team);
+    actors.push(reused ? { ...actor, id: actor.id + ":departing" } : actor);
   }
   if (hitter && cue.phase !== "entering")
     cue.focus = actors.find((p) => same(p, hitter))?.position ?? gateFor(hitter);

@@ -11,6 +11,21 @@ import { game, sequence } from "../model/transitionFixtures.testHelpers";
 import { chooseShot, shotPose } from "./cameraDirector";
 
 describe("broadcast director", () => {
+  it.each(["R", "L"] as const)("keeps the catcher visible when a %s hitter settles", (side) => {
+    const change = sequence(game, {
+      ...game,
+      batterIndex: [1, 0],
+      handednessByTeam: [{ a1: side }, {}],
+    });
+    const frame = sampleFieldTransition(change, 0.92);
+    const shot = shotPose("presentation", frame.ball, frame.players, undefined, frame.transition);
+    const batter = frame.players.find((actor) => actor.id === "a1")!;
+    const catcher = frame.players.find((actor) => actor.role === "catcher")!;
+    const [x, , z] = shot.position;
+    const sightline =
+      x + ((batter.position[2] - z) / (catcher.position[2] - z)) * (catcher.position[0] - x);
+    expect(Math.abs(sightline - batter.position[0])).toBeGreaterThan(0.85);
+  });
   it("follows the crowd during the stretch and respects manual and reduced-motion shots", () => {
     const change = sequence({ ...game, inning: 7 }, { ...game, inning: 7, atBat: 1 });
     const frame = sampleFieldTransition(change, 0.5);

@@ -148,7 +148,10 @@ function presentation(cue: FieldTransitionCue, players: AnimatedPlayer[]): Camer
       const center: Vec3 = [(x + dx) / 2, 1.1, (z + dz) / 2];
       return follow([Math.sign(dx) * 7, 6, 23], center, Math.max(8, Math.abs(dx - x) + 2.6));
     }
-    return cue.progress >= 0.68 ? follow([4.5, 2.15, 7.2], aim, 4.2) : follow([4, 6, 24], aim, 7.5);
+    // Keep the catcher visible behind either batter's box.
+    return cue.progress >= 0.68
+      ? follow([x > 0 ? -4.5 : 4.5, 2.15, 7.2], aim, 4.2)
+      : follow([4, 6, 24], aim, 7.5);
   }
   if (cue.kind === "postgame") {
     if (cue.phase === "final") return fixed.wide!;
