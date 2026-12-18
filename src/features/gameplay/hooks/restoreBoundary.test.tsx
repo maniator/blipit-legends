@@ -7,12 +7,14 @@ import {
   useSimulationEvents,
 } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
+import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { play7thInningStretch, playVictoryFanfare } from "@feat/gameplay/utils/announce";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useGameAudio } from "./useGameAudio";
 import { useGameRefs } from "./useGameRefs";
+import { usePitchDispatch } from "./usePitchDispatch";
 
 vi.mock("@feat/gameplay/utils/announce", () => ({
   playVictoryFanfare: vi.fn(),
@@ -24,8 +26,21 @@ function mountGame() {
     () => {
       const game = useGameContext();
       const { skipDecision } = useGameRefs(game);
+      const pitch = usePitchDispatch({
+        currentState: game,
+        dispatch: game.dispatch,
+        managerMode: true,
+        managedTeam: 0,
+        strategy: "balanced",
+        skipDecision,
+        decisionValues: {
+          ...DEFAULT_MANAGER_DECISION_VALUES,
+          stealEnabled: false,
+          defensiveShiftEnabled: true,
+        },
+      });
       useGameAudio(game.inning, game.atBat, game.gameOver, game.dispatchLog);
-      return { game, skipDecision, events: useSimulationEvents() };
+      return { game, pitch, skipDecision, events: useSimulationEvents() };
     },
     {
       wrapper: ({ children }) => (
@@ -75,6 +90,50 @@ describe("Restoring a game in place", () => {
     expect(result.current.skipDecision).toBe(true);
     restore();
     expect(result.current.skipDecision).toBe(false);
+  });
+
+  it("offers the walk before pitching to the next batter after a first-pitch pop-up", () => {
+    const { result, restore } = mountGame();
+    restore({ inning: 7, outs: 1, baseLayout: [0, 1, 0], batterIndex: [8, 0] });
+    act(() => result.current.pitch());
+    expect(result.current.game.pendingDecision?.kind).toBe("pinch_hitter");
+    act(() => result.current.game.dispatch({ type: "skip_decision" }));
+    expect(result.current.skipDecision).toBe(true);
+    act(() => result.current.game.dispatch({ type: "hit", payload: { battedBallType: "pop_up" } }));
+    expect(result.current.game).toMatchObject({
+      balls: 0,
+      strikes: 0,
+      batterIndex: [0, 0],
+      outs: 2,
+    });
+    act(() => result.current.pitch());
+    expect(result.current.game).toMatchObject({ pendingDecision: { kind: "ibb" }, pitchKey: 1 });
+  });
+
+  it("clears the intentional walk suppression on the next pitch, even from 0–0", () => {
+    const { result, restore } = mountGame();
+    restore({ inning: 7, outs: 2, baseLayout: [0, 1, 0] });
+    act(() => result.current.pitch());
+    expect(result.current.game.pendingDecision?.kind).toBe("ibb");
+    act(() => result.current.game.dispatch({ type: "intentional_walk" }));
+    expect(result.current.game).toMatchObject({ balls: 0, strikes: 0, suppressNextDecision: true });
+    act(() => result.current.pitch());
+    expect(result.current.game).toMatchObject({ pitchKey: 2, suppressNextDecision: false });
+  });
+
+  it("offers the shift after changing sides with both lineups at the same slot", () => {
+    const { result, restore } = mountGame();
+    restore({ inning: 7, outs: 2, baseLayout: [0, 1, 0] });
+    act(() => result.current.pitch());
+    expect(result.current.game.pendingDecision?.kind).toBe("ibb");
+    act(() => result.current.game.dispatch({ type: "skip_decision" }));
+    act(() => result.current.game.dispatch({ type: "hit", payload: { battedBallType: "pop_up" } }));
+    expect(result.current.game).toMatchObject({ balls: 0, strikes: 0, atBat: 1 });
+    act(() => result.current.pitch());
+    expect(result.current.game).toMatchObject({
+      pendingDecision: { kind: "defensive_shift" },
+      pitchKey: 1,
+    });
   });
 
   it("does not invent seventh-inning stretch calls or a final fanfare on load", () => {

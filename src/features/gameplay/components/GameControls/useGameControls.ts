@@ -47,7 +47,7 @@ export const useGameControls = ({
   muted?: boolean;
 } = {}) => {
   const { dispatch, dispatchLog, log: _log, ...currentState }: ContextValue = useGameContext();
-  const { strikes, balls, pendingDecision, teams, inning, atBat, gameOver } = currentState;
+  const { pendingDecision, teams, inning, atBat, gameOver } = currentState;
 
   const [classicSpeed, setClassicSpeed] = useLocalStorage("speed", SPEED_NORMAL);
   const [broadcastSpeed, setBroadcastSpeed] = useLocalStorage(
@@ -122,11 +122,7 @@ export const useGameControls = ({
     if (gameOver) setPaused(false);
   }, [gameOver]);
 
-  const { skipDecision } = useGameRefs({
-    strikes,
-    balls,
-    pendingDecision,
-  });
+  const { skipDecision } = useGameRefs(currentState);
 
   const awayTeamDoc = useTeamWithRoster(teams[0]);
   const homeTeamDoc = useTeamWithRoster(teams[1]);
