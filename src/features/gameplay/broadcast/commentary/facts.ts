@@ -1,13 +1,22 @@
-import { resolveGameMatchup, resolveGamePlayer } from "@feat/gameplay/context/rosterSelectors";
+import {
+  resolveGameMatchup,
+  resolveGamePlayer,
+  resolveGameSlotPosition,
+} from "@feat/gameplay/context/rosterSelectors";
 import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
 
 import { fnv1a } from "@storage/hash";
 import type { TeamWithRoster } from "@storage/types";
 
 import { playTransition } from "../model/play";
-import { cleanName, spokenName } from "./pronunciation";
+import type { Conversation } from "./conversation";
+import type { CommentaryHistory } from "./history";
+import { namedPlayer, positionName, rosterNumber } from "./identity";
+import { cleanName } from "./pronunciation";
 
 export interface CommentaryOptions {
+  history?: CommentaryHistory;
+  conversation?: Conversation;
   pronunciations?: ReadonlyMap<string, string>;
   recorded?: boolean;
   /** A device without any listed speech voices can still call radio results. */
@@ -66,7 +75,7 @@ const label = (name?: string) => {
  * changed the active side, and a hit may already have advanced the order. */
 export function commentaryFacts(
   event: SimulationEvent,
-  { rosters = [], pronunciations }: CommentaryOptions,
+  { rosters = [], pronunciations, history }: CommentaryOptions,
 ) {
   const { before, after, outcome } = event;
   const batting = before.atBat;
@@ -81,15 +90,14 @@ export function commentaryFacts(
     if (!name) return side === 0 ? "The visitors" : "The hosts";
     return pronunciations?.get(cleanName(name)) ?? name;
   };
-  const player = (side: 0 | 1, id: string) => {
-    const name = label(resolveGamePlayer(before, side, id, roster(side)).name);
-    if (!name || name === id) return undefined;
-    // Legacy generated rosters use position labels instead of proper names.
-    return /^(?:Catcher|Shortstop|\w+ (?:Baseman|Fielder)|Designated Hitter|Starting Pitcher)$/.test(
-      name,
-    )
-      ? `the ${name.toLowerCase()}`
-      : spokenName(name, pronunciations);
+  const metadata = (side: 0 | 1, id: string) => resolveGamePlayer(before, side, id, roster(side));
+  const player = (side: 0 | 1, id: string) =>
+    namedPlayer(label(metadata(side, id).name), id, pronunciations);
+  const jersey = (side: 0 | 1, id: string) => rosterNumber(metadata(side, id).jerseyNumber);
+  const position = (side: 0 | 1, id: string, state = before) => {
+    const slot = state.lineupOrder[side].indexOf(id);
+    if (slot < 0) return;
+    return positionName(resolveGameSlotPosition(state, side, slot, roster(side), id));
   };
   // Deliberately exclude sequence, gameInstanceId and simulation RNG. Saved
   // games get the same words on the same pitch after a restore.
@@ -108,6 +116,9 @@ export function commentaryFacts(
     pitcherId,
     team,
     player,
+    jersey,
+    position,
+    history: history?.gameId === before.gameInstanceId ? history : undefined,
     pick,
     runs,
     batter: player(batting, batterId) ?? "the batter",

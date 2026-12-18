@@ -4,13 +4,12 @@ import {
   resolveGamePlayer,
   resolveGameSlotPosition,
 } from "@feat/gameplay/context/rosterSelectors";
-import { POSITION_NAMES } from "@shared/utils/roster";
 
 import type { TeamWithRoster } from "@storage/types";
 
+import { namedPlayer, positionName, rosterNumber } from "./identity";
 import { level, takeMic } from "./microphone";
 import { prepareNeuralLine } from "./neural";
-import { cleanName, spokenName, validName } from "./pronunciation";
 
 /** A jersey must come from the roster. Neither the order nor the
  * generated costume number on a legacy rig identifies the player. */
@@ -25,27 +24,12 @@ export function walkupLine(
   const { batterId } = resolveGameMatchup(state);
   const roster = teams.find((team) => team?.id === state.teams[side]);
   const player = resolveGamePlayer(state, side, batterId, roster);
-  const name = cleanName(player.name ?? "");
-  if (
-    !validName(name) ||
-    name === batterId ||
-    /^(?:(?:away |home )?player(?: \d+)?|unknown(?: player)?|starting pitcher)$/i.test(name) ||
-    Object.values(POSITION_NAMES).includes(name)
-  )
-    return;
-  const spoken = spokenName(name, readings);
-  if (!validName(spoken)) return;
+  const spoken = namedPlayer(player.name, batterId, readings);
+  if (!spoken) return;
   const slot = state.batterIndex[side];
   const code = resolveGameSlotPosition(state, side, slot, roster, batterId);
-  const position =
-    !pinch && code && Object.hasOwn(POSITION_NAMES, code)
-      ? POSITION_NAMES[code].toLowerCase()
-      : undefined;
-  const jersey = player.jerseyNumber;
-  const number =
-    typeof jersey === "number" && Number.isInteger(jersey) && jersey >= 0 && jersey <= 99
-      ? `number ${jersey}`
-      : undefined;
+  const position = pinch ? undefined : positionName(code);
+  const number = rosterNumber(player.jerseyNumber);
   const intro = pinch
     ? "Pinch hitting"
     : !state.outs && !state.baseLayout.some(Boolean) && !state.pitchKey
