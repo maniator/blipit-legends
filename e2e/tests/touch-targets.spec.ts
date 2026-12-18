@@ -48,13 +48,23 @@ test.describe("touch target hit expansion", () => {
     await resetAppState(page);
   });
 
-  test("expands help and instructions close icon hit areas via ::before", async ({ page }) => {
+  test("keeps help and instructions close targets tappable at their edges", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "touch-target-help" });
 
     const helpButton = page.getByTestId("instructions-help-button");
-    await assertPseudoInsetAndEdgeProbe(page, helpButton, 3);
+    // Touch layouts give Help its own full-sized button so a pseudo-element
+    // cannot overlap the neighbouring navigation targets.
+    if (await page.evaluate(() => matchMedia("(hover: none)").matches)) {
+      await expect(helpButton).toBeVisible();
+      const bounds = await helpButton.boundingBox();
+      expect(bounds?.width).toBeGreaterThanOrEqual(44);
+      expect(bounds?.height).toBeGreaterThanOrEqual(44);
+      await helpButton.tap({ position: { x: 40, y: 22 } });
+    } else {
+      await assertPseudoInsetAndEdgeProbe(page, helpButton, 3);
+      await helpButton.click();
+    }
 
-    await helpButton.click();
     await expect(page.getByTestId("instructions-modal")).toBeVisible();
 
     const closeButton = page.getByTestId("instructions-close-button");

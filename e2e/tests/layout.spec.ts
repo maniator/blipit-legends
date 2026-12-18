@@ -84,17 +84,20 @@ async function waitForStableHeight(
  * 1. setViewportSize — must happen before navigation (persists across it)
  * 2. startGameViaPlayBall — navigates to "/" and starts the game
  * 3. disableAnimations — must be called AFTER navigation (style tags are cleared on nav)
- * 4. waitForLogLines — wait for enough entries to fill the log panels
- * 5. waitForStableHeight — confirm the layout has stopped growing
+ * 4. Pause at the same seeded play before measuring the layout
+ * 5. waitForStableHeight — confirm the paused layout has stopped growing
  */
 async function setupLayout(page: Page, viewport: Viewport): Promise<void> {
   await page.setViewportSize(viewport);
   await startGameViaPlayBall(page, { seed: "layout1" });
   await disableAnimations(page);
-  // Wait for enough entries so AnnouncementsArea and HitLog fill to max-height.
-  await waitForLogLines(page, 30, 90_000);
-  await waitForStableHeight(page, "main");
+  // Expand a collapsed log first. Polling the count once per second and then
+  // waiting for layout before pausing can capture different innings on CI.
+  await waitForLogLines(page, 1);
+  const entries = page.getByTestId("play-by-play-log").locator("[data-log-index]");
+  await entries.nth(29).waitFor({ state: "attached", timeout: 90_000 });
   await pauseGame(page);
+  await waitForStableHeight(page, "main");
 }
 
 test.describe("Game layout snapshots", { tag: "@desktop-only" }, () => {
