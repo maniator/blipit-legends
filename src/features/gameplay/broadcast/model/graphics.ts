@@ -28,7 +28,8 @@ export function liveScore({ before, after, kind, contact }: BroadcastPlay): Scor
   const frame = {
     ...before,
     players: before.players.filter((player) => player.role !== "runner"),
-    pitcherPitchCount: after.pitcherPitchCount,
+    pitcherPitchCount:
+      before.atBat === after.atBat ? after.pitcherPitchCount : after.completedHalfPitchCount,
   };
   if (kind === "flyout")
     return {

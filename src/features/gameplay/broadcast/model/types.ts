@@ -130,6 +130,8 @@ export interface BroadcastSnapshot {
   teamLabels: [string, string];
   teamAbbreviations?: [string | undefined, string | undefined];
   pitcherPitchCount?: number;
+  /** Outgoing pitcher during an inning-ending catch, before the camera switches sides. */
+  completedHalfPitchCount?: number;
   pitchKey: number;
   inning: number;
   atBat: 0 | 1;

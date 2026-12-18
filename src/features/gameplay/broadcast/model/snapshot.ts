@@ -276,6 +276,8 @@ function projectSnapshot(
     ],
     pitchKey: state.pitchKey ?? 0,
     pitcherPitchCount: state.pitcherPitchCount?.[1 - state.atBat],
+    completedHalfPitchCount:
+      prior && prior.atBat !== state.atBat ? state.pitcherPitchCount?.[1 - prior.atBat] : undefined,
     inning: state.inning,
     atBat: state.atBat,
     outs: state.outs,

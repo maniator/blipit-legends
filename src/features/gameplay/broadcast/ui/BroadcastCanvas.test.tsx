@@ -402,12 +402,14 @@ describe("BroadcastCanvas presentation boundary", () => {
     expect(scorebug().getByText("3 OUTS")).toBeVisible();
     expect(scorebug().getByText("Third out")).toBeVisible();
     expect(scorebug().getByLabelText("Batter: Lucas Vaughn")).toBeVisible();
+    expect(scorebug().getByText("51 pitches")).toBeVisible();
     expect(scorebug().getByLabelText("Top of inning 5")).toBeVisible();
     expect(scorebug().queryByLabelText("Base occupancy")).not.toBeInTheDocument();
     expect(onPresentedState.mock.calls.at(-1)?.[0]).not.toBeNull();
     expect(pacer.canAdvance()).toBe(false);
     act(() => creation.onOutcomePresented?.(key));
     expect(scorebug().getByLabelText("Bottom of inning 5")).toBeVisible();
+    expect(scorebug().getByText("42 pitches")).toBeVisible();
     expect(spoken).toHaveBeenCalledTimes(1);
   });
 
