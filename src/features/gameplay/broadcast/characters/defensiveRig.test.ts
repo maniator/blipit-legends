@@ -1,8 +1,8 @@
-import { Vector3 } from "three";
+import { SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { BASES } from "../model/field";
+import { BAG_SIZE, BAG_TOP, BASES } from "../model/field";
 import type { Vec3 } from "../model/types";
 import { loadCharacterFactory } from "./index";
 import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
@@ -57,20 +57,31 @@ it.each(["R", "L"] as const)(
       actor.group.position
         .copy(bag)
         .add(new Vector3(-sign * 0.1, 0, 0.29).applyQuaternion(actor.group.quaternion));
-      const glove: Vec3 = actor.group.localToWorld(new Vector3(sign * 0.1, 1.25, 0.43)).toArray();
+      const glove: Vec3 = actor.group.localToWorld(new Vector3(sign * 0.1, 1.1, 0.865)).toArray();
       for (const stretch of [0.1, 0.4, 0.75, 1, 0.65, 0.5, 1]) {
         actor.setAnimation("catch", 0.5, { glove, holding: "glove" }, 1, {
           role: "cover",
           stretch,
           bag: BASES[1],
         });
-        for (const leg of [lead, side]) {
-          expect(position(leg + "Foot").y).toBeGreaterThan(0.065);
-          expect(position(leg + "Foot").y).toBeLessThan(0.1);
-        }
+        expect(position(lead + "Foot").y).toBeGreaterThan(0.065);
+        expect(position(lead + "Foot").y).toBeLessThan(0.1);
+        if (stretch >= 0.4) expect(position(side + "Foot").y).toBeGreaterThan(BAG_TOP + 0.066);
       }
-      expect(position(side + "Foot").distanceTo(bag)).toBeLessThan(0.16);
-      expect(position(lead + "Foot").distanceTo(bag)).toBeGreaterThan(0.63);
+      expect(position(side + "Foot").distanceTo(bag.clone().setY(BAG_TOP))).toBeLessThan(0.16);
+      // Check actual cleat vertices inside the rotated square. An ankle
+      // close to the bag center can still put the entire sole inside it.
+      const shoe = joint("Footwear") as SkinnedMesh;
+      actor.group.updateMatrixWorld(true);
+      const point = new Vector3();
+      let low = Infinity;
+      for (let i = 0; i < shoe.geometry.attributes.position.count; i++) {
+        shoe.getVertexPosition(i, point).applyMatrix4(shoe.matrixWorld).sub(bag);
+        if (Math.abs(point.x) + Math.abs(point.z) <= BAG_SIZE / Math.SQRT2)
+          low = Math.min(low, point.y);
+      }
+      expect(Math.abs(low - BAG_TOP)).toBeLessThan(0.009);
+      expect(position(lead + "Foot").distanceTo(bag)).toBeGreaterThan(1);
       expect(new Vector3(...actor.ballPosition!()!).distanceTo(new Vector3(...glove))).toBeLessThan(
         0.008,
       );

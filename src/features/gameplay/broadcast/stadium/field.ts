@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { BOX_CENTER, BOX_HALF_WIDTH, PLATE_HEIGHT } from "../model/field";
+import { BAG_SIZE, BAG_TOP, BOX_CENTER, BOX_HALF_WIDTH, PLATE_HEIGHT } from "../model/field";
 import { addGround, box, circlePoints, type GroundPoint, outfieldArc, point } from "./geometry";
 import type { StadiumMaterials } from "./materials";
 
@@ -160,8 +160,8 @@ export function createField(group: THREE.Group, materials: StadiumMaterials) {
     point(-BASE_DIAGONAL, BASE_DIAGONAL),
   ]) {
     box(group, {
-      size: [0.457, 0.075, 0.457],
-      at: [p.x, 0.075, p.z],
+      size: [BAG_SIZE, 0.075, BAG_SIZE],
+      at: [p.x, BAG_TOP - 0.075 / 2, p.z],
       material: materials.chalk,
       yaw: Math.PI / 4,
       shadow: true,

@@ -3,6 +3,14 @@ import type { Vec3 } from "./types";
 /** Meters. From home looking toward center (+Z), the catcher's right is -X. */
 export const HOME: Vec3 = [0, 0, 0];
 export const PLATE_HEIGHT = 0.063;
+/** Base sides follow the foul line. A shoe on the pad rests above dirt. */
+export const BAG_SIZE = 0.457;
+export const BAG_TOP = 0.1125;
+// During a force at first, keep the route root over the pad. The rig
+// shifts the pelvis between the planted heel and the glove-side stride.
+export const FIRST_REACH = 1.155;
+export const FIRST_PLANT = 0.29;
+export const FIRST_SHIFT = 0.329;
 export const BOX_CENTER = 0.93;
 export const BOX_HALF_WIDTH = 0.61;
 export const BOX_EDGE = BOX_CENTER + BOX_HALF_WIDTH;

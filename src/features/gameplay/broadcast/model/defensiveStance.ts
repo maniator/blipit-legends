@@ -1,4 +1,4 @@
-import { headingTo } from "./field";
+import { FIRST_PLANT, FIRST_REACH, headingTo } from "./field";
 import { originOf } from "./pursuit";
 import type { TurfRun } from "./turf";
 import type { BroadcastPlayer, PlayerMotion, Vec3 } from "./types";
@@ -39,7 +39,7 @@ export function stance(a: Assignment) {
       : a.motion === "field"
         ? -0.39
         : a.base === 1
-          ? -0.43
+          ? FIRST_PLANT - FIRST_REACH
           : a.base
             ? -0.18
             : -0.36;

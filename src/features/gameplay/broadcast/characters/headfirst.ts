@@ -1,5 +1,6 @@
 import { type Bone, type Object3D, Vector3 } from "three";
 
+import { BAG_TOP } from "../model/field";
 import { easeBetween } from "../model/pitchMotion";
 import { prone } from "./dive";
 import { locomotion } from "./gait";
@@ -96,7 +97,9 @@ export function reachBase(
     const ankle = bones.get(side + "Foot")!;
     const thigh = bones.get(side + "Thigh")!,
       calf = bones.get(side + "Shin")!;
-    const foot = group.localToWorld(new Vector3(sign * 0.105, 0.202, -0.07));
+    const foot = group.localToWorld(
+      new Vector3(sign * 0.105, BAG_TOP + 0.089 * model.scale.y, -0.07),
+    );
     const weight = easeBetween(p, 0.86, 0.906);
     const anchor = ankle.getWorldPosition(new Vector3()).lerp(foot, weight);
     const knee = group.localToWorld(new Vector3(sign * 0.44, 0.54, 0.31));

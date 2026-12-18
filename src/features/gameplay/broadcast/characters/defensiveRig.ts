@@ -1,5 +1,6 @@
 import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
 
+import { BAG_TOP, FIRST_SHIFT } from "../model/field";
 import type { AnimatedPlayer, HandTargets, Vec3 } from "../model/types";
 import { solveArm, solveLimb } from "./grip";
 
@@ -44,8 +45,10 @@ export function defensiveRig(
   function plant(bag: Vec3, weight: number) {
     // The runner-side foot stays clear of the throwing lane. Reach with
     // the glove-side foot while the other cleat holds the edge of the bag.
-    model.position.y -= weight * 0.147 * model.scale.y;
-    if (chest) chest.rotation.x += weight * 0.22;
+    const sink = weight * 0.195 * model.scale.y;
+    model.position.y -= sink;
+    model.position.z += weight * FIRST_SHIFT;
+    if (chest) chest.rotation.x += weight * 0.31;
     for (const leg of ["left", "right"]) {
       const thigh = bones.get(leg + "Thigh"),
         shin = bones.get(leg + "Shin");
@@ -54,14 +57,19 @@ export function defensiveRig(
       const anchor = leg === side;
       if (anchor) {
         group.worldToLocal(target.fromArray(bag));
-        target.z += 0.065;
-        target.x -= sign * 0.08;
-      } else target.set(sign * 0.19, 0, 0.435);
-      target.y = 0.085 * model.scale.y;
+        target.z += 0.031;
+        target.x -= sign * 0.067;
+      } else target.set(sign * 0.193, 0, 0.45 + FIRST_SHIFT);
+      target.y = 0.089 * model.scale.y;
       pole.set(anchor ? -sign * 0.49 : sign * 0.32, 0.46, 0.88);
       foot.getWorldPosition(point);
-      point.y += weight * 0.147 * model.scale.y;
+      point.y += sink;
       point.lerp(group.localToWorld(target), weight);
+      // Clear the edge before the weight transfers. Use the real pad
+      // height, independent of the player's vertical scale.
+      if (anchor)
+        point.y +=
+          BAG_TOP * MathUtils.smoothstep(weight, 0, 0.33) + 0.032 * Math.sin(Math.PI * weight);
       solveLimb(thigh, shin, foot, point, group.localToWorld(pole));
       // Keep the soles horizontal even when the knee tracks outwards.
       orientation

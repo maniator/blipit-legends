@@ -1,5 +1,6 @@
 import { type Bone, type Object3D, Quaternion, Vector3 } from "three";
 
+import { BAG_TOP } from "../model/field";
 import { easeBetween } from "../model/pitchMotion";
 import { locomotion, soleHeight } from "./gait";
 import { solveLimb } from "./grip";
@@ -122,7 +123,7 @@ export function plantHeel(
     const angle = lead
       ? -0.43 * (1 - drop) - 1.22 * drop * (1 - turn)
       : 0.35 * (1 - drop) + 0.38 * drop * (1 - turn);
-    const top = lead && onBag ? 0.1125 * easeBetween(p, 0.47, 0.6) : 0;
+    const top = lead && onBag ? BAG_TOP * easeBetween(p, 0.47, 0.6) : 0;
     const ground = soleHeight(height * Math.cos(angle), height * Math.sin(angle));
     const point = new Vector3(
       sign *

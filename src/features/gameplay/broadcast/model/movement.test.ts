@@ -169,7 +169,8 @@ describe("defensive coverage and throw relay", () => {
       expect(frame.ball).toEqual(receiving!.hands?.glove);
       expect(receiving!.defense?.bag).toEqual(BASES[target]);
       if (target === 1) {
-        expect(distanceXZ(frame.ball, BASES[target])).toBeCloseTo(0.72);
+        expect(distanceXZ(frame.ball, BASES[target])).toBeGreaterThan(1.1);
+        expect(distanceXZ(frame.ball, BASES[target])).toBeLessThan(1.25);
         expect(distanceXZ(receiving!.position, BASES[target])).toBeLessThan(0.33);
       } else expect(distanceXZ(frame.ball, BASES[target])).toBeLessThan(0.1);
       if (outcome.kind === "double-play") {

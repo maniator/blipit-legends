@@ -1,6 +1,6 @@
 import { ATTEMPT } from "./actionClock";
 import { isSteal } from "./battery";
-import { BASES, distanceXZ, HOME, interpolate } from "./field";
+import { BASES, distanceXZ, FIRST_REACH, HOME, interpolate } from "./field";
 import { type Assignment, RELAY_CATCH } from "./fielding";
 import { outfieldReturn } from "./outfieldReturn";
 import { isBatted, landingPoint, sampleHash, selectedFielder, turfRun } from "./spray";
@@ -112,7 +112,10 @@ export function assignments(play: BroadcastPlay): Assignment[] {
     }
     const pocket: Vec3 = [x, 1.35, z];
     if (base === 1) {
-      const extension = interpolate(BASES[1], source, 0.72 / distanceXZ(BASES[1], source));
+      // Bring the throw to the extended mitt on the infield side.
+      // Keep it below the shoulder as the first baseman lowers to reach.
+      pocket[1] = 1.01 + 0.16 * sampleHash(play, "first-height");
+      const extension = interpolate(BASES[1], source, FIRST_REACH / distanceXZ(BASES[1], source));
       pocket[0] = extension[0];
       pocket[2] = extension[2];
     }

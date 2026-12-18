@@ -90,7 +90,8 @@ it("carries a barehand pickup through the transfer and stretches to first", () =
   expect(receiver.defense?.bag).toEqual(BASES[1]);
   expect(receiver.defense?.stretch).toBe(1);
   expect(distanceXZ(receiver.position, BASES[1])).toBeLessThan(0.4);
-  expect(distanceXZ(frame.ball, BASES[1])).toBeCloseTo(0.72);
+  expect(distanceXZ(frame.ball, BASES[1])).toBeGreaterThan(1.1);
+  expect(distanceXZ(frame.ball, BASES[1])).toBeLessThan(1.25);
 });
 
 it.each([
