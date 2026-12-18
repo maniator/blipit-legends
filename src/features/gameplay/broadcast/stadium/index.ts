@@ -26,11 +26,13 @@ export interface StadiumHandle {
 export async function createStadium(
   scene: THREE.Scene,
   quality: StadiumQuality = "high",
+  signal?: AbortSignal,
 ): Promise<StadiumHandle> {
+  signal?.throwIfAborted();
   const group = new THREE.Group();
   group.name = "Legends Ballpark";
   const previousFog = scene.fog;
-  const materials = await createMaterials(quality);
+  const materials = await createMaterials(quality, signal);
   const atmosphere = createAtmosphere(group);
   let disposed = false;
   let spectatorParts: SpectatorPart[] = [];
@@ -62,7 +64,9 @@ export async function createStadium(
     group.clear();
   };
   try {
-    spectatorParts = await loadSpectatorParts();
+    signal?.throwIfAborted();
+    spectatorParts = await loadSpectatorParts(signal);
+    signal?.throwIfAborted();
     createField(group, materials);
     createExteriorGround(group, materials);
     const stands = createStands(group, {

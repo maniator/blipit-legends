@@ -214,6 +214,47 @@ describe("player asset factory", () => {
     factory.dispose();
   });
 
+  it("isolates immediate retries and releases maps and rigs decoded after cancellation", async () => {
+    const first = await loadExport();
+    const second = await loadExport();
+    const firstSkin = first.scene.getObjectByName("Skin") as Mesh;
+    const disposed = vi.spyOn(firstSkin.geometry, "dispose");
+    const fetchAsset = vi.fn(async () => new Response("local asset"));
+    vi.stubGlobal("fetch", fetchAsset);
+    const createUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:local");
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    let release!: (gltf: GLTF) => void;
+    const parse = vi
+      .spyOn(GLTFLoader.prototype, "parseAsync")
+      .mockImplementationOnce(
+        () =>
+          new Promise<GLTF>((resolve) => {
+            release = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(second);
+    const controller = new AbortController();
+    try {
+      const pending = loadCharacterFactory(controller.signal);
+      await vi.waitFor(() => expect(parse).toHaveBeenCalledOnce());
+      controller.abort();
+      const next = await loadCharacterFactory(new AbortController().signal);
+      expect(parse).toHaveBeenCalledTimes(2);
+      expect(fetchAsset).toHaveBeenCalledTimes(16);
+      expect(fetchAsset).toHaveBeenCalledWith(expect.stringContaining("/player.glb"), {
+        signal: controller.signal,
+      });
+      expect(createUrl).toHaveBeenCalledTimes(14);
+      expect(revoke).toHaveBeenCalledTimes(14);
+      release(first);
+      await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+      expect(disposed).toHaveBeenCalledOnce();
+      next.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("cleans already loaded assets when another asset fails", async () => {
     const gltf = await loadExport();
     vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(gltf);

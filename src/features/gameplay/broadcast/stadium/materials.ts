@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { loadTextureMap } from "../cache/loadAssets";
+
 export type StadiumQuality = "low" | "medium" | "high" | "ultra";
 
 type RGB = readonly [number, number, number];
@@ -59,14 +61,22 @@ function surface({ size, base, grain, bump }: SurfaceOptions) {
   });
 }
 
-async function loadPhotographicSurface(loader: THREE.TextureLoader, name: string) {
+async function loadPhotographicSurface(
+  loader: THREE.TextureLoader,
+  name: string,
+  signal?: AbortSignal,
+) {
   const results = await Promise.allSettled(
     ["color", "normal", "roughness"].map((kind) =>
-      loader.loadAsync(`${import.meta.env.BASE_URL}broadcast/stadium/v1/${name}-${kind}.webp`),
+      loadTextureMap(
+        loader,
+        `${import.meta.env.BASE_URL}broadcast/stadium/v1/${name}-${kind}.webp`,
+        signal,
+      ),
     ),
   );
   const loaded = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
-  if (loaded.length !== 3) {
+  if (signal?.aborted || loaded.length !== 3) {
     loaded.forEach((tex) => tex.dispose());
     throw new Error(`Cannot load stadium ${name} surface maps`);
   }
@@ -87,17 +97,18 @@ async function loadPhotographicSurface(loader: THREE.TextureLoader, name: string
   });
 }
 
-export async function createMaterials(quality: StadiumQuality) {
+export async function createMaterials(quality: StadiumQuality, signal?: AbortSignal) {
   const size = quality === "low" ? 128 : quality === "medium" ? 256 : 512;
   const loader = new THREE.TextureLoader();
   const surfaces = await Promise.allSettled([
-    loadPhotographicSurface(loader, "grass"),
-    loadPhotographicSurface(loader, "dirt"),
+    loadPhotographicSurface(loader, "grass", signal),
+    loadPhotographicSurface(loader, "dirt", signal),
   ]);
-  if (surfaces[0].status !== "fulfilled" || surfaces[1].status !== "fulfilled") {
+  if (signal?.aborted || surfaces[0].status !== "fulfilled" || surfaces[1].status !== "fulfilled") {
     surfaces.forEach((surface) => {
       if (surface.status === "fulfilled") disposeMaterials([surface.value]);
     });
+    signal?.throwIfAborted();
     throw new Error("Required photographic stadium surfaces could not be loaded");
   }
   const turf = surfaces[0].value;

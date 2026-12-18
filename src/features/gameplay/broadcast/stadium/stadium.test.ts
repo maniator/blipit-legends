@@ -113,6 +113,61 @@ describe("Legends Ballpark", () => {
     expect(scene.fog).toBe(originalFog);
   });
 
+  it("stops at canceled field surfaces before requesting any spectators", async () => {
+    const controller = new AbortController();
+    const request = vi.fn(async () => new Response("texture"));
+    vi.stubGlobal("fetch", request);
+    const scene = new THREE.Scene();
+    try {
+      const pending = createStadium(scene, "low", controller.signal).then((handle) =>
+        handle.dispose(),
+      );
+      controller.abort();
+      await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+      expect(request).toHaveBeenCalledTimes(6);
+      expect(request).toHaveBeenCalledWith(expect.stringContaining("grass-color.webp"), {
+        signal: controller.signal,
+      });
+      expect(THREE.TextureLoader.prototype.loadAsync).not.toHaveBeenCalled();
+      expect(GLTFLoader.prototype.loadAsync).not.toHaveBeenCalled();
+      expect(scene.children).toHaveLength(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("disposes late spectator meshes and loaded surfaces without building any stands", async () => {
+    const controller = new AbortController();
+    const request = vi.fn(async () => new Response("local asset"));
+    vi.stubGlobal("fetch", request);
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:local");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const textureDisposals = vi.spyOn(THREE.Texture.prototype, "dispose");
+    const late = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    const clone = vi.spyOn(late.geometry, "clone");
+    const disposed = vi.spyOn(late.geometry, "dispose");
+    const parse = vi.spyOn(GLTFLoader.prototype, "parseAsync").mockImplementation(async () => {
+      controller.abort();
+      return { scene: new THREE.Group().add(late) } as GLTF;
+    });
+    const scene = new THREE.Scene();
+    try {
+      const pending = createStadium(scene, "low", controller.signal);
+      await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+      expect(request).toHaveBeenCalledTimes(8);
+      expect(request).toHaveBeenCalledWith(expect.stringContaining("spectator-low.glb"), {
+        signal: controller.signal,
+      });
+      expect(parse).toHaveBeenCalled();
+      expect(disposed).toHaveBeenCalled();
+      expect(clone).not.toHaveBeenCalled();
+      expect(textureDisposals.mock.calls.length).toBeGreaterThanOrEqual(6);
+      expect(scene.children).toHaveLength(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("rejects damaged spectator assets without attaching an incomplete stadium", async () => {
     vi.mocked(GLTFLoader.prototype.loadAsync).mockRejectedValueOnce(new Error("damaged GLB"));
     const scene = new THREE.Scene();

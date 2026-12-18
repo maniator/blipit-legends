@@ -18,9 +18,9 @@ import {
   Vector2,
   Vector3,
 } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 
+import { loadModel, loadTextureMap } from "../cache/loadAssets";
 import { STRIDE_PLANT } from "../model/battery";
 import type { HandTargets } from "../model/types";
 import { appearanceForId } from "./appearance";
@@ -100,8 +100,8 @@ function microSurface(): DataTexture {
   return texture;
 }
 
-function loadTexture(loader: TextureLoader, file: string) {
-  return loader.loadAsync(ASSETS + file).then((texture) => {
+function loadTexture(loader: TextureLoader, file: string, signal?: AbortSignal) {
+  return loadTextureMap(loader, ASSETS + file, signal).then((texture) => {
     texture.flipY = false;
     texture.colorSpace = SRGBColorSpace;
     return texture;
@@ -109,20 +109,22 @@ function loadTexture(loader: TextureLoader, file: string) {
 }
 
 /** Asset data is shared per renderer; each actor retains its own pose and uniform. */
-export async function loadCharacterFactory(): Promise<CharacterFactory> {
+export async function loadCharacterFactory(signal?: AbortSignal): Promise<CharacterFactory> {
+  signal?.throwIfAborted();
   const loader = new TextureLoader();
   const requests = await Promise.allSettled([
-    new GLTFLoader().loadAsync(ASSETS + "player.glb"),
-    ...TEXTURES.map((name) => loadTexture(loader, name)),
+    loadModel(ASSETS + "player.glb", signal),
+    ...TEXTURES.map((name) => loadTexture(loader, name, signal)),
   ]);
   const failed = requests.find((result) => result.status === "rejected");
-  if (failed) {
+  if (failed || signal?.aborted) {
     for (const entry of requests) {
       if (entry.status !== "fulfilled") continue;
       if (entry.value instanceof Texture) entry.value.dispose();
       else disposeTree(entry.value.scene);
     }
-    throw new Error("Could not load the local baseball player assets", { cause: failed.reason });
+    signal?.throwIfAborted();
+    throw new Error("Could not load the local baseball player assets", { cause: failed?.reason });
   }
   const loaded = requests.map((entry) => {
     if (entry.status !== "fulfilled") throw new Error("Missing player asset");

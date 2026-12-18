@@ -62,6 +62,7 @@ export async function createBroadcastRenderer(
 ): Promise<BroadcastRenderer> {
   const { host, signal, onError, replay } = options;
   signal?.throwIfAborted();
+  const assets = new AbortController();
   const scene = new Scene();
   const graphics = makeGraphics(host, options.quality);
   let stadium: Awaited<ReturnType<typeof createStadium>> | undefined;
@@ -109,6 +110,7 @@ export async function createBroadcastRenderer(
     unsubscribeReplay?.();
     rejectInitialization?.(new DOMException("3D initialization canceled", "AbortError"));
     finishInitialization();
+    assets.abort();
     clearTimeout(sampleTimer);
     cancelAnimationFrame(raf);
     resizeObserver?.disconnect();
@@ -345,11 +347,11 @@ export async function createBroadcastRenderer(
     signal?.addEventListener("abort", dispose, { once: true });
     graphics.canvas.addEventListener("webglcontextlost", contextLost);
     // Each pending asset owns its cleanup even if the other load rejects first.
-    const stadiumLoad = createStadium(scene, graphics.preset).then((loaded) => {
+    const stadiumLoad = createStadium(scene, graphics.preset, assets.signal).then((loaded) => {
       if (disposed) loaded.dispose();
       else stadium = loaded;
     });
-    const characterLoad = loadCharacterFactory().then((loaded) => {
+    const characterLoad = loadCharacterFactory(assets.signal).then((loaded) => {
       if (disposed) loaded.dispose();
       else factory = loaded;
       return loaded;

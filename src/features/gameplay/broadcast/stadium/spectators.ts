@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
+import { loadModel } from "../cache/loadAssets";
 import { createCrowdMotion } from "./crowdMotion";
 import { prepareCrowdPoses } from "./crowdPoses";
 import type { GroundPoint } from "./geometry";
@@ -22,9 +22,10 @@ const palettes: Record<string, readonly number[]> = {
   SpectatorFootwear: [0x272a2d, 0xb5b5ae, 0x343435],
 };
 
-async function readParts(file: string) {
-  const template = await new GLTFLoader().loadAsync(
+async function readParts(file: string, signal?: AbortSignal) {
+  const template = await loadModel(
     import.meta.env.BASE_URL + "broadcast/stadium/v1/" + file,
+    signal,
   );
   const meshes = new Map<string, THREE.BufferGeometry>();
   const originals = new Set<THREE.Material>();
@@ -33,6 +34,10 @@ async function readParts(file: string) {
     if (!(child instanceof THREE.Mesh)) return;
     const sourceMaterials = Array.isArray(child.material) ? child.material : [child.material];
     sourceMaterials.forEach((material) => originals.add(material));
+    if (signal?.aborted) {
+      child.geometry.dispose();
+      return;
+    }
     const geometry = child.geometry.clone();
     geometry.applyMatrix4(child.matrixWorld);
     geometry.name = child.name;
@@ -40,6 +45,7 @@ async function readParts(file: string) {
     meshes.set(child.name, geometry);
   });
   disposeMaterials(originals);
+  signal?.throwIfAborted();
   if (Object.keys(palettes).some((name) => !meshes.has(name))) {
     meshes.forEach((geometry) => geometry.dispose());
     throw new Error("Required spectator geometry could not be loaded");
@@ -47,15 +53,16 @@ async function readParts(file: string) {
   return meshes;
 }
 
-export async function loadSpectatorParts(): Promise<SpectatorPart[]> {
+export async function loadSpectatorParts(signal?: AbortSignal): Promise<SpectatorPart[]> {
   const results = await Promise.allSettled([
-    readParts("spectator.glb"),
-    readParts("spectator-low.glb"),
+    readParts("spectator.glb", signal),
+    readParts("spectator-low.glb", signal),
   ]);
-  if (results[0].status !== "fulfilled" || results[1].status !== "fulfilled") {
+  if (signal?.aborted || results[0].status !== "fulfilled" || results[1].status !== "fulfilled") {
     for (const result of results) {
       if (result.status === "fulfilled") result.value.forEach((geometry) => geometry.dispose());
     }
+    signal?.throwIfAborted();
     throw new Error("Required spectator LOD assets could not be loaded");
   }
   const high = results[0].value;

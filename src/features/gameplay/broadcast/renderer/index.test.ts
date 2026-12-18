@@ -126,6 +126,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function expectAssetCancellation() {
+  const signal = vi.mocked(loadCharacterFactory).mock.calls[0][0];
+  expect(signal).toBeDefined();
+  expect(vi.mocked(createStadium).mock.calls[0][2]).toBe(signal);
+  expect(signal?.aborted).toBe(true);
+}
+
 describe("renderer lifecycle", () => {
   it.each([60, 72, 75, 90, 120, 144])("keeps a steady 60 draws per second at %i Hz", async (hz) => {
     const renderer = await mount();
@@ -467,6 +474,7 @@ describe("renderer lifecycle", () => {
   it("releases already available assets when another asset fails", async () => {
     vi.mocked(createStadium).mockRejectedValueOnce(new Error("invalid texture"));
     await expect(mount()).rejects.toThrow("invalid texture");
+    expectAssetCancellation();
     expect(factory.dispose).toHaveBeenCalledTimes(1);
     expect(graphics.dispose).toHaveBeenCalledTimes(1);
     expect(host.firstChild).toBeNull();
@@ -500,6 +508,7 @@ describe("renderer lifecycle", () => {
       const pending = mount();
       const rejected = expect(pending).rejects.toThrow("Timed out loading the local 3D");
       await vi.advanceTimersByTimeAsync(25_001);
+      expectAssetCancellation();
       await rejected;
       expect(graphics.dispose).toHaveBeenCalledTimes(1);
       expect(stadium.dispose).toHaveBeenCalledTimes(1);
@@ -519,6 +528,7 @@ describe("renderer lifecycle", () => {
     const rejected = expect(pending).rejects.toMatchObject({ name: "AbortError" });
     controller.abort();
     await rejected;
+    expectAssetCancellation();
     expect(graphics.dispose).toHaveBeenCalledTimes(1);
     expect(host.firstChild).toBeNull();
   });
@@ -530,6 +540,7 @@ describe("renderer lifecycle", () => {
     const rejected = expect(pending).rejects.toThrow("graphics context was lost");
     graphics.canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
     await rejected;
+    expectAssetCancellation();
     expect(onError).not.toHaveBeenCalled();
     expect(graphics.dispose).toHaveBeenCalledTimes(1);
   });
