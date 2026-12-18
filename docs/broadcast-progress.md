@@ -2,6 +2,14 @@
 
 Draft [PR #272](https://github.com/maniator/blipit-legends/pull/272), targeting `master`. Keep in draft until visual, audio, architectural, test and hardware acceptance gates are met. This file records verified milestones, not a claim of completion.
 
+## Integration checkpoint · December 18
+
+- Continued on the existing branch. Fixed stale import recovery and Instant drawing pressure, expanded StrictMode parity, corrected scheduling and held presentation, and verified a real installed Chromium PWA offline. [Current evidence](broadcast-qa.md#hardware-and-transport-checkpoint).
+- Added replay, free-view controls, responsive field layouts, compact scorebug, accessible manual pitch controls and fullscreen handling. Mobile review exposed a collapsed WebKit league wizard. Fixed it and tested the layout beyond gameplay.
+- Tuned day, sunset and night, hooked delivery, receipt and transfer to the rig and reworked equipment, faces and swing contact. Added shared stadium sound, local two-voice calls and reaction timing.
+- An independent adversarial reviewer applied the repository BMAD review steps and ran a solo Party Mode pass with Winston, Buck, Sally and John. The recommendation was to block acceptance. A season game could import a different save’s score (corrected in 72cdf5fc). Fielding and throwing speeds were implausible (bdcae7e3). Tracing 704 plays brought the sampled maxima for a fielder and a third-base throw from 19.52 and 62.73 m/s to 8.16 and 34.39 m/s. Gait refinements followed in 1783999e. Full visual review remains open. This was one reviewer using multiple roles. Final independent joint review is pending.
+- A new pinch-runner regression caught an occupied base retaining the outgoing ID. The selector and replacement fix passed 64 tests at cfa9464a. New work includes on-field transitions, original organ music, modular spectators and natural dynamic commentary. The [matrix](broadcast-acceptance.md) supersedes earlier status lists.
+
 ## Architecture gate
 
 - Source simulation branches emit typed outcomes with their exact before/after game states. No English announcement parsing. The event observer is separate from persisted game state and does not consume the simulation RNG.
