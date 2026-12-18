@@ -52,10 +52,16 @@ interface HandAxes {
   across: Vector3;
   normal: Vector3;
   inverseBasis: Quaternion;
-  fingers: { bone: Bone; axis: Vector3; angle: number }[];
+  fingers: { bone: Bone; axis: Vector3; angle: number; gripAxis: Vector3; gripAngle: number }[];
 }
 
 const handAxesCache = new WeakMap<Bone, HandAxes>();
+
+// Proximal and distal flexion by digit, thumb to pinky. Each pair wraps
+// its own length of phalanx around the 28 mm handle on the exported rig.
+const handleCurl = [21, 83, 50, 54, 48, 66, 46, 60, 34, 50].map(
+  (degrees) => (degrees * Math.PI) / 180,
+);
 
 /** The exported skeleton's joint axes are not aligned to finger flexion.
  * Build anatomically meaningful axes from MCP and phalanx rest positions. */
@@ -87,8 +93,32 @@ function getHandAxes(bones: ReadonlyMap<string, Bone>, side: Side) {
     const bend = normal.clone();
     if (digit === 1) bend.addScaledVector(across, -0.8);
     const axis = second.position.clone().cross(bend).normalize();
-    fingers.push({ bone: first, axis, angle: digit === 1 ? 0.45 : 0.85 });
-    fingers.push({ bone: second, axis, angle: digit === 1 ? 0.32 : 0.96 });
+    // Opposition originates at the thumb base. Rotate across the palm
+    // as well as flexing so the thumb pad meets the grip by the index.
+    const gripAxis =
+      digit === 1
+        ? long
+            .clone()
+            .addScaledVector(across, -0.8)
+            .addScaledVector(normal, 1.05)
+            .normalize()
+            .multiplyScalar(side === "left" ? 1 : -1)
+        : axis;
+    const index = (digit - 1) * 2;
+    fingers.push({
+      bone: first,
+      axis,
+      angle: digit === 1 ? 0.45 : 0.85,
+      gripAxis,
+      gripAngle: handleCurl[index],
+    });
+    fingers.push({
+      bone: second,
+      axis,
+      angle: digit === 1 ? 0.32 : 0.96,
+      gripAxis: axis,
+      gripAngle: handleCurl[index + 1],
+    });
   }
   const result = {
     inGlove: Boolean(hand.getObjectByName("fieldingGlove")),
@@ -115,6 +145,9 @@ export function setFingerGrip(bones: ReadonlyMap<string, Bone>, closed: boolean)
   }
 }
 
+const gripAlong = 0.081;
+const gripDepth = 0.038;
+
 /** Align the hand's palm to a cylindrical handle, rather than pinning the wrist through it. */
 export function gripHandle(
   bones: ReadonlyMap<string, Bone>,
@@ -134,7 +167,21 @@ export function gripHandle(
   const rotation = new Quaternion()
     .setFromRotationMatrix(new Matrix4().makeBasis(forward, direction, cross))
     .multiply(axes.inverseBasis);
-  const target = grip.clone().addScaledVector(forward, -0.078).addScaledVector(normal, -0.027);
+  for (const finger of axes.fingers) {
+    finger.bone.quaternion.setFromAxisAngle(finger.gripAxis, finger.gripAngle);
+  }
+  const target = grip
+    .clone()
+    .addScaledVector(forward, -gripAlong)
+    .addScaledVector(normal, -gripDepth);
+  solveArm(bones, side, target, elbowPole);
+  setWorldQuaternion(wrist, rotation);
+  // Refit once after applying the actor's non-uniform build. The bat stays
+  // rigid while the rig can be taller than it is broad.
+  const anchor = wrist.localToWorld(
+    axes.long.clone().multiplyScalar(gripAlong).addScaledVector(axes.normal, gripDepth),
+  );
+  target.add(grip).sub(anchor);
   solveArm(bones, side, target, elbowPole);
   setWorldQuaternion(wrist, rotation);
   wrist.updateWorldMatrix(true, true);

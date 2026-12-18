@@ -1,5 +1,5 @@
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
-import { Scene, Vector3 } from "three";
+import { Line3, Scene, SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -76,6 +76,144 @@ it.each(["L", "R"] as const)(
       }
     } finally {
       pool.dispose();
+      factory.dispose();
+    }
+  },
+);
+
+it.each(["R", "L"] as const)(
+  "keeps both elbows outside the shirt and the bat clear of a %s hitter's head on recovery",
+  async (handedness) => {
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    try {
+      const sign = handedness === "R" ? 1 : -1;
+      const actor = factory.createCharacter({
+        id: sign === 1 ? "player-42" : "short",
+        role: "batter",
+        name: "Sam Taylor",
+        number: 42,
+        color: "#244469",
+        handedness,
+      });
+      actor.group.position.set(sign * 0.87, 0, -0.03);
+      actor.group.rotation.y = (-sign * Math.PI) / 2;
+      const bone = (name: string) => actor.group.getObjectByName(name)!;
+      const bat = bone("baseballBat");
+      const cloth = bone("Uniform") as SkinnedMesh;
+      const uv = cloth.geometry.attributes.uv;
+      const torso = Array.from({ length: uv.count }, (_, i) => i).filter(
+        (i) => uv.getX(i) * 512 < 369 && uv.getY(i) * 512 < 170,
+      );
+      for (const action of ["swing", "check", "bunt", "miss"] as const) {
+        const elbows = new Map<string, Vector3>();
+        for (let j = 0; j <= 50; j++) {
+          actor.setAnimation(action, j / 50);
+          actor.group.updateMatrixWorld(true);
+          const label = action + " at " + j / 50;
+          const skull = bone("head").localToWorld(new Vector3(0, 0.044, 0.034));
+          const line = new Line3(
+            bat.getWorldPosition(new Vector3()),
+            bat.localToWorld(new Vector3(0, 0.84, 0)),
+          );
+          const closest = line.closestPointToPoint(skull, true, new Vector3());
+          expect(closest.distanceTo(skull), label + " head").toBeGreaterThan(0.18);
+          const surface =
+            j % 5 === 0 || [24, 27, 36].includes(j)
+              ? torso.map((i) =>
+                  cloth.getVertexPosition(i, new Vector3()).applyMatrix4(cloth.matrixWorld),
+                )
+              : [];
+          for (const side of ["left", "right"]) {
+            const arm = bone(side + "Forearm").getWorldPosition(new Vector3());
+            const wrist = bone(side + "Hand").getWorldPosition(new Vector3());
+            const knuckle = bone(side + "Finger3_1").getWorldPosition(new Vector3());
+            const flexion = wrist.clone().sub(arm).angleTo(knuckle.sub(wrist));
+            expect(flexion, label + " " + side + " wrist").toBeLessThan(1.8);
+            const previous = elbows.get(side);
+            if (previous)
+              expect(arm.distanceTo(previous), label + " " + side + " elbow step").toBeLessThan(
+                0.13,
+              );
+            elbows.set(side, arm);
+            if (surface.length) {
+              for (const p of [arm, arm.clone().lerp(wrist, 0.45)]) {
+                const gap = Math.min(...surface.map((v) => p.distanceTo(v)));
+                expect(gap, label + " " + side + " arm clearance").toBeGreaterThan(0.046);
+              }
+            }
+          }
+        }
+      }
+    } finally {
+      factory.dispose();
+    }
+  },
+);
+
+it.each(["L", "R"] as const)(
+  "wraps a %s hitter's batting gloves around the wooden handle at setup and contact",
+  async (handedness) => {
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    try {
+      const actor = factory.createCharacter({
+        id: "player-42",
+        role: "batter",
+        name: "Sam Taylor",
+        number: 42,
+        color: "#244469",
+        handedness,
+      });
+      const sign = handedness === "R" ? 1 : -1;
+      actor.group.position.set(sign * 0.87, 0, -0.03);
+      actor.group.rotation.y = (-sign * Math.PI) / 2;
+      const skin = actor.group.getObjectByName("Skin") as SkinnedMesh;
+      const bat = actor.group.getObjectByName("baseballBat")!;
+      const { skinIndex, skinWeight } = skin.geometry.attributes;
+      const fingers = skin.skeleton.bones.flatMap((bone, idx) => {
+        if (!/Finger[1-5]_2$/.test(bone.name)) return [];
+        const vertices = [];
+        for (let i = 0; i < skinWeight.count; i++)
+          if (skinIndex.getX(i) === idx && skinWeight.getX(i) > 0.7) vertices.push(i);
+        return [{ bone, vertices }];
+      });
+      expect(fingers.length).toBe(10);
+      for (const p of [0, 0.48, 0.54, 0.68, 0.88]) {
+        actor.setAnimation("swing", p);
+        actor.group.updateMatrixWorld(true);
+        for (const { bone, vertices } of fingers) {
+          const { name } = bone;
+          let nearest = Infinity;
+          const v = new Vector3();
+          const joint = bat.worldToLocal(bone.getWorldPosition(new Vector3()));
+          const tip = joint.clone();
+          for (const i of vertices) {
+            bat.worldToLocal(skin.localToWorld(skin.getVertexPosition(i, v)));
+            nearest = Math.min(nearest, Math.hypot(v.x, v.z));
+            if (v.distanceToSquared(joint) > tip.distanceToSquared(joint)) tip.copy(v);
+          }
+          const wrist = actor.group.getObjectByName(
+            name.startsWith("left") ? "leftHand" : "rightHand",
+          )!;
+          const palm = wrist
+            .getWorldPosition(new Vector3())
+            .lerp(bone.parent!.getWorldPosition(new Vector3()), 0.7);
+          bat.worldToLocal(palm);
+          // The fingertips must reach the opposite side of the cylinder,
+          // rather than folding back through the palm behind the handle.
+          expect(tip.x * palm.x + tip.z * palm.z, name + " at " + p).toBeLessThan(0);
+          if (name.endsWith("Finger1_2")) {
+            // Both thumbs oppose the fingers across their own piece of handle.
+            const center = name.startsWith(handedness === "R" ? "left" : "right") ? 0.055 : 0.14;
+            expect(Math.abs(tip.y - center), name + " at " + p).toBeLessThan(0.015);
+            expect(nearest, name + " at " + p).toBeGreaterThan(0.01);
+          }
+          expect(nearest, name + " at " + p).toBeLessThan(0.022);
+          expect(nearest, name + " at " + p).toBeGreaterThan(0.006);
+        }
+      }
+    } finally {
       factory.dispose();
     }
   },
