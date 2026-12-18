@@ -51,6 +51,10 @@ export const SoundPanel = styled.div`
   z-index: 5;
   width: min(260px, 77vw);
   max-height: 42dvh;
+  ${mq.mobile} {
+    width: min(286px, calc(100vw - 32px));
+    max-height: calc(100dvh - 64px);
+  }
   overflow-y: auto;
   padding: ${({ theme }) => theme.spacing.sm};
   background: ${({ theme }) => theme.colors.bgDropdown};
@@ -68,6 +72,10 @@ export const SoundLevel = styled.label`
     accent-color: ${({ theme }) => theme.colors.accentPrimary};
     flex: 1;
     max-width: 65%;
+    ${mq.mobile} {
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+      margin-block: 0;
+    }
   }
 `;
 

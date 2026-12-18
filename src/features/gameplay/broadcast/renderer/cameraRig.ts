@@ -47,7 +47,7 @@ export class CameraRig {
     const free = mode === "free";
     this.controls.enabled = free;
     this.canvas.tabIndex = free ? 0 : -1;
-    this.canvas.style.touchAction = free ? "none" : "pan-y";
+    this.canvas.style.touchAction = free ? "none" : "pan-y pinch-zoom";
     this.canvas.setAttribute(
       "aria-label",
       free

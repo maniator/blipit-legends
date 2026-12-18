@@ -133,9 +133,11 @@ describe("camera rig", () => {
     const rig = new CameraRig(canvas, "wide", wake);
     rig.update({ frame: idle, delta: 34, reducedMotion: false });
     expect(canvas.tabIndex).toBe(-1);
+    expect(canvas.style.touchAction).toBe("pan-y pinch-zoom");
     rig.setMode("free");
     rig.update({ frame: idle, delta: 34, reducedMotion: true });
     expect(canvas.tabIndex).toBe(0);
+    expect(canvas.style.touchAction).toBe("none");
     expect(canvas.getAttribute("aria-label")).toContain("arrow keys orbit");
     wake.mockClear();
     rig.update({ frame: idle, delta: 34, reducedMotion: true });
@@ -170,6 +172,7 @@ describe("camera rig", () => {
     expect(rig.camera.position.toArray().every(Number.isFinite)).toBe(true);
     rig.setMode("pitcher");
     expect(canvas.tabIndex).toBe(-1);
+    expect(canvas.style.touchAction).toBe("pan-y pinch-zoom");
     const pageKey = new KeyboardEvent("keydown", { key: "ArrowRight", cancelable: true });
     canvas.dispatchEvent(pageKey);
     expect(pageKey.defaultPrevented).toBe(false);
