@@ -97,6 +97,21 @@ it.each(["L", "R"] as const)(
       const brim = joint("head").localToWorld(new Vector3(sign * 0.05, 0.073, 0.177));
       const finger = joint((handedness === "L" ? "right" : "left") + "Finger3_1");
       expect(finger.getWorldPosition(new Vector3()).distanceTo(brim)).toBeLessThan(0.08);
+      // Replay the visor-to-grip boundary on the real mirrored skeleton.
+      const arm = ["leftHand", "rightHand", "leftForearm", "rightForearm"].map(joint);
+      const positions = () => arm.map((bone) => bone.getWorldPosition(new Vector3()));
+      actor.setAnimation("adjust-helmet", 1, { carryBat: true });
+      let previous = positions();
+      for (let step = 0; step <= 40; step++) {
+        actor.setAnimation("settle", step / 40);
+        const current = positions();
+        current.forEach((point, i) => {
+          expect(point.distanceTo(previous[i]), arm[i].name + " at step " + step).toBeLessThan(
+            step === 0 ? 0.003 : 0.098,
+          );
+        });
+        previous = current;
+      }
       actor.setAnimation("settle", 1);
       const settled = bat.localToWorld(new Vector3(0, 0.82, 0));
       actor.setAnimation("prepare", 0);

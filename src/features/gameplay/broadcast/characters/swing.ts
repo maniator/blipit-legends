@@ -127,7 +127,9 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   ]);
   const direction = new Vector3(sign * axis[0], axis[1], axis[2]).normalize();
   const grip = new Vector3(sign * handle[0], handle[1], handle[2]);
-  if (animation === "settle") {
+  const settling = animation === "settle";
+  const grasp = settling ? MathUtils.smoothstep(progress, 0, 0.64) : 1;
+  if (settling) {
     const carried = new Vector3(-sign * 0.125, 0.84, -0.55).normalize();
     const rest = new Vector3(-sign * 0.338, 1.058, 0.265).addScaledVector(carried, -0.025);
     const weight = 1 - MathUtils.smoothstep(progress, 0, 0.88);
@@ -144,7 +146,7 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   for (const side of ["left", "right"] as const) {
     const lead = leftHanded ? side === "right" : side === "left";
     const across = side === "left" ? 1 : -1;
-    const distance = lead ? 0 : bunt ? 0.085 + 0.093 * Math.sin(p * Math.PI) : 0.085;
+    const distance = lead ? 0 : bunt ? 0.085 + 0.093 * Math.sin(p * Math.PI) : 0.025 + 0.06 * grasp;
     const target = grip.clone().addScaledVector(direction, distance);
     // Keep the bend plane relative to the turning ribcage. Project the
     // forearm approach onto the plane across the handle for the wrist roll.
@@ -155,6 +157,31 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
       new Vector3(across * (lead ? 0.315 : 0.265), lead ? -0.19 : -0.105, lead ? 0.29 : 0.345),
     );
     const outward = direction.clone().cross(target.clone().sub(approach)).multiplyScalar(across);
+    if (grasp < 1) {
+      // Keep the exact hand, wrist roll and elbow positions from the
+      // one-handed carry. The free hand arcs in front of the jersey before
+      // closing over the knob. This also works in reverse on departure.
+      const local = (x: number, y: number, z: number) =>
+        actor.localToWorld(new Vector3(sign * x, y, z));
+      if (lead) {
+        target.lerp(local(0.33, 0.91, 0.17), 1 - grasp);
+        target.addScaledVector(
+          new Vector3(0, 0, 1).applyQuaternion(facing),
+          0.15 * Math.sin(Math.PI * grasp),
+        );
+        pole.lerp(local(0.47, 1.14, 0.24), 1 - grasp);
+        const roll = bones.get("head")!.getWorldQuaternion(new Quaternion());
+        const axis = new Vector3(sign, 0, 0)
+          .applyQuaternion(roll)
+          .lerp(direction, grasp)
+          .normalize();
+        outward.normalize().lerp(new Vector3(0, 0, 1).applyQuaternion(roll), 1 - grasp);
+        gripHandle(bones, side, target, axis, outward, pole);
+        continue;
+      }
+      pole.lerp(local(-0.43, 1.06, -0.13), 1 - grasp);
+      outward.normalize().lerp(new Vector3(-sign, 0, -0.35).applyQuaternion(facing), 1 - grasp);
+    }
     gripHandle(bones, side, target, direction, outward, pole);
   }
 }
