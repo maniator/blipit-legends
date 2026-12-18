@@ -28,8 +28,9 @@ import { createBall } from "./ball";
 import type { CameraMode } from "./cameraDirector";
 import { CameraRig } from "./cameraRig";
 import { CrowdDirector } from "./crowdDirector";
-import { CueDirector, timedFlightCall } from "./cueDirector";
+import { CueDirector } from "./cueDirector";
 import { makeGraphics } from "./graphics";
+import { LiveCalls } from "./liveCalls";
 import { liveMusic } from "./liveMusic";
 import { type BroadcastSceneState, PlaybackClock } from "./playback";
 import type { GraphicsQuality } from "./quality";
@@ -120,7 +121,7 @@ export async function createBroadcastRenderer(
   const cues = new CueDirector();
   const crowd = new CrowdDirector();
   const cuePosition = new Vector3();
-  let flightKey: string | undefined;
+  const liveCalls = new LiveCalls();
   let phase: FieldTransitionCue["phase"] | undefined;
   let phaseKind: FieldTransitionCue["kind"] | undefined;
   let displayedScore: BroadcastSnapshot | undefined;
@@ -324,11 +325,9 @@ export async function createBroadcastRenderer(
           liveFrame &&
           !reducedMotion &&
           clock.current.speed >= BROADCAST_REALISTIC_PACE_MS &&
-          flightKey !== play.eventKey &&
           progress < revealProgress(play)
         ) {
-          observation = timedFlightCall(frame, progress, play, clock.current.speed);
-          if (observation) flightKey = play.eventKey;
+          observation = liveCalls.observe(frame, progress, play, clock.current.speed);
         }
         stadium?.setCrowdFrame(
           crowd.sample({

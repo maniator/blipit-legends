@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { Conversation } from "@feat/gameplay/broadcast/commentary/conversation";
 import { prepareOpening } from "@feat/gameplay/broadcast/commentary/intermission";
+import { prepareLiveReads } from "@feat/gameplay/broadcast/commentary/liveCalls";
 import {
   clearNeuralLines,
   neuralAvailable,
@@ -13,6 +14,7 @@ import { buildCommentary } from "@feat/gameplay/broadcast/commentary/plan";
 import type { CommentaryPlan } from "@feat/gameplay/broadcast/commentary/types";
 import { openBooth } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import type { BroadcastPacing } from "@feat/gameplay/broadcast/model/pacing";
+import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
 import { broadcastHidden, onBroadcastVisibility } from "@feat/gameplay/broadcast/pip/visibility";
 import { SPEED_FAST } from "@feat/gameplay/components/GameControls/constants";
 import {
@@ -149,9 +151,20 @@ export function useGameCommentary({
     });
     if (plan) {
       const timed = presentationPacing?.waitForOutcome ? { ...plan, delayMs: 0 } : plan;
+      const live =
+        recorded &&
+        !lead.voice &&
+        lead.level &&
+        presentationPacing?.waitForOutcome &&
+        speed >= BROADCAST_REALISTIC_PACE_MS
+          ? prepareLiveReads(events.at(-1)!)
+          : undefined;
       const discard = recorded ? prepareNeuralExchange(plan, { lead, analyst }) : undefined;
       cue(() => speakOutcome(timed, paused));
-      return discard;
+      return () => {
+        live?.();
+        discard?.();
+      };
     }
   }, [
     events,

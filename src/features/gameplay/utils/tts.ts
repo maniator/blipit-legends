@@ -206,7 +206,7 @@ export function callFlight(kind: FlightCall) {
   takeMic({
     role: "lead",
     energy: "excited",
-    clip: kind,
+    clip: availableClip(kind),
     text: flightText[kind],
     finish: () => clearSpeech(),
   });

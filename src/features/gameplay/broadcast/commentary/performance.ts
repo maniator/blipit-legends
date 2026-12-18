@@ -29,6 +29,10 @@ export type PerformanceClip = keyof typeof performanceText;
 
 /** A mid-flight observation can describe only the visible trajectory. */
 export const flightText = {
+  runnerGoes: "There he goes!",
+  triesThird: "He's going for third!",
+  through: "Through the infield!",
+  comingHome: "He's coming home!",
   deepFlight: performanceText.deepFlight,
   deepLeft: performanceText.deepLeft,
   deepRight: performanceText.deepRight,
