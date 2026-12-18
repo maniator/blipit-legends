@@ -114,6 +114,10 @@ export default function BroadcastCanvas({
 }: BroadcastCanvasProps) {
   const context = useGameContext();
   const event = useSimulationEvent();
+  // A switch from Classic can carry a completed at-bat. The 3D view
+  // opens on the current lineup, with no outgoing batter or replay.
+  const [entrySequence] = React.useState(event?.sequence);
+  const graphicEvent = event?.sequence === entrySequence && !context.gameOver ? null : event;
   const { pronunciations } = usePronunciations();
   const incoming = React.useRef<string | undefined>(undefined);
   const host = React.useRef<HTMLDivElement>(null);
@@ -463,11 +467,11 @@ export default function BroadcastCanvas({
       selectBroadcastGraphic({
         snapshot,
         state: context,
-        event,
+        event: graphicEvent,
         reveal: heldSnapshot === null,
         phase,
       }),
-    [snapshot, context, event, heldSnapshot, phase],
+    [snapshot, context, graphicEvent, heldSnapshot, phase],
   );
   const occupied = displayed.players.flatMap((player) =>
     player.role === "runner" && player.base ? [player.base] : [],

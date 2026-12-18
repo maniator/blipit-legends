@@ -214,6 +214,12 @@ async function playbackHarness(speed = 6500, paused = false) {
   return {
     ...view,
     pacer,
+    reopen: () =>
+      view.rerender(
+        <GameProviderWrapper typedCommentary>
+          <Harness key="reopened" />
+        </GameProviderWrapper>,
+      ),
     advance: (ms: number) => {
       now += ms;
     },
@@ -242,6 +248,28 @@ describe("BroadcastCanvas presentation boundary", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(createBroadcastRenderer).mockResolvedValue(renderer);
+  });
+
+  it("reopens on the current hitter after an earlier plate appearance without repeating its result", async () => {
+    const { strike, scorebug, reopen, creation, playKey } = await playbackHarness(6500, true);
+    strike();
+    strike();
+    strike();
+    act(() => creation.onOutcomePresented?.(playKey()));
+    expect(scorebug().getByRole("group", { name: "Upcoming matchup" })).toBeVisible();
+    expect(scorebug().getByLabelText("Next batter: First Baseman")).toBeVisible();
+    reopen();
+    await waitFor(() =>
+      expect(screen.getByTestId("broadcast-viewport")).toHaveAttribute("data-ready", "true"),
+    );
+    expect(scorebug().getByRole("group", { name: "Current matchup" })).toHaveTextContent(
+      "53 pitches",
+    );
+    expect(scorebug().getByLabelText("Batter: First Baseman")).toBeVisible();
+    expect(scorebug().queryByText("NEXT")).toBeNull();
+    expect(renderer.update.mock.calls.at(-1)?.[0].play).toBeNull();
+    strike();
+    expect(playKey()).toBeTruthy();
   });
 
   it("introduces the active player by name on entry and keeps the matchup through the rest", async () => {
