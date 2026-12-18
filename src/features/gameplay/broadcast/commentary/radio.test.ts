@@ -81,6 +81,47 @@ it("never displaces a final or a score change", () => {
   ).toMatch(/walk-off.*Owls/i);
 });
 
+it("names the lead runner in scoring position in the last half without implying a hit", () => {
+  function bases(changes: Partial<SimulationEvent["before"]> = {}) {
+    const event = pitch();
+    const before: typeof event.before = {
+      ...event.before,
+      inning: 9,
+      atBat: 1,
+      score: [2, 2],
+      outs: 2,
+      pitchKey: 226,
+      lineupOrder: [["a"], ["d", "r", "t"]],
+      playerOverrides: [
+        {},
+        {
+          d: { nickname: "Victor Alvarez" },
+          r: { nickname: "Lance Kim" },
+          t: { nickname: "Lee Hunt" },
+        },
+      ],
+      outLog: [{ team: 1, batterNum: 1, playerId: "d" }],
+      baseLayout: [1, 1, 0],
+      baseRunnerIds: ["t", "r", null],
+      ...changes,
+    };
+    return radio({ ...event, before, after: { ...before, balls: 1, pitchKey: 227 } }).analysis;
+  }
+  expect(bases()).toBe("Lance Kim is the winning run at second.");
+  expect(bases({ inning: 11, baseLayout: [0, 1, 1], baseRunnerIds: [null, "r", "t"] })).toBe(
+    "Lee Hunt is the winning run at third.",
+  );
+  for (const change of [
+    { inning: 8 },
+    { atBat: 0 },
+    { outs: 1 },
+    { score: [4, 2] },
+    { baseLayout: [1, 0, 0] },
+    { baseLayout: [1, 1, 1], baseRunnerIds: ["t", "r", null] },
+  ] as Partial<SimulationEvent["before"]>[])
+    expect(bases(change) ?? "").not.toContain("winning run");
+});
+
 it("expands spoken name suffixes while retaining accents in the official names", () => {
   const event = pitch();
   const playerOverrides = [

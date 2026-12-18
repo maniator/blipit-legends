@@ -32,6 +32,19 @@ function approach(facts: Facts, hitter: string, pitcher: string) {
 export function matchup(facts: Facts, stadiumIntro = false) {
   const { before, batting, fielding, batterId, pitcherId, player, position, jersey, team, pick } =
     facts;
+  // With two out the lead runner can break on contact. Put a name to
+  // the potential winning run before a subsequent play develops.
+  if (
+    batting === 1 &&
+    before.inning >= 9 &&
+    before.outs === 2 &&
+    before.score[0] === before.score[1]
+  ) {
+    const base = before.baseLayout[2] ? 2 : 1;
+    const id = before.baseLayout[base] && before.baseRunnerIds[base];
+    const runner = id && id !== batterId && player(batting, id);
+    if (runner) return `${runner} is the winning run at ${ordinal(base + 1)}.`;
+  }
   const line = batterLine(facts);
   if (line) return line;
   const batter = player(batting, batterId);
