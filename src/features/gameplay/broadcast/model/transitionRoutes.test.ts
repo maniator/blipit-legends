@@ -7,6 +7,7 @@ import {
   sampleBroadcastPlay,
   sampleFieldTransition,
 } from "./index";
+import { onDeck } from "./sideline";
 import { event, game, sequence } from "./transitionFixtures.testHelpers";
 
 /** Check in world metres, including actors outside the automatic shot. */
@@ -55,6 +56,42 @@ it.each([0, 1] as const)(
         (p) => sampleFieldTransition(transition, p),
         fieldTransitionDuration(6500, transition) / 1000,
       );
+    }
+  },
+);
+
+it.each([0, 1] as const)(
+  "keeps the warm-up circle clear for both boxes and four scorers on side %d",
+  (atBat) => {
+    const before = { ...game, atBat };
+    const after = { ...before, batterIndex: [1, 1] as [number, number] };
+    const loaded = sequence(
+      { ...before, baseLayout: [1, 1, 1], baseRunnerIds: ["r1", "r2", "r3"] },
+      { ...after, score: atBat ? [0, 4] : [4, 0] },
+      { kind: "home-run", contact: "deep" },
+    );
+    const boxes = [-1, 1].map((side) => {
+      const tr = sequence(before, after);
+      const batter = tr.source!.players.find((player) => player.role === "batter")!;
+      batter.position = [side * 3.15, 0, -2.93];
+      return tr;
+    });
+    for (const tr of [...boxes, loaded]) {
+      const retired = tr.source!.players.filter((p) => p.role === "batter" || p.role === "runner");
+      expect(retired).toHaveLength(tr === loaded ? 4 : 1);
+      let clearance = Infinity;
+      checkRoutes(
+        (p) => {
+          const frame = sampleFieldTransition(tr, p);
+          for (const player of frame.players) {
+            if (retired.some((old) => old.id === player.id && old.team === player.team))
+              clearance = Math.min(clearance, distanceXZ(player.position, onDeck(atBat)));
+          }
+          return frame;
+        },
+        fieldTransitionDuration(6500, tr) / 1000,
+      );
+      expect(clearance).toBeGreaterThan(2.4);
     }
   },
 );

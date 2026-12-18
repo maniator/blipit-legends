@@ -3,6 +3,7 @@ import { ATTEMPT, isAttempt, RETURN_CATCH } from "./actionClock";
 import { initialBall, PITCH_CONTACT, returnsToPitcher, sampleBattery } from "./battery";
 import { clamp01, HOME, interpolate, MOUND } from "./field";
 import { easeBetween, LANDING } from "./pitchMotion";
+import { watchDrive } from "./plateCrew";
 import { broadcastElapsedAtProgress } from "./play";
 import { pose } from "./pose";
 import { finalFrame } from "./postgame";
@@ -88,6 +89,10 @@ export function sampleBroadcastPlay(play: BroadcastPlay, progress: number): Broa
           return actor;
         }
         if (player.role === "batter") return batterPose(play, player, p);
+        if (player.role === "umpire" || player.role === "catcher") {
+          const watching = watchDrive(play, player, p);
+          if (watching && !defense.fielders.has(player.id)) return watching;
+        }
         if (player.role === "umpire") {
           const foul = play.kind === "foul";
           const start = foul ? 0.67 : PITCH_CONTACT + 0.02;

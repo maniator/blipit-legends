@@ -78,6 +78,8 @@ export function sidelineActors(snapshot: BroadcastSnapshot, progress: number) {
 }
 
 interface Steps {
+  /** Opposing arcs for a route behind home and in front of the on-deck circle. */
+  bend?: number;
   start?: number;
   stop?: number;
   fromHeading?: number;
@@ -98,9 +100,16 @@ export function releaseBat(
 }
 
 /** Shared by the actual gait and the lightweight dugout spacing pass. */
-export function routePoint(from: Vec3, to: Vec3, t: number, lane: number, length: number) {
+export function routePoint(
+  from: Vec3,
+  to: Vec3,
+  t: number,
+  lane: number,
+  length: number,
+  bend = 0,
+) {
   const position = interpolate(from, to, t);
-  const offset = (lane * Math.sin(t * Math.PI)) / length;
+  const offset = (lane * Math.sin(t * Math.PI) + bend * Math.sin(2 * t * Math.PI)) / length;
   position[0] -= (to[2] - from[2]) * offset;
   position[2] += (to[0] - from[0]) * offset;
   return position;
@@ -123,9 +132,11 @@ export function travel(
   if (length < 0.015) return pose(player, { position: to, facing: directionPoint(player) });
   const dx = to[0] - from[0],
     dz = to[2] - from[2];
-  const position = routePoint(from, to, t, lane, length);
+  const bend = steps?.bend ?? 0;
+  const position = routePoint(from, to, t, lane, length, bend);
   position[1] = moundHeight(position[0], position[2]);
-  const tangent = (lane * Math.PI * Math.cos(t * Math.PI)) / length;
+  const tangent =
+    (Math.PI * (lane * Math.cos(t * Math.PI) + 2 * bend * Math.cos(2 * t * Math.PI))) / length;
   const facing: Vec3 = [position[0] + dx - dz * tangent, 0, position[2] + dz + dx * tangent];
   const actor = pose(player, {
     position,

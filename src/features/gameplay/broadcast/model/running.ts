@@ -388,7 +388,8 @@ function battingAction(
         position: [...HOME],
         facing: MOUND,
         motion: "celebrate",
-        motionProgress: (progress - arrival) / (1 - arrival),
+        // The same raised arms lower during the turn toward the dugout.
+        motionProgress: (0.65 * (progress - arrival)) / (1 - arrival),
       });
     }
     const strideWeight = clamp01(

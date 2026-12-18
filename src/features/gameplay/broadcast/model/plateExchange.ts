@@ -82,15 +82,26 @@ function arrive(
   prior: AnimatedPlayer | undefined,
   p: number,
   pitchKey: number,
+  gateBusy: boolean,
 ) {
   if (player.role === "on-deck") {
     const prepared = prior?.slot === "in-hole" ? prior : undefined;
     // Wait for a returning runner at the near gate on the first-base side.
-    const start = prepared ? (player.team === 1 ? 0.15 : 0.035) : 0.295;
+    const start = gateBusy
+      ? prepared
+        ? 0.455
+        : 0.68
+      : prepared
+        ? player.team === 1
+          ? 0.15
+          : 0.035
+        : 0.295;
+    const arrival = gateBusy ? 0.875 : 0.515;
     if (p < start) return prepared;
-    if (p < 0.515) return walkToCircle(player, { prior: prepared, t: phase(p, start, 0.515) });
-    if (p < 0.58) return pose(player, { motion: "settle", motionProgress: phase(p, 0.515, 0.58) });
-    if (p > 0.71 && p < 0.86)
+    if (p < arrival) return walkToCircle(player, { prior: prepared, t: phase(p, start, arrival) });
+    if (p < arrival + 0.065)
+      return pose(player, { motion: "settle", motionProgress: phase(p, arrival, arrival + 0.065) });
+    if (!gateBusy && p > 0.71 && p < 0.86)
       return pose(player, { motion: "practice", motionProgress: phase(p, 0.71, 0.86) });
     return waiting(player);
   }
@@ -169,7 +180,15 @@ function reset(
   if (t >= 1) return waiting(player);
   const facing = directionPoint(player);
   facing[0] += (index % 2 ? -1 : 1) * Math.sin(Math.PI * t) * 0.37;
-  return pose(player, { motion: "reset-stance", motionProgress: t, facing });
+  // The plate crew already stood up to clear the scoring path. Don't
+  // snap them back into the squat at the end of their return steps.
+  const standing =
+    prior.motion === "reset-stance" && (player.role === "catcher" || player.role === "umpire");
+  return pose(player, {
+    motion: "reset-stance",
+    motionProgress: standing ? 0.14 + 0.86 * t : t,
+    facing,
+  });
 }
 
 export function depart(
@@ -180,18 +199,23 @@ export function depart(
 ) {
   const homer = transition.kind === "home-run";
   const hitter = player.role === "batter";
-  const hold = homer && hitter ? 0.19 : 0;
+  const hold = homer && hitter ? 0.12 : 0;
   if (p < hold) {
     const actor = pose(player, {
       position: HOME,
       motion: "celebrate",
-      motionProgress: p / hold,
+      motionProgress: player.motionProgress + (1 - player.motionProgress) * (p / hold),
       facing: dugout(player.team),
     });
     return turn(actor, player.heading, actor.heading, phase(p, 0, hold * 0.5));
   }
   const gate = gateFor(player);
-  const speed = exitSpeed(player);
+  // Scorers ahead of the hitter reach the narrow gate in order, leaving
+  // time to step down into the dugout before the following runner arrives.
+  const scoring = homer && player.role === "runner";
+  const speed = scoring
+    ? distanceXZ(player.position, gate) / (2 + 0.55 * (3 - (player.base ?? 1)))
+    : exitSpeed(player);
   let covered = (p - hold) * seconds * speed;
   let from = player.position;
   if (turnsAtFirst(transition, player)) {
@@ -218,7 +242,8 @@ export function depart(
   if (inside >= 1) return;
   const side = teamSide(player.team);
   const cross = hitter && player.position[0] * side < 0 && player.position[2] < 1;
-  const lane = (cross ? -2.9 : homer ? -2.35 : -1.55) * side;
+  // Round the field side of the on-deck circle after touching home.
+  const lane = (homer ? 2.25 : cross ? -0.85 : player.position[2] < 0 ? 1.45 : -1.55) * side;
   const arc = turnsAtFirst(transition, player);
   const continuing = arc || (player.motion === "run" && player.strideWeight !== 0);
   const fromHeading = arc ? Math.PI / 2 : homer && hitter ? headingTo(HOME, gate) : player.heading;
@@ -233,6 +258,7 @@ export function depart(
     player.hands?.carryBat,
     {
       start: continuing ? 0 : weightIn,
+      bend: cross ? -2.05 * side : 0,
       fromHeading,
       strideOffset: continuing ? (player.motionProgress + (arc ? turnDistance / 9.15 : 0)) % 1 : 0,
     },
@@ -273,10 +299,12 @@ export function introduceHitter(
   const current = [...snapshot.players, ...(snapshot.sideline ?? [])];
   const actors: AnimatedPlayer[] = [];
   const hitter = previous.find((actor) => actor.role === "batter");
+  const gateBusy =
+    transition.kind === "home-run" || (transition.play?.kind === "flyout" && hitter?.team === 1);
   for (const [index, player] of current.entries()) {
     const prior = previous.find((actor) => same(actor, player));
     if (player.role === "batter" || player.role === "on-deck") {
-      const actor = arrive(player, prior, p, snapshot.pitchKey);
+      const actor = arrive(player, prior, p, snapshot.pitchKey, gateBusy);
       if (!actor) continue;
       if (player.role === "batter" && cue.phase === "entering") cue.focus = actor.position;
       actors.push(actor);

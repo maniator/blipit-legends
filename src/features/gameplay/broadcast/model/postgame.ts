@@ -30,7 +30,10 @@ function approach(
       position: from,
       motion: "celebrate",
       facing: dugout(player.team),
-      motionProgress: elapsed / start,
+      motionProgress:
+        prior.motion === "celebrate"
+          ? prior.motionProgress + ((1 - prior.motionProgress) * elapsed) / start
+          : elapsed / start,
     });
   }
   const motion = distanceXZ(from, to) < 6 ? "walk" : "run";
