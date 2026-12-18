@@ -88,6 +88,10 @@ export const ToggleLabel = styled.label`
   font-size: ${({ theme }) => theme.fontSizes.base};
   cursor: pointer;
 
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
+
   & input[type="checkbox"] {
     accent-color: ${({ theme }) => theme.colors.accentPrimary};
     cursor: pointer;
@@ -174,6 +178,11 @@ export const PausePlayButton = styled.button`
   padding: 0;
   flex-shrink: 0;
 
+  ${mq.noHover} {
+    width: ${({ theme }) => theme.sizes.btnLg};
+    height: ${({ theme }) => theme.sizes.btnLg};
+  }
+
   &:hover:not(:disabled) {
     background: ${({ theme }) => theme.colors.bgDropdown};
     border-color: ${({ theme }) => theme.colors.accentPrimary};
@@ -187,7 +196,7 @@ export const PausePlayButton = styled.button`
 
 // ── VolumeControls ───────────────────────────────────────────────────────────
 
-export const VolumeRow = styled.label`
+export const VolumeRow = styled.div`
   display: inline-flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.s5};
@@ -204,6 +213,11 @@ export const VolumeIcon = styled.button`
   font-size: ${({ theme }) => theme.fontSizes.md};
   line-height: 1;
   color: inherit;
+  ${mq.noHover} {
+    min-width: ${({ theme }) => theme.sizes.btnLg};
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    font-size: ${({ theme }) => theme.fontSizes.lg};
+  }
   &:hover {
     opacity: 0.75;
   }
@@ -215,6 +229,10 @@ export const RangeInput = styled.input`
   width: 72px;
   height: ${({ theme }) => theme.sizes.progressBar};
   vertical-align: middle;
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    margin: 0;
+  }
 `;
 
 export const SpeedSlider = styled(RangeInput)`

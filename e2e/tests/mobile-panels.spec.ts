@@ -3,6 +3,38 @@ import { expect, test } from "@playwright/test";
 import { importTeamsFixture, loadFixture, pauseGame } from "../utils/helpers";
 
 test.describe("Narrow phone controls", { tag: "@mobile-only" }, () => {
+  test("speed, pause and both volume controls have touch targets in either orientation", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await loadFixture(page, "pr-regression-inning8-save.json", "pr-regression-teams.json");
+    await pauseGame(page);
+    for (const [width, height] of [
+      [320, 568],
+      [568, 320],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const controls = [
+        page.getByTestId("pause-play-button"),
+        page.getByTestId("speed-slider"),
+        page.getByRole("slider", { name: "Announcement volume" }),
+        page.getByRole("slider", { name: "Music volume" }),
+        page.getByRole("button", { name: /mute music/i }),
+        page.getByRole("button", { name: /mute announcements/i }),
+      ];
+      for (const control of controls) {
+        await control.scrollIntoViewIfNeeded();
+        await expect(control).toBeInViewport({ ratio: 0.98 });
+        const box = (await control.boundingBox())!;
+        expect(Math.min(box.height, box.width)).toBeGreaterThanOrEqual(44);
+        await control.tap({ trial: true });
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+    }
+  });
+
   test("team actions fit their cards and the editor scrolls through the entire roster", async ({
     page,
   }) => {
