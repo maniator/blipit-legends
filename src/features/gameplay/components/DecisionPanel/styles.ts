@@ -14,6 +14,17 @@ export const Panel = styled.div`
   align-items: center;
   font-size: ${({ theme }) => theme.fontSizes.md};
 
+  select {
+    color-scheme: dark;
+    min-width: 0;
+    max-width: 100%;
+    padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+    background: ${({ theme }) => theme.colors.bgInputSm};
+    border: 1px solid ${({ theme }) => theme.colors.borderForm};
+    border-radius: ${({ theme }) => theme.radii.md};
+    color: ${({ theme }) => theme.colors.textPrimary};
+  }
+
   ${mq.noHover} {
     overflow-wrap: anywhere;
 
@@ -21,15 +32,6 @@ export const Panel = styled.div`
     select {
       max-width: 100%;
       min-height: ${({ theme }) => theme.sizes.btnLg};
-    }
-
-    select {
-      min-width: 0;
-      padding-inline: ${({ theme }) => theme.spacing.sm};
-      background: ${({ theme }) => theme.colors.bgInputSm};
-      border: 1px solid ${({ theme }) => theme.colors.borderForm};
-      border-radius: ${({ theme }) => theme.radii.md};
-      color: ${({ theme }) => theme.colors.textPrimary};
     }
   }
 `;

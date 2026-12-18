@@ -63,6 +63,24 @@ test.describe("Manager Mode", () => {
     await expect(panel.getByText(/selected hitter platoon edge:\s*\+6%/i)).toBeVisible();
 
     const pinchHitterSelect = page.getByTestId("pinch-hitter-select");
+    // The native control used to show white text on a white face with a mouse.
+    // Check the rendered colors in both the desktop and touch projects.
+    const contrast = await pinchHitterSelect.evaluate((select) => {
+      const { color, backgroundColor } = getComputedStyle(select);
+      const luminance = (rgb: string) => {
+        const [r, g, b] = (rgb.match(/\d+/g) ?? []).map((channel) => {
+          const c = Number(channel) / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const fg = luminance(color);
+      const bg = luminance(backgroundColor);
+      return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+    });
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
+    await expect(pinchHitterSelect).toHaveCSS("color-scheme", "dark");
+
     // Option format: "Name (Pos) [C +N, P +N, PA N] [+N%]"
     // Assert per-option to avoid false positives from cross-option regex matching.
     const jLeeOption = pinchHitterSelect.locator("option").filter({ hasText: /^J\. Lee \(LF\)/ });
