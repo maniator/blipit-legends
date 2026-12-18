@@ -338,6 +338,7 @@ export async function createBroadcastRenderer(
           delta,
           reducedMotion,
           seeking: Boolean(clip && !replay?.animating),
+          replaying: Boolean(clip),
         });
         if (observation && !cue) emitCue = () => options.onCue?.("anticipation", { strength: 0.7 });
         if (cue && options.onCue) {

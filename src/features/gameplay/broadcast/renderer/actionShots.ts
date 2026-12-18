@@ -11,27 +11,45 @@ const distance = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2]
 
 /** Set the lens for the width of the play, preserving field context at
  * the plate while keeping deep fly balls large enough to track. */
-export function follow(position: Vec3, target: Vec3, span: number): CameraPose {
+export function follow(position: Vec3, target: Vec3, span: number, minFov = 6): CameraPose {
   const radius = distance(position, target);
   const fov = (360 / Math.PI) * Math.atan(span / (2 * radius));
-  return { position, target, fov: Math.max(6, Math.min(52, fov)) };
+  return { position, target, fov: Math.max(minFov, Math.min(52, fov)) };
 }
 
 /** Follow the visible ball until a fielder closes on it. Open the lens to
  * include the running lane, then tighten on the glove and planted foot.
  * The same frame drives a hit, a catch and an unsuccessful reach. */
 export function pursuitShot(ball: Vec3, players: AnimatedPlayer[], outfield: boolean) {
-  const eye: Vec3 = outfield ? [50, 25, 18] : [-30, 22, 1];
+  return fieldAngle(ball, players, { outfield, replay: false });
+}
+
+/** A lower reverse angle for an automatic replay. Stay with the hand
+ * through the exchange, then follow the throw to the receiving glove. */
+export function fieldAngle(
+  ball: Vec3,
+  players: AnimatedPlayer[],
+  { outfield, replay }: { outfield: boolean; replay: boolean },
+) {
+  const eye: Vec3 = replay
+    ? outfield
+      ? [-37.5, 10.6, 41]
+      : [25.8, 6.8, 13]
+    : outfield
+      ? [50, 25, 18]
+      : [-30, 22, 1];
   const [x, y, z] = ball;
   const start: Vec3 = [x, Math.max(outfield ? 1.1 : 0.88, outfield ? y * 0.84 : y), z];
   const width = outfield ? Math.max(14, y * 0.85) : 15;
   const pursuit = players.find((player) => player.defense?.role === "pursuit");
+  const holder = players.find((player) => player.defense && player.hands?.holding);
   const receiver =
-    pursuit?.motion === "throw"
+    holder ??
+    (pursuit?.motion === "throw"
       ? players
           .filter((player) => player.defense?.role === "cover" && player.motion !== "throw")
           .sort((a, b) => distance(a.position, ball) - distance(b.position, ball))[0]
-      : pursuit;
+      : pursuit);
   if (!receiver) return follow(eye, start, width);
   const [rx, ry, rz] = receiver.position;
   const chest: Vec3 = [rx, ry + 1, rz];
@@ -44,8 +62,9 @@ export function pursuitShot(ball: Vec3, players: AnimatedPlayer[], outfield: boo
   const target = interpolate(start, middle, weight);
   target[1] = Math.max(1.05, target[1]);
   const span = Math.sqrt(Math.max(0, gap ** 2 - (far - near) ** 2));
-  const field = Math.max(7.6, 5 + 1.55 * span);
-  return follow(eye, target, width + (field - width) * weight);
+  const field = replay ? Math.max(4.35, 3.25 + 1.62 * span) : Math.max(7.6, 5 + 1.55 * span);
+  const visible = width + (field - width) * weight;
+  return follow(eye, target, visible, replay ? 2 : 6);
 }
 
 export function popupShot(ball: Vec3, players: AnimatedPlayer[]): CameraPose {

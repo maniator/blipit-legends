@@ -2,6 +2,7 @@ import type { BroadcastFrame, BroadcastPlay } from "@feat/gameplay/broadcast/mod
 import { PerspectiveCamera, Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
+import { fieldAngle } from "./actionShots";
 import type { CameraMode } from "./cameraDirector";
 import { chooseShot, shotPose } from "./cameraDirector";
 
@@ -13,6 +14,7 @@ interface DirectorFrame {
   delta: number;
   reducedMotion: boolean;
   seeking?: boolean;
+  replaying?: boolean;
 }
 
 export class CameraRig {
@@ -112,7 +114,16 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
-  update({ frame, kind, contact, thirdOut, delta, reducedMotion, seeking }: DirectorFrame) {
+  update({
+    frame,
+    kind,
+    contact,
+    thirdOut,
+    delta,
+    reducedMotion,
+    seeking,
+    replaying,
+  }: DirectorFrame) {
     this.controls.enableDamping = !reducedMotion;
     this.timeSinceCut += delta;
     let next = chooseShot(this.mode, {
@@ -141,7 +152,15 @@ export class CameraRig {
       this.controls.update(delta / 1000);
       return;
     }
-    const pose = shotPose(next, frame.ball, frame.players, kind, frame.transition);
+    const reverse =
+      replaying &&
+      !reducedMotion &&
+      this.mode === "automatic" &&
+      (next === "outfield" || next === "infield") &&
+      frame.players.some((player) => player.defense?.role === "pursuit");
+    const pose = reverse
+      ? fieldAngle(frame.ball, frame.players, { outfield: next === "outfield", replay: true })
+      : shotPose(next, frame.ball, frame.players, kind, frame.transition);
     const phase =
       next === "presentation" && frame.transition
         ? frame.transition.kind + "/" + frame.transition.phase
