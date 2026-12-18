@@ -7,14 +7,17 @@ import { subscribePack } from "@feat/gameplay/broadcast/commentary/pack/controll
 import { walkupLine } from "@feat/gameplay/broadcast/commentary/walkup";
 import {
   broadcastPlayDuration,
-  type BroadcastSnapshot,
   createBroadcastSnapshot,
   createFieldTransition,
   deriveBroadcastPlay,
   type FieldTransitionCue,
   fieldTransitionDuration,
 } from "@feat/gameplay/broadcast/model";
-import { selectBroadcastGraphic } from "@feat/gameplay/broadcast/model/graphics";
+import {
+  homeRunScore,
+  type ScoreboardSnapshot,
+  selectBroadcastGraphic,
+} from "@feat/gameplay/broadcast/model/graphics";
 import {
   type BroadcastPacer,
   broadcastRest,
@@ -117,7 +120,7 @@ export default function BroadcastCanvas({
   const renderer = React.useRef<BroadcastRenderer | null>(null);
   const [activePlay, setActivePlay] = React.useState<string | null>(null);
   const [phase, setPhase] = React.useState<FieldTransitionCue>();
-  const [heldSnapshot, setHeldSnapshot] = React.useState<BroadcastSnapshot | null>(null);
+  const [heldSnapshot, setHeldSnapshot] = React.useState<ScoreboardSnapshot | null>(null);
   const pendingOutcome = React.useRef<string | null>(null);
   const manualPlay = React.useRef(false);
   const [replay] = React.useState(() => new Replay());
@@ -339,9 +342,18 @@ export default function BroadcastCanvas({
         }
       },
       onOutcomePresented: releaseOutcome,
-      // Unlock the booth once. Keep the pre-play score, lineup and
-      // decision controls until every runner has finished the circuit.
-      onFenceCleared: (key) => pacer.reveal(key),
+      onFenceCleared: (key) => {
+        const { play } = currentFrame.current;
+        if (
+          controller.signal.aborted ||
+          pendingOutcome.current !== key ||
+          play?.eventKey !== key ||
+          play.kind !== "home-run"
+        )
+          return;
+        setHeldSnapshot((held) => (held === play.before ? homeRunScore(play) : held));
+        pacer.reveal(key);
+      },
       onPlayComplete: (key) => {
         pacer.complete(key);
         releaseOutcome(key);
@@ -391,9 +403,18 @@ export default function BroadcastCanvas({
     };
   }, [onFailure, pacer, releaseOutcome, onPresentedState, replay, audio]);
 
+  const trot = !replayFrame && heldSnapshot?.homeRun ? heldSnapshot : null;
   React.useLayoutEffect(() => {
-    if (ready) renderer.current?.setFrameOutput(frameOutput);
-  }, [frameOutput, ready]);
+    if (!ready) return;
+    // Substitute only this play's held frame. The renderer can deliver the
+    // settled picture before React has received its outcome callback.
+    const before = currentFrame.current.play?.before;
+    renderer.current?.setFrameOutput(
+      frameOutput && trot
+        ? (canvas, score) => frameOutput(canvas, score === before ? trot : score)
+        : frameOutput,
+    );
+  }, [frameOutput, ready, trot]);
 
   React.useEffect(() => {
     renderer.current?.setQuality(quality);
@@ -491,7 +512,7 @@ export default function BroadcastCanvas({
         </FullscreenActions>
         {canReplay && <ReplayControls replay={replay} reducedMotion={reducedMotion} />}
       </BroadcastViewport>
-      <FieldStatus>{bases}</FieldStatus>
+      <FieldStatus>{trot?.homeRun?.title ?? bases}</FieldStatus>
       {camera === "free" && (
         <FieldStatus>
           Drag to orbit. Pinch or scroll to zoom. Use arrow keys to orbit and +/− to zoom when the

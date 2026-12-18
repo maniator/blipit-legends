@@ -11,7 +11,7 @@ import * as announce from "@feat/gameplay/utils/announce";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeContextValue, makeState } from "@test/testHelpers";
+import { makeContextValue, makeState, mockRandom } from "@test/testHelpers";
 
 import BroadcastCanvas, { type BroadcastCanvasProps } from "./BroadcastCanvas";
 
@@ -171,6 +171,7 @@ async function playbackHarness(speed = 6500, paused = false) {
     () => false,
   );
   const onPresentedState = vi.fn();
+  const frameOutput = vi.fn();
   const Harness = () => {
     const game = useGameContext();
     dispatch = game.dispatch;
@@ -181,6 +182,7 @@ async function playbackHarness(speed = 6500, paused = false) {
         pacer={pacer}
         playback={{ speed, paused }}
         onPresentedState={onPresentedState}
+        frameOutput={frameOutput}
       />
     );
   };
@@ -217,9 +219,18 @@ async function playbackHarness(speed = 6500, paused = false) {
     },
     creation,
     onPresentedState,
+    frameOutput,
     scorebug,
     count,
     strike,
+    homer: () => {
+      const roll = mockRandom(0.95);
+      try {
+        act(() => dispatch({ type: "hit", payload: { battedBallType: "deep_fly" } }));
+      } finally {
+        roll.mockRestore();
+      }
+    },
     playKey,
     dispatch,
     addLog,
@@ -338,6 +349,7 @@ describe("BroadcastCanvas presentation boundary", () => {
     });
     const spoken = vi.fn();
     pacer.waitForOutcome(key, spoken);
+    act(() => creation.onFenceCleared?.(key));
     act(() => creation.onOutcomePresented?.("older:1"));
     expect(spoken).not.toHaveBeenCalled();
     expect(count(0)).toBeVisible();
@@ -353,6 +365,110 @@ describe("BroadcastCanvas presentation boundary", () => {
     act(() => creation.onPlayComplete?.(key));
     expect(screen.queryByRole("button", { name: "Skip current play" })).not.toBeInTheDocument();
     expect(spoken).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes only the live scoreboard at the fence and holds the hitter through the trot", async () => {
+    const {
+      dispatch,
+      initial,
+      scorebug,
+      onPresentedState,
+      frameOutput,
+      creation,
+      pacer,
+      homer,
+      playKey,
+    } = await playbackHarness();
+    act(() =>
+      dispatch({
+        type: "restore_game",
+        payload: {
+          ...initial,
+          atBat: 0,
+          strikes: 1,
+          outs: 2,
+          lineupOrder: [["one", "two"], []],
+          playerOverrides: [
+            { one: { nickname: "Bryce Long" }, two: { nickname: "Lucas Vaughn" } },
+            {},
+          ],
+          baseLayout: [0, 1, 1],
+          baseRunnerIds: [null, "runner2", "runner3"],
+        },
+      }),
+    );
+    homer();
+    const key = playKey();
+    const { before, after } = renderer.update.mock.lastCall?.[0].play;
+    const spoken = vi.fn();
+    pacer.waitForOutcome(key, spoken);
+    act(() => creation.onFenceCleared?.("older:1"));
+    expect(spoken).not.toHaveBeenCalled();
+    expect(scorebug().getByLabelText("2 balls, 1 strikes")).toBeVisible();
+    expect(scorebug().getByLabelText("Away: Away, 2 runs")).toBeVisible();
+    expect(scorebug().queryByText("Home run")).not.toBeInTheDocument();
+    fireEvent.click(scorebug().getByLabelText("Scoreboard details"));
+    expect(scorebug().getByLabelText("Baserunners")).toBeVisible();
+    act(() => creation.onFenceCleared?.(key));
+    act(() => creation.onFenceCleared?.(key));
+    expect(spoken).toHaveBeenCalledExactlyOnceWith(false);
+    expect(scorebug().getByLabelText("Away: Away, 5 runs")).toBeVisible();
+    expect(scorebug().getByLabelText("Batter: Bryce Long")).toBeVisible();
+    expect(scorebug().getByLabelText("Contextual broadcast graphic")).toHaveTextContent(
+      /Home run.*3 runs score.*Bryce Long/,
+    );
+    expect(scorebug().queryByLabelText(/balls|Base occupancy|Baserunners|Lucas Vaughn/)).toBeNull();
+    expect(onPresentedState.mock.lastCall?.[0]).toMatchObject({
+      score: [2, 1],
+      baseLayout: [0, 1, 1],
+    });
+    const send = renderer.setFrameOutput.mock.lastCall?.[0];
+    const canvas = document.createElement("canvas");
+    send(canvas, before);
+    expect(frameOutput.mock.lastCall?.[1]).toMatchObject({
+      score: [5, 1],
+      homeRun: { title: "3 runs score" },
+    });
+    send(canvas, after);
+    expect(frameOutput.mock.lastCall?.[1]).toBe(after);
+    act(() => creation.onOutcomePresented?.(key));
+    act(() => creation.onFenceCleared?.(key));
+    expect(scorebug().getByLabelText("Batter: Lucas Vaughn")).toBeVisible();
+    expect(scorebug().getByLabelText("0 balls, 0 strikes")).toBeVisible();
+    expect(onPresentedState.mock.lastCall?.[0]).toBeNull();
+    expect(renderer.setFrameOutput).toHaveBeenLastCalledWith(frameOutput);
+    expect(spoken).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the slam without the walk-off or final graphic until settlement", async () => {
+    const { dispatch, initial, scorebug, creation, onPresentedState, playKey, homer } =
+      await playbackHarness();
+    act(() =>
+      dispatch({
+        type: "restore_game",
+        payload: {
+          ...initial,
+          inning: 9,
+          atBat: 1,
+          baseLayout: [1, 1, 1],
+          baseRunnerIds: ["first", "second", "third"],
+        },
+      }),
+    );
+    homer();
+    const key = playKey();
+    expect(scorebug().queryByText("Grand slam")).toBeNull();
+    act(() => creation.onFenceCleared?.(key));
+    expect(scorebug().getByLabelText("Home: Home, 5 runs")).toBeVisible();
+    expect(scorebug().getByLabelText("Bottom of inning 9")).toBeVisible();
+    expect(scorebug().getByLabelText("Contextual broadcast graphic")).toHaveTextContent(
+      /Grand slam.*4 runs score/,
+    );
+    expect(scorebug().queryByText(/final|walk-off/i)).toBeNull();
+    expect(onPresentedState.mock.lastCall?.[0]).toMatchObject({ gameOver: false });
+    act(() => creation.onOutcomePresented?.(key));
+    expect(scorebug().getByText("FINAL")).toBeVisible();
+    expect(scorebug().getByText(/Walk-off/)).toBeVisible();
   });
 
   it("does not expose a winning run, FINAL graphic or fresh log until the actual walk-off frame", async () => {

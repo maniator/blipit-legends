@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { ScoreboardSnapshot } from "@feat/gameplay/broadcast/model/graphics";
 import { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import type { BroadcastSnapshot } from "@feat/gameplay/broadcast/model/types";
 import type { BroadcastCanvasProps } from "@feat/gameplay/broadcast/ui/BroadcastCanvas";
@@ -194,6 +195,24 @@ it("uses the drawn 3D score and restores personal framing after a mode change", 
   expect(within(panel).getByRole("img")).toHaveAccessibleName(
     /Away 1, Home 3, TOP 10.*runners on 2/,
   );
+  const trot: ScoreboardSnapshot = {
+    ...snapshot,
+    score: [3, 3],
+    homeRun: {
+      kind: "play",
+      team: 0,
+      label: "Home run",
+      title: "2 runs score",
+      detail: "Sam Reed",
+    },
+  };
+  act(() => renderer.frameOutput?.(canvas, trot));
+  expect(within(panel).getByRole("img")).toHaveAccessibleName(
+    "Away 3, Home 3, TOP 10, Home run, 2 runs score, Sam Reed",
+  );
+  expect(ctx.fillText).toHaveBeenCalledWith("HOME RUN", 236, 13, 154);
+  act(() => renderer.frameOutput?.(canvas, snapshot));
+  expect(within(panel).getByRole("img")).toHaveAccessibleName(/runners on 2/);
   fireEvent.click(within(panel).getByLabelText("Return to game"));
   expect(renderer.frameOutput).toBeUndefined();
   expect(renderer.camera).toBe("wide");

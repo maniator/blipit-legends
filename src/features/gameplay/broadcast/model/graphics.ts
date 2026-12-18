@@ -6,7 +6,7 @@ import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingS
 
 import { finalSummary, inningSummary, playerOfGame, priorResults } from "./graphicStats";
 import { deriveBroadcastPlay } from "./play";
-import type { BroadcastSnapshot, FieldTransitionCue } from "./types";
+import type { BroadcastPlay, BroadcastSnapshot, FieldTransitionCue } from "./types";
 
 export interface BroadcastGraphic {
   kind: "matchup" | "play" | "substitution" | "inning" | "final";
@@ -15,6 +15,28 @@ export interface BroadcastGraphic {
   detail: string;
   summary?: string;
   team: 0 | 1;
+}
+
+export type ScoreboardSnapshot = BroadcastSnapshot & { homeRun?: BroadcastGraphic };
+
+/** The ball has visibly cleared the fence. Only the score and pitch tally
+ * advance while the original hitter rounds the bases, even on a walk-off. */
+export function homeRunScore({ before, after }: BroadcastPlay): ScoreboardSnapshot {
+  const team = before.atBat;
+  const runs = after.score[team] - before.score[team];
+  return {
+    ...before,
+    score: after.score,
+    pitcherPitchCount: after.pitcherPitchCount,
+    players: before.players.filter((player) => player.role !== "runner"),
+    homeRun: {
+      kind: "play",
+      team,
+      label: runs === 4 ? "Grand slam" : "Home run",
+      title: runs === 1 ? "1 run scores" : `${runs} runs score`,
+      detail: before.players.find((player) => player.role === "batter")?.name ?? "",
+    },
+  };
 }
 
 interface GraphicInput {

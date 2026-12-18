@@ -1,4 +1,4 @@
-import type { BroadcastGraphic } from "@feat/gameplay/broadcast/model/graphics";
+import type { BroadcastGraphic, ScoreboardSnapshot } from "@feat/gameplay/broadcast/model/graphics";
 import type { BroadcastSnapshot } from "@feat/gameplay/broadcast/model/types";
 
 import {
@@ -32,7 +32,7 @@ import ScorebugDetails from "./ScorebugDetails";
 export interface ScorebugProps {
   /** The snapshot selected by playback. Never substitute live engine state
    * during a presentation, because that would disclose the play's outcome. */
-  snapshot: BroadcastSnapshot;
+  snapshot: ScoreboardSnapshot;
   /** Pitcher's own count at the selected snapshot, if known. */
   pitcherPitchCount?: number;
   /** Already selected with the same pre/post snapshot and reveal state. */
@@ -77,7 +77,8 @@ function PlayerLabel({ name }: { name?: string }) {
 
 /** Responsive, accessible scoreboard. No timers, simulation subscriptions,
  * or outcome inference: even fullscreen uses exactly the supplied snapshot. */
-export default function Scorebug({ snapshot, pitcherPitchCount, graphic }: ScorebugProps) {
+export default function Scorebug({ snapshot, pitcherPitchCount, graphic: context }: ScorebugProps) {
+  const graphic = snapshot.homeRun ?? context;
   const batter = snapshot.players.find((player) => player.role === "batter");
   const pitcher = snapshot.players.find((player) => player.role === "pitcher");
   const names = teams.map((team) => teamLabel(snapshot, team));
@@ -141,24 +142,28 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic }: Score
           </InningLabel>
           {!snapshot.gameOver && (
             <CountLine>
-              <Count role="group" aria-label={countText}>
-                B {snapshot.balls} · S {snapshot.strikes}
-              </Count>
+              {!snapshot.homeRun && (
+                <Count role="group" aria-label={countText}>
+                  B {snapshot.balls} · S {snapshot.strikes}
+                </Count>
+              )}
               <Outs>{outText.toUpperCase()}</Outs>
             </CountLine>
           )}
         </CountColumn>
-        <Bases role="list" aria-label="Base occupancy">
-          {runners.map((runner) => (
-            <Base
-              key={runner.base}
-              $base={runner.base}
-              $occupied={runner.occupied}
-              aria-label={runner.label}
-              title={runner.label}
-            />
-          ))}
-        </Bases>
+        {!snapshot.homeRun && (
+          <Bases role="list" aria-label="Base occupancy">
+            {runners.map((runner) => (
+              <Base
+                key={runner.base}
+                $base={runner.base}
+                $occupied={runner.occupied}
+                aria-label={runner.label}
+                title={runner.label}
+              />
+            ))}
+          </Bases>
+        )}
         <ScorebugDetails
           teams={names}
           pitcher={snapshot.gameOver ? undefined : pitcher?.name}

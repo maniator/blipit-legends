@@ -1,9 +1,9 @@
-import type { BroadcastSnapshot } from "@feat/gameplay/broadcast/model/types";
+import type { ScoreboardSnapshot } from "@feat/gameplay/broadcast/model/graphics";
 import type { FrameOutput } from "@feat/gameplay/broadcast/renderer";
 import { theme } from "@shared/theme";
 
 export type Score = Pick<
-  BroadcastSnapshot,
+  ScoreboardSnapshot,
   | "teamLabels"
   | "teamAbbreviations"
   | "score"
@@ -13,6 +13,7 @@ export type Score = Pick<
   | "strikes"
   | "outs"
   | "gameOver"
+  | "homeRun"
 > & { bases: boolean[] };
 
 export type Status = "LIVE" | "PAUSED" | "DECIDE" | "REPLAY";
@@ -61,6 +62,16 @@ function drawScore(
   ctx.fillText(inning, 119, 13, 67);
   ctx.fillStyle = status === "LIVE" ? colors.statusSuccess : colors.accentBright;
   if (!score.gameOver || status === "REPLAY") ctx.fillText(status, 119, 34, 67);
+  const scoreText = `${names[0]} ${score.score[0]}, ${names[1]} ${score.score[1]}, ${inning}`;
+  if (score.homeRun) {
+    const { label, title, detail } = score.homeRun;
+    ctx.fillStyle = colors.accentBright;
+    ctx.fillText(label.toUpperCase(), 236, 13, 154);
+    ctx.fillStyle = colors.textPrimary;
+    ctx.fillText(title, 236, 34, 154);
+    ctx.canvas.setAttribute("aria-label", `${scoreText}, ${label}, ${title}, ${detail}`);
+    return;
+  }
   const count = [score.balls, score.strikes, score.outs];
   for (const [index, value] of count.entries()) {
     const x = 171 + index * 30;
@@ -115,7 +126,7 @@ function drawScore(
     .join(", ");
   ctx.canvas.setAttribute(
     "aria-label",
-    `${names[0]} ${score.score[0]}, ${names[1]} ${score.score[1]}, ${inning}, ${counts}, ${occupied.length ? "runners on " + occupied.join(", ") : "bases empty"} ${prompt}`.trim(),
+    `${scoreText}, ${counts}, ${occupied.length ? "runners on " + occupied.join(", ") : "bases empty"} ${prompt}`.trim(),
   );
 }
 
@@ -128,7 +139,7 @@ export function createPicture(onError: () => void) {
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) return null;
   ctx.scale(2, 2);
-  let last: BroadcastSnapshot | undefined;
+  let last: ScoreboardSnapshot | undefined;
   let score: Score | undefined;
   let status: Status = "LIVE";
   const setScore = (current: Score) => {
