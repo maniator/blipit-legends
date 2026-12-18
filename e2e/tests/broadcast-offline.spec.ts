@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+import { BROADCAST_ASSET_DIGESTS } from "../../src/features/gameplay/broadcast/cache/assetDigests";
+import { VIEWER_CHUNK_CACHE } from "../../src/features/gameplay/broadcast/cache/viewerChunks";
 import {
   pauseGame,
+  resumeGame,
   saveCurrentGame,
   startGameViaPlayBall,
   waitForLogLines,
@@ -58,6 +61,20 @@ test.describe("3D Broadcast PWA assets", { tag: "@desktop-only" }, () => {
     await expect(page.getByTestId("field-view-mode")).toHaveValue("classic");
     await expect(page.getByTestId("field-view")).toBeVisible();
 
+    // An updated shell can inherit the previous release's complete optional
+    // cache. It is still cold for the current build.
+    await page.evaluate(async (name) => {
+      const cache = await caches.open(name);
+      for (const chunk of ["BroadcastCanvas-previous.js", "broadcast-three-previous.js"]) {
+        await cache.put(
+          "/assets/" + chunk,
+          new Response("export default {};", { headers: { "Content-Type": "text/javascript" } }),
+        );
+      }
+    }, VIEWER_CHUNK_CACHE);
+    await page.getByTestId("field-view-mode").selectOption("broadcast");
+    await expect(page.getByTestId("field-view-mode")).toHaveValue("classic");
+    await expect(page.getByTestId("scoreboard")).toHaveText(score ?? "");
     // Reconnect without a reload. Chromium remembers rejected module imports
     // for the life of a document, so reloading here used to hide a dead end.
     await expect(page.getByTestId("broadcast-error")).toContainText("Reconnect");
@@ -68,14 +85,17 @@ test.describe("3D Broadcast PWA assets", { tag: "@desktop-only" }, () => {
     await expect(page.getByTestId("scoreboard")).toHaveText(score ?? "");
     await expect(page.getByTestId("pause-play-button")).toHaveAccessibleName("Resume game");
 
+    const manifest = await page.locator('meta[name="broadcast-chunks"]').getAttribute("content");
+    const current = manifest?.split(" ") ?? [];
+    expect(current).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^\/assets\/BroadcastCanvas-.*\.js$/),
+        expect.stringMatching(/^\/assets\/broadcast-three-.*\.js$/),
+      ]),
+    );
     await expect
       .poll(getBroadcastCacheEntries)
-      .toEqual(
-        expect.arrayContaining([
-          expect.stringMatching(/\.glb$/),
-          expect.stringMatching(/broadcast-.*\.js$/),
-        ]),
-      );
+      .toEqual(expect.arrayContaining([...current, expect.stringMatching(/\.glb$/)]));
 
     // Reload offline, exercising the service worker rather than only browser memory.
     await context.setOffline(true);
@@ -83,5 +103,53 @@ test.describe("3D Broadcast PWA assets", { tag: "@desktop-only" }, () => {
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
     await expect(viewport).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
     await expect(page.getByTestId("field-view-mode")).toHaveValue("broadcast");
+  });
+
+  test("recovers a cold stadium mix on reconnect and decodes every cached effect offline", async ({
+    page,
+    context,
+  }) => {
+    const sounds = Object.keys(BROADCAST_ASSET_DIGESTS).filter((path) =>
+      path.startsWith("/broadcast/audio/"),
+    );
+    expect(sounds.length).toBeGreaterThan(0);
+    await startGameViaPlayBall(page, { seed: "stadium-offline" });
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await resumeGame(page);
+    await page.getByText("Stadium audio", { exact: true }).click();
+    await context.setOffline(true);
+    const failed = new Set<string>();
+    page.on("requestfailed", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (sounds.includes(path)) failed.add(path);
+    });
+    for (const name of ["Crowd volume", "Stadium ambience volume", "Sound effects volume"]) {
+      await page.getByRole("slider", { name }).fill("0.5");
+    }
+    await expect.poll(() => failed.size).toBe(sounds.length);
+    await context.setOffline(false);
+    await expect
+      .poll(() =>
+        page.evaluate(async (paths) => {
+          const entries = await Promise.all(paths.map((path) => caches.match(path)));
+          return entries.filter(Boolean).length;
+        }, sounds),
+      )
+      .toBe(sounds.length);
+    await context.setOffline(true);
+    const decoded = await page.evaluate(async (paths) => {
+      const audio = new AudioContext();
+      try {
+        return await Promise.all(
+          paths.map(async (path) => {
+            const bytes = await (await fetch(path)).arrayBuffer();
+            return (await audio.decodeAudioData(bytes)).duration;
+          }),
+        );
+      } finally {
+        await audio.close();
+      }
+    }, sounds);
+    expect(decoded.every((duration) => duration > 0)).toBe(true);
   });
 });

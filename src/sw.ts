@@ -2,7 +2,12 @@
 
 import { BROADCAST_ASSET_VERSION } from "@feat/gameplay/broadcast/cache/assetDigests";
 import { isVerifiedBroadcastAsset } from "@feat/gameplay/broadcast/cache/integrity";
-import { isViewerChunk, VIEWER_CHUNK_CACHE } from "@feat/gameplay/broadcast/cache/viewerChunks";
+import {
+  isViewerChunk,
+  isViewerResponse,
+  VIEWER_CHUNK_CACHE,
+  VIEWER_MAX_AGE_SECONDS,
+} from "@feat/gameplay/broadcast/cache/viewerChunks";
 import { createLogger } from "@shared/utils/logger";
 import { clientsClaim } from "workbox-core";
 import { ExpirationPlugin } from "workbox-expiration";
@@ -78,15 +83,12 @@ registerRoute(
     plugins: [
       {
         async cacheWillUpdate({ response }) {
-          return response.status === 200 &&
-            /javascript|ecmascript/.test(response.headers.get("content-type") ?? "")
-            ? response
-            : null;
+          return isViewerResponse(response) ? response : null;
         },
       },
       new ExpirationPlugin({
         maxEntries: 8,
-        maxAgeSeconds: 30 * 24 * 60 * 60,
+        maxAgeSeconds: VIEWER_MAX_AGE_SECONDS,
         purgeOnQuotaError: true,
       }),
     ],

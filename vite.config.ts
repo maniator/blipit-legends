@@ -1,7 +1,31 @@
 import react from "@vitejs/plugin-react";
 import path from "path";
+import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
+
+import {
+  isViewerChunk,
+  isViewerManifest,
+  VIEWER_META,
+} from "./src/features/gameplay/broadcast/cache/viewerChunks";
+
+// The shell needs the current optional hashes offline, without fetching or
+// precaching the corresponding modules until the player selects Broadcast.
+const viewerManifest: Plugin = {
+  name: "broadcast-viewer-manifest",
+  apply: "build",
+  transformIndexHtml(_html, { bundle }) {
+    const paths = Object.keys(bundle ?? {})
+      .map((file) => "/" + file)
+      .filter(isViewerChunk)
+      .sort();
+    if (!isViewerManifest(paths)) throw new Error("Missing optional broadcast viewer chunks");
+    return [
+      { tag: "meta", attrs: { name: VIEWER_META, content: paths.join(" ") }, injectTo: "head" },
+    ];
+  },
+};
 
 export default defineConfig(({ mode }) => ({
   root: "src",
@@ -55,6 +79,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    viewerManifest,
     VitePWA({
       strategies: "injectManifest",
       srcDir: ".",
