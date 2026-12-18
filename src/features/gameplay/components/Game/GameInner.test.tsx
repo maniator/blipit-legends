@@ -26,6 +26,7 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   announce: vi.fn(),
   cancelAnnouncements: vi.fn(),
   isSpeechPending: vi.fn().mockReturnValue(false),
+  isAnnouncementPlaying: vi.fn().mockReturnValue(false),
   canAnnounce: vi.fn().mockReturnValue(true),
   setSpeechRate: vi.fn(),
   playVictoryFanfare: vi.fn(),
