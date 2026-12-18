@@ -117,6 +117,7 @@ export default function ScorebugDetails({
           {graphic && (
             <div>
               <strong>{graphic.label}</strong> {graphic.title} {graphic.detail}
+              {graphic.summary && <div>{graphic.summary}</div>}
             </div>
           )}
         </Panel>

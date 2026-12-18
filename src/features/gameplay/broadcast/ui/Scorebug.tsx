@@ -193,10 +193,10 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic }: Score
           <GraphicLabel>{graphic.label}</GraphicLabel>
           <div>
             <GraphicTitle>{graphic.title}</GraphicTitle>
-            {graphic.detail && (
+            {(graphic.summary || graphic.detail) && (
               <GraphicDetail>
                 {" · "}
-                {graphic.detail}
+                {[graphic.detail, graphic.summary].filter(Boolean).join(" · ")}
               </GraphicDetail>
             )}
           </div>

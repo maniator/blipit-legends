@@ -61,11 +61,57 @@ it("keeps identities and statistics on the correct side of the visual reveal", (
   const waiting = selectBroadcastGraphic({ ...data, reveal: false });
   expect(waiting).toMatchObject({ kind: "matchup", team: 0 });
   expect(waiting.title).toBe("Bats L · 1 for 2 · 1 BB · 2 RBI");
+  expect(waiting.summary).toBe("1 single");
   expect(waiting.detail).toBe("Throws R · 3 K · 2 BB");
   const result = selectBroadcastGraphic({ ...data, reveal: true });
   expect(result).toMatchObject({ kind: "play", title: "Single", team: 0 });
   expect(result.detail).toMatch(/Mina Jones.*Slider/);
   expect(JSON.stringify(result)).not.toMatch(/mph|Ava Reed|ct_/i);
+});
+
+it("summarizes prior batter results without guessing the order of separate logs", () => {
+  const out = { team: 0, batterNum: 1, playerId: "a" } as const;
+  const data = fixture(
+    { kind: "called-strike", swung: false },
+    {
+      before: {
+        playLog: [
+          { ...baseHit, event: Hit.Homerun },
+          { ...baseHit, event: Hit.Double },
+          { ...baseHit, event: Hit.Double },
+          { ...baseHit, playerId: "b" },
+          { ...baseHit, team: 1 },
+        ],
+        outLog: [out, { ...out, isSacFly: true }],
+        strikeoutLog: [out],
+      },
+    },
+  );
+  expect(selectBroadcastGraphic({ ...data, reveal: false }).summary).toBe(
+    "1 HR · 2 doubles · 1 K · 1 SF",
+  );
+});
+
+it("counts hits from the completed half only, then both teams at FINAL", () => {
+  const out = { kind: "groundout", contact: "ground" } as const;
+  const playLog: State["playLog"] = [
+    baseHit,
+    { ...baseHit, inning: 2, event: Hit.Walk },
+    { ...baseHit, inning: 2, event: Hit.Homerun },
+    { ...baseHit, team: 1, half: 1, playerId: "c" },
+  ];
+  const mid = fixture(out, {
+    before: { inning: 2, outs: 2 },
+    after: { atBat: 1, inningRuns: [[0, 2], []], playLog },
+  });
+  expect(selectBroadcastGraphic({ ...mid, reveal: false }).summary).toBeUndefined();
+  expect(selectBroadcastGraphic(mid).summary).toBe("2 R · 1 H");
+  const final = fixture(out, {
+    before: { atBat: 1, inning: 9, score: [2, 0], playLog },
+    after: { gameOver: true },
+  });
+  expect(selectBroadcastGraphic(final).summary).toBe("Hits · Away 2 · Home 1");
+  expect(selectBroadcastGraphic({ ...final, event: null }).summary).toBe("Hits · Away 2 · Home 1");
 });
 
 it("hides stale calls on restore, including events with the same pitch key", () => {
@@ -219,6 +265,12 @@ it("shows the projected matchup without fabricating absent legacy statistics", (
   } as unknown as State;
   const matchup = selectBroadcastGraphic({ ...data, state: legacy, event: null });
   expect(matchup).toMatchObject({ title: "Bats R", detail: "Throws L" });
+  expect(matchup.summary).toBeUndefined();
+  const restoredFinal = selectBroadcastGraphic({
+    snapshot: { ...data.snapshot, gameOver: true },
+    state: legacy,
+  });
+  expect(restoredFinal.summary).toBeUndefined();
   const oldLog = { ...createPitcherLogEntry(1, "q", game), battersFaced: 5, strikeoutsRecorded: 4 };
   const state: State = { ...data.state, pitcherGameLog: [[], [oldLog]] };
   expect(selectBroadcastGraphic({ ...data, state, event: null }).detail).toBe("Throws L");

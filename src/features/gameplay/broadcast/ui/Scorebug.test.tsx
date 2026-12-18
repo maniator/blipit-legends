@@ -97,6 +97,7 @@ describe("Scorebug", () => {
           label: "At bat",
           title: "Rowan Garcia",
           detail: "1 for 2",
+          summary: "1 double · 1 K",
           team: 0,
         }}
         pitcherPitchCount={0}
@@ -104,7 +105,7 @@ describe("Scorebug", () => {
     );
     expect(screen.getByLabelText("Pitcher: Mina Jones, 0 pitches")).toBeVisible();
     expect(screen.getByRole("group", { name: "Contextual broadcast graphic" })).toHaveTextContent(
-      "1 for 2",
+      "1 for 2 · 1 double · 1 K",
     );
     expect(screen.queryByText("RBI single")).not.toBeInTheDocument();
     rerender(
@@ -152,6 +153,7 @@ describe("Scorebug", () => {
           label: "In play",
           title: "Double",
           detail: "Alexander Randolph Jr. · Slider",
+          summary: "1 R · 1 H",
           team: 0,
         }}
       />,
@@ -163,6 +165,7 @@ describe("Scorebug", () => {
     expect(details.getByText("Mina Jones")).toBeVisible();
     expect(details.getByText("Rowan Garcia")).toBeVisible();
     expect(details.getByText(/Alexander Randolph Jr. · Slider/)).toBeVisible();
+    expect(details.getByText("1 R · 1 H")).toBeVisible();
     const list = screen.getByRole("list", { name: "Baserunners" });
     expect(within(list).getByLabelText("First base: Hannah Moreno")).toHaveTextContent("Moreno");
     expect(within(list).getByLabelText("Second base: Alexander Randolph Jr.")).toHaveTextContent(

@@ -4,6 +4,7 @@ import { resolveGamePlayer } from "@feat/gameplay/context/rosterSelectors";
 import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
 import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingStatsFromLogs";
 
+import { finalSummary, inningSummary, priorResults } from "./graphicStats";
 import { deriveBroadcastPlay } from "./play";
 import type { BroadcastSnapshot } from "./types";
 
@@ -12,6 +13,7 @@ export interface BroadcastGraphic {
   label: string;
   title: string;
   detail: string;
+  summary?: string;
   team: 0 | 1;
 }
 
@@ -50,6 +52,7 @@ function matchup(snapshot: BroadcastSnapshot, state: State): BroadcastGraphic {
     team,
     label: "Matchup",
     title: batting.join(" · "),
+    summary: priorResults(stats),
     detail: pitching.join(" · "),
   };
 }
@@ -103,8 +106,7 @@ function resultTitle({ outcome, before, after }: SimulationEvent, runs: number):
 
 function finalGraphic(
   snapshot: BroadcastSnapshot,
-  walkOff = false,
-  result?: string,
+  { state, walkOff, result }: { state: State; walkOff?: boolean; result?: string },
 ): BroadcastGraphic {
   const [away, home] = snapshot.score;
   const team = home > away ? 1 : 0;
@@ -115,6 +117,7 @@ function finalGraphic(
     label: walkOff ? "Final · Walk-off" : "Final",
     title: away === home ? "Tie game" : `${teamName(snapshot, team)} win`,
     detail: result ? `${score} · ${result}` : score,
+    summary: finalSummary(state),
   };
 }
 
@@ -133,7 +136,8 @@ export function selectBroadcastGraphic({
     event.after.gameInstanceId === state.gameInstanceId
       ? deriveBroadcastPlay(projected.before, snapshot)
       : null;
-  if (!play || !event) return snapshot.gameOver ? finalGraphic(snapshot) : matchup(snapshot, state);
+  if (!play || !event)
+    return snapshot.gameOver ? finalGraphic(snapshot, { state }) : matchup(snapshot, state);
   const { before, after, pitchType } = play;
   if (!reveal) return matchup(before, event.before);
 
@@ -141,7 +145,8 @@ export function selectBroadcastGraphic({
   const team = before.atBat;
   const runs = after.score[team] - before.score[team];
   const title = resultTitle(event, runs);
-  if (after.gameOver) return finalGraphic(after, play.walkOff, title);
+  if (after.gameOver)
+    return finalGraphic(after, { state: event.after, walkOff: play.walkOff, result: title });
   if (play.halfChanged) {
     const runner = after.inning > 9 && event.after.baseLayout?.[1] ? " · Runner on 2nd" : "";
     return {
@@ -149,6 +154,7 @@ export function selectBroadcastGraphic({
       team: after.atBat,
       label: `${team === 0 ? "Mid" : "End"} ${before.inning}`,
       title,
+      summary: inningSummary(event.after, { team, inning: before.inning }),
       detail: `${teamName(after, after.atBat)} due up${runner}`,
     };
   }
