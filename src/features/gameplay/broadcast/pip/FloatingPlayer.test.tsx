@@ -97,6 +97,7 @@ afterEach(() => {
 it("keeps an in-app Classic picture current, plays only new deliveries, and controls one mixer", async () => {
   localStorage.setItem("broadcastCrowdLevel", "0.4");
   localStorage.setItem("broadcastEffects", "0.8");
+  localStorage.setItem("broadcastMusicLevel", "0.65");
   const { unmount } = render(scene());
   act(() =>
     game.dispatch({
@@ -132,9 +133,19 @@ it("keeps an in-app Classic picture current, plays only new deliveries, and cont
   );
   fireEvent.click(player.getByLabelText("Resume game"));
   fireEvent.click(player.getByLabelText("Mute broadcast"));
-  expect(mixer.setVolumes).toHaveBeenLastCalledWith({ crowd: 0, effects: 0, ambience: 0 });
+  expect(mixer.setVolumes).toHaveBeenLastCalledWith({
+    crowd: 0,
+    effects: 0,
+    ambience: 0,
+    music: 0,
+  });
   fireEvent.click(player.getByLabelText("Unmute broadcast"));
-  expect(mixer.setVolumes).toHaveBeenLastCalledWith({ crowd: 0.4, effects: 0.8, ambience: 0 });
+  expect(mixer.setVolumes).toHaveBeenLastCalledWith({
+    crowd: 0.4,
+    effects: 0.8,
+    ambience: 0,
+    music: 0.65,
+  });
   fireEvent.click(player.getByLabelText("Move player to top"));
   expect(player.getByLabelText("Move player to bottom")).toBeVisible();
   expect(committed).not.toHaveBeenCalled();

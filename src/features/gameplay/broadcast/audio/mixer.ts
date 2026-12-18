@@ -18,6 +18,7 @@ export interface AudioGraph {
   ambienceGain: GainNode;
   effectsGain: GainNode;
   reactionGain: GainNode;
+  musicGain: GainNode;
 }
 
 export function openAudioGraph(): AudioGraph | null {
@@ -36,11 +37,12 @@ export function openAudioGraph(): AudioGraph | null {
     const ambienceGain = context.createGain();
     const effectsGain = context.createGain();
     const reactionGain = context.createGain();
-    for (const gain of [crowdGain, ambienceGain, effectsGain, reactionGain]) {
+    const musicGain = context.createGain();
+    for (const gain of [crowdGain, ambienceGain, effectsGain, reactionGain, musicGain]) {
       gain.gain.value = 0;
       gain.connect(context.destination);
     }
-    return { context, crowdGain, ambienceGain, effectsGain, reactionGain };
+    return { context, crowdGain, ambienceGain, effectsGain, reactionGain, musicGain };
   } catch {
     if (context) void context.close().catch(() => {});
     return null;
@@ -53,15 +55,26 @@ function setGain(node: GainNode, target: number, time: number) {
   node.gain.setTargetAtTime(target, time, 0.09);
 }
 
-export function updateMix(graph: AudioGraph, volumes: MixVolumes, speech: boolean) {
+interface MixActivity {
+  speech: boolean;
+  fieldCall: boolean;
+}
+
+export function updateMix(
+  graph: AudioGraph,
+  volumes: MixVolumes,
+  { speech, fieldCall }: MixActivity,
+) {
   const time = graph.context.currentTime;
   // A small, slow envelope adds natural variation to the source crowd loop.
   const variation = 0.94 + 0.06 * Math.sin(time * 0.63) * Math.sin(time * 0.21);
-  // Gain ceilings sum below unity even when all layers and effects coincide.
-  setGain(graph.crowdGain, volumes.crowd * 0.22 * variation * (speech ? 0.28 : 1), time);
-  setGain(graph.reactionGain, volumes.crowd * 0.25 * (speech ? 0.35 : 1), time);
-  setGain(graph.ambienceGain, volumes.ambience * 0.12 * (speech ? 0.25 : 1), time);
-  setGain(graph.effectsGain, volumes.effects * 0.4 * (speech ? 0.45 : 1), time);
+  // Reserve headroom when the organ is enabled, even at full channel levels.
+  const headroom = 1 - 0.14 * volumes.music;
+  setGain(graph.crowdGain, headroom * volumes.crowd * 0.22 * variation * (speech ? 0.28 : 1), time);
+  setGain(graph.reactionGain, headroom * volumes.crowd * 0.25 * (speech ? 0.35 : 1), time);
+  setGain(graph.ambienceGain, headroom * volumes.ambience * 0.12 * (speech ? 0.25 : 1), time);
+  setGain(graph.effectsGain, headroom * volumes.effects * 0.4 * (speech ? 0.45 : 1), time);
+  setGain(graph.musicGain, volumes.music * 0.14 * (speech || fieldCall ? 0.24 : 1), time);
 }
 
 function release(source: Source) {

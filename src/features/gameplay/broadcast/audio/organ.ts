@@ -107,7 +107,7 @@ export class BallparkOrgan {
     }
     if (this.source || cue.progress >= 0.98) return;
     this.source = start(graph.context, this.buffer, {
-      gain: graph.ambienceGain,
+      gain: graph.musicGain,
       offset: cue.progress * this.buffer.duration,
     });
   }

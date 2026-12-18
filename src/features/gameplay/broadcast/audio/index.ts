@@ -30,7 +30,7 @@ export type {
 export function createBroadcastAudio(options: BroadcastAudioOptions = {}): BroadcastAudio {
   let graph: AudioGraph | null = null;
   let bank: SoundBank | null = null;
-  let volumes: MixVolumes = { crowd: 0, ambience: 0, effects: 0 };
+  let volumes: MixVolumes = { crowd: 0, ambience: 0, effects: 0, music: 0 };
   let paused = false;
   let disposed = false;
   let suspending = false;
@@ -46,7 +46,8 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
   const organ = new BallparkOrgan();
 
   const active = (): boolean => !disposed && !paused && !broadcastHidden();
-  const enabled = (): boolean => Boolean(volumes.crowd || volumes.ambience || volumes.effects);
+  const enabled = (): boolean =>
+    Boolean(volumes.crowd || volumes.ambience || volumes.effects || volumes.music);
   const running = (): boolean => active() && !suspending && graph?.context.state === "running";
 
   function mix() {
@@ -54,7 +55,11 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       sync();
       return;
     }
-    if (graph && active()) updateMix(graph, volumes, options.isCommentaryPending?.() ?? false);
+    if (graph && active())
+      updateMix(graph, volumes, {
+        speech: options.isCommentaryPending?.() ?? false,
+        fieldCall: Boolean((field && !field.ended) || (umpire && !umpire.ended)),
+      });
   }
 
   function clearCues() {
@@ -140,12 +145,12 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       stop(reaction);
       crowd = reaction = null;
     }
+    if (!volumes.music) organ.silence();
     if (volumes.ambience) {
       load("stadium");
       FIELD.forEach(load);
     } else {
       stop(ambience);
-      organ.silence();
       stop(field);
       field = ambience = null;
     }
@@ -193,7 +198,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       if (paused) sync();
     },
     music(cue, speed) {
-      if (!running() || !graph || !volumes.ambience) return organ.silence();
+      if (!running() || !graph || !volumes.music) return organ.silence();
       organ.follow(graph, cue, speed);
     },
     cue(sound, cueOptions: CueOptions = {}) {
@@ -203,10 +208,12 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
         if (!volumes.ambience || options.isCommentaryPending?.()) return;
         stop(field);
         field = start(graph.context, buffer, { gain: graph.ambienceGain });
+        mix();
       } else if (CALLS.includes(sound)) {
         if (!volumes.effects || (field && !field.ended) || options.isCommentaryPending?.()) return;
         stop(umpire);
         umpire = start(graph.context, buffer, { gain: graph.effectsGain, strength: 0.28 });
+        mix();
       } else if (REACTIONS.includes(sound)) {
         if (!volumes.crowd) return;
         stop(reaction);

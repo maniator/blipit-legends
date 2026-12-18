@@ -53,7 +53,7 @@ interface Props {
 }
 
 type CanvasComponent = React.ComponentType<BroadcastCanvasProps>;
-const silent = { crowd: 0, ambience: 0, effects: 0 };
+const silent = { crowd: 0, ambience: 0, effects: 0, music: 0 };
 const inactive: FloatingControls = {
   setPaused: () => {},
   muted: false,

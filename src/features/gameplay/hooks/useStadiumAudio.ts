@@ -28,7 +28,7 @@ export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
   const consumed = React.useRef(event?.sequence);
   const { speed, paused } = playback;
   const cleared = event === null;
-  const muted = !volumes.ambience && !volumes.effects && !volumes.crowd;
+  const muted = !volumes.ambience && !volumes.effects && !volumes.crowd && !volumes.music;
 
   React.useLayoutEffect(() => {
     const instance = createBroadcastAudio({ isCommentaryPending: isAnnouncementPlaying });

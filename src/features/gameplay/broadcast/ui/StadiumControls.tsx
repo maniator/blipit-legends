@@ -6,22 +6,34 @@ import { useLocalStorage } from "usehooks-ts";
 import { BoothControls } from "./BoothControls";
 import { broadcastVolume } from "./preferences";
 import { PronunciationControls } from "./PronunciationControls";
-import { SoundControls, SoundLevel, SoundPanel } from "./styles";
+import { FullscreenButton, SoundControls, SoundLevel, SoundPanel } from "./styles";
 
 export function useStadiumLevels() {
   const [legacyCrowd] = useLocalStorage<unknown>("broadcastAmbience", false);
   const [crowd, setCrowd] = useLocalStorage<unknown>("broadcastCrowdLevel", legacyCrowd);
   const [ambience, setAmbience] = useLocalStorage<unknown>("broadcastStadiumLevel", 0);
   const [effects, setEffects] = useLocalStorage<unknown>("broadcastEffects", false);
+  const [storedMusic, setMusic] = useLocalStorage<unknown>("broadcastMusicLevel", 0);
+  const [muted, setMuted] = useLocalStorage<unknown>("broadcastMusicMuted", false);
+  const music = broadcastVolume(storedMusic);
   const volumes: BroadcastVolumes = React.useMemo(
     () => ({
       crowd: broadcastVolume(crowd),
       ambience: broadcastVolume(ambience),
       effects: broadcastVolume(effects),
+      music: muted === true ? 0 : music,
     }),
-    [crowd, ambience, effects],
+    [crowd, ambience, effects, music, muted],
   );
-  return { volumes, setCrowd, setAmbience, setEffects };
+  const changeMusic = (next: number) => {
+    setMusic(next);
+    if (muted === true) setMuted(false);
+  };
+  const toggleMusic = () => {
+    if (!music) changeMusic(0.6);
+    else setMuted(Boolean(volumes.music));
+  };
+  return { volumes, setCrowd, setAmbience, setEffects, music, changeMusic, toggleMusic };
 }
 
 export function StadiumControls({
@@ -29,7 +41,12 @@ export function StadiumControls({
   setCrowd,
   setAmbience,
   setEffects,
+  music,
+  changeMusic,
+  toggleMusic,
 }: ReturnType<typeof useStadiumLevels>) {
+  const musicLevel = `${Math.round(music * 100)}%`;
+  const action = volumes.music ? "Mute" : "Unmute";
   const stopPreview = React.useRef<(() => void) | undefined>(undefined);
   React.useEffect(() => () => stopPreview.current?.(), []);
   return (
@@ -48,6 +65,28 @@ export function StadiumControls({
       <SoundPanel>
         <BoothControls stopPreview={stopPreview} />
         <PronunciationControls stopPreview={stopPreview} />
+        <SoundLevel as="div">
+          Music
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={music}
+            aria-label="Stadium music volume"
+            aria-valuetext={volumes.music ? musicLevel : `${musicLevel}, muted`}
+            onChange={(event) => changeMusic(Number(event.target.value))}
+          />
+          <span>{musicLevel}</span>
+          <FullscreenButton
+            type="button"
+            $variant="home"
+            aria-label={`${action} stadium music`}
+            onClick={toggleMusic}
+          >
+            {action}
+          </FullscreenButton>
+        </SoundLevel>
         <SoundLevel>
           Crowd
           <input

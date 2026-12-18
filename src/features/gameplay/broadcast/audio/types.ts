@@ -20,12 +20,15 @@ export type BroadcastCue =
 export interface BroadcastVolumes {
   /** The crowd and its reactions. Older callers omit this and use ambience. */
   crowd?: number;
+  /** Ballpark organ, independent of the stadium bed and menu soundtrack. */
+  music?: number;
   ambience: number;
   effects: number;
 }
 
 export interface MixVolumes {
   crowd: number;
+  music: number;
   ambience: number;
   effects: number;
 }
@@ -63,6 +66,7 @@ export const clamp = (value: number): number =>
 export function normalizeVolumes(next: BroadcastVolumes): MixVolumes {
   return {
     crowd: clamp(next.crowd ?? next.ambience),
+    music: clamp(next.music ?? 0),
     ambience: next.crowd === undefined ? 0 : clamp(next.ambience),
     effects: clamp(next.effects),
   };

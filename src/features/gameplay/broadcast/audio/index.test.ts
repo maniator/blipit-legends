@@ -55,6 +55,9 @@ class AudioContextMock {
     this.sources.push(source);
     return source;
   }
+  createBuffer(_channels: number, n: number, rate: number) {
+    return { duration: n / rate, getChannelData: () => new Float32Array(n) };
+  }
   createStereoPanner() {
     const panner = { pan: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() };
     this.panners.push(panner);
@@ -239,7 +242,7 @@ describe("broadcast sound mixer", () => {
     vi.useFakeTimers();
     let speech = false;
     const audio = createBroadcastAudio({ isCommentaryPending: () => speech });
-    audio.setVolumes({ crowd: 1, ambience: 1, effects: 1 });
+    audio.setVolumes({ crowd: 1, ambience: 1, effects: 1, music: 1 });
     await flush();
     const gains = contexts[0].gains;
     const before = gains.map(({ gain }) => gain.value);
@@ -250,12 +253,35 @@ describe("broadcast sound mixer", () => {
       before[1] * 0.25,
       before[2] * 0.45,
       before[3] * 0.35,
+      before[4] * 0.24,
     ]);
     speech = false;
     vi.advanceTimersByTime(200);
     expect(gains.map(({ gain }) => gain.value)).toEqual(before);
     audio.dispose();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("plays the organ offline with every sample muted and releases it on music mute", () => {
+    const audio = createBroadcastAudio();
+    const cue = { kind: "changeover", phase: "stretch", progress: 0 } as const;
+    const levels = { crowd: 0, ambience: 0, effects: 0 };
+    audio.setVolumes({ ...levels, music: Number.NaN });
+    expect(contexts).toHaveLength(0);
+    audio.setVolumes({ ...levels, music: 0.7 });
+    audio.music?.(cue, 6500);
+    const { sources, gains } = contexts[0];
+    expect(sources).toHaveLength(1);
+    expect(sources[0].connect).toHaveBeenCalledWith(gains[4]);
+    expect(gains[4].gain.value).toBeGreaterThan(0);
+    audio.setVolumes({ ...levels, music: 0.25 });
+    expect(sources[0].stop).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    audio.setVolumes({ ...levels, ambience: 1, music: 0 });
+    audio.music?.(cue, 6500);
+    expect(sources[0].stop).toHaveBeenCalledOnce();
+    expect(sources).toHaveLength(1);
+    audio.dispose();
   });
 
   it("bounds optional source pan and strength, then releases source nodes", async () => {
