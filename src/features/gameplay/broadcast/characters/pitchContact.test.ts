@@ -59,6 +59,7 @@ async function plate(handedness: "L" | "R", id: string) {
       leadFoot: pitcher
         .getObjectByName((side === "left" ? "right" : "left") + "Foot")!
         .getWorldPosition(new Vector3()),
+      backFoot: pitcher.getObjectByName(side + "Foot")!.getWorldPosition(new Vector3()),
       flexion: [wristFlexion(pitcher), wristFlexion(catcher)],
       pitcherHand: hand(pitcher),
       catcherHand: hand(catcher),
@@ -144,9 +145,13 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
           expect(sample(0.09).leadFoot.y).toBeLessThan(full.y - 0.07);
         }
         const foot = sample(RELEASE).leadFoot;
-        for (const p of [0.19, 0.26, 0.32, 0.34]) {
+        for (const p of [0.19, 0.26, 0.32, 0.34, 0.4, 0.42]) {
           expect(sample(p).leadFoot.distanceTo(foot)).toBeLessThan(0.012);
         }
+        const rubber = sample(0.6).backFoot;
+        for (const p of [0.45, 0.46, 0.48, 0.5, 0.52])
+          expect(sample(p).backFoot.distanceTo(rubber)).toBeLessThan(0.012);
+        expect(sample(0.48).leadFoot.y).toBeGreaterThan(foot.y + 0.08);
       }
     } finally {
       dispose();

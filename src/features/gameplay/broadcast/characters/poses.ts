@@ -165,6 +165,28 @@ const pitcherSet: BonePose = {
   leftForearm: [-0.95, -0.25, 0],
   rightForearm: [-0.95, 0.25, 0],
 };
+// Land the back foot under the throwing shoulder before the stride foot
+// lifts. Keep the torso over the legs as the weight changes sides.
+const recoverWeight: BonePose = {
+  ...pitcherSet,
+  upperChest: [0.18, 0.23, -0.06],
+  neck: [-0.16, -0.22, 0],
+  leftThigh: [-0.56, 0, 0.1],
+  leftShin: [0.34, 0, 0],
+  leftFoot: [0.22, 0, 0],
+  rightThigh: [0.29, 0, -0.08],
+  rightShin: [0.22, 0, 0],
+  rightFoot: [-0.51, 0, 0],
+};
+const recoverStep: BonePose = {
+  ...pitcherSet,
+  leftThigh: [-0.65, 0, 0.09],
+  leftShin: [1.05, 0, 0],
+  leftFoot: [-0.32, 0, 0],
+  rightThigh: [0.08, 0, -0.05],
+  rightShin: [0.19, 0, 0],
+  rightFoot: [-0.27, 0, 0],
+};
 function getBasePose(role: CharacterRole) {
   if (role === "batter") return stance;
   if (role === "catcher") return catcher;
@@ -391,6 +413,8 @@ export function animationPose(
           [0.33, animation === "stretch" ? blend(base, pitchingLoad, 0.5) : pitchingLoad],
           [0.58, pitchRelease],
           [0.8, followThrough],
+          [0.904, recoverWeight],
+          [0.955, recoverStep],
           [1, base],
         ],
         progress,
@@ -463,6 +487,17 @@ export function animationPose(
     case "celebrate":
       return gesture(idle, celebration, progress);
     case "foul-call":
+      return gesture(
+        base,
+        {
+          ...idle,
+          leftUpperArm: [-0.67, 0, 1.98],
+          rightUpperArm: [-0.67, 0, -1.98],
+          leftForearm: [-0.25, 0, 0],
+          rightForearm: [-0.25, 0, 0],
+        },
+        progress,
+      );
     case "call":
       return gesture(base, strikeCall, progress);
     case "receive":

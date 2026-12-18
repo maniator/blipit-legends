@@ -22,6 +22,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 
 import { loadModel, loadTextureMap } from "../cache/loadAssets";
 import { STRIDE_PLANT } from "../model/battery";
+import { MOUND } from "../model/field";
 import type { HandTargets } from "../model/types";
 import { appearanceForId } from "./appearance";
 import { batFinish } from "./bat";
@@ -280,6 +281,11 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
     );
     const position = new Vector3();
     const plant = new Vector3();
+    const trailingFoot = bones.get(options.handedness === "L" ? "leftFoot" : "rightFoot");
+    const rest =
+      options.role === "pitcher" && trailingFoot
+        ? group.worldToLocal(trailingFoot.getWorldPosition(new Vector3()))
+        : undefined;
     let actorDisposed = false;
 
     const actor = {
@@ -341,15 +347,26 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (hands && (animation === "pitch" || animation === "stretch")) {
           // Lock the planted cleat as the torso rotates through release.
           // Recompute from local joints on every sample, including seeks.
-          const weight = Math.max(0, Math.min(1, (p - 0.46) / 0.11, (1 - p) / 0.2));
+          const weight = Math.max(0, Math.min(1, (p - 0.46) / 0.11));
           const foot = bones.get(mirror ? "rightFoot" : "leftFoot")!;
           foot.getWorldPosition(position);
           group.worldToLocal(position);
           plant.fromArray(STRIDE_PLANT);
           if (mirror) plant.x *= -1;
           group.worldToLocal(plant);
-          model.position.x = (plant.x - position.x) * weight;
-          model.position.z = (plant.z - position.z) * weight;
+          let dx = (plant.x - position.x) * weight;
+          let dz = (plant.z - position.z) * weight;
+          // After the back cleat lands, shift support to its actual
+          // address on the rubber before the stride foot steps back.
+          if (p > 0.89 && rest && trailingFoot) {
+            const transfer = Math.min(1, (p - 0.89) / 0.022);
+            group.worldToLocal(trailingFoot.getWorldPosition(position));
+            group.worldToLocal(plant.fromArray(MOUND)).add(rest);
+            dx += (plant.x - position.x - dx) * transfer;
+            dz += (plant.z - position.z - dz) * transfer;
+          }
+          model.position.x = dx;
+          model.position.z = dz;
         }
         if (animation === "slide") {
           // The sampled runner position represents the leading cleat.

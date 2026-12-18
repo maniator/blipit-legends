@@ -71,6 +71,13 @@ describe("player asset factory", () => {
     pitcher.setAnimation("pitch", 0.58);
     catcher.setAnimation("receive", 0.6);
     umpire.setAnimation("call", 0.5);
+    const height = (joint: string) =>
+      umpire.group.getObjectByName(joint)!.getWorldPosition(new Vector3()).y;
+    const strike = height("leftHand");
+    umpire.setAnimation("foul-call", 0.5);
+    expect(height("leftHand")).toBeGreaterThan(strike);
+    for (const hand of ["leftHand", "rightHand"])
+      expect(height(hand)).toBeGreaterThan(height("head"));
     outfielder.setAnimation("jump", 0.5);
     runner.setAnimation("run", 0.6);
     runner.setAnimation("run", Number.NaN);

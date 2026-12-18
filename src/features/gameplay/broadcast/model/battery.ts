@@ -52,7 +52,7 @@ export function pitcherStep(p: number) {
     [0.088, [...MOUND]],
     [0.155, [0, 0.25, STRIDE_PLANT[2]]],
     [0.34, [0, 0.246, 17.51]],
-    [0.57, [...MOUND]],
+    [0.52, [...MOUND]],
   ]);
 }
 
