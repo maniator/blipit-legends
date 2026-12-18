@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { FloatingGameRoute } from "@feat/gameplay/broadcast/pip/route";
 import type { ContextValue, DecisionType } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -32,6 +33,64 @@ const setDocumentHidden = (hidden: boolean) => {
 };
 
 describe("DecisionPanel", () => {
+  it("holds the same fullscreen decision while away and focuses it on return", () => {
+    vi.useFakeTimers();
+    const host = document.createElement("div");
+    document.body.append(host);
+    try {
+      const dispatch = vi.fn();
+      const state = makeContextValue({ dispatch, pendingDecision: { kind: "bunt" } });
+      const scene = (away: boolean, deferred = false) => (
+        <FloatingGameRoute.Provider value={{ away, setPinned: vi.fn(), returnToGame: vi.fn() }}>
+          <GameContext.Provider value={state}>
+            <DecisionPanel host={host} deferred={deferred} strategy="balanced" />
+          </GameContext.Provider>
+        </FloatingGameRoute.Provider>
+      );
+      const { rerender } = render(scene(false, true));
+      expect(host).toBeEmptyDOMElement();
+      rerender(scene(true));
+      const panel = screen.getByTestId("manager-decision-panel");
+      expect(host).toContainElement(panel);
+      act(() => vi.advanceTimersByTime(120000));
+      expect(dispatch).not.toHaveBeenCalled();
+      rerender(scene(false));
+      expect(panel).toHaveFocus();
+      fireEvent.click(screen.getByRole("button", { name: /yes, bunt/i }));
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith({
+        type: "bunt_attempt",
+        payload: { strategy: "balanced" },
+      });
+    } finally {
+      host.remove();
+      vi.useRealTimers();
+    }
+  });
+
+  it("never auto-skips a clipped decision inside a short broadcast viewport", () => {
+    vi.useFakeTimers();
+    const host = document.createElement("div");
+    host.setAttribute("data-manager-host", "");
+    document.body.append(host);
+    try {
+      const dispatch = vi.fn();
+      renderWithContext(
+        <DecisionPanel host={host} strategy="balanced" />,
+        makeContextValue({ dispatch, pendingDecision: { kind: "ibb" } }),
+      );
+      const panel = screen.getByTestId("manager-decision-panel");
+      Object.defineProperty(panel, "scrollHeight", { value: 300 });
+      Object.defineProperty(panel, "clientHeight", { value: 140 });
+      vi.spyOn(panel, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 280, 140));
+      vi.spyOn(host, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 150));
+      act(() => vi.advanceTimersByTime(120000));
+      expect(dispatch).not.toHaveBeenCalled();
+    } finally {
+      host.remove();
+      vi.useRealTimers();
+    }
+  });
+
   it("renders nothing when pendingDecision is null", () => {
     const { container } = renderWithContext(
       <DecisionPanel strategy="balanced" />,

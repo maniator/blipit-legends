@@ -1,6 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 
+import { FloatingGameRoute } from "@feat/gameplay/broadcast/pip/route";
 import { Strategy, useGameContext } from "@feat/gameplay/context/index";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
@@ -25,6 +26,15 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
   const pendingDecision = deferred ? null : decision;
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
   const panel = React.useRef<HTMLDivElement>(null);
+  const { away } = React.useContext(FloatingGameRoute);
+  const wasAway = React.useRef(away);
+  React.useLayoutEffect(() => {
+    const returning = wasAway.current && !away;
+    wasAway.current = away;
+    if (!returning || !pendingDecision || document.hidden || !panel.current) return;
+    panel.current.focus({ preventScroll: true });
+    panel.current.scrollIntoView?.({ block: "nearest" });
+  }, [away, pendingDecision]);
 
   // Keep refs current so the SW message handler (registered once) always reads
   // the latest values without being torn down and re-added every pitch.
@@ -154,6 +164,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
     // Its scorebug cannot substitute for an actionable decision panel.
     const covered = () =>
       document.hidden ||
+      wasAway.current ||
       panel.current?.closest('[inert], [hidden], [aria-hidden="true"]') ||
       (document.fullscreenElement && !document.fullscreenElement.contains(panel.current)) ||
       document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]');
