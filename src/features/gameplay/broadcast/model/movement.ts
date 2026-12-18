@@ -1,6 +1,9 @@
-import { initialBall, PITCH_CONTACT, sampleBattery } from "./battery";
-import { clamp01, HOME, MOUND } from "./field";
-import { pitchMotionProgress } from "./pitchMotion";
+import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
+import { ATTEMPT, isAttempt, RETURN_CATCH } from "./actionClock";
+import { initialBall, PITCH_CONTACT, returnsToPitcher, sampleBattery } from "./battery";
+import { clamp01, HOME, interpolate, MOUND } from "./field";
+import { easeBetween, LANDING } from "./pitchMotion";
+import { broadcastElapsedAtProgress } from "./play";
 import { pose } from "./pose";
 import { finalFrame } from "./postgame";
 import { batterPose, runnerDestinations, runnerPose } from "./running";
@@ -35,7 +38,7 @@ function defensePose(
       hands: battery.pitcher,
       position: battery.step,
       motion: play.intentionalWalk ? "idle" : battery.stretch ? "stretch" : "pitch",
-      motionProgress: pitchMotionProgress(battery.pitch),
+      motionProgress: battery.delivery,
       facing: HOME,
     });
   if (player.role === "catcher")
@@ -49,12 +52,27 @@ function defensePose(
   return pose(player);
 }
 
+/** The pitcher takes the same three steps on a ball and a home run.
+ * Spend extra live-ball time facing the plate down the slope. Do not
+ * change the timing of any flight, possession, or defensive route. */
+function pitcherRecovery(play: BroadcastPlay, p: number) {
+  const contact = isAttempt(play.kind) ? ATTEMPT.receive : PITCH_CONTACT;
+  const end = returnsToPitcher(play) ? RETURN_CATCH : 1;
+  if (play.intentionalWalk || p <= contact || p >= end) return;
+  const time = (phase: number) =>
+    broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, phase);
+  const now = time(p);
+  const settle = clamp01((now - time(contact)) / 310);
+  const walk = clamp01(1 - (time(end) - now) / 1550);
+  return PITCH_CONTACT + 0.09 * settle + (end - 0.45) * walk;
+}
+
 /** Stateless visual sampling; safe to call at any frame rate, seek, or discard. */
 export function sampleBroadcastPlay(play: BroadcastPlay, progress: number): BroadcastFrame {
   const p = clamp01(progress);
   if (p >= 1 || play.kind === "other") return sampleBroadcastIdle(play.after);
   if (play.kind === "shift" || play.kind === "substitution") return sampleSubstitution(play, p);
-  const battery = sampleBattery(play, p);
+  const battery = sampleBattery(play, p, { recovery: pitcherRecovery(play, p) });
   const defense = defensiveFrame(play, p, battery.ball);
   const destinations = runnerDestinations(play);
   return {
@@ -87,7 +105,32 @@ export function sampleBroadcastPlay(play: BroadcastPlay, progress: number): Broa
             motionProgress: (p - start) / span,
           });
         }
-        return defense.fielders.get(player.id) ?? defensePose(play, player, p, battery);
+        const defender = defense.fielders.get(player.id);
+        // A comebacker or a first-base cover can start before the pitcher
+        // stands upright. Blend only the free running stride, never possession.
+        if (
+          player.role === "pitcher" &&
+          defender?.defense &&
+          defender.motion === "run" &&
+          !defender.hands &&
+          p < PITCH_CONTACT + 0.036
+        ) {
+          defender.defense.delivery = {
+            progress: battery.delivery,
+            weight: 1 - easeBetween(p, PITCH_CONTACT, PITCH_CONTACT + 0.036),
+            hands: battery.pitcher,
+          };
+        }
+        if (defender) return defender;
+        const actor = defensePose(play, player, p, battery);
+        if (player.role === "pitcher" && battery.delivery >= LANDING && !returnsToPitcher(play)) {
+          // Read the actual flight or relay while holding the split stance.
+          actor.defense = {
+            role: "read",
+            track: interpolate(defense.ball, HOME, easeBetween(battery.delivery, 0.87, 0.97)),
+          };
+        }
+        return actor;
       }),
       ...sidelineActors(play.before, p),
     ],

@@ -2,8 +2,29 @@ import { type Bone, type Object3D, Quaternion, Vector3 } from "three";
 
 import { STRIDE_PLANT } from "../model/battery";
 import { MOUND } from "../model/field";
-import { capture, easeBetween } from "../model/pitchMotion";
+import { capture, easeBetween, LANDING, READY } from "../model/pitchMotion";
+import { soleHeight } from "./gait";
 import { solveLimb } from "./grip";
+
+/** Blend only the joints driven by pitching IK. Keep the route's root,
+ * heading and distance-based stride, including when seeking in reverse. */
+export function pitchTransition(model: Object3D, bones: ReadonlyMap<string, Bone>) {
+  const joints = [...bones.values()]
+    .filter((bone) =>
+      /^(hips|spine|upperChest|neck|(left|right)(Thigh|Shin|Foot|UpperArm|Forearm|Hand))$/.test(
+        bone.name,
+      ),
+    )
+    .map((bone) => ({ bone, running: new Quaternion() }));
+  const position = new Vector3();
+  return (weight: number, finish: () => void) => {
+    position.copy(model.position);
+    for (const { bone, running } of joints) running.copy(bone.quaternion);
+    finish();
+    model.position.lerp(position, 1 - weight);
+    for (const { bone, running } of joints) bone.quaternion.slerp(running, 1 - weight);
+  };
+}
 
 /** Retarget the measured pelvic lead and knee lift with two hard cleat
  * targets. All positions are resampled for each seek, including reverse replay. */
@@ -34,62 +55,81 @@ export function pitchRig(
     const motion = capture(progress);
     const lift = stretch ? motion.stretch : motion.windup;
     const kick = lift * easeBetween(progress, 0, 0.12) * (1 - easeBetween(progress, 0.39, 0.505));
-    const stride = easeBetween(progress, 0.29, 0.515);
-    const land = easeBetween(progress, 0.8, 0.91);
-    const recover = easeBetween(progress, 0.89, 1);
+    const stride = easeBetween(progress, 0.27, 0.51);
+    const sweep = easeBetween(progress, 0.526, 0.694) * (1 - easeBetween(progress, 0.694, LANDING));
+    const land = easeBetween(progress, 0.657, LANDING);
+    // Back up with three alternating steps. The middle footprint supports
+    // the pitcher while the pivot foot returns to the rubber.
+    const first = easeBetween(progress, READY, 0.886);
+    const second = easeBetween(progress, 0.89, 0.944);
+    const third = easeBetween(progress, 0.948, 0.997);
+    const recover = easeBetween(progress, READY, 1);
     const drive = easeBetween(progress, 0.34, 0.535);
-    const forward = easeBetween(progress, 0.49, 0.705);
-    const finish = 1 - easeBetween(progress, 0.765, 0.924);
+    const forward = easeBetween(progress, 0.502, 0.672);
+    const finish = 1 - easeBetween(progress, 0.702, 0.848);
     const weight = easeBetween(progress, 0, 0.14) * (1 - recover);
     const height = model.scale.y;
     // Keep the head level through the gather while the pelvis turns before
     // the shoulder line. Compensate the chest separately through the finish.
-    const tilt = (0.055 * drive + 0.245 * forward) * finish;
+    const ready = drive * (1 - finish) * (1 - recover);
+    const tilt = (0.069 * drive + 0.53 * forward) * finish + 0.17 * ready;
     const chest = bones.get("upperChest")!;
     hips.rotation.set(tilt, sign * motion.pelvis * finish, -sign * 0.07 * drive * finish);
+    const spine = bones.get("spine")!;
+    spine.rotation.x = 0.31 * forward * finish + 0.1 * ready;
     chest.rotation.set(
-      (0.105 * drive + 0.385 * forward) * finish,
+      (0.065 * drive + 0.185 * forward) * finish + 0.07 * ready,
       sign * (motion.shoulders - motion.pelvis) * finish,
       -sign * 0.105 * drive * finish,
     );
     bones
       .get("neck")!
       .rotation.set(
-        -tilt - chest.rotation.x + 0.08 * weight,
+        -0.83 * (tilt + chest.rotation.x + spine.rotation.x) + 0.055 * weight,
         -sign * motion.shoulders * finish,
         sign * 0.125 * drive * finish,
       );
     const balance =
-      0.06 * weight +
-      0.15 * drive * (1 - easeBetween(progress, 0.56, 0.74)) +
-      0.105 * land * (1 - recover);
+      0.045 * weight +
+      0.16 * drive * (1 - easeBetween(progress, 0.537, 0.666)) +
+      0.055 * ready -
+      0.025 * Math.sin((first + second + third) * Math.PI) ** 2;
     model.position.y = -balance * height;
+    model.position.x =
+      sign *
+      (-0.095 * kick +
+        0.107 * easeBetween(progress, 0.58, 0.71) * (1 - land) -
+        0.077 * Math.sin((first + second + third) * Math.PI));
     const start = group.worldToLocal(pivot.fromArray(MOUND)).z;
-    const trailing = easeBetween(progress, 0.43, 0.71) * (1 - land);
+    const trailing = easeBetween(progress, 0.454, 0.59) * (1 - land);
     for (const leg of legs) {
       const { lead, thigh, shin, foot, rest, target } = leg;
       // The group faces the plate (+Z locally). The back toe trails the
       // drive, rotates off the rubber, then swings under the pivoting hip.
-      const ground = 0.085 * height;
-      let toe: number;
+      let toe: number, rise: number, advance: number;
       if (lead) {
-        const move = stride * (1 - recover);
-        const swing = Math.sin(recover * Math.PI);
-        target.set(
-          rest.x + sign * (-0.13 * kick + 0.06 * move),
-          ground + (STRIDE_PLANT[1] - MOUND[1]) * move + height * (0.61 * kick + 0.135 * swing),
-          start + rest.z + (MOUND[2] - STRIDE_PLANT[2] - rest.z) * move + 0.12 * kick,
-        );
-        toe = 0.46 * kick;
+        const plant = MOUND[2] - STRIDE_PLANT[2];
+        const swing = Math.sin(first * Math.PI) + Math.sin(third * Math.PI);
+        advance =
+          rest.z +
+          (plant - rest.z) * (stride - first) +
+          (0.62 - rest.z) * (first - third) +
+          0.31 * kick;
+        target.x = rest.x + sign * (-0.165 * kick + 0.06 * (stride - first));
+        rise = 0.404 * kick + 0.097 * swing;
+        toe = 0.39 * kick - 0.105 * swing;
       } else {
-        const pivotStep = easeBetween(progress, 0.445, 0.66) * (1 - land);
-        target.set(
-          rest.x - sign * 0.26 * trailing,
-          ground + height * (0.44 * trailing + 0.11 * Math.sin(land * Math.PI)),
-          start + rest.z + 0.68 * pivotStep,
-        );
-        toe = 1.12 * trailing;
+        const push = easeBetween(progress, 0.448, 0.622);
+        const swing = Math.sin(second * Math.PI);
+        advance = rest.z + (0.42 - rest.z) * (push - land) + (1.18 - rest.z) * (land - second);
+        target.x = rest.x - sign * (0.31 * sweep + 0.111 * (land - second));
+        rise = 0.815 * sweep + 0.115 * swing;
+        toe = 1.045 * trailing - 0.094 * swing;
       }
+      const elevation = (STRIDE_PLANT[1] - MOUND[1]) * easeBetween(advance, 0.78, 1.43);
+      const support = soleHeight(Math.cos(toe), Math.sin(toe));
+      target.y = elevation + height * (0.085 + (support - 0.085) * weight + rise);
+      target.z = start + advance;
       leg.toe = toe;
       // Drop only as far as necessary to avoid stretching either chain.
       group.worldToLocal(thigh.getWorldPosition(pivot));
@@ -101,12 +141,18 @@ export function pitchRig(
       if (pivot.y - target.y > vertical) model.position.y -= pivot.y - target.y - vertical;
     }
     for (const { lead, thigh, shin, foot, target, toe } of legs) {
-      pole.set(lead ? sign * (0.33 - 0.57 * kick) : -sign * 0.56, 0.52, 1.03);
+      pole.set(
+        lead ? sign * (0.33 - 0.91 * kick) : -sign * 0.42,
+        lead ? 0.6 + 0.73 * kick : 0.52 - 0.72 * sweep,
+        1.03,
+      );
       solveLimb(thigh, shin, foot, group.localToWorld(target), group.localToWorld(pole));
       rotation.copy(hips.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert();
       foot.quaternion
         .copy(rotation)
-        .multiply(rotation.setFromAxisAngle(across, sign * (lead ? 0.09 : -0.77) * weight))
+        .multiply(
+          rotation.setFromAxisAngle(across, sign * (lead ? 0.09 : -0.77 + 0.63 * land) * weight),
+        )
         .multiply(rotation.setFromAxisAngle(pitch, toe));
     }
   };

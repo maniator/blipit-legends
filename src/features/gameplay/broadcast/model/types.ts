@@ -86,6 +86,8 @@ export interface AnimatedPlayer extends BroadcastPlayer {
   /** Visible fielding cues only. The ball target is sampled at this frame. */
   defense?: {
     role: "pursuit" | "backup" | "cutoff" | "cover" | "read";
+    /** Retain the pitching finish through the first step off the mound. */
+    delivery?: { progress: number; weight: number; hands: HandTargets };
     track?: Vec3;
     bag?: Vec3;
     stretch?: number;

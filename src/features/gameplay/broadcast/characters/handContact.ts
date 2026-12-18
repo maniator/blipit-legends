@@ -77,10 +77,18 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     // the approaching ball. Bias in front of the elbow to avoid twisting
     // around the vertical when the bare hand hangs at the hip.
     aim.subVectors(destination, bend);
-    const raised = aim.y > 0.08;
+    // During hand separation the ball crosses shoulder height. Switching
+    // elbow poles there can flip the upper arm in a single frame.
+    const pitch = pitcher && delivery > 0;
+    const raised = pitch ? MathUtils.smoothstep(aim.y, 0, 0.28) : Number(aim.y > 0.08);
     aim.x -= sign * 0.1;
-    aim.y += raised ? 0.04 : 0.12;
-    aim.z = Math.max(0.12, aim.z + 0.1);
+    aim.y += 0.12 - 0.08 * raised;
+    const cock =
+      pitch && !mitt
+        ? MathUtils.smoothstep(delivery, 0.374, 0.492) *
+          (1 - MathUtils.smoothstep(delivery, 0.55, 0.582))
+        : 0;
+    aim.z = MathUtils.lerp(Math.max(0.12, aim.z + 0.1), aim.z, cock);
     rotation.setFromAxisAngle(rollAxis, sign * roll);
     fingers.set(0, 1, 0).applyQuaternion(rotation);
     tilt.setFromUnitVectors(fingers, aim.normalize());
@@ -100,12 +108,12 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     destination.sub(offset);
     model.localToWorld(destination);
     bend.x += sign * 0.2;
-    bend.y -= raised ? 0.04 : 0.3;
+    bend.y -= pitch ? 0.3 : 0.3 - 0.26 * raised;
     bend.z -= 0.18;
     model.localToWorld(bend);
     if (pitcher && !mitt && delivery > 0.26 && delivery < 0.66) {
       const blend =
-        MathUtils.smoothstep(delivery, 0.26, 0.44) *
+        MathUtils.smoothstep(delivery, 0.314, 0.44) *
         (1 - MathUtils.smoothstep(delivery, 0.59, 0.66));
       const [x, y, z] = capture(delivery).elbow;
       shoulder.getWorldPosition(arc);
@@ -153,7 +161,11 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       if (glove instanceof Mesh && glove.morphTargetInfluences)
         glove.morphTargetInfluences[0] = squeeze;
       if (targets?.glove)
-        reach(targets.glove, { mitt: true, roll: targets.roll, throwing: targets.throwing });
+        reach(
+          targets.glove,
+          { mitt: true, roll: targets.roll, throwing: targets.throwing },
+          delivery,
+        );
       if (targets?.throwing) reach(targets.throwing, { brace: targets.brace }, delivery);
     },
     ballPosition(): Vec3 | undefined {

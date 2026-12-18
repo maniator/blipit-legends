@@ -8,6 +8,7 @@ import {
   RELEASE,
   RETURN_CATCH,
 } from "./actionClock";
+import { appearanceForId } from "./appearance";
 import { catcherThrow } from "./catcherThrow";
 import { BASES, clamp01, interpolate, waypoint } from "./field";
 import {
@@ -60,30 +61,38 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
   const slot = (style % 5) * 0.022;
   const q = pitchMotionProgress(p);
   const motion = capture(q);
+  const step = deliveryOrigin(q, motion);
   const rise = stretch ? 0.06 : 0.12 + ((style >> 4) & 3) * 0.018;
-  const release = throwingPath(DELIVERY, sign, slot);
+  const arm = { sign, slot, build: appearanceForId(pitcher?.id ?? "") };
+  const release = throwingPath(DELIVERY, arm);
   const set: Vec3 = [sign * 0.05, 1.64, 18.12];
-  const rest = waypoint(p, [
+  const rest = waypoint(q, [
     [0, set],
-    [0.065, [sign * 0.08, 1.64 + rise, 18.2]],
-    [0.18, [-sign * 0.09, 1.43, 17.06]],
-    [0.32, [-sign * 0.25, 1.16, 17.28]],
-    [0.54, [sign * 0.34, 1.29, 18.2]],
-    [0.89, [sign * 0.3, 1.43, 18.24]],
-    [1, set],
+    [0.236, [sign * 0.08, 1.64 + rise, 18.2]],
+    [0.633, [-sign * 0.12, 1.09, step[2] - 0.69]],
+    [0.72, [-sign * 0.25, 0.95, step[2] - 0.4]],
+    [0.84, [sign * 0.26, 1.11, step[2] - 0.32]],
+    [0.935, [sign * 0.34, 1.22, step[2] - 0.23]],
+    [1, [sign * 0.3, 1.43, 18.24]],
   ]);
   const blend = easeBetween(p, 0.065, 0.091) * (1 - easeBetween(p, 0.192, 0.247));
-  const hand = blend ? interpolate(rest, throwingPath(q, sign, slot, motion), blend) : rest;
+  const hand = blend
+    ? interpolate(rest, throwingPath(q, { ...arm, motion }), blend)
+    : interpolate(rest, set, easeBetween(p, 0.89, 1));
   const returned: Vec3 = [-sign * 0.17, 1.65, 17.99];
-  const mitt = waypoint(p, [
+  const ready = waypoint(q, [
     [0, [-sign * 0.05, 1.64, 18.08]],
-    [0.065, [-sign * 0.06, 1.64 + rise, 18.15]],
-    [0.112, [-sign * 0.27, 1.68, 17.65]],
-    [RELEASE, [-sign * 0.31, 1.47, 17.35]],
-    [0.32, [-sign * 0.28, 1.35, 17.12]],
-    [0.55, [-sign * 0.25, 1.38, 18.16]],
-    [0.85, returned],
-    [RETURN_CATCH, returned],
+    [0.236, [-sign * 0.06, 1.64 + rise, 18.15]],
+    [0.406, [-sign * 0.3, 1.68, 17.65]],
+    [DELIVERY, [-sign * 0.34, 1.39, step[2] - 0.39]],
+    [0.697, [-sign * 0.38, 1.03, step[2] - 0.46]],
+    [0.84, [-sign * 0.24, 1.21, step[2] - 0.48]],
+    [0.945, [-sign * 0.25, 1.37, step[2] - 0.38]],
+    [1, returned],
+  ]);
+  const mitt = waypoint(p, [
+    [0, ready],
+    [RETURN_CATCH, ready],
     [0.935, [-sign * 0.15, 1.62, 18.1]],
     [1, set],
   ]);
@@ -92,10 +101,14 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
     glove: mitt,
     squeeze: p < 0.07 ? 1 : clamp01((p - RETURN_CATCH) / 0.023),
   };
-  return { hands, hand, release, returned, mitt, step: deliveryOrigin(q, motion) };
+  return { hands, hand, release, returned, mitt, step, progress: q };
 }
 
-export function sampleBattery(play: BroadcastPlay, p: number) {
+interface BatteryOptions {
+  recovery?: number;
+}
+
+export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: BatteryOptions = {}) {
   const players = play.before.players;
   const pitcher = players.find((player) => player.role === "pitcher");
   const catcher = players.find((player) => player.role === "catcher");
@@ -104,7 +117,7 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
   const stealing = isSteal(play);
   const stretch = players.some((player) => player.role === "runner");
   const pitch = play.intentionalWalk ? 0 : deliveryPhase(play, p);
-  const windup = delivery(pitcher, pitch, stretch);
+  const windup = delivery(pitcher, recovery ?? pitch, stretch);
   const outside = play.kind === "ball" || play.kind === "walk";
   const high = play.pitchType === "fastball";
   const target: Vec3 = outside
@@ -211,6 +224,7 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
     ball,
     pitcher: windup.hands,
     pitch,
+    delivery: windup.progress,
     stretch,
     step: windup.step,
     catcher: receiver,

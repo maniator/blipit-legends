@@ -4,12 +4,15 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  broadcastElapsedAtProgress,
   type BroadcastPlay,
+  broadcastProgressAtElapsed,
   createBroadcastSnapshot,
   PITCH_CONTACT,
   RELEASE,
   sampleBroadcastPlay,
 } from "../model";
+import { MOUND } from "../model/field";
 import { ActorPool } from "../renderer/actorPool";
 import { loadCharacterFactory } from "./index";
 import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
@@ -148,13 +151,73 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
         for (const p of [0.19, 0.26, 0.32, 0.34, 0.4, 0.42]) {
           expect(sample(p).leadFoot.distanceTo(foot)).toBeLessThan(0.012);
         }
-        const rubber = sample(0.6).backFoot;
-        for (const p of [0.45, 0.46, 0.48, 0.5, 0.52])
-          expect(sample(p).backFoot.distanceTo(rubber)).toBeLessThan(0.012);
-        expect(sample(0.48).leadFoot.y).toBeGreaterThan(foot.y + 0.08);
+        const rubber = sample(0).backFoot;
+        const landing = sample(0.45).backFoot;
+        expect(landing.z).toBeLessThan(rubber.z - 1);
+        expect(landing.y).toBeLessThan(rubber.y);
+        for (const p of [0.46, 0.48, 0.5, 0.52, 0.55])
+          expect(sample(p).backFoot.distanceTo(landing)).toBeLessThan(0.012);
+        const halfway = sample(0.63).leadFoot;
+        expect(halfway.z).toBeGreaterThan(foot.z + 0.5);
+        expect(halfway.z).toBeLessThan(rubber.z - 0.45);
+        expect(sample(0.68).leadFoot.distanceTo(halfway)).toBeLessThan(0.012);
+        expect(sample(0.82).backFoot.distanceTo(rubber)).toBeLessThan(0.012);
+        expect(sample(0.9).leadFoot.distanceTo(sample(0).leadFoot)).toBeLessThan(0.012);
       }
     } finally {
       dispose();
+    }
+  });
+  it("drives the hips over the plant and swings the trail leg through before backing up", async () => {
+    const fixture = await plate(handedness, "player-42");
+    try {
+      const trail = handedness === "R" ? "right" : "left";
+      const lead = handedness === "R" ? "left" : "right";
+      const point = (name: string) =>
+        fixture.pitcher.getObjectByName(name)!.getWorldPosition(new Vector3());
+      const lift = fixture.sample(0.058);
+      expect(point(lead + "Shin").y).toBeGreaterThan(lift.leadFoot.y + 0.26);
+      const finish = fixture.sample(0.265);
+      expect(point("head").z).toBeLessThan(point("hips").z - 0.48);
+      expect(finish.backFoot.y).toBeGreaterThan(1.05);
+      // Check the skinned studs, not only the ankles, against the mound
+      // profile in stadium/field.ts. Both soles should grip the slope.
+      const landing = fixture.sample(0.42);
+      fixture.pitcher.updateMatrixWorld(true);
+      const shoe = fixture.pitcher.getObjectByName("Footwear") as SkinnedMesh;
+      const vertex = new Vector3();
+      const clearance = [Infinity, Infinity];
+      for (let i = 0; i < shoe.geometry.attributes.position.count; i++) {
+        shoe.getVertexPosition(i, vertex).applyMatrix4(shoe.matrixWorld);
+        const radius = Math.hypot(vertex.x, vertex.z - MOUND[2]);
+        const clay = 0.025 + 0.225 * Math.cos((Math.PI * (radius - 0.8)) / 3.9);
+        const leg =
+          vertex.distanceToSquared(landing.leadFoot) < vertex.distanceToSquared(landing.backFoot)
+            ? 0
+            : 1;
+        clearance[leg] = Math.min(clearance[leg], vertex.y - clay);
+      }
+      for (const gap of clearance) expect(Math.abs(gap)).toBeLessThan(0.008);
+      let previous = fixture.sample(RELEASE);
+      let hips = point("hips");
+      for (let i = 33; i <= 180; i++) {
+        const frame = fixture.sample(i / 200);
+        const center = point("hips");
+        if (i <= 84) expect(center.z).toBeLessThanOrEqual(hips.z + 0.001);
+        expect(center.y).toBeGreaterThan(0.94);
+        expect(point(trail + "Shin").y).toBeGreaterThan(0.55);
+        expect(
+          Math.min(
+            frame.backFoot.distanceTo(previous.backFoot),
+            frame.leadFoot.distanceTo(previous.leadFoot),
+          ),
+        ).toBeLessThan(0.003);
+        expect(center.distanceTo(hips)).toBeLessThan(0.05);
+        previous = frame;
+        hips = center;
+      }
+    } finally {
+      fixture.dispose();
     }
   });
   it("keeps the baseball in the pitcher's hand through delivery and catches the return", async () => {
@@ -183,6 +246,76 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
         expect(frame.pitcherMitt.distanceTo(frame.ball), String(p)).toBeLessThan(0.008);
       }
       expect(sample(0.4)).toEqual(settled);
+    } finally {
+      dispose();
+    }
+  });
+  it("keeps the low throwing elbow on the same arc as the ball clears the glove", async () => {
+    const fixture = await plate(handedness, "actor-126");
+    try {
+      const side = handedness === "R" ? "right" : "left";
+      const elbow = () =>
+        fixture.pitcher.getObjectByName(side + "Forearm")!.getWorldPosition(new Vector3());
+      fixture.sample(0.055);
+      let previous = elbow();
+      for (let i = 56; i <= 94; i++) {
+        const frame = fixture.sample(i / 1000);
+        const next = elbow();
+        expect(next.distanceTo(previous), String(i)).toBeLessThan(0.075);
+        expect(frame.flexion[0]).toBeLessThan(1.25);
+        previous = next;
+      }
+      const release = fixture.sample(RELEASE);
+      const shoulder = fixture.pitcher
+        .getObjectByName(side + "UpperArm")!
+        .getWorldPosition(new Vector3());
+      expect(release.ball.z).toBeLessThan(shoulder.z - 0.36);
+      expect(release.ball.distanceTo(shoulder)).toBeGreaterThan(0.54);
+    } finally {
+      fixture.dispose();
+    }
+  });
+  it("keeps the delivery on a comebacker and hands the ball to the fielding glove", async () => {
+    const { sample, play, dispose } = await plate(handedness, "player-42");
+    try {
+      play.kind = "groundout";
+      play.contact = "ground";
+      const before = sample(PITCH_CONTACT - 0.00001);
+      const after = sample(PITCH_CONTACT);
+      for (const key of ["leadFoot", "backFoot", "pitcherHand", "pitcherMitt"] as const)
+        expect(before[key].distanceTo(after[key]), key).toBeLessThan(0.008);
+      const field = sample(0.69);
+      expect(field.pitcherMitt.distanceTo(field.ball)).toBeLessThan(0.008);
+      expect(sample(PITCH_CONTACT)).toEqual(after);
+    } finally {
+      dispose();
+    }
+  });
+  it("stays ready for a live ball and skips an intentional walk's windup", async () => {
+    const { sample, play, dispose } = await plate(handedness, "player-42");
+    try {
+      // A complete defense keeps the pitcher off the warning track and
+      // gives the catcher a middle infielder on a throw to second.
+      const field = createBroadcastSnapshot(createFreshGameState(["away", "home"]));
+      play.before.players.push(...field.players.filter((player) => player.role === "fielder"));
+      play.stealBase = 2;
+      for (const kind of ["foul", "home-run", "steal", "caught-stealing"] as const) {
+        play.kind = kind;
+        const ready = sample(0.54);
+        const hold = sample(0.7);
+        expect(ready.backFoot.z).toBeLessThan(17.4);
+        expect(hold.backFoot.distanceTo(ready.backFoot)).toBeLessThan(0.005);
+        expect(hold.leadFoot.distanceTo(ready.leadFoot)).toBeLessThan(0.005);
+        const end = broadcastElapsedAtProgress(6500, play, 1);
+        const late = sample(broadcastProgressAtElapsed(6500, play, end - 1600));
+        expect(late.backFoot.distanceTo(ready.backFoot)).toBeLessThan(0.005);
+        const reset = sample(broadcastProgressAtElapsed(6500, play, end - 90));
+        expect(reset.leadFoot.z).toBeGreaterThan(18.35);
+      }
+      play.kind = "walk";
+      expect(sample(0.9).pitcherMitt.distanceTo(sample(0.9).ball)).toBeLessThan(0.008);
+      play.intentionalWalk = true;
+      expect(sample(0.1).leadFoot).toEqual(sample(0.3).leadFoot);
     } finally {
       dispose();
     }

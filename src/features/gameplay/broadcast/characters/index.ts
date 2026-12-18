@@ -28,7 +28,7 @@ import { batFinish } from "./bat";
 import { battingGloves } from "./battingGloves";
 import { plantCatcher } from "./catcherThrow";
 import { defensiveRig } from "./defensiveRig";
-import { pitchRig } from "./delivery";
+import { pitchRig, pitchTransition } from "./delivery";
 import { addEquipment } from "./equipment";
 import { addBrows, facePose, irisMap, prepareFace } from "./face";
 import { feetFirstPose, plantHeel } from "./feetFirst";
@@ -291,6 +291,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
       options.role === "pitcher"
         ? pitchRig(group, model, bones, options.handedness === "L")
         : undefined;
+    const depart = drive && pitchTransition(model, bones);
     let actorDisposed = false;
 
     const actor = {
@@ -396,6 +397,13 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             carry: hands?.carryBat,
           });
         contact.apply(hands, animation === "pitch" || animation === "stretch" ? p : 0);
+        const delivery = defense?.delivery;
+        if (delivery && drive && depart) {
+          depart(delivery.weight, () => {
+            drive(delivery.progress, false);
+            contact.apply(delivery.hands, delivery.progress);
+          });
+        }
       },
       dispose() {
         if (actorDisposed) return;
