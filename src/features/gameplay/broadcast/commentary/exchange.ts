@@ -2,6 +2,7 @@ import { getSubstitutionRole } from "@feat/gameplay/context/substitutionRole";
 
 import { scoreLine } from "./analyst";
 import type { Facts } from "./facts";
+import { reaction } from "./reaction";
 import type { CommentaryPlan } from "./types";
 import { availableClip, type Clip } from "./voiceBank";
 
@@ -143,6 +144,8 @@ export function recordedExchange(
   { radio, detailed, routine, callText, noDevice, classic, observation }: Options,
 ): CommentaryPlan["recordings"] {
   const { outcome, before, after, walkOff } = facts;
+  const take = !routine && reaction(facts, noDevice);
+  if (take) return take;
   if (after.gameOver) {
     const homer = walkOff && outcome.kind === "home-run";
     const [away, home] = after.score;

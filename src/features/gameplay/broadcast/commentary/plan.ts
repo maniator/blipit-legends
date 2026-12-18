@@ -15,6 +15,7 @@ import { conversation } from "./conversation";
 import { recordedExchange } from "./exchange";
 import { commentaryFacts, type CommentaryOptions } from "./facts";
 import { commentaryInterval } from "./pacing";
+import { isPerformance } from "./performance";
 import { matchup, radioLine } from "./radio";
 import type { CommentaryPlan } from "./types";
 
@@ -131,6 +132,11 @@ export function buildCommentary(
     ),
     energy: excited ? "excited" : routine.has(kind) ? "calm" : "normal",
   };
+  if (isPerformance(plan.recordings?.call)) {
+    plan.energy = "excited";
+    // Give the crowd room before the other voice comes back in.
+    plan.handoffMs = facts.walkOff ? 840 : facts.runs ? 610 : 340;
+  }
   if (fast || action || options.explicit || !memory) return plan;
   const exchange = conversation(facts, memory, plan, radio);
   if (

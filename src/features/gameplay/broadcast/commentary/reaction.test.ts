@@ -1,0 +1,90 @@
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
+import type { SimulationOutcome } from "@feat/gameplay/context/simulationEvents";
+import { expect, it } from "vitest";
+
+import { buildCommentary } from "./plan";
+
+const state = createFreshGameState(["ct_away", "ct_home"], ["Pines", "Bears"]);
+state.lineupOrder = [["a", "r"], ["c"]];
+state.playerOverrides = [
+  { a: { nickname: "Bea Ford" }, r: { nickname: "Lee Hunt" } },
+  { c: { nickname: "Jo Hill" } },
+];
+const studio = { speed: 6500, recorded: true };
+function call(
+  outcome: SimulationOutcome,
+  initial: Partial<typeof state>,
+  result: Partial<typeof state>,
+  options = {},
+) {
+  const before = { ...state, ...initial };
+  const after = { ...before, ...result, pitchKey: before.pitchKey + 1 };
+  return buildCommentary([{ before, after, outcome, sequence: 1 }], { ...studio, ...options })!;
+}
+it("leaves room after a walk-off and gives the actual batter, result, team and score to the next voice", () => {
+  const single = { kind: "single", contact: "ground" } as const;
+  const late = { inning: 10, atBat: 1 as const, score: [2, 2] as [number, number] };
+  const plan = call(single, late, { score: [2, 3], gameOver: true }, { style: "radio" });
+  expect(plan.recordings?.call).toBe("walkOff");
+  expect(plan.recordings?.detail).toMatch(/single for Jo Hill.*Bears.*three to two/i);
+  expect(plan.handoffMs).toBeGreaterThan(700);
+  expect(plan.delayMs).toBeGreaterThan(1000);
+  expect(call(single, late, { score: [2, 3] }).recordings?.call).toBe("leadChange");
+  expect(call(single, { inning: 8, score: [2, 3] }, { score: [3, 3] }).recordings?.call).toBe(
+    "tieGame",
+  );
+});
+it("distinguishes a payoff pitch taken, a swinging strikeout, and a routine early out", () => {
+  const k = { kind: "strikeout", swung: false } as const;
+  const plan = call(k, { balls: 3, strikes: 2 }, { outs: 1 });
+  expect(plan.recordings).toMatchObject({
+    call: "caughtBig",
+    detail: expect.stringMatching(/Bea Ford.*full count/),
+  });
+  expect(plan.energy).toBe("excited");
+  expect(call({ ...k, swung: true }, { inning: 8 }, { outs: 1 }).recordings?.call).toBe(
+    "swingingBig",
+  );
+  expect(call(k, { inning: 2 }, { outs: 1 }).energy).toBe("normal");
+  expect(call(k, { inning: 8, score: [2, 9] }, { outs: 1 }).recordings?.call).not.toBe("caughtBig");
+});
+it("supports a safe and a caught runner at third, even when the order changes after the play", () => {
+  const situation = {
+    inning: 8,
+    atBat: 0 as const,
+    score: [0, 1] as [number, number],
+    baseRunnerIds: [null, "r", null] as [null, string, null],
+  };
+  const steal = call({ kind: "steal", targetBase: 3 }, situation, {
+    baseRunnerIds: [null, null, "r"],
+  });
+  const out = call({ kind: "caught-stealing", targetBase: 3 }, situation, { outs: 1 });
+  expect(steal.recordings).toEqual({
+    call: "stealSafe",
+    detail: "Lee Hunt is at third with the tying run.",
+  });
+  expect(out.recordings).toEqual({
+    call: "caughtStealing",
+    detail: "Lee Hunt is caught trying for third.",
+  });
+  expect(out.delayMs).toBeGreaterThan(steal.delayMs);
+  const behindAnother = call(
+    { kind: "steal", targetBase: 2 },
+    { ...situation, baseLayout: [1, 0, 1], baseRunnerIds: ["r", null, "a"] },
+    { baseLayout: [0, 1, 1], baseRunnerIds: [null, "r", "a"] },
+  );
+  expect(behindAnother.recordings?.detail).toContain("go-ahead run");
+});
+it("orders homer calls by the score and never describes an unearned win or a grand slam", () => {
+  const hr = { kind: "home-run", contact: "deep" } as const;
+  const lead = call(hr, { inning: 7, score: [1, 2] }, { score: [3, 2] });
+  expect(lead.recordings).toMatchObject({
+    call: "bigHomer",
+    detail: expect.stringMatching(/two-run homer for Bea Ford.*three to two/i),
+  });
+  const slam = call(hr, { inning: 9, baseLayout: [1, 1, 1], score: [2, 5] }, { score: [6, 5] });
+  expect(slam.recordings?.call).toBe("grandSlam");
+  const other = call(hr, { inning: 9, score: [2, 5] }, { score: [3, 5] });
+  expect(other.recordings?.detail).not.toMatch(/grand slam|win it|take the lead/i);
+  expect(call(hr, {}, { score: [1, 0] }, { speed: 150 }).recordings).toBeUndefined();
+});

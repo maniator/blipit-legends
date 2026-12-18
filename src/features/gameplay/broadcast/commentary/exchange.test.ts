@@ -53,11 +53,17 @@ describe("studio exchanges", () => {
     const slam = event(
       { kind: "home-run", contact: "deep" },
       { score: [4, 3] },
-      { score: [0, 3], baseLayout: [1, 1, 1] },
+      { score: [0, 3], baseLayout: [1, 1, 1], teamLabels: ["Rooks", "Pines"] },
     );
-    expect(plan(slam)?.recordings).toEqual({ call: "slam", analysis: "newLead" });
+    expect(plan(slam)?.recordings).toEqual({
+      call: "grandSlam",
+      detail: "Rooks take the lead, four to three.",
+    });
     slam.before.inning = slam.after.inning = 8;
-    expect(plan(slam)?.recordings).toEqual({ call: "slam", analysis: undefined });
+    expect(plan(slam)?.recordings).toEqual({
+      call: "grandSlam",
+      detail: "Rooks take the lead, four to three.",
+    });
     expect(plan(slam)?.analysis).toMatch(/four to three/i);
     const finish = event(hit, { ...scoring, gameOver: true });
     expect(plan(finish)?.recordings).toBeUndefined();
