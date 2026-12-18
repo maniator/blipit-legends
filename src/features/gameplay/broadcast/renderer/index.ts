@@ -63,6 +63,7 @@ interface RendererOptions {
   onCue?: (cue: BroadcastCue, options?: CueOptions) => void;
   onPlayComplete?: (eventKey: string) => void;
   onOutcomePresented?: (eventKey: string) => void;
+  onFenceCleared?: (eventKey: string) => void;
   onTransition?: (cue?: FieldTransitionCue) => void;
   onMusic?: (cue?: MusicCue) => void;
   audienceBeat?: () => AudienceBeat | undefined;
@@ -403,6 +404,10 @@ export async function createBroadcastRenderer(
       nextSample = instant ? performance.now() + INSTANT_SAMPLE_MS : 0;
       // A failed draw must never announce a catch or scoring reaction.
       emitCue?.();
+      if (!replay?.getState().clip) {
+        const homer = clock.takeFenceCall();
+        if (homer) options.onFenceCleared?.(homer);
+      }
       if (observation) options.onFlight?.(observation);
       if (!replay?.getState().clip && clock.animating && !reducedMotion)
         options.onMusic?.(liveMusic(clock));

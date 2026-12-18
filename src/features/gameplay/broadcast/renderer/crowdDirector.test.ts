@@ -84,8 +84,8 @@ describe("stadium audience", () => {
     const frame = crowd.sample(pitch);
     expect(frame.anticipation).toBeGreaterThan(0.5);
     expect(frame).toEqual(new CrowdDirector().sample({ ...pitch, play: strike }));
-    expect(crowd.sample({ ...pitch, progress: 0.999 }).reaction).toBe(0);
-    crowd.sample(result);
+    expect(crowd.sample({ ...pitch, progress: 0.669 }).reaction).toBe(0);
+    crowd.sample({ ...pitch, progress: 0.67 });
     expect(crowd.sample(rest).reaction).toBe(1);
     expect(crowd.animating).toBe(true);
     for (let i = 0; i < 8; i++) crowd.sample(rest);
@@ -121,10 +121,11 @@ describe("stadium audience", () => {
       before: { ...snapshot, atBat: 0 },
       after: { ...snapshot, score: [1, 0] },
     };
-    const replay = { ...result, play: away, replay: true };
+    const replay = { ...result, play: away, progress: 0.68, replay: true };
     const last = crowd.sample(replay);
     expect(last.reaction).toBeLessThan(0);
     expect(crowd.sample({ ...replay, progress: 0.2 }).reaction).toBe(0);
+    expect(Math.abs(crowd.sample({ ...replay, progress: 0.99 }).reaction)).toBe(0);
     expect(crowd.sample({ ...replay, delta: 99 })).toEqual(last);
     expect(crowd.sample({ ...rest, paused: true })).toEqual(live);
   });

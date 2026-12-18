@@ -120,8 +120,8 @@ export class CrowdDirector {
       this.animating = false;
       const time = broadcastElapsedAtProgress(SPEED, play, progress);
       const at = reactionProgress(play);
-      // Walk-offs and scoring plays reveal on the very last frame. Leave
-      // their reaction visible on that freeze frame, including after a seek.
+      // Rulings that require the settled frame get a visible reaction
+      // on that freeze frame. A homer already drew a roar at the wall.
       const age = at === 1 ? 400 : time - broadcastElapsedAtProgress(SPEED, play, at);
       const reaction = progress >= at ? response(amplitude(play), age) : 0;
       return { time, anticipation, reaction, reducedMotion };

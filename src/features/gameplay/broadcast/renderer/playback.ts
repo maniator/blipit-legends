@@ -9,6 +9,8 @@ import {
 } from "@feat/gameplay/broadcast/model";
 import { introductionKey } from "@feat/gameplay/broadcast/model/pacing";
 
+import { reactionProgress } from "./replay";
+
 export interface BroadcastSceneState {
   snapshot: BroadcastSnapshot;
   play: BroadcastPlay | null;
@@ -25,6 +27,7 @@ export class PlaybackClock {
   private eventKey?: string;
   private completedEventKey?: string;
   private presentedEventKey?: string;
+  private calledHomer?: string;
   private frozen = false;
 
   /** A manual play started while paused can finish; an existing paused play freezes. */
@@ -84,6 +87,21 @@ export class PlaybackClock {
     this.progress = 1;
     this.transitionProgress = 1;
     this.frozen = false;
+  }
+
+  /** Only a live wall crossing can release speech early. If playback
+   * jumps straight to settlement use the ordinary outcome callback. */
+  takeFenceCall(): string | undefined {
+    const play = this.current?.play;
+    if (
+      play?.kind !== "home-run" ||
+      this.progress >= 1 ||
+      this.progress < reactionProgress(play) ||
+      this.calledHomer === play.eventKey
+    )
+      return;
+    this.calledHomer = play.eventKey;
+    return play.eventKey;
   }
 
   /** Acknowledge the result only after its actual presentation frame. */

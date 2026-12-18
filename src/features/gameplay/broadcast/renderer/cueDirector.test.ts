@@ -154,15 +154,16 @@ describe("presentation cue direction", () => {
     expect(director.update({ play: steal, progress: 0.85, silent: false })).toBe("glove");
     expect(director.update({ play: steal, progress: 0.88, silent: false })).toBe("safe");
   });
-  it("holds a scoring cheer for the settled frame and drops it if skipped", () => {
+  it("cheers once after the wall crossing, even before settlement, unless skipped", () => {
     const director = new CueDirector();
     const scoring = play("home-run");
     scoring.after.score = [0, 1];
     const update = (progress: number, silent = false) =>
       director.update({ play: scoring, progress, silent });
     expect(update(0.36)).toBe("bat");
+    expect(update(0.669)).toBeUndefined();
+    expect(update(0.67)).toBe("cheer");
     expect(update(0.99)).toBeUndefined();
-    expect(update(1)).toBe("cheer");
     expect(update(1)).toBeUndefined();
     scoring.eventKey = "skipped";
     expect(update(0.36)).toBe("bat");

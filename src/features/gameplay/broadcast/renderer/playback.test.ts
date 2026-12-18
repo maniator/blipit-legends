@@ -12,6 +12,27 @@ const play = { eventKey: "one", kind: "ball" } as BroadcastPlay;
 const other = { eventKey: "two", kind: "home-run" } as BroadcastPlay;
 
 describe("presentation clock", () => {
+  it("calls a walk-off homer at the wall and holds the final score until home", () => {
+    const clock = new PlaybackClock();
+    const state = { snapshot, play: { ...other, walkOff: true }, speed: 6500, paused: false };
+    clock.update(state);
+    clock.progress = 0.669;
+    expect(clock.takeFenceCall()).toBeUndefined();
+    clock.progress = 0.67;
+    expect(clock.takeFenceCall()).toBe("two");
+    expect(clock.takeOutcome(1)).toBeUndefined();
+    clock.update({ ...state, paused: true });
+    expect(clock.takeFenceCall()).toBeUndefined();
+    clock.finish();
+    expect(clock.takeFenceCall()).toBeUndefined();
+    expect(clock.takeOutcome(1)).toBe("two");
+    clock.update({ ...state, play: { ...other, eventKey: "skip" } });
+    clock.finish();
+    expect(clock.takeFenceCall()).toBeUndefined();
+    clock.update({ ...state, play: { ...other, kind: "flyout", eventKey: "out" } });
+    clock.progress = 0.7;
+    expect(clock.takeFenceCall()).toBeUndefined();
+  });
   it("takes the latest authoritative sequence without any queue or stale completion", () => {
     const clock = new PlaybackClock();
     clock.update({ snapshot, play, speed: 700, paused: false });

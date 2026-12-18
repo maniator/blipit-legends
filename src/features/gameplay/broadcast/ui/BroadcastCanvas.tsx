@@ -339,6 +339,9 @@ export default function BroadcastCanvas({
         }
       },
       onOutcomePresented: releaseOutcome,
+      // Unlock the booth once. Keep the pre-play score, lineup and
+      // decision controls until every runner has finished the circuit.
+      onFenceCleared: (key) => pacer.reveal(key),
       onPlayComplete: (key) => {
         pacer.complete(key);
         releaseOutcome(key);

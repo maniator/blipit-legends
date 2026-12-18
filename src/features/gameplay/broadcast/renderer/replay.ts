@@ -1,4 +1,5 @@
 import {
+  broadcastOutcomeProgress,
   type BroadcastPlay,
   broadcastPlayDuration,
   broadcastProgressAtElapsed,
@@ -20,8 +21,10 @@ export function revealProgress(play?: BroadcastPlay | null) {
     : 1;
 }
 
-/** Visual and audible reactions share the outcome gate. */
+/** A ball over the wall is conclusive before the runners touch home.
+ * Keep the scoreboard and the next batter on the separate settlement gate. */
 export function reactionProgress(play: BroadcastPlay) {
+  if (play.kind === "home-run") return broadcastOutcomeProgress(play);
   const at = play.kind === "strikeout" ? 0.8 : play.kind === "double-play" ? 0.985 : 0.9;
   return Math.max(at, revealProgress(play));
 }
