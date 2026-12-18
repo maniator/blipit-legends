@@ -32,6 +32,7 @@ const HitLog: React.FunctionComponent<{ activeTeam: 0 | 1; presentationState?: S
         <span>Hit Log</span>
         <Toggle
           onClick={() => setCollapsed((c) => !c)}
+          aria-expanded={!collapsed}
           aria-label={collapsed ? "Expand hit log" : "Collapse hit log"}
         >
           {collapsed ? "▶ show" : "▼ hide"}

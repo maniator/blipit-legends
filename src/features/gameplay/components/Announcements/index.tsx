@@ -43,6 +43,7 @@ const Announcements: React.FunctionComponent<{ presentationLog?: readonly string
         <span>Play-by-play</span>
         <Toggle
           onClick={() => setExpanded((e) => !e)}
+          aria-expanded={expanded}
           aria-label={expanded ? "Collapse play-by-play" : "Expand play-by-play"}
         >
           {expanded ? "▼ hide" : "▶ show"}
@@ -51,6 +52,9 @@ const Announcements: React.FunctionComponent<{ presentationLog?: readonly string
       {expanded && (
         <AnnouncementsArea
           ref={areaRef}
+          role="region"
+          tabIndex={0}
+          aria-label="Play-by-play"
           aria-live="polite"
           aria-atomic="false"
           data-testid="play-by-play-log"

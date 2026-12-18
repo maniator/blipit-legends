@@ -21,11 +21,12 @@ $font-sans:
   "Segoe UI Emoji",
   "Segoe UI Symbol";
 // Monospace stack for fixed-width / alignment areas (score counts, debug, etc.)
-$font-mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+$font-mono:
+  ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace;
 
 * {
   font-family: $font-sans;
-  color: #FFF;
+  color: #fff;
   box-sizing: border-box;
 }
 
@@ -46,18 +47,10 @@ body {
   padding: 40px 0;
 }
 
-@media (max-width: #{$bp-mobile}) {
-  body {
-    overflow: hidden;
-    padding: 0;
-  }
-}
-
-// Tablet: remove body padding so GameDiv can fill the full viewport height.
-// overflow-x: hidden prevents horizontal scroll without blocking vertical accessibility.
-@media (min-width: #{$bp-mobile + 1}) and (max-width: #{$bp-desktop - 1}) {
+// Keep the document scrollable on short screens. Route components that
+// provide their own single scroll area (e.g. Help) can still do so.
+@media (max-width: #{$bp-desktop - 1}) {
   body {
     padding: 0;
-    overflow-x: hidden;
   }
 }

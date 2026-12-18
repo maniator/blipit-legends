@@ -95,7 +95,7 @@ const LineScore: React.FunctionComponent<{ presentationState?: State | null }> =
   const countText = `Count: ${balls} ball${balls !== 1 ? "s" : ""}, ${strikes} strike${strikes !== 1 ? "s" : ""}, ${outs} out${outs !== 1 ? "s" : ""}`;
 
   return (
-    <Wrapper data-testid="scoreboard">
+    <Wrapper data-testid="scoreboard" role="region" aria-label="Line score" tabIndex={0}>
       <Table>
         <thead>
           <tr>

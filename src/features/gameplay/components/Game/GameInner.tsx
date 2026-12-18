@@ -542,7 +542,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           </button>
         </StealClampNotice>
       )}
-      <GameDiv $broadcast={fieldViewMode === "broadcast"}>
+      <GameDiv>
         <LineScore presentationState={presentedState} />
         <GameControls
           key={gameKey}
@@ -557,7 +557,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           broadcastPacing={broadcastPacer}
           presentationGameOver={presentedState?.gameOver}
         />
-        <GameBody $broadcast={fieldViewMode === "broadcast"}>
+        <GameBody>
           <FieldPanel>
             <FieldView
               playback={playback}
@@ -568,7 +568,7 @@ const GameInner: React.FunctionComponent<Props> = ({
               onPresentedState={setPresentedState}
             />
           </FieldPanel>
-          <LogPanel data-testid="log-panel" $broadcast={fieldViewMode === "broadcast"}>
+          <LogPanel data-testid="log-panel">
             <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
             <PlayerStatsPanel activeTeam={activeTeam} presentationState={presentedState} />
             <HitLog activeTeam={activeTeam} presentationState={presentedState} />

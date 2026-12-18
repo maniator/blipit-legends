@@ -36,10 +36,6 @@ export const AnnouncementsArea = styled.div`
   padding-right: ${({ theme }) => theme.spacing.sm};
   max-height: 300px;
   min-height: 60px;
-  ${mq.mobile} {
-    min-height: auto;
-    max-height: none;
-  }
 `;
 
 export const EmptyState = styled.div`

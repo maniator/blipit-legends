@@ -1,14 +1,8 @@
 import { mq } from "@shared/utils/mediaQueries";
-import styled, { css } from "styled-components";
+import styled from "styled-components";
 
-/**
- * Height of the fixed log panel on mobile.  Must stay in sync between
- * `LogPanel` (height) and `GameDiv` (padding-bottom) so the field area
- * is never obscured by the log.
- */
-const MOBILE_LOG_HEIGHT = "33dvh";
-
-export const GameDiv = styled.main<{ $broadcast?: boolean }>`
+/** Both fields use document scrolling. The log follows the field on small screens. */
+export const GameDiv = styled.main`
   color: ${({ theme }) => theme.colors.textPrimary};
   display: flex;
   flex-direction: column;
@@ -18,36 +12,19 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   margin: 0 auto;
 
   ${mq.tablet} {
-    height: 100dvh;
-    overflow: hidden;
     padding: ${({ theme }) => theme.spacing.lg};
+    padding-bottom: calc(${({ theme }) => theme.spacing.lg} + env(safe-area-inset-bottom));
   }
 
   ${mq.mobile} {
-    height: 100dvh;
-    overflow: hidden;
-    overflow-anchor: none;
-    padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
-    padding-bottom: calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
+    width: 100%;
+    border: 0;
+    padding: ${({ theme }) => theme.spacing.sm};
+    padding-bottom: calc(${({ theme }) => theme.spacing.lg} + env(safe-area-inset-bottom));
   }
-
-  /* On a small screen, keep the broadcast picture large enough to watch.
-     Classic retains its established split-field/fixed-log layout. */
-  ${({ $broadcast }) =>
-    $broadcast &&
-    css`
-      ${mq.mobile} {
-        overflow-y: auto;
-        padding-bottom: env(safe-area-inset-bottom);
-      }
-      @media (max-height: 520px) and (orientation: landscape) {
-        overflow-y: auto;
-        height: 100dvh;
-      }
-    `}
 `;
 
-export const GameBody = styled.div<{ $broadcast?: boolean }>`
+export const GameBody = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.md};
@@ -62,44 +39,16 @@ export const GameBody = styled.div<{ $broadcast?: boolean }>`
   }
 
   ${mq.tablet} {
-    flex: 1;
-    min-height: 0;
     margin-top: ${({ theme }) => theme.spacing.s10};
-    gap: ${({ theme }) => theme.spacing.md};
   }
 
   ${mq.mobile} {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
     margin-top: ${({ theme }) => theme.spacing.sm};
-    gap: 0;
   }
-
-  ${({ $broadcast }) =>
-    $broadcast &&
-    css`
-      ${mq.mobile} {
-        flex: 0 0 auto;
-        overflow: visible;
-        gap: ${({ theme }) => theme.spacing.md};
-      }
-      @media (max-height: 520px) and (orientation: landscape) {
-        flex: 0 0 auto;
-        overflow: visible;
-      }
-    `}
 `;
 
 export const FieldPanel = styled.div`
   min-width: 0;
-
-  ${mq.mobile} {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
 `;
 
 export const LoadingScreen = styled.p`
@@ -166,9 +115,9 @@ export const StealClampNotice = styled.div`
   }
 `;
 
-export const LogPanel = styled.div<{ $broadcast?: boolean }>`
+export const LogPanel = styled.div`
   min-width: 0;
-  overflow-y: auto;
+  overflow-wrap: anywhere;
   border-top: 1px solid ${({ theme }) => theme.colors.borderGameSection};
   padding-top: ${({ theme }) => theme.spacing.sm};
 
@@ -178,41 +127,4 @@ export const LogPanel = styled.div<{ $broadcast?: boolean }>`
     padding-left: ${({ theme }) => theme.spacing.lg};
     padding-top: 0;
   }
-
-  ${mq.tablet} {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  ${mq.mobile} {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    height: ${MOBILE_LOG_HEIGHT};
-    overflow-y: auto;
-    background: ${({ theme }) => theme.colors.bgVoid};
-    border-top: 1px solid ${({ theme }) => theme.colors.borderLog};
-    border-left: none;
-    padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.lg};
-    padding-bottom: env(safe-area-inset-bottom);
-    box-shadow: 0 -6px 12px ${({ theme }) => theme.colors.shadowDark};
-    z-index: 10;
-  }
-
-  ${({ $broadcast }) =>
-    $broadcast &&
-    css`
-      ${mq.mobile} {
-        position: static;
-        width: 100%;
-        height: auto;
-        min-height: 0;
-        max-height: none;
-        overflow: visible;
-        box-shadow: none;
-        padding-inline: 0;
-      }
-    `}
 `;
