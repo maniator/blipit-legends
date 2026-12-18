@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
@@ -175,6 +176,108 @@ describe("GameInner — auto-save resume", () => {
     vi.mocked(rngModule.restoreRng).mockClear();
     vi.mocked(rngModule.restoreSeed).mockClear();
     vi.mocked(rngModule.getSeed).mockReturnValue(SEED_NUM);
+  });
+
+  it("resumes a decision made available after enabling Manager Mode midgame", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const slot = makeAutoSaveSlot();
+    const save: SaveRecord = {
+      ...slot,
+      setup: { ...slot.setup, managedTeam: null, managerMode: false, strategy: "balanced" },
+      stateSnapshot: {
+        ...slot.stateSnapshot,
+        state: { ...slot.stateSnapshot.state, pendingDecision: { kind: "defensive_shift" } },
+        managerControls: {
+          managerMode: true,
+          managedTeam: 1,
+          strategy: "power",
+          decisionValues: {
+            ...getDefaultDecisionValues(),
+            stealMinOfferPct: 81,
+            buntEnabled: false,
+          },
+        },
+      },
+    };
+    vi.mocked(useSaveStore).mockReturnValue({
+      ...renderHook(useSaveStore).result.current,
+      saves: [save],
+    });
+    await act(async () => {
+      render(
+        <GameProviderWrapper>
+          <GameInner />
+        </GameProviderWrapper>,
+      );
+    });
+    expect(await screen.findByTestId("manager-decision-panel")).toHaveTextContent(
+      "defensive shift",
+    );
+    expect(screen.getByTestId("manager-mode-toggle")).toBeChecked();
+    expect(screen.getByRole("combobox", { name: "Team" })).toHaveValue("1");
+    expect(screen.getByRole("combobox", { name: "Strategy" })).toHaveValue("power");
+    expect(JSON.parse(localStorage.getItem("managerDecisionValues")!)).toMatchObject({
+      stealMinOfferPct: 81,
+      buntEnabled: false,
+    });
+  });
+
+  it("restores an explicitly disabled manager and a zero-valued team from the saves page", () => {
+    const slot = makeAutoSaveSlot();
+    const save: SaveRecord = {
+      ...slot,
+      stateSnapshot: {
+        ...slot.stateSnapshot,
+        managerControls: { managerMode: false, managedTeam: 0, strategy: "contact" },
+      },
+    };
+    render(
+      <GameProviderWrapper>
+        <GameInner pendingLoadSave={save} />
+      </GameProviderWrapper>,
+    );
+    expect(screen.getByTestId("manager-mode-toggle")).not.toBeChecked();
+    expect(localStorage.getItem("managedTeam")).toBe("0");
+    expect(localStorage.getItem("strategy")).toBe('"contact"');
+    expect(rngModule.restoreRng).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to the save header when the checkpoint controls are invalid", () => {
+    const slot = makeAutoSaveSlot();
+    const save: SaveRecord = {
+      ...slot,
+      stateSnapshot: {
+        ...slot.stateSnapshot,
+        managerControls: { managerMode: false, managedTeam: 0, strategy: "bad" as Strategy },
+      },
+    };
+    render(
+      <GameProviderWrapper>
+        <GameInner pendingLoadSave={save} />
+      </GameProviderWrapper>,
+    );
+    expect(screen.getByTestId("manager-mode-toggle")).toBeChecked();
+    expect(localStorage.getItem("managedTeam")).toBe("1");
+    expect(localStorage.getItem("strategy")).toBe('"power"');
+  });
+
+  it("never grants a league spectator manager access from checkpoint metadata", () => {
+    const slot = makeAutoSaveSlot();
+    const save: SaveRecord = {
+      ...slot,
+      setup: { ...slot.setup, seasonGameId: "fixture", managedTeam: null, managerMode: false },
+      stateSnapshot: {
+        ...slot.stateSnapshot,
+        managerControls: { managerMode: true, managedTeam: 1, strategy: "aggressive" },
+      },
+    };
+    render(
+      <GameProviderWrapper>
+        <GameInner pendingLoadSave={save} />
+      </GameProviderWrapper>,
+    );
+    expect(screen.queryByTestId("manager-mode-toggle")).not.toBeInTheDocument();
+    expect(localStorage.getItem("managerMode")).toBe("false");
   });
 
   it("auto-restores from rxAutoSave without dialog when snapshot exists", async () => {

@@ -28,8 +28,8 @@ import {
   SPEED_NORMAL,
   SPEED_SLOW,
 } from "./constants";
+import { VALID_STRATEGIES } from "./managerSettings";
 
-const VALID_STRATEGIES: Strategy[] = ["balanced", "aggressive", "patient", "contact", "power"];
 const VALID_SPEEDS = [SPEED_SLOW, SPEED_NORMAL, SPEED_FAST, SPEED_INSTANT];
 
 /** Wires all game-controls hooks and localStorage state into a single value. */
