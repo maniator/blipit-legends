@@ -98,7 +98,14 @@ export function openBooth() {
         const bytes = await response.arrayBuffer();
         if (request.signal.aborted) return;
         if (bytes.byteLength !== BOOTH_BYTES) throw new Error("Incomplete voice pack");
-        session.samples = await session.context.decodeAudioData(bytes);
+        const decoded = await session.context.decodeAudioData(bytes);
+        if (request.signal.aborted) return;
+        if (
+          !Number.isFinite(decoded.duration) ||
+          Object.values(BOOTH_CLIPS).some(([start, length]) => start + length > decoded.duration)
+        )
+          throw new Error("Truncated voice pack");
+        session.samples = decoded;
         refresh();
       })
       .catch(failed);

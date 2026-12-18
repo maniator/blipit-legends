@@ -24,7 +24,8 @@ const nodes: ReturnType<typeof makeSource>[] = [];
 const mono = new Float32Array(4800);
 const gain = { value: 0 };
 const close = vi.fn(async () => {});
-const decode = vi.fn(async () => ({ duration: 95 }));
+const packEnd = Math.max(...Object.values(BOOTH_CLIPS).map(([start, length]) => start + length));
+const decode = vi.fn(async () => ({ duration: packEnd + 0.1 }));
 const request = vi.fn(async (_url: string, _options: RequestInit) => ({
   ok: true,
   arrayBuffer: async () => new ArrayBuffer(BOOTH_BYTES),
@@ -143,6 +144,14 @@ it("falls back immediately if a gesture is needed and retries on pointer input",
   expect(fallback).toHaveBeenCalledOnce();
   document.dispatchEvent(new Event("pointerdown"));
   expect(resume).toHaveBeenCalledTimes(2);
+  expect(nodes).toHaveLength(0);
+});
+
+it("does not mark a partial decode ready even if the opening call can play", async () => {
+  decode.mockResolvedValueOnce({ duration: packEnd - 0.01 });
+  dispose = openBooth();
+  await flush();
+  expect(getBoothStatus()).toBe("unavailable");
   expect(nodes).toHaveLength(0);
 });
 

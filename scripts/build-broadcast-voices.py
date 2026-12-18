@@ -85,6 +85,12 @@ def booth(takes):
         if name == "caught":
             # The preceding "three" was indistinct. Keep the second sentence.
             samples = samples[round(RATE * 1.20):]
+        if name == "lateSolo":
+            # Keep the result only. The flight has already been described.
+            samples = samples[round(RATE * 0.80):]
+        if name == "lateThreeRun":
+            # Shorten the silence after "gone" to fit a full two-mic turn.
+            samples = np.concatenate([samples[:round(RATE * 1.14)], samples[round(RATE * 1.23):]])
         active = np.flatnonzero(abs(samples) > 0.007)
         samples = samples[max(0, active[0] - 900):active[-1] + 1500]
         eq = "highpass=f=95,lowpass=f=9400,equalizer=f=2800:t=q:w=1:g=1.5"
