@@ -67,6 +67,25 @@ describe("Legends Ballpark architecture", () => {
     expect(poses.version).toBe(frozen);
   });
 
+  it("keeps all four player entrances open and screens the bend inside the dugout", () => {
+    const wall = batch(group, "Dugout structure");
+    for (const side of [-1, 1]) {
+      const look = new THREE.Vector3(-side, 0, 1).normalize();
+      const visible = (along: number, outside: number) => {
+        const eye = new THREE.Vector3(
+          side * (along + outside) * Math.SQRT1_2,
+          1.52,
+          (along - outside) * Math.SQRT1_2,
+        );
+        return new THREE.Raycaster(eye, look, 0, 4).intersectObject(wall).length === 0;
+      };
+      for (const gate of [12, 26.8]) {
+        expect(visible(gate, 8.65)).toBe(true);
+        expect(visible(gate + (gate === 12 ? 1.86 : -1.86), 9.68)).toBe(false);
+      }
+    }
+  });
+
   it("keeps benches accessible from the field and gives each team a sheltered crew", () => {
     const benches = locations(batch(group, "Dugout benches"));
     const members = group.children.filter(

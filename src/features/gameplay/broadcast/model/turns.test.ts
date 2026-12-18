@@ -2,6 +2,8 @@ import { expect, it } from "vitest";
 
 import { BASES, distanceXZ } from "./field";
 import { sampleBroadcastIdle, sampleBroadcastPlay, sampleFieldTransition } from "./index";
+import { depart } from "./plateExchange";
+import { dugout, dugoutAisle } from "./sideline";
 import { event, game, sequence } from "./transitionFixtures.testHelpers";
 import type { AnimatedPlayer, BroadcastFrame } from "./types";
 
@@ -15,6 +17,24 @@ function largestTurn(frames: AnimatedPlayer[]) {
   for (let i = 1; i < frames.length; i++) peak = Math.max(peak, turn(frames[i - 1], frames[i]));
   return peak;
 }
+
+it.each([0, 1] as const)("follows a retired hitter through both gates of dugout %i", (team) => {
+  const exchange = sequence(game, { ...game, batterIndex: [1, 0] });
+  const batter = actor(sampleBroadcastPlay(exchange.play!, 0.99), "a0");
+  for (const far of [true, false]) {
+    const player = { ...batter, team, position: far ? BASES[1] : BASES[0] };
+    const frames = Array.from({ length: 1200 }, (_, i) =>
+      depart(player, i / 1200, 30, exchange),
+    ).filter((p): p is AnimatedPlayer => !!p);
+    const gate = dugout(team, far);
+    const last = frames.at(-1)!;
+    expect(frames.some((p) => distanceXZ(gate, p.position) < 0.04)).toBe(true);
+    expect(distanceXZ(last.position, dugoutAisle(team, far, 1))).toBeLessThan(0.08);
+    expect(last.motion).toBe("walk");
+    expect(last.position[1]).toBeCloseTo(0.095);
+    expect(largestTurn(frames.slice(-40))).toBeLessThan(0.15);
+  }
+});
 
 it.each(["L", "R"] as const)(
   "eases a %s hitter's strikeout and the next batter's practice-to-walk turn",

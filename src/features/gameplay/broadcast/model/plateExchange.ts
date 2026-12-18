@@ -1,6 +1,15 @@
 import { clamp01, distanceXZ, headingTo, HOME, MOUND } from "./field";
 import { directionPoint, pose, stride, turn } from "./pose";
-import { dugout, onDeck, releaseBat, sidelinePose, teamSide, travel, waiting } from "./sideline";
+import {
+  dugout,
+  dugoutAisle,
+  onDeck,
+  releaseBat,
+  sidelinePose,
+  teamSide,
+  travel,
+  waiting,
+} from "./sideline";
 import type {
   AnimatedPlayer,
   BroadcastPlayer,
@@ -24,6 +33,7 @@ function same(a: BroadcastPlayer, b: BroadcastPlayer) {
 const phase = (p: number, start: number, end: number) => clamp01((p - start) / (end - start));
 const gateFor = (player: BroadcastPlayer) => dugout(player.team, player.position[2] > 10);
 const exitSpeed = (player: AnimatedPlayer) => (player.hands?.carryBat ? 2.05 : 4.7);
+const aisleSeconds = 1.14;
 const turnRadius = 1.55;
 const turnDistance = Math.PI * turnRadius;
 const turnsAtFirst = (transition: FieldTransition, player: BroadcastPlayer) =>
@@ -41,7 +51,7 @@ export function exchangeDuration(transition: FieldTransition) {
       distanceXZ(prior.position, after?.position ?? gateFor(prior)) +
       (turnsAtFirst(transition, prior) ? turnDistance : 0);
     const speed = after ? 5.4 : exitSpeed(prior);
-    ms = Math.max(ms, Math.ceil((distance / speed + 0.48) * 1000));
+    ms = Math.max(ms, Math.ceil((distance / speed + (after ? 0.48 : aisleSeconds + 0.12)) * 1000));
   }
   return ms;
 }
@@ -202,8 +212,10 @@ export function depart(
     }
     covered -= turnDistance;
   }
-  const progress = covered / Math.max(1, distanceXZ(from, gate));
-  if (progress >= 1) return;
+  const length = Math.max(1, distanceXZ(from, gate));
+  const progress = covered / length;
+  const inside = (covered - length) / (speed * aisleSeconds);
+  if (inside >= 1) return;
   const side = teamSide(player.team);
   const cross = hitter && player.position[0] * side < 0 && player.position[2] < 1;
   const lane = (cross ? -2.9 : homer ? -2.35 : -1.55) * side;
@@ -225,6 +237,28 @@ export function depart(
       strideOffset: continuing ? (player.motionProgress + (arc ? turnDistance / 9.15 : 0)) % 1 : 0,
     },
   );
+  const far = player.position[2] > 10;
+  if (inside >= 0) {
+    const position = dugoutAisle(player.team, far, inside);
+    const heading = dugoutAisle(player.team, far, inside + 0.02);
+    const step = pose(player, {
+      position,
+      facing: heading,
+      motion: "walk",
+      hands: actor.hands,
+      motionProgress: (actor.motionProgress + stride(gate, position, true)) % 1,
+    });
+    step.position[1] = 0.095;
+    return step;
+  }
+  const approach = progress > 0.65 && covered > length - 1.7;
+  if (approach) {
+    const outside = headingTo(gate, dugoutAisle(player.team, far, 0.02));
+    const lead = Math.min(1.7, 0.35 * length);
+    const t = clamp01(1 - (length - covered) / lead);
+    actor.position[1] = 0.095 * t * t;
+    return turn(actor, actor.heading, outside, t);
+  }
   return continuing ? turn(actor, fromHeading, actor.heading, progress / weightIn) : actor;
 }
 

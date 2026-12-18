@@ -9,6 +9,16 @@ function sidePoint(side: number, along: number, outside: number): Vec3 {
   return [side * (along + outside) * Math.SQRT1_2, 0, (along - outside) * Math.SQRT1_2];
 }
 export const dugout = (team: Team, far = false) => sidePoint(teamSide(team), far ? 26.8 : 12, 8.65);
+/** Bend around the padded end post and into the aisle in front of the
+ * bench. The final step is hidden behind the equipment bay at either gate. */
+export function dugoutAisle(team: Team, far: boolean, t: number) {
+  const bend = 1 - Math.cos((t * Math.PI) / 2);
+  return sidePoint(
+    teamSide(team),
+    far ? 26.8 - 1.86 * bend : 12 + 1.86 * bend,
+    8.65 + 1.03 * Math.sin((t * Math.PI) / 2),
+  );
+}
 export const onDeck = (team: Team) => sidePoint(teamSide(team), 7.8, 9.4);
 // Start just outside the plate end of the bullpen screen.
 export const bullpen = (team: Team) => sidePoint(teamSide(team), 33.35, 4.1);

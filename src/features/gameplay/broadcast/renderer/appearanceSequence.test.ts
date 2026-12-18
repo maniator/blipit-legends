@@ -13,7 +13,7 @@ import {
   sampleFieldTransition,
 } from "../model";
 import { BASES, distanceXZ } from "../model/field";
-import { dugout, onDeck } from "../model/sideline";
+import { dugout, dugoutAisle, onDeck } from "../model/sideline";
 import { event, game, strikeout } from "../model/transitionFixtures.testHelpers";
 import { PlaybackClock } from "./playback";
 
@@ -87,13 +87,17 @@ it.each(appearances)("completes the entire %o exchange before another pitch", (o
     const motions = new Set<string>();
     const resets = new Set<string>();
     let last = actor(read(), "a0").position;
+    let gate = Infinity;
     for (let step = 1; step <= 79; step++) {
       clock.tick(length / 80);
       const frame = read();
       const seen = new Set(frame.players.map((p) => p.team + "/" + p.id));
       if (seen.size !== frame.players.length) throw new Error("Duplicate field participant");
       const prior = actor(frame, "a0");
-      if (prior) last = prior.position;
+      if (prior) {
+        last = prior.position;
+        gate = Math.min(gate, distanceXZ(last, dugout(0)), distanceXZ(last, dugout(0, true)));
+      }
       if (base && (!prior || distanceXZ(last, BASES[base]) > 0.03))
         throw new Error("Lost successful hitter");
       for (const player of frame.players) {
@@ -111,10 +115,12 @@ it.each(appearances)("completes the entire %o exchange before another pitch", (o
     ])
       expect(motions.has(motion), motion).toBe(true);
     expect(resets).toEqual(new Set(["pitcher", "catcher", "umpire", "fielder"]));
-    if (!base)
+    if (!base) {
+      expect(gate).toBeLessThan(0.8);
       expect(
-        Math.min(...[true, false].map((far) => distanceXZ(last, dugout(0, far)))),
-      ).toBeLessThan(0.8);
+        Math.min(...[true, false].map((far) => distanceXZ(last, dugoutAisle(0, far, 1)))),
+      ).toBeLessThan(0.5);
+    }
     const frame = read();
     expect(clock.takeCompletion()).toBeUndefined();
     clock.tick(length / 80 + 1);

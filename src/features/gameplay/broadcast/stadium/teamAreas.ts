@@ -63,14 +63,31 @@ function dugouts(group: THREE.Group, materials: StadiumMaterials, signs: Part[])
     for (let s = 11.8; s < 27; s += 0.77)
       cubbies.push(piece(s, 11.24, 1.83, [0.044, 0.42, 0.48], 0x937358));
 
-    const seats = [-5.65, -4.83, -3.46, -2.54, -1.59, 0.9, 1.71, 3.45, 4.45, 5.4];
+    const seats = [-4.11, -3.31, -2.5, -1.63, 0.24, 1.05, 1.84, 2.58, 3.36, 4.12];
     for (const offset of seats) {
       const scale = 0.958 + visualNoise(crew.length, 21) * 0.08;
       const body = piece(19.4 + offset, 10.75, 0.097, [scale, scale, scale]);
       const yaw = body.yaw! + (visualNoise(crew.length, 29) - 0.5) * 0.38;
       crew.push({ ...body, yaw });
     }
+    // The entrances are open to 12.9 / 25.9. Behind each return, a
+    // player can turn down the bench aisle out of sight of the field.
+    for (const entry of [12.9, 25.9]) {
+      const direction = entry < 19.4 ? 1 : -1;
+      const middle = entry + direction * 1.06;
+      structure.push(
+        piece(middle, 8.17, 1.12, [2.12, 2.06, 0.15], 0x214f4b),
+        piece(entry, 8.56, 1.12, [0.125, 2.06, 0.85], 0x1c4340),
+        piece(middle, 8.085, 1.96, [2.12, 0.042, 0.04], trim),
+      );
+      for (let i = 0; i < 4; i++) {
+        cubbies.push(
+          piece(entry + direction * (0.31 + i * 0.49), 8.075, 1.61, [0.41, 0.4, 0.045], 0x0c2b2a),
+        );
+      }
+    }
     for (const s of [12.15, 26.65]) {
+      const rack = s < 19.4 ? 15.65 : 23.15;
       cubbies.push(piece(s, 10.55, 0.31, [0.9, 0.43, 0.7], 0x465958));
       supplies.push(
         piece(s, 10.55, 0.82, [0.245, 0.58, 0.245], 0xca5a27),
@@ -79,14 +96,14 @@ function dugouts(group: THREE.Group, materials: StadiumMaterials, signs: Part[])
       for (let i = 0; i < 5; i++)
         supplies.push(
           piece(
-            s + 0.13 * i - 0.25,
-            9.67,
+            rack + 0.13 * i - 0.25,
+            8.73,
             0.505,
             [0.035, 0.82, 0.035],
             i % 2 ? 0xd8ad78 : 0x774f39,
           ),
         );
-      cubbies.push(piece(s, 9.67, 0.53, [0.8, 0.09, 0.21], 0x755339));
+      cubbies.push(piece(rack, 8.73, 0.53, [0.8, 0.09, 0.21], 0x755339));
     }
   }
 
