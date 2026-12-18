@@ -102,7 +102,8 @@ export default function ScorebugDetails({
           )}
           {batter && (
             <div>
-              <strong>Batter</strong> <span>{batter}</span>
+              <strong>{graphic?.nextBatter ? "Next batter" : "Batter"}</strong>{" "}
+              <span>{batter}</span>
             </div>
           )}
           {runners.length > 0 && (

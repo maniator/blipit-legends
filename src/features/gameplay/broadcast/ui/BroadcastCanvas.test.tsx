@@ -288,7 +288,9 @@ describe("BroadcastCanvas presentation boundary", () => {
       act(() => creation.onOutcomePresented?.(key));
       act(() => creation.onTransition?.({ kind: "next-batter", phase: "leaving", progress: 0 }));
       expect(pa).not.toHaveBeenCalled();
+      expect(scorebug().getByLabelText("Next batter: Ada Harper")).toBeVisible();
       act(() => creation.onTransition?.({ kind: "next-batter", phase: "entering", progress: 0 }));
+      expect(scorebug().getByLabelText("Batter: Ada Harper")).toBeVisible();
       expect(pa).toHaveBeenCalledExactlyOnceWith(
         expect.stringContaining("Ada Harper"),
         expect.any(Number),
@@ -475,7 +477,8 @@ describe("BroadcastCanvas presentation boundary", () => {
     expect(frameOutput.mock.lastCall?.[1]).toBe(after);
     act(() => creation.onOutcomePresented?.(key));
     act(() => creation.onResultVisible?.(key));
-    expect(scorebug().getByLabelText("Batter: Lucas Vaughn")).toBeVisible();
+    expect(scorebug().getByLabelText("Next batter: Lucas Vaughn")).toBeVisible();
+    expect(scorebug().getByText("NEXT")).toBeVisible();
     expect(scorebug().getByLabelText("0 balls, 0 strikes")).toBeVisible();
     expect(onPresentedState.mock.lastCall?.[0]).toBeNull();
     expect(renderer.setFrameOutput).toHaveBeenLastCalledWith(frameOutput);

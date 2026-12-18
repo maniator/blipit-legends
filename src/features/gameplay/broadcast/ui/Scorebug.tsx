@@ -173,7 +173,10 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic: context
         />
       </MainStrip>
       {!snapshot.gameOver && (
-        <PlayerStrip role="group" aria-label="Current matchup">
+        <PlayerStrip
+          role="group"
+          aria-label={graphic?.nextBatter ? "Upcoming matchup" : "Current matchup"}
+        >
           <PlayerInfo
             role="group"
             aria-label={`Pitcher: ${pitcher?.name ?? "Not available"}${showPitches ? `, ${pitchesText}` : ""}`}
@@ -182,8 +185,11 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic: context
             <PlayerLabel name={pitcher?.name} />
             {showPitches && <PitchCount>{pitchesText}</PitchCount>}
           </PlayerInfo>
-          <PlayerInfo role="group" aria-label={`Batter: ${batter?.name ?? "Not available"}`}>
-            <DataLabel>BAT</DataLabel>
+          <PlayerInfo
+            role="group"
+            aria-label={`${graphic?.nextBatter ? "Next batter" : "Batter"}: ${batter?.name ?? "Not available"}`}
+          >
+            <DataLabel>{graphic?.nextBatter ? "NEXT" : "BAT"}</DataLabel>
             <PlayerLabel name={batter?.name} />
           </PlayerInfo>
         </PlayerStrip>

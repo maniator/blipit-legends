@@ -15,6 +15,7 @@ export interface BroadcastGraphic {
   detail: string;
   summary?: string;
   team: 0 | 1;
+  nextBatter?: boolean;
 }
 
 export type ScoreboardSnapshot = BroadcastSnapshot & { liveResult?: BroadcastGraphic };
@@ -305,5 +306,6 @@ export function selectBroadcastGraphic({
     label,
     title,
     detail: pitchType ? `${batter.name} · ${pitchName(pitchType)}` : batter.name,
+    nextBatter: after.players.some((player) => player.role === "batter" && player.id !== batter.id),
   };
 }
