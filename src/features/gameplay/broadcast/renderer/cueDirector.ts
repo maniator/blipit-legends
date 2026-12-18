@@ -1,6 +1,6 @@
 import type { BroadcastCue } from "@feat/gameplay/broadcast/audio";
 import { crowdReaction, prePitchCue, umpireCue } from "@feat/gameplay/broadcast/audio/reaction";
-import { BOOTH_CLIPS } from "@feat/gameplay/broadcast/commentary/voiceIndex";
+import { availableClip } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import {
   broadcastElapsedAtProgress,
   type BroadcastFrame,
@@ -50,7 +50,7 @@ export function timedFlightCall(
     broadcastElapsedAtProgress(speed, play, 0.67) -
     broadcastElapsedAtProgress(speed, play, progress);
   // Allow a short intake of breath and the next render quantum.
-  if (remaining >= BOOTH_CLIPS[call][1] * 1000 + 180) return call;
+  if (availableClip(call, (remaining - 180) / 1000)) return call;
 }
 
 /** Presentation-local cue timing, never called by the gameplay engine.

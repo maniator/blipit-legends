@@ -1,7 +1,7 @@
 import { broadcastHidden } from "@feat/gameplay/broadcast/pip/visibility";
 import { appLog } from "@shared/utils/logger";
 
-import { BROADCAST_SLOW_PACE_MS } from "../pacingConstants";
+import { BROADCAST_REALISTIC_PACE_MS, BROADCAST_SLOW_PACE_MS } from "../pacingConstants";
 import type { BroadcastPlay, BroadcastSnapshot } from "./types";
 
 export function introductionKey(snapshot: BroadcastSnapshot) {
@@ -39,7 +39,10 @@ export function broadcastRest(play: BroadcastPlay, speed: number): number {
     play.before.players.find((player) => player.role === "batter")?.id !==
     play.after.players.find((player) => player.role === "batter")?.id;
   const base = play.halfChanged ? 2400 : atBatCompleted ? 1250 : 650;
-  return Math.round(base * (speed >= BROADCAST_SLOW_PACE_MS ? 1.35 : 1));
+  return (
+    base +
+    (speed >= BROADCAST_SLOW_PACE_MS ? BROADCAST_SLOW_PACE_MS - BROADCAST_REALISTIC_PACE_MS : 0)
+  );
 }
 
 /** One disposable presentation lease at a time. A stale completion cannot

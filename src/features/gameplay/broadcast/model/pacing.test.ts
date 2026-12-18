@@ -109,7 +109,9 @@ describe("BroadcastPacer", () => {
       halfChanged: false,
     } as BroadcastPlay;
     expect(broadcastRest(p, BROADCAST_REALISTIC_PACE_MS)).toBe(650);
-    expect(broadcastRest(p, BROADCAST_SLOW_PACE_MS)).toBeGreaterThan(650);
+    expect(broadcastRest(p, BROADCAST_SLOW_PACE_MS)).toBe(
+      650 + BROADCAST_SLOW_PACE_MS - BROADCAST_REALISTIC_PACE_MS,
+    );
     expect(
       broadcastRest({ ...p, after: { ...p.after, players: [] } }, BROADCAST_REALISTIC_PACE_MS),
     ).toBe(1250);

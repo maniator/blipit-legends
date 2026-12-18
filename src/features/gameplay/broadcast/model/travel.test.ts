@@ -138,7 +138,8 @@ describe.each([BROADCAST_REALISTIC_PACE_MS, BROADCAST_SLOW_PACE_MS])(
         peak = Math.max(peak, distance * 50);
         last = current;
       }
-      const jog = ((arrival - start) * BROADCAST_REALISTIC_PACE_MS) / speed;
+      // Both broadcast settings now use actual elapsed playing time.
+      const jog = arrival - start;
       expect(jog).toBeGreaterThan(6);
       expect(jog).toBeLessThan(7.2);
       expect(peak).toBeLessThan(5.4);

@@ -128,6 +128,9 @@ it("leaves enough air for the recorded flight call before the result, including 
   const flight: BroadcastFrame = { ball: [12, 19, 46], phase: "field", players: [] };
   const fly = { ...state.play, kind: "flyout", contact: "fly" } as const;
   expect(timedFlightCall(flight, 0.63, fly, 6500)).toBeUndefined();
-  expect(timedFlightCall(flight, 0.51, fly, 13000)).toBe("deepFlight");
+  for (const speed of [6500, 9000]) {
+    expect(timedFlightCall(flight, 0.51, { ...fly, contact: "deep" }, speed)).toBe("deepFlight");
+    expect(timedFlightCall(flight, 0.61, fly, speed)).toBeUndefined();
+  }
   expect(timedFlightCall({ ...flight, ball: [22, 5, 44] }, 0.51, fly, 6500)).toBe("inTheGap");
 });

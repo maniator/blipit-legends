@@ -121,13 +121,15 @@ function durationScale(outcome?: BroadcastTimingOutcome) {
   return complexity[outcome?.kind ?? "ball"] ?? complexity.ball;
 }
 
-/** Accelerated modes retain their bounded clips. Realistic speeds allow actual
- * play complexity to determine duration; their scheduler waits for completion. */
+/** Live action has one physical clock. Slow adds time between pitches via
+ * broadcastRest. Only replay deliberately stretches a delivery. */
 export function broadcastPlayDuration(speed: number, outcome?: BroadcastTimingOutcome): number {
   if (speed <= 150 || !Number.isFinite(speed)) return 0;
   if (speed < BROADCAST_REALISTIC_PACE_MS) return Math.min(speed * 0.96, 4200);
   const factor = durationScale(outcome);
-  return Math.round(speed * (outcome?.walkOff ? Math.max(factor, 1.4) : factor));
+  return Math.round(
+    BROADCAST_REALISTIC_PACE_MS * (outcome?.walkOff ? Math.max(factor, 1.4) : factor),
+  );
 }
 
 function realisticPitch(speed: number, outcome?: BroadcastTimingOutcome) {
@@ -140,12 +142,11 @@ function realisticPitch(speed: number, outcome?: BroadcastTimingOutcome) {
 
 /** Actual pitching time should not stretch with a home run or extra-base hit.
  * Only the post-contact action window scales with the complexity of the play. */
-function pitchMoments(speed: number, outcome?: BroadcastTimingOutcome) {
-  const pace = speed / BROADCAST_REALISTIC_PACE_MS;
+function pitchMoments(outcome?: BroadcastTimingOutcome) {
   // Illustrative flight times only. The simulation does not supply radar readings.
   const flight = { fastball: 423, slider: 460, changeup: 481, curveball: 510 };
   const flightMs = outcome?.pitchType ? flight[outcome.pitchType] : 450;
-  return { releaseMs: 1100 * pace, contactMs: (1100 + flightMs) * pace };
+  return { releaseMs: 1100, contactMs: 1100 + flightMs };
 }
 
 export function broadcastElapsedAtProgress(
@@ -156,7 +157,7 @@ export function broadcastElapsedAtProgress(
   const duration = broadcastPlayDuration(speed, outcome);
   const p = Math.max(0, Math.min(1, progress));
   if (!duration || !realisticPitch(speed, outcome)) return p * duration;
-  const { releaseMs, contactMs } = pitchMoments(speed, outcome);
+  const { releaseMs, contactMs } = pitchMoments(outcome);
   if (p <= RELEASE) return (p / RELEASE) * releaseMs;
   if (p <= PITCH_CONTACT)
     return releaseMs + ((p - RELEASE) / (PITCH_CONTACT - RELEASE)) * (contactMs - releaseMs);
@@ -173,7 +174,7 @@ export function broadcastProgressAtElapsed(
   const ms = Math.max(0, Math.min(duration, elapsed));
   if (ms === duration) return 1;
   if (!realisticPitch(speed, outcome)) return ms / duration;
-  const { releaseMs, contactMs } = pitchMoments(speed, outcome);
+  const { releaseMs, contactMs } = pitchMoments(outcome);
   if (ms <= releaseMs) return (ms / releaseMs) * RELEASE;
   if (ms <= contactMs)
     return RELEASE + ((ms - releaseMs) / (contactMs - releaseMs)) * (PITCH_CONTACT - RELEASE);

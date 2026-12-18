@@ -66,14 +66,24 @@ describe("shared event pacing", () => {
     for (const kind of ["ball", "double-play", "home-run"] as const) {
       expect(broadcastElapsedAtProgress(6500, { kind }, RELEASE)).toBeCloseTo(1100);
       expect(broadcastElapsedAtProgress(6500, { kind }, PITCH_CONTACT)).toBeCloseTo(1550);
-      expect(broadcastElapsedAtProgress(9000, { kind }, PITCH_CONTACT)).toBeCloseTo(
-        (1550 * 9000) / 6500,
-      );
+      expect(broadcastElapsedAtProgress(9000, { kind }, PITCH_CONTACT)).toBeCloseTo(1550);
     }
     expect(broadcastOutcomeDelay(6500, { kind: "called-strike" })).toBe(1550);
     expect(broadcastOutcomeDelay(6500, { kind: "steal" })).toBeGreaterThan(1550);
     expect(broadcastOutcomeDelay(6500, { kind: "walk", intentional: true })).toBe(0);
     expect(broadcastOutcomeDelay(6500, { kind: "shift" })).toBe(0);
+  });
+
+  it("preserves real-time release, swing, fielding and recovery in both live broadcast speeds", () => {
+    for (const outcome of outcomes) {
+      for (const pitchType of ["fastball", "changeup", "slider", "curveball"] as const) {
+        const play = { ...outcome, pitchType };
+        for (const progress of [0.08, RELEASE, 0.32, PITCH_CONTACT, 0.49, 0.77, 1]) {
+          const time = broadcastElapsedAtProgress(6500, play, progress);
+          expect(broadcastProgressAtElapsed(9000, play, time)).toBeCloseTo(progress);
+        }
+      }
+    }
   });
 
   it("holds scores, inning transitions and final results until the settled frame", () => {
