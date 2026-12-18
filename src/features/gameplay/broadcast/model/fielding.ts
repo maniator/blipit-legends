@@ -1,7 +1,15 @@
 import { PITCH_CONTACT, pitcherStep, waypoint } from "./battery";
 import { clamp01, distanceXZ, headingTo, interpolate } from "./field";
 import { pose, stride } from "./pose";
-import type { AnimatedPlayer, BroadcastPlayer, HandTargets, PlayerMotion, Vec3 } from "./types";
+import { travelFraction } from "./postContact";
+import type {
+  AnimatedPlayer,
+  BroadcastPlay,
+  BroadcastPlayer,
+  HandTargets,
+  PlayerMotion,
+  Vec3,
+} from "./types";
 
 export const TAG_CONTACT = 0.945;
 export interface Assignment {
@@ -40,15 +48,15 @@ export const releasePoint = (a: Assignment) => stance(a).release;
 
 const progress = (p: number, start: number, end: number) => clamp01((p - start) / (end - start));
 
-export function fieldPlayer(a: Assignment, p: number): AnimatedPlayer {
+export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): AnimatedPlayer {
   const { player, catchAt, pocket, motion, releaseAt, tag } = a;
   const { plant, direction, release, facing, sign } = stance(a);
   // A relay infielder steps toward the outfield after release, clearing the
   // base for a held runner. Neither the throw origin nor its timing changes.
   if (a.base && releaseAt) plant[2] += 1.35 * progress(p, releaseAt, releaseAt + 0.1);
-  const arrival = catchAt - (motion === "field" ? 0.048 : 0.08);
+  const arrival = catchAt - (motion === "catch" ? 0.08 : 0.048);
   const origin = player.role === "pitcher" && !tag ? pitcherStep(PITCH_CONTACT) : player.position;
-  const position = interpolate(origin, plant, progress(p, PITCH_CONTACT, arrival));
+  const position = interpolate(origin, plant, travelFraction(play, p, PITCH_CONTACT, arrival));
   if (p < arrival && distanceXZ(position, plant) > 0.18)
     return pose(player, {
       position,

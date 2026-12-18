@@ -1,19 +1,24 @@
 import { isSteal, PITCH_CONTACT, RELEASE } from "./battery";
-import { leaveBox, runningFraction } from "./extraBases";
 import { BASES, clamp01, distanceXZ, HOME, interpolate, MOUND } from "./field";
 import { TAG_CONTACT } from "./fielding";
 import { pose, stride } from "./pose";
+import { leaveBox, travelFraction } from "./postContact";
 import { isBatted } from "./spray";
 import type { AnimatedPlayer, BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
 /** A secondary lead is presentation only. A tagging runner returns to
  * their original base before breaking on the catch. */
+function leadFraction(p: number, clearPivot = false) {
+  const retreat = clearPivot ? (1 - p) / 0.12 : (0.63 - p) / 0.21;
+  return clamp01(p / 0.18) * clamp01(retreat);
+}
+const leadSize = (base: number) => (base === 3 ? 0.053 : 0.082);
+
 function lead(player: BroadcastPlayer, p: number, { clearPivot = false } = {}) {
   const base = player.base ?? 1;
-  const retreat = clearPivot ? (1 - p) / 0.12 : (0.63 - p) / 0.21;
-  const t = clamp01(p / 0.18) * clamp01(retreat);
-  const position = interpolate(player.position, BASES[base + 1], t * (base === 3 ? 0.053 : 0.082));
-  return pose(player, { motion: "lead", motionProgress: t, position, facing: MOUND });
+  const motionProgress = leadFraction(p, clearPivot);
+  const position = interpolate(player.position, BASES[base + 1], motionProgress * leadSize(base));
+  return pose(player, { motion: "lead", motionProgress, position, facing: MOUND });
 }
 /** Follow real bases in order, never interpolate a runner straight across the diamond. */
 function basePath(
@@ -24,12 +29,14 @@ function basePath(
 ): AnimatedPlayer {
   const from = player.base ?? 0;
   const n = Math.max(1, to - from);
-  const t = clamp01((progress - start) / (0.98 - start)) * n;
-  const step = Math.min(n - 1, Math.floor(t));
   const takingLead = from > 0 && start >= PITCH_CONTACT;
   if (takingLead && progress <= start) return lead(player, progress);
-  const current =
-    step === 0 ? (takingLead ? lead(player, start).position : player.position) : BASES[from + step];
+  // A secondary lead shortens the first leg. Allocate time by remaining
+  // metres so the runner does not speed up after rounding the next bag.
+  const headStart = takingLead ? leadFraction(start) * leadSize(from) : 0;
+  const t = headStart + clamp01((progress - start) / (0.98 - start)) * (n - headStart);
+  const step = Math.min(n - 1, Math.floor(t));
+  const current = step === 0 ? player.position : BASES[from + step];
   const target = BASES[Math.min(4, from + step + 1)];
   const position = interpolate(current, target, t - step);
   const facing: Vec3 = [
@@ -46,6 +53,13 @@ function basePath(
   });
 }
 
+/** Accelerate and brake over the outer tenths of the trip. */
+function easeSteps(fraction: number) {
+  const edge = Math.min(fraction, 1 - fraction);
+  const covered = (edge < 0.1 ? 5 * edge ** 2 : edge - 0.05) / 0.9;
+  return fraction < 0.5 ? covered : 1 - covered;
+}
+
 function runAndTag(
   play: BroadcastPlay,
   player: BroadcastPlayer,
@@ -56,13 +70,15 @@ function runAndTag(
   // runner stops a cleat short as the infielder applies the tag.
   const arrival = play.kind === "steal" ? 0.78 : TAG_CONTACT;
   const short = play.kind === "steal" ? 0 : 0.36 / distanceXZ(player.position, BASES[target]);
-  const t = 0.1 + clamp01((progress - 0.1) / (arrival - 0.1)) * (0.98 - 0.1) * (1 - short);
+  const t =
+    0.1 + easeSteps(clamp01((progress - 0.1) / (arrival - 0.1))) * (0.98 - 0.1) * (1 - short);
   const running = basePath(player, target, t, 0.1);
-  if (progress > arrival - 0.18) {
+  const slide = 0.11;
+  if (progress > arrival - slide) {
     return {
       ...running,
       motion: "slide",
-      motionProgress: clamp01((progress - arrival + 0.18) / 0.18),
+      motionProgress: clamp01((progress - arrival + slide) / slide),
     };
   }
   return running;
@@ -152,13 +168,10 @@ export function runnerPose(
     const braking = clamp01((progress - 0.82) / 0.18);
     return basePath(player, 2, progress - 0.09 * braking ** 2, PITCH_CONTACT);
   }
-  if (play.kind === "fielder-choice") {
-    const leadForcedFrom = play.forceBase ? play.forceBase - 1 : -1;
-    if (from === leadForcedFrom) return basePath(player, from + 1, progress, PITCH_CONTACT);
-  }
-  const destination = destinations.get(player.id);
+  const forced = play.kind === "fielder-choice" && play.forceBase === from + 1;
+  const destination = forced ? from + 1 : destinations.get(player.id);
   if (destination !== undefined && destination > from) {
-    const start = play.kind === "flyout" ? 0.67 : PITCH_CONTACT;
+    const start = play.kind === "flyout" ? 0.67 : play.intentionalWalk ? 0.04 : PITCH_CONTACT;
     let arrival = 0.98;
     if (destination === 4) {
       const trailing = play.before.players.filter(
@@ -177,7 +190,7 @@ export function runnerPose(
       }
     }
     if (progress > start)
-      progress = start + runningFraction(play.kind, progress, start, arrival) * (0.98 - start);
+      progress = start + travelFraction(play, progress, start, arrival) * (0.98 - start);
     return basePath(player, destination, progress, start);
   }
   // An existing runner held at second stays in their secondary lead until
@@ -191,7 +204,7 @@ export function batterPose(
   progress: number,
 ): AnimatedPlayer {
   const dest = hitDestination[play.kind as keyof typeof hitDestination];
-  const departure = leaveBox(play.kind);
+  const departure = play.intentionalWalk ? 0.04 : leaveBox(play.kind);
   if (play.kind === "flyout" && progress >= departure) {
     // Run through the catch, then trade forward speed for a walk into
     // first-base foul territory, leaving the plate clear for a tag-up.
@@ -215,8 +228,9 @@ export function batterPose(
   if (dest && progress >= departure) {
     const homer = play.kind === "home-run";
     const arrival = homer ? 0.94 : 0.98;
-    const t =
-      departure + runningFraction(play.kind, progress, departure, arrival) * (0.98 - departure);
+    const distance = travelFraction(play, progress, departure, arrival);
+    const fraction = play.kind === "walk" ? easeSteps(distance) : distance;
+    const t = departure + fraction * (0.98 - departure);
     const running = basePath(player, dest, t, departure);
     if (homer && progress >= arrival) {
       return pose(player, {
@@ -226,14 +240,7 @@ export function batterPose(
         motionProgress: (progress - arrival) / (1 - arrival),
       });
     }
-    return {
-      ...running,
-      motion: play.kind === "walk" ? "walk" : "run",
-      motionProgress:
-        play.kind === "walk"
-          ? stride(player.position, running.position, true)
-          : running.motionProgress,
-    };
+    return { ...running, motion: "run" };
   }
   if (play.kind === "strikeout" && progress > 0.6) {
     const side: Vec3 = [player.position[0] < 0 ? -5 : 5, 0, -3];

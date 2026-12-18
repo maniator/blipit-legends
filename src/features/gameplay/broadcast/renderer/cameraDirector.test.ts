@@ -33,6 +33,36 @@ describe("broadcast director", () => {
       "wide",
     );
   });
+  it.each([true, false])(
+    "follows the jog to first on a walk (intentional %s)",
+    (intentionalWalk) => {
+      const before = createBroadcastSnapshot(createFreshGameState(["away", "home"]));
+      const play: BroadcastPlay = {
+        before,
+        after: before,
+        eventKey: "walk",
+        kind: "walk",
+        contact: "fly",
+        swung: false,
+        intentionalWalk,
+        halfChanged: false,
+        walkOff: false,
+      };
+      const shot = (p: number) => {
+        const frame = sampleBroadcastPlay(play, p);
+        return chooseShot("automatic", {
+          frame,
+          phase: frame.phase,
+          kind: play.kind,
+          reducedMotion: false,
+        });
+      };
+      expect(shot(0.2)).toBe(intentionalWalk ? "runner" : "pitching");
+      expect(shot(0.95)).toBe("runner");
+      expect(shot(1)).toBe("pitching");
+    },
+  );
+
   it("tracks the ball for infield, outfield and runner shots", () => {
     const first = shotPose("outfield", [5, 9, 70]);
     const second = shotPose("outfield", [12, 3, 82]);

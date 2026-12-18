@@ -38,6 +38,8 @@ export function chooseShot(
   if (mode !== "automatic") return mode;
   if (reducedMotion) return "wide";
   if (kind === "shift" || kind === "substitution") return "wide";
+  if (kind === "walk" && frame?.players.some((p) => p.role === "batter" && p.motion === "run"))
+    return "runner";
   if (phase === "pitch" || phase === "reset") return "pitching";
   if (frame) {
     // Keep the actual point of contact on the centre-field shot. Use

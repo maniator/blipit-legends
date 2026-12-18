@@ -2,8 +2,8 @@ import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingCons
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 
 import { broadcastEventKey } from "./eventKey";
-import { phaseAfterContact, timeAfterContact } from "./extraBases";
 import { TAG_CONTACT } from "./fielding";
+import { flyoutTiming, phaseAfterContact, timeAfterContact } from "./postContact";
 import { PITCH_CONTACT, RELEASE } from "./trajectory";
 import type { BroadcastPlay, BroadcastSnapshot } from "./types";
 
@@ -68,6 +68,7 @@ export function deriveBroadcastPlay(
 /** Structural timing input shared by the typed simulation outcome and 3D play. */
 export type BroadcastTimingOutcome = Pick<BroadcastPlay, "kind"> & {
   pitchType?: BroadcastPlay["pitchType"];
+  contact?: BroadcastPlay["contact"];
   forceBase?: 1 | 2 | 3;
   intentional?: boolean;
   intentionalWalk?: boolean;
@@ -83,13 +84,13 @@ const complexity: Record<BroadcastPlay["kind"], number> = {
   "swinging-strike": 0.62,
   strikeout: 0.8,
   foul: 0.75,
-  walk: 0.85,
+  walk: 1.35,
   single: 1.15,
-  double: 1.58,
+  double: 1.62,
   triple: 2.17,
   "home-run": 3.26,
   groundout: 1.05,
-  flyout: 1.15,
+  flyout: flyoutTiming("fly").durationScale,
   "fielder-choice": 1.12,
   "double-play": 1.3,
   steal: 0.9,
@@ -107,7 +108,11 @@ const intentional = (outcome?: BroadcastTimingOutcome) =>
 export function broadcastPlayDuration(speed: number, outcome?: BroadcastTimingOutcome): number {
   if (speed <= 150 || !Number.isFinite(speed)) return 0;
   if (speed < BROADCAST_REALISTIC_PACE_MS) return Math.min(speed * 0.96, 4200);
-  const factor = complexity[outcome?.kind ?? "ball"] ?? complexity.ball;
+  const factor = intentional(outcome)
+    ? 1.08
+    : outcome?.kind === "flyout"
+      ? flyoutTiming(outcome.contact).durationScale
+      : (complexity[outcome?.kind ?? "ball"] ?? complexity.ball);
   return Math.round(speed * (outcome?.walkOff ? Math.max(factor, 1.4) : factor));
 }
 
@@ -141,7 +146,7 @@ export function broadcastElapsedAtProgress(
   if (p <= RELEASE) return (p / RELEASE) * releaseMs;
   if (p <= PITCH_CONTACT)
     return releaseMs + ((p - RELEASE) / (PITCH_CONTACT - RELEASE)) * (contactMs - releaseMs);
-  return contactMs + timeAfterContact(outcome?.kind, p) * (duration - contactMs);
+  return contactMs + timeAfterContact(outcome, p) * (duration - contactMs);
 }
 
 export function broadcastProgressAtElapsed(
@@ -158,7 +163,7 @@ export function broadcastProgressAtElapsed(
   if (ms <= releaseMs) return (ms / releaseMs) * RELEASE;
   if (ms <= contactMs)
     return RELEASE + ((ms - releaseMs) / (contactMs - releaseMs)) * (PITCH_CONTACT - RELEASE);
-  return phaseAfterContact(outcome?.kind, (ms - contactMs) / (duration - contactMs));
+  return phaseAfterContact(outcome, (ms - contactMs) / (duration - contactMs));
 }
 
 /** When the official event is visually recognizable; used by commentary, cues

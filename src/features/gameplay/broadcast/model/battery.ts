@@ -110,9 +110,11 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
     ? [throwingSide * 0.33, high ? 1.07 : 0.86, -1.005]
     : [throwingSide * (high ? 0.05 : 0.13), high ? 1.08 : 0.925, -0.97];
   const exchange: Vec3 = [-0.035 * throwingSide, 1.02, -1.01];
-  const catchAt = stealing ? 0.1 : PITCH_CONTACT;
-  const transfer = stealing ? 0.25 : 0.505;
-  const toss = stealing ? 0.42 : 0.655;
+  // A steal starts with the runner's break. Gather, transfer and then
+  // fire to the bag in the final ~1.4 s before the infielder receives it.
+  const catchAt = stealing ? 0.42 : PITCH_CONTACT;
+  const transfer = stealing ? 0.5 : 0.505;
+  const toss = stealing ? 0.61 : 0.655;
   const ready: Vec3 = [0.14 * throwingSide, 0.91, -1.06];
   const reach = stealing ? ready : target;
   const glove = waypoint(p, [

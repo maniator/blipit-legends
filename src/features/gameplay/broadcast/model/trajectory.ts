@@ -2,6 +2,7 @@ import { arc as flight, CONTACT, PITCH_CONTACT, sampleBattery } from "./battery"
 import { assignments } from "./coverage";
 import { clamp01, interpolate } from "./field";
 import { type Assignment, fieldPlayer, releasePoint } from "./fielding";
+import { flyoutTiming } from "./postContact";
 import { hitsBackstop, isBatted, landingPoint } from "./spray";
 import type { AnimatedPlayer, BroadcastPlay, Vec3 } from "./types";
 
@@ -12,7 +13,7 @@ const arc = (from: Vec3, to: Vec3, t: number, height: number) =>
   flight(from, to, { progress: t, height });
 
 function battedFlight(play: BroadcastPlay, p: number, collector?: Assignment): Vec3 {
-  const landing = landingPoint(play);
+  const landing = play.kind === "flyout" && collector ? collector.pocket : landingPoint(play);
   const t = clamp01((p - PITCH_CONTACT) / (0.67 - PITCH_CONTACT));
   if (p >= 0.67 && collector && collector.catchAt > 0.67) {
     // Keep the final hop moving forward. A confirmed hit must touch turf
@@ -26,6 +27,7 @@ function battedFlight(play: BroadcastPlay, p: number, collector?: Assignment): V
     position[1] = 0.045 + (CONTACT[1] - 0.045) * Math.max(0, 1 - 3 * t) + bounces;
     return position;
   }
+  if (play.kind === "flyout") return arc(CONTACT, landing, t, flyoutTiming(play.contact).rise);
   const apex =
     play.kind === "home-run" ? 27 : play.contact === "deep" ? 18 : play.contact === "line" ? 4 : 13;
   if (hitsBackstop(play)) {
@@ -47,7 +49,7 @@ export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) 
   if (isBatted(play) && (!collector || p < collector.catchAt))
     ball = battedFlight(play, p, collector);
   for (const a of defenders) {
-    const actor = fieldPlayer(a, p);
+    const actor = fieldPlayer(a, p, play);
     fielders.set(a.player.id, actor);
     const { hands } = actor;
     if (hands?.holding) ball = hands[hands.holding]!;

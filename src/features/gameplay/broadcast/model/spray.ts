@@ -1,6 +1,7 @@
 import { fnv1a } from "@storage/hash";
 
-import { distanceXZ } from "./field";
+import { distanceXZ, interpolate } from "./field";
+import { flyoutTiming } from "./postContact";
 import type { BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
 export const isBatted = (play: BroadcastPlay): boolean =>
@@ -70,14 +71,29 @@ export function landingPoint(play: BroadcastPlay): Vec3 {
     default:
       distance = 18;
   }
-  return [Math.sin(angle) * distance, height, Math.cos(angle) * distance];
+  const point: Vec3 = [Math.sin(angle) * distance, height, Math.cos(angle) * distance];
+  if (play.kind === "flyout") {
+    // The simulation supplied a catch, not a spray coordinate. Project
+    // an unreachable visual-only point into the closest defender's range.
+    const nearest = nearestFielder(play, point);
+    if (nearest) {
+      const meters = distanceXZ(nearest.position, point);
+      const range = flyoutTiming(play.contact).range;
+      if (meters > range) {
+        const [x, , z] = interpolate(nearest.position, point, range / meters);
+        return [x, height, z];
+      }
+    }
+  }
+  return point;
 }
 
-export function selectedFielder(play: BroadcastPlay): BroadcastPlayer | undefined {
-  const point = landingPoint(play);
+function nearestFielder(play: BroadcastPlay, point: Vec3): BroadcastPlayer | undefined {
   return play.before.players
     .filter((p) => p.role === "fielder" || p.role === "pitcher")
     .reduce<
       BroadcastPlayer | undefined
     >((nearest, p) => (!nearest || distanceXZ(p.position, point) < distanceXZ(nearest.position, point) ? p : nearest), undefined);
 }
+
+export const selectedFielder = (play: BroadcastPlay) => nearestFielder(play, landingPoint(play));
