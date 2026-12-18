@@ -6,6 +6,8 @@ it("adapts US phonemes and pads Kitten's input without losing stress or punctuat
   expect(encodePhones("ˈA!")).toEqual(BigInt64Array.from([0, 156, 47, 102, 16, 5, 10, 0], BigInt));
   expect(encodePhones("ʧˈænʤ").length).toBeGreaterThan(7);
   expect(encodePhones("bˈAsiz")).toEqual(encodePhones("bˈAsɪz"));
+  expect(encodePhones("kˈɑɹl ʧˈO")).toEqual(encodePhones("kˈɑːɹl ʧˈO"));
+  expect(encodePhones("kˈɑɹli")).not.toEqual(encodePhones("kˈɑːɹli"));
   expect(() => encodePhones("")).toThrow();
   expect(() => encodePhones("a".repeat(600))).toThrow();
 });
@@ -19,6 +21,8 @@ it("normalizes accents for the US dictionary and preserves explicit phonetic ove
   expect(englishText("Jonathan Cruzado")).toBe("Jonathan Cruzado");
   expect(englishText("Ian Brooks faces Adrian.")).toBe("Eean Brooks faces Adrian.");
   expect(englishText("Dana Brooks")).toBe("Dayna Brooks");
+  expect(englishText("Joel Moreno. Emilio Romero.")).toBe("Joel Morenno. Emilio Romairo.");
+  expect(englishText("Morenos Romerov")).toBe("Morenos Romerov");
 });
 it("chooses contrasting stock speakers and nudges the cadence with the call", () => {
   const lead = voiceFor({ role: "lead", energy: "calm" });

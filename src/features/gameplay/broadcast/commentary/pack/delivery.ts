@@ -27,6 +27,8 @@ export function encodePhones(phones: string) {
   const spoken = phones
     // The dictionary chooses the plural of "basis" for baseball bases.
     .replace(/(?<!\p{L})bˈAsiz(?!\p{L})/gu, "bˈAsɪz")
+    // Keep Carl to one syllable instead of inserting a vowel before the r.
+    .replace(/(?<!\p{L})kˈɑɹl(?!\p{L})/gu, "kˈɑːɹl")
     .replace(/[AIOWYTʤʧᵊɜiu]/gu, (c) => ipa[c])
     .replaceAll("ɜːɹ", "ɜː");
   const words = spoken.match(/[\p{L}\p{N}_]+|[^\p{L}\p{N}_\s]/gu);
@@ -47,6 +49,8 @@ export function englishText(text: string) {
     .replace(/(?<!\p{L})Ian(?!\p{L})/giu, "Eean")
     .replace(/(?<!\p{L})Cruz(?!\p{L})/giu, "Cruise")
     .replace(/(?<!\p{L})Torres(?!\p{L})/giu, "Torrez")
+    .replace(/(?<!\p{L})Moreno(?!\p{L})/giu, "Morenno")
+    .replace(/(?<!\p{L})Romero(?!\p{L})/giu, "Romairo")
     .replace(/(?<!\p{L})Dana(?!\p{L})/giu, "Dayna")
     .replaceAll("’", "'")
     .replaceAll("ñ", "ny")

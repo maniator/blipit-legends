@@ -1,5 +1,6 @@
 // Build one self-contained cue sheet per pair. Pass "render" to download the
-// pinned pack and render scratch takes first, or "pack" after listening to them.
+// pinned pack and render ordinary calls. Render the directed takes separately
+// with build-broadcast-performances.py. Use "pack" only after listening.
 // Requires the same Node/Playwright versions as the app, plus FFmpeg for pack.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -7,19 +8,22 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { build, preview } from "vite";
 
+import { isPerformance } from "../src/features/gameplay/broadcast/commentary/performance.ts";
+import { BOOTH_CLIPS } from "../src/features/gameplay/broadcast/commentary/voiceIndex.ts";
+
 const scratch = process.argv[3] ?? "tmp-local-voices";
 const feature = "src/features/gameplay/broadcast/commentary";
 const rate = 24000;
 const pairs = ["classic", "alternate"];
 const scripts = JSON.parse(fs.readFileSync("scripts/broadcast-voices.json", "utf8"));
 const overrides = JSON.parse(fs.readFileSync("scripts/broadcast-local-lines.json", "utf8"));
-const original = fs.readFileSync(feature + "/voiceIndex.ts", "utf8");
-const keys = [...original.matchAll(/^  (\w+): \[\d[^,]*, ([\d.]+)\]/gm)];
+const keys = Object.keys(BOOTH_CLIPS);
 if (keys.length !== Object.keys(scripts).length - 5) throw Error("Check the studio cue sheet");
 
-const input = (pair, key) => path.join(scratch, "kit-" + pair, key + ".f32");
-function reading(pair, key, index) {
-  const role = index >= keys.findIndex(([, name]) => name === "loaded") ? "analyst" : "lead";
+const input = (pair, key) =>
+  path.join(scratch, (isPerformance(key) ? "directed-" : "kit-") + pair, key + ".f32");
+function reading(pair, key) {
+  const role = scripts[key].model === "chatterbox-turbo" ? "analyst" : "lead";
   const energy = /^(ball\d|strike\d|foul|alive)/.test(key)
     ? "calm"
     : /^(solo|twoRun|threeRun|slam|walkOff|late|doublePlay|deepFlight|inTheGap|previewLead)/.test(
@@ -67,9 +71,10 @@ async function render() {
     let id = 0;
     for (const pair of pairs) {
       fs.mkdirSync(path.join(scratch, "kit-" + pair), { recursive: true });
-      for (const [i, [, key]] of keys.entries()) {
+      for (const key of keys) {
+        if (isPerformance(key)) continue;
         process.stdout.write(pair + " " + key + "\n");
-        const line = reading(pair, key, i);
+        const line = reading(pair, key);
         const data = await page.evaluate((req) => window.send(req), {
           type: "render",
           id: ++id,
@@ -115,13 +120,13 @@ function pack(pair) {
   const parts = [gap];
   const clips = {};
   let offset = gap.length / 4;
-  for (const [, key, length] of keys) {
+  for (const key of keys) {
     let pcm = fs.readFileSync(input(pair, key));
     // Keep the three-part question and answer inside the booth watchdog.
     // Shorten longer takes with pitch-preserving time compression.
     const seconds = pcm.length / (4 * rate);
-    const target = Math.max(Number(length) - 0.08, 1.62);
-    if (seconds > target)
+    const target = Math.max(BOOTH_CLIPS[key][1] - 0.08, 1.62);
+    if (!isPerformance(key) && seconds > target)
       pcm = encode(pcm, [
         "-af",
         "atempo=" + Math.min(1.19, seconds / target),
@@ -136,7 +141,7 @@ function pack(pair) {
       peak = Math.max(peak, Math.abs(x));
       sum += x * x;
     }
-    if (!peak) throw Error(key);
+    if (!peak || !Number.isFinite(sum)) throw Error(key);
     const gain = Math.min(0.7 / peak, 0.115 / Math.sqrt(sum / wave.length));
     for (let i = 0; i < wave.length; i++)
       wave[i] *= gain * Math.min(1, i / 120, (wave.length - 1 - i) / 120);
@@ -154,6 +159,11 @@ function pack(pair) {
 
 if (process.argv[2] === "render") await render();
 else if (process.argv[2] === "pack") {
+  for (const pair of pairs)
+    for (const key of keys) {
+      const file = input(pair, key);
+      if (!fs.existsSync(file)) throw Error("Missing reviewed take " + file);
+    }
   const banks = Object.fromEntries(pairs.map((pair) => [pair, pack(pair)]));
   fs.writeFileSync(
     feature + "/localBanks.ts",

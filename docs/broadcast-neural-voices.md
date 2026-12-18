@@ -2,6 +2,21 @@
 
 ## Listening
 
+[Compare the directed calls and earlier takes](broadcast-evidence/directed-calls.mp3). The booth examples use the cue points from the game's mono MP3 files. Each cut keeps its production level. The comparison adds 340 ms between cuts and another half second between groups. The last two clips are isolated pronunciation tests. These edited examples let you hear the performers without the crowd or music.
+
+| Start | Voices         | Listen for                                                                                                                                       |
+| ----- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0:00  | Grant and Tess | An ordinary count and a called third strike, followed by the surprise punch-out. Compare the two deep drives, the grand slams and the walk-offs. |
+| 0:20  | Miles and Dana | A brighter flight call, the home run and a comparison of the slams. Hear a catch, a near miss and both steal outcomes.                           |
+| 0:40  | Studio         | A routine pitch, the strikeout and the flight. Compare the slams and walk-offs. The two steal calls use the lead voice.                          |
+| 1:03  | Grant          | Carl Cho, Joel Moreno and Emilio Romero before and after the pronunciation changes.                                                              |
+
+The earlier calls come from `2ec8fb86`. The [nineteen short readings](../src/features/gameplay/broadcast/commentary/performance.ts) cover anticipation, a sudden result and the two analysts' reactions. The Kitten readings use phoneme timing, a pitch curve and stress on selected vowels during synthesis. Varying only the factory style row made little audible difference on the name and score lines. They keep a measured delivery. Studio uses separate Chatterbox prompt, seed and performance choices.
+
+An early walk-off joined the end of “Gone!” to “They win it!” and sounded like an extra consonant. The two Kitten booths now leave another 300 ms between separately performed sentences. An overlong vowel in “slam” and a hiss between “Oh” and “my” also came out in review. The Studio walk-off uses the same approach. Its two sentences have a 370 ms spacer before allowing for the brief silence left in each recording. In the finished MP3 cues, the longest pause between voiced phrases measured 464 ms for Grant, 489 ms for Miles and 477 ms for Studio, using a sample magnitude threshold of 0.012 on a 0–1 scale. The Studio delivery has more force on “Gone!” than either Kitten voice. Device speech will still depend on the listener’s browser and selected voice.
+
+### Speaker and name examples
+
 [Compare the five synthetic speakers and a corrected name](broadcast-evidence/neural-voice-check.mp3). The first four clips came from the production game's preview buttons in Chromium. The remaining clips are direct worker output before the stadium loudspeaker filter. The file joins individual 24 kHz mono readings with 350 ms of silence and encodes them as an 80 kbps MP3. These are listening examples, separate from a continuous game capture.
 
 | Start | Reading                                  | Listening notes                                                                                                                                                                                         |
@@ -20,7 +35,9 @@ These judgments come from listening to generated clips and the booth channel of 
 2. Open **Stadium audio** and choose **Neural (59 MiB)** under Voices. Choose the pairing and press **Download voices**. A selected Device voice on an individual channel still takes priority.
 3. When ready, use **Preview** on each channel. **Cancel download** stops the worker. Retry reuses files that pass verification. **Remove pack** removes the dedicated model and worker caches. Device and Studio remain available independently.
 
-Studio remains the small default on supported browsers. Opening the app, selecting Neural for the first time and using Classic do not authorize any model download. The pack gets two files from Hugging Face and loads the remaining resources from the game origin. That request reveals ordinary network metadata to the host. The worker does all synthesis locally, sends no game text to a speech service and persists no generated audio. Device fallback uses the browser's speech service, which can be online. The game labels known online voices in the selector.
+Studio remains the default on supported browsers. During commentary, each booth loads one local MP3 of reusable lines. Selecting Neural switches those recordings to the chosen pair even while its worker is unavailable. Studio and both neural pairs have separate recordings. A muted game or an explicit device selection on both channels skips this request.
+
+Only **Download voices** authorizes the model download. The 59 MiB pack gets two files from Hugging Face and loads the remaining resources from the game origin. That request reveals ordinary network metadata to the host. The worker does all synthesis locally, sends no game text to a speech service and persists no generated audio. Device fallback uses the browser's speech service, which can be online. The game labels known online voices in the selector.
 
 ## Timing and storage
 
@@ -28,7 +45,9 @@ The [worker](../src/features/gameplay/broadcast/commentary/pack/voiceWorker.ts) 
 
 The [manifest](../src/features/gameplay/broadcast/commentary/pack/manifest.ts) pins the publisher revision, exact byte count and SHA-256 of all nine data files. Every open verifies them again. Files missing after eviction, corruption or an interrupted install need a manual retry. The service worker caches the hashed speech module separately on first use, outside core precaching. A production Chromium session showed no neural payload in the initial precache. After installing, switching to the alternate pair offline played both previews. Removing the pack preserved the game and studio caches.
 
-Only committed plays and known roster information can start preparation. The mic uses the visual reveal cue, checks exact text, energy, role and PA identity, and discards late completions. A matching studio count covers a short Classic pitch while the worker prepares the analyst's matchup. At the cue, important readings already in progress have at most 720 ms for the lead or 300 ms for the analyst. A PA cue never waits. The opening can wait up to one second for studio decode or pairing readiness. A late introduction can be omitted. Switching pair, leaving the game, muting or moving to Fast or Instant stops the worker. The audio cache holds at most six short mono turns in memory.
+Only committed plays and known roster information can start preparation. A matching recording can cover a short Classic pitch while the worker prepares the analyst's matchup. For a directed call the mic starts the selected booth's recording on the reveal, even if a plain reading finished first. The worker can spend that time preparing the player name and score. The lead reads that detail if the analyst is muted. Explicit device selections still take priority.
+
+The mic checks exact text, energy, role and PA identity and discards late completions. When there is no directed recording to play, an important reading already in progress has at most 720 ms for the lead or 300 ms for the analyst. A PA cue never waits. The opening can wait up to one second for studio decode or pairing readiness. A late introduction can be omitted. Switching pair, leaving the game, muting or moving to Fast or Instant stops the worker. The audio cache holds at most six short mono turns in memory.
 
 ## Measured comparison
 

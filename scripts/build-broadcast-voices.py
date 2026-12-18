@@ -69,19 +69,23 @@ def anticipation():
     save(FIELD / "anticipation.mp3", process(swell * shape, "highpass=f=170", 0.55))
 
 
-def booth(takes):
-    output = BOOTH / "booth.mp3"
-    BOOTH.mkdir(parents=True, exist_ok=True)
-    padding = np.zeros(round(RATE * 0.18))
-    pieces = [padding]
-    index = {}
-    offset = len(padding)
-    for name in json.loads((HERE / "broadcast-voices.json").read_text()):
+def booth_takes(takes):
+    inventory = json.loads((HERE / "broadcast-voices.json").read_text(encoding="utf-8"))
+    rendered = {}
+    for name, line in inventory.items():
         if name in {"park", "dugout", "safe", "strike", "out"}:
             continue
         print("Preparing", name, flush=True)
+        if "parts" in line:
+            # Keep both complete sentences at their reviewed levels. The
+            # crowd gets the intervening beat without a second mic handoff.
+            first, second = line["parts"]
+            pause = np.zeros(round(RATE * line["gapMs"] / 1000))
+            rendered[name] = np.concatenate([rendered[first], pause, rendered[second]])
+            continue
         samples, sr = sf.read(takes / (name + ".wav"))
         assert sr == RATE
+        samples = samples[round(RATE * line.get("startMs", 0) / 1000):]
         if name == "caught":
             # The preceding "three" was indistinct. Keep the second sentence.
             samples = samples[round(RATE * 1.20):]
@@ -96,6 +100,18 @@ def booth(takes):
         eq = "highpass=f=95,lowpass=f=9400,equalizer=f=2800:t=q:w=1:g=1.5"
         sound = process(samples, eq + ",acompressor=threshold=0.09:ratio=3:attack=6:release=90", 0.7)
         sound *= min(1, 0.115 / np.sqrt(np.mean(sound ** 2)))
+        rendered[name] = sound
+    return rendered
+
+
+def booth(takes):
+    output = BOOTH / "booth.mp3"
+    BOOTH.mkdir(parents=True, exist_ok=True)
+    padding = np.zeros(round(RATE * 0.18))
+    pieces = [padding]
+    index = {}
+    offset = len(padding)
+    for name, sound in booth_takes(takes).items():
         pieces.extend([sound, padding])
         index[name] = [round(offset / RATE, 5), round(len(sound) / RATE + 0.055, 5)]
         offset += len(sound) + len(padding)
@@ -116,12 +132,15 @@ def booth(takes):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("takes", type=Path, nargs="?")
-    parser.add_argument("--anticipation-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--anticipation-only", action="store_true")
+    mode.add_argument("--booth-only", action="store_true")
     args = parser.parse_args()
     if args.anticipation_only:
         anticipation()
     elif args.takes:
-        field(args.takes)
+        if not args.booth_only:
+            field(args.takes)
         booth(args.takes)
     else:
         parser.error("Provide the reviewed takes directory or --anticipation-only")

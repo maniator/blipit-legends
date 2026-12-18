@@ -1,3 +1,4 @@
+import { isPerformance } from "./performance";
 import type { Announcers, CommentaryPlan, Role } from "./types";
 import { getBoothStatus, playSamples } from "./voiceBank";
 
@@ -117,19 +118,26 @@ export function prepareNeuralExchange(plan: CommentaryPlan, channels: Announcers
     text && !channels[role].voice && channels[role].level
       ? prepareNeuralLine({ role, text, energy: plan.energy })
       : noop;
-  const reply = plan.analysis ?? plan.recordings?.detail;
+  const { call, analysis, detail, follow } = plan.recordings ?? {};
+  const ready = getBoothStatus() === "ready";
+  const directed = ready && isPerformance(call) && !channels.lead.voice && channels.lead.level;
+  // A recorded interjection hands the name and score to the open mic.
+  // Use the available time for that voice, even if the analyst is muted.
+  if (directed && detail)
+    return prepare(follow || !channels.analyst.level ? "lead" : "analyst", detail);
+  const reply = plan.analysis ?? detail;
   // A short Classic count is usually due before the worker can finish
   // reading it. Use its matching take and spend that time on the names.
   const recordedCount =
     plan.delayMs <= 700 &&
     plan.energy === "calm" &&
-    plan.recordings?.call &&
+    call &&
     reply &&
     !channels.analyst.voice &&
     channels.analyst.level &&
-    getBoothStatus() === "ready";
-  const lead = recordedCount ? noop : prepare("lead", plan.call);
-  const analyst = prepare("analyst", reply);
+    ready;
+  const lead = directed || recordedCount ? noop : prepare("lead", plan.call);
+  const analyst = ready && isPerformance(analysis) ? noop : prepare("analyst", reply);
   return () => {
     lead();
     analyst();

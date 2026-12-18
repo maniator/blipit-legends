@@ -8,11 +8,11 @@ import {
   prepareNeuralLine,
   tryNeuralLine,
 } from "./neural";
-import { playSamples } from "./voiceBank";
+import { getBoothStatus, playSamples } from "./voiceBank";
 
 vi.mock("./voiceBank", () => ({
   playSamples: vi.fn(() => () => {}),
-  getBoothStatus: () => "ready",
+  getBoothStatus: vi.fn(() => "ready"),
 }));
 
 const lead = { role: "lead", text: "Morgan takes first.", energy: "calm" } as const;
@@ -88,6 +88,47 @@ it("aborts work on skip or timeout and ignores a late completion after renderer 
   expect(tryNeuralLine(lead, delivery)).toBeUndefined();
   prepareNeuralLine(lead);
   expect(next).toHaveBeenCalledOnce();
+});
+
+it.each(["analyst", "lead"] as const)(
+  "uses the worker for the %s's score after a directed call",
+  (role) => {
+    const render = vi.fn(async (_request: NeuralRequest) => wave);
+    uninstall = installNeuralRenderer(render);
+    const detail = "Riverside wins, three to two.";
+    const channel = { voice: "", level: 1 };
+    prepareNeuralExchange(
+      {
+        call: "Alvarez singles. Riverside wins!",
+        analysis: "A two-out hit.",
+        recordings: { call: "walkOff", detail },
+        energy: "excited",
+        delayMs: 1400,
+      },
+      { lead: channel, analyst: { ...channel, level: Number(role === "analyst") } },
+    );
+    expect(render).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ role, text: detail }));
+  },
+);
+
+it("prepares the full call while the bank is unavailable and skips recorded reactions", async () => {
+  const render = vi.fn(async (_request: NeuralRequest) => wave);
+  uninstall = installNeuralRenderer(render);
+  const channel = { voice: "", level: 1 };
+  const plan = {
+    call: "A grand slam for Lane!",
+    analysis: "Oh, my!",
+    recordings: { call: "grandSlam", analysis: "disbelief" },
+    energy: "excited",
+    delayMs: 1200,
+  } as const;
+  const channels = { lead: channel, analyst: channel };
+  prepareNeuralExchange(plan, channels);
+  expect(render).not.toHaveBeenCalled();
+  vi.mocked(getBoothStatus).mockReturnValueOnce("local");
+  prepareNeuralExchange(plan, channels);
+  expect(render.mock.calls.map(([request]) => request.text)).toEqual([plan.call, plan.analysis]);
+  await vi.advanceTimersByTimeAsync(1);
 });
 
 it("does not keep unbounded game history or invalid, silent or overlong audio", async () => {

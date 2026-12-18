@@ -1,5 +1,6 @@
 import { deviceLine, devicePair, getDeviceVoices } from "./device";
 import { tryNeuralLine, waitForNeuralLine } from "./neural";
+import { isPerformance } from "./performance";
 import type { Announcers, CommentaryPlan, Role } from "./types";
 import { availableClip, type Clip, playClip, volumeBooth } from "./voiceBank";
 
@@ -21,7 +22,7 @@ let channels: Announcers = {
   lead: { voice: "", level: 1 },
   analyst: { voice: "", level: 1 },
 };
-type Microphone = { role: Role; cancel?: () => void };
+type Microphone = { role: Role; finish: Turn["finish"]; cancel?: () => void };
 let active: Microphone | undefined;
 export const masterVolume = () => master;
 export const level = (role: Role) => master * channels[role].level;
@@ -48,12 +49,27 @@ export function closeMic() {
 /** One mic, one callback. Even synchronous stop/end events from a previous
  * browser voice or Web Audio node cannot finish a newer turn. */
 export function takeMic(request: Turn) {
-  const { role, energy, clip, text, pa } = request;
-  const turn: Microphone = { role };
+  const { role, energy, clip, text, pa, finish } = request;
+  const turn: Microphone = {
+    role,
+    finish(played, recorded = false) {
+      if (active !== turn) return;
+      active = undefined;
+      finish(played, recorded);
+    },
+  };
   active = turn;
+  // These readings carry the performance. Never let a plain rendition
+  // replace one because the worker won a race, or wait before the reveal.
+  if (!pa && studioVoice(role) && isPerformance(clip) && availableClip(clip, timeLeft(request))) {
+    turn.cancel = playClip(clip, level(role), () => turn.finish(true, true));
+    if (turn.cancel) return;
+    // A missing or suspended bank can still have a working local renderer.
+    request = { ...request, clip: undefined };
+  }
   // Counts with a matching studio take can go straight to air. A walk-up
   // must fit the current entrance, including when a loading voice misses it.
-  const routine = energy === "calm" && clip && availableClip(clip);
+  const routine = energy === "calm" && request.clip && availableClip(request.clip);
   if (text && !pa && !routine && studioVoice(role)) {
     turn.cancel = waitForNeuralLine({ text, role, energy }, () => {
       if (active === turn) deliver(request, turn);
@@ -63,19 +79,17 @@ export function takeMic(request: Turn) {
   deliver(request, turn);
 }
 
-function deliver(
-  { role, energy, clip, text, finish, pa, deadline = Infinity }: Turn,
-  turn: Microphone,
-) {
-  function done(played: boolean, recorded = false) {
-    if (active !== turn) return;
-    active = undefined;
-    finish(played, recorded);
-  }
-  const volume = level(role);
+function timeLeft({ deadline = Infinity }: Turn) {
   // Measure after any wait on the worker, including the handoff and the
   // preceding speaker. Leave one mixer tick for the final consonant.
-  const remaining = (deadline - performance.now() - 120) / 1000;
+  return (deadline - performance.now() - 120) / 1000;
+}
+
+function deliver(request: Turn, turn: Microphone) {
+  const { role, energy, clip, text, pa } = request;
+  const done = turn.finish;
+  const volume = level(role);
+  const remaining = timeLeft(request);
   if (remaining <= 0) return done(false);
   if (pa || studioVoice(role)) {
     const complete = () => done(true);

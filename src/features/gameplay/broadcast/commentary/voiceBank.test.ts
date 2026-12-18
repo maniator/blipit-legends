@@ -5,10 +5,12 @@ import {
   setAnnouncementVolume,
   speakCommentary,
 } from "@feat/gameplay/utils/announce";
+import { statSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { localBanks } from "./localBanks";
 import { installNeuralRenderer, prepareNeuralExchange } from "./neural";
+import { isPerformance, performanceText } from "./performance";
 import { setActivePairing } from "./personalities";
 import type { CommentaryPlan } from "./types";
 import { availableClip, getBoothStatus, openBooth, playClip, playSamples } from "./voiceBank";
@@ -54,6 +56,17 @@ const flush = async () => {
 };
 let dispose: () => void;
 
+async function openPair(pair: keyof typeof localBanks) {
+  const { bytes, clips } = localBanks[pair];
+  const end = Math.max(...Object.values(clips).map(([start, length]) => start + length));
+  request.mockResolvedValueOnce({ ok: true, arrayBuffer: async () => new ArrayBuffer(bytes) });
+  decode.mockResolvedValueOnce({ duration: end + 0.1 });
+  setActivePairing(pair);
+  dispose = openBooth({ neural: true, pair });
+  await flush();
+  return clips;
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
@@ -90,18 +103,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("matches every cue sheet to its shipped MP3 and keeps the directed takes separate", () => {
+  const banks = { booth: { bytes: BOOTH_BYTES, clips: BOOTH_CLIPS }, ...localBanks };
+  for (const [name, { bytes, clips }] of Object.entries(banks)) {
+    expect(statSync(`public/broadcast/voices/v1/${name}.mp3`).size).toBe(bytes);
+    expect(Object.keys(clips)).toEqual(expect.arrayContaining(Object.keys(performanceText)));
+    let end = 0;
+    for (const [start, length] of Object.values(clips)) {
+      expect(start).toBeGreaterThanOrEqual(end);
+      expect(length).toBeGreaterThan(0);
+      end = start + length;
+    }
+  }
+});
+
 it.each(["classic", "alternate"] as const)(
   "loads only %s and never crosses hosts at a deadline",
   async (pair) => {
-    const { bytes, clips } = localBanks[pair];
-    const end = Math.max(...Object.values(clips).map(([start, length]) => start + length));
+    const clips = await openPair(pair);
     expect(Object.keys(clips)).toEqual(Object.keys(BOOTH_CLIPS));
     expect(clips.grant[1] + clips.tess[1] + 0.21).toBeLessThan(6.9);
-    request.mockResolvedValueOnce({ ok: true, arrayBuffer: async () => new ArrayBuffer(bytes) });
-    decode.mockResolvedValueOnce({ duration: end + 0.1 });
-    setActivePairing(pair);
-    dispose = openBooth({ neural: true, pair });
-    await flush();
     expect(request).toHaveBeenCalledExactlyOnceWith(
       "/broadcast/voices/v1/" + pair + ".mp3",
       expect.anything(),
@@ -109,7 +130,15 @@ it.each(["classic", "alternate"] as const)(
     expect(getBoothStatus()).toBe("ready");
     expect(availableClip("stay", clips.stay[1] - 0.01)).toBeUndefined();
     expect(availableClip("stay", clips.stay[1] + 0.01)).toBe("stay");
-    for (const key of ["grant", "tess", "strike02", "doublePlay", "stretchTalk"] as const) {
+    const directed = Object.keys(performanceText).filter(isPerformance);
+    for (const key of [
+      "grant",
+      "tess",
+      "strike02",
+      "doublePlay",
+      "stretchTalk",
+      ...directed,
+    ] as const) {
       const cancel = playClip(key, 0.5, vi.fn());
       expect(nodes.at(-1)?.start).toHaveBeenCalledWith(0, ...clips[key]);
       cancel?.();
@@ -130,6 +159,68 @@ it("isolates the stadium speaker from the booth and disconnects it on cancellati
   const end = playClip("moving", 0.5, vi.fn());
   expect(nodes[1].connect).not.toHaveBeenCalledWith(speaker);
   end?.();
+});
+
+it.each(["classic", "alternate"] as const)(
+  "opens the %s walk-off on cue, leaves a crowd beat, then reads the name and score once",
+  async (pair) => {
+    const clips = await openPair(pair);
+    const render = vi.fn(async () => ({
+      samples: new Float32Array(mono.length).fill(0.2),
+      sampleRate: 24000,
+    }));
+    const uninstall = installNeuralRenderer(render);
+    const channel = { voice: "", level: 1 };
+    const detail = "Alvarez wins it for Riverside, three to two.";
+    const winner: CommentaryPlan = {
+      call: "A walk-off home run for Alvarez!",
+      recordings: { call: "walkOffHomer", detail },
+      delayMs: 450,
+      energy: "excited",
+      handoffMs: 810,
+    };
+    try {
+      prepareNeuralExchange(winner, { lead: channel, analyst: channel });
+      await flush();
+      expect(render).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ text: detail, role: "analyst" }),
+      );
+      speakCommentary(winner);
+      vi.advanceTimersByTime(449);
+      expect(nodes).toHaveLength(0);
+      vi.advanceTimersByTime(1);
+      expect(nodes[0].start).toHaveBeenCalledExactlyOnceWith(0, ...clips.walkOffHomer);
+      nodes[0].onended?.();
+      vi.advanceTimersByTime(809);
+      expect(nodes).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(nodes[1].start).toHaveBeenCalledExactlyOnceWith(0, 0, 0.2);
+      nodes[1].onended?.();
+      expect(isSpeechPending()).toBe(false);
+      expect(fallback).not.toHaveBeenCalled();
+    } finally {
+      uninstall();
+    }
+  },
+);
+
+it("keeps the Studio punch line ahead of the device name and score", async () => {
+  dispose = openBooth();
+  await flush();
+  const detail = "Moreno puts Riverside ahead, three to two.";
+  speakCommentary({
+    call: "Moreno hits a home run!",
+    recordings: { call: "bigHomer", detail },
+    delayMs: 0,
+    handoffMs: 640,
+    energy: "excited",
+  });
+  expect(nodes[0].start).toHaveBeenCalledExactlyOnceWith(0, ...BOOTH_CLIPS.bigHomer);
+  nodes[0].onended?.();
+  vi.advanceTimersByTime(639);
+  expect(fallback).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(fallback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: detail }));
 });
 
 it("uses one same-origin pack and sequences the two voices after reveal", async () => {

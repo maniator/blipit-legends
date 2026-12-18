@@ -7,7 +7,8 @@ import { playClip, playSamples } from "./voiceBank";
 
 vi.mock("./voiceBank", () => ({
   playClip: vi.fn(() => () => {}),
-  availableClip: (name: string) => (name === "double" ? name : undefined),
+  availableClip: (name: string, seconds = Infinity) =>
+    ["double", "walkOff", "gone", "disbelief"].includes(name) && seconds >= 1 ? name : undefined,
   playSamples: vi.fn(() => () => {}),
   volumeBooth: vi.fn(),
 }));
@@ -126,4 +127,63 @@ it("keeps the selected alternate for a count that lacks matching recorded voices
   await vi.advanceTimersByTimeAsync(1000);
   expect(playSamples).toHaveBeenCalledOnce();
   expect(playClip).not.toHaveBeenCalled();
+});
+
+it.each(["lead", "analyst"] as const)(
+  "plays the directed %s take on the reveal, even with the plain reading already rendered",
+  async (role) => {
+    const line = { ...lead, role };
+    const clip = role === "lead" ? "walkOff" : "disbelief";
+    prepareNeuralLine(line);
+    job.resolve(wave);
+    await vi.advanceTimersByTimeAsync(1);
+    takeMic({ ...line, clip, finish });
+    expect(playSamples).not.toHaveBeenCalled();
+    expect(playClip).toHaveBeenCalledExactlyOnceWith(clip, 1, expect.any(Function));
+    vi.mocked(playClip).mock.calls[0][2]();
+    expect(finish).toHaveBeenCalledWith(true, true);
+  },
+);
+
+it("doesn't wait on a pending name to call a home run or replay it when the worker finishes", async () => {
+  prepareNeuralLine(lead);
+  takeMic({ ...lead, clip: "gone", finish });
+  expect(playClip).toHaveBeenCalledOnce();
+  job.resolve(wave);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(playSamples).not.toHaveBeenCalled();
+  expect(playClip).toHaveBeenCalledOnce();
+});
+
+it("retains the name if a directed take is missing or the remaining time is too short", async () => {
+  prepareNeuralLine(lead);
+  job.resolve(wave);
+  await vi.advanceTimersByTimeAsync(1);
+  vi.mocked(playClip).mockReturnValueOnce(undefined);
+  takeMic({ ...lead, clip: "gone", finish });
+  expect(playClip).toHaveBeenCalledOnce();
+  expect(playSamples).toHaveBeenCalledOnce();
+  closeMic();
+  takeMic({ ...lead, clip: "gone", deadline: performance.now() + 670, finish });
+  expect(playClip).toHaveBeenCalledOnce();
+  expect(playSamples).toHaveBeenCalledTimes(2);
+});
+
+it("respects an explicit voice and ignores stale clip callbacks after a switch", () => {
+  takeMic({ ...lead, clip: "walkOff", finish });
+  const late = vi.mocked(playClip).mock.calls[0][2];
+  closeMic();
+  const channel = { voice: "", level: 1 };
+  try {
+    updateMix(1, { lead: { ...channel, voice: "device" }, analyst: channel });
+    takeMic({ ...lead, clip: "walkOff", finish });
+    late();
+    expect(playClip).toHaveBeenCalledOnce();
+    expect(window.speechSynthesis.speak).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ text: lead.text }),
+    );
+    expect(finish).not.toHaveBeenCalled();
+  } finally {
+    updateMix(1, { lead: channel, analyst: channel });
+  }
 });
