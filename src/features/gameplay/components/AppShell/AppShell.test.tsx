@@ -119,6 +119,16 @@ function renderAppShell(initialPath = "/") {
 }
 
 describe("AppShell", () => {
+  it("recognizes every game URL matched by the router before pinning the field", async () => {
+    const user = userEvent.setup();
+    renderAppShell("/GAME/");
+    const game = screen.getByTestId("game-page-mock");
+    await user.click(screen.getByText("Float"));
+    expect(screen.getByTestId("game-page-mock")).toBe(game);
+    expect(game.closest("[inert]")).toBeNull();
+    expect(screen.queryByTestId("app-volume-bar")).toBeNull();
+  });
+
   it("retains the one game across routes only until the player returns or closes", async () => {
     const user = userEvent.setup();
     renderAppShell("/game");

@@ -5,6 +5,7 @@ import {
   useBeforeUnload,
   useBlocker,
   useLocation,
+  useMatch,
   useNavigate,
   useOutletContext,
 } from "react-router";
@@ -21,6 +22,7 @@ import { SavingBanner } from "./styles";
 const GamePage: React.FunctionComponent = () => {
   const ctx = useOutletContext<AppShellOutletContext>();
   const location = useLocation();
+  const isGameRoute = Boolean(useMatch("/game"));
   const navigate = useNavigate();
 
   // Capture one-shot state from navigation on first render only.
@@ -36,11 +38,11 @@ const GamePage: React.FunctionComponent = () => {
   // Clear location state after capturing so browser back/forward doesn't re-trigger.
   // hasClearedStateRef ensures this runs at most once regardless of re-renders.
   React.useEffect(() => {
-    if (location.pathname === "/game" && !hasClearedStateRef.current && location.state) {
+    if (isGameRoute && !hasClearedStateRef.current && location.state) {
       hasClearedStateRef.current = true;
       navigate("/game", { replace: true, state: null });
     }
-  }, [location.pathname, location.state, navigate]);
+  }, [isGameRoute, location.state, navigate]);
 
   const handleConsumeSetup = React.useCallback(() => {
     pendingSetupRef.current = null;

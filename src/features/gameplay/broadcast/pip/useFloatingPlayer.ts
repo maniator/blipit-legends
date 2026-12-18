@@ -24,6 +24,7 @@ export function useFloatingPlayer(controls: FloatingControls, paused: boolean) {
   const [error, setError] = React.useState(false);
   const [replaying, setReplay] = React.useState(false);
   const button = React.useRef<HTMLButtonElement>(null);
+  const restoringFocus = React.useRef(false);
 
   const close = React.useCallback(() => {
     active.current?.abort();
@@ -67,10 +68,17 @@ export function useFloatingPlayer(controls: FloatingControls, paused: boolean) {
   };
   const restore = () => {
     if (session?.destination?.kind === "document") window.focus();
+    restoringFocus.current = !(away && decision);
     if (away) returnToGame();
     close();
-    button.current?.focus();
   };
+
+  // The retained field is inert until the navigation back to /game commits.
+  React.useLayoutEffect(() => {
+    if (away || session || !restoringFocus.current) return;
+    restoringFocus.current = false;
+    button.current?.focus();
+  }, [away, session]);
 
   React.useLayoutEffect(() => () => active.current?.abort(), []);
   const picture = session?.picture;

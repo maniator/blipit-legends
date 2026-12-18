@@ -4,7 +4,7 @@ import { FloatingGameRoute } from "@feat/gameplay/broadcast/pip/route";
 import VolumeControls from "@feat/gameplay/components/GameControls/VolumeControls";
 import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
-import { useLocation, useNavigate, useOutlet } from "react-router";
+import { useLocation, useMatch, useNavigate, useOutlet } from "react-router";
 
 import { getDb } from "@storage/db";
 import type {
@@ -27,7 +27,7 @@ const AppShell: React.FunctionComponent = () => {
   // True once at least one completed game has been persisted or a game just ended — gates Career Stats.
   const [hasCareerStats, setHasCareerStats] = React.useState(false);
 
-  const isGameRoute = location.pathname === "/game";
+  const isGameRoute = Boolean(useMatch("/game"));
 
   const [pinned, setPinned] = React.useState(false);
   const [returning, setReturning] = React.useState(false);
