@@ -86,6 +86,29 @@ export const SoundLevel = styled.label`
   }
 `;
 
+// The host stays in the fullscreen subtree. Only its visible panel takes
+// pointer input, leaving the rest of the field available to the camera.
+export const ManagerHost = styled.div`
+  position: absolute;
+  grid-row: 2;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  padding: ${({ theme }) => theme.spacing.sm};
+  &:empty {
+    display: none;
+  }
+  > * {
+    pointer-events: auto;
+    max-height: 100%;
+    margin: 0;
+    max-width: min(100%, 32rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+`;
+
 export const FullscreenActions = styled.div`
   position: absolute;
   grid-row: 2 / 3;

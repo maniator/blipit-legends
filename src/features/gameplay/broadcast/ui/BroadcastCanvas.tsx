@@ -56,6 +56,7 @@ import {
   FullscreenActions,
   FullscreenButton,
   LoadingOverlay,
+  ManagerHost,
   SkipPlayButton,
   ViewMessage,
   ViewportHost,
@@ -64,6 +65,8 @@ import { useFrameField } from "./useFrameField";
 
 export interface BroadcastCanvasProps {
   frameOutput?: FrameOutput;
+  onReplayChange?: (active: boolean) => void;
+  onManagerControls?: (host: HTMLDivElement | null) => void;
   onFullscreenControls?: (host: HTMLDivElement | null) => void;
   pacer: BroadcastPacer;
   onPresentedState?: (state: State | null, log?: readonly string[]) => void;
@@ -92,6 +95,8 @@ function useReducedMotion() {
 
 export default function BroadcastCanvas({
   frameOutput,
+  onReplayChange,
+  onManagerControls,
   onFullscreenControls,
   pacer,
   onPresentedState,
@@ -405,13 +410,8 @@ export default function BroadcastCanvas({
     return () => document.removeEventListener("fullscreenchange", onFullscreen);
   }, []);
 
-  // A Manager Mode decision lives outside the WebGL viewport. Exit its owned
-  // fullscreen immediately so the countdown/dialog stays visible and actionable.
-  React.useEffect(() => {
-    if (context.pendingDecision && document.fullscreenElement === viewport.current) {
-      void document.exitFullscreen().catch(() => setFullscreenError(true));
-    }
-  }, [context.pendingDecision, isFullscreen]);
+  const showingReplay = Boolean(replayFrame);
+  React.useLayoutEffect(() => onReplayChange?.(showingReplay), [onReplayChange, showingReplay]);
 
   const displayed = replayFrame ?? heldSnapshot ?? snapshot;
   const graphic = React.useMemo(
@@ -469,15 +469,18 @@ export default function BroadcastCanvas({
             {phase?.phase === "stretch" ? "Skip stretch" : phase ? "Skip sequence" : "Skip play"}
           </SkipPlayButton>
         )}
+        <ManagerHost
+          ref={onManagerControls}
+          data-manager-host=""
+          data-testid="broadcast-manager-host"
+        />
         <FullscreenActions>
-          {isFullscreen && !replayFrame && !context.pendingDecision && (
-            <div ref={onFullscreenControls} />
-          )}
+          {isFullscreen && !replayFrame && <div ref={onFullscreenControls} />}
           <FullscreenButton
             type="button"
             data-testid="broadcast-fullscreen"
             onClick={() => void fullscreen()}
-            disabled={!ready || (Boolean(context.pendingDecision) && !isFullscreen)}
+            disabled={!ready}
           >
             {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
           </FullscreenButton>

@@ -160,6 +160,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
   const [gameKey, setGameKey] = React.useState(0);
   const [fullscreenControls, setFullscreenControls] = React.useState<HTMLDivElement | null>(null);
+  const [managerHost, setManagerHost] = React.useState<HTMLDivElement | null>(null);
   const [playback, setPlayback] = React.useState<PlaybackState>({
     speed: SPEED_NORMAL,
     paused: false,
@@ -560,6 +561,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           managerModeAllowed={managerModeAllowed}
           onPlaybackChange={setPlayback}
           fullscreenControls={fullscreenControls}
+          managerHost={managerHost}
           fieldViewMode={fieldViewMode}
           broadcastPacing={broadcastPacer}
           presentationGameOver={presentedState?.gameOver}
@@ -569,6 +571,7 @@ const GameInner: React.FunctionComponent<Props> = ({
             <FieldView
               playback={playback}
               onFullscreenControls={setFullscreenControls}
+              onManagerControls={setManagerHost}
               customTeams={customTeams}
               mode={fieldViewMode}
               onModeChange={changeFieldMode}

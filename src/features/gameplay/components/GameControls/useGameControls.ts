@@ -37,10 +37,12 @@ export const useGameControls = ({
   gameStarted = false,
   fieldViewMode = "classic",
   broadcastPacing,
+  managing = false,
 }: {
   gameStarted?: boolean;
   fieldViewMode?: ViewMode;
   broadcastPacing?: BroadcastPacing;
+  managing?: boolean;
 } = {}) => {
   const { dispatch, dispatchLog, log: _log, ...currentState }: ContextValue = useGameContext();
   const { strikes, balls, pendingDecision, teams, inning, atBat, gameOver } = currentState;
@@ -166,7 +168,7 @@ export const useGameControls = ({
     muted: safeAnnouncementVolume === 0,
     speed: safeSpeed,
     presentationPacing: safeSpeed >= SPEED_BROADCAST_NORMAL ? outcomePacing : undefined,
-    paused,
+    paused: paused || managing,
     handlePitch,
     inning,
     atBat,

@@ -1,6 +1,33 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
 
+export const ManagerDrawer = styled.div<{ $open: boolean }>`
+  display: flex;
+  width: fit-content;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  border-radius: ${({ theme }) => theme.radii.lg};
+  background: ${({ theme, $open }) => ($open ? theme.colors.bgGame : "transparent")};
+  color: ${({ theme }) => theme.colors.textPrimary};
+  padding: ${({ theme, $open }) => ($open ? theme.spacing.sm : "0")};
+  > * {
+    flex-shrink: 0;
+    max-width: 100%;
+  }
+  label {
+    flex-wrap: wrap;
+  }
+  button,
+  select {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    max-width: 100%;
+  }
+  select {
+    min-width: 0;
+  }
+`;
+
 export const Controls = styled.div`
   display: flex;
   flex-wrap: wrap;

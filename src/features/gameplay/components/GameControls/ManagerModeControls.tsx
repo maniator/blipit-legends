@@ -16,6 +16,8 @@ type Props = {
   notifPermission: NotificationPermission | "unavailable";
   gameStarted?: boolean;
   gameOver?: boolean;
+  onSubstitutionChange?: (open: boolean) => void;
+  onSubstituted?: () => void;
   onManagerModeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onStrategyChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   onManagedTeamChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
@@ -26,7 +28,9 @@ type Props = {
 const SubstitutionButton: React.FunctionComponent<{
   managedTeam: 0 | 1;
   teams: string[];
-}> = ({ managedTeam, teams }) => {
+  onSubstitutionChange?: (open: boolean) => void;
+  onSubstituted?: () => void;
+}> = ({ managedTeam, teams, onSubstitutionChange, onSubstituted }) => {
   const {
     dispatch,
     lineupOrder,
@@ -41,6 +45,11 @@ const SubstitutionButton: React.FunctionComponent<{
   const teamId = gameTeams[managedTeam];
   const teamDoc = useTeamWithRoster(teamId);
   const [showPanel, setShowPanel] = React.useState(false);
+  React.useLayoutEffect(() => {
+    if (!showPanel) return;
+    onSubstitutionChange?.(true);
+    return () => onSubstitutionChange?.(false);
+  }, [onSubstitutionChange, showPanel]);
 
   // Derive pitcher roles from the team doc fetched directly from DB by ID.
   const pitcherRoles = React.useMemo((): Record<string, PitchingRole> => {
@@ -72,6 +81,7 @@ const SubstitutionButton: React.FunctionComponent<{
           onSubstitute={(payload) => {
             dispatch({ type: "make_substitution", payload: { teamIdx: managedTeam, ...payload } });
             setShowPanel(false);
+            onSubstituted?.();
           }}
           onClose={() => setShowPanel(false)}
         />
@@ -88,6 +98,8 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
   notifPermission,
   gameStarted = false,
   gameOver = false,
+  onSubstitutionChange,
+  onSubstituted,
   onManagerModeChange,
   onStrategyChange,
   onManagedTeamChange,
@@ -122,7 +134,14 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
             <option value="power">Power</option>
           </Select>
         </ToggleLabel>
-        {gameStarted && !gameOver && <SubstitutionButton managedTeam={managedTeam} teams={teams} />}
+        {gameStarted && !gameOver && (
+          <SubstitutionButton
+            managedTeam={managedTeam}
+            teams={teams}
+            onSubstitutionChange={onSubstitutionChange}
+            onSubstituted={onSubstituted}
+          />
+        )}
         {notifPermission === "granted" && (
           <NotifBadge $ok={true} data-testid="notif-permission-badge">
             🔔 on

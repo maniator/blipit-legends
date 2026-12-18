@@ -28,6 +28,7 @@ import { ErrorMessage, FieldViewLayout, ViewMessage, ViewSelect, ViewToolbar } f
 interface Props {
   playback: PlaybackState;
   onFullscreenControls?: (host: HTMLDivElement | null) => void;
+  onManagerControls?: (host: HTMLDivElement | null) => void;
   pacer: BroadcastPacer;
   onPresentedState?: (state: State | null, log?: readonly string[]) => void;
   customTeams: readonly TeamWithRoster[];
@@ -56,6 +57,7 @@ class BroadcastErrorBoundary extends React.Component<
 export default function FieldView({
   playback,
   onFullscreenControls,
+  onManagerControls,
   customTeams,
   mode,
   onModeChange: setMode,
@@ -193,6 +195,7 @@ export default function FieldView({
             quality={quality}
             playback={playback}
             onFullscreenControls={onFullscreenControls}
+            onManagerControls={onManagerControls}
             audio={audio}
             customTeams={customTeams}
             onFailure={onFailure}

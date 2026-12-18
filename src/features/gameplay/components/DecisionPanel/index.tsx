@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 
 import { Strategy, useGameContext } from "@feat/gameplay/context/index";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
@@ -15,10 +16,13 @@ import { CountdownFill, CountdownLabel, CountdownRow, CountdownTrack, Panel } fr
 
 type Props = {
   strategy: Strategy;
+  host?: HTMLDivElement | null;
+  deferred?: boolean;
 };
 
-const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
-  const { dispatch, gameInstanceId, pendingDecision, pitchKey } = useGameContext();
+const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferred }) => {
+  const { dispatch, gameInstanceId, pendingDecision: decision, pitchKey } = useGameContext();
+  const pendingDecision = deferred ? null : decision;
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
   const panel = React.useRef<HTMLDivElement>(null);
 
@@ -146,10 +150,11 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
-    // Fullscreen exits asynchronously. Don't spend the manager's time while
-    // the action buttons are hidden by the field, a dialog or a background tab.
+    // A native PiP window may still be playing from an inert source route.
+    // Its scorebug cannot substitute for an actionable decision panel.
     const covered = () =>
       document.hidden ||
+      panel.current?.closest('[inert], [hidden], [aria-hidden="true"]') ||
       (document.fullscreenElement && !document.fullscreenElement.contains(panel.current)) ||
       document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]');
     let revealed = false;
@@ -166,6 +171,17 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
       if (!panel.current || covered()) return;
       reveal();
       const bounds = panel.current.getBoundingClientRect();
+      const hostBounds = panel.current.closest("[data-manager-host]")?.getBoundingClientRect();
+      if (
+        hostBounds &&
+        (bounds.height === 0 ||
+          panel.current.scrollHeight > panel.current.clientHeight + 1 ||
+          bounds.top < Math.max(0, hostBounds.top) - 1 ||
+          bounds.bottom > Math.min(window.innerHeight, hostBounds.bottom) + 1 ||
+          bounds.left < -1 ||
+          bounds.right > window.innerWidth + 1)
+      )
+        return;
       const visible = Math.min(bounds.bottom, window.innerHeight) - Math.max(bounds.top, 0);
       if (visible < Math.min(bounds.height, window.innerHeight) / 2) return;
       remaining -= 1;
@@ -187,7 +203,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
   const skip = () => dispatch({ type: "skip_decision" });
   const pct = (secondsLeft / DECISION_TIMEOUT_SEC) * 100;
 
-  return (
+  const controls = (
     <Panel
       ref={panel}
       tabIndex={-1}
@@ -216,6 +232,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
       </CountdownRow>
     </Panel>
   );
+  return host ? createPortal(controls, host) : controls;
 };
 
 export default DecisionPanel;

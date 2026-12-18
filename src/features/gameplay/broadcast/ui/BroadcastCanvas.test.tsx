@@ -131,8 +131,9 @@ describe("BroadcastCanvas lifecycle", () => {
     fireEvent.click(screen.getByTestId("broadcast-fullscreen"));
     expect(await screen.findByText("Fullscreen is unavailable on this device.")).toBeVisible();
   });
-  it("leaves fullscreen when a manager decision is pending", async () => {
-    const { rerender } = render(scene());
+  it("keeps the decision host and field together in fullscreen", async () => {
+    const onManagerControls = vi.fn();
+    const { rerender } = render(scene({ onManagerControls }));
     await waitFor(() => expect(screen.getByTestId("broadcast-fullscreen")).toBeEnabled());
     const viewport = screen.getByTestId("broadcast-viewport");
     const initialElement = Object.getOwnPropertyDescriptor(document, "fullscreenElement");
@@ -141,9 +142,11 @@ describe("BroadcastCanvas lifecycle", () => {
     try {
       Object.defineProperty(document, "fullscreenElement", { configurable: true, value: viewport });
       Object.defineProperty(document, "exitFullscreen", { configurable: true, value: exit });
-      rerender(scene({}, { pendingDecision: { kind: "bunt" } }));
-      expect(exit).toHaveBeenCalledTimes(1);
-      expect(screen.getByTestId("broadcast-fullscreen")).toBeDisabled();
+      fireEvent(document, new Event("fullscreenchange"));
+      rerender(scene({ onManagerControls }, { pendingDecision: { kind: "bunt" } }));
+      expect(exit).not.toHaveBeenCalled();
+      expect(viewport).toContainElement(onManagerControls.mock.calls.at(-1)?.[0]);
+      expect(screen.getByRole("button", { name: "Exit fullscreen" })).toBeEnabled();
     } finally {
       if (initialElement) Object.defineProperty(document, "fullscreenElement", initialElement);
       else Reflect.deleteProperty(document, "fullscreenElement");
