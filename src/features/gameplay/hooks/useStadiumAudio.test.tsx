@@ -54,7 +54,9 @@ it("keeps one mixer across modes and leaves 3D timing to the renderer", () => {
   const pitch = () => act(() => result.current.dispatch({ type: "strike" }));
   pitch();
   rerender({ ...props, volumes: { ...props.volumes, effects: 0.8 } });
-  vi.advanceTimersByTime(700);
+  vi.advanceTimersByTime(629);
+  expect(mixer.cue).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
   expect(mixer.cue).toHaveBeenCalledExactlyOnceWith("glove");
   pitch();
   rerender({ ...props, mode: "broadcast" });

@@ -48,7 +48,9 @@ it("preserves the accessible play log and speaks each committed result exactly o
   const log = [...result.current.log];
   expect(speak).not.toHaveBeenCalled();
   rerender({ ...settings, volume: 0.5 });
-  vi.advanceTimersByTime(400);
+  vi.advanceTimersByTime(629);
+  expect(speak).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
   expect(speak).toHaveBeenCalledOnce();
   expect(speak.mock.calls[0][0].text).toMatch(/strike/i);
   expect(speak.mock.calls[0][0].volume).toBe(0.5);
@@ -64,7 +66,7 @@ it("cancels the last call on pause but speaks a fresh explicit pitch or manager 
   rerender({ ...settings, paused: true });
   expect(isSpeechPending()).toBe(false);
   act(() => result.current.dispatch({ type: "strike" }));
-  vi.advanceTimersByTime(500);
+  vi.advanceTimersByTime(630);
   expect(speak).toHaveBeenCalledOnce();
   act(() => result.current.dispatch({ type: "set_defensive_shift", payload: true }));
   vi.advanceTimersByTime(500);
@@ -95,7 +97,7 @@ it("drops in-flight speech when a save is restored, even for the same game", () 
   const original = createFreshGameState(["A", "B"]);
   act(() => result.current.dispatch({ type: "restore_game", payload: original }));
   act(() => result.current.dispatch({ type: "strike" }));
-  vi.advanceTimersByTime(400);
+  vi.advanceTimersByTime(630);
   expect(speak).toHaveBeenCalledOnce();
   act(() =>
     result.current.dispatch({ type: "restore_game", payload: { ...original, gameOver: true } }),

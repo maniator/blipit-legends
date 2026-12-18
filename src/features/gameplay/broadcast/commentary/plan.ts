@@ -1,6 +1,8 @@
+import { classicContactMs } from "@feat/gameplay/components/Ball/constants";
 import {
   SPEED_FAST,
   SPEED_INSTANT,
+  SPEED_NORMAL,
   SPEED_SLOW,
 } from "@feat/gameplay/components/GameControls/constants";
 import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
@@ -64,18 +66,23 @@ export function buildCommentary(
       (radio && !facts.runs && !facts.halfChanged ? radioLine(facts) : undefined) ??
       analysisLine(facts);
   }
+  const contact =
+    speed === SPEED_NORMAL || speed === SPEED_SLOW ? classicContactMs(event.outcome) : null;
   return {
     call,
     analysis,
     recordings:
       options.recorded && !radio && !fast && !action ? recordedExchange(facts) : undefined,
-    delayMs: broadcastOutcomeDelay(speed, {
-      ...event.outcome,
-      walkOff: facts.walkOff,
-      scoreChanged: facts.runs > 0,
-      halfChanged: facts.halfChanged,
-      gameOver: after.gameOver,
-    }),
+    delayMs: Math.max(
+      contact ?? 0,
+      broadcastOutcomeDelay(speed, {
+        ...event.outcome,
+        walkOff: facts.walkOff,
+        scoreChanged: facts.runs > 0,
+        halfChanged: facts.halfChanged,
+        gameOver: after.gameOver,
+      }),
+    ),
     energy: excited ? "excited" : routine.has(kind) ? "calm" : "normal",
   };
 }

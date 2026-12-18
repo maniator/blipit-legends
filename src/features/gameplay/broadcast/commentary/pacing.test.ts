@@ -22,6 +22,14 @@ const event = (outcome: SimulationOutcome, pitchKey = 1): SimulationEvent => ({
   sequence: pitchKey,
 });
 const strike = { kind: "called-strike", swung: false } as const;
+it.each([SPEED_NORMAL, SPEED_SLOW])("waits for Classic plate contact at %i ms", (speed) => {
+  for (const outcome of [strike, { kind: "groundout", contact: "ground" } as const]) {
+    expect(buildCommentary([event(outcome)], { speed })?.delayMs).toBeGreaterThanOrEqual(630);
+  }
+  expect(buildCommentary([event(strike)], { speed })?.delayMs).toBe(630);
+  expect(buildCommentary([event({ kind: "walk", intentional: true })], { speed })?.delayMs).toBe(0);
+});
+
 it.each([
   [SPEED_NORMAL, SPEED_BROADCAST_NORMAL],
   [SPEED_SLOW, SPEED_BROADCAST_SLOW],

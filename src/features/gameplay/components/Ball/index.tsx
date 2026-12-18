@@ -1,18 +1,9 @@
 import * as React from "react";
 
 import { useGameContext, useSimulationEvent } from "@feat/gameplay/context/index";
-import type { SimulationOutcome } from "@feat/gameplay/context/simulationEvents";
-import { Hit } from "@shared/constants/hitTypes";
 
-import { hitDistances } from "./constants";
+import { classicContactMs, HIT_TYPES, hitDistances } from "./constants";
 import { Baseball } from "./styles";
-
-const HIT_TYPES: Partial<Record<SimulationOutcome["kind"], Hit>> = {
-  single: Hit.Single,
-  double: Hit.Double,
-  triple: Hit.Triple,
-  "home-run": Hit.Homerun,
-};
 
 const Ball: React.FunctionComponent = () => {
   const { pitchKey, gameInstanceId } = useGameContext();
@@ -28,8 +19,7 @@ const Ball: React.FunctionComponent = () => {
     event.sequence !== initialSequence.current &&
     event.after.gameInstanceId === gameInstanceId &&
     event.after.pitchKey === pitchKey &&
-    !["shift", "substitution", "steal", "caught-stealing"].includes(outcome.kind) &&
-    !(outcome.kind === "walk" && outcome.intentional),
+    classicContactMs(outcome) !== null,
   );
   const hit = outcome ? HIT_TYPES[outcome.kind] : undefined;
   const dist = hit !== undefined ? hitDistances[hit] : 0;

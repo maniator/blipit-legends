@@ -1,10 +1,12 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled, { css, keyframes } from "styled-components";
 
+import { CONTACT_PERCENT, PITCH_MS } from "./constants";
+
 // Pitch animation: ball travels from the pitcher's mound toward home plate, then fades.
 export const pitchAnim = keyframes`
   0%   { transform: translate(-55px, -55px) scale(0.55); opacity: 0.7; }
-  70%  { transform: translate(0, 0) scale(1);            opacity: 1;   }
+  ${CONTACT_PERCENT}% { transform: translate(0, 0) scale(1); opacity: 1; }
   100% { transform: translate(0, 0) scale(1);            opacity: 0;   }
 `;
 
@@ -33,7 +35,7 @@ export const Baseball = styled.div<{ $active: boolean; $isHit: boolean; $dist: n
             animation: ${makeHitAnim($dist)} 1.4s ease-out forwards;
           `
         : css`
-            animation: ${pitchAnim} 0.9s ease-in forwards;
+            animation: ${pitchAnim} ${PITCH_MS}ms ease-in forwards;
           `}
   ${mq.reducedMotion} {
     animation: none;

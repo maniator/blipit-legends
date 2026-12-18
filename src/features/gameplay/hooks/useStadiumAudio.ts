@@ -7,6 +7,7 @@ import {
 } from "@feat/gameplay/broadcast/audio";
 import { crowdReaction, prePitchCue, umpireCue } from "@feat/gameplay/broadcast/audio/reaction";
 import type { PlaybackState, ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
+import { classicContactMs } from "@feat/gameplay/components/Ball/constants";
 import { SPEED_FAST, SPEED_SLOW } from "@feat/gameplay/components/GameControls/constants";
 import { useSimulationEvent } from "@feat/gameplay/context/index";
 import { isAnnouncementPlaying } from "@feat/gameplay/utils/announce";
@@ -64,22 +65,14 @@ export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
     const hide = () => {
       if (document.hidden) cancel();
     };
-    const steal = kind === "steal" || kind === "caught-stealing";
-    const pitch =
-      kind !== "substitution" &&
-      kind !== "shift" &&
-      !steal &&
-      !(kind === "walk" && outcome.intentional);
-    // Classic hits leave the plate immediately. Other pitches reach the plate
-    // at the 70% keyframe of the 900 ms animation, before the next pitch.
-    const hit = ["single", "double", "triple", "home-run"].includes(kind);
-    if (pitch) {
+    const contact = classicContactMs(outcome);
+    if (contact !== null) {
       const sound = "contact" in outcome || kind === "foul" ? "bat" : "glove";
-      if (hit) mixer.cue(sound);
-      else timers.push(setTimeout(() => mixer.cue(sound), Math.min(630, speed - 100)));
+      if (contact === 0) mixer.cue(sound);
+      else timers.push(setTimeout(() => mixer.cue(sound), contact));
     }
     if (speed >= SPEED_SLOW) {
-      const open = pitch && prePitchCue(before);
+      const open = contact !== null && prePitchCue(before);
       const call = umpireCue(kind, "swung" in outcome ? outcome.swung : undefined);
       if (open) mixer.cue(open);
       if (call) timers.push(setTimeout(() => mixer.cue(call), speed - 180));
