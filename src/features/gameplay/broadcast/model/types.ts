@@ -64,6 +64,8 @@ export interface BroadcastPlayer {
 
 /** Equipment centers in field meters. The rig solves wrist and elbow positions. */
 export interface HandTargets {
+  /** The runner's arrival point is the reaching hand, not a cleat. */
+  headfirst?: { stride: number; onBag: boolean };
   /** Hold the bat with one hand when approaching or leaving the box. */
   carryBat?: true;
   glove?: Vec3;

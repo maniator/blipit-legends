@@ -79,7 +79,7 @@ function runAndTag(
   target: number,
 ): AnimatedPlayer {
   // A successful steal reaches the bag before the throw. A caught
-  // runner stops a cleat short as the infielder applies the tag.
+  // runner stops a hand short as the infielder applies the tag.
   const attempt = { phase: progress, destination: target };
   const safe = play.kind === "steal";
   const arrival = safe ? ATTEMPT.touch : TAG_CONTACT;
@@ -111,6 +111,8 @@ function runAndTag(
       : 0.72 + 0.28 * clamp01(-remaining / (attemptTime(play.kind, 1) - touch))
     : stride(player.position, position);
   const actor = pose(player, { position, motion: sliding ? "slide" : "run", motionProgress });
+  if (sliding)
+    actor.hands = { headfirst: { stride: stride(player.position, position), onBag: safe } };
   actor.attempt = attempt;
   if (!sliding) actor.strideWeight = clamp01(t / 0.17);
   return face(actor, headingTo(position, MOUND), travelHeading, t / 0.125);

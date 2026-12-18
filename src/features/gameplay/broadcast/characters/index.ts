@@ -33,6 +33,7 @@ import { plantStride, prepareCleats, soleHeight } from "./gait";
 import { batterGaze, prepareGaze } from "./gaze";
 import { poseReadyHands, setFingerGrip } from "./grip";
 import { contactRig } from "./handContact";
+import { headfirstPose, reachBase } from "./headfirst";
 import { fitUniform } from "./jersey";
 import { animationPose } from "./poses";
 import { slidingCatch } from "./slidingCatch";
@@ -300,9 +301,12 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
       ) {
         if (actorDisposed) return;
         const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
-        const pose = animation === "slide" && defense
-          ? slidingCatch(p)
-          : animationPose(animation, p, options.role, strideWeight);
+        const dive = animation === "slide" ? hands?.headfirst : undefined;
+        const pose = dive
+          ? headfirstPose(p, dive.stride)
+          : animation === "slide" && defense
+            ? slidingCatch(p)
+            : animationPose(animation, p, options.role, strideWeight);
         express?.(animation, p);
         track?.(animation, p);
         const mirror = options.handedness === "L";
@@ -318,7 +322,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           );
         }
         if (defense?.ready) fielding.ready(defense.ready);
-        setFingerGrip(bones, options.role, animation);
+        setFingerGrip(bones, options.role, dive ? "dive" : animation);
         if (!hands) poseReadyHands(bones, options.role, animation, p, mirror);
         // Recenter the posed skeleton on its supporting foot; the scene owns
         // horizontal movement and the authoritative base/outcome positions.
@@ -341,7 +345,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             // onto world Y rather than treating both ankles as upright.
             const matrix = bone.matrixWorld.elements;
             const support =
-              animation === "dive" || moving
+              animation === "dive" || dive || moving
                 ? soleHeight(matrix[5], -matrix[9])
                 : 0.085 * appearance.height;
             return position.y - support;
@@ -351,7 +355,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (hands && (animation === "pitch" || animation === "stretch")) {
           drive?.(p, animation === "stretch");
         }
-        if (animation === "slide" && !defense) {
+        if (dive) reachBase(group, model, bones, { progress: p, mirror, ...dive });
+        else if (animation === "slide" && !defense) {
           // The sampled runner position represents the leading cleat.
           // Offset the hips so the foot reaches the base at that instant.
           const foot = bones.get(mirror ? "rightFoot" : "leftFoot")!;

@@ -83,6 +83,8 @@ const rise: BonePose = {
   rightFoot: [-0.57, 0, 0],
 };
 
+// Reuse the prone support chain for a runner's headfirst arrival.
+export const prone = { extended, brace, tuck, transfer, step, drive, rise };
 export function divingCatch(base: BonePose): [number, BonePose][] {
   return [
     [0, base],

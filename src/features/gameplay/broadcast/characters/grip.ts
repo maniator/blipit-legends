@@ -214,7 +214,12 @@ export function gripHandle(
   wrist.updateWorldMatrix(true, true);
 }
 
-function facePalm(bones: ReadonlyMap<string, Bone>, side: Side, normal: Vector3, long: Vector3) {
+export function facePalm(
+  bones: ReadonlyMap<string, Bone>,
+  side: Side,
+  normal: Vector3,
+  long: Vector3,
+) {
   const wrist = bones.get(side + "Hand");
   const axes = getHandAxes(bones, side);
   if (!wrist || !axes) return;

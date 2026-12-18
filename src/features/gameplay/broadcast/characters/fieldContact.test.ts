@@ -147,19 +147,20 @@ it.each(["L", "R"] as const)(
       sample(steal, 0.85, "glove");
       const tag = sample(steal, 0.945, "glove");
       const runner = scene.children[tag.frame.players.findIndex((p) => p.role === "runner")];
-      const foot = runner
-        .getObjectByName((side === "L" ? "right" : "left") + "Foot")!
-        .getWorldPosition(new Vector3());
-      const bag = new Vector3(...BASES[2]);
-      expect(foot.distanceTo(bag)).toBeGreaterThan(0.21);
-      expect(tag.ball.distanceTo(foot)).toBeLessThan(0.2);
-      sample({ ...steal, kind: "steal" }, 0.85, "glove");
-      expect(
+      const limb = (joint: string) =>
         runner
-          .getObjectByName((side === "L" ? "right" : "left") + "Foot")!
-          .getWorldPosition(new Vector3())
-          .distanceTo(bag),
-      ).toBeLessThan(0.22);
+          .getObjectByName((side === "L" ? "right" : "left") + joint)!
+          .getWorldPosition(new Vector3());
+      const bag = new Vector3(...BASES[2]);
+      expect(limb("Foot").distanceTo(bag)).toBeGreaterThan(1.55);
+      // The bag measures 457 mm across. A caught runner's fingers must
+      // remain short of its near edge, even at ground level.
+      const fingers = limb("Finger3_2");
+      expect(Math.hypot(fingers.x - bag.x, fingers.z - bag.z)).toBeGreaterThan(0.27);
+      expect(tag.ball.distanceTo(limb("Hand"))).toBeLessThan(0.2);
+      sample({ ...steal, kind: "steal" }, 0.85, "glove");
+      expect(limb("Finger3_2").distanceTo(bag)).toBeLessThan(0.18);
+      expect(limb("Foot").distanceTo(bag)).toBeGreaterThan(1.55);
     } finally {
       pool.dispose();
       factory.dispose();
