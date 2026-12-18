@@ -4,7 +4,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import { fieldAngle } from "./actionShots";
 import type { CameraMode } from "./cameraDirector";
-import { chooseShot, shotPose } from "./cameraDirector";
+import { chooseShot, framingScale, shotPose } from "./cameraDirector";
 
 interface DirectorFrame {
   frame: BroadcastFrame;
@@ -127,6 +127,7 @@ export class CameraRig {
     this.controls.enableDamping = !reducedMotion;
     this.timeSinceCut += delta;
     let next = chooseShot(this.mode, {
+      aspect: this.camera.aspect,
       phase: frame.phase,
       kind,
       contact,
@@ -181,7 +182,7 @@ export class CameraRig {
       this.transitionPhase !== phase ||
       this.camera.position.x !== pose.position[0];
     this.transitionPhase = phase;
-    const portrait = Math.max(1, Math.min(2, 0.92 / this.camera.aspect));
+    const portrait = framingScale(this.camera.aspect);
     const fov = Math.min(76, pose.fov * portrait);
     this.targetBuffer.fromArray(pose.target);
     if (cut || snap) {

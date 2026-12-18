@@ -21,8 +21,25 @@ interface ShotContext {
   frame?: BroadcastFrame;
   kind?: BroadcastPlay["kind"];
   contact?: BroadcastPlay["contact"];
+  aspect?: number;
   thirdOut?: boolean;
   reducedMotion: boolean;
+}
+
+export const framingScale = (aspect: number) => Math.max(1, Math.min(2, 0.92 / aspect));
+
+/** Keep the first part of the follow-through only while the live ball
+ * fits in the center-field lens. Its optical axis shifts with the box. */
+function atPlate(frame: BroadcastFrame, aspect: number) {
+  const [x, y, z] = frame.ball;
+  if (Math.abs(z) >= 6 || y >= 2.95) return false;
+  const view = fixed.pitching!;
+  const side = frame.players.find((p) => p.role === "batter")?.handedness === "L" ? -1 : 1;
+  const depth = view.position[2] - z;
+  const center =
+    (side * view.position[0] * (z - view.target[2])) / (view.position[2] - view.target[2]);
+  const halfWidth = depth * Math.tan((Math.PI * view.fov * framingScale(aspect)) / 360) * aspect;
+  return Math.abs(x - center) < 0.86 * halfWidth;
 }
 
 /** When two runners tag up, follow the lead runner through the plate. */
@@ -36,7 +53,7 @@ function advancingRunner(players: AnimatedPlayer[]) {
 
 export function chooseShot(
   mode: CameraMode,
-  { phase, kind, contact, reducedMotion, frame, thirdOut }: ShotContext,
+  { phase, kind, contact, reducedMotion, frame, thirdOut, aspect = 16 / 9 }: ShotContext,
 ): Shot {
   if (mode !== "automatic") return mode;
   if (reducedMotion) return "wide";
@@ -49,8 +66,8 @@ export function chooseShot(
   if (frame) {
     // Let the hitter turn through contact while the ball is still inside
     // the center-field lens. Cut sooner on a rising or sharply pulled ball.
-    const [x, y, z] = frame.ball;
-    if (phase === "contact" && Math.abs(z) < 5 && Math.abs(x) < 1.65 && y < 2.95) return "pitching";
+    const [x, , z] = frame.ball;
+    if (phase === "contact" && atPlate(frame, aspect)) return "pitching";
     if (
       kind === "home-run" &&
       z > 50 &&

@@ -40,6 +40,39 @@ describe("automatic contact coverage", () => {
   });
 
   it.each([
+    [1440, 847],
+    [360, 560],
+    [320, 780],
+  ])("keeps the first ground-ball hop in frame through the cut at %d by %d", (width, height) => {
+    const rig = new CameraRig(document.createElement("canvas"), "automatic");
+    rig.resize(width, height);
+    try {
+      for (const handedness of ["L", "R"] as const) {
+        const before = {
+          ...game,
+          handednessByTeam: [{ a0: handedness }, {}] as typeof game.handednessByTeam,
+        };
+        const play = event(before, game, { kind: "groundout", contact: "ground", forceBase: 1 });
+        for (let i = 350; i <= 455; i += 2) {
+          const frame = sampleBroadcastPlay(play, i / 1000);
+          rig.update({
+            frame,
+            kind: play.kind,
+            contact: play.contact,
+            delta: 16,
+            reducedMotion: false,
+            seeking: i === 350,
+          });
+          rig.camera.updateMatrixWorld();
+          expect(project(rig, frame.ball), handedness + " at " + i).toBeLessThan(0.96);
+        }
+      }
+    } finally {
+      rig.dispose();
+    }
+  });
+
+  it.each([
     [1440, 847, 210],
     [360, 560, 210],
     [360, 560, 24],
