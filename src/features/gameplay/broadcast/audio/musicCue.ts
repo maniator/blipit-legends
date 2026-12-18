@@ -78,12 +78,15 @@ export function transitionMusic(
   progress: number,
 ): MusicCue | undefined {
   if (progress >= 1 || progress < 0 || duration <= 0) return;
+  // This cue is issued only after the first stadium draw succeeds.
+  // Start the organ then, even if the GPU stalls on the next frame.
+  if (song === "opening") return { key, park, song, elapsed: duration * progress };
   const start =
     song === "stretch"
       ? (duration - 9.648) / 2
       : song === "break"
         ? duration * 0.38 - 1.8
-        : song === "opening" || song === "entrance"
+        : song === "entrance"
           ? 0.25
           : song === "closing"
             ? 0.83

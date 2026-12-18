@@ -44,8 +44,15 @@ describe("organ clock", () => {
     const transition = createFieldTransition(snapshot);
     const initial = { snapshot, play: null, transition, speed: 6500, paused: false };
     clock.update(initial);
-    clock.tick(500);
-    expect(liveMusic(clock)?.song).toBe("opening");
+    // Cold GPU startup can leave seconds between the first two draws.
+    // The renderer caps the first step at 34 ms and the next at 100 ms.
+    clock.tick(34);
+    const first = liveMusic(clock);
+    expect(first?.song).toBe("opening");
+    expect(first?.elapsed).toBeCloseTo(0.034);
+    clock.tick(100);
+    expect(liveMusic(clock)).toMatchObject({ key: first!.key, song: "opening" });
+    expect(liveMusic(clock)?.elapsed).toBeCloseTo(0.134);
     clock.update({ ...initial, paused: true });
     expect(liveMusic(clock)).toBeUndefined();
     clock.update({ ...initial, speed: 2200 });
