@@ -9,8 +9,10 @@ import {
 } from "@feat/gameplay/broadcast/commentary/microphone";
 import { neuralAvailable, prepareNamePreview } from "@feat/gameplay/broadcast/commentary/neural";
 import type { Announcers, CommentaryPlan, Role } from "@feat/gameplay/broadcast/commentary/types";
+import { discardWalkup, introduce } from "@feat/gameplay/broadcast/commentary/walkup";
 
 export { setSpeechRate } from "@feat/gameplay/broadcast/commentary/device";
+export { prepareWalkup } from "@feat/gameplay/broadcast/commentary/walkup";
 export { masterVolume as getAnnouncementVolume, onAir as isAnnouncementPlaying };
 
 const synth = window.speechSynthesis;
@@ -18,7 +20,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let watchdog: ReturnType<typeof setTimeout> | undefined;
 let batch: string[] = [];
 let ignoreStaleFlags = false;
-let interlude: "flight" | "tradition" | "preview" | undefined;
+let interlude: "flight" | "tradition" | "preview" | "walkup" | undefined;
 let pendingTradition: keyof typeof traditions | undefined;
 export type PreviewResult = "busy" | "muted" | "unavailable" | "done";
 interface Preview {
@@ -49,6 +51,7 @@ function stop(result: PreviewResult) {
 }
 
 export function cancelAnnouncements() {
+  discardWalkup();
   stop("done");
 }
 
@@ -148,6 +151,19 @@ export function callFlight(kind: "deepFlight" | "inTheGap") {
 
 export function cancelFlight() {
   if (interlude === "flight") cancelAnnouncements();
+}
+
+/** A late PA call must never spill into the pitch, or preempt the booth. */
+export function callWalkup(name?: string, slot?: number) {
+  if (!canInterject()) return;
+  interlude = "walkup";
+  watchdog = setTimeout(cancelAnnouncements, 5200);
+  introduce(name, slot, () => clearSpeech());
+}
+
+export function cancelWalkup() {
+  discardWalkup();
+  if (interlude === "walkup") cancelAnnouncements();
 }
 
 const traditions = {

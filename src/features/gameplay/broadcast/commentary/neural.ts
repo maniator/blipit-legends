@@ -125,7 +125,10 @@ export function prepareNeuralExchange(plan: CommentaryPlan, channels: Announcers
 
 /** A missed deadline always falls through to the already available voices.
  * No delayed worker result may start speaking over a subsequent event. */
-export function tryNeuralLine(line: Line, delivery: { volume: number; done: () => void }) {
+export function tryNeuralLine(
+  line: Line,
+  delivery: { volume: number; done: () => void; pa?: boolean },
+) {
   const audio = cache.get(keyFor(line))?.audio;
   return audio ? playSamples(audio, delivery) : undefined;
 }

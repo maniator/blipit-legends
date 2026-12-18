@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { installNeuralRenderer, prepareNeuralExchange } from "./neural";
 import type { CommentaryPlan } from "./types";
-import { getBoothStatus, openBooth } from "./voiceBank";
+import { getBoothStatus, openBooth, playClip } from "./voiceBank";
 import { BOOTH_BYTES, BOOTH_CLIPS } from "./voiceIndex";
 
 const makeSource = () => ({
@@ -23,6 +23,13 @@ const makeSource = () => ({
 const nodes: ReturnType<typeof makeSource>[] = [];
 const mono = new Float32Array(4800);
 const gain = { value: 0 };
+const speaker = {
+  type: "",
+  frequency: { value: 0 },
+  Q: { value: 0 },
+  connect: vi.fn(),
+  disconnect: vi.fn(),
+};
 const close = vi.fn(async () => {});
 const packEnd = Math.max(...Object.values(BOOTH_CLIPS).map(([start, length]) => start + length));
 const decode = vi.fn(async () => ({ duration: packEnd + 0.1 }));
@@ -62,6 +69,7 @@ beforeEach(() => {
       close = close;
       resume = resume;
       createGain = () => ({ gain, connect: vi.fn() });
+      createBiquadFilter = () => speaker;
       createBuffer = () => ({ duration: 0.2, getChannelData: () => mono });
       decodeAudioData = decode;
       createBufferSource() {
@@ -77,6 +85,19 @@ afterEach(() => {
   dispose?.();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+it("isolates the stadium speaker from the booth and disconnects it on cancellation", async () => {
+  dispose = openBooth();
+  await flush();
+  const cancel = playClip("full", 0.5, vi.fn(), true);
+  expect(nodes[0].connect).toHaveBeenCalledWith(speaker);
+  expect(speaker.type).toBe("bandpass");
+  cancel?.();
+  expect(speaker.disconnect).toHaveBeenCalledOnce();
+  const end = playClip("moving", 0.5, vi.fn());
+  expect(nodes[1].connect).not.toHaveBeenCalledWith(speaker);
+  end?.();
 });
 
 it("uses one same-origin pack and sequences the two voices after reveal", async () => {

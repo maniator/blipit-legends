@@ -7,9 +7,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
   callFlight,
+  callWalkup,
   cancelAnnouncements,
   cancelFlight,
+  cancelWalkup,
   isSpeechPending,
+  prepareWalkup,
   previewAnnouncer,
   setAnnouncementVolume,
   speakCommentary,
@@ -19,7 +22,7 @@ const cancel = vi.fn();
 vi.mock("@feat/gameplay/broadcast/commentary/voiceBank", () => ({
   playClip: vi.fn(() => cancel),
   playSamples: vi.fn(() => cancel),
-  availableClip: (key: string) => key,
+  availableClip: (key: string) => (key.endsWith("Alt") && key !== "groundAlt" ? undefined : key),
   volumeBooth: vi.fn(),
 }));
 const speak = vi.mocked(window.speechSynthesis.speak);
@@ -113,4 +116,60 @@ it("discards a generating preview on Stop and cannot speak after a late completi
   expect(playSamples).not.toHaveBeenCalled();
   expect(speak).not.toHaveBeenCalled();
   expect(onFinish).toHaveBeenCalledOnce();
+});
+
+it("introduces the real next hitter on the PA only after the walk-up begins", async () => {
+  const render = vi.fn(async () => wave);
+  uninstall = installNeuralRenderer(render);
+  prepareWalkup("Ho-zay Pen-ya", 2);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(render).toHaveBeenCalledWith(
+    expect.objectContaining({ text: "Now batting. Ho-zay Pen-ya.", role: "lead" }),
+  );
+  expect(playSamples).not.toHaveBeenCalled();
+  callWalkup("Ho-zay Pen-ya", 2);
+  expect(playSamples).toHaveBeenCalledWith(wave, expect.objectContaining({ pa: true, volume: 1 }));
+  expect(playClip).not.toHaveBeenCalled();
+  expect(isSpeechPending()).toBe(false);
+  speakCommentary(plan);
+  cancelWalkup();
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(isSpeechPending()).toBe(true);
+});
+
+it("uses an actual batting slot when no speech voice is listed, never an invalid number", () => {
+  setAnnouncementVolume(0.75, { lead: { voice: "", level: 0.4 }, analyst: channel });
+  callWalkup("Alex", 3);
+  expect(vi.mocked(playClip).mock.calls[0][0]).toBe("batting3");
+  expect(vi.mocked(playClip).mock.calls[0][1]).toBeCloseTo(0.3);
+  cancelWalkup();
+  callWalkup(undefined, 77);
+  expect(vi.mocked(playClip).mock.calls[1][0]).toBe("nowBatting");
+  cancelWalkup();
+  setAnnouncementVolume(0);
+  callWalkup("Alex", 4);
+  expect(playClip).toHaveBeenCalledTimes(2);
+});
+
+it("never queues a walk-up over a live call or leaks a late model completion", async () => {
+  const result = Promise.withResolvers<NeuralAudio>();
+  uninstall = installNeuralRenderer(() => result.promise);
+  speakCommentary(plan);
+  prepareWalkup("Alex", 3);
+  callWalkup("Alex", 3);
+  cancelWalkup();
+  result.resolve(wave);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(playClip).toHaveBeenCalledOnce();
+  expect(playSamples).not.toHaveBeenCalled();
+  expect(isSpeechPending()).toBe(true);
+});
+
+it("rotates matching takes on repeat plays without changing the result", () => {
+  for (const expected of ["ground", "groundAlt", "ground"]) {
+    speakCommentary({ ...plan, recordings: { call: "ground" } });
+    const call = vi.mocked(playClip).mock.calls.at(-1)!;
+    expect(call[0]).toBe(expected);
+    call[2]();
+  }
 });

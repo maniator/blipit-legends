@@ -1,16 +1,20 @@
 import { deviceLine, devicePair } from "./device";
 import { tryNeuralLine } from "./neural";
 import type { Announcers, CommentaryPlan, Role } from "./types";
-import { type Clip, playClip, volumeBooth } from "./voiceBank";
+import { availableClip, type Clip, playClip, volumeBooth } from "./voiceBank";
 
 interface Turn {
   role: Role;
   energy: CommentaryPlan["energy"];
   clip?: Clip;
+  pa?: boolean;
   text?: string;
   finish: (played: boolean, recorded?: boolean) => void;
 }
 
+// Rotate only equivalent signed-off takes. Skips, auditions and failed
+// decodes never advance a play's alternate, or touch the simulator's RNG.
+const alternateNext = new Set<Clip>();
 let master = 1;
 let channels: Announcers = {
   lead: { voice: "", level: 1 },
@@ -41,7 +45,7 @@ export function closeMic() {
 
 /** One mic, one callback. Even synchronous stop/end events from a previous
  * browser voice or Web Audio node cannot finish a newer turn. */
-export function takeMic({ role, energy, clip, text, finish }: Turn) {
+export function takeMic({ role, energy, clip, text, finish, pa }: Turn) {
   const turn: NonNullable<typeof active> = { role };
   active = turn;
   function done(played: boolean, recorded = false) {
@@ -52,8 +56,18 @@ export function takeMic({ role, energy, clip, text, finish }: Turn) {
   const volume = level(role);
   if (studioVoice(role)) {
     const complete = () => done(true);
-    if (text) turn.cancel = tryNeuralLine({ text, role, energy }, { volume, done: complete });
-    if (!turn.cancel && clip) turn.cancel = playClip(clip, volume, () => done(true, true));
+    if (text) turn.cancel = tryNeuralLine({ text, role, energy }, { volume, done: complete, pa });
+    if (!turn.cancel && clip) {
+      const alternate = availableClip(`${clip}Alt`);
+      const take = alternate && alternateNext.has(clip) ? alternate : clip;
+      const ended = () => {
+        if (active !== turn) return;
+        if (alternate && take === clip) alternateNext.add(clip);
+        else alternateNext.delete(clip);
+        done(true, true);
+      };
+      turn.cancel = pa ? playClip(take, volume, ended, true) : playClip(take, volume, ended);
+    }
     if (turn.cancel) return;
   }
   if (!text || !window.speechSynthesis?.speak || typeof SpeechSynthesisUtterance === "undefined") {

@@ -115,14 +115,15 @@ export function openBooth() {
   return dispose;
 }
 
-export function playClip(clip: Clip, volume: number, done: () => void) {
+export function playClip(clip: Clip, volume: number, done: () => void, pa = false) {
   if (!bank?.samples || bank.context.state !== "running") return;
   const [offset, length] = BOOTH_CLIPS[clip];
   if (bank.samples.duration < offset + length) return;
-  return playBuffer(bank.samples, { offset, length, volume, done });
+  return playBuffer(bank.samples, { offset, length, volume, done, pa });
 }
 
 interface Delivery {
+  pa?: boolean;
   volume: number;
   done: () => void;
 }
@@ -157,18 +158,29 @@ export function playSamples(
 
 function playBuffer(
   buffer: AudioBuffer,
-  { offset, length, volume, done }: Delivery & { offset: number; length: number },
+  { offset, length, volume, done, pa }: Delivery & { offset: number; length: number },
 ) {
   if (!bank) return;
   let source: AudioBufferSourceNode | undefined;
+  let speaker: BiquadFilterNode | undefined;
   try {
     volumeBooth(volume);
     const node = bank.context.createBufferSource();
     source = node;
     node.buffer = buffer;
-    node.connect(bank.output);
+    // The walk-up uses the park loudspeakers. Keep a broad midrange pass
+    // for intelligible names while the booth retains its full bandwidth.
+    if (pa && bank.context.createBiquadFilter) {
+      speaker = bank.context.createBiquadFilter();
+      speaker.type = "bandpass";
+      speaker.frequency.value = 1420;
+      speaker.Q.value = 0.42;
+      speaker.connect(bank.output);
+    }
+    node.connect(speaker ?? bank.output);
     node.onended = () => {
       node.disconnect();
+      speaker?.disconnect();
       done();
     };
     node.start(0, offset, length);
@@ -176,9 +188,11 @@ function playBuffer(
       node.onended = null;
       node.stop();
       node.disconnect();
+      speaker?.disconnect();
     };
   } catch {
     source?.disconnect();
+    speaker?.disconnect();
     return;
   }
 }
