@@ -24,12 +24,17 @@ test.describe("Notifications smoke — decision panel", { tag: "@chromium-only" 
     await expect(panel).toBeVisible({ timeout: 10_000 });
     const read = () => page.evaluate(() => (window as unknown as NotificationWindow).notices);
     const setHidden = (hidden: boolean) =>
-      page.evaluate(async (value) => {
-        await navigator.serviceWorker.ready;
+      page.evaluate((value) => {
         Object.defineProperty(document, "hidden", { configurable: true, value });
         document.dispatchEvent(new Event("visibilitychange"));
       }, hidden);
     await setHidden(true);
+    // A visible, actionable prompt has a countdown. Hold it during worker startup.
+    await expect
+      .poll(() =>
+        page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state),
+      )
+      .toBe("activated");
     await setHidden(false);
     expect(await read()).toEqual([]);
     const limit = await page.evaluate(() => {
@@ -49,7 +54,7 @@ test.describe("Notifications smoke — decision panel", { tag: "@chromium-only" 
         requireInteraction: true,
         data: {
           decision: { kind: "defensive_shift" },
-          gameInstanceId: expect.any(String),
+          gameInstanceId: expect.stringMatching(/\S/),
           pitchKey: 28,
         },
         actions: ["shift_on", "shift_off", "skip"]
@@ -59,7 +64,29 @@ test.describe("Notifications smoke — decision panel", { tag: "@chromium-only" 
     });
     if (limit !== undefined && limit < 3)
       expect(notice.options?.body).toContain("Open the game for all options.");
+    // Feed the captured identifiers back through the page's actual message
+    // listener. A different game at the very same pitch must stay unanswered.
+    const reply = (stale: boolean) =>
+      page.evaluate((wrongGame) => {
+        const { decision, gameInstanceId, pitchKey } = (window as unknown as NotificationWindow)
+          .notices[0].options!.data;
+        navigator.serviceWorker.dispatchEvent(
+          new MessageEvent("message", {
+            origin: location.origin,
+            data: {
+              type: "NOTIFICATION_ACTION",
+              action: "shift_on",
+              payload: decision,
+              gameInstanceId: wrongGame ? gameInstanceId + "-old" : gameInstanceId,
+              pitchKey,
+            },
+          }),
+        );
+      }, stale);
+    await reply(true);
     await expect(panel).toBeVisible();
+    await reply(false);
+    await expect(panel).toBeHidden();
   });
 });
 
