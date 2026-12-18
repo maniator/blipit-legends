@@ -14,7 +14,7 @@ import {
   fieldTransitionDuration,
 } from "@feat/gameplay/broadcast/model";
 import {
-  homeRunScore,
+  liveScore,
   type ScoreboardSnapshot,
   selectBroadcastGraphic,
 } from "@feat/gameplay/broadcast/model/graphics";
@@ -23,6 +23,7 @@ import {
   broadcastRest,
   introductionKey,
 } from "@feat/gameplay/broadcast/model/pacing";
+import { hasLiveResult } from "@feat/gameplay/broadcast/model/play";
 import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
 import { broadcastHidden } from "@feat/gameplay/broadcast/pip/visibility";
 import type {
@@ -349,16 +350,16 @@ export default function BroadcastCanvas({
         }
       },
       onOutcomePresented: releaseOutcome,
-      onFenceCleared: (key) => {
+      onResultVisible: (key) => {
         const { play } = currentFrame.current;
         if (
           controller.signal.aborted ||
           pendingOutcome.current !== key ||
           play?.eventKey !== key ||
-          play.kind !== "home-run"
+          !hasLiveResult(play)
         )
           return;
-        setHeldSnapshot((held) => (held === play.before ? homeRunScore(play) : held));
+        setHeldSnapshot((held) => (held === play.before ? liveScore(play) : held));
         pacer.reveal(key);
       },
       onPlayComplete: (key) => {
@@ -410,18 +411,18 @@ export default function BroadcastCanvas({
     };
   }, [onFailure, pacer, releaseOutcome, onPresentedState, replay, audio]);
 
-  const trot = !replayFrame && heldSnapshot?.homeRun ? heldSnapshot : null;
+  const liveResult = !replayFrame && heldSnapshot?.liveResult ? heldSnapshot : null;
   React.useLayoutEffect(() => {
     if (!ready) return;
     // Substitute only this play's held frame. The renderer can deliver the
     // settled picture before React has received its outcome callback.
     const before = currentFrame.current.play?.before;
     renderer.current?.setFrameOutput(
-      frameOutput && trot
-        ? (canvas, score) => frameOutput(canvas, score === before ? trot : score)
+      frameOutput && liveResult
+        ? (canvas, score) => frameOutput(canvas, score === before ? liveResult : score)
         : frameOutput,
     );
-  }, [frameOutput, ready, trot]);
+  }, [frameOutput, ready, liveResult]);
 
   React.useEffect(() => {
     renderer.current?.setQuality(quality);
@@ -519,7 +520,7 @@ export default function BroadcastCanvas({
         </FullscreenActions>
         {canReplay && <ReplayControls replay={replay} reducedMotion={reducedMotion} />}
       </BroadcastViewport>
-      <FieldStatus>{trot?.homeRun?.title ?? bases}</FieldStatus>
+      <FieldStatus>{liveResult?.liveResult?.title ?? bases}</FieldStatus>
       {camera === "free" && (
         <FieldStatus>
           Drag to orbit. Pinch or scroll to zoom. Use arrow keys to orbit and +/− to zoom when the

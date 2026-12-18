@@ -220,6 +220,19 @@ export function broadcastOutcomeProgress(outcome: BroadcastTimingOutcome): numbe
   }
 }
 
+/** Some results are conclusive before the shot ends. The booth, crowd and
+ * live scorebug can react together without starting the next matchup. */
+export function hasLiveResult(play: BroadcastPlay) {
+  return (
+    play.kind === "home-run" ||
+    (play.kind === "flyout" &&
+      play.halfChanged &&
+      play.before.outs === 2 &&
+      !play.walkOff &&
+      play.before.score.every((runs, i) => runs === play.after.score[i]))
+  );
+}
+
 /** Scoring, inning and final status are held until the play settles. */
 export function broadcastRevealProgress(outcome: BroadcastTimingOutcome): number {
   return outcome.scoreChanged || outcome.halfChanged || outcome.gameOver || outcome.walkOff

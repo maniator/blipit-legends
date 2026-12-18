@@ -17,24 +17,40 @@ export interface BroadcastGraphic {
   team: 0 | 1;
 }
 
-export type ScoreboardSnapshot = BroadcastSnapshot & { homeRun?: BroadcastGraphic };
+export type ScoreboardSnapshot = BroadcastSnapshot & { liveResult?: BroadcastGraphic };
 
-/** The ball has visibly cleared the fence. Only the score and pitch tally
- * advance while the original hitter rounds the bases, even on a walk-off. */
-export function homeRunScore({ before, after }: BroadcastPlay): ScoreboardSnapshot {
+/** Keep the old half and matchup while the play finishes, even on a
+ * walk-off. The settled snapshot owns the next batter or final score. */
+export function liveScore({ before, after, kind, contact }: BroadcastPlay): ScoreboardSnapshot {
   const team = before.atBat;
+  const detail = before.players.find((player) => player.role === "batter")?.name ?? "";
+  const frame = {
+    ...before,
+    players: before.players.filter((player) => player.role !== "runner"),
+    pitcherPitchCount: after.pitcherPitchCount,
+  };
+  if (kind === "flyout")
+    return {
+      ...frame,
+      outs: 3,
+      liveResult: {
+        kind: "play",
+        team,
+        label: "Third out",
+        title: contact === "line" ? "Lineout" : contact === "pop" ? "Popout" : "Flyout",
+        detail,
+      },
+    };
   const runs = after.score[team] - before.score[team];
   return {
-    ...before,
+    ...frame,
     score: after.score,
-    pitcherPitchCount: after.pitcherPitchCount,
-    players: before.players.filter((player) => player.role !== "runner"),
-    homeRun: {
+    liveResult: {
       kind: "play",
       team,
       label: runs === 4 ? "Grand slam" : "Home run",
       title: runs === 1 ? "1 run scores" : `${runs} runs score`,
-      detail: before.players.find((player) => player.role === "batter")?.name ?? "",
+      detail,
     },
   };
 }

@@ -198,7 +198,7 @@ it("uses the drawn 3D score and restores personal framing after a mode change", 
   const trot: ScoreboardSnapshot = {
     ...snapshot,
     score: [3, 3],
-    homeRun: {
+    liveResult: {
       kind: "play",
       team: 0,
       label: "Home run",

@@ -5,6 +5,7 @@ import {
   broadcastProgressAtElapsed,
   broadcastRevealProgress,
 } from "@feat/gameplay/broadcast/model";
+import { hasLiveResult } from "@feat/gameplay/broadcast/model/play";
 import { BROADCAST_REALISTIC_PACE_MS as SPEED } from "@feat/gameplay/broadcast/pacingConstants";
 
 function scoring(play: BroadcastPlay) {
@@ -21,10 +22,9 @@ export function revealProgress(play?: BroadcastPlay | null) {
     : 1;
 }
 
-/** A ball over the wall is conclusive before the runners touch home.
- * Keep the scoreboard and the next batter on the separate settlement gate. */
+/** Conclusive glove contact or wall clearance can precede the next lineup. */
 export function reactionProgress(play: BroadcastPlay) {
-  if (play.kind === "home-run") return broadcastOutcomeProgress(play);
+  if (hasLiveResult(play)) return broadcastOutcomeProgress(play);
   const at = play.kind === "strikeout" ? 0.8 : play.kind === "double-play" ? 0.985 : 0.9;
   return Math.max(at, revealProgress(play));
 }

@@ -78,7 +78,7 @@ function PlayerLabel({ name }: { name?: string }) {
 /** Responsive, accessible scoreboard. No timers, simulation subscriptions,
  * or outcome inference: even fullscreen uses exactly the supplied snapshot. */
 export default function Scorebug({ snapshot, pitcherPitchCount, graphic: context }: ScorebugProps) {
-  const graphic = snapshot.homeRun ?? context;
+  const graphic = snapshot.liveResult ?? context;
   const batter = snapshot.players.find((player) => player.role === "batter");
   const pitcher = snapshot.players.find((player) => player.role === "pitcher");
   const names = teams.map((team) => teamLabel(snapshot, team));
@@ -142,7 +142,7 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic: context
           </InningLabel>
           {!snapshot.gameOver && (
             <CountLine>
-              {!snapshot.homeRun && (
+              {!snapshot.liveResult && (
                 <Count role="group" aria-label={countText}>
                   B {snapshot.balls} · S {snapshot.strikes}
                 </Count>
@@ -151,7 +151,7 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic: context
             </CountLine>
           )}
         </CountColumn>
-        {!snapshot.homeRun && (
+        {!snapshot.liveResult && (
           <Bases role="list" aria-label="Base occupancy">
             {runners.map((runner) => (
               <Base

@@ -353,7 +353,7 @@ describe("BroadcastCanvas presentation boundary", () => {
     });
     const spoken = vi.fn();
     pacer.waitForOutcome(key, spoken);
-    act(() => creation.onFenceCleared?.(key));
+    act(() => creation.onResultVisible?.(key));
     act(() => creation.onOutcomePresented?.("older:1"));
     expect(spoken).not.toHaveBeenCalled();
     expect(count(0)).toBeVisible();
@@ -368,6 +368,44 @@ describe("BroadcastCanvas presentation boundary", () => {
     expect(screen.getByRole("button", { name: "Skip current play" })).toBeVisible();
     act(() => creation.onPlayComplete?.(key));
     expect(screen.queryByRole("button", { name: "Skip current play" })).not.toBeInTheDocument();
+    expect(spoken).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls the third out on possession without showing the next half during the recovery", async () => {
+    const { dispatch, initial, scorebug, creation, playKey, pacer, onPresentedState } =
+      await playbackHarness();
+    act(() =>
+      dispatch({
+        type: "restore_game",
+        payload: {
+          ...initial,
+          atBat: 0,
+          outs: 2,
+          lineupOrder: [["one", "two"], ["three"]],
+          playerOverrides: [
+            { one: { nickname: "Lucas Vaughn" } },
+            { three: { nickname: "Marcus Rivera" } },
+          ],
+        },
+      }),
+    );
+    act(() => dispatch({ type: "hit", payload: { battedBallType: "pop_up" } }));
+    const key = playKey();
+    const spoken = vi.fn();
+    pacer.waitForOutcome(key, spoken);
+    expect(scorebug().getByText("2 OUTS")).toBeVisible();
+    expect(scorebug().queryByText("Third out")).not.toBeInTheDocument();
+    act(() => creation.onResultVisible?.(key));
+    expect(spoken).toHaveBeenCalledExactlyOnceWith(false);
+    expect(scorebug().getByText("3 OUTS")).toBeVisible();
+    expect(scorebug().getByText("Third out")).toBeVisible();
+    expect(scorebug().getByLabelText("Batter: Lucas Vaughn")).toBeVisible();
+    expect(scorebug().getByLabelText("Top of inning 5")).toBeVisible();
+    expect(scorebug().queryByLabelText("Base occupancy")).not.toBeInTheDocument();
+    expect(onPresentedState.mock.calls.at(-1)?.[0]).not.toBeNull();
+    expect(pacer.canAdvance()).toBe(false);
+    act(() => creation.onOutcomePresented?.(key));
+    expect(scorebug().getByLabelText("Bottom of inning 5")).toBeVisible();
     expect(spoken).toHaveBeenCalledTimes(1);
   });
 
@@ -406,15 +444,15 @@ describe("BroadcastCanvas presentation boundary", () => {
     const { before, after } = renderer.update.mock.lastCall?.[0].play;
     const spoken = vi.fn();
     pacer.waitForOutcome(key, spoken);
-    act(() => creation.onFenceCleared?.("older:1"));
+    act(() => creation.onResultVisible?.("older:1"));
     expect(spoken).not.toHaveBeenCalled();
     expect(scorebug().getByLabelText("2 balls, 1 strikes")).toBeVisible();
     expect(scorebug().getByLabelText("Away: Away, 2 runs")).toBeVisible();
     expect(scorebug().queryByText("Home run")).not.toBeInTheDocument();
     fireEvent.click(scorebug().getByLabelText("Scoreboard details"));
     expect(scorebug().getByLabelText("Baserunners")).toBeVisible();
-    act(() => creation.onFenceCleared?.(key));
-    act(() => creation.onFenceCleared?.(key));
+    act(() => creation.onResultVisible?.(key));
+    act(() => creation.onResultVisible?.(key));
     expect(spoken).toHaveBeenCalledExactlyOnceWith(false);
     expect(scorebug().getByLabelText("Away: Away, 5 runs")).toBeVisible();
     expect(scorebug().getByLabelText("Batter: Bryce Long")).toBeVisible();
@@ -431,12 +469,12 @@ describe("BroadcastCanvas presentation boundary", () => {
     send(canvas, before);
     expect(frameOutput.mock.lastCall?.[1]).toMatchObject({
       score: [5, 1],
-      homeRun: { title: "3 runs score" },
+      liveResult: { title: "3 runs score" },
     });
     send(canvas, after);
     expect(frameOutput.mock.lastCall?.[1]).toBe(after);
     act(() => creation.onOutcomePresented?.(key));
-    act(() => creation.onFenceCleared?.(key));
+    act(() => creation.onResultVisible?.(key));
     expect(scorebug().getByLabelText("Batter: Lucas Vaughn")).toBeVisible();
     expect(scorebug().getByLabelText("0 balls, 0 strikes")).toBeVisible();
     expect(onPresentedState.mock.lastCall?.[0]).toBeNull();
@@ -462,7 +500,7 @@ describe("BroadcastCanvas presentation boundary", () => {
     homer();
     const key = playKey();
     expect(scorebug().queryByText("Grand slam")).toBeNull();
-    act(() => creation.onFenceCleared?.(key));
+    act(() => creation.onResultVisible?.(key));
     expect(scorebug().getByLabelText("Home: Home, 5 runs")).toBeVisible();
     expect(scorebug().getByLabelText("Bottom of inning 9")).toBeVisible();
     expect(scorebug().getByLabelText("Contextual broadcast graphic")).toHaveTextContent(

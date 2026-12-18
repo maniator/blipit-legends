@@ -12,26 +12,54 @@ const play = { eventKey: "one", kind: "ball" } as BroadcastPlay;
 const other = { eventKey: "two", kind: "home-run" } as BroadcastPlay;
 
 describe("presentation clock", () => {
+  it("calls the third out on the catch while the fielder recovers before the teams change", () => {
+    const clock = new PlaybackClock();
+    const catchPlay = {
+      ...other,
+      kind: "flyout",
+      halfChanged: true,
+      before: { ...snapshot, outs: 2, score: [3, 0] },
+      after: { ...snapshot, outs: 0, score: [3, 0] },
+    } as BroadcastPlay;
+    const frame = { snapshot, play: catchPlay, speed: 6500, paused: false };
+    clock.update(frame);
+    clock.progress = 0.6699;
+    expect(clock.takeVisibleResult()).toBeUndefined();
+    clock.progress = 0.67;
+    expect(clock.takeVisibleResult()).toBe("two");
+    expect(clock.takeOutcome(1)).toBeUndefined();
+    clock.update({ ...frame, paused: true });
+    expect(clock.takeVisibleResult()).toBeUndefined();
+    clock.finish();
+    expect(clock.takeOutcome(1)).toBe("two");
+    expect(clock.takeOutcome(1)).toBeUndefined();
+    clock.update({
+      ...frame,
+      play: { ...catchPlay, eventKey: "changed", after: { ...catchPlay.after, score: [4, 0] } },
+    });
+    clock.progress = 0.78;
+    expect(clock.takeVisibleResult()).toBeUndefined();
+  });
   it("calls a walk-off homer at the wall and holds the final score until home", () => {
     const clock = new PlaybackClock();
     const state = { snapshot, play: { ...other, walkOff: true }, speed: 6500, paused: false };
     clock.update(state);
     clock.progress = 0.669;
-    expect(clock.takeFenceCall()).toBeUndefined();
+    expect(clock.takeVisibleResult()).toBeUndefined();
     clock.progress = 0.67;
-    expect(clock.takeFenceCall()).toBe("two");
+    expect(clock.takeVisibleResult()).toBe("two");
     expect(clock.takeOutcome(1)).toBeUndefined();
     clock.update({ ...state, paused: true });
-    expect(clock.takeFenceCall()).toBeUndefined();
+    expect(clock.takeVisibleResult()).toBeUndefined();
     clock.finish();
-    expect(clock.takeFenceCall()).toBeUndefined();
+    expect(clock.takeVisibleResult()).toBeUndefined();
     expect(clock.takeOutcome(1)).toBe("two");
     clock.update({ ...state, play: { ...other, eventKey: "skip" } });
     clock.finish();
-    expect(clock.takeFenceCall()).toBeUndefined();
+    expect(clock.takeVisibleResult()).toBeUndefined();
     clock.update({ ...state, play: { ...other, kind: "flyout", eventKey: "out" } });
     clock.progress = 0.7;
-    expect(clock.takeFenceCall()).toBeUndefined();
+    expect(clock.takeVisibleResult()).toBeUndefined();
   });
   it("takes the latest authoritative sequence without any queue or stale completion", () => {
     const clock = new PlaybackClock();

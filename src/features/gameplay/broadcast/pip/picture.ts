@@ -13,7 +13,7 @@ export type Score = Pick<
   | "strikes"
   | "outs"
   | "gameOver"
-  | "homeRun"
+  | "liveResult"
 > & { bases: boolean[] };
 
 export type Status = "LIVE" | "PAUSED" | "DECIDE" | "REPLAY";
@@ -63,8 +63,8 @@ function drawScore(
   ctx.fillStyle = status === "LIVE" ? colors.statusSuccess : colors.accentBright;
   if (!score.gameOver || status === "REPLAY") ctx.fillText(status, 119, 34, 67);
   const scoreText = `${names[0]} ${score.score[0]}, ${names[1]} ${score.score[1]}, ${inning}`;
-  if (score.homeRun) {
-    const { label, title, detail } = score.homeRun;
+  if (score.liveResult) {
+    const { label, title, detail } = score.liveResult;
     ctx.fillStyle = colors.accentBright;
     ctx.fillText(label.toUpperCase(), 236, 13, 154);
     ctx.fillStyle = colors.textPrimary;
