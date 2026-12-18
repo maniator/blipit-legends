@@ -281,6 +281,22 @@ describe("BroadcastCanvas presentation boundary", () => {
     }
   });
 
+  it("ends the stadium bed once the last out has been presented and reopens it for a new game", async () => {
+    const { creation, strike, playKey, dispatch, initial } = await playbackHarness();
+    act(() =>
+      dispatch({
+        type: "restore_game",
+        payload: { ...initial, atBat: 1, inning: 9, outs: 2, strikes: 2 },
+      }),
+    );
+    strike();
+    expect(audio.setPaused).toHaveBeenLastCalledWith(false);
+    act(() => creation.onPlayComplete?.(playKey()));
+    expect(audio.setPaused).toHaveBeenLastCalledWith(true, { finishCues: true });
+    act(() => dispatch({ type: "restore_game", payload: initial }));
+    expect(audio.setPaused).toHaveBeenLastCalledWith(false);
+  });
+
   it("permits the final cue of a manual pitch to finish during the return to pause", async () => {
     const { creation, strike, playKey } = await playbackHarness(6500, true);
     strike();

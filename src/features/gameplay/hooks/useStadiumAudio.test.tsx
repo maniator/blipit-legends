@@ -120,6 +120,52 @@ it("opens the park on the first Slow pitch and cancels the pending call on mode 
   expect(mixer.cue).toHaveBeenCalledTimes(2);
 });
 
+it.each(["classic", "broadcast"] as const)(
+  "keeps finished %s saves silent after unmute and restores play on a new game",
+  (mode) => {
+    const { result, rerender } = mount();
+    rerender({ ...props, mode });
+    const state = createFreshGameState(["A", "B"]);
+    act(() =>
+      result.current.dispatch({ type: "restore_game", payload: { ...state, gameOver: true } }),
+    );
+    expect(mixer.setPaused).toHaveBeenLastCalledWith(true);
+    rerender({ ...props, mode, volumes: { ambience: 0, effects: 0, crowd: 0 } });
+    rerender({ ...props, mode });
+    expect(mixer.setPaused).toHaveBeenLastCalledWith(true);
+    vi.advanceTimersByTime(12000);
+    expect(mixer.cue).not.toHaveBeenCalled();
+    act(() => result.current.dispatch({ type: "restore_game", payload: state }));
+    expect(mixer.setPaused).toHaveBeenLastCalledWith(false);
+  },
+);
+
+it("lets the fresh final reaction finish before suspending the Classic mixer", () => {
+  const { result, rerender } = mount();
+  const state = createFreshGameState(["A", "B"]);
+  act(() =>
+    result.current.dispatch({
+      type: "restore_game",
+      payload: {
+        ...state,
+        inning: 9,
+        atBat: 1,
+        score: [1, 0],
+        strikes: 2,
+        outs: 2,
+      },
+    }),
+  );
+  act(() => result.current.dispatch({ type: "strike" }));
+  vi.advanceTimersByTime(699);
+  expect(mixer.setPaused).toHaveBeenLastCalledWith(false);
+  expect(mixer.cue).toHaveBeenCalledWith("glove");
+  vi.advanceTimersByTime(101);
+  expect(mixer.setPaused).toHaveBeenLastCalledWith(true, { finishCues: true });
+  rerender({ ...props, mode: "broadcast" });
+  expect(mixer.setPaused).toHaveBeenLastCalledWith(true);
+});
+
 it("preserves an in-flight manual 3D pitch while unmuting", () => {
   const { rerender } = mount();
   const paused = { ...props, mode: "broadcast" as const, playback: { speed: 6500, paused: true } };

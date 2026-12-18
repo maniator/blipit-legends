@@ -9,7 +9,7 @@ import { crowdReaction, prePitchCue, umpireCue } from "@feat/gameplay/broadcast/
 import type { PlaybackState, ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
 import { classicContactMs } from "@feat/gameplay/components/Ball/constants";
 import { SPEED_FAST, SPEED_SLOW } from "@feat/gameplay/components/GameControls/constants";
-import { useSimulationEvent } from "@feat/gameplay/context/index";
+import { useGameContext, useSimulationEvent } from "@feat/gameplay/context/index";
 import { isAnnouncementPlaying } from "@feat/gameplay/utils/announce";
 
 interface StadiumSettings {
@@ -23,6 +23,7 @@ interface StadiumSettings {
 export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
   const audio = React.useRef<BroadcastAudio | null>(null);
   const event = useSimulationEvent();
+  const { gameOver } = useGameContext();
   const consumed = React.useRef(event?.sequence);
   const { speed, paused } = playback;
   const cleared = event === null;
@@ -44,8 +45,11 @@ export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
   React.useLayoutEffect(() => {
     // The canvas owns the live/manual exception after mounting. Unmuting
     // mid-clip must not reinstate the paused state of the autoplay switch.
-    if (mode === "broadcast") audio.current?.setPaused(paused || speed <= SPEED_FAST);
-  }, [mode, paused, speed]);
+    if (mode === "broadcast") {
+      const settled = gameOver && event?.sequence === consumed.current;
+      audio.current?.setPaused(paused || speed <= SPEED_FAST || settled);
+    }
+  }, [mode, paused, speed, gameOver, event?.sequence]);
 
   React.useLayoutEffect(() => {
     const mixer = audio.current;
@@ -53,14 +57,16 @@ export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
     consumed.current = event?.sequence;
     if (!mixer || mode !== "classic") return;
     const play = fresh && !muted && !document.hidden && speed > SPEED_FAST;
-    mixer.setPaused(speed <= SPEED_FAST || (paused && !play));
+    // Restoring a final score or switching views must not restart the
+    // ballpark. Only a newly delivered event owns a final reaction.
+    mixer.setPaused(speed <= SPEED_FAST || ((paused || gameOver) && !play));
     if (!play || !event) return;
     const { outcome, before, after } = event;
     const { kind } = outcome;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const cancel = () => {
       timers.forEach(clearTimeout);
-      if (paused) mixer.setPaused(true);
+      if (paused || gameOver) mixer.setPaused(true);
     };
     const hide = () => {
       if (document.hidden) cancel();
@@ -79,13 +85,15 @@ export function useStadiumAudio({ volumes, mode, playback }: StadiumSettings) {
     }
     const reaction = crowdReaction({ kind, before, after });
     if (reaction) timers.push(setTimeout(() => mixer.cue(reaction), speed - 35));
-    if (paused) timers.push(setTimeout(() => mixer.setPaused(true), speed + 1000));
+    if (gameOver)
+      timers.push(setTimeout(() => mixer.setPaused(true, { finishCues: true }), speed + 100));
+    else if (paused) timers.push(setTimeout(() => mixer.setPaused(true), speed + 1000));
     document.addEventListener("visibilitychange", hide);
     return () => {
       cancel();
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [event, mode, muted, paused, speed]);
+  }, [event, mode, muted, paused, speed, gameOver]);
 
   React.useLayoutEffect(() => {
     audio.current?.setVolumes(volumes);

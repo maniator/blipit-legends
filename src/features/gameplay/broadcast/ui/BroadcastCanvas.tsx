@@ -263,14 +263,18 @@ export default function BroadcastCanvas({
   };
 
   React.useEffect(() => {
-    if (playback.paused && playback.speed > 150 && manualPlay.current && activePlay === null) {
+    if (
+      activePlay === null &&
+      playback.speed > 150 &&
+      (snapshot.gameOver || (playback.paused && manualPlay.current))
+    ) {
       audio.current?.setPaused(true, { finishCues: true });
       return;
     }
     audio.current?.setPaused(
       playback.speed <= 150 || (playback.paused && !(manualPlay.current && activePlay !== null)),
     );
-  }, [audio, playback, activePlay]);
+  }, [audio, playback, activePlay, snapshot.gameOver]);
 
   React.useEffect(() => {
     if (!host.current) return;

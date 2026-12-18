@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
+import { GameProviderWrapper } from "@feat/gameplay/context/index";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -37,7 +38,11 @@ function ViewHarness() {
 }
 
 function mount() {
-  return render(<ViewHarness />);
+  return render(
+    <GameProviderWrapper typedCommentary>
+      <ViewHarness />
+    </GameProviderWrapper>,
+  );
 }
 
 describe("FieldView", () => {
