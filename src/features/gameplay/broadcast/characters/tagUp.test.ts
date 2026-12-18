@@ -2,7 +2,7 @@ import { type SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { BAG_SIZE, BAG_TOP, BASES } from "../model/field";
+import { BAG_SIZE, BAG_TOP, BASES, INFIELD_HEIGHT } from "../model/field";
 import { sampleBroadcastPlay } from "../model/movement";
 import { event, game } from "../model/transitionFixtures.testHelpers";
 import { loadCharacterFactory } from "./index";
@@ -60,7 +60,8 @@ it.each(["L", "R"] as const)(
             // step, with the other foot at dirt level in front of it.
             if (p >= 0.63 && p <= 0.688) {
               expect(pad, label).toBeLessThan(0.005);
-              expect(dirt, label).toBeLessThan(0.008);
+              expect(dirt - INFIELD_HEIGHT, label).toBeGreaterThan(-0.004);
+              expect(dirt - INFIELD_HEIGHT, label).toBeLessThan(0.008);
             }
           }
         } finally {

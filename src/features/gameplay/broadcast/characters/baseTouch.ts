@@ -1,6 +1,6 @@
 import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
 
-import { BAG_TOP, BASES, headingTo } from "../model/field";
+import { BAG_TOP, BASES, headingTo, INFIELD_HEIGHT } from "../model/field";
 import type { HandTargets } from "../model/types";
 import { solveLimb } from "./grip";
 
@@ -37,6 +37,9 @@ export function pushFromBag(
 ) {
   const bag = new Vector3(...BASES[base]);
   const d = group.position.distanceTo(bag);
+  // Ground the foot against the rendered clay as the runner steps
+  // back to the base. Blend back into the open running stride.
+  model.position.y += INFIELD_HEIGHT * (1 - smoothstep(d, 0.75, 1.15));
   const weight = departing ? 1 - smoothstep(d, 0.28, 0.79) : 1 - smoothstep(d, 0.4, 1.15);
   if (!weight) return;
   const heading = headingTo(BASES[base], BASES[base + 1]);
@@ -56,7 +59,7 @@ export function pushFromBag(
     const lift = lead ? 0 : Math.sin(weight * Math.PI) * (departing ? 0.042 : 0.13);
     const mark = new Vector3(
       sign * 0.115,
-      (lead ? 0 : BAG_TOP) + 0.09 * model.scale.y,
+      (lead ? INFIELD_HEIGHT : BAG_TOP) + 0.09 * model.scale.y,
       lead ? 0.36 : -0.035,
     )
       .applyAxisAngle(up, heading)
@@ -65,7 +68,12 @@ export function pushFromBag(
     ankle.y += drop;
     ankle.lerp(mark, weight);
     ankle.y += lift;
-    const pole = group.localToWorld(new Vector3(sign * 0.26, 0.52, 1));
+    // The shoulders watch the catch while the knees face down the
+    // baseline. Swing the rear cleat around the loaded shin.
+    if (departing) ankle.add(new Vector3(sign * lift, 0, 0).applyAxisAngle(up, heading));
+    const pole = new Vector3(sign * 0.26, 0.52, 1);
+    const forward = pole.clone().applyAxisAngle(up, heading).add(group.position);
+    group.localToWorld(pole).lerp(forward, weight);
     setCleat(thigh, shin, foot, ankle, pole, facing, weight);
   }
 }
