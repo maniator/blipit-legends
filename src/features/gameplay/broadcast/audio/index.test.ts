@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setFloatingWindow } from "../pip/visibility";
 import { createBroadcastAudio } from "./index";
+import { homeCelebration } from "./reaction";
 
 const makeSource = () => ({
   buffer: null,
@@ -281,7 +282,7 @@ describe("broadcast sound mixer", () => {
     audio.cue("cheer");
     expect(context.sources).toHaveLength(2);
     const ordinary = context.gains[3].gain.value;
-    audio.cue("cheer", { walkOff: true });
+    audio.cue("cheer", { celebration: "walk-off" });
     const [, prior, fans, park] = context.sources;
     expect(prior.stop).toHaveBeenCalledOnce();
     expect(fans.start).toHaveBeenCalledExactlyOnceWith(0, 0);
@@ -297,6 +298,34 @@ describe("broadcast sound mixer", () => {
     expect(park.stop).toHaveBeenCalledOnce();
     expect(fans.stop).toHaveBeenCalledOnce();
     expect(context.suspend).toHaveBeenCalledOnce();
+    audio.dispose();
+  });
+
+  it("gives the home team a shorter roar for a late tie or lead, never an insurance run", async () => {
+    const home: Parameters<typeof homeCelebration>[0] = {
+      inning: 8,
+      atBat: 1,
+      gameOver: false,
+      score: [2, 1],
+    };
+    const tied: typeof home = { ...home, score: [2, 2] };
+    const lead: typeof home = { ...home, score: [2, 3] };
+    const rally = homeCelebration(home, tied);
+    expect(rally).toBe("rally");
+    expect(homeCelebration(tied, lead)).toBe("rally");
+    expect(homeCelebration(lead, { ...lead, score: [2, 4] })).toBeUndefined();
+    expect(homeCelebration({ ...home, inning: 5 }, tied)).toBeUndefined();
+    expect(homeCelebration({ ...home, atBat: 0 }, tied)).toBeUndefined();
+    expect(homeCelebration(home, home)).toBeUndefined();
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 1, ambience: 0, effects: 0 });
+    await flush();
+    audio.cue("cheer", { celebration: rally });
+    const [, fans, park] = contexts[0].sources;
+    expect(park.start).toHaveBeenCalledExactlyOnceWith(1.12, 1.85);
+    audio.clearCues();
+    expect(park.stop).toHaveBeenCalledOnce();
+    expect(fans.stop).toHaveBeenCalledOnce();
     audio.dispose();
   });
 

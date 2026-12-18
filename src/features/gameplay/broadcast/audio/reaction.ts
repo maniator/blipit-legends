@@ -1,3 +1,4 @@
+import { playTransition } from "../model/play";
 import type { PlayKind } from "../model/types";
 import type { BroadcastCue } from "./types";
 
@@ -5,6 +6,23 @@ interface AudienceEvent {
   kind: PlayKind;
   before: { atBat: 0 | 1; score: readonly number[] };
   after: { score: readonly number[] };
+}
+
+type Situation = Parameters<typeof playTransition>[0];
+
+/** Give the home side a shorter roar when they tie or take a late lead.
+ * A visitor rally and an insurance run keep their normal reactions. */
+export function homeCelebration(before: Situation, after: Situation) {
+  if (playTransition(before, after).walkOff) return "walk-off";
+  if (
+    before.inning >= 7 &&
+    before.atBat === 1 &&
+    !after.gameOver &&
+    before.score[1] <= before.score[0] &&
+    after.score[1] > before.score[1] &&
+    after.score[1] >= after.score[0]
+  )
+    return "rally";
 }
 
 /** Both views share a home crowd. Only committed, typed outcomes inform its reaction. */

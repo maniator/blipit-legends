@@ -40,15 +40,22 @@ export class StandResponse {
   ) {
     const { context, reactionGain: gain } = graph;
     this.stop(context.currentTime);
-    if (sound === "cheer" && options.walkOff && nearby) {
+    if (sound === "cheer" && options.celebration && nearby) {
       // The two equal time constants keep the sum within the original
       // reaction bus budget. No timers can restart audio after mute.
-      const when = context.currentTime + 2;
+      const rally = options.celebration === "rally";
+      const when = context.currentTime + (rally ? 1.12 : 2);
       const attack = 0.55;
-      const strength = options.strength ?? 1;
+      const strength = (options.strength ?? 1) * (rally ? 0.82 : 1);
       const fans = start(context, nearby, { gain, strength });
       fans.trim?.gain.setTargetAtTime(0, when, attack);
-      const park = start(context, buffer, { gain, strength, when, attack });
+      const park = start(context, buffer, {
+        gain,
+        strength,
+        when,
+        attack,
+        offset: rally ? 1.85 : 0,
+      });
       this.sources = [fans, park];
       return;
     }

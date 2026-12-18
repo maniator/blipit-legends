@@ -46,8 +46,8 @@ export interface CueOptions {
   /** Deterministic cadence of the visible running play. */
   stride?: number;
   slide?: "headfirst" | "feet-first" | "hook";
-  /** Set only on a home crowd reaction after the winning run is visible. */
-  walkOff?: boolean;
+  /** Only after the home team visibly ties, takes the lead or wins. */
+  celebration?: "rally" | "walk-off";
 }
 
 export interface BroadcastAudio {

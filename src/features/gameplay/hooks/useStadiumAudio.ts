@@ -5,9 +5,13 @@ import {
   type BroadcastVolumes,
   createBroadcastAudio,
 } from "@feat/gameplay/broadcast/audio";
-import { crowdReaction, prePitchCue, umpireCue } from "@feat/gameplay/broadcast/audio/reaction";
+import {
+  crowdReaction,
+  homeCelebration,
+  prePitchCue,
+  umpireCue,
+} from "@feat/gameplay/broadcast/audio/reaction";
 import type { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
-import { playTransition } from "@feat/gameplay/broadcast/model/play";
 import { broadcastHidden, onBroadcastVisibility } from "@feat/gameplay/broadcast/pip/visibility";
 import type { PlaybackState, ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
 import { classicContactMs } from "@feat/gameplay/components/Ball/constants";
@@ -104,10 +108,10 @@ export function useStadiumAudio({
     }
     const reaction = crowdReaction({ kind, before, after });
     if (reaction) {
-      const win = reaction === "cheer" && playTransition(before, after).walkOff;
+      const celebration = reaction === "cheer" && homeCelebration(before, after);
       timers.push(
         setTimeout(() => {
-          if (win) mixer.cue(reaction, { walkOff: true });
+          if (celebration) mixer.cue(reaction, { celebration });
           else mixer.cue(reaction);
         }, speed - 35),
       );

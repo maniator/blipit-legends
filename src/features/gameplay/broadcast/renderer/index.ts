@@ -1,6 +1,7 @@
 import type { BroadcastCue, CueOptions } from "@feat/gameplay/broadcast/audio";
 import type { AudienceBeat } from "@feat/gameplay/broadcast/audio/audience";
 import type { MusicCue } from "@feat/gameplay/broadcast/audio/musicCue";
+import { homeCelebration } from "@feat/gameplay/broadcast/audio/reaction";
 import { loadCharacterFactory } from "@feat/gameplay/broadcast/characters";
 import type { FlightCall } from "@feat/gameplay/broadcast/commentary/performance";
 import {
@@ -396,7 +397,7 @@ export async function createBroadcastRenderer(
         if (observation && !cue) emitCue = () => options.onCue?.("anticipation", { strength: 0.7 });
         if (cue && options.onCue) {
           const sound: CueOptions = {};
-          if (cue === "cheer" && play?.walkOff) sound.walkOff = true;
+          if (cue === "cheer" && play) sound.celebration = homeCelebration(play.before, play.after);
           if (["bat", "glove", "backstop", "run", "slide"].includes(cue)) {
             const actor =
               frame.players.find(({ motion, attempt }) => motion === cue && attempt) ??

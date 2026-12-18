@@ -164,7 +164,7 @@ it("saves the extended Classic cheer for a newly scored winning run", () => {
   vi.advanceTimersByTime(664);
   expect(mixer.cue).not.toHaveBeenCalledWith("cheer", expect.anything());
   vi.advanceTimersByTime(101);
-  expect(mixer.cue).toHaveBeenCalledWith("cheer", { walkOff: true });
+  expect(mixer.cue).toHaveBeenCalledWith("cheer", { celebration: "walk-off" });
   mixer.cue.mockClear();
   restore({ ...tied, score: [2, 3], gameOver: true });
   vi.advanceTimersByTime(900);

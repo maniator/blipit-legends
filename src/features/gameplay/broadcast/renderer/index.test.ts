@@ -233,7 +233,7 @@ describe("renderer lifecycle", () => {
     expect(cue).not.toHaveBeenCalledWith("cheer", expect.anything());
     const end = 1000 + broadcastPlayDuration(6500, play);
     rafCallback?.(end);
-    expect(cue).toHaveBeenCalledExactlyOnceWith("cheer", { walkOff: true });
+    expect(cue).toHaveBeenCalledExactlyOnceWith("cheer", { celebration: "walk-off" });
     expect(graphics.renderer.render.mock.invocationCallOrder.at(-1)!).toBeLessThan(
       cue.mock.invocationCallOrder[0],
     );
