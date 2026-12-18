@@ -4,6 +4,7 @@ import { createPitcherLogEntry, pushPitcherLogEntry } from "../pitcherLog";
 import type { Strategy } from "../playerTypes";
 import type { ReducerCtx } from "../reducerHelpers";
 import { withDecisionLog } from "../reducerHelpers";
+import { computeStealSuccessPct } from "../stealOdds";
 
 /**
  * Handles manager/UI decision state actions.
@@ -84,6 +85,7 @@ export const handleDecisionsAction = (
         kind: "batter" | "pitcher";
         lineupIdx?: number;
         benchPlayerId?: string;
+        strategy?: Strategy;
         pitcherIdx?: number;
         reason?: string;
       };
@@ -145,15 +147,35 @@ export const handleDecisionsAction = (
         log(
           `${teamName}: ${getPlayerName(benchPlayerId)} in for ${getPlayerName(oldPlayerId)}${reasonSuffix}.`,
         );
-        return {
+        const next = {
           ...state,
           lineupOrder: newLineupOrder,
           baseRunnerIds,
           rosterBench: newRosterBench,
           substitutedOut: newSubOut,
-          // Clear the pending decision so the new batter's at-bat proceeds immediately.
-          pendingDecision: null,
         };
+        // Only a change at the requested slot answers a pinch-hitter prompt.
+        // A pinch runner can consume a bench option while that choice is still open.
+        const decision = state.pendingDecision;
+        if (decision?.kind === "pinch_hitter" && decision.teamIdx === teamIdx) {
+          next.pendingDecision =
+            decision.lineupIdx === lineupIdx
+              ? null
+              : {
+                  ...decision,
+                  candidates: decision.candidates.filter((player) => player.id !== benchPlayerId),
+                };
+        } else if (
+          (decision?.kind === "steal" || decision?.kind === "ibb_or_steal") &&
+          decision.base === base &&
+          baseRunnerIds !== state.baseRunnerIds
+        ) {
+          next.pendingDecision = {
+            ...decision,
+            successPct: computeStealSuccessPct(decision.base, p.strategy ?? "balanced", next),
+          };
+        }
+        return next;
       }
 
       if (kind === "pitcher") {

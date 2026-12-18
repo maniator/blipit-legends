@@ -27,15 +27,17 @@ type Props = {
 /** Inner sub-component that accesses game context for the substitution button. */
 const SubstitutionButton: React.FunctionComponent<{
   managedTeam: 0 | 1;
+  strategy: Strategy;
   teams: string[];
   onSubstitutionChange?: (open: boolean) => void;
   onSubstituted?: () => void;
-}> = ({ managedTeam, teams, onSubstitutionChange, onSubstituted }) => {
+}> = ({ managedTeam, strategy, teams, onSubstitutionChange, onSubstituted }) => {
   const {
     dispatch,
     lineupOrder,
     lineupPositions,
     atBat,
+    pendingDecision,
     baseLayout,
     baseRunnerIds,
     rosterBench,
@@ -89,7 +91,16 @@ const SubstitutionButton: React.FunctionComponent<{
           pitcherRoles={pitcherRoles}
           pitcherBattersFaced={pitcherBattersFaced[managedTeam]}
           onSubstitute={(payload) => {
-            dispatch({ type: "make_substitution", payload: { teamIdx: managedTeam, ...payload } });
+            const stealPending =
+              pendingDecision?.kind === "steal" || pendingDecision?.kind === "ibb_or_steal";
+            dispatch({
+              type: "make_substitution",
+              payload: {
+                teamIdx: managedTeam,
+                ...payload,
+                ...(stealPending && payload.kind === "batter" && { strategy }),
+              },
+            });
             setShowPanel(false);
             onSubstituted?.();
           }}
@@ -147,6 +158,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
         {gameStarted && !gameOver && (
           <SubstitutionButton
             managedTeam={managedTeam}
+            strategy={strategy}
             teams={teams}
             onSubstitutionChange={onSubstitutionChange}
             onSubstituted={onSubstituted}

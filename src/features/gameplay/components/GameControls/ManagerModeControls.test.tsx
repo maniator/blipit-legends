@@ -156,6 +156,34 @@ describe("ManagerModeControls", () => {
     expect(screen.queryByText(/Pinch runner/)).not.toBeInTheDocument();
   });
 
+  it("passes the active strategy when replacing a runner with a steal pending", async () => {
+    const game = makeContextValue({
+      atBat: 0,
+      baseLayout: [1, 0, 0],
+      baseRunnerIds: ["runner", null, null],
+      lineupOrder: [["runner", "hitter"], []],
+      rosterBench: [["fast"], []],
+      pendingDecision: { kind: "steal", base: 0, successPct: 91 },
+    });
+    render(
+      <GameContext.Provider value={game}>
+        <ManagerModeControls {...defaultProps} managerMode gameStarted strategy="aggressive" />
+      </GameContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Substitution" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sub In" }));
+    expect(game.dispatch).toHaveBeenCalledWith({
+      type: "make_substitution",
+      payload: {
+        teamIdx: 0,
+        kind: "batter",
+        lineupIdx: 0,
+        benchPlayerId: "fast",
+        strategy: "aggressive",
+      },
+    });
+  });
+
   it("hides substitution button when gameStarted is false", () => {
     renderWithContext(
       <ManagerModeControls
