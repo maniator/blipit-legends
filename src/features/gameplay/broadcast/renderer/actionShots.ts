@@ -105,7 +105,12 @@ export function fieldAngle(
   const target = interpolate(start, middle, weight);
   target[1] = Math.max(1.05, target[1]);
   const span = Math.sqrt(Math.max(0, gap ** 2 - (far - near) ** 2));
-  const field = replay ? Math.max(4.35, 3.25 + 1.48 * span) : Math.max(7, 5 + 1.43 * span);
+  // As a high drive passes the infield, trade unused space above and
+  // below the two sightlines for a clearer look at the pursuit.
+  const high = flight * clamp01((y - 5) / 9) * clamp01((Math.hypot(x, z) - 35) / 16);
+  const field = replay
+    ? Math.max(4.35, 3.25 + 1.48 * span)
+    : Math.max(7, 5 + (1.43 - 0.35 * high) * span);
   const visible = width + (field - width) * weight;
   return follow(eye, target, visible, replay ? 2 : outfield ? 3.6 : 6);
 }
