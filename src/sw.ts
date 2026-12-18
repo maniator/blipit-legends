@@ -1,5 +1,7 @@
 /// <reference lib="webworker" />
 
+import { BROADCAST_ASSET_VERSION } from "@feat/gameplay/broadcast/cache/assetDigests";
+import { isVerifiedBroadcastAsset } from "@feat/gameplay/broadcast/cache/integrity";
 import { createLogger } from "@shared/utils/logger";
 import { clientsClaim } from "workbox-core";
 import { ExpirationPlugin } from "workbox-expiration";
@@ -9,7 +11,7 @@ import {
   precacheAndRoute,
 } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
-import { CacheFirst } from "workbox-strategies";
+import { CacheFirst, NetworkFirst } from "workbox-strategies";
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
@@ -46,44 +48,70 @@ cleanupOutdatedCaches();
 // textures use versioned paths; JS has content hashes. Expiration bounds both
 // caches independently without impacting saved games or core PWA startup.
 // ---------------------------------------------------------------------------
+const broadcastAssetCache = `blipit-broadcast-assets-${BROADCAST_ASSET_VERSION}`;
+const broadcastChunkCache = "blipit-broadcast-chunks-v2";
 registerRoute(
-  ({ url }) =>
-    url.origin === self.location.origin &&
-    (url.pathname.startsWith("/broadcast/") ||
-      /^\/assets\/(?:broadcast-|BroadcastCanvas-).*\.js$/.test(url.pathname)),
+  ({ url }) => url.origin === self.location.origin && url.pathname.startsWith("/broadcast/"),
   new CacheFirst({
-    cacheName: "blipit-broadcast-v1",
+    cacheName: broadcastAssetCache,
     plugins: [
       {
-        // Do not persist a missing asset rewritten to the SPA document or
-        // a truncated GLB (signature + declared byte length).
         async cacheWillUpdate({ request, response }) {
-          if (
-            response.status !== 200 ||
-            response.headers.get("content-type")?.includes("text/html")
-          )
-            return null;
-          if (new URL(request.url).pathname.endsWith(".glb")) {
-            const data = await response.clone().arrayBuffer();
-            if (data.byteLength < 12) return null;
-            const header = new DataView(data);
-            if (
-              header.getUint32(0, true) !== 0x46546c67 ||
-              header.getUint32(8, true) !== data.byteLength
-            )
-              return null;
-          }
-          return response;
+          return (await isVerifiedBroadcastAsset(request.url, response)) ? response : null;
         },
       },
       new ExpirationPlugin({
-        maxEntries: 48,
+        maxEntries: 40,
         maxAgeSeconds: 30 * 24 * 60 * 60,
         purgeOnQuotaError: true,
       }),
     ],
   }),
 );
+// Content-hashed optional JS: prefer a fresh online response so a malformed
+// code download is not permanently pinned, but retain offline reuse.
+registerRoute(
+  ({ url }) =>
+    url.origin === self.location.origin &&
+    /^\/assets\/(?:broadcast-|BroadcastCanvas-).*\.js$/.test(url.pathname),
+  new NetworkFirst({
+    cacheName: broadcastChunkCache,
+    networkTimeoutSeconds: 4,
+    plugins: [
+      {
+        async cacheWillUpdate({ response }) {
+          return response.status === 200 &&
+            /javascript|ecmascript/.test(response.headers.get("content-type") ?? "")
+            ? response
+            : null;
+        },
+      },
+      new ExpirationPlugin({
+        maxEntries: 8,
+        maxAgeSeconds: 30 * 24 * 60 * 60,
+        purgeOnQuotaError: true,
+      }),
+    ],
+  }),
+);
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter(
+              (key) =>
+                key.startsWith("blipit-broadcast-") &&
+                key !== broadcastAssetCache &&
+                key !== broadcastChunkCache,
+            )
+            .map((key) => caches.delete(key)),
+        ),
+      ),
+  );
+});
 
 // ---------------------------------------------------------------------------
 // SPA navigation fallback — serve the precached index.html for every
