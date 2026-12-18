@@ -4,9 +4,9 @@ import { resolveGamePlayer } from "@feat/gameplay/context/rosterSelectors";
 import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
 import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingStatsFromLogs";
 
-import { finalSummary, inningSummary, priorResults } from "./graphicStats";
+import { finalSummary, inningSummary, playerOfGame, priorResults } from "./graphicStats";
 import { deriveBroadcastPlay } from "./play";
-import type { BroadcastSnapshot } from "./types";
+import type { BroadcastSnapshot, FieldTransitionCue } from "./types";
 
 export interface BroadcastGraphic {
   kind: "matchup" | "play" | "substitution" | "inning" | "final";
@@ -22,6 +22,7 @@ interface GraphicInput {
   state: State;
   event?: SimulationEvent | null;
   reveal?: boolean;
+  phase?: FieldTransitionCue;
 }
 
 function teamName(snapshot: BroadcastSnapshot, team: 0 | 1) {
@@ -128,6 +129,7 @@ export function selectBroadcastGraphic({
   state,
   event,
   reveal = true,
+  phase,
 }: GraphicInput): BroadcastGraphic {
   const projected = snapshot.event;
   const play =
@@ -136,6 +138,14 @@ export function selectBroadcastGraphic({
     event.after.gameInstanceId === state.gameInstanceId
       ? deriveBroadcastPlay(projected.before, snapshot)
       : null;
+  if (!play && phase?.kind === "pregame" && !snapshot.gameOver && snapshot.pitchKey === 0)
+    return {
+      kind: "matchup",
+      team: 1,
+      label: "Pregame",
+      title: teamName(snapshot, 0),
+      detail: `at ${teamName(snapshot, 1)}`,
+    };
   if (!play || !event)
     return snapshot.gameOver ? finalGraphic(snapshot, { state }) : matchup(snapshot, state);
   const { before, after, pitchType } = play;
@@ -145,9 +155,49 @@ export function selectBroadcastGraphic({
   const team = before.atBat;
   const runs = after.score[team] - before.score[team];
   const title = resultTitle(event, runs);
+  if (
+    after.gameOver &&
+    phase?.kind === "postgame" &&
+    (phase.phase === "handshake" || phase.phase === "final") &&
+    after.score[0] !== after.score[1]
+  ) {
+    const winner = after.score[1] > after.score[0] ? 1 : 0;
+    const star = playerOfGame(event.after, winner);
+    if (star)
+      return {
+        kind: "final",
+        team: winner,
+        label: "Player of the game",
+        title: star.name,
+        detail: star.line,
+      };
+  }
   if (after.gameOver)
     return finalGraphic(after, { state: event.after, walkOff: play.walkOff, result: title });
   if (play.halfChanged) {
+    if (
+      phase?.phase === "stretch" &&
+      before.inning === 7 &&
+      before.atBat === 0 &&
+      after.inning === 7 &&
+      after.atBat === 1
+    )
+      return {
+        kind: "inning",
+        team: 1,
+        label: "Mid 7",
+        title: "Seventh-inning stretch",
+        detail: `${teamName(after, 1)} due up`,
+      };
+    if (phase?.phase === "entertainment" && after.inning > 9)
+      return {
+        kind: "inning",
+        team: after.atBat,
+        label: "Extra innings",
+        title: `${after.atBat === 0 ? "Top" : "Bottom"} of inning ${after.inning}`,
+        detail: `${teamName(after, after.atBat)} due up`,
+      };
+    if (phase?.phase === "entering") return matchup(after, event.after);
     const runner = after.inning > 9 && event.after.baseLayout?.[1] ? " · Runner on 2nd" : "";
     return {
       kind: "inning",
@@ -166,11 +216,20 @@ export function selectBroadcastGraphic({
     return {
       kind: "substitution",
       team: outcome.team,
-      label: title,
+      label:
+        play.substitutionRole === "runner"
+          ? "Pinch runner"
+          : play.substitutionRole === "batter"
+            ? "Pinch hitter"
+            : play.substitutionRole === "defense"
+              ? "Defensive change"
+              : title,
       title: name("after", outcome.playerInId),
       detail: `Replaces ${name("before", outcome.playerOutId)}`,
     };
   }
+  if (phase?.phase === "entering" && (phase.kind === "next-batter" || phase.kind === "home-run"))
+    return matchup(after, event.after);
   if (outcome.kind === "shift") {
     const defense = team === 0 ? 1 : 0;
     return {

@@ -162,6 +162,55 @@ it("reports the winning play without leaking a final score, including a restored
   expect(restored.label).toBe("Final");
 });
 
+it("shows the stretch only after the final out at the middle of the seventh", () => {
+  const data = fixture(
+    { kind: "groundout", contact: "ground" },
+    { before: { inning: 7, outs: 2 }, after: { atBat: 1, outs: 0 } },
+  );
+  const phase = { kind: "changeover", phase: "stretch", progress: 0.5 } as const;
+  expect(selectBroadcastGraphic({ ...data, phase, reveal: false }).kind).toBe("matchup");
+  expect(selectBroadcastGraphic({ ...data, phase }).title).toBe("Seventh-inning stretch");
+  expect(selectBroadcastGraphic({ ...data, phase: { ...phase, phase: "entering" } }).kind).toBe(
+    "matchup",
+  );
+  expect(selectBroadcastGraphic({ ...data, phase, event: null }).kind).toBe("matchup");
+});
+
+it("highlights recorded batting or pitching contributions for the winning side after the celebration", () => {
+  const final = fixture(
+    { kind: "strikeout", swung: true },
+    {
+      before: { inning: 9, atBat: 1, outs: 2, score: [2, 0] },
+      after: { gameOver: true, playLog: [{ ...baseHit, event: Hit.Homerun, rbi: 2 }] },
+    },
+  );
+  const phase = { kind: "postgame", phase: "handshake", progress: 0 } as const;
+  expect(selectBroadcastGraphic({ ...final, phase, reveal: false }).kind).toBe("matchup");
+  expect(selectBroadcastGraphic({ ...final, phase })).toMatchObject({
+    label: "Player of the game",
+    title: "Mina Jones",
+    detail: "1 for 1 · 1 HR · 2 RBI",
+  });
+  const log = {
+    ...createPitcherLogEntry(1, "p", game),
+    outsPitched: 23,
+    strikeoutsRecorded: 8,
+    runsAllowed: 1,
+  };
+  const home = fixture(
+    { kind: "flyout", contact: "fly" },
+    {
+      before: { inning: 9, outs: 2, score: [1, 4] },
+      after: { gameOver: true, pitcherGameLog: [[], [log]] },
+    },
+  );
+  expect(selectBroadcastGraphic({ ...home, phase })).toMatchObject({
+    title: "Pat Green",
+    detail: "7.2 IP · 8 K · 1 R",
+  });
+  expect(selectBroadcastGraphic({ ...home, phase, event: null }).title).toBe("Bears win");
+});
+
 it.each<[SimulationOutcome, string]>([
   [{ kind: "ball", swung: false }, "Ball"],
   [{ kind: "called-strike", swung: false }, "Called strike"],
