@@ -75,10 +75,18 @@ export function chooseShot(
       !frame.players.some((p) => p.defense?.role === "pursuit" && p.motion === "jump")
     )
       return "runner";
+    // A tag-up starts on the catch. Show the glove closing, then cut
+    // on the runner's first step. Stay with the runner through a transfer.
     if (
       kind === "flyout" &&
       !thirdOut &&
-      frame.players.some((p) => p.hands?.holding && p.motionProgress >= 0.6) &&
+      frame.players.some(
+        (p) =>
+          p.defense?.role === "pursuit" &&
+          (p.motion === "throw" ||
+            p.hands?.holding === "throwing" ||
+            (p.hands?.holding === "glove" && (p.hands.squeeze ?? 0) >= 0.25)),
+      ) &&
       advancingRunner(frame.players)
     )
       return "runner";

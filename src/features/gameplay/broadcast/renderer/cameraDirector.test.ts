@@ -7,6 +7,7 @@ import {
   sampleBroadcastPlay,
   sampleFieldTransition,
 } from "../model";
+import { BAG_SIZE, BASES, distanceXZ } from "../model/field";
 import { event, game, sequence } from "../model/transitionFixtures.testHelpers";
 import { chooseShot, shotPose } from "./cameraDirector";
 
@@ -217,6 +218,22 @@ describe("broadcast director", () => {
       return { frame, shot, target: shotPose(shot, frame.ball, frame.players, play.kind).target };
     };
     expect(view(0.67).shot).toBe("outfield");
+    // Show the ball entering the mitt, then the push from third while
+    // the lead runner is still over the pad.
+    expect(view(0.673).shot).toBe("outfield");
+    const push = view(0.674);
+    expect(push.shot).toBe("runner");
+    expect(distanceXZ(push.target, BASES[3])).toBeLessThan(BAG_SIZE / 2);
+    const fielder = push.frame.players.find((p) => p.hands?.holding === "glove")!;
+    fielder.hands = { ...fielder.hands, holding: "throwing", squeeze: 0 };
+    expect(
+      chooseShot("automatic", {
+        frame: push.frame,
+        phase: push.frame.phase,
+        kind: play.kind,
+        reducedMotion: false,
+      }),
+    ).toBe("runner");
     expect(view(0.85, true).shot).toBe("wide");
     for (const p of [0.78, 0.85, 0.96, 0.99]) {
       const { frame, shot, target } = view(p);
@@ -226,6 +243,7 @@ describe("broadcast director", () => {
       expect(target[2]).toBeCloseTo(lead.position[2]);
     }
     play.after = before;
+    expect(view(0.674).shot).toBe("outfield");
     expect(view(0.85).shot).toBe("outfield");
   });
   it("holds contact, follows a drive over the wall and finds the hitter rounding the bases", () => {
