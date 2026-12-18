@@ -109,6 +109,14 @@ export const handleDecisionsAction = (
         }
         const newLineup = [...state.lineupOrder[teamIdx]];
         newLineup[lineupIdx] = benchPlayerId;
+        // A manager replacing the player on an occupied bag has sent in a
+        // pinch runner. Preserve the exact base and all other runners.
+        const base = teamIdx === state.atBat ? state.baseRunnerIds.indexOf(oldPlayerId) : -1;
+        let baseRunnerIds = state.baseRunnerIds;
+        if (base >= 0 && state.baseLayout[base]) {
+          baseRunnerIds = [...state.baseRunnerIds];
+          baseRunnerIds[base] = benchPlayerId;
+        }
         // Remove incoming player from bench; return old player to bench but mark as substituted out.
         const newBench = state.rosterBench[teamIdx].filter((id) => id !== benchPlayerId);
         newBench.push(oldPlayerId);
@@ -140,6 +148,7 @@ export const handleDecisionsAction = (
         return {
           ...state,
           lineupOrder: newLineupOrder,
+          baseRunnerIds,
           rosterBench: newRosterBench,
           substitutedOut: newSubOut,
           // Clear the pending decision so the new batter's at-bat proceeds immediately.
