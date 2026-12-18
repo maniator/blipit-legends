@@ -46,7 +46,7 @@ export function playByPlay(facts: Facts, radio = false): string {
       if (radio && before.strikes === 2)
         return pick(
           `Fouled off. Still ${count.toLowerCase()}`,
-          `Another foul. ${count}`,
+          `Foul ball. ${count}`,
           `${hitter} fouls it away. ${count}`,
         );
       return before.strikes === 2

@@ -19,6 +19,8 @@ interface Remark {
 export interface Conversation {
   last?: Remark;
   discussed?: Set<Topic>;
+  observations?: Set<Clip>;
+  asidePitch?: number;
   earlierWalk?: Remark;
 }
 

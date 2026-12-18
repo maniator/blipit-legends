@@ -1,7 +1,6 @@
 import { getSubstitutionRole } from "@feat/gameplay/context/substitutionRole";
 
 import { scoreLine } from "./analyst";
-import { observation } from "./banter";
 import type { Facts } from "./facts";
 import type { CommentaryPlan } from "./types";
 import { availableClip, type Clip } from "./voiceBank";
@@ -122,6 +121,7 @@ function color(
 }
 
 interface Options {
+  observation?: Clip;
   radio: boolean;
   detailed: boolean;
   noDevice: boolean;
@@ -140,7 +140,7 @@ function inningBreak({ before, after }: Facts) {
 
 export function recordedExchange(
   facts: Facts,
-  { radio, detailed, routine, callText, noDevice, classic }: Options,
+  { radio, detailed, routine, callText, noDevice, classic, observation }: Options,
 ): CommentaryPlan["recordings"] {
   const { outcome, before, after, walkOff } = facts;
   if (after.gameOver) {
@@ -190,6 +190,5 @@ export function recordedExchange(
   if (facts.halfChanged)
     return classic && noDevice ? { call, follow: inningBreak(facts) } : { call };
   if (detailed && ((!before.balls && !before.strikes) || facts.runs)) return { call };
-  const note = observation(facts);
-  return { call, analysis: note?.clip ?? color(facts, noDevice) };
+  return { call, analysis: observation ?? color(facts, noDevice) };
 }

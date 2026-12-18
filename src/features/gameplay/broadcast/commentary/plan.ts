@@ -56,6 +56,13 @@ export function buildCommentary(
   )
     return null;
   const facts = commentaryFacts(event, options);
+  const memory = options.conversation;
+  const recent = Math.max(memory?.last?.pitch ?? -10, memory?.asidePitch ?? -10);
+  const note =
+    after.pitchKey - recent > 7 && !facts.halfChanged && !(before.inning >= 7 && fullCount)
+      ? observation(facts)
+      : undefined;
+  const fresh = note && !memory?.observations?.has(note.clip) ? note : undefined;
   const pressure = before.inning >= 7 && Math.abs(before.score[0] - before.score[1]) <= 1;
   const excited =
     facts.runs > 0 ||
@@ -73,7 +80,7 @@ export function buildCommentary(
     analysis =
       (radio && !facts.runs && !facts.halfChanged ? radioLine(facts) : undefined) ??
       analysisLine(facts) ??
-      observation(facts)?.text;
+      fresh?.text;
     if (
       !radio &&
       routine.has(kind) &&
@@ -96,6 +103,7 @@ export function buildCommentary(
     recordings:
       options.recorded && !fast && !action
         ? recordedExchange(facts, {
+            observation: fresh?.clip,
             radio,
             detailed: radio && !options.noDeviceVoices,
             noDevice: Boolean(options.noDeviceVoices),
@@ -123,6 +131,17 @@ export function buildCommentary(
     ),
     energy: excited ? "excited" : routine.has(kind) ? "calm" : "normal",
   };
-  if (fast || action || options.explicit || !options.conversation) return plan;
-  return conversation(facts, options.conversation, plan, radio);
+  if (fast || action || options.explicit || !memory) return plan;
+  const exchange = conversation(facts, memory, plan, radio);
+  if (
+    exchange === plan &&
+    fresh &&
+    (plan.analysis === fresh.text || plan.recordings?.analysis === fresh.clip)
+  ) {
+    exchange.afterReply = () => {
+      (memory.observations ??= new Set()).add(fresh.clip);
+      memory.asidePitch = after.pitchKey;
+    };
+  }
+  return exchange;
 }

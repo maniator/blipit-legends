@@ -44,6 +44,7 @@ export function englishText(text: string) {
     .normalize("NFC")
     .replace(/(?<!\p{L})José(?!\p{L})/giu, "Ho-zay")
     .replace(/(?<!\p{L})Jon(?!\p{L})/giu, "John")
+    .replace(/(?<!\p{L})Ian(?!\p{L})/giu, "Eean")
     .replace(/(?<!\p{L})Cruz(?!\p{L})/giu, "Cruise")
     .replace(/(?<!\p{L})Torres(?!\p{L})/giu, "Torrez")
     .replace(/(?<!\p{L})Dana(?!\p{L})/giu, "Dayna")

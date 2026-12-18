@@ -17,6 +17,7 @@ it("normalizes accents for the US dictionary and preserves explicit phonetic ove
     "John faces Cruise. Torrez at third.",
   );
   expect(englishText("Jonathan Cruzado")).toBe("Jonathan Cruzado");
+  expect(englishText("Ian Brooks faces Adrian.")).toBe("Eean Brooks faces Adrian.");
   expect(englishText("Dana Brooks")).toBe("Dayna Brooks");
 });
 it("chooses contrasting stock speakers and nudges the cadence with the call", () => {

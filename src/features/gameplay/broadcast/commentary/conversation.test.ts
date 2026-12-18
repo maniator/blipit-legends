@@ -31,6 +31,34 @@ const next = event(take, ask.after, { strikes: 1 });
 const settings = (conversation: Conversation) => ({ conversation, recorded: true, speed: 6500 });
 afterEach(() => setActivePairing("classic"));
 
+it("does not infer a previous foul from two strikes, even on radio", () => {
+  const foul = { kind: "foul", swung: true } as const;
+  for (let pitchKey = 2; pitchKey <= 24; pitchKey++) {
+    const pitch = event(foul, { pitchKey, strikes: 2, balls: 1 }, {});
+    const plan = buildCommentary([pitch], { ...settings({}), style: "radio" })!;
+    expect(plan.call).not.toMatch(/another foul/i);
+    expect(plan.call).toMatch(/foul/i);
+    expect(plan.recordings?.call).toBe("alive12");
+  }
+});
+
+it("retires a canned observation for the game only after the answer finishes", () => {
+  const memory: Conversation = {};
+  const plans = () =>
+    Array.from({ length: 48 }, (_, i) => {
+      const pitch = event(take, { pitchKey: i + 1, strikes: 1 }, { strikes: 2 });
+      return buildCommentary([pitch], settings(memory));
+    });
+  const first = plans().find((p) => p?.recordings?.analysis === "noChase");
+  expect(first).toBeDefined();
+  expect(memory.observations).toBeUndefined();
+  first!.afterReply!();
+  for (const later of plans()) {
+    expect(later?.recordings?.analysis).not.toBe("noChase");
+    expect(later?.analysis ?? "").not.toMatch(/make 'em throw a strike/);
+  }
+});
+
 it("remembers a tactical prediction only after the reply was heard, and only for this matchup", () => {
   const memory: Conversation = {};
   const first = buildCommentary([ask], settings(memory))!;
