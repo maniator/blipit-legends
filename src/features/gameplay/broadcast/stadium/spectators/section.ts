@@ -18,6 +18,7 @@ const density = { low: 0.49, medium: 0.64, high: 0.78, ultra: 0.86 };
 const hz = { low: 12, medium: 20, high: 24, ultra: 30 };
 
 interface Track extends FanPoseInput {
+  size: number;
   x: number;
   y: number;
   z: number;
@@ -28,6 +29,7 @@ function track(style: FanStyle, person?: PartySeat): Track {
   return {
     style,
     seed: seat?.index ?? style.seed,
+    size: seat ? height[style.age] * (0.94 + 0.115 * visualNoise(seat.index, 24)) : 1,
     x: seat?.p.x ?? 0,
     y: seat?.y ?? 0,
     z: seat?.p.z ?? 0,
@@ -88,16 +90,13 @@ export function createBoxSeats(group: THREE.Group, seats: Seat[], aisles: Aisle[
         // Reuse takes across rows, retaining opposite conversational partners.
         const key = companion || (index % 2 ? 2 : 3);
         if (!motion.has(key)) motion.set(key, tracks.push(track(style, person)) - 1);
-        address.setXY(i, motion.get(key)!, slot);
+        const row = motion.get(key)!;
+        address.setXY(i, row, slot);
         fabric.dress(slot++, style, index);
-        const size = height[style.age] * (0.94 + 0.115 * visualNoise(index, 24));
+        const size = tracks[row].size;
         dummy.scale.set(size * (0.92 + 0.115 * visualNoise(index, 25)), size, size);
         dummy.rotation.y = yaw + 0.23 * (visualNoise(index, 29) - 0.5);
-        dummy.position.set(
-          p.x - Math.sin(yaw) * 0.05,
-          y + 0.48 * (1 - size),
-          p.z - Math.cos(yaw) * 0.05,
-        );
+        dummy.position.set(p.x, y, p.z);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
       });

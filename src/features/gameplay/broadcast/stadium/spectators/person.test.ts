@@ -142,9 +142,9 @@ it.each([true, false])(
   (detailed) => {
     for (const style of variants) {
       const geometry = buildSpectator(style, detailed);
-      const { position, normal, color, fanJoint, fanTint, uv } = geometry.attributes;
+      const { position, normal, color, fanJoint, fanBlend, fanTint, uv } = geometry.attributes;
       const label = [style.age, style.shirt, style.hair, style.prop].join(" ");
-      for (const attribute of [normal, color, fanJoint, fanTint, uv]) {
+      for (const attribute of [normal, color, fanJoint, fanBlend, fanTint, uv]) {
         expect(attribute.count, label).toBe(position.count);
         expect(attribute.array.every(Number.isFinite), label).toBe(true);
       }
@@ -156,6 +156,14 @@ it.each([true, false])(
       expect(geometry.index!.count / 3, label).toBeLessThanOrEqual(detailed ? 3000 : 700);
       expect(geometry.index!.count / 3, label).toBeGreaterThan(detailed ? 1300 : 300);
       const joints = new Set(fanJoint.array);
+      const bends = new Set<string>();
+      for (let i = 0; i < position.count; i++) {
+        if (!fanBlend.getY(i)) continue;
+        const a = fanJoint.getX(i),
+          b = fanBlend.getX(i);
+        bends.add([Math.min(a, b), Math.max(a, b)].join("-"));
+      }
+      expect(bends).toEqual(new Set(["0-2", "0-4", "2-3", "4-5", "6-7", "8-9"]));
       for (const j of Object.values(Joint)) {
         const shouldExist =
           j === Joint.Sign

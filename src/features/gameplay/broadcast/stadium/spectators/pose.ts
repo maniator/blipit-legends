@@ -1,9 +1,11 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 
-import { type FanStyle, Joint } from "./fan";
+import { ankleY, type FanStyle, Joint, kneeY, seatHeight } from "./fan";
 
 export interface FanPoseInput {
   style: FanStyle;
+  /** Scale of the shared skeleton in world space. */
+  size?: number;
   seed: number;
   /** Broadcast clock in milliseconds. */
   time: number;
@@ -22,8 +24,8 @@ const { smoothstep, clamp, lerp } = MathUtils;
 const turn = 2 * Math.PI;
 const shoulderLength = Math.hypot(0.027, 0.28);
 const forearmLength = Math.hypot(0.306, 0.004);
-const thighLength = Math.hypot(0.39, 0.01);
-const shinLength = 0.385;
+const thighLength = 0.48 - kneeY;
+const shinLength = kneeY - ankleY;
 const walkCycle = 1.06;
 const stride = walkCycle * 0.85;
 
@@ -32,6 +34,7 @@ const stride = walkCycle * 0.85;
 const matrix = new Matrix4();
 const angles = new Euler(0, 0, 0, "YXZ");
 const rotation = new Quaternion(),
+  proximal = new Quaternion(),
   upperBody = new Quaternion(),
   identity = new Quaternion();
 const origin = new Vector3(),
@@ -50,7 +53,7 @@ const mouth = new Vector3(),
   objectTurn = new Quaternion();
 
 /** Pack three row vectors for the instancing shader. The mesh is authored
- * in seated coordinates, so translation maps each bind pivot to its joint. */
+ * in bind coordinates, so translation maps each bind pivot to its joint. */
 function write(
   data: Float32Array,
   base: number,
@@ -146,7 +149,8 @@ function sample(input: FanPoseInput) {
   const enthusiasm = 0.78 + 0.38 * varying(seed, 2);
   const cheer = (m.cheer = clamp(enthusiasm * reaction, 0, 1));
   const groan = (m.groan = clamp(-enthusiasm * reaction, 0, 1));
-  const stretch = (m.stretch = reducedMotion ? 0 : input.stretch);
+  const lag = 0.18 * varying(seed, 33);
+  const stretch = (m.stretch = reducedMotion ? 0 : smoothstep(input.stretch, lag, 0.82 + lag));
   const focus = (m.focus = reducedMotion ? 0 : input.anticipation);
   const walking = (m.walking = input.walking && !reducedMotion);
   const step = (m.step = walking ? (t / walkCycle + phase / turn) % 1 : 0);
@@ -196,9 +200,18 @@ function sample(input: FanPoseInput) {
       0.15 * stretch * Math.sin(t * 1.77 + phase));
   upperBody.setFromEuler(angles.set(lean, yaw, roll));
   if (walking)
-    hips.set(0.02 * Math.sin(turn * step), 0.808 + 0.011 * (1 - Math.cos(2 * turn * step)), 0);
-  else
-    hips.set(0.018 * (varying(seed, 17) - 0.5), 0.48 + 0.368 * rise, 0.347 * rise + 0.027 * load);
+    hips.set(0.02 * Math.sin(turn * step), 0.8 + 0.011 * (1 - Math.cos(2 * turn * step)), 0);
+  else {
+    // Sit on the cushion at every height. Shift weight over the feet before
+    // straightening, releasing the chair constraint completely when upright.
+    const size = input.size ?? 1;
+    const front = 0.055 + 0.16 * Math.max(0, 1 - size);
+    hips.set(
+      0.018 * (varying(seed, 17) - 0.5),
+      lerp(seatHeight / size + 0.085, 0.831, rise),
+      lerp(front, 0.237, rise) / size + 0.036 * load,
+    );
+  }
 }
 
 function face(input: FanPoseInput) {
@@ -230,7 +243,7 @@ function face(input: FanPoseInput) {
   return rotation.setFromEuler(angles.set(-pitch, yaw, 0.43 * motion.roll - 0.047 * talk));
 }
 
-function leg(data: Float32Array, base: number, s: number, seed: number) {
+function leg(data: Float32Array, base: number, s: number, { seed, size = 1 }: FanPoseInput) {
   const { rise, walking, step } = motion;
   const thigh = s > 0 ? Joint.LeftThigh : Joint.RightThigh;
   const foot = s > 0 ? Joint.LeftFoot : Joint.RightFoot;
@@ -243,18 +256,18 @@ function leg(data: Float32Array, base: number, s: number, seed: number) {
     const p = (step + (s > 0 ? 0 : 0.5)) % 1;
     const lift = clamp((p - 0.54) / 0.46, 0, 1);
     const z = stride * (0.27 - p + smoothstep(lift, 0, 1));
-    ankle.set(s * 0.091, 0.085 + 0.071 * Math.sin(Math.PI * lift) ** 2, z);
+    ankle.set(s * 0.091, 0.077 + 0.071 * Math.sin(Math.PI * lift) ** 2, z);
   } else {
     ankle.set(
       x + s * (0.012 + 0.039 * spread),
-      0.085,
-      lerp(0.325 + 0.128 * spread, 0.365 + 0.025 * spread, rise),
+      0.077 + Math.max(0, seatHeight / size - 0.506) * (1 - rise),
+      lerp(0.18 + 0.05 * spread, 0.234, rise) / size,
     );
   }
   pole.set(s * (walking ? 0.027 : 0.12 + 0.14 * spread), 0, 1);
   jointBetween(pivot, ankle, thighLength, shinLength);
-  write(data, base, thigh, pivot, direction(pivot, middle, 0, -0.01, 0.39), x, 0.48, 0);
-  write(data, base, thigh + 1, middle, direction(middle, ankle, 0, -shinLength, 0), x, 0.47, 0.39);
+  write(data, base, thigh, pivot, direction(pivot, middle, 0, -thighLength, 0), x, 0.48, 0);
+  write(data, base, thigh + 1, middle, direction(middle, ankle, 0, -shinLength, 0), x, kneeY, 0);
   rotation.setFromEuler(angles.set(0, s * (walking ? 0.061 : 0.055 + 0.18 * spread), 0));
   write(data, base, foot, ankle, rotation, x, 0.085, 0.39);
 }
@@ -357,6 +370,10 @@ function destination(out: Vector3, input: FanPoseInput, s: number) {
 function arm(data: Float32Array, base: number, input: FanPoseInput, s: number) {
   const upper = s > 0 ? Joint.LeftArm : Joint.RightArm;
   const end = destination(s > 0 ? handL : handR, input, s);
+  // Reach forward past face height instead of flaring both elbows into
+  // the neighbouring seats on the way up and back down.
+  const lifting = smoothstep(end.y, 0.74, 1.16) * (1 - smoothstep(end.y, 1.18, 1.51));
+  end.z += Math.max(0, 0.34 - end.z) * lifting * Math.max(motion.stretch, motion.wave);
   local(end, end.x, end.y, end.z);
   if (s > 0 && input.style.prop === "drink") {
     // Aim the tip of the straw, accounting for head turn and cup tilt.
@@ -379,7 +396,7 @@ function arm(data: Float32Array, base: number, input: FanPoseInput, s: number) {
     smoothstep(inward, 0.039, 0.158) * (1 - high) * (1 - smoothstep(reach, 0.216, 0.309));
   pole
     .set(
-      s * (0.47 + 0.4 * high + 0.25 * across),
+      s * (0.38 + 0.23 * high + 0.32 * across) * (1 - 0.6 * lifting),
       -1 + 0.77 * high,
       -0.27 - 0.079 * high + 0.98 * across,
     )
@@ -395,7 +412,12 @@ function arm(data: Float32Array, base: number, input: FanPoseInput, s: number) {
     0.98,
     0,
   );
-  write(data, base, upper + 1, middle, direction(middle, end, 0, -0.306, 0.004), 0.212 * s, 0.7, 0);
+  // Inherit the upper arm twist. Solving the two rotations independently
+  // can turn a raised forearm a half turn inside its sleeve.
+  proximal.copy(rotation);
+  bind.set(0, -0.306, 0.004).normalize().applyQuaternion(proximal);
+  rotation.setFromUnitVectors(bind, axis.subVectors(end, middle).normalize()).multiply(proximal);
+  write(data, base, upper + 1, middle, rotation, 0.212 * s, 0.7, 0);
 }
 
 function grip(style: FanStyle) {
@@ -458,8 +480,8 @@ export function writeFanPose(data: Float32Array, track: number, input: FanPoseIn
   write(data, base, Joint.Head, pivot, head, 0, 1.055);
   mouth.set(0, 0.057, 0.108).applyQuaternion(head).add(pivot);
   grip(input.style);
-  leg(data, base, 1, input.seed);
-  leg(data, base, -1, input.seed);
+  leg(data, base, 1, input);
+  leg(data, base, -1, input);
   arm(data, base, input, 1);
   arm(data, base, input, -1);
   held(data, base, input.style);

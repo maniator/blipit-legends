@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import { expect, it } from "vitest";
 
-import { type FanStyle, Joint } from "./fan";
+import { ankleY, type FanStyle, Joint, kneeY } from "./fan";
 import { type FanPoseInput, writeFanPose } from "./pose";
 
 const fan: FanStyle = {
@@ -93,8 +93,8 @@ it("keeps the elbows, knees, feet, neckline and palms joined during gestures and
         gap(at(data, Joint.Body, 0.185 * s, 0.98), at(data, upper, 0.185 * s, 0.98));
         gap(at(data, upper, 0.212 * s, 0.7), at(data, lower, 0.212 * s, 0.7));
         gap(at(data, Joint.Body, 0.11 * s, 0.48), at(data, thigh, 0.11 * s, 0.48));
-        gap(at(data, thigh, 0.11 * s, 0.47, 0.39), at(data, thigh + 1, 0.11 * s, 0.47, 0.39));
-        gap(at(data, thigh + 1, 0.11 * s, 0.085, 0.39), at(data, foot, 0.11 * s, 0.085, 0.39));
+        gap(at(data, thigh, 0.11 * s, kneeY), at(data, thigh + 1, 0.11 * s, kneeY));
+        gap(at(data, thigh + 1, 0.11 * s, ankleY), at(data, foot, 0.11 * s, 0.085, 0.39));
       }
       if (prop === "sign") {
         const mid = left.clone().lerp(right, 0.5);
@@ -142,6 +142,24 @@ it("freezes reduced motion and plants each step at a walking pace", () => {
       supported++;
   }
   expect(supported).toBeGreaterThan(185);
+});
+
+it("releases the seat height and plants the soles inside the riser across ages", () => {
+  for (const size of [0.65, 0.69, 0.9, 0.94, 1, 1.055]) {
+    for (let seed = 0; seed < 48; seed++) {
+      const rest = pose({ seed, size });
+      const up = pose({ seed, size, stretch: 1 });
+      const seat = at(rest, Joint.Body, 0, 0.398).y * size;
+      expect(Math.abs(seat - 0.445)).toBeLessThan(0.009);
+      for (const s of [-1, 1]) {
+        const foot = s > 0 ? Joint.LeftFoot : Joint.RightFoot;
+        const sole = at(up, foot, s * 0.11, 0.008, 0.581);
+        expect(sole.y * size).toBeCloseTo(0, 4);
+        expect(sole.z * size).toBeLessThan(0.82 * 0.55);
+        if (size >= 0.9) expect(at(rest, foot, s * 0.11, 0.008, 0.39).y).toBeCloseTo(0, 4);
+      }
+    }
+  }
 });
 
 it("brings food and a straw to the moving mouth and keeps the phone in view", () => {

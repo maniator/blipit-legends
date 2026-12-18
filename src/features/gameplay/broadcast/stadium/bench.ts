@@ -51,6 +51,7 @@ export function createBench(group: THREE.Group, seats: Part[]) {
       rows.push(i);
       people.push({
         style: member,
+        size: seat.size[1],
         seed,
         time: 0,
         reaction: 0,

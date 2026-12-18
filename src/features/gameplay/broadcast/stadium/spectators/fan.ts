@@ -1,4 +1,10 @@
-/** Pivots in metres. Fans face +Z, with their left arm on the +X side. */
+/** Straight leg bind pose in metres. The chair and terrace are world-space
+ * constraints, independent of each spectator's size. */
+export const kneeY = 0.09;
+export const ankleY = kneeY - 0.385;
+export const seatHeight = 0.445;
+
+/** Fans face +Z, with their left arm on the +X side. */
 export const Joint = {
   Body: 0,
   Head: 1,

@@ -12,7 +12,7 @@ const { clamp, smoothstep } = MathUtils;
 const tile = (x: number) => clamp(x, 0.035, 0.965);
 
 /** One shared atlas, with a neutral swatch for lettering, trim and props.
- * Coordinates are computed on the seated bind pose so the grain follows
+ * Coordinates are computed on the bind pose so the grain follows
  * each joint. Keep the back of the head clear of the face detail. */
 export function fanUV(
   style: FanStyle,
@@ -34,8 +34,7 @@ export function fanUV(
     ];
   }
   if (tint === Tint.Pants) {
-    const upper = joint === Joint.LeftThigh || joint === Joint.RightThigh;
-    return [0.25 * tile(0.5 + (Math.abs(x) - 0.11) / 0.22), 0.5 + 0.5 * tile(upper ? z + 0.5 : y)];
+    return [0.25 * tile(0.5 + (Math.abs(x) - 0.11) / 0.22), 0.5 + 0.5 * tile(y + 0.34)];
   }
   if (tint === Tint.Hair)
     return [0.25 + 0.25 * tile(0.5 + x / 0.26), 0.5 + 0.5 * tile((y - 0.95) / 0.39)];

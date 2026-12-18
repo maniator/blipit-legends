@@ -30,17 +30,25 @@ uniform vec3 fanHome;
 uniform vec3 fanAway;
 attribute vec2 fanAddress;
 attribute float fanJoint;
+attribute vec2 fanBlend;
 attribute float fanTint;
 vec3 fanColor() {
   vec4 swatch = texelFetch(fanPalette, ivec2(int(fanTint),int(fanAddress.y)),0);
   vec3 team = swatch.a > 0.0 ? fanHome : fanAway;
   return mix(swatch.rgb, team, abs(swatch.a));
 }
-mat4 fanTransform() {
-  ivec2 coord = ivec2(int(fanJoint)*3, int(fanAddress.x));
+mat4 fanBone(float joint) {
+  ivec2 coord = ivec2(int(joint)*3, int(fanAddress.x));
   return transpose(mat4(texelFetch(fanBones,coord,0),
      texelFetch(fanBones,coord+ivec2(1,0),0),
      texelFetch(fanBones,coord+ivec2(2,0),0),vec4(0.,0.,0.,1.)));
+}
+mat4 fanTransform() {
+  mat4 pose = fanBone(fanJoint);
+  if (fanBlend.y > 0.) {
+    pose += (fanBone(fanBlend.x) - pose) * (fanBlend.y / 255.);
+  }
+  return pose;
 }
 `;
 
@@ -70,7 +78,7 @@ export function createFanFabric(tracks: number, seats: number) {
     side: THREE.DoubleSide,
   });
   material.name = "Ballpark apparel";
-  material.customProgramCacheKey = () => "seated-spectators-1";
+  material.customProgramCacheKey = () => "seated-spectators-2";
   material.onBeforeCompile = (shader) => {
     shader.uniforms.fanBones = { value: poses };
     shader.uniforms.fanPalette = { value: palette };
