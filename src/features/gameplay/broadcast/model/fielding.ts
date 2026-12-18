@@ -1,54 +1,15 @@
-import { PITCH_CONTACT, pitcherStep, waypoint } from "./battery";
-import { clamp01, distanceXZ, headingTo, interpolate } from "./field";
-import { pose, stepDistance, stride, turn as turnPlayer } from "./pose";
-import { travelFraction } from "./postContact";
-import type {
-  AnimatedPlayer,
-  BroadcastPlay,
-  BroadcastPlayer,
-  HandTargets,
-  PlayerMotion,
-  Vec3,
-} from "./types";
+import { waypoint } from "./battery";
+import { type Assignment, relative, stance } from "./defensiveStance";
+import { BASES, clamp01, distanceXZ, headingTo, interpolate } from "./field";
+import { pose } from "./pose";
+import { followCatch, originOf, pursuit } from "./pursuit";
+import type { AnimatedPlayer, BroadcastPlay, HandTargets, PlayerMotion } from "./types";
 
 export const TAG_CONTACT = 0.945;
 // The pivot releases at .88. At Realistic the 90-foot relay takes
 // ~0.81 s, leaving ~0.27 s before the batter reaches first.
 export const RELAY_CATCH = 0.955;
-export interface Assignment {
-  player: BroadcastPlayer;
-  pocket: Vec3;
-  source: Vec3;
-  base?: number;
-  catchAt: number;
-  motion: Extract<PlayerMotion, "field" | "catch" | "jump" | "dive">;
-  releaseAt?: number;
-  throwTo?: Vec3;
-  tag?: Vec3;
-}
-
-function relative(from: Vec3, heading: number, { left = 0, height = 0, forward = 0 }): Vec3 {
-  const s = Math.sin(heading),
-    c = Math.cos(heading);
-  return [from[0] + c * left + s * forward, height, from[2] - s * left + c * forward];
-}
-
-/** Locate the fielder behind the receiving hand. Stay on the bag for
- * forces and leave room to drop the mitt across the path on a steal. */
-function stance(a: Assignment) {
-  const facing = headingTo(a.pocket, a.source);
-  const forward =
-    a.motion === "dive" ? -0.86 : a.motion === "field" ? -0.39 : a.base ? -0.18 : -0.36;
-  const sign = a.player.handedness === "L" ? -1 : 1;
-  const left = a.tag ? 0 : sign * (a.motion === "dive" ? -0.26 : -0.12);
-  const plant = relative(a.pocket, facing, { forward, left });
-  const direction = a.throwTo ? headingTo(plant, a.throwTo) : facing;
-  const release = relative(plant, direction, { height: 1.68, forward: 0.52, left: -sign * 0.235 });
-  return { plant, direction, release, facing, sign };
-}
-
-export const releasePoint = (a: Assignment) => stance(a).release;
-
+export { type Assignment, releasePoint } from "./defensiveStance";
 const progress = (p: number, start: number, end: number) => clamp01((p - start) / (end - start));
 
 export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): AnimatedPlayer {
@@ -57,24 +18,21 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   // A relay infielder steps toward the outfield after release, clearing the
   // base for a held runner. Neither the throw origin nor its timing changes.
   if (a.base && releaseAt) plant[2] += 1.35 * progress(p, releaseAt, releaseAt + 0.1);
-  const arrival = catchAt - (motion === "catch" ? 0.08 : 0.048);
-  const origin = player.role === "pitcher" && !tag ? pitcherStep(PITCH_CONTACT) : player.position;
-  const t = travelFraction(play, p, PITCH_CONTACT, arrival);
-  // Shorten the last two steps and open the hips toward the incoming
-  // ball while still moving. The receiving pose owns the exact contact.
-  const stop = motion === "dive" ? 0 : !a.base && !releaseAt ? 0.12 : 0.055;
-  const position = interpolate(origin, plant, stepDistance(t, 0, stop));
+  const arrival = catchAt - (a.base ? 0.055 : 0.048);
+  const origin = originOf(player);
+  const through = !a.base && motion === "catch";
+  const route = pursuit(play, {
+    player,
+    p,
+    destination: plant,
+    facing,
+    arrive: a.run ? arrival : a.base ? catchAt - 0.022 : catchAt,
+    through,
+  });
+  const defense: NonNullable<AnimatedPlayer["defense"]> = { role: a.base ? "cover" : "pursuit" };
+  const position = route.position;
   if (p < arrival && distanceXZ(origin, plant) > 0.18) {
-    const run = pose(player, {
-      position,
-      facing: plant,
-      motion: "run",
-      motionProgress: stride(origin, position),
-    });
-    const course = headingTo(origin, plant);
-    if (stop) run.strideWeight = clamp01((1 - t) / (stop * 1.4));
-    if (t < 0.2) return turnPlayer(run, player.heading, course, t / 0.2);
-    return turnPlayer(run, course, facing, (t - 0.69) / 0.31);
+    return { ...route, defense };
   }
 
   const caught = p >= catchAt;
@@ -82,24 +40,36 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   const tagging = tag && p > 0.85;
   const exchange = releaseAt ? catchAt + (releaseAt - catchAt) * 0.38 : Infinity;
   const turn = releaseAt
-    ? progress(p, catchAt, exchange)
+    ? progress(p, catchAt, releaseAt)
     : tag
       ? progress(p, 0.85, TAG_CONTACT)
       : 0;
   const rotate = tag ? headingTo(plant, tag) : direction;
   const delta = Math.atan2(Math.sin(rotate - facing), Math.cos(rotate - facing));
-  const heading = facing + delta * turn;
+  const heading = caught ? facing + delta * turn : route.heading;
   const squeeze = progress(p, catchAt, catchAt + 0.015);
   const hands: HandTargets = { squeeze };
   let action: PlayerMotion = motion;
   let phase = progress(p, arrival, catchAt) * 0.5;
-  let glove = pocket;
+  const reach = progress(p, arrival, catchAt);
+  let glove = interpolate(
+    relative(plant, facing, { height: 1, forward: 0.23, left: sign * 0.32 }),
+    pocket,
+    reach,
+  );
+  if (caught) glove = pocket;
+  if (a.base && !a.tag) {
+    defense.bag = BASES[a.base];
+    if (a.base === 1) defense.stretch = reach * (1 - progress(p, catchAt + 0.015, catchAt + 0.085));
+  }
   if (throwing) {
     const rising = motion === "field" && p < exchange;
     const arm = progress(p, motion === "field" ? exchange : catchAt, releaseAt);
     action = rising ? "field" : "throw";
-    phase = rising ? 0.5 + 0.5 * turn : arm * 0.58 + 0.42 * progress(p, releaseAt, releaseAt + 0.1);
-    const gather = relative(plant, direction, { height: 1.28, forward: 0.39 });
+    phase = rising
+      ? 0.5 + 0.5 * progress(p, catchAt, exchange)
+      : arm * 0.58 + 0.42 * progress(p, releaseAt, releaseAt + 0.1);
+    const gather = relative(plant, heading, { height: 1.28, forward: 0.39 });
     glove = waypoint(p, [
       [catchAt, pocket],
       [exchange, gather],
@@ -173,10 +143,34 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       [1, relative(plant, facing, { height: 0.88, forward: 0.24, left: -sign * 0.27 })],
     ]);
   }
+  if (a.barehand) {
+    const low = relative(plant, facing, { height: 0.77, forward: 0.2, left: -sign * 0.27 });
+    const away = relative(plant, facing, { height: 0.6, forward: 0.23, left: sign * 0.36 });
+    if (p <= exchange) {
+      hands.throwing = caught ? glove : interpolate(low, pocket, reach);
+      glove = away;
+    } else {
+      glove = interpolate(away, glove, progress(p, exchange, releaseAt!));
+    }
+  }
   hands.glove = glove;
   if (motion === "field" || tagging) hands.roll = Math.PI * clamp01((1.08 - glove[1]) / 0.72);
   if (caught && (!releaseAt || p <= releaseAt))
-    hands.holding = p <= exchange ? "glove" : "throwing";
+    hands.holding = !a.barehand && p <= exchange ? "glove" : "throwing";
+  // Move the hands with the torso on the approach and the run-through.
+  if (through && caught) {
+    const [dx, , dz] = followCatch(origin, plant, progress(p, catchAt, catchAt + 0.062));
+    position[0] += dx;
+    position[2] += dz;
+  }
+  if (!caught || through) {
+    const dx = position[0] - plant[0],
+      dz = position[2] - plant[2];
+    hands.glove = [glove[0] + dx, glove[1], glove[2] + dz];
+    if (hands.throwing && motion !== "catch") {
+      hands.throwing = [hands.throwing[0] + dx, hands.throwing[1], hands.throwing[2] + dz];
+    }
+  }
   if (caught && a.base && (play.kind === "groundout" || play.kind === "fielder-choice")) {
     // Step back onto the infield after securing the force, so the hitter
     // can clip the outside edge of the bag without crossing the receiver.
@@ -192,11 +186,12 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       hands.throwing[2] += dz;
     }
   }
-  return pose(player, {
+  const actor = pose(player, {
     position,
-    facing: relative(plant, heading, { forward: 2 }),
+    facing: relative(position, heading, { forward: 2 }),
     motion: action,
     motionProgress: phase,
     hands,
   });
+  return { ...actor, defense };
 }

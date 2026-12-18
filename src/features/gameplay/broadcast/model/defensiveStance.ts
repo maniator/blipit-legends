@@ -1,0 +1,64 @@
+import { headingTo } from "./field";
+import { originOf } from "./pursuit";
+import type { TurfRun } from "./turf";
+import type { BroadcastPlayer, PlayerMotion, Vec3 } from "./types";
+export interface Assignment {
+  player: BroadcastPlayer;
+  pocket: Vec3;
+  source: Vec3;
+  base?: number;
+  catchAt: number;
+  motion: Extract<PlayerMotion, "field" | "catch" | "jump" | "dive">;
+  releaseAt?: number;
+  throwTo?: Vec3;
+  tag?: Vec3;
+  run?: TurfRun;
+  barehand?: boolean;
+}
+
+export function relative(from: Vec3, heading: number, { left = 0, height = 0, forward = 0 }): Vec3 {
+  const s = Math.sin(heading),
+    c = Math.cos(heading);
+  return [from[0] + c * left + s * forward, height, from[2] - s * left + c * forward];
+}
+
+/** Locate the fielder behind the receiving hand. Stay on the bag for
+ * forces and leave room to drop the mitt across the path on a steal. */
+export function stance(a: Assignment) {
+  const origin = originOf(a.player);
+  const runningBack = !a.base && a.motion === "catch" && a.pocket[2] > origin[2] + 9;
+  const facing =
+    a.motion === "dive" || runningBack
+      ? headingTo(origin, a.pocket)
+      : headingTo(a.pocket, a.source);
+  const forward =
+    a.motion === "dive"
+      ? -0.86
+      : a.motion === "field"
+        ? -0.39
+        : a.base === 1
+          ? -0.43
+          : a.base
+            ? -0.18
+            : -0.36;
+  const sign = a.player.handedness === "L" ? -1 : 1;
+  const backhand = a.motion === "field" && (a.pocket[0] - origin[0]) * sign > 2;
+  const left = a.tag
+    ? 0
+    : sign *
+      (a.barehand
+        ? 0.18
+        : backhand
+          ? 0.075
+          : a.motion === "dive"
+            ? -0.26
+            : a.base === 1
+              ? -0.1
+              : -0.12);
+  const plant = relative(a.pocket, facing, { forward, left });
+  const direction = a.throwTo ? headingTo(plant, a.throwTo) : facing;
+  const release = relative(plant, direction, { height: 1.68, forward: 0.52, left: -sign * 0.235 });
+  return { plant, direction, release, facing, sign };
+}
+
+export const releasePoint = (a: Assignment) => stance(a).release;

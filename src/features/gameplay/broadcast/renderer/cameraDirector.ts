@@ -7,7 +7,8 @@ import type {
 } from "@feat/gameplay/broadcast/model";
 import type { CameraMode } from "@feat/gameplay/broadcast/ui/preferences";
 
-import { type CameraPose, follow, foulShot, popupShot } from "./actionShots";
+import { wallRadius } from "../model/turf";
+import { type CameraPose, follow, foulShot, popupShot, pursuitShot } from "./actionShots";
 
 export type { CameraMode } from "@feat/gameplay/broadcast/ui/preferences";
 
@@ -47,7 +48,8 @@ export function chooseShot(
     // the center-field lens. Cut sooner on a rising or sharply pulled ball.
     const [x, y, z] = frame.ball;
     if (phase === "contact" && Math.abs(z) < 5 && Math.abs(x) < 1.65 && y < 2.95) return "pitching";
-    if (kind === "home-run" && z > 50 && y <= 4.05) return "runner";
+    if (kind === "home-run" && z > 50 && Math.hypot(x, z) > wallRadius(Math.atan2(x, z)) + 0.45)
+      return "runner";
     if (
       kind === "flyout" &&
       !thirdOut &&
@@ -188,12 +190,10 @@ export function shotPose(
       target: [view.target[0] * side, view.target[1], 0],
     };
   }
-  const [x, y, z] = ball;
   if (shot === "popup") return popupShot(ball, players);
   if (shot === "foul" || shot === "ruling") return foulShot(ball, shot === "ruling");
-  if (shot === "outfield")
-    return follow([50, 25, 18], [x, Math.max(1.1, y * 0.84), z], Math.max(14, y * 0.85));
-  if (shot === "infield") return follow([-30, 22, 1], [x, Math.max(0.88, y), z], 15);
+  if (shot === "outfield" || shot === "infield")
+    return pursuitShot(ball, players, shot === "outfield");
   if (shot === "runner") {
     // After the outfielder controls the ball, keep the runner rounding
     // third in view until the plate crossing. Let a following runner take

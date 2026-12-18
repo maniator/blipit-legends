@@ -1,7 +1,8 @@
 import { isSteal } from "./battery";
 import { BASES, distanceXZ, HOME, interpolate } from "./field";
 import { type Assignment, RELAY_CATCH } from "./fielding";
-import { isBatted, landingPoint, selectedFielder } from "./spray";
+import { isBatted, landingPoint, sampleHash, selectedFielder, turfRun } from "./spray";
+import type { TurfRun } from "./turf";
 import type { BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
 interface BaseCoverage {
@@ -42,26 +43,35 @@ function baseCoverage(play: BroadcastPlay, collector?: BroadcastPlayer): BaseCov
   return [...first, ...second];
 }
 
-function collectorAssignment(play: BroadcastPlay, player: BroadcastPlayer): Assignment {
-  const pocket = landingPoint(play);
+function collectorAssignment(
+  play: BroadcastPlay,
+  player: BroadcastPlayer,
+  run?: TurfRun,
+): Assignment {
+  const pocket = run?.pocket ?? landingPoint(play);
   if (play.kind === "flyout") {
-    const motion = play.contact === "line" ? "dive" : play.contact === "deep" ? "jump" : "catch";
+    const motion = pocket[1] < 0.5 ? "dive" : pocket[1] > 1.95 ? "jump" : "catch";
     return { player, source: HOME, pocket, motion, catchAt: 0.67 };
   }
-  const hit = ["single", "double", "triple"].includes(play.kind);
-  const roll = (hit ? 3.1 : 0.65) / distanceXZ(HOME, pocket);
-  pocket[0] *= 1 + roll;
-  pocket[2] *= 1 + roll;
-  pocket[1] = 0.32;
-  const catchAt = hit ? (play.contact === "ground" ? 0.82 : 0.87) : 0.69;
+  const barehand = !!play.forceBase && !!(play.bunt || play.sacrificeBunt);
+  if (!run) {
+    const roll =
+      (barehand ? 0.28 : 0.9 + 0.42 * sampleHash(play, "hop")) / distanceXZ(HOME, pocket);
+    pocket[0] *= 1 + roll;
+    pocket[2] *= 1 + roll;
+    pocket[1] = barehand ? 0.19 : 0.235 + 0.1 * sampleHash(play, "hop-height");
+  }
+  const catchAt = run ? (play.contact === "ground" ? 0.82 : 0.87) : 0.69;
   const force = play.forceBase;
   return {
     player,
-    source: HOME,
+    source: run?.carom?.point ?? HOME,
     pocket,
+    run,
+    barehand,
     motion: "field",
     catchAt,
-    releaseAt: force ? 0.745 : undefined,
+    releaseAt: force ? (barehand && force === 2 ? 0.726 : 0.745) : undefined,
     throwTo: force ? BASES[force] : undefined,
   };
 }
@@ -71,8 +81,9 @@ function collectorAssignment(play: BroadcastPlay, player: BroadcastPlayer): Assi
 export function assignments(play: BroadcastPlay): Assignment[] {
   const stealing = isSteal(play);
   if (!stealing && (!isBatted(play) || play.kind === "foul" || play.kind === "home-run")) return [];
-  const collector = stealing ? undefined : selectedFielder(play);
-  const assignments = collector ? [collectorAssignment(play, collector)] : [];
+  const run = turfRun(play);
+  const collector = stealing ? undefined : selectedFielder(play, run);
+  const assignments = collector ? [collectorAssignment(play, collector, run)] : [];
   for (const { base, source, player, relay } of baseCoverage(play, collector)) {
     const [x, , z] = BASES[base];
     const catchAt = stealing
@@ -87,12 +98,18 @@ export function assignments(play: BroadcastPlay): Assignment[] {
       tag = interpolate(BASES[base], prior, reach / distanceXZ(BASES[base], prior));
       tag[1] = 0.25;
     }
+    const pocket: Vec3 = [x, 1.35, z];
+    if (base === 1) {
+      const extension = interpolate(BASES[1], source, 0.72 / distanceXZ(BASES[1], source));
+      pocket[0] = extension[0];
+      pocket[2] = extension[2];
+    }
     assignments.push({
       player,
       base,
       source,
       tag,
-      pocket: [x, 1.35, z],
+      pocket,
       motion: "catch",
       catchAt,
       releaseAt: relay ? 0.88 : undefined,

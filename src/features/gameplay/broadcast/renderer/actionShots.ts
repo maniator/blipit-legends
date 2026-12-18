@@ -1,4 +1,5 @@
 import type { AnimatedPlayer, Vec3 } from "@feat/gameplay/broadcast/model";
+import { clamp01, interpolate } from "@feat/gameplay/broadcast/model/field";
 
 export interface CameraPose {
   position: Vec3;
@@ -16,15 +17,48 @@ export function follow(position: Vec3, target: Vec3, span: number): CameraPose {
   return { position, target, fov: Math.max(6, Math.min(52, fov)) };
 }
 
+/** Follow the visible ball until a fielder closes on it. Open the lens to
+ * include the running lane, then tighten on the glove and planted foot.
+ * The same frame drives a hit, a catch and an unsuccessful reach. */
+export function pursuitShot(ball: Vec3, players: AnimatedPlayer[], outfield: boolean) {
+  const eye: Vec3 = outfield ? [50, 25, 18] : [-30, 22, 1];
+  const [x, y, z] = ball;
+  const start: Vec3 = [x, Math.max(outfield ? 1.1 : 0.88, outfield ? y * 0.84 : y), z];
+  const width = outfield ? Math.max(14, y * 0.85) : 15;
+  const pursuit = players.find((player) => player.defense?.role === "pursuit");
+  const receiver =
+    pursuit?.motion === "throw"
+      ? players
+          .filter((player) => player.defense?.role === "cover" && player.motion !== "throw")
+          .sort((a, b) => distance(a.position, ball) - distance(b.position, ball))[0]
+      : pursuit;
+  if (!receiver) return follow(eye, start, width);
+  const [rx, ry, rz] = receiver.position;
+  const chest: Vec3 = [rx, ry + 1, rz];
+  const gap = distance(ball, chest);
+  const mix = clamp01((34 - gap) / 18);
+  const weight = mix * mix * (3 - 2 * mix);
+  const near = distance(eye, ball),
+    far = distance(eye, chest);
+  const middle = interpolate(ball, chest, near / (near + far));
+  const target = interpolate(start, middle, weight);
+  target[1] = Math.max(1.05, target[1]);
+  const span = Math.sqrt(Math.max(0, gap ** 2 - (far - near) ** 2));
+  const field = Math.max(7.6, 5 + 1.55 * span);
+  return follow(eye, target, width + (field - width) * weight);
+}
+
 export function popupShot(ball: Vec3, players: AnimatedPlayer[]): CameraPose {
   // A high home-plate view puts grass behind the ball. Frame the existing
   // receiver on the move and tighten on the glove as the ball drops.
   const eye: Vec3 = [0, 36, -24];
-  const receiver = players.find(
-    (p) =>
-      (p.role === "fielder" || p.role === "pitcher") &&
-      (p.motion === "run" || p.motion === "catch"),
-  );
+  const receiver =
+    players.find((p) => p.defense?.role === "pursuit") ??
+    players.find(
+      (p) =>
+        (p.role === "fielder" || p.role === "pitcher") &&
+        (p.motion === "run" || p.motion === "catch"),
+    );
   if (!receiver) return follow(eye, ball, 15);
   const [rx, ry, rz] = receiver.position;
   const chest: Vec3 = [rx, ry + 1, rz];

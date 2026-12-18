@@ -166,14 +166,22 @@ describe("defensive coverage and throw relay", () => {
       const receiving = receiver(frame, target);
       expect(receiving, `catcher at base ${target} on pitch ${pitchKey}`).toBeDefined();
       expect(receiving?.id).not.toBe(collector.id);
-      expect(distanceXZ(frame.ball, BASES[target])).toBeLessThan(0.1);
+      expect(frame.ball).toEqual(receiving!.hands?.glove);
+      expect(receiving!.defense?.bag).toEqual(BASES[target]);
+      if (target === 1) {
+        expect(distanceXZ(frame.ball, BASES[target])).toBeCloseTo(0.72);
+        expect(distanceXZ(receiving!.position, BASES[target])).toBeLessThan(0.33);
+      } else expect(distanceXZ(frame.ball, BASES[target])).toBeLessThan(0.1);
       if (outcome.kind === "double-play") {
         const finalThrow = sampleBroadcastPlay(play, 0.97);
         const first = receiver(finalThrow, 1);
         expect(first).toBeDefined();
         expect(first?.id).not.toBe(receiving?.id);
         expect(first?.id).not.toBe(collector.id);
-        expect(distanceXZ(finalThrow.ball, BASES[1])).toBeLessThan(0.1);
+        expect(finalThrow.ball).toEqual(first!.hands?.glove);
+        expect(first!.defense?.bag).toEqual(BASES[1]);
+        expect(distanceXZ(first!.position, BASES[1])).toBeLessThan(0.33);
+        expect(distanceXZ(finalThrow.ball, BASES[1])).toBeGreaterThan(0.6);
         expect(finalThrow.players.find((p) => p.id === receiving?.id)?.motion).toBe("throw");
       }
     }

@@ -68,7 +68,9 @@ export class CueDirector {
       this.eventKey = play.eventKey;
       this.previous = 0;
       this.ran = this.slid = false;
-      this.catches = assignments(play).map(({ catchAt }) => catchAt);
+      this.catches = assignments(play)
+        .filter((a) => !a.barehand)
+        .map(({ catchAt }) => catchAt);
     }
     const before = this.previous;
     this.previous = Math.max(this.previous, progress);

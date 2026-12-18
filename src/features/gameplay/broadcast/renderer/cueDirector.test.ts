@@ -103,6 +103,19 @@ describe("presentation cue direction", () => {
     expect(sample(0.36)).toBe("glove");
     expect(sample(0.58)).toBeUndefined();
   });
+  it("keeps a barehand bunt pickup quiet until the throw reaches the bag", () => {
+    const director = new CueDirector();
+    const bunt = {
+      ...play("groundout"),
+      contact: "ground" as const,
+      forceBase: 1 as const,
+      bunt: true,
+    };
+    const sample = (progress: number) => director.update({ play: bunt, progress, silent: false });
+    expect(sample(0.36)).toBe("bat");
+    expect(sample(0.69)).toBeUndefined();
+    expect(sample(0.82)).toBe("glove");
+  });
   it("does not invent a relay impact for a legacy double play missing a force target", () => {
     const director = new CueDirector();
     const legacy = { ...play("double-play"), forceBase: undefined };
