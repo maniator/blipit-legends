@@ -1,9 +1,10 @@
 import * as React from "react";
 
+import { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -70,6 +71,30 @@ describe("GameControls", () => {
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
     });
+  });
+
+  it("advances one paused command only once the field has settled", () => {
+    const pacer = new BroadcastPacer();
+    const dispatch = vi.fn();
+    renderWithContext(
+      <GameControls gameStarted fieldViewMode="broadcast" broadcastPacing={pacer} />,
+      makeContextValue({ gameOver: false, dispatch }),
+    );
+    expect(screen.queryByTestId("next-pitch")).toBeNull();
+    fireEvent.click(screen.getByTestId("pause-play-button"));
+    const step = screen.getByRole("button", { name: "Next pitch" });
+    expect(step).toBeDisabled();
+    act(() => pacer.setReady(true));
+    expect(step).toBeEnabled();
+    act(() => pacer.setPresenting(true));
+    expect(step).toBeDisabled();
+    act(() => pacer.setPresenting(false));
+    dispatch.mockClear();
+    fireEvent.click(step);
+    expect(dispatch).toHaveBeenCalled();
+    expect(screen.getByTestId("pause-play-button")).toHaveAccessibleName("Resume game");
+    act(() => pacer.setReady(false));
+    expect(step).toBeDisabled();
   });
 
   it("does NOT show Batter Up button (removed in favor of Play ball dialog)", () => {

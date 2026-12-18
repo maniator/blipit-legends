@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
-import type { BroadcastPacing } from "@feat/gameplay/broadcast/model/pacing";
+import type { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import type { PlaybackState, ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
 import { Strategy } from "@feat/gameplay/context/index";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -47,9 +47,32 @@ type Props = {
   /** Read-only playback settings for presentation (never controls simulation). */
   onPlaybackChange?: (playback: PlaybackState) => void;
   fieldViewMode?: ViewMode;
-  broadcastPacing?: BroadcastPacing;
+  broadcastPacing?: BroadcastPacer;
   presentationGameOver?: boolean;
 };
+
+const alwaysReady = () => true;
+const noUpdates = () => () => {};
+
+function NextPitch({
+  pacer,
+  onPitch,
+  blocked,
+}: {
+  pacer?: BroadcastPacer;
+  onPitch: () => void;
+  blocked: boolean;
+}) {
+  const ready = React.useSyncExternalStore(
+    pacer?.subscribeStep ?? noUpdates,
+    pacer?.canAdvance ?? alwaysReady,
+  );
+  return (
+    <Button type="button" data-testid="next-pitch" disabled={blocked || !ready} onClick={onPitch}>
+      Next pitch
+    </Button>
+  );
+}
 
 const GameControls: React.FunctionComponent<Props> = ({
   onNewGame,
@@ -80,6 +103,8 @@ const GameControls: React.FunctionComponent<Props> = ({
     resetDecisionValues,
     teams,
     gameOver,
+    handlePitch,
+    pendingDecision,
     notifPermission,
     handleManagerModeChange,
     handleRequestNotifPermission,
@@ -91,7 +116,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     setCurrentSaveId,
   } = useGameControls({ gameStarted, fieldViewMode, broadcastPacing });
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     onPlaybackChange?.({ speed, paused });
   }, [speed, paused, onPlaybackChange]);
 
@@ -218,6 +243,13 @@ const GameControls: React.FunctionComponent<Props> = ({
               <SpeedLabel>{speedLabels[speedIndex]}</SpeedLabel>
             </ToggleLabel>
           </SpeedRow>
+          {paused && gameStarted && !displayedGameOver && (
+            <NextPitch
+              pacer={fieldViewMode === "broadcast" ? broadcastPacing : undefined}
+              blocked={gameOver || (managerMode && Boolean(pendingDecision))}
+              onPitch={handlePitch}
+            />
+          )}
           <VolumeControls
             announcementVolume={announcementVolume}
             alertVolume={alertVolume}
@@ -234,7 +266,7 @@ const GameControls: React.FunctionComponent<Props> = ({
               teams={resolvedTeamLabels}
               notifPermission={notifPermission}
               gameStarted={gameStarted}
-              gameOver={gameOver}
+              gameOver={displayedGameOver}
               onManagerModeChange={handleManagerModeChange}
               onStrategyChange={(e) => setStrategy(e.target.value as Strategy)}
               onManagedTeamChange={(e) => setManagedTeam(Number(e.target.value) === 1 ? 1 : 0)}

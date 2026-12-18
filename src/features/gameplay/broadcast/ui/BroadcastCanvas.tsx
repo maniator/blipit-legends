@@ -81,6 +81,9 @@ export default function BroadcastCanvas({
   const [heldSnapshot, setHeldSnapshot] = React.useState<BroadcastSnapshot | null>(null);
   const pendingOutcome = React.useRef<string | null>(null);
   const manualPlay = React.useRef(false);
+  React.useLayoutEffect(() => {
+    pacer.setPresenting(activePlay !== null);
+  }, [pacer, activePlay]);
   const [ready, setReady] = React.useState(false);
   const [fullscreenError, setFullscreenError] = React.useState(false);
   const [isFullscreen, setIsFullscreen] = React.useState(false);

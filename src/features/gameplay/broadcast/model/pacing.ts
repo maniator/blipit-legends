@@ -38,6 +38,8 @@ export function broadcastRest(play: BroadcastPlay, speed: number): number {
  * release a different play, including a manager action at the same pitchKey. */
 export class BroadcastPacer implements BroadcastPacing {
   private ready = false;
+  private presenting = false;
+  private readonly stepListeners = new Set<() => void>();
   private loadingSince: number;
   private lease?: PlaybackLease;
   private awaitingUntil = 0;
@@ -54,10 +56,25 @@ export class BroadcastPacer implements BroadcastPacing {
 
   setReady(ready: boolean) {
     this.ready = ready;
+    this.setPresenting(false);
     this.clear();
     this.loadingSince = this.now();
     this.awaitingUntil = ready ? this.now() + 500 : 0;
     if (!ready) this.pausedAt = undefined;
+  }
+
+  // Manual stepping also needs a settled frame at Fast, where the autoplay
+  // scheduler deliberately runs independently of a presentation lease.
+  canAdvance = () => this.ready && !this.presenting;
+
+  subscribeStep = (listener: () => void) => {
+    this.stepListeners.add(listener);
+    return () => this.stepListeners.delete(listener);
+  };
+
+  setPresenting(presenting: boolean) {
+    this.presenting = presenting;
+    for (const listener of this.stepListeners) listener();
   }
 
   setPaused(paused: boolean) {

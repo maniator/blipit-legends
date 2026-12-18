@@ -225,6 +225,7 @@ export const useGameControls = ({
     teams,
     gameOver,
     handlePitch,
+    pendingDecision,
     currentSaveId,
     setCurrentSaveId,
     ...playerControls,
