@@ -57,12 +57,12 @@ describe("studio exchanges", () => {
     );
     expect(plan(slam)?.recordings).toEqual({
       call: "grandSlam",
-      detail: "Rooks take the lead, four to three.",
+      detail: "That puts Rooks in the lead, four to three.",
     });
     slam.before.inning = slam.after.inning = 8;
     expect(plan(slam)?.recordings).toEqual({
       call: "grandSlam",
-      detail: "Rooks take the lead, four to three.",
+      detail: "That puts Rooks in the lead, four to three.",
     });
     expect(plan(slam)?.analysis).toMatch(/four to three/i);
     const finish = event(hit, { ...scoring, gameOver: true });

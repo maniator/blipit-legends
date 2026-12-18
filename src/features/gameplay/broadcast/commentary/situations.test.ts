@@ -67,6 +67,19 @@ it("uses the base runner who broke for the target, with a safe fallback for lega
   expect(caught.call).toBe("The runner is caught stealing third!");
 });
 
+it("describes two in scoring position and reads a city label without guessing its plurality", () => {
+  const bases: State["baseLayout"] = [0, 1, 1];
+  const situation = { baseLayout: bases, outs: 1 };
+  const out = call({ kind: "groundout", contact: "ground" }, { outs: 2 }, situation);
+  expect(out.analysis).toMatch(/single could bring them both home/i);
+  const hr = call(
+    { kind: "home-run", contact: "deep" },
+    { score: [3, 0] },
+    { ...situation, teamLabels: ["Lakewood", "Riverside"] },
+  );
+  expect(hr.analysis).toMatch(/puts Lakewood in the lead, three to nothing/i);
+});
+
 it("uses a recorded sacrifice, score delta and outs rather than guessing on any fly", () => {
   const out = { team: 0, batterNum: 1, playerId: "a", isSacFly: true } as const;
   const fly = { kind: "flyout", contact: "fly" } as const;

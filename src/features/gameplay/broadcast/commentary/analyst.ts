@@ -7,11 +7,14 @@ export function scoreLine({ before, after, team, walkOff }: Facts): string {
   const [away, home] = after.score;
   if (away === home) return away ? `We're tied at ${number(away)}.` : "Still scoreless.";
   const leader = away > home ? 0 : 1;
-  const score = `${number(after.score[leader])} to ${number(after.score[1 - leader])}`;
+  const trailing = after.score[1 - leader];
+  const score = `${number(after.score[leader])} to ${trailing ? number(trailing) : "nothing"}`;
   if (walkOff) return `A walk-off win for ${team(1)}, ${score}!`;
-  if (after.gameOver) return `${team(leader)} win it, ${score}!`;
-  const verb = before.score[leader] <= before.score[1 - leader] ? "take the lead" : "lead";
-  return `${team(leader)} ${verb}, ${score}.`;
+  if (after.gameOver) return `A win for ${team(leader)}, ${score}!`;
+  // Labels can be cities, plural nicknames or user-chosen names.
+  if (before.score[leader] <= before.score[1 - leader])
+    return `That puts ${team(leader)} in the lead, ${score}.`;
+  return `${team(leader)} on top, ${score}.`;
 }
 
 /** One observation at most. Leverage and game state take priority over statistics. */
@@ -79,8 +82,12 @@ export function analysisLine(facts: Facts): string | undefined {
   const workload = after.pitcherPitchCount[fielding];
   if (workload >= 50 && workload % 25 === 0 && workload !== before.pitcherPitchCount[fielding])
     return `That's ${workload} pitches for ${pitcher}.`;
-  if (after.outs === 2 && before.outs < 2 && (second || third))
-    return "Two away. A hit here could cash in that run.";
+  if (after.outs === 2 && before.outs < 2 && (second || third)) {
+    if (second && third) return "Two away. A single could bring them both home.";
+    return third
+      ? "Two away. No chance for a sacrifice fly now."
+      : "Two away. A hit could score that run from second.";
+  }
   if (after.outs === 2 && before.outs < 2 && after.inning >= 9 && gap > 0 && batting === 1)
     return `${team(fielding)} are one out away.`;
   return starterNote(facts);

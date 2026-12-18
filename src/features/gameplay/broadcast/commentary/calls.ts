@@ -9,6 +9,7 @@ export function playByPlay(facts: Facts, radio = false): string {
   const { before, after, batter, outcome, pick, runs, player, team, fielding, batting, full } =
     facts;
   const hitter = start(batter);
+  const opening = !before.balls && !before.strikes;
   const pitch = ("pitchType" in outcome && outcome.pitchType) || "pitch";
   const count = full
     ? "Full count."
@@ -27,19 +28,21 @@ export function playByPlay(facts: Facts, radio = false): string {
     case "ball":
       return pick(
         `The ${pitch} misses. ${count}`,
-        `Ball ${number(after.balls)}. ${count}`,
-        `${hitter} takes a ball. ${count}`,
+        `That misses. ${count}`,
+        opening ? `${hitter} takes a ball. ${count}` : `Taken for a ball. ${count}`,
       );
     case "called-strike":
       return pick(
         `Called strike ${number(after.strikes)}. ${count}`,
         `${start(pitch)} for a strike. ${count}`,
-        `${hitter} takes a strike. ${count}`,
+        opening ? `${hitter} takes a strike. ${count}` : `Takes it for a strike. ${count}`,
       );
     case "swinging-strike":
       return pick(
         `Swing and a miss. ${count}`,
-        `${hitter} swings through the ${pitch}. ${count}`,
+        opening
+          ? `${hitter} swings through the ${pitch}. ${count}`
+          : `Swung on and missed. ${count}`,
         `The ${pitch} gets a swing and a miss. ${count}`,
       );
     case "foul":
@@ -47,20 +50,22 @@ export function playByPlay(facts: Facts, radio = false): string {
         return pick(
           `Fouled off. Still ${count.toLowerCase()}`,
           `Foul ball. ${count}`,
-          `${hitter} fouls it away. ${count}`,
+          `Fouled away. ${count}`,
         );
       return before.strikes === 2
         ? pick(
-            `${hitter} stays alive.`,
+            "Stays alive with a foul.",
             `Fouled away. Still ${count.toLowerCase()}`,
             "A foul. Another pitch coming up.",
-            `${hitter} fouls off the ${pitch}.`,
+            `Spoils the ${pitch}. Still two strikes.`,
             "Foul ball. Still two strikes.",
           )
         : pick(
             `Fouled away. ${count}`,
             `Foul ball. ${count}`,
-            `${hitter} fouls off the ${pitch}. ${count}`,
+            opening
+              ? `${hitter} fouls off the ${pitch}. ${count}`
+              : `Fouls off the ${pitch}. ${count}`,
           );
     case "strikeout":
       return outcome.swung

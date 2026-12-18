@@ -22,7 +22,7 @@ function approach(facts: Facts, hitter: string, pitcher: string) {
     );
   if (after.strikes === 1)
     return pick(
-      `I'd change speeds on ${hitter} now.`,
+      `This is where I'd change speeds on ${hitter}.`,
       `${pitcher} has room to try the edge against ${hitter}.`,
     );
   return `${pitcher} working to ${hitter}.`;

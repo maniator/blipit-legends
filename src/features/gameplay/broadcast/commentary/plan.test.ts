@@ -66,7 +66,7 @@ describe("broadcast copy from committed events", () => {
       { atBat: 1, gameOver: true, outs: 0 },
       { inning: 9, outs: 2, score: [0, 1] },
     );
-    expect(report(finish).call).toMatch(/Foxes.*one to zero/i);
+    expect(report(finish).call).toMatch(/win for Foxes, one to nothing/i);
     expect(report(finish).call).not.toMatch(/walk.off/i);
   });
 
