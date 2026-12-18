@@ -82,15 +82,17 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
 |---|---|---|---|---|---|
 | MGR-01 | P0 | Implemented | Render the existing manager decision controls in 3D, including native fullscreen, with no forced exit or view change. | [Manager](#record-manager) | Watch full innings and test keyboard focus. |
-| MGR-02 | P0 | Implemented | Hold autoplay and block manual advance for every outstanding decision. No hidden, inert, offscreen, clipped or dialog-covered countdown expiry. | [Manager](#record-manager) | Test viewport and notification transitions. |
+| MGR-02 | P0 | In Progress | Hold autoplay and block manual advance for every outstanding decision. No hidden, inert, offscreen, clipped or dialog-covered countdown expiry. | [Manager](#record-manager) | A pending pinch choice overlapped fullscreen controls at 568×320. Recheck focus, toolbar and scrolling. |
 | MGR-03 | P0 | Implemented | Respond to steals, sacrifice bunts, intentional walks and combined steal or walk prompts with the existing rules. | [Manager](#record-manager) | Record all branches. |
 | MGR-04 | P0 | Implemented | Choose take or swing at 3–0, protect or normal at 0–2, deploy or decline a shift and skip explicitly. | [Manager](#record-manager) | Recheck dispatch and subsequent pitch. |
 | MGR-05 | P0 | Implemented | Open team and strategy controls, threshold tuning, lineup and bullpen while fullscreen. Restore pause state on close. | [Manager](#record-manager) | Check shortest landscape height. |
 | MGR-06 | P0 | Implemented | Replace pitchers, pinch hit, substitute a runner on base, change fielders and honor eligibility, fatigue, no reentry and slot identity. | [Changes](#record-changes) | Complete managed substitution scenarios. |
 | MGR-07 | P0 | Implemented | Show the resulting bullpen, player routes, graphics and relevant booth call without making new decisions. | [Changes](#record-changes) | Review visuals and commentary. |
-| MGR-08 | P0 | In Progress | Preserve pending input across Classic, 3D, fullscreen, PiP, away routes and saves. Do not expose private controls for league spectators. | [Manager](#record-manager) | Exercise restored and PiP paths. |
+| MGR-08 | P0 | In Progress | Preserve pending input across Classic, 3D, fullscreen, PiP, away routes and saves. Do not expose private controls for league spectators. | [Manager](#record-manager) | P0. Home → Resume lost a mid-game manager selection. A pinch choice reset on Classic → 3D and moved offscreen. |
 | MGR-09 | P0 | In Progress | Deliver actionable notifications when allowed. Reject stale pitch, game or decision actions. Offer return to visible controls otherwise. | [Manager](#record-manager) | Check actual OS actions and unsupported cases. |
-| MGR-10 | P0 | In Progress | Play complete managed games on desktop and phone layouts at every speed, including resume, fullscreen and mode changes. Regressions block release. | [Manager](#record-manager) | Record actions, parity and outcomes for each run. |
+| MGR-10 | P0 | In Progress | Play complete managed games on desktop and phone layouts at every speed, including resume, fullscreen and mode changes. Regressions block release. | [Manager](#record-manager) | Matched Instant desktop games passed with audio muted. More speeds, smaller screens, saves and full PiP review needed. |
+| MGR-11 | P0 | In Progress | After enabling or disabling Manager Mode mid-game, restore the selected side, strategy, threshold and pending prompt on resume. Do not advance while waiting. | [Manager](#record-manager) | Reproduced the lost home/Power/81 selection. Fix and matched replay pending. |
+| MGR-12 | P0 | In Progress | Changing view or fullscreen must keep the selected bench player and decision focus. Maintain access to the bottom toolbar in compact landscape. | [Manager](#record-manager) | Reproduced K. Patel resetting to J. Lee and the covered toolbar in 568×320. |
 
 ## PIP
 
@@ -100,13 +102,13 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
 |---|---|---|---|---|---|
 | PIP-01 | P0 | In Progress | Prioritize native video PiP on Android Chrome. Capture live 3D WebGL before buffer discard and draw the live Classic field into the same video path. | [Floating](#record-floating) | Verify actual entry, movement and exit. |
-| PIP-02 | P1 | In Progress | Compare Document PiP and video on supported browsers. Offer a labeled in-app player when external windows are unavailable or denied. | [Floating](#record-floating) | Test denied requests and feature detection. |
+| PIP-02 | P1 | In Progress | Compare Document PiP and video on supported browsers. Offer a labeled in-app player when external windows are unavailable or denied. | [Floating](#record-floating) | Desktop Chrome 158 opened native video and document windows. Continue cross-browser and installed-app testing. |
 | PIP-03 | P0 | In Progress | Keep score, teams, inning half, occupied bases, count, outs, replay state and pending manager alert legible on the floating frame. | [Floating](#record-floating) | Check both modes and long names. |
 | PIP-04 | P0 | In Progress | Follow the visible presentation on one active clock. Keep booth, PA, crowd and effects in sync without duplicate renderers, audio, events or simulation. | [Floating](#record-floating) | Check background stalls and transitions. |
 | PIP-05 | P1 | In Progress | Expose pause, resume, mute and return where possible. Respect platform media controls and preserve original volume and speed. | [Floating](#record-floating) | Test pause from external controls. |
 | PIP-06 | P1 | In Progress | Adapt camera, aspect, pixel cost and draw rate to the smaller field. Restore full quality on return. | [Floating](#record-floating) | Compare framing and frame cost. |
 | PIP-07 | P0 | In Progress | Keep one mounted game while switching modes and routes. Preserve timers, focus, manager prompts and game state when returning. | [Floating](#record-floating) | Check setup, stats, saves, league and game replacement. |
-| PIP-08 | P0 | In Progress | Recover from minimizing, interruption, suspension, close or reload at the last durable state. Repeatedly open and close PiP without leaking tracks, pinned surfaces or handlers. Explain source termination. | [Floating](#record-floating) | Verify throttle, interrupted playback and recovery. |
+| PIP-08 | P0 | In Progress | Recover from minimizing, interruption, suspension, close or reload at the last durable state. Repeatedly open and close PiP without leaking tracks, pinned surfaces or handlers. Explain source termination. | [Floating](#record-floating) | P0. After hiding and closing Classic video PiP, restore lost a 1–1 count and showed placeholder teams. |
 | PIP-09 | P0 | Blocked | On physical Pixel Chrome, return Home, open another app, watch advancing plays with uninterrupted sound and return to the exact live game. | [Devices](#record-devices) | No physical device connection in this pass. |
 | PIP-10 | P0 | Blocked | Measure physical Pixel power use, battery drain, warmth and sustained motion against foreground under equivalent play conditions. | [Devices](#record-devices) | Device power measurements unavailable. |
 | PIP-11 | P1 | In Progress | Independently compare desktop Chromium, other desktop engines, Android, iOS and installed PWA support. Document limitations separately from fallback. | [Floating](#record-floating) | Do not promote emulation to device acceptance. |
@@ -138,14 +140,14 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 |---|---|---|---|---|---|
 | PIT-01 | P0 | Implemented | Choose windup or shorter stretch from the actual baserunner situation. Vary load, arm slot and rhythm by stable pitcher identity and handedness. | [Pitch](#record-pitch) | 120 Hz retargeting trial delivered. Compare rhythm and side views. |
 | PIT-02 | P0 | In Progress | Maintain balance through leg lift, back-leg load, hip lead and shoulder separation. Transfer weight into a powerful forward stride. | [Pitch](#record-pitch) | Compare marker trajectories to side and center-field views. |
-| PIT-03 | P0 | In Progress | Keep the pivot cleat supported and stride foot planted through acceleration with no hopping or sliding. | [Pitch](#record-pitch) | Side replay confirms the forward plant. P0 grounder 24 at 2.00–2.17 s shows the departing pitcher’s cleat and shin sinking into the slope. |
+| PIT-03 | P0 | Implemented | Keep the pivot cleat supported and stride foot planted through acceleration with no hopping or sliding. | [Pitch](#record-pitch) | Independent retest found no buried cleats on grounders 24 or 155. Check early travel of the first fielding step. |
 | PIT-04 | P0 | In Progress | Track natural elbow, shoulder and wrist acceleration into a single exact ball release. Mirror both sides without detachment or hyperextension. | [Pitch](#record-pitch) | Corrected the abrupt elbow handoff. Retest both arm slots in the live broadcast. |
-| PIT-05 | P0 | In Progress | Continue torso rotation and arm travel across the body. Swing the rear leg through, recover and field the next ball without a pose snap. | [Pitch](#record-pitch) | No knee collapse in independently reviewed side frames 45–55. Verify the mound exit under pursuit. |
+| PIT-05 | P0 | Implemented | Continue torso rotation and arm travel across the body. Swing the rear leg through, recover and field the next ball without a pose snap. | [Pitch](#record-pitch) | Previously buried cleat corrected. The trail knee and exit are readable. Verify at mobile frame rates. |
 | PIT-06 | P0 | Implemented | Keep windup, delivery and pitch flight at real-time speed at Realistic and Slow. Add extra time between plays. Only explicit replay uses slow motion. | [Timing](#record-timing) | 272 timing and movement checks pass. Review gameplay at both settings. |
 | PIT-07 | P0 | In Progress | Deliver before and after motion from multiple angles, compare with real pitching footage and obtain independent baseball and animation review. | [Pitch](#record-pitch) | Center and side film reviewed against earlier motion and a real delivery. Mound exit and mobile performance open. |
 | PIT-08 | P0 | Implemented | Show preparatory batting stance, stride, take, check, swing, exact bat contact and through-swing for both handedness variants. | [Field](#record-field) | Inspect slow-motion bat contact and wrists. |
-| PIT-09 | P0 | In Progress | Give runners leads, turns, natural walk and sprint, steal and slide with ground contact and appropriate braking. | [Field](#record-field) | Both slides reached the bag in two views. First-base runner missed the bag on a groundout. See RUN. |
-| PIT-10 | P0 | In Progress | Field grounders, jump, dive, catch, recover, transfer, throw and tag in sequence with hands, glove and ball aligned. | [Field](#record-field) | Live review found a rapid push into the dive and abrupt pickup. The wall landing and overhead recovery now read clearly. |
+| PIT-09 | P0 | In Progress | Give runners leads, turns, natural walk and sprint, steal and slide with ground contact and appropriate braking. | [Field](#record-field) | Live first-base touch confirmed in frames 194–199. Verify corner routing, both slides and recovery at more speeds. |
+| PIT-10 | P0 | In Progress | Field grounders, jump, dive, catch, recover, transfer, throw and tag in sequence with hands, glove and ball aligned. | [Field](#record-field) | Live dive and catch continuous. Earlier rigid transfer fixed in replay. Shortstop’s sidearm throw still looks stiff. |
 | PIT-11 | P0 | Implemented | Catcher tracks the actual pitch to the receiving pocket. Keep mitt, forearm and body continuous through close and wide shots. | [Receive](#record-receive) | Inspect balls, fouls, strikeouts, swing-throughs and both sides. |
 | PIT-12 | P0 | In Progress | Block low pitches, absorb the catch, transfer to throwing hand and return to mound or throw to a base. No floating or clipping ball. | [Receive](#record-receive) | Distinct throw to third with a short replacement step. Validate bat clearance for every matchup and check non-steal returns. |
 | PIT-13 | P0 | Implemented | Umpire signals the actual call after reception with natural timing, then resets. No premature third strike or truncated inning-ending catch. | [Receive](#record-receive) | Verify hand signals and camera at full speed. |
@@ -232,7 +234,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | MIC-06 | P1 | In Progress | Give each announcer a consistent viewpoint and delivery. Alternate questions, answers, friendly disagreement, humor and specific analysis without restating the play. | [Booth](#record-booth) | Review conversational relevance. |
 | MIC-07 | P1 | In Progress | Refer back to a genuine earlier observation or prediction. Allow longer banter during breaks and pitching changes, yield to important live action. | [Booth](#record-booth) | Verify callbacks, interrupts and natural silence. |
 | MIC-08 | P0 | In Progress | Use distinctly performed relaxed routine pitches and outs and surprised or admiring called strikeouts, with natural American emphasis and breaths. | [Voices](#record-voices) | Compare new takes with restrained baseline. |
-| MIC-09 | P0 | In Progress | Build suspense only during visible deep flight. Distinguish home runs, grand slams, exceptional defense and disappointment without revealing outcomes early. | [Voices](#record-voices) | First TV inning found a 15-second wait from fence to call. New cue on the drawn wall frame. Retest delivery and timing. |
+| MIC-09 | P0 | In Progress | Build suspense only during visible deep flight. Distinguish home runs, grand slams, exceptional defense and disappointment without revealing outcomes early. | [Voices](#record-voices) | Independent retest heard the call and matching response on the wall leap at 152.4 s. More emotional intensity and variety needed. |
 | MIC-10 | P0 | In Progress | Scale performance with inning, margin, runners, tying and winning runs, comeback, extras, milestones and walk-offs. Use rivalry or postseason context only when supplied. | [Voices](#record-voices) | Check tied triple, walk-off, retirement streaks and final score. |
 | MIC-11 | P0 | In Progress | Use expressive neural performances with changes in emphasis, tempo and intonation, conversational hesitation, laughter or silence where appropriate. No artificial shouting or simple gain-only fix. | [Voices](#record-voices) | 57 directed reactions auditioned. In-game selection and complete mixes still under review. |
 | MIC-12 | P0 | In Progress | Avoid repeated groundouts, first strikes, consecutive scoring-position prompts and empty scripted exchanges. Rotate terminology without contradicting the game. | [Booth](#record-booth) | An analyst and the PA both read Blake’s position and number in the first. Remove duplicate information. |
@@ -322,7 +324,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | QA-03 | P0 | In Progress | Pass all Chromium, WebKit, WebGL and league Playwright shards without increasing timeouts or suppressing assertions. Inspect canonical snapshot changes individually. | [Checks](#record-checks) | Earlier workflow failed five shards. |
 | QA-04 | P0 | In Progress | Verify Instant contention, remount and preferences, manual skip and reveal, saves readiness, manager snapshot stability and final-state audio. | [Checks](#record-checks) | Rerun across CI browser projects. |
 | QA-05 | P0 | In Progress | Resolve stale no-history expectations and inconsistent leader or career navigation, including zero saves, pitching tab and retired players. | [Stats](#record-stats) | Independent fixture and baseline checks. |
-| QA-06 | P0 | In Progress | Resolve Help and save icon target failures by testing actual edges on hover and touch. Ensure adjacent hits never activate the wrong action. | [Mobile](#record-mobile) | Desktop save target probe failed. |
+| QA-06 | P0 | In Progress | Resolve Help and save icon target failures by testing actual edges on hover and touch. Ensure adjacent hits never activate the wrong action. | [Mobile](#record-mobile) | 11 desktop, emulated Pixel 7 and iPhone 15 layout and touch checks passed. Continue full matrix. |
 | QA-07 | P0 | In Progress | Independent functional testers, baseball fans, new players, sports gamers and broadcast reviewers watch complete games and assess understanding, enjoyment and accuracy. | [Review](#record-review) | Repeat managed, rare, extra-inning and revised games. |
 | QA-08 | P0 | In Progress | Independent graphics, animation, design, audio, mobile, accessibility, performance and adversarial architecture reviewers document findings, fixes and retests. | [Review](#record-review) | Integrated build and final sign-off pending. |
 | QA-09 | P0 | In Progress | Run Windows and Linux browser tests, Chromium, Firefox and WebKit. Separate emulation, software renderer, native GPU, macOS Safari and unavailable hardware. | [Devices](#record-devices) | Latest browser coverage and native Safari outstanding. |
@@ -339,21 +341,21 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 <!-- prettier-ignore -->
 | ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
 |---|---|---|---|---|---|
-| BAT-01 | P0 | In Progress | Choose noticeably different but stable batting stances from actual player identities. Keep handedness correct across at-bats, saves and camera changes. | [Field](#record-field) | Compare a full lineup from both boxes. |
-| BAT-02 | P0 | In Progress | Plant feet naturally at distinct stance widths and angles. Use knee flexion, balanced weight, shoulder tilt and eyes toward the mound. | [Field](#record-field) | Eliminate stiff or awkward resting proportions. |
+| BAT-01 | P0 | Implemented | Choose noticeably different but stable batting stances from actual player identities. Keep handedness correct across at-bats, saves and camera changes. | [Field](#record-field) | Four stable setup profiles tested on both sides. Compare a complete lineup on mobile. |
+| BAT-02 | P0 | Implemented | Plant feet naturally at distinct stance widths and angles. Use knee flexion, balanced weight, shoulder tilt and eyes toward the mound. | [Field](#record-field) | Verified lead plant through the hitting zone and pivot about the rear toe. Review game-speed movement across player sizes. |
 | BAT-03 | P0 | In Progress | Wrap both hands around the handle with correct ordering, finger curl and wrist angles. Keep the grip intact through load and finish. | [Field](#record-field) | Inspect both mirrored grips close up. |
 | BAT-04 | P0 | In Progress | Vary breathing, bat waggle, weight shift, practice swing and adjustment between pitches without pose snaps. | [Field](#record-field) | Observe multiple hitters and full innings. |
-| BAT-05 | P0 | In Progress | Coil and load, stride and plant the front foot before transferring weight and leading shoulder rotation with the hips. | [Field](#record-field) | Measure foot slide and hip to shoulder separation. |
-| BAT-06 | P0 | In Progress | Accelerate the bat explosively into the strike zone and carry momentum through follow-through at real speed independent of broadcast rest. | [Field](#record-field) | Compare barrel speed and contact timing with real footage. |
+| BAT-05 | P0 | Implemented | Coil and load, stride and plant the front foot before transferring weight and leading shoulder rotation with the hips. | [Field](#record-field) | Compare balance and timing for short, tall and left-handed batters. |
+| BAT-06 | P0 | Implemented | Accelerate the bat explosively into the strike zone and carry momentum through follow-through at real speed independent of broadcast rest. | [Field](#record-field) | Barrel travel measured across ±3 ms and 100 ms after impact. Check extension and wrist roll in live footage. |
 | BAT-07 | P0 | In Progress | Vary the path and finish of contact and power swings, checks and swinging strikes using supported event context. | [Field](#record-field) | Verify the difference in both boxes. |
 | BAT-08 | P0 | In Progress | Show distinct foul, squared bunt and two-strike defensive mechanics. Never infer an unsupported game decision. | [Field](#record-field) | Record each outcome and check authoritative command. |
 | BAT-09 | P0 | Implemented | Adjust the path to the presented height and lateral location. The sweet spot meets the ball on contact and clears it on a miss. | [Field](#record-field) | Tested both hands, several heights and mitt misses. Review high and low pitches in side and plate views. |
 | BAT-10 | P0 | Implemented | Align ball departure, sound, camera, commentary and score with the existing contact and reveal events. Keep simulation outcomes independent of animation. | [Field](#record-field) | Repeat under replay, skip and speed changes. |
 | BAT-11 | P0 | In Progress | Inspect elbows, shoulders, wrists, spine and leg skinning for angular distortion, hand separation, bat clipping, skating or abrupt changes. | [Players](#record-players) | Review clothing, fingers and equipment through transitions. |
-| BAT-12 | P0 | In Progress | Follow a strikeout, walk, hit or home run with a distinct reaction and continuous move to the correct destination. | [Changes](#record-changes) | Compare routine and decisive outcomes. |
+| BAT-12 | P0 | In Progress | Follow a strikeout, walk, hit or home run with a distinct reaction and continuous move to the correct destination. | [Changes](#record-changes) | Independent review confirmed the one-frame stance reset is gone. Recheck toss, hand separation and uniform continuity. |
 | BAT-13 | P0 | In Progress | Test cleared batting capture and reusable skeletal clips, blending, IK and weighted deformation on the game rig. Record licensing and retain only measured improvements. | [Rig](#record-rig) | Evaluate baseball-specific options. |
-| BAT-14 | P0 | Not Started | Compare live batting to real footage from behind the pitcher and behind home plate at normal speed and slow motion. | [Camera](#record-camera) | Capture both angles before and after. |
-| BAT-15 | P0 | Not Started | Repeat from side-on and close-up views at both speeds with independent baseball and biomechanics review. | [Camera](#record-camera) | Acceptance requires convincing contact, stance and finish. |
+| BAT-14 | P0 | In Progress | Compare live batting to real footage from behind the pitcher and behind home plate at normal speed and slow motion. | [Camera](#record-camera) | Captured both angles in a deterministic replay. Match more normal-speed and slow-motion clips to real footage. |
+| BAT-15 | P0 | In Progress | Repeat from side-on and close-up views at both speeds with independent baseball and biomechanics review. | [Camera](#record-camera) | First comparison found a late reset, tucked arms and a buried knob. Verify the revised four-angle capture independently. |
 
 ## DEF
 
@@ -364,12 +366,12 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 |---|---|---|---|---|---|
 | DEF-01 | P0 | In Progress | Read the ball off the bat from a ready position. Delay the first step by a plausible reaction, then accelerate into a reachable interception without snapping to a pose. | [Field](#record-field) | Measure read delay, sprint speed and braking. |
 | DEF-02 | P0 | In Progress | Track overhead balls along curved outfield routes, change direction and carry momentum through running and reaching catches. | [Field](#record-field) | Inspect the eyes, glove, turning and foot plants. |
-| DEF-03 | P0 | In Progress | Blend dives, slides and over-the-shoulder plays only on appropriate paths, with controlled landing and recovery. | [Field](#record-field) | Live play 16 still snaps from leaning to prone around 3.53–3.57 s. Inspect ball disappearance on the catch. |
+| DEF-03 | P0 | In Progress | Blend dives, slides and over-the-shoulder plays only on appropriate paths, with controlled landing and recovery. | [Field](#record-field) | New live play 16 shows the last stride through the dive and the catch at frames 110–111. Verify other slide variants. |
 | DEF-04 | P0 | In Progress | Play deep drives at the actual wall. Show a leap or unsuccessful robbery attempt only if reachable and consistent with the result. | [Field](#record-field) | Live 15 holds the chase and landing through frame 196 before cutting. Retest with wall-crossing call and crowd. |
 | DEF-05 | P0 | In Progress | Chase balls through gaps, field rolling balls and retrieve physically consistent caroms, avoiding straight magnetic travel to stationary gloves. | [Field](#record-field) | Test gap hits, wall hits and fielder momentum. |
 | DEF-06 | P0 | In Progress | Coordinate communication, backup pursuit, cutoff positioning, bag coverage and realistic throws between distinct players. | [Field](#record-field) | Return step and cutoff in sampled double 108. Check infield gather, transfers and communication in live play. |
 | DEF-07 | P0 | In Progress | Charge slow rollers and field lateral, backhand and short-hop plays with appropriate approach angle and lowering of the glove. | [Field](#record-field) | Test both sides of the infield. |
-| DEF-08 | P0 | In Progress | Use diving stops, leaps, barehand pickup or off-balance throw only when appropriate. Retain momentum through gather and recovery. | [Field](#record-field) | Evaluate capture or reusable clips and replay. |
+| DEF-08 | P0 | In Progress | Use diving stops, leaps, barehand pickup or off-balance throw only when appropriate. Retain momentum through gather and recovery. | [Field](#record-field) | Pickup with hand above mitt is visible. Improve low throwing-arm acceleration and wrist extension. |
 | DEF-09 | P0 | In Progress | Stretch the first baseman toward the throw while one foot stays on the bag until the force. | [Field](#record-field) | Fixed buried shoe and extended the catch toward the throw. Independent film retest and full recovery still required. |
 | DEF-10 | P0 | In Progress | Coordinate pivots, force plays, tags, coverage and supported rundowns. Keep hands, throws, footwork and runners synchronized. | [Field](#record-field) | Verify double plays, steals and close tags. |
 | DEF-11 | P0 | In Progress | Only depict errors, bobbles, recovery, assists or rundowns consistent with supported game events. Never turn inferred effort into an official achievement. | [Authority](#record-authority) | Audit unsupported cases and language. |
@@ -396,7 +398,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | SYNC-09 | P0 | In Progress | Reproduce each reported defect with a named fixture. Retain unfavorable cases, normal and slowed comparisons, and show raw action from behind home, side, center, infield, outfield and wide. | [Review](#record-review) | Capture current failures and rerun corrected scenarios. |
 | SYNC-10 | P0 | In Progress | Independent biomechanics, baseball, art, UI, performance, audio and architecture reviewers watch complete innings and games. Run a final BMAD Party Mode review and resolve findings. | [Review](#record-review) | Document actual participants, reviews and unmet hardware gates. |
 | SYNC-11 | P0 | In Progress | Test matched management commands, saves, replay and seeds across Classic and 3D, full games at each speed and rare events. Run required CI and repeat integrated mobile QA. | [Checks](#record-checks) | Manager and physical-device coverage open. |
-| SYNC-12 | P0 | In Progress | Call a home run and release the crowd on visible clearance, once only. Hold score, final state and lineup until the runners finish. | [Voices](#record-voices) | Compare real TV audio before and after. Check skips, replay and walk-offs. |
+| SYNC-12 | P0 | In Progress | Call a home run and release the crowd once on visible clearance. Show the homer and score, keep the current hitter and defer FINAL, the next lineup and manager prompts through settlement. | [Voices](#record-voices) | Call heard at clearance, dashboard changed in a subsequent commit. Retest combined TV and PiP, replay and walk-off. |
 
 ## RUN
 
@@ -408,7 +410,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | RUN-01 | P0 | Implemented | Reproduce the late visible steal and seated glide in seeded gameplay, identify the timing and deformation causes and regression-test from the first lead. | [Running](#record-running) | Two consecutive steals reproduced. Confirm new camera and dive at each speed. |
 | RUN-02 | P0 | Implemented | Preserve identity and ownership from batter to runner and across occupied bags, pinch runners and inning changes. Never show the future base state. | [Running](#record-running) | Verify anonymous and multiple runners. |
 | RUN-03 | P0 | In Progress | Show primary and secondary leads, anticipation, athletic sprint starts, acceleration, distance-matched steps and braking. Maintain ground contact. | [Running](#record-running) | Test stance to stride blending. |
-| RUN-04 | P0 | In Progress | Turn and round each actual bag, run through first, score and recover without skating or abrupt flips. Align the crossing with the official run. | [Running](#record-running) | Grounder 11 at 6.40–6.63 s. Retired runner passes on the foul side with neither shoe contacting first. Check the final stride. |
+| RUN-04 | P0 | In Progress | Turn and round each actual bag, run through first, score and recover without skating or abrupt flips. Align the crossing with the official run. | [Running](#record-running) | The retired runner visibly planted at first in live frames 194–199. Other corner turns and finishes remain open. |
 | RUN-05 | P0 | In Progress | Hold, force, retreat or tag up as supported on pitches, line drives, flies, grounders and tags. Cover every actual active runner. | [Running](#record-running) | Test holds, double plays, runners at second and third. |
 | RUN-06 | P0 | In Progress | Use appropriate first and third base coaching gestures. Never imply an unsupported decision or change strategy. | [Running](#record-running) | Check simultaneous runner coverage. |
 | RUN-07 | P0 | Implemented | Show the lead before a steal, then the break during a coordinated set and delivery. Keep event totals, count, pitcher and batter unchanged. | [Running](#record-running) | Battery and break now share a clock. Inspect complete live attempts. |
@@ -419,7 +421,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | RUN-12 | P0 | In Progress | Feet-first slides lower the center of mass, rotate the hip, tuck one leg and extend the leading foot. Carry momentum through ground contact and braking. | [Running](#record-running) | Added a hip roll after contact and moved the support arm. Continue review of leg tuck and the transition from glide to stance. |
 | RUN-13 | P0 | Implemented | A headfirst approach dives and reaches with the leading hand, decelerates into contact and recovers without losing the base or intersecting the defender. | [Running](#record-running) | 201 side view and 32 tag combinations checked. Validate the speed of recovery and caught attempts. |
 | RUN-14 | P0 | Not Started | Hook slides approach off center and reach around the tag with a controlled foot or hand. Show standing arrivals where the play allows. | [Running](#record-running) | Inspect both sides and outcome gates. |
-| RUN-15 | P0 | In Progress | Constrain the reaching limb and receiving glove to a credible tag with single possession, contact ordering and no floating. Show a controlled rise or departure. | [Running](#record-running) | Independent review confirms corrected third-base clearance. Retest revised sweep, hand-to-foot overlap and early catch at third. |
+| RUN-15 | P0 | In Progress | Constrain the reaching limb and receiving glove to a credible tag with single possession, contact ordering and no floating. Show a controlled rise or departure. | [Running](#record-running) | Hand-to-foot overlap maintained at second. Throw to third is earlier. Review the short pause before the tag. |
 | RUN-16 | P1 | Not Started | Assess dirt displacement or accumulation against mobile budget and turf context. Document the selection. | [Running](#record-running) | Optional effect, profile before use. |
 | RUN-17 | P0 | In Progress | Verify every running case through saved games, replay seeks, pauses, skips, speed switches, camera changes and PiP. Review complete innings including close plays and failures. | [Running](#record-running) | Need sustained playback and independent review. |
 | RUN-18 | P0 | Implemented | Select both headfirst and bent-leg feet-first steals by runner and bag. Preserve the style on seek, replay and re-render, independently of the safe or caught ruling. | [Running](#record-running) | Independent replay review found the leading hand and heel safe at frames 116–117. Verify both in live camera cuts, mobile, and caught plays. |
@@ -472,6 +474,8 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 The implementation and tests are linked for reproducibility. A test file alone is a test target. Results and observations below state what has actually been checked.
 
 ### Record Running
+
+[263f67ba](https://github.com/maniator/blipit-legends/commit/263f67ba) · [7af4ffbb](https://github.com/maniator/blipit-legends/commit/7af4ffbb) · [First base](broadcast-evidence/infield-run.mp4). The retired hitter steps through first in live play 11. This sample predates the latest scoop refinement. The updated [automatic view](broadcast-evidence/steals-after.mp4) also shows the second-base transfer without the hitter blocking the mitt.
 
 [d9a99a26](https://github.com/maniator/blipit-legends/commit/d9a99a26) · [f14affbd](https://github.com/maniator/blipit-legends/commit/f14affbd) · Independent review of the two safe steals confirmed a palm at second and heel at third before the tags. A 1.19 s throw to both bases and a four-frame rear foot tuck prompted another pass. The revised third-base flight is about 0.92 s. Rechecked lower mitt, hand-to-foot overlap and lateral clearance with the skinned runner.
 
@@ -539,6 +543,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Manager
 
+[7af4ffbb](https://github.com/maniator/blipit-legends/commit/7af4ffbb) · Chrome 158 at 1280×800, mgrfull1, home manager, Instant, muted. Fullscreen 3D and Classic both finished Boston 6–1 Portland with identical commands, 17 decisions and 364 log entries. Separate mid-game manager, compact landscape and pinch-selection cases failed. See MGR-08, MGR-11 and MGR-12.
+
 [3f82d9e2](https://github.com/maniator/blipit-legends/commit/3f82d9e2) protects decisions while off-route and restores focus on return. 107 focused tests passed including [DecisionPanel](../src/features/gameplay/components/DecisionPanel/DecisionPanel.test.tsx).
 
 [Implementation](../src/features/gameplay/components/DecisionPanel/index.tsx) · [5ebdd91d](https://github.com/maniator/blipit-legends/commit/5ebdd91d) · [2ec8fb86](https://github.com/maniator/blipit-legends/commit/2ec8fb86)
@@ -556,6 +562,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — [Game B](#complete-game-observations) covered every plate change. Rereview gates and replacements after fixes.
 
 ### Record Floating
+
+[7af4ffbb](https://github.com/maniator/blipit-legends/commit/7af4ffbb) · Chrome 158 headless desktop. During 6.83 s of hidden-tab playback, native video PiP decoded 114 3D frames and 122 Classic frames with one active field mix. Document PiP advanced separately. The source-close restore failed and a forced freeze could not be confirmed. This does not verify Android.
 
 [4b1d5603](https://github.com/maniator/blipit-legends/commit/4b1d5603) · [Browser coverage](../e2e/tests/floating-player.spec.ts) passed nine cases across desktop and emulated phone and tablet profiles. Covered moving frames, route aliases and rejected capture cleanup. No physical device was connected.
 
@@ -591,6 +599,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Pitch
 
+[93f7c558](https://github.com/maniator/blipit-legends/commit/93f7c558) · [Grounder 24](broadcast-evidence/pitch-exit.mp4), normal speed from center and the side. Eight batted-play exits measured at most 0.881 mm of skinned-sole penetration through 5.5 m from the rubber. The independent reviewer confirmed the cleat stayed visible on plays 24 and 155. 89 tests passed.
+
 [a738ca64](https://github.com/maniator/blipit-legends/commit/a738ca64) · [Center field](broadcast-evidence/pitch-center-recovery.mp4) · [Side](broadcast-evidence/pitch-side-recovery.mp4). Diagnostic cameras on the actual r8sk73 play 32. Silent, 30 fps, normal speed. Side 17 and 32 confirmed a rear-foot landing and clear release. The 87 passing checks cover plant, release, return timing and fielding. Center 24 failed visual review at the mound exit.
 
 [936c1cd8](https://github.com/maniator/blipit-legends/commit/936c1cd8) · Independent comparison identified rear knee collapse and cleat drift during recovery. See PIT-03 through PIT-05.
@@ -610,6 +620,10 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — [Asset ledger](broadcast-assets.md), [neural notices](broadcast-neural-voices.md#sources-and-rights). Verify each added artifact before inclusion.
 
 ### Record Field
+
+[33d931a5](https://github.com/maniator/blipit-legends/commit/33d931a5) · [bb7d9399](https://github.com/maniator/blipit-legends/commit/bb7d9399) · [d7d68584](https://github.com/maniator/blipit-legends/commit/d7d68584) · [Revised dive](broadcast-evidence/field-live-dive.mp4) in live play 16. At quarter speed in the separate replay, five frames close the final gap to the glove. Live play 11 showed a misplaced throwing hand on pickup, corrected in the later replay. The sidearm release remains stiff. The tracking angle now keeps the center fielder larger while the ball is high.
+
+[c82b7cb4](https://github.com/maniator/blipit-legends/commit/c82b7cb4) · [adf8d18b](https://github.com/maniator/blipit-legends/commit/adf8d18b) · [ef678e2f](https://github.com/maniator/blipit-legends/commit/ef678e2f) · [Swing comparison](broadcast-evidence/swing-angles.mp4). Play 11 in r8sk73, original side view at 7dddca95, then revised side and plate at 1×, close and mound views at ½×. Silent diagnostic cameras. The new bat and box share the measured dirt and line heights. Elbow clearance, grip, matched release, foot plant and reverse seek are among 101 passing checks. The comparison to real footage is qualitative. No external video included.
 
 [7dddca95](https://github.com/maniator/blipit-legends/commit/7dddca95) · [c4a1abc3](https://github.com/maniator/blipit-legends/commit/c4a1abc3) · The before-state matchup and pitch type select a presentation-only crossing shared by pitch, ball flight and grip. Tested 36 pitches with opposite results and 32 rig and trajectory checks. Real-time and slow-motion batting film remains open.
 
@@ -697,6 +711,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Voices
 
+[a6003324](https://github.com/maniator/blipit-legends/commit/a6003324) · [8bb92ca6](https://github.com/maniator/blipit-legends/commit/8bb92ca6) · In the repeat TV recording Grant and the audience reacted to visible wall clearance at 152.404 s, Tess finished the 3–0 score at 159.642 s and the old scorebug persisted until 168.17 s. The subsequent overlay and PiP correction passed 76 checks. Verify against the combined recording.
+
 [c13a0543](https://github.com/maniator/blipit-legends/commit/c13a0543) · [5c3a3fca](https://github.com/maniator/blipit-legends/commit/5c3a3fca) · [a6003324](https://github.com/maniator/blipit-legends/commit/a6003324) · Cue selection now includes counted runs, tying runners, pressure and visible flight direction. Review of the first 317 s in 3D found the call after the trot rather than at clearance. New draw callback and crowd timing passed 90 checks including skip, pause and replay. Full listening still open.
 
 [2e1e1efd](https://github.com/maniator/blipit-legends/commit/2e1e1efd) · [Directed performance samples](broadcast-evidence/directed-calls.mp3) · 59 tests, 519 cue boundaries and 57 auditioned cuts across three banks. Walk-off gaps measured 477, 464 and 489 ms. Some neural reactions remain less emphatic than Studio. Separate live-game review required.
@@ -750,6 +766,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — Reproduced no-history expectation mismatch. Investigate intermittent navigation failures.
 
 ### Record Checks
+
+[7af4ffbb](https://github.com/maniator/blipit-legends/commit/7af4ffbb) · [8cbc76a2](https://github.com/maniator/blipit-legends/commit/8cbc76a2) · A Linux build and typecheck plus 2,123 passing gameplay tests in 200 files on 7af4ffbb. On that production build 11 layout and Help and save-target tests passed across desktop and emulated touch devices with the revised Playwright tests.
 
 [a6003324](https://github.com/maniator/blipit-legends/commit/a6003324) · A separate Git archive built in Linux with a successful TypeScript check and all 995 broadcast, gameplay hook and utility tests passing. This run precedes the latest throw to third and does not cover the repository-wide browser suite.
 
