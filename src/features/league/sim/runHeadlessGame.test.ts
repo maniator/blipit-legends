@@ -9,6 +9,7 @@ import { seasonPlayerStateCollectionConfig } from "@feat/league/storage/seasonPl
 import { seasonsCollectionConfig } from "@feat/league/storage/seasonsSchema";
 import { seasonTeamsCollectionConfig } from "@feat/league/storage/seasonTeamsSchema";
 import { deriveScheduledGameSeed } from "@feat/league/utils/deriveScheduledGameSeed";
+import { getRngState, getSeed, random, reinitSeed } from "@shared/utils/rng";
 import { createRxDatabase } from "rxdb";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -394,12 +395,23 @@ describe("runHeadlessGame — full flow", () => {
       claimedBy: null,
     });
 
+    // A user may advance a league while watching a floating game. The
+    // headless fixture never changes the next pitch in that live game.
+    const seed = reinitSeed("broadcast");
+    random();
+    const expectedNext = random();
+    reinitSeed("broadcast");
+    random();
+    const cursor = getRngState();
     const result = await runHeadlessGame({
       seasonGameId: gameId,
       claimToken: "tok_happy",
     });
 
     expect(result.status).toBe("completed");
+    expect(getSeed()).toBe(seed);
+    expect(getRngState()).toBe(cursor);
+    expect(random()).toBe(expectedNext);
 
     // Verify the game is now completed.
     const updatedGame = await testDb.seasonGames.findOne(gameId).exec();

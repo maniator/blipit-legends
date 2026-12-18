@@ -99,6 +99,7 @@ describe("ExhibitionSetupPage", () => {
     });
     // onStartGame must NOT be called with no custom teams
     expect(mockOnStartGame).not.toHaveBeenCalled();
+    expect(rngModule.reinitSeed).not.toHaveBeenCalled();
     // A user-visible error must be rendered — not a silent no-op
     expect(screen.getByTestId("team-validation-error")).toBeInTheDocument();
     expect(screen.getByTestId("team-validation-error")).toHaveTextContent(
@@ -162,6 +163,7 @@ describe("ExhibitionSetupPage", () => {
       expect.objectContaining({
         homeTeam: "ct_home",
         awayTeam: "ct_away",
+        seed: (0xdeadbeef).toString(36),
         managedTeam: null,
         playerOverrides: expect.objectContaining({
           awayOrder: expect.any(Array),
@@ -169,7 +171,12 @@ describe("ExhibitionSetupPage", () => {
         }),
       }),
     );
-    expect(rngModule.reinitSeed).toHaveBeenCalled();
+    expect(rngModule.reinitSeed).not.toHaveBeenCalled();
+    // Clearing the field requests a fresh seed only when GameInner mounts.
+    await user.clear(screen.getByTestId("seed-input"));
+    await user.click(screen.getByTestId("play-ball-button"));
+    expect(mockOnStartGame).toHaveBeenLastCalledWith(expect.objectContaining({ seed: "" }));
+    expect(rngModule.reinitSeed).not.toHaveBeenCalled();
   });
 
   it("clicking Go to Manage Teams navigates to /teams", async () => {

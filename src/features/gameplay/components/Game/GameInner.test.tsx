@@ -604,6 +604,19 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     expect(screen.queryByTestId("new-game-dialog")).not.toBeInTheDocument();
   });
 
+  it.each(["", "testseed"])("initializes a requested exhibition seed %j exactly once", (seed) => {
+    vi.mocked(rngModule.reinitSeed).mockClear();
+    const setup = { ...pendingSetup, seed };
+    const scene = () => (
+      <GameProviderWrapper>
+        <GameInner pendingGameSetup={setup} />
+      </GameProviderWrapper>
+    );
+    const { rerender } = render(scene());
+    rerender(scene());
+    expect(rngModule.reinitSeed).toHaveBeenCalledExactlyOnceWith(seed);
+  });
+
   it("calls onConsumeGameSetup after consuming the setup", () => {
     const onConsumeGameSetup = vi.fn();
     act(() => {

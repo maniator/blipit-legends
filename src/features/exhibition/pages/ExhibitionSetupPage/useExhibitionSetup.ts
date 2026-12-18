@@ -11,7 +11,7 @@ import {
   validateCustomTeamForGame,
 } from "@feat/customTeams/adapters/customTeamAdapter";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { generateFreshSeed, reinitSeed } from "@shared/utils/rng";
+import { generateFreshSeed } from "@shared/utils/rng";
 
 import type { ExhibitionGameSetup } from "@storage/types";
 
@@ -76,7 +76,6 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    reinitSeed(seedInput.trim());
     const mt: ManagedTeam = managed === "none" ? null : (Number(managed) as 0 | 1);
 
     if (customTeams.length < 2) {
@@ -120,6 +119,9 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
 
     setTeamValidationError("");
     onStartGame({
+      // GameInner installs this only after replacing the floating session.
+      // An empty string intentionally requests a fresh seed at that point.
+      seed: seedInput.trim(),
       homeTeam: customTeamToGameId(homeDoc),
       awayTeam: customTeamToGameId(awayDoc),
       homeTeamLabel: homeLabel,

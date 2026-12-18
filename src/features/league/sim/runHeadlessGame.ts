@@ -35,7 +35,7 @@ import { runHeadlessGameSim } from "@feat/gameplay/sim/headless";
 import type { SeasonPlayerStateRecord } from "@feat/league/storage/types";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { appLog } from "@shared/utils/logger";
-import { reinitSeed } from "@shared/utils/rng";
+import { getRngState, getSeed, reinitSeed, restoreRng, restoreSeed } from "@shared/utils/rng";
 
 import { getDb } from "@storage/db";
 
@@ -154,13 +154,21 @@ export async function runHeadlessGame(input: RunHeadlessGameInput): Promise<Head
   // STEP 5 — reinitSeed(derivedSeed). MUST be the last async operation before sim.
   // No RxDB reads, no logging, no other random() consumers between here and step 6.
   // -------------------------------------------------------------------------
-  reinitSeed(derivedSeed);
-
-  // -------------------------------------------------------------------------
-  // STEP 6 — Run headless sim (v1 stub; Phase 4 = full reducer integration).
-  // runHeadlessGameSim() consumes random() calls from the just-reinit'd PRNG.
-  // -------------------------------------------------------------------------
-  const simResult = runHeadlessGameSim();
+  // A floating game may still own the generator while the viewer advances
+  // a league. Borrow it only for the synchronous sim, never across an await.
+  const cursor = getRngState();
+  const previousSeed = cursor === null ? null : getSeed();
+  let simResult: ReturnType<typeof runHeadlessGameSim>;
+  try {
+    reinitSeed(derivedSeed);
+    // STEP 6 — All headless draws consume only the fixture's seed.
+    simResult = runHeadlessGameSim();
+  } finally {
+    if (previousSeed !== null && cursor !== null) {
+      restoreSeed(previousSeed.toString(36));
+      restoreRng(cursor);
+    }
+  }
   const { homeScore, awayScore, completedAt } = simResult;
 
   // -------------------------------------------------------------------------
