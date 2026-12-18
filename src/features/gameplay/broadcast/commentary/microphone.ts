@@ -1,4 +1,5 @@
 import { deviceLine, devicePair } from "./device";
+import { tryNeuralLine } from "./neural";
 import type { Announcers, CommentaryPlan, Role } from "./types";
 import { type Clip, playClip, volumeBooth } from "./voiceBank";
 
@@ -48,8 +49,10 @@ export function takeMic({ role, energy, clip, text, finish }: Turn) {
     finish(played);
   }
   const volume = level(role);
-  if (clip && !channels[role].voice) {
-    turn.cancel = playClip(clip, volume, () => done(true));
+  if (!channels[role].voice) {
+    const complete = () => done(true);
+    if (text) turn.cancel = tryNeuralLine({ text, role, energy }, { volume, done: complete });
+    if (!turn.cancel && clip) turn.cancel = playClip(clip, volume, complete);
     if (turn.cancel) return;
   }
   if (!text || !window.speechSynthesis?.speak || typeof SpeechSynthesisUtterance === "undefined") {

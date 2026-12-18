@@ -1,5 +1,9 @@
 import * as React from "react";
 
+import {
+  clearNeuralLines,
+  prepareNeuralExchange,
+} from "@feat/gameplay/broadcast/commentary/neural";
 import { commentaryInterval } from "@feat/gameplay/broadcast/commentary/pacing";
 import { buildCommentary } from "@feat/gameplay/broadcast/commentary/plan";
 import type { CommentaryPlan } from "@feat/gameplay/broadcast/commentary/types";
@@ -48,6 +52,7 @@ export function useGameCommentary({
   const { event: latest, cue, cancel } = useOutcomeCue(presentationPacing);
   const stop = React.useCallback(() => {
     cancel();
+    clearNeuralLines();
     cancelAnnouncements();
   }, [cancel]);
   const consumed = React.useRef(latest?.sequence ?? 0);
@@ -107,7 +112,9 @@ export function useGameCommentary({
     });
     if (plan) {
       const timed = presentationPacing?.waitForOutcome ? { ...plan, delayMs: 0 } : plan;
+      const discard = recorded ? prepareNeuralExchange(plan, { lead, analyst }) : undefined;
       cue(() => speakOutcome(timed, paused));
+      return discard;
     }
   }, [
     events,
@@ -120,5 +127,7 @@ export function useGameCommentary({
     presentationPacing,
     style,
     recorded,
+    lead,
+    analyst,
   ]);
 }

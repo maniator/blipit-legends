@@ -4,9 +4,10 @@ import {
   isSpeechPending,
   setAnnouncementVolume,
   speakCommentary,
-} from "@feat/gameplay/utils/tts";
+} from "@feat/gameplay/utils/announce";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { installNeuralRenderer, prepareNeuralExchange } from "./neural";
 import type { CommentaryPlan } from "./types";
 import { getBoothStatus, openBooth } from "./voiceBank";
 import { BOOTH_BYTES, BOOTH_CLIPS } from "./voiceIndex";
@@ -20,6 +21,7 @@ const makeSource = () => ({
   onended: null as (() => void) | null,
 });
 const nodes: ReturnType<typeof makeSource>[] = [];
+const mono = new Float32Array(4800);
 const gain = { value: 0 };
 const close = vi.fn(async () => {});
 const decode = vi.fn(async () => ({ duration: 95 }));
@@ -59,6 +61,7 @@ beforeEach(() => {
       close = close;
       resume = resume;
       createGain = () => ({ gain, connect: vi.fn() });
+      createBuffer = () => ({ duration: 0.2, getChannelData: () => mono });
       decodeAudioData = decode;
       createBufferSource() {
         const node = makeSource();
@@ -163,4 +166,39 @@ it("retains the 7.6-second watchdog on stalled Web Audio", async () => {
   vi.advanceTimersByTime(1);
   expect(isSpeechPending()).toBe(false);
   expect(nodes[0].stop).toHaveBeenCalledOnce();
+});
+
+it("keeps locally prepared names silent until reveal and uses the same gain and cancellation", async () => {
+  dispose = openBooth();
+  const render = vi.fn(async () => ({
+    samples: new Float32Array(4800).fill(0.5),
+    sampleRate: 24000,
+  }));
+  const uninstall = installNeuralRenderer(render);
+  const channels = { lead: { voice: "", level: 0.5 }, analyst: { voice: "", level: 0.25 } };
+  try {
+    setAnnouncementVolume(0.8, channels);
+    prepareNeuralExchange(play, channels);
+    await flush();
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(nodes).toHaveLength(0);
+    speakCommentary(play);
+    vi.advanceTimersByTime(249);
+    expect(nodes).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(nodes[0].start).toHaveBeenCalledExactlyOnceWith(0, 0, 0.2);
+    expect(mono[0]).toBe(0);
+    expect(mono[300]).toBeCloseTo(0.115);
+    expect(mono.at(-1)).toBe(0);
+    expect(gain.value).toBeCloseTo(0.8 * 0.5 * 0.82);
+    nodes[0].onended?.();
+    vi.advanceTimersByTime(260);
+    expect(gain.value).toBeCloseTo(0.8 * 0.25 * 0.82);
+    setAnnouncementVolume(0);
+    expect(nodes[1].stop).toHaveBeenCalledOnce();
+    expect(fallback).not.toHaveBeenCalled();
+  } finally {
+    uninstall();
+    setAnnouncementVolume(1, { lead: { voice: "", level: 1 }, analyst: { voice: "", level: 1 } });
+  }
 });

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
+  callTradition,
   cancelAnnouncements,
+  cancelTradition,
   isAnnouncementPlaying,
   isSpeechPending,
   previewAnnouncer,
@@ -124,4 +126,37 @@ it("reports a blocked or stalled preview without leaving the speech gate open", 
   expect(onFinish).toHaveBeenCalledTimes(2);
   expect(onFinish).toHaveBeenLastCalledWith("unavailable");
   expect(isAnnouncementPlaying()).toBe(false);
+});
+
+it("finishes the third-out call before the stretch and cancels skipped interludes", () => {
+  speakCommentary(plan);
+  callTradition("stretch");
+  expect(speak).toHaveBeenCalledOnce();
+  finish(speak.mock.calls[0][0]);
+  vi.advanceTimersByTime(200);
+  expect(speak.mock.calls[1][0].text).toMatch(/stretch/);
+  expect(isSpeechPending()).toBe(false);
+  const stale = speak.mock.calls[1][0];
+  cancelTradition();
+  speakCommentary(plan);
+  callTradition("extras");
+  cancelTradition();
+  finish(stale);
+  finish(speak.mock.calls[2][0]);
+  vi.advanceTimersByTime(400);
+  expect(speak.mock.calls[3][0].text).toEqual(plan.analysis);
+});
+
+it("never rolls a delayed extra-inning call into the next play", () => {
+  speakCommentary(plan);
+  callTradition("extras");
+  finish(speak.mock.calls[0][0]);
+  cancelTradition();
+  vi.advanceTimersByTime(750);
+  expect(speak).toHaveBeenCalledOnce();
+  callTradition("pregame");
+  expect(speak.mock.calls[1][0].text).toMatch(/ballpark/);
+  speakCommentary(plan);
+  cancelTradition();
+  expect(isSpeechPending()).toBe(true);
 });

@@ -18,9 +18,11 @@ let watchdog: ReturnType<typeof setTimeout> | undefined;
 let batch: string[] = [];
 let ignoreStaleFlags = false;
 let interlude: "flight" | "tradition" | "preview" | undefined;
+let pendingTradition: keyof typeof traditions | undefined;
 export type PreviewResult = "busy" | "muted" | "unavailable" | "done";
 interface Preview {
   recorded: boolean;
+  text?: string;
   onFinish: (result: PreviewResult) => void;
 }
 let preview: Preview | undefined;
@@ -29,6 +31,7 @@ function clearSpeech(result: PreviewResult = "done") {
   clearTimeout(timer);
   clearTimeout(watchdog);
   timer = watchdog = interlude = undefined;
+  pendingTradition = undefined;
   batch = [];
   const old = preview;
   preview = undefined;
@@ -78,6 +81,13 @@ function speak(plan: CommentaryPlan, role: Role) {
     clip: lead ? plan.recordings?.call : plan.recordings?.analysis,
     text: lead ? plan.call : plan.analysis,
     finish(played) {
+      if (pendingTradition) {
+        const kind = pendingTradition;
+        clearSpeech();
+        interlude = "tradition";
+        timer = setTimeout(() => startTradition(kind), 180);
+        return;
+      }
       if (!played) return stop("unavailable");
       if (!lead || !hasAnalysis(plan)) return clearSpeech();
       timer = setTimeout(() => speak(plan, "analyst"), plan.energy === "excited" ? 400 : 260);
@@ -123,8 +133,19 @@ const traditions = {
 };
 
 export function callTradition(kind: keyof typeof traditions) {
+  // The inning break may begin while the third out is still on air. Let the
+  // speaker finish, then yield the analyst's slot rather than talking over it.
+  if (kind !== "pregame" && !document.hidden && level("lead") && isSpeechPending()) {
+    pendingTradition = kind;
+    return;
+  }
   if (!canInterject()) return;
   interlude = "tradition";
+  startTradition(kind);
+}
+
+function startTradition(kind: keyof typeof traditions) {
+  if (document.hidden || !level("lead")) return clearSpeech();
   watchdog = setTimeout(cancelAnnouncements, 5600);
   takeMic({
     role: "lead",
@@ -136,6 +157,7 @@ export function callTradition(kind: keyof typeof traditions) {
 }
 
 export function cancelTradition() {
+  pendingTradition = undefined;
   if (interlude === "tradition") cancelAnnouncements();
 }
 
@@ -154,9 +176,11 @@ export function previewAnnouncer(role: Role, request: Preview) {
       role,
       energy: lead ? "excited" : "normal",
       clip: request.recorded ? (sample ?? (lead ? "double" : "doublePlayThreat")) : undefined,
-      text: lead
-        ? "Extra bases! In at second with a double!"
-        : "With a runner on first, the double play is an option.",
+      text:
+        request.text ??
+        (lead
+          ? "Extra bases! In at second with a double!"
+          : "With a runner on first, the double play is an option."),
       finish: (played) => clearSpeech(played ? "done" : "unavailable"),
     });
   }

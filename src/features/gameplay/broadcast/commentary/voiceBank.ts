@@ -112,12 +112,53 @@ export function playClip(clip: Clip, volume: number, done: () => void) {
   if (!bank?.samples || bank.context.state !== "running") return;
   const [offset, length] = BOOTH_CLIPS[clip];
   if (bank.samples.duration < offset + length) return;
+  return playBuffer(bank.samples, { offset, length, volume, done });
+}
+
+interface Delivery {
+  volume: number;
+  done: () => void;
+}
+
+/** Prepared local speech uses the exact same mixer, timing and cancellation
+ * path as studio takes. Bring the loudest sample below the pack's peak. */
+export function playSamples(
+  { samples, sampleRate }: { samples: Float32Array; sampleRate: number },
+  delivery: Delivery,
+) {
+  if (bank?.context.state !== "running") return;
+  try {
+    const buffer = bank.context.createBuffer(1, samples.length, sampleRate);
+    const mono = buffer.getChannelData(0);
+    let peak = 0;
+    let energy = 0;
+    for (const value of samples) {
+      peak = Math.max(peak, Math.abs(value));
+      energy += value * value;
+    }
+    if (!peak) return;
+    const gain = Math.min(0.7 / peak, 0.115 / Math.sqrt(energy / samples.length));
+    const fade = Math.round(sampleRate * 0.005);
+    for (let i = 0; i < mono.length; i++)
+      mono[i] = samples[i] * gain * Math.min(1, i / fade, (mono.length - 1 - i) / fade);
+    return playBuffer(buffer, { ...delivery, offset: 0, length: buffer.duration });
+  } catch {
+    // Unsupported PCM formats fall through to the regular booth.
+    return;
+  }
+}
+
+function playBuffer(
+  buffer: AudioBuffer,
+  { offset, length, volume, done }: Delivery & { offset: number; length: number },
+) {
+  if (!bank) return;
   let source: AudioBufferSourceNode | undefined;
   try {
     volumeBooth(volume);
     const node = bank.context.createBufferSource();
     source = node;
-    node.buffer = bank.samples;
+    node.buffer = buffer;
     node.connect(bank.output);
     node.onended = () => {
       node.disconnect();

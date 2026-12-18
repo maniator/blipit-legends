@@ -1,0 +1,119 @@
+import type { Announcers, CommentaryPlan, Role } from "./types";
+import { playSamples } from "./voiceBank";
+
+interface Line {
+  text: string;
+  role: Role;
+  energy: CommentaryPlan["energy"];
+}
+export interface NeuralRequest extends Line {
+  signal: AbortSignal;
+}
+export interface NeuralAudio {
+  samples: Float32Array;
+  sampleRate: number;
+}
+export type NeuralRenderer = (request: NeuralRequest) => Promise<NeuralAudio>;
+
+interface Take {
+  job: AbortController;
+  timer: ReturnType<typeof setTimeout>;
+  audio?: NeuralAudio;
+}
+
+// At most six mono turns, including in-flight work, under 8 MiB at 48 kHz.
+// Keep only this short-lived working set. Never persist generated names.
+const cache = new Map<string, Take>();
+let renderer: NeuralRenderer | undefined;
+const keyFor = ({ role, text, energy }: Line) => JSON.stringify([role, energy, text]);
+const noop = () => {};
+
+function discard(key: string, entry: Take) {
+  if (cache.get(key) !== entry) return;
+  cache.delete(key);
+  clearTimeout(entry.timer);
+  if (!entry.audio) entry.job.abort();
+}
+
+export function clearNeuralLines() {
+  for (const [key, entry] of cache) discard(key, entry);
+}
+
+/** Install only a ready, opt-in renderer. Teardown invalidates late completions,
+ * including when a replacement worker is installed in the same game. */
+export function installNeuralRenderer(render: NeuralRenderer) {
+  clearNeuralLines();
+  renderer = render;
+  return () => {
+    if (renderer !== render) return;
+    renderer = undefined;
+    clearNeuralLines();
+  };
+}
+
+function usable({ samples, sampleRate }: NeuralAudio) {
+  if (
+    !Number.isInteger(sampleRate) ||
+    sampleRate < 8000 ||
+    sampleRate > 48000 ||
+    samples.length < sampleRate / 10 ||
+    samples.length > sampleRate * 7
+  )
+    return false;
+  let peak = 0;
+  for (const value of samples) peak = Math.max(peak, Math.abs(value));
+  return peak > 0.005 && peak <= 1;
+}
+
+/** Prepare only facts already committed by the simulation, never the next
+ * pitch. Completion populates the cache and cannot trigger playback. */
+export function prepareNeuralLine(line: Line) {
+  const render = renderer;
+  if (!render || !line.text || line.text.length > 200) return noop;
+  const key = keyFor(line);
+  if (cache.has(key)) return noop;
+  if (cache.size >= 6) {
+    const oldest = cache.entries().next().value;
+    if (oldest) discard(...oldest);
+  }
+  const entry: Take = {
+    job: new AbortController(),
+    timer: setTimeout(() => discard(key, entry), 7200),
+  };
+  cache.set(key, entry);
+  async function renderTake(generate: NeuralRenderer) {
+    try {
+      const audio = await generate({ ...line, signal: entry.job.signal });
+      if (cache.get(key) !== entry) return;
+      if (!usable(audio)) return discard(key, entry);
+      clearTimeout(entry.timer);
+      entry.audio = audio;
+    } catch {
+      discard(key, entry);
+    }
+  }
+  void renderTake(render);
+  return () => {
+    if (!entry.audio) discard(key, entry);
+  };
+}
+
+export function prepareNeuralExchange(plan: CommentaryPlan, channels: Announcers) {
+  const prepare = (role: Role, text?: string) =>
+    text && !channels[role].voice && channels[role].level
+      ? prepareNeuralLine({ role, text, energy: plan.energy })
+      : noop;
+  const lead = prepare("lead", plan.call);
+  const analyst = prepare("analyst", plan.analysis);
+  return () => {
+    lead();
+    analyst();
+  };
+}
+
+/** A missed deadline always falls through to the already available voices.
+ * No delayed worker result may start speaking over a subsequent event. */
+export function tryNeuralLine(line: Line, delivery: { volume: number; done: () => void }) {
+  const audio = cache.get(keyFor(line))?.audio;
+  return audio ? playSamples(audio, delivery) : undefined;
+}
