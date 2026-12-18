@@ -1,3 +1,4 @@
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import {
   cancelAnnouncements,
   isAnnouncementPlaying,
@@ -8,10 +9,12 @@ import {
 import { statSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { prepareOpening } from "./intermission";
 import { localBanks } from "./localBanks";
 import { installNeuralRenderer, prepareNeuralExchange } from "./neural";
 import { isPerformance, performanceText } from "./performance";
 import { setActivePairing } from "./personalities";
+import { buildCommentary } from "./plan";
 import type { CommentaryPlan } from "./types";
 import { availableClip, getBoothStatus, openBooth, playClip, playSamples } from "./voiceBank";
 import { BOOTH_BYTES, BOOTH_CLIPS } from "./voiceIndex";
@@ -221,6 +224,92 @@ it("keeps the Studio punch line ahead of the device name and score", async () =>
   expect(fallback).not.toHaveBeenCalled();
   vi.advanceTimersByTime(1);
   expect(fallback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: detail }));
+});
+
+it("leaves the worker free for the first PA name when both opening clips are ready", async () => {
+  await openPair("classic");
+  const render = vi.fn(async () => ({ samples: new Float32Array(4800), sampleRate: 24000 }));
+  const uninstall = installNeuralRenderer(render);
+  try {
+    const release = prepareOpening();
+    expect(render).not.toHaveBeenCalled();
+    release();
+  } finally {
+    uninstall();
+  }
+});
+
+it("mixes a neural reply with brief floating-point peaks above full scale", async () => {
+  await openPair("classic");
+  const samples = new Float32Array(mono.length).fill(0.08);
+  samples[1200] = -1.201;
+  samples[1700] = 0.6;
+  const uninstall = installNeuralRenderer(async () => ({ samples, sampleRate: 24000 }));
+  const channel = { voice: "", level: 1 };
+  const reply = {
+    call: "Victor Alvarez is oh for three today.",
+    energy: "calm",
+    delayMs: 0,
+  } as const;
+  try {
+    prepareNeuralExchange(reply, { lead: channel, analyst: channel });
+    await flush();
+    speakCommentary(reply);
+    expect(fallback).not.toHaveBeenCalled();
+    expect(nodes[0].start).toHaveBeenCalledExactlyOnceWith(0, 0, 0.2);
+    expect(mono[1200]).toBeCloseTo(-0.7);
+    expect(mono[1700]).toBeCloseTo(0.35);
+  } finally {
+    uninstall();
+  }
+});
+
+it("covers a pitchless intentional walk immediately while preparing the named result", async () => {
+  const clips = await openPair("classic");
+  const before = createFreshGameState(["a", "b"], ["Lakewood", "Riverside"]);
+  before.inning = 7;
+  before.outs = 2;
+  before.score = [2, 1];
+  before.baseLayout = [0, 1, 1];
+  before.lineupOrder = [["batter"], ["other"]];
+  before.playerOverrides = [{ batter: { nickname: "Emilio Romero" } }, {}];
+  const render = vi.fn(async () => ({
+    samples: new Float32Array(mono.length).fill(0.12),
+    sampleRate: 24000,
+  }));
+  const uninstall = installNeuralRenderer(render);
+  const channel = { voice: "", level: 1 };
+  try {
+    const plan = buildCommentary(
+      [
+        {
+          before,
+          after: { ...before, baseLayout: [1, 1, 1] },
+          outcome: { kind: "walk", intentional: true },
+          sequence: 1,
+        },
+      ],
+      { speed: 6500, directedBreak: true, recorded: true },
+    )!;
+    prepareNeuralExchange(plan, { lead: channel, analyst: channel });
+    speakCommentary({ ...plan, delayMs: 0 });
+    expect(nodes[0]?.start).toHaveBeenCalledExactlyOnceWith(0, ...clips.intentionalWalk);
+    expect(render).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        role: "analyst",
+        text: expect.stringMatching(/Emilio Romero.*bases.*Lakewood/i),
+      }),
+    );
+    await flush();
+    nodes[0].onended?.();
+    vi.advanceTimersByTime(plan.handoffMs!);
+    expect(nodes[1].start).toHaveBeenCalledExactlyOnceWith(0, 0, 0.2);
+    nodes[1].onended?.();
+    expect(isSpeechPending()).toBe(false);
+    expect(fallback).not.toHaveBeenCalled();
+  } finally {
+    uninstall();
+  }
 });
 
 it("uses one same-origin pack and sequences the two voices after reveal", async () => {

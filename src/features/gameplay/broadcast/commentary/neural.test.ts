@@ -67,6 +67,23 @@ it("gives the dynamic matchup the full Classic pitch when the recorded count can
   expect(render.mock.calls.map(([request]) => request.role)).toEqual(["analyst", "lead"]);
 });
 
+it("prepares an uncovered matchup before a count with a matching studio take", () => {
+  const render = vi.fn(async (_request: NeuralRequest) => wave);
+  uninstall = installNeuralRenderer(render);
+  const channel = { voice: "", level: 1 };
+  prepareNeuralExchange(
+    {
+      call: "Called strike one. Oh and one.",
+      analysis: "Andre Bennett is one for four today.",
+      delayMs: 1800,
+      energy: "calm",
+      recordings: { call: "strike01" },
+    },
+    { lead: channel, analyst: channel },
+  );
+  expect(render.mock.calls.map(([request]) => request.role)).toEqual(["analyst", "lead"]);
+});
+
 it("aborts work on skip or timeout and ignores a late completion after renderer replacement", async () => {
   const result = Promise.withResolvers<NeuralAudio>();
   const render = vi.fn((_request: NeuralRequest) => result.promise);
@@ -144,6 +161,7 @@ it("does not keep unbounded game history or invalid, silent or overlong audio", 
     { ...wave, samples: new Float32Array(24000) },
     { ...wave, samples: new Float32Array(200000).fill(0.1) },
     { ...wave, samples: new Float32Array(18000).fill(NaN) },
+    { ...wave, samples: new Float32Array(18000).fill(Infinity) },
   ]) {
     render.mockResolvedValueOnce(bad);
     prepareNeuralLine(lead);

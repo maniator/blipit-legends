@@ -68,7 +68,9 @@ function usable({ samples, sampleRate }: NeuralAudio) {
     return false;
   let peak = 0;
   for (const value of samples) peak = Math.max(peak, Math.abs(value));
-  return peak > 0.005 && peak <= 1;
+  // Float PCM can briefly exceed full scale. playSamples scales the entire
+  // take to a maximum 0.7 peak before it reaches the speaker.
+  return Number.isFinite(peak) && peak > 0.005;
 }
 
 /** Prepare only facts already committed by the simulation, never the next
@@ -120,24 +122,29 @@ export function prepareNeuralExchange(plan: CommentaryPlan, channels: Announcers
       : noop;
   const { call, analysis, detail, follow } = plan.recordings ?? {};
   const ready = getBoothStatus() === "ready";
-  const directed = ready && isPerformance(call) && !channels.lead.voice && channels.lead.level;
+  const directed =
+    ready &&
+    (isPerformance(call) || call === "intentionalWalk") &&
+    !channels.lead.voice &&
+    channels.lead.level;
   // A recorded interjection hands the name and score to the open mic.
   // Use the available time for that voice, even if the analyst is muted.
   if (directed && detail)
     return prepare(follow || !channels.analyst.level ? "lead" : "analyst", detail);
   const reply = plan.analysis ?? detail;
-  // A short Classic count is usually due before the worker can finish
-  // reading it. Use its matching take and spend that time on the names.
-  const recordedCount =
-    plan.delayMs <= 700 &&
+  // The single worker can start a personalized reply first if the booth
+  // can cover the count. Still try the live count on longer pitches.
+  const coveredCount =
     plan.energy === "calm" &&
     call &&
     reply &&
     !channels.analyst.voice &&
     channels.analyst.level &&
     ready;
-  const lead = directed || recordedCount ? noop : prepare("lead", plan.call);
-  const analyst = ready && isPerformance(analysis) ? noop : prepare("analyst", reply);
+  const priority = coveredCount && !analysis ? prepare("analyst", reply) : undefined;
+  const lead =
+    directed || (coveredCount && plan.delayMs <= 700) ? noop : prepare("lead", plan.call);
+  const analyst = priority ?? (ready && isPerformance(analysis) ? noop : prepare("analyst", reply));
   return () => {
     lead();
     analyst();

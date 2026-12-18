@@ -2,6 +2,7 @@ import { getSubstitutionRole } from "@feat/gameplay/context/substitutionRole";
 
 import { scoreLine } from "./analyst";
 import type { Facts } from "./facts";
+import { neuralAvailable } from "./neural";
 import { reaction } from "./reaction";
 import type { CommentaryPlan } from "./types";
 import { availableClip, type Clip } from "./voiceBank";
@@ -185,6 +186,17 @@ export function recordedExchange(
       defense: "defenseChange",
     } as const;
     return { call: call[role], detail: callText };
+  }
+  // There is no pitch to render over on an intentional pass. Start the
+  // installed booth's call now and use its duration for the batter's name.
+  if (outcome.kind === "walk" && outcome.intentional && !facts.runs && neuralAvailable()) {
+    const detail =
+      facts.batter === "the batter"
+        ? undefined
+        : after.baseLayout.every(Boolean)
+          ? `${facts.batter} loads the bases for ${facts.team(facts.batting)}.`
+          : `${facts.batter} takes first.`;
+    return { call: "intentionalWalk", detail };
   }
   if (detailed && !routine) return;
   const call = routine ? countCall(facts, radio) : lead(facts, noDevice);

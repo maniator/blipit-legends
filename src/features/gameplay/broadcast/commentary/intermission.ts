@@ -1,7 +1,7 @@
 import { prepareNeuralLine } from "./neural";
 import { currentPairing, personalities } from "./personalities";
 import type { Role } from "./types";
-import { availableClip } from "./voiceBank";
+import { availableClip, getBoothStatus } from "./voiceBank";
 
 export type Break = "pregame" | "stretch" | "extras" | "bullpen" | "middle";
 
@@ -105,6 +105,9 @@ export function intermission(kind: Break, duo: boolean) {
 }
 
 export function prepareOpening(kind: Break = "pregame") {
+  // The opening uses the recorded hosts when ready. Give the worker that
+  // time to prepare the actual leadoff hitter for the park PA.
+  if (kind === "pregame" && getBoothStatus() === "ready") return () => {};
   const release = intermission(kind, true).map(prepareNeuralLine);
   return () => release.forEach((cancel) => cancel());
 }
