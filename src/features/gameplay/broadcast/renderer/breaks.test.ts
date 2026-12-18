@@ -9,7 +9,7 @@ import { BroadcastPacer, introductionKey } from "@feat/gameplay/broadcast/model/
 import { game, sequence } from "@feat/gameplay/broadcast/model/transitionFixtures.testHelpers";
 import { describe, expect, it, vi } from "vitest";
 
-import { flightObservation } from "./cueDirector";
+import { flightObservation, timedFlightCall } from "./cueDirector";
 import { PlaybackClock } from "./playback";
 
 const seventh = sequence(
@@ -120,4 +120,12 @@ it("only describes visible trajectories and makes no prediction before contact o
   expect(flightObservation({ ...flight, ball: [22, 5, 44] }, 0.6)).toBe("inTheGap");
   expect(flightObservation({ ...flight, ball: [56, 18, 36] }, 0.57)).toBeUndefined();
   expect(flightObservation({ ...flight, phase: "reset" }, 0.57)).toBeUndefined();
+});
+
+it("leaves enough air for the recorded flight call before the result, including at slow speed", () => {
+  const flight: BroadcastFrame = { ball: [12, 19, 46], phase: "field", players: [] };
+  const fly = { ...state.play, kind: "flyout", contact: "fly" } as const;
+  expect(timedFlightCall(flight, 0.63, fly, 6500)).toBeUndefined();
+  expect(timedFlightCall(flight, 0.51, fly, 13000)).toBe("deepFlight");
+  expect(timedFlightCall({ ...flight, ball: [22, 5, 44] }, 0.51, fly, 6500)).toBe("inTheGap");
 });

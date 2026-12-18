@@ -1,6 +1,8 @@
 import type { BroadcastCue } from "@feat/gameplay/broadcast/audio";
 import { crowdReaction, prePitchCue, umpireCue } from "@feat/gameplay/broadcast/audio/reaction";
+import { BOOTH_CLIPS } from "@feat/gameplay/broadcast/commentary/voiceIndex";
 import {
+  broadcastElapsedAtProgress,
   type BroadcastFrame,
   type BroadcastPlay,
   hitsBackstop,
@@ -30,6 +32,25 @@ export function flightObservation(frame: BroadcastFrame, progress: number) {
   if (radius >= 38 && height > 13) return "deepFlight";
   if (radius >= 43 && height > 2 && Math.abs(x) / depth > 0.24 && Math.abs(x) / depth < 0.68)
     return "inTheGap";
+}
+
+/** A flight call must fit before the result takes over the booth. The
+ * animation clock is nonlinear, particularly for catches and home runs. */
+export function timedFlightCall(
+  frame: BroadcastFrame,
+  progress: number,
+  play: BroadcastPlay,
+  speed: number,
+) {
+  const call = flightObservation(frame, progress);
+  if (!call) return;
+  // Finish by landing or catch even if a runner or inning change holds
+  // the scorebug longer. Don't use that extra time to hint at a score.
+  const remaining =
+    broadcastElapsedAtProgress(speed, play, 0.67) -
+    broadcastElapsedAtProgress(speed, play, progress);
+  // Allow a short intake of breath and the next render quantum.
+  if (remaining >= BOOTH_CLIPS[call][1] * 1000 + 180) return call;
 }
 
 /** Presentation-local cue timing, never called by the gameplay engine.

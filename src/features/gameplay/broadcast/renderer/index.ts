@@ -17,7 +17,7 @@ import { createBall } from "./ball";
 import type { CameraMode } from "./cameraDirector";
 import { CameraRig } from "./cameraRig";
 import { CrowdDirector } from "./crowdDirector";
-import { CueDirector, flightObservation } from "./cueDirector";
+import { CueDirector, timedFlightCall } from "./cueDirector";
 import { makeGraphics } from "./graphics";
 import { type BroadcastSceneState, PlaybackClock } from "./playback";
 import type { GraphicsQuality } from "./quality";
@@ -277,7 +277,7 @@ export async function createBroadcastRenderer(
           flightKey !== play.eventKey &&
           progress < revealProgress(play)
         ) {
-          observation = flightObservation(frame, progress);
+          observation = timedFlightCall(frame, progress, play, clock.current.speed);
           if (observation) flightKey = play.eventKey;
         }
         stadium?.setCrowdFrame(
