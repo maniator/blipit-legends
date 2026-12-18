@@ -27,15 +27,13 @@ export function intermission(kind: Break, duo: boolean) {
         line(
           "lead",
           alternate
-            ? `Welcome to the ballpark. ${lead} alongside ${analyst}.`
+            ? `${lead} alongside ${analyst}. Welcome in!`
             : `Welcome in! I'm ${lead} with ${analyst}.`,
           "grant",
         ),
         line(
           "analyst",
-          alternate
-            ? "Thanks, Miles. Let's see who sets the tone early."
-            : "Good to be here, Grant. Let's play some ball.",
+          alternate ? "Let's play, Miles." : "Good to be here, Grant. Let's play some ball.",
           "tess",
         ),
       ];
