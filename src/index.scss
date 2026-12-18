@@ -38,6 +38,13 @@ textarea {
   font: inherit;
 }
 
+// Mobile WebKit can draw a light system face under the app's light select text.
+@media (hover: none) {
+  select {
+    color-scheme: dark;
+  }
+}
+
 // Elements that intentionally use monospace (score digits, stats alignment, etc.)
 // are individually opted-in via the $font-mono token in their styled-components.
 

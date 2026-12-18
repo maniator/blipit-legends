@@ -12,6 +12,24 @@ async function expectTouchTarget(control: Locator) {
 test.describe("Touch navigation and dialogs", { tag: "@mobile-only" }, () => {
   test.use({ viewport: { width: 320, height: 568 } });
 
+  test("the home menu clears the audio bar and stays reachable after rotation", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 393, height: 659 });
+    await resetAppState(page);
+    const link = page.getByRole("link", { name: "naftali.dev" });
+    const bar = page.getByTestId("app-volume-bar");
+    await expectTouchTarget(link);
+    const box = (await link.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);
+    await page.setViewportSize({ width: 568, height: 320 });
+    const home = page.getByTestId("home-screen");
+    await home.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await link.tap({ trial: true });
+    await page.getByTestId("home-contact-button").tap();
+    await expect(page).toHaveURL(/\/contact$/);
+  });
+
   test("exhibition setup fits above the audio bar and scrolls on rotation", async ({ page }) => {
     await resetAppState(page);
     await page.getByTestId("home-new-game-button").tap();
@@ -26,6 +44,8 @@ test.describe("Touch navigation and dialogs", { tag: "@mobile-only" }, () => {
     await importTeamsFixture(page, "pr-regression-teams.json");
     await page.getByTestId("home-new-game-button").tap();
     await expectTouchTarget(page.getByTestId("new-game-custom-away-team-select"));
+    const readyToPlay = (await play.boundingBox())!;
+    expect(readyToPlay.y + readyToPlay.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);
     const away = page.getByRole("radio").nth(1);
     const label = away.locator("..");
     await expectTouchTarget(label);

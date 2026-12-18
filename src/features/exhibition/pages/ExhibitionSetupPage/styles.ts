@@ -1,7 +1,23 @@
+import {
+  PageContainer as Container,
+  PageHeader as Header,
+} from "@shared/components/PageLayout/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
+export { BackBtn } from "@shared/components/PageLayout/styles";
+
+export const PageContainer = styled(Container)`
+  ${mq.mobile} {
+    padding-top: ${({ theme }) => theme.spacing.sm};
+  }
+`;
+
+export const PageHeader = styled(Header)`
+  ${mq.mobile} {
+    margin-bottom: ${({ theme }) => theme.spacing.xs};
+  }
+`;
 
 export const PageTitle = styled.h1`
   color: ${({ theme }) => theme.colors.accentPrimary};
@@ -10,6 +26,6 @@ export const PageTitle = styled.h1`
 
   ${mq.mobile} {
     font-size: ${({ theme }) => theme.fontSizes.xxl};
-    margin-bottom: ${({ theme }) => theme.spacing.lg};
+    margin-bottom: ${({ theme }) => theme.spacing.sm};
   }
 `;

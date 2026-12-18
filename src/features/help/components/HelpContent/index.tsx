@@ -87,8 +87,8 @@ const HelpContent: React.FunctionComponent = () => (
           home screen (not just the previous browser history step).
         </Li>
         <Li>
-          <strong>Coming in a future update:</strong> watching individual league games live
-          pitch-by-pitch, box score detail pages, playoffs, trades, and injuries.
+          Choose <strong>Watch</strong> on the season home page or schedule to follow an available
+          game pitch by pitch.
         </Li>
       </List>
     </Section>
@@ -203,13 +203,25 @@ const HelpContent: React.FunctionComponent = () => (
 
     <Section title="Game Flow">
       <List>
-        <Li>The game runs automatically once started — sit back and watch.</Li>
         <Li>
-          Choose <strong>Slow / Normal / Fast / Instant</strong> speed to control the pace. Instant
-          plays pitches with no delay between them and still pauses for Manager Mode decisions.
+          Use <strong>Viewing mode</strong> to switch between Classic and 3D Broadcast during a
+          game. In 3D, choose a camera, graphics quality and time of day.
         </Li>
         <Li>
-          🔊 slider = play-by-play voice volume · 🎵 slider = music + in-game chimes/fanfare volume.
+          Games run automatically. Choose <strong>Realistic Broadcast</strong> in 3D or
+          <strong> Normal</strong> in Classic for the regular pace. Slow and Fast change the
+          interval between pitches. Instant skips the delay and still pauses for manager decisions.
+        </Li>
+        <Li>
+          Pause to advance one pitch at a time with <strong>Next pitch</strong>. In 3D, pause after
+          a play finishes and choose <strong>Replay last play</strong> to review it. Drag the replay
+          slider or choose ½× for slow motion. Choose <strong>Exit replay</strong> to return to the
+          game.
+        </Li>
+        <Li>
+          The speaker slider controls play-by-play volume. The music slider controls music and
+          fanfare. Open <strong>Stadium audio</strong> in 3D to choose TV or Radio commentary and
+          adjust the crowd, ambience and effects separately.
         </Li>
       </List>
     </Section>
