@@ -72,6 +72,21 @@ function seatBatch(parts: THREE.InstancedMesh[]) {
   };
 }
 
+// During a centered zoom-in, the last wider frustum still contains every
+// visible seat. Refresh after a 5% change in focal scale to bound overdraw.
+function coversView(previous: THREE.Matrix4, current: THREE.Matrix4) {
+  if (previous.equals(current)) return true;
+  const a = previous.elements;
+  const b = current.elements;
+  if (a[8] !== 0 || a[9] !== 0) return false;
+  for (let i = 0; i < 16; i++) {
+    if (i === 0 || i === 5) {
+      if (a[i] <= 0 || b[i] < a[i] || b[i] > 1.05 * a[i]) return false;
+    } else if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 /** Fixed, non-shadow-casting seated meshes are direct children of the park.
  * Aisle walkers and bench players keep their separate animation paths. */
 export function createSeatVisibility(group: THREE.Group, batches: THREE.InstancedMesh[][]) {
@@ -79,6 +94,7 @@ export function createSeatVisibility(group: THREE.Group, batches: THREE.Instance
   const frustum = new THREE.Frustum();
   const current = new THREE.Matrix4();
   const previous = new THREE.Matrix4();
+  const projection = new THREE.Matrix4();
   let dirty = true;
   return {
     captureAttendance() {
@@ -87,13 +103,13 @@ export function createSeatVisibility(group: THREE.Group, batches: THREE.Instance
     },
     setView(camera: THREE.PerspectiveCamera) {
       group.updateWorldMatrix(true, false);
-      current
-        .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-        .multiply(group.matrixWorld);
-      if (!dirty && previous.equals(current)) return;
+      current.multiplyMatrices(camera.matrixWorldInverse, group.matrixWorld);
+      if (!dirty && previous.equals(current) && coversView(projection, camera.projectionMatrix))
+        return;
       dirty = false;
       previous.copy(current);
-      frustum.setFromProjectionMatrix(current);
+      projection.copy(camera.projectionMatrix);
+      frustum.setFromProjectionMatrix(current.premultiply(projection));
       for (const batch of seats) batch.update(frustum);
     },
   };

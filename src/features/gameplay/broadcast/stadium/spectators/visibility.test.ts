@@ -31,7 +31,7 @@ function example() {
     for (const mesh of parts) mesh.count = n;
     visibility.captureAttendance();
   }
-  return { group, parts, address, show, attendance };
+  return { group, parts, address, show, attendance, camera };
 }
 
 it("preserves palette, motion and body-part alignment after a pan and return", () => {
@@ -96,4 +96,37 @@ it("does no packing for hidden sectors and can resume them after the camera retu
   for (const mesh of parts) mesh.visible = true;
   show(0);
   expect(parts.every((m) => m.count === 1 && m.instanceMatrix.version === 1)).toBe(true);
+});
+
+it("retains edge seats for a small centered zoom, then refreshes on a larger zoom or wider view", () => {
+  const { camera, parts, show } = example();
+  function counts(fov: number) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    show(2.28);
+    return parts.map((p) => p.count);
+  }
+  expect(counts(12)).toEqual([1, 1, 1]);
+  expect(counts(11.7)).toEqual([1, 1, 1]);
+  expect(counts(11.1)).toEqual([0, 0, 0]);
+  expect(counts(12)).toEqual([1, 1, 1]);
+});
+
+it("refreshes on attendance changes and an off-center projection during a zoom", () => {
+  const { camera, parts, show, attendance } = example();
+  show(2.28);
+  camera.fov = 11.7;
+  camera.updateProjectionMatrix();
+  show(2.28);
+  expect(parts[0].count).toBe(1);
+  attendance(3);
+  show(2.28);
+  expect(parts[0].count).toBe(0);
+  camera.setViewOffset(100, 100, -25, 0, 100, 100);
+  show(2.28);
+  expect(parts[0].count).toBe(1);
+  camera.fov = 11.5;
+  camera.setViewOffset(100, 100, 25, 0, 100, 100);
+  show(2.28);
+  expect(parts[0].count).toBe(0);
 });
