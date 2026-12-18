@@ -4,6 +4,7 @@ import { baseballBat } from "./bat";
 import { catcherGear } from "./catcherGear";
 import { headwear } from "./headwear";
 import { fieldingGlove } from "./mitt";
+import { plateBrush } from "./routines/brush";
 import type { CharacterOptions } from "./types";
 
 /** +Y follows the fingers and +Z points out through the palm. */
@@ -61,6 +62,11 @@ export function addEquipment(
   }
   if (options.role === "catcher" || options.role === "umpire") {
     added.push(...catcherGear(actor, options.role === "umpire"));
+  }
+  if (options.role === "umpire") {
+    const brush = plateBrush();
+    actor.parent?.add(brush);
+    added.push(brush);
   }
   return added;
 }

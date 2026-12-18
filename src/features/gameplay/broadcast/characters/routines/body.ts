@@ -18,6 +18,7 @@ export interface Body {
   spine: Bone;
   bat?: Object3D;
   mitt?: Object3D;
+  brush?: Object3D;
 }
 export function collectBody(group: Object3D, handedness: "L" | "R"): Body | undefined {
   const bones = new Map<string, Bone>();
@@ -39,6 +40,7 @@ export function collectBody(group: Object3D, handedness: "L" | "R"): Body | unde
     spine: bones.get("spine")!,
     bat: group.getObjectByName("baseballBat"),
     mitt: group.getObjectByName("fieldingGlove"),
+    brush: group.getObjectByName("plateBrush"),
   };
 }
 
@@ -81,12 +83,13 @@ interface Plant {
   drop: number;
   front?: number;
   rear?: number;
+  length?: number;
   sway?: number;
 }
 
 /** Lower the pelvis while keeping both soles locked. A shuffle moves
  * one cleat at a time, with the weight supported on the opposite leg. */
-export function plant(body: Body, { drop, front = 0, rear = 0, sway = 0 }: Plant) {
+export function plant(body: Body, { drop, front = 0, rear = 0, length = 1, sway = 0 }: Plant) {
   const { group, model, bones } = body;
   const shift = new Vector3(sway, -drop, -(front + rear) / 2);
   const travel = shift.clone().applyQuaternion(group.quaternion);
@@ -101,7 +104,7 @@ export function plant(body: Body, { drop, front = 0, rear = 0, sway = 0 }: Plant
     if (step) {
       group.worldToLocal(point);
       point.z -= step;
-      point.y += 0.069 * Math.sin((Math.PI * step) / 0.57);
+      point.y += 0.069 * Math.sin((Math.PI * step) / length);
       group.localToWorld(point);
     }
     const direction = side === "left" ? 1 : -1;

@@ -1,5 +1,6 @@
 import { MathUtils, type Object3D, Quaternion, Vector3 } from "three";
 
+import { BOX_EDGE, PLATE_HEIGHT } from "../../model/field";
 import type { Routine } from "../../model/routines";
 import { BAT_LENGTH } from "../bat";
 import { handBasis } from "../equipment";
@@ -85,9 +86,10 @@ export function rehearse(body: Body, routine: Routine) {
     case "step-out": {
       const step = (start: number) =>
         smoothstep(t, start, start + 0.22) * (1 - smoothstep(t, 0.78 - start, 1 - start));
-      const front = 0.57 * step(0.22);
-      const rear = 0.57 * step(0);
-      const shift = plant(body, { front, rear, drop: 0.18 * Math.abs(front - rear) });
+      const length = BOX_EDGE + 0.23 - Math.abs(body.group.position.x);
+      const front = length * step(0.22);
+      const rear = length * step(0);
+      const shift = plant(body, { front, rear, length, drop: 0.21 * Math.abs(front - rear) });
       grip.add(shift);
       neck.rotation.y -= sign * w * 0.43;
       head.rotation.x += 0.22 * w;
@@ -103,7 +105,7 @@ export function rehearse(body: Body, routine: Routine) {
       neck.rotation.y -= sign * dip * 1.06;
       head.rotation.x += 0.31 * dip;
       const end = new Vector3(sign * 0.065, -0.871, 0.487).normalize();
-      const tip = new Vector3(sign * 0.089, 0.032, 0.755);
+      const tip = new Vector3(sign * 0.089, PLATE_HEIGHT + 0.014, 0.755);
       grip.lerp(tip.addScaledVector(end, knob - BAT_LENGTH), dip);
       axis
         .multiplyScalar((1 - dip) ** 2)

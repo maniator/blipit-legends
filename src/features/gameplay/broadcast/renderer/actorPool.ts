@@ -97,7 +97,7 @@ export class ActorPool {
         entry.actor.setAnimation(motion, progress, player.hands, player.strideWeight);
       } else if (player.hands) entry.actor.setAnimation(motion, progress, player.hands);
       else entry.actor.setAnimation(motion, progress);
-      if (player.routine) ball = entry.routine?.(player.routine) ?? ball;
+      ball = entry.routine?.(player.routine) ?? ball;
       if (player.hands?.holding) ball = entry.actor.ballPosition?.() ?? ball;
     }
     for (const [key, entry] of this.actors) {

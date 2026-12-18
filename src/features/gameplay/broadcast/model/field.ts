@@ -2,6 +2,10 @@ import type { Vec3 } from "./types";
 
 /** Meters. From home looking toward center (+Z), the catcher's right is -X. */
 export const HOME: Vec3 = [0, 0, 0];
+export const PLATE_HEIGHT = 0.063;
+export const BOX_CENTER = 0.93;
+export const BOX_HALF_WIDTH = 0.61;
+export const BOX_EDGE = BOX_CENTER + BOX_HALF_WIDTH;
 export const MOUND: Vec3 = [0, 0.25, 18.44];
 const CORNER = 27.432 / Math.SQRT2;
 export const BASES: Vec3[] = [

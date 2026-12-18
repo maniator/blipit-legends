@@ -2,6 +2,7 @@ import { Line3, type Object3D, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { BOX_EDGE, PLATE_HEIGHT } from "../../model/field";
 import type { Routine } from "../../model/routines";
 import { BAT_LENGTH } from "../bat";
 import { loadCharacterFactory } from "../index";
@@ -78,13 +79,14 @@ it.each(["R", "L"] as const)(
             expect(end.distanceTo(prior), kind + " at " + i).toBeLessThan(0.24);
             if (end.y < low) {
               low = end.y;
-              if (kind === "plate" && low < 0.06) expect(Math.abs(end.x)).toBeLessThan(0.215);
+              if (kind === "plate" && low < PLATE_HEIGHT + 0.04)
+                expect(Math.abs(end.x)).toBeLessThan(0.215);
             }
             prior = end;
           }
           if (kind === "plate") {
-            expect(low).toBeGreaterThan(0.012);
-            expect(low).toBeLessThan(0.05);
+            expect(low).toBeGreaterThan(PLATE_HEIGHT + 0.008);
+            expect(low).toBeLessThan(PLATE_HEIGHT + 0.024);
           }
           if (kind === "helmet" || kind === "guard") {
             pose(kind, 0.5);
@@ -97,8 +99,8 @@ it.each(["R", "L"] as const)(
           }
           if (kind === "step-out") {
             pose(kind, 0.5);
-            for (const [i, side] of [lead, rear].entries())
-              expect(sign * (point(group, side + "Foot").x - toes[i].x)).toBeGreaterThan(0.51);
+            for (const side of [lead, rear])
+              expect(sign * point(group, side + "Foot").x).toBeGreaterThan(BOX_EDGE);
             pose(kind, 0.16);
             expect(point(group, lead + "Foot").distanceTo(toes[0])).toBeLessThan(0.012);
           }

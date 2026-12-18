@@ -1,6 +1,7 @@
 import { fnv1a } from "@storage/hash";
 
 import { BROADCAST_REALISTIC_PACE_MS, BROADCAST_SLOW_PACE_MS } from "../pacingConstants";
+import { brushRoute } from "./brushRoute";
 import { dugout } from "./sideline";
 import type {
   AnimatedPlayer,
@@ -38,6 +39,7 @@ export interface Routine {
     | "sign"
     | "signal"
     | "mask"
+    | "brush"
     | "check-coach"
     | "talk";
   /** Local time from the neutral pose back to the same pose. */
@@ -172,6 +174,15 @@ export function sampleRoutines(frame: BroadcastFrame, clock: RoutineClock): Rout
   if (clock.reducedMotion || clock.speed < BROADCAST_REALISTIC_PACE_MS || clock.snapshot.gameOver)
     return frame;
   const players = frame.players.map((player) => {
+    if (
+      player.role === "umpire" &&
+      frame.transition?.kind === "next-batter" &&
+      clock.play &&
+      clock.transitionProgress !== undefined
+    ) {
+      const route = brushRoute(player, { play: clock.play, progress: clock.transitionProgress });
+      if (route) return route;
+    }
     if (
       player.hands?.holding ||
       player.attempt ||

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { BOX_CENTER, BOX_HALF_WIDTH, PLATE_HEIGHT } from "../model/field";
 import { addGround, box, circlePoints, type GroundPoint, outfieldArc, point } from "./geometry";
 import type { StadiumMaterials } from "./materials";
 
@@ -59,10 +60,10 @@ function chalkLine(
 function batterBox(group: THREE.Group, options: { x: number; material: THREE.Material }) {
   const { x, material } = options;
   const corners = [
-    point(x - 0.61, -0.91),
-    point(x + 0.61, -0.91),
-    point(x + 0.61, 0.92),
-    point(x - 0.61, 0.92),
+    point(x - BOX_HALF_WIDTH, -0.91),
+    point(x + BOX_HALF_WIDTH, -0.91),
+    point(x + BOX_HALF_WIDTH, 0.92),
+    point(x - BOX_HALF_WIDTH, 0.92),
   ];
   for (let i = 0; i < corners.length; i++) {
     chalkLine(group, { from: corners[i], to: corners[(i + 1) % corners.length], material });
@@ -138,7 +139,7 @@ export function createField(group: THREE.Group, materials: StadiumMaterials) {
     to: point(-20.04, 18.75),
     material: materials.chalk,
   });
-  for (const x of [-0.93, 0.93]) batterBox(group, { x, material: materials.chalk });
+  for (const x of [-BOX_CENTER, BOX_CENTER]) batterBox(group, { x, material: materials.chalk });
   for (const x of [-0.55, 0.55]) {
     chalkLine(group, { from: point(x, -1.05), to: point(x, -2.3), material: materials.chalk });
   }
@@ -150,7 +151,7 @@ export function createField(group: THREE.Group, materials: StadiumMaterials) {
       point(0, -0.215),
       point(-0.215, 0),
     ],
-    elevation: 0.063,
+    elevation: PLATE_HEIGHT,
     material: materials.chalk,
   });
   for (const p of [
