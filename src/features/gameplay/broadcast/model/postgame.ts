@@ -1,7 +1,7 @@
 import { fnv1a } from "@storage/hash";
 
 import { initialBall } from "./battery";
-import { clamp01, distanceXZ, headingTo, interpolate, moundHeight } from "./field";
+import { BASES, clamp01, distanceXZ, headingTo, interpolate, moundHeight } from "./field";
 import { pose, turn } from "./pose";
 import { dugout, teamSide, travel } from "./sideline";
 import type {
@@ -41,9 +41,17 @@ function approach(
     return turn(actor, prior.heading, actor.heading, elapsed / start);
   }
   const motion = distanceXZ(from, to) < 6 ? "walk" : "run";
-  return travel(player, from, to, (elapsed - start) / (ready - start), motion, 0, false, {
+  // Round the mound from second. A scorer already walking toward
+  // the dugout must turn inside the other runners beyond the plate.
+  const returning = prior?.role === "runner" && prior.motion === "walk";
+  let lane = 0;
+  if (prior?.role === "batter" && distanceXZ(from, BASES[2]) < 1) lane = 2.5;
+  if (prior?.role === "runner") lane = returning ? 1.2 : -0.18;
+  return travel(player, from, to, (elapsed - start) / (ready - start), motion, lane, false, {
     start: 0.08,
     stop: 0.16,
+    bend: returning ? 0.6 : 0,
+    fromHeading: headingTo(from, to),
     toHeading: headingTo(to, facing),
   });
 }
@@ -69,6 +77,12 @@ export function postgamePlayers(
       : 7.2 + cue.progress * 1.8;
   const offset = parseInt(fnv1a(roster[0].id), 16) % 3;
   const players: AnimatedPlayer[] = [];
+  // Give both members of the first pair a shared arrival time even when
+  // the hitter has to cover the full distance from second to the plate.
+  const batter = !defense && source?.players.find((p) => p.role === "batter");
+  const arrive = batter
+    ? Math.min(5, Math.max(3.55, 0.55 + distanceXZ(batter.position, [0, 0, 2.95]) / 7.2))
+    : 3.55;
   for (const [index, player] of roster.entries()) {
     const column = Math.floor(index / 2);
     const x = defense ? [0, -2.1, 2.1][column] : side * 2.1 * column;
@@ -78,7 +92,7 @@ export function postgamePlayers(
     const feet = z - direction * 0.45;
     const target: Vec3 = [x, moundHeight(x, feet), feet];
     const facing: Vec3 = [x, 0, z + direction];
-    const ready = 3.55 + column * 0.3;
+    const ready = column === 0 ? arrive : 3.55 + column * 0.3;
     if (elapsed < ready) {
       const actor = approach(player, index, target, elapsed, ready, facing, source);
       if (actor) players.push(actor);

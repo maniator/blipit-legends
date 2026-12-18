@@ -17,6 +17,8 @@ import { fnv1a } from "@storage/hash";
 import type { TeamWithRoster } from "@storage/types";
 
 import { BASES, DEFENSE, headingTo, HOME, MOUND } from "./field";
+import { deriveBroadcastPlay } from "./play";
+import { runnerDestinations } from "./running";
 import { coaches, inHole, onDeck, railCoach } from "./sideline";
 import type { BroadcastPlayer, BroadcastSnapshot, PlayerRole, Vec3 } from "./types";
 
@@ -300,9 +302,8 @@ export function createBroadcastSnapshot(
   if (!event || event.after.gameInstanceId !== state.gameInstanceId)
     return projectSnapshot(state, customTeams);
   const before = projectSnapshot(event.before, customTeams);
-  const snapshot = projectSnapshot(state, customTeams, before);
-  return {
-    ...snapshot,
+  const snapshot = {
+    ...projectSnapshot(state, customTeams, before),
     event: {
       sequence: event.sequence,
       outcome: event.outcome,
@@ -314,4 +315,24 @@ export function createBroadcastSnapshot(
       after: projectSnapshot(event.after, customTeams, before),
     },
   };
+  const line = snapshot.victoryLine;
+  if (!line?.length) return snapshot;
+  const play = deriveBroadcastPlay(before, snapshot);
+  if (!play?.walkOff) return snapshot;
+
+  // Use the same scoring paths as the live play. The lead runner ties
+  // a one-run deficit, so the *next* scorer would be the winning run.
+  const paths = runnerDestinations(play);
+  const scorer = before.players
+    .filter((p) => p.role === "runner" && paths.get(p.id) === 4)
+    .sort((a, b) => (b.base ?? 0) - (a.base ?? 0))[before.score[0] - before.score[1]];
+  if (!scorer || scorer.anonymousRunner || line.some((p) => p.id === scorer.id)) return snapshot;
+
+  // The on-deck player approaches from the plate side of the second
+  // pair. Keep that route clear of teammates arriving from the dugout.
+  const paired = [line[0], scorer, ...line.slice(1, 5)];
+  if (paired[2]?.slot === "on-deck" && paired[3]) [paired[2], paired[3]] = [paired[3], paired[2]];
+  snapshot.victoryLine = paired;
+  snapshot.event.after.victoryLine = paired;
+  return snapshot;
 }

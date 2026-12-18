@@ -4,6 +4,7 @@ import { BASES, distanceXZ, HOME } from "./field";
 import {
   createBroadcastSnapshot,
   createFieldTransition,
+  deriveBroadcastPlay,
   fieldTransitionCue,
   fieldTransitionDuration,
   sampleBroadcastIdle,
@@ -138,6 +139,96 @@ describe("game presentation on the broadcast clock", () => {
     const people = sampleFieldTransition(single, 0.6).players;
     expect(people.filter((p) => p.id === "a0")).toMatchObject([{ base: 1, role: "runner" }]);
     expect(people.filter((p) => p.id === "a1")).toHaveLength(1);
+  });
+
+  // A deficit means the first runner through home may only tie it.
+  it.each([
+    ["single", 2, 3, "h7", ["h0", "h8", null]],
+    ["double", 3, 4, "h7", [null, "h0", "h8"]],
+    ["triple", 4, 5, "h8", [null, null, "h0"]],
+    ["home-run", 2, 6, "h6", [null, null, null]],
+  ] as const)(
+    "keeps the winning runner with the hitter throughout a walk-off %s",
+    (kind, visitors, home, winner, remaining) => {
+      const single = kind === "single";
+      const before: typeof game = {
+        ...game,
+        atBat: 1,
+        inning: 9,
+        outs: 2,
+        score: [visitors, 2],
+        baseLayout: [1, 1, single ? 0 : 1],
+        baseRunnerIds: ["h8", "h7", single ? null : "h6"],
+      };
+      const after: typeof game = {
+        ...before,
+        batterIndex: [0, 1],
+        gameOver: true,
+        score: [visitors, home],
+        baseLayout: remaining.map((id) => (id ? 1 : 0)) as typeof game.baseLayout,
+        baseRunnerIds: [...remaining],
+      };
+      const snapshot = createBroadcastSnapshot(after, [], {
+        before,
+        after,
+        sequence: 1,
+        outcome: { kind, contact: single ? "ground" : kind === "home-run" ? "deep" : "line" },
+      });
+      const play = deriveBroadcastPlay(createBroadcastSnapshot(before), snapshot)!;
+      const finish = createFieldTransition(snapshot, play)!;
+      const runner = finish.source!.players.find((p) => p.id === winner)!;
+      expect(snapshot.victoryLine?.slice(0, 2).map((p) => p.id)).toEqual(["h0", winner]);
+      expect(play.after.victoryLine).toEqual(snapshot.victoryLine);
+      const lineup = snapshot.victoryLine!.map((p) => p.id);
+      expect(new Set(lineup).size).toBe(6);
+      let previous = finish.source!.players;
+      let space = Infinity;
+      let peakSpeed = 0;
+      let shookHands = false;
+      for (let i = 1; i <= 9 * 30; ++i) {
+        const current = sampleFieldTransition(finish, i / 270).players;
+        const scoring = current.filter((p) => p.id === runner.id);
+        expect(scoring).toMatchObject([{ role: "runner", number: runner.number }]);
+        const hand = scoring[0].hands?.throwing;
+        const mate = current.find((p) => p.id === "h0")?.hands?.throwing;
+        if (hand && mate && hand.every((v, k) => v === mate[k])) shookHands = true;
+        for (const actor of current.filter((p) => lineup.includes(p.id))) {
+          const prior = previous.find((p) => p.id === actor.id);
+          if (prior)
+            peakSpeed = Math.max(peakSpeed, 30 * distanceXZ(actor.position, prior.position));
+          for (const other of current) {
+            if (actor !== other)
+              space = Math.min(space, distanceXZ(actor.position, other.position));
+          }
+        }
+        previous = current;
+      }
+      expect(space).toBeGreaterThan(0.8);
+      expect(peakSpeed).toBeLessThan(9.5);
+      expect(shookHands).toBe(true);
+      expect(sampleFieldTransition(finish, 1)).toEqual(sampleBroadcastIdle(snapshot));
+    },
+  );
+
+  it("never promotes an unidentified scorer or a runner still on base", () => {
+    const before: typeof game = {
+      ...game,
+      inning: 10,
+      atBat: 1,
+      baseLayout: [1, 1, 0],
+      baseRunnerIds: ["h8", null, null],
+    };
+    const finish = sequence(
+      before,
+      {
+        ...before,
+        score: [0, 1],
+        gameOver: true,
+        baseRunnerIds: ["h0", "h8", null],
+      },
+      { kind: "single", contact: "line" },
+    );
+    expect(finish.snapshot.victoryLine?.slice(0, 2).map((p) => p.id)).toEqual(["h0", "h1"]);
   });
 
   it.each([true, false])(
