@@ -181,6 +181,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | AIR-10 | P0 | Implemented | Show occupied bases as a diamond, expose all runners accessibly and display the actual pitcher, batter and pitch count. | [Score](#record-score) | Verify bases loaded in small landscape and portrait. |
 | AIR-11 | P0 | Implemented | Show supported pitch type, stats, prior appearance, substitutions, scores, homers, inning summaries, replay and final cards. Omit unsupported velocity or history. | [Score](#record-score) | Confirm timing and shared selector use. |
 | AIR-12 | P0 | In Progress | Keep the scorebug clear of action and reduce the original 43 percent portrait obstruction without dropping essential information. | [Score](#record-score) | Independent accessibility and broadcast design sign-off. |
+| AIR-13 | P1 | Implemented | Show the catch before following the first tag-up stride, then the real run. Stay with the secured ball if every runner holds. | [Camera](#record-camera) | Glove control was visible, followed by the push-off. Review the final combined footage. |
 
 ## AB
 
@@ -208,7 +209,8 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | AB-17 | P1 | Implemented | Route the exiting player around an occupied on-deck circle and maintain separation from warm-up swings. | [Changes](#record-changes) | Blake and Long separated in recording I. Follow-up on warm-up clearance at the door is IDLE-15. |
 | AB-18 | P1 | Implemented | Leave the discarded bat on the dirt during the home run celebration until the cut to the incoming hitter. Reproduce its position after seeking. | [Changes](#record-changes) | Independent M review found the bat on the dirt through the pan and until the on-deck cut. Check left-handed exits. |
 | AB-19 | P1 | Implemented | Fit a rendered PA introduction into a scoring play changeover and existing rest without delaying the next pitch or interrupting commentary. Cancel on transport changes. | [Booth](#record-booth) | Blake’s name, number and position heard in Chrome. Check shorter windows on slower devices. |
-| AB-20 | P1 | In Progress | Stagger postgame gestures and turns by player, with a readable paired handshake and planted feet. Preserve the actual winning roster and end pose across replay. | [Tradition](#record-tradition) | In the ninth, all six players turn and raise their arms together. Compare before and after. |
+| AB-20 | P1 | Implemented | Stagger postgame gestures and turns by player, with a readable paired handshake and planted feet. Preserve the actual winning roster and end pose across replay. | [Tradition](#record-tradition) | Recorded a staggered exchange in the restored ninth. The cut still omits Kim. Track the scoring runner in AB-21. |
+| AB-21 | P0 | In Progress | Retain the identifiable walk-off scorer with the hitter from plate crossing to the postgame greeting. Preserve the actual identities, helmets, spacing and route speeds. | [Tradition](#record-tradition) | The original lineup reserved the first greeting for the on-deck batter. Check Kim, multiple scorers, anonymous bases and long routes. |
 
 ## FAN
 
@@ -250,7 +252,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | MIC-07 | P1 | In Progress | Refer back to a genuine earlier observation or prediction. Allow longer banter during breaks and pitching changes, yield to important live action. | [Booth](#record-booth) | Verify callbacks, interrupts and natural silence. |
 | MIC-08 | P0 | In Progress | Use distinctly performed relaxed routine pitches and outs and surprised or admiring called strikeouts, with natural American emphasis and breaths. | [Voices](#record-voices) | Compare new takes with restrained baseline. |
 | MIC-09 | P0 | In Progress | Build suspense only during visible deep flight. Distinguish home runs, grand slams, exceptional defense and disappointment without revealing outcomes early. | [Voices](#record-voices) | The wall trigger held in recordings H and I. Expressive delivery, road reactions and ball contrast remain open. |
-| MIC-10 | P0 | In Progress | Scale performance with inning, margin, runners, tying and winning runs, comeback, extras, milestones and walk-offs. Use rivalry or postseason context only when supplied. | [Voices](#record-voices) | Two reviewers still hear falling pitch and subdued delivery on the live dash home. Keep the final call after plate contact. |
+| MIC-10 | P0 | In Progress | Scale performance with inning, margin, runners, tying and winning runs, comeback, extras, milestones and walk-offs. Use rivalry or postseason context only when supplied. | [Voices](#record-voices) | Two directed calls now build into the walk-off. Check grand slams, late rallies, extra innings and sustained delivery. |
 | MIC-11 | P0 | In Progress | Use expressive neural performances with changes in emphasis, tempo and intonation, conversational hesitation, laughter or silence where appropriate. No artificial shouting or simple gain-only fix. | [Voices](#record-voices) | 57 directed reactions auditioned. In-game selection and complete mixes still under review. |
 | MIC-12 | P0 | In Progress | Avoid repeated groundouts, first strikes, consecutive scoring-position prompts and empty scripted exchanges. Rotate terminology without contradicting the game. | [Booth](#record-booth) | Independent listening found useful Hayes and Blake observations. Assess repetition of score and count prompts over a complete game. |
 | MIC-13 | P0 | In Progress | Pronounce generated, custom, uncommon and accented player and team names accurately, with usable overrides. | [Voices](#record-voices) | Recheck Cho, Romero, Cruz, Jon and uncommon names. |
@@ -269,6 +271,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | MIC-26 | P1 | Implemented | Keep intentional walks and other eligible lines in the local voice mix when speech is ready. Measure substitutions of the system voice and missing lines separately. | [Voices](#record-voices) | Eight targeted replays stayed on Web Audio in Chrome. Repeat the uninterrupted game and check device fallback. |
 | MIC-27 | P1 | Verified | Recall the sacrifice-fly opportunity only when both speakers finished, the same players and pairing remain, and the official log confirms the play. Speak the complete sentence. | [Booth](#record-booth) | Two independent listeners heard the complete conditional exchange, scoring callback, analyst and PA in the restored eighth. Energy remains open under MIC-11. |
 | MIC-28 | P1 | Verified | Name the actual winning runner in scoring position during a two-out tie in the bottom of the ninth or later. No result or invented identity. | [Booth](#record-booth) | Two listeners heard Kim named at second after strike one and the win only after he scored. Restored ninth with Grant and Tess. |
+| MIC-29 | P1 | Implemented | Build excitement from a visible hit through the infield to a dash home in the two local pairings. Preserve the stronger result call. Leave other voices available when a take is missing. | [Voices](#record-voices) | Two new readings in each bank. Compare the actual ninth in both voices. |
 
 ## SND
 
@@ -288,7 +291,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | SND-09 | P1 | Implemented | Sustain the home crowd past a winning run and through the final analyst response without drowning the call or leaving a loop on. | [Audio](#record-audio) | Heard the winning call, cheer, final attribution and score. Check Classic listening, interruption and late mobile mute. |
 | SND-10 | P1 | Implemented | Avoid a distracting drop in stadium volume between pitches when commentary falls silent. | [Audio](#record-audio) | The 0-for-3 line is audible in the new local mix. A separate recording path is still needed to include the OS voice fallback. |
 | SND-11 | P1 | Implemented | Let home fans react more strongly to a late tie or lead than to an insurance run, only after the run is visible. | [Audio](#record-audio) | Three sources were heard in the restored eighth including both booth speakers and the short burst on the tie. Verify the alternate pairing and Classic. |
-| SND-12 | P1 | In Progress | Bring up uncertain crowd anticipation during a visible dash home before the result. No celebration or ruling ahead of contact, no extra mix on skip or replay. | [Audio](#record-audio) | Crowd rose only 0.7 dB in the decisive dash. Listen against both original late innings. |
+| SND-12 | P1 | Implemented | Bring up uncertain crowd anticipation during a visible dash home before the result. No celebration or ruling ahead of contact, no extra mix on skip or replay. | [Audio](#record-audio) | In the restored ninth the final 1.5 s rose from −39.8 to −35.2 dBFS with a distinct post-contact cheer. Review both innings with revised voices. |
 
 ## GPU
 
@@ -468,6 +471,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | RUN-23 | P1 | Implemented | Keep the soles on the dirt and safe foot on the bag without burying either. Preserve trouser shape during deep flexion on the rise. | [Running](#record-running) | No sole crossed the solid bag in sampled slides. Up to 4 mm of tread sinks into the dirt. Inspect other uniform builds. |
 | RUN-24 | P0 | Implemented | Keep the trailing knee and ankles moving smoothly during the headfirst push-up. Keep each shoe clear of the bag and the ball through the tag in either stance. | [Running](#record-running) | All 28 glove contacts held on the sampled rigs. Continue with more camera and body combinations. |
 | RUN-25 | P1 | Implemented | Keep the free hand relaxed through the tag and smoothly release the wrist as the cover recovers without shifting the mitt. | [Receive](#record-receive) | 4,212 poses and 180 mesh proximity checks passed. Left-handed cover variants use the same play with the fielder mirrored. |
+| RUN-26 | P0 | Implemented | Return to the bag, brace on dirt, wait for the catch and accelerate from a planted tag-up with no change to runner, ruling or arrival time. | [Running](#record-running) | Measured both mirrored rigs on three bases. Check the full game shot and lower frame rates. |
 
 ## ORG
 
@@ -517,6 +521,8 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 The implementation and tests are linked for reproducibility. A test file alone is a test target. Results and observations below state what has actually been checked.
 
 ### Record Running
+
+[7aa1ce6f](https://github.com/maniator/blipit-legends/commit/7aa1ce6f) · [91d87db1](https://github.com/maniator/blipit-legends/commit/91d87db1) · The tag-up now accelerates from rest on the existing play clock. Corrected a roughly 10 cm shoe intersection using the skinned foot profile and independent leg targets. Both mirrored checks on each of three bases passed. An independent 4,280-pose sweep at third with Hunt and four other builds found the back sole within 2 mm of the top through release. The front sole stayed at least 44 mm clear of the pad.
 
 [94ccbc4f](https://github.com/maniator/blipit-legends/commit/94ccbc4f) · [Two consecutive steals in the eighth, with sound](broadcast-evidence/eighth-rally.mp4). In a 58 s excerpt of restored game `r8sk73` in 3D, Hunt singles, dives into second at 0:21 and goes feet-first into third at 0:30. Two reviewers checked the touches before the rulings and the same count across both steals. They are separate attempts by the same runner. The clip ends after Blake’s introduction and before the next delivery.
 
@@ -758,6 +764,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Camera
 
+[6d4a8ff5](https://github.com/maniator/blipit-legends/commit/6d4a8ff5) · The old cut hid the first 2.65 m of Hunt’s dash from third. The new shot follows the visible squeeze and actual departure. 42 camera checks passed. A 30 Hz replay showed the catch, Hunt over third and the crossing in that order.
+
 [0a7fc814](https://github.com/maniator/blipit-legends/commit/0a7fc814) · An earlier Linux run passed 3,651 of 3,652 tests. After the contact correction one grounder had moved 5.04 m downfield by the follow-through. Use the same optical axis and portrait scale as the camera, then project the ball through the cut on both sides at 1440×847, 360×560 and 320×780. All 44 focused checks passed.
 
 [Implementation](../src/features/gameplay/broadcast/renderer/cameraDirector.ts) · [94f70783](https://github.com/maniator/blipit-legends/commit/94f70783) · [b15dfbbb](https://github.com/maniator/blipit-legends/commit/b15dfbbb) · [328782f9](https://github.com/maniator/blipit-legends/commit/328782f9)
@@ -786,6 +794,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — [Mobile inning](broadcast-evidence/mobile-inning.mp4) and game B. Recheck minimum field and fullscreen.
 
 ### Record Tradition
+
+[b8c27b38](https://github.com/maniator/blipit-legends/commit/b8c27b38) · Separate palm contact times by pair. Give each player an individual turn, wave, arm pump or nod with planted feet. The paired release test failed on both previous endings. All 43 targeted checks now pass. A new recording exposed the scorer omission tracked in AB-21.
 
 [Implementation](../src/features/gameplay/broadcast/model/transitions.ts) · [85de400b](https://github.com/maniator/blipit-legends/commit/85de400b) · [cbe0fb3c](https://github.com/maniator/blipit-legends/commit/cbe0fb3c) · [8b14b0f0](https://github.com/maniator/blipit-legends/commit/8b14b0f0)
 
@@ -844,6 +854,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Voices
 
+[fe89f37e](https://github.com/maniator/blipit-legends/commit/fe89f37e) · After 24 auditions, appended two local live calls per pairing. The two existing MP3s grew by 24,000 and 25,920 bytes. Earlier cues remain sample-identical. All 247 targeted tests passed, including mute, interruption, cue windows, fallback and timing. Review the actual game independently of the edited auditions.
+
 [e42b7b02](https://github.com/maniator/blipit-legends/commit/e42b7b02) · The voice worker returned clean float takes with peaks above one. `neural.ts` now allows the existing peak and RMS adjustment in `voiceBank.ts` to handle those samples. `exchange.ts` lets the selected booth cover an intentional pass while preparing the batter detail. All 195 speech tests passed. Chrome 158 routed eight previously missed turns to Web Audio in an isolated local worker test using 1,450 ms routine reveals. That run included the actual Romero intentional pass, separate from the whole-game listening pass.
 
 [b2423a0c](https://github.com/maniator/blipit-legends/commit/b2423a0c) · Independent listening compared two sets of alternate neural calls for both pairings. The clearest second-set home run takes were still restrained and other takes introduced extra syllables. Kept existing banks pending a stronger, intelligible performance.
@@ -862,6 +874,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — [Actor samples](broadcast-evidence/neural-voice-check.mp3), [games A–D](#complete-game-observations). Big calls still lack emphasis.
 
 ### Record Audio
+
+[37b4959f](https://github.com/maniator/blipit-legends/commit/37b4959f) · In the 3D broadcast, a close late game and a sprint down the third-base line initiate an uncertain swell based only on current position and heading. The 129 focused checks include cancellation and Classic. In a restored ninth the isolated stadium bus during the last 200 ms rose from −39.6 to −32 dBFS. The cheer followed the step over home.
 
 [04eba796](https://github.com/maniator/blipit-legends/commit/04eba796) · The shared `homeCelebration` rule uses only the observed score. The 89 mixer, Classic and renderer tests cover late ties, leads, insurance runs and the final crowd, plus cancellation. After the voice routing change the 0-for-3 Alvarez line is audible on the local Web Audio mix in the restored ninth.
 
