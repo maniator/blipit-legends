@@ -4,6 +4,8 @@
 
 ## Working acceptance matrix · December 18
 
+See the [live review queue](broadcast-review-queue.md) for later owner requests, including native Android PiP, expressive delivery and the anatomy and rendering comparisons.
+
 Checked through [cfa9464a](https://github.com/maniator/blipit-legends/commit/cfa9464a). F1–F8 refer to the consolidated follow-up including the earlier crowd, audio and traditions requests. Verified applies to the named test and environment only. Implemented means still awaiting independent acceptance. Multiple statuses in one row describe different tests.
 
 | Scope              | Status and current evidence                                                                                                                                                                                                                                                                                  | Remaining acceptance                                                                                                                                                                            |
