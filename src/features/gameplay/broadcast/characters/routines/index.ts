@@ -11,7 +11,7 @@ export function createRoutineRig(group: Object3D, handedness: "L" | "R") {
   const body = collectBody(group, handedness);
   if (!body) return;
   return (routine: Routine) => {
-    if (!body.bat) return prepareDefense(body,routine);
-    rehearse(body,routine);
+    if (!body.bat) return prepareDefense(body, routine);
+    rehearse(body, routine);
   };
 }

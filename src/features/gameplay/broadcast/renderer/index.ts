@@ -332,8 +332,10 @@ export async function createBroadcastRenderer(
           : idleTime;
         const position = pool.update(frame, motionTime / 2500);
         ball.group.position.fromArray(position);
-        const gripping = frame.phase === "reset" && position !== frame.ball &&
-          frame.players.some(player => player.routine?.kind === "grip");
+        const gripping =
+          frame.phase === "reset" &&
+          position !== frame.ball &&
+          frame.players.some((player) => player.routine?.kind === "grip");
         ball.group.visible = (frame.phase !== "reset" || gripping) && !play?.intentionalWalk;
         if (
           !reducedMotion &&
