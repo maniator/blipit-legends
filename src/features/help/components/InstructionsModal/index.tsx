@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { isDialogBackdropClick } from "@shared/utils/isDialogBackdropClick";
+
 import HelpContent from "../HelpContent";
 import {
   CloseButton,
@@ -13,19 +15,13 @@ import {
 
 const InstructionsModal: React.FunctionComponent = () => {
   const ref = React.useRef<HTMLDialogElement>(null);
+  const titleId = React.useId();
 
   const open = () => ref.current?.showModal();
   const close = () => ref.current?.close();
 
   const handleClick = (e: React.MouseEvent<HTMLDialogElement>) => {
-    const rect = ref.current?.getBoundingClientRect();
-    if (!rect) return;
-    const outside =
-      e.clientX < rect.left ||
-      e.clientX > rect.right ||
-      e.clientY < rect.top ||
-      e.clientY > rect.bottom;
-    if (outside) close();
+    if (isDialogBackdropClick(e)) close();
   };
 
   return (
@@ -34,9 +30,14 @@ const InstructionsModal: React.FunctionComponent = () => {
         ?
       </HelpButton>
 
-      <Dialog ref={ref} onClick={handleClick} data-testid="instructions-modal">
+      <Dialog
+        ref={ref}
+        onClick={handleClick}
+        aria-labelledby={titleId}
+        data-testid="instructions-modal"
+      >
         <DialogHeader>
-          <DialogTitle>⚾ How to Play</DialogTitle>
+          <DialogTitle id={titleId}>⚾ How to Play</DialogTitle>
           <CloseXButton onClick={close} aria-label="Close" data-testid="instructions-close-button">
             ✕
           </CloseXButton>

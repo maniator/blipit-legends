@@ -11,7 +11,7 @@ export const Dialog = styled.dialog`
   padding: 0;
   max-width: min(680px, 96vw);
   width: 100%;
-  height: min(700px, 90vh);
+  height: min(700px, 90dvh);
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   line-height: 1.6;
@@ -31,7 +31,10 @@ export const Dialog = styled.dialog`
     inset: 0;
     width: 100vw;
     max-width: 100vw;
+    max-height: 100dvh;
     height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
     border-radius: 0;
     border: none;
     margin: 0;
@@ -86,6 +89,7 @@ export const CloseXButton = styled.button`
 
 export const ScrollBody = styled.div`
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.xxl}
     ${({ theme }) => theme.spacing.xl};
   flex: 1 1 0;
@@ -103,4 +107,7 @@ export const CloseButton = styled.button`
   font-size: ${({ theme }) => theme.fontSizes.md};
   font-weight: 600;
   cursor: pointer;
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 `;

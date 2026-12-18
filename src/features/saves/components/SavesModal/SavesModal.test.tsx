@@ -458,6 +458,17 @@ describe("SavesModal", () => {
     expect(screen.getByTestId("saves-modal-close-button")).toHaveTextContent("Close");
   });
 
+  it("distinguishes a keyboard click inside the dialog from a backdrop click", async () => {
+    renderModal();
+    await openPanel();
+    const dialog = screen.getByTestId("saves-modal");
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 10, 300, 400));
+    fireEvent.click(screen.getByTestId("import-save-textarea"));
+    expect(dialog).toHaveAttribute("open");
+    fireEvent.click(dialog, { clientX: 0, clientY: 0 });
+    expect(dialog).not.toHaveAttribute("open");
+  });
+
   it("does not close twice when dialog is already closed (post-programmatic-close click bubbling guard)", async () => {
     // Regression guard: when a child button handler calls close() programmatically,
     // the original click event continues to bubble up to the <dialog> element.

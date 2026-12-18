@@ -3,6 +3,7 @@ import * as React from "react";
 import type { Strategy } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import SaveSlotList from "@feat/saves/components/SaveSlotList";
+import { isDialogBackdropClick } from "@shared/utils/isDialogBackdropClick";
 
 import type { SaveRecord } from "@storage/types";
 
@@ -57,18 +58,10 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
     exportingHistory,
   } = useSavesModal(props);
 
-  const handleClose = close;
+  const titleId = React.useId();
 
   const handleClick = (e: React.MouseEvent<HTMLDialogElement>) => {
-    if (!ref.current?.open) return;
-    const rect = ref.current?.getBoundingClientRect();
-    if (!rect) return;
-    const outside =
-      e.clientX < rect.left ||
-      e.clientX > rect.right ||
-      e.clientY < rect.top ||
-      e.clientY > rect.bottom;
-    if (outside) handleClose();
+    if (e.currentTarget.open && isDialogBackdropClick(e)) close();
   };
 
   return (
@@ -84,14 +77,15 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
 
       <Dialog
         ref={ref}
+        aria-labelledby={titleId}
         onClick={handleClick}
         onCancel={(e: React.SyntheticEvent) => {
           e.preventDefault();
-          handleClose();
+          close();
         }}
         data-testid="saves-modal"
       >
-        <DialogTitle>💾 Saves</DialogTitle>
+        <DialogTitle id={titleId}>💾 Saves</DialogTitle>
 
         {props.gameStarted && (
           <SmallButton onClick={handleSave} data-testid="save-game-button">
@@ -124,6 +118,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
             accept=".json,application/json"
             onChange={handleFileImport}
             disabled={importing}
+            aria-label="Import save from file"
             data-testid="import-save-file-input"
           />
         </Row>
@@ -135,7 +130,11 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
           aria-label="Import save JSON"
           data-testid="import-save-textarea"
         />
-        {importError && <ErrorMsg data-testid="import-error">{importError}</ErrorMsg>}
+        {importError && (
+          <ErrorMsg role="alert" data-testid="import-error">
+            {importError}
+          </ErrorMsg>
+        )}
         <Row>
           <SmallButton
             onClick={handleImportPaste}
@@ -161,19 +160,22 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
             type="file"
             accept=".json,application/json"
             onChange={handleImportHistoryFile}
+            aria-label="Import game history from file"
             data-testid="import-history-file-input"
           />
         </Row>
         {historyImportError && (
-          <ErrorMsg data-testid="import-history-error">{historyImportError}</ErrorMsg>
+          <ErrorMsg role="alert" data-testid="import-history-error">
+            {historyImportError}
+          </ErrorMsg>
         )}
         {historyImportSuccess && (
-          <ErrorMsg as="p" style={{ color: "#6ab0e0" }} data-testid="import-history-success">
+          <ErrorMsg role="status" $success data-testid="import-history-success">
             {historyImportSuccess}
           </ErrorMsg>
         )}
 
-        <CloseButton onClick={handleClose} data-testid="saves-modal-close-button">
+        <CloseButton onClick={close} data-testid="saves-modal-close-button">
           Close
         </CloseButton>
       </Dialog>

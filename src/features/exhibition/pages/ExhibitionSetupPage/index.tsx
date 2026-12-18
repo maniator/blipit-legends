@@ -57,6 +57,11 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
   const managedStarterIdx = isAwayManaged ? awayStarterIdx : homeStarterIdx;
   const managedSetStarterIdx = isAwayManaged ? setAwayStarterIdx : setHomeStarterIdx;
   const managedTeamLabel = isAwayManaged ? awayLabel : homeLabel;
+  const choices = {
+    none: "None — just watch",
+    "0": customAwayId ? `Away (${awayLabel})` : "Away",
+    "1": customHomeId ? `Home (${homeLabel})` : "Home",
+  };
 
   return (
     <PageContainer data-testid="exhibition-setup-page">
@@ -89,8 +94,8 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
           </TeamValidationError>
         )}
 
-        <FieldGroup>
-          <SectionLabel>Manage a team?</SectionLabel>
+        <FieldGroup role="radiogroup" aria-labelledby="esp-managed">
+          <SectionLabel id="esp-managed">Manage a team?</SectionLabel>
           {(["none", "0", "1"] as const).map((v) => (
             <RadioLabel key={v}>
               <input
@@ -100,11 +105,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
                 checked={managed === v}
                 onChange={() => setManaged(v)}
               />
-              {v === "none"
-                ? "None — just watch"
-                : v === "0"
-                  ? `Away (${awayLabel})`
-                  : `Home (${homeLabel})`}
+              {choices[v]}
             </RadioLabel>
           ))}
         </FieldGroup>

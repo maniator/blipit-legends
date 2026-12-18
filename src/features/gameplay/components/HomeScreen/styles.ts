@@ -25,6 +25,9 @@ export const HomeContainer = styled.div`
     justify-content: flex-start;
     max-height: 100dvh;
     overflow-y: auto;
+    scroll-padding-bottom: calc(
+      ${({ theme }) => theme.sizes.bottomBar} + env(safe-area-inset-bottom)
+    );
     -webkit-overflow-scrolling: touch;
     gap: ${({ theme }) => theme.spacing.md};
 
@@ -229,6 +232,11 @@ export const Attribution = styled.p`
 export const AttributionLink = styled.a`
   color: ${({ theme }) => theme.colors.textLink};
   text-underline-offset: 2px;
+  ${mq.noHover} {
+    display: inline-flex;
+    align-items: center;
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   &:hover {
     color: ${({ theme }) => theme.colors.textSecondaryLink};

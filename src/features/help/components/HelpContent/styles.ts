@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 /** Collapsible section wrapper used by HelpContent accordion entries. */
@@ -27,6 +28,15 @@ export const SectionSummary = styled.summary`
   user-select: none;
   list-style: none;
 
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: -2px;
+  }
+
   &::-webkit-details-marker {
     display: none;
   }
@@ -41,6 +51,12 @@ export const SectionSummary = styled.summary`
 
   details[open] > &::after {
     transform: rotate(90deg);
+  }
+
+  ${mq.reducedMotion} {
+    &::after {
+      transition: none;
+    }
   }
 
   &:hover {

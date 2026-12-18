@@ -4,7 +4,14 @@ import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAd
 
 import type { TeamWithRoster } from "@storage/types";
 
-import { FieldGroup, FieldLabel, SectionLabel, Select } from "../../styles";
+import {
+  FieldGroup,
+  FieldLabel,
+  ManageTeamsButton,
+  MatchupHint,
+  SectionLabel,
+  Select,
+} from "../../styles";
 
 type Props = {
   teams: TeamWithRoster[];
@@ -23,38 +30,26 @@ const CustomTeamMatchup: React.FunctionComponent<Props> = ({
   onHomeChange,
   onManageTeams,
 }) => {
-  if (teams.length === 0) {
-    return (
-      <FieldGroup>
-        <SectionLabel>Custom Teams</SectionLabel>
-        <p style={{ color: "#6680aa", fontSize: "13px", margin: "4px 0 8px" }}>
-          No custom teams yet.{" "}
-          {onManageTeams && (
-            <button
-              type="button"
-              onClick={onManageTeams}
-              style={{
-                background: "none",
-                border: "none",
-                color: "aquamarine",
-                cursor: "pointer",
-                fontSize: "13px",
-                padding: 0,
-                textDecoration: "underline",
-                fontFamily: "inherit",
-              }}
-            >
-              Go to Manage Teams
-            </button>
-          )}{" "}
-          to create one.
-        </p>
-      </FieldGroup>
-    );
-  }
+  const setupHint = (
+    <FieldGroup>
+      <SectionLabel>Custom Teams</SectionLabel>
+      <MatchupHint>
+        {teams.length === 0
+          ? "No custom teams yet. Create or import two teams to play."
+          : "Create or import one more team to play."}
+      </MatchupHint>
+      {onManageTeams && (
+        <ManageTeamsButton type="button" onClick={onManageTeams}>
+          Go to Manage Teams
+        </ManageTeamsButton>
+      )}
+    </FieldGroup>
+  );
+  if (teams.length === 0) return setupHint;
 
   return (
     <>
+      {teams.length === 1 && setupHint}
       <FieldGroup>
         <FieldLabel htmlFor="ng-custom-away">Away team</FieldLabel>
         <Select

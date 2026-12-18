@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 /** Fixed frosted-glass volume bar shown on all non-game routes. */
@@ -17,4 +18,10 @@ export const AppVolumeBar = styled.div`
   background: ${({ theme }) => theme.colors.overlayLight};
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+
+  ${mq.noHover} {
+    padding-block: 0 env(safe-area-inset-bottom);
+    padding-inline: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left))
+      max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right));
+  }
 `;
