@@ -24,6 +24,7 @@ import { loadModel, loadTextureMap } from "../cache/loadAssets";
 import { STRIDE_PLANT } from "../model/battery";
 import type { HandTargets } from "../model/types";
 import { appearanceForId } from "./appearance";
+import { batFinish } from "./bat";
 import { battingGloves } from "./battingGloves";
 import { addEquipment } from "./equipment";
 import { addBrows, facePose, irisMap, prepareFace } from "./face";
@@ -171,6 +172,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
   fitUniform(template.getObjectByName("Uniform") as SkinnedMesh);
   textures.slice(0, 3).forEach(addBrows);
   const relief = microSurface();
+  let batMap: DataTexture | undefined;
+  const getBatMap = () => (batMap ??= batFinish());
   const skinMaterials = textures.slice(0, 3).map((map) =>
     makeMaterial(map, {
       roughness: 0.58,
@@ -262,7 +265,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
       options.role === "batter"
         ? batterGaze(model.getObjectByName("Eyes") as SkinnedMesh, options.handedness === "L")
         : undefined;
-    const equipment = addEquipment(model, options);
+    const equipment = addEquipment(model, options, getBatMap);
     const contact = contactRig(model, {
       bones,
       leftHanded: options.handedness === "L",
@@ -383,6 +386,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
       );
       textures.forEach((texture) => texture.dispose());
       relief.dispose();
+      batMap?.dispose();
     },
   };
 }

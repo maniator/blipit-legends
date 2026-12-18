@@ -1,47 +1,10 @@
-import {
-  LatheGeometry,
-  Matrix4,
-  Mesh,
-  MeshStandardMaterial,
-  Object3D,
-  Quaternion,
-  Vector2,
-  Vector3,
-} from "three";
+import { Matrix4, Object3D, Quaternion, type Texture, Vector3 } from "three";
 
+import { baseballBat } from "./bat";
 import { catcherGear } from "./catcherGear";
 import { headwear } from "./headwear";
 import { fieldingGlove } from "./mitt";
 import type { CharacterOptions } from "./types";
-
-function baseballBat() {
-  // Profile: flared knob, taped grip, tapered ash handle, rounded barrel.
-  const points = [
-    [0, 0],
-    [0.027, 0],
-    [0.027, 0.011],
-    [0.015, 0.025],
-    [0.014, 0.19],
-    [0.017, 0.3],
-    [0.024, 0.48],
-    [0.031, 0.6],
-    [0.033, 0.72],
-    [0.031, 0.81],
-    [0.02, 0.835],
-    [0, 0.837],
-  ];
-  const bat = new Mesh(
-    new LatheGeometry(
-      points.map(([r, y]) => new Vector2(r, y)),
-      24,
-    ),
-    new MeshStandardMaterial({ color: 0x9e7246, roughness: 0.43 }),
-  );
-  bat.name = "baseballBat";
-  bat.position.set(0, -0.06, 0.025);
-  bat.rotation.x = 0.17;
-  return bat;
-}
 
 /** +Y follows the fingers and +Z points out through the palm. */
 export function handBasis(hand: Object3D, side: string) {
@@ -67,7 +30,11 @@ export function handBasis(hand: Object3D, side: string) {
   return new Quaternion();
 }
 
-export function addEquipment(actor: Object3D, options: CharacterOptions): Object3D[] {
+export function addEquipment(
+  actor: Object3D,
+  options: CharacterOptions,
+  getBatMap: () => Texture,
+): Object3D[] {
   const added: Object3D[] = [];
   const head = actor.getObjectByName("head");
   if (head) {
@@ -78,7 +45,7 @@ export function addEquipment(actor: Object3D, options: CharacterOptions): Object
   const hand = options.handedness === "L" ? "left" : "right";
   const other = hand === "left" ? "right" : "left";
   if (options.role === "batter") {
-    const bat = baseballBat();
+    const bat = baseballBat(getBatMap());
     // The unscaled actor frame owns the bat. Both wrists grip this rigid
     // handle, so a player's body proportions cannot distort the barrel.
     actor.parent?.add(bat);
