@@ -483,6 +483,166 @@
     "guidance": 0.32,
     "temperature": 0.85
   },
+  "groundAlt": {
+    "model": "chatterbox",
+    "seed": 6272,
+    "script": "A ground ball, and there's the out.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "popAlt": {
+    "model": "chatterbox",
+    "seed": 6273,
+    "script": "Popped up! They've got it.",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "strike01Alt": {
+    "model": "chatterbox",
+    "seed": 6274,
+    "script": "Strike one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "ball10Alt": {
+    "model": "chatterbox",
+    "seed": 6275,
+    "script": "Ball one.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "singleAlt": {
+    "model": "chatterbox",
+    "seed": 6276,
+    "script": "Base hit! A single.",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "swingAlt": {
+    "model": "chatterbox",
+    "seed": 6277,
+    "script": "Strike three swinging!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "flyAlt": {
+    "model": "chatterbox",
+    "seed": 6278,
+    "script": "Fly ball, caught.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "caughtAlt": {
+    "model": "chatterbox",
+    "seed": 6279,
+    "script": "Strike three called!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "soloAlt": {
+    "model": "chatterbox",
+    "seed": 6285,
+    "script": "It's out of here! Solo home run!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "foulTwoAlt": {
+    "model": "chatterbox",
+    "seed": 6287,
+    "script": "Fights it off. Still two strikes.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "nowBatting": {
+    "model": "chatterbox",
+    "seed": 7272,
+    "script": "Now batting!",
+    "exaggeration": 0.73,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "batting1": {
+    "model": "chatterbox",
+    "seed": 7273,
+    "script": "Now batting, the leadoff hitter.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "batting2": {
+    "model": "chatterbox",
+    "seed": 7274,
+    "script": "Now batting, the number two hitter.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "batting3": {
+    "model": "chatterbox",
+    "seed": 7275,
+    "script": "Now batting, the number three hitter.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "batting4": {
+    "model": "chatterbox",
+    "seed": 7276,
+    "script": "Now batting, the number four hitter.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "batting5": {
+    "model": "chatterbox",
+    "seed": 7277,
+    "script": "Now batting, the number five hitter.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "batting6": {
+    "model": "chatterbox",
+    "seed": 7278,
+    "script": "Now batting, the number six hitter.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "batting7": {
+    "model": "chatterbox",
+    "seed": 7279,
+    "script": "Now batting, the number seven hitter.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "batting8": {
+    "model": "chatterbox",
+    "seed": 7280,
+    "script": "Now batting, the number eight hitter.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
+  "batting9": {
+    "model": "chatterbox",
+    "seed": 7281,
+    "script": "Now batting, the number nine hitter.",
+    "exaggeration": 0.47,
+    "guidance": 0.32,
+    "temperature": 0.85
+  },
   "loaded": {
     "model": "chatterbox-turbo",
     "seed": 272,
