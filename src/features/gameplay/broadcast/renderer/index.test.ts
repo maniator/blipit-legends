@@ -1,5 +1,9 @@
 import { loadCharacterFactory } from "@feat/gameplay/broadcast/characters";
-import type { BroadcastSnapshot } from "@feat/gameplay/broadcast/model";
+import {
+  type BroadcastPlay,
+  broadcastPlayDuration,
+  type BroadcastSnapshot,
+} from "@feat/gameplay/broadcast/model";
 import { createStadium } from "@feat/gameplay/broadcast/stadium";
 import { Group } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,12 +52,25 @@ const snapshot: BroadcastSnapshot = {
   players: [],
 };
 
+const after: BroadcastSnapshot = { ...snapshot, pitchKey: 2, score: [1, 0], gameOver: true };
+const homeRun: BroadcastPlay = {
+  eventKey: "hr",
+  kind: "home-run",
+  before: snapshot,
+  after,
+  swung: true,
+  contact: "deep",
+  halfChanged: false,
+  walkOff: true,
+  intentionalWalk: false,
+};
+
 let host: HTMLDivElement;
 let controller: AbortController;
 let graphics: ReturnType<typeof makeMockGraphics>;
 let rafCallback: FrameRequestCallback | undefined;
 
-const mount = (onError = vi.fn()) =>
+const mount = (onError = vi.fn(), onPlayComplete = vi.fn(), onOutcomePresented = vi.fn()) =>
   createBroadcastRenderer({
     host,
     quality: "automatic",
@@ -61,6 +78,8 @@ const mount = (onError = vi.fn()) =>
     reducedMotion: false,
     signal: controller.signal,
     onError,
+    onPlayComplete,
+    onOutcomePresented,
   });
 
 beforeEach(() => {
@@ -138,7 +157,145 @@ describe("renderer lifecycle", () => {
     expect(requests).toHaveBeenCalledTimes(initialRequests + 2);
     rafCallback?.(1068);
     expect(requests).toHaveBeenCalledTimes(initialRequests + 3);
+    rafCallback?.(1102);
+    expect(requests).toHaveBeenCalledTimes(initialRequests + 3);
+    graphics.canvas.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowLeft", cancelable: true }),
+    );
+    expect(requests).toHaveBeenCalledTimes(initialRequests + 4);
     renderer.dispose();
+  });
+
+  it("shows the pre-play scoreboard, then acknowledges the final rendered authoritative frame", async () => {
+    const complete = vi.fn();
+    const outcome = vi.fn();
+    const renderer = await mount(vi.fn(), complete, outcome);
+    renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: false });
+    expect(stadium.setScoreboard).toHaveBeenLastCalledWith(
+      expect.objectContaining({ awayScore: 0, inning: "TOP 1" }),
+    );
+    rafCallback?.(1000);
+    rafCallback?.(3000);
+    expect(complete).not.toHaveBeenCalled();
+    expect(outcome).not.toHaveBeenCalled();
+    expect(stadium.setScoreboard).toHaveBeenLastCalledWith(
+      expect.objectContaining({ awayScore: 0 }),
+    );
+    rafCallback?.(1000 + broadcastPlayDuration(6500, homeRun));
+    expect(stadium.setScoreboard).toHaveBeenLastCalledWith(
+      expect.objectContaining({ awayScore: 1, inning: "FINAL" }),
+    );
+    expect(complete).toHaveBeenCalledExactlyOnceWith(homeRun.eventKey);
+    expect(outcome).toHaveBeenCalledExactlyOnceWith(homeRun.eventKey);
+    expect(graphics.renderer.render.mock.invocationCallOrder.at(-1)!).toBeLessThan(
+      outcome.mock.invocationCallOrder[0],
+    );
+    expect(outcome.mock.invocationCallOrder[0]).toBeLessThan(complete.mock.invocationCallOrder[0]);
+    renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: false });
+    rafCallback?.(14000);
+    expect(complete).toHaveBeenCalledTimes(1);
+    renderer.dispose();
+  });
+
+  it("reveals a routine pitch result on the actual contact frame rather than on simulation advance", async () => {
+    const complete = vi.fn();
+    const outcome = vi.fn();
+    const renderer = await mount(vi.fn(), complete, outcome);
+    const next = { ...snapshot, pitchKey: 2, strikes: 1 };
+    const strike: BroadcastPlay = {
+      ...homeRun,
+      kind: "called-strike",
+      eventKey: "strike",
+      after: next,
+      walkOff: false,
+      swung: false,
+    };
+    renderer.update({ snapshot: next, play: strike, speed: 6500, paused: false });
+    expect(outcome).not.toHaveBeenCalled();
+    rafCallback?.(1000);
+    rafCallback?.(2490);
+    expect(outcome).not.toHaveBeenCalled();
+    rafCallback?.(2524);
+    expect(outcome).toHaveBeenCalledExactlyOnceWith("strike");
+    expect(complete).not.toHaveBeenCalled();
+    rafCallback?.(5000);
+    expect(complete).toHaveBeenCalledExactlyOnceWith("strike");
+    expect(outcome).toHaveBeenCalledTimes(1);
+    renderer.dispose();
+  });
+
+  it("acknowledges only the latest play when skipping or switching to Instant", async () => {
+    const outcome = vi.fn();
+    const complete = vi.fn();
+    const renderer = await mount(vi.fn(), complete, outcome);
+    renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: false });
+    rafCallback?.(1000);
+    const replaced = { ...homeRun, eventKey: "latest" };
+    renderer.update({ snapshot: after, play: replaced, speed: 0, paused: false });
+    expect(outcome).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
+    rafCallback?.(1034);
+    expect(outcome).toHaveBeenCalledExactlyOnceWith("latest");
+    expect(complete).toHaveBeenCalledExactlyOnceWith("latest");
+    renderer.dispose();
+  });
+
+  it("skips an individual play to the rendered after-state, even when frozen by Pause", async () => {
+    const complete = vi.fn();
+    const renderer = await mount(vi.fn(), complete);
+    renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: false });
+    rafCallback?.(1000);
+    renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: true });
+    rafCallback?.(1034);
+    expect(complete).not.toHaveBeenCalled();
+    renderer.skipPlay();
+    expect(complete).not.toHaveBeenCalled();
+    rafCallback?.(1068);
+    expect(complete).toHaveBeenCalledExactlyOnceWith(homeRun.eventKey);
+    expect(stadium.setScoreboard).toHaveBeenLastCalledWith(
+      expect.objectContaining({ awayScore: 1, inning: "FINAL" }),
+    );
+    renderer.dispose();
+  });
+
+  it("does not strand the scheduler when the tab becomes hidden", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    try {
+      const complete = vi.fn();
+      const renderer = await mount(vi.fn(), complete);
+      renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: false });
+      rafCallback?.(1000);
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(complete).toHaveBeenCalledExactlyOnceWith(homeRun.eventKey);
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      rafCallback?.(1034);
+      expect(complete).toHaveBeenCalledTimes(1);
+      renderer.dispose();
+    } finally {
+      hidden.mockRestore();
+    }
+  });
+
+  it("settles with reduced motion and never completes an event abandoned by disposal", async () => {
+    const complete = vi.fn();
+    const renderer = await mount(vi.fn(), complete);
+    renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: false });
+    renderer.setReducedMotion(true);
+    expect(complete).not.toHaveBeenCalled();
+    rafCallback?.(1000);
+    expect(complete).toHaveBeenCalledExactlyOnceWith(homeRun.eventKey);
+    renderer.setReducedMotion(false);
+    renderer.update({
+      snapshot: after,
+      play: { ...homeRun, eventKey: "next" },
+      speed: 6500,
+      paused: false,
+    });
+    renderer.dispose();
+    rafCallback?.(13000);
+    expect(complete).toHaveBeenCalledTimes(1);
   });
 
   it("fails safely if a rendering context is lost", async () => {
@@ -174,6 +331,52 @@ describe("renderer lifecycle", () => {
     expect(factory.dispose).toHaveBeenCalledTimes(1);
     expect(stadium.dispose).toHaveBeenCalledTimes(1);
     expect(host.firstChild).toBeNull();
+  });
+
+  it("fails a stalled asset initialization on deadline and disposes assets arriving after it", async () => {
+    vi.useFakeTimers();
+    try {
+      let finish!: (value: typeof factory) => void;
+      vi.mocked(loadCharacterFactory).mockReturnValueOnce(
+        new Promise<typeof factory>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      const pending = mount();
+      const rejected = expect(pending).rejects.toThrow("Timed out loading the local 3D");
+      await vi.advanceTimersByTimeAsync(25_001);
+      await rejected;
+      expect(graphics.dispose).toHaveBeenCalledTimes(1);
+      expect(stadium.dispose).toHaveBeenCalledTimes(1);
+      expect(host.firstChild).toBeNull();
+      expect(factory.dispose).not.toHaveBeenCalled();
+      finish(factory);
+      await Promise.resolve();
+      expect(factory.dispose).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancels promptly even if the asset loader never resolves", async () => {
+    vi.mocked(loadCharacterFactory).mockReturnValueOnce(new Promise(() => {}));
+    const pending = mount();
+    const rejected = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    controller.abort();
+    await rejected;
+    expect(graphics.dispose).toHaveBeenCalledTimes(1);
+    expect(host.firstChild).toBeNull();
+  });
+
+  it("rejects a lost graphics context during initialization without duplicate error callbacks", async () => {
+    vi.mocked(loadCharacterFactory).mockReturnValueOnce(new Promise(() => {}));
+    const onError = vi.fn();
+    const pending = mount(onError);
+    const rejected = expect(pending).rejects.toThrow("graphics context was lost");
+    graphics.canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
+    await rejected;
+    expect(onError).not.toHaveBeenCalled();
+    expect(graphics.dispose).toHaveBeenCalledTimes(1);
   });
 
   it("falls back when rendering itself fails", async () => {

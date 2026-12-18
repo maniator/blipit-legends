@@ -24,6 +24,7 @@ export class CameraRig {
   constructor(
     private canvas: HTMLCanvasElement,
     mode: CameraMode,
+    private wake?: () => void,
   ) {
     this.mode = mode;
     this.controls = new OrbitControls(this.camera, canvas);
@@ -32,6 +33,7 @@ export class CameraRig {
     this.controls.maxDistance = 155;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.06;
     this.controls.enablePan = false;
+    this.controls.addEventListener("change", this.changed);
     canvas.addEventListener("keydown", this.keydown);
     this.setMode(mode);
   }
@@ -49,8 +51,12 @@ export class CameraRig {
     );
   }
 
+  private changed = () => {
+    if (this.mode === "free") this.wake?.();
+  };
+
   private keydown = (event: KeyboardEvent) => {
-    if (this.mode !== "free") return;
+    if (this.mode !== "free" || event.ctrlKey || event.metaKey || event.altKey) return;
     switch (event.key) {
       case "ArrowLeft":
         this.controls.rotateLeft(0.09);
@@ -124,6 +130,7 @@ export class CameraRig {
 
   dispose() {
     this.canvas.removeEventListener("keydown", this.keydown);
+    this.controls.removeEventListener("change", this.changed);
     this.controls.dispose();
   }
 }

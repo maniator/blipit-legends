@@ -11,6 +11,12 @@ import {
 export function makeGraphics(host: HTMLElement, preference: GraphicsQuality) {
   // Three.js uses WebGL 2. Its constructor throws if the browser denies a context.
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  // A failed shader link otherwise produces a broken/blank scene. Throw
+  // into the renderer's existing graceful Classic fallback path.
+  renderer.debug.checkShaderErrors = true;
+  renderer.debug.onShaderError = () => {
+    throw new Error("Could not link a 3D shader on this graphics device.");
+  };
   renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.outputColorSpace = SRGBColorSpace;

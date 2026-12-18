@@ -15,6 +15,7 @@ vi.mock("three", async (importActual) => {
     WebGLRenderer: class {
       domElement = document.createElement("canvas");
       shadowMap = { enabled: false, type: 0 };
+      debug = { checkShaderErrors: false, onShaderError: null };
       toneMapping = 0;
       outputColorSpace = "";
       toneMappingExposure = 0;
@@ -38,6 +39,8 @@ describe("graphics lifecycle", () => {
     expect(graphics.canvas.getAttribute("data-testid")).toBe("broadcast-canvas");
     expect(graphics.preset).toBe("medium");
     expect(graphics.renderer.shadowMap.enabled).toBe(true);
+    expect(graphics.renderer.debug.checkShaderErrors).toBe(true);
+    expect(graphics.renderer.debug.onShaderError).toThrow("Could not link a 3D shader");
     expect(graphics.resize()).toEqual({ width: 640, height: 400 });
     expect(mocks.setSize).toHaveBeenCalledWith(640, 400, false);
     expect(graphics.setQuality("low")).toBe("low");

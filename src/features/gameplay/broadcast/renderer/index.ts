@@ -1,6 +1,12 @@
 import type { BroadcastCue, CueOptions } from "@feat/gameplay/broadcast/audio";
 import { loadCharacterFactory } from "@feat/gameplay/broadcast/characters";
-import { RELEASE, sampleBroadcastIdle, sampleBroadcastPlay } from "@feat/gameplay/broadcast/model";
+import {
+  broadcastRevealProgress,
+  type BroadcastSnapshot,
+  RELEASE,
+  sampleBroadcastIdle,
+  sampleBroadcastPlay,
+} from "@feat/gameplay/broadcast/model";
 import { createStadium } from "@feat/gameplay/broadcast/stadium";
 import { Scene, Vector3 } from "three";
 
@@ -22,6 +28,7 @@ export interface BroadcastRenderer {
   setQuality(quality: GraphicsQuality): void;
   setCamera(camera: CameraMode): void;
   setReducedMotion(reducedMotion: boolean): void;
+  skipPlay(): void;
   dispose(): void;
 }
 
@@ -33,7 +40,11 @@ interface RendererOptions {
   signal?: AbortSignal;
   onError(error: Error): void;
   onCue?: (cue: BroadcastCue, options?: CueOptions) => void;
+  onPlayComplete?: (eventKey: string) => void;
+  onOutcomePresented?: (eventKey: string) => void;
 }
+
+const ASSET_LOAD_TIMEOUT_MS = 25_000;
 
 function asError(value: unknown) {
   return value instanceof Error ? value : new Error(String(value));
@@ -63,10 +74,21 @@ export async function createBroadcastRenderer(
   const clock = new PlaybackClock();
   const cues = new CueDirector();
   const cuePosition = new Vector3();
+  let displayedScore: BroadcastSnapshot | undefined;
+  let rejectInitialization: ((error: Error) => void) | undefined;
+  let assetTimeout: ReturnType<typeof setTimeout> | undefined;
+
+  function finishInitialization() {
+    rejectInitialization = undefined;
+    if (assetTimeout !== undefined) clearTimeout(assetTimeout);
+    assetTimeout = undefined;
+  }
 
   function dispose() {
     if (disposed) return;
     disposed = true;
+    rejectInitialization?.(new DOMException("3D initialization canceled", "AbortError"));
+    finishInitialization();
     cancelAnimationFrame(raf);
     resizeObserver?.disconnect();
     document.removeEventListener("visibilitychange", visibility);
@@ -82,8 +104,16 @@ export async function createBroadcastRenderer(
 
   function fail(error: unknown) {
     if (!disposed) {
+      const cause = asError(error);
+      if (rejectInitialization) {
+        // The still-pending create promise reports initialization failures.
+        // Avoid a duplicate runtime callback followed by the caller's catch.
+        rejectInitialization(cause);
+        dispose();
+        return;
+      }
       dispose();
-      onError(asError(error));
+      onError(cause);
     }
   }
 
@@ -110,11 +140,55 @@ export async function createBroadcastRenderer(
     }
   }
 
+  function revealProgress() {
+    const play = clock.current?.play;
+    if (!play) return 1;
+    // Score/inning changes wait for the runners and defenders to settle;
+    // ordinary results become known at the actual contact/fielding milestone.
+    return broadcastRevealProgress({
+      ...play,
+      scoreChanged: play.before.score.some((runs, team) => runs !== play.after.score[team]),
+      gameOver: play.after.gameOver,
+    });
+  }
+
+  function syncScoreboard() {
+    if (!clock.current || !stadium) return;
+    const { snapshot, play } = clock.current;
+    const displayed = play && clock.progress < revealProgress() ? play.before : snapshot;
+    if (displayed === displayedScore) return;
+    displayedScore = displayed;
+    stadium.setScoreboard({
+      away: displayed.teamLabels[0],
+      home: displayed.teamLabels[1],
+      awayScore: displayed.score[0],
+      homeScore: displayed.score[1],
+      inning: displayed.gameOver
+        ? "FINAL"
+        : `${displayed.atBat === 0 ? "TOP" : "BOT"} ${displayed.inning}`,
+    });
+  }
+
+  function notifyPresentation() {
+    const result = clock.takeOutcome(revealProgress());
+    const completed = clock.takeCompletion();
+    if (result) options.onOutcomePresented?.(result);
+    if (completed) options.onPlayComplete?.(completed);
+  }
+
+  function settleHidden() {
+    clock.finish();
+    syncScoreboard();
+    // No visible frame can be produced in the background. Release the gate
+    // rather than blocking simulation; the canvas redraws on visibility.
+    notifyPresentation();
+  }
+
   function visibility() {
     cancelAnimationFrame(raf);
     raf = 0;
     previousTime = 0;
-    if (document.hidden) clock.finish();
+    if (document.hidden) settleHidden();
     else schedule();
   }
 
@@ -136,6 +210,7 @@ export async function createBroadcastRenderer(
       if (clock.current) {
         const { snapshot, play, paused } = clock.current;
         clock.tick(elapsed, reducedMotion);
+        syncScoreboard();
         const frame =
           play && clock.progress < 1
             ? sampleBroadcastPlay(play, clock.progress)
@@ -178,11 +253,18 @@ export async function createBroadcastRenderer(
         fail(new Error("The device cannot render 3D reliably at reduced resolution."));
         return;
       }
+      notifyPresentation();
       // A settled paused (or completed) game needs no frame loop. A manual
       // pitch, resize, settings change or free-view interaction can redraw it.
-      const active = clock.current && !clock.current.paused && !clock.current.snapshot.gameOver;
-      if (active || clock.progress < 1 || cameraMode === "free") schedule();
-      else previousTime = 0;
+      const active =
+        clock.current &&
+        !reducedMotion &&
+        !clock.current.paused &&
+        !clock.current.snapshot.gameOver;
+      if (active || clock.animating) schedule();
+      // OrbitControls change events wake the paused/free camera while moving
+      // and during damping. An idle free view does not require its own RAF.
+      else if (!raf) previousTime = 0;
     } catch (error) {
       fail(error);
     }
@@ -191,6 +273,13 @@ export async function createBroadcastRenderer(
   try {
     // Assets load only after the user requests 3D; avoid retaining them on a
     // route-change or mode-switch that occurs during their network requests.
+    const initializationDeadline = new Promise<never>((_, reject) => {
+      rejectInitialization = reject;
+      assetTimeout = setTimeout(
+        () => reject(new Error("Timed out loading the local 3D stadium and player assets.")),
+        ASSET_LOAD_TIMEOUT_MS,
+      );
+    });
     signal?.addEventListener("abort", dispose, { once: true });
     graphics.canvas.addEventListener("webglcontextlost", contextLost);
     // Each pending asset owns its cleanup even if the other load rejects first.
@@ -203,10 +292,14 @@ export async function createBroadcastRenderer(
       else factory = loaded;
       return loaded;
     });
-    const [, readyFactory] = await Promise.all([stadiumLoad, characterLoad]);
+    const [, readyFactory] = await Promise.race([
+      Promise.all([stadiumLoad, characterLoad]),
+      initializationDeadline,
+    ]);
+    finishInitialization();
     if (disposed) throw new DOMException("3D initialization canceled", "AbortError");
     pool = new ActorPool(scene, readyFactory);
-    camera = new CameraRig(graphics.canvas, options.camera);
+    camera = new CameraRig(graphics.canvas, options.camera, schedule);
     ball = createBall();
     scene.add(ball.group);
     host.append(graphics.canvas);
@@ -219,18 +312,12 @@ export async function createBroadcastRenderer(
       update(state) {
         if (disposed) return;
         clock.update(state);
-        if (document.hidden) clock.finish();
-        const { snapshot } = state;
-        stadium?.setScoreboard({
-          away: snapshot.teamLabels[0],
-          home: snapshot.teamLabels[1],
-          awayScore: snapshot.score[0],
-          homeScore: snapshot.score[1],
-          inning: snapshot.gameOver
-            ? "FINAL"
-            : `${snapshot.atBat === 0 ? "TOP" : "BOT"} ${snapshot.inning}`,
-        });
-        schedule();
+        if (document.hidden) settleHidden();
+        else {
+          if (reducedMotion) clock.finish();
+          syncScoreboard();
+          schedule();
+        }
       },
       setQuality(value) {
         if (disposed || value === quality) return;
@@ -246,7 +333,18 @@ export async function createBroadcastRenderer(
       setReducedMotion(value) {
         reducedMotion = value;
         if (value) clock.finish();
-        schedule();
+        if (document.hidden) settleHidden();
+        else {
+          syncScoreboard();
+          schedule();
+        }
+      },
+      skipPlay() {
+        if (disposed) return;
+        clock.finish();
+        syncScoreboard();
+        if (document.hidden) notifyPresentation();
+        else schedule();
       },
       dispose,
     };

@@ -1,4 +1,24 @@
+import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
+
+import { PITCH_CONTACT, RELEASE } from "./trajectory";
 import type { BroadcastPlay, BroadcastSnapshot } from "./types";
+
+type GameSituation = Pick<State, "inning" | "atBat" | "score" | "gameOver">;
+
+/** Shared by the live commentary feed and projected 3D snapshots. */
+export function playTransition(before: GameSituation, after: GameSituation) {
+  return {
+    halfChanged: before.inning !== after.inning || before.atBat !== after.atBat,
+    walkOff:
+      !before.gameOver &&
+      after.gameOver &&
+      before.atBat === 1 &&
+      before.inning >= 9 &&
+      after.score[1] > before.score[1] &&
+      after.score[1] > after.score[0],
+  };
+}
 
 /**
  * The latest structured event already contains its authoritative outcome and
@@ -36,19 +56,143 @@ export function deriveBroadcastPlay(
     bunt: "bunt" in outcome ? outcome.bunt : undefined,
     sacrificeBunt: "sacrificeBunt" in outcome ? outcome.sacrificeBunt : undefined,
     forceBase: "forceBase" in outcome ? outcome.forceBase : undefined,
-    halfChanged: before.inning !== after.inning || before.atBat !== after.atBat,
-    walkOff:
-      !before.gameOver &&
-      after.gameOver &&
-      before.atBat === 1 &&
-      before.inning >= 9 &&
-      after.score[1] > before.score[1] &&
-      after.score[1] > after.score[0],
+    ...playTransition(before, after),
     intentionalWalk: outcome.kind === "walk" && outcome.intentional,
     stealBase: "targetBase" in outcome ? outcome.targetBase : undefined,
   };
 }
 
-/** At Fast/Instant the renderer settles with the latest state and builds no animation queue. */
-export const broadcastPlayDuration = (speed: number): number =>
-  speed <= 150 || !Number.isFinite(speed) ? 0 : Math.min(speed * 0.96, 4200);
+/** Structural timing input shared by the typed simulation outcome and 3D play. */
+export type BroadcastTimingOutcome = Pick<BroadcastPlay, "kind"> & {
+  forceBase?: 1 | 2 | 3;
+  intentional?: boolean;
+  intentionalWalk?: boolean;
+  walkOff?: boolean;
+  scoreChanged?: boolean;
+  halfChanged?: boolean;
+  gameOver?: boolean;
+};
+
+const complexity: Record<BroadcastPlay["kind"], number> = {
+  ball: 0.58,
+  "called-strike": 0.58,
+  "swinging-strike": 0.62,
+  strikeout: 0.8,
+  foul: 0.75,
+  walk: 0.85,
+  single: 1.15,
+  double: 1.4,
+  triple: 1.55,
+  "home-run": 1.7,
+  groundout: 1.05,
+  flyout: 1.15,
+  "fielder-choice": 1.12,
+  "double-play": 1.3,
+  steal: 0.9,
+  "caught-stealing": 0.95,
+  shift: 0.5,
+  substitution: 0.75,
+  other: 0.5,
+};
+
+const intentional = (outcome?: BroadcastTimingOutcome) =>
+  outcome?.kind === "walk" && (outcome.intentionalWalk || outcome.intentional);
+
+/** Accelerated modes retain their bounded clips. Realistic speeds allow actual
+ * play complexity to determine duration; their scheduler waits for completion. */
+export function broadcastPlayDuration(speed: number, outcome?: BroadcastTimingOutcome): number {
+  if (speed <= 150 || !Number.isFinite(speed)) return 0;
+  if (speed < BROADCAST_REALISTIC_PACE_MS) return Math.min(speed * 0.96, 4200);
+  const factor = complexity[outcome?.kind ?? "ball"] ?? complexity.ball;
+  return Math.round(speed * (outcome?.walkOff ? Math.max(factor, 1.4) : factor));
+}
+
+function realisticPitch(speed: number, outcome?: BroadcastTimingOutcome) {
+  return (
+    speed >= BROADCAST_REALISTIC_PACE_MS &&
+    !intentional(outcome) &&
+    !["steal", "caught-stealing", "shift", "substitution", "other"].includes(outcome?.kind ?? "")
+  );
+}
+
+/** Actual pitching time should not stretch with a home run or extra-base hit.
+ * Only the post-contact action window scales with the complexity of the play. */
+function pitchMoments(speed: number) {
+  const pace = speed / BROADCAST_REALISTIC_PACE_MS;
+  return { releaseMs: 1100 * pace, contactMs: 1550 * pace };
+}
+
+export function broadcastElapsedAtProgress(
+  speed: number,
+  outcome: BroadcastTimingOutcome | undefined,
+  progress: number,
+): number {
+  const duration = broadcastPlayDuration(speed, outcome);
+  const p = Math.max(0, Math.min(1, progress));
+  if (!duration || !realisticPitch(speed, outcome)) return p * duration;
+  const { releaseMs, contactMs } = pitchMoments(speed);
+  if (p <= RELEASE) return (p / RELEASE) * releaseMs;
+  if (p <= PITCH_CONTACT)
+    return releaseMs + ((p - RELEASE) / (PITCH_CONTACT - RELEASE)) * (contactMs - releaseMs);
+  return contactMs + ((p - PITCH_CONTACT) / (1 - PITCH_CONTACT)) * (duration - contactMs);
+}
+
+export function broadcastProgressAtElapsed(
+  speed: number,
+  outcome: BroadcastTimingOutcome | undefined,
+  elapsed: number,
+): number {
+  const duration = broadcastPlayDuration(speed, outcome);
+  if (!duration) return 1;
+  const ms = Math.max(0, Math.min(duration, elapsed));
+  if (ms === duration) return 1;
+  if (!realisticPitch(speed, outcome)) return ms / duration;
+  const { releaseMs, contactMs } = pitchMoments(speed);
+  if (ms <= releaseMs) return (ms / releaseMs) * RELEASE;
+  if (ms <= contactMs)
+    return RELEASE + ((ms - releaseMs) / (contactMs - releaseMs)) * (PITCH_CONTACT - RELEASE);
+  return PITCH_CONTACT + ((ms - contactMs) / (duration - contactMs)) * (1 - PITCH_CONTACT);
+}
+
+/** When the official event is visually recognizable; used by commentary, cues
+ * and scoreboard timing rather than parsing narration or recomputing outcomes. */
+export function broadcastOutcomeProgress(outcome: BroadcastTimingOutcome): number {
+  if (intentional(outcome)) return 0;
+  switch (outcome.kind) {
+    case "shift":
+    case "substitution":
+    case "other":
+      return 0;
+    case "strikeout":
+      return 0.55;
+    case "foul":
+    case "flyout":
+    case "home-run":
+      return 0.67;
+    case "groundout":
+    case "fielder-choice":
+      return outcome.forceBase === undefined ? 0.69 : 0.82;
+    case "double-play":
+      return 0.97;
+    case "single":
+    case "double":
+    case "triple":
+      return 0.98;
+    case "steal":
+    case "caught-stealing":
+      return 0.85;
+    default:
+      return PITCH_CONTACT;
+  }
+}
+
+/** Scoring, inning and final status are held until the play settles. */
+export function broadcastRevealProgress(outcome: BroadcastTimingOutcome): number {
+  return outcome.scoreChanged || outcome.halfChanged || outcome.gameOver || outcome.walkOff
+    ? 1
+    : broadcastOutcomeProgress(outcome);
+}
+
+export function broadcastOutcomeDelay(speed: number, outcome: BroadcastTimingOutcome): number {
+  return Math.round(broadcastElapsedAtProgress(speed, outcome, broadcastRevealProgress(outcome)));
+}

@@ -1,5 +1,5 @@
 import type { BroadcastFrame } from "@feat/gameplay/broadcast/model";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { CameraRig } from "./cameraRig";
 
@@ -33,13 +33,22 @@ describe("camera rig", () => {
 
   it("activates keyboard and touch controls only in free view", () => {
     const canvas = document.createElement("canvas");
-    const rig = new CameraRig(canvas, "wide");
+    const wake = vi.fn();
+    const rig = new CameraRig(canvas, "wide", wake);
     rig.update({ frame: idle, delta: 34, reducedMotion: false });
     expect(canvas.tabIndex).toBe(-1);
     rig.setMode("free");
     rig.update({ frame: idle, delta: 34, reducedMotion: true });
     expect(canvas.tabIndex).toBe(0);
     expect(canvas.getAttribute("aria-label")).toContain("arrow keys orbit");
+    wake.mockClear();
+    rig.update({ frame: idle, delta: 34, reducedMotion: true });
+    expect(wake).not.toHaveBeenCalled();
+    for (const modifier of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      const shortcut = new KeyboardEvent("keydown", { key: "+", cancelable: true, ...modifier });
+      canvas.dispatchEvent(shortcut);
+      expect(shortcut.defaultPrevented).toBe(false);
+    }
     const position = rig.camera.position.clone();
     for (const key of ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "+", "-"]) {
       const event = new KeyboardEvent("keydown", { key, cancelable: true });
@@ -50,6 +59,7 @@ describe("camera rig", () => {
     canvas.dispatchEvent(event);
     rig.update({ frame: idle, delta: 34, reducedMotion: true });
     expect(rig.camera.position.equals(position)).toBe(false);
+    expect(wake).toHaveBeenCalled();
     rig.setMode("pitcher");
     expect(canvas.tabIndex).toBe(-1);
     const pageKey = new KeyboardEvent("keydown", { key: "ArrowRight", cancelable: true });

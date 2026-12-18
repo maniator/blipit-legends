@@ -1,5 +1,14 @@
 export { sampleBroadcastIdle, sampleBroadcastPlay } from "./movement";
-export { broadcastPlayDuration, deriveBroadcastPlay } from "./play";
+export {
+  broadcastElapsedAtProgress,
+  broadcastOutcomeDelay,
+  broadcastOutcomeProgress,
+  broadcastPlayDuration,
+  broadcastProgressAtElapsed,
+  broadcastRevealProgress,
+  type BroadcastTimingOutcome,
+  deriveBroadcastPlay,
+} from "./play";
 export { createBroadcastSnapshot } from "./snapshot";
 export { isBatted, PITCH_CONTACT, RELEASE } from "./trajectory";
 export type {
