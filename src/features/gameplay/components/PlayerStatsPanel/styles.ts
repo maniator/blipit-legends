@@ -1,4 +1,7 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
+
+export { PanelToggle as DetailToggle, PanelToggle } from "../PanelControls/styles";
 
 // ── PlayerDetails styled-components ────────────────────────────────────────
 
@@ -23,20 +26,8 @@ export const DetailHeadingRow = styled.div`
   border-bottom: 1px solid ${({ theme }) => theme.colors.borderLog};
 `;
 
-export const DetailToggle = styled.button`
-  background: none;
-  border: none;
-  color: ${({ theme }) => theme.colors.textDisabled};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  cursor: pointer;
-  padding: 0 ${({ theme }) => theme.spacing.xxs};
-  &:hover {
-    color: ${({ theme }) => theme.colors.textMuted};
-  }
-`;
-
 export const DetailEmptyState = styled.div`
-  color: ${({ theme }) => theme.colors.textDisabled};
+  color: ${({ theme }) => theme.colors.textDimmer};
   font-size: ${({ theme }) => theme.fontSizes.sm};
   padding: ${({ theme }) => theme.spacing.sm} 0;
   text-align: center;
@@ -50,7 +41,7 @@ export const DetailPlayerName = styled.div`
 `;
 
 export const DetailSubLabel = styled.div`
-  color: ${({ theme }) => theme.colors.textDisabled};
+  color: ${({ theme }) => theme.colors.textDimmer};
   font-size: ${({ theme }) => theme.fontSizes.xs};
   margin-bottom: ${({ theme }) => theme.spacing.s10};
 `;
@@ -67,7 +58,7 @@ export const StatCell = styled.div`
 `;
 
 export const StatLabel = styled.div`
-  color: ${({ theme }) => theme.colors.textDisabled};
+  color: ${({ theme }) => theme.colors.textDimmer};
   font-size: ${({ theme }) => theme.fontSizes.xs};
   text-transform: uppercase;
   margin-bottom: ${({ theme }) => theme.spacing.xxs};
@@ -83,6 +74,7 @@ export const StatValue = styled.div`
 
 export const PanelHeadingRow = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   font-size: ${({ theme }) => theme.fontSizes.label};
@@ -94,28 +86,19 @@ export const PanelHeadingRow = styled.div`
   border-bottom: 1px solid ${({ theme }) => theme.colors.borderLog};
 `;
 
-export const PanelToggle = styled.button`
-  background: none;
-  border: none;
-  color: ${({ theme }) => theme.colors.textDisabled};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  cursor: pointer;
-  padding: 0 ${({ theme }) => theme.spacing.xxs};
-  &:hover {
-    color: ${({ theme }) => theme.colors.textMuted};
-  }
-`;
-
 export const ModeToggle = styled.button<{ $active?: boolean }>`
   background: none;
   border: 1px solid
     ${({ $active, theme }) => ($active ? theme.colors.textNav : theme.colors.borderLog)};
-  color: ${({ $active, theme }) => ($active ? theme.colors.textNav : theme.colors.textDisabled)};
+  color: ${({ $active, theme }) => ($active ? theme.colors.textNav : theme.colors.textDimmer)};
   font-size: ${({ theme }) => theme.fontSizes.xs};
   cursor: pointer;
   padding: 1px ${({ theme }) => theme.spacing.s6};
   border-radius: ${({ theme }) => theme.radii.s3};
   margin-left: ${({ theme }) => theme.spacing.xs};
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
   &:hover {
     color: ${({ theme }) => theme.colors.textMuted};
     border-color: ${({ theme }) => theme.colors.textMuted};
@@ -154,8 +137,14 @@ export const StatsTableTd = styled.td<{ $highlight?: boolean }>`
 
 export const StatsTableTr = styled.tr<{ $selected?: boolean }>`
   cursor: pointer;
+  ${mq.noHover} {
+    height: ${({ theme }) => theme.sizes.btnLg};
+  }
   background: ${({ $selected, theme }) =>
     $selected ? theme.colors.bgPlayerSelected : "transparent"};
+  &[aria-selected="true"] td {
+    color: ${({ theme }) => theme.colors.textDialog};
+  }
   &:hover {
     background: ${({ $selected, theme }) =>
       $selected ? theme.colors.bgPlayerHover : theme.colors.bgSubtle};

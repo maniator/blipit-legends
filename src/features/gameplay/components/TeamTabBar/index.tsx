@@ -14,10 +14,30 @@ interface Props {
 const TeamTabBar: React.FunctionComponent<Props> = ({ teams, activeTeam, onSelect }) => {
   const { teams: customTeams } = useCustomTeams();
   const label = (t: string) => resolveTeamLabel(t, customTeams);
+  const away = React.useRef<HTMLButtonElement>(null);
+  const home = React.useRef<HTMLButtonElement>(null);
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    let next: 0 | 1;
+    if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = 1;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowRight")
+      next = activeTeam === 0 ? 1 : 0;
+    else return;
+    event.preventDefault();
+    onSelect(next);
+    (next === 0 ? away : home).current?.focus();
+  };
 
   return (
-    <Tabs role="tablist" data-testid="team-tab-bar">
+    <Tabs
+      role="tablist"
+      aria-label="Team stats and hits"
+      data-testid="team-tab-bar"
+      onKeyDown={handleKeyDown}
+    >
       <TabBtn
+        ref={away}
+        tabIndex={activeTeam === 0 ? 0 : -1}
         $active={activeTeam === 0}
         type="button"
         role="tab"
@@ -28,6 +48,8 @@ const TeamTabBar: React.FunctionComponent<Props> = ({ teams, activeTeam, onSelec
         ▲ {label(teams[0])}
       </TabBtn>
       <TabBtn
+        ref={home}
+        tabIndex={activeTeam === 1 ? 0 : -1}
         $active={activeTeam === 1}
         type="button"
         role="tab"

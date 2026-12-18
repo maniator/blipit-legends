@@ -45,6 +45,22 @@ describe("PlayerStatsPanel", () => {
     expect(screen.getByText("Batting Stats")).toBeInTheDocument();
   });
 
+  it("reveals the selected stats view and labels player details with the same period", async () => {
+    renderWithContext();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse batting stats" }));
+    expect(screen.getByRole("button", { name: "Expand batting stats" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("stats-mode-career"));
+    });
+    fireEvent.click(screen.getByTestId("batter-row-1"));
+    expect(screen.getByText(/#1 in lineup · Career/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("stats-mode-game"));
+    expect(screen.getByText(/#1 in lineup · This game/)).toBeInTheDocument();
+  });
+
   it("shows away team stats when activeTeam=0", () => {
     renderWithContext({ teams: ["Mets", "Yankees"] as [string, string] }, 0);
     expect(screen.getByRole("table")).toBeInTheDocument();

@@ -159,6 +159,11 @@ const PlayerStatsPanel: React.FunctionComponent<{
 
   const stats = statsMode === "career" ? careerStats : gameStats;
 
+  const showStats = (mode: "game" | "career") => {
+    setStatsMode(mode);
+    setCollapsed(false);
+  };
+
   const handleRowSelect = (slot: number) => {
     setSelectedSlot((prev) => (prev === slot ? null : slot));
   };
@@ -203,7 +208,7 @@ const PlayerStatsPanel: React.FunctionComponent<{
         <span>
           <ModeToggle
             $active={statsMode === "game"}
-            onClick={() => setStatsMode("game")}
+            onClick={() => showStats("game")}
             aria-label="Show this game stats"
             aria-pressed={statsMode === "game"}
             data-testid="stats-mode-game"
@@ -212,7 +217,7 @@ const PlayerStatsPanel: React.FunctionComponent<{
           </ModeToggle>
           <ModeToggle
             $active={statsMode === "career"}
-            onClick={() => setStatsMode("career")}
+            onClick={() => showStats("career")}
             aria-label="Show career stats"
             aria-pressed={statsMode === "career"}
             data-testid="stats-mode-career"
@@ -221,6 +226,7 @@ const PlayerStatsPanel: React.FunctionComponent<{
           </ModeToggle>
           <PanelToggle
             onClick={() => setCollapsed((c) => !c)}
+            aria-expanded={!collapsed}
             aria-label={collapsed ? "Expand batting stats" : "Collapse batting stats"}
           >
             {collapsed ? "▶ show" : "▼ hide"}
@@ -229,7 +235,10 @@ const PlayerStatsPanel: React.FunctionComponent<{
       </PanelHeadingRow>
       {!collapsed && (
         <>
-          <StatsTable data-testid="batting-stats-table">
+          <StatsTable
+            aria-label={statsMode === "career" ? "Career batting stats" : "Batting stats this game"}
+            data-testid="batting-stats-table"
+          >
             <thead>
               <tr>
                 <StatsTableTh>#</StatsTableTh>
@@ -270,6 +279,7 @@ const PlayerStatsPanel: React.FunctionComponent<{
             </tbody>
           </StatsTable>
           <PlayerDetails
+            statsMode={statsMode}
             slot={selectedSlot}
             name={selectedName}
             teamName={teamDisplayName}
