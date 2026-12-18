@@ -139,6 +139,17 @@ function presentation(cue: FieldTransitionCue, players: AnimatedPlayer[]): Camer
   }
   if (cue.kind === "pregame" && cue.phase === "establishing")
     return { ...fixed.overview!, fov: 54 - cue.progress * 6 };
+  if ((cue.kind === "next-batter" || cue.kind === "home-run") && cue.phase === "entering") {
+    const deck = players.find((actor) => actor.role === "on-deck");
+    if (deck && cue.progress >= 0.23 && cue.progress < 0.68) {
+      // Show both the approaching hitter and the next swing in the
+      // circle, then cut in for the helmet adjustment and stance.
+      const [dx, , dz] = deck.position;
+      const center: Vec3 = [(x + dx) / 2, 1.1, (z + dz) / 2];
+      return follow([Math.sign(dx) * 7, 6, 23], center, Math.max(8, Math.abs(dx - x) + 2.6));
+    }
+    return cue.progress >= 0.68 ? follow([4.5, 2.15, 7.2], aim, 4.2) : follow([4, 6, 24], aim, 7.5);
+  }
   if (cue.kind === "postgame") {
     if (cue.phase === "final") return fixed.wide!;
     // Look across both lines so the nearest player does not obscure

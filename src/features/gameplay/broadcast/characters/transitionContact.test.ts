@@ -58,6 +58,55 @@ it.each(["L", "R"] as const)(
   },
 );
 
+it.each(["L", "R"] as const)(
+  "keeps a %s warmup swing local and reaches the actual helmet visor",
+  async (handedness) => {
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    const actor = factory.createCharacter({
+      id: "a1",
+      name: "Taylor",
+      role: "batter",
+      handedness,
+      color: "#118899",
+      number: 2,
+    });
+    try {
+      const sign = handedness === "L" ? -1 : 1;
+      actor.group.position.set(sign * 12.1, 0, -1.1);
+      actor.group.rotation.y = -sign * 0.68;
+      const joint = (name: string) => actor.group.getObjectByName(name)!;
+      const bat = joint("baseballBat");
+      const origin = actor.group.position;
+      const start = new Vector3();
+      for (let step = 0; step <= 24; step++) {
+        actor.setAnimation("practice", step / 24);
+        actor.group.updateMatrixWorld(true);
+        const tip = bat.localToWorld(new Vector3(0, 0.82, 0));
+        expect(tip.distanceTo(origin)).toBeLessThan(2.6);
+        if (!step) start.copy(tip);
+        if (step === 13) expect(tip.distanceTo(start)).toBeGreaterThan(1);
+        for (const side of ["left", "right"]) {
+          const finger = joint(side + "Finger3_1").getWorldPosition(new Vector3());
+          const hand = bat.worldToLocal(finger);
+          expect(Math.hypot(hand.x, hand.z)).toBeLessThan(0.1);
+        }
+      }
+      actor.setAnimation("adjust-helmet", 0.52, { carryBat: true });
+      actor.group.updateMatrixWorld(true);
+      const brim = joint("head").localToWorld(new Vector3(sign * 0.05, 0.073, 0.177));
+      const finger = joint((handedness === "L" ? "right" : "left") + "Finger3_1");
+      expect(finger.getWorldPosition(new Vector3()).distanceTo(brim)).toBeLessThan(0.08);
+      actor.setAnimation("settle", 1);
+      const settled = bat.localToWorld(new Vector3(0, 0.82, 0));
+      actor.setAnimation("prepare", 0);
+      expect(settled.distanceTo(bat.localToWorld(new Vector3(0, 0.82, 0)))).toBeLessThan(0.001);
+    } finally {
+      factory.dispose();
+    }
+  },
+);
+
 it("brings winning teammates' bare hands together without spawning a ball", async () => {
   vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
   const factory = await loadCharacterFactory();

@@ -1,4 +1,4 @@
-import { Bone, Object3D, Quaternion, Vector3 } from "three";
+import { Bone, MathUtils, Object3D, Quaternion, Vector3 } from "three";
 
 import { CONTACT, waypoint } from "../model/battery";
 import type { Vec3 } from "../model/types";
@@ -13,6 +13,27 @@ interface SwingPose {
   carry?: boolean;
 }
 
+/** With the rear hand occupied by the bat, the lead hand catches the
+ * near edge of the visor. The target moves with the nodding head bone. */
+function adjustHelmet(actor: Object3D, { bones, progress, leftHanded }: SwingPose) {
+  const head = bones.get("head")!;
+  const side = leftHanded ? "right" : "left";
+  const sign = leftHanded ? -1 : 1;
+  const reach =
+    MathUtils.smoothstep(progress, 0, 0.4) * (1 - MathUtils.smoothstep(progress, 0.65, 1));
+  const visor = head.localToWorld(new Vector3(sign * 0.05, 0.073, 0.177));
+  const target = actor.localToWorld(new Vector3(sign * 0.33, 0.91, 0.17)).lerp(visor, reach);
+  const rotation = head.getWorldQuaternion(new Quaternion());
+  gripHandle(
+    bones,
+    side,
+    target,
+    new Vector3(sign, 0, 0).applyQuaternion(rotation),
+    new Vector3(0, 0, 1).applyQuaternion(rotation),
+    actor.localToWorld(new Vector3(sign * 0.47, 1.14 + reach * 0.23, 0.24)),
+  );
+}
+
 /** Keep the barrel over the outside shoulder, with the lower hand free to
  * swing. Use the same anatomical grip and mirrored finger curl as at bat. */
 function shoulderBat(
@@ -22,7 +43,10 @@ function shoulderBat(
 ) {
   const side = leftHanded ? "left" : "right";
   const sign = leftHanded ? 1 : -1;
-  const swing = Math.sin(progress * (animation === "walk" ? 4 : 6) * Math.PI);
+  const swing =
+    animation === "adjust-helmet"
+      ? 0
+      : Math.sin(progress * (animation === "walk" ? 4 : 6) * Math.PI);
   const grip = new Vector3(sign * 0.338, 1.058 + swing * 0.038, 0.265 + swing * 0.035);
   const axis = new Vector3(sign * 0.125, 0.84, -0.55 + swing * 0.08).normalize();
   bat.position.copy(grip).addScaledVector(axis, -0.08);
@@ -47,6 +71,7 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   if (!bat) return;
   if (carry) {
     bat.visible = true;
+    if (animation === "adjust-helmet") adjustHelmet(actor, swing);
     return shoulderBat(actor, bat, swing);
   }
   bat.visible = !["run", "walk", "slide", "celebrate"].includes(animation);
@@ -54,7 +79,7 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   const sign = leftHanded ? -1 : 1;
   const bunt = animation === "bunt";
   const p =
-    animation === "swing" || animation === "miss" || bunt
+    animation === "swing" || animation === "practice" || animation === "miss" || bunt
       ? progress
       : animation === "check"
         ? 0.43 * Math.sin(progress * Math.PI)
@@ -67,12 +92,15 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     : animation === "miss"
       ? [0.065, -0.58, 0.812]
       : [0.065, -0.32, 0.945];
-  const impact = new Vector3(...CONTACT);
-  // Use the fixed plate reference in the hitter's stance frame. The ball
-  // touches the leading edge, one ball plus one barrel radius from the axis.
-  impact.z -= 0.069;
-  actor.worldToLocal(impact);
-  impact.x *= sign;
+  // A dry swing stays in the on-deck circle. Only real contact uses
+  // the world-space plate point and the two radii at the barrel.
+  const impact = new Vector3(0.19, CONTACT[1], 0.87);
+  if (animation !== "practice") {
+    impact.fromArray(CONTACT);
+    impact.z -= 0.069;
+    actor.worldToLocal(impact);
+    impact.x *= sign;
+  }
   if (animation === "miss") impact.y -= 0.145;
   const knob = impact.addScaledVector(new Vector3(...aim).normalize(), -0.625).toArray();
   // Recover in front of the chest before returning to the rear shoulder.
@@ -99,6 +127,13 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   ]);
   const direction = new Vector3(sign * axis[0], axis[1], axis[2]).normalize();
   const grip = new Vector3(sign * handle[0], handle[1], handle[2]);
+  if (animation === "settle") {
+    const carried = new Vector3(-sign * 0.125, 0.84, -0.55).normalize();
+    const rest = new Vector3(-sign * 0.338, 1.058, 0.265).addScaledVector(carried, -0.025);
+    const weight = 1 - MathUtils.smoothstep(progress, 0, 0.88);
+    grip.lerp(rest, weight);
+    direction.lerp(carried, weight).normalize();
+  }
   bat.position.copy(grip).addScaledVector(direction, -0.055);
   bat.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), direction);
   const facing = actor.getWorldQuaternion(new Quaternion());

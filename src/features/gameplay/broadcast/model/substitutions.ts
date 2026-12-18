@@ -1,5 +1,6 @@
 import { initialBall } from "./battery";
 import { clamp01, distanceXZ, HOME, MOUND } from "./field";
+import { setInBox } from "./plateExchange";
 import { pose } from "./pose";
 import { bullpen, dugout, sidelinePose, teamSide, travel, waiting } from "./sideline";
 import type {
@@ -131,7 +132,11 @@ export function sampleSubstitution(play: BroadcastPlay, p: number): BroadcastFra
     const actor =
       change && !old && player.role === "pitcher"
         ? reliefEntrance(player, p)
-        : travel(player, from, player.position, p, motion, lane, carry);
+        : !old && player.role === "batter"
+          ? p < 0.76
+            ? travel(player, from, player.position, p / 0.76, motion, lane, true)
+            : setInBox(player, (p - 0.76) / 0.23)
+          : travel(player, from, player.position, p, motion, lane, carry);
     if (!leaving && change && (!old || player.id === play.substitution?.playerInId))
       transition.focus = actor.position;
     return actor;

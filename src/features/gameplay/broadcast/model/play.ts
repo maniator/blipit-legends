@@ -116,7 +116,7 @@ function durationScale(outcome?: BroadcastTimingOutcome) {
       outcome.substitutionRole ?? (typeof change === "string" ? change : change?.substitution);
     if (role === "pitcher" || role === "defense") return 1.8;
     if (role === "runner") return 1.1;
-    if (role === "batter") return 1;
+    if (role === "batter") return 1.4;
   }
   return complexity[outcome?.kind ?? "ball"] ?? complexity.ball;
 }

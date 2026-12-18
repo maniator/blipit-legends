@@ -277,6 +277,76 @@ export function animationPose(
 ): BonePose {
   const base = getBasePose(role);
   switch (animation) {
+    case "adjust-helmet":
+      return gesture(
+        idle,
+        {
+          ...idle,
+          hips: [0.045, -0.1, 0],
+          upperChest: [0.07, 0.05, 0],
+          neck: [0.12, 0.09, 0],
+          head: [0.05, 0, 0.055],
+        },
+        progress,
+      );
+    case "settle":
+      return keyframes(
+        [
+          [0, idle],
+          [
+            0.52,
+            {
+              ...stance,
+              neck: [0.32, 0.58, 0],
+              hips: [0.07, -0.06, 0.06],
+              leftThigh: [-0.47, 0, 0.1],
+              leftShin: [0.72, 0, 0],
+            },
+          ],
+          [1, stance],
+        ],
+        progress,
+      );
+    case "reset-stance": {
+      const reset: BonePose =
+        role === "pitcher"
+          ? {
+              ...idle,
+              hips: [0.07, -0.23, 0],
+              neck: [0.2, 0.32, 0],
+              leftUpperArm: [-0.3, -0.3, -0.48],
+              leftForearm: [-0.69, -0.41, 0],
+            }
+          : role === "catcher" || role === "umpire"
+            ? {
+                ...idle,
+                hips: [0.1, 0, 0],
+                neck: [-0.08, 0.18, 0],
+                leftUpperArm: [-0.36, -0.31, -0.58],
+                leftForearm: [-0.81, -0.2, 0],
+              }
+            : {
+                ...idle,
+                hips: [0.12, -0.12, 0],
+                upperChest: [0.1, 0.14, 0],
+                neck: [-0.2, 0.08, 0],
+                leftThigh: [-0.19, 0, 0.075],
+                leftShin: [0.31, 0, 0],
+                rightThigh: [-0.13, 0, -0.075],
+                rightShin: [0.23, 0, 0],
+              };
+      const shift: BonePose = { ...idle, neck: [0.04, -0.25, 0], hips: [0.04, 0.1, -0.045] };
+      return keyframes(
+        [
+          [0, base],
+          [0.14, reset],
+          [0.49, shift],
+          [0.78, reset],
+          [1, base],
+        ],
+        progress,
+      );
+    }
     case "throw":
       if (role === "catcher")
         return keyframes(
@@ -362,6 +432,7 @@ export function animationPose(
         ],
         progress,
       );
+    case "practice":
     case "miss":
     case "swing":
     case "check":

@@ -1,9 +1,10 @@
 import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
 import { initialBall } from "./battery";
-import { clamp01, distanceXZ } from "./field";
+import { clamp01 } from "./field";
 import { sampleBroadcastIdle, sampleBroadcastPlay } from "./movement";
+import { exchangeDuration, introduceHitter } from "./plateExchange";
 import { postgamePlayers } from "./postgame";
-import { changeEnds, introduceHitter, introduceTeams } from "./transitionPlayers";
+import { changeEnds, introduceTeams } from "./transitionPlayers";
 import type {
   BroadcastFrame,
   BroadcastPlay,
@@ -15,8 +16,8 @@ import type {
 const duration = {
   pregame: 4500,
   changeover: 11500,
-  "next-batter": 2500,
-  "home-run": 4200,
+  "next-batter": 8900,
+  "home-run": 9900,
   postgame: 9000,
 };
 
@@ -37,10 +38,18 @@ function kindFor(
   if (play.after.gameOver) return "postgame";
   if (play.halfChanged) return "changeover";
   if (play.kind === "home-run") return "home-run";
-  if (play.kind === "shift" || play.kind === "substitution" || play.kind === "other") return;
-  const previous = play.before.players.find((p) => p.role === "batter");
-  const next = play.after.players.find((p) => p.role === "batter");
-  if (previous && next && previous.id !== next.id) return "next-batter";
+  switch (play.kind) {
+    case "strikeout":
+    case "walk":
+    case "single":
+    case "double":
+    case "triple":
+    case "groundout":
+    case "flyout":
+    case "fielder-choice":
+    case "double-play":
+      return "next-batter";
+  }
 }
 
 export function createFieldTransition(
@@ -56,27 +65,17 @@ export function createFieldTransition(
     snapshot.inning === 7 &&
     snapshot.atBat === 1;
   const source = play ? sampleBroadcastPlay(play, 1 - 1e-6) : undefined;
-  let recoveryMs = 0;
-  if (kind === "next-batter" || kind === "home-run") {
-    for (const player of snapshot.players) {
-      if (player.role !== "pitcher" && player.role !== "fielder" && player.role !== "catcher")
-        continue;
-      const previous = source?.players.find((p) => p.team === player.team && p.id === player.id);
-      if (previous) {
-        const distance = distanceXZ(previous.position, player.position);
-        recoveryMs = Math.max(recoveryMs, Math.ceil((distance / 7.5) * 1000));
-      }
-    }
-  }
-  return {
+  const transition: FieldTransition = {
     kind,
     snapshot,
     play: play ?? undefined,
     seventhInningStretch,
     extraInnings: snapshot.inning > 9,
     source,
-    recoveryMs,
   };
+  if (kind === "next-batter" || kind === "home-run")
+    transition.recoveryMs = exchangeDuration(transition);
+  return transition;
 }
 
 export function fieldTransitionDuration(speed: number, transition: FieldTransition | null) {
@@ -110,7 +109,7 @@ export function fieldTransitionCue(
     case "next-batter":
       return p < 0.25 ? part("leaving", 0, 0.25) : part("entering", 0.25);
     case "home-run":
-      return p < 0.5 ? part("celebration", 0, 0.5) : part("entering", 0.5);
+      return p < 0.25 ? part("celebration", 0, 0.25) : part("entering", 0.25);
     case "postgame":
       if (p < 0.35) return part("celebration", 0, 0.35);
       return p < 0.8 ? part("handshake", 0.35, 0.8) : part("final", 0.8);
@@ -125,6 +124,10 @@ export function sampleFieldTransition(
   const p = clamp01(progress);
   const cue = fieldTransitionCue(transition, p);
   const frame = { phase: "reset" as const, ball: initialBall(snapshot.players), transition: cue };
+  if (p === 0 && transition.source) {
+    cue.focus = transition.source.players.find((actor) => actor.role === "batter")?.position;
+    return { ...frame, players: transition.source.players };
+  }
   if (kind === "postgame")
     return { ...frame, players: postgamePlayers(snapshot, cue, transition.source) };
   if (p === 1) return { ...sampleBroadcastIdle(snapshot), transition: cue };

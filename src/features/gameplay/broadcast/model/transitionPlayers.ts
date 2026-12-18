@@ -1,5 +1,5 @@
-import { clamp01, distanceXZ, HOME } from "./field";
-import { pose } from "./pose";
+import { clamp01, distanceXZ } from "./field";
+import { setInBox } from "./plateExchange";
 import { dugout, onDeck, sidelinePose, teamSide, travel, waiting } from "./sideline";
 import type {
   AnimatedPlayer,
@@ -9,7 +9,6 @@ import type {
   FieldTransitionCue,
 } from "./types";
 
-const same = (a: BroadcastPlayer, b: BroadcastPlayer) => a.id === b.id && a.team === b.team;
 const atPlate = (p: BroadcastPlayer) => p.role === "batter" && p.slot !== "on-deck";
 const roster = (state: BroadcastSnapshot) => [...state.players, ...(state.sideline ?? [])];
 
@@ -18,9 +17,9 @@ export function introduceTeams(snapshot: BroadcastSnapshot, cue: FieldTransition
     if (!atPlate(player)) return waiting(player);
     const t = cue.phase === "lineup" ? cue.progress : 0;
     const actor =
-      t >= 0.95
-        ? waiting(player)
-        : travel(player, onDeck(player.team), player.position, t / 0.95, "run", 0.65, true);
+      t >= 0.8
+        ? setInBox(player, (t - 0.8) / 0.2)
+        : travel(player, onDeck(player.team), player.position, t / 0.8, "run", 0.65, true);
     cue.focus = actor.position;
     return actor;
   });
@@ -66,6 +65,16 @@ export function changeEnds(
     if (cutaway && Math.abs(p - 0.5) < 0.013 + (index % 5) * 0.016) continue;
     const far = player.role === "fielder" || player.role === "runner";
     const gate = dugout(player.team, far);
+    if (!outgoing && player.role === "batter") {
+      const t = (p - 0.55) / 0.28;
+      if (t >= 0)
+        players.push(
+          t >= 1
+            ? setInBox(player, (p - 0.83) / 0.16)
+            : travel(player, gate, player.position, t, "run", -1.4 * teamSide(player.team), true),
+        );
+      continue;
+    }
     const length = distanceXZ(player.position, gate);
     const speed = length > 30 ? 6.8 : length > 13 ? 4.7 : 2.1;
     const delay = player.slot === "dugout" ? 0 : (index % 4) * 0.17;
@@ -101,90 +110,4 @@ export function changeEnds(
     );
   }
   return players;
-}
-
-export function introduceHitter(
-  transition: FieldTransition,
-  cue: FieldTransitionCue,
-  p: number,
-  duration: number,
-): AnimatedPlayer[] {
-  const { snapshot, source } = transition;
-  const previous = source?.players ?? [];
-  const current = roster(snapshot);
-  const homer = transition.kind === "home-run";
-  const actors: AnimatedPlayer[] = [];
-  for (const player of current) {
-    if (player.slot === "on-deck" && p < (homer ? 0.67 : 0.36)) continue;
-    actors.push(arrive(player));
-  }
-  function arrive(player: BroadcastPlayer) {
-    const prior = previous.find((actor) => same(actor, player));
-    if (player.role === "coach") return sidelinePose(player, p);
-    if (atPlate(player) || player.slot === "on-deck") {
-      const deck = player.slot === "on-deck";
-      const from = prior?.position ?? (deck ? dugout(player.team) : onDeck(player.team));
-      const start = deck ? (homer ? 0.67 : 0.36) : homer ? 0.5 : 0.08;
-      const t = clamp01((p - start) / (0.98 - start));
-      const actor =
-        t >= 1
-          ? waiting(player)
-          : t > 0
-            ? travel(
-                player,
-                from,
-                player.position,
-                t,
-                deck ? "walk" : "run",
-                (deck ? 0.9 : -1.5) * teamSide(player.team),
-                true,
-              )
-            : (prior ?? pose(player, { position: from }));
-      if (cue.phase === "entering" && !deck) cue.focus = actor.position;
-      return actor;
-    }
-    if (!prior || distanceXZ(prior.position, player.position) < 0.2) return waiting(player);
-    const metres = distanceXZ(prior.position, player.position);
-    const t = clamp01(Math.min(p / 0.9, (p * duration * 7.5) / metres));
-    return t === 1
-      ? waiting(player)
-      : travel(player, prior.position, player.position, t, metres > 6 ? "run" : "walk");
-  }
-  for (const player of previous) {
-    if (current.some((next) => same(player, next))) continue;
-    const hitter = atPlate(player);
-    const hold = homer && hitter ? 0.33 : 0;
-    if (hitter && cue.phase !== "entering") cue.focus = player.position;
-    if (hold && p < hold) {
-      actors.push(
-        pose(player, {
-          position: HOME,
-          motion: "celebrate",
-          motionProgress: p / hold,
-          facing: dugout(player.team),
-        }),
-      );
-      continue;
-    }
-    const gate = dugout(player.team, player.position[2] > 10);
-    const length = distanceXZ(player.position, gate);
-    const progress = clamp01(((p - hold) * duration * 5.5) / Math.max(1, length));
-    if (progress >= 1) continue;
-    // A hitter leaving from the opposite box passes behind the plate
-    // umpire and the catcher instead of cutting through their feet.
-    const side = teamSide(player.team);
-    const cross = hitter && player.position[0] * side < 0 && player.position[2] < 1;
-    const actor = travel(
-      player,
-      player.position,
-      gate,
-      progress,
-      "run",
-      (cross ? -3.8 : homer ? -2.35 : -1.55) * side,
-      player.hands?.carryBat,
-    );
-    if (hitter && cue.phase !== "entering") cue.focus = actor.position;
-    actors.push(actor);
-  }
-  return actors;
 }

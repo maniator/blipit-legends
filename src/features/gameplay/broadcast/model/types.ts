@@ -17,6 +17,10 @@ export type PlayerRole =
 export type PlayerMotion =
   | "idle"
   | "prepare"
+  | "practice"
+  | "adjust-helmet"
+  | "settle"
+  | "reset-stance"
   | "pitch"
   | "stretch"
   | "swing"
@@ -146,7 +150,7 @@ export interface FieldTransition {
   play?: BroadcastPlay;
   seventhInningStretch: boolean;
   extraInnings: boolean;
-  /** Time to restore a displaced defender without snapping back. */
+  /** Time for returning fielders and retiring players to clear their routes. */
   recoveryMs?: number;
   /** Actual last on-field positions, before the settled lineup replaces them. */
   source?: BroadcastFrame;
