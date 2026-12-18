@@ -75,5 +75,14 @@ test.describe("Manager Mode", () => {
 
     await expect(jLeeOption).toHaveText(/J\. Lee \(LF\).*PA 0.*\+6%/i);
     await expect(kPatelOption).toHaveText(/K\. Patel \(DH\).*PA 0.*-2%/i);
+
+    // This older save carries display names instead of team IDs in its snapshot.
+    const team = page.getByRole("combobox", { name: "Team", exact: true });
+    await expect(team.locator("option")).toHaveText(["Visitors", "Locals"]);
+    await expect(page.getByTestId("team-tab-away").first()).toContainText("Visitors");
+    await expect(page.getByTestId("team-tab-home").first()).toContainText("Locals");
+    const scoreboard = page.getByTestId("scoreboard");
+    await expect(scoreboard.getByTitle("Visitors", { exact: true })).toBeVisible();
+    await expect(scoreboard.getByTitle("Locals", { exact: true })).toBeVisible();
   });
 });

@@ -12,6 +12,7 @@ import {
   customTeamToPitcherRoster,
   customTeamToPlayerOverrides,
   resolveCustomIdsInString,
+  resolveRestoreLabels,
   resolveTeamLabel,
   validateCustomTeamForGame,
 } from "./customTeamAdapter";
@@ -359,6 +360,16 @@ describe("customTeamToAbbreviation", () => {
 });
 
 describe("resolveTeamLabel", () => {
+  it("recognizes exact display names in older saves without exposing unknown IDs", () => {
+    const teams = [makeTeam(), makeTeam({ id: "ct_visitors", city: "", name: "Visitors" })];
+    const state = { teams: ["Visitors", "Austin Eagles"] as [string, string] };
+    expect(resolveRestoreLabels(state, teams)).toEqual(["Visitors", "Austin Eagles"]);
+    expect(resolveTeamLabel("Eagles", teams)).toBe("Unknown Team");
+    expect(resolveTeamLabel("ct_missing", [makeTeam({ name: "ct_missing", city: "" })])).toBe(
+      "Unknown Team",
+    );
+  });
+
   it("returns 'Unknown Team' for non-custom (unrecognized) team strings", () => {
     expect(resolveTeamLabel("New York Yankees", [])).toBe("Unknown Team");
   });
