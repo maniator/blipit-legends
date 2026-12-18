@@ -144,7 +144,7 @@ export function rehearse(body: Body, routine: Routine) {
     case "stretch":
       chest.rotation.z += sign * w * 0.141;
       spine.rotation.x -= w * 0.114;
-      grip.lerp(new Vector3(-sign * 0.06, 1.85, 0.31), w);
+      grip.lerp(new Vector3(-sign * 0.06, 1.78, 0.3), w);
       axis.lerp(new Vector3(sign * 0.76, 0.52, 0.3), w).normalize();
       break;
     case "ball":

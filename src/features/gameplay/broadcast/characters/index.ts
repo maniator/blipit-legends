@@ -37,6 +37,7 @@ import { batterGaze, prepareGaze } from "./gaze";
 import { poseReadyHands, setFingerGrip } from "./grip";
 import { contactRig } from "./handContact";
 import { headfirstPose, reachBase } from "./headfirst";
+import { hitterRig } from "./hitter";
 import { fitUniform } from "./jersey";
 import { animationPose } from "./poses";
 import { returnThrow } from "./returnThrow";
@@ -288,6 +289,10 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
     );
     const position = new Vector3();
     const fielding = defensiveRig(group, model, bones, options.handedness === "L");
+    const hitting =
+      options.role === "batter"
+        ? hitterRig(group, model, bones, options.id, options.handedness === "L")
+        : undefined;
     const drive =
       options.role === "pitcher"
         ? pitchRig(group, model, bones, options.handedness === "L")
@@ -391,8 +396,10 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (defense?.returnStep !== undefined)
           returnThrow(group, model, bones, mirror, p, defense.returnStep);
         if (defense) fielding.follow(defense, hands);
-        if (options.role === "batter")
+        if (hitting) {
+          hitting.plant(animation, p, hands?.hitting);
           poseBat(group, {
+            stance: hitting.stance,
             bones,
             animation,
             progress: p,
@@ -400,6 +407,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             carry: hands?.carryBat,
             hitting: hands?.hitting,
           });
+        }
         contact.apply(hands, animation === "pitch" || animation === "stretch" ? p : 0);
         const delivery = defense?.delivery;
         if (delivery && drive && depart) {

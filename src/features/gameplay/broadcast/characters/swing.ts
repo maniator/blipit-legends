@@ -3,6 +3,7 @@ import { Bone, MathUtils, Object3D, Quaternion, Vector3 } from "three";
 import { CONTACT, waypoint } from "../model/battery";
 import type { HandTargets, Vec3 } from "../model/types";
 import { gripHandle } from "./grip";
+import type { Stance } from "./hitter";
 import type { AnimationName } from "./types";
 
 interface SwingPose {
@@ -12,6 +13,7 @@ interface SwingPose {
   leftHanded: boolean;
   carry?: boolean;
   hitting?: HandTargets["hitting"];
+  stance: Stance;
 }
 
 /** With the rear hand occupied by the bat, the lead hand catches the
@@ -89,8 +91,9 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   // against the same moving handle and return to the real swing grip.
   const waggle =
     animation === "idle" ? Math.sin(4 * Math.PI * progress) * Math.sin(progress * Math.PI) ** 2 : 0;
-  const ready: Vec3 = [-0.136, 1.43 + 0.035 * waggle, 0.31 + 0.027 * waggle];
-  const upright: Vec3 = [-0.27 + 0.16 * waggle, 0.895, -0.36 - 0.12 * waggle];
+  const { high, tilt } = swing.stance;
+  const ready: Vec3 = [-0.136 + 0.25 * tilt, 1.43 + high + 0.035 * waggle, 0.31 + 0.027 * waggle];
+  const upright: Vec3 = [-0.27 + tilt + 0.16 * waggle, 0.895, -0.36 - 0.12 * waggle];
   // A miss drops the barrel below the ball while the hands stay up.
   const location = swing.hitting?.location ?? CONTACT;
   const drop = CONTACT[1] - location[1];
@@ -111,24 +114,26 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   }
   if (animation === "miss") impact.y -= 0.145;
   const knob = impact.addScaledVector(new Vector3(...aim).normalize(), -0.625).toArray();
+  const effort =
+    swing.hitting?.approach === "protect" ? -1 : swing.hitting?.approach === "drive" ? 1 : 0;
   // Recover in front of the chest before returning to the rear shoulder.
   // On a bunt the bat pulls back directly, without a wraparound finish.
   const handle = waypoint(p, [
     [0, ready],
-    [0.3, bunt ? knob : [-0.145, 1.395, 0.335]],
+    [0.3, bunt ? knob : [-0.199 - 0.035 * effort, 1.395 + high * 0.5, 0.335]],
     [0.45, bunt ? knob : [0.052, 1.35, 0.36]],
     [0.54, knob],
-    [0.7, bunt ? knob : [0.252, 1.335, 0.241]],
+    [0.7, bunt ? knob : [0.252, 1.335 + 0.081 * effort, 0.241]],
     [0.81, bunt ? [-0.04, 1.36, 0.353] : [0.275, 1.53, 0.159]],
     [0.935, bunt ? ready : [0.045, 1.49, 0.387]],
     [1, ready],
   ]);
   const axis = waypoint(p, [
     [0, upright],
-    [0.3, bunt ? aim : [-0.46, 0.76, -0.37]],
+    [0.3, bunt ? aim : [-0.46 - 0.14 * effort, 0.76, -0.37]],
     [0.44, bunt ? aim : [-0.93, 0.105, 0.12]],
     [0.54, aim],
-    [0.666, bunt ? aim : [0.94, 0.12, 0.29]],
+    [0.666, bunt ? aim : [0.94, 0.12 + 0.14 * effort, 0.29 - 0.16 * effort]],
     [0.8, bunt ? [-0.23, 0.65, 0.45] : [0.6, 0.56, -0.65]],
     [0.91, bunt ? upright : [0.16, 0.91, 0.22]],
     [1, upright],
