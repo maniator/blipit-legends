@@ -3,6 +3,7 @@ import { broadcastHidden, onBroadcastVisibility } from "@feat/gameplay/broadcast
 import { type AudioGraph, openAudioGraph, type Source, start, stop, updateMix } from "./mixer";
 import { BallparkOrgan } from "./organ";
 import { SoundBank } from "./soundBank";
+import { StandResponse } from "./stands";
 import {
   type BroadcastAudio,
   type BroadcastAudioOptions,
@@ -16,17 +17,6 @@ import {
   REACTIONS,
   type Sound,
 } from "./types";
-
-// Alternate the swell, crest and receding sections of the 4.5 s CC0 stand
-// recording. A succession of home outs should not replay one identical yell.
-const applause = [
-  { offset: 0, level: 0.83, attack: 0.024 },
-  { offset: 1.72, level: 0.91, attack: 0.08 },
-  { offset: 0.33, level: 0.62, attack: 0.055 },
-  { offset: 2.06, level: 0.98, attack: 0.043 },
-  { offset: 0.86, level: 0.67, attack: 0.068 },
-  { offset: 1.42, level: 0.74, attack: 0.045 },
-];
 
 export type {
   BroadcastAudio,
@@ -51,8 +41,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
   let effectKind: BroadcastCue | null = null;
   let field: Source | null = null;
   let umpire: Source | null = null;
-  let reaction: Source | null = null;
-  let applauseTurn = 0;
+  const stands = new StandResponse();
   let mixTimer: ReturnType<typeof setInterval> | undefined;
   let finishUntil = 0;
   const organ = new BallparkOrgan();
@@ -66,6 +55,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     if (graph)
       updateMix(graph, volumes, {
         speech: options.isCommentaryPending?.() ?? false,
+        celebrating: stands.celebrating,
         fieldCall: Boolean((field && !field.ended) || (umpire && !umpire.ended)),
       });
   }
@@ -79,10 +69,10 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     organ.silence();
     finishUntil = 0;
     stop(effect);
-    stop(reaction);
+    stands.stop();
     stop(field);
     stop(umpire);
-    effect = reaction = field = umpire = null;
+    effect = field = umpire = null;
     effectKind = null;
   }
 
@@ -120,9 +110,9 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
   function muteDisabledChannels() {
     if (!volumes.crowd) {
       stop(crowd);
-      stop(reaction);
+      stands.stop();
       organ.muteAudience();
-      crowd = reaction = null;
+      crowd = null;
     }
     if (!volumes.music) organ.silence();
     if (!volumes.ambience) {
@@ -147,7 +137,9 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       paused &&
       !broadcastHidden() &&
       finishUntil > performance.now() &&
-      (organ.active || [effect, reaction, field, umpire].some((source) => source && !source.ended))
+      (organ.active ||
+        stands.active ||
+        [effect, field, umpire].some((source) => source && !source.ended))
     ) {
       stopLoops();
       // The final call can end well before the cadence. Continue reading
@@ -248,16 +240,8 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
         mix();
       } else if (REACTIONS.includes(sound)) {
         if (!volumes.crowd) return;
-        stop(reaction, graph.context.currentTime);
-        const section =
-          sound === "applause" ? applause[applauseTurn++ % applause.length] : undefined;
-        reaction = start(graph.context, buffer, {
-          ...cueOptions,
-          gain: graph.reactionGain,
-          offset: section?.offset,
-          attack: section?.attack,
-          strength: section ? (cueOptions.strength ?? 1) * section.level : cueOptions.strength,
-        });
+        stands.play(graph, sound, buffer, cueOptions, bank?.get("applause"));
+        updateFaders();
       } else {
         if (!volumes.effects) return;
         // Low-priority footsteps should not cut off bat-to-ball or glove impacts.

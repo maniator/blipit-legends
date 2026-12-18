@@ -220,6 +220,28 @@ describe("renderer lifecycle", () => {
     renderer.dispose();
   });
 
+  it("starts the home walk-off roar once after rendering the settled frame", async () => {
+    const cue = vi.fn();
+    const renderer = await mount(vi.fn(), vi.fn(), vi.fn(), undefined, cue);
+    const play: BroadcastPlay = {
+      ...homeRun,
+      before: { ...snapshot, inning: 9, atBat: 1 },
+      after: { ...after, inning: 9, atBat: 1, score: [0, 1] },
+    };
+    renderer.update({ snapshot: play.after, play, speed: 6500, paused: false });
+    rafCallback?.(1000);
+    expect(cue).not.toHaveBeenCalledWith("cheer", expect.anything());
+    const end = 1000 + broadcastPlayDuration(6500, play);
+    rafCallback?.(end);
+    expect(cue).toHaveBeenCalledExactlyOnceWith("cheer", { walkOff: true });
+    expect(graphics.renderer.render.mock.invocationCallOrder.at(-1)!).toBeLessThan(
+      cue.mock.invocationCallOrder[0],
+    );
+    rafCallback?.(end + 150);
+    expect(cue).toHaveBeenCalledOnce();
+    renderer.dispose();
+  });
+
   it("never plays a crowd reaction for a failed outcome frame", async () => {
     const onError = vi.fn();
     const cue = vi.fn();

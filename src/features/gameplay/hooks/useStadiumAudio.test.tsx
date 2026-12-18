@@ -156,6 +156,21 @@ it("plays a home win only for a newly settled game and never reserves extra play
   expect(pacer.classicMusicRemaining()).toBe(0);
 });
 
+it("saves the extended Classic cheer for a newly scored winning run", () => {
+  const { result, restore } = classic();
+  const tied = { inning: 9, atBat: 1, score: [2, 2], baseLayout: [1, 1, 1] };
+  restore(tied);
+  act(() => result.current.dispatch({ type: "intentional_walk" }));
+  vi.advanceTimersByTime(664);
+  expect(mixer.cue).not.toHaveBeenCalledWith("cheer", expect.anything());
+  vi.advanceTimersByTime(101);
+  expect(mixer.cue).toHaveBeenCalledWith("cheer", { walkOff: true });
+  mixer.cue.mockClear();
+  restore({ ...tied, score: [2, 3], gameOver: true });
+  vi.advanceTimersByTime(900);
+  expect(mixer.cue).not.toHaveBeenCalled();
+});
+
 it("keeps one mixer across modes and leaves 3D timing to the renderer", () => {
   const { result, rerender, unmount } = mount();
   expect(result.current.audio.current).toBe(mixer);

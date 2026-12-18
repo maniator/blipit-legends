@@ -16,6 +16,7 @@ interface PlayOptions extends CueOptions {
   loop?: boolean;
   offset?: number;
   attack?: number;
+  when?: number;
 }
 
 export interface AudioGraph {
@@ -69,18 +70,20 @@ function setGain(node: GainNode, target: number, time: number) {
 interface MixActivity {
   speech: boolean;
   fieldCall: boolean;
+  celebrating: boolean;
 }
 
 export function updateMix(
   graph: AudioGraph,
   volumes: MixVolumes,
-  { speech, fieldCall }: MixActivity,
+  { speech, fieldCall, celebrating }: MixActivity,
 ) {
   const time = graph.context.currentTime;
   // A small, slow envelope adds natural variation to the source crowd loop.
   const variation = 0.94 + 0.06 * Math.sin(time * 0.63) * Math.sin(time * 0.21);
   setGain(graph.crowdGain, volumes.crowd * 0.22 * variation * (speech ? 0.28 : 1), time);
-  setGain(graph.reactionGain, volumes.crowd * REACTION_GAIN * (speech ? 0.35 : 1), time);
+  const underVoice = celebrating ? 0.78 : 0.35;
+  setGain(graph.reactionGain, volumes.crowd * REACTION_GAIN * (speech ? underVoice : 1), time);
   setGain(graph.ambienceGain, volumes.ambience * 0.12 * (speech ? 0.25 : 1), time);
   setGain(graph.effectsGain, volumes.effects * 0.4 * (speech ? 0.45 : 1), time);
   setGain(graph.musicGain, volumes.music * MUSIC_GAIN * (speech || fieldCall ? 0.24 : 1), time);
@@ -109,7 +112,7 @@ export function stop(source: Source | null, fadeAt?: number) {
 export function start(
   context: AudioContext,
   buffer: AudioBuffer,
-  { gain, loop = false, pan, strength, offset = 0, attack }: PlayOptions,
+  { gain, loop = false, pan, strength, offset = 0, attack, when }: PlayOptions,
 ): Source {
   const node = context.createBufferSource();
   const nodes: AudioNode[] = [node];
@@ -131,7 +134,7 @@ export function start(
   if (strength !== undefined) {
     trim = context.createGain();
     trim.gain.value = attack ? 0 : clamp(strength);
-    if (attack) trim.gain.setTargetAtTime(clamp(strength), context.currentTime, attack);
+    if (attack) trim.gain.setTargetAtTime(clamp(strength), when ?? context.currentTime, attack);
     tail.connect(trim);
     tail = trim;
     nodes.push(trim);
@@ -139,6 +142,6 @@ export function start(
   tail.connect(gain);
   const source: Source = { node, nodes, trim, ended: false };
   node.onended = () => release(source);
-  node.start(0, offset);
+  node.start(when ?? 0, offset);
   return source;
 }

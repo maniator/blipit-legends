@@ -383,6 +383,7 @@ export async function createBroadcastRenderer(
         if (observation && !cue) emitCue = () => options.onCue?.("anticipation", { strength: 0.7 });
         if (cue && options.onCue) {
           const sound: CueOptions = {};
+          if (cue === "cheer" && play?.walkOff) sound.walkOff = true;
           if (["bat", "glove", "backstop", "run", "slide"].includes(cue)) {
             const actor =
               frame.players.find(({ motion, attempt }) => motion === cue && attempt) ??

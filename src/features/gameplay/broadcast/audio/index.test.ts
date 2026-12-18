@@ -272,6 +272,34 @@ describe("broadcast sound mixer", () => {
     audio.dispose();
   });
 
+  it("crossfades a walk-off under speech, finishes the result and cancels both sources on mute", async () => {
+    const audio = createBroadcastAudio({ isCommentaryPending: () => true });
+    audio.setVolumes({ crowd: 1, ambience: 0, effects: 0 });
+    await flush();
+    const context = contexts[0];
+    context.currentTime = 7;
+    audio.cue("cheer");
+    expect(context.sources).toHaveLength(2);
+    const ordinary = context.gains[3].gain.value;
+    audio.cue("cheer", { walkOff: true });
+    const [, prior, fans, park] = context.sources;
+    expect(prior.stop).toHaveBeenCalledOnce();
+    expect(fans.start).toHaveBeenCalledExactlyOnceWith(0, 0);
+    expect(park.start).toHaveBeenCalledExactlyOnceWith(9, 0);
+    expect(context.gains[6].gain.setTargetAtTime).toHaveBeenCalledWith(0, 9, 0.55);
+    expect(context.gains[7].gain.setTargetAtTime).toHaveBeenCalledWith(1, 9, 0.55);
+    expect(context.gains[3].gain.value).toBeGreaterThan(ordinary);
+    expect(context.gains[3].gain.value).toBeLessThan(0.25);
+    audio.setPaused(true, { finishCues: true });
+    expect(park.stop).not.toHaveBeenCalled();
+    expect(fans.stop).not.toHaveBeenCalled();
+    audio.setVolumes({ crowd: 0, ambience: 0, effects: 0 });
+    expect(park.stop).toHaveBeenCalledOnce();
+    expect(fans.stop).toHaveBeenCalledOnce();
+    expect(context.suspend).toHaveBeenCalledOnce();
+    audio.dispose();
+  });
+
   it("smoothly ducks every channel during speech and restores when finished", async () => {
     vi.useFakeTimers();
     let speech = false;

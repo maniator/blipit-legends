@@ -1,0 +1,66 @@
+import { type AudioGraph, type Source, start, stop } from "./mixer";
+import type { BroadcastCue, CueOptions } from "./types";
+
+// Alternate the swell, crest and receding sections of the 4.5 s CC0 stand
+// recording. A succession of home outs should not replay one identical yell.
+const applause = [
+  { offset: 0, level: 0.83, attack: 0.024 },
+  { offset: 1.72, level: 0.91, attack: 0.08 },
+  { offset: 0.33, level: 0.62, attack: 0.055 },
+  { offset: 2.06, level: 0.98, attack: 0.043 },
+  { offset: 0.86, level: 0.67, attack: 0.068 },
+  { offset: 1.42, level: 0.74, attack: 0.045 },
+];
+
+/** One live crowd reaction. A walk-off starts with the nearby section
+ * erupting, then crosses into the whole park as the team reaches home. */
+export class StandResponse {
+  private turn = 0;
+  private sources: Source[] = [];
+
+  get active() {
+    return this.sources.some((source) => !source.ended);
+  }
+
+  get celebrating() {
+    return this.sources.length === 2 && this.active;
+  }
+
+  stop(at?: number) {
+    for (const source of this.sources) stop(source, at);
+    this.sources = [];
+  }
+
+  play(
+    graph: AudioGraph,
+    sound: BroadcastCue,
+    buffer: AudioBuffer,
+    options: CueOptions,
+    nearby?: AudioBuffer,
+  ) {
+    const { context, reactionGain: gain } = graph;
+    this.stop(context.currentTime);
+    if (sound === "cheer" && options.walkOff && nearby) {
+      // The two equal time constants keep the sum within the original
+      // reaction bus budget. No timers can restart audio after mute.
+      const when = context.currentTime + 2;
+      const attack = 0.55;
+      const strength = options.strength ?? 1;
+      const fans = start(context, nearby, { gain, strength });
+      fans.trim?.gain.setTargetAtTime(0, when, attack);
+      const park = start(context, buffer, { gain, strength, when, attack });
+      this.sources = [fans, park];
+      return;
+    }
+    const section = sound === "applause" ? applause[this.turn++ % applause.length] : undefined;
+    this.sources = [
+      start(context, buffer, {
+        ...options,
+        gain,
+        offset: section?.offset,
+        attack: section?.attack,
+        strength: section ? (options.strength ?? 1) * section.level : options.strength,
+      }),
+    ];
+  }
+}

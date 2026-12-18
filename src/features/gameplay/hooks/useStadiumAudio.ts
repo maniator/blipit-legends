@@ -7,6 +7,7 @@ import {
 } from "@feat/gameplay/broadcast/audio";
 import { crowdReaction, prePitchCue, umpireCue } from "@feat/gameplay/broadcast/audio/reaction";
 import type { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
+import { playTransition } from "@feat/gameplay/broadcast/model/play";
 import { broadcastHidden, onBroadcastVisibility } from "@feat/gameplay/broadcast/pip/visibility";
 import type { PlaybackState, ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
 import { classicContactMs } from "@feat/gameplay/components/Ball/constants";
@@ -102,7 +103,15 @@ export function useStadiumAudio({
       if (call) timers.push(setTimeout(() => mixer.cue(call), speed - 180));
     }
     const reaction = crowdReaction({ kind, before, after });
-    if (reaction) timers.push(setTimeout(() => mixer.cue(reaction), speed - 35));
+    if (reaction) {
+      const win = reaction === "cheer" && playTransition(before, after).walkOff;
+      timers.push(
+        setTimeout(() => {
+          if (win) mixer.cue(reaction, { walkOff: true });
+          else mixer.cue(reaction);
+        }, speed - 35),
+      );
+    }
     // A manual result, like the final out, can finish an existing phrase.
     // Pause the looping beds immediately after the reaction starts.
     if (gameOver || paused)
