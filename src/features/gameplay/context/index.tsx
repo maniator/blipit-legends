@@ -39,11 +39,14 @@ export const useSimulationEvents = (): readonly SimulationEvent[] =>
 const MAX_PUBLICATION_EVENTS = 8;
 type GamePublication = Parameters<typeof observeReduction>[1] & {
   events: readonly SimulationEvent[];
+  restoreVersion: number;
 };
 
 /** A timer can fire while React is still publishing the last command. Read from the
  * command boundary rather than a stale render closure. Null means yield this tick. */
 interface SimulationCommandReader {
+  /** Changes even when restoring the same game and pitch. Never persisted. */
+  readonly restoreVersion: number;
   readForPitch: () => State | null;
   readLatest: () => State;
 }
@@ -117,6 +120,7 @@ export const GameProviderWrapper: React.FunctionComponent<{
     latestEvent: null,
     sequence: 0,
     events: EMPTY_EVENTS,
+    restoreVersion: 0,
   });
   const gameRef = React.useRef(observedGame);
   const publishedRef = React.useRef(observedGame);
@@ -131,10 +135,11 @@ export const GameProviderWrapper: React.FunctionComponent<{
 
   const commandReader = React.useMemo<SimulationCommandReader>(
     () => ({
+      restoreVersion: observedGame.restoreVersion,
       readForPitch: () => (gameRef.current === publishedRef.current ? gameRef.current.state : null),
       readLatest: () => gameRef.current.state,
     }),
-    [],
+    [observedGame.restoreVersion],
   );
 
   const dispatch: React.Dispatch<GameAction> = React.useCallback(
@@ -149,11 +154,16 @@ export const GameProviderWrapper: React.FunctionComponent<{
       else if (next.sequence !== previous.sequence) {
         events = [...events, next.latestEvent].slice(-MAX_PUBLICATION_EVENTS);
       }
-      const publication = { ...next, events };
+      // Saves retain structured play data, but no play-by-play text. Later
+      // results in the current session must never appear below a restored log.
+      const restoring = action.type === "restore_game";
+      if (restoring) dispatchLogger({ type: "reset" });
+      const restoreVersion = previous.restoreVersion + (restoring ? 1 : 0);
+      const publication = { ...next, events, restoreVersion };
       gameRef.current = publication;
       setObservedGame(publication);
     },
-    [reduceGame],
+    [dispatchLogger, reduceGame],
   );
 
   return (

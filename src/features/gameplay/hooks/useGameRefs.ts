@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { DecisionType } from "@feat/gameplay/context/index";
+import { type DecisionType, useSimulationCommandReader } from "@feat/gameplay/context/index";
 
 export interface UseGameRefsOptions {
   strikes: number;
@@ -18,15 +18,23 @@ export const useGameRefs = ({
   pendingDecision,
 }: UseGameRefsOptions): { skipDecision: boolean } => {
   // Track decision transitions - skip re-evaluation immediately after a decision resolves
-  const [skipDecision, setSkipDecision] = React.useState(false);
+  const version = useSimulationCommandReader()?.restoreVersion ?? 0;
+  const [skippedAt, setSkippedAt] = React.useState<number | null>(null);
+  const previousVersion = React.useRef(version);
   const prevPendingDecision = React.useRef<DecisionType | null>(pendingDecision);
 
   React.useEffect(() => {
-    if (prevPendingDecision.current !== null && pendingDecision === null) {
-      setSkipDecision(true);
+    // Restoring a different snapshot can clear a prompt without answering it.
+    if (
+      previousVersion.current === version &&
+      prevPendingDecision.current !== null &&
+      pendingDecision === null
+    ) {
+      setSkippedAt(version);
     }
+    previousVersion.current = version;
     prevPendingDecision.current = pendingDecision;
-  }, [pendingDecision]);
+  }, [pendingDecision, version]);
 
   // Reset skip when a new batter comes to the plate (count returns to 0-0 from non-zero).
   // This allows decisions to be re-evaluated for each new at-bat.
@@ -34,10 +42,10 @@ export const useGameRefs = ({
   React.useEffect(() => {
     const prev = prevCountRef.current;
     if (balls === 0 && strikes === 0 && (prev.balls > 0 || prev.strikes > 0)) {
-      setSkipDecision(false);
+      setSkippedAt(null);
     }
     prevCountRef.current = { balls, strikes };
   }, [balls, strikes]);
 
-  return { skipDecision };
+  return { skipDecision: skippedAt === version };
 };

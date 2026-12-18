@@ -78,8 +78,15 @@ export const useRxdbGameSync = (
 
     const pending = actionBufferRef.current.splice(0);
 
+    // A restore can switch save slots before the next pitch. Manager actions
+    // awaiting that pitch belong to the previous session, even at equal counts.
+    const first = pending.reduce(
+      (start, action, index) =>
+        action.type === "restore_game" || action.type === "reset" ? index + 1 : start,
+      0,
+    );
     const events = pending
-      .filter((a) => GAME_EVENT_TYPES.has(a.type))
+      .filter((a, index) => index >= first && GAME_EVENT_TYPES.has(a.type))
       .map((a) => ({
         type: a.type,
         at: eventAt,

@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import type { BroadcastPacing } from "@feat/gameplay/broadcast/model/pacing";
-import type { LogAction } from "@feat/gameplay/context/index";
+import { type LogAction, useSimulationCommandReader } from "@feat/gameplay/context/index";
 import { play7thInningStretch, playVictoryFanfare } from "@feat/gameplay/utils/announce";
 
 import { useOutcomeCue } from "./useOutcomeCue";
@@ -17,7 +17,9 @@ export const useGameAudio = (
   dispatchLog: (action: LogAction) => void,
   presentationPacing?: BroadcastPacing,
 ): void => {
-  const { cue } = useOutcomeCue(presentationPacing);
+  const { cue, event } = useOutcomeCue(presentationPacing);
+  // A restored inning or FINAL snapshot has no new play to celebrate.
+  const live = useSimulationCommandReader() === null || event !== null;
   const log = React.useCallback(
     (msg: string) => dispatchLog({ type: "log", payload: msg }),
     [dispatchLog],
@@ -29,18 +31,18 @@ export const useGameAudio = (
     const sig = `${inning}-${atBat}`;
     if (sig !== prevInningSignatureRef.current) {
       prevInningSignatureRef.current = sig;
-      if (inning === 7 && atBat === 1) {
+      if (live && inning === 7 && atBat === 1) {
         log("⚾ Seventh inning stretch! Take me out to the ball game!");
         cue(play7thInningStretch);
       }
     }
-  }, [inning, atBat, log, cue]);
+  }, [inning, atBat, log, cue, live]);
 
   const prevGameOverRef = React.useRef(gameOver);
   React.useEffect(() => {
-    if (!prevGameOverRef.current && gameOver) {
+    if (live && !prevGameOverRef.current && gameOver) {
       cue(playVictoryFanfare);
     }
     prevGameOverRef.current = gameOver;
-  }, [gameOver, cue]);
+  }, [gameOver, cue, live]);
 };

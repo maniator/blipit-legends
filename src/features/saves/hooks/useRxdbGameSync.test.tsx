@@ -81,6 +81,32 @@ describe("useRxdbGameSync", () => {
     ]);
   });
 
+  it.each([0, 8])("drops previous manager actions when restoring at pitch %d", (pitchKey) => {
+    const refs = makeRefs();
+    let ctx = makeContextValue({ pitchKey: 0 });
+    const { rerender } = renderHook(() => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef), {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
+      ),
+    });
+    refs.actionBufferRef.current.push(
+      { type: "set_pending_decision", payload: { kind: "defensive_shift" } },
+      { type: "skip_decision" },
+      { type: "restore_game", payload: makeContextValue({ pitchKey }) },
+    );
+    refs.rxSaveIdRef.current = "loaded";
+    ctx = makeContextValue({ pitchKey });
+    rerender();
+    expect(saveStoreModule.SaveStore.appendEvents).not.toHaveBeenCalled();
+
+    refs.actionBufferRef.current.push({ type: "foul" });
+    ctx = makeContextValue({ pitchKey: pitchKey + 1 });
+    rerender();
+    expect(saveStoreModule.SaveStore.appendEvents).toHaveBeenCalledExactlyOnceWith("loaded", [
+      { type: "foul", at: pitchKey, payload: {} },
+    ]);
+  });
+
   it("preserves the buffer when no saveId is set (createSave may still be resolving)", () => {
     const refs = makeRefs(null);
     let ctx = makeContextValue({ pitchKey: 0 });
