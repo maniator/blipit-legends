@@ -295,6 +295,28 @@ it("separates a grand slam from a sacrifice fly and never guesses a pitch speed"
   expect(selectBroadcastGraphic(sac).title).toBe("Sacrifice fly");
 });
 
+it.each(["steal", "caught-stealing"] as const)(
+  "explains an unchanged pitch total after a %s but never before the ruling",
+  (kind) => {
+    const outcome = { kind, targetBase: 2 } as const;
+    const before: Partial<State> = {
+      baseLayout: [1, 0, 0],
+      baseRunnerIds: ["b", null, null],
+      pitcherPitchCount: [0, 93],
+    };
+    const attempt = fixture(outcome, { before });
+    expect(selectBroadcastGraphic({ ...attempt, reveal: false }).summary).not.toBe(
+      "Pitch count unchanged",
+    );
+    expect(selectBroadcastGraphic(attempt)).toMatchObject({
+      detail: "Ava Reed",
+      summary: "Pitch count unchanged",
+    });
+    const counted = fixture(outcome, { before, after: { pitcherPitchCount: [0, 94] } });
+    expect(selectBroadcastGraphic(counted).summary).toBeUndefined();
+  },
+);
+
 it("uses the actual runner on a steal and keeps anonymous runners anonymous", () => {
   const attempt = { kind: "steal", targetBase: 3 } as const;
   const data = fixture(attempt, {

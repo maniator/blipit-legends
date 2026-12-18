@@ -20,6 +20,16 @@ export interface BroadcastGraphic {
 
 export type ScoreboardSnapshot = BroadcastSnapshot & { liveResult?: BroadcastGraphic };
 
+// Standalone steals animate the battery exchange but carry no pitch
+// result. Confirm it from the same pitcher's totals before explaining it.
+function stealCount(before: BroadcastSnapshot, after: BroadcastSnapshot) {
+  const total =
+    before.atBat === after.atBat ? after.pitcherPitchCount : after.completedHalfPitchCount;
+  return total !== undefined && total === before.pitcherPitchCount
+    ? "Pitch count unchanged"
+    : undefined;
+}
+
 /** Keep the old half and matchup while the play finishes, even on a
  * walk-off. The settled snapshot owns the next batter or final score. */
 export function liveScore({
@@ -51,6 +61,7 @@ export function liveScore({
         label: "Third out",
         title: stealBase === 3 ? "Caught stealing 3rd" : "Caught stealing 2nd",
         detail: runner?.name ?? "",
+        summary: stealCount(before, after),
       },
     };
   }
@@ -313,6 +324,7 @@ export function selectBroadcastGraphic({
       label: "On the bases",
       title,
       detail: runner && !runner.anonymousRunner ? runner.name : teamName(before, team),
+      summary: stealCount(before, after),
     };
   }
   const batter = before.players.find((p) => p.role === "batter")!;
