@@ -6,6 +6,7 @@ import { Hit } from "@shared/constants/hitTypes";
 import { expect, it } from "vitest";
 
 import { selectBroadcastGraphic } from "./graphics";
+import { playerOfGame } from "./graphicStats";
 import { createBroadcastSnapshot } from "./snapshot";
 
 const game = createFreshGameState(["ct_away", "ct_home"], ["Owls", "Bears"]);
@@ -209,6 +210,46 @@ it("highlights recorded batting or pitching contributions for the winning side a
     detail: "7.2 IP · 8 K · 1 R",
   });
   expect(selectBroadcastGraphic({ ...home, phase, event: null }).title).toBe("Bears win");
+});
+
+it("counts runner outs in a complete game and avoids guessing which reliever earned them", () => {
+  const starter = {
+    ...createPitcherLogEntry(0, "x", game),
+    outsPitched: 26,
+    strikeoutsRecorded: 6,
+    runsAllowed: 1,
+  };
+  const final: State = {
+    ...game,
+    gameOver: true,
+    score: [2, 1],
+    inning: 10,
+    atBat: 0,
+    playerOverrides: [{ x: { nickname: "Nick Wynn" } }, {}],
+    pitcherGameLog: [[starter], []],
+  };
+  expect(playerOfGame(final, 0)?.line).toBe("9.0 IP · 6 K · 1 R");
+  expect(starter.outsPitched).toBe(26);
+  const relief = {
+    ...starter,
+    pitcherId: "relief",
+    inningEntered: 9,
+    outsPitched: 3,
+    strikeoutsRecorded: 0,
+  };
+  expect(
+    playerOfGame({ ...final, pitcherGameLog: [[{ ...starter, outsPitched: 23 }, relief], []] }, 0)
+      ?.line,
+  ).toBe("0 BB · 6 K · 1 R");
+  const extra: State = {
+    ...game,
+    gameOver: true,
+    score: [2, 3],
+    inning: 11,
+    atBat: 1,
+    pitcherGameLog: [[], [{ ...starter, pitcherId: "p", teamIdx: 1, outsPitched: 32 }]],
+  };
+  expect(playerOfGame(extra, 1)?.line).toBe("11.0 IP · 6 K · 1 R");
 });
 
 it.each<[SimulationOutcome, string]>([

@@ -55,16 +55,27 @@ export function playerOfGame(state: State, team: 0 | 1) {
     if (b.walks) line.push(`${b.walks} BB`);
     consider(id, bases + b.rbi + b.walks * 0.5, line.join(" · "));
   }
-  for (const p of state.pitcherGameLog?.[team] ?? []) {
+  const staff = state.pitcherGameLog?.[team] ?? [];
+  // Legacy logs count completed batter outs but omit runner outs on
+  // double plays and steals. Attribute a completed defensive half to an
+  // individual only when the sole pitcher worked from the first inning.
+  // The top after an away win is the next (unplayed) inning.
+  const completed =
+    state.gameOver && state.atBat === team && state.score[team] > state.score[1 - team]
+      ? state.inning - (team === 0 ? 1 : 0)
+      : undefined;
+  const logged = staff.reduce((sum, row) => sum + row.outsPitched, 0);
+  for (const p of staff) {
     if (!p.outsPitched) continue;
-    const innings = Math.floor(p.outsPitched / 3);
+    const completeGame = completed !== undefined && staff.length === 1 && p.inningEntered === 1;
+    const outs = completeGame ? completed * 3 : p.outsPitched;
+    const line =
+      completed !== undefined && !completeGame && logged !== completed * 3
+        ? `${p.walksAllowed} BB`
+        : `${Math.floor(outs / 3)}.${outs % 3} IP`;
     const rating =
-      p.outsPitched / 3 + p.strikeoutsRecorded * 0.35 - p.runsAllowed * 1.5 - p.walksAllowed * 0.25;
-    consider(
-      p.pitcherId,
-      rating,
-      `${innings}.${p.outsPitched % 3} IP · ${p.strikeoutsRecorded} K · ${p.runsAllowed} R`,
-    );
+      outs / 3 + p.strikeoutsRecorded * 0.35 - p.runsAllowed * 1.5 - p.walksAllowed * 0.25;
+    consider(p.pitcherId, rating, `${line} · ${p.strikeoutsRecorded} K · ${p.runsAllowed} R`);
   }
   return best;
 }
