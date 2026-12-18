@@ -27,7 +27,7 @@ export function relative(from: Vec3, heading: number, { left = 0, height = 0, fo
 export function stance(a: Assignment) {
   const origin = originOf(a.player);
   const runningBack = !a.base && a.motion === "catch" && a.pocket[2] > origin[2] + 9;
-  const facing =
+  let facing =
     a.motion === "dive" || a.motion === "slide" || runningBack
       ? headingTo(origin, a.pocket)
       : headingTo(a.pocket, a.source);
@@ -60,6 +60,14 @@ export function stance(a: Assignment) {
     facing,
     a.motion === "slide" ? { forward: -0.24, left: -sign * 0.37 } : { forward, left },
   );
+  if (a.tag) {
+    // Await the throw just outside the running lane. On the second-base
+    // side the runner approaches from first; at third from second.
+    const side = a.base === 2 ? 1 : -1;
+    plant[0] = a.pocket[0] - side * 0.36;
+    plant[2] = a.pocket[2] + 0.36;
+    facing = headingTo(plant, a.pocket) - sign * 0.23;
+  }
   const direction = a.throwTo ? headingTo(plant, a.throwTo) : facing;
   const release = relative(plant, direction, { height: 1.68, forward: 0.52, left: -sign * 0.235 });
   return { plant, direction, release, facing, sign };

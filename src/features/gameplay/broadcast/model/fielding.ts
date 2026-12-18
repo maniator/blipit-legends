@@ -20,6 +20,13 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   // A relay infielder steps toward the outfield after release, clearing the
   // base for a held runner. Neither the throw origin nor its timing changes.
   if (a.base && releaseAt) plant[2] += 1.35 * progress(p, releaseAt, releaseAt + 0.1);
+  if (tag && p > catchAt) {
+    // Give the sliding helmet room when the mitt has to come back
+    // over the bag. The step begins only after the throw arrives.
+    const clear = (0.36 - distanceXZ(pocket, tag)) * 0.53 * progress(p, catchAt, catchAt + 0.05);
+    plant[0] += a.base === 2 ? -clear : clear;
+    plant[2] += clear;
+  }
   const arrival = catchAt - (a.base ? 0.055 : 0.048);
   const origin = originOf(player);
   const through = !a.base && (motion === "catch" || motion === "slide");
@@ -46,7 +53,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     : tag
       ? progress(p, catchAt, TAG_CONTACT)
       : 0;
-  const rotate = tag ? headingTo(plant, tag) : direction;
+  const rotate = tag ? headingTo(plant, tag) - sign * 0.32 : direction;
   const delta = Math.atan2(Math.sin(rotate - facing), Math.cos(rotate - facing));
   const heading = caught ? facing + delta * turn : route.heading;
   const squeeze = progress(p, catchAt, catchAt + 0.015);
@@ -104,11 +111,20 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     hands.squeeze = squeeze * (1 - progress(p, exchange, releaseAt));
   } else if (tagging) {
     action = "tag";
-    phase = turn * 0.55;
+    const rise = progress(p, TAG_CONTACT, 0.995);
+    phase = turn * 0.55 + rise * 0.45;
     glove = waypoint(p, [
       [catchAt, pocket],
       [TAG_CONTACT, tag],
+      [0.96, tag],
+      [0.976, relative(plant, heading, { height: 0.78, forward: 0.42, left: sign * 0.19 })],
+      [0.995, relative(plant, heading, { height: 1.13, forward: 0.32, left: sign * 0.24 })],
     ]);
+    hands.throwing = relative(plant, heading, {
+      height: 1.19 - 0.56 * turn + rise * 0.42,
+      forward: 0.26,
+      left: -sign * 0.32,
+    });
   } else if (motion === "slide") {
     if (caught) phase = 0.5 + 0.5 * progress(p, catchAt, catchAt + 0.25);
     glove = slideHands(a, hands, phase);
