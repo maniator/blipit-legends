@@ -155,16 +155,30 @@ export function playByPlay(facts: Facts, radio = false): string {
       const incoming = player(outcome.team, outcome.playerInId);
       const outgoing = player(outcome.team, outcome.playerOutId);
       const role = getSubstitutionRole(outcome, before, after);
-      if (role === "pitcher")
-        return incoming
-          ? `${start(incoming)} takes the mound for ${team(outcome.team)}.`
-          : `A pitching change for ${team(outcome.team)}.`;
+      if (role === "pitcher") {
+        if (!incoming) return `A pitching change for ${team(outcome.team)}.`;
+        const uniform = facts.jersey(outcome.team, outcome.playerInId);
+        // No generated handedness or inferred uniform numbers in introductions.
+        const arm = after.handednessByTeam[outcome.team]?.[outcome.playerInId];
+        const hand = arm === "L" ? "left-hander" : arm === "R" ? "right-hander" : undefined;
+        if (hand || uniform) {
+          const replacement = [hand, incoming].filter(Boolean).join(" ");
+          return `In relief, ${replacement}${uniform ? `, ${uniform}` : ""}.`;
+        }
+        return `${start(incoming)} takes the mound for ${team(outcome.team)}.`;
+      }
       if (incoming && outgoing && role === "runner")
         return `${start(incoming)} comes in to run for ${outgoing}.`;
       if (incoming && outgoing && role === "batter")
         return `${start(incoming)} will pinch hit for ${outgoing}.`;
-      if (incoming && outgoing && role === "defense")
-        return `${start(incoming)} replaces ${outgoing} on defense.`;
+      if (incoming && role === "defense") {
+        const position = facts.position(outcome.team, outcome.playerInId, after);
+        const roleName =
+          position && position !== "designated hitter" ? `as the ${position}` : "on defense";
+        return outgoing
+          ? `${start(incoming)} replaces ${outgoing} ${roleName}.`
+          : `${start(incoming)} comes in ${roleName}.`;
+      }
       return incoming && outgoing
         ? `${start(incoming)} replaces ${outgoing} in the lineup.`
         : `A lineup change for ${team(outcome.team)}.`;

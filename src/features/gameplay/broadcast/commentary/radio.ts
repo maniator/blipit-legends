@@ -1,31 +1,24 @@
-import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingStatsFromLogs";
+import { type Facts, ordinal } from "./facts";
+import { batterLine } from "./playerContext";
 
-import { type Facts, number, ordinal } from "./facts";
-
-/** The logs track hits and outs separately. Report earlier results without
- * guessing which at-bat came last or assigning them to a replacement. */
-export function matchup({ before, batting, batter, batterId, pitcher, pick }: Facts) {
-  const stats = computeBattingStatsFromLogs(
-    batting,
-    before.playLog,
-    before.strikeoutLog,
-    before.outLog,
-  )[batterId];
-  if (stats?.atBats) {
-    const extra = stats.homers
-      ? "a home run"
-      : stats.triples
-        ? "a triple"
-        : stats.doubles
-          ? "a double"
-          : undefined;
-    const line = `${batter} is ${stats.hits ? number(stats.hits) : "oh"} for ${number(stats.atBats)}`;
-    return extra ? `${line} with ${extra}.` : `${line} today.`;
-  }
-  if (stats?.walks) return `${batter} walked earlier in the game.`;
-  const half = before.atBat ? "Bottom" : "Top";
+/** One useful detail per plate appearance keeps the next pitch audible. */
+export function matchup(facts: Facts) {
+  const { before, batting, fielding, batterId, pitcherId, player, position, jersey, team, pick } =
+    facts;
+  const line = batterLine(facts);
+  if (line) return line;
+  const batter = player(batting, batterId);
+  const pitcher = player(fielding, pitcherId);
+  const half = `${before.atBat ? "Bottom" : "Top"} of the ${ordinal(before.inning)}.`;
+  if (!batter)
+    return pitcher ? `${half} ${pitcher} on the mound.` : `${half} ${team(batting)} at bat.`;
+  const role = position(batting, batterId);
+  const uniform = jersey(batting, batterId);
+  const hitter = [role && `the ${role}`, batter, uniform].filter(Boolean).join(", ");
+  if (!pitcher) return `At the plate for ${team(batting)}, ${hitter}.`;
+  if (role || uniform) return `${pitcher} faces ${hitter}.`;
   return pick(
-    `${half} of the ${ordinal(before.inning)}. ${pitcher} faces ${batter}.`,
+    `${half} ${pitcher} faces ${batter}.`,
     `${pitcher} working to ${batter} here in the ${ordinal(before.inning)}.`,
   );
 }

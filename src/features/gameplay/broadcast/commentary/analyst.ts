@@ -1,6 +1,7 @@
 import { Hit } from "@shared/constants/hitTypes";
 
 import { type Facts, number, ordinal } from "./facts";
+import { changeContext, starterNote } from "./playerContext";
 
 export function scoreLine({ before, after, team, walkOff }: Facts): string {
   const [away, home] = after.score;
@@ -31,6 +32,7 @@ export function analysisLine(facts: Facts): string | undefined {
     batterId,
   } = facts;
   if (runs) return scoreLine(facts);
+  if (outcome.kind === "substitution") return changeContext(facts);
   if (halfChanged) {
     if (after.inning > 9 && after.baseLayout[1])
       return `${after.atBat ? "Bottom" : "Top"} of the ${ordinal(after.inning)}. A runner starts at second.`;
@@ -81,5 +83,5 @@ export function analysisLine(facts: Facts): string | undefined {
     return "Two away. A hit here could cash in that run.";
   if (after.outs === 2 && before.outs < 2 && after.inning >= 9 && gap > 0 && batting === 1)
     return `${team(fielding)} are one out away.`;
-  return undefined;
+  return starterNote(facts);
 }
