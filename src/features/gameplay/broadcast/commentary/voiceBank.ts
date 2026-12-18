@@ -4,6 +4,22 @@ type Status = "off" | "loading" | "ready" | "gesture" | "unavailable";
 export type Clip = keyof typeof BOOTH_CLIPS;
 export const boothKiB = Math.ceil(BOOTH_BYTES / 1024);
 
+/** Capability probe only. Don't unlock audio or start a download until the
+ * game, playback speed and volume allow it. A saved decision always wins. */
+export function defaultStudio() {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  return (
+    !connection?.saveData &&
+    typeof window.AudioContext?.prototype?.decodeAudioData === "function" &&
+    typeof window.AudioContext.prototype.createBufferSource === "function" &&
+    Boolean(document.createElement("audio").canPlayType("audio/mpeg"))
+  );
+}
+
+export function availableClip(key: string): Clip | undefined {
+  return Object.hasOwn(BOOTH_CLIPS, key) ? (key as Clip) : undefined;
+}
+
 interface Bank {
   context: AudioContext;
   output: GainNode;

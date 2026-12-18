@@ -1,5 +1,9 @@
 import type { Clip } from "./voiceBank";
 
+export type Role = "lead" | "analyst";
+/** Empty selects the booth default. Otherwise this is a chosen device voice URI. */
+export type Announcers = Record<Role, { voice: string; level: number }>;
+
 /** Speech delivery needs only the selected lines, independent of game state. */
 export interface CommentaryPlan {
   call: string;

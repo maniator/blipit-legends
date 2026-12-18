@@ -1,16 +1,11 @@
 import * as React from "react";
 
 import type { BroadcastVolumes } from "@feat/gameplay/broadcast/audio";
-import {
-  boothKiB,
-  getBoothStatus,
-  subscribeBooth,
-} from "@feat/gameplay/broadcast/commentary/voiceBank";
-import { useCommentaryStyle, useVoicePack } from "@feat/gameplay/hooks/useCommentaryStyle";
 import { useLocalStorage } from "usehooks-ts";
 
+import { BoothControls } from "./BoothControls";
 import { broadcastVolume } from "./preferences";
-import { SoundControls, SoundLevel, SoundPanel, ViewSelect } from "./styles";
+import { SoundControls, SoundLevel, SoundPanel } from "./styles";
 
 export function useStadiumLevels() {
   const [legacyCrowd] = useLocalStorage<unknown>("broadcastAmbience", false);
@@ -34,48 +29,23 @@ export function StadiumControls({
   setAmbience,
   setEffects,
 }: ReturnType<typeof useStadiumLevels>) {
-  const [style, setStyle] = useCommentaryStyle();
-  const [recorded, setRecorded] = useVoicePack();
-  const status = React.useSyncExternalStore(subscribeBooth, getBoothStatus);
-  const notice = {
-    off: "Starts with commentary at Normal or Slow.",
-    loading: "Loading voices… Select Device to cancel.",
-    ready: "Studio calls ready. Device reads names and scores.",
-    gesture: "Tap to enable studio voices.",
-    unavailable: "Studio voices unavailable. Using device speech.",
-  }[status];
+  const stopPreview = React.useRef<(() => void) | undefined>(undefined);
+  React.useEffect(() => () => stopPreview.current?.(), []);
   return (
-    <SoundControls>
+    <SoundControls
+      onToggle={(event) => {
+        if (!event.currentTarget.open) stopPreview.current?.();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !event.currentTarget.open) return;
+        event.stopPropagation();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }}
+    >
       <summary>Stadium audio</summary>
       <SoundPanel>
-        <SoundLevel>
-          Commentary
-          <ViewSelect
-            data-testid="commentary-style"
-            aria-label="Commentary style"
-            value={style}
-            onChange={(event) => setStyle(event.target.value)}
-          >
-            <option value="tv">TV</option>
-            <option value="radio">Radio</option>
-          </ViewSelect>
-        </SoundLevel>
-        {style === "tv" && (
-          <>
-            <SoundLevel>
-              Voices
-              <ViewSelect
-                aria-label="TV voices"
-                value={recorded ? "studio" : "device"}
-                onChange={(event) => setRecorded(event.target.value === "studio")}
-              >
-                <option value="device">Device</option>
-                <option value="studio">Studio + device ({boothKiB} KiB)</option>
-              </ViewSelect>
-            </SoundLevel>
-            {recorded && <small role="status">{notice}</small>}
-          </>
-        )}
+        <BoothControls stopPreview={stopPreview} />
         <SoundLevel>
           Crowd
           <input

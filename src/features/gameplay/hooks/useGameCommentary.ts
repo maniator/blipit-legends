@@ -16,7 +16,7 @@ import {
 
 import type { TeamWithRoster } from "@storage/types";
 
-import { useCommentaryStyle, useVoicePack } from "./useCommentaryStyle";
+import { useAnnouncer, useCommentaryStyle, useVoicePack } from "./useCommentaryStyle";
 import { useOutcomeCue } from "./useOutcomeCue";
 
 interface CommentarySettings {
@@ -43,23 +43,29 @@ export function useGameCommentary({
   const events = useSimulationEvents();
   const [style] = useCommentaryStyle();
   const [voicePack] = useVoicePack();
+  const { channel: lead } = useAnnouncer("lead");
+  const { channel: analyst } = useAnnouncer("analyst");
   const { event: latest, cue, cancel } = useOutcomeCue(presentationPacing);
   const stop = React.useCallback(() => {
     cancel();
     cancelAnnouncements();
   }, [cancel]);
   const consumed = React.useRef(latest?.sequence ?? 0);
-  const enabled = gameStarted && speed > 0 && volume > 0;
+  const enabled = gameStarted && speed > 0 && volume > 0 && (lead.level > 0 || analyst.level > 0);
   const cleared = latest === null;
-  const recorded = enabled && voicePack && style === "tv" && commentaryInterval(speed) > SPEED_FAST;
+  const recorded =
+    enabled &&
+    voicePack &&
+    (!lead.voice || !analyst.voice) &&
+    commentaryInterval(speed) > SPEED_FAST;
 
   React.useEffect(() => {
     if (recorded) return openBooth();
   }, [recorded]);
 
   React.useEffect(() => {
-    setAnnouncementVolume(volume);
-  }, [volume]);
+    setAnnouncementVolume(volume, { lead, analyst });
+  }, [volume, lead, analyst]);
 
   React.useEffect(() => {
     setSpeechRate(speed);

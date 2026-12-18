@@ -1,175 +1,174 @@
-import { commentaryInterval } from "@feat/gameplay/broadcast/commentary/pacing";
-import type { CommentaryPlan } from "@feat/gameplay/broadcast/commentary/types";
-import { playClip, volumeBooth } from "@feat/gameplay/broadcast/commentary/voiceBank";
-import { SPEED_FAST, SPEED_SLOW } from "@feat/gameplay/components/GameControls/constants";
+import {
+  closeMic,
+  level,
+  masterVolume,
+  onAir,
+  takeMic,
+  updateMix,
+} from "@feat/gameplay/broadcast/commentary/microphone";
+import type { Announcers, CommentaryPlan, Role } from "@feat/gameplay/broadcast/commentary/types";
+import { availableClip } from "@feat/gameplay/broadcast/commentary/voiceBank";
+
+export { setSpeechRate } from "@feat/gameplay/broadcast/commentary/device";
+export { masterVolume as getAnnouncementVolume, onAir as isAnnouncementPlaying };
 
 const synth = window.speechSynthesis;
-let volume = 1;
-let rate = 1.12;
-let lead: SpeechSynthesisVoice | undefined;
-let analyst: SpeechSynthesisVoice | undefined;
-
-/** Prefer the system's local English default. Avoid mixing in a network voice
- * just to distinguish speakers on devices with only one installed voice. */
-function pickVoices() {
-  let voices: SpeechSynthesisVoice[] | undefined;
-  try {
-    voices = synth?.getVoices?.();
-  } catch {
-    // Partial browser implementations can still speak with the default voice.
-    voices = undefined;
-  }
-  const english = Array.isArray(voices) ? voices.filter((v) => /^en(?:[-_]|$)/i.test(v.lang)) : [];
-  const installed = english.filter((v) => v.localService);
-  const available = installed.length ? installed : english;
-  lead =
-    available.find((v) => v.default) ??
-    available.find((v) => /natural|enhanced|premium/i.test(v.name)) ??
-    available.find((v) => /^en[-_]US$/i.test(v.lang)) ??
-    available.find((v) => /\bmale\b/i.test(v.name)) ??
-    available[0];
-  analyst =
-    available.find((v) => v.voiceURI !== lead?.voiceURI && v.lang === lead?.lang) ??
-    available.find((v) => v.voiceURI !== lead?.voiceURI) ??
-    lead;
-}
-
-pickVoices();
-synth?.addEventListener?.("voiceschanged", pickVoices);
-
-let cancelClip: (() => void) | undefined;
-let active: SpeechSynthesisUtterance | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let watchdog: ReturnType<typeof setTimeout> | undefined;
 let batch: string[] = [];
 let ignoreStaleFlags = false;
+let interlude: "flight" | "tradition" | "preview" | undefined;
+export type PreviewResult = "busy" | "muted" | "unavailable" | "done";
+interface Preview {
+  recorded: boolean;
+  onFinish: (result: PreviewResult) => void;
+}
+let preview: Preview | undefined;
 
-function clearSpeech() {
-  active = undefined;
-  const stop = cancelClip;
-  cancelClip = undefined;
-  stop?.();
+function clearSpeech(result: PreviewResult = "done") {
   clearTimeout(timer);
   clearTimeout(watchdog);
-  timer = watchdog = undefined;
+  timer = watchdog = interlude = undefined;
   batch = [];
+  const old = preview;
+  preview = undefined;
+  old?.onFinish(result);
 }
 
-export function cancelAnnouncements() {
-  // Invalidate callbacks first. Some engines deliver an end event during cancel.
-  clearSpeech();
-  synth?.cancel?.();
+function stop(result: PreviewResult) {
+  closeMic();
+  clearSpeech(result);
   ignoreStaleFlags = Boolean(synth?.speaking || synth?.pending);
 }
 
-export function setAnnouncementVolume(value: number) {
-  volume = Math.max(0, Math.min(1, value));
-  volumeBooth(volume);
-  if (!volume) cancelAnnouncements();
+export function cancelAnnouncements() {
+  stop("done");
 }
 
-export const getAnnouncementVolume = (): number => volume;
-
-/** Keep pacing intelligible. At Fast the planner also trims routine calls. */
-export function setSpeechRate(intervalMs: number) {
-  const clamped = Math.max(SPEED_FAST, Math.min(SPEED_SLOW, commentaryInterval(intervalMs)));
-  rate = 1 + 0.26 * ((SPEED_SLOW - clamped) / (SPEED_SLOW - SPEED_FAST));
+export function setAnnouncementVolume(value: number, mix?: Announcers) {
+  if (updateMix(value, mix)) cancelAnnouncements();
 }
 
 export function isSpeechPending(): boolean {
+  // Optional intros, flight reactions and previews yield to gameplay. They
+  // still duck the crowd, but can never hold the autoplay gate open.
+  if (interlude) return false;
   const busy = Boolean(synth?.speaking || synth?.pending);
   if (!busy) ignoreStaleFlags = false;
-  return timer !== undefined || isAnnouncementPlaying() || (busy && !ignoreStaleFlags);
+  return timer !== undefined || onAir() || (busy && !ignoreStaleFlags);
 }
-
-/** The field mix should stay audible while the scheduler awaits a play's
- * outcome. Duck only while an utterance is with the speech engine. */
-export const isAnnouncementPlaying = (): boolean =>
-  active !== undefined || cancelClip !== undefined;
 
 export const canAnnounce = () => !isSpeechPending();
 
-const delivery = {
-  calm: { rate: 0.98, pitch: 0.99 },
-  normal: { rate: 1, pitch: 1.03 },
-  excited: { rate: 1.06, pitch: 1.12 },
-  analyst: { rate: 0.94, pitch: 0.94 },
-};
-
-function speak(plan: CommentaryPlan, second = false) {
-  timer = undefined;
-  function finish(recorded: boolean) {
-    if (second || (!plan.analysis && !(recorded && plan.recordings?.analysis))) {
-      clearSpeech();
-      return;
-    }
-    const next = recorded ? plan : { ...plan, recordings: undefined };
-    timer = setTimeout(() => speak(next, true), plan.energy === "excited" ? 400 : 260);
-  }
-  const clip = second ? plan.recordings?.analysis : plan.recordings?.call;
-  if (clip) {
-    const stop = playClip(clip, volume, () => {
-      if (stop !== cancelClip) return;
-      cancelClip = undefined;
-      finish(true);
-    });
-    if (stop) {
-      cancelClip = stop;
-      return;
-    }
-  }
-  if (
-    (second && !plan.analysis) ||
-    !synth?.speak ||
-    typeof SpeechSynthesisUtterance === "undefined"
-  ) {
-    clearSpeech();
-    return;
-  }
-  try {
-    const voice = second ? analyst : lead;
-    const tone = delivery[second ? "analyst" : plan.energy];
-    const utterance = new SpeechSynthesisUtterance(second ? plan.analysis : plan.call);
-    utterance.lang = voice?.lang ?? "en-US";
-    if (voice) utterance.voice = voice;
-    utterance.rate = rate * tone.rate;
-    utterance.pitch = tone.pitch;
-    utterance.volume = volume;
-    active = utterance;
-    utterance.onend = () => {
-      if (active !== utterance) return;
-      active = undefined;
-      finish(false);
-    };
-    utterance.onerror = () => {
-      if (active === utterance) cancelAnnouncements();
-    };
-    synth.speak(utterance);
-  } catch {
-    // Speech can be blocked by browser policy. Never strand the pitch timer.
-    cancelAnnouncements();
-  }
+function hasAnalysis(plan: CommentaryPlan) {
+  return level("analyst") > 0 && Boolean(plan.analysis || plan.recordings?.analysis);
 }
 
-/** A single exchange owns the speech channel. Only hand the browser one
- * utterance at a time. Release even a stalled engine before autoplay's 8 s cap. */
+function speak(plan: CommentaryPlan, role: Role) {
+  timer = undefined;
+  const lead = role === "lead";
+  if (!level(role)) {
+    if (lead && hasAnalysis(plan)) speak(plan, "analyst");
+    else clearSpeech();
+    return;
+  }
+  takeMic({
+    role,
+    energy: plan.energy,
+    clip: lead ? plan.recordings?.call : plan.recordings?.analysis,
+    text: lead ? plan.call : plan.analysis,
+    finish(played) {
+      if (!played) return stop("unavailable");
+      if (!lead || !hasAnalysis(plan)) return clearSpeech();
+      timer = setTimeout(() => speak(plan, "analyst"), plan.energy === "excited" ? 400 : 260);
+    },
+  });
+}
+
+/** One exchange owns the channel until its last speaker finishes. A winding
+ * play can itself take several seconds before the first line is due. */
 export function speakCommentary(plan: CommentaryPlan): void {
+  if (interlude || isSpeechPending()) cancelAnnouncements();
   if (
-    !volume ||
+    (!level("lead") && !hasAnalysis(plan)) ||
     (!plan.recordings && (!synth?.speak || typeof SpeechSynthesisUtterance === "undefined"))
   )
     return;
-  if (isSpeechPending()) cancelAnnouncements();
-  // A winding play may itself take several seconds before the call is due.
   watchdog = setTimeout(cancelAnnouncements, plan.delayMs + 7600);
-  if (plan.delayMs) timer = setTimeout(() => speak(plan), plan.delayMs);
-  else speak(plan);
+  const first = level("lead") ? "lead" : "analyst";
+  if (plan.delayMs) timer = setTimeout(() => speak(plan, first), plan.delayMs);
+  else speak(plan, first);
 }
 
-/** Compatibility for callers without structured simulation events. Raw log
- * messages are never interleaved with a live play or an analyst handoff. */
+function canInterject() {
+  return !document.hidden && !interlude && !isSpeechPending() && level("lead") > 0;
+}
+
+export function callFlight(kind: "deepFlight" | "inTheGap") {
+  const clip = availableClip(kind);
+  if (!clip || !canInterject()) return;
+  interlude = "flight";
+  watchdog = setTimeout(cancelAnnouncements, 3000);
+  takeMic({ role: "lead", energy: "excited", clip, finish: () => clearSpeech() });
+}
+
+export function cancelFlight() {
+  if (interlude === "flight") cancelAnnouncements();
+}
+
+const traditions = {
+  pregame: "Welcome to the ballpark. We're just about ready for baseball!",
+  stretch: "Time to get up and stretch. It's the middle of the seventh.",
+  extras: "Nine innings weren't enough. We're headed to extras!",
+};
+
+export function callTradition(kind: keyof typeof traditions) {
+  if (!canInterject()) return;
+  interlude = "tradition";
+  watchdog = setTimeout(cancelAnnouncements, 5600);
+  takeMic({
+    role: "lead",
+    energy: "normal",
+    clip: availableClip(kind),
+    text: traditions[kind],
+    finish: () => clearSpeech(),
+  });
+}
+
+export function cancelTradition() {
+  if (interlude === "tradition") cancelAnnouncements();
+}
+
+/** Audition only on request. Stop is scoped to this particular preview. */
+export function previewAnnouncer(role: Role, request: Preview) {
+  if (preview) cancelAnnouncements();
+  if (!level(role)) request.onFinish("muted");
+  else if (document.hidden || interlude || isSpeechPending()) request.onFinish("busy");
+  else {
+    interlude = "preview";
+    preview = request;
+    watchdog = setTimeout(() => stop("unavailable"), 6000);
+    const lead = role === "lead";
+    const sample = availableClip(lead ? "previewLead" : "previewColor");
+    takeMic({
+      role,
+      energy: lead ? "excited" : "normal",
+      clip: request.recorded ? (sample ?? (lead ? "double" : "doublePlayThreat")) : undefined,
+      text: lead
+        ? "Extra bases! In at second with a double!"
+        : "With a runner on first, the double play is an option.",
+      finish: (played) => clearSpeech(played ? "done" : "unavailable"),
+    });
+  }
+  return () => {
+    if (preview === request) cancelAnnouncements();
+  };
+}
+
+/** Compatibility for legacy callers. Raw announcements cannot interleave
+ * with a live play or an analyst handoff. */
 export function announce(message: string, opts?: { preprocessor?: (text: string) => string }) {
-  if (!volume || watchdog !== undefined) return;
+  if (!masterVolume() || watchdog !== undefined) return;
   const processed = opts?.preprocessor ? opts.preprocessor(message) : message;
   const text = processed
     .replace(/={2,}/g, "")
