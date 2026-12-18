@@ -755,6 +755,17 @@ const makeModalSaveSlot = (): SaveRecord => ({
 });
 
 describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
+  async function openSaves() {
+    // Suspense shows a disabled placeholder with the same accessible name.
+    // Only the actual SavesModal button carries the interaction test id.
+    const button = await screen.findByTestId("saves-button");
+    expect(button).toBe(screen.getByRole("button", { name: /open saves panel/i }));
+    expect(button).toBeEnabled();
+    await act(async () => {
+      fireEvent.click(button);
+    });
+  }
+
   beforeEach(async () => {
     // Need the dialog to actually open so we can interact with SavesModal.
     HTMLDialogElement.prototype.showModal = vi.fn().mockImplementation(function (
@@ -808,11 +819,7 @@ describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
       );
     });
 
-    // Wait for the lazy-loaded SavesModal button to appear.
-    const savesButton = await screen.findByRole("button", { name: /open saves panel/i });
-    await act(async () => {
-      fireEvent.click(savesButton);
-    });
+    await openSaves();
 
     // Wait for SaveSlotList to render, then find Load button via data-testid
     await screen.findByTestId("saves-modal-list");
@@ -858,10 +865,7 @@ describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
       );
     });
 
-    const savesButton = await screen.findByRole("button", { name: /open saves panel/i });
-    await act(async () => {
-      fireEvent.click(savesButton);
-    });
+    await openSaves();
     const loadButtons = await screen.findAllByRole("button", { name: /^load$/i });
     await act(async () => {
       fireEvent.click(loadButtons[0]);
