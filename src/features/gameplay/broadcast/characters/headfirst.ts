@@ -87,20 +87,25 @@ export function reachBase(
   joinRun(group, model, bones, { progress: p, mirror, onBag, stride });
   const reach = easeBetween(p, 0.09, 0.55);
   const recover = easeBetween(p, 0.81, 0.984);
-  const release = easeBetween(p, 0.91, 0.954);
+  const release = easeBetween(p, 0.918, 0.957);
   const plant = reach * (1 - release);
   model.position.z = -model.scale.z * 0.985 * reach * (1 - recover);
   model.position.x = -sign * 0.107 * reach * (1 - recover);
-  if (onBag && p > 0.86) {
+  if (onBag && p > 0.803) {
     // Transfer contact from the palm to the instep before pushing upright.
     const side = mirror ? "right" : "left";
     const ankle = bones.get(side + "Foot")!;
     const thigh = bones.get(side + "Thigh")!,
       calf = bones.get(side + "Shin")!;
+    const weight = easeBetween(p, 0.803, 0.901);
+    const clearance = Math.sin(Math.PI * weight);
     const foot = group.localToWorld(
-      new Vector3(sign * 0.105, BAG_TOP + 0.089 * model.scale.y, -0.07),
+      new Vector3(
+        sign * (0.105 + 0.094 * clearance),
+        BAG_TOP + 0.089 * model.scale.y + 0.091 * clearance,
+        -0.07,
+      ),
     );
-    const weight = easeBetween(p, 0.86, 0.906);
     const anchor = ankle.getWorldPosition(new Vector3()).lerp(foot, weight);
     const knee = group.localToWorld(new Vector3(sign * 0.44, 0.54, 0.31));
     solveLimb(thigh, calf, ankle, anchor, knee);
@@ -114,6 +119,8 @@ export function reachBase(
   }
   if (!plant) return;
   const forward = group.getWorldDirection(new Vector3());
+  // Keep the palm on the opposite half of the bag as the cleat lands.
+  const room = onBag ? 0.088 * easeBetween(p, 0.826, 0.898) : 0;
   for (const side of ["left", "right"] as const) {
     const lead = (side === "right") === mirror;
     const shoulder = bones.get(side + "UpperArm")!,
@@ -121,7 +128,7 @@ export function reachBase(
     const point = group.worldToLocal(shoulder.getWorldPosition(new Vector3()));
     const height = lead && onBag ? 0.148 : 0.079;
     const target = new Vector3(
-      lead ? sign * 0.03 : point.x - sign * 0.035,
+      lead ? sign * (0.03 - room) : point.x - sign * 0.035,
       height,
       lead ? -0.075 : point.z + 0.26 - 0.18 * easeBetween(p, 0.7, 0.85),
     );

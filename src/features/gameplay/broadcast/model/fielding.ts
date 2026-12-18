@@ -34,16 +34,18 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   // A relay infielder steps toward the outfield after release, clearing the
   // base for a held runner. Neither the throw origin nor its timing changes.
   if (a.base && releaseAt) plant[2] += 1.35 * progress(p, releaseAt, releaseAt + 0.1);
-  if (tag && p > catchAt) {
-    // Give the sliding helmet room when the mitt has to come back
-    // over the bag. The step begins only after the throw arrives.
+  if (tag) {
+    // Open the knees outside the sliding lane. As the mitt sweeps
+    // towards the runner, keep the near knee clear of the helmet.
+    const sweep = easeBetween(p, ATTEMPT.catch, ATTEMPT.catch + 0.05);
     const clear =
-      (0.36 - distanceXZ(pocket, tag)) * 0.53 * progress(p, catchAt, catchAt + 0.05) +
+      0.09 * (1 - sweep) +
+      (0.36 - distanceXZ(pocket, tag)) * 0.53 * sweep +
       0.208 * progress(p, TAG_CONTACT, 0.977);
     plant[0] += a.base === 2 ? -clear : clear;
     plant[2] += clear;
   }
-  const arrival = catchAt - (a.base ? 0.055 : 0.048);
+  const arrival = catchAt - (tag ? 0.117 : a.base ? 0.055 : 0.048);
   const origin = originOf(player);
   const through =
     !a.base && !cutoffAt && (motion === "catch" || motion === "slide" || motion === "dive");
@@ -52,7 +54,8 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     p,
     destination: plant,
     facing,
-    arrive: cutoffAt ?? (a.run ? arrival : a.base ? catchAt - 0.022 : catchAt),
+    arrive:
+      cutoffAt ?? (a.run ? arrival : tag ? catchAt - 0.08 : a.base ? catchAt - 0.022 : catchAt),
     through,
   });
   const defense: NonNullable<AnimatedPlayer["defense"]> = { role: a.base ? "cover" : "pursuit" };
@@ -60,7 +63,9 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     // Set wide for the incoming throw, then hand the bend over to the
     // tag pose. The mitt still follows the recorded ball arrival.
     defense.ready =
-      progress(p, catchAt - 0.12, catchAt - 0.023) * (1 - progress(p, catchAt, catchAt + 0.054));
+      1.65 *
+      easeBetween(p, arrival, catchAt - 0.028) *
+      (1 - easeBetween(p, ATTEMPT.catch, ATTEMPT.catch + 0.062));
   }
   const position = route.position;
   if (cutoffAt) {
@@ -82,7 +87,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       ? easeBetween(gather, 0, 0.819)
       : gather
     : tag
-      ? progress(p, catchAt, TAG_CONTACT)
+      ? progress(p, ATTEMPT.catch, TAG_CONTACT)
       : 0;
   const rotate = tag ? headingTo(plant, tag) - sign * 0.32 : direction;
   const delta = Math.atan2(Math.sin(rotate - facing), Math.cos(rotate - facing));
@@ -117,7 +122,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     const rise = progress(p, TAG_CONTACT, 0.995);
     phase = turn * 0.55 + rise * 0.45;
     glove = waypoint(p, [
-      [catchAt, pocket],
+      [ATTEMPT.catch, pocket],
       [TAG_CONTACT, tag],
       [0.957, relative(plant, heading, { height: 0.53, forward: 0.36, left: sign * 0.16 })],
       [0.976, relative(plant, heading, { height: 0.84, forward: 0.4, left: sign * 0.19 })],

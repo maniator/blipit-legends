@@ -2,7 +2,7 @@ import { Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { ATTEMPT } from "../model/actionClock";
+import { ATTEMPT, attemptCatch } from "../model/actionClock";
 import { BASES } from "../model/field";
 import { sampleBroadcastPlay } from "../model/movement";
 import { stealContact } from "../model/stealContact";
@@ -55,7 +55,9 @@ it.each(["R", "L"] as const)(
               for (const player of play.before.players)
                 player.handedness = player.role === "runner" ? side : handedness;
               const label = [style, side, kind, stealBase].join(" ");
-              for (let i = 1000 * ATTEMPT.catch; i < 1000; i += 5) {
+              const receipt = attemptCatch(stealBase);
+              let tall = 0;
+              for (let i = 1000 * receipt - 115; i < 1000; i += 5) {
                 const p = i / 1000;
                 const frame = sampleBroadcastPlay(play, p);
                 const cover = frame.players.find((a) => a.defense?.role === "cover")!;
@@ -74,8 +76,16 @@ it.each(["R", "L"] as const)(
                     pose.defense,
                   );
                 }
+                const hip = joint(fielder, "hips");
+                if (i === 1000 * receipt - 115) tall = hip.y;
+                if (p >= receipt - 0.025 && p <= receipt) {
+                  expect(tall - hip.y, label + " sinks before the catch").toBeGreaterThan(0.11);
+                }
+                if (p < receipt) continue;
                 const ball = new Vector3(...fielder.ballPosition!()!);
-                expect(ball.distanceTo(new Vector3(...frame.ball)), label).toBeLessThan(0.008);
+                expect(ball.distanceTo(new Vector3(...frame.ball)), label + " " + p).toBeLessThan(
+                  0.008,
+                );
                 const helmet = joint(runner, "head");
                 if (style === "feet-first" && p >= ATTEMPT.tag) {
                   for (const side of ["left", "right"]) {
@@ -90,7 +100,10 @@ it.each(["R", "L"] as const)(
                   if (p >= 0.96) expect(ball.y, label + " release").toBeGreaterThan(0.52);
                 }
                 for (const knee of ["leftShin", "rightShin"])
-                  expect(joint(fielder, knee).distanceTo(helmet), label).toBeGreaterThan(0.28);
+                  expect(
+                    joint(fielder, knee).distanceTo(helmet),
+                    label + " " + knee + " " + p,
+                  ).toBeGreaterThan(0.28);
                 if (p === ATTEMPT.tag) {
                   const limb = style === "headfirst" ? "Hand" : "Foot";
                   const leading = joint(runner, (side === "L" ? "right" : "left") + limb);

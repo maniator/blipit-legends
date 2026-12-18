@@ -1,6 +1,13 @@
 import { fnv1a } from "@storage/hash";
 
-import type { BroadcastPlay } from "./types";
+import { BASES } from "./field";
+import type { BroadcastPlay, Vec3 } from "./types";
+
+/** A waist-high throw lets the receiver sink directly into the sweep. */
+export function stealPocket(base: number): Vec3 {
+  const [x, , z] = BASES[base];
+  return [x, 1.06, z];
+}
 
 /** Use a separate preference per bag. No outcome, score, playback time
  * or simulation random draw can telegraph the ruling through the approach. */

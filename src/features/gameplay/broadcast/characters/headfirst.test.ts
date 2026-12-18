@@ -45,6 +45,26 @@ it.each(["L", "R"] as const)(
         expect(contact.hand.y).toBeGreaterThan(0.105);
         expect(contact.hand.y).toBeLessThan(0.18);
         expect(contact.foot.z).toBeLessThan(-1.62);
+        let previous = sample(0.786).foot;
+        let overlap = 0;
+        // At the normal steal pace, .005 of recovery is roughly one
+        // broadcast frame. The cleat should tuck under the body over
+        // multiple frames and land beside the hand before it lifts.
+        let furthest = 0;
+        for (let i = 791; i <= 956; i += 5) {
+          const { hand, foot } = sample(i / 1000);
+          furthest = Math.max(furthest, foot.distanceTo(previous));
+          previous = foot;
+          const palm = Math.hypot(hand.x, hand.z) < 0.22 && hand.y < 0.19;
+          const shoe = Math.hypot(foot.x, foot.z) < 0.22 && Math.abs(foot.y - 0.2) < 0.025;
+          expect(palm || shoe, id + " transfer at " + i).toBe(true);
+          if (palm && shoe) {
+            expect(Math.abs(hand.x - foot.x)).toBeGreaterThan(0.13);
+            overlap++;
+          }
+        }
+        expect(furthest, id).toBeLessThan(0.175);
+        expect(overlap).toBeGreaterThanOrEqual(2);
         const point = new Vector3();
         for (const p of [
           0, 0.08, 0.15, 0.19, 0.35, 0.46, 0.65, 0.72, 0.78, 0.81, 0.85, 0.88, 0.9, 0.92, 0.95,

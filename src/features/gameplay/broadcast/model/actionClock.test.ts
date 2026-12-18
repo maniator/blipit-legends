@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { chooseShot } from "../renderer/cameraDirector";
 import { CueDirector } from "../renderer/cueDirector";
-import { ATTEMPT } from "./actionClock";
+import { ATTEMPT, attemptCatch } from "./actionClock";
 import { BASES, distanceXZ } from "./field";
 import { createBroadcastSnapshot, sampleBroadcastPlay } from "./index";
 import {
@@ -67,15 +67,31 @@ describe.each(["steal", "caught-stealing"] as const)("%s", (kind) => {
         { role: "catcher", hands: { holding: "throwing" } },
       ]);
       expect(owner(0.7)).toEqual([]);
+      const receipt = attemptCatch(stealBase);
+      expect(owner(receipt - 0.001)).toHaveLength(0);
+      expect(owner(receipt)).toMatchObject([{ role: "fielder", hands: { holding: "glove" } }]);
+      const ms = (phase: number) => broadcastElapsedAtProgress(6500, play, phase);
+      const flight = (ms(receipt) - ms(ATTEMPT.throw)) / 1000;
+      expect(flight).toBeCloseTo(second ? 1.19 : 0.917, 2);
+      const from = sample(ATTEMPT.throw).ball;
+      const to = sample(receipt).ball;
+      expect(to[1]).toBeLessThan(1.1);
+      const speed = distanceXZ(from, to) / flight;
+      expect(speed).toBeGreaterThan(28);
+      expect(speed).toBeLessThan(36);
+      const apex = sample((ATTEMPT.throw + receipt) / 2).ball[1];
+      expect(apex - (from[1] + to[1]) / 2).toBeCloseTo((9.81 * flight ** 2) / 8, 3);
       expect(owner(ATTEMPT.catch)).toHaveLength(1);
       expect(observe(ATTEMPT.receive)).toBe("glove");
-      expect(observe(ATTEMPT.catch)).toBe("glove");
+      expect(observe(receipt)).toBe("glove");
+      expect(observe(ATTEMPT.catch)).not.toBe("glove");
       expect(broadcastOutcomeProgress(play)).toBe(kind === "steal" ? ATTEMPT.catch : ATTEMPT.tag);
       for (const marker of [
         ATTEMPT.release,
         ATTEMPT.receive,
         ATTEMPT.transfer,
         ATTEMPT.throw,
+        receipt,
         ATTEMPT.catch,
         ATTEMPT.tag,
       ]) {

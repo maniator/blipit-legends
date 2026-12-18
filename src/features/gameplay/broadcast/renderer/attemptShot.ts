@@ -1,4 +1,4 @@
-import { ATTEMPT } from "../model/actionClock";
+import { ATTEMPT, attemptCatch } from "../model/actionClock";
 import { BASES, clamp01, distanceXZ, interpolate, MOUND } from "../model/field";
 import type { AnimatedPlayer, Vec3 } from "../model/types";
 import { follow } from "./actionShots";
@@ -33,6 +33,10 @@ export function attemptShot(runner: AnimatedPlayer, ball: Vec3) {
   // across the entire infield. Both runner and receiver stay in the crop.
   const middle = interpolate(chest, BASES[destination], runner.motion === "slide" ? 0.31 : 0.47);
   middle[1] = runner.motion === "slide" ? 0.74 : 1;
-  const target = interpolate(middle, ball, 0.07 * mix * clamp01((ATTEMPT.catch - phase) / 0.085));
+  const target = interpolate(
+    middle,
+    ball,
+    0.07 * mix * clamp01((attemptCatch(destination) - phase) / 0.085),
+  );
   return follow(eye, target, Math.max(4.84, 4.21 + distanceXZ(chest, BASES[destination]) * 1.44));
 }

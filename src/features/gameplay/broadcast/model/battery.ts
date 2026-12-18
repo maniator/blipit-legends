@@ -2,6 +2,8 @@ import { fnv1a } from "@storage/hash";
 
 import {
   ATTEMPT,
+  attemptCatch,
+  attemptTime,
   deliveryPhase,
   isAttempt,
   PITCH_CONTACT,
@@ -10,7 +12,7 @@ import {
 } from "./actionClock";
 import { appearanceForId } from "./appearance";
 import { catcherThrow } from "./catcherThrow";
-import { BASES, clamp01, interpolate, waypoint } from "./field";
+import { clamp01, interpolate, waypoint } from "./field";
 import { hittingPlan } from "./hitting";
 import {
   capture,
@@ -20,6 +22,7 @@ import {
   pitchMotionProgress,
   throwingPath,
 } from "./pitchMotion";
+import { stealPocket } from "./stealContact";
 import type { BroadcastPlay, BroadcastPlayer, HandTargets, Vec3 } from "./types";
 
 export { PITCH_CONTACT, RELEASE, RETURN_CATCH };
@@ -126,7 +129,7 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
     : [throwingSide * (high ? 0.05 : 0.13), high ? 1.08 : 0.925, -0.97];
   const exchange: Vec3 = [-0.035 * throwingSide, 1.02, -1.01];
   // A steal starts with the runner's break. Gather, transfer and then
-  // fire to the bag in the final ~1.4 s before the infielder receives it.
+  // fire to the bag on the existing release beat.
   const catchAt = stealing ? ATTEMPT.receive : PITCH_CONTACT;
   const transfer = stealing ? ATTEMPT.transfer : 0.505;
   const toss = stealing ? ATTEMPT.throw : 0.655;
@@ -201,10 +204,12 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
     receiver.holding = "throwing";
     ball = hand;
   } else if (stealing) {
-    const [x, , z] = BASES[play.stealBase ?? 2];
-    ball = arc(throwing, [x, 1.35, z], {
-      progress: (p - toss) / (ATTEMPT.catch - toss),
-      height: 1.72,
+    const base = play.stealBase ?? 2;
+    const arrival = attemptCatch(base);
+    const seconds = (attemptTime(play.kind, arrival) - attemptTime(play.kind, toss)) / 1000;
+    ball = arc(throwing, stealPocket(base), {
+      progress: (p - toss) / (arrival - toss),
+      height: (9.81 * seconds ** 2) / 8,
     });
   } else if (p < RETURN_CATCH)
     ball = arc(throwing, windup.returned, {

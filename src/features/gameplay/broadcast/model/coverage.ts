@@ -1,10 +1,10 @@
-import { ATTEMPT } from "./actionClock";
+import { attemptCatch } from "./actionClock";
 import { isSteal } from "./battery";
 import { BASES, distanceXZ, FIRST_REACH, HOME, interpolate } from "./field";
 import { type Assignment, RELAY_CATCH } from "./fielding";
 import { outfieldReturn } from "./outfieldReturn";
 import { isBatted, landingPoint, sampleHash, selectedFielder, turfRun } from "./spray";
-import { stealContact } from "./stealContact";
+import { stealContact, stealPocket } from "./stealContact";
 import type { TurfRun } from "./turf";
 import type { BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
@@ -93,7 +93,7 @@ export function assignments(play: BroadcastPlay): Assignment[] {
   for (const { base, source, player, relay } of baseCoverage(play, collector)) {
     const [x, , z] = BASES[base];
     const catchAt = stealing
-      ? ATTEMPT.catch
+      ? attemptCatch(base)
       : play.kind === "double-play" && base === 1
         ? RELAY_CATCH
         : 0.82;
@@ -110,7 +110,7 @@ export function assignments(play: BroadcastPlay): Assignment[] {
       }
       tag[1] = height;
     }
-    const pocket: Vec3 = [x, 1.35, z];
+    const pocket: Vec3 = stealing ? stealPocket(base) : [x, 1.35, z];
     if (base === 1) {
       // Bring the throw to the extended mitt on the infield side.
       // Keep it below the shoulder as the first baseman lowers to reach.

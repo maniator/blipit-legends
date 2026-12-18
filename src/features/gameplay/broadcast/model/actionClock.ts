@@ -18,9 +18,13 @@ export const ATTEMPT = {
   transfer: 0.5,
   throw: 0.61,
   touch: 0.78,
+  // The throw to second arrives here. The infielder at third has an
+  // earlier receipt and time to secure it before the same tag sweep.
   catch: 0.85,
   tag: 0.945,
 } as const;
+
+export const attemptCatch = (base: number) => (base === 3 ? 0.795 : ATTEMPT.catch);
 
 type Marker = readonly [phase: number, time: number];
 export type Curve = readonly Marker[];
