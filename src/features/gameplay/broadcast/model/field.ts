@@ -1,0 +1,41 @@
+import type { Vec3 } from "./types";
+
+/** Meters, with home at the origin and +Z toward center field. */
+export const HOME: Vec3 = [0, 0, 0];
+export const MOUND: Vec3 = [0, 0.25, 18.44];
+const CORNER = 27.432 / Math.SQRT2;
+export const BASES: Vec3[] = [
+  HOME,
+  [CORNER, 0, CORNER],
+  [0, 0, 2 * CORNER],
+  [-CORNER, 0, CORNER],
+  HOME,
+];
+
+export const DEFENSE: Record<string, Vec3> = {
+  C: [0, 0, -1.45],
+  "1B": [20, 0, 24],
+  "2B": [12, 0, 34],
+  "3B": [-20, 0, 24],
+  SS: [-12, 0, 34],
+  LF: [-45, 0, 66],
+  CF: [0, 0, 86],
+  RF: [45, 0, 66],
+};
+
+export const clamp01 = (value: number): number => Math.max(0, Math.min(value, 1));
+export const headingTo = (from: Vec3, to: Vec3): number =>
+  Math.atan2(to[0] - from[0], to[2] - from[2]);
+
+/** Linear interpolation in world space. */
+export const interpolate = (from: Vec3, to: Vec3, progress: number): Vec3 => {
+  const t = clamp01(progress);
+  return [
+    from[0] + (to[0] - from[0]) * t,
+    from[1] + (to[1] - from[1]) * t,
+    from[2] + (to[2] - from[2]) * t,
+  ];
+};
+
+export const distanceXZ = (from: Vec3, to: Vec3): number =>
+  Math.hypot(from[0] - to[0], from[2] - to[2]);
