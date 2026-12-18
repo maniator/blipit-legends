@@ -8,6 +8,8 @@ import { getRngState } from "@shared/utils/rng";
 
 import type { StateSnapshot } from "@storage/types";
 
+import { createProgressWriter } from "./progressCheckpoint";
+
 /** Action types that represent meaningful game events (stored in the event log). */
 const GAME_EVENT_TYPES = new Set([
   "hit",
@@ -33,8 +35,7 @@ type UseRxdbGameSyncOptions = {
 /**
  * Wires the RxDB event store into the live game loop:
  * - flushes game actions to SaveStore.appendEvents() whenever pitchKey advances
- * - calls SaveStore.updateProgress() (with full stateSnapshot) on half-inning
- *   transitions and game end so saves can be restored deterministically
+ * - checkpoints progress on interruptions, decisions, half-innings and game end
  *
  * All RxDB writes are fire-and-forget (errors are swallowed) so failures never
  * block the UI.
@@ -45,8 +46,9 @@ export const useRxdbGameSync = (
   { wasAlreadyFinalOnLoad = false, managerControls }: UseRxdbGameSyncOptions = {},
 ): void => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
-  const { pitchKey, inning, atBat, gameOver } = gameState;
+  const { pitchKey, inning, atBat, gameOver, pendingDecision } = gameState;
   const commands = useSimulationCommandReader();
+  const [save] = React.useState(createProgressWriter);
 
   // A command can advance the PRNG before React publishes its new state.
   // Capture both together and use the latest committed manager settings.
@@ -54,16 +56,12 @@ export const useRxdbGameSync = (
     const saveId = rxSaveIdRef.current;
     if (!saveId || wasAlreadyFinalOnLoad) return;
     const state = commands?.readLatest() ?? gameState;
-    SaveStore.updateProgress(saveId, state.pitchKey, {
-      scoreSnapshot: { away: state.score[0], home: state.score[1] },
-      inningSnapshot: { inning: state.inning, atBat: state.atBat },
-      stateSnapshot: {
-        state,
-        rngState: getRngState(),
-        ...(managerControls && { managerControls }),
-      },
-    }).catch((err) => {
-      appLog.error("useRxdbGameSync: failed to update progress", err);
+    // A slot replacement may still be publishing its new manager settings.
+    if (state.gameInstanceId !== gameState.gameInstanceId) return;
+    save(saveId, {
+      state,
+      rngState: getRngState(),
+      ...(managerControls && { managerControls }),
     });
   });
 
@@ -119,14 +117,38 @@ export const useRxdbGameSync = (
     }
   }, [pitchKey, rxSaveIdRef, actionBufferRef]);
 
-  // One write even when the game and half-inning end together.
+  // Background PiP can advance beyond the initial visibility change. A
+  // manager prompt or answer can also change without advancing pitchKey.
   const halfKey = inning * 2 + atBat;
-  const prevHalfKeyRef = React.useRef(halfKey);
+  const previous = React.useRef({ halfKey, pitchKey, pendingDecision });
 
   React.useEffect(() => {
-    if (gameOver || halfKey !== prevHalfKeyRef.current) checkpoint();
-    prevHalfKeyRef.current = halfKey;
-  }, [gameOver, halfKey]);
+    const prior = previous.current;
+    if (
+      gameOver ||
+      halfKey !== prior.halfKey ||
+      pendingDecision !== prior.pendingDecision ||
+      (document.hidden && pitchKey !== prior.pitchKey)
+    )
+      checkpoint();
+    previous.current = { halfKey, pitchKey, pendingDecision };
+  }, [gameOver, halfKey, pendingDecision, pitchKey]);
 
-  React.useEffect(() => () => checkpoint(), []);
+  React.useEffect(() => {
+    // Follow the source tab even when an external output remains visible.
+    // Mobile browsers can discard it without unmounting React or firing unload.
+    const hide = () => {
+      if (document.hidden) checkpoint();
+    };
+    const flush = () => checkpoint();
+    document.addEventListener("visibilitychange", hide);
+    document.addEventListener("freeze", flush);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      document.removeEventListener("freeze", flush);
+      window.removeEventListener("pagehide", flush);
+      checkpoint();
+    };
+  }, []);
 };
