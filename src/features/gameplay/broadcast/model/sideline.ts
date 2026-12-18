@@ -20,6 +20,15 @@ export function dugoutAisle(team: Team, far: boolean, t: number) {
   );
 }
 export const onDeck = (team: Team) => sidePoint(teamSide(team), 7.8, 9.4);
+export const benchMark = (
+  team: Team,
+  { along, outside, height = 0.095 }: { along: number; outside: number; height?: number },
+): Vec3 => {
+  const [x, , z] = sidePoint(teamSide(team), along, outside);
+  return [x, height, z];
+};
+export const inHole = (team: Team) => benchMark(team, { along: 17.18, outside: 9.33 });
+export const railCoach = (team: Team) => benchMark(team, { along: 16.44, outside: 8.72 });
 // Start just outside the plate end of the bullpen screen.
 export const bullpen = (team: Team) => sidePoint(teamSide(team), 33.35, 4.1);
 
@@ -39,26 +48,27 @@ export function coaches(team: Team, color: string): BroadcastPlayer[] {
   return [
     coach("first-coach", sidePoint(-1, 27.43, 5.5)),
     coach("third-coach", sidePoint(1, 27.43, 5.5)),
-    coach("dugout", sidePoint(teamSide(team), 18.45, 8.9)),
+    { ...coach("dugout", railCoach(team)), heading: headingTo(railCoach(team), inHole(team)) },
   ];
 }
 
 export function sidelinePose(player: BroadcastPlayer, progress: number) {
-  const deck = player.slot === "on-deck";
-  const rail = player.slot === "dugout";
-  const phase = (progress + (player.slot === "third-coach" ? 0.25 : rail ? 0.4 : 0)) * Math.PI * 2;
+  if (player.slot === "on-deck") return pose(player, { motion: "prepare" });
+  if (player.slot === "in-hole")
+    return { ...pose(player, { motion: "walk", hands: { carryBat: true } }), strideWeight: 0 };
+  if (player.slot === "dugout") return pose(player);
+  const phase = (progress + (player.slot === "third-coach" ? 0.25 : 0)) * Math.PI * 2;
   const [x, y, z] = player.position;
-  const position: Vec3 = [x, y, z + Math.sin(phase) * (deck ? 0.06 : 0.14)];
-  const facing: Vec3 = [Math.sin(phase) * 5, 0, deck ? MOUND[2] : 8];
-  if (deck) return pose(player, { motion: "prepare", motionProgress: progress, facing, position });
-  // A signal toward the runner or an arm raised above the dugout rail.
+  const position: Vec3 = [x, y, z];
+  const facing: Vec3 = [Math.sin(phase) * 5, 0, 8];
+  // Keep the base coaches planted in their boxes.
   const lift = (1 - Math.cos(phase)) / 2;
   const side = Math.sign(x);
   return pose(player, {
     position,
     facing,
     hands: {
-      throwing: [x - side * 0.44, 1 + lift * (rail ? 0.72 : 0.5), z + side * 0.16],
+      throwing: [x - side * 0.44, 1 + lift * 0.5, z + side * 0.16],
     },
   });
 }
@@ -137,7 +147,8 @@ export function travel(
 }
 
 export function waiting(player: BroadcastPlayer) {
-  if (player.slot === "on-deck" || player.role === "coach") return sidelinePose(player, 0);
+  if (player.slot === "on-deck" || player.slot === "in-hole" || player.role === "coach")
+    return sidelinePose(player, 0);
   if (player.role === "batter") return pose(player, { motion: "prepare" });
   if (player.role === "catcher") return pose(player, { motion: "receive", facing: MOUND });
   if (player.role === "runner") return pose(player, { motion: "lead", facing: MOUND });

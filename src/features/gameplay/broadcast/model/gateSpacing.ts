@@ -10,6 +10,7 @@ export function gateRoute(player: BroadcastPlayer, index: number) {
     player.role === "batter" ||
     player.role === "on-deck" ||
     player.role === "umpire" ||
+    player.slot === "in-hole" ||
     player.slot === "dugout"
   )
     return;

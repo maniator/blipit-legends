@@ -1,3 +1,4 @@
+import { arriveInHole, walkToCircle } from "./benchRoutes";
 import { clamp01, distanceXZ, headingTo, HOME, MOUND } from "./field";
 import { directionPoint, pose, stride, turn } from "./pose";
 import {
@@ -45,7 +46,7 @@ const turnsAtFirst = (transition: FieldTransition, player: BroadcastPlayer) =>
 export function exchangeDuration(transition: FieldTransition) {
   let ms = transition.kind === "home-run" ? 9900 : 8900;
   for (const prior of transition.source?.players ?? []) {
-    if (prior.role === "on-deck" || prior.role === "coach") continue;
+    if (prior.role === "on-deck" || prior.slot === "in-hole" || prior.role === "coach") continue;
     const after = transition.snapshot.players.find((player) => same(player, prior));
     const distance =
       distanceXZ(prior.position, after?.position ?? gateFor(prior)) +
@@ -82,14 +83,22 @@ function arrive(
   p: number,
   pitchKey: number,
 ) {
-  const deck = player.role === "on-deck";
-  const from = prior?.position ?? (deck ? dugout(player.team) : onDeck(player.team));
-  // Allow scoring runners to clear the near gate first.
-  const start = deck ? 0.39 : 0.215;
-  const end = deck ? 0.605 : 0.76;
-  const lane = (deck ? 0.9 : -1.5) * teamSide(player.team);
+  if (player.role === "on-deck") {
+    const prepared = prior?.slot === "in-hole" ? prior : undefined;
+    // Wait for a returning runner at the near gate on the first-base side.
+    const start = prepared ? (player.team === 1 ? 0.15 : 0.035) : 0.295;
+    if (p < start) return prepared;
+    if (p < 0.515) return walkToCircle(player, { prior: prepared, t: phase(p, start, 0.515) });
+    if (p < 0.58) return pose(player, { motion: "settle", motionProgress: phase(p, 0.515, 0.58) });
+    if (p > 0.71 && p < 0.86)
+      return pose(player, { motion: "practice", motionProgress: phase(p, 0.71, 0.86) });
+    return waiting(player);
+  }
+  const from = prior?.position ?? onDeck(player.team);
+  const start = 0.215;
+  const end = 0.76;
+  const lane = -1.5 * teamSide(player.team);
   if (p < start) {
-    if (deck) return;
     if (p < 0.02 && prior) return prior;
     if (p >= 0.135) {
       const heading = travel(player, from, player.position, 0, "walk", lane).heading;
@@ -110,19 +119,10 @@ function arrive(
   if (p < end)
     return travel(player, from, player.position, phase(p, start, end), "walk", lane, true, {
       start: 0.09,
-      stop: deck ? 0.32 : 0.15,
-      toHeading: deck ? headingTo(player.position, MOUND) : 0,
+      stop: 0.15,
+      toHeading: 0,
     });
-  if (!deck) return setInBox(player, phase(p, end, 0.99), pitchKey);
-  if (p < 0.67)
-    return pose(player, { facing: MOUND, motion: "settle", motionProgress: phase(p, end, 0.67) });
-  if (p < 0.835)
-    return pose(player, {
-      facing: MOUND,
-      motion: "practice",
-      motionProgress: phase(p, 0.67, 0.835),
-    });
-  return sidelinePose(player, phase(p, 0.835, 1));
+  return setInBox(player, phase(p, end, 0.99), pitchKey);
 }
 
 /** Return the defense to its assigned spots, then let the plate crew
@@ -280,6 +280,11 @@ export function introduceHitter(
       if (!actor) continue;
       if (player.role === "batter" && cue.phase === "entering") cue.focus = actor.position;
       actors.push(actor);
+    } else if (player.slot === "in-hole") {
+      const incoming = prior
+        ? waiting(player)
+        : arriveInHole(player, { p, carryBat: snapshot.pitchKey % 2 === 0 });
+      if (incoming) actors.push(incoming);
     } else if (player.role === "coach") actors.push(sidelinePose(player, p));
     else actors.push(prior ? reset(player, prior, p * seconds, seconds, index) : waiting(player));
   }

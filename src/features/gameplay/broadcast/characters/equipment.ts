@@ -5,6 +5,7 @@ import { catcherGear } from "./catcherGear";
 import { headwear } from "./headwear";
 import { fieldingGlove } from "./mitt";
 import { plateBrush } from "./routines/brush";
+import { trainingSleeve } from "./routines/training";
 import type { CharacterOptions } from "./types";
 
 /** +Y follows the fingers and +Z points out through the palm. */
@@ -47,6 +48,7 @@ export function addEquipment(
   const other = hand === "left" ? "right" : "left";
   if (options.role === "batter") {
     const bat = baseballBat(getBatMap());
+    bat.add(trainingSleeve());
     // The unscaled actor frame owns the bat. Both wrists grip this rigid
     // handle, so a player's body proportions cannot distort the barrel.
     actor.parent?.add(bat);

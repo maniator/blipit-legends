@@ -31,7 +31,7 @@ export class ActorPool {
     for (const player of frame.players) {
       // The player in the on-deck circle carries their batting equipment
       // into the box without being counted as a second active hitter.
-      const role = player.role === "on-deck" ? "batter" : player.role;
+      const role = player.role === "on-deck" || player.slot === "in-hole" ? "batter" : player.role;
       const key = JSON.stringify([player.team, player.id, role]);
       // Occupancy keys remain distinct, but missing authoritative identities
       // share a neutral appearance independent of which bag they occupy.
@@ -97,7 +97,9 @@ export class ActorPool {
         entry.actor.setAnimation(motion, progress, player.hands, player.strideWeight);
       } else if (player.hands) entry.actor.setAnimation(motion, progress, player.hands);
       else entry.actor.setAnimation(motion, progress);
-      ball = entry.routine?.(player.routine) ?? ball;
+      ball =
+        entry.routine?.(player.routine, player.role === "on-deck" && player.motion !== "walk") ??
+        ball;
       if (player.hands?.holding) ball = entry.actor.ballPosition?.() ?? ball;
     }
     for (const [key, entry] of this.actors) {

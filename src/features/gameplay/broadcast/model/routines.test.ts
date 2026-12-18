@@ -101,6 +101,24 @@ it("leaves all runner roots on the actual bases while each checks a coach at a d
   );
 });
 
+it("staggers the dugout and field only after ordinary pitches settle", () => {
+  const play = pitch("called-strike");
+  const actors = (t: number) => sample(play, t).players;
+  expect(
+    actors(0.42)
+      .filter((a) => a.role === "fielder" || a.role === "reserve")
+      .some((a) => a.routine),
+  ).toBe(false);
+  const settled = actors(0.774);
+  expect(settled.find((a) => a.slot === "in-hole")?.routine?.kind).toBe("watch");
+  const fielders = settled.filter((a) => a.role === "fielder");
+  const moving = fielders.filter((a) => a.routine);
+  expect(moving.length).toBeGreaterThan(0);
+  expect(moving.length).toBeLessThan(fielders.length);
+  expect(new Set(moving.map((a) => a.routine?.time)).size).toBeGreaterThan(1);
+  expect(actors(0.997).some((a) => a.routine)).toBe(false);
+});
+
 it("uses the plate change to work equipment without overriding travel", () => {
   const change = sequence(game, { ...game, pitchKey: 4, batterIndex: [1, 0] });
   const seen = new Set<string>();

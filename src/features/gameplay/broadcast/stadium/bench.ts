@@ -60,7 +60,7 @@ export function createBench(group: THREE.Group, seats: Part[]) {
         yaw: 0,
         pitch: 0,
         walking: false,
-        companion: i % 2 ? -1 : 1,
+        companion: (i % 2 === 0) === home ? -1 : 1,
         reducedMotion: false,
       });
     }
@@ -87,6 +87,18 @@ export function createBench(group: THREE.Group, seats: Part[]) {
       person.time = Math.max(0, tick * 50);
       person.anticipation = frame.anticipation;
       person.reaction = frame.reaction;
+      // A few players loosen up at any one time. As the pitch gathers
+      // attention they lower their hands and follow the live ball.
+      const period = 24100 + ((row * 7193) % 14700);
+      const phase = (person.time + row * 11317) % period;
+      const attention = Math.max(frame.anticipation, Math.abs(frame.reaction));
+      person.stretch =
+        frame.reducedMotion || person.style.prop === "drink"
+          ? 0
+          : (1 - attention) *
+            THREE.MathUtils.smoothstep(phase, 0, 1360) *
+            (1 - THREE.MathUtils.smoothstep(phase, 2600, 4020));
+      person.music = frame.music;
       person.yaw = Math.atan2(dx, dz) - (yaw ?? 0);
       person.pitch = Math.atan2(y - 1.2, Math.hypot(dx, dz));
       person.reducedMotion = frame.reducedMotion;

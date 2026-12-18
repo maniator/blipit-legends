@@ -19,6 +19,7 @@ export interface Body {
   bat?: Object3D;
   mitt?: Object3D;
   brush?: Object3D;
+  sleeve?: Object3D;
 }
 export function collectBody(group: Object3D, handedness: "L" | "R"): Body | undefined {
   const bones = new Map<string, Bone>();
@@ -41,6 +42,7 @@ export function collectBody(group: Object3D, handedness: "L" | "R"): Body | unde
     bat: group.getObjectByName("baseballBat"),
     mitt: group.getObjectByName("fieldingGlove"),
     brush: group.getObjectByName("plateBrush"),
+    sleeve: group.getObjectByName("trainingSleeve"),
   };
 }
 

@@ -1,3 +1,4 @@
+import { walkToCircle } from "./benchRoutes";
 import { clamp01 } from "./field";
 import { gateRoute, spaceGates } from "./gateSpacing";
 import { depart, setInBox } from "./plateExchange";
@@ -43,11 +44,7 @@ function takeCircle(player: BroadcastPlayer, p: number) {
       motionProgress: (p - 0.76) / 0.21,
       facing: ready.facing,
     });
-  return travel(player, dugout(player.team), player.position, p / 0.76, "walk", 0, true, {
-    start: 0.1,
-    stop: 0.25,
-    toHeading: ready.heading,
-  });
+  return walkToCircle(player, { t: p / 0.76 });
 }
 
 export function introduceTeams(snapshot: BroadcastSnapshot, cue: FieldTransitionCue) {
@@ -80,7 +77,7 @@ function plateGroup(
   p: number,
 ) {
   if (player.role === "umpire") return waiting(player);
-  if (player.slot === "dugout") return sidelinePose(player, p);
+  if (player.slot === "dugout" || player.slot === "in-hole") return sidelinePose(player, p);
   const seconds = changeSeconds(transition);
   const gate = dugout(player.team);
   if (player.role === "on-deck") {

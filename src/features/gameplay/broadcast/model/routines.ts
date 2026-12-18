@@ -33,6 +33,10 @@ export interface Routine {
     | "foul"
     | "step-out"
     | "inspect"
+    | "weight"
+    | "offer-bat"
+    | "accept-bat"
+    | "watch"
     | "cap"
     | "grip"
     | "mound"
@@ -44,6 +48,8 @@ export interface Routine {
     | "talk";
   /** Local time from the neutral pose back to the same pose. */
   time: number;
+  removing?: boolean;
+  weighted?: boolean;
   target?: Vec3;
 }
 export interface RoutinePlayer extends AnimatedPlayer {
@@ -173,7 +179,51 @@ function rest(player: AnimatedPlayer, clock: RoutineClock) {
 export function sampleRoutines(frame: BroadcastFrame, clock: RoutineClock): RoutineFrame {
   if (clock.reducedMotion || clock.speed < BROADCAST_REALISTIC_PACE_MS || clock.snapshot.gameOver)
     return frame;
+  const p = clock.transitionProgress ?? 0;
+  const change = frame.transition?.kind === "next-batter" || frame.transition?.kind === "home-run";
+  const exchange =
+    change &&
+    p > 0.58 &&
+    p < 0.99 &&
+    clock.snapshot.pitchKey % 2 === 1 &&
+    frame.players.some((a) => a.slot === "in-hole") &&
+    frame.players.some((a) => a.slot === "dugout");
+  const returning =
+    !frame.transition &&
+    frame.phase === "field" &&
+    clock.play &&
+    !clock.play.halfChanged &&
+    ["ball", "foul", "called-strike", "swinging-strike"].includes(clock.play.kind);
   const players = frame.players.map((player) => {
+    if (returning && player.slot === "in-hole")
+      return action(player, { kind: "watch", time: (clock.progress - 0.54) / 0.45 });
+    if (exchange && (player.slot === "in-hole" || player.slot === "dugout"))
+      return action(player, {
+        kind: player.slot === "dugout" ? "offer-bat" : "accept-bat",
+        time: (p - 0.58) / 0.41,
+      });
+    if (
+      change &&
+      player.role === "on-deck" &&
+      p >= 0.58 &&
+      p < 0.998 &&
+      clock.snapshot.pitchKey % 3 !== 2
+    ) {
+      if (p >= 0.71 && p < 0.86)
+        return {
+          ...player,
+          routine: { kind: "practice" as const, time: player.motionProgress, weighted: true },
+        };
+      const removing = p >= 0.86;
+      return {
+        ...player,
+        routine: {
+          kind: "weight" as const,
+          time: removing ? (p - 0.86) / 0.138 : (p - 0.58) / 0.13,
+          removing,
+        },
+      };
+    }
     if (
       player.role === "umpire" &&
       frame.transition?.kind === "next-batter" &&
@@ -206,14 +256,21 @@ export function sampleRoutines(frame: BroadcastFrame, clock: RoutineClock): Rout
     }
     if (frame.phase === "reset") return rest(player, clock);
     if (player.role === "batter") return recovery(player, clock, frame.ball);
-    if (
-      player.role === "on-deck" &&
-      clock.play &&
-      clock.progress > 0.57 &&
-      !clock.play.halfChanged &&
-      ["ball", "foul", "called-strike", "swinging-strike"].includes(clock.play.kind)
-    ) {
+    if (returning && clock.progress > 0.57) {
       const seed = parseInt(fnv1a(player.id), 16) + clock.snapshot.pitchKey;
+      const start = clock.play?.kind === "foul" ? 0.715 : 0.585;
+      const time = (clock.progress - start - (seed % 9) * 0.006) / (0.94 - start);
+      if (
+        player.role === "fielder" &&
+        player.motion === "idle" &&
+        (!player.defense || (player.defense.role === "read" && !player.defense.ready)) &&
+        !player.hands &&
+        seed % 4 < 2
+      )
+        return action(player, { kind: seed % 2 ? "shift" : "glove", time });
+      if (player.role === "runner" && player.motion === "lead" && seed % 3 === 0)
+        return prepare(player, { kind: "check-coach", time, snapshot: clock.snapshot });
+      if (player.role !== "on-deck") return player;
       const kind = (["stretch", "practice", "inspect", "coach"] as const)[seed % 4];
       return prepare(player, {
         kind,

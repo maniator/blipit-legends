@@ -17,7 +17,7 @@ import { fnv1a } from "@storage/hash";
 import type { TeamWithRoster } from "@storage/types";
 
 import { BASES, DEFENSE, headingTo, HOME, MOUND } from "./field";
-import { coaches, onDeck } from "./sideline";
+import { coaches, inHole, onDeck, railCoach } from "./sideline";
 import type { BroadcastPlayer, BroadcastSnapshot, PlayerRole, Vec3 } from "./types";
 
 const TEAM_PALETTE = [
@@ -232,22 +232,31 @@ function makePlayers(
   }
   const lineup = resolveGameLineup(state, batting);
   const batterIndex: [number, number] = [...state.batterIndex];
-  batterIndex[batting] = (batterIndex[batting] + 1) % lineup.length;
-  const next = lineup[batterIndex[batting]];
   const sideline = coaches(batting, colors[batting]);
-  if (next && !players.some((p) => p.team === batting && p.id === next))
-    sideline.push(
-      makePlayer({
-        id: next,
-        team: batting,
-        role: "on-deck",
-        slot: "on-deck",
-        position: onDeck(batting),
-        facing: MOUND,
-        effectiveHandedness: resolveConfiguredGameMatchup({ ...state, batterIndex })
-          .effectiveBatterSide,
-      }),
-    );
+  for (const slot of ["on-deck", "in-hole"] as const) {
+    batterIndex[batting] = (batterIndex[batting] + 1) % lineup.length;
+    const id = lineup[batterIndex[batting]];
+    if (
+      !id ||
+      players.some((p) => p.team === batting && p.id === id) ||
+      sideline.some((p) => p.id === id)
+    )
+      continue;
+    const deck = slot === "on-deck";
+    const hitter = makePlayer({
+      id,
+      team: batting,
+      role: deck ? "on-deck" : "reserve",
+      slot,
+      position: deck ? onDeck(batting) : inHole(batting),
+      facing: deck ? MOUND : railCoach(batting),
+      effectiveHandedness: resolveConfiguredGameMatchup({ ...state, batterIndex })
+        .effectiveBatterSide,
+    });
+    // The hitter watches the mound over the front shoulder in the circle.
+    if (deck) hitter.heading += hitter.handedness === "R" ? -Math.PI / 2 : Math.PI / 2;
+    sideline.push(hitter);
+  }
   return { players, sideline };
 }
 

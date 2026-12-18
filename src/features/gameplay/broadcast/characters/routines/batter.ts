@@ -6,6 +6,7 @@ import { BAT_LENGTH } from "../bat";
 import { handBasis } from "../equipment";
 import { gripHandle } from "../grip";
 import { type Body, envelope, look, plant, reach } from "./body";
+import { sleeveMark } from "./training";
 
 const { smoothstep } = MathUtils;
 const knob = 0.055;
@@ -96,16 +97,23 @@ export function rehearse(body: Body, routine: Routine) {
       chest.rotation.z += sign * w * 0.12;
       break;
     }
+    case "weight":
     case "plate": {
       // Reach the plate with the barrel lip, compensating for the lip's
       // radius. Bend the knees and hinge over the hips, not the wrists.
-      const dip = w * (1 - 0.084 * Math.sin(Math.PI * smoothstep(t, 0.41, 0.57)) ** 2);
+      const dip =
+        kind === "weight"
+          ? w
+          : w * (1 - 0.084 * Math.sin(Math.PI * smoothstep(t, 0.41, 0.57)) ** 2);
       plant(body, { drop: 0.163 * dip });
       spine.rotation.x += 0.51 * dip;
       neck.rotation.y -= sign * dip * 1.06;
       head.rotation.x += 0.31 * dip;
       const end = new Vector3(sign * 0.065, -0.871, 0.487).normalize();
-      const tip = new Vector3(sign * 0.089, PLATE_HEIGHT + 0.014, 0.755);
+      const tip =
+        kind === "weight"
+          ? sleeveMark(sign)
+          : new Vector3(sign * 0.089, PLATE_HEIGHT + 0.014, 0.755);
       grip.lerp(tip.addScaledVector(end, knob - BAT_LENGTH), dip);
       axis
         .multiplyScalar((1 - dip) ** 2)
