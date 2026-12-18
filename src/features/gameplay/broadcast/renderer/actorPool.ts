@@ -23,7 +23,10 @@ export class ActorPool {
     const active = new Set<string>();
     let ball = frame.ball;
     for (const player of frame.players) {
-      const key = JSON.stringify([player.id, player.role]);
+      // The player in the on-deck circle carries their batting equipment
+      // into the box without being counted as a second active hitter.
+      const role = player.role === "on-deck" ? "batter" : player.role;
+      const key = JSON.stringify([player.team, player.id, role]);
       // Occupancy keys remain distinct, but missing authoritative identities
       // share a neutral appearance independent of which bag they occupy.
       const appearanceId = player.anonymousRunner ? "broadcast:anonymous-runner" : player.id;
@@ -45,7 +48,7 @@ export class ActorPool {
           home: player.team === 1,
           anonymous: player.anonymousRunner,
           name: player.name,
-          role: player.role,
+          role,
           color: player.color,
           number: player.number,
           handedness: player.handedness,

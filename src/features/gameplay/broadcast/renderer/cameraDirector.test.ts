@@ -1,10 +1,28 @@
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import { describe, expect, it } from "vitest";
 
-import { type BroadcastPlay, createBroadcastSnapshot, sampleBroadcastPlay } from "../model";
+import {
+  type BroadcastPlay,
+  createBroadcastSnapshot,
+  sampleBroadcastPlay,
+  sampleFieldTransition,
+} from "../model";
+import { game, sequence } from "../model/transitionFixtures.testHelpers";
 import { chooseShot, shotPose } from "./cameraDirector";
 
 describe("broadcast director", () => {
+  it("follows the crowd during the stretch and respects manual and reduced-motion shots", () => {
+    const change = sequence({ ...game, inning: 7 }, { ...game, inning: 7, atBat: 1 });
+    const frame = sampleFieldTransition(change, 0.5);
+    const context = { phase: frame.phase, frame, reducedMotion: false };
+    expect(chooseShot("automatic", context)).toBe("presentation");
+    expect(chooseShot("automatic", { ...context, reducedMotion: true })).toBe("wide");
+    expect(chooseShot("free", context)).toBe("free");
+    expect(chooseShot("pitcher-close", context)).toBe("pitcher-close");
+    const shot = shotPose("presentation", frame.ball, frame.players, undefined, frame.transition);
+    expect(shot.target[2]).toBeGreaterThan(100);
+    expect(shot.target[1]).toBeGreaterThan(4);
+  });
   it("honors manual camera choices", () => {
     expect(chooseShot("wide", { phase: "pitch", kind: "single", reducedMotion: false })).toBe(
       "wide",

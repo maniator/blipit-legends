@@ -1,9 +1,18 @@
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import type { ContactShape, SimulationOutcome } from "@feat/gameplay/context/simulationEvents";
+import type { SubstitutionRole } from "@feat/gameplay/context/substitutionRole";
 
 export type Vec3 = [number, number, number];
 
-export type PlayerRole = "pitcher" | "batter" | "catcher" | "fielder" | "runner" | "umpire";
+export type PlayerRole =
+  | "pitcher"
+  | "batter"
+  | "catcher"
+  | "fielder"
+  | "runner"
+  | "umpire"
+  | "coach"
+  | "on-deck";
 export type PlayerMotion =
   | "idle"
   | "prepare"
@@ -82,6 +91,9 @@ export interface BroadcastSnapshot {
   gameOver: boolean;
   defensiveShift: boolean;
   players: BroadcastPlayer[];
+  /** Sideline participants stay out of the active lineup and base occupancy. */
+  sideline?: BroadcastPlayer[];
+  victoryLine?: BroadcastPlayer[];
   event?: ProjectedBroadcastEvent;
 }
 
@@ -89,6 +101,7 @@ export interface BroadcastSnapshot {
 export interface ProjectedBroadcastEvent {
   sequence: number;
   outcome: SimulationOutcome;
+  substitutionRole?: SubstitutionRole;
   before: BroadcastSnapshot;
   after: BroadcastSnapshot;
 }
@@ -110,6 +123,8 @@ export interface BroadcastPlay {
   halfChanged: boolean;
   walkOff: boolean;
   intentionalWalk: boolean;
+  substitution?: Extract<SimulationOutcome, { kind: "substitution" }>;
+  substitutionRole?: ProjectedBroadcastEvent["substitutionRole"];
   /** Target base 2 or 3 for an actually resolved steal attempt. */
   stealBase?: 2 | 3;
 }
@@ -118,4 +133,34 @@ export interface BroadcastFrame {
   ball: Vec3;
   players: AnimatedPlayer[];
   phase: "pitch" | "contact" | "field" | "reset";
+  transition?: FieldTransitionCue;
+}
+
+/** A visual sequence sampled on the presentation clock. Never another simulation event. */
+export interface FieldTransition {
+  kind: "pregame" | "changeover" | "next-batter" | "home-run" | "postgame";
+  snapshot: BroadcastSnapshot;
+  play?: BroadcastPlay;
+  seventhInningStretch: boolean;
+  extraInnings: boolean;
+  /** Actual last on-field positions, before the settled lineup replaces them. */
+  source?: BroadcastFrame;
+}
+
+export interface FieldTransitionCue {
+  kind: FieldTransition["kind"] | "substitution" | "shift";
+  phase:
+    | "establishing"
+    | "lineup"
+    | "leaving"
+    | "stretch"
+    | "entertainment"
+    | "entering"
+    | "celebration"
+    | "handshake"
+    | "final";
+  /** Local fraction of this phase, stable when paused or seeking. */
+  progress: number;
+  focus?: Vec3;
+  substitution?: BroadcastPlay["substitutionRole"];
 }

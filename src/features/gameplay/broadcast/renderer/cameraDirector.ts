@@ -2,13 +2,14 @@ import type {
   AnimatedPlayer,
   BroadcastFrame,
   BroadcastPlay,
+  FieldTransitionCue,
   Vec3,
 } from "@feat/gameplay/broadcast/model";
 import type { CameraMode } from "@feat/gameplay/broadcast/ui/preferences";
 
 export type { CameraMode } from "@feat/gameplay/broadcast/ui/preferences";
 
-type Shot = Exclude<CameraMode, "automatic">;
+type Shot = Exclude<CameraMode, "automatic"> | "presentation";
 interface CameraPose {
   position: Vec3;
   target: Vec3;
@@ -37,6 +38,7 @@ export function chooseShot(
 ): Shot {
   if (mode !== "automatic") return mode;
   if (reducedMotion) return "wide";
+  if (frame?.transition) return "presentation";
   if (kind === "shift" || kind === "substitution") return "wide";
   if (kind === "walk" && frame?.players.some((p) => p.role === "batter" && p.motion === "run"))
     return "runner";
@@ -102,12 +104,38 @@ function follow(position: Vec3, target: Vec3, span: number): CameraPose {
   const fov = (360 / Math.PI) * Math.atan(span / (2 * radius));
   return { position, target, fov: Math.max(6, Math.min(52, fov)) };
 }
+function presentation(cue: FieldTransitionCue): CameraPose {
+  const [x, , z] = cue.focus ?? [0, 0, 10];
+  const aim: Vec3 = [x, 1.1, z];
+  if (cue.kind === "shift") return fixed.wide!;
+  if (cue.kind === "substitution") {
+    const infield = cue.substitution === "pitcher" || cue.substitution === "batter";
+    return follow([0.5, 10, -11], aim, infield ? 8 : 12);
+  }
+  if (cue.kind === "changeover") {
+    if (cue.phase === "stretch" || cue.phase === "entertainment") {
+      const direction = cue.phase === "stretch" ? 1 : -1;
+      return follow([0, 5, 44], [direction * (55 - 16 * cue.progress), 13, 124], 33);
+    }
+    return follow([2.1, 20, -21], [0, 0, 22], 42);
+  }
+  if (cue.kind === "pregame" && cue.phase === "establishing")
+    return { ...fixed.overview!, fov: 54 - cue.progress * 6 };
+  if (cue.kind === "postgame")
+    return cue.phase === "final"
+      ? fixed.wide!
+      : follow([1.3, 5, -10], aim, cue.phase === "handshake" ? 8 : 13);
+  return follow([4, 7, 26], aim, cue.phase === "celebration" ? 6.5 : 9);
+}
+
 export function shotPose(
   shot: Shot,
   ball: Vec3,
   players: BroadcastFrame["players"] = [],
   kind?: BroadcastPlay["kind"],
+  transition?: FieldTransitionCue,
 ): CameraPose {
+  if (shot === "presentation") return transition ? presentation(transition) : fixed.wide!;
   const batter = players.find((p) => p.role === "batter");
   const side = batter?.handedness === "L" ? -1 : 1;
   if (shot === "pitching") {

@@ -21,6 +21,7 @@ export class CameraRig {
   private targetBuffer = new Vector3();
   private mode: CameraMode;
   private timeSinceCut = 0;
+  private transitionPhase?: string;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -120,6 +121,8 @@ export class CameraRig {
       this.mode === "automatic" &&
       !snap &&
       next !== "pitching" &&
+      next !== "presentation" &&
+      this.shot !== "presentation" &&
       this.shot &&
       this.timeSinceCut < (this.shot === "pitching" ? 75 : 330)
     ) {
@@ -129,8 +132,16 @@ export class CameraRig {
       this.controls.update(delta / 1000);
       return;
     }
-    const pose = shotPose(next, frame.ball, frame.players, kind);
-    const cut = this.shot !== next || this.camera.position.x !== pose.position[0];
+    const pose = shotPose(next, frame.ball, frame.players, kind, frame.transition);
+    const phase =
+      next === "presentation" && frame.transition
+        ? frame.transition.kind + "/" + frame.transition.phase
+        : undefined;
+    const cut =
+      this.shot !== next ||
+      this.transitionPhase !== phase ||
+      this.camera.position.x !== pose.position[0];
+    this.transitionPhase = phase;
     const portrait = Math.max(1, Math.min(2, 0.92 / this.camera.aspect));
     const fov = Math.min(76, pose.fov * portrait);
     this.targetBuffer.fromArray(pose.target);

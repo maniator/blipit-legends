@@ -18,12 +18,20 @@ export {
   RETURN_CATCH,
   returnsToPitcher,
 } from "./trajectory";
+export {
+  createFieldTransition,
+  fieldTransitionCue,
+  fieldTransitionDuration,
+  sampleFieldTransition,
+} from "./transitions";
 export type {
   AnimatedPlayer,
   BroadcastFrame,
   BroadcastPlay,
   BroadcastPlayer,
   BroadcastSnapshot,
+  FieldTransition,
+  FieldTransitionCue,
   PlayerMotion,
   PlayKind,
   ProjectedBroadcastEvent,

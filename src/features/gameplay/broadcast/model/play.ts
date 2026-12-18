@@ -53,6 +53,8 @@ export function deriveBroadcastPlay(
     before,
     after,
     kind: outcome.kind,
+    substitution: outcome.kind === "substitution" ? outcome : undefined,
+    substitutionRole: event.substitutionRole,
     pitchType: "pitchType" in outcome ? outcome.pitchType : undefined,
     contact: "contact" in outcome ? outcome.contact : "fly",
     swung: "contact" in outcome || ("swung" in outcome && outcome.swung),
@@ -69,6 +71,8 @@ export function deriveBroadcastPlay(
 export type BroadcastTimingOutcome = Pick<BroadcastPlay, "kind"> & {
   pitchType?: BroadcastPlay["pitchType"];
   contact?: BroadcastPlay["contact"];
+  substitution?: BroadcastPlay["substitution"] | "batter" | "pitcher";
+  substitutionRole?: BroadcastPlay["substitutionRole"];
   forceBase?: 1 | 2 | 3;
   intentional?: boolean;
   intentionalWalk?: boolean;
@@ -103,16 +107,26 @@ const complexity: Record<BroadcastPlay["kind"], number> = {
 const intentional = (outcome?: BroadcastTimingOutcome) =>
   outcome?.kind === "walk" && (outcome.intentionalWalk || outcome.intentional);
 
+function durationScale(outcome?: BroadcastTimingOutcome) {
+  if (intentional(outcome)) return 1.08;
+  if (outcome?.kind === "flyout") return flyoutTiming(outcome.contact).durationScale;
+  if (outcome?.kind === "substitution") {
+    const change = outcome.substitution;
+    const role =
+      outcome.substitutionRole ?? (typeof change === "string" ? change : change?.substitution);
+    if (role === "pitcher" || role === "defense") return 1.8;
+    if (role === "runner") return 1.1;
+    if (role === "batter") return 1;
+  }
+  return complexity[outcome?.kind ?? "ball"] ?? complexity.ball;
+}
+
 /** Accelerated modes retain their bounded clips. Realistic speeds allow actual
  * play complexity to determine duration; their scheduler waits for completion. */
 export function broadcastPlayDuration(speed: number, outcome?: BroadcastTimingOutcome): number {
   if (speed <= 150 || !Number.isFinite(speed)) return 0;
   if (speed < BROADCAST_REALISTIC_PACE_MS) return Math.min(speed * 0.96, 4200);
-  const factor = intentional(outcome)
-    ? 1.08
-    : outcome?.kind === "flyout"
-      ? flyoutTiming(outcome.contact).durationScale
-      : (complexity[outcome?.kind ?? "ball"] ?? complexity.ball);
+  const factor = durationScale(outcome);
   return Math.round(speed * (outcome?.walkOff ? Math.max(factor, 1.4) : factor));
 }
 

@@ -1,19 +1,23 @@
 import { customTeamToAbbreviation } from "@feat/customTeams/adapters/customTeamAdapter";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import {
+  resolveConfiguredGameMatchup,
   resolveGameLineup,
   resolveGameMatchup,
+  resolveGamePitcherId,
   resolveGamePlayer,
   resolveGameSlotPosition,
   resolveGameThrowingSide,
 } from "@feat/gameplay/context/rosterSelectors";
 import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
+import { getSubstitutionRole } from "@feat/gameplay/context/substitutionRole";
 import { BATTING_POSITIONS } from "@shared/utils/roster";
 
 import { fnv1a } from "@storage/hash";
 import type { TeamWithRoster } from "@storage/types";
 
 import { BASES, DEFENSE, headingTo, HOME, MOUND } from "./field";
+import { coaches, onDeck } from "./sideline";
 import type { BroadcastPlayer, BroadcastSnapshot, PlayerRole, Vec3 } from "./types";
 
 const TEAM_PALETTE = [
@@ -53,7 +57,7 @@ function colorsFor(teams: [string, string]): [string, string] {
   return colors[0] === colors[1] ? ["#cad0d4", colors[1]] : colors;
 }
 
-function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): BroadcastPlayer[] {
+function makePlayers(state: State, customTeams: readonly TeamWithRoster[]) {
   const batting = state.atBat;
   const fielding = (1 - batting) as 0 | 1;
   const colors = colorsFor(state.teams);
@@ -189,7 +193,42 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]): Broa
     heading: 0,
     handedness: "R",
   };
-  return [pitcher, batter, ...fielders, ...runners, umpire];
+  const players = [pitcher, batter, ...fielders, ...runners, umpire];
+  if (state.gameOver) {
+    if (state.score[0] === state.score[1]) return { players };
+    const winner = state.score[0] > state.score[1] ? 0 : 1;
+    const lineup = resolveGameLineup(state, winner);
+    const ids = new Set([resolveGamePitcherId(state, winner), ...lineup]);
+    const victoryLine = [...ids].map((id) =>
+      makePlayer({
+        id,
+        team: winner,
+        role: "fielder",
+        position: [...MOUND],
+        facing: HOME,
+      }),
+    );
+    return { players, victoryLine };
+  }
+  const lineup = resolveGameLineup(state, batting);
+  const batterIndex: [number, number] = [...state.batterIndex];
+  batterIndex[batting] = (batterIndex[batting] + 1) % lineup.length;
+  const next = lineup[batterIndex[batting]];
+  const sideline = coaches(batting, colors[batting]);
+  if (next && !players.some((p) => p.team === batting && p.id === next))
+    sideline.push(
+      makePlayer({
+        id: next,
+        team: batting,
+        role: "on-deck",
+        slot: "on-deck",
+        position: onDeck(batting),
+        facing: MOUND,
+        effectiveHandedness: resolveConfiguredGameMatchup({ ...state, batterIndex })
+          .effectiveBatterSide,
+      }),
+    );
+  return { players, sideline };
 }
 
 /** Project only the authoritative state; no log, RNG, or renderer references. */
@@ -212,7 +251,7 @@ function projectSnapshot(state: State, customTeams: readonly TeamWithRoster[]): 
     score: [...state.score],
     gameOver: state.gameOver,
     defensiveShift: state.defensiveShift,
-    players: makePlayers(state, customTeams),
+    ...makePlayers(state, customTeams),
   };
 }
 
@@ -230,6 +269,10 @@ export function createBroadcastSnapshot(
     event: {
       sequence: event.sequence,
       outcome: event.outcome,
+      substitutionRole:
+        event.outcome.kind === "substitution"
+          ? getSubstitutionRole(event.outcome, event.before, event.after)
+          : undefined,
       before: projectSnapshot(event.before, customTeams),
       after: projectSnapshot(event.after, customTeams),
     },

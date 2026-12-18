@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+
+import { distanceXZ, HOME } from "./field";
+import {
+  createBroadcastSnapshot,
+  createFieldTransition,
+  fieldTransitionCue,
+  fieldTransitionDuration,
+  sampleBroadcastIdle,
+  sampleFieldTransition,
+} from "./index";
+import { game, sequence } from "./transitionFixtures.testHelpers";
+
+describe("game presentation on the broadcast clock", () => {
+  it("introduces the opening lineup and preserves the actual on-deck identity", () => {
+    const start = createBroadcastSnapshot(game);
+    const intro = createFieldTransition(start)!;
+    expect(intro.kind).toBe("pregame");
+    expect(fieldTransitionDuration(6500, intro)).toBe(4500);
+    expect(sampleFieldTransition(intro, 0).transition?.phase).toBe("establishing");
+    const lineup = sampleFieldTransition(intro, 0.8);
+    expect(lineup.transition?.phase).toBe("lineup");
+    expect(lineup.players.find((p) => p.role === "batter")).toMatchObject({
+      id: "a0",
+      motion: "run",
+    });
+    const idle = sampleBroadcastIdle(start);
+    expect(idle.players.find((p) => p.role === "on-deck")?.id).toBe("a1");
+    expect(idle.players.filter((p) => p.role === "coach")).toHaveLength(3);
+    expect(sampleFieldTransition(intro, 1).players).toEqual(idle.players);
+    expect(createFieldTransition({ ...start, pitchKey: 1 })).toBeNull();
+    expect(createFieldTransition({ ...start, inning: 7 })).toBeNull();
+    expect(createFieldTransition({ ...start, gameOver: true })).toBeNull();
+  });
+
+  it.each([0, 150, 700, 4500, Infinity, NaN])("omits cutaways at %d", (speed) => {
+    const change = sequence({ ...game, inning: 7 }, { ...game, inning: 7, atBat: 1 });
+    expect(fieldTransitionDuration(speed, change)).toBe(0);
+  });
+
+  it("uses only top to bottom seven for the stretch, with over nine seconds of crowd time", () => {
+    const before = { ...game, inning: 7, outs: 2 };
+    const stretch = sequence(before, { ...game, inning: 7, atBat: 1 });
+    expect(stretch.seventhInningStretch).toBe(true);
+    expect(fieldTransitionDuration(6500, stretch)).toBe(18000);
+    expect(fieldTransitionDuration(9000, stretch)).toBeGreaterThan(18000);
+    for (const p of [0.24, 0.76]) expect(fieldTransitionCue(stretch, p).phase).toBe("stretch");
+    expect(fieldTransitionCue(stretch, 0.5).progress).toBeCloseTo(0.5);
+    const ordinary = sequence({ ...before, atBat: 1 }, { ...game, inning: 8 });
+    expect(ordinary.seventhInningStretch).toBe(false);
+    expect(fieldTransitionCue(ordinary, 0.5).phase).toBe("entertainment");
+    const extras = sequence({ ...before, inning: 9, atBat: 1 }, { ...game, inning: 10 });
+    expect(extras.extraInnings).toBe(true);
+    expect(extras.seventhInningStretch).toBe(false);
+  });
+
+  it("takes the old defense off the field and brings the other team on from its own dugout", () => {
+    const change = sequence({ ...game, outs: 2 }, { ...game, atBat: 1 });
+    const outgoing = sampleFieldTransition(change, 0.2);
+    const incoming = sampleFieldTransition(change, 0.8);
+    expect(outgoing.transition?.phase).toBe("leaving");
+    expect(incoming.transition?.phase).toBe("entering");
+    expect(outgoing.players.find((p) => p.role === "pitcher")).toMatchObject({
+      team: 1,
+      id: "starterH",
+    });
+    expect(incoming.players.find((p) => p.role === "pitcher")).toMatchObject({
+      team: 0,
+      id: "starterA",
+    });
+    expect(outgoing.players.find((p) => p.role === "pitcher")!.position[0]).toBeLessThan(0);
+    expect(incoming.players.find((p) => p.role === "pitcher")!.position[0]).toBeGreaterThan(0);
+    expect(sampleFieldTransition(change, 0.2)).toEqual(outgoing);
+    expect(sampleFieldTransition(change, 1).players).toEqual(
+      sampleBroadcastIdle(change.snapshot).players,
+    );
+  });
+
+  it("brings the next hitter in from the circle while the retired batter clears the plate", () => {
+    const change = sequence(game, { ...game, outs: 1, batterIndex: [1, 0] });
+    expect(change.kind).toBe("next-batter");
+    const position = (p: number, id: string) =>
+      sampleFieldTransition(change, p).players.find((actor) => actor.id === id)!.position;
+    expect(position(0, "a1")).toEqual(
+      change.source?.players.find((p) => p.role === "on-deck")?.position,
+    );
+    expect(distanceXZ(position(0.55, "a0"), HOME)).toBeGreaterThan(4);
+    expect(distanceXZ(position(0.8, "a1"), HOME)).toBeLessThan(4);
+    expect(position(1, "a1")).toEqual(
+      change.snapshot.players.find((p) => p.role === "batter")?.position,
+    );
+  });
+
+  it("celebrates at home and keeps the hitter on base following an ordinary hit", () => {
+    const after = { ...game, batterIndex: [1, 0] as [number, number] };
+    const homer = sequence(
+      game,
+      { ...after, score: [1, 0] },
+      { kind: "home-run", contact: "deep" },
+    );
+    expect(sampleFieldTransition(homer, 0.1).players.find((p) => p.id === "a0")).toMatchObject({
+      motion: "celebrate",
+      position: HOME,
+    });
+    const single = sequence(
+      game,
+      { ...after, baseLayout: [1, 0, 0], baseRunnerIds: ["a0", null, null] },
+      { kind: "single", contact: "line" },
+    );
+    const people = sampleFieldTransition(single, 0.6).players;
+    expect(people.filter((p) => p.id === "a0")).toMatchObject([{ base: 1, role: "runner" }]);
+    expect(people.filter((p) => p.id === "a1")).toHaveLength(1);
+  });
+
+  it.each([true, false])(
+    "pairs the winning roster for handshakes after a walk-off (%s)",
+    (walkOff) => {
+      const gameEnd = sequence(
+        { ...game, atBat: 1, inning: 9 },
+        { ...game, atBat: 1, gameOver: true, inning: 9, score: walkOff ? [0, 1] : [1, 0] },
+        walkOff ? { kind: "home-run", contact: "deep" } : undefined,
+      );
+      expect(gameEnd.kind).toBe("postgame");
+      const shake = sampleFieldTransition(gameEnd, 0.5);
+      expect(shake.transition?.phase).toBe("handshake");
+      expect(shake.players.every((p) => p.team === Number(walkOff))).toBe(true);
+      expect(shake.players[0].hands?.throwing).toBeDefined();
+      expect(shake.players[0].hands?.throwing).toEqual(shake.players[1].hands?.throwing);
+      expect(shake.players.every((p) => !p.hands?.holding)).toBe(true);
+      expect(sampleFieldTransition(gameEnd, 1)).toEqual(sampleBroadcastIdle(gameEnd.snapshot));
+    },
+  );
+});

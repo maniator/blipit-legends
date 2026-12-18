@@ -10,6 +10,25 @@ import { CameraRig } from "./cameraRig";
 const idle: BroadcastFrame = { players: [], ball: [0, 2, 18], phase: "pitch" };
 
 describe("camera rig", () => {
+  it("cuts directly to the new subject on a presentation phase boundary", () => {
+    const rig = new CameraRig(document.createElement("canvas"), "automatic");
+    try {
+      const move = (phase: "leaving" | "entering", x: number) => {
+        const frame: BroadcastFrame = {
+          ...idle,
+          phase: "reset",
+          transition: { kind: "substitution", phase, progress: 0.5, focus: [x, 0, 14] },
+        };
+        rig.update({ frame, kind: "substitution", delta: 1, reducedMotion: false });
+        rig.camera.updateMatrixWorld();
+        return new Vector3(x, 1.1, 14).project(rig.camera);
+      };
+      expect(move("leaving", -14).x).toBeCloseTo(0);
+      expect(move("entering", -25).x).toBeCloseTo(0);
+    } finally {
+      rig.dispose();
+    }
+  });
   it("keeps accelerated and full-length throws, fouls and drives inside the portrait frame", () => {
     const before = createBroadcastSnapshot(createFreshGameState(["Home", "Away"]));
     const base: BroadcastPlay = {

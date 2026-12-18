@@ -20,6 +20,21 @@ const player: BroadcastFrame["players"][number] = {
 };
 
 describe("actor ownership", () => {
+  it("keeps the same equipped character from the on-deck circle into the box", () => {
+    const actor = { group: new Group(), setAnimation: vi.fn(), dispose: vi.fn() };
+    const factory = { createCharacter: vi.fn(() => actor), dispose: vi.fn() };
+    const pool = new ActorPool(new Scene(), factory);
+    const frame: BroadcastFrame = { phase: "reset", ball: [0, 1, 0], players: [player] };
+    pool.update({ ...frame, players: [{ ...player, role: "on-deck" }] }, 0);
+    pool.update(frame, 0);
+    expect(factory.createCharacter).toHaveBeenCalledTimes(1);
+    expect(factory.createCharacter).toHaveBeenCalledWith(
+      expect.objectContaining({ role: "batter" }),
+    );
+    expect(actor.dispose).not.toHaveBeenCalled();
+    pool.dispose();
+    expect(actor.dispose).toHaveBeenCalledTimes(1);
+  });
   it("retains identity while position and animation change, disposes on exit", () => {
     const actor = { group: new Group(), setAnimation: vi.fn(), dispose: vi.fn() };
     const factory = { createCharacter: vi.fn(() => actor), dispose: vi.fn() };
