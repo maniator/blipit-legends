@@ -3,6 +3,7 @@ import * as THREE from "three";
 
 import { createArchitecture } from "./architecture";
 import { createAtmosphere, createScenery } from "./atmosphere";
+import type { CrowdFrame } from "./crowdMotion";
 import { createField } from "./field";
 import { createMaterials, disposeMaterials, type StadiumQuality } from "./materials";
 import { createExteriorGround } from "./sceneGround";
@@ -14,6 +15,7 @@ export interface StadiumHandle {
   group: THREE.Group;
   setQuality(quality: StadiumQuality): void;
   setTimeOfDay(time: TimeOfDay): void;
+  setCrowdFrame(frame: CrowdFrame): void;
   setView(camera: THREE.PerspectiveCamera): void;
   setScoreboard(score: StadiumScore): void;
   dispose(): void;
@@ -108,6 +110,7 @@ export async function createStadium(
         for (const emitter of floodlights) emitter.emissiveIntensity = lamps;
       },
       setScoreboard,
+      setCrowdFrame: stands.setCrowdFrame,
       setView: (camera) => stands.setView(camera, currentQuality),
       dispose,
     };

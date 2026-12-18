@@ -183,6 +183,7 @@ export function createStands(
   return {
     geometries: chairs.geometries,
     setQuality: crowd.setQuality,
+    setCrowdFrame: crowd.setCrowdFrame,
     setView(camera: THREE.PerspectiveCamera, quality: StadiumQuality) {
       chairs.setView(camera, quality);
       crowd.setView(camera);

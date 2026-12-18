@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
+import { createCrowdMotion } from "./crowdMotion";
+import { prepareCrowdPoses } from "./crowdPoses";
 import type { GroundPoint } from "./geometry";
 import { disposeMaterials, type StadiumQuality, visualNoise } from "./materials";
 
@@ -33,6 +35,7 @@ async function readParts(file: string) {
     sourceMaterials.forEach((material) => originals.add(material));
     const geometry = child.geometry.clone();
     geometry.applyMatrix4(child.matrixWorld);
+    geometry.name = child.name;
     child.geometry.dispose();
     meshes.set(child.name, geometry);
   });
@@ -94,6 +97,18 @@ export function createCrowd(
   options: { sectors: Seat[][]; parts: SpectatorPart[] },
 ) {
   const { sectors, parts } = options;
+  const motion = createCrowdMotion();
+  const materials = parts.map((part) => {
+    if (part.geometry.name === "SpectatorFootwear") return part.material;
+    prepareCrowdPoses(part.geometry);
+    prepareCrowdPoses(part.lowGeometry);
+    const material = motion.material(part.material);
+    // The most decimated head and hair meshes are open shells. Keep their
+    // silhouettes intact from either viewing direction, including the far LOD.
+    if (part.geometry.name === "SpectatorSkin" || part.geometry.name === "SpectatorHair")
+      material.side = THREE.DoubleSide;
+    return material;
+  });
   const batches: {
     meshes: THREE.InstancedMesh[];
     total: number;
@@ -109,7 +124,7 @@ export function createCrowd(
     );
     const occupied = priority.slice(0, Math.ceil(priority.length * maxDensity));
     const meshes = parts.map(
-      (part) => new THREE.InstancedMesh(part.geometry, part.material, occupied.length),
+      (part, i) => new THREE.InstancedMesh(part.geometry, materials[i], occupied.length),
     );
     for (let i = 0; i < occupied.length; i++) {
       const { p, y, yaw, index } = occupied[i];
@@ -131,6 +146,8 @@ export function createCrowd(
     // when a later graphics preset changes the number of visible instances.
     for (const mesh of meshes) {
       mesh.computeBoundingSphere();
+      // Include raised arms in the per-sector culling bound.
+      mesh.boundingSphere!.radius += 1.35;
       group.add(mesh);
     }
     batches.push({ meshes, total: sector.length, capacity: occupied.length, close });
@@ -139,6 +156,7 @@ export function createCrowd(
   let quality: StadiumQuality = "medium";
   const setQuality = (value: StadiumQuality) => {
     quality = value;
+    motion.setQuality(value);
     const density = { low: 0.26, medium: 0.4, high: 0.58, ultra: 0.72 }[quality];
     for (const batch of batches) {
       const attendance = Math.min(
@@ -150,6 +168,7 @@ export function createCrowd(
   };
   return {
     setQuality,
+    setCrowdFrame: motion.setCrowdFrame,
     setView(camera: THREE.PerspectiveCamera) {
       for (const batch of batches) {
         const detail = visibleDetail(camera, batch.meshes[0].boundingSphere!.center, quality);

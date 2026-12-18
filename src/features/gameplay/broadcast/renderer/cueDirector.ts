@@ -11,7 +11,7 @@ import {
 } from "@feat/gameplay/broadcast/model";
 import { assignments } from "@feat/gameplay/broadcast/model/coverage";
 
-import { revealProgress } from "./replay";
+import { reactionProgress, revealProgress } from "./replay";
 
 interface CueSample {
   play: BroadcastPlay | null;
@@ -47,11 +47,7 @@ export class CueDirector {
     const crossed = (point: number) => before < point && progress >= point;
     // Reaction after actual fielding or scoring; the crowd doesn't independently
     // decide how the play ended. Intentional walks only react if a run scores.
-    const reactionAt = Math.max(
-      play.kind === "strikeout" ? 0.8 : play.kind === "double-play" ? 0.985 : 0.9,
-      revealProgress(play),
-    );
-    if (crossed(reactionAt)) {
+    if (crossed(reactionProgress(play))) {
       const reaction = crowdReaction(play);
       if (reaction) return reaction;
     }

@@ -13,6 +13,7 @@ import { ActorPool } from "./actorPool";
 import { createBall } from "./ball";
 import type { CameraMode } from "./cameraDirector";
 import { CameraRig } from "./cameraRig";
+import { CrowdDirector } from "./crowdDirector";
 import { CueDirector } from "./cueDirector";
 import { makeGraphics } from "./graphics";
 import { type BroadcastSceneState, PlaybackClock } from "./playback";
@@ -90,6 +91,7 @@ export async function createBroadcastRenderer(
     wasReplaying = replaying;
   });
   const cues = new CueDirector();
+  const crowd = new CrowdDirector();
   const cuePosition = new Vector3();
   let displayedScore: BroadcastSnapshot | undefined;
   let rejectInitialization: ((error: Error) => void) | undefined;
@@ -188,6 +190,7 @@ export async function createBroadcastRenderer(
   }
 
   function settleHidden() {
+    crowd.reset();
     if (replay?.getState().clip) return;
     clock.finish();
     syncScoreboard();
@@ -243,6 +246,17 @@ export async function createBroadcastRenderer(
         newDelivery = false;
         syncScoreboard();
         const progress = clip && replay ? replay.progress : clock.progress;
+        stadium?.setCrowdFrame(
+          crowd.sample({
+            play,
+            progress,
+            delta,
+            liveFrame,
+            paused: clock.current.paused,
+            replay: Boolean(clip),
+            reducedMotion: reducedMotion || (!clip && clock.current.speed <= 150),
+          }),
+        );
         const frame =
           play && progress < 1
             ? sampleBroadcastPlay(play, progress)
@@ -309,7 +323,7 @@ export async function createBroadcastRenderer(
         !reducedMotion &&
         !clock.current.paused &&
         !clock.current.snapshot.gameOver;
-      if (active || clock.animating || replay?.animating) schedule();
+      if (active || clock.animating || replay?.animating || crowd.animating) schedule();
       // OrbitControls change events wake the paused/free camera while moving
       // and during damping. An idle free view does not require its own RAF.
       else if (!raf) previousTime = 0;
@@ -411,6 +425,7 @@ export async function createBroadcastRenderer(
       },
       skipPlay() {
         if (disposed) return;
+        crowd.reset();
         clock.finish();
         syncScoreboard();
         if (document.hidden) notifyPresentation();

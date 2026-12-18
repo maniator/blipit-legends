@@ -1,0 +1,82 @@
+import { type BroadcastPlay, createBroadcastSnapshot } from "@feat/gameplay/broadcast/model";
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
+import { describe, expect, it } from "vitest";
+
+import { CrowdDirector } from "./crowdDirector";
+
+const snapshot = createBroadcastSnapshot(createFreshGameState(["Away", "Home"]));
+const play: BroadcastPlay = {
+  eventKey: "home",
+  before: { ...snapshot, atBat: 1, balls: 3, strikes: 2 },
+  after: { ...snapshot, score: [0, 1] },
+  kind: "home-run",
+  contact: "deep",
+  halfChanged: false,
+  intentionalWalk: false,
+  walkOff: false,
+  swung: true,
+};
+const pitch = {
+  play,
+  progress: 0.28,
+  delta: 50,
+  liveFrame: true,
+  paused: false,
+  replay: false,
+  reducedMotion: false,
+};
+const result = { ...pitch, progress: 1 };
+const rest = { ...result, liveFrame: false, delta: 400 };
+
+describe("stadium audience", () => {
+  it("leans in on the count and never signals a future result", () => {
+    const crowd = new CrowdDirector();
+    const strike = { ...play, kind: "strikeout" as const, after: snapshot };
+    const frame = crowd.sample(pitch);
+    expect(frame.anticipation).toBeGreaterThan(0.5);
+    expect(frame).toEqual(new CrowdDirector().sample({ ...pitch, play: strike }));
+    expect(crowd.sample({ ...pitch, progress: 0.999 }).reaction).toBe(0);
+    crowd.sample(result);
+    expect(crowd.sample(rest).reaction).toBe(1);
+    expect(crowd.animating).toBe(true);
+    for (let i = 0; i < 8; i++) crowd.sample(rest);
+    expect(crowd.animating).toBe(false);
+    expect(crowd.sample(rest).reaction).toBe(0);
+  });
+
+  it("freezes during pause and clears at a new pitch or forced settlement", () => {
+    const crowd = new CrowdDirector();
+    crowd.sample(result);
+    const frame = crowd.sample(rest);
+    expect(crowd.sample({ ...rest, paused: true })).toEqual(frame);
+    expect(crowd.animating).toBe(false);
+    expect(crowd.sample({ ...pitch, play: { ...play, eventKey: "next" } }).reaction).toBe(0);
+    expect(crowd.sample({ ...rest, play: null }).reaction).toBe(0);
+    expect(crowd.sample(rest).reaction).toBe(0);
+    crowd.reset();
+    expect(crowd.sample(rest).reaction).toBe(0);
+    expect(crowd.sample({ ...result, reducedMotion: true })).toMatchObject({
+      reducedMotion: true,
+      reaction: 0,
+      anticipation: 0,
+    });
+  });
+
+  it("reconstructs a replay from its playhead, leaving a manual live play intact", () => {
+    const crowd = new CrowdDirector();
+    crowd.sample({ ...result, paused: true });
+    const live = crowd.sample({ ...rest, paused: true });
+    expect(live.reaction).toBeGreaterThan(0);
+    const away: BroadcastPlay = {
+      ...play,
+      before: { ...snapshot, atBat: 0 },
+      after: { ...snapshot, score: [1, 0] },
+    };
+    const replay = { ...result, play: away, replay: true };
+    const last = crowd.sample(replay);
+    expect(last.reaction).toBeLessThan(0);
+    expect(crowd.sample({ ...replay, progress: 0.2 }).reaction).toBe(0);
+    expect(crowd.sample({ ...replay, delta: 99 })).toEqual(last);
+    expect(crowd.sample({ ...rest, paused: true })).toEqual(live);
+  });
+});

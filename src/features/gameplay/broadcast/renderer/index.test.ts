@@ -21,6 +21,7 @@ const stadium = {
   group: new Group(),
   setQuality: vi.fn(),
   setScoreboard: vi.fn(),
+  setCrowdFrame: vi.fn(),
   setTimeOfDay: vi.fn(),
   setView: vi.fn(),
   dispose: vi.fn(),
