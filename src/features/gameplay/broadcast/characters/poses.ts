@@ -1,3 +1,4 @@
+import type { HandTargets } from "../model/types";
 import { divingCatch } from "./dive";
 import { locomotion } from "./gait";
 import type { AnimationName, BonePose, CharacterRole, Rotation } from "./types";
@@ -256,6 +257,63 @@ const celebration: BonePose = {
   leftUpperArm: [-1.3, 0, 1.1],
   rightForearm: [-0.38, 0, 0],
 };
+
+// The throwing arm is free after the handshake. Mirror with the normal
+// rig so a lefty can salute without lifting the mitt over a teammate.
+const salute: BonePose = {
+  ...idle,
+  spine: [-0.06, 0.18, 0.08],
+  neck: [-0.13, -0.32, 0],
+  rightUpperArm: [-1.3, 0, -1.03],
+  rightForearm: [-0.97, -0.1, 0],
+};
+const wave: BonePose = {
+  ...salute,
+  spine: [-0.04, 0.1, 0.045],
+  rightUpperArm: [-1.5, 0.14, -0.88],
+  rightForearm: [-1.35, 0.16, -0.18],
+  rightHand: [0.18, 0, 0.24],
+};
+const pump: BonePose = {
+  ...idle,
+  spine: [0.1, -0.24, -0.08],
+  neck: [0.14, 0.09, 0.05],
+  rightUpperArm: [0.31, 0, 0.09],
+  rightForearm: [-1.86, 0.12, 0],
+  leftForearm: [-0.52, 0, 0],
+};
+const nod: BonePose = {
+  ...idle,
+  spine: [0.12, 0.03, 0],
+  neck: [0.24, 0.08, -0.06],
+  leftForearm: [-0.42, 0, 0],
+  rightForearm: [-0.79, 0, 0],
+};
+const greetings: Record<NonNullable<HandTargets["celebration"]>, [number, BonePose][]> = {
+  wave: [
+    [0, idle],
+    [0.31, salute],
+    [0.48, wave],
+    [0.64, salute],
+    [0.77, wave],
+    [1, idle],
+  ],
+  pump: [
+    [0, idle],
+    [0.3, wave],
+    [0.48, pump],
+    [0.65, { ...pump, spine: [-0.05, -0.09, 0], neck: [-0.08, 0, 0] }],
+    [1, idle],
+  ],
+  nod: [
+    [0, idle],
+    [0.19, nod],
+    [0.38, { ...nod, neck: [-0.19, -0.11, 0] }],
+    [0.58, nod],
+    [1, idle],
+  ],
+};
+
 const secondaryLead: BonePose = {
   ...idle,
   hips: [0.21, 0, 0],
@@ -299,6 +357,7 @@ export function animationPose(
   progress: number,
   role: CharacterRole,
   strideWeight = 1,
+  greeting?: HandTargets["celebration"],
 ): BonePose {
   const base = getBasePose(role);
   switch (animation) {
@@ -504,7 +563,9 @@ export function animationPose(
     case "jump":
       return gesture(base, highCatch, progress);
     case "celebrate":
-      return gesture(idle, celebration, progress);
+      return greeting
+        ? keyframes(greetings[greeting], progress)
+        : gesture(idle, celebration, progress);
     case "foul-call":
       return gesture(
         base,

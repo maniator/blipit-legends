@@ -64,6 +64,8 @@ export interface BroadcastPlayer {
 
 /** Equipment centers in field meters. The rig solves wrist and elbow positions. */
 export interface HandTargets {
+  /** After the palms separate, the athlete acknowledges a teammate or the stands. */
+  celebration?: "wave" | "pump" | "nod";
   /** Seconds from first step and barrel release in the original box. */
   boxExit?: {
     step: number;

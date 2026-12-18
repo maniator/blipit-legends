@@ -155,6 +155,26 @@ describe("game presentation on the broadcast clock", () => {
       expect(shake.players[0].hands?.throwing).toBeDefined();
       expect(shake.players[0].hands?.throwing).toEqual(shake.players[1].hands?.throwing);
       expect(shake.players.every((p) => !p.hands?.holding)).toBe(true);
+      const sample = (seconds: number) => sampleFieldTransition(gameEnd, seconds / 9).players;
+      const after = sample(6.4);
+      expect(new Set(after.map((p) => p.hands?.celebration)).size).toBeGreaterThanOrEqual(3);
+      const contacts = after.map(() => 0);
+      let previous = sample(4.2);
+      for (let i = 1; i <= 144; ++i) {
+        const current = sample(4.2 + i / 30);
+        for (const [j, actor] of current.entries()) {
+          const hand = actor.hands?.throwing;
+          const mate = current[j ^ 1].hands?.throwing;
+          if (hand && mate && hand.every((v, k) => v === mate[k])) contacts[j]++;
+          const angle = actor.heading - previous[j].heading;
+          expect(Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle)))).toBeLessThan(0.19);
+          expect(actor.position).toEqual(after[j].position);
+        }
+        previous = current;
+      }
+      expect(Math.min(...contacts)).toBeGreaterThan(5);
+      expect(new Set(contacts).size).toBeGreaterThan(1);
+      expect(sample(6.4)).toEqual(after);
       expect(sampleFieldTransition(gameEnd, 1)).toEqual(sampleBroadcastIdle(gameEnd.snapshot));
     },
   );

@@ -327,7 +327,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
                 ? (dive ? headfirstPose : feetFirstPose)(p, slide.stride)
                 : animation === "slide" && defense
                   ? slidingCatch(p)
-                  : animationPose(animation, p, options.role, strideWeight);
+                  : animationPose(animation, p, options.role, strideWeight, hands?.celebration);
         express?.(animation, p);
         track?.(animation, p);
         const mirror = options.handedness === "L";

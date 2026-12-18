@@ -1,6 +1,8 @@
+import { fnv1a } from "@storage/hash";
+
 import { initialBall } from "./battery";
-import { clamp01, distanceXZ, HOME, interpolate } from "./field";
-import { pose } from "./pose";
+import { clamp01, distanceXZ, headingTo, interpolate, moundHeight } from "./field";
+import { pose, turn } from "./pose";
 import { dugout, teamSide, travel } from "./sideline";
 import type {
   AnimatedPlayer,
@@ -19,6 +21,7 @@ function approach(
   to: Vec3,
   elapsed: number,
   ready: number,
+  facing: Vec3,
   source?: BroadcastFrame,
 ) {
   const prior = source?.players.find((p) => p.team === player.team && p.id === player.id);
@@ -26,18 +29,23 @@ function approach(
   const start = prior ? 0.55 + index * 0.05 : 0.26 + Math.floor(index / 2) * 0.44;
   if (elapsed < start) {
     if (!prior) return;
-    return pose(prior, {
+    const actor = pose(prior, {
       position: from,
       motion: "celebrate",
-      facing: dugout(player.team),
+      facing: to,
       motionProgress:
         prior.motion === "celebrate"
           ? prior.motionProgress + ((1 - prior.motionProgress) * elapsed) / start
           : elapsed / start,
     });
+    return turn(actor, prior.heading, actor.heading, elapsed / start);
   }
   const motion = distanceXZ(from, to) < 6 ? "walk" : "run";
-  return travel(player, from, to, (elapsed - start) / (ready - start), motion);
+  return travel(player, from, to, (elapsed - start) / (ready - start), motion, 0, false, {
+    start: 0.08,
+    stop: 0.16,
+    toHeading: headingTo(to, facing),
+  });
 }
 
 /** Pair actual winning players. Both bare palms reach the same target
@@ -58,44 +66,58 @@ export function postgamePlayers(
     ? cue.progress * 3.15
     : cue.phase === "handshake"
       ? 3.15 + cue.progress * 4.05
-      : 7.2;
+      : 7.2 + cue.progress * 1.8;
+  const offset = parseInt(fnv1a(roster[0].id), 16) % 3;
   const players: AnimatedPlayer[] = [];
   for (const [index, player] of roster.entries()) {
     const column = Math.floor(index / 2);
     const x = defense ? [0, -2.1, 2.1][column] : side * 2.1 * column;
     // Corner infielders approach from the plate side of the middle men.
     const direction = (index % 2 === 0 ? -1 : 1) * (defense && column ? -1 : 1);
-    const target: Vec3 = [x, 0, center[2] - direction * 0.45];
-    const facing: Vec3 = [x, 0, center[2] + direction];
+    const z = center[2] + [0, 0.46, -0.22][column];
+    const feet = z - direction * 0.45;
+    const target: Vec3 = [x, moundHeight(x, feet), feet];
+    const facing: Vec3 = [x, 0, z + direction];
     const ready = 3.55 + column * 0.3;
     if (elapsed < ready) {
-      const actor = approach(player, index, target, elapsed, ready, source);
+      const actor = approach(player, index, target, elapsed, ready, facing, source);
       if (actor) players.push(actor);
       continue;
     }
-    const shake = clamp01((elapsed - ready) / 1.7);
+    // A pair needs a shared clock until the hands separate. From that
+    // point each player can turn and react at their own pace.
+    const duration = [1.34, 1.6, 1.89][column];
+    const shake = clamp01((elapsed - ready) / duration);
     const paired = index % 2 === 1 || index + 1 < roster.length;
     if (!paired || shake >= 1) {
+      const seed = parseInt(fnv1a(player.id), 16);
+      const time =
+        elapsed - ready - (paired ? duration : 0) - 0.24 * (index % 2) - (seed % 17) * 0.01;
+      const celebration = (["wave", "pump", "nod"] as const)[(offset + index) % 3];
+      const actor = pose(player, {
+        position: target,
+        facing,
+        motion: "celebrate",
+        hands: { celebration },
+        motionProgress: time / (1.46 + ((seed >>> 8) % 80) * 0.01),
+      });
+      const angle = celebration === "nod" ? 0.14 : celebration === "pump" ? -0.32 : 0.63;
       players.push(
-        pose(player, {
-          position: target,
-          facing: HOME,
-          motion: "celebrate",
-          motionProgress: cue.phase === "final" ? 0.5 + 0.22 * cue.progress : 0.45,
-        }),
+        turn(actor, actor.heading, actor.heading + angle * direction * side, time / 0.76),
       );
       continue;
     }
     const reach = Math.min(1, shake * 5, (1 - shake) * 5);
-    const contact: Vec3 = [x, 1.1 + 0.065 * Math.sin(4 * Math.PI * shake), center[2]];
-    const rest: Vec3 = [x - direction * 0.25, 0.87, target[2]];
+    const contact: Vec3 = [x, target[1] + 1.1 + 0.065 * Math.sin(4 * Math.PI * shake), z];
+    const sideOfHand = player.handedness === "R" ? -1 : 1;
+    const rest: Vec3 = [x + direction * sideOfHand * 0.25, target[1] + 0.87, target[2]];
     // The catcher stands up to shake the pitcher's hand.
     players.push(
       pose(player, {
         position: target,
         facing,
         motion: "celebrate",
-        hands: { throwing: interpolate(rest, contact, reach) },
+        hands: { throwing: reach === 1 ? contact : interpolate(rest, contact, reach) },
       }),
     );
   }
