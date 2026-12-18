@@ -283,8 +283,11 @@ export default function BroadcastCanvas({
   };
 
   React.useEffect(() => {
+    // The layout effect registers a delivery before React commits activePlay.
+    // A brief pause here would restart both beds before the winning pitch.
+    const presenting = activePlay !== null || pendingOutcome.current !== null;
     if (
-      activePlay === null &&
+      !presenting &&
       playback.speed > 150 &&
       (snapshot.gameOver || (playback.paused && manualPlay.current))
     ) {
@@ -292,7 +295,7 @@ export default function BroadcastCanvas({
       return;
     }
     audio.current?.setPaused(
-      playback.speed <= 150 || (playback.paused && !(manualPlay.current && activePlay !== null)),
+      playback.speed <= 150 || (playback.paused && !(manualPlay.current && presenting)),
     );
   }, [audio, playback, activePlay, snapshot.gameOver]);
 

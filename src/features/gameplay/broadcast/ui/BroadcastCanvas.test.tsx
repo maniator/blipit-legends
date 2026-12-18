@@ -349,7 +349,9 @@ describe("BroadcastCanvas presentation boundary", () => {
         payload: { ...initial, atBat: 1, inning: 9, outs: 2, strikes: 2 },
       }),
     );
+    audio.setPaused.mockClear();
     strike();
+    expect(audio.setPaused.mock.calls.some(([paused]) => paused)).toBe(false);
     expect(audio.setPaused).toHaveBeenLastCalledWith(false);
     act(() => creation.onPlayComplete?.(playKey()));
     expect(audio.setPaused).toHaveBeenLastCalledWith(true, { finishCues: true });
@@ -359,7 +361,9 @@ describe("BroadcastCanvas presentation boundary", () => {
 
   it("permits the final cue of a manual pitch to finish during the return to pause", async () => {
     const { creation, strike, playKey } = await playbackHarness(6500, true);
+    audio.setPaused.mockClear();
     strike();
+    expect(audio.setPaused.mock.calls.some(([paused]) => paused)).toBe(false);
     expect(audio.setPaused).toHaveBeenLastCalledWith(false);
     act(() => creation.onPlayComplete?.(playKey()));
     expect(audio.setPaused).toHaveBeenLastCalledWith(true, { finishCues: true });
@@ -515,6 +519,38 @@ describe("BroadcastCanvas presentation boundary", () => {
     expect(renderer.setFrameOutput).toHaveBeenLastCalledWith(frameOutput);
     expect(spoken).toHaveBeenCalledTimes(1);
   });
+
+  it.each([2200, 6500, 9000])(
+    "keeps the stadium bed uninterrupted through a winning pitch at %d until the scene ends",
+    async (speed) => {
+      const { dispatch, initial, creation, playKey, homer } = await playbackHarness(speed);
+      act(() =>
+        dispatch({
+          type: "restore_game",
+          payload: {
+            ...initial,
+            inning: 9,
+            atBat: 1,
+            baseLayout: [0, 1, 0],
+            baseRunnerIds: [null, "runner", null],
+          },
+        }),
+      );
+      audio.setPaused.mockClear();
+      homer();
+      const key = playKey();
+      expect(renderer.update.mock.lastCall?.[0].play.walkOff).toBe(true);
+      act(() => creation.onResultVisible?.(key));
+      act(() => creation.onOutcomePresented?.(key));
+      act(() => creation.onPlayComplete?.("older-play"));
+      // A transient pause followed by a resume also restarts both loops.
+      expect(audio.setPaused.mock.calls.some(([paused]) => paused)).toBe(false);
+      expect(audio.setPaused).toHaveBeenLastCalledWith(false);
+      audio.setPaused.mockClear();
+      act(() => creation.onPlayComplete?.(key));
+      expect(audio.setPaused).toHaveBeenCalledExactlyOnceWith(true, { finishCues: true });
+    },
+  );
 
   it("shows the slam without the walk-off or final graphic until settlement", async () => {
     const { dispatch, initial, scorebug, creation, onPresentedState, playKey, homer } =
