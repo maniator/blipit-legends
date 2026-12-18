@@ -37,7 +37,6 @@ const PlayerCareerPage: React.FunctionComponent = () => {
     roleLabel,
     battingTotals,
     pitchingTotals,
-    rosterPlayerKeys,
     rosterRole,
     prevKey,
     nextKey,
@@ -83,7 +82,7 @@ const PlayerCareerPage: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
 
-      {rosterPlayerKeys.length > 0 && (
+      {(prevKey !== null || nextKey !== null) && (
         <NavRow>
           <NavBtn
             type="button"
@@ -113,11 +112,12 @@ const PlayerCareerPage: React.FunctionComponent = () => {
         </>
       )}
 
-      <TabBar aria-label="Player stats tabs">
+      <TabBar role="group" aria-label="Player statistics">
         {showBattingTab && (
           <TabBtn
             type="button"
             $active={effectiveActiveTab === "batting"}
+            aria-pressed={effectiveActiveTab === "batting"}
             onClick={() => setActiveTab("batting")}
           >
             Batting
@@ -127,6 +127,7 @@ const PlayerCareerPage: React.FunctionComponent = () => {
           <TabBtn
             type="button"
             $active={effectiveActiveTab === "pitching"}
+            aria-pressed={effectiveActiveTab === "pitching"}
             onClick={() => setActiveTab("pitching")}
           >
             Pitching
