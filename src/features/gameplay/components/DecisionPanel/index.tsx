@@ -17,6 +17,8 @@ type Props = {
   strategy: Strategy;
   host?: HTMLDivElement | null;
   deferred?: boolean;
+  managing?: boolean;
+  manageButton?: React.ReactNode;
 };
 
 const covered = (target: HTMLDivElement) =>
@@ -40,7 +42,13 @@ const fullyVisible = (target: HTMLDivElement): boolean => {
   );
 };
 
-const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferred }) => {
+const DecisionPanel: React.FunctionComponent<Props> = ({
+  strategy,
+  host,
+  deferred,
+  managing = false,
+  manageButton,
+}) => {
   const { dispatch, gameInstanceId, pendingDecision: decision, pitchKey } = useGameContext();
   const pendingDecision = deferred ? null : decision;
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
@@ -50,6 +58,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
   const panel = React.useRef<HTMLDivElement>(null);
   const { away, returnToGame } = React.useContext(FloatingGameRoute);
   const wasAway = React.useRef(away);
+  const wasManaging = React.useRef(managing);
   const lastHost = React.useRef(host);
   const focusPanel = () => {
     if (!panel.current || covered(panel.current)) return;
@@ -60,12 +69,13 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
   useNotificationActions(pendingDecision, strategy, openDecision);
   const openFromPlainNotification = React.useEffectEvent(openDecision);
   React.useLayoutEffect(() => {
-    const returning = wasAway.current && !away;
+    const returning = (wasAway.current && !away) || (wasManaging.current && !managing);
     const moved = lastHost.current !== host;
     lastHost.current = host;
     wasAway.current = away;
+    wasManaging.current = managing;
     if ((returning || moved) && !away && pendingDecision) focusPanel();
-  }, [away, host, pendingDecision]);
+  }, [away, host, managing, pendingDecision]);
 
   // Countdown timer + chime + notification on new decision
   React.useEffect(() => {
@@ -127,7 +137,9 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
     };
   }, [pendingDecision, dispatch, gameInstanceId, pitchKey]);
 
-  if (!pendingDecision) return null;
+  // Preserve the choice and time left while the manager works on a substitution
+  // or opens the dugout. The interval only advances with an actionable panel.
+  if (!pendingDecision || managing) return null;
 
   const skip = () => dispatch({ type: "skip_decision" });
   const pct = (secondsLeft / DECISION_TIMEOUT_SEC) * 100;
@@ -159,6 +171,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, host, deferre
           <CountdownFill $pct={pct} />
         </CountdownTrack>
         <CountdownLabel>auto-skip {secondsLeft}s</CountdownLabel>
+        {manageButton}
       </CountdownRow>
     </Panel>
   );

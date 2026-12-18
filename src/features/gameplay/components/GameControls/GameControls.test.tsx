@@ -138,9 +138,73 @@ describe("GameControls", () => {
     expect(step).toBeDisabled();
   });
 
+  it("opens the dugout from a fullscreen prompt and returns to the same selected hitter", async () => {
+    localStorage.setItem("managerMode", "true");
+    const host = document.createElement("div");
+    const transport = document.createElement("div");
+    document.body.append(host, transport);
+    const game = makeContextValue({
+      pendingDecision: {
+        kind: "pinch_hitter",
+        teamIdx: 0,
+        lineupIdx: 2,
+        candidates: [
+          { id: "lee", name: "Lee", contactMod: 10, powerMod: 0 },
+          { id: "patel", name: "Patel", contactMod: 0, powerMod: 10 },
+        ],
+      },
+    });
+    try {
+      renderWithContext(
+        <GameControls
+          gameStarted
+          fieldViewMode="broadcast"
+          managerHost={host}
+          fullscreenControls={transport}
+        />,
+        game,
+      );
+      await act(() => vi.dynamicImportSettled());
+      const choice = screen.getByTestId("pinch-hitter-select");
+      fireEvent.change(choice, { target: { value: "patel" } });
+      fireEvent.click(screen.getByTestId("pause-play-button"));
+      const manage = screen.getByRole("button", { name: "Manage" });
+      expect(host).toContainElement(manage);
+      expect(manage).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(manage);
+      const back = screen.getByRole("button", { name: "Back to decision" });
+      expect(back).toHaveFocus();
+      expect(back).toHaveAttribute("aria-expanded", "true");
+      expect(host).toContainElement(screen.getByRole("button", { name: "Substitution" }));
+      expect(screen.queryByTestId("next-pitch")).toBeNull();
+      fireEvent.click(back);
+      expect(screen.getByTestId("manager-decision-panel")).toHaveFocus();
+      expect(screen.getByTestId("pinch-hitter-select")).toHaveValue("patel");
+      expect(screen.getByTestId("pause-play-button")).toHaveAccessibleName("Resume game");
+      expect(screen.queryByTestId("next-pitch")).toBeNull();
+      expect(game.dispatch).not.toHaveBeenCalled();
+    } finally {
+      host.remove();
+      transport.remove();
+    }
+  });
+
   it("does NOT show Batter Up button (removed in favor of Play ball dialog)", () => {
     renderWithContext(<GameControls />, makeContextValue({ gameOver: false }));
     expect(screen.queryByRole("button", { name: /batter up/i })).not.toBeInTheDocument();
+  });
+
+  it("holds the prompt while the inline substitution form is open", async () => {
+    localStorage.setItem("managerMode", "true");
+    const game = makeContextValue({ pendingDecision: { kind: "bunt" } });
+    renderWithContext(<GameControls gameStarted />, game);
+    await act(() => vi.dynamicImportSettled());
+    expect(screen.getByTestId("manager-decision-panel")).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Substitution" }));
+    expect(screen.queryByTestId("manager-decision-panel")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close substitution panel" }));
+    expect(screen.getByTestId("manager-decision-panel")).toHaveFocus();
+    expect(game.dispatch).not.toHaveBeenCalled();
   });
 
   it("shows Manager Mode checkbox when gameStarted=true", () => {
@@ -292,9 +356,12 @@ describe("GameControls", () => {
     expect(screen.getByText("Fast", { exact: true })).toBeVisible();
     rerender(controls("broadcast"));
     expect(screen.getByTestId("speed-slider")).toHaveValue("1");
-    expect(screen.getByText("Realistic Broadcast", { exact: true })).toBeVisible();
+    // The help dialog also describes the Realistic Broadcast setting.
+    expect(screen.getByTestId("speed-slider").closest("label")).toHaveTextContent(
+      "Realistic Broadcast",
+    );
     fireEvent.change(screen.getByTestId("speed-slider"), { target: { value: "0" } });
-    expect(screen.getByText("Slow", { exact: true })).toBeVisible();
+    expect(screen.getByTestId("speed-slider").closest("label")).toHaveTextContent("Slow");
     expect(localStorage.getItem("broadcastSpeed")).toBe("9000");
     expect(localStorage.getItem("speed")).toBe("150");
     rerender(controls("classic"));
@@ -304,7 +371,7 @@ describe("GameControls", () => {
     unmount();
     render(controls("broadcast"));
     expect(screen.getByTestId("speed-slider")).toHaveValue("0");
-    expect(screen.getByText("Slow", { exact: true })).toBeVisible();
+    expect(screen.getByTestId("speed-slider").closest("label")).toHaveTextContent("Slow");
   });
 
   describe("isCommitting prop", () => {
@@ -350,13 +417,15 @@ describe("GameControls", () => {
 
   it.each([false, true])(
     "restores paused=%s after rotating out of mobile Decision Tuning",
-    (paused) => {
+    async (paused) => {
       let mobile = true;
       const media = vi
         .spyOn(window, "matchMedia")
         .mockImplementation(() => ({ matches: mobile }) as MediaQueryList);
       try {
-        renderWithContext(<GameControls gameStarted />);
+        await act(async () => {
+          renderWithContext(<GameControls gameStarted />);
+        });
         const transport = screen.getByTestId("pause-play-button");
         if (paused) fireEvent.click(transport);
         fireEvent.click(screen.getByTestId("manager-decision-tuning-toggle"));

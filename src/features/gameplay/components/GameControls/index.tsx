@@ -199,10 +199,26 @@ const GameControls: React.FunctionComponent<Props> = ({
   );
 
   const waiting = Boolean(managerMode && pendingDecision);
-  const canManage = gameStarted && managerModeAllowed && !displayedGameOver && !waiting;
+  const canManage =
+    gameStarted && managerModeAllowed && !displayedGameOver && (!waiting || !!fullscreenControls);
   React.useEffect(() => {
     if (!managerHost || !canManage) setShowDugout(false);
   }, [managerHost, canManage]);
+  const toggle = React.useRef<HTMLButtonElement>(null);
+  React.useLayoutEffect(() => {
+    if (waiting && dugoutOpen) toggle.current?.focus();
+  }, [waiting, dugoutOpen]);
+  const manageButton = (
+    <Button
+      ref={toggle}
+      type="button"
+      aria-expanded={dugoutOpen}
+      data-testid="broadcast-manage"
+      onClick={() => setShowDugout((open) => !open)}
+    >
+      {dugoutOpen ? (waiting ? "Back to decision" : "Back to field") : "Manage"}
+    </Button>
+  );
   const managerTools = (
     <>
       {gameStarted && managerModeAllowed && (
@@ -239,16 +255,10 @@ const GameControls: React.FunctionComponent<Props> = ({
       {managerHost &&
         canManage &&
         (managerMode || fullscreenControls) &&
+        (!waiting || dugoutOpen) &&
         createPortal(
           <ManagerDrawer $open={dugoutOpen}>
-            <Button
-              type="button"
-              aria-expanded={dugoutOpen}
-              data-testid="broadcast-manage"
-              onClick={() => setShowDugout((open) => !open)}
-            >
-              {dugoutOpen ? "Back to field" : "Manage"}
-            </Button>
+            {manageButton}
             {dugoutOpen && managerTools}
           </ManagerDrawer>,
           managerHost,
@@ -353,6 +363,8 @@ const GameControls: React.FunctionComponent<Props> = ({
             strategy={strategy}
             host={managerHost}
             deferred={presentationGameOver !== undefined}
+            managing={managing}
+            manageButton={managerHost && canManage && fullscreenControls ? manageButton : null}
           />
         </React.Suspense>
       )}

@@ -14,7 +14,6 @@ import { makeLogs, makeState } from "@test/testHelpers";
 
 import type { DecisionType } from "../decisionTypes";
 import { ZERO_MODS } from "../resolvePlayerMods";
-
 import { handleDecisionsAction } from "./decisions";
 
 // ---------------------------------------------------------------------------

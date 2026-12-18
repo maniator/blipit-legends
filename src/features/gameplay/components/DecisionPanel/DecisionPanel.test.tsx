@@ -72,6 +72,36 @@ describe("DecisionPanel", () => {
     }
   });
 
+  it("holds the countdown in the dugout and resumes the same decision on close", () => {
+    vi.useFakeTimers();
+    try {
+      const state = makeContextValue({ pendingDecision: { kind: "bunt" } });
+      const scene = (managing: boolean) => (
+        <GameContext.Provider value={state}>
+          <DecisionPanel strategy="balanced" managing={managing} />
+        </GameContext.Provider>
+      );
+      const { rerender } = render(scene(false));
+      const visible = () =>
+        vi
+          .spyOn(screen.getByTestId("manager-decision-panel"), "getBoundingClientRect")
+          .mockReturnValue(new DOMRect(0, 10, 320, 100));
+      visible();
+      act(() => vi.advanceTimersByTime(3000));
+      rerender(scene(true));
+      act(() => vi.advanceTimersByTime(12000));
+      expect(state.dispatch).not.toHaveBeenCalled();
+      rerender(scene(false));
+      visible();
+      expect(screen.getByTestId("manager-decision-panel")).toHaveFocus();
+      expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "7");
+      act(() => vi.advanceTimersByTime(7000));
+      expect(state.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "skip_decision" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not auto-skip a partly visible Classic prompt or an empty layout", () => {
     vi.useFakeTimers();
     try {
