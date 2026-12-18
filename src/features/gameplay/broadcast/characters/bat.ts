@@ -11,7 +11,8 @@ import {
   Vector2,
 } from "three";
 
-const length = 0.837;
+export const BAT_LENGTH = 0.837;
+const length = BAT_LENGTH;
 const knob = 0.023;
 const lip = 0.027;
 const span = knob + length + lip;

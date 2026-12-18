@@ -1,6 +1,9 @@
 import type { loadCharacterFactory } from "@feat/gameplay/broadcast/characters";
-import type { BroadcastFrame } from "@feat/gameplay/broadcast/model";
+import { createRoutineRig } from "@feat/gameplay/broadcast/characters/routines";
+import type { RoutineFrame } from "@feat/gameplay/broadcast/model/routines";
 import type { Scene } from "three";
+
+import { fnv1a } from "@storage/hash";
 
 type Factory = Awaited<ReturnType<typeof loadCharacterFactory>>;
 type Actor = ReturnType<Factory["createCharacter"]>;
@@ -8,6 +11,9 @@ type Actor = ReturnType<Factory["createCharacter"]>;
 interface Entry {
   actor: Actor;
   appearance: string;
+  routine: ReturnType<typeof createRoutineRig>;
+  tempo: number;
+  offset: number;
 }
 
 /** Actors are retained across frames but never beyond the current active lineup. */
@@ -19,7 +25,7 @@ export class ActorPool {
     private factory: Factory,
   ) {}
 
-  update(frame: BroadcastFrame, idleProgress: number) {
+  update(frame: RoutineFrame, idleProgress: number) {
     const active = new Set<string>();
     let ball = frame.ball;
     for (const player of frame.players) {
@@ -54,45 +60,44 @@ export class ActorPool {
           handedness: player.handedness,
         });
         this.scene.add(actor.group);
-        entry = { actor, appearance };
+        const variation = parseInt(fnv1a(player.id), 16);
+        entry = {
+          actor,
+          appearance,
+          routine: createRoutineRig(actor.group, player.handedness),
+          tempo: 0.7 + (variation % 41) / 100,
+          offset: ((variation >>> 6) % 257) / 257,
+        };
         this.actors.set(key, entry);
       }
       entry.actor.group.position.fromArray(player.position);
       entry.actor.group.rotation.y = player.heading;
-      if (
+      const resting =
         frame.phase === "reset" &&
         !frame.transition &&
         !player.hands &&
-        (player.motion === "prepare" || player.motion === "receive" || player.motion === "idle")
-      ) {
-        // Keep the battery moving during a long call, using the same
-        // frozen clock as the audience on pause or reduced motion.
-        const offset =
-          player.role === "pitcher"
-            ? 0
-            : player.role === "batter"
-              ? 0.19
-              : player.role === "catcher"
-                ? 0.47
-                : (player.number % 11) / 11;
-        const phase = (idleProgress + offset) % 1;
-        if (player.defense) entry.actor.setAnimation("idle", phase, undefined, 1, player.defense);
-        else entry.actor.setAnimation("idle", phase);
-        continue;
-      }
-      const progress = player.motion === "idle" ? idleProgress : player.motionProgress;
+        (player.motion === "prepare" || player.motion === "receive" || player.motion === "idle");
+      // Slow independent breath and wrist rhythms underneath the role-specific work.
+      const phase = idleProgress * entry.tempo + entry.offset;
+      const motion = resting ? "idle" : player.motion;
+      const progress = resting
+        ? (phase + 0.047 * Math.sin(phase * 2.83)) % 1
+        : motion === "idle"
+          ? idleProgress % 1
+          : player.motionProgress;
       if (player.defense) {
         entry.actor.setAnimation(
-          player.motion,
+          motion,
           progress,
           player.hands,
           player.strideWeight,
           player.defense,
         );
       } else if (player.strideWeight !== undefined) {
-        entry.actor.setAnimation(player.motion, progress, player.hands, player.strideWeight);
-      } else if (player.hands) entry.actor.setAnimation(player.motion, progress, player.hands);
-      else entry.actor.setAnimation(player.motion, progress);
+        entry.actor.setAnimation(motion, progress, player.hands, player.strideWeight);
+      } else if (player.hands) entry.actor.setAnimation(motion, progress, player.hands);
+      else entry.actor.setAnimation(motion, progress);
+      if (player.routine) ball = entry.routine?.(player.routine) ?? ball;
       if (player.hands?.holding) ball = entry.actor.ballPosition?.() ?? ball;
     }
     for (const [key, entry] of this.actors) {

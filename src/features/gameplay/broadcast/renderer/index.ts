@@ -1,12 +1,14 @@
 import type { BroadcastCue, CueOptions } from "@feat/gameplay/broadcast/audio";
 import { loadCharacterFactory } from "@feat/gameplay/broadcast/characters";
 import {
+  broadcastElapsedAtProgress,
   type BroadcastSnapshot,
   type FieldTransitionCue,
   sampleBroadcastIdle,
   sampleBroadcastPlay,
   sampleFieldTransition,
 } from "@feat/gameplay/broadcast/model";
+import { sampleRoutines } from "@feat/gameplay/broadcast/model/routines";
 import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
 import {
   broadcastHidden,
@@ -98,6 +100,7 @@ export async function createBroadcastRenderer(
   let sampleTimer: ReturnType<typeof setTimeout> | undefined;
   let newDelivery = false;
   let idleTime = 0;
+  let restMs = 0;
   const clock = new PlaybackClock();
   // Recording a clip is bookkeeping, including at Instant. Wake a resting
   // renderer only for transport changes or to restore the live frame on exit.
@@ -275,15 +278,29 @@ export async function createBroadcastRenderer(
             newDelivery ? Math.min(elapsed, 34) : clock.transition ? delta : elapsed,
             reducedMotion,
           );
-        newDelivery = false;
         syncScoreboard();
         const progress = clip && replay ? replay.progress : clock.progress;
-        const frame =
+        const sampled =
           play && progress < 1
             ? sampleBroadcastPlay(play, progress)
             : !clip && clock.transition
               ? sampleFieldTransition(clock.transition, clock.transitionProgress)
               : sampleBroadcastIdle(snapshot);
+        if (!clip) {
+          if (newDelivery || progress < 1 || sampled.transition || reducedMotion) restMs = 0;
+          else if (!clock.current.paused && !liveFrame) restMs += delta;
+          if (!reducedMotion && !clock.current.paused) idleTime += delta;
+        }
+        newDelivery = false;
+        const frame = sampleRoutines(sampled, {
+          snapshot,
+          play,
+          progress,
+          transitionProgress: clock.transitionProgress,
+          restMs: clip ? 0 : restMs,
+          reducedMotion,
+          speed: clip ? BROADCAST_REALISTIC_PACE_MS : clock.current.speed,
+        });
         if (!clip) transition = frame.transition;
         if (
           play &&
@@ -310,10 +327,14 @@ export async function createBroadcastRenderer(
             reducedMotion: reducedMotion || (!clip && clock.current.speed <= 150),
           }),
         );
-        if (!reducedMotion && !clock.current.paused && !clip) idleTime += delta;
-        const position = pool.update(frame, (idleTime % 2500) / 2500);
+        const motionTime = clip
+          ? broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, clip, progress)
+          : idleTime;
+        const position = pool.update(frame, motionTime / 2500);
         ball.group.position.fromArray(position);
-        ball.group.visible = frame.phase !== "reset" && !play?.intentionalWalk;
+        const gripping = frame.phase === "reset" && position !== frame.ball &&
+          frame.players.some(player => player.routine?.kind === "grip");
+        ball.group.visible = (frame.phase !== "reset" || gripping) && !play?.intentionalWalk;
         if (
           !reducedMotion &&
           ball.group.visible &&
