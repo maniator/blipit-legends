@@ -2,6 +2,7 @@ import type { SimulationOutcome } from "@feat/gameplay/context/simulationEvents"
 import { Hit } from "@shared/constants/hitTypes";
 
 export const PITCH_MS = 900;
+export const HIT_MS = 1400;
 export const CONTACT_PERCENT = 70;
 export const HIT_TYPES: Partial<Record<SimulationOutcome["kind"], Hit>> = {
   single: Hit.Single,

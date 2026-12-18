@@ -36,11 +36,11 @@ const GamePage: React.FunctionComponent = () => {
   // Clear location state after capturing so browser back/forward doesn't re-trigger.
   // hasClearedStateRef ensures this runs at most once regardless of re-renders.
   React.useEffect(() => {
-    if (!hasClearedStateRef.current && location.state) {
+    if (location.pathname === "/game" && !hasClearedStateRef.current && location.state) {
       hasClearedStateRef.current = true;
       navigate("/game", { replace: true, state: null });
     }
-  }, [location.state, navigate]);
+  }, [location.pathname, location.state, navigate]);
 
   const handleConsumeSetup = React.useCallback(() => {
     pendingSetupRef.current = null;

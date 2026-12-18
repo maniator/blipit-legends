@@ -48,6 +48,8 @@ type Props = {
   managerModeAllowed?: boolean;
   /** Read-only playback settings for presentation (never controls simulation). */
   onPlaybackChange?: (playback: PlaybackState) => void;
+  pauseRef?: React.Ref<(paused: boolean) => void>;
+  muted?: boolean;
   fullscreenControls?: HTMLDivElement | null;
   managerHost?: HTMLDivElement | null;
   fieldViewMode?: ViewMode;
@@ -89,6 +91,8 @@ const GameControls: React.FunctionComponent<Props> = ({
   isCommitting = false,
   managerModeAllowed = true,
   onPlaybackChange,
+  pauseRef,
+  muted,
   fullscreenControls,
   managerHost,
   fieldViewMode = "classic",
@@ -127,7 +131,9 @@ const GameControls: React.FunctionComponent<Props> = ({
     handleToggleAlertMute,
     currentSaveId,
     setCurrentSaveId,
-  } = useGameControls({ gameStarted, fieldViewMode, broadcastPacing, managing });
+  } = useGameControls({ gameStarted, fieldViewMode, broadcastPacing, managing, muted });
+
+  React.useImperativeHandle(pauseRef, () => setPaused, [setPaused]);
 
   React.useLayoutEffect(() => {
     onPlaybackChange?.({ speed, paused });

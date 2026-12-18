@@ -124,7 +124,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   onSavingStateChange,
   onGameOver,
 }) => {
-  const { dispatch, dispatchLog, teams, gameOver } = useGameContext();
+  const { dispatch, dispatchLog, teams, gameOver, pendingDecision } = useGameContext();
   const [, setManagerMode] = useLocalStorage("managerMode", false);
   const [, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
@@ -166,6 +166,9 @@ const GameInner: React.FunctionComponent<Props> = ({
     paused: false,
   });
   const [gameActive, setGameActive] = React.useState(false);
+  const [muted, setMuted] = React.useState(false);
+  const pauseRef = React.useRef<((paused: boolean) => void) | null>(null);
+  const setPaused = React.useCallback((paused: boolean) => pauseRef.current?.(paused), []);
   const [managerModeAllowed, setManagerModeAllowed] = React.useState(true);
   const [activeTeam, setActiveTeam] = React.useState<0 | 1>(0);
   // One-time dismissible toast shown when a loaded save's steal threshold is clamped.
@@ -560,6 +563,8 @@ const GameInner: React.FunctionComponent<Props> = ({
           isCommitting={isCommitting}
           managerModeAllowed={managerModeAllowed}
           onPlaybackChange={setPlayback}
+          pauseRef={pauseRef}
+          muted={muted}
           fullscreenControls={fullscreenControls}
           managerHost={managerHost}
           fieldViewMode={fieldViewMode}
@@ -570,6 +575,14 @@ const GameInner: React.FunctionComponent<Props> = ({
           <FieldPanel>
             <FieldView
               playback={playback}
+              player={{
+                setPaused,
+                muted,
+                setMuted,
+                decision: Boolean(pendingDecision && !presentedState),
+              }}
+              gameStarted={gameActive}
+              gameOver={presentedState?.gameOver ?? gameOver}
               onFullscreenControls={setFullscreenControls}
               onManagerControls={setManagerHost}
               customTeams={customTeams}

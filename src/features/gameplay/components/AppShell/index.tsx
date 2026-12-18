@@ -1,14 +1,20 @@
 import * as React from "react";
 
+import { FloatingGameRoute } from "@feat/gameplay/broadcast/pip/route";
 import VolumeControls from "@feat/gameplay/components/GameControls/VolumeControls";
 import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
-import { Outlet, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, useOutlet } from "react-router";
 
 import { getDb } from "@storage/db";
-import type { AppShellOutletContext, ExhibitionGameSetup, SaveRecord } from "@storage/types";
+import type {
+  AppShellOutletContext,
+  ExhibitionGameSetup,
+  GameLocationState,
+  SaveRecord,
+} from "@storage/types";
 
-import { AppVolumeBar } from "./styles";
+import { AppVolumeBar, GameSlot } from "./styles";
 
 export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } from "@storage/types";
 
@@ -23,9 +29,19 @@ const AppShell: React.FunctionComponent = () => {
 
   const isGameRoute = location.pathname === "/game";
 
-  const volume = useVolumeControls();
-  // Pass alertVolume = 0 on /game to stop music (game has its own audio: fanfare, chimes, stretch).
-  useHomeScreenMusic(isGameRoute ? 0 : volume.alertVolume);
+  const [pinned, setPinned] = React.useState(false);
+  const [returning, setReturning] = React.useState(false);
+  const retained = React.useRef<React.ReactElement | null>(null);
+  const [sessionKey, setSessionKey] = React.useState(location.key);
+  const launch = location.state as GameLocationState;
+  // A new launch gets a fresh GamePage. Clearing one-shot router state and
+  // returning to a pinned game must both preserve the current one.
+  if (
+    isGameRoute &&
+    (launch?.pendingGameSetup || launch?.pendingLoadSave) &&
+    sessionKey !== location.key
+  )
+    setSessionKey(location.key);
 
   const handleGameSessionStarted = React.useCallback(() => {
     setHasActiveSession(true);
@@ -148,23 +164,59 @@ const AppShell: React.FunctionComponent = () => {
     ],
   );
 
+  const outlet = useOutlet(outletContext);
+  const keepGame = pinned || returning;
+  React.useLayoutEffect(() => {
+    if (isGameRoute) {
+      retained.current = outlet;
+      setReturning(false);
+    } else if (!keepGame) retained.current = null;
+  }, [isGameRoute, outlet, keepGame]);
+  const floating = React.useMemo(
+    () => ({
+      setPinned,
+      away: !isGameRoute,
+      returnToGame: () => {
+        if (!isGameRoute) {
+          // Keep the mounted route until navigation commits, including a
+          // deferred stats write that is temporarily blocking navigation.
+          setReturning(true);
+          void navigate("/game");
+        }
+      },
+    }),
+    [navigate, isGameRoute],
+  );
   return (
     <>
-      <Outlet context={outletContext} />
-      {!isGameRoute && (
-        <AppVolumeBar data-testid="app-volume-bar">
-          <VolumeControls
-            announcementVolume={volume.announcementVolume}
-            alertVolume={volume.alertVolume}
-            onAnnouncementVolumeChange={volume.handleAnnouncementVolumeChange}
-            onAlertVolumeChange={volume.handleAlertVolumeChange}
-            onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
-            onToggleAlertMute={volume.handleToggleAlertMute}
-          />
-        </AppVolumeBar>
+      {(isGameRoute || keepGame) && (
+        <FloatingGameRoute.Provider value={floating}>
+          <GameSlot key={sessionKey} inert={!isGameRoute}>
+            {isGameRoute ? outlet : retained.current}
+          </GameSlot>
+        </FloatingGameRoute.Provider>
       )}
+      {!isGameRoute && outlet}
+      {!isGameRoute && !keepGame && <MenuAudio />}
     </>
   );
 };
+
+function MenuAudio() {
+  const volume = useVolumeControls();
+  useHomeScreenMusic(volume.alertVolume);
+  return (
+    <AppVolumeBar data-testid="app-volume-bar">
+      <VolumeControls
+        announcementVolume={volume.announcementVolume}
+        alertVolume={volume.alertVolume}
+        onAnnouncementVolumeChange={volume.handleAnnouncementVolumeChange}
+        onAlertVolumeChange={volume.handleAlertVolumeChange}
+        onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
+        onToggleAlertMute={volume.handleToggleAlertMute}
+      />
+    </AppVolumeBar>
+  );
+}
 
 export default AppShell;

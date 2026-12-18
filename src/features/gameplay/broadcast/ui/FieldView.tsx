@@ -2,6 +2,12 @@ import * as React from "react";
 
 import { viewerAvailable } from "@feat/gameplay/broadcast/cache/viewerChunks";
 import type { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
+import ClassicPicture from "@feat/gameplay/broadcast/pip/ClassicPicture";
+import { FloatingPlayer } from "@feat/gameplay/broadcast/pip/FloatingPlayer";
+import {
+  type FloatingControls,
+  useFloatingPlayer,
+} from "@feat/gameplay/broadcast/pip/useFloatingPlayer";
 import Diamond from "@feat/gameplay/components/Diamond";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { useStadiumAudio } from "@feat/gameplay/hooks/useStadiumAudio";
@@ -23,10 +29,20 @@ import {
   viewMode,
 } from "./preferences";
 import { StadiumControls, useStadiumLevels } from "./StadiumControls";
-import { ErrorMessage, FieldViewLayout, ViewMessage, ViewSelect, ViewToolbar } from "./styles";
+import {
+  ErrorMessage,
+  FieldViewLayout,
+  FullscreenButton,
+  ViewMessage,
+  ViewSelect,
+  ViewToolbar,
+} from "./styles";
 
 interface Props {
   playback: PlaybackState;
+  player?: FloatingControls;
+  gameStarted?: boolean;
+  gameOver?: boolean;
   onFullscreenControls?: (host: HTMLDivElement | null) => void;
   onManagerControls?: (host: HTMLDivElement | null) => void;
   pacer: BroadcastPacer;
@@ -37,6 +53,13 @@ interface Props {
 }
 
 type CanvasComponent = React.ComponentType<BroadcastCanvasProps>;
+const silent = { crowd: 0, ambience: 0, effects: 0 };
+const inactive: FloatingControls = {
+  setPaused: () => {},
+  muted: false,
+  setMuted: () => {},
+  decision: false,
+};
 
 class BroadcastErrorBoundary extends React.Component<
   React.PropsWithChildren<{ onFailure: (error: unknown) => void }>,
@@ -56,6 +79,9 @@ class BroadcastErrorBoundary extends React.Component<
 
 export default function FieldView({
   playback,
+  player = inactive,
+  gameStarted = false,
+  gameOver = false,
   onFullscreenControls,
   onManagerControls,
   customTeams,
@@ -69,7 +95,18 @@ export default function FieldView({
   const [storedTime, setTime] = useLocalStorage<unknown>("broadcastTimeOfDay", "day");
   const lighting = timeOfDay(storedTime);
   const levels = useStadiumLevels();
-  const audio = useStadiumAudio({ mode, playback, volumes: levels.volumes });
+  const audio = useStadiumAudio({
+    mode,
+    playback,
+    volumes: player.muted ? silent : levels.volumes,
+  });
+  const floating = useFloatingPlayer(player, playback.paused);
+  const { session, setReplay, close } = floating;
+  const action = session ? "Exit picture-in-picture" : "Open picture-in-picture";
+  React.useLayoutEffect(() => {
+    if (mode === "classic") setReplay(false);
+    if (!gameStarted && session) close();
+  }, [mode, gameStarted, session, close, setReplay]);
   const [Canvas, setCanvas] = React.useState<CanvasComponent | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const quality = graphicsQuality(storedQuality);
@@ -140,8 +177,9 @@ export default function FieldView({
           <>
             <ViewSelect
               data-testid="broadcast-quality"
+              disabled={Boolean(session)}
               aria-label="Graphics quality"
-              value={quality}
+              value={session ? "low" : quality}
               onChange={(event) => setQuality(graphicsQuality(event.target.value))}
             >
               {GRAPHICS_QUALITIES.map((option) => (
@@ -152,8 +190,9 @@ export default function FieldView({
             </ViewSelect>
             <ViewSelect
               data-testid="broadcast-camera"
+              disabled={Boolean(session)}
               aria-label="Camera"
-              value={camera}
+              value={session ? "automatic" : camera}
               onChange={(event) => setCamera(cameraMode(event.target.value))}
             >
               {CAMERA_OPTIONS.map(([option, label]) => (
@@ -176,8 +215,50 @@ export default function FieldView({
             </ViewSelect>
           </>
         )}
+        {gameStarted && (
+          <FullscreenButton
+            ref={floating.button}
+            type="button"
+            data-testid="broadcast-pip"
+            data-pip-mode={session ? (session.destination?.kind ?? "opening") : "off"}
+            title={action}
+            aria-label={action}
+            aria-pressed={Boolean(session)}
+            onClick={session ? close : floating.open}
+          >
+            {session ? "Exit PiP" : "PiP"}
+          </FullscreenButton>
+        )}
+        {session?.destination?.kind === "video" && (
+          <FullscreenButton
+            type="button"
+            aria-label={player.muted ? "Unmute broadcast" : "Mute broadcast"}
+            onClick={() => player.setMuted(!player.muted)}
+          >
+            {player.muted ? "Unmute" : "Mute"}
+          </FullscreenButton>
+        )}
         <StadiumControls key={mode} {...levels} />
       </ViewToolbar>
+      {floating.error && (
+        <ErrorMessage role="status">
+          The floating player could not open. Your game continues here.
+        </ErrorMessage>
+      )}
+      {session && (
+        <FloatingPlayer
+          session={session}
+          {...player}
+          paused={playback.paused}
+          gameOver={gameOver}
+          away={floating.away}
+          close={close}
+          restore={floating.restore}
+        />
+      )}
+      {session && mode === "classic" && (
+        <ClassicPicture picture={session.picture} customTeams={customTeams} />
+      )}
       {error && (
         <ErrorMessage role="alert" data-testid="broadcast-error">
           3D Broadcast is unavailable. Your game continues in Classic. {error}
@@ -190,9 +271,11 @@ export default function FieldView({
           <Canvas
             pacer={pacer}
             onPresentedState={onPresentedState}
-            camera={camera}
+            camera={session ? "automatic" : camera}
+            frameOutput={session?.picture.draw3D}
+            onReplayChange={setReplay}
             lighting={lighting}
-            quality={quality}
+            quality={session ? "low" : quality}
             playback={playback}
             onFullscreenControls={onFullscreenControls}
             onManagerControls={onManagerControls}

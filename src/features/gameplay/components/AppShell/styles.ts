@@ -1,6 +1,19 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
+/** Keep the source field measurable. display:none collapses WebGL to 1px. */
+export const GameSlot = styled.div`
+  display: contents;
+  &[inert] {
+    display: block;
+    position: fixed;
+    inset: 0;
+    visibility: hidden;
+    pointer-events: none;
+    overflow: hidden;
+  }
+`;
+
 /** Fixed volume bar shown on all non-game routes. */
 export const AppVolumeBar = styled.div`
   position: fixed;

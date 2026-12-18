@@ -1,7 +1,7 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled, { css, keyframes } from "styled-components";
 
-import { CONTACT_PERCENT, PITCH_MS } from "./constants";
+import { CONTACT_PERCENT, HIT_MS, PITCH_MS } from "./constants";
 
 // Pitch animation: ball travels from the pitcher's mound toward home plate, then fades.
 export const pitchAnim = keyframes`
@@ -32,7 +32,7 @@ export const Baseball = styled.div<{ $active: boolean; $isHit: boolean; $dist: n
       ? ""
       : $isHit
         ? css`
-            animation: ${makeHitAnim($dist)} 1.4s ease-out forwards;
+            animation: ${makeHitAnim($dist)} ${HIT_MS}ms ease-out forwards;
           `
         : css`
             animation: ${pitchAnim} ${PITCH_MS}ms ease-in forwards;

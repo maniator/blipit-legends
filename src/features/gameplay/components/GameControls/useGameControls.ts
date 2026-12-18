@@ -38,11 +38,13 @@ export const useGameControls = ({
   fieldViewMode = "classic",
   broadcastPacing,
   managing = false,
+  muted = false,
 }: {
   gameStarted?: boolean;
   fieldViewMode?: ViewMode;
   broadcastPacing?: BroadcastPacing;
   managing?: boolean;
+  muted?: boolean;
 } = {}) => {
   const { dispatch, dispatchLog, log: _log, ...currentState }: ContextValue = useGameContext();
   const { strikes, balls, pendingDecision, teams, inning, atBat, gameOver } = currentState;
@@ -87,6 +89,8 @@ export const useGameControls = ({
       : 1;
   const safeAlertVolume =
     typeof alertVolume === "number" && alertVolume >= 0 && alertVolume <= 1 ? alertVolume : 1;
+  // A floating player's master mute leaves each saved fader untouched.
+  const speechVolume = muted ? 0 : safeAnnouncementVolume;
   const decisionValues: ManagerDecisionValues = sanitizeManagerDecisionValues(
     rawDecisionValues ?? {},
   );
@@ -165,7 +169,7 @@ export const useGameControls = ({
     pendingDecision,
     managerMode: safeManagerMode,
     gameOver,
-    muted: safeAnnouncementVolume === 0,
+    muted: speechVolume === 0,
     speed: safeSpeed,
     presentationPacing: safeSpeed >= SPEED_BROADCAST_NORMAL ? outcomePacing : undefined,
     paused: paused || managing,
@@ -180,7 +184,7 @@ export const useGameControls = ({
     presentationPacing: outcomePacing,
     speed: safeSpeed,
     paused: paused || (safeManagerMode && pendingDecision !== null),
-    volume: safeAnnouncementVolume,
+    volume: speechVolume,
     gameStarted,
     awayTeamDoc,
     homeTeamDoc,
@@ -200,7 +204,7 @@ export const useGameControls = ({
       gameOver ||
       paused ||
       pendingDecision ||
-      !safeAnnouncementVolume ||
+      !speechVolume ||
       safeSpeed <= SPEED_FAST
     )
       return;
@@ -222,13 +226,13 @@ export const useGameControls = ({
     gameOver,
     paused,
     pendingDecision,
-    safeAnnouncementVolume,
+    speechVolume,
     safeSpeed,
     inBroadcast,
   ]);
   React.useEffect(() => {
-    setAlertVolume(safeAlertVolume);
-  }, [safeAlertVolume]);
+    setAlertVolume(muted ? 0 : safeAlertVolume);
+  }, [safeAlertVolume, muted]);
 
   const playerControls = usePlayerControls({
     setManagerMode,

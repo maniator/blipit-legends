@@ -1,0 +1,162 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { openDestination } from "./destination";
+
+function nativeVideo() {
+  const canvas = document.createElement("canvas");
+  const stop = vi.fn();
+  const track = Object.assign(new EventTarget(), { stop });
+  const stream = { getTracks: () => [track], getVideoTracks: () => [track] };
+  canvas.captureStream = vi.fn(() => stream) as unknown as typeof canvas.captureStream;
+  const video = document.createElement("video");
+  Object.defineProperty(video, "srcObject", { configurable: true, writable: true, value: null });
+  const create = document.createElement.bind(document);
+  vi.spyOn(document, "createElement").mockImplementation((tag) =>
+    tag === "video" ? video : create(tag),
+  );
+  const request = vi.fn(async () => ({}) as PictureInPictureWindow);
+  const exit = vi.fn(async () => {});
+  Object.defineProperties(document, {
+    pictureInPictureEnabled: { configurable: true, value: true },
+    exitPictureInPicture: { configurable: true, value: exit },
+    pictureInPictureElement: {
+      configurable: true,
+      get: () => (request.mock.calls.length ? video : null),
+    },
+  });
+  Object.defineProperty(video, "readyState", { configurable: true, value: 1 });
+  Object.assign(video, {
+    requestPictureInPicture: request,
+    play: vi.fn(async () => {}),
+    pause: vi.fn(),
+  });
+  const handlers = new Map<MediaSessionAction, MediaSessionActionHandler | null>();
+  const mediaSession = {
+    playbackState: "none",
+    setActionHandler: (key: MediaSessionAction, handler: MediaSessionActionHandler | null) =>
+      handlers.set(key, handler),
+  };
+  Object.defineProperty(navigator, "mediaSession", { configurable: true, value: mediaSession });
+  return { canvas, video, request, exit, stop, track, handlers, mediaSession };
+}
+
+function options() {
+  const controller = new AbortController();
+  return {
+    signal: controller.signal,
+    controller,
+    close: vi.fn(() => controller.abort()),
+    setPaused: vi.fn(),
+  };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  for (const name of ["pictureInPictureEnabled", "pictureInPictureElement", "exitPictureInPicture"])
+    Reflect.deleteProperty(document, name);
+  Reflect.deleteProperty(navigator, "mediaSession");
+});
+
+describe("floating broadcast destination", () => {
+  it("uses a silent video and native media controls without adding audio", async () => {
+    const { canvas, video, request, stop, handlers, mediaSession, exit } = nativeVideo();
+    const controls = options();
+    const destination = await openDestination(canvas, controls);
+    expect(destination.kind).toBe("video");
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(video.muted).toBe(true);
+    expect(video.playsInline).toBe(true);
+    video.dispatchEvent(new Event("play"));
+    expect(controls.setPaused).not.toHaveBeenCalled();
+    handlers.get("pause")?.({ action: "pause" });
+    handlers.get("play")?.({ action: "play" });
+    expect(controls.setPaused.mock.calls).toEqual([[true], [false]]);
+    if (destination.kind === "video") destination.sync(true);
+    expect(mediaSession.playbackState).toBe("paused");
+    controls.controller.abort();
+    expect(exit).toHaveBeenCalledTimes(1);
+    expect(video.srcObject).toBeNull();
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(handlers.get("play")).toBeNull();
+    expect(mediaSession.playbackState).toBe("none");
+  });
+  it("waits for stream metadata, not the play promise, before requesting PiP", async () => {
+    const { canvas, video, request } = nativeVideo();
+    Object.defineProperty(video, "readyState", { value: 0 });
+    video.play = vi.fn(() => new Promise<void>(() => {}));
+    const controls = options();
+    const pending = openDestination(canvas, controls);
+    expect(request).not.toHaveBeenCalled();
+    video.dispatchEvent(new Event("loadedmetadata"));
+    expect((await pending).kind).toBe("video");
+    controls.controller.abort();
+  });
+  it("tears down denied requests and uses the in-app view", async () => {
+    const { canvas, request, stop } = nativeVideo();
+    request.mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"));
+    const controls = options();
+    expect((await openDestination(canvas, controls)).kind).toBe("inline");
+    expect(stop).toHaveBeenCalledExactlyOnceWith();
+    controls.controller.abort();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+  it("closes on native dismissal and ignores old event listeners", async () => {
+    const { canvas, video, stop } = nativeVideo();
+    const controls = options();
+    await openDestination(canvas, controls);
+    video.dispatchEvent(new Event("leavepictureinpicture"));
+    video.dispatchEvent(new Event("leavepictureinpicture"));
+    expect(controls.close).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+  it("never requests PiP after cancellation during video setup", async () => {
+    const { canvas, video, request, stop } = nativeVideo();
+    Object.defineProperty(video, "readyState", { value: 0 });
+    const controls = options();
+    const pending = openDestination(canvas, controls);
+    controls.controller.abort();
+    video.dispatchEvent(new Event("loadedmetadata"));
+    await pending;
+    expect(request).not.toHaveBeenCalled();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+  it("prefers a custom document where supported and releases on pagehide", async () => {
+    const { canvas, request } = nativeVideo();
+    const target = Object.assign(new EventTarget(), {
+      close: vi.fn(),
+      document: document.implementation.createHTMLDocument(),
+    });
+    vi.stubGlobal("documentPictureInPicture", { requestWindow: vi.fn(async () => target) });
+    const controls = options();
+    expect(await openDestination(canvas, controls)).toMatchObject({
+      kind: "document",
+      window: target,
+    });
+    expect(request).not.toHaveBeenCalled();
+    target.dispatchEvent(new Event("pagehide"));
+    expect(controls.close).toHaveBeenCalledTimes(1);
+  });
+  it("closes an asynchronous document after unmount", async () => {
+    const target = { close: vi.fn() };
+    vi.stubGlobal("documentPictureInPicture", { requestWindow: vi.fn(async () => target) });
+    const controls = options();
+    const pending = openDestination(document.createElement("canvas"), controls);
+    controls.controller.abort();
+    await pending;
+    expect(target.close).toHaveBeenCalledTimes(1);
+  });
+  it("tries video after document denial and falls back when APIs are missing", async () => {
+    const controls = options();
+    expect((await openDestination(document.createElement("canvas"), controls)).kind).toBe("inline");
+    const { canvas } = nativeVideo();
+    vi.stubGlobal("documentPictureInPicture", {
+      requestWindow: vi.fn(async () => {
+        throw new Error("denied");
+      }),
+    });
+    expect((await openDestination(canvas, controls)).kind).toBe("video");
+    controls.controller.abort();
+  });
+});
