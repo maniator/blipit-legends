@@ -92,12 +92,15 @@ function toPlayerRecord(
 /**
  * Writes all players from a roster into the `players` collection using bulkUpsert.
  * Existing docs with matching IDs are updated; new player IDs are inserted.
+ * With insertOnly, conflicting IDs throw instead of updating existing players.
+ * The caller must clean up any successful inserts if the bulk write fails.
  * Returns the Set of player IDs that were written, for use with removeTeamPlayerRecords.
  */
 export async function writePlayerRecords(
   db: BallgameDb,
   teamId: string,
   roster: TeamRoster,
+  { insertOnly = false }: { insertOnly?: boolean } = {},
 ): Promise<Set<string>> {
   const now = new Date().toISOString();
   const allRecords: PlayerRecord[] = [
@@ -106,7 +109,14 @@ export async function writePlayerRecords(
     ...roster.pitchers.map((p, i) => toPlayerRecord(p, teamId, "pitchers", i, now)),
   ];
   if (allRecords.length > 0) {
-    await db.players.bulkUpsert(allRecords);
+    if (insertOnly) {
+      const { error } = await db.players.bulkInsert(allRecords);
+      if (error.length > 0) {
+        throw new Error(`Could not insert all players for team ${teamId}. Please try again.`);
+      }
+    } else {
+      await db.players.bulkUpsert(allRecords);
+    }
   }
   return new Set(allRecords.map((r) => r.id));
 }

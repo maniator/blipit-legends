@@ -9,13 +9,13 @@
  * customTeamStore so tests can inject an in-memory DB via `makeLeagueStore`.
  */
 import { populateRoster } from "@feat/customTeams/storage/customTeamRosterPersistence";
-import { makeCustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateLeagueTeams";
 import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
 import { generateSchedule } from "@feat/league/schedule/generateSchedule";
 import { advanceToUserGame } from "@feat/league/sim/advanceToUserGame";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import { computePitcherFatigueUpdates } from "@feat/league/sim/updatePitcherFatigue";
+import { createGeneratedLeagueTeams } from "@feat/league/storage/createGeneratedLeagueTeams";
 import type {
   SeasonGameRecord,
   SeasonPlayerStateRecord,
@@ -307,7 +307,7 @@ function buildStore(getDbFn: GetDb) {
     },
 
     /**
-     * Quick-start: auto-generates `autogenOptions.count` teams, upserts them
+     * Quick-start: auto-generates `autogenOptions.count` teams, inserts them
      * into the customTeams collection, then calls createSeason with one league
      * containing all generated teams.
      */
@@ -335,32 +335,7 @@ function buildStore(getDbFn: GetDb) {
         idFactory: { teamId: () => generateTeamId() },
       });
 
-      // Upsert generated teams into the customTeams collection.
-      const ctStore = makeCustomTeamStore(() => Promise.resolve(db));
-      const teamIds: string[] = [];
-
-      for (const gen of generated) {
-        // Use the idFactory-generated ID via the meta.id override.
-        await ctStore.createCustomTeam(
-          {
-            name: gen.name,
-            abbreviation: gen.abbreviation,
-            nickname: gen.nickname,
-            city: gen.city,
-            slug: gen.slug,
-            roster: {
-              lineup: gen.roster.lineup,
-              bench: gen.roster.bench,
-              pitchers: gen.roster.pitchers,
-            },
-            metadata: gen.metadata,
-            autogen: gen.autogen,
-            statsProfile: gen.statsProfile,
-          },
-          { id: gen.id },
-        );
-        teamIds.push(gen.id);
-      }
+      const teamIds = await createGeneratedLeagueTeams(db, generated);
 
       // Create a single league spanning all generated teams.
       const leagueId = fnv1a(`${masterSeed}:league:0`);
