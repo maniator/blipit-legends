@@ -2,12 +2,14 @@
 
 import { createLogger } from "@shared/utils/logger";
 import { clientsClaim } from "workbox-core";
+import { ExpirationPlugin } from "workbox-expiration";
 import {
   cleanupOutdatedCaches,
   createHandlerBoundToURL,
   precacheAndRoute,
 } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
+import { CacheFirst } from "workbox-strategies";
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
@@ -38,6 +40,50 @@ precacheAndRoute(self.__WB_MANIFEST);
 // previous builds). This only cleans up Workbox-managed caches; legacy
 // CacheStorage entries from the previous hand-rolled SW are not affected.
 cleanupOutdatedCaches();
+
+// ---------------------------------------------------------------------------
+// Optional broadcast assets are cached only when requested. Static models and
+// textures use versioned paths; JS has content hashes. Expiration bounds both
+// caches independently without impacting saved games or core PWA startup.
+// ---------------------------------------------------------------------------
+registerRoute(
+  ({ url }) =>
+    url.origin === self.location.origin &&
+    (url.pathname.startsWith("/broadcast/") ||
+      /^\/assets\/(?:broadcast-|BroadcastCanvas-).*\.js$/.test(url.pathname)),
+  new CacheFirst({
+    cacheName: "blipit-broadcast-v1",
+    plugins: [
+      {
+        // Do not persist a missing asset rewritten to the SPA document or
+        // a truncated GLB (signature + declared byte length).
+        async cacheWillUpdate({ request, response }) {
+          if (
+            response.status !== 200 ||
+            response.headers.get("content-type")?.includes("text/html")
+          )
+            return null;
+          if (new URL(request.url).pathname.endsWith(".glb")) {
+            const data = await response.clone().arrayBuffer();
+            if (data.byteLength < 12) return null;
+            const header = new DataView(data);
+            if (
+              header.getUint32(0, true) !== 0x46546c67 ||
+              header.getUint32(8, true) !== data.byteLength
+            )
+              return null;
+          }
+          return response;
+        },
+      },
+      new ExpirationPlugin({
+        maxEntries: 48,
+        maxAgeSeconds: 30 * 24 * 60 * 60,
+        purgeOnQuotaError: true,
+      }),
+    ],
+  }),
+);
 
 // ---------------------------------------------------------------------------
 // SPA navigation fallback — serve the precached index.html for every

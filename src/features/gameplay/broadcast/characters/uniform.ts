@@ -1,0 +1,51 @@
+import { CanvasTexture, Color, SRGBColorSpace, Texture } from "three";
+
+import type { CharacterOptions } from "./types";
+
+export function uniformTexture(source: Texture, options: CharacterOptions): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  // Enough texels to read the number on the close-up cameras, bounded per actor.
+  canvas.width = canvas.height = 512;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas texture rendering is unavailable");
+  context.drawImage(source.image as CanvasImageSource, 0, 0, 512, 512);
+  const c = new Color(options.role === "umpire" ? "#2a3540" : options.color);
+  const jersey = "#" + c.getHexString();
+  const ink = c.r + c.g + c.b > 1.2 ? "#20252b" : "#f5f5ec";
+  context.globalCompositeOperation = "multiply";
+  context.fillStyle = jersey;
+  context.fillRect(0, 0, 512, 229);
+  context.fillStyle = options.role === "umpire" ? "#778087" : "#f6f3ec";
+  context.fillRect(0, 229, 512, 283);
+  context.globalCompositeOperation = "source-over";
+  // UV atlas: left upper island is the front, middle upper island is the back.
+  context.fillStyle = ink;
+  context.globalAlpha = 0.8;
+  context.fillRect(92, 45, 2, 151);
+  for (let y = 56; y < 184; y += 14) {
+    context.beginPath();
+    context.arc(93, y, 1.3, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.globalAlpha = 1;
+  context.textAlign = "center";
+  const number = String(Math.max(0, Math.min(99, Math.trunc(options.number))));
+  if (options.role !== "umpire") {
+    context.font = "bold 46px sans-serif";
+    context.fillText(number, 275, 133, 70);
+    context.font = "bold 14px sans-serif";
+    const surname = options.name.trim().split(/\s+/).at(-1)?.toUpperCase() ?? "";
+    context.fillText(surname, 275, 67, 86);
+    context.font = "bold 22px sans-serif";
+    context.fillText(number, 65, 112, 36);
+  }
+  // Dark waistband on the plain pants atlas.
+  context.fillStyle = "#33383b";
+  context.fillRect(20, 229, 165, 3);
+  context.fillRect(213, 229, 147, 3);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.flipY = false;
+  texture.anisotropy = 4;
+  return texture;
+}

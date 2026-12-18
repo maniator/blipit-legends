@@ -1,0 +1,64 @@
+import type { BroadcastFrame } from "@feat/gameplay/broadcast/model";
+import { Group, Scene } from "three";
+import { describe, expect, it, vi } from "vitest";
+
+import { ActorPool } from "./actorPool";
+
+const player: BroadcastFrame["players"][number] = {
+  id: "a",
+  name: "Test Player",
+  number: 1,
+  team: 0,
+  color: "#112233",
+  role: "batter",
+  position: [2, 0, 1],
+  heading: 0.2,
+  facing: [0, 0, 0],
+  handedness: "R",
+  motion: "swing",
+  motionProgress: 0.3,
+};
+
+describe("actor ownership", () => {
+  it("retains identity while position and animation change, disposes on exit", () => {
+    const actor = { group: new Group(), setAnimation: vi.fn(), dispose: vi.fn() };
+    const factory = { createCharacter: vi.fn(() => actor), dispose: vi.fn() };
+    const scene = new Scene();
+    const pool = new ActorPool(scene, factory);
+    const frame: BroadcastFrame = { phase: "contact", ball: [0, 1, 0], players: [player] };
+    pool.update(frame, 0.1);
+    expect(factory.createCharacter).toHaveBeenCalledTimes(1);
+    expect(scene.children).toEqual([actor.group]);
+    expect(actor.group.position.toArray()).toEqual(player.position);
+    expect(actor.group.rotation.y).toBe(0.2);
+    expect(actor.setAnimation).toHaveBeenCalledWith("swing", 0.3);
+    pool.update({ ...frame, players: [{ ...player, motion: "idle", position: [3, 0, 1] }] }, 0.8);
+    expect(factory.createCharacter).toHaveBeenCalledTimes(1);
+    expect(actor.group.position.x).toBe(3);
+    expect(actor.setAnimation).toHaveBeenCalledWith("idle", 0.8);
+    pool.update({ ...frame, players: [] }, 0);
+    expect(actor.dispose).toHaveBeenCalledTimes(1);
+    expect(scene.children).toEqual([]);
+    pool.dispose();
+    expect(actor.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it("releases actors when appearances change and when disposed", () => {
+    const first = { group: new Group(), setAnimation: vi.fn(), dispose: vi.fn() };
+    const second = { group: new Group(), setAnimation: vi.fn(), dispose: vi.fn() };
+    const factory = {
+      createCharacter: vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(second),
+      dispose: vi.fn(),
+    };
+    const scene = new Scene();
+    const pool = new ActorPool(scene, factory);
+    const frame: BroadcastFrame = { phase: "contact", ball: [0, 1, 0], players: [player] };
+    pool.update(frame, 0);
+    pool.update({ ...frame, players: [{ ...player, color: "#ffffff" }] }, 0);
+    expect(first.dispose).toHaveBeenCalledTimes(1);
+    expect(scene.children).toEqual([second.group]);
+    pool.dispose();
+    expect(second.dispose).toHaveBeenCalledTimes(1);
+    expect(scene.children).toEqual([]);
+  });
+});

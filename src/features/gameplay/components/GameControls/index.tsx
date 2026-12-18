@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
+import type { PlaybackState } from "@feat/gameplay/broadcast/ui/preferences";
 import { Strategy } from "@feat/gameplay/context/index";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
@@ -37,6 +38,8 @@ type Props = {
   isCommitting?: boolean;
   /** When false, manager controls are hidden and cannot be enabled (spectator/watch sessions). */
   managerModeAllowed?: boolean;
+  /** Read-only playback settings for presentation (never controls simulation). */
+  onPlaybackChange?: (playback: PlaybackState) => void;
 };
 
 const GameControls: React.FunctionComponent<Props> = ({
@@ -46,6 +49,7 @@ const GameControls: React.FunctionComponent<Props> = ({
   onBackToHome,
   isCommitting = false,
   managerModeAllowed = true,
+  onPlaybackChange,
 }) => {
   const {
     speed,
@@ -74,6 +78,10 @@ const GameControls: React.FunctionComponent<Props> = ({
     currentSaveId,
     setCurrentSaveId,
   } = useGameControls({ gameStarted });
+
+  React.useEffect(() => {
+    onPlaybackChange?.({ speed, paused });
+  }, [speed, paused, onPlaybackChange]);
 
   const { teams: customTeamDocs } = useCustomTeams();
   // Resolve display labels for raw game-state team IDs (e.g. `ct_...` -> team name)

@@ -1,0 +1,56 @@
+export type BroadcastCue =
+  | "bat"
+  | "glove"
+  | "cheer"
+  | "groan"
+  | "applause"
+  | "gasp"
+  | "run"
+  | "slide";
+
+export interface BroadcastVolumes {
+  /** The crowd and its reactions. Older callers omit this and use ambience. */
+  crowd?: number;
+  ambience: number;
+  effects: number;
+}
+
+export interface MixVolumes {
+  crowd: number;
+  ambience: number;
+  effects: number;
+}
+
+export interface BroadcastAudioOptions {
+  /** Read the existing narration service; never delay it for sound effects. */
+  isCommentaryPending?: () => boolean;
+}
+
+export interface CueOptions {
+  /** Optional screen-space stereo position, -1 (left) to +1 (right). */
+  pan?: number;
+  strength?: number;
+}
+
+export interface BroadcastAudio {
+  setVolumes(volumes: BroadcastVolumes): void;
+  setPaused(paused: boolean): void;
+  cue(cue: BroadcastCue, options?: CueOptions): void;
+  dispose(): void;
+}
+
+export type Sound = BroadcastCue | "crowd" | "stadium";
+
+export const REACTIONS: BroadcastCue[] = ["cheer", "groan", "applause", "gasp"];
+export const EFFECTS: BroadcastCue[] = ["bat", "glove", "run", "slide"];
+
+export const clamp = (value: number): number =>
+  Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+
+export function normalizeVolumes(next: BroadcastVolumes): MixVolumes {
+  return {
+    crowd: clamp(next.crowd ?? next.ambience),
+    ambience: next.crowd === undefined ? 0 : clamp(next.ambience),
+    effects: clamp(next.effects),
+  };
+}

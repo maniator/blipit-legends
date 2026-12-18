@@ -1,0 +1,303 @@
+import type { AnimationName, CharacterRole } from "./types";
+
+export type Rotation = readonly [number, number, number];
+export type BonePose = Record<string, Rotation>;
+
+const idle: BonePose = {
+  leftUpperArm: [0, 0, -0.48],
+  rightUpperArm: [0, 0, 0.48],
+  leftForearm: [0.18, 0, 0],
+  rightForearm: [0.18, 0, 0],
+};
+
+const stance: BonePose = {
+  ...idle,
+  hips: [0, 0.18, 0],
+  leftThigh: [-0.17, 0, 0.08],
+  rightThigh: [-0.17, 0, -0.08],
+  leftShin: [0.31, 0, 0],
+  rightShin: [0.31, 0, 0],
+  leftFoot: [-0.14, 0, 0],
+  rightFoot: [-0.14, 0, 0],
+  upperChest: [0.04, 0.25, 0],
+  rightUpperArm: [-0.6, -0.6, -0.52],
+  rightForearm: [-0.95, 0.15, 0.05],
+  leftUpperArm: [-0.65, 0.45, 0.2],
+  leftForearm: [-0.75, 0, -0.25],
+};
+
+const catcher: BonePose = {
+  ...idle,
+  hips: [0.18, 0, 0],
+  leftThigh: [-1.05, 0, 0.26],
+  rightThigh: [-1.05, 0, -0.26],
+  leftShin: [1.55, 0, 0],
+  rightShin: [1.55, 0, 0],
+  leftFoot: [-0.63, 0, 0],
+  rightFoot: [-0.63, 0, 0],
+  leftUpperArm: [-0.75, -0.72, -0.28],
+  leftForearm: [-0.58, -0.25, 0],
+  rightUpperArm: [0.28, 0.15, 0.65],
+  rightForearm: [-0.15, 0, 0],
+};
+
+const pitchingLoad: BonePose = {
+  ...idle,
+  hips: [0, -0.37, 0],
+  upperChest: [0.03, -0.5, 0],
+  leftThigh: [-1.05, 0, 0.05],
+  leftShin: [1.34, 0, 0],
+  leftFoot: [-0.22, 0, 0],
+  rightUpperArm: [-0.62, 0, -0.62],
+  rightForearm: [-0.85, 0, 0],
+  leftUpperArm: [-0.68, 0, 0.02],
+  leftForearm: [-0.65, 0, 0],
+};
+
+const pitchRelease: BonePose = {
+  ...idle,
+  hips: [0.12, 0.3, -0.06],
+  upperChest: [0.24, 0.46, -0.08],
+  rightUpperArm: [-1.45, -0.35, -0.75],
+  rightForearm: [-0.15, 0.12, 0],
+  leftUpperArm: [-0.22, 0.3, -0.3],
+  leftForearm: [-1, 0, 0],
+  leftThigh: [-0.46, 0, 0.13],
+  leftShin: [0.48, 0, 0],
+  rightThigh: [0.55, 0, -0.12],
+  rightShin: [0.3, 0, 0],
+};
+
+const followThrough: BonePose = {
+  ...pitchRelease,
+  hips: [0.28, 0.7, 0],
+  upperChest: [0.55, 0.28, -0.25],
+  rightUpperArm: [-0.25, 0.8, 0.3],
+  rightForearm: [-0.38, 0.35, 0],
+  rightThigh: [0.82, 0, -0.1],
+  rightShin: [0.5, 0, 0],
+};
+
+const swingContact: BonePose = {
+  ...stance,
+  hips: [0, -0.85, 0.02],
+  upperChest: [0.12, -0.76, 0.03],
+  leftUpperArm: [-0.98, 0.6, 0.4],
+  leftForearm: [-0.13, 0, 0],
+  rightUpperArm: [-0.98, 0.8, -0.25],
+  rightForearm: [-0.22, 0, 0],
+};
+
+const swingFollow: BonePose = {
+  ...swingContact,
+  hips: [0, -1.28, 0.05],
+  upperChest: [0.04, -0.73, 0.18],
+  rightForearm: [-0.95, 0.25, 0.1],
+  leftForearm: [-0.89, 0, 0.1],
+};
+
+function blend(a: BonePose, b: BonePose, amount: number): BonePose {
+  const t = Math.max(0, Math.min(1, amount));
+  const eased = t * t * (3 - 2 * t);
+  const result: BonePose = {};
+  for (const name of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const from = a[name] ?? [0, 0, 0];
+    const to = b[name] ?? [0, 0, 0];
+    result[name] = [
+      from[0] + (to[0] - from[0]) * eased,
+      from[1] + (to[1] - from[1]) * eased,
+      from[2] + (to[2] - from[2]) * eased,
+    ];
+  }
+  return result;
+}
+
+function keyframes(frames: readonly [number, BonePose][], progress: number): BonePose {
+  for (let i = 1; i < frames.length; i++) {
+    const [end, pose] = frames[i];
+    if (progress <= end) {
+      const [start, prior] = frames[i - 1];
+      return blend(prior, pose, (progress - start) / (end - start));
+    }
+  }
+  return frames[frames.length - 1][1];
+}
+
+function locomotion(progress: number, walk: boolean): BonePose {
+  const cycle = progress * Math.PI * 2 * (walk ? 2 : 3);
+  const wave = Math.sin(cycle);
+  const stride = walk ? 0.42 : 0.8;
+  return {
+    ...idle,
+    hips: [walk ? 0.05 : 0.17, wave * 0.05, 0],
+    upperChest: [0, -wave * 0.14, 0],
+    leftThigh: [wave * stride, 0, 0],
+    rightThigh: [-wave * stride, 0, 0],
+    leftShin: [0.13 + Math.max(0, wave) * 1.12, 0, 0],
+    rightShin: [0.13 + Math.max(0, -wave) * 1.12, 0, 0],
+    leftFoot: [-0.12 - Math.max(0, wave) * 0.32, 0, 0],
+    rightFoot: [-0.12 - Math.max(0, -wave) * 0.32, 0, 0],
+    leftUpperArm: [-0.5 * wave, 0, -0.34],
+    rightUpperArm: [0.5 * wave, 0, 0.34],
+    leftForearm: [-0.5, 0, 0],
+    rightForearm: [-0.5, 0, 0],
+  };
+}
+
+const umpireReady: BonePose = {
+  ...idle,
+  hips: [0.13, 0, 0],
+  leftThigh: [-0.53, 0, 0.16],
+  rightThigh: [-0.53, 0, -0.16],
+  leftShin: [0.8, 0, 0],
+  rightShin: [0.8, 0, 0],
+  leftFoot: [-0.3, 0, 0],
+  rightFoot: [-0.3, 0, 0],
+  leftUpperArm: [0.08, -0.3, -0.65],
+  rightUpperArm: [0.08, 0.3, 0.65],
+};
+const pitcherSet: BonePose = {
+  ...idle,
+  leftUpperArm: [-0.5, -0.7, -0.46],
+  rightUpperArm: [-0.5, 0.7, 0.46],
+  leftForearm: [-0.95, -0.25, 0],
+  rightForearm: [-0.95, 0.25, 0],
+};
+function getBasePose(role: CharacterRole) {
+  if (role === "batter") return stance;
+  if (role === "catcher") return catcher;
+  if (role === "umpire") return umpireReady;
+  if (role === "pitcher") return pitcherSet;
+  return idle;
+}
+
+const fieldPose: BonePose = {
+  ...catcher,
+  hips: [0.4, 0, 0],
+  leftUpperArm: [-0.35, 0.25, -0.35],
+  leftForearm: [0.1, 0, 0],
+  rightUpperArm: [-0.45, -0.1, 0.35],
+  rightForearm: [0.2, 0, 0],
+};
+
+const highCatch: BonePose = {
+  ...idle,
+  leftUpperArm: [-1.5, 0, 0.9],
+  leftForearm: [-0.3, 0, 0],
+  rightUpperArm: [-0.8, 0, -0.42],
+};
+
+const slidePose: BonePose = {
+  ...idle,
+  hips: [-0.85, 0, -0.15],
+  upperChest: [-0.2, 0.1, 0],
+  leftThigh: [-0.72, 0, 0.08],
+  rightThigh: [-0.35, 0, -0.2],
+  leftShin: [0.12, 0, 0],
+  rightShin: [0.35, 0, 0],
+  leftUpperArm: [-0.55, 0, 0.35],
+  rightUpperArm: [-0.4, 0, -0.4],
+};
+const divePose: BonePose = {
+  ...idle,
+  hips: [1.32, 0, 0],
+  leftUpperArm: [-1.75, -0.2, 0.45],
+  rightUpperArm: [-1.45, 0.2, -0.35],
+  leftForearm: [-0.12, 0, 0],
+  rightForearm: [-0.3, 0, 0],
+  leftThigh: [0.15, 0, 0],
+  rightThigh: [0.3, 0, 0],
+};
+const strikeCall: BonePose = {
+  ...umpireReady,
+  hips: [0, 0, 0],
+  rightUpperArm: [-0.25, -0.12, -1.18],
+  rightForearm: [-1.1, 0.1, -0.4],
+};
+const celebration: BonePose = {
+  ...highCatch,
+  rightUpperArm: [-1.3, 0, -1.1],
+  leftUpperArm: [-1.3, 0, 1.1],
+  rightForearm: [-0.38, 0, 0],
+};
+const gloveTag: BonePose = {
+  ...fieldPose,
+  leftUpperArm: [-0.7, -0.5, -0.14],
+  leftForearm: [-0.15, 0, 0],
+};
+const receiving: BonePose = {
+  ...catcher,
+  leftUpperArm: [-0.48, -0.72, -0.32],
+  leftForearm: [-0.78, -0.12, 0],
+};
+function gesture(base: BonePose, target: BonePose, progress: number) {
+  return keyframes(
+    [
+      [0, base],
+      [0.42, target],
+      [0.7, target],
+      [1, base],
+    ],
+    progress,
+  );
+}
+
+export function animationPose(
+  animation: AnimationName,
+  progress: number,
+  role: CharacterRole,
+): BonePose {
+  const base = getBasePose(role);
+  switch (animation) {
+    case "pitch":
+    case "throw":
+      return keyframes(
+        [
+          [0, base],
+          [0.33, pitchingLoad],
+          [0.58, pitchRelease],
+          [0.8, followThrough],
+          [1, base],
+        ],
+        progress,
+      );
+    case "swing":
+    case "check":
+      return keyframes(
+        [
+          [0, stance],
+          [0.35, stance],
+          [0.54, animation === "check" ? blend(stance, swingContact, 0.35) : swingContact],
+          [0.77, animation === "check" ? stance : swingFollow],
+          [1, stance],
+        ],
+        progress,
+      );
+    case "run":
+    case "walk":
+      return locomotion(progress, animation === "walk");
+    case "field":
+    case "block":
+      return gesture(base, fieldPose, progress);
+    case "slide":
+      return gesture(base, slidePose, progress);
+    case "dive":
+      return gesture(base, divePose, progress);
+    case "tag":
+      return gesture(base, gloveTag, progress);
+    case "catch":
+    case "jump":
+      return gesture(base, highCatch, progress);
+    case "celebrate":
+      return gesture(base, celebration, progress);
+    case "call":
+      return gesture(base, strikeCall, progress);
+    case "receive":
+      return gesture(base, receiving, progress);
+    case "prepare":
+    case "lead":
+    case "take":
+    case "idle":
+      return { ...base, head: [0, Math.sin(progress * Math.PI * 2) * 0.06, 0] };
+  }
+}

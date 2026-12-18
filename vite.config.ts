@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => ({
       output: {
         manualChunks(id) {
           const normalizedId = id.split(path.sep).join("/");
+          // Keep optional broadcast code out of the core and Workbox precache.
+          if (normalizedId.includes("/node_modules/three/")) return "broadcast-three";
           if (
             normalizedId.includes("/node_modules/react/") ||
             normalizedId.includes("/node_modules/react-dom/") ||
@@ -62,6 +64,7 @@ export default defineConfig(({ mode }) => ({
       injectManifest: {
         rollupFormat: "es",
         globPatterns: ["**/*.{js,css,html,woff2}", "images/**", "manifest.webmanifest"],
+        globIgnores: ["**/broadcast/**", "assets/broadcast-*.js", "assets/BroadcastCanvas-*.js"],
       },
     }),
   ] as ViteUserConfig["plugins"],

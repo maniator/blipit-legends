@@ -1,0 +1,279 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createBroadcastAudio } from "./index";
+
+const makeSource = () => ({
+  buffer: null,
+  loop: false,
+  onended: null as (() => void) | null,
+  connect: vi.fn(),
+  disconnect: vi.fn(),
+  start: vi.fn(),
+  stop: vi.fn(),
+});
+
+const makeGain = () => {
+  const gain = {
+    value: 1,
+    cancelScheduledValues: vi.fn(),
+    setTargetAtTime: vi.fn((value: number) => {
+      gain.value = value;
+    }),
+  };
+  return { gain, connect: vi.fn(), disconnect: vi.fn() };
+};
+
+class AudioContextMock {
+  state = "running";
+  currentTime = 0;
+  destination = {};
+  sources: ReturnType<typeof makeSource>[] = [];
+  gains: ReturnType<typeof makeGain>[] = [];
+  panners: {
+    pan: { value: number };
+    connect: ReturnType<typeof vi.fn>;
+    disconnect: ReturnType<typeof vi.fn>;
+  }[] = [];
+  resume = vi.fn(async () => {
+    this.state = "running";
+  });
+  suspend = vi.fn(async () => {
+    this.state = "suspended";
+  });
+  close = vi.fn(async () => {
+    this.state = "closed";
+  });
+  decodeAudioData = vi.fn(async () => ({}));
+  createGain() {
+    const gain = makeGain();
+    this.gains.push(gain);
+    return gain;
+  }
+  createBufferSource() {
+    const source = makeSource();
+    this.sources.push(source);
+    return source;
+  }
+  createStereoPanner() {
+    const panner = { pan: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() };
+    this.panners.push(panner);
+    return panner;
+  }
+}
+
+const contexts: AudioContextMock[] = [];
+const flush = async () => {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+};
+
+describe("broadcast sound mixer", () => {
+  beforeEach(() => {
+    contexts.length = 0;
+    vi.stubGlobal(
+      "AudioContext",
+      class extends AudioContextMock {
+        constructor() {
+          super();
+          contexts.push(this);
+        }
+      },
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) })),
+    );
+    vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("doesn't load anything muted or while inactive", () => {
+    const audio = createBroadcastAudio();
+    audio.cue("bat");
+    audio.setVolumes({ crowd: -1, ambience: -1, effects: Number.NaN });
+    audio.setPaused(true);
+    audio.setVolumes({ crowd: 1, ambience: 1, effects: 1 });
+    expect(contexts).toHaveLength(0);
+    expect(fetch).not.toHaveBeenCalled();
+    audio.dispose();
+  });
+
+  it("loads independent channels on demand and never queues effects", async () => {
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 5, ambience: 0, effects: 0 });
+    const context = contexts[0];
+    expect(context.gains[0].gain.value).toBeCloseTo(0.22 * 0.94);
+    expect(context.gains[1].gain.value).toBe(0);
+    expect(context.gains[2].gain.value).toBe(0);
+    expect(fetch).toHaveBeenCalledTimes(5);
+    expect(fetch).toHaveBeenCalledWith("/broadcast/audio/v1/crowd.mp3", expect.anything());
+    await flush();
+    expect(context.sources).toHaveLength(1);
+    const crowd = context.sources[0];
+    expect(crowd.loop).toBe(true);
+    expect(crowd.start).toHaveBeenCalledOnce();
+
+    audio.setVolumes({ crowd: 0.5, ambience: 0.5, effects: 0.5 });
+    expect(context.gains[0].gain.value).toBeCloseTo(0.11 * 0.94);
+    expect(context.gains[1].gain.value).toBeCloseTo(0.06);
+    expect(context.gains[2].gain.value).toBeCloseTo(0.2);
+    expect(fetch).toHaveBeenCalledTimes(10);
+    audio.cue("bat"); // Not decoded yet: no backlog.
+    await flush();
+    expect(context.sources).toHaveLength(2);
+
+    audio.cue("bat");
+    expect(context.sources).toHaveLength(3);
+    audio.cue("run"); // Footsteps must not cut off an impact.
+    expect(context.sources).toHaveLength(3);
+    audio.cue("glove");
+    expect(context.sources[2].stop).toHaveBeenCalledOnce();
+    expect(context.sources).toHaveLength(4);
+    context.sources[3].onended?.();
+    expect(context.sources[3].disconnect).toHaveBeenCalledOnce();
+    audio.cue("cheer");
+    expect(context.sources).toHaveLength(5);
+    audio.cue("groan");
+    expect(context.sources[4].stop).toHaveBeenCalledOnce();
+    audio.setVolumes({ crowd: 0, ambience: 0.5, effects: 0.5 });
+    expect(crowd.stop).toHaveBeenCalledOnce();
+    expect(context.sources[1].stop).not.toHaveBeenCalled();
+    expect(context.sources[5].stop).toHaveBeenCalledOnce();
+    audio.dispose();
+    expect(context.close).toHaveBeenCalledOnce();
+  });
+
+  it("smoothly ducks every channel during speech and restores when finished", async () => {
+    vi.useFakeTimers();
+    let speech = false;
+    const audio = createBroadcastAudio({ isCommentaryPending: () => speech });
+    audio.setVolumes({ crowd: 1, ambience: 1, effects: 1 });
+    await flush();
+    const gains = contexts[0].gains;
+    const before = gains.map(({ gain }) => gain.value);
+    speech = true;
+    vi.advanceTimersByTime(200);
+    expect(gains.map(({ gain }) => gain.value)).toEqual([
+      before[0] * 0.28,
+      before[1] * 0.25,
+      before[2] * 0.45,
+      before[3] * 0.35,
+    ]);
+    speech = false;
+    vi.advanceTimersByTime(200);
+    expect(gains.map(({ gain }) => gain.value)).toEqual(before);
+    audio.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("bounds optional source pan and strength, then releases source nodes", async () => {
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 0, ambience: 0, effects: 1 });
+    await flush();
+    const context = contexts[0];
+    audio.cue("bat", { pan: -9, strength: 5 });
+    expect(context.panners[0].pan.value).toBe(-1);
+    expect(context.gains.at(-1)?.gain.value).toBe(1);
+    context.sources[0].onended?.();
+    expect(context.panners[0].disconnect).toHaveBeenCalledOnce();
+    expect(context.gains.at(-1)?.disconnect).toHaveBeenCalledOnce();
+    audio.dispose();
+  });
+
+  it("stops on background, resumes on visibility, and cleans up idempotently", async () => {
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 1, ambience: 0, effects: 1 });
+    await flush();
+    const context = contexts[0];
+    audio.cue("cheer");
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(context.sources[0].stop).toHaveBeenCalledOnce();
+    expect(context.sources[1].stop).toHaveBeenCalledOnce();
+    expect(context.suspend).toHaveBeenCalledOnce();
+    audio.cue("bat");
+    expect(context.sources).toHaveLength(2);
+
+    vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await flush();
+    expect(context.resume).toHaveBeenCalledOnce();
+    expect(context.sources).toHaveLength(3);
+    audio.setPaused(true);
+    expect(context.sources[2].stop).toHaveBeenCalledOnce();
+    audio.setPaused(false);
+    await flush();
+    expect(context.sources).toHaveLength(4);
+    audio.dispose();
+    audio.dispose();
+    document.dispatchEvent(new Event("pointerdown"));
+    expect(context.close).toHaveBeenCalledOnce();
+    expect(context.sources[3].disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("silently ignores unavailable audio without repeatedly retrying failed assets", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false })),
+    );
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 1, ambience: 1, effects: 1 });
+    await flush();
+    audio.cue("bat");
+    audio.setVolumes({ crowd: 0.5, ambience: 0.5, effects: 0.5 });
+    expect(fetch).toHaveBeenCalledTimes(10);
+    expect(contexts[0].sources).toHaveLength(0);
+    audio.dispose();
+  });
+
+  it("waits for a user gesture after an autoplay-blocked resume", async () => {
+    vi.stubGlobal(
+      "AudioContext",
+      class extends AudioContextMock {
+        constructor() {
+          super();
+          this.state = "suspended";
+          this.resume.mockRejectedValueOnce(
+            new DOMException("Autoplay blocked", "NotAllowedError"),
+          );
+          contexts.push(this);
+        }
+      },
+    );
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 1, ambience: 0, effects: 1 });
+    await flush();
+    const context = contexts[0];
+    expect(context.sources).toHaveLength(0);
+    audio.cue("bat");
+    expect(context.sources).toHaveLength(0);
+    document.dispatchEvent(new Event("pointerdown"));
+    await flush();
+    expect(context.resume).toHaveBeenCalledTimes(2);
+    // A live loop starts, not the old bat cue.
+    expect(context.sources).toHaveLength(1);
+    expect(context.sources[0].loop).toBe(true);
+    audio.dispose();
+  });
+
+  it("is a no-op if Web Audio is unavailable", () => {
+    vi.stubGlobal("AudioContext", undefined);
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 1, ambience: 1, effects: 1 });
+    audio.cue("cheer");
+    audio.dispose();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("preserves the first draft's two-setting caller semantics", () => {
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ ambience: 0.5, effects: 0 });
+    expect(fetch).toHaveBeenCalledTimes(5);
+    expect(contexts[0].gains[1].gain.value).toBe(0);
+    audio.dispose();
+  });
+});

@@ -1,0 +1,258 @@
+import {
+  BufferGeometry,
+  CatmullRomCurve3,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  LatheGeometry,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  TubeGeometry,
+  Vector2,
+  Vector3,
+} from "three";
+
+import type { CharacterOptions } from "./types";
+
+function surface(rows: number, cols: number, point: (u: number, v: number) => Vector3) {
+  const position: number[] = [];
+  const index: number[] = [];
+  for (let r = 0; r <= rows; r++) {
+    for (let c = 0; c <= cols; c++) {
+      const p = point(c / cols, r / rows);
+      position.push(p.x, p.y, p.z);
+      if (r && c) {
+        const i = r * (cols + 1) + c;
+        index.push(i - cols - 2, i - cols - 1, i, i - cols - 2, i, i - 1);
+      }
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function line(points: Vector3[], radius: number, material: MeshStandardMaterial) {
+  return new Mesh(new TubeGeometry(new CatmullRomCurve3(points), 16, radius, 5, false), material);
+}
+
+/** Original fitted cap and curved brim with crown-seam piping. */
+function headwear(color: string, helmet: boolean) {
+  const material = new MeshStandardMaterial({
+    color,
+    roughness: helmet ? 0.33 : 0.85,
+    side: DoubleSide,
+  });
+  const seam = new MeshStandardMaterial({ color: 0x34383d, roughness: 0.9 });
+  const group = new Group();
+  function crown(u: number, v: number) {
+    const azimuth = u * Math.PI * 2;
+    const arc = v * Math.PI * 0.5;
+    return new Vector3(
+      Math.cos(azimuth) * Math.sin(arc) * 0.101,
+      0.066 + Math.cos(arc) * 0.125,
+      0.002 + Math.sin(azimuth) * Math.sin(arc) * 0.125,
+    );
+  }
+  group.add(new Mesh(surface(14, 40, crown), material));
+  group.add(
+    new Mesh(
+      surface(10, 24, (u, v) => {
+        const angle = (u - 0.5) * 2.05;
+        const radius = 0.098 + v * 0.09;
+        return new Vector3(
+          Math.sin(angle) * radius,
+          0.067 - 0.021 * v - Math.abs(u - 0.5) ** 2 * 0.028,
+          0.026 + Math.cos(angle) * radius,
+        );
+      }),
+      material,
+    ),
+  );
+  if (!helmet) {
+    for (let i = 0; i < 6; i++) {
+      group.add(
+        line(
+          Array.from({ length: 9 }, (_, j) => crown(i / 6, j / 8)),
+          0.0008,
+          seam,
+        ),
+      );
+    }
+  } else {
+    group.add(
+      new Mesh(
+        surface(8, 14, (u, v) => {
+          const angle = (u + 0.1) * Math.PI * 0.75;
+          return new Vector3(
+            -0.086 - Math.sin(v * Math.PI) * 0.009,
+            0.08 - 0.095 * v,
+            Math.cos(angle) * 0.053,
+          );
+        }),
+        material,
+      ),
+    );
+  }
+  return group;
+}
+
+function baseballBat() {
+  // Profile: flared knob, taped grip, tapered ash handle, rounded barrel.
+  const points = [
+    [0, 0],
+    [0.027, 0],
+    [0.027, 0.011],
+    [0.015, 0.025],
+    [0.014, 0.19],
+    [0.017, 0.3],
+    [0.024, 0.48],
+    [0.031, 0.6],
+    [0.033, 0.72],
+    [0.031, 0.81],
+    [0.02, 0.835],
+    [0, 0.837],
+  ];
+  const bat = new Mesh(
+    new LatheGeometry(
+      points.map(([r, y]) => new Vector2(r, y)),
+      24,
+    ),
+    new MeshStandardMaterial({ color: 0x9e7246, roughness: 0.43 }),
+  );
+  bat.name = "baseballBat";
+  bat.position.set(0, -0.06, 0.025);
+  bat.rotation.x = 0.17;
+  return bat;
+}
+
+/** Contoured leather pocket with individual sewn finger channels and webbing. */
+function fieldingGlove() {
+  const leather = new MeshStandardMaterial({ color: 0x78462a, roughness: 0.86, side: DoubleSide });
+  const lace = new MeshStandardMaterial({ color: 0x301d16, roughness: 1 });
+  const group = new Group();
+  function pocket(u: number, v: number) {
+    const a = (u - 0.5) * Math.PI * 1.15;
+    const radius = 0.037 + v * 0.06;
+    return new Vector3(
+      Math.sin(a) * radius,
+      -0.035 - Math.cos(a) * radius,
+      0.012 + Math.sin(v * Math.PI) * 0.04,
+    );
+  }
+  group.add(new Mesh(surface(13, 32, pocket), leather));
+  for (let i = 0; i < 5; i++) {
+    group.add(
+      line(
+        Array.from({ length: 8 }, (_, j) => pocket(0.12 + i * 0.19, j / 7)),
+        0.0022,
+        lace,
+      ),
+    );
+  }
+  group.add(
+    line(
+      Array.from({ length: 18 }, (_, i) => pocket(i / 17, 1)),
+      0.0026,
+      lace,
+    ),
+  );
+  return group;
+}
+
+/** Contoured catcher pads and face cage carried by the anatomical skeleton. */
+function catcherGear(actor: Object3D) {
+  const material = new MeshStandardMaterial({ color: 0x242b34, roughness: 0.62, side: DoubleSide });
+  const metal = new MeshStandardMaterial({ color: 0x434d55, metalness: 0.6, roughness: 0.35 });
+  const chest = actor.getObjectByName("upperChest");
+  if (chest) {
+    const protector = new Mesh(
+      surface(15, 18, (u, v) => {
+        const width = 0.145 * (1 - 0.26 * v);
+        return new Vector3(
+          (u - 0.5) * width * 2,
+          0.16 - v * 0.39,
+          0.24 + Math.sin(u * Math.PI) * 0.055 + Math.sin(v * Math.PI * 7) * 0.006,
+        );
+      }),
+      material,
+    );
+    chest.add(protector);
+  }
+  for (const side of ["left", "right"]) {
+    const shin = actor.getObjectByName(side + "Shin");
+    shin?.add(
+      new Mesh(
+        surface(
+          12,
+          16,
+          (u, v) => new Vector3((u - 0.5) * 0.13, -v * 0.37, 0.065 + Math.sin(u * Math.PI) * 0.035),
+        ),
+        material,
+      ),
+    );
+  }
+  const head = actor.getObjectByName("head");
+  if (head) {
+    for (let i = 0; i < 5; i++) {
+      const y = -0.055 + i * 0.033;
+      head.add(
+        line(
+          [
+            new Vector3(-0.086, y, 0.09),
+            new Vector3(-0.05, y, 0.163),
+            new Vector3(0.05, y, 0.163),
+            new Vector3(0.086, y, 0.09),
+          ],
+          0.004,
+          metal,
+        ),
+      );
+    }
+    for (const x of [-0.084, 0.084]) {
+      head.add(
+        line(
+          [new Vector3(x, -0.074, 0.1), new Vector3(x, 0.018, 0.16), new Vector3(x, 0.095, 0.1)],
+          0.004,
+          metal,
+        ),
+      );
+    }
+  }
+}
+
+export function addEquipment(actor: Object3D, options: CharacterOptions): Object3D[] {
+  const added: Object3D[] = [];
+  const head = actor.getObjectByName("head");
+  if (head) {
+    const cap = headwear(
+      options.role === "umpire" ? "#161d25" : options.color,
+      ["batter", "runner", "catcher"].includes(options.role),
+    );
+    head.add(cap);
+    added.push(cap);
+  }
+  const hand = options.handedness === "L" ? "left" : "right";
+  const other = hand === "left" ? "right" : "left";
+  if (options.role === "batter") {
+    const bat = baseballBat();
+    actor.getObjectByName(hand + "Hand")?.add(bat);
+    added.push(bat);
+  } else if (["fielder", "pitcher", "catcher"].includes(options.role)) {
+    const glove = fieldingGlove();
+    actor.getObjectByName(other + "Hand")?.add(glove);
+    added.push(glove);
+  }
+  if (options.role === "catcher") {
+    const bones = ["upperChest", "leftShin", "rightShin", "head"].map((name) =>
+      actor.getObjectByName(name),
+    );
+    const before = bones.map((bone) => bone?.children.length ?? 0);
+    catcherGear(actor);
+    bones.forEach((bone, i) => added.push(...(bone?.children.slice(before[i]) ?? [])));
+  }
+  return added;
+}

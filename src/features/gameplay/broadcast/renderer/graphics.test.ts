@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { makeGraphics } from "./graphics";
+
+const mocks = vi.hoisted(() => ({
+  forceContextLoss: vi.fn(),
+  dispose: vi.fn(),
+  setPixelRatio: vi.fn(),
+  setSize: vi.fn(),
+}));
+vi.mock("three", async (importActual) => {
+  const actual = await importActual<typeof import("three")>();
+  return {
+    ...actual,
+    WebGLRenderer: class {
+      domElement = document.createElement("canvas");
+      shadowMap = { enabled: false, type: 0 };
+      toneMapping = 0;
+      outputColorSpace = "";
+      toneMappingExposure = 0;
+      setPixelRatio = mocks.setPixelRatio;
+      setSize = mocks.setSize;
+      forceContextLoss = mocks.forceContextLoss;
+      dispose = mocks.dispose;
+    },
+  };
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("graphics lifecycle", () => {
+  it("sizes to host, applies presets, adapts resolution, and releases GPU context", () => {
+    const host = document.createElement("div");
+    Object.defineProperty(host, "clientWidth", { value: 640 });
+    Object.defineProperty(host, "clientHeight", { value: 400 });
+    const graphics = makeGraphics(host, "automatic");
+    host.append(graphics.canvas);
+    expect(graphics.canvas.getAttribute("data-testid")).toBe("broadcast-canvas");
+    expect(graphics.preset).toBe("medium");
+    expect(graphics.renderer.shadowMap.enabled).toBe(true);
+    expect(graphics.resize()).toEqual({ width: 640, height: 400 });
+    expect(mocks.setSize).toHaveBeenCalledWith(640, 400, false);
+    expect(graphics.setQuality("low")).toBe("low");
+    expect(graphics.renderer.shadowMap.enabled).toBe(false);
+    graphics.resize();
+    for (let i = 0; i < 40; i++) graphics.observe(100);
+    expect(mocks.setPixelRatio.mock.calls.at(-1)?.[0]).toBeLessThan(0.85);
+    graphics.dispose();
+    expect(mocks.forceContextLoss).toHaveBeenCalled();
+    expect(mocks.dispose).toHaveBeenCalled();
+    expect(host.firstChild).toBeNull();
+  });
+});

@@ -1,0 +1,236 @@
+import { type Browser, expect, test } from "@playwright/test";
+
+import { createAutogenSeason, loadFixture, resumeGame } from "../utils/helpers";
+import {
+  CAMERA,
+  canvas,
+  ERROR,
+  logEntries,
+  MODE,
+  openBroadcast,
+  QUALITY,
+  startPausedGame,
+  VIEWPORT,
+} from "./broadcast-test-helpers";
+
+/** Run one full, identically seeded game with independent browser storage. */
+async function runToFinal(browser: Browser, baseURL: string, broadcast: boolean): Promise<string> {
+  const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
+  const page = await context.newPage();
+  try {
+    await startPausedGame(page);
+    if (broadcast) {
+      await openBroadcast(page);
+      await page.getByTestId(QUALITY).selectOption("low");
+    }
+    await page.getByTestId("speed-slider").fill("3");
+    await resumeGame(page);
+    await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 60_000 });
+    if (broadcast) {
+      await expect(page.getByTestId(MODE)).toHaveValue("broadcast");
+      await expect(page.getByTestId(ERROR)).not.toBeVisible();
+    }
+    const scoreboard = await page.getByTestId("scoreboard").textContent();
+    const fullLog = await logEntries(page).allTextContents();
+    expect(fullLog.length).toBeGreaterThan(20);
+    return JSON.stringify({ scoreboard, fullLog });
+  } finally {
+    await context.close();
+  }
+}
+
+// Explicitly enable Chromium's fallback device in software-rendered CI. These
+// checks validate interactions and simulation only, not real-world GPU FPS.
+test.use({
+  launchOptions: { args: ["--enable-unsafe-swiftshader"] },
+  serviceWorkers: "block",
+});
+
+test.describe("3D Broadcast functional rendering", { tag: "@chromium-only" }, () => {
+  test(
+    "identical seed yields identical full-game scoreboard and play-by-play in both modes",
+    { tag: "@desktop-only" },
+    async ({ browser, baseURL }) => {
+      test.slow();
+      const appUrl = baseURL ?? "http://localhost:5173";
+      expect(await runToFinal(browser, appUrl, false)).toEqual(
+        await runToFinal(browser, appUrl, true),
+      );
+    },
+  );
+
+  test("switches during a game and keeps the scoreboard, log and pause controls", async ({
+    page,
+  }) => {
+    await startPausedGame(page);
+    const score = await page.getByTestId("scoreboard").textContent();
+    const playLog = await logEntries(page).allTextContents();
+
+    await openBroadcast(page);
+    await expect(page.getByTestId("scoreboard")).toHaveText(score ?? "");
+    await expect(page.getByTestId("play-by-play-log")).toBeVisible();
+    await expect(page.getByTestId("pause-play-button")).toHaveAttribute(
+      "aria-label",
+      "Resume game",
+    );
+    expect(await logEntries(page).allTextContents()).toEqual(playLog);
+
+    await page.getByTestId(QUALITY).selectOption("low");
+    await page.getByTestId(CAMERA).selectOption("wide");
+    const ambience = page.getByRole("button", { name: "Stadium ambience" });
+    const effects = page.getByRole("button", { name: "Sound effects" });
+    await ambience.click();
+    await effects.click();
+    await expect(ambience).toHaveAttribute("aria-pressed", "true");
+    await expect(effects).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId(QUALITY)).toHaveValue("low");
+    await expect(page.getByTestId(CAMERA)).toHaveValue("wide");
+    await expect(page.getByTestId("broadcast-fullscreen")).toBeVisible();
+
+    // Mode switches must not reset the authoritative state or leave a hidden
+    // rendering surface allocating a GPU context.
+    await page.getByTestId(MODE).selectOption("classic");
+    await expect(canvas(page)).toHaveCount(0);
+    await expect(page.getByTestId("field-view")).toBeVisible();
+    expect(await logEntries(page).allTextContents()).toEqual(playLog);
+    await openBroadcast(page);
+    await expect(page.getByTestId(QUALITY)).toHaveValue("low");
+    await expect(page.getByTestId(CAMERA)).toHaveValue("wide");
+
+    await expect(ambience).toHaveAttribute("aria-pressed", "true");
+    await expect(effects).toHaveAttribute("aria-pressed", "true");
+
+    // A restored session should honor persistent preferences as well.
+    await page.getByTestId("back-to-home-button").click();
+    await expect(page).toHaveURL("/", { timeout: 15_000 });
+    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId("home-resume-current-game-button").click();
+    await expect(page.getByTestId(VIEWPORT)).toHaveAttribute("data-ready", "true", {
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId(MODE)).toHaveValue("broadcast");
+    await expect(page.getByTestId(QUALITY)).toHaveValue("low");
+    await expect(page.getByTestId(CAMERA)).toHaveValue("wide");
+    await expect(page.getByTestId("scoreboard")).toBeVisible();
+  });
+
+  test("manager controls remain usable in broadcast mode", async ({ page }) => {
+    await startPausedGame(page);
+    await openBroadcast(page);
+    const manager = page.getByTestId("manager-mode-toggle");
+    await manager.check();
+    await expect(manager).toBeChecked();
+    await expect(page.getByRole("combobox").filter({ hasText: "Balanced" })).toBeVisible();
+    await manager.uncheck();
+    await expect(manager).not.toBeChecked();
+    await expect(canvas(page)).toBeVisible();
+  });
+
+  test("league spectator games support 3D without exposing manager controls", async ({ page }) => {
+    await createAutogenSeason(page);
+    await page.getByTestId("season-nav-schedule").click();
+    await expect(page.getByTestId("season-schedule")).toBeVisible();
+    await page.locator("[data-testid^='watch-game-']").first().click();
+    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await openBroadcast(page);
+    await expect(page.getByTestId("manager-mode-toggle")).not.toBeVisible();
+    await expect(page.getByTestId("pause-play-button")).toBeVisible();
+  });
+
+  test("saved game loads directly into the preferred 3D view", async ({ page }) => {
+    await startPausedGame(page);
+    await openBroadcast(page);
+    await page.getByTestId("back-to-home-button").click();
+    await expect(page).toHaveURL("/", { timeout: 15_000 });
+    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
+    await page.reload();
+    await loadFixture(page, "mid-game-with-rbi.json");
+
+    await expect(page.getByTestId(MODE)).toHaveValue("broadcast");
+    await expect(page.getByTestId(VIEWPORT)).toHaveAttribute("data-ready", "true", {
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(page.getByTestId("pause-play-button")).toBeVisible();
+  });
+
+  test("a corrupt player asset produces a recoverable Classic fallback", async ({ page }) => {
+    let corruptResponses = 0;
+    await page.route("**/*.glb", (route) => {
+      corruptResponses++;
+      return route.fulfill({ status: 200, contentType: "model/gltf-binary", body: "invalid glTF" });
+    });
+    await startPausedGame(page);
+    const playLog = await logEntries(page).allTextContents();
+    await page.getByTestId(MODE).selectOption("broadcast");
+    await expect(page.getByTestId(ERROR)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId(MODE)).toHaveValue("classic");
+    await expect(page.getByTestId("field-view")).toBeVisible();
+    expect(await logEntries(page).allTextContents()).toEqual(playLog);
+
+    expect(corruptResponses).toBeGreaterThan(0);
+    await page.unroute("**/*.glb");
+    await openBroadcast(page);
+    await expect(page.getByTestId("scoreboard")).toBeVisible();
+  });
+
+  test("context loss releases the 3D viewport and keeps the paused game", async ({ page }) => {
+    await startPausedGame(page);
+    const playLog = await logEntries(page).allTextContents();
+    await openBroadcast(page);
+    const lost = await canvas(page).evaluate((element: HTMLCanvasElement) => {
+      const gl = element.getContext("webgl2");
+      const extension = gl?.getExtension("WEBGL_lose_context");
+      if (!extension) return false;
+      extension.loseContext();
+      return true;
+    });
+    expect(lost).toBe(true);
+    await expect(page.getByTestId(ERROR)).toBeVisible({ timeout: 30_000 });
+    await expect(canvas(page)).toHaveCount(0);
+    await expect(page.getByTestId(MODE)).toHaveValue("classic");
+    expect(await logEntries(page).allTextContents()).toEqual(playLog);
+  });
+
+  test("free camera supports pointer movement without hiding controls", async ({ page }) => {
+    await startPausedGame(page);
+    await openBroadcast(page);
+    await page.getByTestId(QUALITY).selectOption("low");
+    await page.getByTestId(CAMERA).selectOption("free");
+    const target = canvas(page);
+    const box = await target.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) throw new Error("Expected a visible broadcast canvas");
+    expect(box.height).toBeGreaterThan(50);
+
+    // Exercise real browser input events: mouse drag on desktop, Chromium
+    // touch events for mobile emulation (not physical-device performance QA).
+    const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
+    if (touch) {
+      const cdp = await page.context().newCDPSession(page);
+      try {
+        const x = Math.round(box.x + box.width / 2);
+        const y = Math.round(box.y + box.height / 2);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: x + 20, y: y + 10 }],
+        });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      } finally {
+        await cdp.detach();
+      }
+    } else {
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2 + 10);
+      await page.mouse.up();
+    }
+
+    await expect(page.getByTestId(CAMERA)).toHaveValue("free");
+    await expect(page.getByTestId("pause-play-button")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(1);
+  });
+});

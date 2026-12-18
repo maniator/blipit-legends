@@ -2,9 +2,11 @@ import * as React from "react";
 
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
+import FieldView from "@feat/gameplay/broadcast/ui/FieldView";
+import type { PlaybackState } from "@feat/gameplay/broadcast/ui/preferences";
 import Announcements from "@feat/gameplay/components/Announcements";
-import Diamond from "@feat/gameplay/components/Diamond";
 import GameControls from "@feat/gameplay/components/GameControls";
+import { SPEED_NORMAL } from "@feat/gameplay/components/GameControls/constants";
 import HitLog from "@feat/gameplay/components/HitLog";
 import LineScore from "@feat/gameplay/components/LineScore";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
@@ -136,6 +138,10 @@ const GameInner: React.FunctionComponent<Props> = ({
   const { teams: customTeams, loading: customTeamsLoading } = useCustomTeams();
 
   const [gameKey, setGameKey] = React.useState(0);
+  const [playback, setPlayback] = React.useState<PlaybackState>({
+    speed: SPEED_NORMAL,
+    paused: false,
+  });
   const [gameActive, setGameActive] = React.useState(false);
   const [managerModeAllowed, setManagerModeAllowed] = React.useState(true);
   const [activeTeam, setActiveTeam] = React.useState<0 | 1>(0);
@@ -525,10 +531,11 @@ const GameInner: React.FunctionComponent<Props> = ({
           onBackToHome={onBackToHome}
           isCommitting={isCommitting}
           managerModeAllowed={managerModeAllowed}
+          onPlaybackChange={setPlayback}
         />
         <GameBody>
           <FieldPanel>
-            <Diamond />
+            <FieldView playback={playback} customTeams={customTeams} />
           </FieldPanel>
           <LogPanel data-testid="log-panel">
             <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />

@@ -1,0 +1,210 @@
+import * as React from "react";
+
+import {
+  type BroadcastAudio,
+  type BroadcastVolumes,
+  createBroadcastAudio,
+} from "@feat/gameplay/broadcast/audio";
+import { createBroadcastSnapshot, deriveBroadcastPlay } from "@feat/gameplay/broadcast/model";
+import type { BroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
+import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
+import { useGameContext, useSimulationEvent } from "@feat/gameplay/context/index";
+import { isSpeechPending } from "@feat/gameplay/utils/announce";
+
+import type { TeamWithRoster } from "@storage/types";
+
+import type { CameraMode, GraphicsQuality, PlaybackState } from "./preferences";
+import {
+  BroadcastViewport,
+  FieldStatus,
+  FullscreenButton,
+  LoadingOverlay,
+  ViewMessage,
+  ViewportHost,
+} from "./styles";
+
+export interface BroadcastCanvasProps {
+  camera: CameraMode;
+  quality: GraphicsQuality;
+  playback: PlaybackState;
+  volumes: BroadcastVolumes;
+  customTeams: readonly TeamWithRoster[];
+  onFailure: (error: unknown) => void;
+}
+
+function useReducedMotion() {
+  const [reduced, setReduced] = React.useState(
+    () =>
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  React.useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = () => setReduced(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  return reduced;
+}
+
+export default function BroadcastCanvas({
+  camera,
+  quality,
+  playback,
+  volumes,
+  customTeams,
+  onFailure,
+}: BroadcastCanvasProps) {
+  const context = useGameContext();
+  const event = useSimulationEvent();
+  const host = React.useRef<HTMLDivElement>(null);
+  const viewport = React.useRef<HTMLDivElement>(null);
+  const renderer = React.useRef<BroadcastRenderer | null>(null);
+  const audio = React.useRef<BroadcastAudio | null>(null);
+  const [ready, setReady] = React.useState(false);
+  const [fullscreenError, setFullscreenError] = React.useState(false);
+  const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const reducedMotion = useReducedMotion();
+  const snapshot = React.useMemo(
+    () => createBroadcastSnapshot(context, customTeams, event),
+    [context, customTeams, event],
+  );
+  const previous = React.useRef<typeof snapshot | null>(null);
+  const settings = React.useRef({ quality, camera, reducedMotion });
+  settings.current = { quality, camera, reducedMotion };
+  const currentFrame = React.useRef({
+    snapshot,
+    play: null as ReturnType<typeof deriveBroadcastPlay>,
+    ...playback,
+  });
+
+  React.useEffect(() => {
+    const prior = previous.current;
+    const sameEvent =
+      prior?.gameId === snapshot.gameId &&
+      prior?.pitchKey === snapshot.pitchKey &&
+      prior?.event?.sequence === snapshot.event?.sequence;
+    currentFrame.current = {
+      snapshot,
+      play: prior
+        ? (deriveBroadcastPlay(prior, snapshot) ?? (sameEvent ? currentFrame.current.play : null))
+        : null,
+      ...playback,
+    };
+    previous.current = snapshot;
+    renderer.current?.update(currentFrame.current);
+  }, [snapshot, playback]);
+
+  React.useEffect(() => {
+    const instance = createBroadcastAudio({ isCommentaryPending: isSpeechPending });
+    audio.current = instance;
+    return () => {
+      instance.dispose();
+      audio.current = null;
+    };
+  }, []);
+  React.useEffect(() => {
+    audio.current?.setVolumes(volumes);
+    audio.current?.setPaused(playback.speed <= 150);
+  }, [volumes, playback]);
+
+  React.useEffect(() => {
+    if (!host.current) return;
+    const controller = new AbortController();
+    const onError = (cause: unknown) => {
+      if (!controller.signal.aborted) onFailure(cause);
+    };
+    void createBroadcastRenderer({
+      host: host.current,
+      ...settings.current,
+      onError,
+      signal: controller.signal,
+      onCue: (cue, options) => audio.current?.cue(cue, options),
+    })
+      .then((instance) => {
+        if (controller.signal.aborted) {
+          instance.dispose();
+          return;
+        }
+        renderer.current = instance;
+        instance.setQuality(settings.current.quality);
+        instance.setCamera(settings.current.camera);
+        instance.setReducedMotion(settings.current.reducedMotion);
+        currentFrame.current = { ...currentFrame.current, play: null };
+        instance.update(currentFrame.current);
+        setReady(true);
+      })
+      .catch(onError);
+
+    return () => {
+      controller.abort();
+      renderer.current?.dispose();
+      renderer.current = null;
+    };
+  }, [onFailure]);
+
+  React.useEffect(() => {
+    renderer.current?.setQuality(quality);
+  }, [quality]);
+  React.useEffect(() => {
+    renderer.current?.setCamera(camera);
+  }, [camera]);
+  React.useEffect(() => {
+    renderer.current?.setReducedMotion(reducedMotion);
+  }, [reducedMotion]);
+
+  React.useEffect(() => {
+    const onFullscreen = () => setIsFullscreen(document.fullscreenElement === viewport.current);
+    document.addEventListener("fullscreenchange", onFullscreen);
+    return () => document.removeEventListener("fullscreenchange", onFullscreen);
+  }, []);
+
+  const occupied = context.baseLayout.flatMap((count, index) => (count ? [index + 1] : []));
+  const bases = occupied.length ? `Runners on ${occupied.join(", ")}` : "Bases empty";
+  const fullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (viewport.current?.requestFullscreen) await viewport.current.requestFullscreen();
+      else {
+        setFullscreenError(true);
+        return;
+      }
+      setFullscreenError(false);
+    } catch {
+      setFullscreenError(true);
+    }
+  };
+
+  return (
+    <>
+      <BroadcastViewport
+        ref={viewport}
+        data-testid="broadcast-viewport"
+        data-ready={ready}
+        aria-busy={!ready}
+      >
+        <ViewportHost ref={host} />
+        {!ready && <LoadingOverlay role="status">Loading players and stadium…</LoadingOverlay>}
+        <FullscreenButton
+          type="button"
+          data-testid="broadcast-fullscreen"
+          onClick={() => void fullscreen()}
+          disabled={!ready}
+        >
+          {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+        </FullscreenButton>
+      </BroadcastViewport>
+      <FieldStatus>{bases}</FieldStatus>
+      {camera === "free" && (
+        <FieldStatus>
+          Drag to orbit. Pinch or scroll to zoom. Use arrow keys to orbit and +/− to zoom when the
+          field is focused.
+        </FieldStatus>
+      )}
+      {fullscreenError && (
+        <ViewMessage role="status">Fullscreen is unavailable on this device.</ViewMessage>
+      )}
+    </>
+  );
+}
