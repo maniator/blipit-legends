@@ -27,7 +27,9 @@ it.each(["L", "R"] as const)(
         const joint = (name: string) =>
           actor.group.getObjectByName(name)!.getWorldPosition(new Vector3());
         function sample(p: number) {
-          actor.setAnimation("slide", p, { headfirst: { stride: 0.83, onBag: true } });
+          actor.setAnimation("slide", p, {
+            slide: { style: "headfirst", stride: 0.83, onBag: true },
+          });
           actor.group.updateMatrixWorld(true);
           return {
             hip: joint("hips"),

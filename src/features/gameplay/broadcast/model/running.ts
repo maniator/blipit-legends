@@ -6,6 +6,7 @@ import { pose, stepDistance, stride, turn as face } from "./pose";
 import { leaveBox, travelFraction } from "./postContact";
 import { releaseBat, travel } from "./sideline";
 import { isBatted } from "./spray";
+import { stealContact } from "./stealContact";
 import type { AnimatedPlayer, BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
 /** A secondary lead is presentation only. A tagging runner returns to
@@ -79,7 +80,7 @@ function runAndTag(
   target: number,
 ): AnimatedPlayer {
   // A successful steal reaches the bag before the throw. A caught
-  // runner stops a hand short as the infielder applies the tag.
+  // runner stops short as the infielder applies the tag.
   const attempt = { phase: progress, destination: target };
   const safe = play.kind === "steal";
   const arrival = safe ? ATTEMPT.touch : TAG_CONTACT;
@@ -98,7 +99,8 @@ function runAndTag(
   const begins = attemptTime(play.kind, ATTEMPT.break);
   const touch = attemptTime(play.kind, arrival);
   const t = clamp01((now - begins) / (touch - begins));
-  const end = safe ? 1 : 1 - 0.36 / length;
+  const contact = stealContact(play);
+  const end = safe ? 1 : 1 - contact.reach / length;
   const fraction = start + (end - start) * stepDistance(t, 0.17, 0.13);
   const position = interpolate(player.position, bag, fraction);
   const travelHeading = headingTo(player.position, bag);
@@ -112,7 +114,9 @@ function runAndTag(
     : stride(player.position, position);
   const actor = pose(player, { position, motion: sliding ? "slide" : "run", motionProgress });
   if (sliding)
-    actor.hands = { headfirst: { stride: stride(player.position, position), onBag: safe } };
+    actor.hands = {
+      slide: { style: contact.style, stride: stride(player.position, position), onBag: safe },
+    };
   actor.attempt = attempt;
   if (!sliding) actor.strideWeight = clamp01(t / 0.17);
   return face(actor, headingTo(position, MOUND), travelHeading, t / 0.125);

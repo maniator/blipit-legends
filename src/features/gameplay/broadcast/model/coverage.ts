@@ -3,6 +3,7 @@ import { isSteal } from "./battery";
 import { BASES, distanceXZ, HOME, interpolate } from "./field";
 import { type Assignment, RELAY_CATCH } from "./fielding";
 import { isBatted, landingPoint, sampleHash, selectedFielder, turfRun } from "./spray";
+import { stealContact } from "./stealContact";
 import type { TurfRun } from "./turf";
 import type { BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
@@ -96,11 +97,9 @@ export function assignments(play: BroadcastPlay): Assignment[] {
     let tag: Vec3 | undefined;
     if (stealing) {
       const prior = BASES[base - 1];
-      const reach = play.kind === "caught-stealing" ? 0.36 : 0.06;
+      const { reach, height } = stealContact(play);
       tag = interpolate(BASES[base], prior, reach / distanceXZ(BASES[base], prior));
-      // A sliding hand reaches the top of the bag on a safe steal. On an
-      // out it stops short on the dirt, below the leather of the mitt.
-      tag[1] = play.kind === "caught-stealing" ? 0.193 : 0.261;
+      tag[1] = height;
     }
     const pocket: Vec3 = [x, 1.35, z];
     if (base === 1) {

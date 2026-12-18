@@ -29,6 +29,7 @@ import { defensiveRig } from "./defensiveRig";
 import { pitchRig } from "./delivery";
 import { addEquipment } from "./equipment";
 import { addBrows, facePose, irisMap, prepareFace } from "./face";
+import { feetFirstPose, plantHeel } from "./feetFirst";
 import { plantStride, prepareCleats, soleHeight } from "./gait";
 import { batterGaze, prepareGaze } from "./gaze";
 import { poseReadyHands, setFingerGrip } from "./grip";
@@ -301,9 +302,10 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
       ) {
         if (actorDisposed) return;
         const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
-        const dive = animation === "slide" ? hands?.headfirst : undefined;
-        const pose = dive
-          ? headfirstPose(p, dive.stride)
+        const slide = animation === "slide" ? hands?.slide : undefined;
+        const dive = slide?.style === "headfirst";
+        const pose = slide
+          ? (dive ? headfirstPose : feetFirstPose)(p, slide.stride)
           : animation === "slide" && defense
             ? slidingCatch(p)
             : animationPose(animation, p, options.role, strideWeight);
@@ -345,7 +347,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             // onto world Y rather than treating both ankles as upright.
             const matrix = bone.matrixWorld.elements;
             const support =
-              animation === "dive" || dive || moving
+              animation === "dive" || slide || moving
                 ? soleHeight(matrix[5], -matrix[9])
                 : 0.085 * appearance.height;
             return position.y - support;
@@ -355,7 +357,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (hands && (animation === "pitch" || animation === "stretch")) {
           drive?.(p, animation === "stretch");
         }
-        if (dive) reachBase(group, model, bones, { progress: p, mirror, ...dive });
+        if (slide)
+          (dive ? reachBase : plantHeel)(group, model, bones, { progress: p, mirror, ...slide });
         else if (animation === "slide" && !defense) {
           // The sampled runner position represents the leading cleat.
           // Offset the hips so the foot reaches the base at that instant.
