@@ -74,6 +74,8 @@ export interface HandTargets {
   };
   /** Signed run-through distance from first, for the inside cleat plant. */
   throughFirst?: number;
+  /** Signed route distance from a bag being rounded, not a stopping point. */
+  corner?: { base: number; metres: number; heading: number };
   /** Shared pitch crossing and swing intent in the hitter's box. */
   hitting?: { location: Vec3; approach: "contact" | "drive" | "protect" };
   /** Contact around the barrel, independent of the pitch lane and swing effort. */

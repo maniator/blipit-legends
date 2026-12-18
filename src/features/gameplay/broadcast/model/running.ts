@@ -7,6 +7,7 @@ import { hittingPlan } from "./hitting";
 import { broadcastElapsedAtProgress } from "./play";
 import { pose, stepDistance, stride, turn as face } from "./pose";
 import { leaveBox, travelFraction } from "./postContact";
+import { roundBase } from "./roundBase";
 import { releaseBat, travel } from "./sideline";
 import { isBatted } from "./spray";
 import { stealContact } from "./stealContact";
@@ -26,6 +27,13 @@ function lead(player: BroadcastPlayer, p: number, { clearPivot = false } = {}) {
   const position = interpolate(player.position, BASES[base + 1], motionProgress * leadSize(base));
   return pose(player, { motion: "lead", motionProgress, position, facing: MOUND });
 }
+// The exported run has three full gait cycles. The inside foot supports
+// the runner at 14% of a cycle, half a cycle later in the mirrored rig.
+function leftSupport(player: BroadcastPlayer, cycles: number) {
+  const plant = player.handedness === "L" ? 0.64 : 0.14;
+  return (4 + (cycles + plant) / 3) % 1;
+}
+
 /** Follow real bases in order, never interpolate a runner straight across the diamond. */
 function basePath(
   player: BroadcastPlayer,
@@ -45,6 +53,14 @@ function basePath(
   const current = step === 0 ? player.position : BASES[from + step];
   const target = BASES[Math.min(4, from + step + 1)];
   const position = interpolate(current, target, t - step);
+  // Nine full strides per 90-foot leg. Play one continuous gait across
+  // the corner instead of restarting a new cycle at each bag.
+  const phase = n > 1 ? leftSupport(player, 9 * t) : stride(current, position);
+  const corner = Math.round(t);
+  if (corner > 0 && corner < n) {
+    const arc = roundBase(player, from + corner, t - corner, phase);
+    if (arc) return arc;
+  }
   const facing: Vec3 = [
     position[0] + target[0] - current[0],
     position[1],
@@ -54,24 +70,11 @@ function basePath(
     position,
     facing,
     motion: progress <= start ? (player.role === "runner" ? "lead" : "swing") : "run",
-    motionProgress:
-      progress <= start ? progress / Math.max(start, 0.001) : stride(current, position),
+    motionProgress: progress <= start ? progress / Math.max(start, 0.001) : phase,
   });
   if (step === 0 && t - headStart < 0.13) {
     const startHeading = takingLead ? headingTo(position, MOUND) : player.heading;
     return face(actor, startHeading, actor.heading, (t - headStart) / 0.13);
-  }
-  // Keep the root on the real base while the shoulders turn through
-  // the last two metres in and the first two metres out.
-  const corner = Math.round(t);
-  if (corner > 0 && corner < n && Math.abs(t - corner) < 0.08) {
-    const bag = BASES[from + corner];
-    return face(
-      actor,
-      headingTo(corner === 1 ? player.position : BASES[from + corner - 1], bag),
-      headingTo(bag, BASES[from + corner + 1]),
-      (t - corner + 0.08) / 0.16,
-    );
   }
   return actor;
 }
@@ -381,8 +384,7 @@ function battingAction(
       // same stride past the bag instead of freezing at the end of the path.
       const [x, , z] = BASES[1];
       const metres = (running.position[2] - z - (running.position[0] - x)) * Math.SQRT1_2;
-      const plant = player.handedness === "L" ? 0.64 : 0.14;
-      running.motionProgress = (4 + (metres / 3.05 + plant) / 3) % 1;
+      running.motionProgress = leftSupport(player, metres / 3.05);
       if (Math.abs(metres) < 1) running.hands = { throughFirst: metres };
     }
     if (homer && progress >= arrival) {

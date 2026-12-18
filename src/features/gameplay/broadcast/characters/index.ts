@@ -24,6 +24,7 @@ import { loadModel, loadTextureMap } from "../cache/loadAssets";
 import { trackLift } from "../model/trackLeap";
 import type { AnimatedPlayer, HandTargets } from "../model/types";
 import { appearanceForId } from "./appearance";
+import { touchBag } from "./baseTouch";
 import { batFinish } from "./bat";
 import { battingGloves } from "./battingGloves";
 import { plantCatcher, receivePitch } from "./catcherThrow";
@@ -404,8 +405,9 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (defense?.returnStep !== undefined)
           returnThrow(group, model, bones, mirror, p, defense.returnStep);
         if (defense) fielding.follow(defense, hands);
+        if (hands?.throughFirst !== undefined || hands?.corner)
+          touchBag(group, model, bones, hands);
         if (hitting) {
-          if (hands?.throughFirst !== undefined) hitting.stepOnFirst(hands.throughFirst);
           hitting.plant(animation, p, hands?.hitting);
           poseBat(group, {
             stance: hitting.stance,
