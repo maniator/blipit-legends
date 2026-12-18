@@ -415,6 +415,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             leftHanded: mirror,
             carry: hands?.carryBat,
             hitting: hands?.hitting,
+            barrel: hands?.barrel,
             exit: hands?.boxExit,
           });
           const exit = hands?.boxExit;

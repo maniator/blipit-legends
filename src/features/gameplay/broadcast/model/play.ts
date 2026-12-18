@@ -1,11 +1,18 @@
 import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 
-import { ATTEMPT, attemptDuration, attemptPhase, attemptTime, isAttempt } from "./actionClock";
+import {
+  ATTEMPT,
+  attemptDuration,
+  attemptPhase,
+  attemptTime,
+  isAttempt,
+  PITCH_CONTACT,
+  RELEASE,
+} from "./actionClock";
 import { broadcastEventKey } from "./eventKey";
 import { RELAY_CATCH, TAG_CONTACT } from "./fielding";
 import { flyoutTiming, phaseAfterContact, timeAfterContact } from "./postContact";
-import { PITCH_CONTACT, RELEASE } from "./trajectory";
 import type { BroadcastPlay, BroadcastSnapshot } from "./types";
 
 type GameSituation = Pick<State, "inning" | "atBat" | "score" | "gameOver">;

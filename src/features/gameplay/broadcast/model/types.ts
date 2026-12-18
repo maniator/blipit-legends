@@ -76,6 +76,8 @@ export interface HandTargets {
   throughFirst?: number;
   /** Shared pitch crossing and swing intent in the hitter's box. */
   hitting?: { location: Vec3; approach: "contact" | "drive" | "protect" };
+  /** Contact around the barrel, independent of the pitch lane and swing effort. */
+  barrel?: ContactShape | "glance";
   /** The moving root follows the leading wrist or cleat through arrival. */
   slide?: { style: "headfirst" | "feet-first"; stride: number; onBag: boolean };
   /** World-space feet and weight transfer on a throw down to a base. */

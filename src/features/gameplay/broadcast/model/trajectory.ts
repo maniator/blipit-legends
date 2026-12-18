@@ -1,8 +1,10 @@
+import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
 import { supportDefense } from "./backups";
 import { arc as flight, PITCH_CONTACT, sampleBattery } from "./battery";
 import { assignments } from "./coverage";
 import { clamp01, distanceXZ, interpolate } from "./field";
 import { type Assignment, fieldPlayer, releasePoint } from "./fielding";
+import { broadcastElapsedAtProgress } from "./play";
 import { flyoutTiming } from "./postContact";
 import { hitsBackstop, isBatted, landingPoint, sampleHash } from "./spray";
 import { groundHeight, sampleRoll } from "./turf";
@@ -40,6 +42,31 @@ function carry(
   return position;
 }
 
+/** A grounder loses speed in the dirt. Its average trip speed is too
+ * slow at the bat. Use the existing flight time to front-load distance,
+ * leaving every hop, catch time, endpoint and vertical arc intact. */
+function separate(
+  play: BroadcastPlay,
+  origin: Vec3,
+  end: Vec3,
+  position: Vec3,
+  t: number,
+  drag: number,
+) {
+  const forward = end[2] - origin[2];
+  if (t <= 0 || t >= 1 || forward < 1 || play.bunt || play.sacrificeBunt) return position;
+  const time = (p: number) => broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, p);
+  const seconds = (time(0.67) - time(PITCH_CONTACT)) / 1000;
+  const launch = play.contact === "pop" ? 14 : play.contact === "fly" ? 22 : 31;
+  // Integrate a decaying velocity. Its contribution starts at gain,
+  // decreases to -gain/11 and sums to exactly zero at the endpoint.
+  const gain = Math.min(5, Math.max(0, (launch * seconds) / forward - 1 - drag));
+  const advance = (gain * (1 - (1 - t) ** 12 - t)) / 11;
+  position[0] += (end[0] - origin[0]) * advance;
+  position[2] += forward * advance;
+  return position;
+}
+
 function battedFlight(play: BroadcastPlay, p: number, contact: Vec3, collector?: Assignment): Vec3 {
   const landing =
     collector?.run?.landing ??
@@ -71,7 +98,7 @@ function battedFlight(play: BroadcastPlay, p: number, contact: Vec3, collector?:
       bend: (sampleHash(play, "spin") - 0.5) * 0.41,
     });
     position[1] = groundHeight(t, { from: contact[1], soft });
-    return position;
+    return separate(play, contact, landing, position, t, 0.18);
   }
   if (hitsBackstop(play)) {
     if (p < 0.67) return arc(contact, landing, t, 1.75);
@@ -97,7 +124,14 @@ function battedFlight(play: BroadcastPlay, p: number, contact: Vec3, collector?:
               : 10.2;
   const spin = sampleHash(play, "spin") - 0.5;
   const bend = distanceXZ(contact, landing) * Math.sign(spin) * (0.006 + Math.abs(spin) * 0.043);
-  return carry(contact, landing, { t, lift, drag: 0.17, bend });
+  return separate(
+    play,
+    contact,
+    landing,
+    carry(contact, landing, { t, lift, drag: 0.17, bend }),
+    t,
+    0.17,
+  );
 }
 
 /** Sample the ball and all active fielders together. A relay starts only

@@ -14,6 +14,7 @@ interface SwingPose {
   leftHanded: boolean;
   carry?: boolean;
   hitting?: HandTargets["hitting"];
+  barrel?: HandTargets["barrel"];
   exit?: HandTargets["boxExit"];
   stance: Stance;
 }
@@ -67,10 +68,17 @@ function shoulderBat(
   );
 }
 
-/** Interpolate angle, not Cartesian endpoints, through the hitting zone.
- * A pose easing to rest at contact stalls the bat just as it meets the ball.
- * Both arcs share their tangent at impact, even on a high inside pitch. */
-function throughZone(p: number, from: Vec3, aim: Vec3, to: Vec3, effort: number): Vec3 {
+/** Interpolate angle through the zone. A square collision transfers some
+ * of the barrel's momentum to the ball, while a miss or graze carries
+ * the incoming speed straight through into the finish. */
+function throughZone(
+  p: number,
+  from: Vec3,
+  aim: Vec3,
+  to: Vec3,
+  effort: number,
+  surface: SwingPose["barrel"],
+): Vec3 {
   const before = p < 0.54;
   const span = before ? 0.1 : 0.126;
   const t = before ? (p - 0.44) / span : (p - 0.54) / span;
@@ -78,12 +86,17 @@ function throughZone(p: number, from: Vec3, aim: Vec3, to: Vec3, effort: number)
   const advance = MathUtils.smoothstep(t, 0, 1);
   const start = before ? from : aim;
   const end = before ? aim : to;
-  const speed = (29.6 + 1.7 * effort) * span;
+  const retained = before || !surface || surface === "glance" ? 1 : 0.85;
+  const speed = (29.6 + 1.7 * effort) * span * retained;
   const tangent = before ? t * t * (t - 1) : t * (1 - t) ** 2;
   const angle = MathUtils.lerp(bearing(start), bearing(end), advance) + speed * tangent;
   const slope = (v: Vec3) => v[1] / Math.hypot(v[0], v[2]);
   return [Math.sin(angle), MathUtils.lerp(slope(start), slope(end), advance), Math.cos(angle)];
 }
+
+// Approximate the surface normal in the plane across the barrel. Backward
+// deflections graze the top, while a grounder comes off the lower half.
+const impactTilt = { ground: -0.35, line: 0.21, fly: 0.65, deep: 0.5, pop: 1.19, glance: 1.54 };
 
 /** Hands start over the rear shoulder. The barrel trails the hands, crosses
  * the plate on the typed contact frame, then wraps around the lead shoulder.
@@ -133,9 +146,15 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   const impact = new Vector3(0.19, CONTACT[1], 0.87);
   if (animation !== "practice") {
     impact.fromArray(location);
-    impact.z -= 0.069;
     actor.worldToLocal(impact);
     impact.x *= sign;
+    if (swing.barrel) {
+      const tilt = impactTilt[swing.barrel];
+      const forward = new Vector3(aim[2], 0, -aim[0]).normalize();
+      const up = new Vector3(...aim).cross(forward).normalize();
+      impact.addScaledVector(forward, -0.069 * Math.cos(tilt));
+      impact.addScaledVector(up, -0.069 * Math.sin(tilt));
+    } else impact.x -= 0.069;
   }
   if (animation === "miss") impact.y += over ? 0.145 : -0.145;
   const knob = impact.addScaledVector(new Vector3(...aim).normalize(), -0.625).toArray();
@@ -157,7 +176,7 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   const exit: Vec3 = [0.94, 0.12 + 0.14 * effort, 0.29 - 0.16 * effort];
   const axis =
     !bunt && p >= 0.44 && p <= 0.666
-      ? throughZone(p, trail, aim, exit, effort)
+      ? throughZone(p, trail, aim, exit, effort, swing.barrel)
       : waypoint(p, [
           [0, upright],
           [0.3, bunt ? aim : [-0.46 - 0.14 * effort, 0.76, -0.37]],

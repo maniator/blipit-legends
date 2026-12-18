@@ -421,7 +421,12 @@ function battingAction(
   const follow = (progress - PITCH_CONTACT) / (departure - PITCH_CONTACT);
   return pose(player, {
     motion,
-    hands: play.swung ? { hitting: hittingPlan(play) } : undefined,
+    hands: play.swung
+      ? {
+          hitting: hittingPlan(play),
+          barrel: motion === "miss" ? undefined : play.kind === "foul" ? "glance" : play.contact,
+        }
+      : undefined,
     motionProgress:
       motion === "swing" || motion === "miss"
         ? cutPhase(play, progress, departure, crossing)

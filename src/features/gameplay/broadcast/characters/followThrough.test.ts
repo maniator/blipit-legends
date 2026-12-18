@@ -9,6 +9,7 @@ import {
   PITCH_CONTACT,
   sampleBroadcastPlay,
 } from "../model";
+import { sampleBattery } from "../model/battery";
 import { leaveBox } from "../model/postContact";
 import { event, game } from "../model/transitionFixtures.testHelpers";
 import { BROADCAST_REALISTIC_PACE_MS as pace } from "../pacingConstants";
@@ -71,8 +72,13 @@ it("preserves foul recovery, misses, and bunts", () => {
     const play = event(game, game, outcome);
     const batter = (p: number) =>
       sampleBroadcastPlay(play, p).players.find((player) => player.role === "batter")!;
-    expect(batter(PITCH_CONTACT).motionProgress).toBeCloseTo(0.54);
-    const at = broadcastElapsedAtProgress(pace, play, PITCH_CONTACT);
+    const { crossing } = sampleBattery(play, 0);
+    if (play.kind === "swinging-strike") {
+      expect(crossing).toBeLessThan(PITCH_CONTACT);
+      expect(batter(PITCH_CONTACT).motionProgress).toBeGreaterThan(0.54);
+    } else expect(crossing).toBe(PITCH_CONTACT);
+    expect(batter(crossing).motionProgress).toBeCloseTo(0.54);
+    const at = broadcastElapsedAtProgress(pace, play, crossing);
     if (play.bunt) expect(batter(0.42).motionProgress).toBeCloseTo(0.54 + 0.46 / 3);
     else
       expect(batter(broadcastProgressAtElapsed(pace, play, at + 100)).motionProgress).toBeCloseTo(

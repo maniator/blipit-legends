@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { PITCH_CONTACT, sampleBattery } from "../model/battery";
 import { sampleBroadcastPlay } from "../model/movement";
+import { broadcastElapsedAtProgress, broadcastProgressAtElapsed } from "../model/play";
 import { event, game } from "../model/transitionFixtures.testHelpers";
 import { ActorPool } from "../renderer/actorPool";
 import { loadCharacterFactory } from "./index";
@@ -72,6 +73,64 @@ it.each(["L", "R"] as const)(
       }
       expect(max, most).toBeLessThan(0.01);
       expect(min, least).toBeGreaterThan(0.069);
+    } finally {
+      pool.dispose();
+      factory.dispose();
+    }
+  },
+);
+
+it.each(["L", "R"] as const)(
+  "keeps the %s barrel tangent at impact and separates it from the outgoing ball",
+  async (handedness) => {
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    const scene = new Scene();
+    const pool = new ActorPool(scene, factory);
+    try {
+      const plays = [
+        { kind: "foul", swung: true },
+        { kind: "groundout", contact: "ground", forceBase: 1 },
+        { kind: "single", contact: "ground" },
+        { kind: "double-play", contact: "ground" },
+        { kind: "flyout", contact: "pop" },
+        { kind: "flyout", contact: "fly" },
+        { kind: "single", contact: "line" },
+        { kind: "home-run", contact: "deep" },
+        { kind: "groundout", contact: "ground", bunt: true },
+      ] as const;
+      const timing = 6500;
+      for (const outcome of plays) {
+        for (const pitchKey of [3, 17]) {
+          const before = {
+            ...game,
+            pitchKey,
+            handednessByTeam: [{ a0: handedness }, {}] as typeof game.handednessByTeam,
+          };
+          const play = event(
+            before,
+            { ...before, pitchKey: pitchKey + 1 },
+            { ...outcome, pitchType: pitchKey === 3 ? "fastball" : "curveball" },
+          );
+          const contact = broadcastElapsedAtProgress(timing, play, PITCH_CONTACT);
+          for (const dt of [-2, -1, 0, 1, 2, 4, 6, 8, 12, 18, 28]) {
+            const p = broadcastProgressAtElapsed(timing, play, contact + dt);
+            const frame = sampleBroadcastPlay(play, p);
+            frame.players = frame.players.filter((a) => a.role === "batter");
+            expect(frame.players[0].handedness).toBe(handedness);
+            const ball = new Vector3(...pool.update(frame, 0));
+            const bat = scene.getObjectByName("baseballBat")!;
+            const axis = new Line3(
+              bat.getWorldPosition(new Vector3()),
+              bat.localToWorld(new Vector3(0, 0.837, 0)),
+            );
+            const gap = axis.closestPointToPoint(ball, true, new Vector3()).distanceTo(ball);
+            const label = JSON.stringify(outcome) + " at " + dt + " ms";
+            if (dt === 0) expect(gap, label).toBeCloseTo(0.069, 5);
+            else expect(gap, label).toBeGreaterThan(0.068);
+          }
+        }
+      }
     } finally {
       pool.dispose();
       factory.dispose();
