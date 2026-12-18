@@ -1,3 +1,5 @@
+import type { FieldTransitionCue } from "../model/types";
+
 export type BroadcastCue =
   | "anticipation"
   | "park"
@@ -43,6 +45,7 @@ export interface BroadcastAudio {
   setVolumes(volumes: BroadcastVolumes): void;
   setPaused(paused: boolean, options?: { finishCues: boolean }): void;
   clearCues(): void;
+  music?(cue?: FieldTransitionCue, speed?: number): void;
   cue(cue: BroadcastCue, options?: CueOptions): void;
   dispose(): void;
 }

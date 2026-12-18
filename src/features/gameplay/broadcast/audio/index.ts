@@ -1,4 +1,5 @@
 import { type AudioGraph, openAudioGraph, type Source, start, stop, updateMix } from "./mixer";
+import { BallparkOrgan } from "./organ";
 import { SoundBank } from "./soundBank";
 import {
   type BroadcastAudio,
@@ -40,6 +41,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
   let reaction: Source | null = null;
   let mixTimer: ReturnType<typeof setInterval> | undefined;
   let finishUntil = 0;
+  const organ = new BallparkOrgan();
 
   const active = (): boolean => !disposed && !paused && !document.hidden;
   const enabled = (): boolean => Boolean(volumes.crowd || volumes.ambience || volumes.effects);
@@ -54,6 +56,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
   }
 
   function clearCues() {
+    organ.silence();
     finishUntil = 0;
     stop(effect);
     stop(reaction);
@@ -140,6 +143,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       FIELD.forEach(load);
     } else {
       stop(ambience);
+      organ.silence();
       stop(field);
       field = ambience = null;
     }
@@ -185,6 +189,10 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     clearCues() {
       clearCues();
       if (paused) sync();
+    },
+    music(cue, speed) {
+      if (!running() || !graph || !volumes.ambience) return organ.silence();
+      organ.follow(graph, cue, speed);
     },
     cue(sound, cueOptions: CueOptions = {}) {
       const buffer = bank?.get(sound);
