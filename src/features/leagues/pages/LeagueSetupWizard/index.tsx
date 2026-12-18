@@ -7,6 +7,7 @@ import {
 import { createSeason, quickStart } from "@feat/league/storage/leagueStore";
 import { useActiveSeason } from "@feat/leagues/hooks/useActiveSeason";
 import ModalShell from "@shared/components/ModalShell";
+import { PageContainer } from "@shared/components/PageLayout/styles";
 import StatusBanner from "@shared/components/StatusBanner";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate, useSearchParams } from "react-router";
@@ -30,6 +31,7 @@ import {
   AbandonDialog,
   AbandonDialogActions,
   ActionButton,
+  ActiveSeasonActions,
   CheckboxRow,
   DangerButton,
   DisabledBadge,
@@ -614,26 +616,27 @@ function LeagueSetupWizardInner(): React.ReactElement {
 
   if (!loading && activeSeason !== null) {
     const continueAction = (
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+      <ActiveSeasonActions>
         <ActionButton type="button" onClick={() => navigate(`/leagues/${activeSeason.id}`)}>
           Continue current season
         </ActionButton>
         <DangerButton type="button" onClick={() => setShowAbandonDialog(true)}>
           Abandon season
         </DangerButton>
-      </div>
+      </ActiveSeasonActions>
     );
 
     return (
       <>
-        <div data-testid="league-setup-wizard" style={{ padding: "24px" }}>
+        <PageContainer data-testid="league-setup-wizard">
           <StatusBanner variant="warn" title="Active season in progress" action={continueAction}>
             You already have an active season. Finish or abandon it before creating a new one.
           </StatusBanner>
-        </div>
+        </PageContainer>
 
         <AbandonDialog
           ref={abandonDialogRef}
+          onCancel={() => setShowAbandonDialog(false)}
           role="alertdialog"
           aria-labelledby="abandon-title"
           aria-describedby="abandon-desc"
@@ -722,11 +725,7 @@ export default function LeagueSetupWizard(): React.ReactElement {
   }, []);
 
   if (!db) {
-    return (
-      <div data-testid="league-setup-wizard" style={{ padding: "24px" }}>
-        Loading…
-      </div>
-    );
+    return <PageContainer data-testid="league-setup-wizard">Loading…</PageContainer>;
   }
 
   return (

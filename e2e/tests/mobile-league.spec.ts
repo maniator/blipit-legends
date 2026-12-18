@@ -1,6 +1,11 @@
 import { expect, type Locator, test } from "@playwright/test";
 
-import { advanceWizardStep, createMixedManagedSeason, resetAppState } from "../utils/helpers";
+import {
+  advanceWizardStep,
+  createAutogenSeason,
+  createMixedManagedSeason,
+  resetAppState,
+} from "../utils/helpers";
 
 /** The document can fit even when an inner flex item clips a control. */
 async function expectNoClippedContent(panel: Locator) {
@@ -35,6 +40,9 @@ test.describe("Mobile league management", { tag: "@mobile-only" }, () => {
       ]) {
         await page.setViewportSize({ width, height });
         await expectNoClippedContent(dialog);
+        // Leave room to read the section heading and use a complete control at once.
+        const body = dialog.getByTestId("modal-body");
+        expect((await body.boundingBox())!.height).toBeGreaterThanOrEqual(120);
         const action = step === 5 ? "create-season-button" : "wizard-next-button";
         const button = page.getByTestId(action);
         await button.scrollIntoViewIfNeeded();
@@ -70,5 +78,29 @@ test.describe("Mobile league management", { tag: "@mobile-only" }, () => {
     const watch = managed.getByRole("button", { name: /Watch/ });
     await expect(watch).toBeInViewport({ ratio: 0.95 });
     await expectNoClippedContent(schedule);
+  });
+
+  test("an active season stays accessible after dismissing the warning", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await createAutogenSeason(page);
+    const seasonUrl = page.url();
+    await page.goto("/leagues/new");
+    const wizard = page.getByTestId("league-setup-wizard");
+    const abandon = wizard.getByRole("button", { name: "Abandon season" });
+    const warning = page.getByRole("alertdialog");
+    await expect(abandon).toBeVisible();
+    expect(await wizard.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect((await abandon.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await abandon.tap();
+    await expect(warning).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(warning).toBeHidden();
+    await abandon.tap();
+    await expect(warning).toBeVisible();
+    await page.setViewportSize({ width: 568, height: 320 });
+    await warning.getByRole("button", { name: "Cancel" }).tap();
+    await expect(warning).toBeHidden();
+    await wizard.getByRole("button", { name: "Continue current season" }).tap();
+    await expect(page).toHaveURL(seasonUrl);
   });
 });

@@ -86,7 +86,8 @@ export const ModalCloseButton = styled.button`
 export const ModalBody = styled.div`
   overflow-y: auto;
   min-height: ${({ theme }) => theme.sizes.btnXl};
-  flex: 1;
+  /* WebKit needs the body's intrinsic size when the dialog has only a max-height. */
+  flex: 1 1 auto;
   padding: ${({ theme }) => `${theme.spacing.xl} ${theme.spacing.xxxl}`};
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.md};

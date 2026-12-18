@@ -68,7 +68,9 @@ const ModalShell: React.FunctionComponent<ModalShellProps> = ({
           ×
         </ModalCloseButton>
       </ModalHeader>
-      <ModalBody ref={bodyRef}>{children}</ModalBody>
+      <ModalBody ref={bodyRef} data-testid="modal-body">
+        {children}
+      </ModalBody>
       {footer !== undefined && <ModalFooter>{footer}</ModalFooter>}
     </ModalDialog>
   );

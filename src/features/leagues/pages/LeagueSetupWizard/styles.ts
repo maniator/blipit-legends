@@ -16,6 +16,10 @@ export const StepContainer = styled.div`
     button {
       min-height: ${({ theme }) => theme.sizes.btnLg};
     }
+    input:not([type="radio"], [type="checkbox"]),
+    select {
+      font-size: ${({ theme }) => theme.fontSizes.display};
+    }
   }
 `;
 
@@ -58,6 +62,7 @@ export const RadioOption = styled.label`
   color: ${({ theme }) => theme.colors.textBody};
 
   ${mq.noHover} {
+    min-width: ${({ theme }) => theme.sizes.btnLg};
     min-height: ${({ theme }) => theme.sizes.btnLg};
   }
 
@@ -207,7 +212,17 @@ export const SecondaryButton = styled.button`
   }
 `;
 
+export const ActiveSeasonActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.sm};
+  ${mq.mobile} {
+    flex-direction: column;
+  }
+`;
+
 export const DangerButton = styled.button`
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   background: none;
   border: 1px solid ${({ theme }) => theme.colors.borderDanger};
   color: ${({ theme }) => theme.colors.dangerText};
@@ -256,6 +271,9 @@ export const AbandonDialog = styled.dialog`
   border-radius: ${({ theme }) => theme.radii.dialog};
   padding: ${({ theme }) => theme.spacing.xl};
   max-width: min(400px, 92vw);
+  max-height: 96dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
   width: 100%;
 
   &::backdrop {
