@@ -64,6 +64,8 @@ export interface BroadcastPlayer {
 
 /** Equipment centers in field meters. The rig solves wrist and elbow positions. */
 export interface HandTargets {
+  /** Shared pitch crossing and swing intent in the hitter's box. */
+  hitting?: { location: Vec3; approach: "contact" | "drive" | "protect" };
   /** The moving root follows the leading wrist or cleat through arrival. */
   slide?: { style: "headfirst" | "feet-first"; stride: number; onBag: boolean };
   /** World-space feet and weight transfer on a throw down to a base. */

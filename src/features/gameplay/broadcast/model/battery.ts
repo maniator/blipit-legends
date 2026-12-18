@@ -11,6 +11,7 @@ import {
 import { appearanceForId } from "./appearance";
 import { catcherThrow } from "./catcherThrow";
 import { BASES, clamp01, interpolate, waypoint } from "./field";
+import { hittingPlan } from "./hitting";
 import {
   capture,
   DELIVERY,
@@ -22,7 +23,7 @@ import {
 import type { BroadcastPlay, BroadcastPlayer, HandTargets, Vec3 } from "./types";
 
 export { PITCH_CONTACT, RELEASE, RETURN_CATCH };
-export const CONTACT: Vec3 = [0, 1.04, 0.22];
+export { CONTACT } from "./hitting";
 // Stride-foot location on the slope, mirrored for left-handed deliveries.
 export const STRIDE_PLANT: Vec3 = [-0.26, 0.23, 17.13];
 
@@ -185,14 +186,14 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
           : high
             ? 0.105
             : 0.16;
-    ball = arc(windup.release, returning || stealing ? reach : CONTACT, {
+    ball = arc(windup.release, returning || stealing ? reach : hittingPlan(play).location, {
       progress: t,
       height: lift,
     });
     const breakX =
       play.pitchType === "slider" ? 0.15 : play.pitchType === "curveball" ? 0.068 : -0.042;
     ball[0] += side(pitcher) * breakX * 4 * t * (1 - t);
-  } else if (!returning && !stealing) ball = [...CONTACT];
+  } else if (!returning && !stealing) ball = hittingPlan(play).location;
   else if (p <= transfer) {
     receiver.holding = "glove";
     ball = glove;

@@ -1,7 +1,7 @@
 import { Bone, MathUtils, Object3D, Quaternion, Vector3 } from "three";
 
 import { CONTACT, waypoint } from "../model/battery";
-import type { Vec3 } from "../model/types";
+import type { HandTargets, Vec3 } from "../model/types";
 import { gripHandle } from "./grip";
 import type { AnimationName } from "./types";
 
@@ -11,6 +11,7 @@ interface SwingPose {
   progress: number;
   leftHanded: boolean;
   carry?: boolean;
+  hitting?: HandTargets["hitting"];
 }
 
 /** With the rear hand occupied by the bat, the lead hand catches the
@@ -91,16 +92,19 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   const ready: Vec3 = [-0.136, 1.43 + 0.035 * waggle, 0.31 + 0.027 * waggle];
   const upright: Vec3 = [-0.27 + 0.16 * waggle, 0.895, -0.36 - 0.12 * waggle];
   // A miss drops the barrel below the ball while the hands stay up.
+  const location = swing.hitting?.location ?? CONTACT;
+  const drop = CONTACT[1] - location[1];
+  const inside = location[0] * sign;
   const aim: Vec3 = bunt
-    ? [0, -0.16, 0.987]
+    ? [0, -0.16 - 0.42 * drop, 0.987]
     : animation === "miss"
       ? [0.065, -0.58, 0.812]
-      : [0.065, -0.32, 0.945];
+      : [0.065 + inside * 0.47, -0.32 - 0.88 * drop, 0.945];
   // A dry swing stays in the on-deck circle. Only real contact uses
   // the world-space plate point and the two radii at the barrel.
   const impact = new Vector3(0.19, CONTACT[1], 0.87);
   if (animation !== "practice") {
-    impact.fromArray(CONTACT);
+    impact.fromArray(location);
     impact.z -= 0.069;
     actor.worldToLocal(impact);
     impact.x *= sign;

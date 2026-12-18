@@ -2,6 +2,7 @@ import { ATTEMPT, attemptTime } from "./actionClock";
 import { isSteal, PITCH_CONTACT, RELEASE } from "./battery";
 import { BASES, clamp01, distanceXZ, headingTo, HOME, interpolate, MOUND } from "./field";
 import { TAG_CONTACT } from "./fielding";
+import { hittingPlan } from "./hitting";
 import { pose, stepDistance, stride, turn as face } from "./pose";
 import { leaveBox, travelFraction } from "./postContact";
 import { releaseBat, travel } from "./sideline";
@@ -344,6 +345,7 @@ export function batterPose(
   const finish = motion === "swing" && play.kind !== "foul" ? 1 - (1 - follow) ** 3 : follow;
   return pose(player, {
     motion,
+    hands: motion === "swing" || motion === "bunt" ? { hitting: hittingPlan(play) } : undefined,
     motionProgress:
       progress <= PITCH_CONTACT
         ? (0.54 * (progress - RELEASE)) / (PITCH_CONTACT - RELEASE)

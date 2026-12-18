@@ -398,6 +398,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             progress: p,
             leftHanded: mirror,
             carry: hands?.carryBat,
+            hitting: hands?.hitting,
           });
         contact.apply(hands, animation === "pitch" || animation === "stretch" ? p : 0);
         const delivery = defense?.delivery;
