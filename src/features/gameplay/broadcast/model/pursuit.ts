@@ -35,7 +35,10 @@ export function pursuit(play: BroadcastPlay, route: Route) {
       ? 1 - (brake * finish ** 3 * (1 - finish / 2)) / (0.9 - brake / 2)
       : stepDistance(progress, 0.2, brake);
   const fraction = through ? travel * 0.83 + 0.17 * progress ** 2 : travel;
-  const coveringFirst = player.role === "pitcher" && play.forceBase === 1 && destination[0] < -17;
+  const coveringFirst =
+    player.role === "pitcher" &&
+    (play.forceBase === 1 || play.kind === "double-play") &&
+    destination[0] < -17;
   const side = coveringFirst || Math.sin(course - player.heading) < 0 ? -1 : 1;
   const lane = side * Math.min(3.6, distance * 0.106);
   const arc = 4 * lane * fraction * (1 - fraction);

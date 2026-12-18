@@ -95,6 +95,7 @@ it("carries a barehand pickup through the transfer and stretches to first", () =
 
 it.each([
   [8, "groundout", 1, "1B", "P"],
+  [53, "double-play", 2, "1B", "P"],
   [43, "double-play", 2, "2B", "SS"],
   [74, "fielder-choice", 2, "2B", "SS"],
   [67, "single", undefined, "SS", "3B"],
