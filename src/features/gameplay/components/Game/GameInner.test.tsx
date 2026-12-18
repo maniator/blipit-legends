@@ -18,6 +18,7 @@ HTMLDialogElement.prototype.showModal = vi.fn();
 HTMLDialogElement.prototype.close = vi.fn();
 
 vi.mock("@feat/gameplay/utils/announce", () => ({
+  callTradition: vi.fn(),
   playDecisionChime: vi.fn(),
   setAnnouncementVolume: vi.fn(),
   setAlertVolume: vi.fn(),

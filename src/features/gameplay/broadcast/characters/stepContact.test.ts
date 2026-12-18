@@ -34,7 +34,16 @@ it.each(["L", "R"] as const)(
         const player = frame.players.find((p) => p.id === "a0")!;
         pool.update({ ...frame, players: [player] }, 0);
         const root = scene.children[0];
-        expect(root.getObjectByName("baseballBat")?.visible).not.toBe(true);
+        // The bat used in this play may still be lying in the box.
+        // It must never travel with the new runner or appear on a base.
+        const bat = root.getObjectByName("baseballBat");
+        if (player.hands?.boxExit) {
+          expect(bat?.visible).toBe(true);
+          const knob = bat!.getWorldPosition(new Vector3());
+          expect(knob.distanceTo(root.position)).toBeGreaterThan(24);
+          expect(Math.hypot(knob.x, knob.z)).toBeLessThan(2.5);
+          expect(knob.y).toBeLessThan(0.08);
+        } else expect(bat?.visible).not.toBe(true);
         return ["leftFoot", "rightFoot", "hips", "head"].map((name) =>
           root.getObjectByName(name)!.getWorldPosition(new Vector3()),
         );
