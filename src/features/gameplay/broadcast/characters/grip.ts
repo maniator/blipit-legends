@@ -183,12 +183,22 @@ export function gripHandle(
   direction: Vector3,
   outward: Vector3,
   elbowPole: Vector3,
+  wrap = 0,
 ) {
   const wrist = bones.get(side + "Hand");
   const axes = getHandAxes(bones, side);
   if (!wrist || !axes) return;
   const normal = outward.clone().negate();
   normal.addScaledVector(direction, -normal.dot(direction)).normalize();
+  const elbow = bones.get(side + "Forearm");
+  if (wrap && elbow) {
+    // Preview the elbow at this grip station. Roll around the shaft with
+    // the forearm, retaining the chest hint as the arm lines up with the bat.
+    solveArm(bones, side, grip, elbowPole);
+    const reach = grip.clone().sub(elbow.getWorldPosition(new Vector3()));
+    const roll = direction.clone().cross(reach);
+    normal.addScaledVector(roll, (side === "left" ? -7.5 : 7.5) * wrap).normalize();
+  }
   const cross = normal.clone().multiplyScalar(side === "left" ? 1 : -1);
   const forward = direction.clone().cross(cross).normalize();
   const rotation = new Quaternion()
@@ -202,6 +212,19 @@ export function gripHandle(
     .addScaledVector(forward, -gripAlong)
     .addScaledVector(normal, -gripDepth);
   solveArm(bones, side, target, elbowPole);
+  if (wrap && elbow) {
+    // Let a jammed hitter grip slightly diagonally across the palm.
+    // The refit below keeps the center of the grip on the handle.
+    const arm = wrist
+      .getWorldPosition(new Vector3())
+      .sub(elbow.getWorldPosition(new Vector3()))
+      .normalize();
+    const ease = Math.min(0.39, Math.max(0, arm.angleTo(forward) - 1.43) * 1.1) * wrap;
+    if (ease) {
+      const axis = forward.clone().cross(arm).normalize();
+      rotation.premultiply(new Quaternion().setFromAxisAngle(axis, ease));
+    }
+  }
   setWorldQuaternion(wrist, rotation);
   // Refit once after applying the actor's non-uniform build. The bat stays
   // rigid while the rig can be taller than it is broad.

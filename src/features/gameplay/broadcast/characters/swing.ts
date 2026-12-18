@@ -165,7 +165,7 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   const handle = waypoint(p, [
     [0, ready],
     [0.3, bunt ? knob : [-0.199 - 0.035 * effort, 1.395 + high * 0.5, 0.335]],
-    [0.45, bunt ? knob : [0.07, 1.35, 0.41]],
+    [0.45, bunt ? knob : swing.hitting ? [0.085, 1.3, 0.45] : [0.07, 1.35, 0.41]],
     [0.54, knob],
     [0.7, bunt ? knob : [0.322, 1.335 + 0.081 * effort, 0.258]],
     [0.81, bunt ? [-0.04, 1.36, 0.353] : [0.275, 1.53, 0.159]],
@@ -206,6 +206,10 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   direction.applyQuaternion(facing);
   actor.localToWorld(grip);
   const chest = bones.get("upperChest")!;
+  const wrap =
+    swing.hitting && !bunt
+      ? MathUtils.smoothstep(p, 0.31, 0.43) * (1 - MathUtils.smoothstep(p, 0.87, 0.96))
+      : 0;
   // The trailing hand is above the lead hand. For bunts it slides up the bat.
   for (const side of ["left", "right"] as const) {
     const lead = leftHanded ? side === "right" : side === "left";
@@ -261,6 +265,6 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
       pole.lerp(local(-0.43, 1.06, -0.13), 1 - grasp);
       outward.normalize().lerp(new Vector3(-sign, 0, -0.35).applyQuaternion(facing), 1 - grasp);
     }
-    gripHandle(bones, side, target, direction, outward, pole);
+    gripHandle(bones, side, target, direction, outward, pole, wrap);
   }
 }

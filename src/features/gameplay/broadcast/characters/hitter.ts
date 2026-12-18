@@ -97,15 +97,20 @@ export function hitterRig(
     const lean = (stance.sink - 0.032) * (1 - drive) * weight;
     spine.rotation.x += lean;
     neck.rotation.x -= lean;
-    // Move the shoulder girdle into the outer lane before extension.
-    // Rotate in the batter's box frame even as the hips turn.
+    // Let the hands clear the visor before bending into the outer lane.
+    // The hands ride higher on a high pitch or a swing over an away
+    // pitch. Stay more upright so the knob passes below the chin.
     const zone =
       hitting && (cut || square)
-        ? smoothstep(t, 0.265, 0.49) * (1 - smoothstep(t, 0.575, 0.765))
+        ? (square ? smoothstep(t, 0.265, 0.49) : smoothstep(t, 0.39, 0.54)) *
+          (1 - smoothstep(t, 0.575, 0.765))
         : 0;
     const away = zone * smoothstep(-sign * (hitting?.location[0] ?? 0), -0.01, 0.162);
-    const low = zone * smoothstep(CONTACT[1] - (hitting?.location[1] ?? CONTACT[1]), 0, 0.26);
-    const bend = 0.215 * away + 0.07 * low;
+    const heightOffset = (hitting?.location[1] ?? CONTACT[1]) - CONTACT[1];
+    const low = zone * smoothstep(-heightOffset, 0, 0.26);
+    const high = cut ? zone * smoothstep(heightOffset, 0, 0.12) : 0;
+    const upright = animation === "miss" ? Math.max(high, away) : high;
+    const bend = 0.215 * away + 0.07 * low - 0.14 * upright;
     if (bend) {
       point.copy(across).applyQuaternion(correction.copy(hips.quaternion).invert());
       spine.quaternion.premultiply(turn.setFromAxisAngle(point, bend));
