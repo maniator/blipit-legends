@@ -12,6 +12,7 @@ import {
 } from "./spectators";
 import { behindPlate } from "./spectators/attendance";
 import { type Aisle, createBoxSeats } from "./spectators/section";
+import { createSeatVisibility } from "./spectators/visibility";
 
 export function stadiumBowl(): GroundPoint[] {
   return [
@@ -206,15 +207,17 @@ export function createStands(
     parts: options.spectators,
   });
   const boxes = createBoxSeats(group, lower.filter(behindPlate), aisles);
-  boxes.setQuality(quality);
-  crowd.setQuality(quality);
+  const visibility = createSeatVisibility(group, [...crowd.seatedBatches, ...boxes.seatedBatches]);
+  function setQuality(value: StadiumQuality) {
+    crowd.setQuality(value);
+    boxes.setQuality(value);
+    visibility.captureAttendance();
+  }
+  setQuality(quality);
   return {
     geometries: [...chairs.geometries, ...boxes.geometries],
     boxes,
-    setQuality(quality: StadiumQuality) {
-      crowd.setQuality(quality);
-      boxes.setQuality(quality);
-    },
+    setQuality,
     setCrowdFrame(frame: Parameters<typeof crowd.setCrowdFrame>[0]) {
       crowd.setCrowdFrame(frame);
       boxes.setCrowdFrame(frame);
@@ -223,6 +226,7 @@ export function createStands(
       chairs.setView(camera, quality);
       crowd.setView(camera);
       boxes.setView(camera);
+      visibility.setView(camera);
     },
   };
 }

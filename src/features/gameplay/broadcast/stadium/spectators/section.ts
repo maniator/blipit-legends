@@ -173,6 +173,7 @@ export function createBoxSeats(group: THREE.Group, seats: Seat[], aisles: Aisle[
   }
   return {
     geometries,
+    seatedBatches: batches.map((batch) => [batch.mesh]),
     dispose: fabric.dispose,
     setQuality(value: StadiumQuality) {
       quality = value;

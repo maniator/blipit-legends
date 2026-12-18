@@ -181,6 +181,7 @@ export function createCrowd(
     }
   };
   return {
+    seatedBatches: batches.map((batch) => batch.meshes),
     setQuality,
     setCrowdFrame: motion.setCrowdFrame,
     setView(camera: THREE.PerspectiveCamera) {
