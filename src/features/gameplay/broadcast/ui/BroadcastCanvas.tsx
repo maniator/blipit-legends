@@ -316,8 +316,16 @@ export default function BroadcastCanvas({
         // Keep the new matchup during the rest between this entrance and
         // first pitch. Redisplaying the prior out here looks like a rewind.
         setPhase((old) => cue ?? (old?.phase === "entering" ? old : undefined));
-        const { play, transition, snapshot, speed } = currentFrame.current;
-        if (!cue || speed < BROADCAST_REALISTIC_PACE_MS) cancelWalkup();
+        const { play, transition, snapshot, speed, paused } = currentFrame.current;
+        if (!cue || speed < BROADCAST_REALISTIC_PACE_MS)
+          cancelWalkup({
+            allowFinish:
+              !cue &&
+              !paused &&
+              speed >= BROADCAST_REALISTIC_PACE_MS &&
+              !broadcastHidden() &&
+              !settings.current.reducedMotion,
+          });
         if (cue?.substitution === "pitcher" && speed >= BROADCAST_REALISTIC_PACE_MS) {
           if (cue.phase === "entering") callTradition("bullpen");
           return;
@@ -326,15 +334,18 @@ export default function BroadcastCanvas({
           (cue?.phase === "entering" || cue?.phase === "lineup") &&
           speed >= BROADCAST_REALISTIC_PACE_MS &&
           (transition || cue.substitution === "batter")
-        )
-          // The final three quarters of an ordinary exchange follow the
-          // incoming batter. Leave four seconds for the name and number.
+        ) {
+          // The incoming hitter owns the final three quarters of this shot.
+          // Only autoplay has a scheduled rest before the next delivery.
+          const exchange = transition && (cue.kind === "next-batter" || cue.kind === "home-run");
           callWalkup(
             incoming.current,
-            transition && (cue.kind === "next-batter" || cue.kind === "home-run")
-              ? fieldTransitionDuration(speed, transition) * 0.75 * (1 - cue.progress) - 4000
-              : 0,
+            exchange
+              ? fieldTransitionDuration(speed, transition) * 0.75 * (1 - cue.progress)
+              : undefined,
+            exchange && play && !paused ? broadcastRest(play, speed) : 0,
           );
+        }
         if (!cue || !transition || speed < BROADCAST_REALISTIC_PACE_MS) {
           audio.current?.music?.();
           cancelTradition();

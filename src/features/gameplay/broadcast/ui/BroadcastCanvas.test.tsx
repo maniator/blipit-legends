@@ -294,8 +294,9 @@ describe("BroadcastCanvas presentation boundary", () => {
       expect(pa).toHaveBeenCalledExactlyOnceWith(
         expect.stringContaining("Ada Harper"),
         expect.any(Number),
+        1250,
       );
-      expect(pa.mock.calls[0][1]).toBeGreaterThan(2400);
+      expect(pa.mock.calls[0][1]).toBeGreaterThanOrEqual(6675);
       expect(pacer.canAdvance()).toBe(false);
       act(() => {
         creation.onTransition?.();

@@ -9,7 +9,7 @@ import {
   updateMix,
 } from "@feat/gameplay/broadcast/commentary/microphone";
 import { neuralAvailable, prepareNamePreview } from "@feat/gameplay/broadcast/commentary/neural";
-import { discardWalkup, introduce } from "@feat/gameplay/broadcast/commentary/pa";
+import { discardWalkup, introduce, walkupDurationMs } from "@feat/gameplay/broadcast/commentary/pa";
 import { type FlightCall, flightText } from "@feat/gameplay/broadcast/commentary/performance";
 import type { Announcers, CommentaryPlan, Role } from "@feat/gameplay/broadcast/commentary/types";
 import { availableClip, getBoothStatus } from "@feat/gameplay/broadcast/commentary/voiceBank";
@@ -27,7 +27,8 @@ let batch: string[] = [];
 let ignoreStaleFlags = false;
 let interlude: "flight" | "tradition" | "opening" | "preview" | "walkup" | undefined;
 let pendingTradition: Break | undefined;
-let walkup: { line: string; until: number } | undefined;
+let walkup: { line: string; until: number; restMs: number } | undefined;
+let finishingInRest = false;
 let paTimer: ReturnType<typeof setTimeout> | undefined;
 
 function dropEntrance() {
@@ -50,12 +51,14 @@ function clearSpeech(result: PreviewResult = "done") {
     // Give the final word a little space. This is never an autoplay gate.
     paTimer = setTimeout(() => {
       paTimer = undefined;
-      if (performance.now() <= waiting.until) callWalkup(waiting.line);
+      const remaining = waiting.until - performance.now();
+      if (remaining > 0) callWalkup(waiting.line, remaining, waiting.restMs);
     }, 170);
   }
   clearTimeout(timer);
   clearTimeout(watchdog);
   timer = watchdog = interlude = undefined;
+  finishingInRest = false;
   deadline = undefined;
   pendingTradition = undefined;
   batch = [];
@@ -216,23 +219,33 @@ export function cancelFlight() {
   if (interlude === "flight") cancelAnnouncements();
 }
 
-/** A late PA call must never spill into the pitch, or preempt the booth. */
-export function callWalkup(line?: string, availableMs = 0) {
+/** The entrance starts the PA clock. Only the end of a measured reading
+ * may use the existing rest. The next delivery always takes precedence. */
+export function callWalkup(line?: string, entranceMs = Infinity, restMs = 0) {
   dropEntrance();
   if (!line || broadcastHidden() || !level("lead") || interlude) return;
   if (isSpeechPending()) {
-    if (availableMs > 0 && deadline !== undefined)
-      walkup = { line, until: performance.now() + availableMs };
+    if (Number.isFinite(entranceMs) && entranceMs > 0 && deadline !== undefined)
+      walkup = { line, until: performance.now() + entranceMs, restMs };
     return;
   }
+  const duration = walkupDurationMs(line);
+  const grace = duration === undefined ? 0 : Math.min(1000, Math.max(0, restMs - 250));
+  const budget = Math.min(5200, entranceMs + grace);
+  // Retain the four-second reserve for unmeasured device voices. A failed
+  // mixer must not start an unbounded fallback in a shorter window.
+  const required = duration === undefined ? 4000 : duration + 120;
+  if (required > budget) return;
+  finishingInRest = required > entranceMs;
   interlude = "walkup";
-  watchdog = setTimeout(cancelAnnouncements, 5200);
-  introduce(line, () => clearSpeech());
+  watchdog = setTimeout(cancelAnnouncements, budget);
+  introduce(line, () => clearSpeech(), finishingInRest || entranceMs < 4000);
 }
 
-export function cancelWalkup() {
+export function cancelWalkup({ allowFinish = false } = {}) {
   dropEntrance();
   discardWalkup();
+  if (allowFinish && finishingInRest) return;
   if (interlude === "walkup") cancelAnnouncements();
 }
 

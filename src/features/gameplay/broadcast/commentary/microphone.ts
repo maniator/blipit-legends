@@ -10,6 +10,8 @@ interface Turn {
   energy: CommentaryPlan["energy"];
   clip?: Clip;
   pa?: boolean;
+  /** A short PA window can fit only the already measured local take. */
+  preparedOnly?: boolean;
   text?: string;
   finish: (played: boolean, recorded?: boolean) => void;
 }
@@ -111,7 +113,7 @@ function deliver(request: Turn, turn: Microphone) {
       turn.cancel = pa ? playClip(take, volume, ended, true) : playClip(take, volume, ended);
     }
     if (turn.cancel) return;
-    if (local === null) return done(false);
+    if (local === null || request.preparedOnly) return done(false);
   }
   if (!text || !window.speechSynthesis?.speak || typeof SpeechSynthesisUtterance === "undefined") {
     done(false);

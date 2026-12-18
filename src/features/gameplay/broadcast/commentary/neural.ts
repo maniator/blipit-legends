@@ -172,6 +172,12 @@ export function waitForNeuralLine(line: Line, deliver: () => void) {
   return cancel;
 }
 
+/** Measure only a finished reading. Never start or wait on a job to find out. */
+export function preparedDurationMs(line: Line) {
+  const audio = cache.get(keyFor(line))?.audio;
+  return audio && Math.ceil((audio.samples.length * 1000) / audio.sampleRate);
+}
+
 /** A missed deadline falls through to the already available voices. */
 export function tryNeuralLine(
   line: Line,

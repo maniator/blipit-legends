@@ -1,3 +1,4 @@
+import * as device from "@feat/gameplay/broadcast/commentary/device";
 import {
   installNeuralRenderer,
   type NeuralAudio,
@@ -13,6 +14,7 @@ import {
   cancelAnnouncements,
   cancelFlight,
   cancelWalkup,
+  isAnnouncementPlaying,
   isSpeechPending,
   prepareWalkup,
   previewAnnouncer,
@@ -244,6 +246,101 @@ it("hands the PA the remaining entrance after the booth finishes with a breath",
   expect(playSamples).toHaveBeenCalledWith(wave, expect.objectContaining({ pa: true }));
   expect(isSpeechPending()).toBe(false);
 });
+
+const blake = "Now batting, number 13, first baseman, Adrian Blake.";
+const introduction = { samples: new Float32Array(86601).fill(0.08), sampleRate: 24000 };
+
+// The sacrifice fly and reply take 5.4 s of an 8.9 s changeover. The new
+// hitter enters 25% into that changeover, with 1.25 s of rest to follow.
+async function afterSacrificeFly(rest = 1250) {
+  speakCommentary({ ...plan, recordings: { call: "fly" } });
+  prepareWalkup(blake);
+  await vi.advanceTimersByTimeAsync(2225);
+  callWalkup(blake, 6675, rest);
+  await vi.advanceTimersByTimeAsync(3175);
+  expect(playSamples).not.toHaveBeenCalled();
+  vi.mocked(playClip).mock.calls[0][2]();
+  await vi.advanceTimersByTimeAsync(169);
+  expect(playSamples).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+}
+
+it("fits Blake's full 3.61 s PA in the existing rest without holding the pitch", async () => {
+  uninstall = installNeuralRenderer(async () => introduction);
+  await afterSacrificeFly();
+  expect(playSamples).toHaveBeenCalledExactlyOnceWith(
+    introduction,
+    expect.objectContaining({ pa: true }),
+  );
+  expect(isSpeechPending()).toBe(false);
+  await vi.advanceTimersByTimeAsync(3330);
+  cancelWalkup({ allowFinish: true });
+  expect(isAnnouncementPlaying()).toBe(true);
+  expect(isSpeechPending()).toBe(false);
+  expect(cancel).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(280);
+  vi.mocked(playSamples).mock.calls[0][1].done();
+  expect(isAnnouncementPlaying()).toBe(false);
+  expect(speak).not.toHaveBeenCalled();
+});
+
+it.each(["no rest", "too long", "not ready", "mixer failed"] as const)(
+  "omits a late PA rather than starting an unbounded device fallback (%s)",
+  async (reason) => {
+    const voice = vi
+      .spyOn(device, "getDeviceVoices")
+      .mockReturnValue([
+        { localService: true, lang: "en-US", voiceURI: "park" } as SpeechSynthesisVoice,
+      ]);
+    try {
+      if (reason !== "not ready")
+        uninstall = installNeuralRenderer(async () =>
+          reason === "too long"
+            ? { ...introduction, samples: new Float32Array(120000).fill(0.08) }
+            : introduction,
+        );
+      if (reason === "mixer failed") vi.mocked(playSamples).mockReturnValueOnce(undefined);
+      await afterSacrificeFly(reason === "no rest" ? 0 : 1250);
+      if (reason !== "mixer failed") expect(playSamples).not.toHaveBeenCalled();
+      expect(isAnnouncementPlaying()).toBe(false);
+      expect(isSpeechPending()).toBe(false);
+      expect(speak).not.toHaveBeenCalled();
+    } finally {
+      voice.mockRestore();
+    }
+  },
+);
+
+it("still uses a distinct device fallback when the whole entrance is available", () => {
+  const voice = vi
+    .spyOn(device, "getDeviceVoices")
+    .mockReturnValue([
+      { localService: true, lang: "en-US", voiceURI: "park" } as SpeechSynthesisVoice,
+    ]);
+  try {
+    callWalkup(blake, 6675, 1250);
+    expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: blake }));
+    expect(isSpeechPending()).toBe(false);
+    cancelWalkup({ allowFinish: true });
+    expect(isAnnouncementPlaying()).toBe(false);
+  } finally {
+    voice.mockRestore();
+  }
+});
+
+it.each(["skip", "pause", "pitch"] as const)(
+  "cancels a PA using the rest on %s",
+  async (reason) => {
+    uninstall = installNeuralRenderer(async () => introduction);
+    await afterSacrificeFly();
+    expect(playSamples).toHaveBeenCalledOnce();
+    if (reason === "skip") cancelWalkup();
+    if (reason === "pause") cancelAnnouncements();
+    if (reason === "pitch") speakCommentary(plan);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(isSpeechPending()).toBe(reason === "pitch");
+  },
+);
 
 it.each(["late", "skip", "pitch"] as const)("drops a pending PA name on %s", async (reason) => {
   uninstall = installNeuralRenderer(async () => wave);

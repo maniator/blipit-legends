@@ -1,7 +1,7 @@
 import { broadcastHidden } from "@feat/gameplay/broadcast/pip/visibility";
 
 import { level, takeMic } from "./microphone";
-import { prepareNeuralLine } from "./neural";
+import { preparedDurationMs, prepareNeuralLine } from "./neural";
 
 const paLine = (text: string) => ({ role: "lead", energy: "normal", text, pa: true }) as const;
 
@@ -23,6 +23,10 @@ export function prepareWalkup(text?: string) {
   };
 }
 
-export function introduce(text: string, finish: () => void) {
-  takeMic({ ...paLine(text), finish });
+export function walkupDurationMs(text: string) {
+  return preparedDurationMs(paLine(text));
+}
+
+export function introduce(text: string, finish: () => void, preparedOnly = false) {
+  takeMic({ ...paLine(text), finish, preparedOnly });
 }
