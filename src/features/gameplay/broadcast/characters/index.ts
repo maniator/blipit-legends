@@ -25,6 +25,7 @@ import type { AnimatedPlayer, HandTargets } from "../model/types";
 import { appearanceForId } from "./appearance";
 import { batFinish } from "./bat";
 import { battingGloves } from "./battingGloves";
+import { plantCatcher } from "./catcherThrow";
 import { defensiveRig } from "./defensiveRig";
 import { pitchRig } from "./delivery";
 import { addEquipment } from "./equipment";
@@ -370,6 +371,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           model.position.x = -position.x * slide;
         }
         if (animation === "jump") model.position.y += Math.sin(p * Math.PI) * 0.28;
+        if (hands?.pop) plantCatcher(group, model, bones, mirror, hands.pop);
         if (defense) fielding.follow(defense, hands);
         if (options.role === "batter")
           poseBat(group, {

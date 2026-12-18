@@ -43,7 +43,8 @@ function defensePose(
       motion: battery.returningThrow ? "throw" : "receive",
       motionProgress: battery.returningThrow ? battery.motionProgress : progress,
       hands: battery.catcher,
-      facing: MOUND,
+      position: battery.pop?.position,
+      facing: battery.pop?.facing ?? MOUND,
     });
   return pose(player);
 }

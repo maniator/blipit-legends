@@ -49,6 +49,7 @@ it.each(["L", "R"] as const)(
         expect(contact.trail.z).toBeLessThan(-0.38);
         expect(Math.abs(contact.knee.x)).toBeGreaterThan(0.35);
         expect(contact.hand.y).toBeGreaterThan(0.37);
+        expect(sample(0.765).head.z - contact.head.z).toBeGreaterThan(0.09);
         let priorKnee = sample(0.18).knee;
         for (let n = 18; n <= 100; n++) {
           const p = n / 100;

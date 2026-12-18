@@ -54,8 +54,19 @@ export function feetFirstPose(progress: number, stride: number) {
       [0, locomotion(stride, false)],
       [0.19, sink],
       [0.52, glide],
-      [0.74, { ...glide, upperChest: [0.14, 0.28, -0.07] }],
-      [0.835, rock],
+      [0.71, { ...glide, hips: [-1.04, -0.12, 0.12], upperChest: [0.14, 0.28, -0.07] }],
+      [
+        0.76,
+        {
+          ...glide,
+          hips: [-0.81, -0.23, 0.14],
+          spine: [0.18, -0.03, -0.05],
+          rightUpperArm: [0.56, 0.19, -0.45],
+          leftForearm: [-0.61, 0, 0],
+          neck: [0.37, 0.14, 0],
+        },
+      ],
+      [0.828, rock],
       [0.906, rise],
       [
         1,
@@ -88,7 +99,7 @@ export function plantHeel(
   if (p <= 0.19) return;
   const sign = mirror ? -1 : 1;
   const drop = easeBetween(p, 0.19, 0.535);
-  const turn = easeBetween(p, 0.754, 0.933);
+  const turn = easeBetween(p, 0.733, 0.933);
   const rise = easeBetween(p, 0.807, 0.997);
   const hips = bones.get("hips")!;
   const { x: width, y: height, z: depth } = model.scale;
@@ -98,7 +109,7 @@ export function plantHeel(
   model.position.set(
     -sign * 0.094 * drop,
     height * (0.753 * (1 - drop) + hipHeight * drop - hips.position.y),
-    -depth * (0.792 - 0.424 * turn - 0.227 * rise) * drop,
+    -depth * (0.817 - 0.449 * turn - 0.227 * rise) * drop,
   );
   for (const lead of [true, false]) {
     const side = lead !== mirror ? "left" : "right";
@@ -107,19 +118,19 @@ export function plantHeel(
       ankle = bones.get(side + "Foot")!;
     const angle = lead
       ? -0.43 * (1 - drop) - 1.22 * drop * (1 - turn)
-      : 0.35 * (1 - drop) + 0.16 * drop * (1 - turn);
+      : 0.35 * (1 - drop) + 0.38 * drop * (1 - turn);
     const top = lead && onBag ? 0.1125 * easeBetween(p, 0.47, 0.6) : 0;
     const ground = soleHeight(height * Math.cos(angle), height * Math.sin(angle));
     const point = new Vector3(
       sign *
         ((lead ? 0.259 : -0.27) * width * (1 - drop) +
-          (lead ? 0.025 : -width * (0.113 + 0.159 * turn)) * drop),
+          (lead ? 0.025 : -width * (0.055 + 0.217 * turn)) * drop),
       top + ground + (lead ? 0.106 * height * (1 - drop) : 0),
       (lead ? 0.455 : -0.131) * depth * (1 - drop) + (lead ? -0.06 : -depth * 0.485) * drop,
     );
     const knee = new Vector3(
       sign * (lead ? 0.09 : -0.64 + 0.31 * rise),
-      lead ? 0.58 : 0.246 + 0.16 * turn,
+      lead ? 0.58 : 0.155 + 0.25 * turn,
       lead ? 0.14 : -0.25 + 0.23 * turn,
     );
     const previous = new Vector3(

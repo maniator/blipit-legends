@@ -28,6 +28,18 @@ export const DEFENSE: Record<string, Vec3> = {
 };
 
 export const clamp01 = (value: number): number => Math.max(0, Math.min(value, 1));
+
+export function waypoint(p: number, keys: readonly [number, Vec3][]): Vec3 {
+  for (let i = 1; i < keys.length; i++) {
+    const [end, to] = keys[i];
+    if (p <= end) {
+      const [start, from] = keys[i - 1];
+      const t = clamp01((p - start) / (end - start));
+      return interpolate(from, to, t * t * (3 - 2 * t));
+    }
+  }
+  return keys[keys.length - 1][1];
+}
 export const headingTo = (from: Vec3, to: Vec3): number =>
   Math.atan2(to[0] - from[0], to[2] - from[2]);
 

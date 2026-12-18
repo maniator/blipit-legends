@@ -43,6 +43,12 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     through,
   });
   const defense: NonNullable<AnimatedPlayer["defense"]> = { role: a.base ? "cover" : "pursuit" };
+  if (tag) {
+    // Set wide for the incoming throw, then hand the bend over to the
+    // tag pose. The mitt still follows the recorded ball arrival.
+    defense.ready =
+      progress(p, catchAt - 0.12, catchAt - 0.023) * (1 - progress(p, catchAt, catchAt + 0.054));
+  }
   const position = route.position;
   if (cutoffAt) {
     defense.role = "cutoff";

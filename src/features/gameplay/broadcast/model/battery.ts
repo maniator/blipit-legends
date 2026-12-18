@@ -8,7 +8,8 @@ import {
   RELEASE,
   RETURN_CATCH,
 } from "./actionClock";
-import { BASES, clamp01, interpolate } from "./field";
+import { catcherThrow } from "./catcherThrow";
+import { BASES, clamp01, interpolate, waypoint } from "./field";
 import {
   capture,
   DELIVERY,
@@ -41,17 +42,7 @@ export function arc(
   return point;
 }
 
-export function waypoint(p: number, keys: readonly [number, Vec3][]): Vec3 {
-  for (let i = 1; i < keys.length; i++) {
-    const [end, to] = keys[i];
-    if (p <= end) {
-      const [start, from] = keys[i - 1];
-      const t = clamp01((p - start) / (end - start));
-      return interpolate(from, to, t * t * (3 - 2 * t));
-    }
-  }
-  return keys[keys.length - 1][1];
-}
+export { waypoint } from "./field";
 
 const side = (p?: BroadcastPlayer) => (p?.handedness === "L" ? -1 : 1);
 export function initialBall(players: BroadcastPlayer[]): Vec3 {
@@ -127,27 +118,34 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
   const toss = stealing ? ATTEMPT.throw : 0.655;
   const ready: Vec3 = [0.14 * throwingSide, 0.91, -1.06];
   const reach = stealing ? ready : target;
-  const glove = waypoint(p, [
-    [0, ready],
-    [catchAt * 0.52, ready],
-    [catchAt - 0.014, reach],
-    [catchAt, reach],
-    [catchAt + 0.041, [reach[0], reach[1] - 0.028, reach[2] - 0.098]],
-    [transfer, exchange],
-    [toss, [0.25 * throwingSide, 1.25, -1.15]],
-    [toss + 0.15, ready],
-  ]);
-  const throwing: Vec3 = [-throwingSide * 0.255, 1.635, -0.89];
+  const pop = stealing ? catcherThrow(p, play.stealBase ?? 2, throwingSide, exchange) : undefined;
+  const glove =
+    pop && p >= transfer
+      ? pop.glove
+      : waypoint(p, [
+          [0, ready],
+          [catchAt * 0.52, ready],
+          [catchAt - 0.014, reach],
+          [catchAt, reach],
+          [catchAt + 0.041, [reach[0], reach[1] - 0.028, reach[2] - 0.098]],
+          [transfer, exchange],
+          [toss, [0.25 * throwingSide, 1.25, -1.15]],
+          [toss + 0.15, ready],
+        ]);
+  const throwing: Vec3 = pop?.release ?? [-throwingSide * 0.255, 1.635, -0.89];
   const safe: Vec3 = [-throwingSide * 0.285, 0.515, -1.26];
-  const hand = waypoint(p, [
-    [0, safe],
-    [catchAt + 0.03, safe],
-    [transfer, exchange],
-    [transfer + 0.078, [-0.39 * throwingSide, 1.69, -1.48]],
-    [toss, throwing],
-    [toss + 0.055, [0.06 * throwingSide, 1.29, -0.86]],
-    [toss + 0.18, safe],
-  ]);
+  const hand =
+    pop && p >= transfer
+      ? pop.hand
+      : waypoint(p, [
+          [0, safe],
+          [catchAt + 0.03, safe],
+          [transfer, exchange],
+          [transfer + 0.078, [-0.39 * throwingSide, 1.69, -1.48]],
+          [toss, throwing],
+          [toss + 0.055, [0.06 * throwingSide, 1.29, -0.86]],
+          [toss + 0.18, safe],
+        ]);
   const receiver: HandTargets =
     returning || stealing
       ? {
@@ -156,6 +154,7 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
           squeeze: clamp01((p - catchAt) / 0.021) * clamp01((transfer + 0.02 - p) / 0.039),
         }
       : { glove: ready, throwing: safe };
+  if (pop?.feet.load) receiver.pop = pop.feet;
   let ball: Vec3;
   if (play.intentionalWalk || play.kind === "shift" || play.kind === "substitution")
     ball = windup.hand;
@@ -202,10 +201,11 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
     windup.hands.holding = "glove";
     ball = windup.mitt;
   }
-  const returningThrow = (returning || stealing) && p > transfer && p < toss + 0.18;
+  const start = stealing ? 0.451 : transfer;
+  const returningThrow = (returning || stealing) && p > start && p < toss + 0.18;
   const motionProgress =
     p <= toss
-      ? 0.58 * clamp01((p - transfer) / (toss - transfer))
+      ? 0.58 * clamp01((p - start) / (toss - start))
       : 0.58 + 0.42 * clamp01((p - toss) / 0.18);
   return {
     ball,
@@ -214,6 +214,7 @@ export function sampleBattery(play: BroadcastPlay, p: number) {
     stretch,
     step: windup.step,
     catcher: receiver,
+    pop,
     returningThrow,
     motionProgress,
   };
