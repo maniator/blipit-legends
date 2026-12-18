@@ -87,8 +87,8 @@ export function useGameCommentary({
   }, [gameInstanceId, gameStarted, restoreVersion]);
 
   React.useEffect(() => {
-    if (recorded) return openBooth({ neural });
-  }, [recorded, neural]);
+    if (recorded) return openBooth({ neural, pair });
+  }, [recorded, neural, pair]);
 
   React.useEffect(() => {
     if (recorded && neural) return connectPack(pair);

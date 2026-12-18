@@ -7,7 +7,9 @@ import {
 } from "@feat/gameplay/utils/announce";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { localBanks } from "./localBanks";
 import { installNeuralRenderer, prepareNeuralExchange } from "./neural";
+import { setActivePairing } from "./personalities";
 import type { CommentaryPlan } from "./types";
 import { getBoothStatus, openBooth, playClip, playSamples } from "./voiceBank";
 import { BOOTH_BYTES, BOOTH_CLIPS } from "./voiceIndex";
@@ -81,11 +83,39 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  setActivePairing("classic");
   cancelAnnouncements();
   dispose?.();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
+
+it.each(["classic", "alternate"] as const)(
+  "loads only %s and never crosses hosts at a deadline",
+  async (pair) => {
+    const { bytes, clips } = localBanks[pair];
+    const end = Math.max(...Object.values(clips).map(([start, length]) => start + length));
+    expect(Object.keys(clips)).toEqual(Object.keys(BOOTH_CLIPS));
+    expect(clips.grant[1] + clips.tess[1] + 0.21).toBeLessThan(6.9);
+    request.mockResolvedValueOnce({ ok: true, arrayBuffer: async () => new ArrayBuffer(bytes) });
+    decode.mockResolvedValueOnce({ duration: end + 0.1 });
+    setActivePairing(pair);
+    dispose = openBooth({ neural: true, pair });
+    await flush();
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      "/broadcast/voices/v1/" + pair + ".mp3",
+      expect.anything(),
+    );
+    expect(getBoothStatus()).toBe("ready");
+    for (const key of ["grant", "tess", "strike02", "doublePlay", "stretchTalk"] as const) {
+      const cancel = playClip(key, 0.5, vi.fn());
+      expect(nodes.at(-1)?.start).toHaveBeenCalledWith(0, ...clips[key]);
+      cancel?.();
+    }
+    setActivePairing(pair === "classic" ? "alternate" : "classic");
+    expect(playClip("grant", 1, vi.fn())).toBeUndefined();
+  },
+);
 
 it("isolates the stadium speaker from the booth and disconnects it on cancellation", async () => {
   dispose = openBooth();

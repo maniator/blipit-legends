@@ -1,4 +1,3 @@
-import { awaitingAlternate } from "@feat/gameplay/broadcast/commentary/pack/controller";
 import { setActivePairing } from "@feat/gameplay/broadcast/commentary/personalities";
 import { getBoothStatus, playClip } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -11,9 +10,6 @@ import {
   setAnnouncementVolume,
 } from "./announce";
 
-vi.mock("@feat/gameplay/broadcast/commentary/pack/controller", () => ({
-  awaitingAlternate: vi.fn(),
-}));
 vi.mock("@feat/gameplay/broadcast/commentary/voiceBank", () => ({
   getBoothStatus: vi.fn(),
   playClip: vi.fn(() => () => {}),
@@ -29,7 +25,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   setAnnouncementVolume(1, { lead: channel, analyst: channel });
   vi.mocked(getBoothStatus).mockReturnValue("loading");
-  vi.mocked(awaitingAlternate).mockReturnValue(false);
 });
 afterEach(() => {
   cancelAnnouncements();
@@ -54,8 +49,7 @@ it("waits for an opening decode and uses the two matching studio takes", () => {
 });
 
 it("never introduces the original pair during a pending alternate or after a skip", () => {
-  vi.mocked(getBoothStatus).mockReturnValue("ready");
-  vi.mocked(awaitingAlternate).mockReturnValue(true);
+  setActivePairing("alternate");
   callTradition("pregame", true);
   vi.advanceTimersByTime(1001);
   expect(isSpeechPending()).toBe(false);
@@ -63,22 +57,21 @@ it("never introduces the original pair during a pending alternate or after a ski
   expect(speak).not.toHaveBeenCalled();
   callTradition("pregame");
   cancelTradition();
-  vi.mocked(awaitingAlternate).mockReturnValue(false);
+  vi.mocked(getBoothStatus).mockReturnValue("ready");
   vi.advanceTimersByTime(1300);
   expect(playClip).not.toHaveBeenCalled();
   expect(speak).not.toHaveBeenCalled();
 });
 
 it("resolves a newly ready pairing before choosing the opening names", () => {
-  vi.mocked(getBoothStatus).mockReturnValue("ready");
-  vi.mocked(awaitingAlternate).mockReturnValue(true);
   callTradition("pregame");
   vi.advanceTimersByTime(300);
   setActivePairing("alternate");
-  vi.mocked(awaitingAlternate).mockReturnValue(false);
+  vi.mocked(getBoothStatus).mockReturnValue("local");
+  vi.mocked(playClip).mockReturnValueOnce(undefined);
   vi.advanceTimersByTime(100);
   expect(speak.mock.calls[0]?.[0].text).toMatch(/Miles Reed alongside Dana Brooks/);
-  expect(playClip).not.toHaveBeenCalled();
+  expect(playClip).toHaveBeenCalledOnce();
 });
 
 it("drops a stalled decode rather than holding the first pitch or delaying other breaks", () => {

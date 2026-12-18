@@ -32,8 +32,6 @@ function update(phase: Phase, percent = 0) {
 }
 
 let owner: { pair: Pairing } | undefined;
-export const awaitingAlternate = () =>
-  owner?.pair === "alternate" && (state.phase === "checking" || state.phase === "downloading");
 let disconnect: (() => void) | undefined;
 export function stopPack() {
   disconnect?.();
@@ -70,7 +68,6 @@ function start(download: boolean) {
     clearTimeout(timer);
     worker.terminate();
     uninstall?.();
-    setActivePairing("classic");
     queue = [];
   };
   disconnect = dispose;
@@ -122,7 +119,6 @@ function start(download: boolean) {
         return fail(data.reason);
       case "ready":
         clearTimeout(timer);
-        setActivePairing(pair);
         uninstall = installNeuralRenderer(render);
         return update("ready", 100);
       case "result":
@@ -159,6 +155,9 @@ export function connectPack(pair: Pairing) {
   const session = { pair };
   stopPack();
   owner = session;
+  // Recorded calls now exist for both local pairs. A stopped, downloading
+  // or missing worker changes synthesis availability, never the hosts.
+  setActivePairing(pair);
   if (
     typeof Worker === "undefined" ||
     typeof WebAssembly === "undefined" ||
@@ -182,6 +181,7 @@ export function connectPack(pair: Pairing) {
   return () => {
     if (owner !== session) return;
     owner = undefined;
+    setActivePairing("classic");
     stopPack();
   };
 }

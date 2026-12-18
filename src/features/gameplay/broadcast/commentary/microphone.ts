@@ -1,6 +1,5 @@
 import { deviceLine, devicePair, getDeviceVoices } from "./device";
 import { tryNeuralLine, waitForNeuralLine } from "./neural";
-import { currentPairing } from "./personalities";
 import type { Announcers, CommentaryPlan, Role } from "./types";
 import { availableClip, type Clip, playClip, volumeBooth } from "./voiceBank";
 
@@ -53,7 +52,7 @@ export function takeMic(request: Turn) {
   active = turn;
   // Counts with a matching studio take can go straight to air. A walk-up
   // must fit the current entrance, including when a loading voice misses it.
-  const routine = energy === "calm" && clip && currentPairing() === "classic";
+  const routine = energy === "calm" && clip && availableClip(clip);
   if (text && !pa && !routine && studioVoice(role)) {
     turn.cancel = waitForNeuralLine({ text, role, energy }, () => {
       if (active === turn) deliver(request, turn);
@@ -74,9 +73,7 @@ function deliver({ role, energy, clip, text, finish, pa }: Turn, turn: Microphon
     const complete = () => done(true);
     if (text)
       turn.cancel = tryNeuralLine({ text, role, energy, pa }, { volume, done: complete, pa });
-    // The studio takes are Grant and Tess, including the partner's name
-    // in some reads. Never insert their voices into Miles and Dana's booth.
-    if (!turn.cancel && clip && currentPairing() === "classic") {
+    if (!turn.cancel && clip) {
       const alternate = availableClip(`${clip}Alt`);
       const take = alternate && alternateNext.has(clip) ? alternate : clip;
       const ended = () => {

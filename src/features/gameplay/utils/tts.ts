@@ -9,7 +9,6 @@ import {
   updateMix,
 } from "@feat/gameplay/broadcast/commentary/microphone";
 import { neuralAvailable, prepareNamePreview } from "@feat/gameplay/broadcast/commentary/neural";
-import { awaitingAlternate } from "@feat/gameplay/broadcast/commentary/pack/controller";
 import type { Announcers, CommentaryPlan, Role } from "@feat/gameplay/broadcast/commentary/types";
 import { availableClip, getBoothStatus } from "@feat/gameplay/broadcast/commentary/voiceBank";
 import { discardWalkup, introduce } from "@feat/gameplay/broadcast/commentary/walkup";
@@ -240,7 +239,7 @@ function startTradition(kind: Break, checks = 0) {
   // Let the first MP3 decode finish before choosing voices. Skip a late
   // introduction instead of naming the wrong booth or missing the walk-up.
   const opening = kind === "pregame";
-  if (opening && (awaitingAlternate() || (studioVoice("lead") && getBoothStatus() === "loading"))) {
+  if (opening && studioVoice("lead") && getBoothStatus() === "loading") {
     if (checks >= 10) return clearSpeech();
     timer = setTimeout(() => startTradition(kind, checks + 1), 100);
     return;
@@ -255,7 +254,7 @@ function startTradition(kind: Break, checks = 0) {
     takeMic({
       ...line,
       // Keep both readings from the same session even if neural becomes
-      // available between them. Alternate voices do not have studio clips.
+      // available between them. The bank is scoped to the selected pair.
       text: studioOpening && line.clip && studioVoice(line.role) ? undefined : line.text,
       finish(played) {
         if (!played || !turns.length) return clearSpeech();

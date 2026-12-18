@@ -1,4 +1,3 @@
-import { currentPairing } from "./personalities";
 import type { Announcers, CommentaryPlan, Role } from "./types";
 import { getBoothStatus, playSamples } from "./voiceBank";
 
@@ -128,7 +127,6 @@ export function prepareNeuralExchange(plan: CommentaryPlan, channels: Announcers
     reply &&
     !channels.analyst.voice &&
     channels.analyst.level &&
-    currentPairing() === "classic" &&
     getBoothStatus() === "ready";
   const lead = recordedCount ? noop : prepare("lead", plan.call);
   const analyst = prepare("analyst", reply);

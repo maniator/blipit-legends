@@ -7,7 +7,7 @@ import { playClip, playSamples } from "./voiceBank";
 
 vi.mock("./voiceBank", () => ({
   playClip: vi.fn(() => () => {}),
-  availableClip: () => undefined,
+  availableClip: (name: string) => (name === "double" ? name : undefined),
   playSamples: vi.fn(() => () => {}),
   volumeBooth: vi.fn(),
 }));

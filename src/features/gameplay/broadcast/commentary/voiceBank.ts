@@ -1,3 +1,5 @@
+import { localBanks } from "./localBanks";
+import { currentPairing, type Pairing } from "./personalities";
 import { BOOTH_BYTES, BOOTH_CLIPS } from "./voiceIndex";
 
 type Status = "off" | "loading" | "ready" | "gesture" | "unavailable" | "local";
@@ -23,6 +25,8 @@ export function availableClip(key: string): Clip | undefined {
 interface Bank {
   context: AudioContext;
   output: GainNode;
+  pair: Pairing;
+  clips: Record<Clip, readonly [number, number]>;
   samples?: AudioBuffer;
 }
 
@@ -49,7 +53,16 @@ export function volumeBooth(volume: number) {
 
 /** The signed-off takes are one same-origin MP3 with a generated offset table.
  * Never wait for a download, decode or autoplay unlock before calling a pitch. */
-export function openBooth({ neural = false } = {}) {
+export function openBooth({
+  neural = false,
+  pair = "classic",
+}: { neural?: boolean; pair?: Pairing } = {}) {
+  // A tight deadline must not move the microphone to a different actor.
+  // Fetch one matching cue sheet, even if the inference worker is offline.
+  const { clips, bytes: expected } = neural
+    ? localBanks[pair]
+    : { clips: BOOTH_CLIPS, bytes: BOOTH_BYTES };
+  const file = neural ? pair : "booth";
   const request = new AbortController();
   let context: AudioContext | undefined;
   function dispose() {
@@ -88,7 +101,7 @@ export function openBooth({ neural = false } = {}) {
     context = new AudioContext({ sampleRate: 24000 });
     const output = context.createGain();
     output.connect(context.destination);
-    const session: Bank = { context, output };
+    const session: Bank = { context, output, clips, pair: neural ? pair : "classic" };
     bank = session;
     const refresh = () => {
       if (session.samples && bank === session)
@@ -99,19 +112,19 @@ export function openBooth({ neural = false } = {}) {
     document.addEventListener("keydown", unlock);
     unlock();
     update("loading");
-    void fetch(import.meta.env.BASE_URL + "broadcast/voices/v1/booth.mp3", {
+    void fetch(import.meta.env.BASE_URL + "broadcast/voices/v1/" + file + ".mp3", {
       signal: request.signal,
     })
       .then(async (response) => {
         if (!response.ok) throw new Error("No voice pack");
         const bytes = await response.arrayBuffer();
         if (request.signal.aborted) return;
-        if (bytes.byteLength !== BOOTH_BYTES) throw new Error("Incomplete voice pack");
+        if (bytes.byteLength !== expected) throw new Error("Incomplete voice pack");
         const decoded = await session.context.decodeAudioData(bytes);
         if (request.signal.aborted) return;
         if (
           !Number.isFinite(decoded.duration) ||
-          Object.values(BOOTH_CLIPS).some(([start, length]) => start + length > decoded.duration)
+          Object.values(session.clips).some(([start, length]) => start + length > decoded.duration)
         )
           throw new Error("Truncated voice pack");
         session.samples = decoded;
@@ -125,8 +138,8 @@ export function openBooth({ neural = false } = {}) {
 }
 
 export function playClip(clip: Clip, volume: number, done: () => void, pa = false) {
-  if (!bank?.samples || bank.context.state !== "running") return;
-  const [offset, length] = BOOTH_CLIPS[clip];
+  if (!bank?.samples || bank.context.state !== "running" || bank.pair !== currentPairing()) return;
+  const [offset, length] = bank.clips[clip];
   if (bank.samples.duration < offset + length) return;
   return playBuffer(bank.samples, { offset, length, volume, done, pa });
 }

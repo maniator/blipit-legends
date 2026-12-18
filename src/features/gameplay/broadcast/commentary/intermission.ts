@@ -6,7 +6,7 @@ import { availableClip } from "./voiceBank";
 export type Break = "pregame" | "stretch" | "extras" | "bullpen" | "middle";
 
 function line(role: Role, text: string, take?: string) {
-  const clip = take && currentPairing() === "classic" ? availableClip(take) : undefined;
+  const clip = take ? availableClip(take) : undefined;
   return { role, text, clip, energy: "normal" as const };
 }
 
@@ -66,7 +66,7 @@ export function intermission(kind: Break, duo: boolean) {
         line(
           "analyst",
           alternate
-            ? "I'm ready. I'd hate to leave before we find out who wins."
+            ? "Wouldn't miss it, Miles."
             : "It was fresh in the first. That's all I'll say.",
           "oldCoffee",
         ),
@@ -75,9 +75,7 @@ export function intermission(kind: Break, duo: boolean) {
       return [
         line(
           "lead",
-          alternate
-            ? "What do you look for from a reliever right away?"
-            : "A fresh arm. What are you watching?",
+          alternate ? "A new arm. What are you watching?" : "A fresh arm. What are you watching?",
           "freshTalk",
         ),
         line(
@@ -93,14 +91,14 @@ export function intermission(kind: Break, duo: boolean) {
         line(
           "lead",
           alternate
-            ? "How do you adjust the second time through?"
+            ? "Second time through. Any adjustments?"
             : "Second look at a pitcher. What changes for you?",
         ),
         line(
           "analyst",
           alternate
-            ? "I'd look for a pattern. Is the first pitch always in the same spot?"
-            : "I remember how they finished me. I might get that pitch early this time.",
+            ? "I'd look for a pattern on the first pitch."
+            : "I'd watch for the pitch that got me last time.",
         ),
       ];
   }
