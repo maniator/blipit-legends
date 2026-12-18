@@ -99,7 +99,7 @@ export function plantHeel(
   state: Reach,
 ) {
   joinRun(group, model, bones, state);
-  const { progress: p, mirror, onBag } = state;
+  const { progress: p, mirror, onBag, hook } = state;
   if (p <= 0.19) return;
   const sign = mirror ? -1 : 1;
   const drop = easeBetween(p, 0.19, 0.535);
@@ -111,9 +111,25 @@ export function plantHeel(
   // The hook takes the hips past the throwing lane on the folded-leg
   // side. The extended shoe curves in independently and stays anchored
   // while the torso rolls back over it. Mirror with the support leg.
-  const wide = state.hook ? drop * (1 - easeBetween(p, 0.74, 0.968)) : 0;
-  const outside = 0.28 * wide;
+  const wide = hook ? drop * (1 - easeBetween(p, 0.72, 0.844)) : 0;
+  // Roll the weight over the heel toward the open side of the bag.
+  // The cover's lane stays on the same side when the lead leg swaps.
+  const shift = hook ? easeBetween(p, 0.72, 0.84) * (1 - easeBetween(p, 0.89, 0.975)) : 0;
+  const outside = 0.28 * wide - sign * 0.18 * shift;
+  const tuck = hook ? easeBetween(p, 0.415, 0.65) * (1 - rise) : 0;
   const sweep = 0.38 * wide * (1 - easeBetween(p, 0.495, 0.718));
+  if (hook) {
+    // Draw the balance arm behind the folded leg as the mitt lifts.
+    const pull = easeBetween(p, 0.735, 0.827) * (1 - easeBetween(p, 0.91, 0.99));
+    const arm = bones.get(mirror ? "leftUpperArm" : "rightUpperArm")!;
+    arm.rotation.x += 0.65 * pull;
+    arm.rotation.y -= sign * 0.25 * pull;
+    const front = bones.get(mirror ? "rightUpperArm" : "leftUpperArm")!;
+    front.rotation.x += 0.32 * pull;
+    front.rotation.z -= sign * 0.17 * pull;
+  }
+  // After a tag short of the bag the toes need room to roll down.
+  const retreat = hook && !onBag ? 0.055 * easeBetween(p, 0.735, 0.838) : 0;
   // The sink keyframe on the v1 rig puts the pelvis at 753 mm. Its
   // ankle and knee centers seed both solves at the end of the stride.
   model.position.set(
@@ -129,20 +145,21 @@ export function plantHeel(
     const angle = lead
       ? -0.43 * (1 - drop) - 1.22 * drop * (1 - turn)
       : 0.35 * (1 - drop) + 0.38 * drop * (1 - turn);
-    const top = lead && onBag ? BAG_TOP * easeBetween(p, 0.47, 0.6) : 0;
+    const top = lead && onBag ? BAG_TOP * easeBetween(p, 0.47, hook ? 0.565 : 0.6) : 0;
     const ground = soleHeight(height * Math.cos(angle), height * Math.sin(angle));
     const point = new Vector3(
       sign *
         ((lead ? 0.259 : -0.27) * width * (1 - drop) +
-          (lead ? 0.025 : -width * (0.055 + 0.217 * turn)) * drop -
+          (lead ? 0.025 : -width * (0.055 + 0.217 * turn) - 0.035 * tuck) * drop -
           (lead ? sweep : outside)),
       top + ground + (lead ? 0.106 * height * (1 - drop) : 0),
-      (lead ? 0.455 : -0.131) * depth * (1 - drop) + (lead ? -0.06 : -depth * 0.485) * drop,
+      (lead ? 0.455 : -0.131) * depth * (1 - drop) +
+        (lead ? -0.06 - retreat : -depth * (0.485 + 0.05 * tuck)) * drop,
     );
     const knee = new Vector3(
       sign * (lead ? 0.09 - 0.5 * (outside + sweep) : -0.64 + 0.31 * rise - outside),
       lead ? 0.58 : 0.155 + 0.25 * turn,
-      lead ? 0.14 : -0.25 + 0.23 * turn,
+      lead ? 0.14 : -0.25 + 0.23 * turn - 0.25 * tuck,
     );
     const previous = new Vector3(
       lead ? sign * 0.188 : -sign * 0.207,
