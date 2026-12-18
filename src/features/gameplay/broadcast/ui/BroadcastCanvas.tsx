@@ -175,6 +175,10 @@ export default function BroadcastCanvas({
   };
 
   React.useEffect(() => {
+    if (playback.paused && playback.speed > 150 && manualPlay.current && activePlay === null) {
+      audio.current?.setPaused(true, { finishCues: true });
+      return;
+    }
     audio.current?.setPaused(
       playback.speed <= 150 || (playback.paused && !(manualPlay.current && activePlay !== null)),
     );

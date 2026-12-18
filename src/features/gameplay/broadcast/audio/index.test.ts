@@ -102,6 +102,54 @@ describe("broadcast sound mixer", () => {
     audio.dispose();
   });
 
+  it("lets the manual result finish without restarting beds or taking new cues", async () => {
+    vi.useFakeTimers();
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 1, ambience: 1, effects: 1 });
+    await flush();
+    const context = contexts[0];
+    audio.cue("glove");
+    audio.cue("cheer");
+    audio.setPaused(true, { finishCues: true });
+    const [crowd, park, impact, reaction] = context.sources;
+    expect(crowd.stop).toHaveBeenCalledOnce();
+    expect(park.stop).toHaveBeenCalledOnce();
+    expect(impact.stop).not.toHaveBeenCalled();
+    expect(reaction.stop).not.toHaveBeenCalled();
+    audio.cue("bat");
+    document.dispatchEvent(new Event("pointerdown"));
+    expect(context.sources).toHaveLength(4);
+    impact.onended?.();
+    vi.advanceTimersByTime(200);
+    expect(context.suspend).not.toHaveBeenCalled();
+    reaction.onended?.();
+    vi.advanceTimersByTime(200);
+    expect(context.suspend).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+    audio.dispose();
+  });
+
+  it.each(["hidden", "mute", "clear", "dispose"])(
+    "interrupts the manual tail on %s",
+    async (action) => {
+      const audio = createBroadcastAudio();
+      audio.setVolumes({ crowd: 1, ambience: 0, effects: 0 });
+      await flush();
+      audio.cue("cheer");
+      audio.setPaused(true, { finishCues: true });
+      const reaction = contexts[0].sources.at(-1)!;
+      expect(reaction.stop).not.toHaveBeenCalled();
+      if (action === "hidden") {
+        vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+        document.dispatchEvent(new Event("visibilitychange"));
+      } else if (action === "mute") audio.setVolumes({ crowd: 0, ambience: 0, effects: 0 });
+      else if (action === "clear") audio.clearCues();
+      else audio.dispose();
+      expect(reaction.stop).toHaveBeenCalledOnce();
+      audio.dispose();
+    },
+  );
+
   it("loads independent channels on demand and never queues effects", async () => {
     const audio = createBroadcastAudio();
     audio.setVolumes({ crowd: 5, ambience: 0, effects: 0 });

@@ -141,7 +141,7 @@ describe("BroadcastCanvas lifecycle", () => {
 
 // Exercise the real command provider: the renderer is mocked, but event
 // identity, before/after snapshots and canonical simulation state are genuine.
-async function playbackHarness(speed = 6500) {
+async function playbackHarness(speed = 6500, paused = false) {
   let dispatch: (action: GameAction) => void = () => {
     throw new Error("Provider not mounted");
   };
@@ -162,7 +162,7 @@ async function playbackHarness(speed = 6500) {
       <BroadcastCanvas
         {...props}
         pacer={pacer}
-        playback={{ speed, paused: false }}
+        playback={{ speed, paused }}
         onPresentedState={onPresentedState}
       />
     );
@@ -214,6 +214,14 @@ describe("BroadcastCanvas presentation boundary", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(createBroadcastRenderer).mockResolvedValue(renderer);
+  });
+
+  it("permits the final cue of a manual pitch to finish during the return to pause", async () => {
+    const { creation, strike, playKey } = await playbackHarness(6500, true);
+    strike();
+    expect(audio.setPaused).toHaveBeenLastCalledWith(false);
+    act(() => creation.onPlayComplete?.(playKey()));
+    expect(audio.setPaused).toHaveBeenLastCalledWith(true, { finishCues: true });
   });
 
   it("holds count, graphics and commentary until the matching outcome frame, then waits for completion", async () => {

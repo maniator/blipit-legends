@@ -41,7 +41,7 @@ export interface CueOptions {
 
 export interface BroadcastAudio {
   setVolumes(volumes: BroadcastVolumes): void;
-  setPaused(paused: boolean): void;
+  setPaused(paused: boolean, options?: { finishCues: boolean }): void;
   clearCues(): void;
   cue(cue: BroadcastCue, options?: CueOptions): void;
   dispose(): void;

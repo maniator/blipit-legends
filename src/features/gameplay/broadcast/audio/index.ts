@@ -39,16 +39,22 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
   let umpire: Source | null = null;
   let reaction: Source | null = null;
   let mixTimer: ReturnType<typeof setInterval> | undefined;
+  let finishUntil = 0;
 
   const active = (): boolean => !disposed && !paused && !document.hidden;
   const enabled = (): boolean => Boolean(volumes.crowd || volumes.ambience || volumes.effects);
   const running = (): boolean => active() && !suspending && graph?.context.state === "running";
 
   function mix() {
+    if (paused && finishUntil) {
+      sync();
+      return;
+    }
     if (graph && active()) updateMix(graph, volumes, options.isCommentaryPending?.() ?? false);
   }
 
   function clearCues() {
+    finishUntil = 0;
     stop(effect);
     stop(reaction);
     stop(field);
@@ -57,10 +63,14 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     effectKind = null;
   }
 
-  function stopAll() {
+  function stopLoops() {
     stop(crowd);
     stop(ambience);
     crowd = ambience = null;
+  }
+
+  function stopAll() {
+    stopLoops();
     clearCues();
     if (mixTimer !== undefined) {
       clearInterval(mixTimer);
@@ -86,6 +96,18 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
 
   function sync() {
     if (disposed) return;
+    // A manual pitch returns to Pause on the same frame that can start a
+    // scoring cue. Keep only already-playing sources. The existing mix tick
+    // suspends on their last end event, with a bound for lost end events.
+    if (
+      paused &&
+      !document.hidden &&
+      finishUntil > performance.now() &&
+      [effect, reaction, field, umpire].some((source) => source && !source.ended)
+    ) {
+      stopLoops();
+      return;
+    }
     if (!active() || !enabled()) {
       stopAll();
       if (graph?.context.state === "running" && !suspending) {
@@ -150,14 +172,20 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
 
   return {
     setVolumes(next) {
+      finishUntil = 0;
       volumes = normalizeVolumes(next);
       sync();
     },
-    setPaused(next) {
+    setPaused(next, policy) {
+      // The longest non-looping sample (cheer) is 7.5 s.
+      finishUntil = next && policy?.finishCues ? performance.now() + 8000 : 0;
       paused = next;
       sync();
     },
-    clearCues,
+    clearCues() {
+      clearCues();
+      if (paused) sync();
+    },
     cue(sound, cueOptions: CueOptions = {}) {
       const buffer = bank?.get(sound);
       if (!running() || !graph || !buffer) return;
