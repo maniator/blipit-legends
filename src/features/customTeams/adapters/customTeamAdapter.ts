@@ -36,7 +36,7 @@ export function customTeamToLineupOrder(team: TeamWithRoster): string[] {
  */
 export function customTeamToAbbreviation(
   gameId: string,
-  teams: TeamWithRoster[],
+  teams: readonly TeamWithRoster[],
 ): string | undefined {
   const doc = teams.find((t) => t.id === gameId);
   if (!doc) return undefined;

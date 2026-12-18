@@ -4,10 +4,12 @@ import type { BroadcastSnapshot } from "@feat/gameplay/broadcast/model/types";
 import {
   Base,
   Bases,
+  CompactName,
   Count,
   CountColumn,
   CountLine,
   DataLabel,
+  FullName,
   GraphicDetail,
   GraphicLabel,
   GraphicStrip,
@@ -19,16 +21,13 @@ import {
   PlayerInfo,
   PlayerName,
   PlayerStrip,
-  RunnerCompactName,
-  RunnerFullName,
-  RunnerInfo,
-  RunnerStrip,
   ScorebugShell,
   ScoreValue,
   TeamName,
   TeamScoreRow,
   TeamScores,
 } from "./Scorebug.styles";
+import ScorebugDetails from "./ScorebugDetails";
 
 export interface ScorebugProps {
   /** The snapshot selected by playback. Never substitute live engine state
@@ -58,8 +57,7 @@ function teamLabel(snapshot: BroadcastSnapshot, team: 0 | 1) {
   return label && !/^(?:ct_|custom:)/i.test(label) ? label : team === 0 ? "Away team" : "Home team";
 }
 
-function compactRunnerName(name: string) {
-  if (name === "Unknown runner") return "Unknown";
+function compactName(name: string) {
   const parts = name.trim().split(/\s+/);
   const last = parts.at(-1) ?? name;
   if (/^\d+$/.test(last)) return parts.slice(-2).join(" ");
@@ -67,19 +65,32 @@ function compactRunnerName(name: string) {
   return last;
 }
 
-/** Responsive, accessible overlay. No timers, simulation subscriptions,
+function PlayerLabel({ name }: { name?: string }) {
+  if (!name) return <PlayerName>Not available</PlayerName>;
+  return (
+    <PlayerName title={name}>
+      <FullName>{name}</FullName>
+      <CompactName aria-hidden="true">{compactName(name)}</CompactName>
+    </PlayerName>
+  );
+}
+
+/** Responsive, accessible scoreboard. No timers, simulation subscriptions,
  * or outcome inference: even fullscreen uses exactly the supplied snapshot. */
 export default function Scorebug({ snapshot, pitcherPitchCount, graphic }: ScorebugProps) {
   const batter = snapshot.players.find((player) => player.role === "batter");
   const pitcher = snapshot.players.find((player) => player.role === "pitcher");
+  const names = teams.map((team) => teamLabel(snapshot, team));
   const runners = bases.map((base) => {
     const runner = snapshot.players.find(
       (player) => player.role === "runner" && player.base === base,
     );
+    const name = runner ? (runner.anonymousRunner ? "Unknown runner" : runner.name) : undefined;
     return {
       base,
       occupied: Boolean(runner),
-      name: runner ? (runner.anonymousRunner ? "Unknown runner" : runner.name) : undefined,
+      name,
+      label: `${baseNames[base]} base: ${name ?? "empty"}`,
     };
   });
 
@@ -100,7 +111,7 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic }: Score
       <MainStrip>
         <TeamScores role="list" aria-label="Team scores">
           {teams.map((team) => {
-            const name = teamLabel(snapshot, team);
+            const name = names[team];
             const score = snapshot.score[team];
             return (
               <TeamScoreRow
@@ -108,7 +119,12 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic }: Score
                 $color={teamColor(snapshot, team)}
                 aria-label={`${team === 0 ? "Away" : "Home"}: ${name}, ${score} runs`}
               >
-                <TeamName title={name}>{name}</TeamName>
+                <TeamName title={name}>
+                  <FullName>{name}</FullName>
+                  <CompactName aria-hidden="true">
+                    {snapshot.teamAbbreviations?.[team] ?? name.slice(0, 3).toUpperCase()}
+                  </CompactName>
+                </TeamName>
                 <ScoreValue>{score}</ScoreValue>
               </TeamScoreRow>
             );
@@ -133,19 +149,23 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic }: Score
           )}
         </CountColumn>
         <Bases role="list" aria-label="Base occupancy">
-          {runners.map((runner) => {
-            const label = `${baseNames[runner.base]} base: ${runner.name ?? "empty"}`;
-            return (
-              <Base
-                key={runner.base}
-                $base={runner.base}
-                $occupied={runner.occupied}
-                aria-label={label}
-                title={label}
-              />
-            );
-          })}
+          {runners.map((runner) => (
+            <Base
+              key={runner.base}
+              $base={runner.base}
+              $occupied={runner.occupied}
+              aria-label={runner.label}
+              title={runner.label}
+            />
+          ))}
         </Bases>
+        <ScorebugDetails
+          teams={names}
+          pitcher={snapshot.gameOver ? undefined : pitcher?.name}
+          batter={snapshot.gameOver ? undefined : batter?.name}
+          runners={snapshot.gameOver ? [] : occupied}
+          graphic={graphic}
+        />
       </MainStrip>
       {!snapshot.gameOver && (
         <PlayerStrip role="group" aria-label="Current matchup">
@@ -154,34 +174,14 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic }: Score
             aria-label={`Pitcher: ${pitcher?.name ?? "Not available"}${showPitches ? `, ${pitchesText}` : ""}`}
           >
             <DataLabel>P</DataLabel>
-            <PlayerName title={pitcher?.name}>{pitcher?.name ?? "Not available"}</PlayerName>
+            <PlayerLabel name={pitcher?.name} />
             {showPitches && <PitchCount>{pitchesText}</PitchCount>}
           </PlayerInfo>
           <PlayerInfo role="group" aria-label={`Batter: ${batter?.name ?? "Not available"}`}>
             <DataLabel>BAT</DataLabel>
-            <PlayerName title={batter?.name}>{batter?.name ?? "Not available"}</PlayerName>
+            <PlayerLabel name={batter?.name} />
           </PlayerInfo>
         </PlayerStrip>
-      )}
-      {occupied.length > 0 && !snapshot.gameOver && (
-        <RunnerStrip role="list" aria-label="Baserunners" $count={occupied.length}>
-          {occupied.map((runner) => (
-            <RunnerInfo
-              key={runner.base}
-              aria-label={`${baseNames[runner.base]} base: ${runner.name}`}
-            >
-              <DataLabel>{runner.base}B</DataLabel>
-              <PlayerName title={runner.name}>
-                <RunnerFullName $compact={occupied.length === 3}>{runner.name}</RunnerFullName>
-                {occupied.length === 3 && runner.name && (
-                  <RunnerCompactName aria-hidden="true">
-                    {compactRunnerName(runner.name)}
-                  </RunnerCompactName>
-                )}
-              </PlayerName>
-            </RunnerInfo>
-          ))}
-        </RunnerStrip>
       )}
       {graphic && (
         <GraphicStrip

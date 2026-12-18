@@ -34,6 +34,7 @@ import {
   ViewMessage,
   ViewportHost,
 } from "./styles";
+import { useFrameField } from "./useFrameField";
 
 export interface BroadcastCanvasProps {
   pacer: BroadcastPacer;
@@ -83,6 +84,7 @@ export default function BroadcastCanvas({
   const [ready, setReady] = React.useState(false);
   const [fullscreenError, setFullscreenError] = React.useState(false);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
+  useFrameField({ viewport, ready, hasDecision: Boolean(context.pendingDecision) });
   const reducedMotion = useReducedMotion();
   const snapshot = React.useMemo(
     () => createBroadcastSnapshot(context, customTeams, event),

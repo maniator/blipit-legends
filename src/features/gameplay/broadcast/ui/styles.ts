@@ -91,36 +91,47 @@ export const SkipPlayButton = styled(FullscreenButton)`
 
 export const BroadcastViewport = styled.div`
   position: relative;
+  /* A stable rail for the scoreboard keeps every camera's frame unobstructed. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
   isolation: isolate;
   width: 100%;
-  aspect-ratio: 16 / 10;
   background: ${({ theme }) => theme.colors.bgGame};
   border: 1px solid ${({ theme }) => theme.colors.borderPanel};
   border-radius: ${({ theme }) => theme.radii.lg};
-  flex: 1;
-  min-height: 0;
-  max-height: 68dvh;
+  flex-shrink: 0;
 
   &:fullscreen {
     height: 100dvh;
-    max-height: 100dvh;
     width: 100vw;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
     border: 0;
     border-radius: 0;
-  }
-
-  ${mq.mobile} {
-    aspect-ratio: 4 / 3;
-    min-height: min(300px, 80dvh);
-    flex-shrink: 0;
   }
 `;
 
 export const ViewportHost = styled.div`
-  position: absolute;
-  inset: 0;
+  position: relative;
+  grid-row: 2;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 68dvh;
+  ${mq.mobile} {
+    aspect-ratio: 4 / 3;
+    min-height: min(300px, 68dvh);
+  }
+  ${BroadcastViewport}:fullscreen & {
+    aspect-ratio: auto;
+    min-height: 0;
+    max-height: none;
+    height: 100%;
+  }
   & canvas {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;

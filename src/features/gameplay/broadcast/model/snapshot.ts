@@ -1,3 +1,4 @@
+import { customTeamToAbbreviation } from "@feat/customTeams/adapters/customTeamAdapter";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import {
   resolveGameLineup,
@@ -196,6 +197,10 @@ function projectSnapshot(state: State, customTeams: readonly TeamWithRoster[]): 
     gameId: state.gameInstanceId,
     teams: [...state.teams],
     teamLabels: [...state.teamLabels],
+    teamAbbreviations: [
+      customTeamToAbbreviation(state.teams[0], customTeams),
+      customTeamToAbbreviation(state.teams[1], customTeams),
+    ],
     pitchKey: state.pitchKey ?? 0,
     inning: state.inning,
     atBat: state.atBat,

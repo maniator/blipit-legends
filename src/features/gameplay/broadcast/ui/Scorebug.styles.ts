@@ -1,38 +1,45 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-/** Read-only in-viewport information: free-camera drags and game controls
- * remain interactive beneath the overlay. */
+/** The camera always has its own row, even on narrow or short viewports. */
 export const ScorebugShell = styled.section`
-  position: absolute;
-  inset-block-start: ${({ theme }) => theme.spacing.sm};
-  inset-inline-start: ${({ theme }) => theme.spacing.sm};
-  z-index: 2;
-  box-sizing: border-box;
-  width: min(25rem, calc(100% - 2 * ${({ theme }) => theme.spacing.sm}));
-  overflow: hidden;
-  pointer-events: none;
+  grid-row: 1;
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   background: ${({ theme }) => theme.colors.bgGameDeep};
-  border: 1px solid ${({ theme }) => theme.colors.borderPanel};
-  border-radius: ${({ theme }) => theme.radii.md};
-  box-shadow: 0 2px 10px ${({ theme }) => theme.colors.shadowDark};
   color: ${({ theme }) => theme.colors.textPrimary};
   font-family: ${({ theme }) => theme.fonts.sans};
   font-size: ${({ theme }) => theme.fontSizes.base};
-  line-height: 1.25;
+  line-height: 1.2;
 
-  ${mq.mobile} {
-    inset-block-start: ${({ theme }) => theme.spacing.xs};
-    inset-inline-start: ${({ theme }) => theme.spacing.xs};
-    width: min(23rem, calc(100% - 2 * ${({ theme }) => theme.spacing.xs}));
-    font-size: ${({ theme }) => theme.fontSizes.sm};
+  ${mq.notMobile} {
+    grid-template-columns: minmax(300px, 50%) minmax(0, 1fr);
   }
 `;
 
 export const MainStrip = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content max-content;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) repeat(3, max-content);
+  align-items: center;
+
+  ${mq.notMobile} {
+    grid-row: span 2;
+  }
+`;
+
+export const FullName = styled.span`
+  ${mq.mobile} {
+    display: none;
+  }
+`;
+
+export const CompactName = styled.span`
+  display: none;
+  ${mq.mobile} {
+    display: inline;
+  }
 `;
 
 export const TeamScores = styled.ul`
@@ -50,7 +57,7 @@ export const TeamScoreRow = styled.li<{ $color?: string }>`
   align-items: center;
   gap: ${({ theme }) => theme.spacing.xs};
   min-width: 0;
-  padding: ${({ theme }) => `${theme.spacing.xs} ${theme.spacing.sm}`};
+  padding: ${({ theme }) => `${theme.spacing.xxs} ${theme.spacing.s6}`};
   border-inline-start: ${({ theme, $color }) => `4px solid ${$color ?? theme.colors.borderForm}`};
   background: ${({ theme }) => theme.colors.bgSurface};
 
@@ -131,7 +138,7 @@ export const Bases = styled.ul`
   justify-items: center;
   gap: ${({ theme }) => theme.spacing.xs};
   margin: 0;
-  padding: ${({ theme }) => theme.spacing.sm};
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
   border-inline-start: 1px solid ${({ theme }) => theme.colors.borderPanel};
   list-style: none;
 
@@ -156,7 +163,7 @@ export const Base = styled.li<{ $base: 1 | 2 | 3; $occupied: boolean }>`
 
 export const PlayerStrip = styled.div`
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 56%) minmax(0, 1fr);
   border-block-start: 1px solid ${({ theme }) => theme.colors.borderPanel};
   background: ${({ theme }) => theme.colors.bgGame};
 `;
@@ -173,8 +180,7 @@ export const PlayerInfo = styled.div`
   }
 
   ${mq.mobile} {
-    gap: ${({ theme }) => theme.spacing.xxs};
-    padding-inline: ${({ theme }) => theme.spacing.s6};
+    padding: ${({ theme }) => theme.spacing.s3} ${({ theme }) => theme.spacing.s6};
   }
 `;
 
@@ -201,46 +207,10 @@ export const PitchCount = styled.span`
   font-size: ${({ theme }) => theme.fontSizes.xs};
 `;
 
-export const RunnerStrip = styled.ul<{ $count: number }>`
-  display: grid;
-  grid-template-columns: repeat(${({ $count }) => $count}, minmax(0, 1fr));
-  gap: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.sm};
-  align-items: center;
-  list-style: none;
-  margin: 0;
-  padding: ${({ theme }) => `${theme.spacing.xs} ${theme.spacing.sm}`};
-  border-block-start: 1px solid ${({ theme }) => theme.colors.borderPanel};
-  background: ${({ theme }) => theme.colors.bgGame};
-  font-size: ${({ theme }) => theme.fontSizes.xs};
-`;
-
-export const RunnerInfo = styled.li`
-  display: flex;
-  min-width: 0;
-  max-width: 100%;
-  gap: ${({ theme }) => theme.spacing.xs};
-  align-items: baseline;
-`;
-
-/** When all three bases are occupied, surnames fit a narrow scorebug
- * better than first-name fragments; the complete identity stays on the row. */
-export const RunnerFullName = styled.span<{ $compact: boolean }>`
-  ${mq.mobile} {
-    display: ${({ $compact }) => ($compact ? "none" : "inline")};
-  }
-`;
-
-export const RunnerCompactName = styled.span`
-  display: none;
-  ${mq.mobile} {
-    display: inline;
-  }
-`;
-
 export const GraphicStrip = styled.div<{ $color?: string }>`
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  align-items: start;
+  align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
   border-block-start: 1px solid ${({ theme }) => theme.colors.borderPanel};
   border-inline-start: ${({ theme, $color }) => `4px solid ${$color ?? theme.colors.accentBright}`};
@@ -248,14 +218,18 @@ export const GraphicStrip = styled.div<{ $color?: string }>`
   background: ${({ theme }) => theme.colors.bgSurface};
   font-size: ${({ theme }) => theme.fontSizes.xs};
 
+  & > div {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
   ${mq.mobile} {
     gap: ${({ theme }) => theme.spacing.xs};
-    padding-inline: ${({ theme }) => theme.spacing.s6};
+    padding: ${({ theme }) => theme.spacing.s3} ${({ theme }) => theme.spacing.s6};
   }
 `;
 
 export const GraphicLabel = styled.span`
-  padding-block-start: ${({ theme }) => theme.spacing.xxs};
   font-weight: 700;
   color: ${({ theme }) => theme.colors.accentBright};
   letter-spacing: ${({ theme }) => theme.letterSpacing.tight};

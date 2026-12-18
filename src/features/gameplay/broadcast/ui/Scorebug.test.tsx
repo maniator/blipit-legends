@@ -1,5 +1,5 @@
 import type { BroadcastPlayer, BroadcastSnapshot } from "@feat/gameplay/broadcast/model/types";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import Scorebug from "./Scorebug";
@@ -61,6 +61,11 @@ describe("Scorebug", () => {
     expect(within(diamond).getByLabelText("First base: Hannah Moreno")).toBeVisible();
     expect(within(diamond).getByLabelText("Second base: empty")).toBeVisible();
     expect(within(diamond).getByLabelText("Third base: Unknown runner")).toBeVisible();
+    const info = within(panel).getByRole("button", { name: "Scoreboard details" });
+    expect(info).toHaveAttribute("aria-expanded", "false");
+    expect(panel.querySelectorAll("button, input, [tabindex]")).toHaveLength(1);
+    fireEvent.click(info);
+    expect(info).toHaveAttribute("aria-expanded", "true");
     const runners = within(panel).getByRole("list", { name: "Baserunners" });
     expect(within(runners).getByText("Hannah Moreno")).toBeVisible();
     expect(within(runners).getByText("Unknown runner")).toBeVisible();
@@ -68,8 +73,10 @@ describe("Scorebug", () => {
     expect(within(panel).getByLabelText("Batter: Rowan Garcia")).toBeVisible();
     expect(panel).not.toHaveTextContent("custom:");
     expect(panel).not.toHaveTextContent("internal-unknown-3");
-    // Overlay must not introduce another keyboard navigation stop.
-    expect(panel.querySelector("button, input, [tabindex]")).toBeNull();
+    fireEvent.keyDown(runners, { key: "Escape" });
+    expect(info).toHaveFocus();
+    expect(info).toHaveAttribute("aria-expanded", "false");
+    expect(within(panel).queryByRole("list", { name: "Baserunners" })).not.toBeInTheDocument();
   });
 
   it("updates only on the snapshot and graphic supplied by playback, including final scores", () => {
@@ -130,11 +137,32 @@ describe("Scorebug", () => {
     expect(screen.getByLabelText("Pitcher: Mina Jones, 1 pitch")).toBeVisible();
   });
 
-  it("retains complete runner identity when all three bases use compact mobile names", () => {
+  it("exposes every full identity and the selected graphic when the bases are loaded", () => {
+    const name = "Long Name for a Custom International Baseball Club";
     const withThree = snapshot({
       players: [...snapshot().players, player("runner", 0, "Alexander Randolph Jr.", 2)],
+      teamLabels: [name, "Sunset Coyotes"],
+      teamAbbreviations: ["LNC", "SUN"],
     });
-    render(<Scorebug snapshot={withThree} />);
+    const { rerender } = render(
+      <Scorebug
+        snapshot={withThree}
+        graphic={{
+          kind: "play",
+          label: "In play",
+          title: "Double",
+          detail: "Alexander Randolph Jr. · Slider",
+          team: 0,
+        }}
+      />,
+    );
+    expect(screen.getByText("LNC")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Scoreboard details" }));
+    const details = within(screen.getByRole("region", { name: "Scoreboard details" }));
+    expect(details.getByText(name)).toBeVisible();
+    expect(details.getByText("Mina Jones")).toBeVisible();
+    expect(details.getByText("Rowan Garcia")).toBeVisible();
+    expect(details.getByText(/Alexander Randolph Jr. · Slider/)).toBeVisible();
     const list = screen.getByRole("list", { name: "Baserunners" });
     expect(within(list).getByLabelText("First base: Hannah Moreno")).toHaveTextContent("Moreno");
     expect(within(list).getByLabelText("Second base: Alexander Randolph Jr.")).toHaveTextContent(
@@ -142,6 +170,9 @@ describe("Scorebug", () => {
     );
     expect(within(list).getByLabelText("Third base: Unknown runner")).toHaveTextContent("Unknown");
     expect(within(list).getByTitle("Alexander Randolph Jr.")).toBeInTheDocument();
+    rerender(<Scorebug snapshot={snapshot({ gameOver: true })} />);
+    expect(screen.queryByRole("list", { name: "Baserunners" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Alexander Randolph/)).not.toBeInTheDocument();
   });
 
   it("retains full accessible names for narrow layouts and absent pitcher count", () => {

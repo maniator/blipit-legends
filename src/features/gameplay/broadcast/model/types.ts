@@ -55,6 +55,7 @@ export interface BroadcastSnapshot {
   gameId?: string;
   teams: [string, string];
   teamLabels: [string, string];
+  teamAbbreviations?: [string | undefined, string | undefined];
   pitchKey: number;
   inning: number;
   atBat: 0 | 1;
