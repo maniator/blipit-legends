@@ -56,6 +56,10 @@ def field(takes):
         layer = np.interp(np.arange(0, len(shouts), pitch), np.arange(len(shouts)), shouts)
         bed[offset:offset + len(layer)] += layer * trim
     save(FIELD / "dugout.mp3", process(bed, "highpass=f=190,lowpass=f=3200,aecho=0.8:0.9:88:0.21", 0.46))
+    anticipation()
+
+
+def anticipation():
     crowd, rate = sf.read(FIELD / "crowd.mp3")
     if crowd.ndim > 1:
         crowd = crowd.mean(axis=1)
@@ -100,7 +104,13 @@ def booth(takes):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("takes", type=Path)
+    parser.add_argument("takes", type=Path, nargs="?")
+    parser.add_argument("--anticipation-only", action="store_true")
     args = parser.parse_args()
-    field(args.takes)
-    booth(args.takes)
+    if args.anticipation_only:
+        anticipation()
+    elif args.takes:
+        field(args.takes)
+        booth(args.takes)
+    else:
+        parser.error("Provide the reviewed takes directory or --anticipation-only")
