@@ -64,6 +64,20 @@ describe("Legends Ballpark architecture", () => {
     }
   });
 
+  it("keeps an unobstructed view through the front-row backstop barrier", () => {
+    const panes = batch(group, "Backstop glass");
+    expect(panes.count).toBeGreaterThanOrEqual(3);
+    expect((panes.material as THREE.Material).opacity).toBeLessThan(0.1);
+    const view = new THREE.Raycaster(
+      new THREE.Vector3(0, 2.425, 0),
+      new THREE.Vector3(0, 0, -1),
+      0,
+      28,
+    );
+    expect(view.intersectObject(panes).length).toBeGreaterThan(0);
+    expect(view.intersectObject(batch(group, "Guardrails"))).toHaveLength(0);
+  });
+
   it("fits four warmup lanes inside the park, clear of the field", () => {
     const mound = locations(batch(group, "Bullpen rubbers"));
     const plate = locations(batch(group, "Bullpen plates"));

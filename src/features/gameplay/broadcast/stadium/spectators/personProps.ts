@@ -7,7 +7,9 @@ const cream = 0xfff4d7;
 
 function poster(m: PersonMesh) {
   const { patch, ribbon, style, noise } = m;
-  const card = (x: number, y: number, z = 0.001): Point => [
+  // A millimetre of separation rounds to the same depth as the paper
+  // from the pitching camera. Keep the marker strokes legible as fans lift.
+  const card = (x: number, y: number, z = 0.016): Point => [
     x,
     y + 0.016 * x * (noise(44) - 0.5),
     z,

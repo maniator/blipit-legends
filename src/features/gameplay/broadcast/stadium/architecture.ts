@@ -62,6 +62,7 @@ function walls(group: THREE.Group, materials: StadiumMaterials, signs: Part[]) {
     else foulCaps.push(cap);
   }
   // Walkways, deck fascias and guardrails, outside foul territory.
+  const clearPanels: Part[] = [];
   for (const [offset, y, h] of [
     [4, 1.25, 0.75],
     [19.7, 9.6, 2.1],
@@ -72,14 +73,23 @@ function walls(group: THREE.Group, materials: StadiumMaterials, signs: Part[]) {
     for (let i = 0; i < path.length; i++) {
       const a = path[i],
         b = path[(i + 1) % path.length];
-      const spans = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 2.6);
+      // A solid cap crosses the eye line of front-row children in the
+      // center-field shot. Use clear backstop panels at the same height.
+      const backstop = offset === 4 && (a.z + b.z) / 2 < -16;
+      const post = backstop ? 0.021 : 0.055;
+      const count = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 2.6);
+      const spans = backstop && a.x * b.x < 0 && count % 2 === 0 ? count + 1 : count;
       for (let k = 0; k < spans; k++) {
         const p = lerpPoint(a, b, k / spans);
-        rails.push({ size: [0.055, 0.83, 0.055], at: [p.x, y + h / 2 + 0.41, p.z] });
+        rails.push({ size: [post, 0.83, post], at: [p.x, y + h / 2 + 0.41, p.z] });
       }
       concrete.push(
         wallSegment(path[i], path[(i + 1) % path.length], { height: h, depth: 0.55, y }),
       );
+      if (backstop) {
+        clearPanels.push(wallSegment(a, b, { height: 0.83, depth: 0.02, y: y + h / 2 + 0.415 }));
+        continue;
+      }
       rails.push(
         wallSegment(path[i], path[(i + 1) % path.length], {
           height: 0.07,
@@ -94,6 +104,17 @@ function walls(group: THREE.Group, materials: StadiumMaterials, signs: Part[]) {
   batch(group, "Home run stripe", materials.yellow, caps);
   batch(group, "Foul territory coping", materials.canopy, foulCaps);
   batch(group, "Guardrails", materials.rail, rails);
+  batch(
+    group,
+    "Backstop glass",
+    new THREE.MeshBasicMaterial({
+      color: 0x9bccda,
+      transparent: true,
+      opacity: 0.055,
+      depthWrite: false,
+    }),
+    clearPanels,
+  );
   batch(group, "Panel seams", materials.wallSeam, seams);
 }
 
