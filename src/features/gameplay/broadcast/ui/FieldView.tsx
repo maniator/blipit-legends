@@ -1,7 +1,9 @@
 import * as React from "react";
 
 import type { BroadcastVolumes } from "@feat/gameplay/broadcast/audio";
+import type { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import Diamond from "@feat/gameplay/components/Diamond";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { appLog } from "@shared/utils/logger";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -15,6 +17,7 @@ import {
   GRAPHICS_QUALITIES,
   graphicsQuality,
   type PlaybackState,
+  type ViewMode,
   viewMode,
 } from "./preferences";
 import {
@@ -22,6 +25,7 @@ import {
   FieldViewLayout,
   SoundControls,
   SoundLevel,
+  SoundPanel,
   ViewMessage,
   ViewSelect,
   ViewToolbar,
@@ -29,7 +33,11 @@ import {
 
 interface Props {
   playback: PlaybackState;
+  pacer: BroadcastPacer;
+  onPresentedState?: (state: State | null, log?: readonly string[]) => void;
   customTeams: readonly TeamWithRoster[];
+  mode: ViewMode;
+  onModeChange: (mode: ViewMode) => void;
 }
 
 type CanvasComponent = React.ComponentType<BroadcastCanvasProps>;
@@ -50,8 +58,14 @@ class BroadcastErrorBoundary extends React.Component<
   }
 }
 
-export default function FieldView({ playback, customTeams }: Props) {
-  const [storedMode, setMode] = useLocalStorage<unknown>("fieldViewMode", "classic");
+export default function FieldView({
+  playback,
+  customTeams,
+  mode,
+  onModeChange: setMode,
+  pacer,
+  onPresentedState,
+}: Props) {
   const [storedQuality, setQuality] = useLocalStorage<unknown>("broadcastQuality", "automatic");
   const [storedCamera, setCamera] = useLocalStorage<unknown>("broadcastCamera", "automatic");
   const [legacyCrowd] = useLocalStorage<unknown>("broadcastAmbience", false);
@@ -68,7 +82,6 @@ export default function FieldView({ playback, customTeams }: Props) {
   );
   const [Canvas, setCanvas] = React.useState<CanvasComponent | null>(null);
   const [error, setError] = React.useState(false);
-  const mode = viewMode(storedMode);
   const quality = graphicsQuality(storedQuality);
   const camera = cameraMode(storedCamera);
 
@@ -84,6 +97,9 @@ export default function FieldView({ playback, customTeams }: Props) {
   React.useEffect(() => {
     if (mode !== "broadcast" || Canvas) return;
     let cancelled = false;
+    const timeout = setTimeout(() => {
+      if (!cancelled) onFailure(new Error("Broadcast bundle loading timed out"));
+    }, 25_000);
     import("./BroadcastCanvas")
       .then((module) => {
         if (!cancelled) setCanvas(() => module.default);
@@ -93,6 +109,7 @@ export default function FieldView({ playback, customTeams }: Props) {
       });
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
     };
   }, [mode, Canvas, onFailure]);
 
@@ -139,42 +156,44 @@ export default function FieldView({ playback, customTeams }: Props) {
             </ViewSelect>
             <SoundControls>
               <summary>Stadium audio</summary>
-              <SoundLevel>
-                Crowd
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={volumes.crowd}
-                  aria-label="Crowd volume"
-                  onChange={(event) => setCrowd(Number(event.target.value))}
-                />
-              </SoundLevel>
-              <SoundLevel>
-                Ambience
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={volumes.ambience}
-                  aria-label="Stadium ambience volume"
-                  onChange={(event) => setAmbience(Number(event.target.value))}
-                />
-              </SoundLevel>
-              <SoundLevel>
-                Effects
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={volumes.effects}
-                  aria-label="Sound effects volume"
-                  onChange={(event) => setEffects(Number(event.target.value))}
-                />
-              </SoundLevel>
+              <SoundPanel>
+                <SoundLevel>
+                  Crowd
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={volumes.crowd}
+                    aria-label="Crowd volume"
+                    onChange={(event) => setCrowd(Number(event.target.value))}
+                  />
+                </SoundLevel>
+                <SoundLevel>
+                  Ambience
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={volumes.ambience}
+                    aria-label="Stadium ambience volume"
+                    onChange={(event) => setAmbience(Number(event.target.value))}
+                  />
+                </SoundLevel>
+                <SoundLevel>
+                  Effects
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={volumes.effects}
+                    aria-label="Sound effects volume"
+                    onChange={(event) => setEffects(Number(event.target.value))}
+                  />
+                </SoundLevel>
+              </SoundPanel>
             </SoundControls>
           </>
         )}
@@ -190,6 +209,8 @@ export default function FieldView({ playback, customTeams }: Props) {
       ) : Canvas ? (
         <BroadcastErrorBoundary onFailure={onFailure}>
           <Canvas
+            pacer={pacer}
+            onPresentedState={onPresentedState}
             camera={camera}
             quality={quality}
             playback={playback}

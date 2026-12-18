@@ -213,6 +213,34 @@ describe("GameControls", () => {
     expect((slider as HTMLInputElement).value).toBe("3");
   });
 
+  it("defaults 3D to Realistic Broadcast and persists its speed independently of Classic", () => {
+    localStorage.setItem("speed", "150");
+    const context = makeContextValue();
+    const controls = (mode: "classic" | "broadcast") => (
+      <GameContext.Provider value={context}>
+        <GameControls fieldViewMode={mode} />
+      </GameContext.Provider>
+    );
+    const { rerender, unmount } = render(controls("classic"));
+    expect(screen.getByTestId("speed-slider")).toHaveValue("2");
+    expect(screen.getByText("Fast", { exact: true })).toBeVisible();
+    rerender(controls("broadcast"));
+    expect(screen.getByTestId("speed-slider")).toHaveValue("1");
+    expect(screen.getByText("Realistic Broadcast", { exact: true })).toBeVisible();
+    fireEvent.change(screen.getByTestId("speed-slider"), { target: { value: "0" } });
+    expect(screen.getByText("Slow", { exact: true })).toBeVisible();
+    expect(localStorage.getItem("broadcastSpeed")).toBe("9000");
+    expect(localStorage.getItem("speed")).toBe("150");
+    rerender(controls("classic"));
+    expect(screen.getByTestId("speed-slider")).toHaveValue("2");
+    rerender(controls("broadcast"));
+    expect(screen.getByTestId("speed-slider")).toHaveValue("0");
+    unmount();
+    render(controls("broadcast"));
+    expect(screen.getByTestId("speed-slider")).toHaveValue("0");
+    expect(screen.getByText("Slow", { exact: true })).toBeVisible();
+  });
+
   describe("isCommitting prop", () => {
     it("Home button is disabled when isCommitting=true", () => {
       renderWithContext(<GameControls onBackToHome={vi.fn()} isCommitting />, makeContextValue());

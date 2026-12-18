@@ -139,6 +139,12 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
       paused = next;
       sync();
     },
+    clearCues() {
+      stop(effect);
+      stop(reaction);
+      effect = reaction = null;
+      effectKind = null;
+    },
     cue(sound, cueOptions: CueOptions = {}) {
       const buffer = bank?.get(sound);
       if (!running() || !graph || !buffer) return;

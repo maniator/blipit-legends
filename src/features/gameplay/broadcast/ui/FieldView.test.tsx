@@ -1,10 +1,12 @@
 import * as React from "react";
 
+import { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BroadcastCanvasProps } from "./BroadcastCanvas";
 import FieldView from "./FieldView";
+import { useFieldViewMode } from "./useFieldViewMode";
 
 vi.mock("@feat/gameplay/components/Diamond", () => ({
   default: () => <div data-testid="field-view" />,
@@ -20,8 +22,22 @@ vi.mock("./BroadcastCanvas", () => ({
   ),
 }));
 
+function ViewHarness() {
+  const { mode, setMode } = useFieldViewMode();
+  const [pacer] = React.useState(() => new BroadcastPacer());
+  return (
+    <FieldView
+      pacer={pacer}
+      mode={mode}
+      onModeChange={setMode}
+      playback={{ speed: 700, paused: false }}
+      customTeams={[]}
+    />
+  );
+}
+
 function mount() {
-  return render(<FieldView playback={{ speed: 700, paused: false }} customTeams={[]} />);
+  return render(<ViewHarness />);
 }
 
 describe("FieldView", () => {
@@ -82,5 +98,22 @@ describe("FieldView", () => {
     await screen.findByTestId("broadcast-viewport");
     expect(screen.getByLabelText("Stadium ambience volume")).toHaveValue("0.4");
     expect(screen.getByLabelText("Sound effects volume")).toHaveValue("0.7");
+  });
+  it("returns to Classic and permits retry even if preference storage cannot be written", async () => {
+    localStorage.setItem("fieldViewMode", '"broadcast"');
+    const storage = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+    try {
+      mount();
+      await screen.findByTestId("broadcast-viewport");
+      fireEvent.click(screen.getByRole("button", { name: "Fail rendering" }));
+      expect(screen.getByTestId("field-view-mode")).toHaveValue("classic");
+      expect(screen.getByTestId("field-view")).toBeVisible();
+      fireEvent.change(screen.getByTestId("field-view-mode"), { target: { value: "broadcast" } });
+      expect(await screen.findByTestId("broadcast-viewport")).toBeVisible();
+    } finally {
+      storage.mockRestore();
+    }
   });
 });

@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { Hit } from "@shared/constants/hitTypes";
 
@@ -15,8 +16,12 @@ const EVENT_LABEL: Record<Hit, string> = {
 
 const HALF_ARROW = ["▲", "▼"] as const;
 
-const HitLog: React.FunctionComponent<{ activeTeam: 0 | 1 }> = ({ activeTeam }) => {
-  const { playLog, teamLabels } = useGameContext();
+const HitLog: React.FunctionComponent<{ activeTeam: 0 | 1; presentationState?: State }> = ({
+  activeTeam,
+  presentationState,
+}) => {
+  const context = useGameContext();
+  const { playLog, teamLabels } = presentationState ?? context;
   const [collapsed, setCollapsed] = React.useState(false);
 
   const filtered = playLog.filter((entry) => entry.team === activeTeam);

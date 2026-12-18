@@ -1,0 +1,73 @@
+import {
+  SPEED_FAST,
+  SPEED_INSTANT,
+  SPEED_SLOW,
+} from "@feat/gameplay/components/GameControls/constants";
+import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
+
+import { broadcastOutcomeDelay } from "../model/play";
+import { analysisLine, scoreLine } from "./analyst";
+import { playByPlay } from "./calls";
+import { commentaryFacts, type CommentaryOptions } from "./facts";
+import { commentaryInterval } from "./pacing";
+import type { CommentaryPlan } from "./types";
+
+const routine = new Set(["ball", "called-strike", "swinging-strike", "foul"]);
+const highlights = new Set(["double-play", "steal", "caught-stealing", "triple", "home-run"]);
+const management = new Set(["substitution", "shift"]);
+
+/** Collapse a tick to one call. There is no historical commentary queue.
+ * The renderer and announcers share the contact clock, not a control channel. */
+export function buildCommentary(
+  events: readonly SimulationEvent[],
+  options: CommentaryOptions,
+): CommentaryPlan | null {
+  const event = events.at(-1);
+  const { speed } = options;
+  if (!event || event.before.gameOver || speed <= SPEED_INSTANT) return null;
+  const {
+    outcome: { kind },
+    before,
+    after,
+  } = event;
+  const cadence = commentaryInterval(speed);
+  const fast = cadence <= SPEED_FAST;
+  const action = events
+    .slice(0, -1)
+    .find((e) => management.has(e.outcome.kind) && e.after.pitchKey === before.pitchKey);
+  const fullCount =
+    after.balls === 3 && after.strikes === 2 && (before.balls !== 3 || before.strikes !== 2);
+  // Leave air between pitches. At Fast skip routine calls entirely, including
+  // two-strike fouls, so the speech gate doesn't turn every pitch into a delay.
+  if (
+    routine.has(kind) &&
+    !action &&
+    !options.explicit &&
+    (fast || (!fullCount && after.pitchKey % (cadence >= SPEED_SLOW ? 6 : 4) === 0))
+  )
+    return null;
+  const facts = commentaryFacts(event, options);
+  const excited = facts.runs > 0 || highlights.has(kind) || after.gameOver;
+  let call = playByPlay(facts);
+  let analysis: string | undefined;
+  if (after.gameOver || (fast && facts.runs)) {
+    call += " " + scoreLine(facts);
+  } else if (action && routine.has(kind)) {
+    const change = playByPlay(commentaryFacts(action, options));
+    call = fast ? change : `${change} ${call}`;
+  } else if (!fast) {
+    analysis = analysisLine(facts);
+  }
+  return {
+    call,
+    analysis,
+    delayMs: broadcastOutcomeDelay(speed, {
+      ...event.outcome,
+      walkOff: facts.walkOff,
+      scoreChanged: facts.runs > 0,
+      halfChanged: facts.halfChanged,
+      gameOver: after.gameOver,
+    }),
+    energy: excited ? "excited" : routine.has(kind) ? "calm" : "normal",
+  };
+}

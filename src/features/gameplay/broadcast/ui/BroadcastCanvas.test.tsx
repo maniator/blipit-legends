@@ -1,12 +1,15 @@
 import * as React from "react";
 
 import { createBroadcastAudio } from "@feat/gameplay/broadcast/audio";
+import { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
-import { GameContext } from "@feat/gameplay/context/index";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { GameAction } from "@feat/gameplay/context/gameStateTypes";
+import type { ContextValue } from "@feat/gameplay/context/index";
+import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeContextValue } from "@test/testHelpers";
+import { makeContextValue, makeState } from "@test/testHelpers";
 
 import BroadcastCanvas, { type BroadcastCanvasProps } from "./BroadcastCanvas";
 
@@ -15,14 +18,22 @@ vi.mock("@feat/gameplay/broadcast/audio", () => ({ createBroadcastAudio: vi.fn()
 
 const renderer = {
   update: vi.fn(),
+  skipPlay: vi.fn(),
   dispose: vi.fn(),
   setQuality: vi.fn(),
   setCamera: vi.fn(),
   setReducedMotion: vi.fn(),
 };
-const audio = { dispose: vi.fn(), setVolumes: vi.fn(), setPaused: vi.fn(), cue: vi.fn() };
+const audio = {
+  clearCues: vi.fn(),
+  dispose: vi.fn(),
+  setVolumes: vi.fn(),
+  setPaused: vi.fn(),
+  cue: vi.fn(),
+};
 const failure = vi.fn();
 const props: BroadcastCanvasProps = {
+  pacer: new BroadcastPacer(),
   quality: "automatic",
   camera: "automatic",
   playback: { speed: 700, paused: true },
@@ -30,8 +41,11 @@ const props: BroadcastCanvasProps = {
   customTeams: [],
   onFailure: failure,
 };
-const scene = (overrides: Partial<BroadcastCanvasProps> = {}) => (
-  <GameContext.Provider value={makeContextValue()}>
+const scene = (
+  overrides: Partial<BroadcastCanvasProps> = {},
+  context: Partial<ContextValue> = {},
+) => (
+  <GameContext.Provider value={makeContextValue(context)}>
     <BroadcastCanvas {...props} {...overrides} />
   </GameContext.Provider>
 );
@@ -96,5 +110,234 @@ describe("BroadcastCanvas lifecycle", () => {
     Object.defineProperty(viewport, "requestFullscreen", { value: undefined });
     fireEvent.click(screen.getByTestId("broadcast-fullscreen"));
     expect(await screen.findByText("Fullscreen is unavailable on this device.")).toBeVisible();
+  });
+  it("leaves fullscreen when a manager decision is pending", async () => {
+    const { rerender } = render(scene());
+    await waitFor(() => expect(screen.getByTestId("broadcast-fullscreen")).toBeEnabled());
+    const viewport = screen.getByTestId("broadcast-viewport");
+    const initialElement = Object.getOwnPropertyDescriptor(document, "fullscreenElement");
+    const initialExit = Object.getOwnPropertyDescriptor(document, "exitFullscreen");
+    const exit = vi.fn().mockResolvedValue(undefined);
+    try {
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: viewport });
+      Object.defineProperty(document, "exitFullscreen", { configurable: true, value: exit });
+      rerender(scene({}, { pendingDecision: { kind: "bunt" } }));
+      expect(exit).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("broadcast-fullscreen")).toBeDisabled();
+    } finally {
+      if (initialElement) Object.defineProperty(document, "fullscreenElement", initialElement);
+      else Reflect.deleteProperty(document, "fullscreenElement");
+      if (initialExit) Object.defineProperty(document, "exitFullscreen", initialExit);
+      else Reflect.deleteProperty(document, "exitFullscreen");
+    }
+  });
+});
+
+// Exercise the real command provider: the renderer is mocked, but event
+// identity, before/after snapshots and canonical simulation state are genuine.
+async function playbackHarness() {
+  let dispatch: (action: GameAction) => void = () => {
+    throw new Error("Provider not mounted");
+  };
+  let addLog: (message: string) => void = () => {
+    throw new Error("Provider not mounted");
+  };
+  let now = 0;
+  const pacer = new BroadcastPacer(
+    () => now,
+    () => false,
+  );
+  const onPresentedState = vi.fn();
+  const Harness = () => {
+    const game = useGameContext();
+    dispatch = game.dispatch;
+    addLog = (message) => game.dispatchLog({ type: "log", payload: message });
+    return (
+      <BroadcastCanvas
+        {...props}
+        pacer={pacer}
+        playback={{ speed: 6500, paused: false }}
+        onPresentedState={onPresentedState}
+      />
+    );
+  };
+  const view = render(
+    <GameProviderWrapper typedCommentary>
+      <Harness />
+    </GameProviderWrapper>,
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId("broadcast-viewport")).toHaveAttribute("data-ready", "true"),
+  );
+  const initial = makeState({
+    gameInstanceId: "playback-test",
+    balls: 2,
+    strikes: 0,
+    inning: 5,
+    pitchKey: 18,
+    score: [2, 1],
+    inningRuns: [[2], [1]],
+    pitcherPitchCount: [42, 50],
+  });
+  act(() => dispatch({ type: "restore_game", payload: initial }));
+  const creation = vi.mocked(createBroadcastRenderer).mock.calls[0][0];
+  const playKey = () => renderer.update.mock.calls.at(-1)?.[0].play?.eventKey as string;
+  const scorebug = () => within(screen.getByRole("region", { name: "Broadcast scoreboard" }));
+  const count = (strikes: number) => scorebug().getByLabelText(`2 balls, ${strikes} strikes`);
+  const strike = () =>
+    act(() => dispatch({ type: "strike", payload: { swung: false, pitchType: "curveball" } }));
+  return {
+    ...view,
+    pacer,
+    advance: (ms: number) => {
+      now += ms;
+    },
+    creation,
+    onPresentedState,
+    scorebug,
+    count,
+    strike,
+    playKey,
+    dispatch,
+    addLog,
+    initial,
+  };
+}
+
+describe("BroadcastCanvas presentation boundary", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(createBroadcastRenderer).mockResolvedValue(renderer);
+    vi.mocked(createBroadcastAudio).mockReturnValue(audio);
+  });
+
+  it("holds count, graphics and commentary until the matching outcome frame, then waits for completion", async () => {
+    const { pacer, creation, onPresentedState, count, scorebug, strike, playKey } =
+      await playbackHarness();
+    expect(count(0)).toBeVisible();
+    strike();
+    const key = playKey();
+    expect(key).toBeTruthy();
+    expect(count(0)).toBeVisible();
+    expect(scorebug().queryByLabelText("2 balls, 1 strikes")).not.toBeInTheDocument();
+    expect(
+      scorebug().getByRole("group", { name: "Contextual broadcast graphic" }),
+    ).not.toHaveTextContent("Called strike");
+    expect(onPresentedState.mock.calls.at(-1)?.[0]).toMatchObject({
+      balls: 2,
+      strikes: 0,
+      pitcherPitchCount: [42, 50],
+    });
+    const spoken = vi.fn();
+    pacer.waitForOutcome(key, spoken);
+    act(() => creation.onOutcomePresented?.("older:1"));
+    expect(spoken).not.toHaveBeenCalled();
+    expect(count(0)).toBeVisible();
+    act(() => creation.onOutcomePresented?.(key));
+    expect(spoken).toHaveBeenCalledExactlyOnceWith(false);
+    expect(count(1)).toBeVisible();
+    expect(
+      scorebug().getByRole("group", { name: "Contextual broadcast graphic" }),
+    ).toHaveTextContent("Called strike");
+    expect(onPresentedState.mock.calls.at(-1)?.[0]).toBeNull();
+    expect(pacer.remaining()).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Skip current play" })).toBeVisible();
+    act(() => creation.onPlayComplete?.(key));
+    expect(screen.queryByRole("button", { name: "Skip current play" })).not.toBeInTheDocument();
+    expect(spoken).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not expose a winning run, FINAL graphic or fresh log until the actual walk-off frame", async () => {
+    const { dispatch, addLog, initial, scorebug, onPresentedState, creation, playKey, pacer } =
+      await playbackHarness();
+    act(() => {
+      dispatch({
+        type: "restore_game",
+        payload: {
+          ...initial,
+          inning: 9,
+          atBat: 1,
+          score: [2, 2],
+          inningRuns: [[2], [2]],
+          baseLayout: [1, 1, 1],
+          baseRunnerIds: ["runner1", "runner2", "runner3"],
+        },
+      });
+      addLog("Earlier canonical event");
+    });
+    const teamLabel = initial.teamLabels[1];
+    expect(scorebug().getByLabelText(`Home: ${teamLabel}, 2 runs`)).toBeVisible();
+    act(() => dispatch({ type: "intentional_walk" }));
+    const key = playKey();
+    expect(key).toBeTruthy();
+    expect(scorebug().getByLabelText(`Home: ${teamLabel}, 2 runs`)).toBeVisible();
+    expect(scorebug().queryByText("FINAL")).not.toBeInTheDocument();
+    expect(onPresentedState.mock.calls.at(-1)?.[0]).toMatchObject({
+      score: [2, 2],
+      gameOver: false,
+    });
+    expect(onPresentedState.mock.calls.at(-1)?.[1]).toEqual(["Earlier canonical event"]);
+    const speak = vi.fn();
+    pacer.waitForOutcome(key, speak);
+    expect(speak).not.toHaveBeenCalled();
+    act(() => creation.onOutcomePresented?.(key));
+    expect(scorebug().getByLabelText(`Home: ${teamLabel}, 3 runs`)).toBeVisible();
+    expect(scorebug().getByText("FINAL", { exact: true })).toBeVisible();
+    expect(
+      scorebug().getByRole("group", { name: "Contextual broadcast graphic" }),
+    ).toHaveTextContent("Walk-off");
+    expect(speak).toHaveBeenCalledExactlyOnceWith(false);
+    expect(onPresentedState.mock.calls.at(-1)?.[0]).toBeNull();
+  });
+
+  it("a user skip cancels cues and announces no spoiler, but releases held UI only at the settled frame", async () => {
+    const { pacer, creation, count, strike, playKey } = await playbackHarness();
+    strike();
+    const key = playKey();
+    const spoken = vi.fn();
+    pacer.waitForOutcome(key, spoken);
+    fireEvent.click(screen.getByRole("button", { name: "Skip current play" }));
+    expect(renderer.skipPlay).toHaveBeenCalledTimes(1);
+    expect(audio.clearCues).toHaveBeenCalledTimes(1);
+    expect(count(0)).toBeVisible();
+    expect(spoken).not.toHaveBeenCalled();
+    expect(pacer.remaining()).toBeGreaterThan(0);
+    act(() => creation.onOutcomePresented?.(key));
+    expect(spoken).toHaveBeenCalledExactlyOnceWith(true);
+    expect(count(1)).toBeVisible();
+    act(() => creation.onPlayComplete?.(key));
+    expect(pacer.remaining()).toBe(0);
+    expect(screen.queryByRole("button", { name: "Skip current play" })).not.toBeInTheDocument();
+  });
+
+  it("ignores an older completion after a newer play or restore and never replays old commentary", async () => {
+    const { pacer, creation, count, strike, playKey, dispatch, initial } = await playbackHarness();
+    strike();
+    const first = playKey();
+    const oldSpeech = vi.fn();
+    pacer.waitForOutcome(first, oldSpeech);
+    strike();
+    const second = playKey();
+    expect(second).not.toBe(first);
+    expect(count(1)).toBeVisible();
+    const newSpeech = vi.fn();
+    pacer.waitForOutcome(second, newSpeech);
+    act(() => {
+      creation.onOutcomePresented?.(first);
+      creation.onPlayComplete?.(first);
+    });
+    expect(count(1)).toBeVisible();
+    expect(oldSpeech).not.toHaveBeenCalled();
+    expect(newSpeech).not.toHaveBeenCalled();
+    act(() => dispatch({ type: "restore_game", payload: initial }));
+    expect(count(0)).toBeVisible();
+    expect(renderer.update.mock.calls.at(-1)?.[0].play).toBeNull();
+    act(() => {
+      creation.onOutcomePresented?.(second);
+      creation.onPlayComplete?.(second);
+    });
+    expect(count(0)).toBeVisible();
+    expect(newSpeech).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Skip current play" })).not.toBeInTheDocument();
   });
 });

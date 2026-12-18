@@ -1,6 +1,7 @@
 import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 
+import { broadcastEventKey } from "./eventKey";
 import { PITCH_CONTACT, RELEASE } from "./trajectory";
 import type { BroadcastPlay, BroadcastSnapshot } from "./types";
 
@@ -46,7 +47,7 @@ export function deriveBroadcastPlay(
 
   const { before, after, outcome, sequence } = event;
   return {
-    eventKey: `${after.gameId ?? after.teams.join(":")}:${sequence}`,
+    eventKey: broadcastEventKey(after.gameId, after.teams, sequence),
     before,
     after,
     kind: outcome.kind,

@@ -1,0 +1,81 @@
+import { Hit } from "@shared/constants/hitTypes";
+
+import { type Facts, number, ordinal } from "./facts";
+
+export function scoreLine({ before, after, team, walkOff }: Facts): string {
+  const [away, home] = after.score;
+  if (away === home) return away ? `We're tied at ${number(away)}.` : "Still scoreless.";
+  const leader = away > home ? 0 : 1;
+  const score = `${number(after.score[leader])} to ${number(after.score[1 - leader])}`;
+  if (walkOff) return `A walk-off win for ${team(1)}, ${score}!`;
+  if (after.gameOver) return `${team(leader)} win it, ${score}!`;
+  const verb = before.score[leader] <= before.score[1 - leader] ? "take the lead" : "lead";
+  return `${team(leader)} ${verb}, ${score}.`;
+}
+
+/** One observation at most. Leverage and game state take priority over statistics. */
+export function analysisLine(facts: Facts): string | undefined {
+  const {
+    before,
+    after,
+    outcome,
+    runs,
+    full,
+    halfChanged,
+    team,
+    batting,
+    fielding,
+    pitcher,
+    pitcherId,
+    batter,
+    batterId,
+  } = facts;
+  if (runs) return scoreLine(facts);
+  if (halfChanged) {
+    if (after.inning > 9 && after.baseLayout[1])
+      return `${after.atBat ? "Bottom" : "Top"} of the ${ordinal(after.inning)}. A runner starts at second.`;
+    const end = before.atBat ? "End" : "Middle";
+    return `${end} of the ${ordinal(before.inning)}. ${scoreLine(facts)}`;
+  }
+  const [first, second, third] = after.baseLayout;
+  const loaded = first && second && third;
+  const gap = after.score[fielding] - after.score[batting];
+  if (full && !(before.balls === 3 && before.strikes === 2)) {
+    if (loaded) return "Bases loaded. A walk forces in a run.";
+    if (after.outs === 2 && first) return "Two outs. The runner at first can go on the pitch.";
+    if (after.inning >= 7 && Math.abs(gap) <= 1)
+      return `Two strikes and no margin for error here in the ${ordinal(after.inning)}.`;
+  }
+  if (loaded && !before.baseLayout.every(Boolean)) return `Bases loaded for ${team(batting)}.`;
+  const newRunner = after.baseLayout.some((taken, base) => taken && !before.baseLayout[base]);
+  if (newRunner && after.inning >= 7 && (second || third) && (gap === 0 || gap === 1)) {
+    const stake = gap === 1 ? "tying" : batting === 1 && after.inning >= 9 ? "winning" : "go-ahead";
+    return `The ${stake} run is at ${third ? "third" : "second"}.`;
+  }
+  if (outcome.kind === "strikeout") {
+    const entry = after.pitcherGameLog[fielding].at(-1);
+    const n = entry?.strikeoutsRecorded;
+    if (entry?.pitcherId === pitcherId && n && (n === 3 || n % 5 === 0))
+      return `That's ${number(n)} strikeouts for ${pitcher}.`;
+  }
+  if (outcome.kind === "single" || outcome.kind === "double" || outcome.kind === "triple") {
+    const hits = after.playLog.filter(
+      (p) => p.team === batting && p.playerId === batterId && p.event !== Hit.Walk,
+    ).length;
+    if (hits >= 2) return `That's the ${ordinal(hits)} hit of the game for ${batter}.`;
+  }
+  if (newRunner) {
+    if (second && third) return "Two in scoring position.";
+    if (first && third) return "Runners at the corners.";
+    if (third && after.outs < 2) return "A fly ball could bring that run home.";
+    if (second && !first) return "Now a single could bring the runner home.";
+  }
+  const workload = after.pitcherPitchCount[fielding];
+  if (workload >= 75 && workload % 25 === 0 && workload !== before.pitcherPitchCount[fielding])
+    return `That's ${workload} pitches for ${pitcher}.`;
+  if (after.outs === 2 && before.outs < 2 && (second || third))
+    return "Two away. A hit here could cash in that run.";
+  if (after.outs === 2 && before.outs < 2 && after.inning >= 9 && gap > 0 && batting === 1)
+    return `${team(fielding)} are one out away.`;
+  return undefined;
+}

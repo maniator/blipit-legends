@@ -1,6 +1,6 @@
 import { type Browser, expect, test } from "@playwright/test";
 
-import { createAutogenSeason, loadFixture, resumeGame } from "../utils/helpers";
+import { createAutogenSeason, loadFixture, pauseGame, resumeGame } from "../utils/helpers";
 import {
   CAMERA,
   canvas,
@@ -239,4 +239,66 @@ test.describe("3D Broadcast functional rendering", { tag: "@chromium-only" }, ()
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBeLessThanOrEqual(1);
   });
+
+  test(
+    "paces a real play, holds accessible results while paused, and reveals once on skip",
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      test.slow();
+      await startPausedGame(page);
+      await openBroadcast(page);
+      await page.getByTestId(QUALITY).selectOption("low");
+      const viewport = page.getByTestId(VIEWPORT);
+      const scorebug = viewport.getByRole("region", { name: "Broadcast scoreboard" });
+      await expect(scorebug).toBeVisible();
+      await expect(scorebug.getByRole("group", { name: "Current matchup" })).toBeVisible();
+      await expect(scorebug.getByRole("list", { name: "Base occupancy" })).toBeVisible();
+      await expect(page.getByText("Realistic Broadcast", { exact: true })).toBeVisible();
+      await page.getByTestId("speed-slider").fill("0"); // Slow gives enough time to observe the held frame.
+      const beforeLog = await logEntries(page).allTextContents();
+      const beforeScoreboard = await page.getByTestId("scoreboard").textContent();
+      const beforeScores = await scorebug.getByRole("list", { name: "Team scores" }).textContent();
+      const skip = viewport.getByRole("button", { name: "Skip current play" });
+      await resumeGame(page);
+      await expect(skip).toBeVisible({ timeout: 20_000 });
+      await pauseGame(page);
+      expect(await logEntries(page).allTextContents()).toEqual(beforeLog);
+      await expect(page.getByTestId("scoreboard")).toHaveText(beforeScoreboard ?? "");
+      await expect(scorebug.getByRole("list", { name: "Team scores" })).toHaveText(
+        beforeScores ?? "",
+      );
+      await expect(skip).toBeVisible();
+      // Skip is presentation-only, not another pitch. A skipped frame must reveal
+      // the already-authoritative result without unpausing the scheduler.
+      await skip.click();
+      await expect(skip).not.toBeVisible();
+      await expect.poll(() => logEntries(page).count()).toBeGreaterThan(beforeLog.length);
+      const afterLog = await logEntries(page).allTextContents();
+      expect(afterLog.slice(-beforeLog.length)).toEqual(beforeLog);
+      await expect(page.getByTestId("pause-play-button")).toHaveAttribute(
+        "aria-label",
+        "Resume game",
+      );
+      // The scorebug is embedded in the owned viewport, so it remains available
+      // in browser fullscreen as well as ordinary layout.
+      const fullscreen = viewport.getByRole("button", { name: "Fullscreen", exact: true });
+      const supportsFullscreen = await viewport.evaluate((element) =>
+        Boolean(document.fullscreenEnabled && element.requestFullscreen),
+      );
+      await fullscreen.click();
+      if (supportsFullscreen) {
+        await expect(
+          viewport.getByRole("button", { name: "Exit fullscreen", exact: true }),
+        ).toBeVisible();
+        expect(await viewport.evaluate((element) => document.fullscreenElement === element)).toBe(
+          true,
+        );
+        await expect(scorebug).toBeVisible();
+        await viewport.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
+      } else {
+        await expect(page.getByText("Fullscreen is unavailable on this device.")).toBeVisible();
+      }
+      expect(await logEntries(page).allTextContents()).toEqual(afterLog);
+    },
+  );
 });

@@ -3,6 +3,7 @@ import * as React from "react";
 
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { useGameContext } from "@feat/gameplay/context/index";
 import {
   resolveGameLineup,
@@ -63,8 +64,12 @@ const warnBattingStatsInvariant = (
   }
 };
 
-const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ activeTeam = 0 }) => {
-  const context = useGameContext();
+const PlayerStatsPanel: React.FunctionComponent<{
+  activeTeam?: 0 | 1;
+  presentationState?: State;
+}> = ({ activeTeam = 0, presentationState }) => {
+  const authoritative = useGameContext();
+  const context = presentationState ?? authoritative;
   const { playLog, strikeoutLog, outLog, teams, gameInstanceId } = context;
   const teamDoc = useTeamWithRoster(teams[activeTeam]);
   const [collapsed, setCollapsed] = React.useState(false);
@@ -84,8 +89,13 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
 
   // Use the same authoritative lineup selector as the renderer.
   const lineupIds = React.useMemo(
-    () => resolveGameLineup({ teams, lineupOrder: context.lineupOrder }, activeTeam),
-    [teams, context.lineupOrder, activeTeam],
+    () =>
+      resolveGameLineup(
+        { teams, lineupOrder: context.lineupOrder },
+        activeTeam,
+        (teamDoc?.roster.lineup ?? []).map((player) => player.id),
+      ),
+    [teams, context.lineupOrder, activeTeam, teamDoc],
   );
 
   // Fetch persisted career stats (from previously COMPLETED games, NOT the current game)
@@ -170,7 +180,7 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
     );
   const slotPositions = lineupIds
     .slice(0, 9)
-    .map((_, index) => resolveGameSlotPosition(context, activeTeam, index, teamDoc) ?? "");
+    .map((id, index) => resolveGameSlotPosition(context, activeTeam, index, teamDoc, id) ?? "");
 
   // Look up stats for a slot by player ID. Always returns a defined BatterStat.
   const getSlotStats = React.useCallback(

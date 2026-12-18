@@ -124,6 +124,12 @@ describe("Scorebug", () => {
     expect(screen.queryByText("RBI single")).not.toBeInTheDocument();
   });
 
+  it("uses the singular pitch count in visible and accessible labels", () => {
+    render(<Scorebug snapshot={snapshot()} pitcherPitchCount={1} />);
+    expect(screen.getByText("1 pitch")).toBeVisible();
+    expect(screen.getByLabelText("Pitcher: Mina Jones, 1 pitch")).toBeVisible();
+  });
+
   it("retains complete runner identity when all three bases use compact mobile names", () => {
     const withThree = snapshot({
       players: [...snapshot().players, player("runner", 0, "Alexander Randolph Jr.", 2)],

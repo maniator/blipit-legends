@@ -1,109 +1,150 @@
+import { commentaryInterval } from "@feat/gameplay/broadcast/commentary/pacing";
+import type { CommentaryPlan } from "@feat/gameplay/broadcast/commentary/types";
+import { SPEED_FAST, SPEED_SLOW } from "@feat/gameplay/components/GameControls/constants";
+
 const synth = window.speechSynthesis;
+let volume = 1;
+let rate = 1.12;
+let lead: SpeechSynthesisVoice | undefined;
+let analyst: SpeechSynthesisVoice | undefined;
 
-let _speechVolume = 1.0;
-
-let _bestVoice: SpeechSynthesisVoice | null = null;
-
-const pickVoice = (): void => {
-  const voices = synth?.getVoices?.();
-  if (!voices || !Array.isArray(voices)) return;
-  const en = voices.filter((v) => v.lang.startsWith("en") && !/female/i.test(v.name));
-  if (en.length === 0) {
-    const fallback = voices.filter((v) => v.lang.startsWith("en"));
-    _bestVoice = fallback.find((v) => v.default) ?? fallback[0] ?? null;
-    return;
+/** Prefer the system's local English default. Avoid mixing in a network voice
+ * just to distinguish speakers on devices with only one installed voice. */
+function pickVoices() {
+  let voices: SpeechSynthesisVoice[] | undefined;
+  try {
+    voices = synth?.getVoices?.();
+  } catch {
+    // Partial browser implementations can still speak with the default voice.
+    voices = undefined;
   }
-  _bestVoice =
-    en.find((v) => /daniel|david|james|fred|ralph|alex|google\s+us\s+english/i.test(v.name)) ??
-    en.find((v) => /\bmale\b/i.test(v.name)) ??
-    en.find((v) => v.default) ??
-    en[0];
+  const english = Array.isArray(voices) ? voices.filter((v) => /^en(?:[-_]|$)/i.test(v.lang)) : [];
+  const installed = english.filter((v) => v.localService);
+  const available = installed.length ? installed : english;
+  lead =
+    available.find((v) => v.default) ??
+    available.find((v) => /natural|enhanced|premium/i.test(v.name)) ??
+    available.find((v) => /^en[-_]US$/i.test(v.lang)) ??
+    available.find((v) => /\bmale\b/i.test(v.name)) ??
+    available[0];
+  analyst =
+    available.find((v) => v.voiceURI !== lead?.voiceURI && v.lang === lead?.lang) ??
+    available.find((v) => v.voiceURI !== lead?.voiceURI) ??
+    lead;
+}
+
+pickVoices();
+synth?.addEventListener?.("voiceschanged", pickVoices);
+
+let active: SpeechSynthesisUtterance | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let watchdog: ReturnType<typeof setTimeout> | undefined;
+let batch: string[] = [];
+let ignoreStaleFlags = false;
+
+function clearSpeech() {
+  active = undefined;
+  clearTimeout(timer);
+  clearTimeout(watchdog);
+  timer = watchdog = undefined;
+  batch = [];
+}
+
+export function cancelAnnouncements() {
+  // Invalidate callbacks first. Some engines deliver an end event during cancel.
+  clearSpeech();
+  synth?.cancel?.();
+  ignoreStaleFlags = Boolean(synth?.speaking || synth?.pending);
+}
+
+export function setAnnouncementVolume(value: number) {
+  volume = Math.max(0, Math.min(1, value));
+  if (!volume) cancelAnnouncements();
+}
+
+export const getAnnouncementVolume = (): number => volume;
+
+/** Keep pacing intelligible. At Fast the planner also trims routine calls. */
+export function setSpeechRate(intervalMs: number) {
+  const clamped = Math.max(SPEED_FAST, Math.min(SPEED_SLOW, commentaryInterval(intervalMs)));
+  rate = 1 + 0.26 * ((SPEED_SLOW - clamped) / (SPEED_SLOW - SPEED_FAST));
+}
+
+export function isSpeechPending(): boolean {
+  const busy = Boolean(synth?.speaking || synth?.pending);
+  if (!busy) ignoreStaleFlags = false;
+  return timer !== undefined || active !== undefined || (busy && !ignoreStaleFlags);
+}
+
+/** The field mix should stay audible while the scheduler awaits a play's
+ * outcome. Duck only while an utterance is with the speech engine. */
+export const isAnnouncementPlaying = (): boolean => active !== undefined;
+
+export const canAnnounce = () => !isSpeechPending();
+
+const delivery = {
+  calm: { rate: 0.98, pitch: 0.99 },
+  normal: { rate: 1, pitch: 1.03 },
+  excited: { rate: 1.06, pitch: 1.12 },
+  analyst: { rate: 0.94, pitch: 0.94 },
 };
 
-pickVoice();
-synth?.addEventListener?.("voiceschanged", pickVoice);
+function speak(plan: CommentaryPlan, second = false) {
+  timer = undefined;
+  try {
+    const voice = second ? analyst : lead;
+    const tone = delivery[second ? "analyst" : plan.energy];
+    const utterance = new SpeechSynthesisUtterance(second ? plan.analysis : plan.call);
+    utterance.lang = voice?.lang ?? "en-US";
+    if (voice) utterance.voice = voice;
+    utterance.rate = rate * tone.rate;
+    utterance.pitch = tone.pitch;
+    utterance.volume = volume;
+    active = utterance;
+    utterance.onend = () => {
+      if (active !== utterance) return;
+      active = undefined;
+      if (second || !plan.analysis) clearSpeech();
+      else timer = setTimeout(() => speak(plan, true), plan.energy === "excited" ? 400 : 260);
+    };
+    utterance.onerror = () => {
+      if (active === utterance) cancelAnnouncements();
+    };
+    synth.speak(utterance);
+  } catch {
+    // Speech can be blocked by browser policy. Never strand the pitch timer.
+    cancelAnnouncements();
+  }
+}
 
-const BATCH_DELAY = 50;
-let _pendingMessages: string[] = [];
-let _batchTimer: ReturnType<typeof setTimeout> | null = null;
+/** A single exchange owns the speech channel. Only hand the browser one
+ * utterance at a time. Release even a stalled engine before autoplay's 8 s cap. */
+export function speakCommentary(plan: CommentaryPlan): void {
+  if (!volume || !synth?.speak || typeof SpeechSynthesisUtterance === "undefined") return;
+  if (isSpeechPending()) cancelAnnouncements();
+  // A winding play may itself take several seconds before the call is due.
+  watchdog = setTimeout(cancelAnnouncements, plan.delayMs + 7600);
+  if (plan.delayMs) timer = setTimeout(() => speak(plan), plan.delayMs);
+  else speak(plan);
+}
 
-/** Strip visual-only decoration so the TTS doesn't read "equals equals equals". */
-const toSpeechText = (msg: string): string => {
-  const cleaned = msg
+/** Compatibility for callers without structured simulation events. Raw log
+ * messages are never interleaved with a live play or an analyst handoff. */
+export function announce(message: string, opts?: { preprocessor?: (text: string) => string }) {
+  if (!volume || watchdog !== undefined) return;
+  const processed = opts?.preprocessor ? opts.preprocessor(message) : message;
+  const text = processed
     .replace(/={2,}/g, "")
     .replace(/^[\s\-|]+$/, "")
     .trim();
-  return cleaned;
-};
-
-// Default corresponds to SPEED_NORMAL (700 ms) → 1.15.
-let _speechRate = 1.15;
-
-const flushBatch = (): void => {
-  _batchTimer = null;
-  const parts = _pendingMessages.map(toSpeechText).filter(Boolean);
-  _pendingMessages = [];
-  if (parts.length === 0) return;
-  if (!synth?.speak || typeof SpeechSynthesisUtterance === "undefined") return;
-
-  const utterThis = new SpeechSynthesisUtterance(parts.join(". "));
-  utterThis.rate = _speechRate;
-  utterThis.pitch = 1.05;
-  utterThis.volume = _speechVolume;
-  if (_bestVoice) utterThis.voice = _bestVoice;
-  synth.speak(utterThis);
-};
-
-export const setAnnouncementVolume = (v: number): void => {
-  _speechVolume = Math.max(0, Math.min(1, v));
-  if (_speechVolume === 0) {
-    if (_batchTimer !== null) {
-      clearTimeout(_batchTimer);
-      _batchTimer = null;
-    }
-    _pendingMessages = [];
-    synth?.cancel?.();
-  }
-};
-
-export const getAnnouncementVolume = (): number => _speechVolume;
-
-export const announce = (
-  message: string,
-  opts?: { preprocessor?: (text: string) => string },
-): void => {
-  if (_speechVolume === 0) return;
-  const processed = opts?.preprocessor ? opts.preprocessor(message) : message;
-  _pendingMessages.push(processed);
-  if (_batchTimer !== null) clearTimeout(_batchTimer);
-  _batchTimer = setTimeout(flushBatch, BATCH_DELAY);
-};
-
-export const cancelAnnouncements = (): void => {
-  if (_batchTimer !== null) {
-    clearTimeout(_batchTimer);
-    _batchTimer = null;
-  }
-  _pendingMessages = [];
-  synth?.cancel?.();
-};
-
-/** Set the TTS speech rate. Call this when the autoplay speed changes.
- *  Maps the autoplay interval (ms) to a comfortable speech rate:
- *    1200ms (slow)   → 1.0  — clear, relaxed
- *     700ms (normal) → 1.15 — brisk commentator
- *     150ms (fast)   → 1.6  — excited rapid-fire
- */
-export const setSpeechRate = (intervalMs: number): void => {
-  const MIN_MS = 150;
-  const MAX_MS = 1200;
-  const MIN_RATE = 1.0;
-  const MAX_RATE = 1.6;
-  const clamped = Math.max(MIN_MS, Math.min(MAX_MS, intervalMs));
-  const t = (MAX_MS - clamped) / (MAX_MS - MIN_MS);
-  _speechRate = MIN_RATE + t * (MAX_RATE - MIN_RATE);
-};
-
-export const canAnnounce = () => !(synth?.speaking || synth?.pending);
-export const isSpeechPending = (): boolean =>
-  Boolean(_batchTimer !== null || synth?.speaking || synth?.pending);
+  if (!text) return;
+  batch.push(text);
+  if (batch.length > 6) batch.shift();
+  if (timer === undefined)
+    timer = setTimeout(() => {
+      const call = batch.join(". ");
+      batch = [];
+      timer = undefined;
+      speakCommentary({ call, energy: "normal", delayMs: 0 });
+    }, 50);
+}

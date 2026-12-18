@@ -156,3 +156,20 @@ it("publishes AI decisions and pitch events together in order without persisting
   act(() => result.current.game.dispatch({ type: "restore_game", payload: initial }));
   expect(result.current.events).toEqual([]);
 });
+
+it("keeps canonical log messages but never speaks raw logs when typed commentary owns speech", () => {
+  const { result } = renderHook(() => useGameContext(), {
+    wrapper: ({ children }) => (
+      <GameProviderWrapper typedCommentary>{children}</GameProviderWrapper>
+    ),
+  });
+  act(() => {
+    result.current.dispatch({ type: "restore_game", payload: fresh() });
+    result.current.dispatch({ type: "strike", payload: { swung: true, pitchType: "slider" } });
+    result.current.dispatchLog({ type: "log", payload: "The manager: contextual decision." });
+  });
+  expect(result.current.log).toHaveLength(2);
+  expect(result.current.log[0]).toBe("The manager: contextual decision.");
+  expect(result.current.log[1]).toContain("Slider");
+  expect(announce).not.toHaveBeenCalled();
+});

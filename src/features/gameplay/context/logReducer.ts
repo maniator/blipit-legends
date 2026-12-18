@@ -7,11 +7,12 @@ export type LogAction =
 export const logReducer = (
   state: { announcements: string[] },
   action: LogAction,
+  speak = true,
 ): { announcements: string[] } => {
   switch (action.type) {
     case "log": {
       const message = action.payload;
-      announce(message, { preprocessor: action.preprocessor });
+      if (speak) announce(message, { preprocessor: action.preprocessor });
       return { ...state, announcements: [message, ...state.announcements] };
     }
     case "reset":

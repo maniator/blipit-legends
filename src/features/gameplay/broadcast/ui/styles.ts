@@ -33,6 +33,7 @@ export const ViewSelect = styled(Select)`
 `;
 
 export const SoundControls = styled.details`
+  position: relative;
   color: ${({ theme }) => theme.colors.textBody};
   font-size: ${({ theme }) => theme.fontSizes.base};
   & summary {
@@ -41,9 +42,20 @@ export const SoundControls = styled.details`
     padding: ${({ theme }) => theme.spacing.sm};
     cursor: pointer;
   }
-  &[open] {
-    flex-basis: 100%;
-  }
+`;
+
+export const SoundPanel = styled.div`
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  width: min(260px, 77vw);
+  max-height: 42dvh;
+  overflow-y: auto;
+  padding: ${({ theme }) => theme.spacing.sm};
+  background: ${({ theme }) => theme.colors.bgDropdown};
+  border: 1px solid ${({ theme }) => theme.colors.borderPanel};
+  border-radius: ${({ theme }) => theme.radii.lg};
 `;
 
 export const SoundLevel = styled.label`
@@ -61,8 +73,8 @@ export const SoundLevel = styled.label`
 
 export const FullscreenButton = styled(Button)`
   position: absolute;
-  right: ${({ theme }) => theme.spacing.sm};
-  bottom: ${({ theme }) => theme.spacing.sm};
+  right: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right));
+  bottom: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-bottom));
   z-index: 2;
   min-height: ${({ theme }) => theme.sizes.btnLg};
   padding-block: ${({ theme }) => theme.spacing.s6};
@@ -70,6 +82,11 @@ export const FullscreenButton = styled(Button)`
     outline: 2px solid ${({ theme }) => theme.colors.accentBright};
     outline-offset: 2px;
   }
+`;
+
+export const SkipPlayButton = styled(FullscreenButton)`
+  right: auto;
+  left: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left));
 `;
 
 export const BroadcastViewport = styled.div`
@@ -94,7 +111,9 @@ export const BroadcastViewport = styled.div`
   }
 
   ${mq.mobile} {
-    aspect-ratio: auto;
+    aspect-ratio: 4 / 3;
+    min-height: min(300px, 80dvh);
+    flex-shrink: 0;
   }
 `;
 

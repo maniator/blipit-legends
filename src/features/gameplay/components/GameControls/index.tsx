@@ -1,13 +1,19 @@
 import * as React from "react";
 
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
-import type { PlaybackState } from "@feat/gameplay/broadcast/ui/preferences";
+import type { BroadcastPacing } from "@feat/gameplay/broadcast/model/pacing";
+import type { PlaybackState, ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
 import { Strategy } from "@feat/gameplay/context/index";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
 
-import { SPEED_STEP_LABELS, SPEED_STEPS } from "./constants";
+import {
+  BROADCAST_SPEED_STEP_LABELS,
+  BROADCAST_SPEED_STEPS,
+  SPEED_STEP_LABELS,
+  SPEED_STEPS,
+} from "./constants";
 import ManagerDecisionValuesPanel from "./ManagerDecisionValuesPanel";
 import ManagerModeControls from "./ManagerModeControls";
 import {
@@ -40,6 +46,9 @@ type Props = {
   managerModeAllowed?: boolean;
   /** Read-only playback settings for presentation (never controls simulation). */
   onPlaybackChange?: (playback: PlaybackState) => void;
+  fieldViewMode?: ViewMode;
+  broadcastPacing?: BroadcastPacing;
+  presentationGameOver?: boolean;
 };
 
 const GameControls: React.FunctionComponent<Props> = ({
@@ -50,6 +59,9 @@ const GameControls: React.FunctionComponent<Props> = ({
   isCommitting = false,
   managerModeAllowed = true,
   onPlaybackChange,
+  fieldViewMode = "classic",
+  broadcastPacing,
+  presentationGameOver,
 }) => {
   const {
     speed,
@@ -77,19 +89,23 @@ const GameControls: React.FunctionComponent<Props> = ({
     handleToggleAlertMute,
     currentSaveId,
     setCurrentSaveId,
-  } = useGameControls({ gameStarted });
+  } = useGameControls({ gameStarted, fieldViewMode, broadcastPacing });
 
   React.useEffect(() => {
     onPlaybackChange?.({ speed, paused });
   }, [speed, paused, onPlaybackChange]);
 
+  const displayedGameOver = presentationGameOver ?? gameOver;
   const { teams: customTeamDocs } = useCustomTeams();
   // Resolve display labels for raw game-state team IDs (e.g. `ct_...` -> team name)
   const resolvedTeamLabels: [string, string] = [
     resolveTeamLabel(teams[0], customTeamDocs),
     resolveTeamLabel(teams[1], customTeamDocs),
   ];
-  const speedIndex = Math.max(0, (SPEED_STEPS as readonly number[]).indexOf(speed));
+  const speedSteps = fieldViewMode === "broadcast" ? BROADCAST_SPEED_STEPS : SPEED_STEPS;
+  const speedLabels =
+    fieldViewMode === "broadcast" ? BROADCAST_SPEED_STEP_LABELS : SPEED_STEP_LABELS;
+  const speedIndex = Math.max(0, (speedSteps as readonly number[]).indexOf(speed));
 
   // Auto-pause the simulation while the Decision Tuning bottom-sheet is open
   // on mobile (where it covers the field and the pause button), then restore
@@ -130,7 +146,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             ← Home
           </Button>
         )}
-        {gameOver &&
+        {displayedGameOver &&
           onNewGame &&
           (isCommitting ? (
             <Button $variant="new" disabled data-testid="new-game-button">
@@ -170,7 +186,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         </React.Suspense>
         <AutoPlayGroup>
           <SpeedRow>
-            {gameStarted && !gameOver && (
+            {gameStarted && !displayedGameOver && (
               <PausePlayButton
                 onClick={() => setPaused(!paused)}
                 aria-label={paused ? "Resume game" : "Pause game"}
@@ -185,20 +201,21 @@ const GameControls: React.FunctionComponent<Props> = ({
               <SpeedSlider
                 type="range"
                 min={0}
-                max={SPEED_STEPS.length - 1}
+                max={speedSteps.length - 1}
                 step={1}
                 value={speedIndex}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                   const idx = Math.min(
-                    SPEED_STEPS.length - 1,
+                    speedSteps.length - 1,
                     Math.max(0, parseInt(e.target.value, 10)),
                   );
-                  setSpeed(SPEED_STEPS[idx]);
+                  setSpeed(speedSteps[idx]);
                 }}
                 aria-label="Game speed"
+                aria-valuetext={speedLabels[speedIndex]}
                 data-testid="speed-slider"
               />
-              <SpeedLabel>{SPEED_STEP_LABELS[speedIndex]}</SpeedLabel>
+              <SpeedLabel>{speedLabels[speedIndex]}</SpeedLabel>
             </ToggleLabel>
           </SpeedRow>
           <VolumeControls

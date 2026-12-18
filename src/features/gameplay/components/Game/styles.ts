@@ -1,5 +1,5 @@
 import { mq } from "@shared/utils/mediaQueries";
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
 /**
  * Height of the fixed log panel on mobile.  Must stay in sync between
@@ -8,7 +8,7 @@ import styled from "styled-components";
  */
 const MOBILE_LOG_HEIGHT = "33dvh";
 
-export const GameDiv = styled.main`
+export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   color: ${({ theme }) => theme.colors.textPrimary};
   display: flex;
   flex-direction: column;
@@ -30,9 +30,24 @@ export const GameDiv = styled.main`
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
     padding-bottom: calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
   }
+
+  /* On a small screen, keep the broadcast picture large enough to watch.
+     Classic retains its established split-field/fixed-log layout. */
+  ${({ $broadcast }) =>
+    $broadcast &&
+    css`
+      ${mq.mobile} {
+        overflow-y: auto;
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      @media (max-height: 520px) and (orientation: landscape) {
+        overflow-y: auto;
+        height: 100dvh;
+      }
+    `}
 `;
 
-export const GameBody = styled.div`
+export const GameBody = styled.div<{ $broadcast?: boolean }>`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.md};
@@ -60,6 +75,20 @@ export const GameBody = styled.div`
     margin-top: ${({ theme }) => theme.spacing.sm};
     gap: 0;
   }
+
+  ${({ $broadcast }) =>
+    $broadcast &&
+    css`
+      ${mq.mobile} {
+        flex: 0 0 auto;
+        overflow: visible;
+        gap: ${({ theme }) => theme.spacing.md};
+      }
+      @media (max-height: 520px) and (orientation: landscape) {
+        flex: 0 0 auto;
+        overflow: visible;
+      }
+    `}
 `;
 
 export const FieldPanel = styled.div`
@@ -137,7 +166,7 @@ export const StealClampNotice = styled.div`
   }
 `;
 
-export const LogPanel = styled.div`
+export const LogPanel = styled.div<{ $broadcast?: boolean }>`
   min-width: 0;
   overflow-y: auto;
   border-top: 1px solid ${({ theme }) => theme.colors.borderGameSection};
@@ -171,4 +200,19 @@ export const LogPanel = styled.div`
     box-shadow: 0 -6px 12px ${({ theme }) => theme.colors.shadowDark};
     z-index: 10;
   }
+
+  ${({ $broadcast }) =>
+    $broadcast &&
+    css`
+      ${mq.mobile} {
+        position: static;
+        width: 100%;
+        height: auto;
+        min-height: 0;
+        max-height: none;
+        overflow: visible;
+        box-shadow: none;
+        padding-inline: 0;
+      }
+    `}
 `;

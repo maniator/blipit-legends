@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { Hit } from "@shared/constants/hitTypes";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
@@ -40,7 +41,10 @@ function getCellValue(
   return inningRuns[team][n - 1] ?? 0;
 }
 
-const LineScore: React.FunctionComponent = () => {
+const LineScore: React.FunctionComponent<{ presentationState?: State | null }> = ({
+  presentationState,
+}) => {
+  const context = useGameContext();
   const {
     teams,
     teamLabels,
@@ -53,7 +57,7 @@ const LineScore: React.FunctionComponent = () => {
     balls,
     strikes,
     outs,
-  } = useGameContext();
+  } = presentationState ?? context;
   const awayTeamDoc = useTeamWithRoster(teams[0]);
   const homeTeamDoc = useTeamWithRoster(teams[1]);
   const teamDocs = [awayTeamDoc, homeTeamDoc] as const;

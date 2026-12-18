@@ -2,8 +2,10 @@ import * as React from "react";
 
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
+import { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import FieldView from "@feat/gameplay/broadcast/ui/FieldView";
-import type { PlaybackState } from "@feat/gameplay/broadcast/ui/preferences";
+import type { PlaybackState, ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
+import { useFieldViewMode } from "@feat/gameplay/broadcast/ui/useFieldViewMode";
 import Announcements from "@feat/gameplay/components/Announcements";
 import GameControls from "@feat/gameplay/components/GameControls";
 import { SPEED_NORMAL } from "@feat/gameplay/components/GameControls/constants";
@@ -11,6 +13,7 @@ import HitLog from "@feat/gameplay/components/HitLog";
 import LineScore from "@feat/gameplay/components/LineScore";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -137,6 +140,24 @@ const GameInner: React.FunctionComponent<Props> = ({
   // resolveRestoreLabels returns existing labels unchanged for new saves.
   const { teams: customTeams, loading: customTeamsLoading } = useCustomTeams();
 
+  const { mode: fieldViewMode, setMode: setFieldViewMode } = useFieldViewMode();
+  const [presentation, setPresentation] = React.useState<{
+    state: State;
+    log?: readonly string[];
+  } | null>(null);
+  const setPresentedState = React.useCallback((state: State | null, log?: readonly string[]) => {
+    setPresentation(state ? { state, log } : null);
+  }, []);
+  const presentedState = fieldViewMode === "broadcast" ? presentation?.state : undefined;
+  const [broadcastPacer] = React.useState(() => new BroadcastPacer());
+  const changeFieldMode = React.useCallback(
+    (next: ViewMode) => {
+      broadcastPacer.setReady(false);
+      setPresentation(null);
+      setFieldViewMode(next);
+    },
+    [broadcastPacer, setFieldViewMode],
+  );
   const [gameKey, setGameKey] = React.useState(0);
   const [playback, setPlayback] = React.useState<PlaybackState>({
     speed: SPEED_NORMAL,
@@ -521,8 +542,8 @@ const GameInner: React.FunctionComponent<Props> = ({
           </button>
         </StealClampNotice>
       )}
-      <GameDiv>
-        <LineScore />
+      <GameDiv $broadcast={fieldViewMode === "broadcast"}>
+        <LineScore presentationState={presentedState} />
         <GameControls
           key={gameKey}
           onNewGame={handleNewGame}
@@ -532,16 +553,26 @@ const GameInner: React.FunctionComponent<Props> = ({
           isCommitting={isCommitting}
           managerModeAllowed={managerModeAllowed}
           onPlaybackChange={setPlayback}
+          fieldViewMode={fieldViewMode}
+          broadcastPacing={broadcastPacer}
+          presentationGameOver={presentedState?.gameOver}
         />
-        <GameBody>
+        <GameBody $broadcast={fieldViewMode === "broadcast"}>
           <FieldPanel>
-            <FieldView playback={playback} customTeams={customTeams} />
+            <FieldView
+              playback={playback}
+              customTeams={customTeams}
+              mode={fieldViewMode}
+              onModeChange={changeFieldMode}
+              pacer={broadcastPacer}
+              onPresentedState={setPresentedState}
+            />
           </FieldPanel>
-          <LogPanel data-testid="log-panel">
+          <LogPanel data-testid="log-panel" $broadcast={fieldViewMode === "broadcast"}>
             <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
-            <PlayerStatsPanel activeTeam={activeTeam} />
-            <HitLog activeTeam={activeTeam} />
-            <Announcements />
+            <PlayerStatsPanel activeTeam={activeTeam} presentationState={presentedState} />
+            <HitLog activeTeam={activeTeam} presentationState={presentedState} />
+            <Announcements presentationLog={presentedState ? presentation?.log : undefined} />
           </LogPanel>
         </GameBody>
       </GameDiv>

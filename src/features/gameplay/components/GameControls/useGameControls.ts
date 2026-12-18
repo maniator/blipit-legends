@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import type { BroadcastPacing } from "@feat/gameplay/broadcast/model/pacing";
+import type { ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import { ContextValue, Strategy, useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -9,19 +11,23 @@ import {
 } from "@feat/gameplay/context/managerDecisionValues";
 import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler";
 import { useGameAudio } from "@feat/gameplay/hooks/useGameAudio";
+import { useGameCommentary } from "@feat/gameplay/hooks/useGameCommentary";
 import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { usePlayerControls } from "@feat/gameplay/hooks/usePlayerControls";
 import { useWakeLock } from "@feat/gameplay/hooks/useWakeLock";
-import {
-  setAlertVolume,
-  setAnnouncementVolume,
-  setSpeechRate,
-} from "@feat/gameplay/utils/announce";
+import { setAlertVolume } from "@feat/gameplay/utils/announce";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { useLocalStorage } from "usehooks-ts";
 
-import { SPEED_FAST, SPEED_INSTANT, SPEED_NORMAL, SPEED_SLOW } from "./constants";
+import {
+  BROADCAST_SPEED_STEPS,
+  SPEED_BROADCAST_NORMAL,
+  SPEED_FAST,
+  SPEED_INSTANT,
+  SPEED_NORMAL,
+  SPEED_SLOW,
+} from "./constants";
 
 const VALID_STRATEGIES: Strategy[] = ["balanced", "aggressive", "patient", "contact", "power"];
 const VALID_SPEEDS = [SPEED_SLOW, SPEED_NORMAL, SPEED_FAST, SPEED_INSTANT];
@@ -29,13 +35,23 @@ const VALID_SPEEDS = [SPEED_SLOW, SPEED_NORMAL, SPEED_FAST, SPEED_INSTANT];
 /** Wires all game-controls hooks and localStorage state into a single value. */
 export const useGameControls = ({
   gameStarted = false,
+  fieldViewMode = "classic",
+  broadcastPacing,
 }: {
   gameStarted?: boolean;
+  fieldViewMode?: ViewMode;
+  broadcastPacing?: BroadcastPacing;
 } = {}) => {
   const { dispatch, dispatchLog, log: _log, ...currentState }: ContextValue = useGameContext();
   const { strikes, balls, pendingDecision, teams, inning, atBat, gameOver } = currentState;
 
-  const [speed, setSpeed] = useLocalStorage("speed", SPEED_NORMAL);
+  const [classicSpeed, setClassicSpeed] = useLocalStorage("speed", SPEED_NORMAL);
+  const [broadcastSpeed, setBroadcastSpeed] = useLocalStorage(
+    "broadcastSpeed",
+    SPEED_BROADCAST_NORMAL,
+  );
+  const inBroadcast = fieldViewMode === "broadcast";
+  const setSpeed = inBroadcast ? setBroadcastSpeed : setClassicSpeed;
   const [announcementVolume, setAnnouncementVolumeState] = useLocalStorage("announcementVolume", 1);
   const [alertVolume, setAlertVolumeState] = useLocalStorage("alertVolume", 1);
   const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
@@ -55,7 +71,13 @@ export const useGameControls = ({
   // and immediately written back so the bad value is evicted on first render.
   const safeStrategy: Strategy = VALID_STRATEGIES.includes(strategy) ? strategy : "balanced";
   const safeManagedTeam: 0 | 1 = managedTeam === 0 || managedTeam === 1 ? managedTeam : 0;
-  const safeSpeed = VALID_SPEEDS.includes(speed) ? speed : SPEED_NORMAL;
+  const safeSpeed = inBroadcast
+    ? (BROADCAST_SPEED_STEPS as readonly number[]).includes(broadcastSpeed)
+      ? broadcastSpeed
+      : SPEED_BROADCAST_NORMAL
+    : VALID_SPEEDS.includes(classicSpeed)
+      ? classicSpeed
+      : SPEED_NORMAL;
   const safeManagerMode = typeof managerMode === "boolean" ? managerMode : false;
   const safeAnnouncementVolume =
     typeof announcementVolume === "number" && announcementVolume >= 0 && announcementVolume <= 1
@@ -71,7 +93,9 @@ export const useGameControls = ({
   React.useEffect(() => {
     if (!VALID_STRATEGIES.includes(strategy)) setStrategy("balanced");
     if (managedTeam !== 0 && managedTeam !== 1) setManagedTeam(0);
-    if (!VALID_SPEEDS.includes(speed)) setSpeed(SPEED_NORMAL);
+    if (!VALID_SPEEDS.includes(classicSpeed)) setClassicSpeed(SPEED_NORMAL);
+    if (!(BROADCAST_SPEED_STEPS as readonly number[]).includes(broadcastSpeed))
+      setBroadcastSpeed(SPEED_BROADCAST_NORMAL);
     if (typeof managerMode !== "boolean") setManagerMode(false);
     if (typeof announcementVolume !== "number" || announcementVolume < 0 || announcementVolume > 1)
       setAnnouncementVolumeState(1);
@@ -117,7 +141,9 @@ export const useGameControls = ({
     }) as [Record<string, PitchingRole>, Record<string, PitchingRole>];
   }, [awayTeamDoc, homeTeamDoc]);
 
-  useGameAudio(inning, atBat, gameOver, dispatchLog);
+  const presentationPacing =
+    inBroadcast && safeSpeed >= SPEED_BROADCAST_NORMAL ? broadcastPacing : undefined;
+  useGameAudio(inning, atBat, gameOver, dispatchLog, presentationPacing);
 
   const handlePitch = usePitchDispatch({
     dispatch,
@@ -138,6 +164,7 @@ export const useGameControls = ({
     gameOver,
     muted: safeAnnouncementVolume === 0,
     speed: safeSpeed,
+    presentationPacing,
     paused,
     handlePitch,
     inning,
@@ -146,15 +173,18 @@ export const useGameControls = ({
 
   useWakeLock(gameStarted && !gameOver);
 
-  React.useEffect(() => {
-    setAnnouncementVolume(safeAnnouncementVolume);
-  }, [safeAnnouncementVolume]);
+  useGameCommentary({
+    presentationPacing,
+    speed: safeSpeed,
+    paused: paused || (safeManagerMode && pendingDecision !== null),
+    volume: safeAnnouncementVolume,
+    gameStarted,
+    awayTeamDoc,
+    homeTeamDoc,
+  });
   React.useEffect(() => {
     setAlertVolume(safeAlertVolume);
   }, [safeAlertVolume]);
-  React.useEffect(() => {
-    if (safeSpeed > 0) setSpeechRate(safeSpeed);
-  }, [safeSpeed]);
 
   const playerControls = usePlayerControls({
     setManagerMode,

@@ -378,3 +378,38 @@ describe("paused parameter", () => {
     expect(handlePitch).toHaveBeenCalled();
   });
 });
+
+describe("presentation-paced autoplay", () => {
+  it("waits for a complex play and speech, without accumulating missed pitches", () => {
+    const handlePitch = vi.fn();
+    const gate = { remaining: vi.fn(() => 100), requested: vi.fn() };
+    const pending = vi.spyOn(announceModule, "isSpeechPending").mockReturnValue(true);
+    renderHook(() =>
+      useAutoPlayScheduler({
+        gameStarted: true,
+        pendingDecision: null,
+        managerMode: false,
+        gameOver: false,
+        muted: false,
+        speed: 6500,
+        paused: false,
+        handlePitch,
+        inning: 1,
+        atBat: 0,
+        presentationPacing: gate,
+      }),
+    );
+    vi.advanceTimersByTime(15_000);
+    expect(handlePitch).not.toHaveBeenCalled();
+    gate.remaining.mockReturnValue(0);
+    vi.advanceTimersByTime(600);
+    expect(handlePitch).not.toHaveBeenCalled();
+    pending.mockReturnValue(false);
+    handlePitch.mockImplementation(() => gate.remaining.mockReturnValue(100));
+    vi.advanceTimersByTime(600);
+    expect(handlePitch).toHaveBeenCalledTimes(1);
+    expect(gate.requested).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(9000);
+    expect(handlePitch).toHaveBeenCalledTimes(1);
+  });
+});

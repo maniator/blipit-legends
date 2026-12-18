@@ -25,13 +25,24 @@ Draft [PR #272](https://github.com/maniator/blipit-legends/pull/272), targeting 
 
 The repository's AGENTS.md, architecture, style guide, project context, BMAD personas, party-mode and code-review guidance informed the work. These perspectives were carried out by cooperating agents, not claimed as an execution of a separate native BMAD runtime. The independent critiques led to replacing the initial text-derived renderer adapter, tightening cameras and character grip, and improving stadium crowd geometry. Future reviews must explicitly check for presentation-to-simulation coupling, duplicate authority, asset licensing and resource lifetimes.
 
+## Broadcast pacing and scorebug milestone
+
+- Separate Classic and 3D speed preferences preserve the existing four slider positions. Realistic Broadcast (default) and Slow use a single presentation lease, not a fixed next-pitch interval. Routine pitches are approximately 3.8 seconds at Realistic, home runs 11 seconds, and double plays 8.5 seconds, followed by a short appropriate rest; actual frame completion and bounded commentary determine advancement. Fast abbreviates and Instant settles.
+- The renderer acknowledges outcome and completion independently; the external score, stats, log, stadium display and persistent DOM scorebug hold the pre-play state until the outcome is presented. The canonical game state, RNG, manager decisions and save writes remain untouched. Skip settles the authoritative play and discards current audio. While hidden, a current play settles and future Realistic pitches wait. Pausing cancels pending speech rather than queueing old calls after resume.
+- The responsive scorebug reads the projected roster and typed events, including named runners and the active pitcher’s pitch count. Context graphics report factual stats, pitch types, scoring, substitution, inning and final results. Velocity is unavailable in the engine; no fabricated readings. Replay controls are not yet implemented.
+- Independent Chromium software-WebGL QA restored the bottom eighth at 3–4 with two named runners, verified exact paused count/score and graphic, skipped a play once, entered 915×412 fullscreen, and played bottom eight through a complete top ninth to final 5–3 at Fast (47.1 seconds, 40 observed DOM transitions, no uncaught errors). 320×568, 390×844, 1280×800, and landscape viewports had no scorebug overflow or overlap with fullscreen; the portrait bug still occupies about 43% of the minimum-sized field and needs further cinematic framing/mobile polish. Device GPU benchmarks and listening quality remain open.
+- The scorebug design, typed graphics, pacing architecture, voice cue and visual audits were independently reviewed by cooperating rendering, commentary, simulation, design, and QA agents. See [commentary](broadcast-commentary.md).
+
 ## Acceptance gates still open
 
 - [x] Publish integrated playable version. [Automatic branch preview](https://blipit-legends-git-codex-3d-broadcast-maniator.vercel.app) supplied by the existing Vercel GitHub integration; GitHub reported a successful deployment. Direct Vercel management is restricted.
 - [x] Document before/after desktop and mobile screenshots and genuine initial silent gameplay recording in [QA evidence](broadcast-qa.md).
 - [x] Strict cross-view full-game browser parity for the reproduced Instant-speed seed; broader multi-seed device validation remains open.
 - [ ] Broader authored motion coverage, real motion capture where licensed, precise foot placement and close-up visual signoff.
-- [ ] Commentary talent/voice quality, factual two-announcer design, cue synchronization, multi-game listening QA.
+- [x] Typed two-announcer commentary and single-play reveal/cue coordination, with deterministic full-game and scheduler regressions.
+- [x] Persistent accessible scorebug, contextual cards, separate presentation speed settings, natural completion and per-play skip.
+- [ ] Professional voice quality and physical-device multi-game listening QA.
+- [ ] Comprehensive mobile usability overhaul for game and non-game screens; physical touch and installed PWA validation.
 - [ ] Full desktop/mobile regression CI, native installed PWA, real GPU benchmarks and Safari/Firefox/device matrix.
 - [ ] Final screenshot/recording comparison, independent acceptance and adversarial reviews, owner review.
 

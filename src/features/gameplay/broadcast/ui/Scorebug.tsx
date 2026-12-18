@@ -90,6 +90,9 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic }: Score
     typeof pitcherPitchCount === "number" &&
     Number.isFinite(pitcherPitchCount) &&
     pitcherPitchCount >= 0;
+  const pitchesText = showPitches
+    ? `${pitcherPitchCount} ${pitcherPitchCount === 1 ? "pitch" : "pitches"}`
+    : "";
   const occupied = runners.filter((runner) => runner.occupied);
 
   return (
@@ -148,11 +151,11 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic }: Score
         <PlayerStrip role="group" aria-label="Current matchup">
           <PlayerInfo
             role="group"
-            aria-label={`Pitcher: ${pitcher?.name ?? "Not available"}${showPitches ? `, ${pitcherPitchCount} pitches` : ""}`}
+            aria-label={`Pitcher: ${pitcher?.name ?? "Not available"}${showPitches ? `, ${pitchesText}` : ""}`}
           >
             <DataLabel>P</DataLabel>
             <PlayerName title={pitcher?.name}>{pitcher?.name ?? "Not available"}</PlayerName>
-            {showPitches && <PitchCount>{pitcherPitchCount} pitches</PitchCount>}
+            {showPitches && <PitchCount>{pitchesText}</PitchCount>}
           </PlayerInfo>
           <PlayerInfo role="group" aria-label={`Batter: ${batter?.name ?? "Not available"}`}>
             <DataLabel>BAT</DataLabel>

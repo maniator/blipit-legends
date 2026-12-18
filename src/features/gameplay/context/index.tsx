@@ -63,7 +63,9 @@ export const GameProviderWrapper: React.FunctionComponent<{
   children?: React.ReactNode;
   onDispatch?: (action: GameAction) => void;
   announcePreprocessor?: (text: string) => string;
-}> = ({ children, onDispatch, announcePreprocessor }) => {
+  /** Typed commentary consumes committed SimulationEvents and owns gameplay speech. */
+  typedCommentary?: boolean;
+}> = ({ children, onDispatch, announcePreprocessor, typedCommentary = false }) => {
   // Both legacy reducers perform side effects (seeded RNG and narration). Execute
   // each command exactly once outside React's replayable render/reducer phase.
   // Publish concrete snapshots, never side-effecting React updater functions.
@@ -71,8 +73,12 @@ export const GameProviderWrapper: React.FunctionComponent<{
     announcements: [],
   });
   const logRef = React.useRef(logState);
+  const typedCommentaryRef = React.useRef(typedCommentary);
+  typedCommentaryRef.current = typedCommentary;
   const dispatchLogger = React.useCallback((action: LogAction) => {
-    const next = logReducer(logRef.current, action);
+    // Always retain the original accessible/canonical log. Only one source is
+    // allowed to speak: legacy logs or the typed commentary director.
+    const next = logReducer(logRef.current, action, !typedCommentaryRef.current);
     logRef.current = next;
     setLogState(next);
   }, []);

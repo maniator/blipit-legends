@@ -1,0 +1,168 @@
+import { appLog } from "@shared/utils/logger";
+
+import { BROADCAST_SLOW_PACE_MS } from "../pacingConstants";
+import type { BroadcastPlay } from "./types";
+
+export const PACING_POLL_MS = 100;
+const LOAD_TIMEOUT_MS = 35_000;
+const MAX_PLAY_WAIT_MS = 35_000;
+
+interface PlaybackLease {
+  key: string;
+  started: number;
+  deadline: number;
+  rest: number;
+  settled: boolean;
+  skipped: boolean;
+  expire: () => void;
+}
+
+/** The one scheduler-facing interface: no state writes, RNG, or game actions. */
+export interface BroadcastPacing {
+  remaining(): number;
+  requested(): void;
+  waitForOutcome?(key: string, callback: (skipped: boolean) => void): () => void;
+}
+
+/** Natural space after a settled presentation, before the next simulated pitch. */
+export function broadcastRest(play: BroadcastPlay, speed: number): number {
+  if (play.after.gameOver) return 0;
+  const atBatCompleted =
+    play.before.players.find((player) => player.role === "batter")?.id !==
+    play.after.players.find((player) => player.role === "batter")?.id;
+  const base = play.halfChanged ? 2400 : atBatCompleted ? 1250 : 650;
+  return Math.round(base * (speed >= BROADCAST_SLOW_PACE_MS ? 1.35 : 1));
+}
+
+/** One disposable presentation lease at a time. A stale completion cannot
+ * release a different play, including a manager action at the same pitchKey. */
+export class BroadcastPacer implements BroadcastPacing {
+  private ready = false;
+  private loadingSince: number;
+  private lease?: PlaybackLease;
+  private awaitingUntil = 0;
+  private pausedAt?: number;
+  private lastOutcome?: { key: string; skipped: boolean };
+  private listeners = new Set<(skipped: boolean) => void>();
+
+  constructor(
+    private now = () => performance.now(),
+    private hidden = () => typeof document !== "undefined" && document.hidden,
+  ) {
+    this.loadingSince = this.now();
+  }
+
+  setReady(ready: boolean) {
+    this.ready = ready;
+    this.clear();
+    this.loadingSince = this.now();
+    this.awaitingUntil = ready ? this.now() + 500 : 0;
+    if (!ready) this.pausedAt = undefined;
+  }
+
+  setPaused(paused: boolean) {
+    const now = this.now();
+    if (paused) this.pausedAt ??= now;
+    else if (this.pausedAt !== undefined) {
+      if (this.lease) this.lease.deadline += now - Math.max(this.pausedAt, this.lease.started);
+      this.pausedAt = undefined;
+    }
+  }
+
+  begin(key: string, rest: number, expire: () => void) {
+    if (this.lease?.key === key) return;
+    this.clear();
+    const started = this.now();
+    this.lease = {
+      key,
+      started,
+      deadline: started + MAX_PLAY_WAIT_MS,
+      rest,
+      settled: false,
+      skipped: false,
+      expire,
+    };
+    this.awaitingUntil = 0;
+  }
+
+  complete(key: string) {
+    const lease = this.lease;
+    if (lease?.key !== key || lease.settled) return;
+    lease.settled = true;
+    lease.started = this.now();
+    lease.deadline = lease.started + lease.rest;
+    this.reveal(key);
+  }
+
+  skip(key: string) {
+    if (this.lease?.key !== key) return;
+    this.lease.skipped = true;
+    this.lease.rest = 0;
+    if (this.lease.settled) this.lease.deadline = this.now();
+  }
+
+  /** A result may be spoken only once its actual presentation frame has been shown.
+   * No historical queue: all subscribers belong to the one current lease. */
+  waitForOutcome(key: string, callback: (skipped: boolean) => void): () => void {
+    if (this.lastOutcome?.key === key) {
+      callback(this.lastOutcome.skipped);
+      return () => {};
+    }
+    if (this.lease?.key !== key) {
+      callback(true);
+      return () => {};
+    }
+    this.listeners.add(callback);
+    return () => {
+      this.listeners.delete(callback);
+    };
+  }
+
+  reveal(key: string, skipped = false) {
+    if (this.lease?.key !== key || this.lastOutcome?.key === key) return;
+    const skipResult = skipped || this.lease.skipped;
+    this.lastOutcome = { key, skipped: skipResult };
+    const listeners = [...this.listeners];
+    this.listeners.clear();
+    for (const listener of listeners) {
+      try {
+        listener(skipResult);
+      } catch (error) {
+        appLog.warn("Broadcast outcome cue failed", error);
+      }
+    }
+  }
+
+  clear() {
+    this.listeners.clear();
+    this.lastOutcome = undefined;
+    this.lease = undefined;
+    this.awaitingUntil = 0;
+  }
+
+  requested() {
+    // The command provider publishes asynchronously. Do not issue a subsequent
+    // pitch in the short interval before its presentation lease is installed.
+    this.awaitingUntil = this.now() + 250;
+  }
+
+  remaining(): number {
+    const now = this.now();
+    // Realistic mode does not silently sprint through unattended games while
+    // visual playback is suspended in a background tab.
+    if (this.hidden() || this.pausedAt !== undefined) return PACING_POLL_MS;
+    if (!this.ready && now - this.loadingSince < LOAD_TIMEOUT_MS) return PACING_POLL_MS;
+    if (this.lease && now >= this.lease.deadline) {
+      const expired = this.lease;
+      if (!expired.settled) this.reveal(expired.key, true);
+      if (this.lease !== expired) return PACING_POLL_MS;
+      this.lease = undefined;
+      if (!expired.settled) {
+        this.awaitingUntil = now + 250;
+        expired.expire();
+      }
+    }
+    const next = Math.max(this.awaitingUntil, this.lease?.deadline ?? 0);
+    return Math.max(0, Math.min(PACING_POLL_MS, next - now));
+  }
+}

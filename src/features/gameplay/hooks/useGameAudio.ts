@@ -1,7 +1,10 @@
 import * as React from "react";
 
-import { LogAction } from "@feat/gameplay/context/index";
+import type { BroadcastPacing } from "@feat/gameplay/broadcast/model/pacing";
+import type { LogAction } from "@feat/gameplay/context/index";
 import { play7thInningStretch, playVictoryFanfare } from "@feat/gameplay/utils/announce";
+
+import { useOutcomeCue } from "./useOutcomeCue";
 
 /**
  * Plays audio for special game moments: 7th inning stretch and victory fanfare.
@@ -12,7 +15,9 @@ export const useGameAudio = (
   atBat: number,
   gameOver: boolean,
   dispatchLog: (action: LogAction) => void,
+  presentationPacing?: BroadcastPacing,
 ): void => {
+  const { cue } = useOutcomeCue(presentationPacing);
   const log = React.useCallback(
     (msg: string) => dispatchLog({ type: "log", payload: msg }),
     [dispatchLog],
@@ -26,16 +31,16 @@ export const useGameAudio = (
       prevInningSignatureRef.current = sig;
       if (inning === 7 && atBat === 1) {
         log("⚾ Seventh inning stretch! Take me out to the ball game!");
-        play7thInningStretch();
+        cue(play7thInningStretch);
       }
     }
-  }, [inning, atBat, log]);
+  }, [inning, atBat, log, cue]);
 
   const prevGameOverRef = React.useRef(gameOver);
   React.useEffect(() => {
     if (!prevGameOverRef.current && gameOver) {
-      playVictoryFanfare();
+      cue(playVictoryFanfare);
     }
     prevGameOverRef.current = gameOver;
-  }, [gameOver]);
+  }, [gameOver, cue]);
 };
