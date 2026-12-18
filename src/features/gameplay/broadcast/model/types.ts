@@ -64,6 +64,14 @@ export interface BroadcastPlayer {
 
 /** Equipment centers in field meters. The rig solves wrist and elbow positions. */
 export interface HandTargets {
+  /** Seconds from first step and barrel release in the original box. */
+  boxExit?: {
+    step: number;
+    airborne: number;
+    origin: Vec3;
+    heading: number;
+    finish: "swing" | "take" | "bunt" | "prepare";
+  };
   /** Signed run-through distance from first, for the inside cleat plant. */
   throughFirst?: number;
   /** Shared pitch crossing and swing intent in the hitter's box. */

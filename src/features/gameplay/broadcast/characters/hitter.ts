@@ -2,7 +2,7 @@ import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three"
 
 import { fnv1a } from "@storage/hash";
 
-import { BAG_TOP, BASES } from "../model/field";
+import { BAG_TOP, BASES, BOX_DIRT } from "../model/field";
 import { CONTACT } from "../model/hitting";
 import type { HandTargets } from "../model/types";
 import { soleHeight } from "./gait";
@@ -130,6 +130,7 @@ export function hitterRig(
         );
       }
       knee.set(sign * (lead ? 0.46 + drive * 0.24 : -0.31 + 0.57 * drive), 0.48, 0.93);
+      ankle.y += BOX_DIRT;
       if (weight < 1) ankle.lerp(group.worldToLocal(foot.getWorldPosition(point)), 1 - weight);
       const socket = group.worldToLocal(thigh.getWorldPosition(point));
       const span = foot.position.length() + shin.position.length() - 0.001 - 0.003 * weight;

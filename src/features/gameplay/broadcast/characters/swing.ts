@@ -2,6 +2,7 @@ import { Bone, MathUtils, Object3D, Quaternion, Vector3 } from "three";
 
 import { CONTACT, waypoint } from "../model/battery";
 import type { HandTargets, Vec3 } from "../model/types";
+import { dropBat, unload } from "./batExit";
 import { gripHandle } from "./grip";
 import type { Stance } from "./hitter";
 import type { AnimationName } from "./types";
@@ -13,6 +14,7 @@ interface SwingPose {
   leftHanded: boolean;
   carry?: boolean;
   hitting?: HandTargets["hitting"];
+  exit?: HandTargets["boxExit"];
   stance: Stance;
 }
 
@@ -96,8 +98,11 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     return shoulderBat(actor, bat, swing);
   }
   bat.visible = !["run", "walk", "slide", "celebrate"].includes(animation);
-  if (!bat.visible) return;
   const sign = leftHanded ? -1 : 1;
+  if (!bat.visible) {
+    if (swing.exit) dropBat(actor, bat, sign, swing.exit);
+    return;
+  }
   const bunt = animation === "bunt";
   const p =
     animation === "swing" || animation === "practice" || animation === "miss" || bunt
@@ -141,7 +146,7 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     [0.3, bunt ? knob : [-0.199 - 0.035 * effort, 1.395 + high * 0.5, 0.335]],
     [0.45, bunt ? knob : [0.07, 1.35, 0.41]],
     [0.54, knob],
-    [0.7, bunt ? knob : [0.252, 1.335 + 0.081 * effort, 0.241]],
+    [0.7, bunt ? knob : [0.322, 1.335 + 0.081 * effort, 0.258]],
     [0.81, bunt ? [-0.04, 1.36, 0.353] : [0.275, 1.53, 0.159]],
     [0.935, bunt ? ready : [0.045, 1.49, 0.387]],
     [1, ready],
@@ -163,6 +168,7 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
         ]);
   const direction = new Vector3(sign * axis[0], axis[1], axis[2]).normalize();
   const grip = new Vector3(sign * handle[0], handle[1], handle[2]);
+  if (swing.exit) unload(grip, direction, sign, swing.exit);
   const settling = animation === "settle";
   const grasp = settling ? MathUtils.smoothstep(progress, 0, 0.64) : 1;
   if (settling) {
@@ -174,6 +180,7 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   }
   bat.position.copy(grip).addScaledVector(direction, -0.055);
   bat.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), direction);
+  if (swing.exit) dropBat(actor, bat, sign, swing.exit);
   const facing = actor.getWorldQuaternion(new Quaternion());
   direction.applyQuaternion(facing);
   actor.localToWorld(grip);
@@ -184,6 +191,15 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     const across = side === "left" ? 1 : -1;
     const distance = lead ? 0 : bunt ? 0.085 + 0.093 * Math.sin(p * Math.PI) : 0.025 + 0.06 * grasp;
     const target = grip.clone().addScaledVector(direction, distance);
+    if (swing.exit && swing.exit.airborne > 0) {
+      // Split the hands after letting go. The free arm swings back
+      // toward its own hip as the other hand leads the first step.
+      const open = MathUtils.smoothstep(swing.exit.airborne, 0, 0.3);
+      target.lerp(
+        actor.localToWorld(new Vector3(across * 0.275, lead ? 1.025 : 0.91, lead ? 0.313 : 0.118)),
+        open,
+      );
+    }
     // Keep the bend plane relative to the turning ribcage. Project the
     // forearm approach onto the plane across the handle for the wrist roll.
     const extension =

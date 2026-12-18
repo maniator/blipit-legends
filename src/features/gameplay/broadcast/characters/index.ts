@@ -28,7 +28,7 @@ import { batFinish } from "./bat";
 import { battingGloves } from "./battingGloves";
 import { plantCatcher } from "./catcherThrow";
 import { defensiveRig } from "./defensiveRig";
-import { pitchRig, pitchTransition } from "./delivery";
+import { blendToStride, pitchRig } from "./delivery";
 import { enterDive } from "./diveEntry";
 import { addEquipment } from "./equipment";
 import { addBrows, facePose, irisMap, prepareFace } from "./face";
@@ -299,7 +299,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
       options.role === "pitcher"
         ? pitchRig(group, model, bones, options.handedness === "L")
         : undefined;
-    const depart = drive && pitchTransition(model, bones);
+    const depart = (drive || hitting) && blendToStride(model, bones);
     const footing = drive && moundFooting(group, model, bones);
     let actorDisposed = false;
 
@@ -413,7 +413,20 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             leftHanded: mirror,
             carry: hands?.carryBat,
             hitting: hands?.hitting,
+            exit: hands?.boxExit,
           });
+          const exit = hands?.boxExit;
+          if (depart && moving && exit && exit.step >= 0 && exit.step < 0.32) {
+            const t = exit.step / 0.32;
+            depart(1 - t * t * (3 - 2 * t), () => {
+              // A single non-locomotion sample at the end of the swing.
+              // Preserve hand spacing, pivot and weight on the lead leg.
+              actor.setAnimation(exit.finish, exit.finish === "swing" ? 0.849 : 0.54 + 0.46 / 1.5, {
+                boxExit: exit,
+                hitting: hands?.hitting,
+              });
+            });
+          }
         }
         const delivery = defense?.delivery;
         if (moving && !delivery) footing?.();

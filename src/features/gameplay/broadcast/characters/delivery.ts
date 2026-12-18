@@ -6,12 +6,12 @@ import { capture, easeBetween, LANDING, READY } from "../model/pitchMotion";
 import { soleHeight } from "./gait";
 import { solveLimb } from "./grip";
 
-/** Blend only the joints driven by pitching IK. Keep the route's root,
- * heading and distance-based stride, including when seeking in reverse. */
-export function pitchTransition(model: Object3D, bones: ReadonlyMap<string, Bone>) {
+/** Cache the incoming gait and resample the previous action at its final
+ * pose. Reconstruct the blend from either direction on seeks or replay. */
+export function blendToStride(model: Object3D, bones: ReadonlyMap<string, Bone>) {
   const joints = [...bones.values()]
     .filter((bone) =>
-      /^(hips|spine|upperChest|neck|(left|right)(Thigh|Shin|Foot|UpperArm|Forearm|Hand))$/.test(
+      /^(hips|spine|upperChest|neck|head|(left|right)(Thigh|Shin|Foot|UpperArm|Forearm|Hand|Finger.+))$/.test(
         bone.name,
       ),
     )

@@ -53,10 +53,17 @@ it.each(["L", "R"] as const)(
             const finger = bat.parent!.getObjectByName(side + "Finger3_1")!;
             return bat.worldToLocal(finger.getWorldPosition(new Vector3()));
           });
-          return { barrel, ball: new Vector3(...frame.ball), hands };
+          const release = frame.players.find((p) => p.role === "batter")?.hands?.boxExit?.airborne;
+          return { barrel, ball: new Vector3(...frame.ball), hands, release };
         };
-        for (const p of [0, 0.16, 0.27, 0.315, 0.345, 0.36, 0.4, 0.43]) {
-          const { hands } = sample(p);
+        for (const p of [0, 0.16, 0.27, 0.315, 0.345, 0.36, 0.37, 0.385, 0.4, 0.43]) {
+          const { hands, release } = sample(p);
+          if (p === 0.43) {
+            expect(release).toBeGreaterThan(0);
+            for (const finger of hands) expect(finger.length()).toBeGreaterThan(0.12);
+            continue;
+          }
+          expect(release ?? -1).toBeLessThan(0);
           for (const finger of hands) {
             expect(Math.hypot(finger.x, finger.z), id + " " + p).toBeLessThan(0.095);
             expect(finger.y).toBeGreaterThan(-0.03);

@@ -4,6 +4,8 @@ import {
   BAG_SIZE,
   BAG_TOP,
   BOX_CENTER,
+  BOX_CHALK,
+  BOX_DIRT,
   BOX_HALF_WIDTH,
   INFIELD_HEIGHT,
   MOUND,
@@ -63,7 +65,7 @@ function chalkLine(
       point(to.x - nx, to.z - nz),
       point(from.x - nx, from.z - nz),
     ],
-    elevation: 0.049,
+    elevation: BOX_CHALK,
     material,
   });
 }
@@ -140,7 +142,7 @@ export function createField(group: THREE.Group, materials: StadiumMaterials) {
   addGround(group, { points: inner, elevation, material: infieldGrass, tile: 1.4 });
   addGround(group, {
     points: circlePoints(point(0, 0), 3.8),
-    elevation: 0.041,
+    elevation: BOX_DIRT,
     material: materials.clay,
   });
   mound(group, materials);

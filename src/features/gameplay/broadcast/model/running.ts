@@ -295,6 +295,50 @@ export function batterPose(
 ): AnimatedPlayer {
   const dest = hitDestination[play.kind as keyof typeof hitDestination];
   const departure = play.intentionalWalk ? 0.04 : leaveBox(play.kind);
+  const actor = battingAction(play, player, progress, departure, dest);
+  if ((!dest && play.kind !== "flyout") || (!play.intentionalWalk && progress < PITCH_CONTACT))
+    return actor;
+  // Anchor the discarded bat to the box, not the moving runner. Compute
+  // both clocks from this play so a seek never needs the previous frame.
+  const time = (p: number) =>
+    broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, p) / 1000;
+  const first = time(departure);
+  const now = time(progress);
+  const finish = play.intentionalWalk
+    ? "prepare"
+    : play.kind === "walk"
+      ? "take"
+      : play.bunt || play.sacrificeBunt
+        ? "bunt"
+        : "swing";
+  const release =
+    finish === "swing" ? Math.min(first - 0.06, time(PITCH_CONTACT) + 0.39) : first - 0.08;
+  if (now < release - 0.19) return actor;
+  if (play.kind === "flyout" && progress === departure) actor.motion = "run";
+  actor.hands = {
+    ...actor.hands,
+    hitting:
+      finish === "swing" && now - first < 0.32
+        ? (actor.hands?.hitting ?? hittingPlan(play))
+        : undefined,
+    boxExit: {
+      origin: player.position,
+      heading: player.heading,
+      step: now - first,
+      airborne: now - release,
+      finish,
+    },
+  };
+  return actor;
+}
+
+function battingAction(
+  play: BroadcastPlay,
+  player: BroadcastPlayer,
+  progress: number,
+  departure: number,
+  dest: number | undefined,
+): AnimatedPlayer {
   if (play.kind === "flyout" && progress >= departure) {
     // Run through the catch, then trade forward speed for a walk into
     // first-base foul territory, leaving the plate clear for a tag-up.
