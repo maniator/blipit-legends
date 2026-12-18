@@ -177,8 +177,23 @@ describe.each([BROADCAST_REALISTIC_PACE_MS, BROADCAST_SLOW_PACE_MS])(
         expect(runner(arrival).motionProgress).toBeCloseTo(0.72);
         expect(runner(0.99).motionProgress).toBeGreaterThan(0.9);
         expect(runner(0.99).position).toEqual(last);
-        if (kind === "caught-stealing")
-          expect(distanceXZ(last, sampleBroadcastPlay(play, TAG_CONTACT).ball)).toBeLessThan(0.01);
+        if (kind === "caught-stealing") {
+          const ball = sampleBroadcastPlay(play, TAG_CONTACT).ball;
+          const style = runner(arrival).hands?.slide?.style;
+          const offset = distanceXZ(last, ball);
+          // The web crosses the outside of a shoe, not through the shin.
+          // In both styles the pocket must stay level with the stop line.
+          const lane = BASES[stealBase];
+          const along =
+            ((lane[0] - last[0]) * (ball[0] - last[0]) +
+              (lane[2] - last[2]) * (ball[2] - last[2])) /
+            0.36;
+          expect(Math.abs(along)).toBeLessThan(0.01);
+          if (style === "feet-first") {
+            expect(offset).toBeGreaterThan(0.09);
+            expect(offset).toBeLessThan(0.11);
+          } else expect(offset).toBeLessThan(0.01);
+        }
       }
     });
   },
