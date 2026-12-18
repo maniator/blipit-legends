@@ -25,6 +25,7 @@ import Scorebug from "./Scorebug";
 import {
   BroadcastViewport,
   FieldStatus,
+  FullscreenActions,
   FullscreenButton,
   LoadingOverlay,
   SkipPlayButton,
@@ -34,6 +35,7 @@ import {
 import { useFrameField } from "./useFrameField";
 
 export interface BroadcastCanvasProps {
+  onFullscreenControls?: (host: HTMLDivElement | null) => void;
   pacer: BroadcastPacer;
   onPresentedState?: (state: State | null, log?: readonly string[]) => void;
   camera: CameraMode;
@@ -60,6 +62,7 @@ function useReducedMotion() {
 }
 
 export default function BroadcastCanvas({
+  onFullscreenControls,
   pacer,
   onPresentedState,
   camera,
@@ -306,14 +309,19 @@ export default function BroadcastCanvas({
             Skip play
           </SkipPlayButton>
         )}
-        <FullscreenButton
-          type="button"
-          data-testid="broadcast-fullscreen"
-          onClick={() => void fullscreen()}
-          disabled={!ready || (Boolean(context.pendingDecision) && !isFullscreen)}
-        >
-          {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-        </FullscreenButton>
+        <FullscreenActions>
+          {isFullscreen && !replayFrame && !context.pendingDecision && (
+            <div ref={onFullscreenControls} />
+          )}
+          <FullscreenButton
+            type="button"
+            data-testid="broadcast-fullscreen"
+            onClick={() => void fullscreen()}
+            disabled={!ready || (Boolean(context.pendingDecision) && !isFullscreen)}
+          >
+            {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+          </FullscreenButton>
+        </FullscreenActions>
         {canReplay && <ReplayControls replay={replay} reducedMotion={reducedMotion} />}
       </BroadcastViewport>
       <FieldStatus>{bases}</FieldStatus>

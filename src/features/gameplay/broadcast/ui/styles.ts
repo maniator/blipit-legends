@@ -82,12 +82,29 @@ export const SoundLevel = styled.label`
   }
 `;
 
-export const FullscreenButton = styled(Button)`
+export const FullscreenActions = styled.div`
   position: absolute;
   grid-row: 2 / 3;
   right: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right));
   bottom: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-bottom));
   z-index: 2;
+  &,
+  & > div {
+    display: flex;
+    gap: ${({ theme }) => theme.spacing.s6};
+  }
+  & > div:empty {
+    display: none;
+  }
+  & > div button {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    min-width: ${({ theme }) => theme.sizes.btnLg};
+    background: ${({ theme }) => theme.colors.navGroupBg};
+    color: ${({ theme }) => theme.colors.textPrimary};
+  }
+`;
+
+export const FullscreenButton = styled(Button)`
   min-height: ${({ theme }) => theme.sizes.btnLg};
   padding-block: ${({ theme }) => theme.spacing.s6};
   &:focus-visible {
@@ -97,7 +114,10 @@ export const FullscreenButton = styled(Button)`
 `;
 
 export const SkipPlayButton = styled(FullscreenButton)`
-  right: auto;
+  position: absolute;
+  grid-row: 2 / 3;
+  z-index: 2;
+  bottom: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-bottom));
   left: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left));
 `;
 

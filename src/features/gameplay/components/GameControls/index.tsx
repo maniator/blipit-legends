@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import type { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
@@ -46,6 +47,7 @@ type Props = {
   managerModeAllowed?: boolean;
   /** Read-only playback settings for presentation (never controls simulation). */
   onPlaybackChange?: (playback: PlaybackState) => void;
+  fullscreenControls?: HTMLDivElement | null;
   fieldViewMode?: ViewMode;
   broadcastPacing?: BroadcastPacer;
   presentationGameOver?: boolean;
@@ -58,8 +60,10 @@ function NextPitch({
   pacer,
   onPitch,
   blocked,
+  compact,
 }: {
   pacer?: BroadcastPacer;
+  compact?: boolean;
   onPitch: () => void;
   blocked: boolean;
 }) {
@@ -67,6 +71,7 @@ function NextPitch({
     pacer?.subscribeStep ?? noUpdates,
     pacer?.canAdvance ?? alwaysReady,
   );
+  if (compact && (blocked || !ready)) return null;
   return (
     <Button type="button" data-testid="next-pitch" disabled={blocked || !ready} onClick={onPitch}>
       Next pitch
@@ -82,6 +87,7 @@ const GameControls: React.FunctionComponent<Props> = ({
   isCommitting = false,
   managerModeAllowed = true,
   onPlaybackChange,
+  fullscreenControls,
   fieldViewMode = "classic",
   broadcastPacing,
   presentationGameOver,
@@ -121,6 +127,26 @@ const GameControls: React.FunctionComponent<Props> = ({
   }, [speed, paused, onPlaybackChange]);
 
   const displayedGameOver = presentationGameOver ?? gameOver;
+  // Native fullscreen makes siblings of the viewport inert. Move the same
+  // controls into it so both layouts always use the same dispatch and gate.
+  const pauseButton = gameStarted && !displayedGameOver && (
+    <PausePlayButton
+      onClick={() => setPaused(!paused)}
+      aria-label={paused ? "Resume game" : "Pause game"}
+      data-testid="pause-play-button"
+      title={paused ? "Resume" : "Pause"}
+    >
+      {paused ? "▶" : "⏸"}
+    </PausePlayButton>
+  );
+  const nextPitch = paused && gameStarted && !displayedGameOver && (
+    <NextPitch
+      pacer={fieldViewMode === "broadcast" ? broadcastPacing : undefined}
+      blocked={gameOver || (managerMode && Boolean(pendingDecision))}
+      compact={Boolean(fullscreenControls)}
+      onPitch={handlePitch}
+    />
+  );
   const { teams: customTeamDocs } = useCustomTeams();
   // Resolve display labels for raw game-state team IDs (e.g. `ct_...` -> team name)
   const resolvedTeamLabels: [string, string] = [
@@ -211,16 +237,15 @@ const GameControls: React.FunctionComponent<Props> = ({
         </React.Suspense>
         <AutoPlayGroup>
           <SpeedRow>
-            {gameStarted && !displayedGameOver && (
-              <PausePlayButton
-                onClick={() => setPaused(!paused)}
-                aria-label={paused ? "Resume game" : "Pause game"}
-                data-testid="pause-play-button"
-                title={paused ? "Resume" : "Pause"}
-              >
-                {paused ? "▶" : "⏸"}
-              </PausePlayButton>
-            )}
+            {fullscreenControls
+              ? createPortal(
+                  <>
+                    {pauseButton}
+                    {nextPitch}
+                  </>,
+                  fullscreenControls,
+                )
+              : pauseButton}
             <ToggleLabel>
               Speed
               <SpeedSlider
@@ -243,13 +268,7 @@ const GameControls: React.FunctionComponent<Props> = ({
               <SpeedLabel>{speedLabels[speedIndex]}</SpeedLabel>
             </ToggleLabel>
           </SpeedRow>
-          {paused && gameStarted && !displayedGameOver && (
-            <NextPitch
-              pacer={fieldViewMode === "broadcast" ? broadcastPacing : undefined}
-              blocked={gameOver || (managerMode && Boolean(pendingDecision))}
-              onPitch={handlePitch}
-            />
-          )}
+          {!fullscreenControls && nextPitch}
           <VolumeControls
             announcementVolume={announcementVolume}
             alertVolume={alertVolume}

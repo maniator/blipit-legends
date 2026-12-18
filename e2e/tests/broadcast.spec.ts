@@ -314,6 +314,13 @@ test.describe("3D Broadcast functional rendering", { tag: "@chromium-only" }, ()
           true,
         );
         await expect(scorebug).toBeVisible();
+        await expect(viewport.getByRole("button", { name: "Resume game" })).toBeVisible();
+        await expect(viewport.getByRole("button", { name: "Next pitch" })).toBeEnabled();
+        await viewport.getByRole("button", { name: "Replay last play" }).click();
+        await expect(viewport.getByRole("slider", { name: "Replay position" })).toBeVisible();
+        await expect(viewport.getByRole("button", { name: "Next pitch" })).toHaveCount(0);
+        await viewport.getByRole("button", { name: "Exit replay" }).click();
+        await expect(viewport.getByRole("button", { name: "Next pitch" })).toBeEnabled();
         await viewport.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
       } else {
         await expect(page.getByText("Fullscreen is unavailable on this device.")).toBeVisible();
