@@ -136,13 +136,14 @@ it("calls the completed half once, yielding to live calls, the stretch and extra
 it("introduces the real next hitter on the PA only after the walk-up begins", async () => {
   const render = vi.fn(async () => wave);
   uninstall = installNeuralRenderer(render);
-  prepareWalkup("Ho-zay Pen-ya", 2);
+  const line = "Now batting, shortstop, number 42, Ho-zay Pen-ya.";
+  prepareWalkup(line);
   await vi.advanceTimersByTimeAsync(1);
   expect(render).toHaveBeenCalledWith(
-    expect.objectContaining({ text: "Now batting. Ho-zay Pen-ya.", role: "lead" }),
+    expect.objectContaining({ text: line, role: "lead", pa: true }),
   );
   expect(playSamples).not.toHaveBeenCalled();
-  callWalkup("Ho-zay Pen-ya", 2);
+  callWalkup(line);
   expect(playSamples).toHaveBeenCalledWith(wave, expect.objectContaining({ pa: true, volume: 1 }));
   expect(playClip).not.toHaveBeenCalled();
   expect(isSpeechPending()).toBe(false);
@@ -152,26 +153,24 @@ it("introduces the real next hitter on the PA only after the walk-up begins", as
   expect(isSpeechPending()).toBe(true);
 });
 
-it("uses an actual batting slot when no speech voice is listed, never an invalid number", () => {
+it("leaves air when no distinct PA voice or actual name is available", () => {
   setAnnouncementVolume(0.75, { lead: { voice: "", level: 0.4 }, analyst: channel });
-  callWalkup("Alex", 3);
-  expect(vi.mocked(playClip).mock.calls[0][0]).toBe("batting3");
-  expect(vi.mocked(playClip).mock.calls[0][1]).toBeCloseTo(0.3);
+  callWalkup("Now batting, Alex.");
+  expect(speak).not.toHaveBeenCalled();
   cancelWalkup();
-  callWalkup(undefined, 77);
-  expect(vi.mocked(playClip).mock.calls[1][0]).toBe("nowBatting");
+  callWalkup(undefined);
   cancelWalkup();
   setAnnouncementVolume(0);
-  callWalkup("Alex", 4);
-  expect(playClip).toHaveBeenCalledTimes(2);
+  callWalkup("Now batting, Alex.");
+  expect(playClip).not.toHaveBeenCalled();
 });
 
 it("never queues a walk-up over a live call or leaks a late model completion", async () => {
   const result = Promise.withResolvers<NeuralAudio>();
   uninstall = installNeuralRenderer(() => result.promise);
   speakCommentary(plan);
-  prepareWalkup("Alex", 3);
-  callWalkup("Alex", 3);
+  prepareWalkup("Now batting, Alex.");
+  callWalkup("Now batting, Alex.");
   cancelWalkup();
   result.resolve(wave);
   await vi.advanceTimersByTimeAsync(1);

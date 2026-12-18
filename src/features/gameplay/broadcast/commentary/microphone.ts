@@ -1,4 +1,4 @@
-import { deviceLine, devicePair } from "./device";
+import { deviceLine, devicePair, getDeviceVoices } from "./device";
 import { tryNeuralLine } from "./neural";
 import type { Announcers, CommentaryPlan, Role } from "./types";
 import { availableClip, type Clip, playClip, volumeBooth } from "./voiceBank";
@@ -54,9 +54,10 @@ export function takeMic({ role, energy, clip, text, finish, pa }: Turn) {
     finish(played, recorded);
   }
   const volume = level(role);
-  if (studioVoice(role)) {
+  if (pa || studioVoice(role)) {
     const complete = () => done(true);
-    if (text) turn.cancel = tryNeuralLine({ text, role, energy }, { volume, done: complete, pa });
+    if (text)
+      turn.cancel = tryNeuralLine({ text, role, energy, pa }, { volume, done: complete, pa });
     if (!turn.cancel && clip) {
       const alternate = availableClip(`${clip}Alt`);
       const take = alternate && alternateNext.has(clip) ? alternate : clip;
@@ -75,11 +76,23 @@ export function takeMic({ role, energy, clip, text, finish, pa }: Turn) {
     return;
   }
   try {
+    const pair = devicePair(channels);
+    const voice = pa
+      ? getDeviceVoices().find(
+          (candidate) =>
+            candidate.localService &&
+            /^en[-_]US$/i.test(candidate.lang) &&
+            candidate.voiceURI !== pair.lead?.voiceURI &&
+            candidate.voiceURI !== pair.analyst?.voiceURI,
+        )
+      : pair[role];
+    if (pa && !voice) return done(false);
     const utterance = deviceLine(text, {
-      voice: devicePair(channels)[role],
+      voice,
       tone: role === "analyst" ? "analyst" : energy,
       volume,
     });
+    if (pa) utterance.rate = 0.98;
     utterance.onend = () => done(true);
     utterance.onerror = () => done(false);
     window.speechSynthesis.speak(utterance);

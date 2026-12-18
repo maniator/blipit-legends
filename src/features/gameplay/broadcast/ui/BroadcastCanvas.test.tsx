@@ -217,7 +217,7 @@ describe("BroadcastCanvas presentation boundary", () => {
     vi.mocked(createBroadcastRenderer).mockResolvedValue(renderer);
   });
 
-  it("introduces the correct lineup position on entry and keeps the matchup through the rest", async () => {
+  it("introduces the active player by name on entry and keeps the matchup through the rest", async () => {
     const pa = vi.spyOn(announce, "callWalkup").mockImplementation(() => {});
     try {
       const { creation, dispatch, initial, strike, playKey, scorebug, pacer } =
@@ -244,7 +244,7 @@ describe("BroadcastCanvas presentation boundary", () => {
       act(() => creation.onTransition?.({ kind: "next-batter", phase: "leaving", progress: 0 }));
       expect(pa).not.toHaveBeenCalled();
       act(() => creation.onTransition?.({ kind: "next-batter", phase: "entering", progress: 0 }));
-      expect(pa).toHaveBeenCalledExactlyOnceWith("Ada Harper", 2);
+      expect(pa).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Ada Harper"));
       expect(pacer.canAdvance()).toBe(false);
       act(() => {
         creation.onTransition?.();

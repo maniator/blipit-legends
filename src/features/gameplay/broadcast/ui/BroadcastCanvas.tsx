@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import type { BroadcastAudio } from "@feat/gameplay/broadcast/audio";
-import { spokenName } from "@feat/gameplay/broadcast/commentary/pronunciation";
+import { walkupLine } from "@feat/gameplay/broadcast/commentary/walkup";
 import {
   broadcastPlayDuration,
   type BroadcastSnapshot,
@@ -23,7 +23,6 @@ import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import { Replay } from "@feat/gameplay/broadcast/renderer/replay";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { useGameContext, useSimulationEvent } from "@feat/gameplay/context/index";
-import { resolveGameLineup } from "@feat/gameplay/context/rosterSelectors";
 import { usePronunciations } from "@feat/gameplay/hooks/usePronunciations";
 import {
   callFlight,
@@ -97,7 +96,7 @@ export default function BroadcastCanvas({
   const context = useGameContext();
   const event = useSimulationEvent();
   const { pronunciations } = usePronunciations();
-  const incoming = React.useRef<{ name?: string; slot?: number }>({});
+  const incoming = React.useRef<string | undefined>(undefined);
   const host = React.useRef<HTMLDivElement>(null);
   const viewport = React.useRef<HTMLDivElement>(null);
   const renderer = React.useRef<BroadcastRenderer | null>(null);
@@ -121,16 +120,19 @@ export default function BroadcastCanvas({
     [context, customTeams, event],
   );
   const previous = React.useRef<typeof snapshot | null>(null);
-  const batter = snapshot.players.find((player) => player.role === "batter");
-  const lineup = resolveGameLineup(context, snapshot.atBat);
-  const slot = context.batterIndex[snapshot.atBat];
-  const order =
-    batter && lineup[slot] === batter.id && slot >= 0 && slot < 9 ? slot + 1 : undefined;
-  const name =
-    batter?.name && batter.name !== "Player" ? spokenName(batter.name, pronunciations) : undefined;
+  const introduction = React.useMemo(
+    () =>
+      walkupLine(
+        context,
+        customTeams,
+        pronunciations,
+        snapshot.event?.substitutionRole === "batter",
+      ),
+    [context, customTeams, pronunciations, snapshot],
+  );
   React.useLayoutEffect(() => {
-    incoming.current = { name, slot: order };
-  }, [name, order]);
+    incoming.current = introduction;
+  }, [introduction]);
   const canReplay =
     ready && !activePlay && !context.pendingDecision && (playback.paused || snapshot.gameOver);
   React.useLayoutEffect(() => {
@@ -227,8 +229,8 @@ export default function BroadcastCanvas({
       transition?.kind === "postgame"
     )
       return;
-    return prepareWalkup(name, order);
-  }, [activePlay, name, order, paced]);
+    return prepareWalkup(introduction);
+  }, [activePlay, introduction, paced]);
 
   const skip = () => {
     if (activePlay === null) return;
@@ -278,7 +280,7 @@ export default function BroadcastCanvas({
           speed >= BROADCAST_REALISTIC_PACE_MS &&
           (transition || cue.substitution === "batter")
         )
-          callWalkup(incoming.current.name, incoming.current.slot);
+          callWalkup(incoming.current);
         if (!cue || !transition || speed < BROADCAST_REALISTIC_PACE_MS) {
           audio.current?.music?.();
           cancelTradition();

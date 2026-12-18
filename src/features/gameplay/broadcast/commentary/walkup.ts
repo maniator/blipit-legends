@@ -1,18 +1,61 @@
-import { level, studioVoice, takeMic } from "./microphone";
-import { prepareNeuralLine } from "./neural";
-import { cleanName, validName } from "./pronunciation";
-import { availableClip } from "./voiceBank";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
+import {
+  resolveGameMatchup,
+  resolveGamePlayer,
+  resolveGameSlotPosition,
+} from "@feat/gameplay/context/rosterSelectors";
+import { POSITION_NAMES } from "@shared/utils/roster";
 
-/** A slot here is the one-based batting order. It is never a uniform number. */
-function introduction(name?: string, slot?: number) {
-  const cleaned = cleanName(name ?? "");
-  const named = validName(cleaned);
-  const position = slot && Number.isInteger(slot) && slot >= 1 && slot <= 9 ? slot : undefined;
-  const hitter = named ? cleaned : position ? `The number ${position} hitter` : undefined;
-  const text = hitter ? `Now batting. ${hitter}.` : "Now batting.";
-  const line = { role: "lead", energy: "normal", text } as const;
-  return { line, position };
+import type { TeamWithRoster } from "@storage/types";
+
+import { level, takeMic } from "./microphone";
+import { prepareNeuralLine } from "./neural";
+import { cleanName, spokenName, validName } from "./pronunciation";
+
+/** A jersey must come from the roster. Neither the order nor the
+ * generated costume number on a legacy rig identifies the player. */
+export function walkupLine(
+  state: State,
+  teams: readonly (TeamWithRoster | null)[],
+  readings?: ReadonlyMap<string, string>,
+  pinch = false,
+) {
+  if (state.gameOver) return;
+  const side = state.atBat;
+  const { batterId } = resolveGameMatchup(state);
+  const roster = teams.find((team) => team?.id === state.teams[side]);
+  const player = resolveGamePlayer(state, side, batterId, roster);
+  const name = cleanName(player.name ?? "");
+  if (
+    !validName(name) ||
+    name === batterId ||
+    /^(?:(?:away |home )?player(?: \d+)?|unknown(?: player)?|starting pitcher)$/i.test(name) ||
+    Object.values(POSITION_NAMES).includes(name)
+  )
+    return;
+  const spoken = spokenName(name, readings);
+  if (!validName(spoken)) return;
+  const slot = state.batterIndex[side];
+  const code = resolveGameSlotPosition(state, side, slot, roster, batterId);
+  const position =
+    !pinch && code && Object.hasOwn(POSITION_NAMES, code)
+      ? POSITION_NAMES[code].toLowerCase()
+      : undefined;
+  const jersey = player.jerseyNumber;
+  const number =
+    typeof jersey === "number" && Number.isInteger(jersey) && jersey >= 0 && jersey <= 99
+      ? `number ${jersey}`
+      : undefined;
+  const intro = pinch
+    ? "Pinch hitting"
+    : !state.outs && !state.baseLayout.some(Boolean) && !state.pitchKey
+      ? "Leading off"
+      : "Now batting";
+  const details = state.inning % 2 ? [position, number] : [number, position];
+  return [intro, ...details, spoken].filter(Boolean).join(", ") + ".";
 }
+
+const paLine = (text: string) => ({ role: "lead", energy: "normal", text, pa: true }) as const;
 
 let release: (() => void) | undefined;
 
@@ -22,20 +65,16 @@ export function discardWalkup() {
 }
 
 /** A change to the upcoming lineup invalidates only that pending reading. */
-export function prepareWalkup(name?: string, slot?: number) {
+export function prepareWalkup(text?: string) {
   discardWalkup();
-  if (document.hidden || !level("lead") || !studioVoice("lead")) return () => {};
-  const cancel = prepareNeuralLine(introduction(name, slot).line);
+  if (!text || document.hidden || !level("lead")) return () => {};
+  const cancel = prepareNeuralLine(paLine(text));
   release = cancel;
   return () => {
     if (release === cancel) discardWalkup();
   };
 }
 
-export function introduce(name: string | undefined, slot: number | undefined, finish: () => void) {
-  const { line, position } = introduction(name, slot);
-  // A prepared name has priority. If it misses its deadline, stay in
-  // the studio booth. Explicitly chosen device voices still get the name.
-  const clip = (position && availableClip(`batting${position}`)) || availableClip("nowBatting");
-  takeMic({ ...line, pa: true, clip, finish });
+export function introduce(text: string, finish: () => void) {
+  takeMic({ ...paLine(text), finish });
 }

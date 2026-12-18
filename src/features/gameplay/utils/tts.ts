@@ -166,11 +166,11 @@ export function cancelFlight() {
 }
 
 /** A late PA call must never spill into the pitch, or preempt the booth. */
-export function callWalkup(name?: string, slot?: number) {
-  if (!canInterject()) return;
+export function callWalkup(line?: string) {
+  if (!line || !canInterject()) return;
   interlude = "walkup";
   watchdog = setTimeout(cancelAnnouncements, 5200);
-  introduce(name, slot, () => clearSpeech());
+  introduce(line, () => clearSpeech());
 }
 
 export function cancelWalkup() {
@@ -262,8 +262,7 @@ export function previewAnnouncer(role: Role, request: Preview) {
         finish: (played) => clearSpeech(played ? "done" : "unavailable"),
       });
     }
-    if (request.recorded && request.text && studioVoice(role))
-      cancelName = prepareNamePreview(line, start);
+    if (request.recorded && studioVoice(role)) cancelName = prepareNamePreview(line, start);
     if (!cancelName) start();
   }
   return () => {
