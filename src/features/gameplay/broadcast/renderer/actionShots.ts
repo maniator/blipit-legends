@@ -31,17 +31,20 @@ export function fieldAngle(
   players: AnimatedPlayer[],
   { outfield, replay }: { outfield: boolean; replay: boolean },
 ) {
+  const pursuit = players.find((player) => player.defense?.role === "pursuit");
+  // A high home-side camera keeps the grass under both the ball and the
+  // runner on a deep flight. Face across the route in the corner fields.
+  const side = pursuit?.slot === "RF" ? -1 : 1;
   const eye: Vec3 = replay
     ? outfield
-      ? [-37.5, 10.6, 41]
+      ? [-side * 46, 15, 19]
       : [25.8, 6.8, 13]
     : outfield
-      ? [50, 25, 18]
+      ? [side * 30, 31, -16]
       : [-30, 22, 1];
   const [x, y, z] = ball;
   const start: Vec3 = [x, Math.max(outfield ? 1.1 : 0.88, outfield ? y * 0.84 : y), z];
   const width = outfield ? Math.max(14, y * 0.85) : 15;
-  const pursuit = players.find((player) => player.defense?.role === "pursuit");
   const holder = players.find((player) => player.defense && player.hands?.holding);
   const receiver =
     holder ??
@@ -58,7 +61,13 @@ export function fieldAngle(
   const [rx, ry, rz] = receiver.position;
   const chest: Vec3 = [rx, ry + 1, rz];
   const gap = distance(ball, chest);
-  const mix = clamp01((34 - gap) / 18);
+  // Bring the playing surface into frame as the ball crosses the
+  // infield. Waiting until it descends misses most of the pursuit.
+  const flight =
+    outfield && receiver === pursuit && pursuit.motion !== "throw"
+      ? clamp01((Math.hypot(x, z) - 16) / 24)
+      : 0;
+  const mix = Math.max(flight, clamp01((34 - gap) / 18));
   const weight = mix * mix * (3 - 2 * mix);
   const near = distance(eye, ball),
     far = distance(eye, chest);
@@ -66,9 +75,9 @@ export function fieldAngle(
   const target = interpolate(start, middle, weight);
   target[1] = Math.max(1.05, target[1]);
   const span = Math.sqrt(Math.max(0, gap ** 2 - (far - near) ** 2));
-  const field = replay ? Math.max(4.35, 3.25 + 1.62 * span) : Math.max(7.6, 5 + 1.55 * span);
+  const field = replay ? Math.max(4.35, 3.25 + 1.48 * span) : Math.max(7, 5 + 1.43 * span);
   const visible = width + (field - width) * weight;
-  return follow(eye, target, visible, replay ? 2 : 6);
+  return follow(eye, target, visible, replay ? 2 : outfield ? 3.6 : 6);
 }
 
 export function popupShot(ball: Vec3, players: AnimatedPlayer[]): CameraPose {

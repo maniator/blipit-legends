@@ -51,7 +51,12 @@ export function chooseShot(
     // the center-field lens. Cut sooner on a rising or sharply pulled ball.
     const [x, y, z] = frame.ball;
     if (phase === "contact" && Math.abs(z) < 5 && Math.abs(x) < 1.65 && y < 2.95) return "pitching";
-    if (kind === "home-run" && z > 50 && Math.hypot(x, z) > wallRadius(Math.atan2(x, z)) + 0.45)
+    if (
+      kind === "home-run" &&
+      z > 50 &&
+      Math.hypot(x, z) > wallRadius(Math.atan2(x, z)) + 0.45 &&
+      !frame.players.some((p) => p.defense?.role === "pursuit" && p.motion === "jump")
+    )
       return "runner";
     if (
       kind === "flyout" &&

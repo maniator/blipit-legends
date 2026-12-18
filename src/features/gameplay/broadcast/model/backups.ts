@@ -4,6 +4,7 @@ import type { Assignment } from "./fielding";
 import { pose } from "./pose";
 import { pursuit } from "./pursuit";
 import { landingPoint, selectedFielder } from "./spray";
+import { challengeAtWall } from "./trackLeap";
 import type { AnimatedPlayer, BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
 type Fielders = Map<string, AnimatedPlayer>;
@@ -14,23 +15,15 @@ function fenceChase(play: BroadcastPlay, p: number) {
   const player = selectedFielder(play);
   if (!player) return;
   const ball = landingPoint(play);
-  const wall = interpolate(ball, HOME, 1.7 / distanceXZ(HOME, ball));
+  const wall = interpolate(ball, HOME, 1.1 / distanceXZ(HOME, ball));
   const gap = distanceXZ(player.position, wall);
   // Project the chase onto the warning track. The ball's clearance
   // above the fence belongs to the flight, never to the running path.
   const destination = moveToward(player, wall, 31);
   const facing = headingTo(player.position, wall);
   const run = pursuit(play, { player, destination, p, arrive: 0.67, facing });
-  if (gap <= 31 && ball[1] <= 5 && p >= 0.645 && p <= 0.685) {
-    const rise = p < 0.67 ? (p - 0.645) / 0.025 : (0.685 - p) / 0.015;
-    run.motion = "jump";
-    run.motionProgress = p < 0.67 ? rise * 0.5 : 1 - rise * 0.5;
-    const [x, , z] = run.position;
-    run.hands = {
-      glove: [x + 0.26 * Math.sin(facing), 1.12 + 1.02 * rise, z + 0.26 * Math.cos(facing)],
-    };
-  }
-  if (p > 0.685) run.motion = "idle";
+  if (gap <= 31 && ball[1] <= 3.8) challengeAtWall(run, p);
+  if (p > 0.67 && run.motion !== "jump") run.motion = "idle";
   return run;
 }
 
@@ -58,7 +51,7 @@ export function supportDefense(play: BroadcastPlay, { fielders, ball, p, collect
   const drive = live && play.kind === "home-run";
   const chase = drive ? fenceChase(play, p) : undefined;
   if (chase) {
-    chase.defense = { role: "pursuit" };
+    chase.defense = { role: "pursuit", wall: chase.motion === "jump" };
     fielders.set(chase.id, chase);
   }
   const destination = chase ? landingPoint(play) : collector?.pocket;

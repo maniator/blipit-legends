@@ -21,6 +21,7 @@ import {
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 
 import { loadModel, loadTextureMap } from "../cache/loadAssets";
+import { trackLift } from "../model/trackLeap";
 import type { AnimatedPlayer, HandTargets } from "../model/types";
 import { appearanceForId } from "./appearance";
 import { batFinish } from "./bat";
@@ -40,6 +41,7 @@ import { fitUniform } from "./jersey";
 import { animationPose } from "./poses";
 import { slidingCatch } from "./slidingCatch";
 import { poseBat } from "./swing";
+import { trackLeap } from "./trackLeap";
 import type { AnimationName, CharacterFactory, CharacterOptions } from "./types";
 import { uniformTexture } from "./uniform";
 
@@ -305,11 +307,13 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
         const slide = animation === "slide" ? hands?.slide : undefined;
         const dive = slide?.style === "headfirst";
-        const pose = slide
-          ? (dive ? headfirstPose : feetFirstPose)(p, slide.stride)
-          : animation === "slide" && defense
-            ? slidingCatch(p)
-            : animationPose(animation, p, options.role, strideWeight);
+        const pose = defense?.wall
+          ? trackLeap(p)
+          : slide
+            ? (dive ? headfirstPose : feetFirstPose)(p, slide.stride)
+            : animation === "slide" && defense
+              ? slidingCatch(p)
+              : animationPose(animation, p, options.role, strideWeight);
         express?.(animation, p);
         track?.(animation, p);
         const mirror = options.handedness === "L";
@@ -348,7 +352,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             // onto world Y rather than treating both ankles as upright.
             const matrix = bone.matrixWorld.elements;
             const support =
-              animation === "dive" || slide || moving
+              animation === "dive" || defense?.wall || slide || moving
                 ? soleHeight(matrix[5], -matrix[9])
                 : 0.085 * appearance.height;
             return position.y - support;
@@ -370,7 +374,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           model.position.z = -position.z * slide;
           model.position.x = -position.x * slide;
         }
-        if (animation === "jump") model.position.y += Math.sin(p * Math.PI) * 0.28;
+        if (animation === "jump")
+          model.position.y += defense?.wall ? trackLift(p) : Math.sin(p * Math.PI) * 0.28;
         if (hands?.pop) plantCatcher(group, model, bones, mirror, hands.pop);
         if (defense) fielding.follow(defense, hands);
         if (options.role === "batter")

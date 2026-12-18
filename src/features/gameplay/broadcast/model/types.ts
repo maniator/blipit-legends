@@ -91,6 +91,7 @@ export interface AnimatedPlayer extends BroadcastPlayer {
     stretch?: number;
     ready?: number;
     signal?: number;
+    wall?: boolean;
   };
   /** This path crosses the plate. Derived only from the official run delta. */
   runningHome?: boolean;
