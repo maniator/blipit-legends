@@ -160,6 +160,10 @@ export const EditorShell = styled.div`
   ${mq.mobile} {
     height: 100dvh;
     overflow-y: auto;
+    padding-bottom: calc(${({ theme }) => theme.sizes.bottomBar} + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(
+      ${({ theme }) => theme.sizes.bottomBar} + env(safe-area-inset-bottom)
+    );
     -webkit-overflow-scrolling: touch;
   }
 `;
@@ -194,6 +198,9 @@ export const NotFoundMsg = styled.p`
 `;
 
 export const TeamListLink = styled.button`
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
   background: transparent;
   color: ${({ theme }) => theme.colors.textHint};
   border: none;
@@ -222,7 +229,8 @@ export const ImportExportTitle = styled.p`
   margin: 0 0 ${({ theme }) => theme.spacing.sm};
 `;
 
-export const SuccessMessage = styled.p`
+export const SuccessMessage = styled.p.attrs({ role: "status" })`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.accentPrimary};
   background: ${({ theme }) => theme.colors.bgSuccess};
   border: 1px solid ${({ theme }) => theme.colors.borderAccent};
@@ -253,6 +261,9 @@ export const ImportExportBtn = styled.button`
   font-family: inherit;
   cursor: pointer;
   min-height: ${({ theme }) => theme.sizes.btnMd};
+  ${mq.noHover} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 
   &:hover {
     background: ${({ theme }) => theme.colors.bgSurface};
@@ -270,7 +281,8 @@ export const ImportExportBtn = styled.button`
   }
 `;
 
-export const ErrorMessage = styled.p`
+export const ErrorMessage = styled.p.attrs({ role: "alert" })`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textWarnStrong};
   font-size: ${({ theme }) => theme.fontSizes.base};
   margin-top: ${({ theme }) => theme.spacing.sm};
@@ -289,6 +301,9 @@ export const PasteTextarea = styled.textarea`
   resize: vertical;
   box-sizing: border-box;
   margin-top: ${({ theme }) => theme.spacing.s10};
+  ${mq.noHover} {
+    font-size: ${({ theme }) => theme.fontSizes.display};
+  }
 
   &::placeholder {
     color: ${({ theme }) => theme.colors.textNavFaint};
@@ -311,6 +326,7 @@ export const PasteActions = styled.div`
 
 /** Banner shown when a team import is blocked due to duplicate players. */
 export const DuplicateConfirmBanner = styled.div`
+  overflow-wrap: anywhere;
   background: ${({ theme }) => theme.colors.bgWarnSurface};
   border: 1px solid ${({ theme }) => theme.colors.borderWarn};
   border-radius: ${({ theme }) => theme.radii.lg};

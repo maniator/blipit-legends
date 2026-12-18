@@ -11,8 +11,10 @@ import {
 } from "./playerConstants";
 import PlayerStatFields from "./PlayerStatFields";
 import {
+  DragHandle,
   FieldLabel,
   MetaGroup,
+  PlayerActions,
   PlayerCard,
   PlayerHeader,
   PlayerMeta,
@@ -56,29 +58,20 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
   return (
     <PlayerCard ref={setNodeRef} style={style}>
       <PlayerHeader>
-        <span
+        <DragHandle
+          $dragging={isDragging}
           {...attributes}
           {...listeners}
           aria-label={`Drag ${player.name || "player"} to reorder`}
-          style={{
-            cursor: isDragging ? "grabbing" : "grab",
-            color: "#4a6090",
-            fontSize: "16px",
-            flexShrink: 0,
-            lineHeight: 1,
-            padding: "0 4px",
-            touchAction: "none",
-          }}
         >
           ⠿
-        </span>
+        </DragHandle>
         {isExistingPlayer ? (
           <ReadOnlyInput
             value={player.name}
             readOnly
             aria-readonly="true"
             aria-label="Player name"
-            style={{ flex: 1 }}
           />
         ) : (
           <TextInput
@@ -89,23 +82,24 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
             placeholder="Player name"
             aria-label="Player name"
             aria-invalid={!player.name.trim() ? "true" : undefined}
-            style={{ flex: 1 }}
           />
         )}
-        {onExport && (
-          <SmallIconBtn
-            type="button"
-            onClick={onExport}
-            aria-label="Export player"
-            title="Export player"
-            data-testid="export-player-button"
-          >
-            ↓ Export
-          </SmallIconBtn>
-        )}
-        <RemoveBtn type="button" onClick={onRemove} aria-label="Remove player">
-          ✕
-        </RemoveBtn>
+        <PlayerActions>
+          {onExport && (
+            <SmallIconBtn
+              type="button"
+              onClick={onExport}
+              aria-label="Export player"
+              title="Export player"
+              data-testid="export-player-button"
+            >
+              ↓ Export
+            </SmallIconBtn>
+          )}
+          <RemoveBtn type="button" onClick={onRemove} aria-label="Remove player">
+            ✕
+          </RemoveBtn>
+        </PlayerActions>
       </PlayerHeader>
       <PlayerMeta>
         <MetaGroup>
