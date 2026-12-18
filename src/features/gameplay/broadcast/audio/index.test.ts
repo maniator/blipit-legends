@@ -269,6 +269,55 @@ describe("broadcast sound mixer", () => {
     audio.dispose();
   });
 
+  it("retries cold assets once online without replaying missed cues or refetching warm ones", async () => {
+    const network = { onLine: false };
+    vi.stubGlobal("navigator", network);
+    const request = vi.fn(async (path: string) => {
+      if (!network.onLine && !path.endsWith("crowd.mp3")) throw new Error("offline");
+      return { ok: true, arrayBuffer: async () => new ArrayBuffer(4) };
+    });
+    vi.stubGlobal("fetch", request);
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 1, ambience: 1, effects: 1 });
+    await flush();
+    audio.cue("bat");
+    document.dispatchEvent(new Event("pointerdown"));
+    expect(request).toHaveBeenCalledTimes(17);
+    expect(contexts[0].sources).toHaveLength(1);
+    network.onLine = true;
+    window.dispatchEvent(new Event("online"));
+    document.dispatchEvent(new Event("keydown"));
+    await flush();
+    expect(request).toHaveBeenCalledTimes(33);
+    expect(contexts[0].sources).toHaveLength(2);
+    audio.cue("bat");
+    expect(contexts[0].sources).toHaveLength(3);
+    audio.dispose();
+    window.dispatchEvent(new Event("online"));
+    expect(request).toHaveBeenCalledTimes(33);
+  });
+
+  it("defers reconnect while paused and limits failures to a single retry", async () => {
+    const network = { onLine: false };
+    vi.stubGlobal("navigator", network);
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 1, ambience: 0, effects: 0 });
+    audio.setPaused(true);
+    network.onLine = true;
+    window.dispatchEvent(new Event("online"));
+    // The first failed requests settle after the reconnect event.
+    await flush();
+    expect(fetch).toHaveBeenCalledTimes(6);
+    audio.setPaused(false);
+    await flush();
+    window.dispatchEvent(new Event("online"));
+    document.dispatchEvent(new Event("pointerdown"));
+    expect(fetch).toHaveBeenCalledTimes(12);
+    expect(contexts[0].sources).toHaveLength(0);
+    audio.dispose();
+  });
+
   it("waits for a user gesture after an autoplay-blocked resume", async () => {
     vi.stubGlobal(
       "AudioContext",

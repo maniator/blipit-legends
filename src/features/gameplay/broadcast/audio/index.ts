@@ -102,7 +102,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     }
     graph ??= openAudioGraph();
     if (!graph) return;
-    bank ??= new SoundBank(graph.context);
+    bank ??= new SoundBank(graph.context, sync);
     mix();
     mixTimer ??= setInterval(mix, 160);
     if (volumes.crowd) {
@@ -143,6 +143,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     }
   }
 
+  window.addEventListener("online", sync);
   document.addEventListener("visibilitychange", sync);
   document.addEventListener("pointerdown", sync, { passive: true });
   document.addEventListener("keydown", sync);
@@ -193,6 +194,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     dispose() {
       if (disposed) return;
       disposed = true;
+      window.removeEventListener("online", sync);
       document.removeEventListener("visibilitychange", sync);
       document.removeEventListener("pointerdown", sync);
       document.removeEventListener("keydown", sync);

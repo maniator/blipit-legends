@@ -2,22 +2,27 @@ import type { Sound } from "./types";
 
 const SOUND_ROOT = import.meta.env.BASE_URL + "broadcast/audio/v1/";
 
-/** An optional, versioned asset is fetched/decoded at most once in a viewer session.
+/** Each sound gets one initial request and one reconnect retry for an offline miss.
  * Missing/corrupt audio must never block a pitch or a graphics frame. */
 export class SoundBank {
   private assets = new Map<Sound, AudioBuffer>();
-  private requested = new Set<Sound>();
+  private requests = new Map<Sound, "requested" | "offline-miss">();
   private abort = new AbortController();
 
-  constructor(private context: AudioContext) {}
+  constructor(
+    private context: AudioContext,
+    private sync: () => void,
+  ) {}
 
   get(sound: Sound): AudioBuffer | undefined {
     return this.assets.get(sound);
   }
 
   load(sound: Sound, onReady: () => void): void {
-    if (this.abort.signal.aborted || this.requested.has(sound)) return;
-    this.requested.add(sound);
+    const offline = navigator.onLine === false;
+    const previous = this.requests.get(sound);
+    if (this.abort.signal.aborted || previous === "requested" || (previous && offline)) return;
+    this.requests.set(sound, "requested");
     void fetch(`${SOUND_ROOT}${sound}.mp3`, { signal: this.abort.signal })
       .then((response) => {
         if (!response.ok) throw new Error("Broadcast audio unavailable");
@@ -32,12 +37,19 @@ export class SoundBank {
         this.assets.set(sound, buffer);
         onReady();
       })
-      .catch(() => {});
+      .catch(() => {
+        if (previous || this.abort.signal.aborted || this.assets.has(sound)) return;
+        if (!offline && navigator.onLine !== false) return;
+        this.requests.set(sound, "offline-miss");
+        // A service worker miss can reject just after the online event. Let
+        // the mixer recheck mute, pause and visibility before retrying.
+        if (navigator.onLine !== false) this.sync();
+      });
   }
 
   dispose() {
     this.abort.abort();
     this.assets.clear();
-    this.requested.clear();
+    this.requests.clear();
   }
 }
