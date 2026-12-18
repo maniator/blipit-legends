@@ -17,16 +17,26 @@ export function introduceTeams(snapshot: BroadcastSnapshot, cue: FieldTransition
   const actors = snapshot.players.map((player) => {
     if (!atPlate(player)) return waiting(player);
     const t = cue.phase === "lineup" ? cue.progress : 0;
-    cue.focus = player.position;
-    return t >= 0.95
-      ? waiting(player)
-      : travel(player, onDeck(player.team), player.position, t / 0.95, "run", 0.65);
+    const actor =
+      t >= 0.95
+        ? waiting(player)
+        : travel(player, onDeck(player.team), player.position, t / 0.95, "run", 0.65, true);
+    cue.focus = actor.position;
+    return actor;
   });
   for (const player of snapshot.sideline ?? []) {
     if (player.slot !== "on-deck") actors.push(sidelinePose(player, cue.progress));
     else if (cue.phase === "lineup" && cue.progress > 0.27)
       actors.push(
-        travel(player, dugout(player.team), player.position, (cue.progress - 0.27) / 0.73, "walk"),
+        travel(
+          player,
+          dugout(player.team),
+          player.position,
+          (cue.progress - 0.27) / 0.73,
+          "walk",
+          0,
+          true,
+        ),
       );
   }
   return actors;
@@ -50,22 +60,44 @@ export function changeEnds(
       players.push(waiting(player));
       continue;
     }
+    // Stagger the long outfield journeys underneath the crowd cutaway.
+    // Nearer players remain on screen right up to their own gate.
+    const cutaway = cue.phase === "entertainment" || cue.phase === "stretch";
+    if (cutaway && Math.abs(p - 0.5) < 0.013 + (index % 5) * 0.016) continue;
     const far = player.role === "fielder" || player.role === "runner";
     const gate = dugout(player.team, far);
     const length = distanceXZ(player.position, gate);
     const speed = length > 30 ? 6.8 : length > 13 ? 4.7 : 2.1;
-    const elapsed = Math.max(0, time - (index % 4) * 0.17);
+    const delay = player.slot === "dugout" ? 0 : (index % 4) * 0.17;
+    const elapsed = Math.max(0, time - delay);
     const fraction = clamp01((elapsed * speed) / Math.max(0.1, length));
     if (fraction >= 1) continue;
     if (fraction === 0) {
       players.push(outgoing ? source!.players[index] : waiting(player));
       continue;
     }
-    const lane = ((index % 3) - 1) * Math.min(1.5, length / 6);
+    const cross =
+      player.role === "batter" &&
+      player.position[0] * teamSide(player.team) < 0 &&
+      player.position[2] < -2;
+    const lane = cross
+      ? -3.8 * teamSide(player.team)
+      : ((index % 3) - 1) * Math.min(1.5, length / 6);
+    const carry =
+      player.role === "on-deck" ||
+      (player.role === "batter" && (!outgoing || transition.play?.kind === "strikeout"));
     players.push(
       outgoing
-        ? travel(player, player.position, gate, fraction, speed > 3 ? "run" : "walk", lane)
-        : travel(player, gate, player.position, 1 - fraction, speed > 3 ? "run" : "walk", -lane),
+        ? travel(player, player.position, gate, fraction, speed > 3 ? "run" : "walk", lane, carry)
+        : travel(
+            player,
+            gate,
+            player.position,
+            1 - fraction,
+            speed > 3 ? "run" : "walk",
+            -lane,
+            carry,
+          ),
     );
   }
   return players;
@@ -75,13 +107,18 @@ export function introduceHitter(
   transition: FieldTransition,
   cue: FieldTransitionCue,
   p: number,
+  duration: number,
 ): AnimatedPlayer[] {
   const { snapshot, source } = transition;
   const previous = source?.players ?? [];
   const current = roster(snapshot);
   const homer = transition.kind === "home-run";
-  const duration = homer ? 4.2 : 2.5;
-  const actors = current.map((player) => {
+  const actors: AnimatedPlayer[] = [];
+  for (const player of current) {
+    if (player.slot === "on-deck" && p < (homer ? 0.67 : 0.36)) continue;
+    actors.push(arrive(player));
+  }
+  function arrive(player: BroadcastPlayer) {
     const prior = previous.find((actor) => same(actor, player));
     if (player.role === "coach") return sidelinePose(player, p);
     if (atPlate(player) || player.slot === "on-deck") {
@@ -93,7 +130,15 @@ export function introduceHitter(
         t >= 1
           ? waiting(player)
           : t > 0
-            ? travel(player, from, player.position, t, deck ? "walk" : "run", 0.7)
+            ? travel(
+                player,
+                from,
+                player.position,
+                t,
+                deck ? "walk" : "run",
+                (deck ? 0.9 : -1.5) * teamSide(player.team),
+                true,
+              )
             : (prior ?? pose(player, { position: from }));
       if (cue.phase === "entering" && !deck) cue.focus = actor.position;
       return actor;
@@ -104,7 +149,7 @@ export function introduceHitter(
     return t === 1
       ? waiting(player)
       : travel(player, prior.position, player.position, t, metres > 6 ? "run" : "walk");
-  });
+  }
   for (const player of previous) {
     if (current.some((next) => same(player, next))) continue;
     const hitter = atPlate(player);
@@ -135,7 +180,8 @@ export function introduceHitter(
       gate,
       progress,
       "run",
-      (cross ? -3.8 : -1.2) * side,
+      (cross ? -3.8 : homer ? -2.35 : -1.55) * side,
+      player.hands?.carryBat,
     );
     if (hitter && cue.phase !== "entering") cue.focus = actor.position;
     actors.push(actor);

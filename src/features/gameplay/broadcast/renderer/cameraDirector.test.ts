@@ -20,7 +20,10 @@ describe("broadcast director", () => {
     expect(chooseShot("free", context)).toBe("free");
     expect(chooseShot("pitcher-close", context)).toBe("pitcher-close");
     const shot = shotPose("presentation", frame.ball, frame.players, undefined, frame.transition);
-    expect(shot.target[2]).toBeGreaterThan(100);
+    expect(shot.position[2]).toBeLessThan(-17.5);
+    expect(shot.target[2]).toBeLessThan(-24);
+    expect(shot.target[2]).toBeGreaterThan(-34);
+    expect(Math.abs(shot.target[0])).toBeLessThan(6);
     expect(shot.target[1]).toBeGreaterThan(4);
   });
   it("honors manual camera choices", () => {

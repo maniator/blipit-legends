@@ -65,6 +65,7 @@ export function travel(
   progress: number,
   motion: "run" | "walk",
   lane = 0,
+  carryBat = false,
 ): AnimatedPlayer {
   const t = clamp01(progress);
   const length = distanceXZ(from, to);
@@ -75,12 +76,17 @@ export function travel(
   const position = interpolate(from, to, t);
   position[0] -= dz * perpendicular(t);
   position[2] += dx * perpendicular(t);
+  // Match the 80cm flat top and the clay slope in stadium/field.
+  const radius = distanceXZ(position, MOUND);
+  position[1] =
+    radius < 2.75 ? 0.025 + 0.225 * Math.cos((clamp01((radius - 0.8) / 1.95) * Math.PI) / 2) : 0;
   const turn = (lane * Math.PI * Math.cos(t * Math.PI)) / length;
   const facing: Vec3 = [position[0] + dx - dz * turn, 0, position[2] + dz + dx * turn];
   return pose(player, {
     position,
     facing,
     motion,
+    hands: carryBat ? { carryBat: true } : undefined,
     motionProgress: stride(from, position, motion === "walk"),
   });
 }

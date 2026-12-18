@@ -48,7 +48,9 @@ it.each(["L", "R"] as const)(
           const bat = scene.getObjectByName("baseballBat")!;
           const barrel = bat.localToWorld(new Vector3(0, 0.68, 0));
           const hands = ["left", "right"].map((side) => {
-            const finger = scene.getObjectByName(side + "Finger3_1")!;
+            // The sideline coaches also have hands. Measure the fingers
+            // of the character carrying this bat, independent of draw order.
+            const finger = bat.parent!.getObjectByName(side + "Finger3_1")!;
             return bat.worldToLocal(finger.getWorldPosition(new Vector3()));
           });
           return { barrel, ball: new Vector3(...frame.ball), hands };

@@ -12,6 +12,7 @@ export type PlayerRole =
   | "runner"
   | "umpire"
   | "coach"
+  | "reserve"
   | "on-deck";
 export type PlayerMotion =
   | "idle"
@@ -59,6 +60,8 @@ export interface BroadcastPlayer {
 
 /** Equipment centers in field meters. The rig solves wrist and elbow positions. */
 export interface HandTargets {
+  /** Hold the bat with one hand when approaching or leaving the box. */
+  carryBat?: true;
   glove?: Vec3;
   throwing?: Vec3;
   squeeze?: number;
@@ -143,6 +146,8 @@ export interface FieldTransition {
   play?: BroadcastPlay;
   seventhInningStretch: boolean;
   extraInnings: boolean;
+  /** Time to restore a displaced defender without snapping back. */
+  recoveryMs?: number;
   /** Actual last on-field positions, before the settled lineup replaces them. */
   source?: BroadcastFrame;
 }

@@ -10,14 +10,45 @@ interface SwingPose {
   animation: AnimationName;
   progress: number;
   leftHanded: boolean;
+  carry?: boolean;
+}
+
+/** Keep the barrel over the outside shoulder, with the lower hand free to
+ * swing. Use the same anatomical grip and mirrored finger curl as at bat. */
+function shoulderBat(
+  actor: Object3D,
+  bat: Object3D,
+  { bones, animation, progress, leftHanded }: SwingPose,
+) {
+  const side = leftHanded ? "left" : "right";
+  const sign = leftHanded ? 1 : -1;
+  const swing = Math.sin(progress * (animation === "walk" ? 4 : 6) * Math.PI);
+  const grip = new Vector3(sign * 0.338, 1.058 + swing * 0.038, 0.265 + swing * 0.035);
+  const axis = new Vector3(sign * 0.125, 0.84, -0.55 + swing * 0.08).normalize();
+  bat.position.copy(grip).addScaledVector(axis, -0.08);
+  bat.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), axis);
+  const facing = actor.getWorldQuaternion(new Quaternion());
+  gripHandle(
+    bones,
+    side,
+    actor.localToWorld(grip),
+    axis.applyQuaternion(facing),
+    new Vector3(sign, 0, -0.35).applyQuaternion(facing),
+    actor.localToWorld(new Vector3(sign * 0.43, 1.06, -0.13)),
+  );
 }
 
 /** Hands start over the rear shoulder. The barrel trails the hands, crosses
  * the plate on the typed contact frame, then wraps around the lead shoulder.
  * All targets are in the hitter's stance frame, mirrored for lefties. */
-export function poseBat(actor: Object3D, { bones, animation, progress, leftHanded }: SwingPose) {
+export function poseBat(actor: Object3D, swing: SwingPose) {
+  const { bones, animation, progress, leftHanded, carry } = swing;
   const bat = actor.getObjectByName("baseballBat");
   if (!bat) return;
+  if (carry) {
+    bat.visible = true;
+    return shoulderBat(actor, bat, swing);
+  }
   bat.visible = !["run", "walk", "slide", "celebrate"].includes(animation);
   if (!bat.visible) return;
   const sign = leftHanded ? -1 : 1;

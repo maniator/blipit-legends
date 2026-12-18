@@ -232,6 +232,14 @@ export function batterPose(
     const fraction = play.kind === "walk" ? easeSteps(distance) : distance;
     const t = departure + fraction * (0.98 - departure);
     const running = basePath(player, dest, t, departure);
+    if (play.kind === "groundout" || play.kind === "double-play") {
+      // Hit the outside edge of first with the inside foot and continue
+      // through the bag, leaving room for the covering fielder.
+      const foul = 0.32 * clamp01((distance - 0.75) / 0.25);
+      const through = clamp01((progress - arrival) / (1 - arrival));
+      running.position[0] -= foul + 0.77 * through;
+      running.position[2] += 0.56 * through - foul;
+    }
     if (homer && progress >= arrival) {
       return pose(player, {
         position: [...HOME],
@@ -246,6 +254,7 @@ export function batterPose(
     const side: Vec3 = [player.position[0] < 0 ? -5 : 5, 0, -3];
     return pose(player, {
       position: interpolate(player.position, side, (progress - 0.6) / 0.4),
+      hands: { carryBat: true },
       facing: side,
       motion: "walk",
       motionProgress: (progress * 3) % 1,

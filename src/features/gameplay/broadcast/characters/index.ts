@@ -348,7 +348,13 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         }
         if (animation === "jump") model.position.y += Math.sin(p * Math.PI) * 0.28;
         if (options.role === "batter")
-          poseBat(group, { bones, animation, progress: p, leftHanded: mirror });
+          poseBat(group, {
+            bones,
+            animation,
+            progress: p,
+            leftHanded: mirror,
+            carry: hands?.carryBat,
+          });
         contact.apply(hands);
       },
       dispose() {

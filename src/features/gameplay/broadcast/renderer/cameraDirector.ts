@@ -114,8 +114,13 @@ function presentation(cue: FieldTransitionCue): CameraPose {
   }
   if (cue.kind === "changeover") {
     if (cue.phase === "stretch" || cue.phase === "entertainment") {
-      const direction = cue.phase === "stretch" ? 1 : -1;
-      return follow([0, 5, 44], [direction * (55 - 16 * cue.progress), 13, 124], 33);
+      // The camera sits just behind the protective screen. Rows four
+      // through seven fill the lens, including the nearest detailed fans.
+      const stretch = cue.phase === "stretch";
+      const pan = Math.cos(Math.PI * cue.progress);
+      return stretch
+        ? follow([0, 4.25, -18.35], [2.95 * pan, 4.25, -27.5], 4.25)
+        : follow([-5.8, 5.2, -18.25], [-10.8 + 0.9 * pan, 4.7, -25.35], 6.2);
     }
     return follow([2.1, 20, -21], [0, 0, 22], 42);
   }

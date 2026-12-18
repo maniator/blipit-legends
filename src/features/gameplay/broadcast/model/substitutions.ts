@@ -1,5 +1,6 @@
 import { initialBall } from "./battery";
-import { clamp01, distanceXZ, HOME } from "./field";
+import { clamp01, distanceXZ, HOME, MOUND } from "./field";
+import { pose } from "./pose";
 import { bullpen, dugout, sidelinePose, teamSide, travel, waiting } from "./sideline";
 import type {
   AnimatedPlayer,
@@ -14,7 +15,77 @@ const matches = (a: BroadcastPlayer, b: BroadcastPlayer) => a.id === b.id && a.t
 
 function entrance(player: BroadcastPlayer): Vec3 {
   if (player.role === "pitcher") return bullpen(player.team);
-  return dugout(player.team, player.role === "fielder" || player.role === "runner");
+  return dugout(player.team, farGate(player));
+}
+
+function farGate(player: BroadcastPlayer) {
+  // The plate-side gate avoids traffic around the corner coach on
+  // journeys across the diamond, including the runner at second.
+  return (
+    (player.role === "fielder" || player.role === "runner") &&
+    player.position[0] * teamSide(player.team) > 0
+  );
+}
+
+/** Select a pair of passing lanes around the stationary fielders and
+ * base coaches. Reversing the route automatically uses the other lane. */
+function passingLane(from: Vec3, to: Vec3, occupied: BroadcastPlayer[]) {
+  const dx = to[0] - from[0],
+    dz = to[2] - from[2];
+  const length = Math.hypot(dx, dz);
+  const maximum = Math.max(1.15, length * 0.18);
+  let best = 0.8,
+    bestGap = 0;
+  for (let lane = 0.8; lane < maximum; lane += 0.4) {
+    let gap = Infinity;
+    for (const { position } of occupied) {
+      const x = position[0] - from[0],
+        z = position[2] - from[2];
+      const t = (x * dx + z * dz) / (length * length);
+      if (t <= 0 || t >= 1) continue;
+      const offset = Math.abs(x * dz - z * dx) / length;
+      gap = Math.min(gap, Math.abs(offset - lane * Math.sin(t * Math.PI)));
+    }
+    if (gap > 0.94) return lane;
+    if (gap > bestGap) {
+      bestGap = gap;
+      best = lane;
+    }
+  }
+  return best;
+}
+
+/** A brief shoulder roll at the bullpen screen, jog across the grass,
+ * walk up the slope and a dry load. No ball or simulated delivery. */
+function reliefEntrance(player: BroadcastPlayer, p: number) {
+  const gate = bullpen(player.team);
+  if (p < 0.09) {
+    const lift = Math.sin((Math.PI * p) / 0.09);
+    const across = player.handedness === "L" ? 1 : -1;
+    return pose(player, {
+      position: gate,
+      facing: MOUND,
+      hands: {
+        throwing: [gate[0] + 0.21 * across, 0.96 + lift * 0.93, gate[2] + 0.32 * across],
+      },
+    });
+  }
+  if (p >= 0.82)
+    return pose(player, {
+      facing: HOME,
+      motion: "stretch",
+      motionProgress: 0.31 * Math.sin((Math.PI * (p - 0.82)) / 0.18),
+    });
+  const jog = p < 0.46;
+  const t = jog ? ((p - 0.09) * 0.68) / 0.37 : 0.68 + ((p - 0.46) * 0.32) / 0.36;
+  return travel(
+    player,
+    gate,
+    player.position,
+    t,
+    jog ? "run" : "walk",
+    -2.3 * teamSide(player.team),
+  );
 }
 
 /** Both players exist during the exchange. An absent lineup slot never
@@ -23,6 +94,13 @@ export function sampleSubstitution(play: BroadcastPlay, p: number): BroadcastFra
   const previous = [...play.before.players, ...(play.before.sideline ?? [])];
   const next = [...play.after.players, ...(play.after.sideline ?? [])];
   const change = play.kind === "substitution";
+  const occupied = change
+    ? next.filter((player) =>
+        previous.some(
+          (old) => matches(old, player) && distanceXZ(player.position, old.position) < 0.1,
+        ),
+      )
+    : [];
   const arriving = next.find((player) => !previous.some((old) => matches(old, player)));
   const role =
     play.substitutionRole ??
@@ -44,10 +122,16 @@ export function sampleSubstitution(play: BroadcastPlay, p: number): BroadcastFra
     const old = previous.find((prior) => matches(prior, player));
     const from = old?.position ?? entrance(player);
     const distance = distanceXZ(from, player.position);
+    if (role === "pitcher" && change && player.role === "catcher" && p >= 0.82)
+      return pose(player, { motion: "receive", motionProgress: (p - 0.82) / 0.18, facing: MOUND });
     if (distance < 0.1) return player.role === "coach" ? sidelinePose(player, p) : waiting(player);
     const motion = distance > 18 && player.role !== "pitcher" ? "run" : "walk";
-    const lane = !change ? 0 : player.role === "pitcher" ? -2.3 * teamSide(player.team) : 1.1;
-    const actor = travel(player, from, player.position, p, motion, lane);
+    const lane = change ? passingLane(from, player.position, occupied) : 0;
+    const carry = player.role === "batter" || player.role === "on-deck";
+    const actor =
+      change && !old && player.role === "pitcher"
+        ? reliefEntrance(player, p)
+        : travel(player, from, player.position, p, motion, lane, carry);
     if (!leaving && change && (!old || player.id === play.substitution?.playerInId))
       transition.focus = actor.position;
     return actor;
@@ -55,10 +139,12 @@ export function sampleSubstitution(play: BroadcastPlay, p: number): BroadcastFra
   if (change) {
     for (const player of previous) {
       if (next.some((current) => matches(current, player))) continue;
-      const exit = dugout(player.team, player.role === "fielder" || player.role === "runner");
+      const exit = dugout(player.team, farGate(player));
       const motion =
         player.role === "pitcher" || distanceXZ(player.position, exit) < 18 ? "walk" : "run";
-      const actor = travel(player, player.position, exit, clamp01(p), motion, 1.15);
+      const lane = passingLane(player.position, exit, occupied);
+      const carry = player.role === "batter" || player.role === "on-deck";
+      const actor = travel(player, player.position, exit, clamp01(p), motion, lane, carry);
       if (leaving) transition.focus = actor.position;
       players.push(actor);
     }

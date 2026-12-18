@@ -57,7 +57,11 @@ function colorsFor(teams: [string, string]): [string, string] {
   return colors[0] === colors[1] ? ["#cad0d4", colors[1]] : colors;
 }
 
-function makePlayers(state: State, customTeams: readonly TeamWithRoster[]) {
+function makePlayers(
+  state: State,
+  customTeams: readonly TeamWithRoster[],
+  prior?: BroadcastSnapshot,
+) {
   const batting = state.atBat;
   const fielding = (1 - batting) as 0 | 1;
   const colors = colorsFor(state.teams);
@@ -197,18 +201,34 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]) {
   if (state.gameOver) {
     if (state.score[0] === state.score[1]) return { players };
     const winner = state.score[0] > state.score[1] ? 0 : 1;
+    // A third out can roll the state into the next half before gameOver.
+    // Keep the battery and infield assignments which actually finished it.
+    if (prior && prior.atBat !== winner) {
+      const infield = ["P", "C", "1B", "2B", "3B", "SS"].flatMap((slot) =>
+        prior.players.filter((p) => p.team === winner && p.slot === slot),
+      );
+      if (infield.length >= 2) return { players, victoryLine: infield };
+    }
     const lineup = resolveGameLineup(state, winner);
-    const ids = new Set([resolveGamePitcherId(state, winner), ...lineup]);
-    const victoryLine = [...ids].map((id) =>
-      makePlayer({
-        id,
-        team: winner,
-        role: "fielder",
-        position: [...MOUND],
-        facing: HOME,
-      }),
-    );
-    return { players, victoryLine };
+    const active = prior
+      ? [...prior.players, ...(prior.sideline ?? [])].filter((p) => p.team === winner)
+      : [];
+    const hitters = active
+      .filter((p) => p.role === "batter" || p.role === "on-deck")
+      .map((player) => ({ ...player, role: "runner" as const }));
+    const ids = new Set([...lineup, resolveGamePitcherId(state, winner)]);
+    const rest = [...ids]
+      .filter((id) => !active.some((p) => p.id === id))
+      .map((id) =>
+        makePlayer({
+          id,
+          team: winner,
+          role: "reserve",
+          position: [...MOUND],
+          facing: HOME,
+        }),
+      );
+    return { players, victoryLine: [...hitters, ...rest].slice(0, 6) };
   }
   const lineup = resolveGameLineup(state, batting);
   const batterIndex: [number, number] = [...state.batterIndex];
@@ -232,7 +252,11 @@ function makePlayers(state: State, customTeams: readonly TeamWithRoster[]) {
 }
 
 /** Project only the authoritative state; no log, RNG, or renderer references. */
-function projectSnapshot(state: State, customTeams: readonly TeamWithRoster[]): BroadcastSnapshot {
+function projectSnapshot(
+  state: State,
+  customTeams: readonly TeamWithRoster[],
+  prior?: BroadcastSnapshot,
+): BroadcastSnapshot {
   return {
     gameId: state.gameInstanceId,
     teams: [...state.teams],
@@ -251,7 +275,7 @@ function projectSnapshot(state: State, customTeams: readonly TeamWithRoster[]): 
     score: [...state.score],
     gameOver: state.gameOver,
     defensiveShift: state.defensiveShift,
-    ...makePlayers(state, customTeams),
+    ...makePlayers(state, customTeams, prior),
   };
 }
 
@@ -262,8 +286,10 @@ export function createBroadcastSnapshot(
   customTeams: readonly TeamWithRoster[] = [],
   event?: SimulationEvent | null,
 ): BroadcastSnapshot {
-  const snapshot = projectSnapshot(state, customTeams);
-  if (!event || event.after.gameInstanceId !== state.gameInstanceId) return snapshot;
+  if (!event || event.after.gameInstanceId !== state.gameInstanceId)
+    return projectSnapshot(state, customTeams);
+  const before = projectSnapshot(event.before, customTeams);
+  const snapshot = projectSnapshot(state, customTeams, before);
   return {
     ...snapshot,
     event: {
@@ -273,8 +299,8 @@ export function createBroadcastSnapshot(
         event.outcome.kind === "substitution"
           ? getSubstitutionRole(event.outcome, event.before, event.after)
           : undefined,
-      before: projectSnapshot(event.before, customTeams),
-      after: projectSnapshot(event.after, customTeams),
+      before,
+      after: projectSnapshot(event.after, customTeams, before),
     },
   };
 }

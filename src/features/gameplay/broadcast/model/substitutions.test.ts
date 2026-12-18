@@ -31,6 +31,11 @@ it("follows the actual reliever out of the correct bullpen to the rubber", () =>
     sampleBroadcastPlay(play, p).players.find((actor) => actor.id === id)!;
   expect(find(0, "reliefH").position).toEqual(bullpen(1));
   expect(find(0, "starterH").position).toEqual(MOUND);
+  expect(find(0.045, "reliefH").hands?.throwing?.[1]).toBeGreaterThan(1.8);
+  expect(find(0.25, "reliefH").motion).toBe("run");
+  expect(find(0.55, "reliefH").motion).toBe("walk");
+  expect(find(0.91, "reliefH")).toMatchObject({ position: MOUND, motion: "stretch" });
+  expect(sampleBroadcastPlay(play, 0.91).players.every((p) => !p.hands?.holding)).toBe(true);
   expect(find(0.8, "starterH").position[0]).toBeLessThan(-8);
   expect(find(1, "reliefH").position).toEqual(MOUND);
   expect(sampleBroadcastPlay(play, 1)).toEqual(sampleBroadcastIdle(play.after));
@@ -53,6 +58,7 @@ it("brings the pinch hitter into the box as the original hitter walks away", () 
   const incoming = frame.players.find((p) => p.id === "new")!;
   const old = frame.players.find((p) => p.id === "a0")!;
   expect(frame.transition?.focus).toEqual(incoming.position);
+  expect(incoming.hands?.carryBat).toBe(true);
   expect(distanceXZ(incoming.position, old.position)).toBeGreaterThan(1);
 });
 

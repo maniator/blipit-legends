@@ -1,6 +1,6 @@
 import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
 import { initialBall } from "./battery";
-import { clamp01 } from "./field";
+import { clamp01, distanceXZ } from "./field";
 import { sampleBroadcastIdle, sampleBroadcastPlay } from "./movement";
 import { postgamePlayers } from "./postgame";
 import { changeEnds, introduceHitter, introduceTeams } from "./transitionPlayers";
@@ -55,19 +55,35 @@ export function createFieldTransition(
     play.before.atBat === 0 &&
     snapshot.inning === 7 &&
     snapshot.atBat === 1;
+  const source = play ? sampleBroadcastPlay(play, 1 - 1e-6) : undefined;
+  let recoveryMs = 0;
+  if (kind === "next-batter" || kind === "home-run") {
+    for (const player of snapshot.players) {
+      if (player.role !== "pitcher" && player.role !== "fielder" && player.role !== "catcher")
+        continue;
+      const previous = source?.players.find((p) => p.team === player.team && p.id === player.id);
+      if (previous) {
+        const distance = distanceXZ(previous.position, player.position);
+        recoveryMs = Math.max(recoveryMs, Math.ceil((distance / 7.5) * 1000));
+      }
+    }
+  }
   return {
     kind,
     snapshot,
     play: play ?? undefined,
     seventhInningStretch,
     extraInnings: snapshot.inning > 9,
-    source: play ? sampleBroadcastPlay(play, 1 - 1e-6) : undefined,
+    source,
+    recoveryMs,
   };
 }
 
 export function fieldTransitionDuration(speed: number, transition: FieldTransition | null) {
   if (!transition || !Number.isFinite(speed) || speed < BROADCAST_REALISTIC_PACE_MS) return 0;
-  const ms = transition.seventhInningStretch ? 18000 : duration[transition.kind];
+  const ms = transition.seventhInningStretch
+    ? 18000
+    : Math.max(duration[transition.kind], transition.recoveryMs ?? 0);
   return Math.round((ms * speed) / BROADCAST_REALISTIC_PACE_MS);
 }
 
@@ -117,6 +133,11 @@ export function sampleFieldTransition(
       ? introduceTeams(snapshot, cue)
       : kind === "changeover"
         ? changeEnds(transition, cue, p)
-        : introduceHitter(transition, cue, p);
+        : introduceHitter(
+            transition,
+            cue,
+            p,
+            fieldTransitionDuration(BROADCAST_REALISTIC_PACE_MS, transition) / 1000,
+          );
   return { ...frame, players };
 }
