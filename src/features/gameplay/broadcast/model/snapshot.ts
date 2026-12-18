@@ -202,6 +202,7 @@ function projectSnapshot(state: State, customTeams: readonly TeamWithRoster[]): 
       customTeamToAbbreviation(state.teams[1], customTeams),
     ],
     pitchKey: state.pitchKey ?? 0,
+    pitcherPitchCount: state.pitcherPitchCount?.[1 - state.atBat],
     inning: state.inning,
     atBat: state.atBat,
     outs: state.outs,

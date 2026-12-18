@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeGraphics } from "./graphics";
 import { createBroadcastRenderer } from "./index";
+import { Replay } from "./replay";
 
 vi.mock("@feat/gameplay/broadcast/characters", () => ({ loadCharacterFactory: vi.fn() }));
 vi.mock("@feat/gameplay/broadcast/stadium", () => ({ createStadium: vi.fn() }));
@@ -70,7 +71,13 @@ let controller: AbortController;
 let graphics: ReturnType<typeof makeMockGraphics>;
 let rafCallback: FrameRequestCallback | undefined;
 
-const mount = (onError = vi.fn(), onPlayComplete = vi.fn(), onOutcomePresented = vi.fn()) =>
+const mount = (
+  onError = vi.fn(),
+  onPlayComplete = vi.fn(),
+  onOutcomePresented = vi.fn(),
+  replay?: Replay,
+  onCue = vi.fn(),
+) =>
   createBroadcastRenderer({
     host,
     quality: "automatic",
@@ -80,6 +87,8 @@ const mount = (onError = vi.fn(), onPlayComplete = vi.fn(), onOutcomePresented =
     onError,
     onPlayComplete,
     onOutcomePresented,
+    replay,
+    onCue,
   });
 
 beforeEach(() => {
@@ -116,6 +125,39 @@ afterEach(() => {
 });
 
 describe("renderer lifecycle", () => {
+  it("synchronizes the in-park board on replay without cueing or completing live events", async () => {
+    const callback = vi.fn();
+    const replay = new Replay();
+    const renderer = await mount(callback, callback, callback, replay, callback);
+    renderer.update({ snapshot: after, play: null, speed: 0, paused: false });
+    rafCallback?.(1000);
+    replay.remember(homeRun);
+    replay.start(homeRun);
+    rafCallback?.(1040);
+    expect(stadium.setScoreboard).toHaveBeenLastCalledWith(
+      expect.objectContaining({ awayScore: 0, inning: "TOP 1" }),
+    );
+    renderer.setReducedMotion(true);
+    expect(replay.animating).toBe(false);
+    replay.seek(1);
+    rafCallback?.(1100);
+    expect(stadium.setScoreboard).toHaveBeenLastCalledWith(
+      expect.objectContaining({ awayScore: 1, inning: "FINAL" }),
+    );
+    replay.seek(0);
+    rafCallback?.(1150);
+    expect(stadium.setScoreboard).toHaveBeenLastCalledWith(
+      expect.objectContaining({ awayScore: 0 }),
+    );
+    replay.stop();
+    rafCallback?.(1200);
+    expect(stadium.setScoreboard).toHaveBeenLastCalledWith(
+      expect.objectContaining({ awayScore: 1, inning: "FINAL" }),
+    );
+    expect(callback).not.toHaveBeenCalled();
+    renderer.dispose();
+  });
+
   it("mounts once, renders snapshots, and releases scene and canvas on dispose", async () => {
     const renderer = await mount();
     expect(host.firstChild).toBe(graphics.canvas);

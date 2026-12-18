@@ -1,7 +1,6 @@
 import type { BroadcastCue, CueOptions } from "@feat/gameplay/broadcast/audio";
 import { loadCharacterFactory } from "@feat/gameplay/broadcast/characters";
 import {
-  broadcastRevealProgress,
   type BroadcastSnapshot,
   sampleBroadcastIdle,
   sampleBroadcastPlay,
@@ -17,6 +16,7 @@ import { CueDirector } from "./cueDirector";
 import { makeGraphics } from "./graphics";
 import { type BroadcastSceneState, PlaybackClock } from "./playback";
 import type { GraphicsQuality } from "./quality";
+import { type Replay, revealProgress } from "./replay";
 
 export type { CameraMode } from "./cameraDirector";
 export type { BroadcastSceneState } from "./playback";
@@ -32,6 +32,7 @@ export interface BroadcastRenderer {
 }
 
 interface RendererOptions {
+  replay?: Replay;
   host: HTMLElement;
   quality: GraphicsQuality;
   camera: CameraMode;
@@ -56,7 +57,7 @@ function asError(value: unknown) {
 export async function createBroadcastRenderer(
   options: RendererOptions,
 ): Promise<BroadcastRenderer> {
-  const { host, signal, onError } = options;
+  const { host, signal, onError, replay } = options;
   signal?.throwIfAborted();
   const scene = new Scene();
   const graphics = makeGraphics(host, options.quality);
@@ -77,6 +78,7 @@ export async function createBroadcastRenderer(
   let newDelivery = false;
   let idleTime = 0;
   const clock = new PlaybackClock();
+  const unsubscribeReplay = replay?.subscribe(schedule);
   const cues = new CueDirector();
   const cuePosition = new Vector3();
   let displayedScore: BroadcastSnapshot | undefined;
@@ -92,6 +94,7 @@ export async function createBroadcastRenderer(
   function dispose() {
     if (disposed) return;
     disposed = true;
+    unsubscribeReplay?.();
     rejectInitialization?.(new DOMException("3D initialization canceled", "AbortError"));
     finishInitialization();
     clearTimeout(sampleTimer);
@@ -148,22 +151,11 @@ export async function createBroadcastRenderer(
     }
   }
 
-  function revealProgress() {
-    const play = clock.current?.play;
-    if (!play) return 1;
-    // Score/inning changes wait for the runners and defenders to settle;
-    // ordinary results become known at the actual contact/fielding milestone.
-    return broadcastRevealProgress({
-      ...play,
-      scoreChanged: play.before.score.some((runs, team) => runs !== play.after.score[team]),
-      gameOver: play.after.gameOver,
-    });
-  }
-
   function syncScoreboard() {
     if (!clock.current || !stadium) return;
     const { snapshot, play } = clock.current;
-    const displayed = play && clock.progress < revealProgress() ? play.before : snapshot;
+    const displayed =
+      replay?.display() ?? (play && clock.progress < revealProgress(play) ? play.before : snapshot);
     if (displayed === displayedScore) return;
     displayedScore = displayed;
     stadium.setScoreboard({
@@ -178,13 +170,15 @@ export async function createBroadcastRenderer(
   }
 
   function notifyPresentation() {
-    const result = clock.takeOutcome(revealProgress());
+    if (replay?.getState().clip) return;
+    const result = clock.takeOutcome(revealProgress(clock.current?.play));
     const completed = clock.takeCompletion();
     if (result) options.onOutcomePresented?.(result);
     if (completed) options.onPlayComplete?.(completed);
   }
 
   function settleHidden() {
+    if (replay?.getState().clip) return;
     clock.finish();
     syncScoreboard();
     // No visible frame can be produced in the background. Release the gate
@@ -208,7 +202,10 @@ export async function createBroadcastRenderer(
     const elapsed = previousTime ? now - previousTime : 34;
     // Cap refresh to 30 FPS on touch devices and paused sessions; desktop up
     // to 60 FPS. Preserve elapsed playback time when skipping display frames.
-    const budget = clock.current?.paused ? 1000 / 30 : graphics.frameBudget;
+    const budget =
+      clock.current?.paused && !clock.animating && !replay?.animating
+        ? 1000 / 30
+        : graphics.frameBudget;
     if (previousTime && elapsed < budget - 2) {
       // Keep previousTime anchored to the last rendered frame.
       schedule();
@@ -218,29 +215,40 @@ export async function createBroadcastRenderer(
     const delta = Math.min(elapsed, 100);
     try {
       if (clock.current) {
-        const { snapshot, play, paused } = clock.current;
+        const clip = replay?.getState().clip;
+        const play = clip ?? clock.current.play;
+        const snapshot = clip?.after ?? clock.current.snapshot;
         // A slow prior frame (including shader compilation) predates this
         // pitch. Show the windup first, even after a lengthy GPU stall.
-        clock.tick(newDelivery ? Math.min(elapsed, 34) : elapsed, reducedMotion);
+        if (clip) replay?.tick(delta);
+        else clock.tick(newDelivery ? Math.min(elapsed, 34) : elapsed, reducedMotion);
         newDelivery = false;
         syncScoreboard();
+        const progress = clip && replay ? replay.progress : clock.progress;
         const frame =
-          play && clock.progress < 1
-            ? sampleBroadcastPlay(play, clock.progress)
+          play && progress < 1
+            ? sampleBroadcastPlay(play, progress)
             : sampleBroadcastIdle(snapshot);
-        if (!reducedMotion && !paused) idleTime += delta;
+        if (!reducedMotion && !clock.current.paused && !clip) idleTime += delta;
         const position = pool.update(frame, (idleTime % 2500) / 2500);
         ball.group.position.fromArray(position);
         ball.group.visible = frame.phase !== "reset" && !play?.intentionalWalk;
-        if (!reducedMotion && ball.group.visible && position === frame.ball && clock.animating) {
+        if (
+          !reducedMotion &&
+          ball.group.visible &&
+          position === frame.ball &&
+          (clock.animating || replay?.animating)
+        ) {
           ball.group.rotation.x += delta * 0.025;
         }
-        const cue = cues.update({
-          play,
-          progress: clock.progress,
-          silent: reducedMotion || clock.current.speed <= 150,
-          frame,
-        });
+        const cue =
+          !clip &&
+          cues.update({
+            play,
+            progress: clock.progress,
+            silent: reducedMotion || clock.current.speed <= 150,
+            frame,
+          });
         camera.update({ frame, kind: play?.kind, delta, reducedMotion });
         if (cue && options.onCue) {
           let pan: number | undefined;
@@ -256,9 +264,14 @@ export async function createBroadcastRenderer(
       }
       stadium?.setView(camera.camera);
       graphics.renderer.render(scene, camera.camera);
-      const instant = clock.current?.speed === 0;
+      const instant = !replay?.getState().clip && clock.current?.speed === 0;
       nextSample = instant ? performance.now() + INSTANT_SAMPLE_MS : 0;
-      if (!instant && !clock.current?.paused && !graphics.observe(elapsed)) {
+      if (
+        !instant &&
+        !clock.current?.paused &&
+        !replay?.getState().clip &&
+        !graphics.observe(elapsed)
+      ) {
         fail(new Error("The device cannot render 3D reliably at reduced resolution."));
         return;
       }
@@ -271,7 +284,7 @@ export async function createBroadcastRenderer(
         !reducedMotion &&
         !clock.current.paused &&
         !clock.current.snapshot.gameOver;
-      if (active || clock.animating) schedule();
+      if (active || clock.animating || replay?.animating) schedule();
       // OrbitControls change events wake the paused/free camera while moving
       // and during damping. An idle free view does not require its own RAF.
       else if (!raf) previousTime = 0;
@@ -358,6 +371,7 @@ export async function createBroadcastRenderer(
       },
       setReducedMotion(value) {
         reducedMotion = value;
+        if (value && replay?.animating) replay.toggle();
         if (value) clock.finish();
         if (document.hidden) settleHidden();
         else {

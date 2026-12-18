@@ -73,6 +73,7 @@ export const SoundLevel = styled.label`
 
 export const FullscreenButton = styled(Button)`
   position: absolute;
+  grid-row: 2 / 3;
   right: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right));
   bottom: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-bottom));
   z-index: 2;

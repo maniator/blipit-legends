@@ -1,0 +1,82 @@
+import { type BroadcastPlay, type BroadcastSnapshot } from "@feat/gameplay/broadcast/model";
+import { describe, expect, it, vi } from "vitest";
+
+import { Replay } from "./replay";
+
+const before = Object.freeze({
+  gameId: "spring",
+  score: [1, 0],
+  inning: 3,
+  atBat: 0,
+}) as BroadcastSnapshot;
+const after = Object.freeze({ ...before, score: [2, 0] }) as BroadcastSnapshot;
+const homer = Object.freeze({ before, after, kind: "home-run", eventKey: "hr" }) as BroadcastPlay;
+const pitch = { before: after, after, kind: "ball", eventKey: "pitch" } as BroadcastPlay;
+
+describe("instant replay", () => {
+  it("keeps a bounded last play and highlight, discarding both on load", () => {
+    const replay = new Replay();
+    replay.remember(homer);
+    replay.remember(pitch);
+    expect(replay.getState()).toMatchObject({ last: pitch, highlight: homer, clip: null });
+    replay.start(homer);
+    replay.reset();
+    expect(replay.getState()).toMatchObject({ last: null, highlight: null, clip: null });
+    replay.start(homer);
+    expect(replay.display()).toBeNull();
+    replay.remember({ ...pitch, kind: "shift" });
+    expect(replay.getState().last).toBeNull();
+  });
+  it("seeks both ways across the same result frame without changing either snapshot", () => {
+    const replay = new Replay();
+    const paint = vi.fn();
+    const unsubscribe = replay.subscribe(paint);
+    replay.remember(homer);
+    replay.start(homer);
+    expect(replay.display()).toBe(before);
+    expect(replay.animating).toBe(true);
+    replay.seek(1.2);
+    expect(replay.display()).toBe(after);
+    expect(replay.animating).toBe(false);
+    expect(replay.progress).toBe(1);
+    replay.seek(-1);
+    expect(replay.display()).toBe(before);
+    expect(replay.progress).toBe(0);
+    replay.toggle();
+    replay.tick(400);
+    expect(replay.progress).toBeGreaterThan(0);
+    replay.toggle();
+    const paused = replay.progress;
+    replay.tick(100000);
+    expect(replay.progress).toBe(paused);
+    replay.toggle();
+    replay.tick(50000);
+    expect(replay.animating).toBe(false);
+    expect(replay.display()).toBe(after);
+    replay.toggle();
+    expect(replay.progress).toBe(0);
+    expect(replay.display()).toBe(before);
+    unsubscribe();
+    paint.mockClear();
+    replay.stop();
+    expect(replay.display()).toBeNull();
+    expect(paint).not.toHaveBeenCalled();
+  });
+  it("starts reduced-motion playback still and uses the selected rate after explicit play", () => {
+    const replay = new Replay();
+    replay.remember(pitch);
+    replay.start(pitch, true);
+    replay.tick(1000);
+    expect(replay.progress).toBe(0);
+    replay.setRate(0.5);
+    replay.toggle();
+    replay.tick(800);
+    const slow = replay.progress;
+    replay.start(pitch);
+    replay.setRate(1);
+    replay.tick(400);
+    expect(replay.progress).toBeCloseTo(slow);
+    replay.remember(homer);
+    expect(replay.display()).toBeNull();
+  });
+});

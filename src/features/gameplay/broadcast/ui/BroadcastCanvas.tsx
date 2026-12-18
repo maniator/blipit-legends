@@ -16,6 +16,7 @@ import { type BroadcastPacer, broadcastRest } from "@feat/gameplay/broadcast/mod
 import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
 import type { BroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
 import { createBroadcastRenderer } from "@feat/gameplay/broadcast/renderer";
+import { Replay } from "@feat/gameplay/broadcast/renderer/replay";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { useGameContext, useSimulationEvent } from "@feat/gameplay/context/index";
 import { cancelAnnouncements, isAnnouncementPlaying } from "@feat/gameplay/utils/announce";
@@ -24,6 +25,7 @@ import { reducedMotionQuery } from "@shared/utils/mediaQueries";
 import type { TeamWithRoster } from "@storage/types";
 
 import type { CameraMode, GraphicsQuality, PlaybackState } from "./preferences";
+import ReplayControls from "./ReplayControls";
 import Scorebug from "./Scorebug";
 import {
   BroadcastViewport,
@@ -81,9 +83,11 @@ export default function BroadcastCanvas({
   const [heldSnapshot, setHeldSnapshot] = React.useState<BroadcastSnapshot | null>(null);
   const pendingOutcome = React.useRef<string | null>(null);
   const manualPlay = React.useRef(false);
+  const [replay] = React.useState(() => new Replay());
+  const replayFrame = React.useSyncExternalStore(replay.subscribe, replay.display);
   React.useLayoutEffect(() => {
-    pacer.setPresenting(activePlay !== null);
-  }, [pacer, activePlay]);
+    pacer.setPresenting(activePlay !== null || replayFrame !== null);
+  }, [pacer, activePlay, replayFrame]);
   const [ready, setReady] = React.useState(false);
   const [fullscreenError, setFullscreenError] = React.useState(false);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
@@ -94,6 +98,11 @@ export default function BroadcastCanvas({
     [context, customTeams, event],
   );
   const previous = React.useRef<typeof snapshot | null>(null);
+  const canReplay =
+    ready && !activePlay && !context.pendingDecision && (playback.paused || snapshot.gameOver);
+  React.useLayoutEffect(() => {
+    if (!canReplay) replay.stop();
+  }, [canReplay, replay]);
   const previousLog = React.useRef<readonly string[]>(context.log);
   const settings = React.useRef({ quality, camera, reducedMotion });
   settings.current = { quality, camera, reducedMotion };
@@ -129,6 +138,8 @@ export default function BroadcastCanvas({
     const next = prior ? deriveBroadcastPlay(prior, snapshot) : null;
     const play = next ?? (sameEvent ? currentFrame.current.play : null);
     if (!sameEvent) {
+      if (!next) replay.reset();
+      else if (renderer.current) replay.remember(next);
       pacer.clear();
       pendingOutcome.current = null;
       setHeldSnapshot(null);
@@ -170,7 +181,7 @@ export default function BroadcastCanvas({
     currentFrame.current = { snapshot, play, ...playback };
     previous.current = snapshot;
     renderer.current?.update(currentFrame.current);
-  }, [snapshot, playback, pacer, event, activePlay, onPresentedState, context.log]);
+  }, [snapshot, playback, pacer, event, activePlay, onPresentedState, context.log, replay]);
 
   const skip = () => {
     if (activePlay === null) return;
@@ -205,6 +216,7 @@ export default function BroadcastCanvas({
     };
     void createBroadcastRenderer({
       host: host.current,
+      replay,
       ...settings.current,
       onError,
       signal: controller.signal,
@@ -240,7 +252,7 @@ export default function BroadcastCanvas({
       renderer.current?.dispose();
       renderer.current = null;
     };
-  }, [onFailure, pacer, releaseOutcome, onPresentedState]);
+  }, [onFailure, pacer, releaseOutcome, onPresentedState, replay]);
 
   React.useEffect(() => {
     renderer.current?.setQuality(quality);
@@ -266,8 +278,7 @@ export default function BroadcastCanvas({
     }
   }, [context.pendingDecision, isFullscreen]);
 
-  const displayed = heldSnapshot ?? snapshot;
-  const displayedState = heldSnapshot && event ? event.before : context;
+  const displayed = replayFrame ?? heldSnapshot ?? snapshot;
   const graphic = React.useMemo(
     () =>
       selectBroadcastGraphic({ snapshot, state: context, event, reveal: heldSnapshot === null }),
@@ -304,8 +315,8 @@ export default function BroadcastCanvas({
         {ready && (
           <Scorebug
             snapshot={displayed}
-            pitcherPitchCount={displayedState.pitcherPitchCount?.[1 - displayed.atBat]}
-            graphic={graphic}
+            pitcherPitchCount={displayed.pitcherPitchCount}
+            graphic={replayFrame ? undefined : graphic}
           />
         )}
         {ready && activePlay && (
@@ -321,6 +332,7 @@ export default function BroadcastCanvas({
         >
           {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
         </FullscreenButton>
+        {canReplay && <ReplayControls replay={replay} reducedMotion={reducedMotion} />}
       </BroadcastViewport>
       <FieldStatus>{bases}</FieldStatus>
       {camera === "free" && (
