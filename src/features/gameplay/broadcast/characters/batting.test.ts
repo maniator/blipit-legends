@@ -26,6 +26,7 @@ it.each(["L", "R"] as const)(
     try {
       for (const id of ["short", "A", "Z", "alpha", "player-42"]) {
         const state = createFreshGameState(["a", "b"]);
+        state.gameInstanceId = "barrel-contact";
         state.lineupOrder = [[id], []];
         state.handednessByTeam = [{ [id]: side }, {}];
         const before = createBroadcastSnapshot(state);
@@ -85,6 +86,58 @@ it.each(["L", "R"] as const)(
       }
     } finally {
       pool.dispose();
+      factory.dispose();
+    }
+  },
+);
+
+it.each(["R", "L"] as const)(
+  "keeps a %s hitter connected to the handle across the high and low outside corners",
+  async (handedness) => {
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    const sign = handedness === "R" ? 1 : -1;
+    const actor = factory.createCharacter({
+      id: "A",
+      role: "batter",
+      name: "Sam Taylor",
+      number: 42,
+      color: "#244469",
+      handedness,
+    });
+    try {
+      const bone = (name: string) => actor.group.getObjectByName(name)!;
+      const bat = bone("baseballBat");
+      actor.group.position.set(sign * 0.87, 0, -0.03);
+      actor.group.rotation.y = (-sign * Math.PI) / 2;
+      for (const height of [0.78, 1.19]) {
+        const location: [number, number, number] = [-0.162 * sign, height, 0.22 - 0.162 * 0.51];
+        for (const approach of ["drive", "contact", "protect"] as const) {
+          for (const motion of ["swing", "bunt", "miss"] as const) {
+            for (const t of [0.45, 0.51, 0.54, 0.57, 0.6, 0.635]) {
+              actor.setAnimation(motion, t, { hitting: { location, approach } });
+              actor.group.updateMatrixWorld(true);
+              const label = [motion, height, approach, t].join(" ");
+              for (const side of ["left", "right"]) {
+                const finger = bat.worldToLocal(
+                  bone(side + "Finger3_1").getWorldPosition(new Vector3()),
+                );
+                expect(Math.hypot(finger.x, finger.z), label).toBeLessThan(0.07);
+                expect(finger.y, label).toBeGreaterThan(0);
+                expect(finger.y, label).toBeLessThan(motion === "bunt" ? 0.26 : 0.18);
+              }
+              if (t === 0.54) {
+                const barrel = bat.localToWorld(new Vector3(0, 0.68, 0));
+                const gap = barrel.distanceTo(new Vector3(...location));
+                if (motion === "miss") expect(gap, label).toBeGreaterThan(0.12);
+                else expect(gap, label).toBeCloseTo(0.069, 3);
+              }
+            }
+          }
+        }
+      }
+    } finally {
+      actor.dispose();
       factory.dispose();
     }
   },

@@ -97,13 +97,26 @@ export function hitterRig(
     const lean = (stance.sink - 0.032) * (1 - drive) * weight;
     spine.rotation.x += lean;
     neck.rotation.x -= lean;
+    // Move the shoulder girdle into the outer lane before extension.
+    // Rotate in the batter's box frame even as the hips turn.
+    const zone =
+      hitting && (cut || square)
+        ? smoothstep(t, 0.265, 0.49) * (1 - smoothstep(t, 0.575, 0.765))
+        : 0;
+    const away = zone * smoothstep(-sign * (hitting?.location[0] ?? 0), -0.01, 0.162);
+    const low = zone * smoothstep(CONTACT[1] - (hitting?.location[1] ?? CONTACT[1]), 0, 0.26);
+    const bend = 0.215 * away + 0.07 * low;
+    if (bend) {
+      point.copy(across).applyQuaternion(correction.copy(hips.quaternion).invert());
+      spine.quaternion.premultiply(turn.setFromAxisAngle(point, bend));
+    }
 
     const width = model.scale.x,
       height = model.scale.y,
       depth = model.scale.z;
     const drop = stance.sink * (1 - stride) + size * 0.029 * load + 0.026 * stride;
     model.position.x = sign * (-0.046 - 0.064 * load + 0.044 * stride + 0.032 * drive) * weight;
-    model.position.y -= height * drop * weight;
+    model.position.y -= height * (drop + 0.071 * low) * weight;
     const pivot = smoothstep(t, 0.36, 0.63) * (1 - smoothstep(t, 0.78, 0.99)) * extent;
     for (const leg of feet) {
       const { lead, ankle, knee, thigh, shin, foot } = leg;

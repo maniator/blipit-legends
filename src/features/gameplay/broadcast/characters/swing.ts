@@ -117,14 +117,16 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   const { high, tilt } = swing.stance;
   const ready: Vec3 = [-0.136 + 0.25 * tilt, 1.43 + high + 0.035 * waggle, 0.31 + 0.027 * waggle];
   const upright: Vec3 = [-0.27 + tilt + 0.16 * waggle, 0.895, -0.36 - 0.12 * waggle];
-  // A miss drops the barrel below the ball while the hands stay up.
+  // Swing over a low pitch and under a high one. Dropping an already
+  // low barrel farther would pull the lead hand past the knob.
   const location = swing.hitting?.location ?? CONTACT;
   const drop = CONTACT[1] - location[1];
+  const over = drop > 0.105;
   const inside = location[0] * sign;
   const aim: Vec3 = bunt
     ? [0, -0.16 - 0.42 * drop, 0.987]
     : animation === "miss"
-      ? [0.065, -0.58, 0.812]
+      ? [0.065, over ? -0.32 : -0.58, 0.812]
       : [0.065 + inside * 0.47, -0.32 - 0.88 * drop, 0.945];
   // A dry swing stays in the on-deck circle. Only real contact uses
   // the world-space plate point and the two radii at the barrel.
@@ -135,7 +137,7 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     actor.worldToLocal(impact);
     impact.x *= sign;
   }
-  if (animation === "miss") impact.y -= 0.145;
+  if (animation === "miss") impact.y += over ? 0.145 : -0.145;
   const knob = impact.addScaledVector(new Vector3(...aim).normalize(), -0.625).toArray();
   const effort =
     swing.hitting?.approach === "protect" ? -1 : swing.hitting?.approach === "drive" ? 1 : 0;
