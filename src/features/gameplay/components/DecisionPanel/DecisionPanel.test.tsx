@@ -623,10 +623,12 @@ describe("DecisionPanel — service worker notification paths", () => {
       handler(event);
       handler(event);
     });
-    expect(onDispatch).toHaveBeenCalledExactlyOnceWith({
-      type: "set_one_pitch_modifier",
-      payload: "take",
-    });
+    // Both taps came before the first pitch. Persist exactly one answer
+    // against that same count, even with the dispatch observer installed.
+    expect(onDispatch).toHaveBeenCalledExactlyOnceWith(
+      { type: "set_one_pitch_modifier", payload: "take" },
+      0,
+    );
   });
 
   it("makes a real pinch substitution and rejects obsolete choices for this lineup slot", () => {
