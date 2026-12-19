@@ -1,22 +1,14 @@
 import { Bone, MathUtils, Object3D, Quaternion, Vector3 } from "three";
 
-import { CONTACT, waypoint } from "../model/battery";
-import type { HandTargets, Vec3 } from "../model/types";
+import type { HandTargets } from "../model/types";
 import { dropBat, unload } from "./batExit";
 import { gripHandle } from "./grip";
-import type { Stance } from "./hitter";
-import type { AnimationName } from "./types";
+import { batPath, type SwingPath } from "./swingPath";
 
-interface SwingPose {
+interface SwingPose extends SwingPath {
   bones: ReadonlyMap<string, Bone>;
-  animation: AnimationName;
-  progress: number;
-  leftHanded: boolean;
   carry?: boolean;
-  hitting?: HandTargets["hitting"];
-  barrel?: HandTargets["barrel"];
   exit?: HandTargets["boxExit"];
-  stance: Stance;
 }
 
 /** With the rear hand occupied by the bat, the lead hand catches the
@@ -68,39 +60,6 @@ function shoulderBat(
   );
 }
 
-/** Interpolate angle through the zone. A square collision transfers some
- * of the barrel's momentum to the ball, while a miss or graze carries
- * the incoming speed straight through into the finish. */
-function throughZone(
-  p: number,
-  from: Vec3,
-  aim: Vec3,
-  to: Vec3,
-  effort: number,
-  surface: SwingPose["barrel"],
-): Vec3 {
-  const before = p < 0.54;
-  const span = before ? 0.1 : 0.126;
-  const t = before ? (p - 0.44) / span : (p - 0.54) / span;
-  const bearing = (v: Vec3) => Math.atan2(v[0], v[2]);
-  const advance = MathUtils.smoothstep(t, 0, 1);
-  const start = before ? from : aim;
-  const end = before ? aim : to;
-  const retained = before || !surface || surface === "glance" ? 1 : 0.85;
-  const speed = (29.6 + 1.7 * effort) * span * retained;
-  const tangent = before ? t * t * (t - 1) : t * (1 - t) ** 2;
-  const angle = MathUtils.lerp(bearing(start), bearing(end), advance) + speed * tangent;
-  const slope = (v: Vec3) => v[1] / Math.hypot(v[0], v[2]);
-  return [Math.sin(angle), MathUtils.lerp(slope(start), slope(end), advance), Math.cos(angle)];
-}
-
-// Approximate the surface normal in the plane across the barrel. Backward
-// deflections graze the top, while a grounder comes off the lower half.
-const impactTilt = { ground: -0.35, line: 0.21, fly: 0.65, deep: 0.5, pop: 1.19, glance: 1.54 };
-
-/** Hands start over the rear shoulder. The barrel trails the hands, crosses
- * the plate on the typed contact frame, then wraps around the lead shoulder.
- * All targets are in the hitter's stance frame, mirrored for lefties. */
 export function poseBat(actor: Object3D, swing: SwingPose) {
   const { bones, animation, progress, leftHanded, carry } = swing;
   const bat = actor.getObjectByName("baseballBat");
@@ -116,79 +75,7 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     if (swing.exit) dropBat(actor, bat, sign, swing.exit);
     return;
   }
-  const bunt = animation === "bunt";
-  const p =
-    animation === "swing" || animation === "practice" || animation === "miss" || bunt
-      ? progress
-      : animation === "check"
-        ? 0.43 * Math.sin(progress * Math.PI)
-        : 0;
-  // Waggle from the wrists before the pitch. Both hands still solve
-  // against the same moving handle and return to the real swing grip.
-  const waggle =
-    animation === "idle" ? Math.sin(4 * Math.PI * progress) * Math.sin(progress * Math.PI) ** 2 : 0;
-  const { high, tilt } = swing.stance;
-  const ready: Vec3 = [-0.136 + 0.25 * tilt, 1.43 + high + 0.035 * waggle, 0.31 + 0.027 * waggle];
-  const upright: Vec3 = [-0.27 + tilt + 0.16 * waggle, 0.895, -0.36 - 0.12 * waggle];
-  // Swing over a low pitch and under a high one. Dropping an already
-  // low barrel farther would pull the lead hand past the knob.
-  const location = swing.hitting?.location ?? CONTACT;
-  const drop = CONTACT[1] - location[1];
-  const over = drop > 0.105;
-  const inside = location[0] * sign;
-  const aim: Vec3 = bunt
-    ? [0, -0.16 - 0.42 * drop, 0.987]
-    : animation === "miss"
-      ? [0.065, over ? -0.32 : -0.58, 0.812]
-      : [0.065 + inside * 0.47, -0.32 - 0.88 * drop, 0.945];
-  // A dry swing stays in the on-deck circle. Only real contact uses
-  // the world-space plate point and the two radii at the barrel.
-  const impact = new Vector3(0.19, CONTACT[1], 0.87);
-  if (animation !== "practice") {
-    impact.fromArray(location);
-    actor.worldToLocal(impact);
-    impact.x *= sign;
-    if (swing.barrel) {
-      const tilt = impactTilt[swing.barrel];
-      const forward = new Vector3(aim[2], 0, -aim[0]).normalize();
-      const up = new Vector3(...aim).cross(forward).normalize();
-      impact.addScaledVector(forward, -0.069 * Math.cos(tilt));
-      impact.addScaledVector(up, -0.069 * Math.sin(tilt));
-    } else impact.x -= 0.069;
-  }
-  if (animation === "miss") impact.y += over ? 0.145 : -0.145;
-  const knob = impact.addScaledVector(new Vector3(...aim).normalize(), -0.625).toArray();
-  const effort =
-    swing.hitting?.approach === "protect" ? -1 : swing.hitting?.approach === "drive" ? 1 : 0;
-  // Recover in front of the chest before returning to the rear shoulder.
-  // On a bunt the bat pulls back directly, without a wraparound finish.
-  const handle = waypoint(p, [
-    [0, ready],
-    [0.3, bunt ? knob : [-0.199 - 0.035 * effort, 1.395 + high * 0.5, 0.335]],
-    [0.45, bunt ? knob : swing.hitting ? [0.085, 1.3, 0.45] : [0.07, 1.35, 0.41]],
-    [0.54, knob],
-    [0.7, bunt ? knob : [0.322, 1.335 + 0.081 * effort, 0.258]],
-    [0.81, bunt ? [-0.04, 1.36, 0.353] : [0.275, 1.53, 0.159]],
-    [0.935, bunt ? ready : [0.045, 1.49, 0.387]],
-    [1, ready],
-  ]);
-  const trail: Vec3 = [-0.93, 0.105, 0.12];
-  const exit: Vec3 = [0.94, 0.12 + 0.14 * effort, 0.29 - 0.16 * effort];
-  const axis =
-    !bunt && p >= 0.44 && p <= 0.666
-      ? throughZone(p, trail, aim, exit, effort, swing.barrel)
-      : waypoint(p, [
-          [0, upright],
-          [0.3, bunt ? aim : [-0.46 - 0.14 * effort, 0.76, -0.37]],
-          [0.44, bunt ? aim : trail],
-          [0.54, aim],
-          [0.666, bunt ? aim : exit],
-          [0.8, bunt ? [-0.23, 0.65, 0.45] : [0.6, 0.56, -0.65]],
-          [0.91, bunt ? upright : [0.16, 0.91, 0.22]],
-          [1, upright],
-        ]);
-  const direction = new Vector3(sign * axis[0], axis[1], axis[2]).normalize();
-  const grip = new Vector3(sign * handle[0], handle[1], handle[2]);
+  const { p, bunt, direction, grip } = batPath(actor, swing);
   if (swing.exit) unload(grip, direction, sign, swing.exit);
   const settling = animation === "settle";
   const grasp = settling ? MathUtils.smoothstep(progress, 0, 0.64) : 1;

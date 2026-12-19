@@ -36,6 +36,7 @@ export function hitterRig(
   const sign = mirror ? -1 : 1;
   const hips = bones.get("hips")!;
   const spine = bones.get("spine")!;
+  const chest = bones.get("upperChest")!;
   const neck = bones.get("neck")!;
   const head = bones.get("head")!;
   const eyes = new Vector3(0, 0.039, 0.086);
@@ -88,8 +89,25 @@ export function hitterRig(
       smoothstep(t, 0.89, 0.985);
     const extent = cut ? size : square ? 0.75 : check ? 0.43 : 0.14;
     const drive = smoothstep(t, 0.284, 0.533) * (1 - smoothstep(t, 0.77, 0.995)) * extent;
-    const coil = (0.59 * drive - 0.133 * load) * sign;
+    // Shortening up reduces the stride more than the turn. Let the belt
+    // start opening as the front heel drops, then carry it round the post.
+    const unwind = smoothstep(t, 0.314, 0.563);
+    const release = 1 - smoothstep(t, 0.77, 0.995);
+    const hipsTurn = cut
+      ? ((1.031 + 0.104 * size) * unwind + 0.125 * smoothstep(t, 0.51, 0.73)) * release
+      : 0.59 * drive;
+    const coil = (hipsTurn - 0.133 * load) * sign;
     const opening = -stance.open * 0.81 * sign * (1 - stride);
+    if (cut && t < 0.7) {
+      // The authored contact keys describe bend and tilt. Fit one
+      // continuous turn across them, keeping the eyes on the pitch.
+      const turnIn = smoothstep(t, 0.018, 0.267) * (1 - smoothstep(t, 0.35, 0.54));
+      const through = t - 0.54;
+      const slope = 4.2 * through * Math.max(0, 1 - Math.abs(through) / 0.16) ** 2;
+      const delta = sign * (slope - 0.22 * turnIn);
+      chest.rotation.y += delta;
+      neck.rotation.y -= delta;
+    }
     hips.rotation.y += (coil + opening) * weight;
     // Preserve the original gaze and contact plane. The lower body starts
     // first, then the ribcage catches up as the hands clear the rear elbow.
@@ -110,7 +128,9 @@ export function hitterRig(
     const low = zone * smoothstep(-heightOffset, 0, 0.26);
     const high = cut ? zone * smoothstep(heightOffset, 0, 0.12) : 0;
     const upright = animation === "miss" ? Math.max(high, away) : high;
-    const bend = 0.215 * away + 0.07 * low - 0.14 * upright;
+    // Make space between the hands and jersey on the inner third.
+    const inside = cut ? zone * smoothstep(sign * (hitting?.location[0] ?? 0), 0.055, 0.16) : 0;
+    const bend = 0.215 * away + 0.07 * low - 0.14 * upright - 0.195 * inside;
     if (bend) {
       point.copy(across).applyQuaternion(correction.copy(hips.quaternion).invert());
       spine.quaternion.premultiply(turn.setFromAxisAngle(point, bend));
@@ -120,12 +140,23 @@ export function hitterRig(
       height = model.scale.y,
       depth = model.scale.z;
     const drop = stance.sink * (1 - stride) + size * 0.029 * load + 0.026 * stride;
-    model.position.x = sign * (-0.046 - 0.064 * load + 0.044 * stride + 0.032 * drive) * weight;
+    const transfer = cut ? 0.32 * stride + 0.68 * unwind * release : stride;
+    model.position.x = sign * (-0.046 - 0.064 * load + 0.044 * transfer + 0.032 * drive) * weight;
     model.position.y -= height * (drop + 0.071 * low) * weight;
-    const pivot = smoothstep(t, 0.36, 0.63) * (1 - smoothstep(t, 0.78, 0.99)) * extent;
+    if (cut) {
+      // Rotate around the lumbar joint, which sits forward of the root.
+      // Otherwise opening the belt pulls both wrists away from the plate.
+      const center = hips.rotation.y - sign * (hipsTurn - 0.59 * drive);
+      model.position.x += width * spine.position.z * (Math.sin(center) - Math.sin(hips.rotation.y));
+      model.position.z += depth * spine.position.z * (Math.cos(center) - Math.cos(hips.rotation.y));
+    }
+    const pivot =
+      smoothstep(t, 0.34, 0.6) *
+      (1 - smoothstep(t, 0.78, 0.99)) *
+      (cut ? 0.84 + 0.32 * extent : extent);
     for (const leg of feet) {
       const { lead, ankle, knee, thigh, shin, foot } = leg;
-      const yaw = sign * (lead ? 0.19 + 0.27 * stride : -0.06 + 0.85 * pivot);
+      const yaw = sign * (lead ? 0.19 + 0.38 * stride : -0.06 + 1.04 * pivot);
       const roll = lead ? 0.198 * step : 0.49 * pivot;
       leg.yaw = yaw;
       leg.roll = roll;

@@ -9,6 +9,21 @@ import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
 
+// The front and back panels share a UV patch on the game jersey.
+function torsoSurface(jersey: SkinnedMesh) {
+  const uv = jersey.geometry.attributes.uv;
+  const vertices = Array.from({ length: uv.count }, (_, i) => i).filter(
+    (i) => uv.getX(i) * 512 < 369 && uv.getY(i) * 512 < 170,
+  );
+  expect(vertices.length).toBeGreaterThan(0);
+  return () => {
+    const surface = vertices.map((i) =>
+      jersey.getVertexPosition(i, new Vector3()).applyMatrix4(jersey.matrixWorld),
+    );
+    return (joint: Vector3) => Math.min(...surface.map((point) => point.distanceTo(joint)));
+  };
+}
+
 it.each(["R", "L"] as const)(
   "clears the %s hitter's visor and keeps both hands wrapped through the cut",
   async (handedness) => {
@@ -27,6 +42,11 @@ it.each(["R", "L"] as const)(
         ["p_fix_home_5", -0.1496, 1.1595, "contact", undefined],
         ["p_fix_home_4", 0.1487, 0.9846, "contact", "glance"],
         ["p_fix_home_1", -0.1101, 1.1388, "drive", "ground"],
+        ["p_fix_home_4", -0.0705, 0.9528, "contact", undefined],
+        ["p_fix_home_4", 0.1227, 1.1767, "protect", undefined],
+        ["p_fix_home_4", 0.01, 0.9848, "drive", "deep"],
+        ["p_fix_away_7", 0.1427, 0.8404, "contact", undefined],
+        ["p_fix_away_9", 0.1474, 0.8821, "protect", "glance"],
       ] as const) {
         const actor = factory.createCharacter({
           id,
@@ -41,6 +61,7 @@ it.each(["R", "L"] as const)(
         const bone = (name: string) => actor.group.getObjectByName(name)!;
         const point = (name: string) => bone(name).getWorldPosition(new Vector3());
         const bat = bone("baseballBat");
+        const surface = torsoSurface(bone("Uniform") as SkinnedMesh);
         const helmet = bone("battingHelmet") as Mesh;
         const vertices = helmet.geometry.attributes.position;
         const skin = bone("Skin") as SkinnedMesh;
@@ -53,7 +74,8 @@ it.each(["R", "L"] as const)(
         };
         try {
           for (const phase of [
-            0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.505, 0.515, 0.525, 0.54, 0.6, 0.66, 0.81,
+            0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.505, 0.515, 0.525, 0.54, 0.58, 0.6, 0.62,
+            0.66, 0.81,
           ]) {
             const release = phase === 0.81 && barrel === "ground";
             const boxExit: HandTargets["boxExit"] = release
@@ -90,13 +112,19 @@ it.each(["R", "L"] as const)(
               }
               expect(chin, label + " chin").toBeGreaterThan(0.03);
             }
+            const gap = phase >= 0.48 && phase <= 0.54 ? surface() : undefined;
             for (const side of ["left", "right"]) {
               const wrist = point(side + "Hand");
+              const elbow = point(side + "Forearm");
+              if (gap) {
+                expect(gap(elbow), label + " " + side + " elbow").toBeGreaterThan(0.046);
+                expect(gap(elbow.clone().lerp(wrist, 0.45)), label + " forearm").toBeGreaterThan(
+                  0.046,
+                );
+                expect(gap(wrist), label + " wrist").toBeGreaterThan(0.03);
+              }
               const knuckle = point(side + "Finger3_1");
-              const bend = wrist
-                .clone()
-                .sub(point(side + "Forearm"))
-                .angleTo(knuckle.clone().sub(wrist));
+              const bend = wrist.clone().sub(elbow).angleTo(knuckle.clone().sub(wrist));
               expect(bend, label + " " + side + " wrist").toBeLessThan(1.8);
               bat.worldToLocal(knuckle);
               expect(Math.hypot(knuckle.x, knuckle.z), label + " grip").toBeLessThan(0.07);
