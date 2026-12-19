@@ -1,5 +1,6 @@
 import { waypoint } from "./battery";
 import { type Assignment, relative, type stance } from "./defensiveStance";
+import { interpolate } from "./field";
 import type { Vec3 } from "./types";
 
 /** Meet the ball with the bare hand just above the open mitt. The
@@ -15,6 +16,17 @@ interface Exchange {
   releaseAt: number;
 }
 
+/** The fast part of the throw runs through the release marker. Use
+ * matched tangents there so the hand never parks on the launch point. */
+function arc(t: number, [a, b, c, d]: [Vec3, Vec3, Vec3, Vec3]): Vec3 {
+  const mid = interpolate(b, c, t);
+  return interpolate(
+    interpolate(interpolate(a, b, t), mid, t),
+    interpolate(mid, interpolate(c, d, t), t),
+    t,
+  );
+}
+
 /** Both hands meet during the transfer. The throwing arm cocks, releases
  * at the same point as the start of the ball flight, then crosses the body. */
 export function throwHands(
@@ -23,8 +35,9 @@ export function throwHands(
   { p, heading, exchange, releaseAt }: Exchange,
 ) {
   const gather = relative(plant, heading, {
-    height: sidearm ? 1.02 : run ? 1.12 : 1.28,
-    forward: run || sidearm ? 0.54 : 0.39,
+    height: sidearm ? 1.02 : motion === "field" ? 0.928 : 1.28,
+    forward: sidearm ? 0.54 : motion === "field" ? 0.617 : 0.39,
+    left: motion === "field" && !sidearm ? -sign * 0.075 : 0,
   });
   const finish = run || sidearm ? 0.035 : 0.1;
   const glove = waypoint(p, [
@@ -32,35 +45,56 @@ export function throwHands(
     [exchange, gather],
     [releaseAt, relative(plant, direction, { height: 1.27, forward: 0.2, left: sign * 0.31 })],
   ]);
-  const throwing = waypoint(p, [
-    [
-      catchAt,
-      run || sidearm
+  const start = catchAt + 0.63 * (releaseAt - catchAt);
+  const loaded = relative(plant, heading, {
+    height: sidearm ? 1.27 : 1.62,
+    forward: 0.16,
+    left: -sign * (sidearm ? 0.58 : 0.492),
+  });
+  if (p < start) {
+    const protect =
+      motion === "field"
         ? coverScoop(plant, facing, sign, pocket[1])
-        : relative(plant, facing, {
-            height: motion === "field" ? 0.7 : 1.19,
-            forward: 0.26,
-            left: -sign * 0.29,
-          }),
-    ],
-    [exchange, gather],
-    [
-      catchAt + 0.63 * (releaseAt - catchAt),
-      relative(plant, direction, {
-        height: sidearm ? 1.27 : 1.68,
-        forward: 0.08,
-        left: -sign * (sidearm ? 0.58 : 0.38),
-      }),
-    ],
-    [releaseAt, release],
-    [
-      releaseAt + 0.56 * finish,
-      relative(plant, direction, { height: 1.16, forward: 0.43, left: sign * 0.13 }),
-    ],
-    [
-      releaseAt + finish,
-      relative(plant, direction, { height: 1.03, forward: 0.17, left: -sign * 0.24 }),
-    ],
-  ]);
+        : relative(plant, facing, { height: 1.19, forward: 0.26, left: -sign * 0.29 });
+    return {
+      glove,
+      throwing: waypoint(p, [
+        [catchAt, protect],
+        [exchange, gather],
+        [start, loaded],
+      ]),
+    };
+  }
+
+  // Let the elbow lead while the ball lays back. The forearm then
+  // accelerates forward and across the body. Keep the path behind an
+  // overhand release higher than a low throw from a lateral pickup.
+  const drive = releaseAt - start;
+  const across = Math.min(0.49 * finish, drive * 0.79);
+  const tangent = (weight: number) =>
+    relative(release, direction, {
+      height: release[1] - weight * (sidearm ? 0.052 : 0.14),
+      forward: weight * 0.423,
+      left: sign * weight * (sidearm ? 0.24 : 0.132),
+    });
+  if (p <= releaseAt) {
+    const throwing = arc((p - start) / drive, [loaded, loaded, tangent(-1), release]);
+    return { glove, throwing };
+  }
+  const cross = relative(plant, direction, { height: 0.925, forward: 0.665, left: sign * 0.239 });
+  const throwing =
+    p < releaseAt + across
+      ? arc((p - releaseAt) / across, [release, tangent(across / drive), cross, cross])
+      : waypoint(p, [
+          [releaseAt + across, cross],
+          [
+            releaseAt + across + (finish - across) * 0.43,
+            relative(plant, direction, { height: 0.802, forward: 0.464, left: sign * 0.12 }),
+          ],
+          [
+            releaseAt + finish,
+            relative(plant, direction, { height: 1.03, forward: 0.17, left: -sign * 0.24 }),
+          ],
+        ]);
   return { glove, throwing };
 }

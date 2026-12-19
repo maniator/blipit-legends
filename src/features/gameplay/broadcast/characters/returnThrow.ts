@@ -38,6 +38,7 @@ export function returnThrow(
   const land = smoothstep(p, 0, 0.42);
   const drive = smoothstep(p, 0.36, 0.86);
   const across = smoothstep(p, 0.42, 0.68) * (1 - smoothstep(p, 0.68, 1));
+  const pivot = step === 0;
   const forward = mirror ? "right" : "left";
   const hips = bones.get("hips")!;
   const spine = bones.get("spine")!;
@@ -49,12 +50,17 @@ export function returnThrow(
     const thigh = bones.get(side + "Thigh")!;
     const shin = bones.get(side + "Shin")!;
     const foot = bones.get(side + "Foot")!;
-    const lift = lead ? 0.18 * Math.sin(Math.PI * land) : 0.29 * Math.sin(Math.PI * drive);
-    const target = new Vector3(
-      sign * (lead ? 0.154 : 0.188),
-      0.086 * model.scale.y + lift,
-      (lead ? 0.877 * land : 0.06 + 1.09 * drive) - step,
-    );
+    const lift = lead
+      ? (pivot ? 0.095 : 0.18) * Math.sin(Math.PI * land)
+      : (pivot ? 0.112 : 0.29) * Math.sin(Math.PI * drive);
+    // A planted infielder opens the glove-side foot a short step toward
+    // the throw, then brings the trailing leg underneath the hips.
+    const reach = pivot
+      ? lead
+        ? 0.293 * land
+        : -0.19 + 0.29 * drive
+      : (lead ? 0.877 * land : 0.06 + 1.09 * drive) - step;
+    const target = new Vector3(sign * (lead ? 0.154 : 0.188), 0.086 * model.scale.y + lift, reach);
     const point = foot.getWorldPosition(new Vector3()).lerp(group.localToWorld(target), weight);
     const pole = group.localToWorld(new Vector3(sign * 0.35, 0.48, 0.85));
     solveLimb(thigh, shin, foot, point, pole);

@@ -2,6 +2,8 @@ import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three"
 
 import { BAG_TOP, FIRST_SHIFT } from "../model/field";
 import type { AnimatedPlayer, HandTargets, Vec3 } from "../model/types";
+import { baseFootwork } from "./baseFootwork";
+import { soleHeight } from "./gait";
 import { solveArm, solveLimb } from "./grip";
 
 type Fielding = NonNullable<AnimatedPlayer["defense"]>;
@@ -29,6 +31,30 @@ export function defensiveRig(
   const orientation = new Quaternion();
   const yaw = new Quaternion(),
     vertical = new Vector3(0, 1, 0);
+  const cleats = [bones.get("leftFoot"), bones.get("rightFoot")];
+
+  function squareFeet() {
+    for (const foot of cleats) {
+      if (!foot) continue;
+      orientation.identity();
+      for (let joint = foot.parent; joint && joint !== model; joint = joint.parent)
+        orientation.premultiply(joint.quaternion);
+      foot.quaternion.copy(orientation.invert());
+    }
+  }
+
+  /** Mixing rotations changes the low point of the shoe. Clear the
+   * actual tread before solving the arm targets, preserving airborne steps. */
+  function ground() {
+    let floor = 0;
+    for (const foot of cleats) {
+      if (!foot) continue;
+      group.worldToLocal(foot.getWorldPosition(point));
+      const matrix = foot.matrixWorld.elements;
+      floor = Math.min(floor, point.y - soleHeight(matrix[5], -matrix[9], matrix[1]));
+    }
+    model.position.y -= floor;
+  }
 
   function ready(weight: number) {
     // Split the feet and sit back into the hips. Compensate at both
@@ -149,6 +175,7 @@ export function defensiveRig(
   }
 
   function follow(cue: Fielding, hands?: HandTargets) {
+    if (cue.force) pivot(cue.force);
     if (cue.bag && cue.stretch) plant(cue.bag, cue.stretch);
     if (cue.tagPlant?.weight) tagPlant(cue.tagPlant);
     if (neck && cue.track) {
@@ -162,6 +189,17 @@ export function defensiveRig(
       const pitch = -Math.atan2(target.y, range);
       neck.rotation.y += MathUtils.clamp(yaw, -1.12, 1.12) * MathUtils.smoothstep(range, 0.1, 1.5);
       neck.rotation.x += MathUtils.clamp(pitch, -0.89, 0.52);
+      if (cue.sight && neck.parent) {
+        // The chest dives over the front leg after release. Counter its
+        // pitch and turn in parent space so the eyes follow the receiver.
+        neck.parent.worldToLocal(target.fromArray(cue.track)).sub(neck.position);
+        const horizontal = Math.hypot(target.x, target.z);
+        const up = MathUtils.clamp(Math.atan2(target.y, horizontal), -0.8, 0.9);
+        const turn = MathUtils.clamp(Math.atan2(target.x, target.z), -1.17, 1.17);
+        target.set(Math.sin(turn) * Math.cos(up), Math.sin(up), Math.cos(turn) * Math.cos(up));
+        orientation.setFromUnitVectors(point.set(0, 0, 1), target);
+        neck.quaternion.slerp(orientation, cue.sight);
+      }
     }
     if (cue.signal && chest && !hands?.throwing) {
       if (!hand) return;
@@ -171,5 +209,6 @@ export function defensiveRig(
       solveArm(bones, side, point, pole);
     }
   }
-  return { ready, follow, balanceHand };
+  const { footwork, pivot } = baseFootwork(group, model, bones, mirror);
+  return { ready, follow, balanceHand, ground, squareFeet, footwork };
 }

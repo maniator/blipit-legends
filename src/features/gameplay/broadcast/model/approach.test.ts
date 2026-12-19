@@ -1,9 +1,12 @@
 import { expect, it } from "vitest";
 
+import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
+import { PITCH_CONTACT } from "./battery";
 import { assignments } from "./coverage";
-import { distanceXZ } from "./field";
+import { distanceXZ, headingTo } from "./field";
 import { fieldPlayer } from "./fielding";
 import { setInBox } from "./plateExchange";
+import { broadcastElapsedAtProgress, broadcastProgressAtElapsed } from "./play";
 import { landingPoint } from "./spray";
 import { event, game } from "./transitionFixtures.testHelpers";
 
@@ -24,22 +27,49 @@ it("spreads pop flies around the infield without changing the simulation", () =>
   expect(onMound).toBeLessThan(100);
 });
 
-it("brakes and opens toward home before picking up a double without snapping around", () => {
+it("brakes and opens toward home or the wall carom through a double pickup without snapping around", () => {
   const baseline = event(game, game, { kind: "double", contact: "line" });
+  const pace = BROADCAST_REALISTIC_PACE_MS;
   for (let pitchKey = 1; pitchKey <= 36; pitchKey++) {
     const play = { ...baseline, after: { ...baseline.after, pitchKey } };
     const [a] = assignments(play);
-    const arrival = a.catchAt - 0.048;
-    const at = (p: number) => fieldPlayer(a, p, play);
-    const last = at(arrival - 0.003);
-    expect(last.motion).toBe("run");
-    expect(last.strideWeight).toBeLessThan(0.15);
-    expect(distanceXZ(last.position, at(arrival).position)).toBeLessThan(0.02);
-    for (let i = 1; i <= 100; i++) {
-      const heading = at(arrival - 0.003 * i).heading - at(arrival - 0.003 * (i - 1)).heading;
-      expect(Math.abs(Math.atan2(Math.sin(heading), Math.cos(heading)))).toBeLessThan(0.2);
+    const start = broadcastElapsedAtProgress(pace, play, PITCH_CONTACT);
+    const take = broadcastElapsedAtProgress(pace, play, a.catchAt);
+    const at = (ms: number) => fieldPlayer(a, broadcastProgressAtElapsed(pace, play, ms), play);
+    const pickup = fieldPlayer(a, a.catchAt, play);
+    // The roll changes the playback clock. Follow the actual stride
+    // through its blend into the scoop, up to the last frame before possession.
+    const stride = (f: ReturnType<typeof at>) =>
+      f.motion === "run" ? f.motionProgress : f.defense!.approach!.stride;
+    let previous = at(start),
+      metres = 0,
+      cycles = 0,
+      maxTurn = 0;
+    for (let ms = start + 1000 / 60; ms < take; ms += 1000 / 60) {
+      const frame = at(ms);
+      const yaw = frame.heading - previous.heading;
+      maxTurn = Math.max(maxTurn, Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))));
+      metres += distanceXZ(previous.position, frame.position);
+      cycles += (1 + stride(frame) - stride(previous)) % 1;
+      previous = frame;
     }
-    expect(at(a.catchAt).hands?.glove).toEqual(a.pocket);
+    expect(maxTurn).toBeLessThan(0.1);
+    expect(Math.abs(cycles * 9.15 - metres)).toBeLessThan(0.004);
+    const run = at(take - 700);
+    const scoop = at(take - 400);
+    const last = at(take - 50);
+    expect(run.motion).toBe("run");
+    expect(scoop.motion).toBe("field");
+    expect(scoop.defense?.approach?.blend).toBeGreaterThan(0);
+    expect(scoop.defense?.approach?.weight).toBeLessThan(run.strideWeight!);
+    expect(distanceXZ(scoop.position, pickup.position)).toBeGreaterThan(0.1);
+    expect(last.defense?.approach?.weight).toBeLessThan(0.15);
+    expect(last.defense?.approach?.blend).toBe(0);
+    expect(distanceXZ(last.position, pickup.position)).toBeLessThan(0.02);
+    expect(Math.cos(pickup.heading - headingTo(a.pocket, a.source))).toBeGreaterThan(0.999);
+    expect(previous.hands?.holding).toBeUndefined();
+    expect(pickup.hands?.holding).toBe("glove");
+    expect(pickup.hands?.glove).toEqual(a.pocket);
   }
 });
 

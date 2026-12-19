@@ -2,7 +2,7 @@ import { type Assignment, relative, stance } from "./defensiveStance";
 import { clamp01, distanceXZ, headingTo, HOME, interpolate } from "./field";
 import { easeBetween } from "./pitchMotion";
 import { directionPoint, stride, turn } from "./pose";
-import { followCatch, originOf } from "./pursuit";
+import { originOf } from "./pursuit";
 import type { AnimatedPlayer } from "./types";
 
 /** Leave the legs on their running cycle while the glove reaches overhead.
@@ -21,9 +21,8 @@ export function airCatch(
   const reach = clamp01(1 + after / 0.048);
   const brake = clamp01(after / 0.062);
   const pivot = clamp01((after - 0.033) / 0.12);
-  const run = stride(origin, route.position);
+  const run = route.motionProgress;
   const body = turn(route, route.heading, headingTo(plant, HOME), pivot);
-  const [dx, , dz] = followCatch(origin, plant, brake);
   // After running back to the track, carry the glove in towards the
   // grass for a couple of steps instead of stopping against the wall.
   const back = pocket[2] > origin[2] + 9;
@@ -31,8 +30,8 @@ export function airCatch(
   const step = forward * Math.min(back ? 2.45 : 0.82, distance * 0.09);
   const sway = back ? 0.095 * Math.sin(Math.PI * forward) * Math.sin(3 * Math.PI * forward) : 0;
   const { position, heading } = body;
-  position[0] += dx + step * Math.sin(heading);
-  position[2] += dz + step * Math.cos(heading);
+  position[0] += step * Math.sin(heading);
+  position[2] += step * Math.cos(heading);
   body.facing = directionPoint(body);
   const cradle = easeBetween(after, 0.007, 0.092);
   const relaxed = easeBetween(after, 0.142, 0.302);
@@ -67,7 +66,7 @@ export function airCatch(
   // the starting spot here would play the legs backwards on the turn.
   body.defense = {
     role: "pursuit",
-    stride: (run + stride([0, 0, 0], [dx, 0, dz]) + 0.34 * pivot + returnStride) % 1,
+    stride: (run + 0.34 * pivot + returnStride) % 1,
     track:
       after > 0.052
         ? interpolate(

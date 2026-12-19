@@ -1,3 +1,4 @@
+import { appearanceForId } from "./appearance";
 import { distanceXZ, FIRST_PLANT, FIRST_REACH, headingTo } from "./field";
 import { originOf } from "./pursuit";
 import type { TurfRun } from "./turf";
@@ -89,11 +90,20 @@ export function stance(a: Assignment) {
     Math.cos(direction - facing) > 0.25
   );
   const step = (a.run && a.releaseAt) || sidearm ? RETURN_STEP : 0;
-  const release = relative(plant, direction, {
-    height: sidearm ? 1.21 : 1.68,
-    forward: 0.52 + step,
-    left: -sign * (sidearm ? 0.43 : 0.235),
-  });
+  // The loaded shoulder travels toward the receiver. Let the forearm
+  // open beyond it instead of sending the ball from beside the ear.
+  const build = a.motion === "field" && a.releaseAt ? appearanceForId(a.player.id) : undefined;
+  const release = relative(
+    plant,
+    direction,
+    build
+      ? {
+          height: sidearm ? 1.17 * build.height : 1.57 + 0.91 * (build.height - 1.045),
+          forward: (sidearm ? 0.634 : a.run ? 0.67 : 0.693) * build.depth + step,
+          left: -sign * (sidearm ? 0.535 : 0.292) * build.width,
+        }
+      : { height: 1.68, forward: 0.52, left: -sign * 0.235 },
+  );
   return { plant, direction, release, facing, sign, sidearm };
 }
 

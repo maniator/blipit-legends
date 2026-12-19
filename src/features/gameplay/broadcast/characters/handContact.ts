@@ -11,6 +11,11 @@ interface ContactRig {
   pitcher: boolean;
 }
 
+interface ArmPhase {
+  delivery?: number;
+  fielding?: boolean;
+}
+
 /** A measured center of the ball inside the leather and one in the bare hand.
  * Offsets are authored in glove/palm axes. Both sockets inherit the skinned
  * hand, athlete proportions, grounding, stride and world heading. */
@@ -86,7 +91,11 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     // During hand separation the ball crosses shoulder height. Switching
     // elbow poles there can flip the upper arm in a single frame.
     const pitch = pitcher && delivery > 0;
-    const raised = pitch ? MathUtils.smoothstep(aim.y, 0, 0.28) : Number(aim.y > 0.08);
+    // Throwing and glove arms also pass shoulder height during a relay.
+    // Ease the elbow pole across the shoulder instead of flipping its height.
+    const raised = pitch
+      ? MathUtils.smoothstep(aim.y, 0, 0.28)
+      : MathUtils.smoothstep(aim.y, 0, 0.16);
     aim.x -= sign * 0.1;
     aim.y += 0.12 - 0.08 * raised;
     const cock =
@@ -171,7 +180,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     wrist.quaternion.copy(parentRotation.invert().multiply(rotation));
   }
   return {
-    apply(targets?: HandTargets, delivery = 0) {
+    apply(targets?: HandTargets, { delivery = 0, fielding = false }: ArmPhase = {}) {
       holding = targets?.holding;
       const squeeze = targets?.squeeze ?? 0;
       if (glove instanceof Mesh && glove.morphTargetInfluences)
@@ -179,7 +188,9 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       if (targets?.glove)
         reach(
           targets.glove,
-          { mitt: true, roll: targets.roll, throwing: targets.throwing },
+          // A pitcher fielding a comebacker covers the open pocket with
+          // the free hand. He must not turn the glove into the set position.
+          { mitt: true, roll: targets.roll, throwing: fielding ? undefined : targets.throwing },
           delivery,
         );
       if (targets?.throwing) reach(targets.throwing, { brace: targets.brace }, delivery);

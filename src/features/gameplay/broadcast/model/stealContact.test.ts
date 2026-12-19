@@ -26,6 +26,11 @@ it.each([2, 3] as const)(
       const first = cover(start);
       secured.push(cover(attemptTime(kind, ATTEMPT.catch)).hands);
       expect(first.hands?.holding).toBe("glove");
+      // The general first-step layer must leave the tagger's authored
+      // squat intact or the glove floats above a low throw.
+      expect(first.defense?.ready).toBeGreaterThan(1.5);
+      expect(first.defense?.tagPlant?.weight).toBe(1);
+      expect(cover(end).defense?.ready).toBe(0);
       const before = cover(start - 1).hands!.throwing!;
       const after = cover(start + 1).hands!.throwing!;
       expect(Math.hypot(...after.map((n, i) => n - before[i]))).toBeLessThan(0.01);

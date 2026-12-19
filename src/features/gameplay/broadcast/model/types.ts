@@ -109,8 +109,12 @@ export interface AnimatedPlayer extends BroadcastPlayer {
     /** Retain the pitching finish through the first step off the mound. */
     delivery?: { progress: number; weight: number; hands: HandTargets };
     track?: Vec3;
+    /** Weight for locking onto the receiving target as the torso turns. */
+    sight?: number;
     bag?: Vec3;
     stretch?: number;
+    /** Position relative to receipt for a force, separate from steal tags. */
+    force?: { base: number; phase: number; facing: number; direction: number; relay: boolean };
     /** World-space stance at receipt. The hips can turn over the planted cleats. */
     tagPlant?: { center: Vec3; heading: number; weight: number; recovery: number };
     ready?: number;
@@ -118,8 +122,8 @@ export interface AnimatedPlayer extends BroadcastPlayer {
     wall?: boolean;
     /** Gait phase for a running catch while the arms receive the ball. */
     stride?: number;
-    /** Final running stride feeding the push-off on a diving catch. */
-    diveStride?: number;
+    /** Incoming gait at this instant, resampled until both feet take the fielding load. */
+    approach?: { stride: number; weight: number; blend: number };
     /** Metres travelled from the pickup towards the receiver. */
     returnStep?: number;
   };

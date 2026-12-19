@@ -5,7 +5,7 @@ import { type Assignment, GATHER_POSE, relative, RETURN_STEP, stance } from "./d
 import { BASES, clamp01, distanceXZ, interpolate } from "./field";
 import { easeBetween } from "./pitchMotion";
 import { pose } from "./pose";
-import { followCatch, originOf, pursuit } from "./pursuit";
+import { originOf, pursuit } from "./pursuit";
 import { slideHands } from "./slideHands";
 import { stealDefense } from "./stealDefense";
 import { coverScoop, throwHands } from "./throwHands";
@@ -36,7 +36,17 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   // A relay infielder steps toward the outfield after release, clearing the
   // base for a held runner. Neither the throw origin nor its timing changes.
   if (a.base && releaseAt) plant[2] += 1.35 * progress(p, releaseAt, releaseAt + 0.1);
-  const arrival = catchAt - (motion === "dive" ? 0.096 : a.base ? 0.055 : 0.048);
+  // The long roll of a double or triple stretches this part of the
+  // clock. Begin the scoop about half a second before the actual take.
+  const pickup =
+    a.run && play.kind === "triple"
+      ? 0.017
+      : a.run && play.kind === "double"
+        ? 0.025
+        : motion === "field"
+          ? 0.059
+          : 0.048;
+  const arrival = catchAt - (motion === "dive" ? 0.096 : a.base ? 0.055 : pickup);
   const origin = originOf(player);
   const through =
     !a.base && !cutoffAt && (motion === "catch" || motion === "slide" || motion === "dive");
@@ -45,10 +55,12 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     p,
     destination: plant,
     facing,
-    arrive: cutoffAt ?? (a.run ? arrival : a.base ? catchAt - 0.022 : catchAt),
-    through,
+    arrive: cutoffAt ?? (a.base ? catchAt - 0.022 : catchAt),
+    through: through ? motion : undefined,
   });
   const defense: NonNullable<AnimatedPlayer["defense"]> = { role: a.base ? "cover" : "pursuit" };
+  if (a.base && p > catchAt - 0.15)
+    defense.force = { base: a.base, phase: p - catchAt, facing, direction, relay: !!releaseAt };
   const position = route.position;
   if (cutoffAt) {
     defense.role = "cutoff";
@@ -71,6 +83,17 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   let action: PlayerMotion = motion;
   let phase = progress(p, arrival, catchAt) * 0.5;
   const reach = progress(p, arrival, catchAt);
+  if (
+    !caught &&
+    (motion === "field" || a.base || motion === "slide" || motion === "dive") &&
+    distanceXZ(origin, plant) > 0.18
+  ) {
+    defense.approach = {
+      stride: route.motionProgress,
+      weight: route.strideWeight ?? 1,
+      blend: 1 - easeBetween(reach, 0, motion === "dive" ? 0.3 : motion === "field" ? 0.49 : 0.85),
+    };
+  }
   let glove = interpolate(
     relative(plant, facing, { height: 1, forward: 0.23, left: sign * 0.32 }),
     pocket,
@@ -82,15 +105,24 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     if (a.base === 1) defense.stretch = reach * (1 - progress(p, catchAt + 0.015, catchAt + 0.085));
   }
   if (throwing) {
+    // Keep the eyes on the ball through the take, then pick up the
+    // receiver. Following our own cocked wrist would tip the chin skyward.
+    const look = easeBetween(gather, 0.04, 0.44);
+    const sightline = relative(position, heading + (1 - turn) * delta * 0.46, {
+      height: 1.02 + 0.35 * look,
+      forward: 3.2,
+    });
+    defense.track = interpolate(pocket, sightline, look);
+    defense.sight = look;
     const rising = motion === "field" && p < exchange;
     const arm = progress(p, motion === "field" ? exchange : catchAt, releaseAt);
     action = rising ? "field" : "throw";
+    // Keep the legs loaded through the exchange, even when there is
+    // no room for the full step into a throw from the outfield.
     phase = rising
-      ? returning
-        ? 0.7 + (GATHER_POSE - 0.7) * progress(p, catchAt, exchange)
-        : 0.5 + 0.5 * progress(p, catchAt, exchange)
+      ? 0.7 + (GATHER_POSE - 0.7) * progress(p, catchAt, exchange)
       : arm * 0.58 + 0.42 * finish;
-    if (returning && !rising) defense.returnStep = step;
+    if (motion === "field" && !rising) defense.returnStep = step;
     const transfer = throwHands(a, feet, { p, heading, exchange, releaseAt });
     glove = transfer.glove;
     hands.throwing = transfer.throwing;
@@ -101,20 +133,30 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   } else if (caught) {
     // Allow a diving player time to absorb the landing and push up from
     // the grass while bringing the secured ball back toward the chest.
-    const recover = progress(p, catchAt, catchAt + (motion === "dive" ? 0.28 : 0.15));
+    const recover = progress(
+      p,
+      catchAt,
+      catchAt + (motion === "dive" ? 0.28 : a.base === 1 ? 0.093 : 0.15),
+    );
     phase = 0.5 + 0.5 * recover;
     glove = waypoint(recover, [
       [0, pocket],
-      [0.22, relative(pocket, facing, { height: pocket[1] - 0.018, forward: -0.065 })],
+      [
+        motion === "field" ? 0.15 : 0.22,
+        relative(pocket, facing, {
+          height: motion === "field" ? pocket[1] + 0.04 : pocket[1] - 0.018,
+          forward: -0.065,
+        }),
+      ],
       [1, relative(plant, facing, { height: 1.3, forward: 0.35, left: sign * 0.16 })],
     ]);
   }
   // The bare hand protects the pocket as the ball arrives. Hand off at
   // the exact same point used to start the relay, for either handedness.
-  if ((a.run || feet.sidearm) && !throwing) {
+  if (motion === "field" && !throwing) {
     // The common approach below adds the runner's remaining offset
     // to both hands. Author the targets at the plant exactly once.
-    const ready = relative(plant, heading, { height: 1.04, forward: 0.28, left: -sign * 0.29 });
+    const ready = relative(plant, heading, { height: 1.04, forward: 0.396, left: -sign * 0.29 });
     const cover = coverScoop(plant, heading, sign, pocket[1]);
     hands.throwing = interpolate(ready, cover, easeBetween(reach, 0, 0.9));
     if (caught) hands.throwing = interpolate(cover, ready, progress(p, catchAt, catchAt + 0.13));
@@ -129,7 +171,6 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     });
   }
   if (motion === "dive") {
-    defense.diveStride = route.motionProgress;
     // Keep the free palm planted under the shoulder until the lead knee
     // clears the ground. Carry the secured ball in the other hand.
     const brace = relative(plant, facing, { height: 0.006, forward: 0.5, left: -sign * 0.32 });
@@ -159,13 +200,6 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   if (caught && (!releaseAt || p <= releaseAt))
     hands.holding = !a.barehand && p <= exchange ? "glove" : "throwing";
   // Move the hands with the torso on the approach and the run-through.
-  if (through && caught) {
-    const [dx, , dz] = followCatch(origin, plant, progress(p, catchAt, catchAt + 0.062));
-    // A diving torso loses speed to the grass well before a cleat slide.
-    const coast = motion === "dive" ? 0.45 : 1;
-    position[0] += coast * dx;
-    position[2] += coast * dz;
-  }
   if (!caught || through) {
     const dx = position[0] - plant[0],
       dz = position[2] - plant[2];

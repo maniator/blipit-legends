@@ -30,7 +30,6 @@ import { battingGloves } from "./battingGloves";
 import { plantCatcher, receivePitch } from "./catcherThrow";
 import { defensiveRig } from "./defensiveRig";
 import { pitchRig } from "./delivery";
-import { enterDive } from "./diveEntry";
 import { addEquipment } from "./equipment";
 import { addBrows, facePose, irisMap, prepareFace } from "./face";
 import { feetFirstPose, plantHeel } from "./feetFirst";
@@ -301,7 +300,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
       options.role === "pitcher"
         ? pitchRig(group, model, bones, options.handedness === "L")
         : undefined;
-    const mix = (drive || hitting) && poseTransition(model, bones);
+    const mix = (drive || hitting || options.role === "fielder") && poseTransition(model, bones);
     const footing = drive && moundFooting(group, model, bones);
     let actorDisposed = false;
 
@@ -328,7 +327,13 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
                 ? (dive ? headfirstPose : feetFirstPose)(p, slide.stride)
                 : animation === "slide" && defense
                   ? slidingCatch(p)
-                  : animationPose(animation, p, options.role, strideWeight, hands?.celebration);
+                  : animationPose(
+                      animation,
+                      p,
+                      defense && animation === "field" ? "fielder" : options.role,
+                      strideWeight,
+                      hands?.celebration,
+                    );
         express?.(animation, p);
         track?.(animation, p);
         const mirror = options.handedness === "L";
@@ -343,7 +348,6 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             mirror ? -rotation[2] : rotation[2],
           );
         }
-        if (defense?.ready) fielding.ready(defense.ready);
         setFingerGrip(bones, options.role, dive ? "dive" : animation);
         if (!hands) poseReadyHands(bones, options.role, animation, p, mirror);
         // Recenter the posed skeleton on its supporting foot; the scene owns
@@ -362,7 +366,11 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
               strideWeight,
             );
         }
-        if (!moving || strideWeight < 1) {
+        // Apply the split step after the stride solver has placed the legs.
+        // Applying it before that solve erases the defender's first weight shift.
+        if (defense?.ready) fielding.ready(defense.ready);
+        if (defense && (animation === "field" || animation === "throw")) fielding.squareFeet();
+        if (!moving || strideWeight < 1 || defense?.ready) {
           model.position.y = 0;
           group.updateWorldMatrix(true, true);
           const feet = ["leftFoot", "rightFoot"].map((name) => {
@@ -406,6 +414,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (defense?.returnStep !== undefined)
           returnThrow(group, model, bones, mirror, p, defense.returnStep);
         if (defense) fielding.follow(defense, hands);
+        if (defense && (animation === "field" || animation === "throw" || defense.stretch))
+          fielding.ground();
         if (hands?.throughFirst !== undefined || hands?.corner)
           touchBag(group, model, bones, hands);
         if (hands?.tagUp) pushFromBag(group, model, bones, hands.tagUp, mirror);
@@ -437,14 +447,28 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         }
         const delivery = defense?.delivery;
         if (moving && !delivery) footing?.();
-        contact.apply(hands, animation === "pitch" || animation === "stretch" ? p : 0);
+        contact.apply(hands, {
+          delivery: animation === "pitch" || animation === "stretch" ? p : 0,
+          fielding: animation === "field" || animation === "throw",
+        });
         if (defense?.tagPlant?.weight) fielding.balanceHand(defense.tagPlant);
-        if (defense?.diveStride !== undefined)
-          enterDive(group, model, bones, mirror, p, defense.diveStride);
+        const approach = defense?.approach;
+        if (mix && defense && approach?.blend && !hands?.holding) {
+          // Rebuild the last advancing stride even on the first frame of a
+          // reverse seek. Neither an old pose nor another render tick is needed.
+          mix(approach.blend, () => {
+            actor.setAnimation("run", approach.stride, undefined, approach.weight, {
+              role: defense.role,
+              track: defense.track,
+            });
+          });
+          fielding.ground();
+        }
+        if (defense?.force) fielding.footwork(defense.force);
         if (delivery && drive && mix) {
           mix(delivery.weight, () => {
             drive(delivery.progress, false);
-            contact.apply(delivery.hands, delivery.progress);
+            contact.apply(delivery.hands, { delivery: delivery.progress });
           });
           footing?.(delivery.weight);
         }
