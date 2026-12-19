@@ -1,6 +1,6 @@
 import { clamp01, distanceXZ, interpolate } from "./field";
 import { pose, stepDistance, turn } from "./pose";
-import { benchMark, dugout, inHole, onDeck, travel, waiting } from "./sideline";
+import { benchMark, dugout, equipmentBay, inHole, onDeck, travel, waiting } from "./sideline";
 import type { AnimatedPlayer, BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
 type Team = 0 | 1;
@@ -46,9 +46,20 @@ const paths = [circlePath(0), circlePath(1)];
 // remove the sleeve on the turf. A late arrival still gets a normal swing.
 const open = { busy: false, arrival: 0.515, set: 0.58, rehearsal: 0.71, finish: 0.86 };
 const occupied = { busy: true, arrival: 0.817, set: 0.882, rehearsal: 0.882, finish: 0.995 };
+const betweenExits = { busy: true, arrival: 0.685, set: 0.75, rehearsal: 0.8, finish: 0.96 };
 
 export function circleSchedule(play?: BroadcastPlay | null) {
-  return play?.kind === "home-run" || (play?.kind === "flyout" && play.before.atBat === 1)
+  if (!play) return open;
+  const team = play.before.atBat;
+  // A retired visitor has a longer trip back from first. Slip through
+  // after the tag-up runner but before the hitter reaches the gate.
+  if (team === 0 && play.kind === "flyout" && play.after.score[team] > play.before.score[team])
+    return betweenExits;
+  // The next hitter and all returning scorers share the narrow plate-side
+  // gate. Reserve it before scheduling the warm-up, even on a forced walk.
+  return play.after.score[team] > play.before.score[team] ||
+    play.kind === "home-run" ||
+    (play.kind === "flyout" && team === 1)
     ? occupied
     : open;
 }
@@ -87,7 +98,7 @@ export function arriveInHole(
     if (!carryBat && p < 0.86) actor.hands = undefined;
     return actor;
   }
-  const from = benchMark(player.team, { along: 23.55, outside: 9.57 });
+  const from = equipmentBay(player.team);
   const actor = travel(player, from, player.position, (p - 0.315) / 0.44, "walk", 0, carryBat, {
     start: 0.1,
     stop: 0.13,

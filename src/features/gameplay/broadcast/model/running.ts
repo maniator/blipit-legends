@@ -272,12 +272,15 @@ export function runnerPose(
           return basePath(player, 4, arrival, start, through / (1 - ramp / 2));
         }
         const exit: Vec3 = [player.team === 0 ? 7 : -7, 0, -2.4];
-        const position = interpolate(HOME, exit, (progress - arrival) / 0.32);
+        // A trail runner can still be sprinting through home on a live
+        // ball. Keep jogging toward the gate until the lane behind clears.
+        const walking = play.kind === "home-run";
+        const position = interpolate(HOME, exit, (progress - arrival) / (walking ? 0.32 : 0.2));
         return pose(player, {
-          motion: "walk",
+          motion: walking ? "walk" : "run",
           position,
           facing: exit,
-          motionProgress: stride(HOME, position, true),
+          motionProgress: stride(HOME, position, walking),
         });
       }
     }

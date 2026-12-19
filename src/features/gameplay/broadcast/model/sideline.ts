@@ -28,6 +28,7 @@ export const benchMark = (
   return [x, height, z];
 };
 export const inHole = (team: Team) => benchMark(team, { along: 17.18, outside: 9.33 });
+export const equipmentBay = (team: Team) => benchMark(team, { along: 23.55, outside: 9.57 });
 export const railCoach = (team: Team) => benchMark(team, { along: 16.44, outside: 8.72 });
 // Start just outside the plate end of the bullpen screen.
 export const bullpen = (team: Team) => sidePoint(teamSide(team), 33.35, 4.1);

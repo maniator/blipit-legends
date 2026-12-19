@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { distanceXZ } from "./field";
 import {
   type BroadcastFrame,
+  broadcastPlayDuration,
   fieldTransitionDuration,
   sampleBroadcastPlay,
   sampleFieldTransition,
@@ -93,6 +94,90 @@ it.each([0, 1] as const)(
       );
       expect(clearance).toBeGreaterThan(2.4);
     }
+  },
+);
+
+it.each([0, 1] as const)("orders scoring traffic at the plate and team %d's near gate", (atBat) => {
+  const before = { ...game, atBat };
+  const after = { ...before, batterIndex: [1, 1] as [number, number] };
+  const [first, second, last] = game.lineupOrder[atBat].slice(6);
+  const hitter = game.lineupOrder[atBat][0];
+  const score = (runs: number): [number, number] => (atBat ? [0, runs] : [runs, 0]);
+  const loaded: typeof game = {
+    ...before,
+    baseLayout: [1, 1, 1],
+    baseRunnerIds: [first, second, last],
+  };
+  const third: typeof game = {
+    ...before,
+    baseLayout: [0, 0, 1],
+    baseRunnerIds: [null, null, last],
+  };
+  for (const tr of [
+    sequence(
+      loaded,
+      { ...after, score: score(3), baseLayout: [0, 1, 0], baseRunnerIds: [null, hitter, null] },
+      { kind: "double", contact: "line" },
+    ),
+    sequence(
+      loaded,
+      { ...after, score: score(2), baseLayout: [1, 1, 0], baseRunnerIds: [hitter, first, null] },
+      { kind: "single", contact: "line" },
+    ),
+    sequence(
+      loaded,
+      { ...after, score: score(1), baseLayout: [1, 1, 1], baseRunnerIds: [hitter, first, second] },
+      { kind: "walk", intentional: false },
+    ),
+    sequence(third, { ...after, score: score(1), outs: 1 }, { kind: "flyout", contact: "deep" }),
+  ]) {
+    checkRoutes((p) => sampleFieldTransition(tr, p), fieldTransitionDuration(6500, tr) / 1000);
+  }
+});
+
+it.each([0, 1] as const)(
+  "keeps a replacement on team %d clear of the coach and plate crew",
+  (team) => {
+    const before = { ...game, atBat: team };
+    for (const playerOutId of game.lineupOrder[team].slice(0, 3)) {
+      const lineupOrder: typeof game.lineupOrder = [...game.lineupOrder];
+      lineupOrder[team] = lineupOrder[team].map((id) => (id === playerOutId ? "bench" : id));
+      const play = event(
+        before,
+        { ...before, lineupOrder },
+        { kind: "substitution", team, substitution: "batter", playerInId: "bench", playerOutId },
+      );
+      checkRoutes((p) => sampleBroadcastPlay(play, p), broadcastPlayDuration(6500, play) / 1000);
+    }
+  },
+);
+
+it.each([0, 1] as const)(
+  "routes both shifted middle infielders around a loaded corner on team %d",
+  (team) => {
+    const atBat = team ? 0 : 1;
+    const offense = game.lineupOrder[atBat];
+    const hands: typeof game.handednessByTeam = [{}, {}];
+    hands[atBat] = { [offense[8]]: team ? "L" : "R" };
+    const before: typeof game = {
+      ...game,
+      atBat,
+      handednessByTeam: hands,
+      batterIndex: [8, 8],
+      lineupPositions: [game.lineupPositions[1], game.lineupPositions[1]],
+      defensiveShift: true,
+      baseLayout: [1, 1, 1],
+      baseRunnerIds: [offense[7], offense[6], offense[5]],
+    };
+    const lineupOrder: typeof game.lineupOrder = [...game.lineupOrder];
+    const playerOutId = lineupOrder[team][team ? 2 : 4];
+    lineupOrder[team] = lineupOrder[team].map((id) => (id === playerOutId ? "bench" : id));
+    const play = event(
+      before,
+      { ...before, lineupOrder },
+      { kind: "substitution", team, substitution: "batter", playerInId: "bench", playerOutId },
+    );
+    checkRoutes((p) => sampleBroadcastPlay(play, p), broadcastPlayDuration(6500, play) / 1000);
   },
 );
 

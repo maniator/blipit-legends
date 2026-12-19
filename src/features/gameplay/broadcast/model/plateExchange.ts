@@ -89,9 +89,7 @@ function arrive(
     const prepared = prior?.slot === "in-hole" ? prior : undefined;
     // Wait for a returning runner at the near gate on the first-base side.
     const start = circle.busy
-      ? prepared
-        ? 0.49
-        : 0.68
+      ? circle.arrival - (prepared ? 0.327 : 0.137)
       : prepared
         ? player.team === 1
           ? 0.15
@@ -212,10 +210,9 @@ export function depart(
   const gate = gateFor(player);
   // Scorers ahead of the hitter reach the narrow gate in order, leaving
   // time to step down into the dugout before the following runner arrives.
-  const scoring = homer && player.role === "runner";
-  const speed = scoring
-    ? distanceXZ(player.position, gate) / (2 + 0.55 * (3 - (player.base ?? 1)))
-    : exitSpeed(player);
+  const scoring = player.role === "runner" && player.runningHome;
+  const gateTime = (homer ? 2 : 2.55) + 0.55 * (3 - (player.base ?? 1));
+  const speed = scoring ? distanceXZ(player.position, gate) / gateTime : exitSpeed(player);
   let covered = (p - hold) * seconds * speed;
   let from = player.position;
   if (turnsAtFirst(transition, player)) {
@@ -243,7 +240,8 @@ export function depart(
   const side = teamSide(player.team);
   const cross = hitter && player.position[0] * side < 0 && player.position[2] < 1;
   // Round the field side of the on-deck circle after touching home.
-  const lane = (homer ? 2.25 : cross ? -0.85 : player.position[2] < 0 ? 1.45 : -1.55) * side;
+  const lane =
+    (homer || scoring ? 2.25 : cross ? -0.85 : player.position[2] < 0 ? 1.45 : -1.55) * side;
   const arc = turnsAtFirst(transition, player);
   const continuing = arc || (player.motion === "run" && player.strideWeight !== 0);
   const fromHeading = arc ? Math.PI / 2 : homer && hitter ? headingTo(HOME, gate) : player.heading;
@@ -258,7 +256,7 @@ export function depart(
     player.hands?.carryBat,
     {
       start: continuing ? 0 : weightIn,
-      bend: cross ? -2.05 * side : 0,
+      bend: cross ? -2.05 * side : scoring && !homer && side > 0 ? Math.max(0, -from[0] - 0.55) : 0,
       fromHeading,
       strideOffset: continuing ? (player.motionProgress + (arc ? turnDistance / 9.15 : 0)) % 1 : 0,
     },

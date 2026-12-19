@@ -2,7 +2,17 @@ import { initialBall } from "./battery";
 import { clamp01, distanceXZ, HOME, MOUND } from "./field";
 import { setInBox } from "./plateExchange";
 import { pose } from "./pose";
-import { bullpen, dugout, releaseBat, sidelinePose, teamSide, travel, waiting } from "./sideline";
+import {
+  benchMark,
+  bullpen,
+  dugout,
+  equipmentBay,
+  releaseBat,
+  sidelinePose,
+  teamSide,
+  travel,
+  waiting,
+} from "./sideline";
 import type {
   AnimatedPlayer,
   BroadcastFrame,
@@ -16,6 +26,7 @@ const matches = (a: BroadcastPlayer, b: BroadcastPlayer) => a.id === b.id && a.t
 
 function entrance(player: BroadcastPlayer): Vec3 {
   if (player.role === "pitcher") return bullpen(player.team);
+  if (player.slot === "in-hole") return equipmentBay(player.team);
   return dugout(player.team, farGate(player));
 }
 
@@ -34,7 +45,10 @@ function passingLane(from: Vec3, to: Vec3, occupied: BroadcastPlayer[]) {
   const dx = to[0] - from[0],
     dz = to[2] - from[2];
   const length = Math.hypot(dx, dz);
-  const maximum = Math.max(1.15, length * 0.18);
+  // A shifted middle infielder can have the corner coach, an occupied
+  // bag and the corner infielder across both lanes. Allow a wider turn
+  // around that cluster on short trips, keeping long outfield routes intact.
+  const maximum = Math.max(1.15, length * 0.18, Math.min(6, length * 0.26));
   let best = 0.8,
     bestGap = 0;
   for (let lane = 0.8; lane < maximum; lane += 0.4) {
@@ -127,7 +141,12 @@ export function sampleSubstitution(play: BroadcastPlay, p: number): BroadcastFra
       return pose(player, { motion: "receive", motionProgress: (p - 0.82) / 0.18, facing: MOUND });
     if (distance < 0.1) return player.role === "coach" ? sidelinePose(player, p) : waiting(player);
     const motion = distance > 18 && player.role !== "pitcher" ? "run" : "walk";
-    const lane = change ? passingLane(from, player.position, occupied) : 0;
+    // A change of batting side moves the umpire a short step across
+    // the back of the box. An arcing passing lane would cross the catcher.
+    const lane =
+      change && player.role !== "umpire" && player.slot !== "in-hole"
+        ? passingLane(from, player.position, occupied)
+        : 0;
     const carry = player.role === "batter" || player.role === "on-deck";
     const actor =
       change && !old && player.role === "pitcher"
@@ -153,10 +172,17 @@ export function sampleSubstitution(play: BroadcastPlay, p: number): BroadcastFra
   if (change) {
     for (const player of previous) {
       if (next.some((current) => matches(current, player))) continue;
-      const exit = dugout(player.team, farGate(player));
+      // The reserve is already inside the dugout. Pass behind the rail
+      // coach to the near bay as the replacement comes from the far end.
+      const reserve = player.slot === "in-hole";
+      const exit = reserve
+        ? benchMark(player.team, { along: 13.86, outside: 9.68 })
+        : dugout(player.team, farGate(player));
       const motion =
         player.role === "pitcher" || distanceXZ(player.position, exit) < 18 ? "walk" : "run";
-      const lane = passingLane(player.position, exit, occupied);
+      const lane = reserve
+        ? 0.28 * teamSide(player.team)
+        : passingLane(player.position, exit, occupied);
       const carry = player.role === "batter" || player.role === "on-deck";
       const walk = travel(
         player,
