@@ -107,7 +107,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   if (throwing) {
     // Keep the eyes on the ball through the take, then pick up the
     // receiver. Following our own cocked wrist would tip the chin skyward.
-    const look = easeBetween(gather, 0.04, 0.44);
+    const look = easeBetween(gather, 0.035, 0.54);
     const sightline = relative(position, heading + (1 - turn) * delta * 0.46, {
       height: 1.02 + 0.35 * look,
       forward: 3.2,
@@ -126,6 +126,10 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     const transfer = throwHands(a, feet, { p, heading, exchange, releaseAt });
     glove = transfer.glove;
     hands.throwing = transfer.throwing;
+    hands.layback =
+      (feet.sidearm ? 0.48 : 0.87) *
+      easeBetween(gather, 0.44, 0.64) *
+      (1 - easeBetween(gather, 0.85, 1));
     hands.squeeze = squeeze * (1 - progress(p, exchange, releaseAt));
   } else if (motion === "slide") {
     if (caught) phase = 0.5 + 0.5 * progress(p, catchAt, catchAt + 0.25);

@@ -57,7 +57,8 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       roll = 0,
       throwing,
       brace = 0,
-    }: { mitt?: boolean; roll?: number; throwing?: Vec3; brace?: number },
+      layback = 0,
+    }: { mitt?: boolean; roll?: number; throwing?: Vec3; brace?: number; layback?: number },
     delivery = 0,
   ) {
     const side = mitt ? gloveSide : palmSide;
@@ -110,7 +111,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     // Above the waist the pocket needs to face out, even though the
     // forearm is foreshortened. Relax it progressively on the follow-through.
     const faceOut = Math.min(1, Math.max(0, (aim.y + 0.65) * 1.8));
-    tilt.slerp(parentRotation.identity(), mitt ? 0.34 + 0.42 * faceOut : 0.15);
+    tilt.slerp(parentRotation.identity(), mitt ? 0.34 + 0.42 * faceOut : 0.15 + 0.85 * layback);
     rotation.premultiply(tilt);
     if (mitt && cover) rotation.slerp(inward, cover);
     offset.copy(mitt ? socket : grip);
@@ -193,7 +194,8 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
           { mitt: true, roll: targets.roll, throwing: fielding ? undefined : targets.throwing },
           delivery,
         );
-      if (targets?.throwing) reach(targets.throwing, { brace: targets.brace }, delivery);
+      if (targets?.throwing)
+        reach(targets.throwing, { brace: targets.brace, layback: targets.layback }, delivery);
     },
     ballPosition(): Vec3 | undefined {
       if (holding === "glove" && glove) return glove.localToWorld(position.copy(socket)).toArray();

@@ -20,11 +20,12 @@ const plays = [
   [13, "2B", "p_fix_away_3", { kind: "fielder-choice", forceBase: 2, contact: "ground" }],
   [24, "P", "p_fix_away_p1", { kind: "groundout", forceBase: 1, contact: "ground" }],
   [104, "2B", "p_fix_away_3", { kind: "double-play", forceBase: 2, contact: "ground" }],
+  [104, "SS", "p_fix_away_5", { kind: "double-play", forceBase: 2, contact: "ground" }],
   [212, "CF", "p_fix_away_7", { kind: "triple", contact: "deep" }],
 ] as const;
 
 it.each(plays)(
-  "keeps the transfer below the eyes and accelerates through release on pitch %i",
+  "keeps the transfer clear and accelerates through release on pitch %i at %s",
   async (key, slot, id, result) => {
     vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
     const factory = await loadCharacterFactory();
@@ -39,7 +40,8 @@ it.each(plays)(
         const player = play.before.players.find((p) => p.slot === slot)!;
         player.id = id;
         player.handedness = handedness;
-        const [a] = assignments(play);
+        const relay = key === 104 && slot === "SS";
+        const a = assignments(play)[relay ? 1 : 0];
         expect(a.player.id).toBe(id);
         const actor = factory.createCharacter({ ...player, color: "#6f343e" });
         const group = actor.group;
@@ -71,6 +73,7 @@ it.each(plays)(
               .sub(elbow)
               .angleTo(wrist.clone().sub(elbow)),
             upward: group.getObjectByName("neck")!.getWorldDirection(new Vector3()).y,
+            palm: group.getObjectByName("throwingPalm")!.getWorldDirection(new Vector3()).y,
             socket: actor.ballPosition?.(),
           };
         };
@@ -83,6 +86,10 @@ it.each(plays)(
           expect(pose.wrist.distanceTo(pose.head), where).toBeGreaterThan(0.18);
           expect(pose.ball.distanceTo(pose.head), where).toBeGreaterThan(0.2);
           expect(pose.upward, where).toBeLessThan(0.25);
+          // Pull the ball out and around the shoulder. A straight path
+          // across it pinched the relay elbow down to 29 degrees.
+          if (i >= 19 && i <= 40) expect(pose.angle, where).toBeGreaterThan(0.93);
+          if (i >= 31 && i <= 39) expect(pose.palm, where).toBeGreaterThan(-0.58);
           expect(pose.socket, where).toBeDefined();
           expect(new Vector3(...pose.socket!).distanceTo(pose.ball), where).toBeLessThan(0.008);
         }
@@ -92,7 +99,7 @@ it.each(plays)(
           sample(broadcastProgressAtElapsed(6500, play, clock + offset));
         // Follow the wrist through the release marker at game speed. A
         // smoothstep ending here would stop it while the ball flies away.
-        expect(at.angle).toBeGreaterThan(1.9);
+        expect(at.angle).toBeGreaterThan(relay ? 1.6 : 1.9);
         expect(at.wrist.distanceTo(ms(-10).wrist)).toBeGreaterThan(0.03);
         expect(ms(80).wrist.distanceTo(ms(80).head)).toBeGreaterThan(0.24);
         expect(ms(80).socket).toBeUndefined();

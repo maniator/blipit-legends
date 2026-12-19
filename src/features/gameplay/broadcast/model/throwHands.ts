@@ -36,7 +36,7 @@ export function throwHands(
 ) {
   const gather = relative(plant, heading, {
     height: sidearm ? 1.02 : motion === "field" ? 0.928 : 1.28,
-    forward: sidearm ? 0.54 : motion === "field" ? 0.617 : 0.39,
+    forward: sidearm ? 0.6 : motion === "field" ? 0.617 : 0.433,
     left: motion === "field" && !sidearm ? -sign * 0.075 : 0,
   });
   const finish = run || sidearm ? 0.035 : 0.1;
@@ -52,16 +52,33 @@ export function throwHands(
     left: -sign * (sidearm ? 0.58 : 0.492),
   });
   if (p < start) {
+    if (p > exchange) {
+      // Clear the chest before lifting the forearm. A direct line from
+      // the glove to the ear folds the elbow against the rising shoulder.
+      const draw = relative(plant, heading, {
+        height: gather[1] - (motion === "field" ? 0.045 : 0.16),
+        forward: 0.79,
+        left: -sign * 0.38,
+      });
+      const wide = relative(plant, heading, {
+        height: loaded[1] - 0.14,
+        forward: 0.39,
+        left: -sign * (sidearm ? 0.77 : 0.71),
+      });
+      return {
+        glove,
+        throwing: arc((p - exchange) / (start - exchange), [gather, draw, wide, loaded]),
+      };
+    }
     const protect =
       motion === "field"
         ? coverScoop(plant, facing, sign, pocket[1])
-        : relative(plant, facing, { height: 1.19, forward: 0.26, left: -sign * 0.29 });
+        : relative(plant, facing, { height: 1.13, forward: 0.36, left: -sign * 0.29 });
     return {
       glove,
       throwing: waypoint(p, [
         [catchAt, protect],
         [exchange, gather],
-        [start, loaded],
       ]),
     };
   }

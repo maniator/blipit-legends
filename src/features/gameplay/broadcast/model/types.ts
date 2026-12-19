@@ -92,6 +92,8 @@ export interface HandTargets {
   carryBat?: true;
   glove?: Vec3;
   throwing?: Vec3;
+  /** Keep the wrist behind the ball through the cocking phase of a throw. */
+  layback?: number;
   /** Weight on the bare palm while pushing off the grass. */
   brace?: number;
   squeeze?: number;
