@@ -59,3 +59,26 @@ it("drops a deep drive when frames skip past its safe window", () => {
     expect(calls.observe(frame, p, play, 6500)).toBeUndefined();
   }
 });
+
+it("fits the longer left-field call on a high fly caught short, without calling a low ball deep", () => {
+  const clips = localBanks.alternate.clips;
+  vi.spyOn(booth, "availableClip").mockImplementation((name, seconds = Infinity) => {
+    const key = name as booth.Clip;
+    return clips[key][1] <= seconds ? key : undefined;
+  });
+  const play = event(
+    game,
+    { ...game, outs: 1 },
+    { kind: "flyout", contact: "deep", pitchType: "slider" },
+  );
+  const landing = broadcastElapsedAtProgress(6500, play, 0.67);
+  const calls = new LiveCalls();
+  const observe = (remaining: number, ball: BroadcastFrame["ball"]) => {
+    const p = broadcastProgressAtElapsed(6500, play, landing - remaining);
+    return calls.observe({ phase: "field", ball, players: [] }, p, play, 6500);
+  };
+  expect(observe(1850, [17, 14, 30])).toBeUndefined();
+  expect(observe(1800, [17, 28, 30])).toBe("deepLeft");
+  // On this shorter carry the original 38 m trigger left only 1.494 s.
+  expect(observe(1494, [18.77, 26.34, 33.11])).toBeUndefined();
+});

@@ -73,7 +73,7 @@ export function buildCommentary(
     highlights.has(kind) ||
     after.gameOver ||
     (pressure && (kind === "strikeout" || kind === "double" || fullCount));
-  let call = playByPlay(facts, radio);
+  let call = playByPlay(facts, radio, Boolean(stadiumIntro));
   let analysis: string | undefined;
   if (after.gameOver || (fast && facts.runs)) {
     call += " " + scoreLine(facts);

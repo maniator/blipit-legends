@@ -44,7 +44,9 @@ export function flightObservation(frame: BroadcastFrame, progress: number) {
   const [x, height, depth] = frame.ball;
   const radius = Math.hypot(x, depth);
   if (depth < 22 || Math.abs(x) >= depth) return;
-  if (radius >= 38 && height > 13) {
+  // An especially high arc can be visible well before a shorter fly
+  // reaches 38 m. That extra carry gives a longer voice time to finish.
+  if ((radius >= 38 && height > 13) || (radius >= 34 && height > 22)) {
     // Looking out from home, positive X is toward the third-base line.
     // Leave the alleys general while the ball is still curving.
     if (Math.abs(x) < depth * 0.155) return "deepCenter";

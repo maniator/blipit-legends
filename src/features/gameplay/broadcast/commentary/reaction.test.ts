@@ -124,6 +124,17 @@ it("distinguishes a payoff pitch taken, a swinging strikeout, and a routine earl
   expect(call(k, { inning: 2 }, { outs: 1 }).energy).toBe("normal");
   expect(call(k, { inning: 8, score: [2, 9] }, { outs: 1 }).recordings?.call).not.toBe("caughtBig");
 });
+
+it("lets a live TV catch finish the flight call without describing the drive twice", () => {
+  const fly = { kind: "flyout", contact: "deep" } as const;
+  const tv = call(fly, {}, { outs: 1 }, { directedBreak: true });
+  expect(tv.call).toMatch(/caught|catch/i);
+  expect(tv.call).not.toMatch(/deep/i);
+  expect(call(fly, {}, { outs: 1 }, { directedBreak: true, style: "radio" }).call).toMatch(
+    /deep fly/i,
+  );
+  expect(call(fly, {}, { outs: 1 }, { speed: 700 }).call).toMatch(/deep fly/i);
+});
 it("supports a safe and a caught runner at third, even when the order changes after the play", () => {
   const situation = {
     inning: 8,

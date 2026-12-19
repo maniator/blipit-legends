@@ -5,7 +5,7 @@ import { type Facts, number, ordinal } from "./facts";
 const start = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Only use location, contact and delivery details actually known to the engine. */
-export function playByPlay(facts: Facts, radio = false): string {
+export function playByPlay(facts: Facts, radio = false, liveField = false): string {
   const { before, after, batter, outcome, pick, runs, player, team, fielding, batting, full } =
     facts;
   const hitter = start(batter);
@@ -131,7 +131,10 @@ export function playByPlay(facts: Facts, radio = false): string {
         return `Sacrifice fly! ${hitter} brings the run home.`;
       if (outcome.contact === "pop") return pick("Popped up, and caught.", `${hitter} pops out.`);
       if (outcome.contact === "line") return pick("Line drive, caught!", `${hitter} lines out.`);
-      if (outcome.contact === "deep") return "A deep fly, but it's caught!";
+      if (outcome.contact === "deep")
+        return liveField && !radio
+          ? pick("And it's caught!", "And the catch is made.", "Caught for the out.")
+          : "A deep fly, but it's caught!";
       return pick(`${hitter} flies out.`, "Fly ball, and the catch is made.");
     case "double-play":
       return pick(
