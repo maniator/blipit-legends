@@ -21,6 +21,7 @@ const GAME_EVENT_TYPES = new Set([
   "intentional_walk",
   "set_one_pitch_modifier",
   "set_pinch_hitter_strategy",
+  "make_substitution",
   "set_defensive_shift",
   "skip_decision",
   "set_pending_decision",
@@ -48,37 +49,16 @@ export const useRxdbGameSync = (
   rxSaveIdRef: React.MutableRefObject<string | null>,
   actionBufferRef: React.MutableRefObject<BufferedGameAction[]>,
   { wasAlreadyFinalOnLoad = false, managerControls, captureInput }: UseRxdbGameSyncOptions = {},
-): void => {
+): ((saveId: string) => void) => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver, pendingDecision } = gameState;
   const commands = useSimulationCommandReader();
   const [save] = React.useState(createProgressWriter);
+  const [createdSaveId, setCreatedSaveId] = React.useState<string>();
 
-  // A command can advance the PRNG before React publishes its new state.
-  // Capture both together and use the latest committed manager settings.
-  const checkpoint = React.useEffectEvent(() => {
-    const saveId = rxSaveIdRef.current;
-    if (!saveId || wasAlreadyFinalOnLoad) return;
-    const state = commands?.readLatest() ?? gameState;
-    // A slot replacement may still be publishing its new manager settings.
-    if (state.gameInstanceId !== gameState.gameInstanceId) return;
-    const managerInput = captureInput?.(state);
-    save(saveId, {
-      state,
-      rngState: getRngState(),
-      ...(managerControls && { managerControls }),
-      ...(managerInput && { managerInput }),
-    });
-  });
-
-  // Flush buffered actions to RxDB when pitchKey advances.
-  React.useEffect(() => {
-    const saveId = rxSaveIdRef.current;
-
-    // Keep the buffer intact until the save ID is available (createSave may
-    // still be resolving).  Actions will be flushed on the next pitchKey advance.
-    if (!saveId) return;
-
+  // Drain at every checkpoint as well as every pitch. A pending prompt, a
+  // substitution or a background interruption can be the last event for a slot.
+  const flushEvents = React.useEffectEvent((saveId: string) => {
     const pending = actionBufferRef.current.splice(0);
 
     // A restore can switch save slots before the next pitch. Manager actions
@@ -109,24 +89,62 @@ export const useRxdbGameSync = (
         appLog.error("useRxdbGameSync: failed to append events", err);
       });
     }
-  }, [pitchKey, rxSaveIdRef, actionBufferRef]);
+  });
+
+  // A command can advance the PRNG before React publishes its new state.
+  // Capture both together and use the latest committed manager settings.
+  const checkpoint = React.useEffectEvent(() => {
+    const saveId = rxSaveIdRef.current;
+    if (!saveId || wasAlreadyFinalOnLoad) return;
+    const state = commands?.readLatest() ?? gameState;
+    // A slot replacement may still be publishing its new manager settings.
+    if (state.gameInstanceId !== gameState.gameInstanceId) return;
+    flushEvents(saveId);
+    const managerInput = captureInput?.(state);
+    save(saveId, {
+      state,
+      rngState: getRngState(),
+      ...(managerControls && { managerControls }),
+      ...(managerInput && { managerInput }),
+    });
+  });
 
   // Background PiP can advance beyond the initial visibility change. A
   // manager prompt or answer can also change without advancing pitchKey.
   const halfKey = inning * 2 + atBat;
-  const previous = React.useRef({ halfKey, pitchKey, pendingDecision });
+  const previous = React.useRef({ halfKey, pitchKey, pendingDecision, createdSaveId });
+  const { substitutedOut, decisionLog } = gameState;
 
   React.useEffect(() => {
     const prior = previous.current;
+    const saveId = rxSaveIdRef.current;
+    const slotOpened = createdSaveId === saveId && createdSaveId !== prior.createdSaveId;
+    const samePitchDecision =
+      saveId &&
+      pitchKey === prior.pitchKey &&
+      actionBufferRef.current.some((a) => GAME_EVENT_TYPES.has(a.type));
     if (
       gameOver ||
       halfKey !== prior.halfKey ||
       pendingDecision !== prior.pendingDecision ||
+      (slotOpened && (pitchKey > 0 || pendingDecision)) ||
+      samePitchDecision ||
       (document.hidden && pitchKey !== prior.pitchKey)
     )
       checkpoint();
-    previous.current = { halfKey, pitchKey, pendingDecision };
-  }, [gameOver, halfKey, pendingDecision, pitchKey]);
+    else if (saveId && pitchKey !== prior.pitchKey) flushEvents(saveId);
+    previous.current = { halfKey, pitchKey, pendingDecision, createdSaveId };
+  }, [
+    gameOver,
+    halfKey,
+    pendingDecision,
+    pitchKey,
+    substitutedOut,
+    decisionLog,
+    createdSaveId,
+    actionBufferRef,
+    rxSaveIdRef,
+  ]);
 
   React.useEffect(() => {
     // Follow the source tab even when an external output remains visible.
@@ -145,4 +163,15 @@ export const useRxdbGameSync = (
       checkpoint();
     };
   }, []);
+
+  // A restored slot takes precedence over a late create. Only wake the
+  // component if play actually started before the database was ready.
+  return React.useCallback(
+    (id: string) => {
+      if (rxSaveIdRef.current !== null) return;
+      rxSaveIdRef.current = id;
+      if (actionBufferRef.current.some((a) => GAME_EVENT_TYPES.has(a.type))) setCreatedSaveId(id);
+    },
+    [rxSaveIdRef, actionBufferRef],
+  );
 };

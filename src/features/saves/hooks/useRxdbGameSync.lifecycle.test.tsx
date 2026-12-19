@@ -26,8 +26,11 @@ function game(saveId: string | null = "visitors", final = false) {
   const buffer = { current: [] as BufferedGameAction[] };
   const hook = renderHook(
     () => {
-      useRxdbGameSync(slot, buffer, { wasAlreadyFinalOnLoad: final, managerControls: controls });
-      return useGameContext().dispatch;
+      const attach = useRxdbGameSync(slot, buffer, {
+        wasAlreadyFinalOnLoad: final,
+        managerControls: controls,
+      });
+      return { dispatch: useGameContext().dispatch, attach };
     },
     {
       wrapper: ({ children }: React.PropsWithChildren) => (
@@ -40,7 +43,7 @@ function game(saveId: string | null = "visitors", final = false) {
       ),
     },
   );
-  return { ...hook, slot, dispatch: hook.result.current };
+  return { ...hook, slot, ...hook.result.current };
 }
 
 beforeEach(() => {
@@ -74,6 +77,46 @@ it("keeps each pre-command pitch through delayed slot creation and batched dispa
     { type: "wait", at: 2, payload: {} },
     { type: "foul", at: 3, payload: {} },
   ]);
+});
+
+it("saves a pending decision, answer and valid replacement without waiting for a pitch", async () => {
+  const { dispatch } = game();
+  const state = makeState({
+    pitchKey: 12,
+    lineupOrder: [["starter"], ["b"]],
+    rosterBench: [["bench"], []],
+  });
+  act(() => dispatch({ type: "restore_game", payload: state }));
+  const prompt = { kind: "defensive_shift" };
+  await act(async () => dispatch({ type: "set_pending_decision", payload: prompt }));
+  expect(SaveStore.appendEvents).toHaveBeenLastCalledWith("visitors", [
+    { type: "set_pending_decision", at: 12, payload: prompt },
+  ]);
+  await act(async () => dispatch({ type: "set_defensive_shift", payload: true }));
+  const sub = { teamIdx: 0, kind: "batter", lineupIdx: 0, benchPlayerId: "bench" };
+  await act(async () => dispatch({ type: "make_substitution", payload: sub }));
+  expect(write.mock.lastCall?.[2]?.stateSnapshot?.state.lineupOrder[0]).toEqual(["bench"]);
+  act(() => dispatch({ type: "make_substitution", payload: sub }));
+  window.dispatchEvent(new Event("pagehide"));
+  expect(vi.mocked(SaveStore.appendEvents).mock.calls.flatMap(([, events]) => events)).toEqual([
+    { type: "set_pending_decision", at: 12, payload: prompt },
+    { type: "set_defensive_shift", at: 12, payload: { value: true } },
+    { type: "make_substitution", at: 12, payload: sub },
+  ]);
+});
+
+it("persists a paused first prompt as soon as its own slot opens", () => {
+  const { dispatch, attach, slot } = game(null);
+  const prompt = { kind: "defensive_shift" } as const;
+  act(() => dispatch({ type: "set_pending_decision", payload: prompt }));
+  expect(SaveStore.appendEvents).not.toHaveBeenCalled();
+  act(() => attach("waiting"));
+  act(() => attach("stale"));
+  expect(slot.current).toBe("waiting");
+  expect(SaveStore.appendEvents).toHaveBeenCalledExactlyOnceWith("waiting", [
+    { type: "set_pending_decision", at: 0, payload: prompt },
+  ]);
+  expect(write.mock.lastCall?.[2]?.stateSnapshot?.state.pendingDecision).toEqual(prompt);
 });
 
 it("saves the latest command before React publishes it and ignores duplicate lifecycle events", async () => {

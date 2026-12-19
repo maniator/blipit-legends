@@ -186,6 +186,7 @@ const GameInner: React.FunctionComponent<Props> = ({
 
   // Tracks the RxDB save ID for the current game session.
   const rxSaveIdRef = React.useRef<string | null>(null);
+  const creation = React.useRef(0);
 
   // Tracks the season game ID for the current session (undefined for exhibition games).
   // Only a launch from the schedule owns a fixture. Exhibition saves (including
@@ -210,7 +211,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
   const session = useManagerSession(game, managerControls?.managerMode === true);
   const { restoreInput } = session;
-  useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
+  const attachCreatedSave = useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
     wasAlreadyFinalOnLoad,
     managerControls,
     captureInput: session.captureInput,
@@ -317,6 +318,8 @@ const GameInner: React.FunctionComponent<Props> = ({
     seasonGameId?: string,
   ) => {
     // A fresh game is never "already final".
+    const request = ++creation.current;
+    rxSaveIdRef.current = null;
     setWasAlreadyFinalOnLoad(false);
     // Exhibition games (no seasonGameId) always allow manager mode.
     // League spectator games (seasonGameId set, managedTeam null) do not allow manager mode.
@@ -377,7 +380,8 @@ const GameInner: React.FunctionComponent<Props> = ({
         { name: `${awayTeamLabel} vs ${homeTeamLabel}` },
       )
         .then((id) => {
-          rxSaveIdRef.current = id;
+          // A newer start or an explicit restore owns the live buffer now.
+          if (request === creation.current) attachCreatedSave(id);
         })
         .catch(() => {});
     }
@@ -388,6 +392,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   };
 
   const handleNewGame = () => {
+    creation.current++;
     rxSaveIdRef.current = null;
     seasonGameIdRef.current = undefined;
     dispatch({ type: "reset" });

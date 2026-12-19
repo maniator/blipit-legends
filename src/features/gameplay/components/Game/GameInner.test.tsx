@@ -210,9 +210,11 @@ describe("GameInner — auto-save resume", () => {
         </GameProviderWrapper>,
       );
     });
-    expect(await screen.findByTestId("manager-decision-panel")).toHaveTextContent(
-      "defensive shift",
-    );
+    // The restored game loads the real decision panel via React.lazy. Its
+    // module can still be compiling after the score and controls have mounted.
+    expect(
+      await screen.findByTestId("manager-decision-panel", {}, { timeout: 5_000 }),
+    ).toHaveTextContent("defensive shift");
     expect(screen.getByTestId("manager-mode-toggle")).toBeChecked();
     expect(screen.getByRole("combobox", { name: "Team" })).toHaveValue("1");
     expect(screen.getByRole("combobox", { name: "Strategy" })).toHaveValue("power");

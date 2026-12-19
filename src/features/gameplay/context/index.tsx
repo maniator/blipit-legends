@@ -146,9 +146,10 @@ export const GameProviderWrapper: React.FunctionComponent<{
   const dispatch: React.Dispatch<GameAction> = React.useCallback(
     (action) => {
       const previous = gameRef.current;
-      onDispatchRef.current?.(action, previous.state.pitchKey);
       const next = observeReduction(reduceGame, previous, action);
       if (next === previous) return;
+      // A rejected command (for example a duplicate substitution) never entered the game.
+      onDispatchRef.current?.(action, previous.state.pitchKey);
       let events = previous === publishedRef.current ? EMPTY_EVENTS : previous.events;
       if (!next.latestEvent)
         events = EMPTY_EVENTS; // lifecycle transition clears old cues
