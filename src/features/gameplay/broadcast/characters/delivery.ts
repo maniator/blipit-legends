@@ -25,7 +25,8 @@ export function pitchRig(
   const [toeDepth, toeLength] = soleProfile[soleProfile.length - 1];
   // The same absolute stride would force the shorter chains into a
   // locked knee before touchdown. Keep the plant on the same slope.
-  const plant = MOUND[2] - STRIDE_PLANT[2] - Math.max(0, 1.03 - model.scale.z) * 0.68;
+  const shorten = Math.max(0, 1.03 - model.scale.z) * 0.68;
+  const plant = MOUND[2] - STRIDE_PLANT[2] - shorten;
   const legs = [true, false].map((lead) => {
     const side = leftHanded === lead ? "right" : "left";
     const thigh = bones.get(side + "Thigh")!,
@@ -40,8 +41,12 @@ export function pitchRig(
     const lift = stretch ? motion.stretch : motion.windup;
     const kick = lift * easeBetween(progress, 0, 0.12) * (1 - easeBetween(progress, 0.39, 0.505));
     const stride = easeBetween(progress, 0.27, 0.51);
-    const sweep = easeBetween(progress, 0.526, 0.694) * (1 - easeBetween(progress, 0.694, LANDING));
-    const land = easeBetween(progress, 0.657, LANDING);
+    // Keep the rolled toe low through release. The heel crests before the
+    // leg swings widest, leaving the knee bent as the hip turns over it.
+    const sweep = easeBetween(progress, 0.56, 0.711) * (1 - easeBetween(progress, 0.711, LANDING));
+    const around =
+      easeBetween(progress, 0.572, 0.738) * (1 - easeBetween(progress, 0.738, LANDING));
+    const land = easeBetween(progress, 0.643, LANDING);
     // Back up with three alternating steps. The middle footprint supports
     // the pitcher while the pivot foot returns to the rubber.
     const first = easeBetween(progress, READY, 0.886);
@@ -107,11 +112,13 @@ export function pitchRig(
         rise = 0.404 * kick + 0.097 * swing + 0.091 * tuck;
         toe = 0.39 * kick - 0.105 * swing;
       } else {
-        const push = easeBetween(progress, 0.508, 0.62);
+        const push = easeBetween(progress, 0.508, 0.635);
         const swing = Math.sin(second * Math.PI);
-        advance = rest.z + (0.42 - rest.z) * (push - land) + (1.18 - rest.z) * (land - second);
-        target.x = rest.x - sign * (0.31 * sweep + 0.111 * (land - second));
-        rise = 0.815 * sweep + 0.115 * swing;
+        // Draw the foot under shorter builds before opening the leg out.
+        advance =
+          rest.z + (0.5 + shorten - rest.z) * (push - land) + (1.18 - rest.z) * (land - second);
+        target.x = rest.x - sign * (0.38 * model.scale.x * around + 0.111 * (land - second));
+        rise = 0.695 * sweep + 0.115 * swing;
         toe = 1.045 * trailing - 0.094 * swing;
         // Turn and lift the heel around the actual front studs. Undo
         // their rotated horizontal offset until the lead leg takes over.

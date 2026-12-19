@@ -12,7 +12,7 @@ import {
   RELEASE,
   sampleBroadcastPlay,
 } from "../model";
-import { MOUND } from "../model/field";
+import { MOUND, moundHeight } from "../model/field";
 import { ActorPool } from "../renderer/actorPool";
 import { loadCharacterFactory } from "./index";
 import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
@@ -263,6 +263,71 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
       fixture.dispose();
     }
   });
+  it.each(["long", "wide-18345"])(
+    "sweeps %s's pivot leg out as the throwing arm follows through below the chest",
+    async (id) => {
+      const fixture = await plate(handedness, id);
+      try {
+        const { play, sample } = fixture;
+        const release = sample(RELEASE);
+        const start = broadcastElapsedAtProgress(6500, play, RELEASE);
+        const end = broadcastElapsedAtProgress(6500, play, PITCH_CONTACT);
+        const side = handedness === "R" ? "right" : "left";
+        const joint = (name: string) =>
+          fixture.pitcher.getObjectByName(side + name)!.getWorldPosition(new Vector3());
+        const angle = (a: Vector3, b: Vector3, c: Vector3) =>
+          (a.clone().sub(b).angleTo(c.clone().sub(b)) * 180) / Math.PI;
+        // The ankle is already elevated on the rolled toe. Check the studs.
+        fixture.pitcher.updateMatrixWorld(true);
+        const shoe = fixture.pitcher.getObjectByName("Footwear") as SkinnedMesh;
+        const point = new Vector3();
+        let gap = Infinity;
+        for (let i = 0; i < shoe.geometry.attributes.position.count; i++) {
+          const bone = shoe.skeleton.bones[shoe.geometry.attributes.skinIndex.getX(i)];
+          if (!bone.name.startsWith(side)) continue;
+          shoe.getVertexPosition(i, point).applyMatrix4(shoe.matrixWorld);
+          gap = Math.min(gap, point.y - moundHeight(point.x, point.z));
+        }
+        expect(release.palm.distanceTo(release.ball)).toBeLessThan(0.008);
+        expect.soft(gap).toBeGreaterThan(-0.005);
+        expect.soft(gap).toBeLessThan(0.06);
+        let previous = angle(joint("Thigh"), joint("Shin"), release.backFoot);
+        let turn = 0,
+          widest = 0,
+          when = 0,
+          maxKnee = 0,
+          minElbow = 180;
+        const extended = new Vector3();
+        for (let ms = 10; ms < end - start; ms += 10) {
+          const frame = sample(broadcastProgressAtElapsed(6500, play, start + ms));
+          const knee = angle(joint("Thigh"), joint("Shin"), frame.backFoot);
+          turn = Math.max(turn, Math.abs(knee - previous));
+          previous = knee;
+          maxKnee = Math.max(maxKnee, knee);
+          if (Math.abs(frame.backFoot.x) > widest) {
+            widest = Math.abs(frame.backFoot.x);
+            when = ms;
+          }
+          expect(frame.leadFoot.distanceTo(release.leadFoot)).toBeLessThan(0.012);
+          const wrist = joint("Hand");
+          if (ms === 30) extended.copy(wrist);
+          if (ms >= 30 && ms <= 160)
+            minElbow = Math.min(minElbow, angle(joint("UpperArm"), joint("Forearm"), wrist));
+          if (ms === 110) {
+            expect.soft(wrist.z - extended.z).toBeLessThan(0.08);
+            expect.soft(extended.y - wrist.y).toBeGreaterThan(0.4);
+          }
+        }
+        expect.soft(minElbow).toBeGreaterThan(100);
+        expect.soft(maxKnee).toBeLessThan(155);
+        expect.soft(turn).toBeLessThan(8);
+        expect.soft(widest).toBeGreaterThan(0.58);
+        expect(when).toBeGreaterThan(260);
+      } finally {
+        fixture.dispose();
+      }
+    },
+  );
   it("plants the stride foot through release and shortens the leg kick from the stretch", async () => {
     const { sample, play, dispose } = await plate(handedness, "player-42");
     try {

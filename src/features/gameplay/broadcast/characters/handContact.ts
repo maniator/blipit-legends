@@ -1,6 +1,6 @@
 import { Bone, MathUtils, Mesh, Object3D, Quaternion, Vector3 } from "three";
 
-import { capture, GATHER } from "../model/pitchMotion";
+import { capture, DELIVERY, GATHER } from "../model/pitchMotion";
 import type { HandTargets, Vec3 } from "../model/types";
 import { handBasis } from "./equipment";
 import { solveArm } from "./grip";
@@ -150,18 +150,22 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     // stride foot stays planted. Return to that target before the relay.
     const follow =
       pitcher && !mitt && !holding && chest && elbow
-        ? MathUtils.smoothstep(delivery, 0.62, 0.675) *
+        ? MathUtils.smoothstep(delivery, DELIVERY, 0.611) *
           (1 - MathUtils.smoothstep(delivery, 0.91, 0.995))
         : 0;
     if (follow && chest) {
+      // Carry the wrist down and out in front of the turning chest. Let
+      // the elbow trail the hand until the arm clears the ribs.
+      const extension = 1 - MathUtils.smoothstep(delivery, 0.568, 0.666);
+      const wristWeight = extension ? MathUtils.smoothstep(delivery, DELIVERY, 0.587) : follow;
       const across = MathUtils.smoothstep(delivery, 0.63, 0.795);
       const recover = MathUtils.smoothstep(delivery, 0.795, 0.982);
       arc.set(
-        sign * (0.366 - 0.338 * across + 0.283 * recover),
-        0.004 - 0.161 * across - 0.182 * recover,
-        0.472 - 0.045 * across - 0.289 * recover,
+        sign * (0.366 + 0.168 * extension - 0.338 * across + 0.283 * recover),
+        0.004 + 0.473 * extension - 0.161 * across - 0.182 * recover,
+        0.472 + (0.2 - 0.5 * extension) * extension - 0.045 * across - 0.289 * recover,
       );
-      destination.lerp(chest.localToWorld(arc), follow);
+      destination.lerp(chest.localToWorld(arc), wristWeight);
       bend.lerp(chest.localToWorld(arc.set(sign * 0.466, -0.151, 0.424)), follow);
     }
     solveArm(bones, side, destination, bend);
