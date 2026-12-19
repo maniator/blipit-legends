@@ -54,14 +54,18 @@ describe("broadcast director", () => {
       x + ((batter.position[2] - z) / (catcher.position[2] - z)) * (catcher.position[0] - x);
     expect(Math.abs(sightline - batter.position[0])).toBeGreaterThan(0.85);
   });
-  it("follows the crowd during the stretch and respects manual and reduced-motion shots", () => {
+  it("covers the side change in every view and releases manual framing for the entrance", () => {
     const change = sequence({ ...game, inning: 7 }, { ...game, inning: 7, atBat: 1 });
     const frame = sampleFieldTransition(change, 0.5);
     const context = { phase: frame.phase, frame, reducedMotion: false };
     expect(chooseShot("automatic", context)).toBe("presentation");
-    expect(chooseShot("automatic", { ...context, reducedMotion: true })).toBe("wide");
-    expect(chooseShot("free", context)).toBe("free");
-    expect(chooseShot("pitcher-close", context)).toBe("pitcher-close");
+    expect(chooseShot("automatic", { ...context, reducedMotion: true })).toBe("presentation");
+    for (const mode of ["free", "wide", "pitcher-close"] as const) {
+      expect(chooseShot(mode, context)).toBe("presentation");
+      expect(chooseShot(mode, { ...context, frame: sampleFieldTransition(change, 0.84) })).toBe(
+        mode,
+      );
+    }
     const shot = shotPose("presentation", frame.ball, frame.players, undefined, frame.transition);
     expect(shot.position[2]).toBeLessThan(-17.5);
     expect(shot.target[2]).toBeLessThan(-24);

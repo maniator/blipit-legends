@@ -26,6 +26,7 @@ export class CameraRig {
   private mode: CameraMode;
   private timeSinceCut = 0;
   private transitionPhase?: string;
+  private savedOrbitFov?: number;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -48,6 +49,7 @@ export class CameraRig {
   }
 
   setMode(mode: CameraMode) {
+    this.savedOrbitFov = undefined;
     this.mode = mode;
     this.shot = undefined;
     const free = mode === "free";
@@ -67,7 +69,7 @@ export class CameraRig {
   };
 
   private keydown = (event: KeyboardEvent) => {
-    if (this.mode !== "free" || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!this.controls.enabled || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.shiftKey && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
       const offset = this.camera.getWorldDirection(new Vector3());
       offset.y = 0;
@@ -160,6 +162,25 @@ export class CameraRig {
     ) {
       next = this.shot;
     }
+    if (this.mode === "free" && next === "presentation" && this.controls.enabled) {
+      if (this.shot === "free") {
+        this.controls.saveState();
+        this.savedOrbitFov = this.camera.fov;
+      }
+      this.controls.enabled = false;
+    }
+    if (next === "free" && !this.controls.enabled) {
+      this.controls.enabled = true;
+      if (this.savedOrbitFov !== undefined) {
+        this.camera.fov = this.savedOrbitFov;
+        this.savedOrbitFov = undefined;
+        this.controls.reset();
+        this.shot = "free";
+        this.transitionPhase = undefined;
+        this.timeSinceCut = 0;
+        return;
+      }
+    }
     if (next === "free" && this.shot === "free") {
       this.controls.update(delta / 1000);
       return;
@@ -170,9 +191,14 @@ export class CameraRig {
       this.mode === "automatic" &&
       (next === "outfield" || next === "infield") &&
       frame.players.some((player) => player.defense?.role === "pursuit");
+    // With reduced motion keep the crowd shot fixed instead of panning.
+    const cue =
+      reducedMotion && next === "presentation" && frame.transition
+        ? { ...frame.transition, progress: 0.5 }
+        : frame.transition;
     const pose = reverse
       ? fieldAngle(frame.ball, frame.players, { outfield: next === "outfield", replay: true })
-      : shotPose(next, frame.ball, frame.players, kind, frame.transition);
+      : shotPose(next, frame.ball, frame.players, kind, cue);
     const phase =
       next === "presentation" && frame.transition
         ? frame.transition.kind + "/" + frame.transition.phase

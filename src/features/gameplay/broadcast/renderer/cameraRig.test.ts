@@ -16,6 +16,33 @@ import { CameraRig } from "./cameraRig";
 const idle: BroadcastFrame = { players: [], ball: [0, 2, 18], phase: "pitch" };
 
 describe("camera rig", () => {
+  it.each([1, 7])("protects the inning %d edit without losing a custom orbit", (inning) => {
+    const cut = sequence({ ...game, inning }, { ...game, atBat: 1, inning });
+    const canvas = document.createElement("canvas");
+    const rig = new CameraRig(canvas, "free");
+    rig.resize(360, 560);
+    const show = (p: number) => {
+      rig.update({ frame: sampleFieldTransition(cut, p), delta: 16, reducedMotion: true });
+      rig.camera.updateMatrixWorld();
+      return [...rig.camera.matrixWorld.elements, rig.camera.fov];
+    };
+    try {
+      const original = show(0.12);
+      canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", shiftKey: true }));
+      const orbit = show(0.13);
+      expect(orbit).not.toEqual(original);
+      const crowd = show(0.42);
+      expect(rig.camera.position.z).toBeLessThan(-17);
+      expect(show(0.58)).toEqual(crowd);
+      const back = show(0.9);
+      back.forEach((n, i) => expect(n).toBeCloseTo(orbit[i], 7));
+      canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true }));
+      expect(show(0.91)).not.toEqual(back);
+    } finally {
+      rig.dispose();
+    }
+  });
+
   it.each([
     [1280, 720],
     [360, 560],

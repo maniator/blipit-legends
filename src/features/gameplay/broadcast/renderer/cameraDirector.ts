@@ -55,6 +55,11 @@ export function chooseShot(
   mode: CameraMode,
   { phase, kind, contact, reducedMotion, frame, thirdOut, aspect = 16 / 9 }: ShotContext,
 ): Shot {
+  // Fielders use the middle of the inning break to finish long journeys
+  // off camera. Cover that edit in every view, including manual orbit.
+  const cue = frame?.transition;
+  if (cue?.kind === "changeover" && (cue.phase === "stretch" || cue.phase === "entertainment"))
+    return "presentation";
   if (mode !== "automatic") return mode;
   if (reducedMotion) return "wide";
   if (frame?.transition) return "presentation";
