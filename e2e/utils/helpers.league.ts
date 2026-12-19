@@ -34,7 +34,13 @@ export async function createAutogenSeason(page: Page): Promise<void> {
   await page.goto("/leagues");
   await expect(page.getByTestId("leagues-hub")).toBeVisible({ timeout: 15_000 });
 
-  await page.getByTestId("hub-start-autogen").click();
+  await startAutogenSeasonFromHub(page);
+}
+
+/** Start from the open hub, retaining any live game on another route. */
+export async function startAutogenSeasonFromHub(page: Page): Promise<void> {
+  // Profiles with custom teams enter the same wizard in Mixed mode.
+  await page.getByTestId("hub-start-autogen").or(page.getByTestId("hub-start-season")).click();
   await expect(page).toHaveURL(/\/leagues\/new/, { timeout: 15_000 });
 
   // Wait for the DB-backed wizard to finish loading and show the Next button.
@@ -43,6 +49,7 @@ export async function createAutogenSeason(page: Page): Promise<void> {
   // Steps 1–4: advance through each step.
   // STEP_ORDER = [1, 2, 3, 5, 6] — step 4 was removed; 4 Next clicks reach Review.
   for (let step = 1; step <= 4; step++) {
+    if (step === 2) await page.getByRole("radio", { name: "All autogen" }).check();
     await advanceWizardStep(page);
   }
 

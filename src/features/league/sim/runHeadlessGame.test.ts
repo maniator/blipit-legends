@@ -324,6 +324,36 @@ describe("runHeadlessGame — full flow", () => {
     await testDb.close();
   });
 
+  it("returns the floating game's exact random stream even if a fixture fails mid-play", async () => {
+    const { getDb } = await import("@storage/db");
+    const sim = await import("@feat/gameplay/sim/headless");
+    vi.mocked(getDb).mockResolvedValue(db as unknown as Awaited<ReturnType<typeof getDb>>);
+    // Both zero and an advanced cursor are legal and distinct from a fresh generator.
+    const seed = reinitSeed("0");
+    random();
+    const cursor = getRngState();
+    const failed = vi.spyOn(sim, "runHeadlessGameSim").mockImplementationOnce(() => {
+      random();
+      throw new Error("interrupted fixture");
+    });
+    try {
+      await expect(
+        runHeadlessGame({ seasonGameId: GAME_ID, claimToken: "interrupted" }),
+      ).rejects.toThrow("interrupted fixture");
+      expect(getSeed()).toBe(seed);
+      expect(getRngState()).toBe(cursor);
+      const next = random();
+      reinitSeed("0");
+      random();
+      expect(next).toBe(random());
+      const fixture = await db.seasonGames.findOne(GAME_ID).exec();
+      expect(fixture?.completedAt).toBeNull();
+      expect(fixture?.boxscore).toBeNull();
+    } finally {
+      failed.mockRestore();
+    }
+  });
+
   it("completes a scheduled game (happy path)", async () => {
     const { getDb } = await import("@storage/db");
 

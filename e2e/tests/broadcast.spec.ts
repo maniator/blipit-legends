@@ -1,6 +1,12 @@
-import { type Browser, expect, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 
-import { createAutogenSeason, loadFixture, pauseGame, resumeGame } from "../utils/helpers";
+import {
+  createAutogenSeason,
+  loadFixture,
+  pauseGame,
+  resumeGame,
+  startAutogenSeasonFromHub,
+} from "../utils/helpers";
 import {
   CAMERA,
   canvas,
@@ -13,15 +19,49 @@ import {
   VIEWPORT,
 } from "./broadcast-test-helpers";
 
+/** Exercise two other seed consumers without surrendering the live game. */
+async function visitSetupAndPlayLeagueDay(page: Page): Promise<void> {
+  const field = page.getByTestId(VIEWPORT);
+  const original = await field.evaluateHandle((node) => node);
+  const log = await logEntries(page).allTextContents();
+  await page.getByTestId("broadcast-pip").click();
+  const player = page.getByTestId("floating-player");
+  await expect(player).toHaveAttribute("data-destination", "inline");
+  await page.getByTestId("back-to-home-button").click();
+  await page.getByTestId("home-new-game-button").click();
+  await page.getByTestId("seed-input").fill("differentgame");
+  const away = page.getByTestId("new-game-custom-away-team-select");
+  await expect(away).not.toHaveValue("");
+  await page.getByTestId("new-game-custom-home-team-select").selectOption(await away.inputValue());
+  await expect(page.getByTestId("play-ball-button")).toBeDisabled();
+  await page.getByTestId("new-game-back-home-button").click();
+  await page.getByTestId("home-browse-leagues-button").click();
+  await startAutogenSeasonFromHub(page);
+  await page.getByTestId("simulate-day-button").click();
+  await expect(page.getByLabel(/^Season progress: day 2 of /)).toBeVisible({ timeout: 30_000 });
+  await player.getByRole("button", { name: "Return to game" }).click();
+  await expect(field).toBeVisible();
+  expect(await original.evaluate((node) => node.isConnected)).toBe(true);
+  await expect(page.getByTestId("pause-play-button")).toHaveAccessibleName("Resume game");
+  expect(await logEntries(page).allTextContents()).toEqual(log);
+}
+
 /** Run one full, identically seeded game with independent browser storage. */
 async function runToFinal(browser: Browser, baseURL: string, broadcast: boolean): Promise<string> {
   const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
   const page = await context.newPage();
   try {
+    if (broadcast) {
+      await page.addInitScript(() => {
+        Object.defineProperty(window, "documentPictureInPicture", { value: undefined });
+        Object.defineProperty(document, "pictureInPictureEnabled", { value: false });
+      });
+    }
     await startPausedGame(page);
     if (broadcast) {
       await openBroadcast(page);
       await page.getByTestId(QUALITY).selectOption("low");
+      await visitSetupAndPlayLeagueDay(page);
     }
     await page.getByTestId("speed-slider").fill("3");
     await expect(page.getByTestId("speed-slider")).toHaveAttribute("aria-valuetext", "Instant");
