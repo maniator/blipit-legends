@@ -174,6 +174,47 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
       fixture.dispose();
     }
   });
+  it("turns the hips ahead of the shoulder line as the front cleat lands", async () => {
+    const fixture = await plate(handedness, "player-42");
+    try {
+      const point = (name: string) =>
+        fixture.pitcher.getObjectByName(name)!.getWorldPosition(new Vector3());
+      const yaw = (joint: string) => {
+        const span = point("right" + joint).sub(point("left" + joint));
+        return Math.atan2(handedness === "L" ? -span.z : span.z, span.x);
+      };
+      const peak = { hips: 0, shoulders: 0 };
+      let pelvis = 0,
+        chest = 0,
+        fastestHip = 0,
+        fastestShoulder = 0;
+      for (let ms = 845; ms <= 1100; ms += 5) {
+        const frame = fixture.sample(broadcastProgressAtElapsed(6500, fixture.play, ms));
+        const hip = yaw("Thigh"),
+          shoulder = yaw("UpperArm");
+        if (pelvis - hip > fastestHip) {
+          fastestHip = pelvis - hip;
+          peak.hips = ms;
+        }
+        if (chest - shoulder > fastestShoulder) {
+          fastestShoulder = chest - shoulder;
+          peak.shoulders = ms;
+        }
+        if (ms === 970) {
+          // The shoulder and hip spans come from the exported, scaled rig.
+          expect.soft(shoulder - hip).toBeGreaterThan(Math.PI / 6);
+          expect(shoulder - hip).toBeLessThan(Math.PI / 3);
+        }
+        expect(frame.palm.distanceTo(frame.ball)).toBeLessThan(0.008);
+        pelvis = hip;
+        chest = shoulder;
+      }
+      expect(peak.shoulders - peak.hips).toBeGreaterThanOrEqual(20);
+      expect(peak.shoulders - peak.hips).toBeLessThan(100);
+    } finally {
+      fixture.dispose();
+    }
+  });
   it("plants the stride foot through release and shortens the leg kick from the stretch", async () => {
     const { sample, play, dispose } = await plate(handedness, "player-42");
     try {

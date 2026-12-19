@@ -64,7 +64,10 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
   const sign = side(pitcher);
   const style = parseInt(fnv1a(pitcher?.id ?? ""), 16);
   const slot = (style % 5) * 0.022;
-  const q = pitchMotionProgress(p);
+  // Eight gather rhythms from the existing visual identity. From the
+  // stretch, stay on the rubber a little longer before the shorter lift.
+  const delay = ((style >>> 23) & 7) * 0.005 + (stretch ? 0.026 : 0);
+  const q = pitchMotionProgress(p, delay);
   const motion = capture(q);
   const step = deliveryOrigin(q, motion);
   const rise = stretch ? 0.06 : 0.12 + ((style >> 4) & 3) * 0.018;
@@ -111,7 +114,7 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
   const hands: HandTargets = {
     throwing: hand,
     glove: mitt,
-    squeeze: p < 0.07 ? 1 : clamp01((p - RETURN_CATCH) / 0.023),
+    squeeze: 1 - easeBetween(q, GATHER, 0.284) + clamp01((p - RETURN_CATCH) / 0.023),
   };
   return { hands, hand, release, returned, mitt, step, progress: q };
 }

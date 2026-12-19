@@ -13,8 +13,14 @@ export const READY = 0.84;
 
 /** 120 Hz capture. Align the driving hand with the existing release clock.
  * Continue into the arm deceleration on the faster live-flight timebase. */
-export function pitchMotionProgress(progress: number) {
-  if (progress <= RELEASE) return (progress / RELEASE) * DELIVERY;
+export function pitchMotionProgress(progress: number, loadDelay = 0) {
+  if (progress <= RELEASE) {
+    const phase = (progress / RELEASE) * DELIVERY;
+    // A longer set shortens the lift. Ease back onto the common drive
+    // before foot plant so neither release nor the live ball moves.
+    const gather = easeBetween(phase, 0, 0.15) * (1 - easeBetween(phase, 0.19, 0.47));
+    return phase - loadDelay * gather;
+  }
   if (progress <= PITCH_CONTACT)
     return DELIVERY + ((progress - RELEASE) * (LANDING - DELIVERY)) / (PITCH_CONTACT - RELEASE);
   // Let the rear foot take weight before either foot retreats. On a
@@ -31,8 +37,7 @@ export function easeBetween(t: number, start: number, end: number) {
 
 /** Hermite interpolation with shared time derivatives. A smoothstep per
  * sample would repeatedly stop the wrist, even in the acceleration phase. */
-export function capture(progress: number) {
-  const time = 314 + clamp01(progress / DELIVERY) * 132 + 222 * Math.max(0, progress - DELIVERY);
+function markers(time: number) {
   let i = 1;
   const end = deliverySamples.length - 1;
   while (i < end && deliverySamples[i][0] < time) i++;
@@ -43,18 +48,31 @@ export function capture(progress: number) {
   const span = c[0] - b[0],
     t = clamp01((time - b[0]) / span),
     s = t * t * (3 - 2 * t);
-  function value(column: number) {
+  return (column: number) => {
     const start = ((c[column] - a[column]) * span) / (c[0] - a[0]);
     const finish = ((d[column] - b[column]) * span) / (d[0] - b[0]);
     return (
       (b[column] + (c[column] - b[column]) * s + t * (1 - t) * ((1 - t) * start - t * finish)) /
       1000
     );
-  }
+  };
+}
+
+export function capture(progress: number) {
+  const time = 314 + clamp01(progress / DELIVERY) * 132 + 222 * Math.max(0, progress - DELIVERY);
+  const value = markers(time);
   const coil = easeBetween(progress, 0, 0.25);
+  // When retargeted to the shorter stride, the pelvis and shirt peaked
+  // almost together. Let the belt lead and retain the upper-body coil as
+  // the stride foot lands. Rejoin the unmodified capture by release.
+  const drive = easeBetween(progress, 0.31, 0.476);
+  const load = drive * (1 - easeBetween(progress, 0.476, DELIVERY));
+  const lead = drive * (1 - easeBetween(progress, 0.51, DELIVERY));
+  const hip = lead ? markers(time + 5 * lead) : value;
+  const chest = load ? markers(time - 7 * load) : value;
   return {
-    pelvis: value(1) * 0.56 * coil,
-    shoulders: value(2) * 0.66 * coil,
+    pelvis: hip(1) * 0.56 * coil,
+    shoulders: chest(2) * (0.66 + 0.115 * load) * coil,
     advance: value(3) * 1.27,
     windup: clamp01((value(4) + 0.4) / 0.56),
     stretch: clamp01((value(5) + 0.45) / 0.56),
