@@ -257,7 +257,10 @@ export function runnerPose(
       const trailing = play.before.players.filter(
         (p) => p.role === "runner" && (p.base ?? 0) < from && destinations.get(p.id) === 4,
       ).length;
-      arrival = (play.kind === "home-run" ? 0.83 : 0.98) - trailing * 0.1;
+      // After a drive clears the wall (.67), the plate crew takes until
+      // .702 to clear the lane. Leave room for three distinct touches
+      // before the hitter arrives at .94, even with the bases loaded.
+      arrival = play.kind === "home-run" ? 0.83 - trailing * 0.06 : 0.98 - trailing * 0.1;
       if (progress > arrival) {
         // The final scorer has only a fraction of a stride before the cut.
         // Keep the third-base line and cadence through the plate, even when

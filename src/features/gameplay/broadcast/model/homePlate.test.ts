@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { distanceXZ, HOME } from "./field";
 import { sampleBroadcastPlay, sampleFieldTransition } from "./index";
-import { broadcastRevealProgress } from "./play";
+import { broadcastOutcomeProgress, broadcastRevealProgress } from "./play";
 import { event, game, sequence } from "./transitionFixtures.testHelpers";
 
 for (const atBat of [0, 1] as const) {
@@ -46,6 +46,40 @@ for (const atBat of [0, 1] as const) {
     }
     expect(previous).toBeGreaterThan(0.98);
     expect(read(1.064)).toEqual(paused);
+  });
+
+  it(`holds all four plate touches until the wall read and crew clearance on side ${atBat}`, () => {
+    const loaded = event(
+      { ...before, baseLayout: [1, 1, 1], baseRunnerIds: ["one", "two", "three"] },
+      { ...after, score: atBat ? [0, 4] : [4, 0] },
+      { kind: "home-run", contact: "deep" },
+    );
+    const wall = broadcastOutcomeProgress(loaded);
+    const order: string[] = [];
+    let separation = Infinity;
+    for (let i = 580; i <= 950; i++) {
+      const frame = sampleBroadcastPlay(loaded, i / 1000);
+      const crew = frame.players.filter((p) => p.role === "catcher" || p.role === "umpire");
+      const runners = frame.players.filter((p) => p.role === "runner" || p.role === "batter");
+      for (const runner of runners) {
+        if (distanceXZ(runner.position, HOME) < 0.08 && !order.includes(runner.id)) {
+          expect(i / 1000).toBeGreaterThan(wall);
+          for (const p of crew) expect(distanceXZ(p.position, HOME)).toBeGreaterThan(1.8);
+          order.push(runner.id);
+        }
+        for (const other of [...runners, ...crew]) {
+          if (other !== runner)
+            separation = Math.min(separation, distanceXZ(other.position, runner.position));
+        }
+      }
+    }
+    expect(order).toEqual([
+      "three",
+      "two",
+      "one",
+      loaded.before.players.find((p) => p.role === "batter")!.id,
+    ]);
+    expect(separation).toBeGreaterThan(0.62);
   });
 
   it(`keeps side ${atBat}'s plate crew on the same read until the wall, then clears home`, () => {
