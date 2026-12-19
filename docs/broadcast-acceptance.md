@@ -147,10 +147,10 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 <!-- prettier-ignore -->
 | ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
 |---|---|---|---|---|---|
-| PIT-01 | P0 | Implemented | Choose windup or shorter stretch from the actual baserunner situation. Vary load, arm slot and rhythm by stable pitcher identity and handedness. | [Pitch](#record-pitch) | 120 Hz retargeting trial delivered. Compare rhythm and side views. |
-| PIT-02 | P0 | In Progress | Maintain balance through leg lift, back-leg load, hip lead and shoulder separation. Transfer weight into a powerful forward stride. | [Pitch](#record-pitch) | Compare marker trajectories to side and center-field views. |
-| PIT-03 | P0 | Implemented | Keep the pivot cleat supported and stride foot planted through acceleration with no hopping or sliding. | [Pitch](#record-pitch) | Independent retest found no buried cleats on grounders 24 or 155. Check early travel of the first fielding step. |
-| PIT-04 | P0 | In Progress | Track natural elbow, shoulder and wrist acceleration into a single exact ball release. Mirror both sides without detachment or hyperextension. | [Pitch](#record-pitch) | Corrected the abrupt elbow handoff. Retest both arm slots in the live broadcast. |
+| PIT-01 | P0 | Implemented | Choose windup or shorter stretch from the actual baserunner situation. Vary load, arm slot and rhythm by stable pitcher identity and handedness. | [Pitch](#record-pitch) | Eight load timings now flow into the same release. Compare actual windup and stretch from both sides before accepting. |
+| PIT-02 | P0 | In Progress | Maintain balance through leg lift, back-leg load, hip lead and shoulder separation. Transfer weight into a powerful forward stride. | [Pitch](#record-pitch) | The measured peak turns now separate by 60 ms. Inspect rear foot support and knee extension independently. |
+| PIT-03 | P0 | In Progress | Keep the pivot cleat supported and stride foot planted through acceleration with no hopping or sliding. | [Pitch](#record-pitch) | A broader motion audit found 12 cm of rear ankle travel during the roll and a knee that reached its limit early. Measure tread displacement through the drive. |
+| PIT-04 | P0 | In Progress | Track natural elbow, shoulder and wrist acceleration into a single exact ball release. Mirror both sides without detachment or hyperextension. | [Pitch](#record-pitch) | Both arms separate outside the shirt. The glove elbow moved at most 32.1 mm per 5 ms across ten builds. Inspect the throws and camera views. |
 | PIT-05 | P0 | Implemented | Continue torso rotation and arm travel across the body. Swing the rear leg through, recover and field the next ball without a pose snap. | [Pitch](#record-pitch) | Previously buried cleat corrected. The trail knee and exit are readable. Verify at mobile frame rates. |
 | PIT-06 | P0 | Implemented | Keep windup, delivery and pitch flight at real-time speed at Realistic and Slow. Add extra time between plays. Only explicit replay uses slow motion. | [Timing](#record-timing) | 272 timing and movement checks pass. Review gameplay at both settings. |
 | PIT-07 | P0 | In Progress | Deliver before and after motion from multiple angles, compare with real pitching footage and obtain independent baseball and animation review. | [Pitch](#record-pitch) | Center and side film reviewed against earlier motion and a real delivery. Mound exit and mobile performance open. |
@@ -355,7 +355,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 |---|---|---|---|---|---|
 | QA-01 | P0 | In Progress | Pass repository formatting, lint, type check and circular-dependency checks on the same release candidate. | [Checks](#record-checks) | 923842bf passed Linux types, browser types, cycles, lint and formatting. Remote CI and lint passed on that revision. Rerun on release candidate. |
 | QA-02 | P0 | In Progress | Pass unit, coverage, integration and production build. Include focused regressions for each found defect and all feature areas. | [Checks](#record-checks) | Linux build and all 3,728 tests passed at 923842bf. Await the final release candidate. |
-| QA-03 | P0 | In Progress | Pass all Chromium, WebKit, WebGL and league Playwright shards without increasing timeouts or suppressing assertions. Inspect canonical snapshot changes individually. | [Checks](#record-checks) | All WebGL, WebKit and league jobs passed at 923842bf. Three Chromium shards failed the obsolete notification log assertion. The replacement passed locally. Check all shards again. |
+| QA-03 | P0 | In Progress | Pass all Chromium, WebKit, WebGL and league Playwright shards without increasing timeouts or suppressing assertions. Inspect canonical snapshot changes individually. | [Checks](#record-checks) | All jobs passed at a7ede169, including the three formerly failing Chromium shards. Recheck later motion revisions. |
 | QA-04 | P0 | In Progress | Verify Instant contention, remount and preferences, manual skip and reveal, saves readiness, manager snapshot stability and final-state audio. | [Checks](#record-checks) | Rerun across CI browser projects. |
 | QA-05 | P0 | In Progress | Resolve stale no-history expectations and inconsistent leader or career navigation, including zero saves, pitching tab and retired players. | [Stats](#record-stats) | Zero-history and zero-save rows tested separately. 45 desktop and eight mobile checks passed. Monitor intermittent CI navigation. |
 | QA-06 | P0 | In Progress | Resolve Help and save icon target failures by testing actual edges on hover and touch. Ensure adjacent hits never activate the wrong action. | [Mobile](#record-mobile) | 11 desktop, emulated Pixel 7 and iPhone 15 layout and touch checks passed. Continue full matrix. |
@@ -570,6 +570,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Music
 
+[1b42f3a5](https://github.com/maniator/blipit-legends/commit/1b42f3a5) · Measured the routed output during organ playback in Classic and 3D, with other stadium channels silent. Six cases passed. A separate test copy muted the final gain, which produced zero seconds of output signal and correctly failed the assertion.
+
 [adb7de79](https://github.com/maniator/blipit-legends/commit/adb7de79) · [3d2d7981](https://github.com/maniator/blipit-legends/commit/3d2d7981) · The first stadium draw starts the opening organ. In a failing software-rendered run a 50 ms page timer woke after 6.60 s, missing the 6.496 s performance. `e2e/tests/broadcast-audio.spec.ts` now samples on the audio thread and requires over five seconds of rendered input frames with the existing peak, single start and deadline checks. All six overlapping runs passed.
 
 [adb7de79](https://github.com/maniator/blipit-legends/commit/adb7de79) · One of 18 Linux checks missed the opening under simultaneous video capture and coverage. The fourth rendered intro frame arrived 17.72 s after the first, later than the 15 s analyser window. The unchanged test passed three times in isolation. A new regression reproduced the missing first-frame cue. The organ now follows the first successful establishing draw. All 69 focused tests passed.
@@ -628,6 +630,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — [Transport tests](broadcast-qa.md#hardware-and-transport-checkpoint) and full-game observations. Some delivery motion still slow.
 
 ### Record Manager
+
+[bfb81f79](https://github.com/maniator/blipit-legends/commit/bfb81f79) · Hiding the pending shift now precedes worker activation in the test. The captured application message resolves the prompt only for the correct game. A stale reply for the same pitch left the panel intact on all three browser profiles.
 
 [c1ea5ac8](https://github.com/maniator/blipit-legends/commit/c1ea5ac8) · `e2e/tests/notifications.spec.ts` intercepts the service worker request on the restored pending shift. Headless Chromium reported granted through the Permissions API and denied through the Notification API. The test controls the latter and visibility, checks silence for denied and foreground cases, then inspects the real game key, pitch 28, prompt, tag and choices. Both tests passed on desktop, Pixel 7 and Pixel 5 browser profiles. No OS notification was displayed.
 
@@ -716,6 +720,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — MPFB and CharMorph working rigs. Independent 11-clip trial found excess full-body slip. [Comparisons](#character-trials) pending on-field validation.
 
 ### Record Pitch
+
+[622d738c](https://github.com/maniator/blipit-legends/commit/622d738c) · [070e4612](https://github.com/maniator/blipit-legends/commit/070e4612) · Revised the set, shoulder lead, elbow path and transfer from capture to the mirrored skeleton. In the player-42 test, the peak hip and chest turns moved from 1,005 and 1,010 ms to 965 and 1,025 ms. Release remains at 1,100 ms. The first revision passed 47 checks on an isolated copy of the staged tree. The second passed 48 targeted checks and 4,420 skinned poses through release across ten builds with runners and bases empty. Further footwork and footage review is in progress.
 
 [93f7c558](https://github.com/maniator/blipit-legends/commit/93f7c558) · [Grounder 24](broadcast-evidence/pitch-exit.mp4), normal speed from center and the side. Eight batted-play exits measured at most 0.881 mm of skinned-sole penetration through 5.5 m from the rubber. The independent reviewer confirmed the cleat stayed visible on plays 24 and 155. 89 tests passed.
 
