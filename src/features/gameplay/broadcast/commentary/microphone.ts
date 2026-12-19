@@ -6,6 +6,7 @@ import { availableClip, type Clip, playClip, volumeBooth } from "./voiceBank";
 
 interface Turn {
   deadline?: number;
+  scoreReply?: boolean;
   role: Role;
   energy: CommentaryPlan["energy"];
   clip?: Clip;
@@ -76,9 +77,13 @@ export function takeMic(request: Turn) {
   // must fit the current entrance, including when a loading voice misses it.
   const routine = energy === "calm" && request.clip && availableClip(request.clip);
   if (text && !pa && !routine && studioVoice(role)) {
-    turn.cancel = waitForNeuralLine({ text, role, energy }, () => {
-      if (active === turn) deliver(request, turn);
-    });
+    turn.cancel = waitForNeuralLine(
+      { text, role, energy },
+      () => {
+        if (active === turn) deliver(request, turn);
+      },
+      request.scoreReply ? timeLeft(request) * 1000 : 0,
+    );
     if (turn.cancel) return;
   }
   deliver(request, turn);

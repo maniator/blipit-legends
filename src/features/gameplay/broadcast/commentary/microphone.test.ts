@@ -69,6 +69,33 @@ it.each([
   },
 );
 
+it.each([
+  [9900, 720],
+  [5700, 580],
+  [4200, 300],
+])(
+  "keeps a scoring reply inside its %i ms budget and never repeats the fallback",
+  async (remaining, wait) => {
+    const line = { ...lead, role: "analyst" as const };
+    prepareNeuralLine(line);
+    takeMic({
+      ...line,
+      scoreReply: true,
+      deadline: performance.now() + remaining,
+      clip: "double",
+      finish,
+    });
+    await vi.advanceTimersByTimeAsync(wait - 1);
+    expect(playClip).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(playClip).toHaveBeenCalledOnce();
+    job.resolve(wave);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(playSamples).not.toHaveBeenCalled();
+    expect(playClip).toHaveBeenCalledOnce();
+  },
+);
+
 it("uses the short matching take when a rendered 4.77s answer would be clipped after 4 seconds", async () => {
   const line = { ...lead, role: "analyst" as const };
   prepareNeuralLine(line);

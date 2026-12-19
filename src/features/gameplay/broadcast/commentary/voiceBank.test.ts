@@ -313,6 +313,45 @@ it("keeps the Studio punch line ahead of the device name and score", async () =>
   expect(fallback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: detail }));
 });
 
+it.each([
+  ["walkOff", "A walk-off single for Victor Alvarez! Riverside, three to two!", 525],
+  ["walkOffHomer", "A two-run homer for Victor Alvarez! Riverside, four to two!", 319],
+  ["bigHomer", "A two-run homer for Bryce Long. We're tied at three.", 466],
+] as const)(
+  "keeps a late %s reply on the local mic inside the original exchange",
+  async (call, detail, wait) => {
+    const clips = await openPair("classic");
+    const job = Promise.withResolvers<{ samples: Float32Array<ArrayBuffer>; sampleRate: number }>();
+    const uninstall = installNeuralRenderer(() => job.promise);
+    const channel = { voice: "", level: 1 };
+    const plan: CommentaryPlan = {
+      call: "Home run!",
+      recordings: { call, detail, analysis: call === "bigHomer" ? "tied" : undefined },
+      energy: "excited",
+      handoffMs: call === "bigHomer" ? 610 : 840,
+      exchangeMs: call === "walkOff" ? undefined : 9900,
+      delayMs: 0,
+    };
+    try {
+      prepareNeuralExchange(plan, { lead: channel, analyst: channel });
+      speakCommentary(plan);
+      expect(nodes[0].start).toHaveBeenCalledExactlyOnceWith(0, ...clips[call]);
+      await vi.advanceTimersByTimeAsync(clips[call][1] * 1000);
+      nodes[0].onended?.();
+      await vi.advanceTimersByTimeAsync(plan.handoffMs! + wait);
+      expect(fallback).not.toHaveBeenCalled();
+      expect(nodes).toHaveLength(1);
+      job.resolve({ samples: new Float32Array(mono.length).fill(0.2), sampleRate: 24000 });
+      await flush();
+      expect(nodes[1].start).toHaveBeenCalledExactlyOnceWith(0, 0, 0.2);
+      nodes[1].onended?.();
+      expect(isSpeechPending()).toBe(false);
+    } finally {
+      uninstall();
+    }
+  },
+);
+
 it("leaves the worker free for the first PA name when both opening clips are ready", async () => {
   await openPair("classic");
   const render = vi.fn(async () => ({ samples: new Float32Array(4800), sampleRate: 24000 }));

@@ -5,7 +5,10 @@ import type { CommentaryPlan } from "./types";
 /** A performed call is short. Hand off the names and score as a single
  * thought so the second voice adds information instead of echoing it.
  * Never base this choice on player ratings or the simulated animation. */
-export function reaction(facts: Facts, noDevice: boolean): CommentaryPlan["recordings"] {
+export function reaction(
+  facts: Facts,
+  { noDevice, local }: { noDevice: boolean; local: boolean },
+): CommentaryPlan["recordings"] {
   const {
     outcome,
     before,
@@ -26,6 +29,8 @@ export function reaction(facts: Facts, noDevice: boolean): CommentaryPlan["recor
   const pressure = late && Math.abs(margin) <= 1;
   const runnerInPosition = Boolean(before.baseLayout[1] || before.baseLayout[2]);
   const named = batter !== "the batter";
+  const canReadScore = local || !noDevice;
+  const homer = ["", "solo shot", "two-run homer", "three-run homer"][runs];
   const score = () => scoreLine(facts);
   // The name and run count already establish the lead change. Keep the
   // score short enough to follow the call, even with a full player name.
@@ -36,14 +41,14 @@ export function reaction(facts: Facts, noDevice: boolean): CommentaryPlan["recor
   const finish = () =>
     `${team(batting)}, ${number(after.score[batting])} to ${number(after.score[fielding])}!`;
   if (walkOff && outcome.kind === "home-run") {
-    const who = named
-      ? runs === 4
-        ? `A walk-off grand slam for ${batter}!`
-        : `${batter} walks it off!`
-      : "";
-    return { call: "walkOffHomer", detail: who ? who + " " + finish() : score() };
+    const swing = runs === 4 && before.baseLayout.every(Boolean) ? "grand slam" : homer;
+    const who = named ? ` for ${batter}` : "";
+    return {
+      call: "walkOffHomer",
+      detail: `A ${swing ?? "home run"}${who}! ${finish()}`,
+    };
   }
-  if (walkOff && !noDevice) {
+  if (walkOff && canReadScore) {
     const hit = outcome.kind === "single" || outcome.kind === "double" || outcome.kind === "triple";
     const winningPlay = hit
       ? `A walk-off ${outcome.kind}${named ? " for " + batter : ""}!`
@@ -55,7 +60,7 @@ export function reaction(facts: Facts, noDevice: boolean): CommentaryPlan["recor
   if (after.gameOver) return;
   if (outcome.kind === "home-run" && runs > 0) {
     if (runs === 4 && before.baseLayout.every(Boolean)) {
-      if (noDevice)
+      if (!canReadScore)
         return {
           call: "grandSlam",
           analysis: result === 0 ? "tied" : result > 0 && margin <= 0 ? "newLead" : "disbelief",
@@ -65,15 +70,14 @@ export function reaction(facts: Facts, noDevice: boolean): CommentaryPlan["recor
         detail: named ? `${batter} clears the bases. ${homerScore()}` : score(),
       };
     }
-    // The studio has dedicated ninth-inning, run-count-specific takes.
-    // Preserve them on simple playback, including a machine with no TTS.
-    if (noDevice || (before.inning >= 9 && margin <= 0 && result >= 0)) return;
+    // Without the local worker, preserve the studio's late, count-specific
+    // takes. With it, save the name and score for the second speaker.
+    if (!canReadScore || (!local && before.inning >= 9 && margin <= 0 && result >= 0)) return;
     const dramatic = late && margin <= 0 && result >= 0;
-    const count = ["", "solo shot", "two-run homer", "three-run homer"][runs];
-    if (!count) return;
+    if (!homer) return;
     const detail = named
-      ? `A ${count} for ${batter}. ${homerScore()}`
-      : `A ${count}. ${homerScore()}`;
+      ? `A ${homer} for ${batter}. ${homerScore()}`
+      : `A ${homer}. ${homerScore()}`;
     return { call: dramatic || runs === 3 ? "bigHomer" : pick("gone", "bigHomer", "gone"), detail };
   }
   if (outcome.kind === "steal" || outcome.kind === "caught-stealing") {

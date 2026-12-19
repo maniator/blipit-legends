@@ -2,6 +2,7 @@ import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import type { SimulationOutcome } from "@feat/gameplay/context/simulationEvents";
 import { expect, it } from "vitest";
 
+import { installNeuralRenderer } from "./neural";
 import { buildCommentary } from "./plan";
 
 const state = createFreshGameState(["ct_away", "ct_home"], ["Pines", "Bears"]);
@@ -33,6 +34,81 @@ it("leaves room after a walk-off and gives the actual batter, result, team and s
   expect(call(single, { inning: 8, score: [2, 3] }, { score: [3, 3] }).recordings?.call).toBe(
     "tieGame",
   );
+});
+
+it.each(["tv", "radio"])(
+  "keeps the local %s booth on the decisive swing without system voices",
+  (style) => {
+    const hr = { kind: "home-run", contact: "deep" } as const;
+    const top = {
+      inning: 9,
+      score: [1, 3] as [number, number],
+      baseLayout: [1, 0, 0] as [1, 0, 0],
+    };
+    const options = { style, noDeviceVoices: true, directedBreak: true };
+    const uninstall = installNeuralRenderer(async () => {
+      throw new Error("Planning must not start the worker");
+    });
+    try {
+      const tie = call(hr, top, { score: [3, 3] }, options);
+      expect(tie.recordings).toMatchObject({
+        call: "bigHomer",
+        detail: expect.stringMatching(/two-run homer.*Bea Ford.*tied at three/i),
+        analysis: "tied",
+      });
+      expect(tie.exchangeMs).toBeGreaterThanOrEqual(9500);
+      const lead = call(
+        hr,
+        { ...top, inning: 11, baseLayout: [1, 1, 0] },
+        { score: [4, 3] },
+        options,
+      );
+      expect(lead.recordings).toMatchObject({
+        call: "bigHomer",
+        detail: expect.stringMatching(/three-run homer.*Bea Ford.*Pines.*four to three/i),
+        analysis: "newLead",
+      });
+      const single = call(
+        { kind: "single", contact: "ground" },
+        { inning: 9, atBat: 1, baseLayout: [0, 1, 0], score: [2, 2] },
+        { score: [2, 3], gameOver: true },
+        options,
+      );
+      expect(single.recordings).toMatchObject({
+        call: "walkOff",
+        detail: expect.stringMatching(/single for Jo Hill.*Bears.*three to two/i),
+      });
+      expect(single.handoffMs).toBeGreaterThan(700);
+    } finally {
+      uninstall();
+    }
+    // The same game can continue with just the recorded count if synthesis stops.
+    expect(call(hr, top, { score: [3, 3] }, options).recordings?.call).toBe("lateTwoRun");
+  },
+);
+
+it.each([
+  [1, "solo"],
+  [2, "two-run"],
+  [3, "three-run"],
+  [4, "grand slam"],
+] as const)("names the hitter, %i-run walk-off swing and final score together", (runs, phrase) => {
+  const win = call(
+    { kind: "home-run", contact: "deep" },
+    {
+      inning: 9,
+      atBat: 1,
+      score: [2, 2],
+      baseLayout: [runs > 1 ? 1 : 0, runs > 2 ? 1 : 0, runs > 3 ? 1 : 0],
+    },
+    { gameOver: true, score: [2, 2 + runs] },
+    { directedBreak: true },
+  );
+  expect(win.recordings?.call).toBe("walkOffHomer");
+  expect(win.recordings?.detail).toContain(phrase);
+  expect(win.recordings?.detail).toMatch(/Jo Hill.*Bears.*to two/i);
+  expect(win.recordings?.detail).toContain(["", "three", "four", "five", "six"][runs]);
+  expect(win.exchangeMs).toBeGreaterThanOrEqual(9500);
 });
 it("distinguishes a payoff pitch taken, a swinging strikeout, and a routine early out", () => {
   const k = { kind: "strikeout", swung: false } as const;

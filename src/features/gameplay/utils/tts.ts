@@ -120,6 +120,13 @@ function speak(plan: CommentaryPlan, role: Role, answered = false) {
   takeMic({
     role,
     deadline,
+    scoreReply:
+      !lead &&
+      answered &&
+      Boolean(plan.recordings?.detail) &&
+      ["walkOff", "walkOffHomer", "bigHomer", "gone", "grandSlam"].includes(
+        plan.recordings?.call ?? "",
+      ),
     energy: plan.energy,
     clip: lead ? plan.recordings?.call : plan.recordings?.analysis,
     text: lead ? plan.call : (plan.analysis ?? plan.recordings?.detail),

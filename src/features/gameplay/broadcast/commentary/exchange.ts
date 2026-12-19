@@ -145,7 +145,11 @@ export function recordedExchange(
   { radio, detailed, routine, callText, noDevice, classic, observation }: Options,
 ): CommentaryPlan["recordings"] {
   const { outcome, before, after, walkOff } = facts;
-  const take = !routine && reaction(facts, noDevice);
+  const take = !routine && reaction(facts, { noDevice, local: neuralAvailable() });
+  // A slow score render must still leave the recorded tie or lead change
+  // available on a device without another voice. The live detail wins.
+  if (take && take.detail && noDevice && outcome.kind === "home-run" && !after.gameOver)
+    return { ...take, analysis: color(facts, noDevice) };
   if (take) return take;
   if (after.gameOver) {
     const homer = walkOff && outcome.kind === "home-run";

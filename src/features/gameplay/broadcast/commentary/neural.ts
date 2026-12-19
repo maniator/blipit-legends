@@ -154,7 +154,7 @@ export function prepareNeuralExchange(plan: CommentaryPlan, channels: Announcers
 /** At the reveal, allow a short reaction beat for an important reading
  * already being rendered. Never begin a new job, or wait on an installation.
  * The mic owns cancellation and the original exchange watchdog still applies. */
-export function waitForNeuralLine(line: Line, deliver: () => void) {
+export function waitForNeuralLine(line: Line, deliver: () => void, scoreBudgetMs = 0) {
   const take = cache.get(keyFor(line));
   if (!take?.pending || take.audio) return;
   let waiting = true;
@@ -167,7 +167,11 @@ export function waitForNeuralLine(line: Line, deliver: () => void) {
     cancel();
     deliver();
   }
-  const timer = setTimeout(finish, line.role === "lead" ? 720 : 300);
+  // A score after a homer or walk-off can arrive just behind the reaction.
+  // Let the crowd breathe, reserving five seconds for the name and final
+  // score. The mic still checks the actual duration before playing a word.
+  const replyMs = Math.max(300, Math.min(720, scoreBudgetMs - 5000));
+  const timer = setTimeout(finish, line.role === "lead" ? 720 : replyMs);
   void take.pending.then(finish);
   return cancel;
 }
