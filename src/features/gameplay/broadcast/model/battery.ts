@@ -74,7 +74,10 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
   const arm = { sign, slot, build: appearanceForId(pitcher?.id ?? "") };
   const release = throwingPath(DELIVERY, arm);
   const set: Vec3 = [sign * 0.05, 1.64, 18.12];
-  const gather: Vec3 = [sign * 0.08, 1.64 + rise, 18.12];
+  // Match the glove arc to the shoulder line. A fixed high set sends
+  // the wrist directly past the elbow pole on short, broad builds.
+  const shoulder = (arm.build.height - 1.045) * 1.27;
+  const gather: Vec3 = [sign * 0.08, 1.64 + rise + shoulder * (stretch ? 0.5 : 1), 18.12];
   const rest = waypoint(q, [
     [0, set],
     [GATHER, gather],
@@ -92,7 +95,7 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
   const ready = waypoint(q, [
     [0, set],
     [GATHER, gather],
-    [0.406, [-sign * 0.3, 1.68, 17.65]],
+    [0.406, [-sign * 0.3, 1.68 + shoulder, 17.65]],
     [DELIVERY, [-sign * 0.34, 1.39, step[2] - 0.39]],
     [0.697, [-sign * 0.38, 1.03, step[2] - 0.46]],
     [0.84, [-sign * 0.24, 1.21, step[2] - 0.48]],

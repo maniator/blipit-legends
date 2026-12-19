@@ -134,46 +134,49 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
       dispose();
     }
   });
-  it("carries the set in front of the turning chest and leads with the glove without an elbow flip", async () => {
-    const fixture = await plate(handedness, "player-42");
-    try {
-      const side = handedness === "R" ? "left" : "right";
-      const point = (name: string) =>
-        fixture.pitcher.getObjectByName(name)!.getWorldPosition(new Vector3());
-      for (const stretch of [false, true]) {
-        if (stretch)
-          fixture.play.before.players.push({
-            ...fixture.play.before.players[0],
-            id: "lead",
-            role: "runner",
-            base: 1,
-          });
-        const sample = (ms: number) =>
-          fixture.sample(broadcastProgressAtElapsed(6500, fixture.play, ms));
-        const load = sample(440);
-        const left = point("leftUpperArm"),
-          right = point("rightUpperArm");
-        const front = new Vector3(right.z - left.z, 0, left.x - right.x).normalize();
-        const center = left.lerp(right, 0.5);
-        expect.soft(load.palm.clone().sub(center).dot(front)).toBeGreaterThan(0.18);
-        expect(load.pitcherMitt.distanceTo(load.ball)).toBeLessThan(0.008);
-        let previous = point(side + "Forearm"),
-          jump = 0;
-        for (let ms = 445; ms <= 1500; ms += 5) {
-          const frame = sample(ms);
-          const elbow = point(side + "Forearm");
-          jump = Math.max(jump, elbow.distanceTo(previous));
-          previous = elbow;
-          if (ms === 800)
-            expect(frame.pitcherMitt.z).toBeLessThan(point(side + "UpperArm").z - 0.3);
-          if (ms <= 1100) expect(frame.palm.distanceTo(frame.ball)).toBeLessThan(0.008);
+  it.each(["player-42", "wide-18345"])(
+    "carries %s's set in front of the turning chest and leads with the glove without an elbow flip",
+    async (id) => {
+      const fixture = await plate(handedness, id);
+      try {
+        const side = handedness === "R" ? "left" : "right";
+        const point = (name: string) =>
+          fixture.pitcher.getObjectByName(name)!.getWorldPosition(new Vector3());
+        for (const stretch of [false, true]) {
+          if (stretch)
+            fixture.play.before.players.push({
+              ...fixture.play.before.players[0],
+              id: "lead",
+              role: "runner",
+              base: 1,
+            });
+          const sample = (ms: number) =>
+            fixture.sample(broadcastProgressAtElapsed(6500, fixture.play, ms));
+          const load = sample(440);
+          const left = point("leftUpperArm"),
+            right = point("rightUpperArm");
+          const front = new Vector3(right.z - left.z, 0, left.x - right.x).normalize();
+          const center = left.lerp(right, 0.5);
+          expect.soft(load.palm.clone().sub(center).dot(front)).toBeGreaterThan(0.18);
+          expect(load.pitcherMitt.distanceTo(load.ball)).toBeLessThan(0.008);
+          let previous = point(side + "Forearm"),
+            jump = 0;
+          for (let ms = 445; ms <= 1500; ms += 5) {
+            const frame = sample(ms);
+            const elbow = point(side + "Forearm");
+            jump = Math.max(jump, elbow.distanceTo(previous));
+            previous = elbow;
+            if (ms === 800)
+              expect(frame.pitcherMitt.z).toBeLessThan(point(side + "UpperArm").z - 0.3);
+            if (ms <= 1100) expect(frame.palm.distanceTo(frame.ball)).toBeLessThan(0.008);
+          }
+          expect.soft(jump, stretch ? "stretch" : "windup").toBeLessThan(0.035);
         }
-        expect.soft(jump, stretch ? "stretch" : "windup").toBeLessThan(0.035);
+      } finally {
+        fixture.dispose();
       }
-    } finally {
-      fixture.dispose();
-    }
-  });
+    },
+  );
   it("turns the hips ahead of the shoulder line as the front cleat lands", async () => {
     const fixture = await plate(handedness, "player-42");
     try {
