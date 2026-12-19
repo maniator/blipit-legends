@@ -215,6 +215,51 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
       fixture.dispose();
     }
   });
+  it("rolls over a planted rear cleat and keeps the stride knee unlocked on the way down", async () => {
+    const fixture = await plate(handedness, "actor-126");
+    try {
+      const trail = handedness === "R" ? "right" : "left";
+      const lead = handedness === "R" ? "left" : "right";
+      const sample = (ms: number) =>
+        fixture.sample(broadcastProgressAtElapsed(6500, fixture.play, ms));
+      sample(0);
+      const actor = fixture.pitcher;
+      const foot = actor.getObjectByName(trail + "Foot")!;
+      const sole = actor.getObjectByName("Footwear") as SkinnedMesh;
+      const stud = foot.localToWorld(new Vector3(0, -0.075, 0.205));
+      // Follow a real vertex through the turn and heel lift. The ankle
+      // itself moves forward even on a perfectly planted toe.
+      const vertex = (i: number) =>
+        sole.getVertexPosition(i, new Vector3()).applyMatrix4(sole.matrixWorld);
+      actor.updateMatrixWorld(true);
+      let index = 0,
+        closest = Infinity;
+      for (let i = 0; i < sole.geometry.attributes.position.count; i++) {
+        const distance = vertex(i).distanceToSquared(stud);
+        if (distance < closest) {
+          closest = distance;
+          index = i;
+        }
+      }
+      const start = vertex(index);
+      let drift = 0,
+        flex = Math.PI;
+      for (let ms = 5; ms <= 965; ms += 5) {
+        const { leadFoot } = sample(ms);
+        actor.updateMatrixWorld(true);
+        const delta = vertex(index).sub(start);
+        drift = Math.max(drift, Math.hypot(delta.x, delta.z));
+        if (ms < 790) continue;
+        const hip = actor.getObjectByName(lead + "Thigh")!.getWorldPosition(new Vector3());
+        const knee = actor.getObjectByName(lead + "Shin")!.getWorldPosition(new Vector3());
+        flex = Math.min(flex, knee.clone().sub(hip).angleTo(leadFoot.sub(knee)));
+      }
+      expect.soft(drift).toBeLessThan(0.012);
+      expect(flex).toBeGreaterThan(0.25);
+    } finally {
+      fixture.dispose();
+    }
+  });
   it("plants the stride foot through release and shortens the leg kick from the stretch", async () => {
     const { sample, play, dispose } = await plate(handedness, "player-42");
     try {

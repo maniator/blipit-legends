@@ -29,7 +29,7 @@ import { batFinish } from "./bat";
 import { battingGloves } from "./battingGloves";
 import { plantCatcher, receivePitch } from "./catcherThrow";
 import { defensiveRig } from "./defensiveRig";
-import { blendToStride, pitchRig } from "./delivery";
+import { pitchRig } from "./delivery";
 import { enterDive } from "./diveEntry";
 import { addEquipment } from "./equipment";
 import { addBrows, facePose, irisMap, prepareFace } from "./face";
@@ -43,6 +43,7 @@ import { hitterRig } from "./hitter";
 import { fitUniform } from "./jersey";
 import { moundFooting } from "./mound";
 import { animationPose } from "./poses";
+import { poseTransition } from "./poseTransition";
 import { returnPose, returnThrow } from "./returnThrow";
 import { slidingCatch } from "./slidingCatch";
 import { poseBat } from "./swing";
@@ -300,7 +301,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
       options.role === "pitcher"
         ? pitchRig(group, model, bones, options.handedness === "L")
         : undefined;
-    const depart = (drive || hitting) && blendToStride(model, bones);
+    const mix = (drive || hitting) && poseTransition(model, bones);
     const footing = drive && moundFooting(group, model, bones);
     let actorDisposed = false;
 
@@ -422,9 +423,9 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             exit: hands?.boxExit,
           });
           const exit = hands?.boxExit;
-          if (depart && moving && exit && exit.step >= 0 && exit.step < 0.32) {
+          if (mix && moving && exit && exit.step >= 0 && exit.step < 0.32) {
             const t = exit.step / 0.32;
-            depart(1 - t * t * (3 - 2 * t), () => {
+            mix(1 - t * t * (3 - 2 * t), () => {
               // A single non-locomotion sample at the end of the swing.
               // Preserve hand spacing, pivot and weight on the lead leg.
               actor.setAnimation(exit.finish, exit.finish === "swing" ? 0.849 : 0.54 + 0.46 / 1.5, {
@@ -440,8 +441,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (defense?.tagPlant?.weight) fielding.balanceHand(defense.tagPlant);
         if (defense?.diveStride !== undefined)
           enterDive(group, model, bones, mirror, p, defense.diveStride);
-        if (delivery && drive && depart) {
-          depart(delivery.weight, () => {
+        if (delivery && drive && mix) {
+          mix(delivery.weight, () => {
             drive(delivery.progress, false);
             contact.apply(delivery.hands, delivery.progress);
           });
