@@ -1,8 +1,8 @@
-import { Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { sampleFieldTransition } from "../model";
+import { PITCH_CONTACT, sampleBroadcastPlay, sampleFieldTransition } from "../model";
 import { BOX_CHALK } from "../model/field";
 import { broadcastElapsedAtProgress, broadcastProgressAtElapsed } from "../model/play";
 import { leaveBox } from "../model/postContact";
@@ -14,6 +14,75 @@ import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 
 beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
+
+it.each([
+  [
+    "R",
+    "game_2w1sWOvvXKKT",
+    209,
+    { kind: "groundout", pitchType: "fastball", contact: "ground", forceBase: 1 },
+  ],
+  ["L", "athlete-reach-272", 51, { kind: "flyout", pitchType: "slider", contact: "deep" }],
+] as const)(
+  "opens the %s hitter's trailing hand without flipping the wrist into the knob",
+  async (side, gameId, key, result) => {
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    const before = {
+      ...game,
+      gameInstanceId: gameId,
+      pitchKey: key - 1,
+      atBat: 1 as const,
+      handednessByTeam: [{}, { h0: side }] as typeof game.handednessByTeam,
+    };
+    const play = event(before, { ...before, pitchKey: key }, result);
+    play.before.strikes = 2;
+    const hitter = play.before.players.find((p) => p.role === "batter")!;
+    hitter.id = "p_fix_home_4";
+    expect(hitter.handedness).toBe(side);
+    const actor = factory.createCharacter(hitter);
+    const { group } = actor;
+    const name = side === "R" ? "right" : "left";
+    const finger = group.getObjectByName(name + "Finger2_1")!;
+    const hand = group.getObjectByName(name + "Hand")!;
+    const bat = group.getObjectByName("baseballBat")!;
+    const impact = broadcastElapsedAtProgress(speed, play, PITCH_CONTACT);
+    const sample = (ms: number) => {
+      const phase = broadcastProgressAtElapsed(speed, play, impact + ms);
+      const frame = sampleBroadcastPlay(play, phase).players.find((p) => p.role === "batter")!;
+      group.position.fromArray(frame.position);
+      group.rotation.y = frame.heading;
+      actor.setAnimation(frame.motion, frame.motionProgress, frame.hands, frame.strideWeight);
+      return {
+        wrist: hand.getWorldPosition(new Vector3()),
+        angle: hand.getWorldQuaternion(new Quaternion()).normalize(),
+        curl: finger.quaternion.angleTo(new Quaternion()),
+        air: frame.hands!.boxExit!.airborne,
+      };
+    };
+    try {
+      // The tall right-handed hitter flipped his palm 29 ms after
+      // releasing the bat and crossed the knob another 34 ms later.
+      const release = sample(390);
+      expect(release.air).toBeCloseTo(0, 5);
+      let previous = release;
+      for (let ms = 391; ms <= 508; ms++) {
+        const next = sample(ms);
+        const local = bat.worldToLocal(next.wrist.clone());
+        local.y -= Math.min(0.19, Math.max(0, local.y));
+        expect(local.length(), String(ms)).toBeGreaterThan(0.055);
+        expect(next.wrist.distanceTo(previous.wrist), String(ms)).toBeLessThan(0.008);
+        expect(next.angle.angleTo(previous.angle), String(ms)).toBeLessThan(0.06);
+        previous = next;
+      }
+      expect(previous.curl).toBeLessThan(release.curl * 0.3);
+      expect(sample(390)).toEqual(release);
+    } finally {
+      actor.dispose();
+      factory.dispose();
+    }
+  },
+);
 
 it("keeps the discarded bat on the dirt until the next camera angle, including backward seeks", async () => {
   vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());

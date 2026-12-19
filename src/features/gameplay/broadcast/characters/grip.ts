@@ -184,6 +184,7 @@ export function gripHandle(
   outward: Vector3,
   elbowPole: Vector3,
   wrap = 0,
+  opening = 0,
 ) {
   const wrist = bones.get(side + "Hand");
   const axes = getHandAxes(bones, side);
@@ -205,7 +206,12 @@ export function gripHandle(
     .setFromRotationMatrix(new Matrix4().makeBasis(forward, direction, cross))
     .multiply(axes.inverseBasis);
   for (const finger of axes.fingers) {
-    finger.bone.quaternion.setFromAxisAngle(finger.gripAxis, finger.gripAngle);
+    // Uncurl as the handle clears the fingertips. Leave a loose bend
+    // until locomotion takes over on the first step out of the box.
+    finger.bone.quaternion.setFromAxisAngle(
+      finger.gripAxis,
+      finger.gripAngle * (1 - 0.8 * opening),
+    );
   }
   const target = grip
     .clone()

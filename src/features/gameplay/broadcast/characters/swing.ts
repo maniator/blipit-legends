@@ -126,7 +126,16 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     const approach = chest.localToWorld(
       new Vector3(across * (lead ? 0.315 : 0.265), lead ? -0.19 : -0.105, lead ? 0.29 : 0.345),
     );
-    const outward = direction.clone().cross(target.clone().sub(approach)).multiplyScalar(across);
+    const reach = target.clone().sub(approach);
+    if (swing.exit && !lead) {
+      // As the rear hand leaves the shoulder the forearm can line up
+      // with the bat. Transfer the wrist roll to the frame of the
+      // handle before that alignment can reverse the palm.
+      const release = MathUtils.smoothstep(swing.exit.airborne, -0.15, 0);
+      const plane = new Vector3(0.095 * sign, 0.16, 0.095).applyQuaternion(facing);
+      reach.lerp(plane, release);
+    }
+    const outward = direction.clone().cross(reach).multiplyScalar(across);
     if (grasp < 1) {
       // Keep the exact hand, wrist roll and elbow positions from the
       // one-handed carry. The free hand arcs in front of the jersey before
@@ -152,6 +161,7 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
       pole.lerp(local(-0.43, 1.06, -0.13), 1 - grasp);
       outward.normalize().lerp(new Vector3(-sign, 0, -0.35).applyQuaternion(facing), 1 - grasp);
     }
-    gripHandle(bones, side, target, direction, outward, pole, wrap);
+    const opening = swing.exit ? MathUtils.smoothstep(swing.exit.airborne, 0, 0.081) : 0;
+    gripHandle(bones, side, target, direction, outward, pole, wrap, opening);
   }
 }
