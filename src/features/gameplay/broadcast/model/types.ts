@@ -111,6 +111,8 @@ export interface AnimatedPlayer extends BroadcastPlayer {
     /** Retain the pitching finish through the first step off the mound. */
     delivery?: { progress: number; weight: number; hands: HandTargets };
     track?: Vec3;
+    /** Retain the chosen shoulder and final line of sight through the catch. */
+    flight?: { shoulder: number; receive: number; approach?: Vec3 };
     /** Weight for locking onto the receiving target as the torso turns. */
     sight?: number;
     bag?: Vec3;

@@ -3,6 +3,7 @@ import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three"
 import { BAG_TOP, FIRST_SHIFT } from "../model/field";
 import type { AnimatedPlayer, HandTargets, Vec3 } from "../model/types";
 import { baseFootwork } from "./baseFootwork";
+import { flightGaze } from "./flightGaze";
 import { soleHeight } from "./gait";
 import { solveArm, solveLimb } from "./grip";
 
@@ -178,7 +179,9 @@ export function defensiveRig(
     if (cue.force) pivot(cue.force);
     if (cue.bag && cue.stretch) plant(cue.bag, cue.stretch);
     if (cue.tagPlant?.weight) tagPlant(cue.tagPlant);
-    if (neck && cue.track) {
+    if (cue.flight && cue.track) {
+      watchFly(cue.track, cue.flight, hands?.glove);
+    } else if (neck && cue.track) {
       neck.getWorldPosition(point);
       group.worldToLocal(point);
       group.worldToLocal(target.fromArray(cue.track)).sub(point);
@@ -210,5 +213,6 @@ export function defensiveRig(
     }
   }
   const { footwork, pivot } = baseFootwork(group, model, bones, mirror);
+  const watchFly = flightGaze(group, bones);
   return { ready, follow, balanceHand, ground, squareFeet, footwork };
 }

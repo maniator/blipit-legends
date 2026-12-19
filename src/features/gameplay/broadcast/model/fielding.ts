@@ -56,6 +56,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     destination: plant,
     facing,
     arrive: cutoffAt ?? (a.base ? catchAt - 0.022 : catchAt),
+    fly: play.kind === "flyout" && (motion === "catch" || motion === "jump"),
     through: through ? motion : undefined,
   });
   const defense: NonNullable<AnimatedPlayer["defense"]> = { role: a.base ? "cover" : "pursuit" };

@@ -2,10 +2,12 @@ import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
 import { supportDefense } from "./backups";
 import { arc as flight, PITCH_CONTACT, sampleBattery } from "./battery";
 import { assignments } from "./coverage";
-import { clamp01, distanceXZ, interpolate } from "./field";
+import { stance } from "./defensiveStance";
+import { clamp01, distanceXZ, headingTo, interpolate } from "./field";
 import { type Assignment, fieldPlayer, releasePoint } from "./fielding";
-import { broadcastElapsedAtProgress } from "./play";
+import { broadcastElapsedAtProgress, broadcastProgressAtElapsed } from "./play";
 import { flyoutTiming } from "./postContact";
+import { originOf } from "./pursuit";
 import { hitsBackstop, isBatted, landingPoint, sampleHash } from "./spray";
 import { groundHeight, sampleRoll } from "./turf";
 import type { AnimatedPlayer, BroadcastPlay, Vec3 } from "./types";
@@ -149,6 +151,27 @@ export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) 
     ball = battedFlight(play, p, pitchBall, collector);
   for (const a of defenders) {
     const actor = fieldPlayer(a, p, play);
+    if (play.kind === "flyout" && (a.motion === "catch" || a.motion === "jump") && actor.defense) {
+      // When the ball reaches the cap, its bearing changes too rapidly
+      // to follow. Carry the last clear sightline into the receiving hand.
+      const course = headingTo(originOf(a.player), stance(a).plant);
+      const shoulder = Math.sin(a.player.heading - course) < 0 ? -1 : 1;
+      const clock = (phase: number) =>
+        broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, phase);
+      const take = clock(a.catchAt);
+      const elapsed = clock(p) - take;
+      const receive = clamp01((elapsed + 165) / 475);
+      const approach =
+        receive > 0 && receive < 1
+          ? battedFlight(
+              play,
+              broadcastProgressAtElapsed(BROADCAST_REALISTIC_PACE_MS, play, take - 165),
+              pitchBall,
+              a,
+            )
+          : undefined;
+      actor.defense.flight = { shoulder, receive, approach };
+    }
     fielders.set(a.player.id, actor);
     const { hands } = actor;
     if (hands?.holding) ball = hands[hands.holding]!;

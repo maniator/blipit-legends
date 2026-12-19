@@ -1,6 +1,7 @@
 import { isAttempt } from "./actionClock";
 import { PITCH_CONTACT, pitcherStep } from "./battery";
 import { clamp01, distanceXZ, headingTo, HOME, interpolate, moundHeight } from "./field";
+import { easeBetween } from "./pitchMotion";
 import { pose, stepDistance, stride, turn } from "./pose";
 import { timeAfterContact, travelFraction } from "./postContact";
 import type { BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
@@ -11,6 +12,7 @@ interface Route {
   facing: number;
   p: number;
   arrive: number;
+  fly?: boolean;
   through?: "catch" | "slide" | "dive";
 }
 
@@ -98,9 +100,14 @@ export function pursuit(play: BroadcastPlay, route: Route) {
   const tangent = course + Math.atan2(4 * lane * (1 - 2 * fraction), distance);
   run.strideWeight = Math.min(clamp01(progress / launch), clamp01((1 - progress) / brake));
   // Choose the short arc once, before its moving tangent can cross ±π.
-  const start = course + angle;
+  // Open on the side of the drive. The tangent on a curved chase can
+  // point past dead centre at takeoff, choosing the opposite shoulder.
+  const back = route.fly ? 1 - easeBetween(Math.cos(course - player.heading), -0.75, 0) : 0;
+  const cross = angle * back;
+  const start = course + angle - cross;
   const initial = turn(run, player.heading, start, progress / 0.16);
   const finishTurn = turn(run, end, facing, (progress - 0.77) / 0.23);
-  const heading = tangent + (initial.heading - start) + (finishTurn.heading - end);
+  const opening = cross * (1 - easeBetween(progress, 0.44, 0.79));
+  const heading = tangent - opening + (initial.heading - start) + (finishTurn.heading - end);
   return turn(run, heading, heading, 1);
 }
