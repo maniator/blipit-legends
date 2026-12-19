@@ -60,19 +60,19 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 |---|---|---|---|---|---|
 | SIM-01 | P0 | Verified | Only game actions decide pitch type and result, contact, catches, outs, scoring, steals, advancement, lineup, positions and substitutions. | [Authority](#record-authority) | Keep parity tests on future changes. |
 | SIM-02 | P0 | Verified | Map typed events to player identities, runner paths, defense, substitutions, manager decisions, inning and game boundaries without parsing narration. | [Authority](#record-authority) | Recheck uncommon batches. |
-| SIM-03 | P0 | In Progress | Prove cameras, character variation, environment and speech do not advance game RNG. Compare complete seeded command and log sequences in both modes. | [Authority](#record-authority) | Game logs and isolated master fingerprints matched. Prove browser command parity after route retention. |
+| SIM-03 | P0 | Verified | Prove cameras, character variation, environment and speech do not advance game RNG. Compare complete seeded command and log sequences in both modes. | [Authority](#record-authority) | An independent comparison matched every command, cursor and log entry in two complete browser games. Keep regression coverage on future dispatch changes. |
 | SIM-04 | P0 | Implemented | Keep player appearance, team, custom lineup, batting order and roster identity stable across seasons, save reloads, substitutions and switches. | [Authority](#record-authority) | Long custom names and restored manager games. |
-| SIM-05 | P0 | Implemented | Start a normal exhibition and discover Classic and 3D with onboarding. Persist view, quality, audio and independent Classic and 3D speeds. First 3D start uses Realistic. | [Modes](#record-modes) | Recheck cold profiles and route remount. |
+| SIM-05 | P0 | Verified | Start a normal exhibition and discover Classic and 3D with onboarding. Persist view, quality, audio and independent Classic and 3D speeds. First 3D start uses Realistic. | [Modes](#record-modes) | Cold desktop and touch profiles passed both Help entry points, first use, settings persistence and route return. |
 | SIM-06 | P0 | Verified | Load default Classic without Three.js, GLBs or neural initialization. Preserve opt-in voices and fall back safely on rendering failure. | [Modes](#record-modes) | Check PiP lazy imports. |
-| SIM-07 | P0 | Implemented | League, exhibition, custom and generated teams can change views mid-play, paused and at game over without double dispatch or state loss. | [Modes](#record-modes) | Repeat in a managed season. |
+| SIM-07 | P0 | Verified | League, exhibition, custom and generated teams can change views mid-play, paused and at game over without double dispatch or state loss. | [Modes](#record-modes) | Paired spectator and managed games matched through live, paused, decision and final switches in exhibitions and seasons. |
 | SIM-08 | P0 | Verified | Release a single presentation lease on the rendered result. Keep score, stats, logs, graphics, calls and celebrations behind the result cue. | [Timing](#record-timing) | Audit new PiP and transition paths. |
 | SIM-09 | P0 | Implemented | Use event-specific timing, between-pitch rests, plate changes and half-inning breaks. Wait for natural completion at Realistic. | [Timing](#record-timing) | Pitch pace and full-game rewatch. |
-| SIM-10 | P0 | Implemented | Verify manual pitch, pause, resume, autoplay, shortcuts, skip, rapid changes and repeated inputs at every speed. | [Timing](#record-timing) | Run through managed games and PiP. |
+| SIM-10 | P0 | Verified | Verify manual pitch, pause, resume, autoplay, shortcuts, skip, rapid changes and repeated inputs at every speed. | [Timing](#record-timing) | Independent transport checks passed all eight speed and view combinations, keyboard controls, replay of rapid inputs, manager prompts and inline PiP. |
 | SIM-11 | P0 | Implemented | At accelerated speeds shorten nonessential material, keep significant calls, bound queues and deliver all canonical events. | [Timing](#record-timing) | Stress grouped actions at Fast. |
 | SIM-12 | P0 | Verified | Instant coalesces draws and completes under contention without waiting on speech or animation. | [Timing](#record-timing) | Repeat full shard under load. |
 | SIM-13 | P0 | Implemented | Hidden tabs, slow GPU, failed or aborted loads, context loss, navigation, restored saves and end states leave no stuck lease or stale cues. | [Timing](#record-timing) | Include floating output and OS suspension. |
-| SIM-14 | P0 | Implemented | Keep final score, game statistics, career records, saved progress, seeded event history and alerts consistent across restore. | [Authority](#record-authority) | Resolve statistics CI cases. |
-| SIM-15 | P0 | In Progress | Ensure setup validation, league headless games and other routes cannot steal the live random cursor or overwrite a running game. | [Authority](#record-authority) | Exercise simultaneous navigation and return. |
+| SIM-14 | P0 | In Progress | Keep final score, game statistics, career records, saved progress, seeded event history and alerts consistent across restore. | [Authority](#record-authority) | Instant exports grouped the opening commands under pitch 2. The dispatch fix passed delayed-slot tests. Recheck exports and manager events. |
+| SIM-15 | P0 | Verified | Ensure setup validation, league headless games and other routes cannot steal the live random cursor or overwrite a running game. | [Authority](#record-authority) | The same field, cursor, next commands and final result survived setup rejection and a league day. An interrupted fixture also returned the original stream. |
 
 ## MGR
 
@@ -195,9 +195,9 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | AB-02 | P0 | Implemented | After completed outs, carry the retired hitter to a credible dugout exit before culling. Prevent duplicated batters and visible disappearance. | [Changes](#record-changes) | Recheck both gate occlusions and third outs. |
 | AB-03 | P0 | Implemented | On a hit or walk, take the same batter to the correct base and keep them there until an authoritative move or replacement. | [Changes](#record-changes) | Verify occupied bases and scoring advances. |
 | AB-04 | P0 | Implemented | Bring the next hitter from on deck, adjust the helmet, practice, settle and show the following batter preparing with no jump. | [Changes](#record-changes) | Watch repeated and pinch appearances. |
-| AB-05 | P1 | Implemented | Reset pitcher, catcher, umpire and defense. Show on-deck, base coach and dugout activity, natural camera changes and a timed PA and graphic. | [Changes](#record-changes) | Check player crowding and bat clearance. |
+| AB-05 | P1 | In Progress | Reset pitcher, catcher, umpire and defense. Show on-deck, base coach and dugout activity, natural camera changes and a timed PA and graphic. | [Changes](#record-changes) | Scoring runners cross the catcher after some doubles. Correct clearance through the plate and dugout. |
 | AB-06 | P0 | Implemented | Send the departing pitcher to the dugout while the designated reliever leaves the bullpen. Introduce the new matchup on air and on screen. | [Changes](#record-changes) | Record a full pitching change. |
-| AB-07 | P0 | Implemented | Show pinch hitters entering the box, pinch runners taking the correct bag, replacements and position changes at the correct location. | [Changes](#record-changes) | Record each supported event. |
+| AB-07 | P0 | In Progress | Show pinch hitters entering the box, pinch runners taking the correct bag, replacements and position changes at the correct location. | [Changes](#record-changes) | Opposite-side pinch hitters can draw the umpire through the catcher. Some reserve routes cross the coach. |
 | AB-08 | P0 | Implemented | Only stage a mound visit when a structured event specifies it. Never fabricate tactical choices, positions or personnel. | [Changes](#record-changes) | No unsupported visits. Recheck event coverage. |
 | AB-09 | P0 | Implemented | Walk or jog fielders off at the half and route the other team from the bench into position without collisions or team teleportation. | [Changes](#record-changes) | Review both changes of sides, all speeds. |
 | AB-10 | P0 | Implemented | At Realistic allow the change to finish before another pitch. Abbreviate or skip at higher speeds and invalidate stale cues. | [Timing](#record-timing) | Check queue bounds and restore. |
@@ -206,8 +206,8 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | AB-13 | P1 | Implemented | Celebrate home runs, change atmosphere in extras and react to a walk-off without anticipating it. | [Tradition](#record-tradition) | The batter raised both arms twice at home and the catcher stayed crouched in recording G. See AB-16. |
 | AB-14 | P0 | Implemented | At final out show planted handshakes and celebrations, final score and player of the game from actual game lines. Stop live ambience after completion. | [Tradition](#record-tradition) | Review elevated feet, frozen arms and final narration. |
 | AB-15 | P1 | Implemented | Use NEXT instead of BAT when the card identifies the incoming player during a departing player’s result. Keep name, status and count consistent. | [Changes](#record-changes) | Romero and Blake handoffs confirmed in recording I. Check lineup substitutions and walk-offs. |
-| AB-16 | P1 | Implemented | Carry one continuous home-run celebration from the plate touch into the entrance of the next hitter. Clear the catcher and umpire before runners arrive. | [Changes](#record-changes) | One continuous arm raise confirmed for Long. Recheck walk-offs, loaded bases and alternate angles. |
-| AB-17 | P1 | Implemented | Route the exiting player around an occupied on-deck circle and maintain separation from warm-up swings. | [Changes](#record-changes) | Blake and Long separated in recording I. Follow-up on warm-up clearance at the door is IDLE-15. |
+| AB-16 | P1 | In Progress | Carry one continuous home-run celebration from the plate touch into the entrance of the next hitter. Clear the catcher and umpire before runners arrive. | [Changes](#record-changes) | With bases loaded, the lead runner touches home before the wall cue or plate crew clearance. |
+| AB-17 | P1 | In Progress | Route the exiting player around an occupied on-deck circle and maintain separation from warm-up swings. | [Changes](#record-changes) | A scoring single in the fourth inning of recording K sends two players through the same gate together. |
 | AB-18 | P1 | Implemented | Leave the discarded bat on the dirt during the home run celebration until the cut to the incoming hitter. Reproduce its position after seeking. | [Changes](#record-changes) | Independent M review found the bat on the dirt through the pan and until the on-deck cut. Check left-handed exits. |
 | AB-19 | P1 | Implemented | Fit a rendered PA introduction into a scoring play changeover and existing rest without delaying the next pitch or interrupting commentary. Cancel on transport changes. | [Booth](#record-booth) | Blake’s name, number and position heard in Chrome. Check shorter windows on slower devices. |
 | AB-20 | P1 | Verified | Stagger postgame gestures and turns by player, with a readable paired handshake and planted feet. Preserve the actual winning roster and end pose across replay. | [Tradition](#record-tradition) | Compared the old unison pose with three distinct staggered pairs and the wide ending in a restored walk-off. Official roles retained. |
@@ -283,7 +283,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
 |---|---|---|---|---|---|
 | SND-01 | P0 | Implemented | Share one park mix between Classic and 3D. Preserve settings and avoid duplicated cues when switching, restoring or finishing. | [Audio](#record-audio) | Check foreground and PiP together. |
-| SND-02 | P0 | Implemented | Build anticipation and variable ambience, cheers, applause, groans, celebrations and silence from the observed play, home support and leverage. | [Audio](#record-audio) | Restored close games now build toward the result. Sustained and alternate mixes still need listening. |
+| SND-02 | P0 | In Progress | Build anticipation and variable ambience, cheers, applause, groans, celebrations and silence from the observed play, home support and leverage. | [Audio](#record-audio) | Whole-game Classic listening caught the same spoken gasp on successive visiting hits. Recheck after changing sample selection. |
 | SND-03 | P0 | Implemented | Time bat, mitt, backstop, footsteps, slide, umpire, dugout and PA to the actual event, frame or Classic keyframe. | [Audio](#record-audio) | Check tight catches and blocks. |
 | SND-04 | P0 | Implemented | Control commentary, ambience, crowd and effects separately with mute, ducking, balanced loudness and clean transitions without clipping or overlap. | [Audio](#record-audio) | Verify long captures and pause. |
 | SND-05 | P1 | Implemented | Use original or redistributable park music. Check the seventh-inning tune, inning breaks, victory and stop behavior. | [Tradition](#record-tradition) | Verify music rights and sped-up playback. |
@@ -486,7 +486,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 |---|---|---|---|---|---|
 | ORG-01 | P1 | Implemented | Play short, varied original organ turns during the gap between batters. Fit the arrival of the new batter and the PA. | [Music](#record-music) | Review handoff and repetition over nine innings. |
 | ORG-02 | P1 | Implemented | Provide longer, upbeat half-inning arrangements, pregame and postgame music and the seventh-inning tradition. | [Music](#record-music) | Review full and abbreviated transitions. |
-| ORG-03 | P1 | Implemented | Alternate organ prompts with audible clapping and cheering. Time visible crowd gestures to the responses. | [Music](#record-music) | Adjusted sharp claps after a listening comparison. Recheck with synchronized animation. |
+| ORG-03 | P1 | In Progress | Alternate organ prompts with audible clapping and cheering. Time visible crowd gestures to the responses. | [Music](#record-music) | The booth masked three clap responses in recording K. Retest the full mix and crowd timing. |
 | ORG-04 | P1 | Implemented | Use restrained musical tension in important at-bats and late-close situations based only on known game state. | [Music](#record-music) | Check a routine at-bat and late rally. |
 | ORG-05 | P1 | Implemented | Distinguish home scores, homers and victory stingers, plus playful strikeout reactions. No cue may predict an outcome. | [Music](#record-music) | Test road scoring and away wins. |
 | ORG-06 | P1 | Implemented | Give home parks stable subtle musical traits and rotate a substantial repertoire without recent repetitions. | [Music](#record-music) | Compare home teams and listen for fatigue. |
@@ -606,6 +606,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Authority
 
+[13a8fb6c](https://github.com/maniator/blipit-legends/commit/13a8fb6c) · Two independent Chrome runs of the seeded comparison in `e2e/tests/broadcast.spec.ts` matched Classic after the 3D field stayed live during a rejected same-team setup and an autogenerated league day. A local observer at `observeReduction` sampled commands, sequence and RNG without dispatching. Independent deep comparison matched 237 commands, 204 sequence changes, 758 draws, 280 log lines and a 2–1 final. All four samples across navigation retained seed 814061229 and cursor 81402957001. A forced exception after a league draw preserved the next draw at seed zero. The observer compared commands, not typed outcome fields. The three focused suites passed 16 tests, with a separate 84-test review.
+
 [Implementation](../src/features/gameplay/context/simulationEvents.ts) · [c677d0ff](https://github.com/maniator/blipit-legends/commit/c677d0ff) · [57185e2c](https://github.com/maniator/blipit-legends/commit/57185e2c) · [38b7273b](https://github.com/maniator/blipit-legends/commit/38b7273b)
 
 - **Automated** — [Parity](../src/features/gameplay/broadcast/model/masterParity.test.ts), determinism, setup and headless league tests
@@ -613,12 +615,16 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Modes
 
+[184aa82d](https://github.com/maniator/blipit-legends/commit/184aa82d) · Independent Chrome checks on 1280×850 and 390×844 touch profiles found the Game Flow instructions from Home and during play. First selections were Classic Normal and 3D Realistic. Classic Fast, 3D Slow, Low, Wide, Sunset and music, crowd, ambience and effects values 0.2, 0.4, 0.5 and 0.7 survived Home, Resume and a fresh exhibition after reload. Paired league runs matched 352 lines, 13 decisions and 11–0 in the managed season and 304 lines and 4–3 in the generated spectator season. Lineups, initial and final stats and the saved results agreed through in-flight, paused and final switches.
+
 [Implementation](../src/features/gameplay/broadcast/ui/FieldView.tsx) · [93a16603](https://github.com/maniator/blipit-legends/commit/93a16603) · [29fbfe3a](https://github.com/maniator/blipit-legends/commit/29fbfe3a)
 
 - **Automated** — [View and league journeys](../e2e/tests/broadcast.spec.ts)
 - **Manual** — [Installed run](broadcast-evidence/installed.jpg), cold fallback and mode switching. New route pending.
 
 ### Record Timing
+
+[184aa82d](https://github.com/maniator/blipit-legends/commit/184aa82d) · [c4440ded](https://github.com/maniator/blipit-legends/commit/c4440ded) · Independent exhibition runs matched 33 manager choices, 460 lines and a 2–3 final in 12 innings for `mgrfull5`. The unattended side matched 315 lines and 1–2 across all four speeds and both views, inline PiP and final switches. Keyboard review used the existing focused controls on master. On `30nl0i` the first three saved events could all use pitch 2 despite identical scores. The new delayed creation and batched dispatch regression failed before the fix and passed afterward with 62 tests in four files.
 
 [a64403bb](https://github.com/maniator/blipit-legends/commit/a64403bb) · [057407eb](https://github.com/maniator/blipit-legends/commit/057407eb) · [Live pitch pace, Realistic and Slow](broadcast-evidence/pitch-pace.mp4). Four browser runs used the UI slider and yes-272-1. At 1×, Victor Cruz’s second delivery to Jon Hayes reached the mitt 1.520 and 1.528 s after the matchup. The next two starts were separated by 4.423 and 6.927 s, then 5.532 and 8.044 s. A foul used almost equal recovery. This silent comparison is independent of the replay clock.
 
@@ -665,6 +671,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — Existing decision actions retained. Fullscreen and complete managed games still require independent play.
 
 ### Record Changes
+
+[184aa82d](https://github.com/maniator/blipit-legends/commit/184aa82d) · Independent inspection of recording K at 956.68 s showed numbers 51 and 38 merging at the near entrance after an RBI single. Reducer tracks sampled at 30 Hz measured 0.077 m between centers at the gate on seed 271828, pitch 72, and 0.283 m from a scorer to the catcher on seed 2, pitch 60. A 64-case substitution probe also found a 0.070 m plate crew gap. Four loaded home-run fixtures reached home at progress 0.630 before the 0.670 wall beat.
 
 [51b2256f](https://github.com/maniator/blipit-legends/commit/51b2256f) · [86deb2b9](https://github.com/maniator/blipit-legends/commit/86deb2b9) · [01734c8f](https://github.com/maniator/blipit-legends/commit/01734c8f) · [Changing sides](broadcast-evidence/side-change.mp4) shows the new umpire reset. Independent review of L found both glove impacts at 187.21 and 297.46 s and the same umpire rising, standing through the change and crouching for the next battery. Both sides batted right. L also showed the dropped bat popping out at 172.30 s. `plateExchange` now carries it until the on-deck cut. `batExit.test` checks the bat on the dirt, the exact cut and a backward seek.
 
@@ -925,6 +933,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — [Actor samples](broadcast-evidence/neural-voice-check.mp3), [games A–D](#complete-game-observations). Big calls still lack emphasis.
 
 ### Record Audio
+
+[184aa82d](https://github.com/maniator/blipit-legends/commit/184aa82d) · Independent full listens included the 368.57 s Classic organ game at Normal and the 2,175.86 s recording K, reviewed at 1.5× with normal-speed checks. The visitor gasp repeated at 164.12, 169.32 and 172.80 s in Classic. On K the booth exceeded the entire stadium by 26–30 dB at three clap beats near 474 s. The isolated stadium and combined game mix differed audibly. These remain open findings.
 
 [70e40070](https://github.com/maniator/blipit-legends/commit/70e40070) · [52f5bd4a](https://github.com/maniator/blipit-legends/commit/52f5bd4a) · [093bc753](https://github.com/maniator/blipit-legends/commit/093bc753) · A transient pause while the final play entered the queue stopped and restarted both loops. Five regression cases failed before the fix. 99 focused tests now pass. In the [corrected ninth](broadcast-evidence/walkoff-celebration.mp4), both loops start once and end together nine seconds after the ruling. A separate listener heard no seam. The short cheer and organ resolve after the 3–2 call.
 
