@@ -18,7 +18,7 @@ import LineScore from "@feat/gameplay/components/LineScore";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
-import type { GameAction, Strategy } from "@feat/gameplay/context/index";
+import type { Strategy } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import {
@@ -28,7 +28,7 @@ import {
 } from "@feat/gameplay/context/managerDecisionValues";
 import { ManagerSession, useManagerSession } from "@feat/gameplay/hooks/useManagerSession";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
-import { useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
+import { type BufferedGameAction, useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
@@ -96,7 +96,7 @@ const findMatchedSave = (saves: SaveRecord[]): SaveRecord | null => {
 
 interface Props {
   /** Shared buffer populated by GameProviderWrapper's onDispatch callback. */
-  actionBufferRef?: React.MutableRefObject<GameAction[]>;
+  actionBufferRef?: React.MutableRefObject<BufferedGameAction[]>;
   /** Routes back to the Home screen in AppShell. */
   onBackToHome?: () => void;
   /** Called when the in-game New Game button is clicked; navigates to /exhibition/new. */
@@ -181,7 +181,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [showStealClampToast, setShowStealClampToast] = React.useState(false);
 
   // Fallback buffer when rendered without the Game wrapper (e.g. in tests).
-  const localBufferRef = React.useRef<GameAction[]>([]);
+  const localBufferRef = React.useRef<BufferedGameAction[]>([]);
   const actionBufferRef = externalBufferRef ?? localBufferRef;
 
   // Tracks the RxDB save ID for the current game session.

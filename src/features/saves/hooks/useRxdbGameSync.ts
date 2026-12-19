@@ -26,6 +26,9 @@ const GAME_EVENT_TYPES = new Set([
   "set_pending_decision",
 ]);
 
+/** Stamp at dispatch, before either React batching or async slot creation can merge pitches. */
+export type BufferedGameAction = GameAction & { at: number };
+
 type UseRxdbGameSyncOptions = {
   /** When true, skips the game-over updateProgress write (save is already FINAL). */
   wasAlreadyFinalOnLoad?: boolean;
@@ -43,7 +46,7 @@ type UseRxdbGameSyncOptions = {
  */
 export const useRxdbGameSync = (
   rxSaveIdRef: React.MutableRefObject<string | null>,
-  actionBufferRef: React.MutableRefObject<GameAction[]>,
+  actionBufferRef: React.MutableRefObject<BufferedGameAction[]>,
   { wasAlreadyFinalOnLoad = false, managerControls, captureInput }: UseRxdbGameSyncOptions = {},
 ): void => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
@@ -68,20 +71,8 @@ export const useRxdbGameSync = (
     });
   });
 
-  const prevPitchKeyRef = React.useRef<number | null>(null);
-
   // Flush buffered actions to RxDB when pitchKey advances.
   React.useEffect(() => {
-    if (prevPitchKeyRef.current === null) {
-      prevPitchKeyRef.current = pitchKey;
-      return;
-    }
-    if (pitchKey === prevPitchKeyRef.current) return;
-    // Capture the pitchKey *before* the advance — events are tagged with the
-    // position at which they were applied (the game moment they occurred in).
-    const eventAt = prevPitchKeyRef.current;
-    prevPitchKeyRef.current = pitchKey;
-
     const saveId = rxSaveIdRef.current;
 
     // Keep the buffer intact until the save ID is available (createSave may
@@ -101,7 +92,7 @@ export const useRxdbGameSync = (
       .filter((a, index) => index >= first && GAME_EVENT_TYPES.has(a.type))
       .map((a) => ({
         type: a.type,
-        at: eventAt,
+        at: a.at,
         // Ensure payload is always an object — some action types (e.g.
         // set_one_pitch_modifier, set_pinch_hitter_strategy, set_defensive_shift)
         // dispatch string/boolean values directly; undefined/null become {}.

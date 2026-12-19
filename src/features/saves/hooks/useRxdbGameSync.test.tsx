@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { ContextValue, GameAction } from "@feat/gameplay/context/index";
+import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import { useManagerSession } from "@feat/gameplay/hooks/useManagerSession";
 import * as saveStoreModule from "@feat/saves/storage/saveStore";
@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeContextValue } from "@test/testHelpers";
 
-import { useRxdbGameSync } from "./useRxdbGameSync";
+import { type BufferedGameAction, useRxdbGameSync } from "./useRxdbGameSync";
 
 vi.mock("@feat/saves/storage/saveStore", () => ({
   SaveStore: {
@@ -25,7 +25,9 @@ vi.mock("@shared/utils/rng", async (importOriginal) => {
 
 const makeRefs = (saveId: string | null = "save_1") => ({
   rxSaveIdRef: { current: saveId } as React.MutableRefObject<string | null>,
-  actionBufferRef: { current: [] as GameAction[] } as React.MutableRefObject<GameAction[]>,
+  actionBufferRef: { current: [] as BufferedGameAction[] } as React.MutableRefObject<
+    BufferedGameAction[]
+  >,
 });
 
 /** Renders useRxdbGameSync with a controllable context. */
@@ -140,6 +142,7 @@ describe("useRxdbGameSync", () => {
 
     refs.actionBufferRef.current.push({
       type: "hit",
+      at: 0,
       payload: { hitType: "single" },
       presentation: { pitchType: "slider" },
     });
@@ -162,16 +165,16 @@ describe("useRxdbGameSync", () => {
       ),
     });
     refs.actionBufferRef.current.push(
-      { type: "set_pending_decision", payload: { kind: "defensive_shift" } },
-      { type: "skip_decision" },
-      { type: "restore_game", payload: makeContextValue({ pitchKey }) },
+      { type: "set_pending_decision", at: 0, payload: { kind: "defensive_shift" } },
+      { type: "skip_decision", at: 0 },
+      { type: "restore_game", at: 0, payload: makeContextValue({ pitchKey }) },
     );
     refs.rxSaveIdRef.current = "loaded";
     ctx = makeContextValue({ pitchKey });
     rerender();
     expect(saveStoreModule.SaveStore.appendEvents).not.toHaveBeenCalled();
 
-    refs.actionBufferRef.current.push({ type: "foul" });
+    refs.actionBufferRef.current.push({ type: "foul", at: pitchKey });
     ctx = makeContextValue({ pitchKey: pitchKey + 1 });
     rerender();
     expect(saveStoreModule.SaveStore.appendEvents).toHaveBeenCalledExactlyOnceWith("loaded", [
@@ -188,7 +191,7 @@ describe("useRxdbGameSync", () => {
       ),
     });
 
-    refs.actionBufferRef.current.push({ type: "hit", payload: {} });
+    refs.actionBufferRef.current.push({ type: "hit", at: 0, payload: {} });
     act(() => {
       ctx = makeContextValue({ pitchKey: 1 });
       rerender();
@@ -210,7 +213,7 @@ describe("useRxdbGameSync", () => {
     });
 
     // Actions arrive before createSave has resolved (saveId = null).
-    refs.actionBufferRef.current.push({ type: "strike", payload: { swung: false } });
+    refs.actionBufferRef.current.push({ type: "strike", at: 0, payload: { swung: false } });
     act(() => {
       ctx = makeContextValue({ pitchKey: 1 });
       rerender();
@@ -222,14 +225,14 @@ describe("useRxdbGameSync", () => {
     refs.rxSaveIdRef.current = "save_1";
 
     // Next pitch — buffer is now flushed with all accumulated actions.
-    refs.actionBufferRef.current.push({ type: "hit", payload: { hitType: "single" } });
+    refs.actionBufferRef.current.push({ type: "hit", at: 1, payload: { hitType: "single" } });
     act(() => {
       ctx = makeContextValue({ pitchKey: 2 });
       rerender();
     });
 
     expect(saveStoreModule.SaveStore.appendEvents).toHaveBeenCalledWith("save_1", [
-      { type: "strike", at: 1, payload: { swung: false } },
+      { type: "strike", at: 0, payload: { swung: false } },
       { type: "hit", at: 1, payload: { hitType: "single" } },
     ]);
   });
@@ -244,9 +247,9 @@ describe("useRxdbGameSync", () => {
     });
 
     refs.actionBufferRef.current.push(
-      { type: "reset" },
-      { type: "setTeams", payload: { teams: ["A", "B"] } },
-      { type: "strike", payload: { swung: true } },
+      { type: "reset", at: 0 },
+      { type: "setTeams", at: 0, payload: { teams: ["A", "B"] } },
+      { type: "strike", at: 0, payload: { swung: true } },
     );
     act(() => {
       ctx = makeContextValue({ pitchKey: 1 });
@@ -267,7 +270,10 @@ describe("useRxdbGameSync", () => {
       ),
     });
 
-    refs.actionBufferRef.current.push({ type: "reset" }, { type: "setTeams", payload: {} });
+    refs.actionBufferRef.current.push(
+      { type: "reset", at: 0 },
+      { type: "setTeams", at: 0, payload: {} },
+    );
     act(() => {
       ctx = makeContextValue({ pitchKey: 1 });
       rerender();

@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { type GameAction, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { appLog } from "@shared/utils/logger";
 import { getRngState, restoreRng } from "@shared/utils/rng";
@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { makeState } from "@test/testHelpers";
 
-import { useRxdbGameSync } from "./useRxdbGameSync";
+import { type BufferedGameAction, useRxdbGameSync } from "./useRxdbGameSync";
 
 vi.mock("@feat/saves/storage/saveStore", () => ({
   SaveStore: {
@@ -23,7 +23,7 @@ const controls = { managerMode: true, managedTeam: 1, strategy: "power" } as con
 
 function game(saveId: string | null = "visitors", final = false) {
   const slot = { current: saveId };
-  const buffer = { current: [] as GameAction[] };
+  const buffer = { current: [] as BufferedGameAction[] };
   const hook = renderHook(
     () => {
       useRxdbGameSync(slot, buffer, { wasAlreadyFinalOnLoad: final, managerControls: controls });
@@ -31,7 +31,12 @@ function game(saveId: string | null = "visitors", final = false) {
     },
     {
       wrapper: ({ children }: React.PropsWithChildren) => (
-        <GameProviderWrapper typedCommentary>{children}</GameProviderWrapper>
+        <GameProviderWrapper
+          typedCommentary
+          onDispatch={(action, at) => buffer.current.push({ ...action, at })}
+        >
+          {children}
+        </GameProviderWrapper>
       ),
     },
   );
@@ -47,6 +52,28 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+it("keeps each pre-command pitch through delayed slot creation and batched dispatch", () => {
+  const { dispatch, slot } = game(null);
+  act(() => dispatch({ type: "strike" }));
+  act(() => {
+    dispatch({ type: "set_one_pitch_modifier", payload: "take" });
+    dispatch({ type: "foul" });
+  });
+  expect(SaveStore.appendEvents).not.toHaveBeenCalled();
+  slot.current = "late";
+  act(() => {
+    dispatch({ type: "wait" });
+    dispatch({ type: "foul" });
+  });
+  expect(SaveStore.appendEvents).toHaveBeenCalledExactlyOnceWith("late", [
+    { type: "strike", at: 0, payload: {} },
+    { type: "set_one_pitch_modifier", at: 1, payload: { value: "take" } },
+    { type: "foul", at: 1, payload: {} },
+    { type: "wait", at: 2, payload: {} },
+    { type: "foul", at: 3, payload: {} },
+  ]);
 });
 
 it("saves the latest command before React publishes it and ignores duplicate lifecycle events", async () => {

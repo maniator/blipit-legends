@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { GameAction } from "@feat/gameplay/context/index";
 import { GameProviderWrapper } from "@feat/gameplay/context/index";
+import type { BufferedGameAction } from "@feat/saves/hooks/useRxdbGameSync";
 import { appLog } from "@shared/utils/logger";
 import { RxDatabaseProvider } from "rxdb/plugins/react";
 
@@ -44,7 +45,7 @@ const Game: React.FunctionComponent<Props> = ({
   onSavingStateChange,
   onGameOver,
 }) => {
-  const actionBufferRef = React.useRef<GameAction[]>([]);
+  const actionBufferRef = React.useRef<BufferedGameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
   const [dbResetNotice, setDbResetNotice] = React.useState(false);
 
@@ -61,8 +62,8 @@ const Game: React.FunctionComponent<Props> = ({
       .catch((err: unknown) => appLog.error("DB init failed:", err));
   }, []);
 
-  const onDispatch = React.useCallback((action: GameAction) => {
-    actionBufferRef.current.push(action);
+  const onDispatch = React.useCallback((action: GameAction, at: number) => {
+    actionBufferRef.current.push({ ...action, at });
   }, []);
 
   if (!db) return <LoadingScreen>Loading game…</LoadingScreen>;

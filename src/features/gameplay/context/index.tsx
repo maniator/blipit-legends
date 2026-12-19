@@ -64,7 +64,8 @@ const initialState: State = createFreshGameState(["A", "B"]);
 
 export const GameProviderWrapper: React.FunctionComponent<{
   children?: React.ReactNode;
-  onDispatch?: (action: GameAction) => void;
+  /** The authoritative pitch before this command, including earlier commands in the same batch. */
+  onDispatch?: (action: GameAction, at: number) => void;
   announcePreprocessor?: (text: string) => string;
   /** Typed commentary consumes committed SimulationEvents and owns gameplay speech. */
   typedCommentary?: boolean;
@@ -144,8 +145,8 @@ export const GameProviderWrapper: React.FunctionComponent<{
 
   const dispatch: React.Dispatch<GameAction> = React.useCallback(
     (action) => {
-      onDispatchRef.current?.(action);
       const previous = gameRef.current;
+      onDispatchRef.current?.(action, previous.state.pitchKey);
       const next = observeReduction(reduceGame, previous, action);
       if (next === previous) return;
       let events = previous === publishedRef.current ? EMPTY_EVENTS : previous.events;
