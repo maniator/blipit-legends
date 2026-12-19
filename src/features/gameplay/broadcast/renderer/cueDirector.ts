@@ -62,6 +62,7 @@ export function timedFlightCall(
   progress: number,
   play: BroadcastPlay,
   speed: number,
+  deepPauseMs?: number,
 ) {
   const call = flightObservation(frame, progress);
   if (!call) return;
@@ -70,7 +71,15 @@ export function timedFlightCall(
   const remaining =
     broadcastElapsedAtProgress(speed, play, 0.67) -
     broadcastElapsedAtProgress(speed, play, progress);
-  // Allow a short intake of breath and the next render quantum.
+  // A sustained drive can wait for the next frame. Recheck the live
+  // trajectory each time instead of scheduling speech from a prediction.
+  // The lower bound also drops calls after a skipped window.
+  if (
+    deepPauseMs !== undefined &&
+    call !== "inTheGap" &&
+    availableClip(call, (remaining - deepPauseMs) / 1000)
+  )
+    return;
   if (availableClip(call, (remaining - 180) / 1000)) return call;
 }
 

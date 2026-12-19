@@ -43,7 +43,9 @@ export class LiveCalls {
         z > Math.abs(x) &&
         Math.hypot(x, z) > 39 &&
         !frame.players.some((actor) => actor.hands?.holding);
-      const call = through ? "through" : timedFlightCall(frame, p, play, speed);
+      // Leave half a second between the chosen voice's last word and
+      // the catch or clearance. A two-second pause split the call in two.
+      const call = through ? "through" : timedFlightCall(frame, p, play, speed, 500);
       if (call) {
         this.seenBall = true;
         this.spokeAt = broadcastElapsedAtProgress(speed, play, p);
