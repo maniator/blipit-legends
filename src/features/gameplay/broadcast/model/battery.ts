@@ -19,6 +19,7 @@ import {
   DELIVERY,
   deliveryOrigin,
   easeBetween,
+  GATHER,
   pitchMotionProgress,
   throwingPath,
 } from "./pitchMotion";
@@ -70,23 +71,24 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
   const arm = { sign, slot, build: appearanceForId(pitcher?.id ?? "") };
   const release = throwingPath(DELIVERY, arm);
   const set: Vec3 = [sign * 0.05, 1.64, 18.12];
+  const gather: Vec3 = [sign * 0.08, 1.64 + rise, 18.12];
   const rest = waypoint(q, [
     [0, set],
-    [0.236, [sign * 0.08, 1.64 + rise, 18.2]],
+    [GATHER, gather],
     [0.633, [-sign * 0.12, 1.09, step[2] - 0.69]],
     [0.72, [-sign * 0.25, 0.95, step[2] - 0.4]],
     [0.84, [sign * 0.26, 1.11, step[2] - 0.32]],
     [0.935, [sign * 0.34, 1.22, step[2] - 0.23]],
     [1, [sign * 0.3, 1.43, 18.24]],
   ]);
-  const blend = easeBetween(p, 0.065, 0.091) * (1 - easeBetween(p, 0.192, 0.247));
+  const blend = easeBetween(q, GATHER, 0.33) * (1 - easeBetween(p, 0.192, 0.247));
   const hand = blend
     ? interpolate(rest, throwingPath(q, { ...arm, motion }), blend)
     : interpolate(rest, set, easeBetween(p, 0.89, 1));
   const returned: Vec3 = [-sign * 0.17, 1.65, 17.99];
   const ready = waypoint(q, [
-    [0, [-sign * 0.05, 1.64, 18.08]],
-    [0.236, [-sign * 0.06, 1.64 + rise, 18.15]],
+    [0, set],
+    [GATHER, gather],
     [0.406, [-sign * 0.3, 1.68, 17.65]],
     [DELIVERY, [-sign * 0.34, 1.39, step[2] - 0.39]],
     [0.697, [-sign * 0.38, 1.03, step[2] - 0.46]],
@@ -94,6 +96,12 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
     [0.945, [-sign * 0.25, 1.37, step[2] - 0.38]],
     [1, returned],
   ]);
+  // Bring both hands around the turning shoulder line before they
+  // separate. As the stride opens, the glove leads and the ball trails.
+  const turn = -sign * 0.36 * Math.sin(motion.shoulders);
+  hand[0] += turn * (1 - easeBetween(q, 0.268, 0.387));
+  ready[0] += turn * (1 - easeBetween(q, 0.416, 0.551));
+  ready[2] -= 0.287 * easeBetween(q, 0.27, 0.449) * (1 - easeBetween(q, 0.47, 0.62));
   const mitt = waypoint(p, [
     [0, ready],
     [RETURN_CATCH, ready],

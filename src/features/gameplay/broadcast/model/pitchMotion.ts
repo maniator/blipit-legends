@@ -4,6 +4,9 @@ import { deliverySamples } from "./deliverySamples";
 import { clamp01, MOUND, moundHeight } from "./field";
 import type { Vec3 } from "./types";
 
+// The two palms share a single socket through the gather. They move
+// independently from the break until the return reaches the pitcher.
+export const GATHER = 0.236;
 export const DELIVERY = 0.58;
 export const LANDING = 0.806;
 export const READY = 0.84;

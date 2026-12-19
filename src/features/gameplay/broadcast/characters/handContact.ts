@@ -1,6 +1,6 @@
 import { Bone, MathUtils, Mesh, Object3D, Quaternion, Vector3 } from "three";
 
-import { capture } from "../model/pitchMotion";
+import { capture, GATHER } from "../model/pitchMotion";
 import type { HandTargets, Vec3 } from "../model/types";
 import { handBasis } from "./equipment";
 import { solveArm } from "./grip";
@@ -66,9 +66,15 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     // owns the ball until release, then the glove owns the return.
     let cover = 0;
     if (pitcher && throwing) {
-      const gap = position.fromArray(throwing).distanceTo(destination);
-      cover = 1 - MathUtils.smoothstep(gap, 0.16, 0.49);
-      if (holding === "throwing") destination.lerp(position, cover);
+      // During the delivery the glove follows a separate arc. Brief
+      // proximity on the follow-through must not close it over the wrist.
+      if (delivery > 0 && delivery < 1) {
+        cover = 1 - MathUtils.smoothstep(delivery, GATHER, 0.397);
+      } else {
+        const gap = position.fromArray(throwing).distanceTo(destination);
+        cover = 1 - MathUtils.smoothstep(gap, 0.16, 0.49);
+        if (holding === "throwing") destination.lerp(position, cover);
+      }
     }
     model.worldToLocal(destination);
     shoulder.localToWorld(bend.set(0, 0, 0));
@@ -110,6 +116,16 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     bend.x += sign * 0.2;
     bend.y -= pitch ? 0.3 : 0.3 - 0.26 * raised;
     bend.z -= 0.18;
+    if (pitch && !mitt) {
+      // The throwing wrist sweeps directly through the resting elbow pole
+      // as it drops out of the glove. Lift the pole behind the shoulder
+      // until the capture takes over, avoiding an inverted upper arm.
+      const split =
+        MathUtils.smoothstep(delivery, 0.207, 0.3) *
+        (1 - MathUtils.smoothstep(delivery, 0.306, 0.381));
+      bend.y += 0.3 * split;
+      bend.z -= 0.1 * split;
+    }
     model.localToWorld(bend);
     if (pitcher && !mitt && delivery > 0.26 && delivery < 0.66) {
       const blend =
