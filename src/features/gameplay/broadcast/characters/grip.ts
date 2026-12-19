@@ -53,7 +53,11 @@ export function solveLimb(
 }
 
 function setWorldQuaternion(object: Object3D, rotation: Quaternion) {
-  const parentWorld = object.parent?.getWorldQuaternion(new Quaternion()) ?? new Quaternion();
+  // Ancestors include the athlete's non-uniform build. Decomposing
+  // their world matrix can flip the palm as the forearm rolls over.
+  const parentWorld = new Quaternion();
+  for (let parent = object.parent; parent; parent = parent.parent)
+    parentWorld.premultiply(parent.quaternion);
   object.quaternion.copy(parentWorld.invert().multiply(rotation));
 }
 

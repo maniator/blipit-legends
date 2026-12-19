@@ -45,6 +45,13 @@ it.each([
     const name = side === "R" ? "right" : "left";
     const finger = group.getObjectByName(name + "Finger2_1")!;
     const hand = group.getObjectByName(name + "Hand")!;
+    const knuckles = (prefix: string) =>
+      Array.from(
+        { length: 5 },
+        (_, i) => group.getObjectByName(prefix + "Finger" + (i + 1) + "_1")!,
+      );
+    const upper = knuckles(name);
+    const lower = knuckles(side === "R" ? "left" : "right");
     const bat = group.getObjectByName("baseballBat")!;
     const impact = broadcastElapsedAtProgress(speed, play, PITCH_CONTACT);
     const sample = (ms: number) => {
@@ -73,6 +80,14 @@ it.each([
         expect(local.length(), String(ms)).toBeGreaterThan(0.055);
         expect(next.wrist.distanceTo(previous.wrist), String(ms)).toBeLessThan(0.008);
         expect(next.angle.angleTo(previous.angle), String(ms)).toBeLessThan(0.06);
+        // Neither glove should close back over the other when the
+        // upper hand returns across the body after the release.
+        const points = lower.map((bone) => bone.getWorldPosition(new Vector3()));
+        for (const bone of upper) {
+          const joint = bone.getWorldPosition(new Vector3());
+          const gap = Math.min(...points.map((point) => point.distanceTo(joint)));
+          expect(gap, String(ms)).toBeGreaterThan(0.025);
+        }
         previous = next;
       }
       expect(previous.curl).toBeLessThan(release.curl * 0.3);

@@ -111,6 +111,14 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
         actor.localToWorld(new Vector3(across * 0.275, lead ? 1.025 : 0.91, lead ? 0.313 : 0.118)),
         open,
       );
+      if (!lead) {
+        // Draw the upper hand toward its shoulder while the lower
+        // hand opens below the departing knob.
+        const clear =
+          MathUtils.smoothstep(swing.exit.airborne, 0, 0.107) *
+          (1 - MathUtils.smoothstep(swing.exit.airborne, 0.107, 0.29));
+        target.y += clear * 0.077;
+      }
     }
     // Keep the bend plane relative to the turning ribcage. Project the
     // forearm approach onto the plane across the handle for the wrist roll.
@@ -127,11 +135,11 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
       new Vector3(across * (lead ? 0.315 : 0.265), lead ? -0.19 : -0.105, lead ? 0.29 : 0.345),
     );
     const reach = target.clone().sub(approach);
-    if (swing.exit && !lead) {
+    const release = swing.exit && !lead ? MathUtils.smoothstep(swing.exit.airborne, -0.15, 0) : 0;
+    if (release) {
       // As the rear hand leaves the shoulder the forearm can line up
       // with the bat. Transfer the wrist roll to the frame of the
       // handle before that alignment can reverse the palm.
-      const release = MathUtils.smoothstep(swing.exit.airborne, -0.15, 0);
       const plane = new Vector3(0.095 * sign, 0.16, 0.095).applyQuaternion(facing);
       reach.lerp(plane, release);
     }
@@ -162,6 +170,6 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
       outward.normalize().lerp(new Vector3(-sign, 0, -0.35).applyQuaternion(facing), 1 - grasp);
     }
     const opening = swing.exit ? MathUtils.smoothstep(swing.exit.airborne, 0, 0.081) : 0;
-    gripHandle(bones, side, target, direction, outward, pole, wrap, opening);
+    gripHandle(bones, side, target, direction, outward, pole, wrap * (1 - release), opening);
   }
 }
