@@ -46,6 +46,18 @@ function returnShot(ball: Vec3, player: AnimatedPlayer, players: AnimatedPlayer[
   return follow(eye, target, Math.max(4.35, 3.4 + 1.5 * span), 2);
 }
 
+/** Follow the visible throw past the releasing hand, then close on the
+ * receiving player. The ball itself is the focus at mid-flight. This
+ * also works on a single seek with no previous frame or wall clock. */
+function relayFocus(ball: Vec3, origin: Vec3, to: Vec3, from: AnimatedPlayer) {
+  const [x, y, z] = from.position;
+  const chest: Vec3 = [x, y + 1, z];
+  const away = distance(ball, chest);
+  const incoming = distance(ball, to);
+  const balance = (incoming - away) / Math.max(0.001, incoming + away);
+  return interpolate(origin, balance > 0 ? chest : to, balance * balance);
+}
+
 /** A lower reverse angle for an automatic replay. Stay with the hand
  * through the exchange, then follow the throw to the receiving glove. */
 export function fieldAngle(
@@ -76,8 +88,13 @@ export function fieldAngle(
   const start: Vec3 = [x, Math.max(outfield ? 1.1 : 0.88, outfield ? y * 0.84 : y), z];
   const width = outfield ? Math.max(14, y * 0.85) : 15;
   const holder = players.find((player) => player.defense && player.hands?.holding);
+  const cover =
+    !outfield && pursuit?.motion === "throw" && !holder
+      ? players.find((player) => player.defense?.force?.relay)
+      : undefined;
   const receiver =
     holder ??
+    (cover?.motion !== "throw" ? cover : undefined) ??
     (pursuit?.motion === "throw"
       ? players
           .filter(
@@ -89,7 +106,11 @@ export function fieldAngle(
       : pursuit);
   if (!receiver) return follow(eye, start, width);
   const [rx, ry, rz] = receiver.position;
-  const chest: Vec3 = [rx, ry + 1, rz];
+  const focus: Vec3 = [rx, ry + 1, rz];
+  const chest =
+    !outfield && !holder && pursuit?.motion === "throw"
+      ? relayFocus(ball, start, focus, cover?.motion === "throw" ? cover : pursuit)
+      : focus;
   const gap = distance(ball, chest);
   // Bring the playing surface into frame as the ball crosses the
   // infield. Waiting until it descends misses most of the pursuit.
