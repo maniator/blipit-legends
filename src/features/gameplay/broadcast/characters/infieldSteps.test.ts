@@ -71,6 +71,15 @@ it.each([
     const shoe = group.getObjectByName("Footwear") as SkinnedMesh;
     const { position, skinIndex } = shoe.geometry.attributes;
     const point = new Vector3();
+    function legGap(socket: Vector3) {
+      const pocket = glove.localToWorld(socket);
+      let gap = Infinity;
+      for (const i of cloth) {
+        pants.getVertexPosition(i, point).applyMatrix4(pants.matrixWorld);
+        gap = Math.min(gap, point.distanceTo(pocket));
+      }
+      return gap;
+    }
     const tread = ["leftFoot", "rightFoot"].map((name) => {
       const index = shoe.skeleton.bones.findIndex((b) => b.name === name);
       const studs = Array.from({ length: position.count }, (_, i) => i).filter(
@@ -106,6 +115,18 @@ it.each([
       return { feet, hip: group.getObjectByName("hips")!.getWorldPosition(new Vector3()) };
     }
     try {
+      // The empty mitt hangs beside the thigh as the fielder sets.
+      // Track the leather itself through the handoff into the first step.
+      function readGlove(ms: number) {
+        sample(ms);
+        group.updateMatrixWorld(true);
+        expect(legGap(new Vector3(0, 0.105, 0.024))).toBeGreaterThan(0.11);
+        return glove.getWorldPosition(new Vector3());
+      }
+      for (const p of [0.2, 0.25, 0.3]) readGlove(time(p));
+      const before = readGlove(time(PITCH_CONTACT) - 0.1);
+      expect(readGlove(time(PITCH_CONTACT)).distanceTo(before)).toBeLessThan(0.01);
+      expect(readGlove(read).distanceTo(before)).toBeLessThan(0.01);
       const ready = sample(time(PITCH_CONTACT)).feet;
       expect(sample(read).feet).toEqual(ready);
       let previous = sample(read),
@@ -131,13 +152,7 @@ it.each([
         if (ms >= time(catchAt - 0.06) && ms <= transfer) {
           // The leather extends about 12 cm either side of the socket.
           // Check the trouser surface as the knees bend, not just the joints.
-          const pocket = glove.localToWorld(new Vector3(0, 0.105, 0.083));
-          let gap = Infinity;
-          for (const i of cloth) {
-            pants.getVertexPosition(i, point).applyMatrix4(pants.matrixWorld);
-            gap = Math.min(gap, point.distanceTo(pocket));
-          }
-          expect(gap).toBeGreaterThan(0.14);
+          expect(legGap(new Vector3(0, 0.105, 0.083))).toBeGreaterThan(0.14);
         }
         // Track the same loaded studs. A foot rotating on the spot can
         // drag its heel even though the ankle itself barely moves.

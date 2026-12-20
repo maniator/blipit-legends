@@ -385,6 +385,22 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         // Apply the split step after the stride solver has placed the legs.
         // Applying it before that solve erases the defender's first weight shift.
         if (defense?.ready) fielding.ready(defense.ready);
+        if (options.role === "fielder" && (animation === "idle" || animation === "run")) {
+          // Carry the empty mitt outside the thigh during the split step.
+          // Keep that width into the first stride toward a ground ball.
+          const open = defense?.steps?.infield ? 1 : defense?.ready;
+          if (open && !hands?.glove) {
+            // Give the rising knee room during acceleration, relaxing
+            // back into the normal arm swing as the split step fades.
+            const spread =
+              animation === "run"
+                ? (0.24 - 0.04 * open) * Math.sin((Math.PI / 2) * Math.min(1, 5 * open))
+                : 0.2 * open;
+            bones.get(mirror ? "rightUpperArm" : "leftUpperArm")!.rotation.z += mirror
+              ? -spread
+              : spread;
+          }
+        }
         if (animation === "run" && defense?.steps?.infield)
           carryGrounder(bones, mirror, defense.steps);
         if (defense && (animation === "field" || animation === "throw")) fielding.squareFeet();
