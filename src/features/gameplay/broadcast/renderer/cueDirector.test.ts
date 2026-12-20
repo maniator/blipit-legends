@@ -145,28 +145,33 @@ describe("presentation cue direction", () => {
 
   it("reacts to typed plays in favor of the home team", () => {
     const director = new CueDirector();
-    expect(
-      director.update({ play: play("flyout", "home-out"), progress: 0.91, silent: false }),
-    ).toBe("groan");
+    const out = play("flyout", "home-out");
+    expect(director.update({ play: out, progress: 0.67, silent: false })).toBe("glove");
+    expect(director.update({ play: out, progress: 0.91, silent: false })).toBe("groan");
     expect(
       director.update({ play: play("strikeout", "away-out", 0), progress: 0.91, silent: false }),
     ).toBe("applause");
-    expect(
-      director.update({ play: play("double", "away-hit", 0), progress: 0.99, silent: false }),
-    ).toBe("gasp");
+    const hit = play("double", "away-hit", 0);
+    expect(director.update({ play: hit, progress: 0.979, silent: false })).toBe("glove");
+    expect(director.update({ play: hit, progress: 0.99, silent: false })).toBe("gasp");
     expect(
       director.update({ play: play("steal", "home-steal"), progress: 0.91, silent: false }),
     ).toBe("applause");
   });
 
-  it.each([0, 1] as const)(
-    "sounds contact first and reacts to a closed mitt once for batting side %d",
-    (side) => {
+  it.each([
+    [0, false],
+    [1, false],
+    [0, true],
+    [1, true],
+  ] as const)(
+    "reacts once at mitt closure for batting side %d with third out %s",
+    (side, thirdOut) => {
       const director = new CueDirector();
-      const catchPlay = play("flyout", "third-out", side);
-      catchPlay.before.outs = 2;
-      catchPlay.contact = "line";
-      catchPlay.halfChanged = true;
+      const catchPlay = play("flyout", "catch", side);
+      catchPlay.before.outs = thirdOut ? 2 : 0;
+      catchPlay.contact = thirdOut ? "line" : "deep";
+      catchPlay.halfChanged = thirdOut;
       const sample = (progress: number, silent = false) =>
         director.update({ play: catchPlay, progress, silent });
       expect(sample(PITCH_CONTACT)).toBe("bat");
@@ -190,6 +195,42 @@ describe("presentation cue direction", () => {
     },
   );
 
+  it.each([false, true])("holds a flyout reaction only for an advancing runner (tag %s)", (tag) => {
+    const before: typeof game = {
+      ...game,
+      atBat: 1,
+      outs: 1,
+      baseLayout: [0, 1, 0],
+      baseRunnerIds: [null, "h1", null],
+    };
+    const attempt = event(
+      before,
+      {
+        ...before,
+        outs: 2,
+        baseLayout: tag ? [0, 0, 1] : before.baseLayout,
+        baseRunnerIds: tag ? [null, null, "h1"] : before.baseRunnerIds,
+      },
+      { kind: "flyout", contact: "fly" },
+    );
+    const director = new CueDirector();
+    const sample = (progress: number) =>
+      director.update({ play: attempt, progress, silent: false });
+    expect(sample(0.67)).toBe("glove");
+    expect(sample(0.685)).toBe(tag ? undefined : "groan");
+    expect(sample(0.9)).toBe(tag ? "groan" : undefined);
+  });
+
+  it.each([false, true])("keeps the cutoff catch and crowd on a double (same frame %s)", (same) => {
+    const hit = event(game, game, { kind: "double", contact: "fly" });
+    const director = new CueDirector();
+    const sample = (progress: number) => director.update({ play: hit, progress, silent: false });
+    expect(sample(0.97254)).toBe("glove");
+    if (!same) expect(sample(0.979)).toBe("glove");
+    expect(sample(0.98043)).toEqual(same ? { impact: "glove", crowd: "gasp" } : "gasp");
+    expect(sample(1)).toBeUndefined();
+  });
+
   it("times pitch, return and fly-ball impacts to the visible glove contacts", () => {
     const director = new CueDirector();
     const cue = (kind: BroadcastPlay["kind"], progress: number) =>
@@ -203,6 +244,7 @@ describe("presentation cue direction", () => {
     expect(cue("flyout", PITCH_CONTACT)).toBe("bat");
     expect(cue("flyout", 0.669)).toBeUndefined();
     expect(cue("flyout", 0.67)).toBe("glove");
+    expect(cue("flyout", 0.685)).toBe("groan");
     expect(cue("flyout", 0.7)).toBeUndefined();
     expect(cue("single", 0.91)).toBe("glove");
     expect(cue("single", 0.979)).toBeUndefined();
@@ -324,7 +366,13 @@ describe("presentation cue direction", () => {
 
   it("does not queue missed cues on rapid frames, pause, or reduced motion", () => {
     const director = new CueDirector();
-    expect(director.update({ play: play("flyout"), progress: 0.8, silent: false })).toBe("glove");
+    expect(director.update({ play: play("groundout"), progress: 0.91, silent: false })).toBe(
+      "groan",
+    );
+    expect(director.update({ play: play("flyout"), progress: 0.8, silent: false })).toEqual({
+      impact: "glove",
+      crowd: "groan",
+    });
     expect(director.update({ play: play("ball"), progress: 0.4, silent: true })).toBeUndefined();
     expect(director.update({ play: play("ball"), progress: 0.5, silent: false })).toBeUndefined();
     expect(director.update({ play: play("ball", "new"), progress: 0.4, silent: false })).toBe(
