@@ -73,6 +73,32 @@ describe("broadcast director", () => {
     expect(Math.abs(shot.target[0])).toBeLessThan(6);
     expect(shot.target[1]).toBeGreaterThan(4);
   });
+  it.each([0, 1] as const)(
+    "looks through the open front of dugout %d for a reserve exchange",
+    (team) => {
+      const before = { ...game, atBat: team };
+      const playerOutId = before.lineupOrder[team][2];
+      const lineupOrder: typeof game.lineupOrder = [...before.lineupOrder];
+      lineupOrder[team] = lineupOrder[team].map((id) => (id === playerOutId ? "bench" : id));
+      const play = event(
+        before,
+        { ...before, lineupOrder },
+        { kind: "substitution", team, substitution: "batter", playerInId: "bench", playerOutId },
+      );
+      for (const progress of [0.2, 0.65]) {
+        const frame = sampleBroadcastPlay(play, progress);
+        expect(frame.transition?.substitution).toBe("lineup");
+        const {
+          position: [x, y, z],
+          target,
+        } = shotPose("presentation", frame.ball, frame.players, undefined, frame.transition);
+        expect(Math.sign(x)).toBe(Math.sign(target[0]));
+        expect(Math.abs(x) - z).toBeLessThan(0);
+        expect(y).toBeLessThan(2.6);
+        expect(target[0]).toBeCloseTo(frame.transition!.focus![0]);
+      }
+    },
+  );
   it("honors manual camera choices", () => {
     expect(chooseShot("wide", { phase: "pitch", kind: "single", reducedMotion: false })).toBe(
       "wide",

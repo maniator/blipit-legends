@@ -146,6 +146,9 @@ function presentation(cue: FieldTransitionCue, players: AnimatedPlayer[]): Camer
   const aim: Vec3 = [x, 1.1, z];
   if (cue.kind === "shift") return fixed.wide!;
   if (cue.kind === "substitution") {
+    // Look in from the grass, below the dugout roof, when the next
+    // reserve changes before it is their turn in the on-deck circle.
+    if (cue.substitution === "lineup") return follow([Math.sign(x) * 8, 2.25, 13], aim, 3.2);
     if (cue.substitution === "pitcher") {
       // Establish the reliever at the bullpen screen before covering
       // the departing starter. Keep the mound warmup in a tighter shot.
