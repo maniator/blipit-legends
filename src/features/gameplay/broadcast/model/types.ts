@@ -162,6 +162,8 @@ export interface AnimatedPlayer extends BroadcastPlayer {
     approach?: { stride: number; weight: number; blend: number };
     /** Metres travelled from the pickup towards the receiver. */
     returnStep?: number;
+    /** The original pickup stance and signed turn into a throw off the wall. */
+    returnPivot?: { center: Vec3; facing: number; turn: number; gather: number };
   };
   /** This path crosses the plate. Derived only from the official run delta. */
   runningHome?: boolean;

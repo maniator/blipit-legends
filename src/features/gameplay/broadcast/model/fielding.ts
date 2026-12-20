@@ -145,6 +145,13 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       ? 0.7 + (GATHER_POSE - 0.7) * progress(p, catchAt, exchange)
       : arm * 0.58 + 0.42 * finish;
     if (motion === "field" && !rising) defense.returnStep = step;
+    if (a.run?.carom && Math.abs(delta) > Math.PI / 2)
+      defense.returnPivot = {
+        center: relative(plant, direction, { forward: -step }),
+        facing,
+        turn: delta,
+        gather,
+      };
     const transfer = throwHands(a, feet, { p, heading, exchange, releaseAt });
     glove = transfer.glove;
     hands.throwing = transfer.throwing;

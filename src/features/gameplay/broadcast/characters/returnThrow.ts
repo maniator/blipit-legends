@@ -8,6 +8,8 @@ const { smoothstep } = MathUtils;
 
 const gather = animationPose("field", GATHER_POSE, "fielder");
 const cock = animationPose("throw", 0.32, "fielder");
+export const backFoot = { width: 0.188, z: 0.06 };
+export const leadFoot = { width: 0.154, z: 0.877 };
 
 /** Keep loading the throwing side while the torso comes out of the
  * pickup. The first pose matches the exchange without passing upright. */
@@ -59,8 +61,12 @@ export function returnThrow(
       ? lead
         ? 0.293 * land
         : -0.19 + 0.29 * drive
-      : (lead ? 0.877 * land : 0.06 + 1.09 * drive) - step;
-    const target = new Vector3(sign * (lead ? 0.154 : 0.188), 0.086 * model.scale.y + lift, reach);
+      : (lead ? leadFoot.z * land : backFoot.z + 1.09 * drive) - step;
+    const target = new Vector3(
+      sign * (lead ? leadFoot.width : backFoot.width),
+      0.086 * model.scale.y + lift,
+      reach,
+    );
     const point = foot.getWorldPosition(new Vector3()).lerp(group.localToWorld(target), weight);
     const pole = group.localToWorld(new Vector3(sign * 0.35, 0.48, 0.85));
     solveLimb(thigh, shin, foot, point, pole);

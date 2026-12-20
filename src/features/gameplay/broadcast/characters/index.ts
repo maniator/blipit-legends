@@ -44,6 +44,7 @@ import { moundFooting } from "./mound";
 import { animationPose } from "./poses";
 import { poseTransition } from "./poseTransition";
 import { pursuitStride } from "./pursuitStride";
+import { returnPivot } from "./returnPivot";
 import { returnPose, returnThrow } from "./returnThrow";
 import { slidingCatch } from "./slidingCatch";
 import { poseBat } from "./swing";
@@ -429,6 +430,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (defense) fielding.follow(defense, hands);
         if (defense && (animation === "field" || animation === "throw" || defense.stretch))
           fielding.ground();
+        if (defense?.returnPivot) returnPivot(group, model, bones, mirror, defense.returnPivot);
         if (hands?.throughFirst !== undefined || hands?.corner)
           touchBag(group, model, bones, hands);
         if (hands?.tagUp) pushFromBag(group, model, bones, hands.tagUp, mirror);

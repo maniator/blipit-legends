@@ -9,7 +9,7 @@ const up = new Vector3(0, 1, 0);
 
 // Match the exported rig's ankle offsets in the split step, neutral
 // stance and bottom of the pickup so the next pose inherits both feet.
-const stanceOffsets = {
+export const stanceOffsets = {
   ready: { width: 0.35, z: 0 },
   idle: { width: 0.196, z: 0.019 },
   scoop: { width: 0.243, z: -0.032 },
