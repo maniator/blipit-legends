@@ -73,9 +73,16 @@ function separate(
 }
 
 function battedFlight(play: BroadcastPlay, p: number, contact: Vec3, collector?: Assignment): Vec3 {
-  const landing =
+  let landing =
     collector?.run?.landing ??
     (play.kind === "flyout" && collector ? collector.pocket : landingPoint(play));
+  // An infield short hop has only a fraction of a second to rise
+  // into the mitt. Place that bounce closer to the fixed interception
+  // instead of speeding the ball up to cover the whole gap.
+  if (collector && !collector.run && play.contact === "ground") {
+    const hop = interpolate(landing, collector.pocket, collector.barehand ? 0.18 : 0.62);
+    landing = [hop[0], landing[1], hop[2]];
+  }
   const t = clamp01((p - PITCH_CONTACT) / (FLIGHT_END - PITCH_CONTACT));
   if (p >= FLIGHT_END && collector && collector.catchAt > FLIGHT_END) {
     // Keep the final hop moving forward. A confirmed hit must touch turf
@@ -90,9 +97,9 @@ function battedFlight(play: BroadcastPlay, p: number, contact: Vec3, collector?:
             : play.contact === "ground"
               ? 1.4
               : 1.86;
-      return sampleRoll(collector.run, u, roll, play.contact === "ground");
+      return sampleRoll(collector.run, u, roll, play);
     }
-    return arc(landing, collector.pocket, u, collector.barehand ? 0.01 : 0.04);
+    return arc(landing, collector.pocket, u, collector.barehand ? 0 : 0.025);
   }
   if (play.contact === "ground" && play.kind !== "foul") {
     const soft = !!(play.bunt || play.sacrificeBunt);

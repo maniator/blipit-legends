@@ -1,5 +1,5 @@
 import { clamp01, distanceXZ, HOME, interpolate } from "./field";
-import type { Vec3 } from "./types";
+import type { BroadcastPlay, Vec3 } from "./types";
 
 /** The park's 315-foot lines and 400-foot center, in field meters. */
 export const wallRadius = (angle: number) =>
@@ -64,10 +64,18 @@ export function groundHeight(t: number, { from, soft }: { from: number; soft: bo
 
 /** Rebounds die out into a roll. The last few centimeters enter the
  * pocket just above the grass, without bending the path toward a glove. */
-export function sampleRoll(run: TurfRun, progress: number, seconds: number, ground: boolean) {
+export function sampleRoll(
+  run: TurfRun,
+  progress: number,
+  seconds: number,
+  { contact, bunt }: Pick<BroadcastPlay, "contact" | "bunt">,
+) {
+  const ground = contact === "ground";
   const { landing, pocket, carom } = run;
   const t = clamp01(progress);
-  const d = t + 0.57 * t * (1 - t);
+  // A grounder has already given up most of its speed on the dirt.
+  // The airborne drives hit the grass much faster than their mean roll.
+  const d = t + (ground ? 0.06 : 0.3) * t * (1 - t);
   const ball = !carom
     ? interpolate(landing, pocket, d)
     : d <= carom.fraction
@@ -75,7 +83,8 @@ export function sampleRoll(run: TurfRun, progress: number, seconds: number, grou
       : interpolate(carom.point, pocket, (d - carom.fraction) / (1 - carom.fraction));
   const elapsed = t * seconds;
   const u = elapsed / (ground ? 0.39 : 0.88);
-  const rise = ground ? 0.16 : 0.86;
+  // A deadened bunt is already rolling before it reaches this segment.
+  const rise = bunt ? 0 : ground ? 0.105 : 0.86;
   const bounce =
     u < 1
       ? hop(u, rise)
