@@ -10,6 +10,7 @@ import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import type { SimulationEvent, SimulationOutcome } from "@feat/gameplay/context/simulationEvents";
 import { expect, it } from "vitest";
 
+import { FLIGHT_END, GLOVE_CLOSE } from "../model/actionClock";
 import { broadcastPlayDuration, broadcastProgressAtElapsed } from "../model/play";
 import { PITCH_CONTACT } from "../model/trajectory";
 import { buildCommentary } from "./plan";
@@ -59,7 +60,11 @@ it("waits for a play to resolve before reporting the result at 3D pace", () => {
   expect(delay({ kind: "single", contact: "line" })).toBeGreaterThan(delay(strike));
   expect(progress({ kind: "steal", targetBase: 2 })).toBeCloseTo(0.85, 3);
   expect(progress({ kind: "double-play", contact: "ground" })).toBeCloseTo(0.955, 3);
-  expect(progress({ kind: "flyout", contact: "fly" })).toBeCloseTo(0.67, 3);
+  for (const contact of ["pop", "fly", "deep", "line"] as const) {
+    const call = progress({ kind: "flyout", contact });
+    expect(call).toBeGreaterThan(FLIGHT_END);
+    expect(call).toBeCloseTo(FLIGHT_END + GLOVE_CLOSE, 3);
+  }
 });
 
 it("uses the extended walk-off animation for the winning hit", () => {
