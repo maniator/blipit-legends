@@ -1,3 +1,4 @@
+import { scoreLine } from "./analyst";
 import { type Facts, ordinal } from "./facts";
 import { batterLine } from "./playerContext";
 
@@ -72,14 +73,42 @@ export function matchup(facts: Facts, stadiumIntro = false) {
   );
 }
 
+/** Keep the inning and score in a short turn. The longer TV analysis
+ * can miss the remaining speech window after a multi-part out call. */
+export function radioWrap(facts: Facts) {
+  const { before, after } = facts;
+  const inning = ordinal(before.inning);
+  const end = before.atBat ? `End of the ${inning}.` : `Middle of the ${inning}.`;
+  if (after.inning > 9 && after.baseLayout[1])
+    return `${after.atBat ? "Bottom" : "Top"} of the ${ordinal(after.inning)}. Runner at second.`;
+  const score = after.score.some(Boolean) ? scoreLine(facts, true) : "No score.";
+  return `${end} ${score}`;
+}
+
 /** One short radio handoff. Score, side changes, finals and management
  * already have their own calls. Never describe an uncommitted next pitch. */
 export function radioLine(facts: Facts, stadiumIntro = false): string | undefined {
-  const { before, after, outcome, batting, player } = facts;
+  const { before, after, outcome, batting, fielding, player, team } = facts;
   if (outcome.kind === "shift" || outcome.kind === "substitution") return;
   if (["foul", "called-strike", "swinging-strike", "ball"].includes(outcome.kind)) {
-    if (!before.balls && !before.strikes) return matchup(facts, stadiumIntro);
-    return;
+    if (before.balls || before.strikes) return;
+    const opener = before.inning === 1 && !before.outs && !before.pitcherPitchCount[fielding];
+    if (opener && !before.baseLayout.some(Boolean)) {
+      const pitcher = player(fielding, facts.pitcherId);
+      const hitter = player(batting, facts.batterId);
+      if (pitcher && hitter) {
+        if (batting) return `${pitcher} for ${team(fielding)}, facing ${hitter}.`;
+        if (
+          !before.pitchKey &&
+          !before.playLog.length &&
+          !before.outLog.length &&
+          facts.teamName(0) &&
+          facts.teamName(1)
+        )
+          return `${team(0)} at ${team(1)}. ${pitcher} faces ${hitter}.`;
+      }
+    }
+    return matchup(facts, stadiumIntro);
   }
   const bases = after.baseLayout.flatMap((taken, index) => (taken ? [ordinal(index + 1)] : []));
   const outs = ["Nobody out", "One away", "Two away"][after.outs];

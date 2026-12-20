@@ -139,6 +139,14 @@ export function playByPlay(facts: Facts, radio = false, liveField = false): stri
         return radio
           ? `Sacrifice fly by ${batter}!`
           : `Sacrifice fly! ${hitter} brings the run home.`;
+      // On a first-pitch out there may never have been a count or a
+      // walk-up on radio. Identify the hitter while calling the result.
+      if (radio && opening) {
+        if (outcome.contact === "pop") return `${hitter} pops out.`;
+        if (outcome.contact === "line") return `${hitter} lines out.`;
+        if (outcome.contact === "deep") return `Deep fly by ${batter}, caught!`;
+        return `${hitter} flies out.`;
+      }
       if (outcome.contact === "pop") return pick("Popped up, and caught.", `${hitter} pops out.`);
       if (outcome.contact === "line") return pick("Line drive, caught!", `${hitter} lines out.`);
       if (outcome.contact === "deep")
@@ -147,6 +155,7 @@ export function playByPlay(facts: Facts, radio = false, liveField = false): stri
           : "A deep fly, but it's caught!";
       return pick(`${hitter} flies out.`, "Fly ball, and the catch is made.");
     case "double-play":
+      if (radio && opening) return `${hitter} grounds into a double play!`;
       return pick(
         "Ground ball. They turn two!",
         `${hitter} grounds into a double play!`,

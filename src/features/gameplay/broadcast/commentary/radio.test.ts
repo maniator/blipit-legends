@@ -213,3 +213,76 @@ it("expands spoken name suffixes while retaining accents in the official names",
   expect(radio(event).analysis).toMatch(/A\. O’Neil the Third.*José Peña Junior/);
   expect(playerOverrides[0].a.nickname).toBe("José Peña, Jr.");
 });
+
+it("identifies both clubs and each pitcher on the opening radio counts", () => {
+  const first = pitch();
+  expect(radio(first).analysis).toMatch(/Pilots at Owls.*Joe Kind.*Anna Reyes/);
+  const home: SimulationEvent["before"] = {
+    ...first.before,
+    atBat: 1,
+    pitchKey: 13,
+    rosterPitchers: [["v"], ["p"]],
+    playerOverrides: [{ v: { nickname: "Gabe Cook" } }, { d: { nickname: "Duke West" } }],
+  };
+  expect(
+    radio({ ...first, before: home, after: { ...home, pitchKey: 14, balls: 1 } }).analysis,
+  ).toMatch(/Gabe Cook.*Pilots.*Duke West/);
+  first.before.teamLabels = ["ct_east", "Unknown Team"];
+  expect(radio(first).analysis).not.toMatch(/ct_east|Unknown Team|visitors at/i);
+});
+
+it.each(["line", "pop", "fly", "deep"] as const)(
+  "names the hitter on a first-pitch %s out before the radio sign-off",
+  (contact) => {
+    const first = pitch();
+    const before: SimulationEvent["before"] = {
+      ...first.before,
+      pitchKey: 198,
+      inning: 8,
+      outs: 2,
+      score: [2, 1],
+    };
+    const play: SimulationEvent = {
+      ...first,
+      before,
+      after: { ...before, pitchKey: 199, atBat: 1, outs: 0 },
+      outcome: { kind: "flyout", contact },
+    };
+    const plan = buildCommentary([play], { speed: 700, style: "radio", recorded: true })!;
+    expect(plan.call).toContain("Anna Reyes");
+    expect(plan.analysis).toMatch(/Middle of the eighth.*Pilots.*two to one/);
+    expect(plan.exchangeMs).toBeUndefined();
+  },
+);
+
+it("keeps the inning in the audible strikeout handoff and counts every stranded runner", () => {
+  const first = pitch();
+  const before: SimulationEvent["before"] = {
+    ...first.before,
+    pitchKey: 119,
+    inning: 5,
+    outs: 2,
+    strikes: 2,
+    baseLayout: [1, 1, 1],
+    score: [2, 0],
+  };
+  const play: SimulationEvent = {
+    ...first,
+    before,
+    after: { ...before, pitchKey: 120, atBat: 1, outs: 0, strikes: 0, baseLayout: [0, 0, 0] },
+    outcome: { kind: "strikeout", swung: false },
+  };
+  const radioPlan = buildCommentary([play], { speed: 700, style: "radio", recorded: true })!;
+  expect(radioPlan.recordings).toMatchObject({
+    call: "caughtBig",
+    detail: "Middle of the fifth. Three left on.",
+  });
+  const field = buildCommentary([play], {
+    speed: 6500,
+    style: "radio",
+    recorded: true,
+    directedBreak: true,
+  })!;
+  expect(field.recordings?.detail).toMatch(/bases loaded/i);
+  expect(field.recordings?.detail).not.toMatch(/middle of/i);
+});

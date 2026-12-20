@@ -86,14 +86,15 @@ export function commentaryFacts(
   const fielding = batting === 0 ? 1 : 0;
   const { batterId, pitcherId } = resolveGameMatchup(before);
   const roster = (side: 0 | 1) => rosters.find((doc) => doc?.id === before.teams[side]);
-  const team = (side: 0 | 1) => {
+  const teamName = (side: 0 | 1) => {
     const doc = roster(side);
     const name =
       label(before.teamLabels[side]) ??
       (doc && label([doc.city, doc.name].filter(Boolean).join(" ")));
-    if (!name) return side === 0 ? "The visitors" : "The hosts";
+    if (!name) return;
     return pronunciations?.get(cleanName(name)) ?? name;
   };
+  const team = (side: 0 | 1) => teamName(side) ?? (side === 0 ? "The visitors" : "The hosts");
   const metadata = (side: 0 | 1, id: string) => resolveGamePlayer(before, side, id, roster(side));
   const player = (side: 0 | 1, id: string) =>
     namedPlayer(label(metadata(side, id).name), id, pronunciations);
@@ -119,6 +120,7 @@ export function commentaryFacts(
     batterId,
     pitcherId,
     team,
+    teamName,
     player,
     jersey,
     position,

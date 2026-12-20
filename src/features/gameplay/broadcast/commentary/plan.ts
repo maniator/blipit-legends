@@ -17,7 +17,7 @@ import { recordedExchange } from "./exchange";
 import { commentaryFacts, type CommentaryOptions } from "./facts";
 import { commentaryInterval } from "./pacing";
 import { isPerformance } from "./performance";
-import { matchup, radioLine } from "./radio";
+import { matchup, radioLine, radioWrap } from "./radio";
 import { linkSteals } from "./stealReply";
 import type { CommentaryPlan } from "./types";
 
@@ -80,6 +80,8 @@ export function buildCommentary(
   } else if (action && routine.has(kind)) {
     const change = playByPlay(commentaryFacts(action, options));
     call = fast ? change : `${change} ${call}`;
+  } else if (radio && facts.halfChanged && !facts.runs && !options.directedBreak) {
+    analysis = radioWrap(facts);
   } else if (!fast) {
     analysis =
       (radio && !facts.runs && !facts.halfChanged ? radioLine(facts, stadiumIntro) : undefined) ??

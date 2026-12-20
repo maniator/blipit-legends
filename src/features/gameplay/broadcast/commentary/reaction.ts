@@ -7,7 +7,7 @@ import type { CommentaryPlan } from "./types";
  * Never base this choice on player ratings or the simulated animation. */
 export function reaction(
   facts: Facts,
-  { noDevice, local }: { noDevice: boolean; local: boolean },
+  { noDevice, local, radio }: { noDevice: boolean; local: boolean; radio?: boolean },
 ): CommentaryPlan["recordings"] {
   const {
     outcome,
@@ -121,11 +121,19 @@ export function reaction(
     if (!pressure && !jam && !looking) return;
     if (halfChanged && noDevice) return;
     let detail: string | undefined;
-    if (jam && halfChanged)
-      detail = before.baseLayout[2]
-        ? "They leave a runner at third."
-        : "They strand a runner at second.";
-    else if (!outcome.swung && payoff && named) detail = `${batter} took that one on a full count.`;
+    if (jam && halfChanged) {
+      const stranded = before.baseLayout.filter(Boolean).length;
+      const left =
+        stranded === 3
+          ? "the bases loaded"
+          : stranded === 2
+            ? "two on"
+            : `a runner at ${before.baseLayout[2] ? "third" : "second"}`;
+      detail = radio
+        ? `${before.atBat ? "End" : "Middle"} of the ${ordinal(before.inning)}. ${stranded === 3 ? "Three" : stranded === 2 ? "Two" : "One"} left on.`
+        : `They leave ${left}.`;
+    } else if (!outcome.swung && payoff && named)
+      detail = `${batter} took that one on a full count.`;
     return { call: outcome.swung ? "swingingBig" : "caughtBig", detail };
   }
   if (noDevice) return;
