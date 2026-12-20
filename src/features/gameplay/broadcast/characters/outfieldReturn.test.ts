@@ -234,6 +234,8 @@ it.each([
   [132, "triple", "deep", "p_fix_home_8", "L"],
   [185, "triple", "line", "p_14_L2", "R"],
   [8, "single", "ground", "p_fix_home_7", "R"],
+  [159, "double", "deep", "carom15-226097", "R"],
+  [116, "double", "deep", "carom15-226097", "L"],
   [81, "single", "ground", "p_fix_home_7", "R"],
   [190, "single", "fly", "p_14_L2", "R"],
 ] as const)(
@@ -241,10 +243,14 @@ it.each([
   async (pitchKey, kind, contact, id, handedness) => {
     const play = event(game, { ...game, pitchKey }, { kind, contact });
     play.before.teams =
-      pitchKey === 185 || pitchKey === 190 ? ["ct_test_28", "ct_test_14"] : ["LAK", "RIV"];
+      pitchKey === 159
+        ? ["ct_fixture_away_00", "ct_fixture_home_00"]
+        : pitchKey === 185 || pitchKey === 190
+          ? ["ct_test_28", "ct_test_14"]
+          : ["LAK", "RIV"];
     const [a] = assignments(play);
     expect(a.run).toBeDefined();
-    expect(!!a.releaseAt).toBe(kind === "triple");
+    expect(!!a.releaseAt).toBe(kind !== "single");
     Object.assign(a.player, { id, handedness });
     vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
     const factory = await loadCharacterFactory();

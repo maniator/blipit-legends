@@ -317,8 +317,11 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       hands.backhand = easeBetween(reach, 0.2, 0.91) * (1 - easeBetween(p, catchAt, exchange));
     if (a.run) {
       const lift = releaseAt ? exchange : catchAt + 0.075;
+      // Open the knees while the final running stride is still blending
+      // out. Waiting for the web to drop crowds a broad fielder's elbows.
       hands.scoop =
-        easeBetween(reach, 0.4, 0.9) * (1 - easeBetween(p, catchAt + 0.4 * (lift - catchAt), lift));
+        easeBetween(reach, 0.32, 0.86) *
+        (1 - easeBetween(p, catchAt + 0.4 * (lift - catchAt), lift));
     }
     hands.roll = Math.PI * clamp01((1.08 - glove[1]) / 0.72) - 0.72 * (hands.backhand ?? 0);
   }
