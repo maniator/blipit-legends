@@ -19,35 +19,77 @@ import type { StadiumMaterials } from "./materials";
 
 const BASE_DIAGONAL = 27.432 / Math.sqrt(2);
 
-function lawn(group: THREE.Group, material: THREE.Material) {
-  const positions: number[] = [];
+function lawn(group: THREE.Group, materials: StadiumMaterials, track: GroundPoint[]) {
+  const turf: number[] = [];
+  const dirt: number[] = [];
   const colors: number[] = [];
-  const uv: number[] = [];
-  for (let i = -25; i < 34; i++) {
-    const start = i * 5.6;
-    const end = start + 5.6;
-    const tint = i % 2 === 0 ? 1 : 0.82;
-    for (const [x, z] of [
-      [-170, start],
-      [-170, end],
-      [170, end],
-      [-170, start],
-      [170, end],
-      [170, start],
-    ]) {
-      positions.push(x, 0, z);
-      colors.push(tint, tint, tint);
-      uv.push(x / 1.4, z / 1.4);
+
+  // Both surfaces share the ball and cleat plane. Split each mowing stripe
+  // at the track corners so the boundary is straight within each strip.
+  const stripes = Array.from({ length: 60 }, (_, i) => (i - 25) * 5.6);
+  const rows = [...new Set([...stripes, ...track.map((p) => p.z)])].sort((a, b) => a - b);
+  for (let i = 1; i < rows.length; i++) {
+    const near = rows[i - 1];
+    const far = rows[i];
+    const mid = (near + far) / 2;
+    const tint = Math.floor(mid / 5.6) % 2 === 0 ? 1 : 0.82;
+    const cuts = [
+      { near: -170, far: -170 },
+      { near: 170, far: 170 },
+    ];
+    for (const [j, a] of track.entries()) {
+      const b = track[(j + 1) % track.length];
+      if (mid <= Math.min(a.z, b.z) || mid >= Math.max(a.z, b.z)) continue;
+      const xAt = (z: number) => {
+        if (z === a.z) return a.x;
+        if (z === b.z) return b.x;
+        return a.x + ((b.x - a.x) * (z - a.z)) / (b.z - a.z);
+      };
+      cuts.push({ near: xAt(near), far: xAt(far) });
+    }
+    cuts.sort((a, b) => a.near + a.far - b.near - b.far);
+    // Each crossing alternates grass and dirt. Include corners where the
+    // track starts or ends on the neighbouring strip to avoid T-junctions.
+    for (let j = 1; j < cuts.length; j++) {
+      const left = cuts[j - 1];
+      const right = cuts[j];
+      const positions = j % 2 ? turf : dirt;
+      function fan(z: number, start: number, end: number, x: number, opposite: number) {
+        const split = track
+          .filter((p) => p.z === z && p.x > start && p.x < end)
+          .map((p) => p.x)
+          .sort((a, b) => a - b);
+        for (const next of [...split, end]) {
+          if (next === start) continue;
+          positions.push(x, 0, opposite);
+          if (z === far) positions.push(start, 0, z, next, 0, z);
+          else positions.push(next, 0, z, start, 0, z);
+          if (positions === turf) {
+            for (let k = 0; k < 3; k++) colors.push(tint, tint, tint);
+          }
+          start = next;
+        }
+      }
+      fan(far, left.far, right.far, left.near, near);
+      fan(near, left.near, right.near, right.far, far);
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.receiveShadow = true;
-  group.add(mesh);
+
+  for (const positions of [turf, dirt]) {
+    const grass = positions === turf;
+    const geometry = new THREE.BufferGeometry();
+    const uv: number[] = [];
+    for (let i = 0; i < positions.length; i += 3) {
+      uv.push(positions[i] / (grass ? 1.4 : 2), positions[i + 2] / (grass ? 1.4 : -2));
+    }
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    if (grass) geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, grass ? materials.turf : materials.track);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
 }
 
 function chalkLine(
@@ -103,17 +145,12 @@ function mound(group: THREE.Group, materials: StadiumMaterials) {
 }
 
 export function createField(group: THREE.Group, materials: StadiumMaterials) {
-  lawn(group, materials.turf);
   const arc = outfieldArc();
   const trackInside = arc.map((p) => {
     const ratio = 1 - 4.6 / Math.hypot(p.x, p.z);
     return point(p.x * ratio, p.z * ratio);
   });
-  addGround(group, {
-    points: [...arc, ...trackInside.reverse()],
-    elevation: 0.018,
-    material: materials.track,
-  });
+  lawn(group, materials, [...arc, ...trackInside.reverse()]);
 
   // Dirt basepaths and skin on the outside of the infield grass.
   // The aerial camera cannot reliably resolve millimetres of depth between
