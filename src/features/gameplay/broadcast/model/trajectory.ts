@@ -2,6 +2,7 @@ import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
 import { FLIGHT_END, GATHER_SHARE, GLOVE_CLOSE } from "./actionClock";
 import { supportDefense } from "./backups";
 import { arc as flight, PITCH_CONTACT, sampleBattery } from "./battery";
+import { catchLeap } from "./catchLeap";
 import { assignments } from "./coverage";
 import { stance } from "./defensiveStance";
 import { clamp01, distanceXZ, headingTo, interpolate } from "./field";
@@ -193,6 +194,9 @@ export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) 
         broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, phase);
       const take = clock(a.catchAt);
       const elapsed = clock(p) - take;
+      if (actor.motion === "jump" && actor.defense.steps) {
+        catchLeap(play, { actor, a, take, elapsed });
+      }
       const receive = clamp01((elapsed + 165) / 475);
       const approach =
         receive > 0 && receive < 1

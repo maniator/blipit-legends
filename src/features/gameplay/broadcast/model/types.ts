@@ -126,6 +126,8 @@ export interface PursuitStep {
 }
 
 export interface PursuitSteps {
+  /** Elapsed field milliseconds from the high catch and the two supports. */
+  leap?: { ms: number; launch: Vec3; heading: number; landing: Vec3; plant: number };
   left: PursuitStep;
   right: PursuitStep;
   leftFirst: boolean;

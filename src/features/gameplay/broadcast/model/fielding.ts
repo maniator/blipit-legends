@@ -51,9 +51,11 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       ? 0.017
       : a.run && play.kind === "double"
         ? 0.025
-        : motion === "field"
-          ? 0.059
-          : 0.048;
+        : motion === "jump" && play.contact === "line"
+          ? 0.068
+          : motion === "field"
+            ? 0.059
+            : 0.048;
   const arrival = catchAt - (motion === "dive" ? 0.096 : a.base ? 0.055 : pickup);
   const origin = originOf(player);
   const through =
@@ -79,7 +81,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   }
   const moving = distanceXZ(origin, plant) > 0.18;
   const fly = through && motion === "catch";
-  if (moving && player.role === "fielder" && (fly || (a.run && p <= catchAt)))
+  if (moving && player.role === "fielder" && (fly || motion === "jump" || (a.run && p <= catchAt)))
     defense.steps = pursuitSteps(play, path, a);
   if (p < arrival && moving) {
     return { ...route, defense };

@@ -28,6 +28,7 @@ import { pushFromBag, touchBag } from "./baseTouch";
 import { batFinish } from "./bat";
 import { battingGloves } from "./battingGloves";
 import { plantCatcher, receivePitch } from "./catcherThrow";
+import { protectCatch } from "./catchLeap";
 import { defensiveRig } from "./defensiveRig";
 import { pitchRig } from "./delivery";
 import { addEquipment } from "./equipment";
@@ -382,7 +383,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         // Applying it before that solve erases the defender's first weight shift.
         if (defense?.ready) fielding.ready(defense.ready);
         if (defense && (animation === "field" || animation === "throw")) fielding.squareFeet();
-        if (moving && defense?.steps) {
+        if ((moving || animation === "jump") && defense?.steps) {
           pursuitStride(group, model, bones, defense.steps, false);
         } else if (!moving || strideWeight < 1 || defense?.ready) {
           model.position.y = 0;
@@ -418,7 +419,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           model.position.z = -position.z * slide;
           model.position.x = -position.x * slide;
         }
-        if (animation === "jump")
+        if (animation === "jump" && !defense?.steps)
           model.position.y += defense?.wall ? trackLift(p) : Math.sin(p * Math.PI) * 0.28;
         if (animation === "dive")
           model.position.y += 0.13 * Math.max(0, 1 - ((p - 0.386) / 0.118) ** 2);
@@ -480,6 +481,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             animation === "jump",
         });
         if (defense?.tagPlant?.weight) fielding.balanceHand(defense.tagPlant);
+        if (defense?.steps?.leap && hands?.glove)
+          protectCatch(bones, { group, mirror, glove: hands.glove, ms: defense.steps.leap.ms });
         const approach = defense?.approach;
         if (mix && defense && approach?.blend && !hands?.holding) {
           // Rebuild the incoming stride or a waiting cutoff man on the

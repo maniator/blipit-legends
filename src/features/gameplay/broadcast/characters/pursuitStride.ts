@@ -1,6 +1,7 @@
 import { type Bone, Euler, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
 
 import type { Footprint, PursuitSteps } from "../model/types";
+import { catchLeap } from "./catchLeap";
 import { soleHeight } from "./gait";
 import { solveLimb } from "./grip";
 
@@ -28,6 +29,8 @@ export function pursuitStride(
   const hips = bones.get("hips")!;
   const { phase } = steps;
   const scale = model.scale;
+  const leap =
+    steps.leap && catchLeap(steps.leap, { group, scale, phase, leftFirst: steps.leftFirst });
   function ankle({ position, heading, stance, speed, side = 0 }: Footprint, sign: number) {
     // Widen lateral shuffles, narrow the track in a full sprint.
     const width = stance ? stanceOffsets[stance].width : 0.165 - speed * 0.1 + 0.12 * side;
@@ -41,6 +44,7 @@ export function pursuitStride(
   let height = scoop
     ? hips.position.y + model.position.y / scale.y
     : lerp(lerp(stride, 0.928, steps.reach), 0.945, steps.settle);
+  if (leap) height = lerp(height, leap.hip, leap.blend);
   const legs = (["left", "right"] as const).map((side) => {
     const { from, to, swing } = steps[side];
     const thigh = bones.get(side + "Thigh")!;
@@ -53,17 +57,24 @@ export function pursuitStride(
     const weight = smoothstep(swing, 0, 1) + 0.065 * Math.sin(u) ** 2 * Math.cos(u);
     const point = ankle(from, sign).lerp(ankle(to, sign), weight);
     const delta = to.heading - from.heading;
-    const yaw =
+    let yaw =
       from.heading + weight * Math.atan2(Math.sin(delta), Math.cos(delta)) - group.rotation.y;
     const speed = lerp(from.speed, to.speed, weight);
     const arc = smoothstep(swing, 0, 0.37) * smoothstep(1 - swing, 0, 0.37);
     point.x += sign * arc * Math.max(0, 0.09 - point.x * sign);
-    const pitch = 0.88 * speed * smoothstep(swing, 0, 0.34) * smoothstep(1 - swing, 0.14, 0.66);
+    let pitch = 0.88 * speed * smoothstep(swing, 0, 0.34) * smoothstep(1 - swing, 0.14, 0.66);
     const lift =
       from.stance === "idle" || from.stance === "scoop"
         ? 0
         : arc * (0.067 + speed * (0.11 + 0.015 * Math.cos(u)));
     point.y = soleHeight(Math.cos(pitch), Math.sin(pitch)) + lift;
+    if (leap) {
+      const foot = leap.ankle(sign);
+      point.lerp(foot.point, foot.weight);
+      point.y += 0.2 * foot.weight * (1 - foot.weight);
+      pitch = lerp(pitch, foot.pitch, foot.weight);
+      yaw += Math.atan2(Math.sin(foot.yaw - yaw), Math.cos(foot.yaw - yaw)) * foot.weight;
+    }
     // Keep a soft knee even when the stride reaches beyond the hips.
     const hip = thigh.position.clone().applyQuaternion(hips.quaternion).add(hips.position);
     const span = shin.position.length() + foot.position.length() - 0.004;
