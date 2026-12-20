@@ -180,6 +180,31 @@ function relay(from: Assignment, to: Assignment, t: number) {
   });
 }
 
+/** Carry the throwing hand along the actual release vector. The game
+ * clock can change slope exactly here. Work in elapsed time on each
+ * side of that marker, with a shorter deceleration after separation. */
+function followThrow(play: BroadcastPlay, p: number, from: Assignment, to: Assignment, hand: Vec3) {
+  const at = from.releaseAt!;
+  const clock = (t: number) => broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, t);
+  const start = clock(at);
+  const elapsed = clock(p) - start;
+  const before = elapsed < 0;
+  const mix = easeBetween(Math.abs(elapsed), 0, before ? 85 : 34);
+  if (mix === 1) return hand;
+  // The hand travels only a short distance at launch speed. This clock
+  // has unit slope at release and falls back to the arm's slower swing
+  // on either side. Mirror the start of the flight for the approach.
+  const steady = before ? 0.095 : 0.065;
+  const ms = Math.abs(elapsed);
+  const time = ms * (steady + (1 - steady) / (1 + ms / (before ? 5.8 : 2)));
+  const point = relay(from, to, time / (clock(to.catchAt) - start));
+  if (before) {
+    const origin = releasePoint(from);
+    for (let i = 0; i < 3; i++) point[i] = 2 * origin[i] - point[i];
+  }
+  return interpolate(point, hand, mix);
+}
+
 /** A dive and a tag have very different play clocks. The pocket opens
  * during the last quarter second and folds in as the ball is secured. */
 function reachWeight(play: BroadcastPlay, p: number, a: Assignment) {
@@ -255,10 +280,13 @@ export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) 
           : undefined;
       actor.defense.flight = { shoulder, receive, approach };
     }
+    const target = defenders[i + 1];
+    // Avoid sampling the clock outside the release window.
+    if (hands?.throwing && target && a.releaseAt && Math.abs(p - a.releaseAt) < 0.02)
+      hands.throwing = followThrow(play, p, a, target, hands.throwing);
     fielders.set(a.player.id, actor);
     if (hands?.holding) ball = hands[hands.holding]!;
     else if (a.releaseAt && p > a.releaseAt) {
-      const target = defenders[i + 1];
       if (hands && a.flipSeconds && target) {
         // Follow the ball out of the hand for 55 ms, then let the
         // fingers settle into a loose bend as the arm comes down.

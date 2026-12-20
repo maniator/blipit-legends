@@ -66,6 +66,7 @@ it.each(plays)(
           const ball = new Vector3(...frame.ball);
           return {
             wrist,
+            hand: pose.hands?.throwing,
             ball,
             head,
             elbow,
@@ -99,6 +100,24 @@ it.each(plays)(
           sample(broadcastProgressAtElapsed(6500, play, clock + offset));
         // Follow the wrist through the release marker at game speed. A
         // smoothstep ending here would stop it while the ball flies away.
+        // The pivot used to go from a 6 m/s grip to a 33 m/s ball.
+        // Check both sides in wall time, including clock slope changes
+        // on the force and the lower arc of a short underhand feed.
+        const before = ms(-0.1);
+        const after = ms(0.1);
+        const held = at.ball.clone().sub(before.ball);
+        const flight = after.ball.clone().sub(at.ball);
+        const follow = new Vector3(...after.hand!).sub(at.ball);
+        expect(new Vector3(...before.socket!).distanceTo(before.ball)).toBeLessThan(0.008);
+        for (const hand of [held, follow]) {
+          expect(hand.angleTo(flight)).toBeLessThan(0.01);
+          expect(hand.length() / flight.length()).toBeGreaterThan(0.94);
+          expect(hand.length() / flight.length()).toBeLessThan(1.02);
+        }
+        // Keep the acceleration visible at ordinary frame rates too.
+        const approach = at.ball.clone().sub(ms(-16).ball);
+        expect(approach.angleTo(flight)).toBeLessThan(0.25);
+        expect(approach.length()).toBeGreaterThan(held.length() * 48);
         expect(at.angle).toBeGreaterThan(relay ? 1.6 : 1.9);
         expect(at.wrist.distanceTo(ms(-10).wrist)).toBeGreaterThan(0.03);
         expect(ms(80).wrist.distanceTo(ms(80).head)).toBeGreaterThan(0.24);
