@@ -217,6 +217,46 @@ describe("GameControls", () => {
     expect(screen.queryByRole("checkbox", { name: /manager mode/i })).not.toBeInTheDocument();
   });
 
+  it("keeps a spectator out of decisions even when another game manages a team", () => {
+    localStorage.setItem("managerMode", "true");
+    renderWithContext(
+      <GameControls gameStarted managerModeAllowed={false} />,
+      makeContextValue({ pendingDecision: { kind: "defensive_shift" } }),
+    );
+    expect(screen.queryByTestId("manager-decision-panel")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("manager-mode-toggle")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("pause-play-button"));
+    expect(screen.getByTestId("next-pitch")).toBeEnabled();
+  });
+
+  it("keeps a pending choice with its side while other tabs change preferences", async () => {
+    localStorage.setItem("managerMode", "true");
+    localStorage.setItem("managedTeam", "0");
+    localStorage.setItem("strategy", '"power"');
+    renderWithContext(
+      <GameControls gameStarted />,
+      makeContextValue({ pendingDecision: { kind: "count02" } }),
+    );
+    await screen.findByTestId("manager-decision-panel");
+    const team = screen.getByLabelText("Team");
+    expect(team).toBeDisabled();
+    expect(team).toHaveValue("0");
+    act(() => {
+      for (const [key, value] of [
+        ["managerMode", "false"],
+        ["managedTeam", "1"],
+        ["strategy", '"balanced"'],
+      ]) {
+        localStorage.setItem(key, value);
+        window.dispatchEvent(new StorageEvent("storage", { key, newValue: value }));
+      }
+    });
+    expect(screen.getByTestId("manager-mode-toggle")).toBeChecked();
+    expect(screen.getByLabelText("Strategy")).toHaveValue("power");
+    expect(team).toHaveValue("0");
+    expect(screen.getByTestId("manager-decision-panel")).toBeVisible();
+  });
+
   it("does NOT show Manager Mode checkbox when managerModeAllowed=false", () => {
     renderWithContext(<GameControls gameStarted managerModeAllowed={false} />);
     expect(screen.queryByRole("checkbox", { name: /manager mode/i })).not.toBeInTheDocument();

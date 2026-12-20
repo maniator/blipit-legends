@@ -5,11 +5,16 @@ import type { PinchHitterCandidate, State } from "@feat/gameplay/context/index";
 import type { StateSnapshot } from "@storage/types";
 
 import { useGameRefs } from "./useGameRefs";
+import type { useManagerSettings } from "./useManagerSettings";
 
 const ANSWERED = { kind: "answered" } as const;
 
 /** Share one answer and one unconfirmed selection between controls and save writers. */
-export const useManagerSession = (game: State, enabled: boolean) => {
+export const useManagerSession = (
+  game: State,
+  enabled: boolean,
+  settings?: ReturnType<typeof useManagerSettings>,
+) => {
   const [candidate, selectCandidate] = React.useState<PinchHitterCandidate>();
   const [answeredOnRestore, setAnsweredOnRestore] = React.useState(false);
   const { skipDecision } = useGameRefs(game, answeredOnRestore);
@@ -52,7 +57,13 @@ export const useManagerSession = (game: State, enabled: boolean) => {
     if (!decision && (skipDecision || game.pendingDecision)) return ANSWERED;
   };
 
-  return { skipDecision, selection: { candidate, selectCandidate }, captureInput, restoreInput };
+  return {
+    settings,
+    skipDecision,
+    selection: { candidate, selectCandidate },
+    captureInput,
+    restoreInput,
+  };
 };
 
 export const ManagerSession = React.createContext<ReturnType<typeof useManagerSession> | null>(

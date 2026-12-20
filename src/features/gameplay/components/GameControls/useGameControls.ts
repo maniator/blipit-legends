@@ -13,6 +13,7 @@ import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler"
 import { useGameAudio } from "@feat/gameplay/hooks/useGameAudio";
 import { useGameCommentary } from "@feat/gameplay/hooks/useGameCommentary";
 import { ManagerSession } from "@feat/gameplay/hooks/useManagerSession";
+import { useManagerSettings } from "@feat/gameplay/hooks/useManagerSettings";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { usePlayerControls } from "@feat/gameplay/hooks/usePlayerControls";
 import { useWakeLock } from "@feat/gameplay/hooks/useWakeLock";
@@ -35,12 +36,14 @@ const VALID_SPEEDS = [SPEED_SLOW, SPEED_NORMAL, SPEED_FAST, SPEED_INSTANT];
 /** Wires all game-controls hooks and localStorage state into a single value. */
 export const useGameControls = ({
   gameStarted = false,
+  managerModeAllowed = true,
   fieldViewMode = "classic",
   broadcastPacing,
   managing = false,
   muted = false,
 }: {
   gameStarted?: boolean;
+  managerModeAllowed?: boolean;
   fieldViewMode?: ViewMode;
   broadcastPacing?: BroadcastPacing;
   managing?: boolean;
@@ -58,13 +61,13 @@ export const useGameControls = ({
   const setSpeed = inBroadcast ? setBroadcastSpeed : setClassicSpeed;
   const [announcementVolume, setAnnouncementVolumeState] = useLocalStorage("announcementVolume", 1);
   const [alertVolume, setAlertVolumeState] = useLocalStorage("alertVolume", 1);
-  const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
-  const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
-  const [managedTeam, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
-  const [rawDecisionValues, setRawDecisionValues] = useLocalStorage<Partial<ManagerDecisionValues>>(
-    "managerDecisionValues",
-    getDefaultDecisionValues(),
-  );
+  const session = React.useContext(ManagerSession);
+  const standalone = useManagerSettings();
+  const settings = session?.settings ?? standalone;
+  const [managerMode, setManagerMode] = settings.mode;
+  const [strategy, setStrategy] = settings.strategy;
+  const [managedTeam, setManagedTeam] = settings.team;
+  const [rawDecisionValues, setRawDecisionValues] = settings.decisions;
   // paused is session-only — no persistence needed. useState is guaranteed
   // reactive; useLocalStorage was unreliable here due to useSyncExternalStore
   // emitter timing in usehooks-ts v3.
@@ -82,7 +85,7 @@ export const useGameControls = ({
     : VALID_SPEEDS.includes(classicSpeed)
       ? classicSpeed
       : SPEED_NORMAL;
-  const safeManagerMode = typeof managerMode === "boolean" ? managerMode : false;
+  const safeManagerMode = managerModeAllowed && managerMode === true;
   const safeAnnouncementVolume =
     typeof announcementVolume === "number" && announcementVolume >= 0 && announcementVolume <= 1
       ? announcementVolume
@@ -122,7 +125,7 @@ export const useGameControls = ({
     if (gameOver) setPaused(false);
   }, [gameOver]);
 
-  const skipDecision = React.useContext(ManagerSession)?.skipDecision ?? false;
+  const skipDecision = session?.skipDecision ?? false;
 
   const awayTeamDoc = useTeamWithRoster(teams[0]);
   const homeTeamDoc = useTeamWithRoster(teams[1]);

@@ -131,7 +131,14 @@ const GameControls: React.FunctionComponent<Props> = ({
     handleToggleAlertMute,
     currentSaveId,
     setCurrentSaveId,
-  } = useGameControls({ gameStarted, fieldViewMode, broadcastPacing, managing, muted });
+  } = useGameControls({
+    gameStarted,
+    managerModeAllowed,
+    fieldViewMode,
+    broadcastPacing,
+    managing,
+    muted,
+  });
 
   React.useImperativeHandle(pauseRef, () => setPaused, [setPaused]);
 
@@ -224,6 +231,7 @@ const GameControls: React.FunctionComponent<Props> = ({
       {gameStarted && managerModeAllowed && (
         <ManagerModeControls
           managerMode={managerMode}
+          choosing={waiting}
           onSubstitutionChange={setSubstituting}
           onSubstituted={() => setShowDugout(false)}
           strategy={strategy}
@@ -234,7 +242,9 @@ const GameControls: React.FunctionComponent<Props> = ({
           gameOver={displayedGameOver}
           onManagerModeChange={handleManagerModeChange}
           onStrategyChange={(e) => setStrategy(e.target.value as Strategy)}
-          onManagedTeamChange={(e) => setManagedTeam(Number(e.target.value) === 1 ? 1 : 0)}
+          onManagedTeamChange={(e) => {
+            if (!waiting) setManagedTeam(Number(e.target.value) === 1 ? 1 : 0);
+          }}
           onRequestNotifPermission={handleRequestNotifPermission}
         />
       )}

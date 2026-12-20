@@ -18,7 +18,6 @@ import LineScore from "@feat/gameplay/components/LineScore";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
-import type { Strategy } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import {
@@ -27,6 +26,7 @@ import {
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
 import { ManagerSession, useManagerSession } from "@feat/gameplay/hooks/useManagerSession";
+import { useManagerSettings } from "@feat/gameplay/hooks/useManagerSettings";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import { type BufferedGameAction, useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -34,7 +34,6 @@ import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
 import { getSeed, reinitSeed, restoreRng, restoreSeed } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
-import { useLocalStorage } from "usehooks-ts";
 
 import type { ExhibitionGameSetup } from "@storage/types";
 import type { PlayerOverrides } from "@storage/types";
@@ -131,15 +130,11 @@ const GameInner: React.FunctionComponent<Props> = ({
 }) => {
   const game = useGameContext();
   const { dispatch, dispatchLog, teams, gameOver, pendingDecision } = game;
-  const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
-  const [managedTeam, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
-  const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
-  const [currentDecisionValues, setDecisionValues] = useLocalStorage<ManagerDecisionValues>(
-    "managerDecisionValues",
-    // Use getDefaultDecisionValues() so the A/B experiment variant is respected
-    // when no value is stored in localStorage yet.
-    getDefaultDecisionValues(),
-  );
+  const settings = useManagerSettings();
+  const [managerMode, setManagerMode] = settings.mode;
+  const [managedTeam, setManagedTeam] = settings.team;
+  const [strategy, setStrategy] = settings.strategy;
+  const [currentDecisionValues, setDecisionValues] = settings.decisions;
 
   // Custom team docs for resolving display names when restoring legacy saves.
   // Used directly in restore callbacks and effects; no ref needed since
@@ -209,7 +204,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         : undefined,
     [gameActive, managerModeAllowed, managerMode, managedTeam, strategy, currentDecisionValues],
   );
-  const session = useManagerSession(game, managerControls?.managerMode === true);
+  const session = useManagerSession(game, managerControls?.managerMode === true, settings);
   const { restoreInput } = session;
   const attachCreatedSave = useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
     wasAlreadyFinalOnLoad,

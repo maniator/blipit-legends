@@ -10,6 +10,7 @@ import { NotifBadge, Select, SubButton, ToggleLabel } from "./styles";
 
 type Props = {
   managerMode: boolean;
+  choosing?: boolean;
   strategy: Strategy;
   managedTeam: 0 | 1;
   teams: string[];
@@ -113,6 +114,7 @@ const SubstitutionButton: React.FunctionComponent<{
 
 const ManagerModeControls: React.FunctionComponent<Props> = ({
   managerMode,
+  choosing,
   strategy,
   managedTeam,
   teams,
@@ -140,7 +142,14 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
       <>
         <ToggleLabel>
           Team
-          <Select value={managedTeam} onChange={onManagedTeamChange}>
+          <Select
+            value={managedTeam}
+            onChange={onManagedTeamChange}
+            disabled={choosing}
+            title={
+              choosing ? "Answer or skip the current decision before changing teams" : undefined
+            }
+          >
             <option value={0}>{teams[0]}</option>
             <option value={1}>{teams[1]}</option>
           </Select>
