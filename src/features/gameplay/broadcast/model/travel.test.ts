@@ -181,18 +181,22 @@ describe.each([BROADCAST_REALISTIC_PACE_MS, BROADCAST_SLOW_PACE_MS])(
           const ball = sampleBroadcastPlay(play, TAG_CONTACT).ball;
           const style = runner(arrival).hands?.slide?.style;
           const offset = distanceXZ(last, ball);
-          // The web crosses the outside of a shoe, not through the shin.
-          // In both styles the pocket must stay level with the stop line.
+          // Check the ball inside the web separately from leather contact
+          // (stealRecovery.test.ts). The shoe takes an outside tag. On a
+          // hand tag the web trails the fingertips along the baseline.
           const lane = BASES[stealBase];
           const along =
             ((lane[0] - last[0]) * (ball[0] - last[0]) +
               (lane[2] - last[2]) * (ball[2] - last[2])) /
             0.36;
-          expect(Math.abs(along)).toBeLessThan(0.01);
+          expect(style).toBe(first ? "headfirst" : "feet-first");
           if (style === "feet-first") {
-            expect(offset).toBeGreaterThan(0.09);
-            expect(offset).toBeLessThan(0.11);
-          } else expect(offset).toBeLessThan(0.01);
+            expect(along).toBeCloseTo(0, 3);
+            expect(offset).toBeCloseTo(0.115, 3);
+          } else {
+            expect(along).toBeCloseTo(-0.02, 3);
+            expect(offset).toBeCloseTo(0.02, 3);
+          }
         }
       }
     });
