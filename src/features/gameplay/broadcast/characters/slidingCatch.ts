@@ -91,8 +91,10 @@ export function plantSlidingCatch(
   bones.get("spine")!.rotation.x += 0.22 * load;
   bones.get("neck")!.rotation.x -= 0.18 * load;
   const height = lerp(0.865, 0.075, smoothstep(p, 0.038, 0.558));
-  const lower =
-    model.scale.y * (0.05 * seated + Math.max(0, h - height) * (1 - smoothstep(p, 0.402, 0.425)));
+  // The outgoing stride may still be near its apex at the first
+  // slide frame. Ease into the height limit before bending the knees.
+  const entry = smoothstep(p, 0.035, 0.102) * (1 - smoothstep(p, 0.402, 0.425));
+  const lower = model.scale.y * (0.05 * seated + Math.max(0, h - height) * entry);
   if (!lower && p < 0.2) return;
   model.position.y -= lower;
   bones.get("spine")!.rotation.z += (mirror ? -1 : 1) * 0.15 * seated;

@@ -14,6 +14,45 @@ import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
 
+it.each([
+  [784, "fastball", "R"],
+  [947, "changeup", "L"],
+] as const)(
+  "blends a high running step into the slide on %i",
+  async (pitchKey, pitchType, handedness) => {
+    const play = event(game, { ...game, pitchKey }, { kind: "flyout", contact: "line", pitchType });
+    play.before.teams = ["LAK", "RIV"];
+    const [{ player, catchAt, motion }] = assignments(play);
+    expect(motion).toBe("slide");
+    Object.assign(player, { id: "p_fix_away_8", handedness });
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    try {
+      const actor = factory.createCharacter({ ...player, color: "#114477" });
+      const pace = BROADCAST_REALISTIC_PACE_MS;
+      const at = broadcastElapsedAtProgress(pace, play, catchAt);
+      let prior: Vector3[] = [];
+      for (let ms = -600; ms <= -510; ms++) {
+        const frame = sampleBroadcastPlay(play, broadcastProgressAtElapsed(pace, play, at + ms));
+        const f = frame.players.find((x) => x.id === player.id)!;
+        actor.group.position.fromArray(f.position);
+        actor.group.rotation.y = f.heading;
+        actor.setAnimation(f.motion, f.motionProgress, f.hands, f.strideWeight, f.defense);
+        const joints = ["hips", "leftShin", "rightShin"].map((name) =>
+          actor.group.getObjectByName(name)!.getWorldPosition(new Vector3()),
+        );
+        // No additional 2-4 cm drop when the height limit engages mid-stride.
+        for (const [i, prev] of prior.entries())
+          expect(Math.abs(joints[i].y - prev.y)).toBeLessThan(0.012);
+        prior = joints;
+      }
+      actor.dispose();
+    } finally {
+      factory.dispose();
+    }
+  },
+);
+
 it.each(["L", "R"] as const)(
   "braces the %s throwing hand and plants one cleat at a time after the slide on #112",
   async (handedness) => {
