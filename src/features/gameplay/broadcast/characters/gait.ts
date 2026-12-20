@@ -1,5 +1,6 @@
 import { type Bone, MathUtils, Quaternion, type SkinnedMesh, Vector3 } from "three";
 
+import type { PursuitSteps } from "../model/types";
 import type { BonePose } from "./types";
 
 const { smoothstep } = MathUtils;
@@ -41,8 +42,18 @@ function phase(progress: number, walk: boolean) {
   return (progress * (walk ? 2 : 3)) % 1;
 }
 
+const armLead = 0.11;
+
+/** At mid-support the hands pass the hips. A half-step later the
+ * planted side drives its arm forward as the opposite leg reaches.
+ * The pose sampler mirrors the arms for a left-handed thrower. */
+export function pursuitProgress({ phase, leftFirst }: PursuitSteps, mirror: boolean) {
+  const cycle = (phase + (leftFirst === mirror ? 1 : 0)) / 2;
+  return ((cycle + 0.25 - armLead) % 1) / 3;
+}
+
 export function locomotion(progress: number, walk: boolean): BonePose {
-  const wave = -Math.cos(turn * (phase(progress, walk) + 0.11));
+  const wave = -Math.cos(turn * (phase(progress, walk) + armLead));
   const swing = wave * (walk ? 0.39 : 0.8);
   const lean = walk ? 0.05 : 0.19;
   const elbow = walk ? -0.36 : 0.58;

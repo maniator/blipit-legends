@@ -6,7 +6,7 @@ import { pose, stepDistance, stride, turn } from "./pose";
 import { timeAfterContact, travelFraction } from "./postContact";
 import type { BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
-interface Route {
+export interface Route {
   player: BroadcastPlayer;
   destination: Vec3;
   facing: number;
@@ -15,6 +15,8 @@ interface Route {
   fly?: boolean;
   through?: "catch" | "slide" | "dive";
 }
+
+export const CATCH_COAST = 0.062;
 
 export function originOf(player: BroadcastPlayer) {
   return player.role === "pitcher" ? pitcherStep(PITCH_CONTACT) : player.position;
@@ -31,7 +33,7 @@ function arcLength(distance: number, lane: number, t: number) {
 
 /** Read the first flight off the bat, independent of whether a player
  * ultimately reaches a grounder, covers a bag, or chases a long carom. */
-function readAt(play: BroadcastPlay, { player, arrive }: Route) {
+export function readAt(play: BroadcastPlay, { player, arrive }: Route) {
   const variation = player.number % 4;
   if (isAttempt(play.kind))
     return PITCH_CONTACT + (arrive - PITCH_CONTACT) * (0.038 + variation * 0.004);
@@ -81,7 +83,7 @@ export function pursuit(play: BroadcastPlay, route: Route) {
   if (through && p > arrive) {
     // Run out on the tangent, even when the clock changes scale at
     // possession. A diving torso brakes sooner than a sliding cleat.
-    const stop = arrive + (through === "dive" ? 0.03 : 0.062);
+    const stop = arrive + (through === "dive" ? 0.03 : CATCH_COAST);
     const take = timeAfterContact(play, arrive);
     const ratio = (timeAfterContact(play, stop) - take) / (take - timeAfterContact(play, read));
     const u = travelFraction(play, p, arrive, stop);

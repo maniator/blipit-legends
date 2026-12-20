@@ -108,6 +108,30 @@ export interface HandTargets {
   holding?: "glove" | "throwing";
 }
 
+/** Consecutive support points of the same cleat on a fielder's route. */
+export interface Footprint {
+  position: Vec3;
+  heading: number;
+  speed: number;
+  side?: number;
+  stance?: "ready" | "scoop" | "idle";
+}
+
+export interface PursuitStep {
+  from: Footprint;
+  to: Footprint;
+  swing: number;
+}
+
+export interface PursuitSteps {
+  left: PursuitStep;
+  right: PursuitStep;
+  leftFirst: boolean;
+  phase: number;
+  reach: number;
+  settle: number;
+}
+
 export interface AnimatedPlayer extends BroadcastPlayer {
   /** Only the actual runner taking off supplies the steal-camera subject. */
   attempt?: { phase: number; destination: number };
@@ -132,6 +156,8 @@ export interface AnimatedPlayer extends BroadcastPlayer {
     wall?: boolean;
     /** Gait phase for a running catch while the arms receive the ball. */
     stride?: number;
+    /** Fixed field positions let the body turn over the supporting shoe. */
+    steps?: PursuitSteps;
     /** Incoming gait at this instant, resampled until both feet take the fielding load. */
     approach?: { stride: number; weight: number; blend: number };
     /** Metres travelled from the pickup towards the receiver. */

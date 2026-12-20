@@ -33,7 +33,7 @@ import { pitchRig } from "./delivery";
 import { addEquipment } from "./equipment";
 import { addBrows, facePose, irisMap, prepareFace } from "./face";
 import { feetFirstPose, plantHeel } from "./feetFirst";
-import { plantStride, prepareCleats, soleHeight } from "./gait";
+import { plantStride, prepareCleats, pursuitProgress, soleHeight } from "./gait";
 import { batterGaze, prepareGaze } from "./gaze";
 import { poseReadyHands, setFingerGrip } from "./grip";
 import { contactRig } from "./handContact";
@@ -43,6 +43,7 @@ import { fitUniform } from "./jersey";
 import { moundFooting } from "./mound";
 import { animationPose } from "./poses";
 import { poseTransition } from "./poseTransition";
+import { pursuitStride } from "./pursuitStride";
 import { returnPose, returnThrow } from "./returnThrow";
 import { slidingCatch } from "./slidingCatch";
 import { poseBat } from "./swing";
@@ -320,6 +321,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
         const slide = animation === "slide" ? hands?.slide : undefined;
         const dive = slide?.style === "headfirst";
+        const mirror = options.handedness === "L";
         const pose =
           defense?.returnStep !== undefined
             ? returnPose(p)
@@ -331,14 +333,15 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
                   ? slidingCatch(p)
                   : animationPose(
                       animation,
-                      p,
+                      animation === "run" && defense?.steps
+                        ? pursuitProgress(defense.steps, mirror)
+                        : p,
                       defense && animation === "field" ? "fielder" : options.role,
                       strideWeight,
                       hands?.celebration,
                     );
         express?.(animation, p);
         track?.(animation, p);
-        const mirror = options.handedness === "L";
         for (const [name, bone] of bones) {
           let key = name;
           if (mirror && name.startsWith("left")) key = "right" + name.slice(4);
@@ -362,7 +365,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         // horizontal movement and the authoritative base/outcome positions.
         model.position.set(0, 0, 0);
         const moving = animation === "run" || animation === "walk" || defense?.stride !== undefined;
-        if (moving) {
+        if (moving && !defense?.steps) {
           model.position.y =
             appearance.height *
             plantStride(
@@ -378,7 +381,9 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         // Applying it before that solve erases the defender's first weight shift.
         if (defense?.ready) fielding.ready(defense.ready);
         if (defense && (animation === "field" || animation === "throw")) fielding.squareFeet();
-        if (!moving || strideWeight < 1 || defense?.ready) {
+        if (moving && defense?.steps) {
+          pursuitStride(group, model, bones, defense.steps, false);
+        } else if (!moving || strideWeight < 1 || defense?.ready) {
           model.position.y = 0;
           group.updateWorldMatrix(true, true);
           const feet = ["leftFoot", "rightFoot"].map((name) => {
@@ -481,6 +486,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
                   role: defense.role,
                   track: defense.track,
                   flight: defense.flight,
+                  steps: defense.steps,
                 },
               );
             },
@@ -488,6 +494,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           );
           if (animation !== "jump" && defense.stride === undefined) fielding.ground();
         }
+        if (animation === "field" && defense?.steps)
+          pursuitStride(group, model, bones, defense.steps, true);
         if (defense?.force) fielding.footwork(defense.force);
         if (delivery && drive && mix) {
           mix(delivery.weight, () => {

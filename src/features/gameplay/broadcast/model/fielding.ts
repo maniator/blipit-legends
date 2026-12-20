@@ -13,6 +13,7 @@ import { BASES, clamp01, distanceXZ, interpolate } from "./field";
 import { easeBetween } from "./pitchMotion";
 import { pose } from "./pose";
 import { originOf, pursuit } from "./pursuit";
+import { pursuitSteps } from "./pursuitSteps";
 import { slideHands } from "./slideHands";
 import { stealDefense } from "./stealDefense";
 import { coverScoop, guardThrow, throwHands } from "./throwHands";
@@ -57,7 +58,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   const origin = originOf(player);
   const through =
     !a.base && !cutoffAt && (motion === "catch" || motion === "slide" || motion === "dive");
-  const route = pursuit(play, {
+  const path = {
     player,
     p,
     destination: plant,
@@ -65,7 +66,8 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     arrive: cutoffAt ?? (a.base ? catchAt - 0.022 : catchAt),
     fly: play.kind === "flyout" && (motion === "catch" || motion === "jump"),
     through: through ? motion : undefined,
-  });
+  };
+  const route = pursuit(play, path);
   const defense: NonNullable<AnimatedPlayer["defense"]> = { role: a.base ? "cover" : "pursuit" };
   if (a.base && p > catchAt - 0.15)
     defense.force = { base: a.base, phase: p - catchAt, facing, direction, relay: !!releaseAt };
@@ -76,10 +78,13 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     if (p >= cutoffAt) route.motion = "idle";
   }
   const moving = distanceXZ(origin, plant) > 0.18;
+  const fly = through && motion === "catch";
+  if (moving && player.role === "fielder" && (fly || (a.run && p <= catchAt)))
+    defense.steps = pursuitSteps(play, path, a);
   if (p < arrival && moving) {
     return { ...route, defense };
   }
-  if (through && motion === "catch") return airCatch(a, route, feet, p);
+  if (fly) return airCatch(a, route, feet, p, defense.steps);
 
   const caught = p >= catchAt;
   const throwing = releaseAt !== undefined && p > catchAt;

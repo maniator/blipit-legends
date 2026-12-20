@@ -3,37 +3,55 @@ import { type Assignment, carryPocket, relative, stance } from "./defensiveStanc
 import { clamp01, distanceXZ, headingTo, HOME, interpolate } from "./field";
 import { easeBetween } from "./pitchMotion";
 import { directionPoint, stride, turn } from "./pose";
-import { originOf } from "./pursuit";
-import type { AnimatedPlayer } from "./types";
+import { CATCH_COAST, originOf } from "./pursuit";
+import type { AnimatedPlayer, PursuitSteps, Vec3 } from "./types";
+
+export function catchRecovery({ player, pocket }: Assignment) {
+  const back = pocket[2] > originOf(player)[2] + 9;
+  return { back, finish: back ? 0.34 : 0.258 };
+}
+
+/** The feet and receiving pose follow the same turn back to the infield. */
+export function catchRun(a: Assignment, route: AnimatedPlayer, plant: Vec3, after: number) {
+  const distance = distanceXZ(originOf(a.player), plant);
+  const brake = clamp01(after / CATCH_COAST);
+  const pivot = clamp01((after - 0.033) / 0.12);
+  const body = turn(route, route.heading, headingTo(plant, HOME), pivot);
+  // After running back to the track, carry the glove in towards the
+  // grass for a couple of steps instead of stopping against the wall.
+  const { back, finish } = catchRecovery(a);
+  const forward = easeBetween(after, 0.12, finish);
+  const step = forward * Math.min(back ? 2.45 : 0.82, distance * 0.09);
+  const { position, heading } = body;
+  position[0] += step * Math.sin(heading);
+  position[2] += step * Math.cos(heading);
+  body.facing = directionPoint(body);
+  body.strideWeight =
+    clamp01(distance / 9) *
+    Math.max(
+      1 - 0.46 * easeBetween(after, -0.048, 0) - 0.54 * brake,
+      0.48 * Math.sin(Math.PI * pivot),
+      0.52 * Math.sin(Math.PI * forward),
+    );
+  return { body, pivot, step, back, forward };
+}
 
 /** Leave the legs on their running cycle while the glove reaches overhead.
- * Follow through the catch, tuck the mitt, turn towards the infield and
- * take a shorter recovery step. Each pose comes from the current frame. */
+ * Follow through the catch, tuck the mitt and take a recovery step. */
 export function airCatch(
   a: Assignment,
   route: AnimatedPlayer,
   { facing, plant, sign }: ReturnType<typeof stance>,
   p: number,
+  steps?: PursuitSteps,
 ) {
-  const { catchAt, player, pocket } = a;
-  const origin = originOf(player);
-  const distance = distanceXZ(origin, plant);
+  const { catchAt, pocket } = a;
   const after = p - catchAt;
   const reach = easeBetween(after, -0.048, -0.004);
-  const brake = clamp01(after / 0.062);
-  const pivot = clamp01((after - 0.033) / 0.12);
   const run = route.motionProgress;
-  const body = turn(route, route.heading, headingTo(plant, HOME), pivot);
-  // After running back to the track, carry the glove in towards the
-  // grass for a couple of steps instead of stopping against the wall.
-  const back = pocket[2] > origin[2] + 9;
-  const forward = easeBetween(after, 0.12, back ? 0.34 : 0.258);
-  const step = forward * Math.min(back ? 2.45 : 0.82, distance * 0.09);
-  const sway = back ? 0.095 * Math.sin(Math.PI * forward) * Math.sin(3 * Math.PI * forward) : 0;
+  const { body, pivot, step, back, forward } = catchRun(a, route, plant, after);
   const { position, heading } = body;
-  position[0] += step * Math.sin(heading);
-  position[2] += step * Math.cos(heading);
-  body.facing = directionPoint(body);
+  const sway = back ? 0.095 * Math.sin(Math.PI * forward) * Math.sin(3 * Math.PI * forward) : 0;
   const cradle = easeBetween(after, 0.007, 0.092);
   const relaxed = easeBetween(after, 0.142, 0.302);
   const ready = relative(plant, heading, { height: 1.21, forward: 0.375, left: sign * 0.35 });
@@ -81,7 +99,6 @@ export function airCatch(
     squeeze: clamp01(after / GLOVE_CLOSE),
     holding: after >= 0 ? "glove" : undefined,
   };
-  const finalStride = 0.52 * Math.sin(Math.PI * forward);
   // Shorter recovery strides use more cycles per metre. The run clip
   // contains three cycles over its unit interval and the walk has two.
   const returnStride = stride([0, 0, 0], [step, 0, 0], back) * (back ? 2 / 3 : 1);
@@ -89,6 +106,7 @@ export function airCatch(
   // the starting spot here would play the legs backwards on the turn.
   body.defense = {
     role: "pursuit",
+    steps,
     approach:
       after < -0.02
         ? {
@@ -107,13 +125,6 @@ export function airCatch(
           )
         : undefined,
   };
-  body.strideWeight =
-    clamp01(distance / 9) *
-    Math.max(
-      1 - 0.46 * easeBetween(after, -0.048, 0) - 0.54 * brake,
-      0.48 * Math.sin(Math.PI * pivot),
-      finalStride,
-    );
   body.motion = "catch";
   body.motionProgress = reach * 0.5 + 0.5 * clamp01(after / 0.15);
   return body;
