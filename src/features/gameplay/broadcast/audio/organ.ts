@@ -33,7 +33,9 @@ export class BallparkOrgan {
 
   audience(graph: AudioGraph) {
     if (!this.active || !this.piece?.responses.length) return;
-    return audienceAt(this.piece, graph.context.currentTime - this.downbeat);
+    const beat = audienceAt(this.piece, graph.context.currentTime - this.downbeat);
+    if (beat) beat.audible = Boolean(this.answers && !this.answers.ended);
+    return beat;
   }
 
   muteAudience(fadeAt?: number) {

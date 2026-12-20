@@ -8,6 +8,8 @@ export interface AudienceRecordings {
 }
 
 export interface AudienceBeat {
+  /** Visual participation continues even when the crowd is muted. */
+  audible?: boolean;
   /** Keep hands raised through a group of claps instead of dropping to the lap. */
   ready: number;
   clap: number;

@@ -364,7 +364,10 @@ export default function BroadcastCanvas({
         if (cue.phase === "entertainment" && play?.halfChanged) {
           if (snapshot.inning === 10 && snapshot.atBat === 0) callTradition("extras");
           else if (play.before.inning === 3 && play.before.atBat) callTradition("middle");
-          else callInningBreak(play.before.inning, play.before.atBat);
+          // Leave the first answer to the stands. Only the optional wrap
+          // yields here. The third out, score and next PA keep their slots.
+          else if (!audio.current?.audience?.()?.audible)
+            callInningBreak(play.before.inning, play.before.atBat);
         }
       },
       onOutcomePresented: releaseOutcome,

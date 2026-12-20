@@ -761,6 +761,7 @@ describe("broadcast sound mixer", () => {
       break;
     }
     expect(audio.audience?.()?.clap).toBeCloseTo(1);
+    expect(audio.audience?.()?.audible).toBe(true);
     const answer = context.sources.at(-1)!;
     await flush();
     audio.cue("groan");
@@ -776,6 +777,9 @@ describe("broadcast sound mixer", () => {
     expect(outputGain(answer)).toBeGreaterThanOrEqual(full * 0.7);
     audio.setVolumes({ ...contextLevels, crowd: 0 });
     expect(answer.stop).toHaveBeenCalledOnce();
+    // Fans keep their visual cue with the crowd fader down.
+    expect(audio.audience?.()?.clap).toBeCloseTo(1);
+    expect(audio.audience?.()?.audible).toBe(false);
     audio.dispose();
   });
 

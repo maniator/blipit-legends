@@ -28,6 +28,7 @@ const renderer = {
   setReducedMotion: vi.fn(),
 };
 const audio = {
+  audience: vi.fn(),
   clearCues: vi.fn(),
   dispose: vi.fn(),
   setVolumes: vi.fn(),
@@ -340,6 +341,33 @@ describe("BroadcastCanvas presentation boundary", () => {
       pa.mockRestore();
     }
   });
+
+  it.each([true, false])(
+    "reserves the optional inning wrap for an audible crowd reply (%s)",
+    async (audible) => {
+      const wrap = vi.spyOn(announce, "callInningBreak").mockImplementation(() => {});
+      try {
+        const { creation, strike, playKey, dispatch, initial } = await playbackHarness();
+        act(() =>
+          dispatch({
+            type: "restore_game",
+            payload: { ...initial, atBat: 1, inning: 2, outs: 2, strikes: 2 },
+          }),
+        );
+        strike();
+        act(() => creation.onOutcomePresented?.(playKey()));
+        audio.audience.mockReturnValue({ ready: 1, clap: 0.6, cheer: 0, audible });
+        act(() =>
+          creation.onTransition?.({ kind: "changeover", phase: "entertainment", progress: 0 }),
+        );
+        expect(wrap).toHaveBeenCalledTimes(audible ? 0 : 1);
+        if (!audible) expect(wrap).toHaveBeenCalledWith(2, 1);
+      } finally {
+        audio.audience.mockReset();
+        wrap.mockRestore();
+      }
+    },
+  );
 
   it("ends the stadium bed once the last out has been presented and reopens it for a new game", async () => {
     const { creation, strike, playKey, dispatch, initial } = await playbackHarness();
