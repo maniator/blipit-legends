@@ -235,7 +235,7 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
         direction: [x - throwing[0], throwing[1] - y + 4 * tossHeight, z - throwing[2]],
         weight,
         lowPitch: 0,
-        returnToss: true,
+        style: "toss",
       };
     }
   }

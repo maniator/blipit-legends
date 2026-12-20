@@ -104,7 +104,12 @@ export interface HandTargets {
   /** Roll the fingers down to scoop or tag. */
   roll?: number;
   /** Incoming tangent relative to the stance at contact and receiving weight. */
-  receive?: { direction: Vec3; weight: number; lowPitch?: number; returnToss?: true };
+  receive?: {
+    direction: Vec3;
+    weight: number;
+    lowPitch?: number;
+    style?: "toss" | "reach" | "tag";
+  };
   /** Open bare hand shielding the pocket until it takes the relay. */
   guard?: number;
   holding?: "glove" | "throwing";

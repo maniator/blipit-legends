@@ -38,8 +38,15 @@ export function carryPocket(pocket: Vec3, plant: Vec3, turn: number): Vec3 {
 
 /** Plant relative to the receiving pocket, in metres. Mirror the lateral
  * offset for a left-handed thrower and keep the pivot foot on the pad. */
-function receivingOffset(a: Assignment, runningBack: boolean, sign: number) {
-  if (a.motion === "dive") return { forward: -0.99, left: -0.37 };
+function receivingOffset(a: Assignment, runningBack: boolean, sign: number, facing: number) {
+  if (a.motion === "dive") {
+    // On a retreating dive the open web points back over the shoulder.
+    // Cover that extra distance with the body so the elbow can stay soft.
+    const alignment = Math.cos(headingTo(a.pocket, a.source) - facing);
+    const carry = Math.max(0, 0.075 - 0.105 * alignment);
+    const { depth } = appearanceForId(a.player.id);
+    return { forward: (-0.965 + carry) * depth, left: -0.37 };
+  }
   if (a.motion === "slide") return { forward: -0.24, left: -0.37 };
   if (a.motion === "field") {
     const backhand = (a.pocket[0] - originOf(a.player)[0]) * sign > 2;
@@ -62,7 +69,7 @@ export function stance(a: Assignment) {
       ? headingTo(origin, a.pocket)
       : headingTo(a.pocket, a.source);
   const sign = a.player.handedness === "L" ? -1 : 1;
-  const { forward, left } = receivingOffset(a, runningBack, sign);
+  const { forward, left } = receivingOffset(a, runningBack, sign, facing);
   const plant = relative(a.pocket, facing, { forward, left: sign * left });
   if (a.tag) {
     // Await the throw just outside the running lane. On the second-base

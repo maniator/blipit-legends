@@ -149,6 +149,16 @@ function relay(from: Assignment, to: Assignment, t: number) {
   });
 }
 
+/** A dive and a tag have very different play clocks. The pocket opens
+ * during the last quarter second and folds in as the ball is secured. */
+function reachWeight(play: BroadcastPlay, p: number, a: Assignment) {
+  const clock = (at: number) => broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, at);
+  const elapsed = clock(p) - clock(a.catchAt);
+  // Release the receiving pose before the wrist rolls down over the bag.
+  const close = a.tag ? easeBetween(elapsed, 10, 142) : easeBetween(elapsed, 45, 195);
+  return easeBetween(elapsed, -240, -25) * (1 - close);
+}
+
 /** Sample the ball and all active fielders together. A relay starts only
  * after the previous receiver has closed the mitt, gathered and thrown. */
 export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) {
@@ -165,17 +175,21 @@ export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) 
   for (const [i, a] of defenders.entries()) {
     const actor = fieldPlayer(a, p, play);
     const { hands } = actor;
-    if (hands && !a.tag && (a.motion === "catch" || a.motion === "jump")) {
+    const reaching = a.motion === "dive" || a.motion === "slide" || !!a.tag;
+    if (hands && (reaching || a.motion === "catch" || a.motion === "jump")) {
       // Use the final tangent of the same flight used to draw the ball.
       // Hold through closure, then let the wrist relax into the transfer.
       const after = p - a.catchAt;
       const gather = a.releaseAt ? (a.releaseAt - a.catchAt) * GATHER_SHARE : 0.082;
-      const weight =
-        easeBetween(after, -0.048, -0.007) * (1 - easeBetween(after, GLOVE_CLOSE, gather));
+      const weight = reaching
+        ? reachWeight(play, p, a)
+        : easeBetween(after, -0.048, -0.007) * (1 - easeBetween(after, GLOVE_CLOSE, gather));
       if (weight > 0) {
-        const prior = i
-          ? relay(defenders[i - 1], a, 0.98)
-          : battedFlight(play, a.catchAt - 0.002, pitchBall, a);
+        const prior = a.tag
+          ? sampleBattery(play, a.catchAt - 0.002).ball
+          : i
+            ? relay(defenders[i - 1], a, 0.98)
+            : battedFlight(play, a.catchAt - 0.002, pitchBall, a);
         const [x, y, z] = a.pocket;
         const { facing } = stance(a);
         const c = Math.cos(facing),
@@ -183,6 +197,7 @@ export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) 
         const dx = prior[0] - x,
           dz = prior[2] - z;
         hands.receive = { direction: [c * dx - s * dz, prior[1] - y, s * dx + c * dz], weight };
+        if (reaching) hands.receive.style = a.tag ? "tag" : "reach";
       }
     }
     if (play.kind === "flyout" && (a.motion === "catch" || a.motion === "jump") && actor.defense) {

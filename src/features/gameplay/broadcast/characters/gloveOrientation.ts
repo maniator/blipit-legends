@@ -39,7 +39,15 @@ export function gloveOrientation(scale: Vector3, leftHanded: boolean) {
     // a catch over the shoulder. Solve the wrist around the pocket.
     normal.fromArray(receive.direction).divide(scale).normalize();
 
-    if (receive.lowPitch !== undefined) {
+    const tag = receive.style === "tag";
+    const behind = normal.z < -0.45;
+    if (receive.style === "reach" || tag) {
+      // Keep the fingertips clear of the grass even as the shoulder drops.
+      // Set a lower web for the quick turn down to a sliding runner.
+      fingers.copy(aim);
+      // A taller receiver reaches farther down to the same waist-high throw.
+      fingers.y = tag ? MathUtils.clamp(0.52 + scale.z - scale.y, 0.36, 0.52) : 0.7;
+    } else if (receive.lowPitch !== undefined) {
       // Roll the fingers down for a low pitch, keeping the web open.
       const roll = 0.32 + 1.53 * receive.lowPitch;
       fingers.set(-sign * Math.sin(roll), Math.cos(roll), 0);
@@ -51,13 +59,14 @@ export function gloveOrientation(scale: Vector3, leftHanded: boolean) {
       // Tip the web toward the reach once it would force the wrist
       // backwards. Recheck with the actual arm lengths below.
       const angle = Math.atan2(aim.dot(normal), Math.max(-0.23, aim.dot(fingers)));
-      const flex = receive.lowPitch !== undefined ? 0 : MathUtils.clamp(angle - 1.19, 0, 0.73);
+      const flex =
+        receive.lowPitch !== undefined ? 0 : MathUtils.clamp(angle - 1.19, 0, tag ? 0.31 : 0.73);
       normal.applyAxisAngle(across, flex);
       fingers.crossVectors(normal, across);
       tilt.setFromRotationMatrix(basis.makeBasis(across, fingers, normal));
-      // The catcher's toss always arrives from straight ahead. Go
-      // directly into the set without swinging the glove out to the side.
-      if (receive.returnToss) {
+      // A short receive blends straight back into the set, landing
+      // or tag sweep without swinging through a high ready position.
+      if (receive.style === "toss" || tag || (receive.style === "reach" && !behind)) {
         rotation.slerp(tilt, receive.weight);
         return;
       }

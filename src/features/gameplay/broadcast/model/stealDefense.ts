@@ -59,7 +59,9 @@ export function stealDefense(
   // Rock back off the bag as soon as the tag lands, leaving room for
   // the runner's hands on the way up. Brake as the rear foot settles.
   const retreat = clamp01((p - ATTEMPT.tag) / 0.032);
+  // Lean into the incoming ball while the cleats stay outside the lane.
   const shift =
+    -0.027 * reach * (1 - sweep) +
     ((0.36 - distanceXZ(pocket, tag)) * 0.53 - LANE_CLEARANCE) * target +
     0.208 * retreat * (2 - retreat);
   const { position } = route;
