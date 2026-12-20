@@ -47,6 +47,11 @@ function carry(
   return position;
 }
 
+function launchGain(play: BroadcastPlay, forward: number, drag: number, seconds: number) {
+  const launch = play.contact === "pop" ? 14 : play.contact === "fly" ? 22 : 31;
+  return Math.min(5, Math.max(0, (launch * seconds) / forward - 1 - drag));
+}
+
 /** A grounder loses speed in the dirt. Its average trip speed is too
  * slow at the bat. Use the existing flight time to front-load distance,
  * leaving every hop, catch time, endpoint and vertical arc intact. */
@@ -62,25 +67,36 @@ function separate(
   if (t <= 0 || t >= 1 || forward < 1 || play.bunt || play.sacrificeBunt) return position;
   const time = (p: number) => broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, p);
   const seconds = (time(FLIGHT_END) - time(PITCH_CONTACT)) / 1000;
-  const launch = play.contact === "pop" ? 14 : play.contact === "fly" ? 22 : 31;
   // Integrate a decaying velocity. Its contribution starts at gain,
   // decreases to -gain/11 and sums to exactly zero at the endpoint.
-  const gain = Math.min(5, Math.max(0, (launch * seconds) / forward - 1 - drag));
+  const gain = launchGain(play, forward, drag, seconds);
   const advance = (gain * (1 - (1 - t) ** 12 - t)) / 11;
   position[0] += (end[0] - origin[0]) * advance;
   position[2] += forward * advance;
   return position;
 }
 
+const shortHopLift = 0.025;
+
 function battedFlight(play: BroadcastPlay, p: number, contact: Vec3, collector?: Assignment): Vec3 {
   let landing =
     collector?.run?.landing ??
     (play.kind === "flyout" && collector ? collector.pocket : landingPoint(play));
-  // An infield short hop has only a fraction of a second to rise
-  // into the mitt. Place that bounce closer to the fixed interception
-  // instead of speeding the ball up to cover the whole gap.
   if (collector && !collector.run && play.contact === "ground") {
-    const hop = interpolate(landing, collector.pocket, collector.barehand ? 0.18 : 0.62);
+    // Keep hard grounders moving through the last hop. Only shorten the
+    // gap if the incoming speed can't carry it in the time remaining.
+    const { barehand, catchAt, pocket } = collector;
+    const time = (phase: number) =>
+      broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, phase);
+    const trip = time(FLIGHT_END) - time(PITCH_CONTACT);
+    const drag = barehand ? 0.38 : 0.18;
+    const gain = barehand ? 0 : launchGain(play, landing[2] - contact[2], drag, trip / 1000);
+    const speed = (distanceXZ(contact, landing) * (1 - drag - gain / 11)) / trip;
+    const range = speed * (time(catchAt) - time(FLIGHT_END));
+    // Reserve speed for the vertical component of the outgoing arc.
+    const rise = pocket[1] - landing[1] + (barehand ? 0 : 4 * shortHopLift);
+    const run = Math.min(range * 0.88, Math.sqrt(Math.max(0, range ** 2 - rise ** 2)));
+    const hop = interpolate(pocket, landing, Math.min(1, run / distanceXZ(landing, pocket)));
     landing = [hop[0], landing[1], hop[2]];
   }
   const t = clamp01((p - PITCH_CONTACT) / (FLIGHT_END - PITCH_CONTACT));
@@ -99,7 +115,7 @@ function battedFlight(play: BroadcastPlay, p: number, contact: Vec3, collector?:
               : 1.86;
       return sampleRoll(collector.run, u, roll, play);
     }
-    return arc(landing, collector.pocket, u, collector.barehand ? 0 : 0.025);
+    return arc(landing, collector.pocket, u, collector.barehand ? 0 : shortHopLift);
   }
   if (play.contact === "ground" && play.kind !== "foul") {
     const soft = !!(play.bunt || play.sacrificeBunt);
