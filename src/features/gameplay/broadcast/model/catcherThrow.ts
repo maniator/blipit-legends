@@ -31,11 +31,14 @@ export function catcherThrow(p: number, base: number, sign: number, exchange: Ve
   const release = at(-0.235, 1.681, 0.917);
   const position = at(-0.053 * weight, 0, (0.108 * load + 0.325 * push) * (1 - recover));
   const facing: Vec3 = [position[0] + Math.sin(turn), 0, position[2] + Math.cos(turn)];
-  const plant = easeBetween(p, 0.505, 0.583);
+  // Replace the throwing-side cleat first. Each foot lands before
+  // the other lifts, including the two steps back into the squat.
+  const replace = easeBetween(p, 0.451, transfer) * (1 - easeBetween(p, 0.855, 0.947));
+  const plant = easeBetween(p, transfer, 0.583) * (1 - easeBetween(p, 0.759, 0.855));
   const step = easeBetween(p, 0.64, 0.738);
-  const lead = at(0.116, 0.088 + 0.121 * Math.sin(Math.PI * plant), 0.714);
-  const trail = interpolate(at(-0.157, 0.088, 0.058), at(-0.19, 0.088, 0.421), step);
-  trail[1] += 0.097 * Math.sin(Math.PI * step);
+  const lead = at(0.116, 0.112 * Math.sin(Math.PI * plant), 0.714);
+  const trail = interpolate(at(-0.157, 0, 0.058), at(-0.19, 0, 0.421), step);
+  trail[1] += 0.097 * Math.sin(Math.PI * step) + 0.065 * Math.sin(Math.PI * replace);
   const glove = waypoint(p, [
     [transfer, exchange],
     [0.548, at(0.279, 1.356, 0.57)],
@@ -64,7 +67,9 @@ export function catcherThrow(p: number, base: number, sign: number, exchange: Ve
     release,
     feet: {
       load: weight,
-      stride: plant * (1 - recover),
+      stride: plant,
+      replace,
+      angle,
       lead,
       trail,
       hip: 0.827 - 0.031 * push + 0.022 * step,

@@ -465,9 +465,16 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (animation === "dive")
           model.position.y += 0.13 * Math.max(0, 1 - ((p - 0.386) / 0.118) ** 2);
         if (animation === "dive" && defense) diveRecovery(group, model, bones, p, mirror);
-        if (hands?.pop) plantCatcher(group, model, bones, mirror, hands.pop);
-        else if (options.role === "catcher" && animation === "receive" && hands?.glove && !defense)
-          receivePitch(bones, mirror, hands.glove);
+        if (
+          options.role === "catcher" &&
+          hands?.glove &&
+          !defense &&
+          (animation === "receive" || animation === "throw")
+        ) {
+          plantCatcher(group, model, bones, mirror, hands.pop);
+          if (animation === "receive" || hands.pop)
+            receivePitch(bones, mirror, hands.glove, hands.pop?.load);
+        }
         if (defense?.returnStep !== undefined)
           returnThrow(
             group,

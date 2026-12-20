@@ -1,9 +1,9 @@
-import { Vector3 } from "three";
+import { type Object3D, type SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { ATTEMPT } from "../model/actionClock";
-import { BASES } from "../model/field";
+import { ATTEMPT, attemptPhase } from "../model/actionClock";
+import { BASES, BOX_DIRT } from "../model/field";
 import { sampleBroadcastPlay } from "../model/movement";
 import { event, game } from "../model/transitionFixtures.testHelpers";
 import { loadCharacterFactory } from "./index";
@@ -77,6 +77,121 @@ it.each(["R", "L"] as const)(
           }
           expect(error, "base " + targetBase + " at " + when).toBeLessThan(0.008);
           expect(sample(ATTEMPT.throw).ball).toEqual(release.ball);
+        }
+      } finally {
+        actor.dispose();
+      }
+    }
+    factory.dispose();
+  },
+);
+
+// Follow the lowest actual stud on each shoe, including the turn to third.
+// An ankle can be above the plate dirt while the entire toe cuts through it.
+function cleats(group: Object3D, lead: string) {
+  const mesh = group.getObjectByName("Footwear") as SkinnedMesh;
+  const { skinIndex } = mesh.geometry.attributes;
+  const sides = Array.from({ length: skinIndex.count }, (_, i) =>
+    mesh.skeleton.bones[skinIndex.getX(i)].name.startsWith(lead) ? 0 : 1,
+  );
+  const point = new Vector3();
+  return () => {
+    const floor = [Infinity, Infinity];
+    for (const [i, side] of sides.entries()) {
+      mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
+      floor[side] = Math.min(floor[side], point.y - BOX_DIRT);
+    }
+    return floor;
+  };
+}
+
+it.each(["R", "L"] as const)(
+  "plants the %s catcher's replacement, stride and return on the plate dirt",
+  async (handedness) => {
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    // Short/narrow and tall/narrow builds formerly missed either the
+    // exchange or the release when rising to the same unscaled marks.
+    for (const id of ["rigx23258", "rigx1867"]) {
+      const actor = factory.createCharacter({
+        role: "catcher",
+        id,
+        handedness,
+        name: "Catcher",
+        number: 8,
+        color: "#742254",
+      });
+      const { group } = actor,
+        lead = handedness === "R" ? "left" : "right";
+      const soles = cleats(group, lead);
+      const point = (name: string) => group.getObjectByName(name)!.getWorldPosition(new Vector3());
+      try {
+        for (const targetBase of [2, 3] as const) {
+          const before: typeof game = {
+            ...game,
+            baseLayout: targetBase === 2 ? [1, 0, 0] : [0, 1, 0],
+            baseRunnerIds: targetBase === 2 ? ["test", null, null] : [null, "test", null],
+          };
+          const play = event(before, before, { kind: "steal", targetBase });
+          play.before.players.find((p) => p.role === "catcher")!.handedness = handedness;
+          const poseAt = (p: number) => {
+            const frame = sampleBroadcastPlay(play, p);
+            const pose = frame.players.find((player) => player.role === "catcher")!;
+            group.position.fromArray(pose.position);
+            group.rotation.y = pose.heading;
+            actor.setAnimation(pose.motion, pose.motionProgress, pose.hands);
+            group.updateMatrixWorld(true);
+            if (pose.hands?.holding)
+              expect(
+                new Vector3(...actor.ballPosition!()!).distanceTo(new Vector3(...frame.ball)),
+              ).toBeLessThan(0.002);
+            return point(lead + "Foot");
+          };
+          const planted = poseAt(ATTEMPT.throw);
+          poseAt(ATTEMPT.transfer);
+          const grip = group
+            .getObjectByName("throwingPalm")!
+            .localToWorld(new Vector3(0, 0.099, 0.055));
+          const web = group
+            .getObjectByName("fieldingGlove")!
+            .localToWorld(new Vector3(0, 0.105, 0.083));
+          expect(grip.distanceTo(web)).toBeLessThan(0.002);
+          const stance = poseAt(ATTEMPT.receive);
+          const trail = (handedness === "R" ? "right" : "left") + "Foot";
+          const pivoter = point(trail);
+          let replace = 0,
+            stride = 0,
+            follow = 0;
+          for (let ms = 2430; ms <= 4750; ms += 12) {
+            const p = attemptPhase(play.kind, ms);
+            const foot = poseAt(p);
+            const [front, rear] = soles();
+            expect(Math.abs(Math.min(front, rear)), id + " support at " + ms).toBeLessThan(0.002);
+            if (p <= ATTEMPT.transfer) {
+              replace = Math.max(replace, rear);
+              expect(foot.distanceTo(stance)).toBeLessThan(0.001);
+            } else if (p < 0.583) stride = Math.max(stride, front);
+            else if (p <= 0.759) {
+              follow = Math.max(follow, rear);
+              expect(foot.distanceTo(planted)).toBeLessThan(0.001);
+            }
+          }
+          expect(replace).toBeGreaterThan(0.05);
+          expect(stride).toBeGreaterThan(0.09);
+          expect(follow).toBeGreaterThan(0.08);
+          expect(point(lead + "Foot").distanceTo(stance)).toBeLessThan(0.001);
+          expect(point(trail).distanceTo(pivoter)).toBeLessThan(0.001);
+          // Catch the old one-frame IK jump as the pop enters or leaves the squat.
+          const joints = () =>
+            ["head", "leftShin", "rightShin", "leftFoot", "rightFoot"].map(point);
+          for (const join of [0.451, 0.947]) {
+            poseAt(join - 1e-7);
+            const last = joints();
+            poseAt(join + 1e-7);
+            joints().forEach((joint, index) =>
+              expect(joint.distanceTo(last[index])).toBeLessThan(0.0001),
+            );
+          }
         }
       } finally {
         actor.dispose();

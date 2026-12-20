@@ -97,7 +97,16 @@ export interface HandTargets {
     settle?: { base: number; progress: number };
   };
   /** World-space feet and weight transfer on a throw down to a base. */
-  pop?: { load: number; stride: number; hip: number; lead: Vec3; trail: Vec3 };
+  pop?: {
+    load: number;
+    stride: number;
+    replace: number;
+    angle: number;
+    hip: number;
+    /** Field X/Z and vertical lift above the resting sole. */
+    lead: Vec3;
+    trail: Vec3;
+  };
   /** Hold the bat with one hand when approaching or leaving the box. */
   carryBat?: true;
   glove?: Vec3;
