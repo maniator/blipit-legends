@@ -13,7 +13,9 @@ export function attemptShot(runner: AnimatedPlayer, ball: Vec3, batterSide: numb
   if (phase < ATTEMPT.release) {
     // Look across the break from the side beyond the mound.
     const eye: Vec3 = destination === 2 ? [17, 8, 8] : [15, 9, -4];
-    const center = interpolate(chest, MOUND, 0.36);
+    // The break from second runs toward the lens. Leave room on the
+    // opposite edge for the pitcher to stride and release in portrait.
+    const center = interpolate(chest, MOUND, destination === 3 ? 0.61 : 0.36);
     center[1] = 1;
     return follow(eye, center, Math.max(12, 1.11 * distanceXZ(chest, MOUND)));
   }

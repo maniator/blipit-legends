@@ -96,3 +96,43 @@ it.each([
     rig.dispose();
   }
 });
+
+it.each([
+  [390, 800],
+  [360, 844],
+  [320, 740],
+])("holds the pitcher and the break for third through release at %i by %i", (width, height) => {
+  const rig = new CameraRig(document.createElement("canvas"), "automatic");
+  rig.resize(width, height);
+  const before: typeof game = {
+    ...game,
+    baseLayout: [0, 1, 0],
+    baseRunnerIds: [null, "Hunt", null],
+  };
+  const play = event(before, before, { kind: "steal", targetBase: 3 });
+  try {
+    for (const seeking of [true, false]) {
+      for (let n = 0; n <= 64; n++) {
+        const frame = sampleBroadcastPlay(
+          play,
+          Math.min(ATTEMPT.release - 1e-6, (ATTEMPT.release * n) / 64),
+        );
+        rig.update({ frame, kind: play.kind, seeking, reducedMotion: false, delta: 33 });
+        rig.camera.updateMatrixWorld();
+        const pitcher = frame.players.find((p) => p.role === "pitcher")!;
+        const runner = frame.players.find((p) => p.attempt)!;
+        for (const target of [
+          new Vector3(...frame.ball),
+          new Vector3(...pitcher.position).setY(1.42),
+          new Vector3(...runner.position).setY(1),
+        ]) {
+          const p = target.project(rig.camera);
+          expect(Math.abs(p.x)).toBeLessThan(0.94);
+          expect(Math.abs(p.y)).toBeLessThan(0.72);
+        }
+      }
+    }
+  } finally {
+    rig.dispose();
+  }
+});
