@@ -196,7 +196,7 @@ it("introduces the real next hitter on the PA only after the walk-up begins", as
     expect.objectContaining({ text: line, role: "lead", pa: true }),
   );
   expect(playSamples).not.toHaveBeenCalled();
-  callWalkup(line);
+  callWalkup({ text: line, name: "Ho-zay Pen-ya" });
   expect(playSamples).toHaveBeenCalledWith(wave, expect.objectContaining({ pa: true, volume: 1 }));
   expect(playClip).not.toHaveBeenCalled();
   expect(isSpeechPending()).toBe(false);
@@ -206,15 +206,18 @@ it("introduces the real next hitter on the PA only after the walk-up begins", as
   expect(isSpeechPending()).toBe(true);
 });
 
+const alex = { text: "Now batting, Alex.", name: "Alex" };
+const reyes = { text: "Now batting, Ana Reyes.", name: "Ana Reyes" };
+
 it("leaves air when no distinct PA voice or actual name is available", () => {
   setAnnouncementVolume(0.75, { lead: { voice: "", level: 0.4 }, analyst: channel });
-  callWalkup("Now batting, Alex.");
+  callWalkup(alex);
   expect(speak).not.toHaveBeenCalled();
   cancelWalkup();
   callWalkup(undefined);
   cancelWalkup();
   setAnnouncementVolume(0);
-  callWalkup("Now batting, Alex.");
+  callWalkup(alex);
   expect(playClip).not.toHaveBeenCalled();
 });
 
@@ -222,8 +225,8 @@ it("never queues a walk-up over a live call or leaks a late model completion", a
   const result = Promise.withResolvers<NeuralAudio>();
   uninstall = installNeuralRenderer(() => result.promise);
   speakCommentary(plan);
-  prepareWalkup("Now batting, Alex.");
-  callWalkup("Now batting, Alex.");
+  prepareWalkup(alex.text);
+  callWalkup(alex);
   cancelWalkup();
   result.resolve(wave);
   await vi.advanceTimersByTimeAsync(1);
@@ -234,10 +237,9 @@ it("never queues a walk-up over a live call or leaks a late model completion", a
 
 it("hands the PA the remaining entrance after the booth finishes with a breath", async () => {
   uninstall = installNeuralRenderer(async () => wave);
-  const name = "Now batting, Ana Reyes.";
   speakCommentary({ ...plan, recordings: { call: "ground" } });
-  prepareWalkup(name);
-  callWalkup(name, 2500);
+  prepareWalkup(reyes.text);
+  callWalkup(reyes, 2500);
   await vi.advanceTimersByTimeAsync(1600);
   expect(playSamples).not.toHaveBeenCalled();
   vi.mocked(playClip).mock.calls[0][2]();
@@ -248,14 +250,17 @@ it("hands the PA the remaining entrance after the booth finishes with a breath",
   expect(isSpeechPending()).toBe(false);
 });
 
-const blake = "Now batting, number 13, first baseman, Adrian Blake.";
+const blake = {
+  text: "Now batting, number 13, first baseman, Adrian Blake.",
+  name: "Adrian Blake",
+};
 const introduction = { samples: new Float32Array(86601).fill(0.08), sampleRate: 24000 };
 
 // The sacrifice fly and reply take 5.4 s of an 8.9 s changeover. The new
 // hitter enters 25% into that changeover, with 1.25 s of rest to follow.
 async function afterSacrificeFly(rest = 1250) {
   speakCommentary({ ...plan, recordings: { call: "fly" } });
-  prepareWalkup(blake);
+  prepareWalkup(blake.text);
   await vi.advanceTimersByTimeAsync(2225);
   callWalkup(blake, 6675, rest);
   await vi.advanceTimersByTimeAsync(3175);
@@ -285,14 +290,18 @@ it("fits Blake's full 3.61 s PA in the existing rest without holding the pitch",
   expect(speak).not.toHaveBeenCalled();
 });
 
+function parkVoice() {
+  return vi
+    .spyOn(device, "getDeviceVoices")
+    .mockReturnValue([
+      { localService: true, lang: "en-US", voiceURI: "park" } as SpeechSynthesisVoice,
+    ]);
+}
+
 it.each(["no rest", "too long", "not ready", "mixer failed"] as const)(
   "omits a late PA rather than starting an unbounded device fallback (%s)",
   async (reason) => {
-    const voice = vi
-      .spyOn(device, "getDeviceVoices")
-      .mockReturnValue([
-        { localService: true, lang: "en-US", voiceURI: "park" } as SpeechSynthesisVoice,
-      ]);
+    const voice = parkVoice();
     try {
       if (reason !== "not ready")
         uninstall = installNeuralRenderer(async () =>
@@ -312,15 +321,89 @@ it.each(["no rest", "too long", "not ready", "mixer failed"] as const)(
   },
 );
 
+const hunt = { text: "Now batting, designated hitter, number 12, Lee Hunt.", name: "Lee Hunt" };
+
+it("protects the name after a two-second device startup at the seventh-inning stretch", () => {
+  const voice = parkVoice();
+  try {
+    callWalkup(hunt, 3974);
+    expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: "Lee Hunt." }));
+    const line = speak.mock.calls[0][0];
+    expect(isSpeechPending()).toBe(false);
+    vi.advanceTimersByTime(2032);
+    line.onstart?.(new Event("start") as SpeechSynthesisEvent);
+    vi.advanceTimersByTime(1400);
+    expect(isAnnouncementPlaying()).toBe(true);
+    line.onend?.(new Event("end") as SpeechSynthesisEvent);
+    vi.advanceTimersByTime(1000);
+    expect(isAnnouncementPlaying()).toBe(false);
+    expect(window.speechSynthesis.cancel).not.toHaveBeenCalled();
+  } finally {
+    voice.mockRestore();
+  }
+});
+
+it("rechecks the native PA budget after a live call and withdraws a stalled device", () => {
+  const voice = parkVoice();
+  try {
+    speakCommentary({ ...plan, recordings: { call: "fly" } });
+    callWalkup(hunt, 6675);
+    vi.advanceTimersByTime(2500);
+    vi.mocked(playClip).mock.calls[0][2]();
+    vi.advanceTimersByTime(169);
+    expect(speak).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: "Lee Hunt." }));
+    expect(isSpeechPending()).toBe(false);
+    vi.advanceTimersByTime(2600);
+    expect(window.speechSynthesis.cancel).toHaveBeenCalledOnce();
+    expect(isAnnouncementPlaying()).toBe(false);
+  } finally {
+    voice.mockRestore();
+  }
+});
+
+it("releases the queued PA on a rapid skip without interrupting its replacement", () => {
+  const voice = parkVoice();
+  try {
+    callWalkup(hunt, 4140);
+    vi.advanceTimersByTime(50);
+    cancelWalkup();
+    speakCommentary(plan);
+    vi.advanceTimersByTime(4200);
+    expect(speak).toHaveBeenCalledOnce();
+    expect(window.speechSynthesis.cancel).toHaveBeenCalledOnce();
+    expect(isSpeechPending()).toBe(true);
+    expect(cancel).not.toHaveBeenCalled();
+  } finally {
+    voice.mockRestore();
+  }
+});
+
+it("drops the waiting name when the broadcast is hidden during the handoff", () => {
+  const voice = parkVoice();
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  try {
+    speakCommentary({ ...plan, recordings: { call: "fly" } });
+    callWalkup(hunt, 6675);
+    vi.mocked(playClip).mock.calls[0][2]();
+    hidden.mockReturnValue(true);
+    vi.advanceTimersByTime(200);
+    hidden.mockReturnValue(false);
+    vi.advanceTimersByTime(6675);
+    expect(speak).not.toHaveBeenCalled();
+    expect(isAnnouncementPlaying()).toBe(false);
+  } finally {
+    hidden.mockRestore();
+    voice.mockRestore();
+  }
+});
+
 it("still uses a distinct device fallback when the whole entrance is available", () => {
-  const voice = vi
-    .spyOn(device, "getDeviceVoices")
-    .mockReturnValue([
-      { localService: true, lang: "en-US", voiceURI: "park" } as SpeechSynthesisVoice,
-    ]);
+  const voice = parkVoice();
   try {
     callWalkup(blake, 6675, 1250);
-    expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: blake }));
+    expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: blake.text }));
     expect(isSpeechPending()).toBe(false);
     cancelWalkup({ allowFinish: true });
     expect(isAnnouncementPlaying()).toBe(false);
@@ -345,10 +428,9 @@ it.each(["skip", "pause", "pitch"] as const)(
 
 it.each(["late", "skip", "pitch"] as const)("drops a pending PA name on %s", async (reason) => {
   uninstall = installNeuralRenderer(async () => wave);
-  const name = "Now batting, Ana Reyes.";
   speakCommentary({ ...plan, recordings: { call: "ground" } });
-  prepareWalkup(name);
-  callWalkup(name, 2500);
+  prepareWalkup(reyes.text);
+  callWalkup(reyes, 2500);
   await vi.advanceTimersByTimeAsync(reason === "late" ? 2400 : 100);
   vi.mocked(playClip).mock.calls[0][2]();
   if (reason === "skip") cancelWalkup();

@@ -18,14 +18,15 @@ const roster = (jerseyNumber?: number, name = "José Peña") =>
 
 it("uses the active assignment and real uniform instead of the fifth spot or natural position", () => {
   const reading = new Map([["José Peña", "Ho-zay Pen-ya"]]);
-  expect(walkupLine(card, [roster(42)], reading)).toBe(
-    "Now batting, center fielder, number 42, Ho-zay Pen-ya.",
-  );
-  expect(walkupLine(card, [roster(0)], reading, true)).toBe(
+  expect(walkupLine(card, [roster(42)], reading)).toEqual({
+    text: "Now batting, center fielder, number 42, Ho-zay Pen-ya.",
+    name: "Ho-zay Pen-ya",
+  });
+  expect(walkupLine(card, [roster(0)], reading, true)?.text).toBe(
     "Pinch hitting, number 0, Ho-zay Pen-ya.",
   );
-  expect(walkupLine(card, [roster()])).toBe("Now batting, center fielder, José Peña.");
-  expect(walkupLine(card, [roster(-1)])).not.toContain("number");
+  expect(walkupLine(card, [roster()])?.text).toBe("Now batting, center fielder, José Peña.");
+  expect(walkupLine(card, [roster(-1)])?.text).not.toContain("number");
 });
 
 it("never announces a placeholder, a stale team, a player ID, or a batter after the final out", () => {

@@ -17,6 +17,7 @@ import {
   availableLocalFlight,
   getBoothStatus,
 } from "@feat/gameplay/broadcast/commentary/voiceBank";
+import type { Walkup } from "@feat/gameplay/broadcast/commentary/walkup";
 import { broadcastHidden } from "@feat/gameplay/broadcast/pip/visibility";
 
 export { setSpeechRate } from "@feat/gameplay/broadcast/commentary/device";
@@ -31,7 +32,7 @@ let batch: string[] = [];
 let ignoreStaleFlags = false;
 let interlude: "flight" | "tradition" | "opening" | "preview" | "walkup" | undefined;
 let pendingTradition: Break | undefined;
-let walkup: { line: string; until: number; restMs: number } | undefined;
+let walkup: { line: Walkup; until: number; restMs: number } | undefined;
 let finishingInRest = false;
 let paTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -233,7 +234,7 @@ export function cancelFlight() {
 
 /** The entrance starts the PA clock. Only the end of a measured reading
  * may use the existing rest. The next delivery always takes precedence. */
-export function callWalkup(line?: string, entranceMs = Infinity, restMs = 0) {
+export function callWalkup(line?: Walkup, entranceMs = Infinity, restMs = 0) {
   dropEntrance();
   if (!line || broadcastHidden() || !level("lead") || interlude) return;
   if (isSpeechPending()) {
@@ -241,17 +242,14 @@ export function callWalkup(line?: string, entranceMs = Infinity, restMs = 0) {
       walkup = { line, until: performance.now() + entranceMs, restMs };
     return;
   }
-  const duration = walkupDurationMs(line);
+  const duration = walkupDurationMs(line.text);
   const grace = duration === undefined ? 0 : Math.min(1000, Math.max(0, restMs - 250));
-  const budget = Math.min(5200, entranceMs + grace);
-  // Retain the four-second reserve for unmeasured device voices. A failed
-  // mixer must not start an unbounded fallback in a shorter window.
-  const required = duration === undefined ? 4000 : duration + 120;
-  if (required > budget) return;
-  finishingInRest = required > entranceMs;
+  const budget = Math.min(duration === undefined ? 7000 : 5200, entranceMs + grace);
+  if (duration !== undefined && duration + 120 > budget) return;
+  finishingInRest = duration !== undefined && duration + 120 > entranceMs;
   interlude = "walkup";
   watchdog = setTimeout(cancelAnnouncements, budget);
-  introduce(line, () => clearSpeech(), finishingInRest || entranceMs < 4000);
+  introduce(line, Math.min(entranceMs, budget), () => clearSpeech());
 }
 
 export function cancelWalkup({ allowFinish = false } = {}) {

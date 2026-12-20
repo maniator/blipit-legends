@@ -12,8 +12,8 @@ interface Turn {
   clip?: Clip;
   localFlight?: LocalFlight;
   pa?: boolean;
-  /** A short PA window can fit only the already measured local take. */
-  preparedOnly?: boolean;
+  /** Only allow a native PA reading when it fits without using the rest. */
+  devicePA?: { text: string; startMs: number };
   text?: string;
   finish: (played: boolean, recorded?: boolean) => void;
 }
@@ -121,7 +121,7 @@ function deliver(request: Turn, turn: Microphone) {
       turn.cancel = pa ? playClip(take, volume, ended, true) : playClip(take, volume, ended);
     }
     if (turn.cancel) return;
-    if (local === null || request.preparedOnly) return done(false);
+    if (local === null || (pa && !request.devicePA)) return done(false);
   }
   if (!text || !window.speechSynthesis?.speak || typeof SpeechSynthesisUtterance === "undefined") {
     done(false);
@@ -139,12 +139,22 @@ function deliver(request: Turn, turn: Microphone) {
         )
       : pair[role];
     if (pa && !voice) return done(false);
-    const utterance = deviceLine(text, {
+    const utterance = deviceLine(request.devicePA?.text ?? text, {
       voice,
       tone: role === "analyst" ? "analyst" : energy,
       volume,
     });
-    if (pa) utterance.rate = 0.98;
+    if (request.devicePA) {
+      utterance.rate = 0.98;
+      // A cold voice can remain queued for seconds. Revoke the slot before
+      // it can start an introduction that the next pitch would interrupt.
+      const limit = setTimeout(() => {
+        if (active !== turn) return;
+        window.speechSynthesis.cancel();
+        done(false);
+      }, request.devicePA.startMs);
+      turn.cancel = utterance.onstart = () => clearTimeout(limit);
+    }
     utterance.onend = () => done(true);
     utterance.onerror = () => done(false);
     window.speechSynthesis.speak(utterance);

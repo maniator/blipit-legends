@@ -322,7 +322,10 @@ describe("BroadcastCanvas presentation boundary", () => {
       act(() => creation.onTransition?.({ kind: "next-batter", phase: "entering", progress: 0 }));
       expect(scorebug().getByLabelText("Batter: Ada Harper")).toBeVisible();
       expect(pa).toHaveBeenCalledExactlyOnceWith(
-        expect.stringContaining("Ada Harper"),
+        expect.objectContaining({
+          text: expect.stringContaining("Ada Harper"),
+          name: "Ada Harper",
+        }),
         expect.any(Number),
         1250,
       );
@@ -433,6 +436,35 @@ describe("BroadcastCanvas presentation boundary", () => {
     act(() => creation.onPlayComplete?.(key));
     expect(screen.queryByRole("button", { name: "Skip current play" })).not.toBeInTheDocument();
     expect(spoken).toHaveBeenCalledTimes(1);
+  });
+
+  it("budgets the PA from the first visible entrance after the stretch", async () => {
+    const pa = vi.spyOn(announce, "callWalkup").mockImplementation(() => {});
+    try {
+      const { dispatch, initial, creation, playKey } = await playbackHarness();
+      act(() =>
+        dispatch({
+          type: "restore_game",
+          payload: {
+            ...initial,
+            inning: 7,
+            atBat: 0,
+            outs: 2,
+            lineupOrder: [["one"], ["two"]],
+            playerOverrides: [{}, { two: { nickname: "Lee Hunt" } }],
+          },
+        }),
+      );
+      act(() => dispatch({ type: "hit", payload: { battedBallType: "pop_up" } }));
+      act(() => creation.onOutcomePresented?.(playKey()));
+      act(() => creation.onTransition?.({ kind: "changeover", phase: "entering", progress: 0.04 }));
+      expect(pa).toHaveBeenCalledOnce();
+      expect(pa.mock.calls[0][0]?.name).toBe("Lee Hunt");
+      expect(pa.mock.calls[0][1]).toBeCloseTo(18000 * 0.23 * 0.96);
+      expect(pa.mock.calls[0][2]).toBe(0);
+    } finally {
+      pa.mockRestore();
+    }
   });
 
   it("calls the third out on possession without showing the next half during the recovery", async () => {

@@ -4,12 +4,13 @@ import type { BroadcastAudio } from "@feat/gameplay/broadcast/audio";
 import { prepareOpening } from "@feat/gameplay/broadcast/commentary/intermission";
 import { neuralAvailable } from "@feat/gameplay/broadcast/commentary/neural";
 import { subscribePack } from "@feat/gameplay/broadcast/commentary/pack/controller";
-import { walkupLine } from "@feat/gameplay/broadcast/commentary/walkup";
+import { type Walkup, walkupLine } from "@feat/gameplay/broadcast/commentary/walkup";
 import {
   broadcastPlayDuration,
   createBroadcastSnapshot,
   createFieldTransition,
   deriveBroadcastPlay,
+  type FieldTransition,
   type FieldTransitionCue,
   fieldTransitionDuration,
 } from "@feat/gameplay/broadcast/model";
@@ -83,6 +84,13 @@ export interface BroadcastCanvasProps {
   onFailure: (error: unknown) => void;
 }
 
+/** Match the start of lineup/entering in fieldTransitionCue. */
+function walkupShare(transition: FieldTransition) {
+  if (transition.kind === "pregame") return 0.44;
+  if (transition.kind === "changeover") return transition.seventhInningStretch ? 0.23 : 0.4;
+  return 0.75;
+}
+
 function useReducedMotion() {
   const [reduced, setReduced] = React.useState(
     () => typeof window.matchMedia === "function" && window.matchMedia(reducedMotionQuery).matches,
@@ -119,7 +127,7 @@ export default function BroadcastCanvas({
   const [entrySequence] = React.useState(event?.sequence);
   const graphicEvent = event?.sequence === entrySequence && !context.gameOver ? null : event;
   const { pronunciations } = usePronunciations();
-  const incoming = React.useRef<string | undefined>(undefined);
+  const incoming = React.useRef<Walkup | undefined>(undefined);
   const host = React.useRef<HTMLDivElement>(null);
   const viewport = React.useRef<HTMLDivElement>(null);
   const renderer = React.useRef<BroadcastRenderer | null>(null);
@@ -263,12 +271,12 @@ export default function BroadcastCanvas({
           ? "middle"
           : null;
     const cancelTalk = talk ? prepareOpening(talk) : undefined;
-    const cancelPA = prepareWalkup(introduction);
+    const cancelPA = prepareWalkup(introduction?.text);
     return () => {
       cancelTalk?.();
       cancelPA();
     };
-  }, [activePlay, introduction, paced, voicesReady]);
+  }, [activePlay, introduction?.text, paced, voicesReady]);
   React.useEffect(() => {
     if (activePlay && paced && currentFrame.current.play?.substitutionRole === "pitcher")
       return prepareOpening("bullpen");
@@ -342,14 +350,15 @@ export default function BroadcastCanvas({
           speed >= BROADCAST_REALISTIC_PACE_MS &&
           (transition || cue.substitution === "batter")
         ) {
-          // The incoming hitter owns the final three quarters of this shot.
-          // Only autoplay has a scheduled rest before the next delivery.
+          // Cue progress is local to the last phase of the shot. A late
+          // first frame or a stretch leaves less of the entrance for the PA.
           const exchange = transition && (cue.kind === "next-batter" || cue.kind === "home-run");
+          const entrance = transition
+            ? fieldTransitionDuration(speed, transition) * walkupShare(transition)
+            : broadcastPlayDuration(speed, play ?? undefined) * 0.6;
           callWalkup(
             incoming.current,
-            exchange
-              ? fieldTransitionDuration(speed, transition) * 0.75 * (1 - cue.progress)
-              : undefined,
+            entrance * (1 - cue.progress),
             exchange && play && !paused ? broadcastRest(play, speed) : 0,
           );
         }
