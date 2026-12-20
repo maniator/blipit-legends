@@ -4,6 +4,7 @@ import { Hit } from "@shared/constants/hitTypes";
 import { getRngState } from "@shared/utils/rng";
 import { expect, it } from "vitest";
 
+import { installNeuralRenderer } from "./neural";
 import { buildCommentary } from "./plan";
 
 function pitch(): SimulationEvent {
@@ -111,6 +112,62 @@ it.each([700, 1200, 6500])(
     expect(radio(ordinary).call).not.toMatch(/sacrifice/i);
   },
 );
+
+it("gives the installed partner the score after a matched one-run hit on Classic radio", () => {
+  const game = pitch();
+  const options = { speed: 700, style: "radio", recorded: true } as const;
+  const read = (play: SimulationEvent) => buildCommentary([play], options)!;
+  const one: SimulationEvent = {
+    ...game,
+    outcome: { kind: "single", contact: "ground" },
+    before: { ...game.before, baseLayout: [0, 1, 0], score: [1, 0] },
+    after: { ...game.after, baseLayout: [1, 0, 0], score: [2, 0] },
+  };
+  const original = read(one);
+  const uninstall = installNeuralRenderer(async () => {
+    throw Error("planning cannot render");
+  });
+  try {
+    const result = read(one);
+    expect(result.recordings).toEqual({
+      call: "runSingle",
+      detail: "Anna Reyes makes it two to nothing, Pilots.",
+    });
+    // A device lead bypasses the recording and still needs both facts.
+    expect(result.call).toBe("Anna Reyes singles! Pilots, two to nothing.");
+    expect(result.delayMs).toBe(original.delayMs);
+    expect(result.exchangeMs).toBe(original.exchangeMs);
+    expect(
+      read({
+        ...one,
+        outcome: { kind: "double", contact: "line" },
+        before: { ...one.before, score: [1, 2] },
+        after: { ...one.after, score: [2, 2] },
+      }).recordings,
+    ).toEqual({ call: "runDouble", detail: "Anna Reyes ties it at two." });
+    expect(
+      read({
+        ...one,
+        outcome: { kind: "triple", contact: "deep" },
+        before: { ...one.before, score: [1, 3] },
+        after: { ...one.after, score: [2, 3] },
+      }).recordings,
+    ).toEqual({ call: "runTriple", detail: "Anna Reyes makes it three to two, Owls." });
+    expect(
+      read({ ...one, outcome: { kind: "single", contact: "ground", bunt: true } }).recordings,
+    ).toBeUndefined();
+    expect(
+      read({
+        ...one,
+        before: { ...one.before, baseLayout: [0, 1, 1] },
+        after: { ...one.after, score: [3, 0] },
+      }).recordings,
+    ).toBeUndefined();
+  } finally {
+    uninstall();
+  }
+  expect(read(one).recordings).toBeUndefined();
+});
 
 it("includes the new lead in the same radio turn without awarding an RBI", () => {
   const event = pitch();

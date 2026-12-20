@@ -168,4 +168,26 @@ export function reaction(
         : `${team(batting)}, ${number(after.score[batting])} to ${number(after.score[fielding])}.`;
     return { call: result === 0 ? "tieGame" : "leadChange", detail: line + " " + numbers };
   }
+  // On Classic radio the lead has less than a second of pitch time
+  // to prepare a scoring hit. The matched take calls the play while
+  // the other speaker prepares the name and actual score.
+  if (
+    radio &&
+    local &&
+    named &&
+    runs === 1 &&
+    (outcome.kind === "single" || outcome.kind === "double" || outcome.kind === "triple") &&
+    !(outcome.kind === "single" && outcome.bunt)
+  ) {
+    const leader = result > 0 ? batting : fielding;
+    const other = 1 - leader;
+    const high = number(after.score[leader]);
+    const low = after.score[other] ? number(after.score[other]) : "nothing";
+    const detail =
+      result === 0
+        ? `${batter} ties it at ${high}.`
+        : `${batter} makes it ${high} to ${low}, ${team(leader)}.`;
+    const call = { single: "runSingle", double: "runDouble", triple: "runTriple" } as const;
+    return { call: call[outcome.kind], detail };
+  }
 }

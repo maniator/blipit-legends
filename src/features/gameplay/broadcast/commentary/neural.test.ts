@@ -128,6 +128,25 @@ it.each(["analyst", "lead"] as const)(
   },
 );
 
+it("uses the one-run recording to prepare the score without queuing a second lead", () => {
+  const render = vi.fn(async (_request: NeuralRequest) => wave);
+  uninstall = installNeuralRenderer(render);
+  const channel = { voice: "", level: 1 };
+  const detail = "Joel Moreno makes it two to nothing, Lakewood.";
+  prepareNeuralExchange(
+    {
+      call: "Joel Moreno singles! Lakewood, two to nothing.",
+      recordings: { call: "runSingle", detail },
+      energy: "excited",
+      delayMs: 700,
+    },
+    { lead: channel, analyst: channel },
+  );
+  expect(render).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ role: "analyst", text: detail }),
+  );
+});
+
 it("prepares the full call while the bank is unavailable and skips recorded reactions", async () => {
   const render = vi.fn(async (_request: NeuralRequest) => wave);
   uninstall = installNeuralRenderer(render);
