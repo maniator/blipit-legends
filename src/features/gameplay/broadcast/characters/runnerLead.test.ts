@@ -129,7 +129,7 @@ it("keeps an inside cleat on the bag through a hold, the turn and the next lead"
       let last: Vector3 | undefined;
       for (const frame of [
         sampleBroadcastPlay(play, 0.999999),
-        ...Array.from({ length: 51 }, (_, i) => sampleFieldTransition(change, (i * 20) / duration)),
+        ...Array.from({ length: 81 }, (_, i) => sampleFieldTransition(change, (i * 20) / duration)),
         idle,
         sampleBroadcastPlay(next, 0),
       ]) {

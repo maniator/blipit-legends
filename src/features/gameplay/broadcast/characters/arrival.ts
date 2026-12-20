@@ -1,6 +1,7 @@
 import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
 
 import { BASES, headingTo, INFIELD_HEIGHT } from "../model/field";
+import { stepDistance } from "../model/pose";
 import type { HandTargets } from "../model/types";
 import { leadMarks, plantLead } from "./runnerLead";
 
@@ -33,7 +34,7 @@ export function plantArrival(
       const phase = Math.min(2, turn * 2);
       const step = Math.min(1, Math.floor(phase));
       const swing = MathUtils.clamp((phase - step - 0.07) / 0.86, 0, 1);
-      const arc = (step + smoothstep(swing, 0, 1)) / 2;
+      const arc = (step + stepDistance(swing, 0.15)) / 2;
       const radius = lerp(0.49, Math.hypot(0.39, 0.13), smoothstep(arc, 0.55, 1));
       const angle = heading + lerp(-2.82, Math.atan2(0.39, 0.13), arc);
       ankle

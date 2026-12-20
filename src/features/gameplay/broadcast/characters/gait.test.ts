@@ -2,6 +2,7 @@ import { SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { BOX_DIRT, INFIELD_HEIGHT } from "../model/field";
 import { stride } from "../model/pose";
 import { loadCharacterFactory } from "./index";
 import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
@@ -9,9 +10,13 @@ import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
 
-it.each(["run", "walk"] as const)(
-  "plants each skinned cleat through a %s stride and clears the ground in recovery",
-  async (action) => {
+it.each([
+  { action: "run", start: -2, surface: BOX_DIRT },
+  { action: "run", start: 9, surface: INFIELD_HEIGHT },
+  { action: "walk", start: 54, surface: 0 },
+] as const)(
+  "plants each skinned cleat through a $action stride on the surface at $surface m",
+  async ({ action, start: origin, surface }) => {
     vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
     const factory = await loadCharacterFactory();
     const walk = action === "walk";
@@ -31,7 +36,7 @@ it.each(["run", "walk"] as const)(
         const v = new Vector3();
         const at = (phase: number) => {
           const distance = phase * cycle;
-          actor.group.position.z = distance;
+          actor.group.position.z = origin + distance;
           actor.setAnimation(action, stride([0, 0, 0], [0, 0, distance], walk));
           actor.group.updateMatrixWorld(true);
         };
@@ -45,7 +50,7 @@ it.each(["run", "walk"] as const)(
             let min = Infinity;
             for (const i of indices)
               min = Math.min(min, shoe.getVertexPosition(i, v).applyMatrix4(shoe.matrixWorld).y);
-            return min;
+            return min - surface;
           };
           const support = walk ? [0.16, 0.22, 0.3, 0.36] : [0.02, 0.06, 0.1, 0.13];
           const bind =

@@ -55,6 +55,9 @@ export function touchBag(
     mark.z -= 0.163;
   }
   const ankle = foot.getWorldPosition(new Vector3()).lerp(mark, w);
+  // Lift the toe over the rim on approach and release. At full
+  // support the studs still bear the runner's weight on the pad.
+  if (corner) ankle.y += 0.026 * Math.sin(Math.PI * w);
   const pole = group.localToWorld(new Vector3(0.32, 0.56, 1));
   setCleat(thigh, shin, foot, ankle, pole, target, w);
 }

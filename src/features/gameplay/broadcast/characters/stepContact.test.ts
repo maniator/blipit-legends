@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { type BroadcastFrame, sampleBroadcastPlay, sampleFieldTransition } from "../model";
+import { BAG_TOP, INFIELD_HEIGHT } from "../model/field";
 import { game, sequence } from "../model/transitionFixtures.testHelpers";
 import { ActorPool } from "../renderer/actorPool";
 import { loadCharacterFactory } from "./index";
@@ -49,9 +50,12 @@ it.each(["L", "R"] as const)(
         );
       };
       const onBase = pose(sampleBroadcastPlay(exchange.play!, 0.98));
-      for (const foot of onBase.slice(0, 2)) {
-        expect(foot.y).toBeGreaterThan(0.065);
-        expect(foot.y).toBeLessThan(0.11);
+      // One support on the raised pad, the other on the clay. Compare
+      // ankle heights from their actual surfaces, including actor scale.
+      for (const [i, ground] of [BAG_TOP, INFIELD_HEIGHT].entries()) {
+        const height = onBase[i].y - ground;
+        expect(height).toBeGreaterThan(0.081);
+        expect(height).toBeLessThan(0.1);
       }
       let prior = onBase;
       for (let i = 0; i <= 30; i++) {

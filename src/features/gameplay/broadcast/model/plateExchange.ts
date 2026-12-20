@@ -149,7 +149,9 @@ function reset(
   if (player.role === "runner" && distance < 0.015) {
     const settled = waiting(player);
     if (prior.motion === "lead") return settled;
-    const t = clamp01(time / 0.95);
+    // A runner who just arrived takes two measured steps around
+    // the pad during the existing exchange.
+    const t = clamp01(time / (prior.hands?.arrival ? 1.56 : 0.95));
     if (t === 1) return settled;
     if (prior.hands?.arrival) {
       const pivot = pose(player, {
