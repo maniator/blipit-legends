@@ -206,7 +206,8 @@ export async function createBroadcastRenderer(
     if (!clock.current || !stadium) return;
     const { snapshot, play } = clock.current;
     const displayed =
-      replay?.display() ?? (play && clock.progress < revealProgress(play) ? play.before : snapshot);
+      replay?.display() ??
+      (play && !clock.canShowOutcome(revealProgress(play)) ? play.before : snapshot);
     if (displayed === displayedScore) return;
     displayedScore = displayed;
     stadium.setScoreboard({

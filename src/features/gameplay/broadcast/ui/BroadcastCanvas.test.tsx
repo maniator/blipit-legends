@@ -436,8 +436,8 @@ describe("BroadcastCanvas presentation boundary", () => {
   });
 
   it("calls the third out on possession without showing the next half during the recovery", async () => {
-    const { dispatch, initial, scorebug, creation, playKey, pacer, onPresentedState } =
-      await playbackHarness();
+    const { dispatch, initial, scorebug, creation, playKey, pacer, onPresentedState, frameOutput } =
+      await playbackHarness(6500);
     act(() =>
       dispatch({
         type: "restore_game",
@@ -467,6 +467,27 @@ describe("BroadcastCanvas presentation boundary", () => {
     expect(scorebug().getByText("51 pitches")).toBeVisible();
     expect(scorebug().getByLabelText("Top of inning 5")).toBeVisible();
     expect(scorebug().queryByLabelText("Base occupancy")).not.toBeInTheDocument();
+    const { before, after } = renderer.update.mock.lastCall?.[0].play;
+    const canvas = document.createElement("canvas");
+    for (const phase of ["leaving", "entertainment", "entering"] as const) {
+      act(() => creation.onTransition?.({ kind: "changeover", phase, progress: 0.5 }));
+      expect(scorebug().getByText("3 OUTS")).toBeVisible();
+      expect(scorebug().getByLabelText("Top of inning 5")).toBeVisible();
+      expect(scorebug().getByLabelText("Contextual broadcast graphic")).toHaveTextContent(
+        /Mid 5.*due up/i,
+      );
+      const send = renderer.setFrameOutput.mock.lastCall?.[0];
+      send(canvas, before);
+      expect(frameOutput.mock.lastCall?.[1]).toMatchObject({
+        inning: 5,
+        atBat: 0,
+        outs: 3,
+        liveResult: { label: "Mid 5" },
+      });
+      send(canvas, after);
+      expect(frameOutput.mock.lastCall?.[1]).toBe(after);
+    }
+    act(() => creation.onTransition?.());
     expect(onPresentedState.mock.calls.at(-1)?.[0]).not.toBeNull();
     expect(pacer.canAdvance()).toBe(false);
     act(() => creation.onOutcomePresented?.(key));

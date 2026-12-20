@@ -90,6 +90,17 @@ export class PlaybackClock {
     this.frozen = false;
   }
 
+  // The catch or tag ends the play. The end of the changeover starts
+  // the next half. A postgame sequence can show FINAL after recovery.
+  private get holdingThirdOut() {
+    const play = this.current?.play;
+    return this.transition?.kind === "changeover" && !!play && hasLiveResult(play);
+  }
+
+  canShowOutcome(revealAt: number) {
+    return this.progress >= revealAt && !this.holdingThirdOut;
+  }
+
   /** If playback jumps straight to settlement, use the ordinary outcome
    * callback. Otherwise speak just once after the conclusive draw. */
   takeVisibleResult(): string | undefined {
@@ -97,7 +108,7 @@ export class PlaybackClock {
     if (
       !play ||
       !hasLiveResult(play) ||
-      this.progress >= 1 ||
+      (this.progress >= 1 && !this.holdingThirdOut) ||
       this.progress < reactionProgress(play) ||
       this.calledResult === play.eventKey
     )
@@ -109,7 +120,7 @@ export class PlaybackClock {
   /** Acknowledge the result only after its actual presentation frame. */
   takeOutcome(revealAt: number): string | undefined {
     const eventKey = this.current?.play?.eventKey;
-    if (this.progress < revealAt || !eventKey || eventKey === this.presentedEventKey) return;
+    if (!this.canShowOutcome(revealAt) || !eventKey || eventKey === this.presentedEventKey) return;
     this.presentedEventKey = eventKey;
     return eventKey;
   }

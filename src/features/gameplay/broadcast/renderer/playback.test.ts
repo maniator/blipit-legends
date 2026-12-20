@@ -2,6 +2,7 @@ import {
   type BroadcastPlay,
   broadcastPlayDuration,
   type BroadcastSnapshot,
+  fieldTransitionDuration,
 } from "@feat/gameplay/broadcast/model";
 import { describe, expect, it } from "vitest";
 
@@ -12,6 +13,61 @@ const play = { eventKey: "one", kind: "ball" } as BroadcastPlay;
 const other = { eventKey: "two", kind: "home-run" } as BroadcastPlay;
 
 describe("presentation clock", () => {
+  it.each(["flyout", "caught-stealing"] as const)(
+    "holds the original half from the %s ruling through the last changeover frame",
+    (kind) => {
+      const clock = new PlaybackClock();
+      const play = {
+        ...other,
+        kind,
+        halfChanged: true,
+        stealBase: 2,
+        before: { ...snapshot, outs: 2, score: [3, 0] },
+        after: { ...snapshot, outs: 0, score: [3, 0] },
+      } as BroadcastPlay;
+      const state = {
+        snapshot,
+        play,
+        speed: 6500,
+        paused: false,
+        transition: {
+          kind: "changeover" as const,
+          snapshot,
+          play,
+          seventhInningStretch: kind === "flyout",
+          extraInnings: false,
+        },
+      };
+      const duration = fieldTransitionDuration(state.speed, state.transition);
+      clock.update(state);
+      clock.progress = 0.99;
+      expect(clock.takeVisibleResult()).toBe("two");
+      clock.progress = 1;
+      expect(clock.takeOutcome(1)).toBeUndefined();
+      clock.update({ ...state, paused: true });
+      clock.tick(duration);
+      expect(clock.takeOutcome(1)).toBeUndefined();
+      clock.update(state);
+      clock.tick(duration - 1);
+      expect(clock.takeOutcome(1)).toBeUndefined();
+      expect(clock.takeVisibleResult()).toBeUndefined();
+      clock.tick(2);
+      expect(clock.takeOutcome(1)).toBe("two");
+      expect(clock.takeCompletion()).toBe("two");
+      expect(clock.takeOutcome(1)).toBeUndefined();
+
+      // A dropped frame can go directly from the flight to the first
+      // changeover frame. The held ruling must still be available once.
+      const late = new PlaybackClock();
+      late.update(state);
+      late.progress = 1;
+      expect(late.takeVisibleResult()).toBe("two");
+      expect(late.takeVisibleResult()).toBeUndefined();
+      expect(late.takeOutcome(1)).toBeUndefined();
+      late.finish();
+      expect(late.takeOutcome(1)).toBe("two");
+    },
+  );
   it("calls the third out on the catch while the fielder recovers before the teams change", () => {
     const clock = new PlaybackClock();
     const catchPlay = {

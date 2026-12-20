@@ -432,7 +432,24 @@ export default function BroadcastCanvas({
     };
   }, [onFailure, pacer, releaseOutcome, onPresentedState, replay, audio]);
 
-  const liveResult = !replayFrame && heldSnapshot?.liveResult ? heldSnapshot : null;
+  // Break graphics can show the inning summary or stretch while the
+  // stadium, scorebug and PiP still show the completed half and three outs.
+  const changingSides = phase?.kind === "changeover" && heldSnapshot?.outs === 3;
+  const graphic = React.useMemo(
+    () =>
+      selectBroadcastGraphic({
+        snapshot,
+        state: context,
+        event: graphicEvent,
+        reveal: heldSnapshot === null || changingSides,
+        phase: changingSides && phase.phase === "entering" ? undefined : phase,
+      }),
+    [snapshot, context, graphicEvent, heldSnapshot, phase, changingSides],
+  );
+  const liveResult = React.useMemo(() => {
+    if (replayFrame || !heldSnapshot?.liveResult) return null;
+    return changingSides ? { ...heldSnapshot, liveResult: graphic } : heldSnapshot;
+  }, [replayFrame, heldSnapshot, changingSides, graphic]);
   React.useLayoutEffect(() => {
     if (!ready) return;
     // Substitute only this play's held frame. The renderer can deliver the
@@ -467,18 +484,7 @@ export default function BroadcastCanvas({
   const showingReplay = Boolean(replayFrame);
   React.useLayoutEffect(() => onReplayChange?.(showingReplay), [onReplayChange, showingReplay]);
 
-  const displayed = replayFrame ?? heldSnapshot ?? snapshot;
-  const graphic = React.useMemo(
-    () =>
-      selectBroadcastGraphic({
-        snapshot,
-        state: context,
-        event: graphicEvent,
-        reveal: heldSnapshot === null,
-        phase,
-      }),
-    [snapshot, context, graphicEvent, heldSnapshot, phase],
-  );
+  const displayed = replayFrame ?? liveResult ?? heldSnapshot ?? snapshot;
   const occupied = displayed.players.flatMap((player) =>
     player.role === "runner" && player.base ? [player.base] : [],
   );
