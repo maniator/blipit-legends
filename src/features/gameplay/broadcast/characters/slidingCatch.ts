@@ -1,7 +1,7 @@
 import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
 
 import { soleHeight } from "./gait";
-import { solveLimb } from "./grip";
+import { plantLeg } from "./plantLeg";
 import { animationPose, type BonePose, keyframes } from "./poses";
 
 // The glove-side leg slides under the catch. Keep the other knee bent
@@ -127,12 +127,6 @@ export function plantSlidingCatch(
       new Vector3(sign * (0.5 + 0.39 * open), 0.58 - 0.16 * open, 0.84 - 0.22 * open),
     );
     const pole = shin.getWorldPosition(new Vector3()).lerp(knee, weight);
-    solveLimb(thigh, shin, foot, point, pole);
-    foot.quaternion
-      .copy(hips.quaternion)
-      .multiply(thigh.quaternion)
-      .multiply(shin.quaternion)
-      .invert()
-      .multiply(pose);
+    plantLeg(hips, thigh, shin, foot, point, pole, pose);
   }
 }

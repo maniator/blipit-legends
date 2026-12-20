@@ -1,4 +1,4 @@
-import { SkinnedMesh, Vector3 } from "three";
+import { Quaternion, SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -100,9 +100,14 @@ it.each([
       const ms = (p: number) => broadcastElapsedAtProgress(pace, play, p);
       const take = sample(a.catchAt);
       // During a slide the heel should move with the body once seated.
-      const stop = low
-        ? ms(a.catchAt) - (a.motion === "slide" ? 90 : 0)
-        : ms(a.releaseAt ?? (a.run ? a.catchAt : 0.94));
+      const at = ms(a.catchAt);
+      const sliding = a.motion === "slide";
+      const rear = handedness === "R" ? "right" : "left";
+      const thigh = g.getObjectByName(rear + "Thigh")!;
+      const shin = g.getObjectByName(rear + "Shin")!;
+      const footBone = g.getObjectByName(rear + "Foot")!;
+      const last = new Quaternion();
+      const stop = low ? at : ms(a.releaseAt ?? (a.run ? a.catchAt : 0.94));
       let slip = 0;
       for (let t = ms(PITCH_CONTACT); t <= stop; t += low ? 1000 / 100 : 1000 / 30) {
         sample(broadcastProgressAtElapsed(pace, play, t));
@@ -112,6 +117,22 @@ it.each([
             expect(knee.y, shin + " at " + t).toBeGreaterThan(0.07);
           }
         }
+        if (sliding) {
+          const joint = shin.getWorldPosition(new Vector3());
+          const ankle = footBone.getWorldPosition(new Vector3());
+          const upper = thigh.getWorldPosition(new Vector3()).sub(joint);
+          const lower = ankle.clone().sub(joint);
+          const toe = footBone.getWorldDirection(new Vector3());
+          if (t > at - 220) {
+            // Don't crush the shin against the foot or the calf against
+            // the thigh as the trailing cleat comes under the pelvis.
+            expect(upper.angleTo(lower)).toBeGreaterThan(0.75);
+            expect(toe.angleTo(lower.negate())).toBeGreaterThan(0.53);
+            expect(last.angleTo(thigh.quaternion)).toBeLessThan(0.36);
+          }
+          last.copy(thigh.quaternion);
+          if (t > at - 90) continue;
+        }
         for (const foot of feet) {
           // A passing toe can graze the turf. Require a patch of the
           // tread to stay down before measuring the same studs.
@@ -119,6 +140,9 @@ it.each([
           for (const i of foot.studs) {
             shoe.getVertexPosition(i, point).applyMatrix4(shoe.matrixWorld);
             lowestStud = Math.min(lowestStud, point.y);
+            // The rear toe used to brush back down and skid after takeoff.
+            if (a.motion === "dive" && t > at - 340 && t < at - 215)
+              expect(point.y).toBeGreaterThan(0.004);
             if (point.y <= 0.003) down.set(i, point.clone());
           }
           if (down.size < 8) down.clear();
