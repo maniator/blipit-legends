@@ -84,6 +84,8 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     if (p >= cutoffAt) route.motion = "idle";
   }
   const moving = distanceXZ(origin, plant) > 0.18;
+  const grounder =
+    moving && motion === "field" && !a.run && (player.role === "fielder" || a.barehand);
   const fly = through && motion === "catch";
   const low = motion === "dive" || motion === "slide";
   if (moving && low && p < catchAt) {
@@ -97,8 +99,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     (fly || motion === "jump" || (a.run && p <= catchAt) || (cutoffAt && p < cutoffAt))
   )
     defense.steps = pursuitSteps(play, path, a);
-  else if (moving && motion === "field" && !a.run && player.role === "fielder" && p <= catchAt)
-    defense.steps = infieldSteps(play, path, route);
+  else if (grounder && p <= catchAt) defense.steps = infieldSteps(play, path, route, a.barehand);
   if (p < arrival && moving) {
     return { ...route, defense };
   }
@@ -109,7 +110,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   const exchange = releaseAt ? catchAt + (releaseAt - catchAt) * GATHER_SHARE : Infinity;
   const turn = releaseAt ? (returning ? easeBetween(gather, 0, 0.819) : gather) : 0;
   const delta = Math.atan2(Math.sin(direction - facing), Math.cos(direction - facing));
-  if (moving && motion === "field" && !a.run && player.role === "fielder" && throwing && finish < 1)
+  if (grounder && throwing && finish < 1)
     defense.infieldGather = {
       plant: relative(plant, direction, { forward: -step }),
       sidearm: feet.sidearm,
@@ -267,17 +268,22 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     ]);
   }
   if (a.barehand) {
-    const low = relative(plant, facing, { height: 0.77, forward: 0.2, left: -sign * 0.27 });
-    const away = relative(plant, facing, { height: 0.6, forward: 0.23, left: sign * 0.36 });
-    if (p <= exchange) {
-      hands.throwing = caught ? glove : interpolate(low, pocket, reach);
-      glove = away;
-    } else {
-      glove = interpolate(away, glove, progress(p, exchange, releaseAt!));
-    }
+    // Take the ball in the throwing hand. Let the unused glove
+    // counterbalance outside the knee as the shoulders dip to the turf.
+    const dip = easeBetween(reach, 0.28, 0.94) * (1 - easeBetween(p, catchAt, exchange));
+    hands.barehand = dip;
+    const ready = relative(plant, heading, { height: 1.04, forward: 0.64, left: -sign * 0.17 });
+    const away = relative(plant, heading, {
+      height: 0.86 - 0.37 * dip,
+      forward: 0.54 - 0.21 * dip,
+      left: sign * (0.54 + 0.15 * dip),
+    });
+    if (p <= exchange) hands.throwing = caught ? glove : interpolate(ready, pocket, reach);
+    const tuck = relative(plant, heading, { height: 1.12, forward: 0.29, left: sign * 0.36 });
+    glove = interpolate(away, tuck, easeBetween(p, exchange, releaseAt!));
   }
   hands.glove = glove;
-  if (motion === "field") {
+  if (motion === "field" && !a.barehand) {
     if (feet.backhand && p < exchange)
       hands.backhand = easeBetween(reach, 0.2, 0.91) * (1 - easeBetween(p, catchAt, exchange));
     hands.roll = Math.PI * clamp01((1.08 - glove[1]) / 0.72) - 0.72 * (hands.backhand ?? 0);

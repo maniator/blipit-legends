@@ -498,6 +498,11 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         }
         const delivery = defense?.delivery;
         if (moving && !delivery) footing?.();
+        if (hands?.barehand) {
+          const lean = 0.44 * hands.barehand;
+          bones.get("hips")!.rotation.x += lean;
+          bones.get("neck")!.rotation.x -= lean;
+        }
         if (hands?.backhand) reachBackhand(bones, mirror, hands.backhand);
         contact.apply(hands, {
           delivery: animation === "pitch" || animation === "stretch" ? p : 0,
@@ -530,7 +535,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
                 },
               );
             },
-            animation === "field" && defense.steps?.infield
+            animation === "field" && defense.steps?.infield && !defense.steps.barehand
               ? "scoop"
               : hands?.guard !== undefined
                 ? "receive"

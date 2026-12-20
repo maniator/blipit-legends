@@ -4,7 +4,7 @@ import { clamp01, distanceXZ, headingTo } from "./field";
 import { easeBetween } from "./pitchMotion";
 import { directionPoint } from "./pose";
 import { phaseAfterContact, timeAfterContact, travelFraction } from "./postContact";
-import { pursuit, readAt, type Route } from "./pursuit";
+import { originOf, pursuit, readAt, type Route } from "./pursuit";
 import type { AnimatedPlayer, BroadcastPlay, Footprint, PursuitSteps } from "./types";
 
 const angle = (radians: number) => Math.atan2(Math.sin(radians), Math.cos(radians));
@@ -19,9 +19,11 @@ export function infieldSteps(
   play: BroadcastPlay,
   path: Route,
   route: AnimatedPlayer,
+  barehand?: boolean,
 ): PursuitSteps {
   const { player, p, destination, facing, arrive } = path;
-  const { position, heading } = player;
+  const { heading } = player;
+  const position = originOf(player);
   const course = headingTo(position, destination);
   const distance = distanceXZ(position, destination);
   const read = readAt(play, path);
@@ -112,6 +114,7 @@ export function infieldSteps(
   }
   return {
     infield: true,
+    barehand,
     shuffle: low,
     left: step(leftFirst ? 0 : 1),
     right: step(leftFirst ? 1 : 0),

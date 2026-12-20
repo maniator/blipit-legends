@@ -51,8 +51,9 @@ function receivingOffset(a: Assignment, runningBack: boolean, sign: number, faci
   }
   if (a.motion === "slide") return { forward: -0.24, left: -0.37 };
   if (a.motion === "field") {
+    if (a.barehand) return { forward: -0.52, left: 0.065 };
     const across = (a.pocket[0] - originOf(a.player)[0]) * sign > 2;
-    return { forward: -0.39, left: a.barehand ? 0.18 : across ? 0.075 : -0.12 };
+    return { forward: -0.39, left: across ? 0.075 : -0.12 };
   }
   if (a.base === 1) return { forward: FIRST_PLANT - FIRST_REACH, left: -0.1 };
   if (a.base) return { forward: -0.18 - FORCE_REACH, left: -0.12 };
@@ -81,6 +82,13 @@ export function stance(a: Assignment) {
     a.player.role === "fielder" &&
     (a.pocket[0] - origin[0]) * sign > 7;
   if (backhand) facing -= sign * 0.46;
+  if (a.barehand && a.throwTo) {
+    // Open the last two steps towards the target. For a force directly
+    // behind the pitcher, turn over the glove side on either arm.
+    const turn = headingTo(a.pocket, a.throwTo) - facing;
+    const angle = Math.atan2(Math.sin(turn), Math.cos(turn));
+    facing += Math.abs(angle) > 2.55 ? sign * 1.12 : angle * 0.41;
+  }
   const { forward, left } = backhand
     ? { forward: -0.57, left: 0.52 }
     : receivingOffset(a, runningBack, sign, facing);

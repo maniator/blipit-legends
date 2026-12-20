@@ -16,7 +16,7 @@ type Gather = NonNullable<NonNullable<AnimatedPlayer["defense"]>["infieldGather"
 export function carryGrounder(
   bones: ReadonlyMap<string, Bone>,
   mirror: boolean,
-  { shuffle: weight = 0, settle }: PursuitSteps,
+  { shuffle: weight = 0, settle, barehand }: PursuitSteps,
 ) {
   bones.get("spine")!.rotation.x += 0.24 * weight;
   bones.get("neck")!.rotation.x -= 0.24 * weight;
@@ -26,10 +26,10 @@ export function carryGrounder(
     const forearm = bones.get(side + "Forearm")!.rotation;
     arm.x -= (glove ? 0.59 : 0.38) * weight;
     forearm.x -= (glove ? 0.43 : 0.39) * weight;
-    if (glove) {
+    if (glove || barehand) {
       // Swing outside the thigh, then bring the web forward as the
       // final strides shorten. Don't swing back through the rising knee.
-      const sign = mirror ? -1 : 1;
+      const sign = side === "left" ? 1 : -1;
       arm.x = lerp(arm.x, -0.55, settle);
       arm.y = lerp(arm.y, -sign * 0.16, settle);
       arm.z = lerp(arm.z, -sign * 0.42, settle);

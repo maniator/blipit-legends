@@ -105,6 +105,8 @@ export interface HandTargets {
   roll?: number;
   /** Reach outside the throwing-side knee on a lateral pickup. */
   backhand?: number;
+  /** Bend at the belt to lift a bunted ball off the grass. */
+  barehand?: number;
   /** Incoming tangent relative to the stance at contact and receiving weight. */
   receive?: {
     direction: Vec3;
@@ -137,6 +139,8 @@ export interface PursuitStep {
 export interface PursuitSteps {
   /** Ground-ball approach, before the weight shifts to the throwing side. */
   infield?: boolean;
+  /** Bring the throwing hand forward while charging a bunt. */
+  barehand?: boolean;
   /** Weight of a low, glove-forward shuffle on an infield approach. */
   shuffle?: number;
   /** Elapsed field milliseconds from the high catch and the two supports. */

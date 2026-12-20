@@ -61,6 +61,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       mitt = false,
       roll = 0,
       backhand = 0,
+      barehand,
       throwing,
       brace = 0,
       layback = 0,
@@ -68,12 +69,14 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       mitt?: boolean;
       roll?: number;
       backhand?: number;
+      barehand?: number;
       throwing?: Vec3;
       brace?: number;
       layback?: number;
     },
     delivery = 0,
   ) {
+    const freeGlove = mitt && barehand !== undefined;
     const side = mitt ? gloveSide : palmSide;
     const node = mitt ? glove : palm;
     const wrist = bones.get(side + "Hand");
@@ -160,7 +163,9 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     bend.x += sign * (0.2 - guard * 0.097);
     bend.y -= MathUtils.lerp(0.3 - 0.26 * raised * (1 - drive), 0.36, guard);
     bend.z -= 0.18 - 0.34 * backhand;
-    if (!mitt) bend.z += outfieldDrive;
+    // Lead the bare arm past the knee instead of folding it back
+    // into the trouser leg as the pitcher reaches down for a bunt.
+    if (!mitt) bend.z += outfieldDrive + 0.25 * (barehand ?? 0);
     model.localToWorld(bend);
     // Follow the turning chest through the hand break. Keep the elbow
     // low, then open the upper arm with the stride. Only blend into the
@@ -248,12 +253,14 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       );
     }
     solveArm(bones, side, destination, bend);
-    if (follow && elbow) {
+    if ((follow || freeGlove) && wrist.parent instanceof Bone) {
       model.worldToLocal(wrist.getWorldPosition(aim));
-      model.worldToLocal(elbow.getWorldPosition(arc));
+      model.worldToLocal(wrist.parent.getWorldPosition(arc));
       aim.sub(arc).normalize();
       fingers.set(0, 1, 0).applyQuaternion(rotation);
-      tilt.setFromUnitVectors(fingers, aim).slerp(parentRotation.identity(), 1 - follow * 0.88);
+      tilt
+        .setFromUnitVectors(fingers, aim)
+        .slerp(parentRotation.identity(), freeGlove ? 0.25 : 1 - follow * 0.88);
       rotation.premultiply(tilt);
     }
     // Avoid decomposing non-uniformly scaled world matrices into quaternions.
@@ -281,12 +288,17 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
             mitt: true,
             roll: targets.roll,
             backhand: targets.backhand,
+            barehand: targets.barehand,
             throwing: fielding ? undefined : targets.throwing,
           },
           delivery,
         );
       if (targets?.throwing)
-        reach(targets.throwing, { brace: targets.brace, layback: targets.layback }, delivery);
+        reach(
+          targets.throwing,
+          { brace: targets.brace, layback: targets.layback, barehand: targets.barehand },
+          delivery,
+        );
     },
     ballPosition(): Vec3 | undefined {
       if (holding === "glove" && glove) return glove.localToWorld(position.copy(socket)).toArray();

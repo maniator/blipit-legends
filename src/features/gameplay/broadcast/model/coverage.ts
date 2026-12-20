@@ -66,7 +66,8 @@ function collectorAssignment(
       (barehand ? 0.28 : 0.9 + 0.42 * sampleHash(play, "hop")) / distanceXZ(HOME, pocket);
     pocket[0] *= 1 + roll;
     pocket[2] *= 1 + roll;
-    pocket[1] = barehand ? 0.19 : 0.235 + 0.1 * sampleHash(play, "hop-height");
+    // The pitcher lifts a bunt from the turf. Only a normal grounder hops into the mitt.
+    if (!barehand) pocket[1] = 0.235 + 0.1 * sampleHash(play, "hop-height");
   }
   const catchAt = run ? (play.contact === "ground" ? 0.82 : 0.87) : 0.69;
   const force = play.forceBase;
