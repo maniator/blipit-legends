@@ -9,9 +9,9 @@ const { lerp, smoothstep } = MathUtils;
 const up = new Vector3(0, 1, 0);
 type Pivot = NonNullable<NonNullable<AnimatedPlayer["defense"]>["returnPivot"]>;
 
-/** On a carom the pickup may face nearly away from the cutoff man.
- * Open with the glove-side leg, brace on the throwing side, then
- * let each shoe join the throw during its swing, clear of the dirt. */
+/** Keep the glove-side cleat down while loading a straight return.
+ * Only a reverse turn off the wall needs the extra opening step.
+ * Join the rest of the throwing motion while each shoe is in the air. */
 export function returnPivot(
   group: Object3D,
   model: Object3D,
@@ -20,12 +20,17 @@ export function returnPivot(
   { center, facing, turn, gather }: Pivot,
 ) {
   const hips = bones.get("hips")!;
+  const reverse = Math.abs(turn) > Math.PI / 2;
   for (const side of ["left", "right"] as const) {
     const lead = (side === "left") !== mirror;
     const blend = lead ? smoothstep(gather, 0.64, 0.8) : smoothstep(gather, 0.76, 0.85);
     const uncoil = lead ? blend : smoothstep(gather, 0.79, 0.97);
     if (uncoil === 1) continue;
-    const move = lead ? smoothstep(gather, 0.01, 0.22) : smoothstep(gather, 0.22, 0.49);
+    const move = lead
+      ? reverse
+        ? smoothstep(gather, 0.01, 0.22)
+        : 0
+      : smoothstep(gather, reverse ? 0.22 : 0.08, reverse ? 0.49 : 0.38);
     const heading = facing + turn * move * (lead ? 0.44 : 1);
     const sign = side === "left" ? 1 : -1;
     const thigh = bones.get(side + "Thigh")!;
@@ -35,7 +40,8 @@ export function returnPivot(
     const x = lerp(origin.width * model.scale.x, lead ? 0.22 : backFoot.width, move);
     const z = lerp(origin.z * model.scale.z, lead ? 0 : backFoot.z, move);
     const stride = lead ? smoothstep(gather, 0.49, 0.82) : 0;
-    const lift = 0.105 * Math.sin(Math.PI * move) + 0.16 * Math.sin(Math.PI * stride);
+    const lift =
+      (reverse ? 0.105 : 0.058) * Math.sin(Math.PI * move) + 0.16 * Math.sin(Math.PI * stride);
     const target = new Vector3(sign * x, 0, z).applyAxisAngle(up, heading);
     if (stride) {
       const land = new Vector3(sign * leadFoot.width, 0, leadFoot.z).applyAxisAngle(

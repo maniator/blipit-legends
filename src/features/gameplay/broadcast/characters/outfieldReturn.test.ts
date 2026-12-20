@@ -251,17 +251,28 @@ it.each([
     const actor = factory.createCharacter(a.player);
     const joint = (name: string) => actor.group.getObjectByName(name)!;
     const at = broadcastElapsedAtProgress(speed, play, a.catchAt);
+    const plants = new Map<string, Vector3>();
     try {
-      for (let ms = -400; ms <= 640; ms += 20) {
+      for (let ms = -400; ms <= (kind === "single" ? 1580 : 640); ms += 20) {
         const p = ms ? broadcastProgressAtElapsed(speed, play, at + ms) : a.catchAt;
-        const f = sampleBroadcastPlay(play, p).players.find((player) => player.id === id)!;
+        const frame = sampleBroadcastPlay(play, p);
+        const f = frame.players.find((player) => player.id === id)!;
         actor.group.position.fromArray(f.position);
         actor.group.rotation.y = f.heading;
         actor.setAnimation(f.motion, f.motionProgress, f.hands, f.strideWeight, f.defense);
+        if (kind === "single" && ms >= 0)
+          expect(
+            new Vector3(...actor.ballPosition!()!).distanceTo(new Vector3(...frame.ball)),
+          ).toBeLessThan(0.001);
         // A correct ball socket can still leave the lower arm inside the thigh.
         // Allow room for the forearm and the trouser leg, even on a held single.
         for (const side of ["left", "right"]) {
           const point = (name: string) => joint(side + name).getWorldPosition(new Vector3());
+          if (kind === "single" && ms >= 0) {
+            const foot = point("Foot");
+            if (ms === 0) plants.set(side, foot);
+            else expect(foot.distanceTo(plants.get(side)!)).toBeLessThan(0.001);
+          }
           const thigh = new Line3(point("Thigh"), point("Shin"));
           const arm = new Line3(point("Forearm"), point("Hand"));
           for (const u of [0, 0.25, 0.5, 0.75, 1]) {
@@ -297,6 +308,59 @@ it.each([
           ).toBeLessThan(0.00001);
         });
       }
+    } finally {
+      actor.dispose();
+      factory.dispose();
+    }
+  },
+);
+
+it.each([
+  [104, "fly", "p_fix_home_7", "R"],
+  [147, "line", "p_fix_away_7", "L"],
+] as const)(
+  "braces the straight return to the cutoff on #%i",
+  async (pitchKey, contact, id, handedness) => {
+    const play = event(game, { ...game, pitchKey }, { kind: "double", contact });
+    play.before.teams = ["LAK", "RIV"];
+    const [a] = assignments(play);
+    expect(a.run).toBeDefined();
+    expect(a.run?.carom).toBeUndefined();
+    Object.assign(a.player, { id, handedness });
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    const actor = factory.createCharacter(a.player);
+    const lead = handedness === "R" ? "left" : "right";
+    const trail = handedness === "R" ? "right" : "left";
+    const joint = (name: string) =>
+      actor.group.getObjectByName(name)!.getWorldPosition(new Vector3());
+    const sample = (gather: number) => {
+      const p = a.catchAt + (a.releaseAt! - a.catchAt) * gather;
+      const f = sampleBroadcastPlay(play, p).players.find((player) => player.id === id)!;
+      actor.group.position.fromArray(f.position);
+      actor.group.rotation.y = f.heading;
+      actor.setAnimation(f.motion, f.motionProgress, f.hands, f.strideWeight, f.defense);
+      return {
+        front: joint(lead + "Foot"),
+        back: joint(trail + "Foot"),
+        knee: joint(trail + "Shin"),
+      };
+    };
+    try {
+      const pickup = sample(0);
+      const brace = sample(GATHER_SHARE);
+      expect(sample(0.22).back.y - brace.back.y).toBeGreaterThan(0.045);
+      for (const g of [0.02, 0.1, 0.22, 0.32, 0.4, 0.48]) {
+        expect(sample(g).front.distanceTo(pickup.front)).toBeLessThan(0.005);
+      }
+      // During the handoff and stride the throwing foot takes the load.
+      for (const g of [0.39, 0.48, 0.56, 0.64, 0.71]) {
+        expect(sample(g).back.distanceTo(brace.back)).toBeLessThan(0.005);
+      }
+      expect(sample(0.64).front.y - pickup.front.y).toBeGreaterThan(0.1);
+      expect(
+        sample(GATHER_SHARE - 1e-7).knee.distanceTo(sample(GATHER_SHARE + 1e-7).knee),
+      ).toBeLessThan(0.001);
     } finally {
       actor.dispose();
       factory.dispose();

@@ -89,6 +89,9 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     moving && motion === "field" && !a.run && (player.role === "fielder" || a.barehand);
   const fly = through && motion === "catch";
   const low = motion === "dive" || motion === "slide";
+  // Stay on the final two prints while rising with a held ball. On a
+  // return, the step toward the cutoff takes over from these same prints.
+  const rolling = a.run && (!releaseAt || p <= catchAt);
   if (moving && low && p < catchAt) {
     // Push off the throwing-side cleat, leaving the glove side free
     // to reach. Keep the final support on the actual running line.
@@ -97,7 +100,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   } else if (
     moving &&
     player.role === "fielder" &&
-    (fly || motion === "jump" || (a.run && p <= catchAt) || (cutoffAt && p < cutoffAt))
+    (fly || motion === "jump" || rolling || (cutoffAt && p < cutoffAt))
   )
     defense.steps = pursuitSteps(play, path, a);
   else if (grounder && p <= catchAt) defense.steps = infieldSteps(play, path, route, a.barehand);
@@ -187,7 +190,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       hands.outfieldDrive =
         0.39 * easeBetween(phase, 0.22, 0.46) * (1 - easeBetween(phase, 0.52, 0.64));
     }
-    if (a.run?.carom && Math.abs(delta) > Math.PI / 2)
+    if (a.run && gather < 1)
       defense.returnPivot = {
         center: relative(plant, direction, { forward: -step }),
         facing,

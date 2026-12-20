@@ -189,7 +189,7 @@ export interface AnimatedPlayer extends BroadcastPlayer {
     approach?: { stride: number; weight: number; blend: number };
     /** Metres travelled from the pickup towards the receiver. */
     returnStep?: number;
-    /** The original pickup stance and signed turn into a throw off the wall. */
+    /** The original pickup stance and signed turn toward the cutoff. */
     returnPivot?: { center: Vec3; facing: number; turn: number; gather: number };
     /** Footwork from a ground-ball pickup through the throwing follow-through. */
     infieldGather?: {

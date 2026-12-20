@@ -94,7 +94,10 @@ export function returnThrow(
       .multiply(thigh.quaternion)
       .multiply(shin.quaternion)
       .invert();
-    foot.quaternion.slerp(flat, weight);
+    // The return starts with square soles. The new knee pole must not
+    // roll the shoe and push the hips up at the instant of the exchange.
+    if (outfield) foot.quaternion.copy(flat);
+    else foot.quaternion.slerp(flat, weight);
     foot.rotation.x += (lead ? -0.45 : 1.72) * lift;
   }
 }

@@ -505,6 +505,11 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           bones.get("neck")!.rotation.x -= lean;
         }
         if (hands?.backhand) reachBackhand(bones, mirror, hands.backhand);
+        // Once planted, the stride solver can lower the hips as the
+        // fielder rises. Set that height before attaching a held ball.
+        const approach = defense?.approach;
+        const fieldSteps = animation === "field" ? defense?.steps : undefined;
+        if (fieldSteps && !approach?.blend) pursuitStride(group, model, bones, fieldSteps, 2 * p);
         contact.apply(hands, {
           delivery: animation === "pitch" || animation === "stretch" ? p : 0,
           fielding:
@@ -516,7 +521,6 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (defense?.tagPlant?.weight) fielding.balanceHand(defense.tagPlant);
         if (defense?.steps?.leap && hands?.glove)
           protectCatch(bones, { group, mirror, glove: hands.glove, ms: defense.steps.leap.ms });
-        const approach = defense?.approach;
         if (mix && defense && approach?.blend && !hands?.holding) {
           // Rebuild the incoming stride or a waiting cutoff man on the
           // same clock as the reach, including the first frame of a seek.
@@ -545,11 +549,10 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
                 : undefined,
           );
           if (animation !== "jump" && defense.stride === undefined) fielding.ground();
+          if (fieldSteps) pursuitStride(group, model, bones, fieldSteps, 2 * p);
           if (defense.steps && animation === "dive") diveEntry(model, bones, p, mirror);
           if (animation === "slide") plantSlidingCatch(group, model, bones, p, mirror);
         }
-        if (animation === "field" && defense?.steps)
-          pursuitStride(group, model, bones, defense.steps, 2 * p);
         if (defense?.infieldGather)
           gatherGrounder(group, model, bones, mirror, defense.infieldGather);
         if (defense?.force) fielding.footwork(defense.force);
