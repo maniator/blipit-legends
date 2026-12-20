@@ -230,8 +230,12 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   if (motion === "field" && !throwing) {
     // The common approach below adds the runner's remaining offset
     // to both hands. Author the targets at the plant exactly once.
-    const ready = relative(plant, heading, { height: 1.04, forward: 0.396, left: -sign * 0.29 });
-    const cover = coverScoop(plant, heading, sign, pocket[1]);
+    const ready = relative(plant, heading, {
+      height: 1.04,
+      forward: 0.396,
+      left: -sign * (feet.backhand ? 0.36 : 0.29),
+    });
+    const cover = coverScoop(plant, heading, sign, pocket[1], feet.backhand);
     hands.throwing = interpolate(ready, cover, easeBetween(reach, 0, 0.9));
     if (caught) hands.throwing = interpolate(cover, ready, progress(p, catchAt, catchAt + 0.13));
   }
@@ -273,7 +277,11 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     }
   }
   hands.glove = glove;
-  if (motion === "field") hands.roll = Math.PI * clamp01((1.08 - glove[1]) / 0.72);
+  if (motion === "field") {
+    if (feet.backhand && p < exchange)
+      hands.backhand = easeBetween(reach, 0.2, 0.91) * (1 - easeBetween(p, catchAt, exchange));
+    hands.roll = Math.PI * clamp01((1.08 - glove[1]) / 0.72) - 0.72 * (hands.backhand ?? 0);
+  }
   if (caught && (!releaseAt || p <= releaseAt))
     hands.holding = !a.barehand && p <= exchange ? "glove" : "throwing";
   // Move the hands with the torso on the approach and the run-through.

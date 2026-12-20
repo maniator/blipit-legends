@@ -60,10 +60,18 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     {
       mitt = false,
       roll = 0,
+      backhand = 0,
       throwing,
       brace = 0,
       layback = 0,
-    }: { mitt?: boolean; roll?: number; throwing?: Vec3; brace?: number; layback?: number },
+    }: {
+      mitt?: boolean;
+      roll?: number;
+      backhand?: number;
+      throwing?: Vec3;
+      brace?: number;
+      layback?: number;
+    },
     delivery = 0,
   ) {
     const side = mitt ? gloveSide : palmSide;
@@ -125,6 +133,11 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     const upright = mitt ? 0.34 + (0.42 - 0.29 * tuck) * faceOut : 0.15 + 0.85 * layback;
     tilt.slerp(parentRotation.identity(), upright);
     rotation.premultiply(tilt);
+    // Keep the web facing the incoming hop as the body turns upfield.
+    if (backhand)
+      rotation.premultiply(
+        parentRotation.setFromAxisAngle(aim.set(0, 1, 0), sign * 0.26 * backhand),
+      );
     if (mitt && cover) rotation.slerp(inward, cover);
     offset.copy(mitt ? socket : grip);
     if (brace) {
@@ -146,7 +159,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     }
     bend.x += sign * (0.2 - guard * 0.097);
     bend.y -= MathUtils.lerp(0.3 - 0.26 * raised * (1 - drive), 0.36, guard);
-    bend.z -= 0.18;
+    bend.z -= 0.18 - 0.34 * backhand;
     if (!mitt) bend.z += outfieldDrive;
     model.localToWorld(bend);
     // Follow the turning chest through the hand break. Keep the elbow
@@ -264,7 +277,12 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
           targets.glove,
           // A pitcher fielding a comebacker covers the open pocket with
           // the free hand. He must not turn the glove into the set position.
-          { mitt: true, roll: targets.roll, throwing: fielding ? undefined : targets.throwing },
+          {
+            mitt: true,
+            roll: targets.roll,
+            backhand: targets.backhand,
+            throwing: fielding ? undefined : targets.throwing,
+          },
           delivery,
         );
       if (targets?.throwing)

@@ -41,7 +41,7 @@ import { poseReadyHands, setFingerGrip } from "./grip";
 import { contactRig } from "./handContact";
 import { headfirstPose, reachBase } from "./headfirst";
 import { hitterRig } from "./hitter";
-import { carryGrounder, gatherGrounder } from "./infieldSteps";
+import { carryGrounder, gatherGrounder, reachBackhand } from "./infieldSteps";
 import { fitUniform } from "./jersey";
 import { diveEntry, presentLowGlove } from "./lowCatchEntry";
 import { moundFooting } from "./mound";
@@ -363,7 +363,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           options.role,
           dive ? "dive" : animation,
           p,
-          hands?.flipOpen ?? hands?.guard ?? defense?.signal,
+          hands?.flipOpen ?? hands?.guard ?? hands?.backhand ?? defense?.signal,
         );
         if (!hands) poseReadyHands(bones, options.role, animation, p, mirror);
         // Recenter the posed skeleton on its supporting foot; the scene owns
@@ -498,6 +498,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         }
         const delivery = defense?.delivery;
         if (moving && !delivery) footing?.();
+        if (hands?.backhand) reachBackhand(bones, mirror, hands.backhand);
         contact.apply(hands, {
           delivery: animation === "pitch" || animation === "stretch" ? p : 0,
           fielding:

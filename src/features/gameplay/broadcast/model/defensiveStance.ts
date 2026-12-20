@@ -51,8 +51,8 @@ function receivingOffset(a: Assignment, runningBack: boolean, sign: number, faci
   }
   if (a.motion === "slide") return { forward: -0.24, left: -0.37 };
   if (a.motion === "field") {
-    const backhand = (a.pocket[0] - originOf(a.player)[0]) * sign > 2;
-    return { forward: -0.39, left: a.barehand ? 0.18 : backhand ? 0.075 : -0.12 };
+    const across = (a.pocket[0] - originOf(a.player)[0]) * sign > 2;
+    return { forward: -0.39, left: a.barehand ? 0.18 : across ? 0.075 : -0.12 };
   }
   if (a.base === 1) return { forward: FIRST_PLANT - FIRST_REACH, left: -0.1 };
   if (a.base) return { forward: -0.18 - FORCE_REACH, left: -0.12 };
@@ -71,7 +71,19 @@ export function stance(a: Assignment) {
       ? headingTo(origin, a.pocket)
       : headingTo(a.pocket, a.source);
   const sign = a.player.handedness === "L" ? -1 : 1;
-  const { forward, left } = receivingOffset(a, runningBack, sign, facing);
+  // On a long lateral chase to the throwing side, open both cleats
+  // into the lane and leave the interception outside the lead knee.
+  const backhand =
+    a.motion === "field" &&
+    !a.run &&
+    !a.barehand &&
+    !!a.releaseAt &&
+    a.player.role === "fielder" &&
+    (a.pocket[0] - origin[0]) * sign > 7;
+  if (backhand) facing -= sign * 0.46;
+  const { forward, left } = backhand
+    ? { forward: -0.57, left: 0.52 }
+    : receivingOffset(a, runningBack, sign, facing);
   const plant = relative(a.pocket, facing, { forward, left: sign * left });
   if (a.tag) {
     // Await the throw just outside the running lane. On the second-base
@@ -116,7 +128,7 @@ export function stance(a: Assignment) {
           }
         : { height: 1.68, forward: 0.52, left: -sign * 0.235 },
   );
-  return { plant, direction, release, facing, sign, sidearm };
+  return { plant, direction, release, facing, sign, sidearm, backhand };
 }
 
 export const releasePoint = (a: Assignment) => stance(a).release;

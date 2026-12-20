@@ -5,7 +5,16 @@ import type { Vec3 } from "./types";
 
 /** Meet the ball with the bare hand just above the open mitt. The
  * fielder's shoulders move ahead of the hips as the knees bend. */
-export function coverScoop(plant: Vec3, heading: number, sign: number, height: number) {
+export function coverScoop(
+  plant: Vec3,
+  heading: number,
+  sign: number,
+  height: number,
+  backhand: boolean,
+) {
+  // Leave the bare arm outside the bent knee until the transfer.
+  if (backhand)
+    return relative(plant, heading, { height: height + 0.295, forward: 0.42, left: -sign * 0.725 });
   return relative(plant, heading, { height: height + 0.18, forward: 0.565, left: -sign * 0.082 });
 }
 
@@ -37,7 +46,7 @@ function arc(t: number, [a, b, c, d]: [Vec3, Vec3, Vec3, Vec3]): Vec3 {
  * at the same point as the start of the ball flight, then crosses the body. */
 export function throwHands(
   { motion, catchAt, pocket, run, flipSeconds }: Assignment,
-  { plant, facing, direction, sign, release, sidearm }: ReturnType<typeof stance>,
+  { plant, facing, direction, sign, release, sidearm, backhand }: ReturnType<typeof stance>,
   { p, heading, exchange, releaseAt, outfieldPhase }: Exchange,
 ) {
   const gather = relative(plant, heading, {
@@ -184,7 +193,7 @@ export function throwHands(
     }
     const protect =
       motion === "field"
-        ? coverScoop(plant, facing, sign, pocket[1])
+        ? coverScoop(plant, facing, sign, pocket[1], backhand)
         : guardThrow(plant, facing, sign, pocket);
     return {
       glove,

@@ -103,6 +103,8 @@ export interface HandTargets {
   squeeze?: number;
   /** Roll the fingers down to scoop or tag. */
   roll?: number;
+  /** Reach outside the throwing-side knee on a lateral pickup. */
+  backhand?: number;
   /** Incoming tangent relative to the stance at contact and receiving weight. */
   receive?: {
     direction: Vec3;

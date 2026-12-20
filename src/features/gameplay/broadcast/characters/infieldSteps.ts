@@ -38,6 +38,16 @@ export function carryGrounder(
   }
 }
 
+/** Turn the shoulder over the lead knee, keeping the eyes on the hop.
+ * The legs are solved against their existing prints after the turn. */
+export function reachBackhand(bones: ReadonlyMap<string, Bone>, mirror: boolean, weight: number) {
+  const sign = mirror ? -1 : 1;
+  const hips = bones.get("hips")!;
+  hips.rotation.x += 0.21 * weight;
+  hips.rotateOnWorldAxis(up, -sign * 0.89 * weight);
+  bones.get("neck")!.rotation.y += sign * 0.71 * weight;
+}
+
 /** Step under the body with the throwing-side foot. Hold it down
  * through the pivot until the stride foot braces for the release. */
 export function gatherGrounder(
