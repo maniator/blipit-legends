@@ -77,6 +77,26 @@ it("uses the extended walk-off animation for the winning hit", () => {
   expect(plan.delayMs).toBe(broadcastPlayDuration(speed, { ...hit.outcome, walkOff: true }));
 });
 
+it("waits for the runner on a non-scoring tag in 3D and keeps Classic on its own clock", () => {
+  const fly: SimulationEvent = {
+    ...event({ kind: "flyout", contact: "fly", pitchType: "fastball" }),
+    before: { ...state, baseLayout: [1, 1, 0] },
+    after: { ...state, pitchKey: 1, baseLayout: [1, 0, 1], outs: 1 },
+  };
+  const held = { ...fly, after: { ...fly.after, baseLayout: fly.before.baseLayout } };
+  for (const speed of [SPEED_BROADCAST_FAST, SPEED_BROADCAST_NORMAL, SPEED_BROADCAST_SLOW]) {
+    const plan = buildCommentary([fly], { speed })!;
+    expect(broadcastProgressAtElapsed(speed, fly.outcome, plan.delayMs)).toBeCloseTo(0.98, 3);
+    const ordinary = buildCommentary([held], { speed })!;
+    expect(broadcastProgressAtElapsed(speed, held.outcome, ordinary.delayMs)).toBeCloseTo(0.685, 3);
+  }
+  for (const speed of [SPEED_NORMAL, SPEED_SLOW]) {
+    expect(buildCommentary([fly], { speed })!.delayMs).toBe(
+      buildCommentary([held], { speed })!.delayMs,
+    );
+  }
+});
+
 it.each([SPEED_BROADCAST_NORMAL, SPEED_BROADCAST_SLOW, SPEED_BROADCAST_FAST])(
   "waits for scoreboard settlement on runs, side changes and finals at %i",
   (speed) => {

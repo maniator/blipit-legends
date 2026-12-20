@@ -8,7 +8,11 @@ import {
 import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
 
 import { broadcastOutcomeDelay } from "../model/play";
-import { BROADCAST_REALISTIC_PACE_MS, HOME_RUN_EXCHANGE_MS } from "../pacingConstants";
+import {
+  BROADCAST_FAST_PACE_MS,
+  BROADCAST_REALISTIC_PACE_MS,
+  HOME_RUN_EXCHANGE_MS,
+} from "../pacingConstants";
 import { analysisLine, scoreLine } from "./analyst";
 import { observation } from "./banter";
 import { playByPlay } from "./calls";
@@ -128,6 +132,12 @@ export function buildCommentary(
         ...event.outcome,
         walkOff: facts.walkOff,
         scoreChanged: facts.runs > 0,
+        // Classic already displays the settled bases. In 3D the analyst
+        // can name the new base only once the runner has reached it.
+        tagUp:
+          kind === "flyout" &&
+          speed >= BROADCAST_FAST_PACE_MS &&
+          after.baseLayout.some((occupied, i) => occupied && !before.baseLayout[i]),
         halfChanged: facts.halfChanged,
         gameOver: after.gameOver,
       }),

@@ -88,6 +88,7 @@ export type BroadcastTimingOutcome = Pick<BroadcastPlay, "kind"> & {
   intentionalWalk?: boolean;
   walkOff?: boolean;
   scoreChanged?: boolean;
+  tagUp?: boolean;
   halfChanged?: boolean;
   gameOver?: boolean;
 };
@@ -245,9 +246,11 @@ export function hasLiveResult(play: BroadcastPlay) {
 
 /** Scoring, inning and final status are held until the play settles. */
 export function broadcastRevealProgress(outcome: BroadcastTimingOutcome): number {
-  return outcome.scoreChanged || outcome.halfChanged || outcome.gameOver || outcome.walkOff
-    ? 1
-    : broadcastOutcomeProgress(outcome);
+  if (outcome.scoreChanged || outcome.halfChanged || outcome.gameOver || outcome.walkOff) return 1;
+  // The glove closes before a tagging runner reaches the new base.
+  // Hold the combined result until the same touch as a runner on a hit.
+  if (outcome.kind === "flyout" && outcome.tagUp) return 0.98;
+  return broadcastOutcomeProgress(outcome);
 }
 
 export function broadcastOutcomeDelay(speed: number, outcome: BroadcastTimingOutcome): number {

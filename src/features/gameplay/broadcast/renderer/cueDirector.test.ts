@@ -218,7 +218,8 @@ describe("presentation cue direction", () => {
       director.update({ play: attempt, progress, silent: false });
     expect(sample(0.67)).toBe("glove");
     expect(sample(0.685)).toBe(tag ? undefined : "groan");
-    expect(sample(0.9)).toBe(tag ? "groan" : undefined);
+    expect(sample(0.9)).toBeUndefined();
+    expect(sample(0.98)).toBe(tag ? "groan" : undefined);
   });
 
   it.each([false, true])("keeps the cutoff catch and crowd on a double (same frame %s)", (same) => {

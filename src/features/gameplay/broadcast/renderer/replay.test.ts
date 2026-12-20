@@ -1,7 +1,16 @@
-import { type BroadcastPlay, type BroadcastSnapshot } from "@feat/gameplay/broadcast/model";
+import {
+  broadcastElapsedAtProgress,
+  type BroadcastPlay,
+  broadcastPlayDuration,
+  type BroadcastSnapshot,
+} from "@feat/gameplay/broadcast/model";
+import { BASES, distanceXZ } from "@feat/gameplay/broadcast/model/field";
+import { sampleBroadcastPlay } from "@feat/gameplay/broadcast/model/movement";
+import { event, game } from "@feat/gameplay/broadcast/model/transitionFixtures.testHelpers";
 import { describe, expect, it, vi } from "vitest";
 
-import { drawProgress, Replay } from "./replay";
+import { PlaybackClock } from "./playback";
+import { drawProgress, Replay, revealProgress } from "./replay";
 
 const before = Object.freeze<BroadcastSnapshot>({
   teams: ["a", "b"],
@@ -23,6 +32,59 @@ const homer = Object.freeze({ before, after, kind: "home-run", eventKey: "hr" })
 const pitch = { before: after, after, kind: "ball", eventKey: "pitch" } as BroadcastPlay;
 
 describe("instant replay", () => {
+  it.each([false, true])(
+    "holds a tag from second until third in live play and both seek directions (runner on first %s)",
+    (first) => {
+      const start: typeof game = {
+        ...game,
+        inning: 5,
+        atBat: 1,
+        outs: 1,
+        baseLayout: [first ? 1 : 0, 1, 0],
+        baseRunnerIds: [first ? "h2" : null, "h1", null],
+      };
+      const play = event(
+        start,
+        {
+          ...start,
+          outs: 2,
+          baseLayout: [first ? 1 : 0, 0, 1],
+          baseRunnerIds: [first ? "h2" : null, null, "h1"],
+        },
+        { kind: "flyout", contact: "fly", pitchType: "fastball" },
+      );
+      const distance = (p: number) =>
+        distanceXZ(
+          BASES[3],
+          sampleBroadcastPlay(play, p).players.find((a) => a.role === "runner" && a.base === 2)!
+            .position,
+        );
+      expect(distance(0.685)).toBeGreaterThan(27);
+      expect(distance(0.9)).toBeGreaterThan(7);
+      expect(distance(0.98)).toBeCloseTo(0);
+      const clock = new PlaybackClock();
+      clock.update({ snapshot: play.after, play, speed: 6500, paused: false });
+      const replay = new Replay();
+      replay.remember(play);
+      replay.start(play);
+      const seek = (p: number) =>
+        replay.seek(broadcastElapsedAtProgress(6500, play, p) / broadcastPlayDuration(6500, play));
+      for (const p of [0.685, 0.9, 0.9799]) {
+        clock.progress = p;
+        expect(clock.takeVisibleResult()).toBeUndefined();
+        expect(clock.takeOutcome(revealProgress(play))).toBeUndefined();
+        seek(p);
+        expect(replay.display()).toBe(play.before);
+      }
+      clock.progress = 0.98;
+      expect(clock.takeOutcome(revealProgress(play))).toBe(play.eventKey);
+      expect(clock.takeOutcome(revealProgress(play))).toBeUndefined();
+      seek(0.9801);
+      expect(replay.display()).toBe(play.after);
+      seek(0.9);
+      expect(replay.display()).toBe(play.before);
+    },
+  );
   it("keeps a bounded last play and highlight, discarding both on load", () => {
     const replay = new Replay();
     replay.remember(homer);

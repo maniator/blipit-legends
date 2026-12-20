@@ -19,6 +19,14 @@ export function revealProgress(play?: BroadcastPlay | null) {
         ...play,
         scoreChanged: scoring(play),
         gameOver: play.after.gameOver,
+        tagUp:
+          play.kind === "flyout" &&
+          !play.halfChanged &&
+          play.after.players.some(
+            (runner) =>
+              runner.role === "runner" &&
+              !play.before.players.some((p) => p.role === "runner" && p.base === runner.base),
+          ),
       })
     : 1;
 }
@@ -26,19 +34,9 @@ export function revealProgress(play?: BroadcastPlay | null) {
 /** Conclusive glove contact or wall clearance can precede the next lineup. */
 export function reactionProgress(play: BroadcastPlay) {
   if (hasLiveResult(play)) return broadcastOutcomeProgress(play);
-  const reveal = revealProgress(play);
-  if (play.kind === "flyout" && reveal < 1) {
-    // The closed mitt settles an ordinary flyout. Let a tagging runner
-    // break for the next base before reacting to that play.
-    const tag = play.after.players.some(
-      (runner) =>
-        runner.role === "runner" &&
-        !play.before.players.some((p) => p.role === "runner" && p.base === runner.base),
-    );
-    if (!tag) return reveal;
-  }
+  if (play.kind === "flyout") return revealProgress(play);
   const at = play.kind === "strikeout" ? 0.8 : play.kind === "double-play" ? 0.985 : 0.9;
-  return Math.max(at, reveal);
+  return Math.max(at, revealProgress(play));
 }
 
 /** Score during a play whose next lineup or FINAL is still withheld. */
