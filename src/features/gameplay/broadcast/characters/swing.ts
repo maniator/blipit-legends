@@ -103,6 +103,14 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   direction.applyQuaternion(facing);
   actor.localToWorld(grip);
   const chest = bones.get("upperChest")!;
+  const walk = swing.exit?.finish === "take" || swing.exit?.finish === "prepare";
+  if (swing.exit && walk) {
+    // Open the shoulders with the handle as a walk takes the hitter
+    // out of a closed stance. Keep watching the ball over the turn.
+    const turn = sign * 0.61 * MathUtils.smoothstep(swing.exit.airborne, -0.18, -0.018);
+    chest.rotation.y += turn;
+    bones.get("neck")!.rotation.y -= turn;
+  }
   const wrap = swing.duck
     ? MathUtils.smoothstep(swing.duck, 0, 0.4)
     : swing.hitting && !bunt
@@ -117,11 +125,11 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     if (swing.exit && swing.exit.airborne > 0) {
       // Split the hands after letting go. The free arm swings back
       // toward its own hip as the other hand leads the first step.
-      const open = MathUtils.smoothstep(swing.exit.airborne, 0, 0.3);
-      target.lerp(
-        actor.localToWorld(new Vector3(across * 0.275, lead ? 1.025 : 0.91, lead ? 0.313 : 0.118)),
-        open,
-      );
+      const open = MathUtils.smoothstep(swing.exit.airborne, 0, lead ? 0.3 : 0.215);
+      const free = lead
+        ? chest.localToWorld(new Vector3(across * 0.42, -0.29, 0.425))
+        : chest.localToWorld(new Vector3(across * 0.416, -0.418, 0.377));
+      target.lerp(free, open);
       if (!lead) {
         // Draw the upper hand toward its shoulder while the lower
         // hand opens below the departing knob.
@@ -145,11 +153,14 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     const approach = chest.localToWorld(
       new Vector3(across * (lead ? 0.315 : 0.265), lead ? -0.19 : -0.105, lead ? 0.29 : 0.345),
     );
-    if (swing.exit && lead && (swing.exit.finish === "take" || swing.exit.finish === "prepare")) {
+    if (swing.exit && lead && walk) {
       // With no follow-through the hands start at the back shoulder.
       // Drop the lead elbow under the grip as the knob passes the chest.
       const lower = MathUtils.smoothstep(swing.exit.airborne, -0.177, -0.058);
-      pole.lerp(actor.localToWorld(new Vector3(across * 0.34, 0.94, 0.09)), lower);
+      const carry = actor.localToWorld(new Vector3(across * 0.34, 0.94, 0.09));
+      const clear = MathUtils.smoothstep(swing.exit.airborne, 0, 0.18);
+      carry.lerp(chest.localToWorld(new Vector3(across * 0.53, -0.33, 0.24)), clear);
+      pole.lerp(carry, lower);
       approach.lerp(actor.localToWorld(new Vector3(across * 0.24, 1.25, -0.085)), lower);
     }
     if (swing.exit && !lead) {

@@ -24,8 +24,11 @@ function clearance({ x, y, z }: Vector3) {
 }
 
 it.each([
-  ["walk", 20, "p_fix_home_4", "R", 2, [289, 312, 328, 361, 372, 411]],
-  ["walk", 20, "p_fix_home_4", "L", 2, [289, 312, 328, 361, 372, 411]],
+  ["walk", 20, "p_fix_home_4", "R", 2, [289, 312, 328, 361, 372, 411, 478, 546, 601]],
+  ["walk", 20, "p_fix_home_4", "L", 2, [289, 312, 328, 361, 372, 411, 478, 546, 601]],
+  ["foul", 15, "p_fix_home_1", "R", 0, [90, 105, 110, 115]],
+  ["swinging-strike", 110, "p_fix_home_4", "L", 1, [89, 96, 104, 110]],
+  ["strikeout", 113, "p_fix_home_4", "L", 2, [126, 132, 138, 141]],
   ["groundout", 11, "p_fix_home_1", "R", 0, [317, 324, 327, 330]],
   ["flyout", 125, "p_fix_home_8", "L", 1, [520, 540, 560, 575, 610]],
   ["flyout", 43, "p_fix_away_1", "R", 0, [500, 515, 522, 530, 560]],
@@ -37,15 +40,19 @@ it.each([
       { ...game, pitchKey },
       kind === "walk"
         ? { kind, pitchType: "fastball", intentional: false }
-        : {
-            kind,
-            pitchType: "fastball",
-            contact: kind === "flyout" ? "line" : "ground",
-            forceBase: kind === "groundout" ? 1 : undefined,
-          },
+        : kind === "foul" || kind === "strikeout" || kind === "swinging-strike"
+          ? { kind, pitchType: kind === "strikeout" ? "curveball" : "fastball", swung: true }
+          : {
+              kind,
+              pitchType: "fastball",
+              contact: kind === "flyout" ? "line" : "ground",
+              forceBase: kind === "groundout" ? 1 : undefined,
+            },
     );
     play.before.teams =
-      kind === "flyout" ? ["LAK", "RIV"] : ["ct_fixture_away_00", "ct_fixture_home_00"];
+      kind === "walk" || kind === "groundout"
+        ? ["ct_fixture_away_00", "ct_fixture_home_00"]
+        : ["LAK", "RIV"];
     play.before.strikes = strikes;
     const b = play.before.players.find((p) => p.role === "batter")!;
     Object.assign(b, { id, handedness });
@@ -79,13 +86,27 @@ it.each([
         actor.setAnimation(hitter.motion, hitter.motionProgress, hitter.hands, hitter.strideWeight);
         g.updateMatrixWorld(true);
         expect(bat.visible).toBe(true);
-        expect(hitter.hands?.boxExit).toBeDefined();
+        const exit = hitter.hands?.boxExit;
+        if (ms < 170) {
+          expect(exit).toBeUndefined();
+          expect(hitter.motion).toBe(kind === "foul" ? "swing" : "miss");
+        } else expect(exit).toBeDefined();
         const toBat = bat.matrixWorld.clone().invert().multiply(skin.matrixWorld);
         let gap = Infinity;
         for (const i of arms)
           gap = Math.min(gap, clearance(skin.getVertexPosition(i, point).applyMatrix4(toBat)));
         expect(gap, "arm at " + ms).toBeGreaterThan(0);
-        if (hitter.hands!.boxExit!.airborne > 0.1) {
+        if (exit && exit.airborne >= 0 && exit.airborne < 0.18) {
+          // Test in the moving chest frame. A wrist in front of the
+          // plate can still travel straight through the turning jersey.
+          const trail = handedness === "R" ? "right" : "left";
+          const chest = bone("upperChest");
+          const hand = chest.worldToLocal(joint(trail + "Hand"));
+          const elbow = chest.worldToLocal(joint(trail + "Forearm"));
+          expect(hand.z).toBeGreaterThan(0.22);
+          expect(Math.hypot(elbow.x, elbow.z)).toBeGreaterThan(0.215);
+        }
+        if (exit && exit.airborne > 0.1) {
           // Run mixing used to turn the open hand back through the forearm.
           for (const side of ["left", "right"]) {
             const wrist = joint(side + "Hand");

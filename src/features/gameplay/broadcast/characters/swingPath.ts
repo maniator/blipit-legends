@@ -157,7 +157,9 @@ export function batPath(actor: Object3D, swing: SwingPath) {
         [0.54, knob, missed ? [1.85, 0, -1.55] : [2.88 + 0.25 * effort, 0, -0.32]],
         [
           0.658,
-          [0.414, 1.315 + 0.081 * effort + 0.56 * Math.max(0, -drop), 0.271],
+          // Fold the hands back toward the lead shoulder as the barrel
+          // comes around. A locked trail elbow steers the forearm through the knob.
+          [0.35, 1.315 + 0.081 * effort + 0.56 * Math.max(0, -drop), 0.271],
           [1.22, 1.45, -1.25],
         ],
         [0.81, [0.275, 1.53, 0.159], [-1.5, 0, 0.59]],
