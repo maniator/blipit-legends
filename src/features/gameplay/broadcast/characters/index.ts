@@ -31,6 +31,7 @@ import { plantCatcher, receivePitch } from "./catcherThrow";
 import { protectCatch } from "./catchLeap";
 import { defensiveRig } from "./defensiveRig";
 import { pitchRig } from "./delivery";
+import { diveRecovery } from "./diveRecovery";
 import { addEquipment } from "./equipment";
 import { addBrows, facePose, irisMap, prepareFace } from "./face";
 import { feetFirstPose, plantHeel } from "./feetFirst";
@@ -425,6 +426,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           model.position.y += defense?.wall ? trackLift(p) : Math.sin(p * Math.PI) * 0.28;
         if (animation === "dive")
           model.position.y += 0.13 * Math.max(0, 1 - ((p - 0.386) / 0.118) ** 2);
+        if (animation === "dive" && defense) diveRecovery(group, model, bones, p, mirror);
         if (hands?.pop) plantCatcher(group, model, bones, mirror, hands.pop);
         else if (options.role === "catcher" && animation === "receive" && hands?.glove && !defense)
           receivePitch(bones, mirror, hands.glove);
