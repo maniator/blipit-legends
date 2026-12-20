@@ -236,6 +236,13 @@ export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) 
     if (hands?.holding) ball = hands[hands.holding]!;
     else if (a.releaseAt && p > a.releaseAt) {
       const target = defenders[i + 1];
+      if (hands && a.flipSeconds && target) {
+        // Follow the ball out of the hand for 55 ms, then let the
+        // fingers settle into a loose bend as the arm comes down.
+        const seconds = (a.flipSeconds * (p - a.releaseAt)) / (target.catchAt - a.releaseAt);
+        hands.flipOpen =
+          easeBetween(seconds, 0, 0.055) * (1 - 0.45 * easeBetween(actor.motionProgress, 0.7, 1));
+      }
       if (target && p < target.catchAt)
         ball = relay(a, target, (p - a.releaseAt) / (target.catchAt - a.releaseAt));
     }

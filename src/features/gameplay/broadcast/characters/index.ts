@@ -363,7 +363,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           options.role,
           dive ? "dive" : animation,
           p,
-          hands?.guard ?? defense?.signal,
+          hands?.flipOpen ?? hands?.guard ?? defense?.signal,
         );
         if (!hands) poseReadyHands(bones, options.role, animation, p, mirror);
         // Recenter the posed skeleton on its supporting foot; the scene owns
