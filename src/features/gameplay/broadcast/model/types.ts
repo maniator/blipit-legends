@@ -78,6 +78,8 @@ export interface HandTargets {
   };
   /** Signed run-through distance from first, for the inside cleat plant. */
   throughFirst?: number;
+  /** Distance from the bag to the secondary lead and metres into the sprint. */
+  leadStep?: { base: number; length: number; drive: number };
   /** Support the trailing cleat on the bag before accelerating from a tag-up. */
   tagUp?: { base: number; departing: boolean };
   /** Signed route distance from a bag being rounded, not a stopping point. */

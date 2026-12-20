@@ -100,11 +100,18 @@ function runAndTag(
   const bag = BASES[target];
   const length = distanceXZ(player.position, bag);
   const start = leadSize(target - 1);
+  const leadStep = { base: target - 1, length: length * start, drive: 0 };
   if (progress <= ATTEMPT.break) {
     const phase = clamp01(progress / ATTEMPT.break);
     const position = interpolate(player.position, bag, start * stepDistance(phase, 0.23, 0.27));
     return {
-      ...pose(player, { position, motion: "lead", motionProgress: phase, facing: MOUND }),
+      ...pose(player, {
+        position,
+        motion: "lead",
+        motionProgress: phase,
+        facing: MOUND,
+        hands: { leadStep },
+      }),
       attempt,
     };
   }
@@ -120,23 +127,30 @@ function runAndTag(
   const slide = 590;
   const remaining = touch - now;
   const sliding = remaining < slide;
+  // A lead always opens toward the next base. Keep the trailing
+  // foot first in the sprint even when the running clip is mirrored.
+  const gait = (stride(player.position, position) + (player.handedness === "L" ? 1 / 6 : 0)) % 1;
   const motionProgress = sliding
     ? remaining > 0
       ? 0.72 * (1 - remaining / slide)
       : 0.72 + 0.28 * clamp01(-remaining / (attemptTime(play.kind, 1) - touch))
-    : stride(player.position, position);
+    : gait;
   const actor = pose(player, { position, motion: sliding ? "slide" : "run", motionProgress });
   if (sliding)
     actor.hands = {
       slide: {
         style: contact.style,
         hook: contact.hook,
-        stride: stride(player.position, position),
+        stride: gait,
         onBag: safe,
       },
     };
   actor.attempt = attempt;
-  if (!sliding) actor.strideWeight = clamp01(t / 0.17);
+  if (!sliding) {
+    actor.strideWeight = clamp01(t / 0.17);
+    leadStep.drive = (fraction - start) * length;
+    actor.hands = { leadStep };
+  }
   return face(actor, headingTo(position, MOUND), travelHeading, t / 0.125);
 }
 

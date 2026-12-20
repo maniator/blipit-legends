@@ -45,11 +45,12 @@ import { carryGrounder, gatherGrounder, reachBackhand } from "./infieldSteps";
 import { fitUniform } from "./jersey";
 import { diveEntry, presentLowGlove } from "./lowCatchEntry";
 import { moundFooting } from "./mound";
-import { animationPose } from "./poses";
+import { animationPose, keyframes } from "./poses";
 import { poseTransition } from "./poseTransition";
 import { openPickup, pursuitStride } from "./pursuitStride";
 import { returnPivot } from "./returnPivot";
 import { returnPose, returnThrow } from "./returnThrow";
+import { leadFootwork } from "./runnerLead";
 import { plantSlidingCatch, slidingCatch } from "./slidingCatch";
 import { poseBat } from "./swing";
 import { trackLeap } from "./trackLeap";
@@ -328,7 +329,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         const slide = animation === "slide" ? hands?.slide : undefined;
         const dive = slide?.style === "headfirst";
         const mirror = options.handedness === "L";
-        const pose =
+        const motionPose =
           defense?.returnStep !== undefined
             ? returnPose(p)
             : defense?.wall
@@ -346,6 +347,17 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
                       strideWeight,
                       hands?.celebration,
                     );
+        const push = hands?.leadStep;
+        const pose =
+          push && animation === "run" && push.drive < 0.8
+            ? keyframes(
+                [
+                  [0, animationPose("lead", 1, "runner")],
+                  [1, motionPose],
+                ],
+                push.drive / 0.8,
+              )
+            : motionPose;
         express?.(animation, p);
         track?.(animation, p);
         for (const [name, bone] of bones) {
@@ -380,7 +392,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
               animation === "walk",
               mirror,
               appearance.depth,
-              strideWeight,
+              push ? 1 : strideWeight,
             );
         }
         // Apply the split step after the stride solver has placed the legs.
@@ -408,7 +420,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if ((moving || animation === "jump") && defense?.steps) {
           pursuitStride(group, model, bones, defense.steps, undefined, pitching?.landing);
           if (defense.steps.lowReach) presentLowGlove(bones, mirror, defense.steps.lowReach);
-        } else if (!moving || strideWeight < 1 || defense?.ready) {
+        } else if (!moving || (!push && strideWeight < 1) || defense?.ready) {
           model.position.y = 0;
           group.updateWorldMatrix(true, true);
           const feet = ["leftFoot", "rightFoot"].map((name) => {
@@ -469,6 +481,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (defense?.returnPivot) returnPivot(group, model, bones, mirror, defense.returnPivot);
         if (hands?.throughFirst !== undefined || hands?.corner)
           touchBag(group, model, bones, hands);
+        if (push) leadFootwork(group, model, bones, push);
         if (hands?.tagUp) pushFromBag(group, model, bones, hands.tagUp, mirror);
         if (hitting) {
           hitting.plant(animation, p, hands?.hitting, hands?.duck);
