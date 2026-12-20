@@ -34,13 +34,21 @@ function extent(group: Object3D, axis: Vector3) {
   return far;
 }
 
-it.each([
+const cases = [
   // Lakewood at Riverside, seeds 30nl0i (walk-off) and ku6bz (tie).
   [351, 1, "deep", "slider", "p_fix_home_7", 38, "p_fix_away_2", 3],
   [230, 0, "line", "curveball", "p_fix_away_8", 19, "p_fix_home_2", 13],
-] as const)(
-  "clears the first baseman through the home-run turn on pitch %i",
-  async (pitchKey, atBat, contact, pitchType, hitter, shirt, first, number) => {
+] as const;
+
+// Skinning both players at 30 fps can exceed a single worker's time
+// budget. Check both sides of the plant, including the touch in each.
+it.each(
+  cases.flatMap((row) =>
+    (["approach", "exit"] as const).map((leg) => ({ row, leg, pitchKey: row[0] })),
+  ),
+)(
+  "clears the first baseman on the home-run $leg on pitch $pitchKey",
+  async ({ row: [pitchKey, atBat, contact, pitchType, hitter, shirt, first, number], leg }) => {
     const before = { ...game, atBat };
     const play = event(before, { ...before, pitchKey }, { kind: "home-run", contact, pitchType });
     play.before.teams = ["ct_fixture_away_00", "ct_fixture_home_00"];
@@ -58,6 +66,9 @@ it.each([
       for (let ms = start; ms <= end; ms += 1000 / 30) {
         const phase = broadcastProgressAtElapsed(pace, play, ms);
         const frame = sampleBroadcastPlay(play, phase);
+        const foot = frame.players.find((p) => p.id === hitter)!.position;
+        if (distanceXZ(foot, BASES[1]) < 0.15) touched = true;
+        if (leg === "exit" && !touched) continue;
         const [h, g] = [hitter, first].map((id, i) => {
           const row = frame.players.find((p) => p.id === id)!;
           const actor = actors[i];
@@ -80,7 +91,7 @@ it.each([
           gap - extent(h, axis) - extent(g, axis.negate()),
           "clearance at " + ms,
         ).toBeGreaterThan(0.35);
-        if (distanceXZ([h.position.x, 0, h.position.z], BASES[1]) < 0.15) touched = true;
+        if (leg === "approach" && touched) break;
       }
       expect(touched).toBe(true);
     } finally {
