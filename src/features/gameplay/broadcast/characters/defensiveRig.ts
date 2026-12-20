@@ -20,6 +20,7 @@ export function defensiveRig(
   const sign = mirror ? -1 : 1;
   const side = mirror ? "left" : "right";
   const shoulder = bones.get(side + "UpperArm");
+  const elbow = bones.get(side + "Forearm");
   const hand = bones.get(side + "Hand");
   const palm = hand?.getObjectByName("throwingPalm");
   const fingers = [...bones.values()].filter((bone) => bone.name.startsWith(side + "Finger"));
@@ -205,9 +206,13 @@ export function defensiveRig(
       }
     }
     if (cue.signal && chest && !hands?.throwing) {
-      if (!hand) return;
-      chest.localToWorld(target.set(-sign * 0.38, 0.635, 0.065));
+      if (!hand || !elbow) return;
+      chest.localToWorld(target.set(-sign * 0.248, 0.59, 0.08));
       chest.localToWorld(pole.set(-sign * 0.64, 0.24, 0.06));
+      // Guide both joints from the current gait. Applying the raised
+      // elbow pole at the first hint of a signal snaps the forearm up.
+      elbow.getWorldPosition(point);
+      pole.lerp(point, 1 - cue.signal);
       hand.getWorldPosition(point).lerp(target, cue.signal);
       solveArm(bones, side, point, pole);
     }

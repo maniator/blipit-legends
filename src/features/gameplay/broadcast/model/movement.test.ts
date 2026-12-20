@@ -181,7 +181,16 @@ describe("defensive coverage and throw relay", () => {
         expect(distanceXZ(frame.ball, BASES[target])).toBeGreaterThan(1.1);
         expect(distanceXZ(frame.ball, BASES[target])).toBeLessThan(1.25);
         expect(distanceXZ(receiving!.position, BASES[target])).toBeLessThan(0.33);
-      } else expect(distanceXZ(frame.ball, BASES[target])).toBeLessThan(0.1);
+      } else {
+        // At a pivot the cleat, not the glove, belongs on the bag.
+        // Meet the feed out in front of the chest on the infield side.
+        expect(distanceXZ(receiving!.position, BASES[target])).toBeLessThan(0.22);
+        expect(distanceXZ(frame.ball, BASES[target])).toBeCloseTo(0.325, 3);
+        expect(distanceXZ(frame.ball, receiving!.position)).toBeGreaterThan(0.46);
+        expect(distanceXZ(frame.ball, collector.position)).toBeLessThan(
+          distanceXZ(BASES[target], collector.position),
+        );
+      }
       if (outcome.kind === "double-play") {
         const finalThrow = sampleBroadcastPlay(play, 0.97);
         const first = receiver(finalThrow, 1);

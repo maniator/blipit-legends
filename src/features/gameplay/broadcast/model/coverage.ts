@@ -1,6 +1,7 @@
 import { attemptCatch, FLIGHT_END } from "./actionClock";
+import { appearanceForId } from "./appearance";
 import { isSteal } from "./battery";
-import { BASES, distanceXZ, FIRST_REACH, HOME, interpolate } from "./field";
+import { BASES, distanceXZ, FIRST_REACH, FORCE_REACH, HOME, interpolate } from "./field";
 import { type Assignment, RELAY_CATCH } from "./fielding";
 import { outfieldReturn } from "./outfieldReturn";
 import { isBatted, landingPoint, sampleHash, selectedFielder, turfRun } from "./spray";
@@ -91,7 +92,6 @@ export function assignments(play: BroadcastPlay): Assignment[] {
     ? outfieldReturn(play, collectorAssignment(play, collector, run))
     : [];
   for (const { base, source, player, relay } of baseCoverage(play, collector)) {
-    const [x, , z] = BASES[base];
     const catchAt = stealing
       ? attemptCatch(base)
       : play.kind === "double-play" && base === 1
@@ -110,14 +110,16 @@ export function assignments(play: BroadcastPlay): Assignment[] {
       }
       tag[1] = height;
     }
-    const pocket: Vec3 = stealing ? stealPocket(base) : [x, 1.35, z];
-    if (base === 1) {
-      // Bring the throw to the extended mitt on the infield side.
-      // Keep it below the shoulder as the first baseman lowers to reach.
-      pocket[1] = 1.01 + 0.16 * sampleHash(play, "first-height");
-      const extension = interpolate(BASES[1], source, FIRST_REACH / distanceXZ(BASES[1], source));
-      pocket[0] = extension[0];
-      pocket[2] = extension[2];
+    // Meet the throw out in front of the bag, leaving the pivot foot on
+    // the pad. A tag has its own receiving lane and sweeping action.
+    const bag = BASES[base];
+    const reach = base === 1 ? FIRST_REACH : FORCE_REACH;
+    const pocket = stealing
+      ? stealPocket(base)
+      : interpolate(bag, source, reach / Math.max(reach, distanceXZ(bag, source)));
+    if (!stealing) {
+      const height = appearanceForId(player.id).height;
+      pocket[1] = height * (base === 1 ? 1.17 + 0.17 * sampleHash(play, "first-height") : 1.35);
     }
     assignments.push({
       player,

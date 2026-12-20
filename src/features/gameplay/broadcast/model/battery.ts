@@ -201,6 +201,21 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
         }
       : { glove: ready, throwing: safe };
   if (pop?.feet.load) receiver.pop = pop.feet;
+  if (returning || stealing) {
+    const weight =
+      easeBetween(p, catchAt - 0.095, catchAt - 0.014) *
+      (1 - easeBetween(p, catchAt + 0.022, transfer));
+    if (weight > 0) {
+      // The final pitch tangent includes the drop and the horizontal
+      // break. The catcher looks straight up the field along +Z.
+      const [x, y, z] = windup.release;
+      receiver.receive = {
+        direction: [x - reach[0] + 4 * bend, y - reach[1] + 4 * lift, z - reach[2]],
+        weight,
+        lowPitch: 1 - easeBetween(reach[1], 0.62, 1.08),
+      };
+    }
+  }
   let ball: Vec3;
   if (play.intentionalWalk || play.kind === "shift" || play.kind === "substitution")
     ball = windup.hand;

@@ -45,6 +45,13 @@ it.each(["R", "L"] as const)(
       expect(position(side + "Hand").y).toBeGreaterThan(idleHand + 0.75);
       actor.setAnimation("run", 0.2, undefined, 1, { role: "pursuit", track: [8, 15, 3] });
       expect(joint("neck").rotation.y).toBeGreaterThan(0.8);
+      const beforeSignal = position(side + "Forearm");
+      actor.setAnimation("run", 0.2, undefined, 1, {
+        role: "pursuit",
+        track: [8, 15, 3],
+        signal: 0.001,
+      });
+      expect(position(side + "Forearm").distanceTo(beforeSignal)).toBeLessThan(0.01);
       actor.setAnimation("run", 0.2, undefined, 1, {
         role: "pursuit",
         track: [-8, 15, 3],

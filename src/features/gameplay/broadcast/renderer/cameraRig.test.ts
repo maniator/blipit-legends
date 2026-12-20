@@ -370,8 +370,21 @@ describe("camera rig", () => {
       try {
         replay.seek(0.6);
         draw();
-        // Seek to the last part of the swing still inside the center-field lens.
+        // The flight and catch height change the length of the clip. Keep the
+        // reported seek point covered and also start just before the actual cut.
         replay.seek(fraction);
+        const projected = draw();
+        expect(Math.max(...projected.toArray().map(Math.abs))).toBeLessThan(1);
+        let before = fraction - 0.04;
+        let after = fraction + 0.04;
+        for (let i = 0; i < 9; i++) {
+          const mid = (before + after) / 2;
+          replay.seek(mid);
+          draw();
+          if (rig.camera.position.z === 62) before = mid;
+          else after = mid;
+        }
+        replay.seek(before);
         draw();
         expect(rig.camera.position.z).toBe(62);
         replay.toggle();
@@ -379,6 +392,7 @@ describe("camera rig", () => {
           replay.tick(delta);
           const { x, y, z } = draw();
           expect(Math.max(Math.abs(x), Math.abs(y), Math.abs(z))).toBeLessThan(1);
+          if (i === 0) expect(rig.camera.position.z).not.toBe(62);
         }
       } finally {
         rig.dispose();

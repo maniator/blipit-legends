@@ -1,11 +1,12 @@
 import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
-import { FLIGHT_END } from "./actionClock";
+import { FLIGHT_END, GATHER_SHARE, GLOVE_CLOSE } from "./actionClock";
 import { supportDefense } from "./backups";
 import { arc as flight, PITCH_CONTACT, sampleBattery } from "./battery";
 import { assignments } from "./coverage";
 import { stance } from "./defensiveStance";
 import { clamp01, distanceXZ, headingTo, interpolate } from "./field";
 import { type Assignment, fieldPlayer, releasePoint } from "./fielding";
+import { easeBetween } from "./pitchMotion";
 import { broadcastElapsedAtProgress, broadcastProgressAtElapsed } from "./play";
 import { flyoutTiming } from "./postContact";
 import { originOf } from "./pursuit";
@@ -138,6 +139,15 @@ function battedFlight(play: BroadcastPlay, p: number, contact: Vec3, collector?:
   );
 }
 
+function relay(from: Assignment, to: Assignment, t: number) {
+  return carry(releasePoint(from), to.pocket, {
+    t,
+    lift: to.cutoffAt ? 2.92 : from.base ? 0.72 : to.base === 2 ? 0.42 : 1.15,
+    drag: 0.035,
+    bend: from.player.handedness === "L" ? -0.12 : 0.12,
+  });
+}
+
 /** Sample the ball and all active fielders together. A relay starts only
  * after the previous receiver has closed the mitt, gathered and thrown. */
 export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) {
@@ -151,8 +161,29 @@ export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) 
   const collector = defenders[0];
   if (isBatted(play) && (!collector || p < collector.catchAt))
     ball = battedFlight(play, p, pitchBall, collector);
-  for (const a of defenders) {
+  for (const [i, a] of defenders.entries()) {
     const actor = fieldPlayer(a, p, play);
+    const { hands } = actor;
+    if (hands && !a.tag && (a.motion === "catch" || a.motion === "jump")) {
+      // Use the final tangent of the same flight used to draw the ball.
+      // Hold through closure, then let the wrist relax into the transfer.
+      const after = p - a.catchAt;
+      const gather = a.releaseAt ? (a.releaseAt - a.catchAt) * GATHER_SHARE : 0.082;
+      const weight =
+        easeBetween(after, -0.048, -0.007) * (1 - easeBetween(after, GLOVE_CLOSE, gather));
+      if (weight > 0) {
+        const prior = i
+          ? relay(defenders[i - 1], a, 0.98)
+          : battedFlight(play, a.catchAt - 0.002, pitchBall, a);
+        const [x, y, z] = a.pocket;
+        const { facing } = stance(a);
+        const c = Math.cos(facing),
+          s = Math.sin(facing);
+        const dx = prior[0] - x,
+          dz = prior[2] - z;
+        hands.receive = { direction: [c * dx - s * dz, prior[1] - y, s * dx + c * dz], weight };
+      }
+    }
     if (play.kind === "flyout" && (a.motion === "catch" || a.motion === "jump") && actor.defense) {
       // When the ball reaches the cap, its bearing changes too rapidly
       // to follow. Carry the last clear sightline into the receiving hand.
@@ -175,17 +206,11 @@ export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) 
       actor.defense.flight = { shoulder, receive, approach };
     }
     fielders.set(a.player.id, actor);
-    const { hands } = actor;
     if (hands?.holding) ball = hands[hands.holding]!;
     else if (a.releaseAt && p > a.releaseAt) {
-      const target = defenders.find((other) => other.catchAt > a.catchAt);
+      const target = defenders[i + 1];
       if (target && p < target.catchAt)
-        ball = carry(releasePoint(a), target.pocket, {
-          t: (p - a.releaseAt) / (target.catchAt - a.releaseAt),
-          lift: target.cutoffAt ? 2.92 : a.base ? 0.72 : target.base === 2 ? 0.42 : 1.15,
-          drag: 0.035,
-          bend: a.player.handedness === "L" ? -0.12 : 0.12,
-        });
+        ball = relay(a, target, (p - a.releaseAt) / (target.catchAt - a.releaseAt));
     }
   }
   supportDefense(play, { fielders, ball, p, collector });

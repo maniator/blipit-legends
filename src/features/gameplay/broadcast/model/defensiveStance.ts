@@ -1,5 +1,5 @@
 import { appearanceForId } from "./appearance";
-import { distanceXZ, FIRST_PLANT, FIRST_REACH, headingTo } from "./field";
+import { distanceXZ, FIRST_PLANT, FIRST_REACH, FORCE_REACH, headingTo } from "./field";
 import { originOf } from "./pursuit";
 import type { TurfRun } from "./turf";
 import type { BroadcastPlayer, PlayerMotion, Vec3 } from "./types";
@@ -29,6 +29,29 @@ export function relative(from: Vec3, heading: number, { left = 0, height = 0, fo
   return [from[0] + c * left + s * forward, height, from[2] - s * left + c * forward];
 }
 
+/** Carry the receiving target with the last turn of the shoulders. */
+export function carryPocket(pocket: Vec3, plant: Vec3, turn: number): Vec3 {
+  const x = pocket[0] - plant[0],
+    z = pocket[2] - plant[2];
+  return relative(plant, turn, { left: x, forward: z, height: pocket[1] });
+}
+
+/** Plant relative to the receiving pocket, in metres. Mirror the lateral
+ * offset for a left-handed thrower and keep the pivot foot on the pad. */
+function receivingOffset(a: Assignment, runningBack: boolean, sign: number) {
+  if (a.motion === "dive") return { forward: -0.99, left: -0.37 };
+  if (a.motion === "slide") return { forward: -0.24, left: -0.37 };
+  if (a.motion === "field") {
+    const backhand = (a.pocket[0] - originOf(a.player)[0]) * sign > 2;
+    return { forward: -0.39, left: a.barehand ? 0.18 : backhand ? 0.075 : -0.12 };
+  }
+  if (a.base === 1) return { forward: FIRST_PLANT - FIRST_REACH, left: -0.1 };
+  if (a.base) return { forward: -0.18 - FORCE_REACH, left: -0.12 };
+  // Keep running catches close enough to reach across the shoulder.
+  const forward = runningBack ? -0.245 : a.motion === "jump" ? -0.301 : -0.355;
+  return { forward, left: a.cutoffAt ? -0.2 : -0.303 };
+}
+
 /** Locate the fielder behind the receiving hand. Stay on the bag for
  * forces and leave room to drop the mitt across the path on a steal. */
 export function stance(a: Assignment) {
@@ -38,35 +61,9 @@ export function stance(a: Assignment) {
     a.motion === "dive" || a.motion === "slide" || runningBack
       ? headingTo(origin, a.pocket)
       : headingTo(a.pocket, a.source);
-  const forward =
-    a.motion === "dive"
-      ? -0.99
-      : a.motion === "field"
-        ? -0.39
-        : a.base === 1
-          ? FIRST_PLANT - FIRST_REACH
-          : a.base
-            ? -0.18
-            : -0.36;
   const sign = a.player.handedness === "L" ? -1 : 1;
-  const backhand = a.motion === "field" && (a.pocket[0] - origin[0]) * sign > 2;
-  const left = a.tag
-    ? 0
-    : sign *
-      (a.barehand
-        ? 0.18
-        : backhand
-          ? 0.075
-          : a.motion === "dive" || runningBack
-            ? -0.37
-            : a.base === 1
-              ? -0.1
-              : -0.12);
-  const plant = relative(
-    a.pocket,
-    facing,
-    a.motion === "slide" ? { forward: -0.24, left: -sign * 0.37 } : { forward, left },
-  );
+  const { forward, left } = receivingOffset(a, runningBack, sign);
+  const plant = relative(a.pocket, facing, { forward, left: sign * left });
   if (a.tag) {
     // Await the throw just outside the running lane. On the second-base
     // side the runner approaches from first; at third from second.

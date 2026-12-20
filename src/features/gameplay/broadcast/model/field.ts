@@ -8,7 +8,8 @@ export const BAG_SIZE = 0.457;
 export const BAG_TOP = 0.1125;
 // During a force at first, keep the route root over the pad. The rig
 // shifts the pelvis between the planted heel and the glove-side stride.
-export const FIRST_REACH = 1.155;
+export const FIRST_REACH = 1.196;
+export const FORCE_REACH = 0.325;
 export const FIRST_PLANT = 0.29;
 export const FIRST_SHIFT = 0.329;
 export const BOX_CENTER = 0.93;

@@ -1,5 +1,6 @@
 import { fnv1a } from "@storage/hash";
 
+import { appearanceForId } from "./appearance";
 import { BASES, distanceXZ, HOME, interpolate } from "./field";
 import { flyoutTiming } from "./postContact";
 import { rollFrom, wallRadius } from "./turf";
@@ -123,6 +124,12 @@ export function landingPoint(play: BroadcastPlay): Vec3 {
       if (play.forceBase === 1 && nearest.slot === "1B") point[2] = Math.max(21.3, point[2]);
       if (play.forceBase === 2 && Math.abs(point[0]) < 7) point[2] = Math.min(33.5, point[2]);
       const meters = distanceXZ(nearest.position, point);
+      if (play.kind === "flyout" && play.contact !== "line" && height < 1.95) {
+        // Take the descending ball beside the cap. The higher, jumping
+        // catches and the lower trajectories of liners retain their routes.
+        const cap = 1.67 * appearanceForId(nearest.id).height;
+        point[1] = Math.min(1.94, cap + 0.06 + 0.12 * sampleHash(play, "reach"));
+      }
       if (play.kind === "flyout" && play.contact === "line" && height > 1) {
         // A low liner caught on the run can take the outfielder to a knee.
         // Infielders play the higher version of the same line above the cap.

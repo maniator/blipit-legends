@@ -3,6 +3,7 @@ import { Bone, MathUtils, Mesh, Object3D, Quaternion, Vector3 } from "three";
 import { capture, DELIVERY, GATHER } from "../model/pitchMotion";
 import type { HandTargets, Vec3 } from "../model/types";
 import { handBasis } from "./equipment";
+import { gloveOrientation } from "./gloveOrientation";
 import { bendJoint, solveArm } from "./grip";
 
 interface ContactRig {
@@ -43,12 +44,15 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
   const rollAxis = new Vector3(0, 0, 1);
   const aim = new Vector3();
   const fingers = new Vector3();
+  const presentGlove = gloveOrientation(model.scale, leftHanded);
   const tilt = new Quaternion();
   const parentRotation = new Quaternion();
   const position = new Vector3();
   const arc = new Vector3();
   const inward = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), leftHanded ? 2.85 : -2.85);
   let holding: HandTargets["holding"];
+  let receive: HandTargets["receive"];
+  let guardWeight = 0;
 
   function reach(
     target: Vec3,
@@ -128,8 +132,19 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       offset.lerp(heel, brace);
     }
 
-    bend.x += sign * 0.2;
-    bend.y -= 0.3 - 0.26 * raised * (1 - drive);
+    const guard = mitt ? 0 : guardWeight;
+    if (mitt && (receive || guardWeight) && wrist.parent instanceof Bone) {
+      presentGlove(rotation, receive, {
+        target: destination,
+        shoulder: bend,
+        socket,
+        raised,
+        upper: wrist.parent.position.length(),
+        lower: wrist.position.length(),
+      });
+    }
+    bend.x += sign * (0.2 - guard * 0.097);
+    bend.y -= MathUtils.lerp(0.3 - 0.26 * raised * (1 - drive), 0.36, guard);
     bend.z -= 0.18;
     model.localToWorld(bend);
     // Follow the turning chest through the hand break. Keep the elbow
@@ -162,10 +177,11 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     // Solve to the ball first, extending the forearm through the grip.
     // Then rotate the hand down that line and solve to the actual wrist.
     // This keeps the fingers from curling back when the hand passes the hip.
-    if (pitch && !mitt && elbow && delivery > 0.176 && delivery < 0.55) {
+    if (elbow && (guard || (pitch && !mitt && delivery > 0.176 && delivery < 0.55))) {
       const weight =
+        guard ||
         MathUtils.smoothstep(delivery, 0.176, 0.265) *
-        (1 - MathUtils.smoothstep(delivery, 0.453, 0.55));
+          (1 - MathUtils.smoothstep(delivery, 0.453, 0.55));
       model.worldToLocal(shoulder.getWorldPosition(arc));
       const delta = aim.subVectors(destination, arc);
       const pole = model.worldToLocal(position.copy(bend)).sub(arc);
@@ -176,7 +192,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
         pole,
       );
       const line = delta.sub(joint).normalize();
-      parentRotation.setFromAxisAngle(rollAxis, (-sign * Math.PI) / 2);
+      parentRotation.setFromAxisAngle(rollAxis, (sign * Math.PI) / (guard ? 2 : -2));
       const from = fingers.copy(grip).normalize().applyQuaternion(parentRotation);
       tilt.setFromUnitVectors(from, line).multiply(parentRotation);
       rotation.slerp(tilt, weight);
@@ -235,6 +251,8 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
   return {
     apply(targets?: HandTargets, { delivery = 0, fielding = false }: ArmPhase = {}) {
       holding = targets?.holding;
+      receive = targets?.receive;
+      guardWeight = targets?.guard ?? 0;
       const squeeze = targets?.squeeze ?? 0;
       if (glove instanceof Mesh && glove.morphTargetInfluences)
         glove.morphTargetInfluences[0] = squeeze;

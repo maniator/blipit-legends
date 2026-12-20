@@ -16,6 +16,11 @@ interface Exchange {
   releaseAt: number;
 }
 
+/** The pivot man guards the back of the mitt before taking the ball. */
+export function guardThrow(plant: Vec3, facing: number, sign: number, pocket: Vec3) {
+  return relative(plant, facing, { height: pocket[1] - 0.105, forward: 0.46, left: -sign * 0.042 });
+}
+
 /** The fast part of the throw runs through the release marker. Use
  * matched tangents there so the hand never parks on the launch point. */
 function arc(t: number, [a, b, c, d]: [Vec3, Vec3, Vec3, Vec3]): Vec3 {
@@ -73,7 +78,7 @@ export function throwHands(
     const protect =
       motion === "field"
         ? coverScoop(plant, facing, sign, pocket[1])
-        : relative(plant, facing, { height: 1.13, forward: 0.36, left: -sign * 0.29 });
+        : guardThrow(plant, facing, sign, pocket);
     return {
       glove,
       throwing: waypoint(p, [

@@ -159,6 +159,7 @@ export function setFingerGrip(
   role: CharacterRole,
   animation: AnimationName,
   progress: number,
+  guard = 0,
 ) {
   const flexion =
     animation === "run"
@@ -181,7 +182,7 @@ export function setFingerGrip(
         ? -0.17
         : axes.inGlove
           ? 0.15
-          : flexion;
+          : flexion * (1 - 0.82 * guard);
     for (const finger of axes.fingers) {
       // Spread the opposed thumb alongside the palm for ground support.
       if (brace && finger === axes.fingers[0])

@@ -29,7 +29,13 @@ export function fieldingGlove(side: string, catcher: boolean) {
     const thumbPad =
       MathUtils.smoothstep(-x, 0.23, 0.48) * (1 - MathUtils.smoothstep(Math.abs(y), 0.24, 0.6));
     const z = 0.043 + (0.022 * r * r + lip + 0.016 * thumbPad) * heel;
-    const stall = catcher ? 0 : 0.002 * Math.sin(9 * a) * MathUtils.smoothstep(y, 0.65, 0.98);
+    // Four long padded stalls above the web, with a deeper break at
+    // the thumb. Leave a catcher's continuous round rim intact.
+    const stall = catcher
+      ? 0
+      : MathUtils.smoothstep(y, 0.31, 0.83) *
+        (1 - MathUtils.smoothstep(u, 0.25, 0.31)) *
+        (0.031 + 0.008 * Math.cos(16 * a));
     return new Vector3(
       sign * (x * width * (0.78 + 0.22 * heel) + 0.016 * y - 0.012 * thumb),
       0.105 + y * length - 0.034 * notch + stall,
@@ -121,13 +127,13 @@ export function fieldingGlove(side: string, catcher: boolean) {
   const mesh = finish(0.72, (p) => {
     // Flex the outer leather in toward the center, leaving room for
     // extended fingers on the back and the full ball inside the pocket.
-    const front = MathUtils.smoothstep(p.z, 0.005, 0.1);
+    const front = MathUtils.smoothstep(p.z, catcher ? 0.005 : -0.004, catcher ? 0.1 : 0.058);
     const side = MathUtils.smoothstep(Math.abs(p.x), 0.035, 0.108);
-    const tip = MathUtils.smoothstep(p.y, 0.155, 0.23);
+    const tip = MathUtils.smoothstep(p.y, 0.155, catcher ? 0.23 : 0.256);
     const fold = Math.max(tip, side) * front;
-    p.x *= 1 - 0.32 * fold;
-    p.y -= 0.023 * tip * front;
-    p.z += 0.055 * fold;
+    p.x *= 1 - (catcher ? 0.32 : 0.48) * fold;
+    p.y -= (catcher ? 0.023 : 0.065) * tip * front;
+    p.z += (catcher ? 0.055 : 0.081) * fold;
   });
   mesh.name = "fieldingGlove";
   return mesh;

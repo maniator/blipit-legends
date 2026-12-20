@@ -41,6 +41,10 @@ it.each(["R", "L"] as const)(
         const glove = g.getObjectByName("fieldingGlove")!;
         const start = broadcastElapsedAtProgress(pace, play, PITCH_CONTACT);
         const take = broadcastElapsedAtProgress(pace, play, a.catchAt);
+        const arm = handedness === "L" ? "left" : "right";
+        const joint = (name: string) => g.getObjectByName(arm + name)!;
+        const position = (name: string) => joint(name).getWorldPosition(new Vector3());
+        let signaling = 0;
         const sample = (ms: number) => {
           const p = ms === take ? a.catchAt : broadcastProgressAtElapsed(pace, play, ms);
           const frame = sampleBroadcastPlay(play, p);
@@ -48,6 +52,15 @@ it.each(["R", "L"] as const)(
           g.position.fromArray(f.position);
           g.rotation.y = f.heading;
           actor.setAnimation(f.motion, f.motionProgress, f.hands, f.strideWeight, f.defense);
+          if (key === 20 && (f.defense?.signal ?? 0) > 0.85) {
+            signaling++;
+            const elbow = position("Forearm");
+            const wrist = position("Hand");
+            const angle = position("UpperArm").sub(elbow).angleTo(wrist.clone().sub(elbow));
+            expect(angle).toBeLessThan(2.69);
+            expect(wrist.y).toBeGreaterThan(position("UpperArm").y + 0.1);
+            expect(joint("Finger2_1").quaternion.w).toBeGreaterThan(0.98);
+          }
           const eye = head.getWorldDirection(new Vector3());
           const ray = new Vector3(...frame.ball).sub(head.getWorldPosition(new Vector3()));
           const turn = chest
@@ -82,6 +95,10 @@ it.each(["R", "L"] as const)(
         expect(descent, label).toBeLessThan(0.27);
         expect(jerk, label).toBeLessThan(motion === "jump" ? 0.22 : 0.43);
         if (contact === "deep") expect(twist, label).toBeGreaterThan(0.7);
+        if (key === 20) {
+          expect(signaling).toBeGreaterThan(2);
+          expect(signaling).toBeLessThan(13);
+        }
         expect(sample(start + 900).eye.distanceTo(read.eye), label).toBeLessThan(1e-6);
         actor.dispose();
       }

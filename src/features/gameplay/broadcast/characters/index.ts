@@ -300,7 +300,9 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
       options.role === "pitcher"
         ? pitchRig(group, model, bones, options.handedness === "L")
         : undefined;
-    const mix = (drive || hitting || options.role === "fielder") && poseTransition(model, bones);
+    const mix =
+      (drive || hitting || options.role === "fielder") &&
+      poseTransition(model, bones, options.handedness === "L");
     const footing = drive && moundFooting(group, model, bones);
     let actorDisposed = false;
 
@@ -348,7 +350,13 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             mirror ? -rotation[2] : rotation[2],
           );
         }
-        setFingerGrip(bones, options.role, dive ? "dive" : animation, p);
+        setFingerGrip(
+          bones,
+          options.role,
+          dive ? "dive" : animation,
+          p,
+          hands?.guard ?? defense?.signal,
+        );
         if (!hands) poseReadyHands(bones, options.role, animation, p, mirror);
         // Recenter the posed skeleton on its supporting foot; the scene owns
         // horizontal movement and the authoritative base/outcome positions.
@@ -450,20 +458,35 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (moving && !delivery) footing?.();
         contact.apply(hands, {
           delivery: animation === "pitch" || animation === "stretch" ? p : 0,
-          fielding: animation === "field" || animation === "throw",
+          fielding:
+            animation === "field" ||
+            animation === "throw" ||
+            animation === "catch" ||
+            animation === "jump",
         });
         if (defense?.tagPlant?.weight) fielding.balanceHand(defense.tagPlant);
         const approach = defense?.approach;
         if (mix && defense && approach?.blend && !hands?.holding) {
-          // Rebuild the last advancing stride even on the first frame of a
-          // reverse seek. Neither an old pose nor another render tick is needed.
-          mix(approach.blend, () => {
-            actor.setAnimation("run", approach.stride, undefined, approach.weight, {
-              role: defense.role,
-              track: defense.track,
-            });
-          });
-          fielding.ground();
+          // Rebuild the incoming stride or a waiting cutoff man on the
+          // same clock as the reach, including the first frame of a seek.
+          mix(
+            approach.blend,
+            () => {
+              actor.setAnimation(
+                defense.role === "cutoff" ? "idle" : "run",
+                approach.stride,
+                undefined,
+                approach.weight,
+                {
+                  role: defense.role,
+                  track: defense.track,
+                  flight: defense.flight,
+                },
+              );
+            },
+            hands?.guard !== undefined,
+          );
+          if (animation !== "jump" && defense.stride === undefined) fielding.ground();
         }
         if (defense?.force) fielding.footwork(defense.force);
         if (delivery && drive && mix) {

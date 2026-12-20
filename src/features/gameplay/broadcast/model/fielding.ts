@@ -1,14 +1,21 @@
-import { ATTEMPT, GLOVE_CLOSE } from "./actionClock";
+import { ATTEMPT, GATHER_SHARE, GLOVE_CLOSE } from "./actionClock";
 import { airCatch } from "./airCatch";
 import { waypoint } from "./battery";
-import { type Assignment, GATHER_POSE, relative, RETURN_STEP, stance } from "./defensiveStance";
+import {
+  type Assignment,
+  carryPocket,
+  GATHER_POSE,
+  relative,
+  RETURN_STEP,
+  stance,
+} from "./defensiveStance";
 import { BASES, clamp01, distanceXZ, interpolate } from "./field";
 import { easeBetween } from "./pitchMotion";
 import { pose } from "./pose";
 import { originOf, pursuit } from "./pursuit";
 import { slideHands } from "./slideHands";
 import { stealDefense } from "./stealDefense";
-import { coverScoop, throwHands } from "./throwHands";
+import { coverScoop, guardThrow, throwHands } from "./throwHands";
 import type { AnimatedPlayer, BroadcastPlay, HandTargets, PlayerMotion } from "./types";
 
 export const TAG_CONTACT = ATTEMPT.tag;
@@ -68,31 +75,32 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     defense.signal = progress(p, cutoffAt - 0.06, cutoffAt) * (1 - progress(p, cutoffAt, arrival));
     if (p >= cutoffAt) route.motion = "idle";
   }
-  if (p < arrival && distanceXZ(origin, plant) > 0.18) {
+  const moving = distanceXZ(origin, plant) > 0.18;
+  if (p < arrival && moving) {
     return { ...route, defense };
   }
   if (through && motion === "catch") return airCatch(a, route, feet, p);
 
   const caught = p >= catchAt;
   const throwing = releaseAt !== undefined && p > catchAt;
-  const exchange = releaseAt ? catchAt + (releaseAt - catchAt) * 0.38 : Infinity;
+  const exchange = releaseAt ? catchAt + (releaseAt - catchAt) * GATHER_SHARE : Infinity;
   const turn = releaseAt ? (returning ? easeBetween(gather, 0, 0.819) : gather) : 0;
   const delta = Math.atan2(Math.sin(direction - facing), Math.cos(direction - facing));
   const heading = caught ? facing + delta * turn : route.heading;
   const squeeze = progress(p, catchAt, catchAt + GLOVE_CLOSE);
   const hands: HandTargets = { squeeze };
+  if (motion === "catch") hands.guard = releaseAt ? 1 - easeBetween(p, catchAt, exchange) : 1;
+  if (motion === "jump") hands.guard = 1;
   let action: PlayerMotion = motion;
-  let phase = progress(p, arrival, catchAt) * 0.5;
   const reach = progress(p, arrival, catchAt);
-  if (
-    !caught &&
-    (motion === "field" || a.base || motion === "slide" || motion === "dive") &&
-    distanceXZ(origin, plant) > 0.18
-  ) {
+  let phase = reach * 0.5;
+  if (!caught && moving) {
+    const holdStride = motion === "slide" || a.base;
+    const blendEnd = motion === "dive" ? 0.3 : holdStride ? 0.85 : 0.49;
     defense.approach = {
       stride: route.motionProgress,
       weight: route.strideWeight ?? 1,
-      blend: 1 - easeBetween(reach, 0, motion === "dive" ? 0.3 : motion === "field" ? 0.49 : 0.85),
+      blend: 1 - easeBetween(reach, 0, blendEnd),
     };
   }
   let glove = interpolate(
@@ -101,6 +109,13 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     reach,
   );
   if (caught) glove = pocket;
+  else if (motion === "jump") {
+    glove = interpolate(
+      relative(plant, heading, { height: 1.29, forward: 0.395, left: sign * 0.36 }),
+      carryPocket(pocket, plant, heading - facing),
+      reach,
+    );
+  }
   if (a.base) {
     defense.bag = BASES[a.base];
     if (a.base === 1)
@@ -168,13 +183,16 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     if (caught) hands.throwing = interpolate(cover, ready, progress(p, catchAt, catchAt + 0.13));
   }
   if (motion === "catch" && !throwing) {
-    const reach = progress(p, arrival, catchAt);
-    const cradle = releaseAt ? 0 : progress(p, catchAt, catchAt + 0.12);
-    hands.throwing = relative(position, facing, {
-      height: 0.89 + 0.3 * reach + 0.13 * cradle,
-      forward: 0.09 + 0.17 * reach + 0.035 * cradle,
-      left: -sign * (0.29 - 0.24 * cradle),
-    });
+    const ready = relative(position, facing, { height: 0.97, forward: 0.24, left: -sign * 0.32 });
+    const brace =
+      a.base === 1
+        ? relative(position, facing, { height: 0.86, forward: 0.485, left: -sign * 0.48 })
+        : guardThrow(position, facing, sign, pocket);
+    const tuck = relative(position, facing, { height: 1.19, forward: 0.36, left: -sign * 0.07 });
+    const cradle = releaseAt
+      ? 0
+      : easeBetween(p - catchAt, GLOVE_CLOSE, a.base === 1 ? 0.093 : 0.15);
+    hands.throwing = interpolate(interpolate(ready, brace, reach), tuck, cradle);
   }
   if (motion === "dive") {
     // Keep the free palm planted under the shoulder until the lead knee

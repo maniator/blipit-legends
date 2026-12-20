@@ -1,5 +1,5 @@
 import { GLOVE_CLOSE } from "./actionClock";
-import { type Assignment, relative, stance } from "./defensiveStance";
+import { type Assignment, carryPocket, relative, stance } from "./defensiveStance";
 import { clamp01, distanceXZ, headingTo, HOME, interpolate } from "./field";
 import { easeBetween } from "./pitchMotion";
 import { directionPoint, stride, turn } from "./pose";
@@ -19,7 +19,7 @@ export function airCatch(
   const origin = originOf(player);
   const distance = distanceXZ(origin, plant);
   const after = p - catchAt;
-  const reach = clamp01(1 + after / 0.048);
+  const reach = easeBetween(after, -0.048, -0.004);
   const brake = clamp01(after / 0.062);
   const pivot = clamp01((after - 0.033) / 0.12);
   const run = route.motionProgress;
@@ -36,8 +36,12 @@ export function airCatch(
   body.facing = directionPoint(body);
   const cradle = easeBetween(after, 0.007, 0.092);
   const relaxed = easeBetween(after, 0.142, 0.302);
-  const ready = relative(plant, facing, { height: 1, forward: 0.23, left: sign * 0.32 });
-  const take = interpolate(ready, pocket, reach);
+  const ready = relative(plant, heading, { height: 1.21, forward: 0.375, left: sign * 0.35 });
+  const take = interpolate(
+    ready,
+    after < 0 ? carryPocket(pocket, plant, heading - facing) : pocket,
+    reach,
+  );
   take[0] += position[0] - plant[0];
   take[2] += position[2] - plant[2];
   const glove = interpolate(
@@ -49,13 +53,31 @@ export function airCatch(
     }),
     cradle,
   );
+  // Bring the bare hand up just inside and below the web. Leave it
+  // free for balance on over-the-shoulder takes until the turn home.
+  const guard = reach * (back ? cradle : 1) * (1 - relaxed);
+  const support = relative(position, heading, {
+    height:
+      0.89 + 0.2 * reach - 0.28 * relaxed + guard * (Math.min(1.53, pocket[1] - 0.235) - 1.09),
+    forward: 0.13 + 0.12 * reach + 0.15 * guard - 0.13 * relaxed - sway,
+    left: -sign * (0.29 - guard * 0.35),
+  });
   body.hands = {
     glove,
-    throwing: relative(position, heading, {
-      height: 0.89 + 0.26 * reach - 0.34 * relaxed,
-      forward: 0.13 + 0.17 * reach - 0.18 * relaxed - sway,
-      left: -sign * (0.29 - 0.23 * cradle + 0.24 * relaxed),
-    }),
+    guard: 1,
+    throwing: interpolate(
+      support,
+      relative(glove, heading, {
+        height: glove[1] - 0.055,
+        forward: 0.07,
+        // Sweep around the thumb pad before the web closes. A straight
+        // reach from below takes the palm through the outer leather.
+        left:
+          -sign *
+          (0.118 + 0.052 * Math.sin(Math.PI * cradle) + 0.008 * easeBetween(after, 0.14, 0.17)),
+      }),
+      cradle * (1 - relaxed),
+    ),
     squeeze: clamp01(after / GLOVE_CLOSE),
     holding: after >= 0 ? "glove" : undefined,
   };
@@ -67,6 +89,14 @@ export function airCatch(
   // the starting spot here would play the legs backwards on the turn.
   body.defense = {
     role: "pursuit",
+    approach:
+      after < -0.02
+        ? {
+            stride: run,
+            weight: route.strideWeight ?? 1,
+            blend: 1 - easeBetween(after, -0.048, -0.02),
+          }
+        : undefined,
     stride: (run + 0.34 * pivot + returnStride) % 1,
     track:
       after > 0.052
