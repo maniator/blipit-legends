@@ -7,6 +7,8 @@ import {
   sampleBroadcastPlay,
   sampleFieldTransition,
 } from "../model";
+import { GLOVE_CLOSE } from "../model/actionClock";
+import { assignments } from "../model/coverage";
 import { BAG_SIZE, BASES, distanceXZ } from "../model/field";
 import { event, game, sequence } from "../model/transitionFixtures.testHelpers";
 import { chooseShot, shotPose } from "./cameraDirector";
@@ -180,6 +182,27 @@ describe("broadcast director", () => {
     expect(first.position).toEqual(second.position);
     expect(shotPose("runner", [10, 0, 15]).target[1]).toBeGreaterThan(0.5);
   });
+  it.each(["ground", "line"] as const)(
+    "shows the %s single settle in the glove before following the hitter to first",
+    (contact) => {
+      const play = event(game, { ...game, pitchKey: 164 }, { kind: "single", contact });
+      play.before.teams = ["LAK", "RIV"];
+      const [{ catchAt }] = assignments(play);
+      const shot = (at: number) => {
+        const frame = sampleBroadcastPlay(play, at);
+        return chooseShot("automatic", {
+          frame,
+          kind: play.kind,
+          phase: frame.phase,
+          reducedMotion: false,
+        });
+      };
+      expect(shot(catchAt)).toBe("infield");
+      expect(shot(catchAt + GLOVE_CLOSE * 0.9)).toBe("infield");
+      expect(shot(catchAt + GLOVE_CLOSE)).toBe("runner");
+      expect(shot(catchAt)).toBe("infield");
+    },
+  );
   it("sees third inside the net and follows the go-ahead runner from second through home", () => {
     const play = event(
       {

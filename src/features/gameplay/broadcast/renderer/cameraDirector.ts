@@ -105,11 +105,17 @@ export function chooseShot(
       advancingRunner(frame.players)
     )
       return "runner";
+    // Let a single settle into the glove before cutting to first.
+    // Prioritize runners heading home and live extra-base relays.
+    const showPickup = kind === "single" && !frame.players.some((p) => p.runningHome);
     if (
       (kind === "single" || kind === "double" || kind === "triple") &&
       frame.players.some(
         (p) =>
-          atHome(p) || p.hands?.holding || (p.defense?.role === "pursuit" && p.motion === "throw"),
+          atHome(p) ||
+          (p.hands?.holding &&
+            (!showPickup || p.hands.holding === "throwing" || p.hands.squeeze === 1)) ||
+          (p.defense?.role === "pursuit" && p.motion === "throw"),
       )
     )
       return "runner";
