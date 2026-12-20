@@ -115,6 +115,7 @@ describe("useRxdbGameSync", () => {
     );
     expect(saveStoreModule.SaveStore.updateProgress).toHaveBeenCalledOnce();
     act(() => result.current.selection.selectCandidate(candidates[1]));
+    expect(saveStoreModule.SaveStore.updateProgress).toHaveBeenCalledTimes(2);
     await act(async () => {
       window.dispatchEvent(new Event("pagehide"));
       document.dispatchEvent(new Event("freeze"));
@@ -151,6 +152,7 @@ describe("useRxdbGameSync", () => {
       },
     );
     rerender({ enabled: true });
+    expect(saveStoreModule.SaveStore.updateProgress).toHaveBeenCalledOnce();
     unmount();
     const summary = vi.mocked(saveStoreModule.SaveStore.updateProgress).mock.lastCall?.[2];
     expect(summary?.stateSnapshot).toMatchObject({

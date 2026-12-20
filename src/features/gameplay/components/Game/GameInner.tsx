@@ -562,6 +562,35 @@ const GameInner: React.FunctionComponent<Props> = ({
     ],
   );
 
+  // Two windows can be paused on the same saved prompt. Retire the stale
+  // controls as soon as the other window's answer is committed. The reader
+  // must stay paused so it does not start a second simulation on resume.
+  React.useEffect(() => {
+    if (!gameActive || !game.pendingDecision || !game.gameInstanceId) return;
+    const slot = saves.find(({ id }) => id === rxSaveIdRef.current);
+    const newer = slot?.stateSnapshot?.state;
+    if (
+      !slot ||
+      !newer ||
+      newer.gameInstanceId !== game.gameInstanceId ||
+      newer.pitchKey < game.pitchKey ||
+      (newer.decisionLog?.length ?? 0) <= game.decisionLog.length ||
+      !game.decisionLog.every((entry, i) => entry === newer.decisionLog[i])
+    )
+      return;
+    setPaused(true);
+    handleModalLoad(slot);
+  }, [
+    gameActive,
+    game.pendingDecision,
+    game.gameInstanceId,
+    game.pitchKey,
+    game.decisionLog,
+    saves,
+    setPaused,
+    handleModalLoad,
+  ]);
+
   return (
     <>
       {showStealClampToast && (

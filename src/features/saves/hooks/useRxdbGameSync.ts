@@ -113,7 +113,17 @@ export const useRxdbGameSync = (
   // Background PiP can advance beyond the initial visibility change. A
   // manager prompt or answer can also change without advancing pitchKey.
   const halfKey = inning * 2 + atBat;
-  const previous = React.useRef({ halfKey, pitchKey, pendingDecision, createdSaveId });
+  // Mobile reload may finish before a pagehide write. Persist edits here,
+  // even when a paused game never advances the pitch clock.
+  const input = captureInput?.(gameState);
+  const previous = React.useRef({
+    halfKey,
+    pitchKey,
+    pendingDecision,
+    createdSaveId,
+    managerControls,
+    input,
+  });
   const { substitutedOut, decisionLog } = gameState;
 
   React.useEffect(() => {
@@ -126,6 +136,8 @@ export const useRxdbGameSync = (
       actionBufferRef.current.some((a) => GAME_EVENT_TYPES.has(a.type));
     if (
       gameOver ||
+      (managerControls && managerControls !== prior.managerControls) ||
+      input !== prior.input ||
       halfKey !== prior.halfKey ||
       pendingDecision !== prior.pendingDecision ||
       slotOpened ||
@@ -135,7 +147,14 @@ export const useRxdbGameSync = (
     )
       checkpoint();
     else if (saveId && pitchKey !== prior.pitchKey) flushEvents(saveId);
-    previous.current = { halfKey, pitchKey, pendingDecision, createdSaveId };
+    previous.current = {
+      halfKey,
+      pitchKey,
+      pendingDecision,
+      createdSaveId,
+      managerControls,
+      input,
+    };
   }, [
     gameOver,
     halfKey,
@@ -144,6 +163,8 @@ export const useRxdbGameSync = (
     substitutedOut,
     decisionLog,
     createdSaveId,
+    managerControls,
+    input,
     actionBufferRef,
     rxSaveIdRef,
   ]);
