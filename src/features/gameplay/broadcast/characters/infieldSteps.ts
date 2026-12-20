@@ -1,0 +1,74 @@
+import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
+
+import { GATHER_SHARE } from "../model/actionClock";
+import type { AnimatedPlayer } from "../model/types";
+import { plantLeg } from "./plantLeg";
+import { stanceOffsets } from "./pursuitStride";
+import { backFoot, leadFoot } from "./returnThrow";
+
+const up = new Vector3(0, 1, 0);
+const { smoothstep, lerp } = MathUtils;
+type Gather = NonNullable<NonNullable<AnimatedPlayer["defense"]>["infieldGather"]>;
+
+/** Carry the pocket ahead of the knees on a shuffle. Keep the eyes up
+ * as the torso inclines, leaving a little counter-swing for balance. */
+export function shuffleGrounder(bones: ReadonlyMap<string, Bone>, mirror: boolean, weight: number) {
+  bones.get("spine")!.rotation.x += 0.24 * weight;
+  bones.get("neck")!.rotation.x -= 0.24 * weight;
+  for (const side of ["left", "right"] as const) {
+    const glove = (side === "left") !== mirror;
+    bones.get(side + "UpperArm")!.rotation.x -= (glove ? 0.59 : 0.38) * weight;
+    bones.get(side + "Forearm")!.rotation.x -= (glove ? 0.43 : 0.39) * weight;
+  }
+}
+
+/** Step under the body with the throwing-side foot. Hold it down
+ * through the pivot until the stride foot braces for the release. */
+export function gatherGrounder(
+  group: Object3D,
+  model: Object3D,
+  bones: ReadonlyMap<string, Bone>,
+  mirror: boolean,
+  { plant, facing, turn, gather, sidearm }: Gather,
+) {
+  const hips = bones.get("hips")!;
+  const { width, z } = stanceOffsets.scoop;
+  for (const side of ["left", "right"] as const) {
+    const sign = side === "left" ? 1 : -1;
+    const lead = (side === "left") !== mirror;
+    const shift = lead
+      ? smoothstep(gather, GATHER_SHARE, 0.76)
+      : smoothstep(gather, 0.035, GATHER_SHARE);
+    const blend = lead ? 0 : smoothstep(gather, 0.76, 1);
+    const heading = facing + turn * shift * (lead ? 1 : sidearm ? 0.84 : 0.6);
+    const lift =
+      (lead ? (sidearm ? 0.16 : 0.095) : 0.069) * Math.sin(Math.PI * shift) +
+      0.073 * Math.sin(Math.PI * blend);
+    // A sidearm throw carries the hips forward. Set the back cleat
+    // further up the line to keep the knee bent until the stride lands.
+    const forward = lead ? (sidearm ? leadFoot.z : 0.293) : sidearm ? 0.23 : -0.06;
+    const thigh = bones.get(side + "Thigh")!;
+    const shin = bones.get(side + "Shin")!;
+    const foot = bones.get(side + "Foot")!;
+    const target = new Vector3(
+      sign * lerp(width * model.scale.x, lead ? leadFoot.width : backFoot.width, shift),
+      0.089 * model.scale.y + lift,
+      lerp(z * model.scale.z, forward, shift),
+    )
+      .applyAxisAngle(up, heading)
+      .add(new Vector3(...plant))
+      .lerp(foot.getWorldPosition(new Vector3()), blend);
+    const pole = group
+      .localToWorld(new Vector3(sign * 0.36, 0.5, 0.9))
+      .lerp(shin.getWorldPosition(new Vector3()), blend);
+    const current = hips.quaternion
+      .clone()
+      .multiply(thigh.quaternion)
+      .multiply(shin.quaternion)
+      .multiply(foot.quaternion);
+    const sole = new Quaternion()
+      .setFromAxisAngle(up, heading - group.rotation.y)
+      .slerp(current, blend);
+    plantLeg(hips, thigh, shin, foot, target, pole, sole);
+  }
+}

@@ -131,6 +131,10 @@ export interface PursuitStep {
 }
 
 export interface PursuitSteps {
+  /** Ground-ball approach, before the weight shifts to the throwing side. */
+  infield?: boolean;
+  /** Weight of a low, glove-forward shuffle on an infield approach. */
+  shuffle?: number;
   /** Elapsed field milliseconds from the high catch and the two supports. */
   leap?: { ms: number; launch: Vec3; heading: number; landing: Vec3; plant: number };
   left: PursuitStep;
@@ -175,6 +179,8 @@ export interface AnimatedPlayer extends BroadcastPlayer {
     returnStep?: number;
     /** The original pickup stance and signed turn into a throw off the wall. */
     returnPivot?: { center: Vec3; facing: number; turn: number; gather: number };
+    /** Ground-ball pickup and first step into the transfer. */
+    infieldGather?: { plant: Vec3; facing: number; turn: number; gather: number; sidearm: boolean };
   };
   /** This path crosses the plate. Derived only from the official run delta. */
   runningHome?: boolean;

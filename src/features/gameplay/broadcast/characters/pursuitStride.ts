@@ -27,7 +27,7 @@ export function pursuitStride(
   scoop: boolean,
 ) {
   const hips = bones.get("hips")!;
-  const { phase } = steps;
+  const { phase, shuffle = 0 } = steps;
   const scale = model.scale;
   const leap =
     steps.leap && catchLeap(steps.leap, { group, scale, phase, leftFirst: steps.leftFirst });
@@ -44,6 +44,18 @@ export function pursuitStride(
   let height = scoop
     ? hips.position.y + model.position.y / scale.y
     : lerp(lerp(stride, 0.928, steps.reach), 0.945, steps.settle);
+  if (steps.infield) {
+    // Stay loaded for the shuffle. Start lowering the hips before the
+    // braking cleat lands so a long reach cannot jerk the torso down.
+    const bob = 0.017 * Math.sin(Math.PI * phase) ** 2;
+    height = Math.min(
+      height,
+      0.841 +
+        (bob - 0.044) * smoothstep(phase, 0, 1.5) -
+        0.14 * steps.settle -
+        0.08 * shuffle * (1 - steps.settle),
+    );
+  }
   if (leap) height = lerp(height, leap.hip, leap.blend);
   const legs = (["left", "right"] as const).map((side) => {
     const { from, to, swing } = steps[side];
@@ -67,7 +79,8 @@ export function pursuitStride(
       from.stance === "idle" || from.stance === "scoop"
         ? 0
         : arc * (0.067 + speed * (0.11 + 0.015 * Math.cos(u)));
-    point.y = soleHeight(Math.cos(pitch), Math.sin(pitch)) + lift;
+    pitch *= 1 - 0.62 * shuffle;
+    point.y = soleHeight(Math.cos(pitch), Math.sin(pitch)) + lift * (1 - 0.58 * shuffle);
     if (leap) {
       const foot = leap.ankle(sign);
       point.lerp(foot.point, foot.weight);
@@ -84,7 +97,7 @@ export function pursuitStride(
     height = Math.min(height, point.y + reach - hip.y + hips.position.y);
     return { thigh, shin, foot, point, yaw, pitch, speed, sign };
   });
-  if (!scoop) {
+  if (!scoop && !steps.infield) {
     const entry = smoothstep(phase, 0, 1.5);
     height = lerp(0.841, height, entry);
   }

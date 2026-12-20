@@ -10,6 +10,7 @@ import {
   stance,
 } from "./defensiveStance";
 import { BASES, clamp01, distanceXZ, interpolate } from "./field";
+import { infieldSteps } from "./infieldSteps";
 import { easeBetween } from "./pitchMotion";
 import { pose } from "./pose";
 import { originOf, pursuit } from "./pursuit";
@@ -93,6 +94,8 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     (fly || motion === "jump" || (a.run && p <= catchAt))
   )
     defense.steps = pursuitSteps(play, path, a);
+  else if (moving && motion === "field" && !a.run && player.role === "fielder" && p <= catchAt)
+    defense.steps = infieldSteps(play, path, route);
   if (p < arrival && moving) {
     return { ...route, defense };
   }
@@ -103,6 +106,21 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   const exchange = releaseAt ? catchAt + (releaseAt - catchAt) * GATHER_SHARE : Infinity;
   const turn = releaseAt ? (returning ? easeBetween(gather, 0, 0.819) : gather) : 0;
   const delta = Math.atan2(Math.sin(direction - facing), Math.cos(direction - facing));
+  if (
+    moving &&
+    motion === "field" &&
+    !a.run &&
+    player.role === "fielder" &&
+    throwing &&
+    gather < 1
+  )
+    defense.infieldGather = {
+      plant: relative(plant, direction, { forward: -step }),
+      sidearm: feet.sidearm,
+      facing,
+      turn: delta,
+      gather,
+    };
   const heading = caught ? facing + delta * turn : route.heading;
   const squeeze = progress(p, catchAt, catchAt + GLOVE_CLOSE);
   const hands: HandTargets = { squeeze };

@@ -41,6 +41,7 @@ import { poseReadyHands, setFingerGrip } from "./grip";
 import { contactRig } from "./handContact";
 import { headfirstPose, reachBase } from "./headfirst";
 import { hitterRig } from "./hitter";
+import { gatherGrounder, shuffleGrounder } from "./infieldSteps";
 import { fitUniform } from "./jersey";
 import { lowCatchEntry, presentLowGlove } from "./lowCatchEntry";
 import { moundFooting } from "./mound";
@@ -384,6 +385,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         // Apply the split step after the stride solver has placed the legs.
         // Applying it before that solve erases the defender's first weight shift.
         if (defense?.ready) fielding.ready(defense.ready);
+        if (animation === "run" && defense?.steps?.shuffle)
+          shuffleGrounder(bones, mirror, defense.steps.shuffle);
         if (defense && (animation === "field" || animation === "throw")) fielding.squareFeet();
         if ((moving || animation === "jump") && defense?.steps) {
           pursuitStride(group, model, bones, defense.steps, false);
@@ -517,6 +520,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         }
         if (animation === "field" && defense?.steps)
           pursuitStride(group, model, bones, defense.steps, true);
+        if (defense?.infieldGather) gatherGrounder(group, model, bones, mirror, defense.infieldGather);
         if (defense?.force) fielding.footwork(defense.force);
         if (delivery && drive && mix) {
           mix(delivery.weight, () => {
