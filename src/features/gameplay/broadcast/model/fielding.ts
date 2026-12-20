@@ -106,20 +106,14 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   const exchange = releaseAt ? catchAt + (releaseAt - catchAt) * GATHER_SHARE : Infinity;
   const turn = releaseAt ? (returning ? easeBetween(gather, 0, 0.819) : gather) : 0;
   const delta = Math.atan2(Math.sin(direction - facing), Math.cos(direction - facing));
-  if (
-    moving &&
-    motion === "field" &&
-    !a.run &&
-    player.role === "fielder" &&
-    throwing &&
-    gather < 1
-  )
+  if (moving && motion === "field" && !a.run && player.role === "fielder" && throwing && finish < 1)
     defense.infieldGather = {
       plant: relative(plant, direction, { forward: -step }),
       sidearm: feet.sidearm,
       facing,
       turn: delta,
       gather,
+      finish,
     };
   const heading = caught ? facing + delta * turn : route.heading;
   const squeeze = progress(p, catchAt, catchAt + GLOVE_CLOSE);

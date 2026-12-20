@@ -2,7 +2,7 @@ import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three"
 
 import { GATHER_SHARE } from "../model/actionClock";
 import type { AnimatedPlayer } from "../model/types";
-import { plantLeg } from "./plantLeg";
+import { solveLimb } from "./grip";
 import { stanceOffsets } from "./pursuitStride";
 import { backFoot, leadFoot } from "./returnThrow";
 
@@ -29,7 +29,7 @@ export function gatherGrounder(
   model: Object3D,
   bones: ReadonlyMap<string, Bone>,
   mirror: boolean,
-  { plant, facing, turn, gather, sidearm }: Gather,
+  { plant, facing, turn, gather, finish, sidearm }: Gather,
 ) {
   const hips = bones.get("hips")!;
   const { width, z } = stanceOffsets.scoop;
@@ -69,6 +69,27 @@ export function gatherGrounder(
     const sole = new Quaternion()
       .setFromAxisAngle(up, heading - group.rotation.y)
       .slerp(current, blend);
-    plantLeg(hips, thigh, shin, foot, target, pole, sole);
+    if (finish > 0) {
+      // Land the trailing foot in its final print as it swings through.
+      // Only then lift the lead cleat and draw it back under the hips.
+      const recover = lead ? smoothstep(finish, 0.6, 1) : smoothstep(finish, 0.04, 0.58);
+      const idle = stanceOffsets.idle;
+      const point = new Vector3(sign * idle.width, 0.089, idle.z).multiply(model.scale);
+      // A sidearm throw carries the root one metre past the pickup.
+      if (sidearm) point.z += 1;
+      point.applyAxisAngle(up, facing + turn).add(new Vector3(...plant));
+      target.lerp(point, recover);
+      if (lead) target.y += 0.07 * Math.sin(Math.PI * recover);
+      sole.slerp(new Quaternion(), recover);
+    }
+    // Match pursuitStride and returnThrow on both sides of the exchange.
+    // Preserving the authored twist just here snaps the thigh at the take.
+    solveLimb(thigh, shin, foot, target, pole);
+    foot.quaternion
+      .copy(hips.quaternion)
+      .multiply(thigh.quaternion)
+      .multiply(shin.quaternion)
+      .invert()
+      .multiply(sole);
   }
 }

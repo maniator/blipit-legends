@@ -179,8 +179,15 @@ export interface AnimatedPlayer extends BroadcastPlayer {
     returnStep?: number;
     /** The original pickup stance and signed turn into a throw off the wall. */
     returnPivot?: { center: Vec3; facing: number; turn: number; gather: number };
-    /** Ground-ball pickup and first step into the transfer. */
-    infieldGather?: { plant: Vec3; facing: number; turn: number; gather: number; sidearm: boolean };
+    /** Footwork from a ground-ball pickup through the throwing follow-through. */
+    infieldGather?: {
+      plant: Vec3;
+      facing: number;
+      turn: number;
+      gather: number;
+      finish: number;
+      sidearm: boolean;
+    };
   };
   /** This path crosses the plate. Derived only from the official run delta. */
   runningHome?: boolean;

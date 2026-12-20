@@ -520,7 +520,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         }
         if (animation === "field" && defense?.steps)
           pursuitStride(group, model, bones, defense.steps, true);
-        if (defense?.infieldGather) gatherGrounder(group, model, bones, mirror, defense.infieldGather);
+        if (defense?.infieldGather)
+          gatherGrounder(group, model, bones, mirror, defense.infieldGather);
         if (defense?.force) fielding.footwork(defense.force);
         if (delivery && drive && mix) {
           mix(delivery.weight, () => {

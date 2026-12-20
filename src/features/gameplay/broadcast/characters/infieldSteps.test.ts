@@ -1,4 +1,4 @@
-import { type SkinnedMesh, Vector3 } from "three";
+import { Quaternion, type SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -29,7 +29,7 @@ it.each([
   [66, "groundout", "3B", "p_fix_away_4", 13, "L"],
   [157, "groundout", "SS", "p_fix_home_5", 19, "R"],
 ] as const)(
-  "plants the cleats from the first step through the primary throw on #%i",
+  "plants the cleats from the first step through recovery from the primary throw on #%i",
   async (pitchKey, kind, slot, id, number, handedness) => {
     const forceBase = kind === "groundout" ? 1 : 2;
     const play = event(game, { ...game, pitchKey }, { kind, forceBase, contact: "ground" });
@@ -40,7 +40,7 @@ it.each([
     const [{ player, catchAt, releaseAt }] = assignments(play);
     expect(player.slot).toBe(slot);
     Object.assign(player, { id, number, handedness });
-    const { plant, facing } = stance(assignments(play)[0]);
+    const { plant, facing, sidearm } = stance(assignments(play)[0]);
     const path = { player, destination: plant, facing, arrive: catchAt, p: PITCH_CONTACT };
     const pace = BROADCAST_REALISTIC_PACE_MS;
     const time = (p: number) => broadcastElapsedAtProgress(pace, play, p);
@@ -48,6 +48,7 @@ it.each([
     const take = time(catchAt);
     const transfer = time(catchAt + GATHER_SHARE * (releaseAt! - catchAt));
     const release = time(releaseAt!);
+    const reset = time(releaseAt! + (sidearm ? 0.035 : 0.1));
     vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
     const factory = await loadCharacterFactory();
     const actor = factory.createCharacter(player);
@@ -95,8 +96,10 @@ it.each([
       let previous = sample(read),
         air = 0,
         slip = 0;
-      for (let ms = read; ms <= release + 10; ms += 10) {
+      let returnLift = 0;
+      for (let ms = read; ms <= reset + 10; ms += 10) {
         const { feet, hip } = sample(ms);
+        if (ms > release) returnLift = Math.max(returnLift, feet[handedness === "R" ? 0 : 1].y);
         expect(Math.abs(hip.y - previous.hip.y)).toBeLessThan(0.04);
         expect(feet[0].distanceTo(feet[1])).toBeGreaterThan(0.14);
         air = Math.min(feet[0].y, feet[1].y) < 0.012 ? 0 : air + 10;
@@ -111,7 +114,7 @@ it.each([
             if (point.y <= 0.003) down.set(i, point.clone());
           }
           if (down.size < 8) down.clear();
-          else if (ms >= transfer) foot.loads++;
+          else if (ms >= transfer && ms <= release) foot.loads++;
           for (const [i, here] of down) {
             const start = foot.held.get(i);
             if (!start) continue;
@@ -133,6 +136,19 @@ it.each([
       }
       for (const foot of tread) expect(foot.loads).toBeGreaterThan(4);
       expect(slip).toBeLessThan(0.015);
+      expect(returnLift).toBeGreaterThan(0.045);
+      // The two sides of each handoff must also agree on the thigh's
+      // rotation around its axis, even when the foot is motionless.
+      function legs(ms: number) {
+        sample(ms);
+        return ["leftThigh", "rightThigh", "leftShin", "rightShin"].map((name) =>
+          group.getObjectByName(name)!.getWorldQuaternion(new Quaternion()).normalize(),
+        );
+      }
+      for (const time of [take, transfer, release, reset]) {
+        const before = legs(time - 0.1);
+        legs(time + 0.1).forEach((q, i) => expect(q.angleTo(before[i])).toBeLessThan(0.02));
+      }
       const catchFeet = sample(take).feet;
       const support = sample(transfer).feet.map((foot, i) => foot.distanceTo(catchFeet[i]));
       expect(Math.min(...support)).toBeLessThan(0.005);
