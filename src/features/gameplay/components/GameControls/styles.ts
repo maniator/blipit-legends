@@ -123,15 +123,14 @@ export const AutoPlayGroup = styled.div`
 
 export const ToggleLabel = styled.label`
   display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.s6};
   font-size: ${({ theme }) => theme.fontSizes.base};
   cursor: pointer;
 
   ${touchHeight}
-  ${mq.mobile} {
-    max-width: 100%;
-  }
 
   & input[type="checkbox"] {
     accent-color: ${({ theme }) => theme.colors.accentPrimary};
@@ -195,6 +194,9 @@ export const HelpButton = styled.button`
 `;
 
 export const Select = styled.select`
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
   background: ${({ theme }) => theme.colors.bgInputSm};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   color: ${({ theme }) => theme.colors.textPrimary};
@@ -205,7 +207,6 @@ export const Select = styled.select`
   font-family: inherit;
 
   ${mq.noHover} {
-    min-width: 0;
     min-height: ${({ theme }) => theme.sizes.btnLg};
   }
 `;
