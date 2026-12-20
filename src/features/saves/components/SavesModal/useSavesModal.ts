@@ -73,7 +73,7 @@ export const useSavesModal = ({
   const ref = React.useRef<HTMLDialogElement>(null);
   // Exclude `dispatch` (function) and `log` (announcements array) — only serializable
   // State fields must reach fullState; functions cannot be stored in IndexedDB (DataCloneError).
-  const { dispatch: _dispatch, log: _log, dispatchLog, ...renderedState } = useGameContext();
+  const { dispatch: _dispatch, log: renderedLog, dispatchLog, ...renderedState } = useGameContext();
   const commands = useSimulationCommandReader();
   const session = React.useContext(ManagerSession);
   // Reactive saves list — auto-updates when any save is mutated in RxDB.
@@ -95,9 +95,11 @@ export const useSavesModal = ({
     // work. Autoplay may advance while an explicit save slot is being created.
     const fullState: State = commands?.readLatest() ?? renderedState;
     const managerInput = session?.captureInput(fullState);
+    const playByPlay = commands?.readLog() ?? renderedLog;
     const stateSnapshot = {
       state: fullState,
       rngState: getRngState(),
+      ...(playByPlay.length && { playByPlay }),
       ...(managerInput && { managerInput }),
     };
     const { teams, inning, pitchKey } = fullState;

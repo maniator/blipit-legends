@@ -78,6 +78,32 @@ describe("useRxdbGameSync", () => {
     expect(saveStoreModule.SaveStore.appendEvents).toHaveBeenCalledTimes(1);
   });
 
+  it("checkpoints the same command's play-by-play before React renders it", () => {
+    const refs = makeRefs();
+    const { result } = renderHook(
+      () => {
+        const game = useGameContext();
+        useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef);
+        return game;
+      },
+      {
+        wrapper: ({ children }) => (
+          <GameProviderWrapper typedCommentary>{children}</GameProviderWrapper>
+        ),
+      },
+    );
+    act(() => {
+      result.current.dispatch({ type: "strike", payload: { swung: true, pitchType: "slider" } });
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    const saved = vi.mocked(saveStoreModule.SaveStore.updateProgress).mock.calls[0][2]
+      ?.stateSnapshot;
+    expect(saved?.state.pitchKey).toBe(1);
+    expect(saved?.playByPlay).toEqual(result.current.log);
+    expect(saved?.playByPlay?.[0]).toContain("Slider");
+    expect(saved?.state).not.toHaveProperty("playByPlay");
+  });
+
   it("does not flush on initial render", () => {
     const refs = makeRefs();
     renderSync(refs);

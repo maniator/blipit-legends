@@ -196,6 +196,19 @@ const GameInner: React.FunctionComponent<Props> = ({
   // Turning off the controls hides a decision but does not consume or reset it.
   const session = useManagerSession(game, managerControls !== undefined, settings);
   const { restoreInput } = session;
+  const restoreSnapshot = React.useCallback(
+    (snap: StateSnapshot) => {
+      dispatch({
+        type: "restore_game",
+        payload: {
+          ...snap.state,
+          teamLabels: resolveRestoreLabels(snap.state, customTeams),
+        },
+      });
+      if (snap.playByPlay) dispatchLog({ type: "restore", payload: snap.playByPlay });
+    },
+    [customTeams, dispatch, dispatchLog],
+  );
   const attachCreatedSave = useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
     wasAlreadyFinalOnLoad,
     managerControls,
@@ -258,13 +271,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     } else {
       reinitSeed(rxAutoSave.seed);
     }
-    dispatch({
-      type: "restore_game",
-      payload: {
-        ...snap.state,
-        teamLabels: resolveRestoreLabels(snap.state, customTeams),
-      },
-    });
+    restoreSnapshot(snap);
     setStrategy(setup.strategy);
     setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
     setManagedTeam(setup.managedTeam ?? 0);
@@ -282,10 +289,9 @@ const GameInner: React.FunctionComponent<Props> = ({
     setGameActive(true);
     onGameSessionStarted?.();
   }, [
-    dispatch,
+    restoreSnapshot,
     rxAutoSave,
     restoreInput,
-    customTeams,
     customTeamsLoading,
     setStrategy,
     setManagedTeam,
@@ -459,13 +465,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     } else {
       reinitSeed(pendingLoadSave.seed);
     }
-    dispatch({
-      type: "restore_game",
-      payload: {
-        ...snap.state,
-        teamLabels: resolveRestoreLabels(snap.state, customTeams),
-      },
-    });
+    restoreSnapshot(snap);
 
     const setup = managerSetupForRestore(pendingLoadSave);
     restoreInput(snap, setup.managedTeam !== null);
@@ -489,9 +489,8 @@ const GameInner: React.FunctionComponent<Props> = ({
     onConsumePendingLoad?.();
   }, [
     pendingLoadSave,
-    dispatch,
+    restoreSnapshot,
     restoreInput,
-    customTeams,
     customTeamsLoading,
     setManagerMode,
     setManagedTeam,
@@ -522,13 +521,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       } else {
         reinitSeed(slot.seed);
       }
-      dispatch({
-        type: "restore_game",
-        payload: {
-          ...snap.state,
-          teamLabels: resolveRestoreLabels(snap.state, customTeams),
-        },
-      });
+      restoreSnapshot(snap);
 
       const setup = managerSetupForRestore(slot);
       restoreInput(snap, setup.managedTeam !== null);
@@ -551,9 +544,8 @@ const GameInner: React.FunctionComponent<Props> = ({
       onGameSessionStarted?.();
     },
     [
-      dispatch,
+      restoreSnapshot,
       restoreInput,
-      customTeams,
       setManagerMode,
       setManagedTeam,
       setStrategy,

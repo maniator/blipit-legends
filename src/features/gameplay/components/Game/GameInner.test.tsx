@@ -343,6 +343,34 @@ describe("GameInner — auto-save resume", () => {
     expect(rngModule.restoreRng).toHaveBeenCalledWith(42);
   });
 
+  it("restores the saved play-by-play without speaking it or mixing in a later game", async () => {
+    const { announce } = await import("@feat/gameplay/utils/announce");
+    const slot = makeAutoSaveSlot();
+    const save: SaveRecord = {
+      ...slot,
+      stateSnapshot: {
+        ...slot.stateSnapshot,
+        playByPlay: ["Second entry", "First entry"],
+      },
+    };
+    const probe = vi.fn();
+    function History() {
+      probe(useGameContext().log);
+      return null;
+    }
+    const content = (pendingLoadSave: SaveRecord) => (
+      <GameProviderWrapper>
+        <GameInner pendingLoadSave={pendingLoadSave} />
+        <History />
+      </GameProviderWrapper>
+    );
+    const view = render(content(save));
+    expect(probe).toHaveBeenLastCalledWith(["Second entry", "First entry"]);
+    expect(announce).not.toHaveBeenCalled();
+    view.rerender(content({ ...slot, id: "older-save" }));
+    expect(probe).toHaveBeenLastCalledWith([]);
+  });
+
   it("does not auto-restore when no snapshot exists", async () => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const noSnapshotSlot = { ...makeAutoSaveSlot(), stateSnapshot: undefined };

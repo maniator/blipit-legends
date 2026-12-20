@@ -49,6 +49,7 @@ interface SimulationCommandReader {
   readonly restoreVersion: number;
   readForPitch: () => State | null;
   readLatest: () => State;
+  readLog: () => string[];
 }
 const SimulationCommandContext = React.createContext<SimulationCommandReader | null>(null);
 export const useSimulationCommandReader = (): SimulationCommandReader | null =>
@@ -139,6 +140,7 @@ export const GameProviderWrapper: React.FunctionComponent<{
       restoreVersion: observedGame.restoreVersion,
       readForPitch: () => (gameRef.current === publishedRef.current ? gameRef.current.state : null),
       readLatest: () => gameRef.current.state,
+      readLog: () => logRef.current.announcements,
     }),
     [observedGame.restoreVersion],
   );
@@ -156,8 +158,8 @@ export const GameProviderWrapper: React.FunctionComponent<{
       else if (next.sequence !== previous.sequence) {
         events = [...events, next.latestEvent].slice(-MAX_PUBLICATION_EVENTS);
       }
-      // Saves retain structured play data, but no play-by-play text. Later
-      // results in the current session must never appear below a restored log.
+      // Clear the previous game's lines even when loading a legacy snapshot
+      // that has no display history to restore.
       const restoring = action.type === "restore_game";
       if (restoring) dispatchLogger({ type: "reset" });
       const restoreVersion = previous.restoreVersion + (restoring ? 1 : 0);

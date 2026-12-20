@@ -51,7 +51,7 @@ export const useRxdbGameSync = (
   actionBufferRef: React.MutableRefObject<BufferedGameAction[]>,
   { wasAlreadyFinalOnLoad = false, managerControls, captureInput }: UseRxdbGameSyncOptions = {},
 ): ((saveId: string) => void) => {
-  const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
+  const { dispatch: _d, dispatchLog: _dl, log: renderedLog, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver, pendingDecision } = gameState;
   const commands = useSimulationCommandReader();
   const [save] = React.useState(createProgressWriter);
@@ -102,9 +102,11 @@ export const useRxdbGameSync = (
     if (state.gameInstanceId !== gameState.gameInstanceId) return;
     flushEvents(saveId);
     const managerInput = captureInput?.(state);
+    const playByPlay = commands?.readLog() ?? renderedLog;
     save(saveId, {
       state,
       rngState: getRngState(),
+      ...(playByPlay.length && { playByPlay }),
       ...(managerControls && { managerControls }),
       ...(managerInput && { managerInput }),
     });

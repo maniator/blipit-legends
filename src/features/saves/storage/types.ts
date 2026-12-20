@@ -38,6 +38,8 @@ export interface InningSnapshot {
 export interface StateSnapshot {
   state: State;
   rngState: number | null;
+  /** Display history at the checkpoint, newest first. Never replayed as speech or game actions. */
+  playByPlay?: string[];
   /** Manager input that cannot be inferred from the count or the reducer state. */
   managerInput?: { kind: "answered" } | { kind: "pinch_hitter"; benchPlayerId: string };
   /** Live controls at this checkpoint. Older and explicit saves use the header setup. */
