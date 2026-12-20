@@ -43,7 +43,7 @@ it("uses pronunciation overrides only in speech, with intact roster names and ac
         },
       ],
       options,
-    )?.analysis,
+    )?.call,
   ).toMatch(/Key Pilots/);
   const cleared = updatePronunciation(list, ["José Peña, Jr.", ""]);
   expect(
