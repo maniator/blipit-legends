@@ -41,9 +41,12 @@ function approach(
     return turn(actor, prior.heading, actor.heading, elapsed / start);
   }
   const motion = distanceXZ(from, to) < 6 ? "walk" : "run";
-  // Round the mound from second. A scorer already walking toward
-  // the dugout must turn inside the other runners beyond the plate.
-  const returning = prior?.role === "runner" && prior.motion === "walk";
+  // A scorer already jogging down the exit lane must turn inside the
+  // next runner. Keep the short approach straight for a teammate still
+  // running through the plate as the play ends.
+  const returning =
+    prior?.role === "runner" &&
+    (prior.motion === "walk" || (prior.runningHome && from[0] * teamSide(player.team) > 4));
   let lane = 0;
   if (prior?.role === "batter" && distanceXZ(from, BASES[2]) < 1) lane = 2.5;
   if (prior?.role === "runner") lane = returning ? 1.2 : -0.18;

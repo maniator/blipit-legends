@@ -145,10 +145,12 @@ describe("game presentation on the broadcast clock", () => {
   it.each([
     ["single", 2, 3, "h7", ["h0", "h8", null]],
     ["double", 3, 4, "h7", [null, "h0", "h8"]],
+    ["double", 2, 5, "h6", [null, "h0", null]],
+    ["triple", 2, 5, "h6", [null, null, "h0"]],
     ["triple", 4, 5, "h8", [null, null, "h0"]],
     ["home-run", 2, 6, "h6", [null, null, null]],
   ] as const)(
-    "keeps the winning runner with the hitter throughout a walk-off %s",
+    "keeps the winning runner with the hitter throughout a walk-off %s against %i runs",
     (kind, visitors, home, winner, remaining) => {
       const single = kind === "single";
       const before: typeof game = {
