@@ -130,12 +130,14 @@ function basePath(
   }
   // Nine full strides per 90-foot leg. Play one continuous gait across
   // the corner instead of restarting a new cycle at each bag.
-  // A mirrored runner still pushes off the same shuffle foot. Match
-  // the physical plant as in runAndTag, including on a single leg.
+  // On a single leg, place the first inside support 0.4 cycles
+  // after the break, independent of lead length.
   const phase =
     n > 1
       ? leftSupport(player, 9 * t)
-      : (stride(current, position) + (from && player.handedness === "L" ? 1 / 6 : 0)) % 1;
+      : from
+        ? leftSupport(player, 9 * (t - headStart) + 0.6)
+        : stride(current, position);
   const corner = Math.round(t);
   if (corner > 0 && corner < n) {
     const arc = roundBase(player, from + corner, t - corner, phase);
