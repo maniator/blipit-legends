@@ -8,6 +8,7 @@ import { batPath, type SwingPath } from "./swingPath";
 interface SwingPose extends SwingPath {
   bones: ReadonlyMap<string, Bone>;
   carry?: boolean;
+  duck?: number;
   exit?: HandTargets["boxExit"];
 }
 
@@ -76,6 +77,15 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     return;
   }
   const { p, bunt, direction, grip } = batPath(actor, swing);
+  if (swing.duck) {
+    // Lower the handle with the belt, keeping both palms on the bat.
+    grip.lerp(new Vector3(-sign * 0.172, 0.982, 0.412), swing.duck);
+    // Sweep around the brim instead of through it when reversing the tilt.
+    const around = 4 * swing.duck * (1 - swing.duck);
+    direction.lerp(new Vector3(sign * 0.89, 0.156, 0.424), swing.duck);
+    direction.z += 0.37 * around;
+    direction.normalize();
+  }
   if (swing.exit) unload(grip, direction, sign, swing.exit);
   const settling = animation === "settle";
   const grasp = settling ? MathUtils.smoothstep(progress, 0, 0.64) : 1;
@@ -93,8 +103,9 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
   direction.applyQuaternion(facing);
   actor.localToWorld(grip);
   const chest = bones.get("upperChest")!;
-  const wrap =
-    swing.hitting && !bunt
+  const wrap = swing.duck
+    ? MathUtils.smoothstep(swing.duck, 0, 0.4)
+    : swing.hitting && !bunt
       ? MathUtils.smoothstep(p, 0.31, 0.43) * (1 - MathUtils.smoothstep(p, 0.87, 0.96))
       : 0;
   // The trailing hand is above the lead hand. For bunts it slides up the bat.

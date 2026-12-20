@@ -101,7 +101,7 @@ export function batPath(actor: Object3D, swing: SwingPath) {
     animation === "idle" ? Math.sin(4 * Math.PI * progress) * Math.sin(progress * Math.PI) ** 2 : 0;
   const { high, tilt } = swing.stance;
   const ready: Vec3 = [-0.136 + 0.25 * tilt, 1.43 + high + 0.035 * waggle, 0.31 + 0.027 * waggle];
-  const upright: Vec3 = [-0.27 + tilt + 0.16 * waggle, 0.895, -0.36 - 0.12 * waggle];
+  const upright: Vec3 = [-0.27 + tilt + 0.16 * waggle, 0.934, -0.179 - 0.074 * waggle];
   if (p === 0) return frame(ready, upright);
   // Swing over a low pitch and under a high one. Dropping an already
   // low barrel farther would pull the lead hand past the knob.

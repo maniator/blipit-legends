@@ -420,7 +420,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           touchBag(group, model, bones, hands);
         if (hands?.tagUp) pushFromBag(group, model, bones, hands.tagUp, mirror);
         if (hitting) {
-          hitting.plant(animation, p, hands?.hitting);
+          hitting.plant(animation, p, hands?.hitting, hands?.duck);
           poseBat(group, {
             stance: hitting.stance,
             bones,
@@ -428,6 +428,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             progress: p,
             leftHanded: mirror,
             carry: hands?.carryBat,
+            duck: hands?.duck,
             hitting: hands?.hitting,
             barrel: hands?.barrel,
             exit: hands?.boxExit,

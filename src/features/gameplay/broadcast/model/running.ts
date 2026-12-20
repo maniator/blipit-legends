@@ -4,6 +4,7 @@ import { isSteal, PITCH_CONTACT, RELEASE } from "./battery";
 import { BASES, clamp01, distanceXZ, headingTo, HOME, interpolate, MOUND } from "./field";
 import { TAG_CONTACT } from "./fielding";
 import { hittingPlan } from "./hitting";
+import { easeBetween } from "./pitchMotion";
 import { broadcastElapsedAtProgress } from "./play";
 import { pose, stepDistance, stride, turn as face } from "./pose";
 import { leaveBox, timeAfterContact, travelFraction } from "./postContact";
@@ -441,11 +442,23 @@ function battingAction(
       stop: 0.18,
     });
   }
-  if (isSteal(play) && progress >= ATTEMPT.release && progress < ATTEMPT.throw)
+  if (isSteal(play) && progress >= ATTEMPT.release) {
+    // The throw to third crosses the right-hand box. Read the catcher's
+    // rise, get small under the throw, then straighten once it has passed.
+    const duck =
+      play.stealBase === 3 && player.handedness !== "L"
+        ? easeBetween(progress, ATTEMPT.receive + 0.017, ATTEMPT.throw - 0.034) *
+          (1 - easeBetween(progress, ATTEMPT.throw + 0.03, ATTEMPT.throw + 0.16))
+        : 0;
+    const taking = progress < ATTEMPT.throw;
     return pose(player, {
-      motion: "take",
-      motionProgress: (progress - ATTEMPT.release) / (ATTEMPT.throw - ATTEMPT.release),
+      motion: taking ? "take" : "prepare",
+      motionProgress: taking
+        ? (progress - ATTEMPT.release) / (ATTEMPT.throw - ATTEMPT.release)
+        : progress,
+      hands: duck ? { duck } : undefined,
     });
+  }
   if (progress < RELEASE || play.intentionalWalk || isSteal(play))
     return pose(player, { motion: "prepare", motionProgress: progress });
   const swing = play.bunt || play.sacrificeBunt ? "bunt" : isBatted(play) ? "swing" : "miss";

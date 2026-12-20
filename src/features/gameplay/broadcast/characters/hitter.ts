@@ -59,7 +59,7 @@ export function hitterRig(
       roll: 0,
     };
   });
-  function plant(animation: AnimationName, p: number, hitting?: HandTargets["hitting"]) {
+  function plant(animation: AnimationName, p: number, hitting?: HandTargets["hitting"], duck = 0) {
     const cut = animation === "swing" || animation === "miss" || animation === "practice";
     const check = animation === "check";
     const square = animation === "bunt";
@@ -130,7 +130,12 @@ export function hitterRig(
     const upright = animation === "miss" ? Math.max(high, away) : high;
     // Make space between the hands and jersey on the inner third.
     const inside = cut ? zone * smoothstep(sign * (hitting?.location[0] ?? 0), 0.055, 0.16) : 0;
-    const bend = 0.215 * away + 0.07 * low - 0.14 * upright - 0.195 * inside;
+    const bend = 0.215 * away + 0.07 * low - 0.14 * upright - 0.195 * inside + 0.38 * duck;
+    if (duck) {
+      neck.rotation.x += 0.29 * duck;
+      neck.rotation.y -= sign * 0.39 * duck;
+      model.position.z -= 0.079 * duck;
+    }
     if (bend) {
       point.copy(across).applyQuaternion(correction.copy(hips.quaternion).invert());
       spine.quaternion.premultiply(turn.setFromAxisAngle(point, bend));
@@ -142,7 +147,7 @@ export function hitterRig(
     const drop = stance.sink * (1 - stride) + size * 0.029 * load + 0.026 * stride;
     const transfer = cut ? 0.32 * stride + 0.68 * unwind * release : stride;
     model.position.x = sign * (-0.046 - 0.064 * load + 0.044 * transfer + 0.032 * drive) * weight;
-    model.position.y -= height * (drop + 0.071 * low) * weight;
+    model.position.y -= height * (drop + 0.071 * low + 0.238 * duck) * weight;
     if (cut) {
       // Rotate around the lumbar joint, which sits forward of the root.
       // Otherwise opening the belt pulls both wrists away from the plate.
