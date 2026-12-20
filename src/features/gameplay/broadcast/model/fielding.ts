@@ -202,6 +202,12 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       easeBetween(gather, 0.44, 0.64) *
       (1 - easeBetween(gather, 0.85, 1));
     hands.squeeze = squeeze * (1 - progress(p, exchange, releaseAt));
+    if (finish && !a.flipSeconds && !a.barehand) {
+      // Let the fingers extend as the ball rolls off the hand. A running
+      // throw has a shorter follow-through than a throw off a planted foot.
+      hands.flipOpen =
+        easeBetween(finish, 0, returning ? 0.068 : 0.03) * (1 - 0.45 * easeBetween(finish, 0.3, 1));
+    }
   } else if (motion === "slide") {
     if (caught) phase = 0.5 + 0.5 * progress(p, catchAt, catchAt + 0.25);
     glove = slideHands(a, hands, phase);

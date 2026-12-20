@@ -14,12 +14,14 @@ beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
 
 it.each([
-  [30, "groundout", "p_fix_away_2", "L", true],
-  [128, "double-play", "p_fix_away_3", "R", true],
-  [209, "groundout", "p_fix_away_3", "R", false],
+  [30, "groundout", "p_fix_away_2", "L", true, 0],
+  [128, "double-play", "p_fix_away_3", "R", true, 0],
+  [209, "groundout", "p_fix_away_3", "R", false, 0],
+  [104, "double-play", "p_fix_away_5", "R", false, 1],
+  [104, "double-play", "p_fix_away_5", "L", false, 1],
 ] as const)(
-  "opens the bare fingers only after an underhand feed on #%i",
-  async (pitchKey, kind, id, handedness, flip) => {
+  "releases the bare fingers after the ball on #%i (%s, %s, %s)",
+  async (pitchKey, kind, id, handedness, flip, leg) => {
     const play = event(
       game,
       { ...game, pitchKey },
@@ -31,8 +33,8 @@ it.each([
     );
     play.before.teams =
       kind === "groundout" ? ["LAK", "RIV"] : ["ct_fixture_away_00", "ct_fixture_home_00"];
-    Object.assign(assignments(play)[0].player, { id, handedness });
-    const [{ player, releaseAt, flipSeconds }] = assignments(play);
+    Object.assign(assignments(play)[leg].player, { id, handedness });
+    const { player, releaseAt, flipSeconds } = assignments(play)[leg];
     expect(Boolean(flipSeconds)).toBe(flip);
     const pace = BROADCAST_REALISTIC_PACE_MS;
     const release = broadcastElapsedAtProgress(pace, play, releaseAt!);
@@ -89,7 +91,16 @@ it.each([
         expect(rest).toBeLessThan(0.55);
         expect(curl(27.5)).toBeCloseTo(middle, 6);
       } else {
-        for (const ms of [27.5, 55, 200, 500, 1200]) expect(curl(ms)).toBeCloseTo(closed, 6);
+        // Protect the pivot as well as the original throw. The ball is
+        // already gone when the index finger extends into the finish.
+        const opening = curl(12);
+        expect(opening).toBeLessThan(closed);
+        expect(opening).toBeGreaterThan(curl(55));
+        expect(curl(55)).toBeLessThan(0.2);
+        expect(curl(110)).toBeLessThan(0.22);
+        expect(curl(1200)).toBeGreaterThan(0.35);
+        expect(curl(1200)).toBeLessThan(0.55);
+        expect(curl(12)).toBeCloseTo(opening, 6);
       }
     } finally {
       actor.dispose();

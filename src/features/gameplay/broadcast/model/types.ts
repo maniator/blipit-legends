@@ -116,7 +116,7 @@ export interface HandTargets {
   };
   /** Open bare hand shielding the pocket until it takes the relay. */
   guard?: number;
-  /** Bare finger extension through a pickup or an underhand feed. */
+  /** Bare finger extension through a pickup or the follow-through of a throw. */
   flipOpen?: number;
   holding?: "glove" | "throwing";
 }
