@@ -487,6 +487,24 @@ describe("broadcast sound mixer", () => {
     audio.dispose();
   });
 
+  it("finishes a pending Classic organ fade before suspending the audio clock", () => {
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 0, ambience: 0, effects: 0, music: 0.8 });
+    audio.music?.({ key: "inning", song: "break", park: "Home", elapsed: 0 });
+    const context = contexts[0];
+    context.currentTime = 0.47;
+    // Classic's layout cleanup runs just before the pause effect.
+    audio.music?.();
+    const voice = context.sources[0];
+    expect(voice.stop).toHaveBeenCalledWith(0.54);
+    audio.setPaused(true);
+    expect(voice.stop).toHaveBeenLastCalledWith();
+    expect(voice.disconnect).toHaveBeenCalledOnce();
+    audio.setPaused(false);
+    expect(context.sources).toHaveLength(1);
+    audio.dispose();
+  });
+
   it("plays the organ offline with every sample muted and releases it on music mute", () => {
     const audio = createBroadcastAudio();
     const cue = { key: "stretch", song: "stretch", park: "Home", elapsed: 0 } as const;

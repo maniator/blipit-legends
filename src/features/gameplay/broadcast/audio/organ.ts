@@ -28,6 +28,7 @@ export class BallparkOrgan {
   private music?: AudioBuffer;
   private crowd?: AudioBuffer;
   private downbeat = 0;
+  private readonly fading = new Set<Source>();
 
   get active() {
     return Boolean(this.source && !this.source.ended);
@@ -48,6 +49,18 @@ export class BallparkOrgan {
   }
 
   silence(fadeAt?: number) {
+    // A cut starts a short fade. Pause can then suspend the audio clock
+    // before that fade ends. Disconnect its tails on a hard stop, or they
+    // play into the next pitch when the clock resumes.
+    for (const tail of this.fading) {
+      if (fadeAt === undefined) stop(tail);
+      if (tail.ended) this.fading.delete(tail);
+    }
+    if (fadeAt !== undefined && this.source) {
+      this.fading.add(this.source);
+      if (this.fill) this.fading.add(this.fill);
+      if (this.answers) this.fading.add(this.answers);
+    }
     stop(this.source, fadeAt);
     stop(this.fill, fadeAt);
     this.fill = null;
@@ -148,7 +161,8 @@ export class BallparkOrgan {
       // A failed Web Audio allocation cannot take down the renderer or
       // trigger another synthesis attempt on every frame of the same cut.
       this.failed = piece;
-      this.silence();
+      // The clock is still running. Let the preceding phrase finish its fade.
+      this.silence(context.currentTime);
       return 0;
     }
   }
