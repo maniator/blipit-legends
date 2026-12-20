@@ -96,6 +96,8 @@ export interface HandTargets {
   throwing?: Vec3;
   /** Keep the wrist behind the ball through the cocking phase of a throw. */
   layback?: number;
+  /** Forward travel of the throwing elbow as an outfielder turns through the throw. */
+  outfieldDrive?: number;
   /** Weight on the bare palm while pushing off the grass. */
   brace?: number;
   squeeze?: number;

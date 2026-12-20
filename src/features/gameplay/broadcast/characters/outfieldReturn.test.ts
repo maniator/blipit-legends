@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { GATHER_SHARE } from "../model/actionClock";
 import { assignments } from "../model/coverage";
 import { sampleBroadcastPlay } from "../model/movement";
 import { event, game } from "../model/transitionFixtures.testHelpers";
@@ -10,6 +11,87 @@ import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 
 beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
+
+it.each([
+  [212, "triple", "deep", "p_fix_away_7"],
+  [199, "double", "fly", "p_fix_home_6"],
+] as const)(
+  "loads side-on and leads the cutoff throw with the hips after pickup #%i",
+  async (pitchKey, kind, contact, id) => {
+    const play = event(game, { ...game, pitchKey }, { kind, contact });
+    play.before.teams = ["ct_fixture_away_00", "ct_fixture_home_00"];
+    const [a] = assignments(play);
+    expect(!!a.run?.carom).toBe(kind === "triple");
+    const release = a.releaseAt!;
+    const exchange = a.catchAt + GATHER_SHARE * (release - a.catchAt);
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    try {
+      for (const handedness of ["L", "R"] as const) {
+        Object.assign(a.player, { id, handedness });
+        const actor = factory.createCharacter({ ...a.player, color: "#234567" });
+        const group = actor.group;
+        const joint = (name: string) =>
+          group.worldToLocal(group.getObjectByName(name)!.getWorldPosition(new Vector3()));
+        const lead = handedness === "R" ? "left" : "right";
+        const back = handedness === "R" ? "right" : "left";
+        const yaw = (name: string) => {
+          const span = joint(lead + name).sub(joint(back + name));
+          return Math.atan2(-span.z, Math.abs(span.x));
+        };
+        const sample = (phase: number) => {
+          const p =
+            phase < 0.58
+              ? exchange + (release - exchange) * (phase / 0.58)
+              : release + 0.035 * ((phase - 0.58) / 0.42);
+          const frame = sampleBroadcastPlay(play, p);
+          const f = frame.players.find((player) => player.id === id)!;
+          group.position.fromArray(f.position);
+          group.rotation.y = f.heading;
+          actor.setAnimation(f.motion, f.motionProgress, f.hands, f.strideWeight, f.defense);
+          const forward = group.getObjectByName("neck")!.getWorldDirection(new Vector3());
+          const track = new Vector3(...f.defense!.track!).sub(group.localToWorld(joint("neck")));
+          expect(forward.angleTo(track)).toBeLessThan(0.08);
+          if (phase <= 0.58)
+            expect(
+              new Vector3(...actor.ballPosition!()!).distanceTo(new Vector3(...frame.ball)),
+            ).toBeLessThan(0.008);
+          return {
+            belt: yaw("Thigh"),
+            shoulders: yaw("UpperArm"),
+            glove: group
+              .getObjectByName("fieldingGlove")!
+              .localToWorld(new Vector3(0, 0.105, 0.083)),
+            wrist: joint(back + "Hand"),
+            elbow: joint(back + "Forearm"),
+            ankle: joint(back + "Foot"),
+            plant: group.localToWorld(joint(lead + "Foot")),
+          };
+        };
+        const loaded = sample(0.32);
+        expect(loaded.shoulders).toBeLessThan(-0.8);
+        const drive = sample(0.46);
+        expect(drive.belt).toBeGreaterThan(0.1);
+        expect(drive.shoulders).toBeLessThan(-0.2);
+        expect(drive.elbow.z - drive.wrist.z).toBeGreaterThan(0.1);
+        const throwAt = sample(0.58);
+        expect(throwAt.shoulders).toBeGreaterThan(0.45);
+        expect(throwAt.ankle.z).toBeLessThan(-0.3);
+        expect(loaded.glove.y - throwAt.glove.y).toBeGreaterThan(0.2);
+        const through = sample(0.67);
+        expect(through.plant.distanceTo(drive.plant)).toBeLessThan(0.008);
+        expect(through.shoulders).toBeGreaterThan(throwAt.shoulders);
+        expect(through.wrist.x * (handedness === "R" ? 1 : -1)).toBeGreaterThan(0.12);
+        expect(through.wrist.y).toBeLessThan(1);
+        expect(Math.abs(sample(1).shoulders)).toBeLessThan(0.05);
+        expect(sample(0.46)).toEqual(drive);
+        actor.dispose();
+      }
+    } finally {
+      factory.dispose();
+    }
+  },
+);
 
 it.each(["R", "L"] as const)(
   "keeps a %s-handed carom pickup attached through the turn, transfer and throw",

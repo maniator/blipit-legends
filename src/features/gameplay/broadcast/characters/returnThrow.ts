@@ -35,17 +35,33 @@ export function returnThrow(
   mirror: boolean,
   p: number,
   step: number,
+  outfield = false,
 ) {
   const weight = smoothstep(p, 0, 0.26) * (1 - smoothstep(p, 0.83, 1));
   const land = smoothstep(p, 0, 0.42);
-  const drive = smoothstep(p, 0.36, 0.86);
+  const drive = outfield ? smoothstep(p, 0.39, 0.89) : smoothstep(p, 0.36, 0.86);
   const across = smoothstep(p, 0.42, 0.68) * (1 - smoothstep(p, 0.68, 1));
+  const swing = outfield ? smoothstep(p, 0.34, 0.67) * (1 - smoothstep(p, 0.67, 0.9)) : 0;
   const pivot = step === 0;
   const forward = mirror ? "right" : "left";
   const hips = bones.get("hips")!;
   const spine = bones.get("spine")!;
   model.position.y -= weight * model.scale.y * (0.085 + 0.046 * Math.sin(Math.PI * land));
   spine.rotation.x += 0.31 * across;
+  if (outfield) {
+    // Stride with the glove shoulder leading, then turn the belt
+    // before the chest. Carry the throwing shoulder through release.
+    const sign = mirror ? -1 : 1;
+    const load = smoothstep(p, 0.06, 0.29);
+    const recover = 1 - smoothstep(p, 0.73, 1);
+    const belt = -0.58 + 1.14 * smoothstep(p, 0.25, 0.57);
+    const turn = -1.02 + 1.99 * smoothstep(p, 0.35, 0.66);
+    // Stay down through landing to keep the rear knee unlocked.
+    model.position.y -= 0.041 * smoothstep(p, 0.27, 0.4) * (1 - smoothstep(p, 0.43, 0.56));
+    spine.rotation.x += 0.05 * smoothstep(p, 0.5, 0.62) * (1 - smoothstep(p, 0.66, 0.85));
+    hips.rotation.y = sign * load * recover * belt;
+    bones.get("upperChest")!.rotation.y = sign * load * recover * (turn - belt);
+  }
   for (const side of ["left", "right"]) {
     const lead = side === forward;
     const sign = side === "left" ? 1 : -1;
@@ -54,16 +70,19 @@ export function returnThrow(
     const foot = bones.get(side + "Foot")!;
     const lift = lead
       ? (pivot ? 0.095 : 0.18) * Math.sin(Math.PI * land)
-      : (pivot ? 0.112 : 0.29) * Math.sin(Math.PI * drive);
-    // A planted infielder opens the glove-side foot a short step toward
-    // the throw, then brings the trailing leg underneath the hips.
+      : outfield
+        ? 0.315 * swing
+        : (pivot ? 0.112 : 0.29) * Math.sin(Math.PI * drive);
+    // On a long throw the rear shoe trails the hips, then swings
+    // around the outside of the planted leg as the torso recovers.
+    const trail = backFoot.z + 1.09 * drive - 0.235 * swing * smoothstep(p, 0.43, 0.59);
     const reach = pivot
       ? lead
         ? 0.293 * land
         : -0.19 + 0.29 * drive
-      : (lead ? leadFoot.z * land : backFoot.z + 1.09 * drive) - step;
+      : (lead ? leadFoot.z * land : trail) - step;
     const target = new Vector3(
-      sign * (lead ? leadFoot.width : backFoot.width),
+      sign * (lead ? leadFoot.width : backFoot.width + 0.17 * swing),
       0.086 * model.scale.y + lift,
       reach,
     );

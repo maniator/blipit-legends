@@ -426,7 +426,15 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         else if (options.role === "catcher" && animation === "receive" && hands?.glove && !defense)
           receivePitch(bones, mirror, hands.glove);
         if (defense?.returnStep !== undefined)
-          returnThrow(group, model, bones, mirror, p, defense.returnStep);
+          returnThrow(
+            group,
+            model,
+            bones,
+            mirror,
+            p,
+            defense.returnStep,
+            hands?.outfieldDrive !== undefined,
+          );
         if (defense) fielding.follow(defense, hands);
         if (defense && (animation === "field" || animation === "throw" || defense.stretch))
           fielding.ground();

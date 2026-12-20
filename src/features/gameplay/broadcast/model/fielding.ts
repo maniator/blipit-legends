@@ -145,6 +145,12 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       ? 0.7 + (GATHER_POSE - 0.7) * progress(p, catchAt, exchange)
       : arm * 0.58 + 0.42 * finish;
     if (motion === "field" && !rising) defense.returnStep = step;
+    const outfieldPhase = a.run && defense.returnStep !== undefined ? phase : undefined;
+    if (outfieldPhase !== undefined) {
+      // Lead with the elbow as the upper arm turns and the wrist lays back.
+      hands.outfieldDrive =
+        0.39 * easeBetween(phase, 0.22, 0.46) * (1 - easeBetween(phase, 0.52, 0.64));
+    }
     if (a.run?.carom && Math.abs(delta) > Math.PI / 2)
       defense.returnPivot = {
         center: relative(plant, direction, { forward: -step }),
@@ -152,7 +158,13 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
         turn: delta,
         gather,
       };
-    const transfer = throwHands(a, feet, { p, heading, exchange, releaseAt });
+    const transfer = throwHands(a, feet, {
+      p,
+      heading,
+      exchange,
+      releaseAt,
+      outfieldPhase,
+    });
     glove = transfer.glove;
     hands.throwing = transfer.throwing;
     hands.layback =

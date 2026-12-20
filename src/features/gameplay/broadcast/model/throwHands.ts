@@ -14,6 +14,7 @@ interface Exchange {
   heading: number;
   exchange: number;
   releaseAt: number;
+  outfieldPhase?: number;
 }
 
 /** The pivot man guards the back of the mitt before taking the ball. */
@@ -37,7 +38,7 @@ function arc(t: number, [a, b, c, d]: [Vec3, Vec3, Vec3, Vec3]): Vec3 {
 export function throwHands(
   { motion, catchAt, pocket, run }: Assignment,
   { plant, facing, direction, sign, release, sidearm }: ReturnType<typeof stance>,
-  { p, heading, exchange, releaseAt }: Exchange,
+  { p, heading, exchange, releaseAt, outfieldPhase }: Exchange,
 ) {
   const gather = relative(plant, heading, {
     height: sidearm ? 1.02 : motion === "field" ? 0.928 : 1.28,
@@ -45,6 +46,67 @@ export function throwHands(
     left: motion === "field" && !sidearm ? -sign * 0.075 : 0,
   });
   const finish = run || sidearm ? 0.035 : 0.1;
+  if (outfieldPhase !== undefined) {
+    const phase = outfieldPhase;
+    const point = (left: number, height: number, forward: number) =>
+      relative(plant, heading, { left: sign * left, height, forward });
+    // Lead with the glove, pull it back to the ribs as the belt
+    // opens and keep it below the throwing arm on the follow-through.
+    const glove = waypoint(phase, [
+      [0, gather],
+      [0.29, point(0.14, 1.34, 0.617)],
+      [0.37, point(0.16, 1.36, 0.614)],
+      [0.59, point(0.355, 1.055, 0.238)],
+      [0.73, point(0.335, 1.035, 0.18)],
+      [1, point(0.32, 0.98, 0.2)],
+    ]);
+    const loaded = point(-0.415, 1.635, -0.12);
+    if (phase < 0.29)
+      return {
+        glove,
+        throwing: arc(phase / 0.29, [
+          gather,
+          point(-0.48, 0.86, 0.76),
+          point(-0.72, 1.39, 0.07),
+          loaded,
+        ]),
+      };
+    const cock = point(-0.4, 1.655, -0.145);
+    if (phase < 0.4)
+      return {
+        glove,
+        throwing: waypoint(phase, [
+          [0.29, loaded],
+          [0.4, cock],
+        ]),
+      };
+    const tangent = (weight: number) =>
+      relative(release, direction, {
+        height: release[1] - weight * 0.11,
+        forward: weight * 0.376,
+        left: sign * weight * 0.128,
+      });
+    // Use the flight origin itself at release. Normalizing the animation
+    // phase a second time can leave the last sample just short of 1.
+    if (p === releaseAt) return { glove, throwing: release };
+    if (p < releaseAt)
+      return {
+        glove,
+        throwing: arc((phase - 0.4) / 0.18, [cock, cock, tangent(-1), release]),
+      };
+    const drive = (releaseAt - exchange) * (0.18 / 0.58);
+    const cross = point(0.236, 0.865, 0.651);
+    const across = 1.32 * drive;
+    const throwing =
+      p < releaseAt + across
+        ? arc((p - releaseAt) / across, [release, tangent(across / drive), cross, cross])
+        : waypoint(p, [
+            [releaseAt + across, cross],
+            [releaseAt + across + (finish - across) * 0.43, point(0.12, 0.81, 0.466)],
+            [releaseAt + finish, point(-0.24, 1.03, 0.17)],
+          ]);
+    return { glove, throwing };
+  }
   const glove = waypoint(p, [
     [catchAt, pocket],
     [exchange, gather],

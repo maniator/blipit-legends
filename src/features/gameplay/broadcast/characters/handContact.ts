@@ -53,6 +53,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
   let holding: HandTargets["holding"];
   let receive: HandTargets["receive"];
   let guardWeight = 0;
+  let outfieldDrive = 0;
 
   function reach(
     target: Vec3,
@@ -146,6 +147,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     bend.x += sign * (0.2 - guard * 0.097);
     bend.y -= MathUtils.lerp(0.3 - 0.26 * raised * (1 - drive), 0.36, guard);
     bend.z -= 0.18;
+    if (!mitt) bend.z += outfieldDrive;
     model.localToWorld(bend);
     // Follow the turning chest through the hand break. Keep the elbow
     // low, then open the upper arm with the stride. Only blend into the
@@ -253,6 +255,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       holding = targets?.holding;
       receive = targets?.receive;
       guardWeight = targets?.guard ?? 0;
+      outfieldDrive = targets?.outfieldDrive ?? 0;
       const squeeze = targets?.squeeze ?? 0;
       if (glove instanceof Mesh && glove.morphTargetInfluences)
         glove.morphTargetInfluences[0] = squeeze;
