@@ -85,7 +85,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | MGR-02 | P0 | In Progress | Hold autoplay and block manual advance for every outstanding decision. No hidden, inert, offscreen, clipped or dialog-covered countdown expiry. | [Manager](#record-manager) | All 528 decisions visible and focused in 16 full games with virtual time. Verify simultaneous substitutions while fullscreen. |
 | MGR-03 | P0 | Implemented | Respond to steals, sacrifice bunts, intentional walks and combined steal or walk prompts with the existing rules. | [Manager](#record-manager) | Record all branches. |
 | MGR-04 | P0 | Implemented | Choose take or swing at 3–0, protect or normal at 0–2, deploy or decline a shift and skip explicitly. | [Manager](#record-manager) | Recheck dispatch and subsequent pitch. |
-| MGR-05 | P0 | Implemented | Open team and strategy controls, threshold tuning, lineup and bullpen while fullscreen. Restore pause state on close. | [Manager](#record-manager) | Check shortest landscape height. |
+| MGR-05 | P0 | In Progress | Open team and strategy controls, threshold tuning, lineup and bullpen while fullscreen. Restore pause state on close. | [Manager](#record-manager) | Detected a long team name overflowing a 320 px layout. Expanded Info can hide Protect while the decision timer continues. Retest focus and the countdown. |
 | MGR-06 | P0 | In Progress | Replace pitchers, pinch hit, substitute a runner on base, change fielders and honor eligibility, fatigue, no reentry and slot identity. | [Manager](#record-manager) | Assigned slots and live changes verified, including no reentry in relief. Check outstanding decisions when the roster changes in fullscreen. |
 | MGR-07 | P0 | Implemented | Show the resulting bullpen, player routes, graphics and relevant booth call without making new decisions. | [Changes](#record-changes) | Review visuals and commentary. |
 | MGR-08 | P0 | In Progress | Preserve pending input across Classic, 3D, fullscreen, PiP, away routes and saves. Do not expose private controls for league spectators. | [Manager](#record-manager) | Explicit save and Home → Resume restored K. Patel. Check inactive saves, cross-session changes and device suspension. |
@@ -170,16 +170,16 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 <!-- prettier-ignore -->
 | ID | Priority | Status | Acceptance test | Evidence | Remaining work or constraint |
 |---|---|---|---|---|---|
-| AIR-01 | P0 | Implemented | Fastballs, sliders, curves and changeups have differentiated flight, handed break and timing without deciding the result. | [Pitch](#record-pitch) | Measure actual release and arrival after pace fix. |
-| AIR-02 | P0 | Implemented | Match ground bounces, line drives, fly balls, popups, fouls and home-run arcs to the canonical outcomes and visible wall. | [Field](#record-field) | Check foul poles, landings and rare contact. |
-| AIR-03 | P0 | Implemented | Keep continuous possession across catches, throws, assists, tags, returns and close plays. Show the correct runner and out. | [Field](#record-field) | Test double plays, steals, sacrifices, errors and relays. |
-| AIR-04 | P0 | Implemented | Offer center field, behind plate and pitcher, player close-ups, wide stadium, infield, outfield and baserunner coverage. | [Camera](#record-camera) | Compare automatic and manual shot reachability. |
+| AIR-01 | P0 | Verified | Fastballs, sliders, curves and changeups have differentiated flight, handed break and timing without deciding the result. | [Pitch](#record-pitch) | Verified mirrored break and distinct arrival times with 1 ms samples and a 25 fps gameplay review. |
+| AIR-02 | P0 | Verified | Match ground bounces, line drives, fly balls, popups, fouls and home-run arcs to the canonical outcomes and visible wall. | [Field](#record-field) | Checked 1,472 trajectories and 1,024 roll cases including 320 caroms. Measured the visible wall and nearest poles. |
+| AIR-03 | P0 | Verified | Keep continuous possession across catches, throws, assists, tags, returns and close plays. Show the correct runner and out. | [Field](#record-field) | Independent possession and continuity sweep and targeted tests passed for supported events. No canonical fielding error exists to replay. |
+| AIR-04 | P0 | Verified | Offer center field, behind plate and pitcher, player close-ups, wide stadium, infield, outfield and baserunner coverage. | [Camera](#record-camera) | All 12 camera modes reached in fullscreen. Independent Chrome footage and framing review. |
 | AIR-05 | P0 | Implemented | Establish the matchup, track action, use readable cuts and avoid walls, cables, net posts, score overlays and camera whips. | [Camera](#record-camera) | Recheck low-angle and foul-ball shots. |
-| AIR-06 | P0 | In Progress | Keep the scoring runner and plate in view on singles, doubles, tags and the game-winning run. Hold the final catch before cutting. | [Camera](#record-camera) | Reproduced 57 missed touches in 114 projections on loaded hits. Live scoring shot under independent camera and footage review. |
-| AIR-07 | P1 | Implemented | Support orbit, zoom, pan, free camera, mouse, touch, keyboard, fullscreen and reduced motion. Keep page scroll usable. | [Camera](#record-camera) | Physical input and gesture pass. |
-| AIR-08 | P0 | Implemented | Play the last play and highlights on an independent replay clock, pause, seek, change rate, skip and return with correct historical score and replay label. | [Replay](#record-replay) | Test interruption, PiP and repeated scrubs. |
-| AIR-09 | P0 | Implemented | Show both team names or abbreviations, colors, scores, inning, half and count with outs on every camera, cut, fullscreen and replay. | [Score](#record-score) | Measure contrast and long names at minimum size. |
-| AIR-10 | P0 | Implemented | Show occupied bases as a diamond, expose all runners accessibly and display the actual pitcher, batter and pitch count. | [Score](#record-score) | Verify bases loaded in small landscape and portrait. |
+| AIR-06 | P0 | Verified | Keep the scoring runner and plate in view on singles, doubles, tags and the game-winning run. Hold the final catch before cutting. | [Camera](#record-camera) | All 114 reducer scoring projections, 240 additional homer crossings and 198 flyout guards passed. All seven scoring touches in the paired recording were visible. |
+| AIR-07 | P1 | Verified | Support orbit, zoom, pan, free camera, mouse, touch, keyboard, fullscreen and reduced motion. Keep page scroll usable. | [Camera](#record-camera) | Independent desktop and emulated touch checks passed orbit, pan, pinch, keyboard, wheel and scroll. Reduced motion matched Wide. |
+| AIR-08 | P0 | Verified | Play the last play and highlights on an independent replay clock, pause, seek, change rate, skip and return with correct historical score and replay label. | [Replay](#record-replay) | Confirmed the historical count and score after 20 scrubs. Pause, half speed, restart, PiP, Classic interruption and the next real pitch passed. |
+| AIR-09 | P0 | In Progress | Show both team names or abbreviations, colors, scores, inning, half and count with outs on every camera, cut, fullscreen and replay. | [Score](#record-score) | Managed Info overlapped Manage. Recheck the active prompt, full team names and the countdown before declaring it fixed. |
+| AIR-10 | P0 | Verified | Show occupied bases as a diamond, expose all runners accessibly and display the actual pitcher, batter and pitch count. | [Score](#record-score) | Loaded game at 37 pitches retained all three runner identities, batter and pitcher. Long team and player names checked at three viewport sizes. |
 | AIR-11 | P0 | Implemented | Show supported pitch type, stats, prior appearance, substitutions, scores, homers, inning summaries, replay and final cards. Omit unsupported velocity or history. | [Score](#record-score) | Confirm timing and shared selector use. |
 | AIR-12 | P0 | In Progress | Keep the scorebug clear of action and reduce the original 43 percent portrait obstruction without dropping essential information. | [Score](#record-score) | Independent accessibility and broadcast design sign-off. |
 | AIR-13 | P1 | Verified | Show the catch before following the first tag-up stride, then the real run. Stay with the secured ball if every runner holds. | [Camera](#record-camera) | The catch at 44.44 s precedes the cut to Hunt, whose cleat stayed planted until about 44.7 s. The held runner test stayed on the ball. Reviewed at 30 Hz. |
@@ -211,7 +211,7 @@ Update affected rows and evidence when publishing a milestone. Use `node scripts
 | AB-18 | P1 | Verified | Leave the discarded bat on the dirt during the home run celebration until the cut to the incoming hitter. Reproduce its position after seeking. | [Changes](#record-changes) | Four rendered bat checks held both endpoints within 1 mm through the cut, including reverse seeks. Confirmed on film. |
 | AB-19 | P1 | Verified | Fit a rendered PA introduction into a scoring play changeover and existing rest without delaying the next pitch or interrupting commentary. Cancel on transport changes. | [Booth](#record-booth) | After Shaw scored, the PA introduced Park with room for the new pitch. Timing and transport regressions independently reviewed. |
 | AB-20 | P1 | Verified | Stagger postgame gestures and turns by player, with a readable paired handshake and planted feet. Preserve the actual winning roster and end pose across replay. | [Tradition](#record-tradition) | Compared the old unison pose with three distinct staggered pairs and the wide ending in a restored walk-off. Official roles retained. |
-| AB-21 | P0 | In Progress | Retain the identifiable walk-off scorer with the hitter from plate crossing to the postgame greeting. Preserve the actual identities, helmets, spacing and route speeds. | [Tradition](#record-tradition) | Reopened. The correct winning scorer reaches the greeting, but six loaded walk-off doubles or triples put the first two runners only 0.532 m apart during the approach. |
+| AB-21 | P0 | Verified | Retain the identifiable walk-off scorer with the hitter from plate crossing to the postgame greeting. Preserve the actual identities, helmets, spacing and route speeds. | [Tradition](#record-tradition) | The extended 144-case check now passes. All winning identities, uniforms and greetings retained. The two runners in the six previously failing cases no longer intersect. |
 
 ## FAN
 
@@ -749,6 +749,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Pitch
 
+[edfeb939](https://github.com/maniator/blipit-legends/commit/edfeb939) · Independent 1 ms sampling at Realistic and Slow measured release at 1,100 ms. Fastball, slider, change and curve flights took 423, 460, 481 and 510 ms. Handedness reversed horizontal movement. Actual 25 fps gameplay put fastball release to glove at about 440 ms, slider to contact at 440 ms and curve to foul at 480 ms. The clock measurements distinguish glove arrival from contact.
+
 [0295ad09](https://github.com/maniator/blipit-legends/commit/0295ad09) · [5081590c](https://github.com/maniator/blipit-legends/commit/5081590c) · Independent retest of the published comparison at 7.80–9.53 and 26.13–27.87 s confirmed the arm descent and the trailing leg sweeping through a bent knee. Lead ankle drift rounded to zero through plate crossing. The film uses the precommit tree for 0295ad09. Separate comebacker tests passed on both throwing sides.
 
 [0295ad09](https://github.com/maniator/blipit-legends/commit/0295ad09) · [5081590c](https://github.com/maniator/blipit-legends/commit/5081590c) · [Deliveries from the side and center field](broadcast-evidence/delivery-comparison.mp4) at game speed and quarter speed. On pitches 11, 13, 81 and 102 the revised rear stud clearance at release was 35–37 mm, down from 205–218 mm. The lead foot stayed planted and the sampled ball did not change within 1 mm. The rear knee now stays between 93 and 130 degrees during recovery. 53 targeted tests passed.
@@ -778,6 +780,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — [Asset ledger](broadcast-assets.md), [neural notices](broadcast-neural-voices.md#sources-and-rights). Verify each added artifact before inclusion.
 
 ### Record Field
+
+[edfeb939](https://github.com/maniator/blipit-legends/commit/edfeb939) · Independent AIR review checked 1,472 trajectories including continuity and possession. Of 1,024 rolling cases 320 rebounded, with at least 22.7 mm between the centre and the front of the pad at the turn. In 56 cases the ball surface overlapped the pad by at most 14.3 mm at impact. No visible pass-through. The nearest pole was 5.56 m away. This evidence covers ball flight and possession. Defensive body motion has separate gates.
 
 [0c69c3da](https://github.com/maniator/blipit-legends/commit/0c69c3da) · [7a04a8d8](https://github.com/maniator/blipit-legends/commit/7a04a8d8) · [057407eb](https://github.com/maniator/blipit-legends/commit/057407eb) · [184aa82d](https://github.com/maniator/blipit-legends/commit/184aa82d) · [Knob and wrist close-ups](broadcast-evidence/handle-release.mp4) at ⅛ speed on 209 and 51 compare 38a99f53 with the working changes committed as 7a04a8d8. All 167 character tests passed. Independent replay cleared the original 34 of 292 drops. Expanded testing found remaining contact in other phases. On deep drive 20 the head turned about 2° across frames 28–29 instead of 131°, but foot sliding remains. No defensive clearance is inferred.
 
@@ -825,6 +829,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Camera
 
+[5d1cb9df](https://github.com/maniator/blipit-legends/commit/5d1cb9df) · [9730a505](https://github.com/maniator/blipit-legends/commit/9730a505) · [Paired scoring shots with audio](broadcast-evidence/scoring-camera.mp4) show the same saved top-second situation, pitch 59, before and after. Two reducer actions with fixed random states 3 and 4 give a bases-clearing double and grand slam. The 30 Hz test in six viewports went from 57 missed touches of 114 to none, including frames within two metres of home. The reviewer repeated 240 additional home-run touches and 198 held, third-out and tag-up checks. They confirmed all seven crossings in the recording. The final lens separates the second and third scorers as they pass behind the plate. All 12 modes were reached on desktop Chrome. Key, drag, wheel, touch pan, pinch and page scroll worked, and Automatic under reduced motion matched Wide.
+
 [38a99f53](https://github.com/maniator/blipit-legends/commit/38a99f53) · `relayCamera.test.ts` reproduced a 6.94 m live target jump at release. Live and replay now keep the thrower through release, then follow the ball. Four infield plays in both views passed alongside the portrait and seek tests.
 
 [6d4a8ff5](https://github.com/maniator/blipit-legends/commit/6d4a8ff5) · The old cut hid the first 2.65 m of Hunt’s dash from third. The new shot follows the visible squeeze and actual departure. 42 camera checks passed. A 30 Hz replay showed the catch, Hunt over third and the crossing in that order.
@@ -837,6 +843,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — [Earlier game](broadcast-evidence/field-gameplay.mp4). Game B missed the winning runner. Complete angle comparisons pending.
 
 ### Record Replay
+
+[edfeb939](https://github.com/maniator/blipit-legends/commit/edfeb939) · Independent Chrome 158 review included Last and Highlight replay, 20 rapid scrubs with historical scores from 0–3 to 1–3, half speed, pause and restart. A native Document PiP round trip and a Classic interruption both returned to live play. The next pitch advanced once.
 
 [dbb04580](https://github.com/maniator/blipit-legends/commit/dbb04580) · All ten browser tests across desktop and emulated Pixel 7 passed on the Linux build, including the unchanged replay scenario, booth, audio and spoken-name editor. This is browser emulation.
 
@@ -851,6 +859,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 
 ### Record Score
 
+[edfeb939](https://github.com/maniator/blipit-legends/commit/edfeb939) · A loaded top-second save showed all three runner identities, 37 pitches, the batter, score, 0–0 count and two outs at 320 × 568 and 568 × 320. The reviewer found no board-to-canvas overlap. Expanded Info and the Manager controls need a separate stacking and timing check.
+
 [e93271df](https://github.com/maniator/blipit-legends/commit/e93271df) · A second review of the 58.45 s export confirmed the total of 93 and count of 0–0 after both slides, both PA announcements, a complete tag-up call and the cut between batters. This is a restored game with the automatic camera in Windows Chrome. The walk-off clip remains from 52f5bd4a.
 
 [923842bf](https://github.com/maniator/blipit-legends/commit/923842bf) · The simulator records a separate steal without a charged pitch. The full battery animation is required by the animation specification. After a ruling, compare the pitch totals for the same defensive team and show “Pitch count unchanged” only when both are known and equal. 46 graphics and third-out tests passed. [The revised eighth](broadcast-evidence/hunt-steals-and-tags.mp4) shows the message at 21.6 and 30 s.
@@ -861,6 +871,8 @@ The implementation and tests are linked for reproducibility. A test file alone i
 - **Manual** — [Mobile inning](broadcast-evidence/mobile-inning.mp4) and game B. Recheck minimum field and fullscreen.
 
 ### Record Tradition
+
+[6068a89b](https://github.com/maniator/blipit-legends/commit/6068a89b) · [998c53fa](https://github.com/maniator/blipit-legends/commit/998c53fa) · Independent AB review passed all 21 rows. The expanded suite checked 144 endings, 77,904 frames and a 0.90 m minimum gap. Posed meshes went from 16 intersecting frames to zero, including the six previously failing doubles and triples. Independent video of [the return to home and greetings](broadcast-evidence/walkoff-greetings.mp4) shows the runners passing at 12.7–14.9 s. Manual Home now cuts to the handshake at 14.95 s before other players leave, then returns at 19.05 s. Free and Overview had automated coverage. All 56 targeted checks passed.
 
 [5d1cb9df](https://github.com/maniator/blipit-legends/commit/5d1cb9df) · A wider 144-case walk-off review reproduced a spacing regression in six cases. In a tied ninth with one out, bases loaded and pitch key 223, a balanced deep fly with RNG state 1 or 2 produced a three-run double or triple. The winning runner passed the next runner only 0.532 m away after the play. Identity and gestures held in the 77,904-frame review. AB-21 reopened pending separation and footage.
 
