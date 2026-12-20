@@ -77,6 +77,13 @@ it.each([
       const mesh = group.getObjectByName("Footwear") as SkinnedMesh;
       const front = cleat(mesh, lead);
       const back = cleat(mesh, trail);
+      const pants = group.getObjectByName("Uniform") as SkinnedMesh;
+      const skin = pants.geometry.attributes.skinIndex;
+      const leg = Array.from({ length: skin.count }, (_, i) => i).filter((i) => {
+        const bone = pants.skeleton.bones[skin.getX(i)].name;
+        return bone === trail + "Shin" || bone === trail + "Thigh";
+      });
+      expect(leg.length).toBeGreaterThan(0);
       const limbs = [lead, trail].flatMap((side) =>
         ["Thigh", "Shin", "Foot"].map((name) => group.getObjectByName(side + name)!),
       );
@@ -107,6 +114,15 @@ it.each([
           const b = back();
           expect(Math.min(a.low, b.low)).toBeGreaterThan(-0.005);
           expect(Math.max(a.slip, b.slip), "loaded skid at " + ms).toBeLessThan(0.018);
+          if (ms >= 930 && ms <= 1140) {
+            const point = new Vector3();
+            let floor = Infinity;
+            for (const i of leg) {
+              pants.getVertexPosition(i, point).applyMatrix4(pants.matrixWorld);
+              floor = Math.min(floor, point.y);
+            }
+            expect(floor, "trailing knee at " + ms).toBeGreaterThan(-0.005);
+          }
           if (ms >= 1100 && ms <= 1540) expect(b.low).toBeLessThan(0.004);
           if (ms >= 1520) expect(a.low).toBeLessThan(0.004);
           if (ms === 1200) expect(a.low).toBeGreaterThan(0.02);
