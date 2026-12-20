@@ -143,9 +143,17 @@ function battedFlight(play: BroadcastPlay, p: number, contact: Vec3, collector?:
 function relay(from: Assignment, to: Assignment, t: number) {
   return carry(releasePoint(from), to.pocket, {
     t,
-    lift: to.cutoffAt ? 2.92 : from.base ? 0.72 : to.base === 2 ? 0.42 : 1.15,
+    lift: from.flipSeconds
+      ? (9.81 * from.flipSeconds ** 2) / 8
+      : to.cutoffAt
+        ? 2.92
+        : from.base
+          ? 0.72
+          : to.base === 2
+            ? 0.42
+            : 1.15,
     drag: 0.035,
-    bend: from.player.handedness === "L" ? -0.12 : 0.12,
+    bend: from.flipSeconds ? 0 : from.player.handedness === "L" ? -0.12 : 0.12,
   });
 }
 

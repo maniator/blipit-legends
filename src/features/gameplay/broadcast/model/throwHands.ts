@@ -36,7 +36,7 @@ function arc(t: number, [a, b, c, d]: [Vec3, Vec3, Vec3, Vec3]): Vec3 {
 /** Both hands meet during the transfer. The throwing arm cocks, releases
  * at the same point as the start of the ball flight, then crosses the body. */
 export function throwHands(
-  { motion, catchAt, pocket, run }: Assignment,
+  { motion, catchAt, pocket, run, flipSeconds }: Assignment,
   { plant, facing, direction, sign, release, sidearm }: ReturnType<typeof stance>,
   { p, heading, exchange, releaseAt, outfieldPhase }: Exchange,
 ) {
@@ -112,6 +112,51 @@ export function throwHands(
     [exchange, gather],
     [releaseAt, relative(plant, direction, { height: 1.27, forward: 0.2, left: sign * 0.31 })],
   ]);
+  if (flipSeconds && p > exchange) {
+    // Lower the hand beside the hip. Swing up through the pocket and
+    // finish with the fingers pointing along the throw to the bag.
+    const point = (left: number, height: number, forward: number) =>
+      relative(plant, heading, { left: sign * left, height, forward });
+    const load = exchange + 0.7 * (releaseAt - exchange);
+    const hip = point(-0.385, 0.81, 0.04);
+    if (p <= load)
+      return {
+        glove,
+        throwing: arc((p - exchange) / (load - exchange), [
+          gather,
+          point(-0.26, 0.947, 0.59),
+          point(-0.42, 0.8, 0.14),
+          hip,
+        ]),
+      };
+    if (p <= releaseAt)
+      return {
+        glove,
+        throwing: arc((p - load) / (releaseAt - load), [
+          hip,
+          hip,
+          point(-0.38, 0.879, 0.35),
+          release,
+        ]),
+      };
+    const finishAt = releaseAt + 0.29 * finish;
+    const high = point(-0.21, 1.26, 0.712);
+    return {
+      glove,
+      throwing:
+        p < finishAt
+          ? arc((p - releaseAt) / (finishAt - releaseAt), [
+              release,
+              point(-0.25, 1.19, 0.736),
+              high,
+              high,
+            ])
+          : waypoint(p, [
+              [finishAt, high],
+              [releaseAt + finish, point(-0.29, 0.98, 0.19)],
+            ]),
+    };
+  }
   const start = catchAt + 0.63 * (releaseAt - catchAt);
   const loaded = relative(plant, heading, {
     height: sidearm ? 1.27 : 1.62,

@@ -1,9 +1,11 @@
+import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
 import { attemptCatch, FLIGHT_END } from "./actionClock";
 import { appearanceForId } from "./appearance";
 import { isSteal } from "./battery";
 import { BASES, distanceXZ, FIRST_REACH, FORCE_REACH, HOME, interpolate } from "./field";
-import { type Assignment, RELAY_CATCH } from "./fielding";
+import { type Assignment, RELAY_CATCH, releasePoint } from "./fielding";
 import { outfieldReturn } from "./outfieldReturn";
+import { broadcastElapsedAtProgress, broadcastProgressAtElapsed } from "./play";
 import { isBatted, landingPoint, sampleHash, selectedFielder, turfRun } from "./spray";
 import { stealContact, stealPocket } from "./stealContact";
 import type { TurfRun } from "./turf";
@@ -132,6 +134,22 @@ export function assignments(play: BroadcastPlay): Assignment[] {
       releaseAt: relay ? 0.88 : undefined,
       throwTo: relay ? BASES[1] : undefined,
     });
+  }
+  const [from, to] = assignments;
+  if (from?.motion === "field" && from.releaseAt && !from.barehand && to?.base) {
+    // On a short feed the receiving foot still beats the runner at the
+    // same instant. Use the extra time to turn and let the cover arrive.
+    const gap = distanceXZ(releasePoint(from), to.pocket);
+    if (gap < 6) {
+      const pace = BROADCAST_REALISTIC_PACE_MS;
+      const catchMs = broadcastElapsedAtProgress(pace, play, to.catchAt);
+      const flight = 280 + 37 * gap;
+      const release = broadcastProgressAtElapsed(pace, play, catchMs - flight);
+      if (release > from.releaseAt) {
+        from.releaseAt = release;
+        from.flipSeconds = flight / 1000;
+      }
+    }
   }
   return assignments;
 }

@@ -194,7 +194,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     glove = transfer.glove;
     hands.throwing = transfer.throwing;
     hands.layback =
-      (feet.sidearm ? 0.48 : 0.87) *
+      (a.flipSeconds ? 0 : feet.sidearm ? 0.48 : 0.87) *
       easeBetween(gather, 0.44, 0.64) *
       (1 - easeBetween(gather, 0.85, 1));
     hands.squeeze = squeeze * (1 - progress(p, exchange, releaseAt));

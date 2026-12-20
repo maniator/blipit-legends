@@ -16,6 +16,8 @@ export interface Assignment {
   motion: Extract<PlayerMotion, "field" | "catch" | "jump" | "dive" | "slide">;
   releaseAt?: number;
   throwTo?: Vec3;
+  /** Flight time for a short underhand feed on a force. */
+  flipSeconds?: number;
   tag?: Vec3;
   run?: TurfRun;
   barehand?: boolean;
@@ -100,13 +102,19 @@ export function stance(a: Assignment) {
   const release = relative(
     plant,
     direction,
-    build
+    a.flipSeconds && build
       ? {
-          height: sidearm ? 1.17 * build.height : 1.57 + 0.91 * (build.height - 1.045),
-          forward: (sidearm ? 0.634 : a.run ? 0.67 : 0.693) * build.depth + step,
-          left: -sign * (sidearm ? 0.535 : 0.292) * build.width,
+          height: 1.02 * build.height,
+          forward: 0.585 * build.depth,
+          left: -sign * 0.32 * build.width,
         }
-      : { height: 1.68, forward: 0.52, left: -sign * 0.235 },
+      : build
+        ? {
+            height: sidearm ? 1.17 * build.height : 1.57 + 0.91 * (build.height - 1.045),
+            forward: (sidearm ? 0.634 : a.run ? 0.67 : 0.693) * build.depth + step,
+            left: -sign * (sidearm ? 0.535 : 0.292) * build.width,
+          }
+        : { height: 1.68, forward: 0.52, left: -sign * 0.235 },
   );
   return { plant, direction, release, facing, sign, sidearm };
 }
