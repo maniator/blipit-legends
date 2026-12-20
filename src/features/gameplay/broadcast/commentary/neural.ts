@@ -122,11 +122,14 @@ export function prepareNeuralExchange(plan: CommentaryPlan, channels: Announcers
       : noop;
   const { call, analysis, detail, follow } = plan.recordings ?? {};
   const ready = getBoothStatus() === "ready";
-  const scoringHit =
-    detail && (call === "runSingle" || call === "runDouble" || call === "runTriple");
+  // The final-out take covers the lead. Rendering the score for both
+  // speakers would put the analyst behind an unused job on the same worker.
+  const recordedLead =
+    detail &&
+    (call === "finalOut" || call === "runSingle" || call === "runDouble" || call === "runTriple");
   const directed =
     ready &&
-    (isPerformance(call) || call === "intentionalWalk" || scoringHit) &&
+    (isPerformance(call) || call === "intentionalWalk" || recordedLead) &&
     !channels.lead.voice &&
     channels.lead.level;
   // A recorded interjection hands the name and score to the open mic.

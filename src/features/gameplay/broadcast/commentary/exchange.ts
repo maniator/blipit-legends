@@ -205,17 +205,18 @@ export function recordedExchange(
           : `${facts.batter} takes first.`;
     return { call: "intentionalWalk", detail };
   }
-  // A cold system voice can use most of the exchange on strike three.
-  // Keep the recorded out available if the personalized reading is late,
-  // leaving the analyst time for the inning and score. First-pitch outs
-  // still need their named call because there may have been no introduction.
-  const closingStrike = classic && facts.halfChanged && outcome.kind === "strikeout";
-  if (detailed && !routine && !closingStrike) return;
+  // A late strike-three reading can use the same booth's recorded out.
+  // Preserve the live analyst's count of outs or inning wrap either way.
+  // First-pitch outs still need a name when there was no introduction.
+  const reserveStrike =
+    classic && outcome.kind === "strikeout" && (facts.halfChanged || neuralAvailable());
+  if (detailed && !routine && !reserveStrike) return;
   const call = routine ? countCall(facts, radio) : lead(facts, noDevice);
   if (!call) return;
   // 3D has its own synchronized, skippable inning-break clock.
   if (facts.halfChanged)
     return classic && noDevice ? { call, follow: inningBreak(facts) } : { call };
-  if (detailed && ((!before.balls && !before.strikes) || facts.runs)) return { call };
+  if (detailed && (reserveStrike || (!before.balls && !before.strikes) || facts.runs))
+    return { call };
   return { call, analysis: observation ?? color(facts, noDevice) };
 }

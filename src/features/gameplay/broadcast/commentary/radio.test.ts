@@ -312,6 +312,37 @@ it.each(["line", "pop", "fly", "deep"] as const)(
   },
 );
 
+it("keeps a Classic strike-three take for a late installed voice without losing radio detail", () => {
+  const first = pitch();
+  const before: SimulationEvent["before"] = {
+    ...first.before,
+    pitchKey: 161,
+    inning: 7,
+    balls: 1,
+    strikes: 2,
+    score: [2, 0],
+  };
+  const play: SimulationEvent = {
+    ...first,
+    before,
+    after: { ...before, pitchKey: 162, balls: 0, strikes: 0, outs: 1 },
+    outcome: { kind: "strikeout", swung: true, pitchType: "fastball" },
+  };
+  const options = { speed: 700, style: "radio", recorded: true } as const;
+  const original = buildCommentary([play], options)!;
+  expect(original.recordings).toBeUndefined();
+  const uninstall = installNeuralRenderer(async () => {
+    throw new Error("Planning must not start playback or synthesis");
+  });
+  try {
+    const plan = buildCommentary([play], options)!;
+    expect(plan).toEqual({ ...original, recordings: { call: "swing" } });
+    expect(buildCommentary([play], { ...options, speed: 6500 })?.recordings).toBeUndefined();
+  } finally {
+    uninstall();
+  }
+});
+
 it("reserves a short recorded strike three when a cold voice would crowd out the inning", () => {
   const first = pitch();
   const before: SimulationEvent["before"] = { ...first.before, pitchKey: 12, outs: 2, strikes: 2 };
