@@ -99,6 +99,22 @@ describe("broadcast director", () => {
       }
     },
   );
+  it("covers the edit to the winning six before restoring the manual camera", () => {
+    const finish = sequence(
+      { ...game, inning: 9, outs: 2, score: [0, 2] },
+      { ...game, inning: 9, score: [0, 2], gameOver: true },
+    );
+    for (const mode of ["home", "free", "overview"] as const) {
+      const shot = (p: number) => {
+        const frame = sampleFieldTransition(finish, p);
+        return chooseShot(mode, { phase: frame.phase, frame, reducedMotion: false });
+      };
+      expect(shot(0.34)).toBe(mode);
+      expect(shot(0.35)).toBe("presentation");
+      expect(shot(0.79)).toBe("presentation");
+      expect(shot(0.81)).toBe(mode);
+    }
+  });
   it("honors manual camera choices", () => {
     expect(chooseShot("wide", { phase: "pitch", kind: "single", reducedMotion: false })).toBe(
       "wide",

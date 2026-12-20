@@ -61,10 +61,14 @@ export function chooseShot(
   mode: CameraMode,
   { phase, kind, contact, reducedMotion, frame, thirdOut, aspect = 16 / 9 }: ShotContext,
 ): Shot {
-  // Fielders use the middle of the inning break to finish long journeys
-  // off camera. Cover that edit in every view, including manual orbit.
+  // Cover roster edits in every view, including manual orbit. Both the
+  // change of sides and the cut from the full field to the winning six
+  // need a new framing for the first frame of the smaller group.
   const cue = frame?.transition;
-  if (cue?.kind === "changeover" && (cue.phase === "stretch" || cue.phase === "entertainment"))
+  if (
+    (cue?.kind === "changeover" && (cue.phase === "stretch" || cue.phase === "entertainment")) ||
+    (cue?.kind === "postgame" && cue.phase === "handshake")
+  )
     return "presentation";
   if (mode !== "automatic") return mode;
   if (reducedMotion) return "wide";
