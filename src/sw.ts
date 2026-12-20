@@ -33,6 +33,11 @@ const log = createLogger("SW");
 // ---------------------------------------------------------------------------
 self.addEventListener("message", (event) => {
   const me = event as ExtendableMessageEvent;
+  // Only the worker knows which window sent the request.
+  if (me.data?.type === "MANAGER_CLIENT_ID" && me.source && "id" in me.source) {
+    me.ports[0]?.postMessage(me.source.id);
+    return;
+  }
   if (me.data?.type === "SKIP_WAITING") {
     log.log("SKIP_WAITING received — activating new SW");
     me.waitUntil(self.skipWaiting());
@@ -159,37 +164,24 @@ self.addEventListener("notificationclick", (event) => {
         const windowClients = clientList as WindowClient[];
         log.log(`matchAll found ${windowClients.length} window client(s)`);
 
-        const gameClients = windowClients.filter((client) => {
-          try {
-            return new URL(client.url).pathname === "/game";
-          } catch {
-            return false;
-          }
-        });
-        const deliveryClients = gameClients.length > 0 ? gameClients : windowClients;
-        const client = deliveryClients[0];
-        if (!client) {
-          log.warn(
-            "No window clients found — cannot deliver NOTIFICATION_ACTION; user may need to re-open the tab",
-          );
-          return;
-        }
-
         const data = ne.notification.data as
-          | { decision?: unknown; gameInstanceId?: string; pitchKey?: number }
+          | { clientId?: string; decision?: unknown; gameInstanceId?: string; pitchKey?: number }
           | undefined;
-        log.log(
-          `Posting NOTIFICATION_ACTION action="${action}" to ${deliveryClients.length} client(s)`,
-        );
-        for (const deliveryClient of deliveryClients) {
-          deliveryClient.postMessage({
-            type: "NOTIFICATION_ACTION",
-            action,
-            payload: data?.decision,
-            gameInstanceId: data?.gameInstanceId,
-            pitchKey: data?.pitchKey,
-          });
-        }
+        // A client URL can predate several SPA route changes. Never redirect a
+        // closed game's controls to a different tab, even for the same save.
+        const client = data?.clientId
+          ? windowClients.find((candidate) => candidate.id === data.clientId)
+          : windowClients.length === 1
+            ? windowClients[0]
+            : undefined;
+        if (!client) return;
+        client.postMessage({
+          type: "NOTIFICATION_ACTION",
+          action,
+          payload: data?.decision,
+          gameInstanceId: data?.gameInstanceId,
+          pitchKey: data?.pitchKey,
+        });
 
         return client
           .focus()

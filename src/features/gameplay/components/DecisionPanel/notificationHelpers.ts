@@ -9,6 +9,7 @@ export interface ServiceWorkerNotificationOptions extends NotificationOptions {
 }
 
 export interface ManagerNotificationData {
+  clientId?: string;
   decision: DecisionType;
   gameInstanceId?: string;
   pitchKey: number;
@@ -106,6 +107,29 @@ export const getNotificationActions = (d: DecisionType): { action: string; title
 
 type NotificationKey = Pick<ManagerNotificationData, "gameInstanceId" | "pitchKey">;
 
+// The client ID lives exactly as long as this document. A worker can restart
+// after the notification is shown, so keep the address in the notification.
+let clientId: string | undefined;
+const notificationTag = () => (clientId ? `${NOTIF_TAG}:${clientId}` : NOTIF_TAG);
+
+function identifyWindow(worker: ServiceWorker) {
+  return new Promise<void>((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    const finish = () => {
+      clearTimeout(timeout);
+      port1.close();
+      resolve();
+    };
+    // An older active worker can still be awaiting a user-requested reload.
+    const timeout = setTimeout(finish, 800);
+    port1.onmessage = ({ data }) => {
+      if (typeof data === "string" && data) clientId = data;
+      finish();
+    };
+    worker.postMessage({ type: "MANAGER_CLIENT_ID" }, [port2]);
+  });
+}
+
 /** Returns a cleanup for late worker registration and the plain notification fallback. */
 export const showManagerNotification = (
   decision: DecisionType,
@@ -137,16 +161,17 @@ export const showManagerNotification = (
 
   if (navigator.serviceWorker) {
     navigator.serviceWorker.ready
-      .then((reg) => {
+      .then(async (reg) => {
+        if (!disposed && !clientId && reg.active) await identifyWindow(reg.active);
         if (disposed) return;
         const options = getNotificationActions(decision);
         const limit = (Notification as typeof Notification & { maxActions?: number }).maxActions;
         const actions = options.slice(0, limit);
         return reg.showNotification(title, {
           body: actions.length < options.length ? openGame : body,
-          tag: NOTIF_TAG,
+          tag: notificationTag(),
           actions,
-          data: { decision, ...metadata } satisfies ManagerNotificationData,
+          data: { clientId, decision, ...metadata } satisfies ManagerNotificationData,
           requireInteraction: true,
         } as ServiceWorkerNotificationOptions);
       })
@@ -167,7 +192,7 @@ export const showManagerNotification = (
 /** Cleanup may run after a new pitch or another game has replaced the notification. */
 export const closeManagerNotification = (resolved?: NotificationKey): void => {
   navigator.serviceWorker?.ready
-    .then((reg) => reg.getNotifications({ tag: NOTIF_TAG }))
+    .then((reg) => reg.getNotifications({ tag: notificationTag() }))
     .then((list) => {
       for (const note of list) {
         const data: ManagerNotificationData | undefined = note.data;

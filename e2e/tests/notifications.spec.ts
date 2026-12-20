@@ -49,11 +49,12 @@ test.describe("Notifications smoke — decision panel", { tag: "@chromium-only" 
     expect(notice).toMatchObject({
       title: expect.stringContaining("Manager"),
       options: {
-        tag: "manager-decision",
+        tag: expect.stringMatching(/^manager-decision:.+/),
         body: expect.stringContaining("defensive shift"),
         requireInteraction: true,
         data: {
           decision: { kind: "defensive_shift" },
+          clientId: expect.stringMatching(/\S/),
           gameInstanceId: expect.stringMatching(/\S/),
           pitchKey: 28,
         },
@@ -64,29 +65,37 @@ test.describe("Notifications smoke — decision panel", { tag: "@chromium-only" 
     });
     if (limit !== undefined && limit < 3)
       expect(notice.options?.body).toContain("Open the game for all options.");
-    // Feed the captured identifiers back through the page's actual message
-    // listener. A different game at the very same pitch must stay unanswered.
-    const reply = (stale: boolean) =>
-      page.evaluate((wrongGame) => {
-        const { decision, gameInstanceId, pitchKey } = (window as unknown as NotificationWindow)
-          .notices[0].options!.data;
-        navigator.serviceWorker.dispatchEvent(
-          new MessageEvent("message", {
-            origin: location.origin,
-            data: {
-              type: "NOTIFICATION_ACTION",
-              action: "shift_on",
-              payload: decision,
-              gameInstanceId: wrongGame ? gameInstanceId + "-old" : gameInstanceId,
-              pitchKey,
+    // A real worker sees the initial URL of each SPA tab. An unrelated
+    // document opened directly on /game must not steal this decision.
+    const other = await page.context().newPage();
+    await other.goto("/game");
+    await other.evaluate(() => {
+      navigator.serviceWorker.addEventListener("message", ({ data }) => {
+        if (data?.type === "NOTIFICATION_ACTION") document.body.dataset.misrouted = "yes";
+      });
+    });
+    const [worker] = page.context().serviceWorkers();
+    const reply = (data: unknown) =>
+      worker.evaluate(async (payload) => {
+        const waits: Promise<unknown>[] = [];
+        self.dispatchEvent(
+          Object.assign(new Event("notificationclick"), {
+            action: "shift_on",
+            notification: { data: payload, close() {} },
+            waitUntil(promise: Promise<unknown>) {
+              waits.push(promise);
             },
           }),
         );
-      }, stale);
-    await reply(true);
+        await Promise.all(waits);
+      }, data);
+    const data = notice.options?.data;
+    await reply({ ...data, gameInstanceId: data.gameInstanceId + "-old" });
+    await reply({ ...data, clientId: "closed-window" });
     await expect(panel).toBeVisible();
-    await reply(false);
+    await reply(data);
     await expect(panel).toBeHidden();
+    expect(await other.locator("body").getAttribute("data-misrouted")).toBeNull();
   });
 });
 
