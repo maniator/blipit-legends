@@ -136,6 +136,8 @@ export interface PursuitSteps {
   left: PursuitStep;
   right: PursuitStep;
   leftFirst: boolean;
+  /** Bring the glove forward as a sprint turns into a low catch. */
+  lowReach?: number;
   phase: number;
   reach: number;
   settle: number;

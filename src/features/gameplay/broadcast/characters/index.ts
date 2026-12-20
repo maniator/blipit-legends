@@ -42,6 +42,7 @@ import { contactRig } from "./handContact";
 import { headfirstPose, reachBase } from "./headfirst";
 import { hitterRig } from "./hitter";
 import { fitUniform } from "./jersey";
+import { lowCatchEntry, presentLowGlove } from "./lowCatchEntry";
 import { moundFooting } from "./mound";
 import { animationPose } from "./poses";
 import { poseTransition } from "./poseTransition";
@@ -386,6 +387,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (defense && (animation === "field" || animation === "throw")) fielding.squareFeet();
         if ((moving || animation === "jump") && defense?.steps) {
           pursuitStride(group, model, bones, defense.steps, false);
+          if (defense.steps.lowReach) presentLowGlove(bones, mirror, defense.steps.lowReach);
         } else if (!moving || strideWeight < 1 || defense?.ready) {
           model.position.y = 0;
           group.updateWorldMatrix(true, true);
@@ -510,6 +512,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             hands?.guard !== undefined,
           );
           if (animation !== "jump" && defense.stride === undefined) fielding.ground();
+          if (defense.steps && (animation === "dive" || animation === "slide"))
+            lowCatchEntry(model, bones, p, animation === "dive", mirror);
         }
         if (animation === "field" && defense?.steps)
           pursuitStride(group, model, bones, defense.steps, true);

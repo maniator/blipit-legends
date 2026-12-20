@@ -10,7 +10,12 @@ import type { BroadcastPlay, Footprint, PursuitStep, PursuitSteps } from "./type
 /** Place alternating supports on the actual route. The clock advances
  * through the start and stop even where distance barely changes. Sample
  * each plant from its own instant so a replay needs no frame history. */
-export function pursuitSteps(play: BroadcastPlay, route: Route, a: Assignment): PursuitSteps {
+export function pursuitSteps(
+  play: BroadcastPlay,
+  route: Route,
+  a: Assignment,
+  plant?: number,
+): PursuitSteps {
   const { player, destination, arrive, p } = route;
   const origin = originOf(player);
   const course = headingTo(origin, destination);
@@ -22,8 +27,17 @@ export function pursuitSteps(play: BroadcastPlay, route: Route, a: Assignment): 
   // The middle of the run is about 25% faster than the average.
   // Add a crossover on the opening turn and two short adjustment
   // steps when braking into a scoop.
-  const strides = Math.max(8, Math.ceil(distance / 1.15));
-  const count = strides + (fly ? 1 : 3);
+  const leftFirst = Math.sin(course - player.heading) <= 0;
+  let strides = Math.max(8, Math.ceil(distance / 1.15));
+  if (plant !== undefined) {
+    // Line up a full step with the takeoff instead of arriving with
+    // both feet side by side. The opposite leg is free to fold or lead.
+    const at = travelFraction(play, plant, read, arrive);
+    const parity = leftFirst === (player.handedness === "L") ? 0 : 1;
+    const step = 2 * Math.round((1 + at * strides - parity) / 2) + parity;
+    strides = (step - 1) / at;
+  }
+  const count = strides + (route.through ? 1 : 3);
   const chase: Curve = [
     [0, 0],
     [0.2, 1 + 0.2 * strides],
@@ -46,7 +60,7 @@ export function pursuitSteps(play: BroadcastPlay, route: Route, a: Assignment): 
   function footprint(n: number): Footprint {
     if (n <= 0) return { position: origin, heading: player.heading, speed: 0, stance: "ready" };
     // Finish with both shoes under the same settled pose.
-    const last = n >= end - 1;
+    const last = plant === undefined && n >= end - 1;
     const step = last ? end : n;
     const at =
       step <= count
@@ -54,7 +68,7 @@ export function pursuitSteps(play: BroadcastPlay, route: Route, a: Assignment): 
         : arrive + mapTime(runout, step, 1);
     const run = pursuit(play, { ...route, p: at });
     const pose = step > count ? catchRun(a, run, destination, at - arrive).body : run;
-    const through = fly && step <= count && step > count / 2;
+    const through = !!route.through && step <= count && step > count / 2;
     return {
       position: pose.position,
       heading: pose.heading,
@@ -77,11 +91,11 @@ export function pursuitSteps(play: BroadcastPlay, route: Route, a: Assignment): 
     return { from, to, swing: clamp01((phase - push) / (land - push)) };
   }
 
-  const leftFirst = Math.sin(course - player.heading) <= 0;
   return {
     left: step(leftFirst ? 0 : 1),
     right: step(leftFirst ? 1 : 0),
     leftFirst,
+    lowReach: plant === undefined ? undefined : easeBetween(p, plant - 0.085, plant + 0.012),
     phase,
     reach: fly
       ? easeBetween(p - arrive, -0.04, -0.003) * (1 - easeBetween(p - arrive, GLOVE_CLOSE, 0.065))

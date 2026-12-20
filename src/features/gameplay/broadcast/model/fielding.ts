@@ -81,7 +81,17 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   }
   const moving = distanceXZ(origin, plant) > 0.18;
   const fly = through && motion === "catch";
-  if (moving && player.role === "fielder" && (fly || motion === "jump" || (a.run && p <= catchAt)))
+  const low = motion === "dive" || motion === "slide";
+  if (moving && low && p < catchAt) {
+    // Push off the throwing-side cleat, leaving the glove side free
+    // to reach. Keep the final support on the actual running line.
+    const plant = arrival + (catchAt - arrival) * (motion === "dive" ? 0.2 : 0.18);
+    defense.steps = pursuitSteps(play, path, a, plant);
+  } else if (
+    moving &&
+    player.role === "fielder" &&
+    (fly || motion === "jump" || (a.run && p <= catchAt))
+  )
     defense.steps = pursuitSteps(play, path, a);
   if (p < arrival && moving) {
     return { ...route, defense };
@@ -103,11 +113,11 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   let phase = reach * 0.5;
   if (!caught && moving) {
     const holdStride = motion === "slide" || a.base;
-    const blendEnd = motion === "dive" ? 0.3 : holdStride ? 0.85 : 0.49;
+    const blendEnd = motion === "dive" ? 0.61 : holdStride ? 0.85 : 0.49;
     defense.approach = {
       stride: route.motionProgress,
       weight: route.strideWeight ?? 1,
-      blend: 1 - easeBetween(reach, 0, blendEnd),
+      blend: 1 - easeBetween(reach, motion === "dive" ? 0.28 : low ? 0.33 : 0, blendEnd),
     };
   }
   let glove = interpolate(

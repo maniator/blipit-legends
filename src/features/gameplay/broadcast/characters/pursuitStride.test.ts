@@ -22,6 +22,12 @@ it.each([
   [208, "R", "flyout", "fly", "p_fix_home_8", 4],
   [138, "R", "single", "ground", "p_fix_home_8", 4],
   [49, "R", "flyout", "fly", "p_fix_home_7", 57],
+  // From the last running step into the dive and the intentional skid.
+  [16, "R", "flyout", "line", "p_fix_home_6", 7],
+  [16, "L", "flyout", "line", "p_fix_home_6", 7],
+  [112, "R", "flyout", "line", "p_fix_away_7", 56],
+  [112, "L", "flyout", "line", "p_fix_away_7", 56],
+  [125, "L", "flyout", "line", "p_fix_away_8", 89],
   // Opposite turns off the wall. Track both cleats all the way to release.
   [212, "R", "triple", "deep", "p_fix_away_7", 6],
   [212, "L", "triple", "deep", "p_fix_away_7", 6],
@@ -32,7 +38,11 @@ it.each([
   async (pitchKey, handedness, kind, contact, id, number) => {
     const play = event(game, { ...game, pitchKey }, { kind, contact });
     play.before.teams = ["ct_fixture_away_00", "ct_fixture_home_00"];
+    if (kind === "flyout" && contact === "line" && pitchKey !== 16)
+      play.before.teams = ["LAK", "RIV"];
     const [a] = assignments(play);
+    const low = kind === "flyout" && contact === "line";
+    if (low) expect(a.motion).toBe(pitchKey === 112 ? "slide" : "dive");
     Object.assign(a.player, { id, number, handedness });
     vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
     const factory = await loadCharacterFactory();
@@ -89,10 +99,19 @@ it.each([
       };
       const ms = (p: number) => broadcastElapsedAtProgress(pace, play, p);
       const take = sample(a.catchAt);
-      const stop = ms(a.releaseAt ?? (a.run ? a.catchAt : 0.94));
+      // During a slide the heel should move with the body once seated.
+      const stop = low
+        ? ms(a.catchAt) - (a.motion === "slide" ? 90 : 0)
+        : ms(a.releaseAt ?? (a.run ? a.catchAt : 0.94));
       let slip = 0;
-      for (let t = ms(PITCH_CONTACT); t <= stop; t += 1000 / 30) {
+      for (let t = ms(PITCH_CONTACT); t <= stop; t += low ? 1000 / 100 : 1000 / 30) {
         sample(broadcastProgressAtElapsed(pace, play, t));
+        if (low) {
+          for (const shin of ["leftShin", "rightShin"]) {
+            const knee = g.getObjectByName(shin)!.getWorldPosition(point);
+            expect(knee.y, shin + " at " + t).toBeGreaterThan(0.07);
+          }
+        }
         for (const foot of feet) {
           // A passing toe can graze the turf. Require a patch of the
           // tread to stay down before measuring the same studs.
