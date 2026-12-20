@@ -1,6 +1,8 @@
+import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
 import { PITCH_CONTACT } from "./battery";
 import { BASES, clamp01, distanceXZ, headingTo, HOME, interpolate } from "./field";
 import type { Assignment } from "./fielding";
+import { broadcastElapsedAtProgress, broadcastProgressAtElapsed } from "./play";
 import { pose } from "./pose";
 import { pursuit } from "./pursuit";
 import { landingPoint, selectedFielder } from "./spray";
@@ -132,6 +134,15 @@ export function supportDefense(play: BroadcastPlay, { fielders, ball, p, collect
     if (guard) {
       goal = guard;
       arrive = 0.76;
+      if (player.slot === "1B" || player.slot === "3B") {
+        // A deep drive can keep the bases live for 20 seconds. Finish
+        // the short cover inside the diamond before the hitter rounds
+        // the bag. Use the same read for a catch, hit or home run.
+        const pace = BROADCAST_REALISTIC_PACE_MS;
+        const contact = broadcastElapsedAtProgress(pace, play, PITCH_CONTACT);
+        const cover = 360 + distanceXZ(player.position, guard) * 325;
+        arrive = Math.min(arrive, broadcastProgressAtElapsed(pace, play, contact + cover));
+      }
     } else if (safety && outfield) {
       goal = safety(player);
       arrive = collector?.catchAt ?? 0.67;
