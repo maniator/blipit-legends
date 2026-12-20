@@ -233,7 +233,7 @@ export function defensiveFrame(play: BroadcastPlay, p: number, pitchBall: Vec3) 
     }
   }
   supportDefense(play, { fielders, ball, p, collector });
-  return { fielders, ball };
+  return { fielders, ball, collector };
 }
 
 export function sampleBall(play: BroadcastPlay, progress: number): Vec3 {

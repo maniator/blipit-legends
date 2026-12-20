@@ -2,6 +2,7 @@ import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
 import { ATTEMPT, isAttempt, RETURN_CATCH } from "./actionClock";
 import { initialBall, PITCH_CONTACT, returnsToPitcher, sampleBattery } from "./battery";
 import { receivingSet } from "./catcherThrow";
+import { clearPickup } from "./clearPickup";
 import { clamp01, distanceXZ, HOME, interpolate, MOUND } from "./field";
 import { easeBetween, LANDING } from "./pitchMotion";
 import { watchDrive } from "./plateCrew";
@@ -92,6 +93,8 @@ export function sampleBroadcastPlay(play: BroadcastPlay, progress: number): Broa
       ...play.before.players.map((player) => {
         if (player.role === "runner") {
           const actor = runnerPose(play, player, p, destinations);
+          if (defense.collector && player.base && play.forceBase === player.base + 1)
+            clearPickup(actor, defense.collector);
           if (
             play.kind === "flyout" &&
             play.before.outs < 2 &&
