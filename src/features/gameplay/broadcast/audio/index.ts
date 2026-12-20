@@ -227,7 +227,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
     },
     cue(sound, cueOptions: CueOptions = {}) {
       const buffer = bank?.get(sound, cueOptions.stride);
-      if (!running() || !graph || !buffer) return;
+      if (!running() || !graph || !bank || !buffer) return;
       if (FIELD.includes(sound)) {
         if (!volumes.ambience || options.isCommentaryPending?.()) return;
         stop(field);
@@ -240,7 +240,7 @@ export function createBroadcastAudio(options: BroadcastAudioOptions = {}): Broad
         mix();
       } else if (REACTIONS.includes(sound)) {
         if (!volumes.crowd) return;
-        stands.play(graph, sound, buffer, cueOptions, bank?.get("applause"));
+        stands.play(graph, sound, buffer, cueOptions, bank);
         updateFaders();
       } else {
         if (!volumes.effects) return;

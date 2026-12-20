@@ -13,7 +13,7 @@ function setup() {
   };
   const graph = {
     musicGain: {},
-    reactionGain: {},
+    answerGain: {},
     context: {
       currentTime: 0,
       createGain: () => trim,
@@ -75,7 +75,7 @@ describe("ballpark organ", () => {
       const piece = book.choose(next);
       organ.follow(graph, { cue: next, crowd: {} });
       if (!piece.responses.length) continue;
-      expect(trim.connect.mock.calls.at(-1)?.[0]).toBe(graph.reactionGain);
+      expect(trim.connect.mock.calls.at(-1)?.[0]).toBe(graph.answerGain);
       context.currentTime = piece.responses[0].at;
       expect(organ.audience(graph)?.clap).toBe(1);
       node.stop.mockClear();

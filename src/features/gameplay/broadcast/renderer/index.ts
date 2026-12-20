@@ -30,7 +30,7 @@ import { createBall } from "./ball";
 import type { CameraMode } from "./cameraDirector";
 import { CameraRig } from "./cameraRig";
 import { CrowdDirector } from "./crowdDirector";
-import { CueDirector } from "./cueDirector";
+import { audibleRunner, CueDirector } from "./cueDirector";
 import { makeGraphics } from "./graphics";
 import { LiveCalls } from "./liveCalls";
 import { liveMusic } from "./liveMusic";
@@ -379,6 +379,7 @@ export async function createBroadcastRenderer(
           !clip &&
           cues.update({
             play,
+            speed: clock.current.speed,
             progress: clock.progress,
             silent: !liveFrame || reducedMotion || clock.current.speed <= 150,
             frame,
@@ -400,9 +401,14 @@ export async function createBroadcastRenderer(
           if (cue === "cheer" && play) sound.celebration = homeCelebration(play.before, play.after);
           if (["bat", "glove", "backstop", "run", "slide"].includes(cue)) {
             const actor =
-              frame.players.find(({ motion, attempt }) => motion === cue && attempt) ??
-              frame.players.find(({ motion }) => motion === cue);
-            if (cue === "run") sound.stride = play?.stealBase ?? play?.before.pitchKey;
+              cue === "run"
+                ? audibleRunner(frame)
+                : (frame.players.find(({ motion, attempt }) => motion === cue && attempt) ??
+                  frame.players.find(({ motion }) => motion === cue));
+            if (cue === "run") {
+              sound.stride = play?.stealBase ?? play?.before.pitchKey;
+              if (!actor?.attempt) sound.strength = 0.42;
+            }
             const slide = actor?.hands?.slide;
             if (slide) sound.slide = slide.hook ? "hook" : slide.style;
             camera.camera.updateMatrixWorld();

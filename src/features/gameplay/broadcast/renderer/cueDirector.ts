@@ -32,9 +32,19 @@ export function headingHome({ role, motion, position: [x, , z], heading }: Anima
 
 interface CueSample {
   play: BroadcastPlay | null;
+  speed?: number;
   progress: number;
   silent: boolean;
   frame?: BroadcastFrame;
+}
+
+/** Match the same offensive stride for both timing and stereo position.
+ * A defender taking his first step off the bat isn't a baserunner. */
+export function audibleRunner(frame: BroadcastFrame) {
+  return (
+    frame.players.find((p) => p.motion === "run" && p.role === "runner" && p.attempt) ??
+    frame.players.find((p) => p.motion === "run" && (p.role === "runner" || p.role === "batter"))
+  );
 }
 
 /** Only describe what a viewer has seen. The same path produces the same
@@ -91,6 +101,7 @@ export class CueDirector {
   private eventKey?: string;
   private previous = 0;
   private ran = false;
+  private impactAt?: number;
   private slid = false;
   private swelled = false;
   private catches: number[] = [];
@@ -100,6 +111,7 @@ export class CueDirector {
     progress,
     silent,
     frame,
+    speed,
   }: CueSample):
     | BroadcastCue
     | { impact: BroadcastCue; crowd?: BroadcastCue; ruling?: BroadcastCue }
@@ -109,6 +121,7 @@ export class CueDirector {
       this.eventKey = play.eventKey;
       this.previous = 0;
       this.ran = this.slid = this.swelled = false;
+      this.impactAt = undefined;
       this.catches = assignments(play)
         .filter((a) => !a.barehand)
         .map(({ catchAt }) => catchAt);
@@ -153,6 +166,7 @@ export class CueDirector {
       return "glove";
     }
     if (!play.intentionalWalk && !stealing && crossed(PITCH_CONTACT)) {
+      this.impactAt = progress;
       return isBatted(play) ? "bat" : "glove";
     }
     if (stealing && crossed(ATTEMPT.receive) && progress < ATTEMPT.transfer) return "glove";
@@ -167,7 +181,18 @@ export class CueDirector {
       this.slid = true;
       return "slide";
     }
-    if (!this.ran && frame?.players.some(({ motion }) => motion === "run")) {
+    // At Fast the first stride can land during the bat recording (451 ms).
+    // Wait for a visible stride beyond the impact, even on a late frame.
+    if (
+      !this.ran &&
+      frame &&
+      audibleRunner(frame) &&
+      (this.impactAt === undefined ||
+        speed === undefined ||
+        broadcastElapsedAtProgress(speed, play, progress) -
+          broadcastElapsedAtProgress(speed, play, this.impactAt) >=
+          490)
+    ) {
       this.ran = true;
       return "run";
     }

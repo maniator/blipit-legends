@@ -297,7 +297,7 @@ describe("presentation cue direction", () => {
   it("emits footsteps and slides only when the corresponding actor is sampled", () => {
     const director = new CueDirector();
     const steal = play("steal");
-    const run = { players: [{ motion: "run" }] } as BroadcastFrame;
+    const run = { players: [{ motion: "run", role: "runner" }] } as BroadcastFrame;
     const slide = { players: [{ motion: "slide" }] } as BroadcastFrame;
     expect(director.update({ play: steal, progress: 0.2, silent: false })).toBeUndefined();
     expect(director.update({ play: steal, progress: 0.3, silent: false, frame: run })).toBe("run");

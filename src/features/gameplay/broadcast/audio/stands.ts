@@ -1,4 +1,5 @@
 import { type AudioGraph, type Source, start, stop } from "./mixer";
+import type { SoundBank } from "./soundBank";
 import type { BroadcastCue, CueOptions } from "./types";
 
 // Alternate the swell, crest and receding sections of the 4.5 s CC0 stand
@@ -16,6 +17,7 @@ const applause = [
  * erupting, then crosses into the whole park as the team reaches home. */
 export class StandResponse {
   private turn = 0;
+  private visitor = 0;
   private sources: Source[] = [];
 
   get active() {
@@ -36,10 +38,11 @@ export class StandResponse {
     sound: BroadcastCue,
     buffer: AudioBuffer,
     options: CueOptions,
-    nearby?: AudioBuffer,
+    bank: SoundBank,
   ) {
     const { context, reactionGain: gain } = graph;
     this.stop(context.currentTime);
+    const nearby = bank.get("applause");
     if (sound === "cheer" && options.celebration && nearby) {
       // The two equal time constants keep the sum within the original
       // reaction bus budget. No timers can restart audio after mute.
@@ -62,7 +65,23 @@ export class StandResponse {
     // An early ruling or cut can interrupt the swell at its loudest.
     // Keep a fadeable trim even when no explicit level was requested.
     if (sound === "anticipation") options = { strength: 1, ...options };
-    const section = sound === "applause" ? applause[this.turn++ % applause.length] : undefined;
+    let section = sound === "applause" ? applause[this.turn++ % applause.length] : undefined;
+    if (sound === "gasp") {
+      // Answer a run of visiting hits with different parts of the stands.
+      // All three recordings are local. A partial offline bank still works.
+      const turn = this.visitor++ % 4;
+      const alternate = turn && bank.get(turn === 2 ? "anticipation" : "groan");
+      if (alternate) {
+        buffer = alternate;
+        section = {
+          offset: turn === 1 ? 0.12 : turn === 2 ? 0.73 : 1.08,
+          attack: 0.07,
+          level: turn === 2 ? 0.63 : 0.74,
+        };
+      } else {
+        section = { offset: turn * 0.035, attack: 0.012, level: 0.65 };
+      }
+    }
     this.sources = [
       start(context, buffer, {
         ...options,

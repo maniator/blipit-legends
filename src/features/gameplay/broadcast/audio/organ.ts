@@ -74,7 +74,7 @@ export class BallparkOrgan {
       const position = context.currentTime - this.downbeat;
       if (crowd && this.crowd && !this.answers && this.active && position < piece.seconds)
         this.answers = start(context, this.crowd, {
-          gain: graph.reactionGain,
+          gain: graph.answerGain,
           offset: position,
           strength: 1,
         });

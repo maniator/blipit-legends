@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { broadcastProgressAtElapsed, sampleBroadcastPlay } from "../model";
+import { event, game } from "../model/transitionFixtures.testHelpers";
 import { setFloatingWindow } from "../pip/visibility";
+import { CueDirector } from "../renderer/cueDirector";
 import { createBroadcastAudio } from "./index";
 import { homeCelebration } from "./reaction";
+import { OrganBook } from "./score";
 
 const makeSource = () => ({
   buffer: null,
@@ -24,6 +28,17 @@ const makeGain = () => {
   };
   return { gain, connect: vi.fn(), disconnect: vi.fn() };
 };
+
+/** Follow the real source path through any trim, channel gain and master gain. */
+function outputGain(source: ReturnType<typeof makeSource>) {
+  let level = 1;
+  let node: ReturnType<typeof makeGain> | undefined = source.connect.mock.calls[0][0];
+  while (node?.gain) {
+    level *= node.gain.value;
+    node = node.connect.mock.calls[0][0];
+  }
+  return level;
+}
 
 class AudioContextMock {
   state = "running";
@@ -289,7 +304,8 @@ describe("broadcast sound mixer", () => {
       else audio.setVolumes({ crowd: 0, ambience: 0, effects: 0 });
       if (action === "mute") expect(swell.stop).toHaveBeenCalledExactlyOnceWith();
       else {
-        expect(context.gains[6].gain.setTargetAtTime).toHaveBeenCalledWith(0, 1, 0.014);
+        const trim = swell.connect.mock.calls[0][0] as ReturnType<typeof makeGain>;
+        expect(trim.gain.setTargetAtTime).toHaveBeenCalledWith(0, 1, 0.014);
         expect(swell.stop).toHaveBeenCalledExactlyOnceWith(1.07);
       }
       audio.dispose();
@@ -310,8 +326,10 @@ describe("broadcast sound mixer", () => {
     expect(prior.stop).toHaveBeenCalledOnce();
     expect(fans.start).toHaveBeenCalledExactlyOnceWith(0, 0);
     expect(park.start).toHaveBeenCalledExactlyOnceWith(9, 0);
-    expect(context.gains[6].gain.setTargetAtTime).toHaveBeenCalledWith(0, 9, 0.55);
-    expect(context.gains[7].gain.setTargetAtTime).toHaveBeenCalledWith(1, 9, 0.55);
+    const near = fans.connect.mock.calls[0][0] as ReturnType<typeof makeGain>;
+    const far = park.connect.mock.calls[0][0] as ReturnType<typeof makeGain>;
+    expect(near.gain.setTargetAtTime).toHaveBeenCalledWith(0, 9, 0.55);
+    expect(far.gain.setTargetAtTime).toHaveBeenCalledWith(1, 9, 0.55);
     expect(context.gains[3].gain.value).toBeGreaterThan(ordinary);
     expect(context.gains[3].gain.value).toBeLessThan(0.25);
     audio.setPaused(true, { finishCues: true });
@@ -368,7 +386,8 @@ describe("broadcast sound mixer", () => {
       before[2] * 0.45,
       before[3] * 0.35,
       before[4] * 0.24,
-      before[5],
+      before[5] * 0.86,
+      before[6],
     ]);
     speech = false;
     vi.advanceTimersByTime(200);
@@ -688,4 +707,131 @@ describe("broadcast sound mixer", () => {
     expect(contexts[0].gains[1].gain.value).toBe(0);
     audio.dispose();
   });
+
+  it("answers consecutive visiting hits without repeating the same foreground exclamation", async () => {
+    const audio = createBroadcastAudio();
+    audio.setVolumes({ crowd: 1, ambience: 0, effects: 0 });
+    const context = contexts[0];
+    const input = new Float32Array(3000).fill(0.5);
+    input.fill(-1, 900);
+    context.decodeAudioData.mockResolvedValue({
+      duration: 3,
+      numberOfChannels: 1,
+      sampleRate: 1000,
+      getChannelData: () => input,
+    });
+    await flush();
+    // The three gasp sources in the offline Classic game began at these times.
+    const reactions = [164.12, 169.32, 172.8].map((time) => {
+      context.currentTime = time;
+      const count = context.sources.length;
+      audio.cue("gasp");
+      const source = context.sources[count];
+      expect(source.start).toHaveBeenCalledOnce();
+      expect(outputGain(source)).toBeGreaterThan(0);
+      source.onended?.();
+      return { buffer: source.buffer, offset: source.start.mock.calls[0][1] };
+    });
+    audio.dispose();
+    const inhale = (reactions[0].buffer as unknown as AudioBuffer).getChannelData(0);
+    expect(inhale[310]).toBeCloseTo(0.5);
+    expect(Math.min(...inhale)).toBe(0);
+    expect(inhale.at(-1)).toBe(0);
+    for (let i = 1; i < reactions.length; i++) {
+      const { buffer, offset } = reactions[i];
+      if (buffer === reactions[i - 1].buffer) expect(offset).not.toBe(reactions[i - 1].offset);
+    }
+  });
+
+  it("keeps the organ's clapping response audible under speech without lifting ordinary reactions", async () => {
+    vi.useFakeTimers();
+    let speaking = false;
+    const audio = createBroadcastAudio({ isCommentaryPending: () => speaking });
+    const contextLevels = { crowd: 0.67, music: 0.7, effects: 0, ambience: 0 };
+    audio.setVolumes(contextLevels);
+    const context = contexts[0];
+    const book = new OrganBook();
+    // Start on a cold recording cache. The synthesized claps must work on their own.
+    for (let i = 0; i < 18; i++) {
+      const cue = { song: "break", park: "ct_demo_riv", key: String(i), elapsed: 0 } as const;
+      const piece = book.choose(cue);
+      audio.music?.(cue);
+      if (!piece.responses.length) continue;
+      context.currentTime = piece.responses[0].at;
+      break;
+    }
+    expect(audio.audience?.()?.clap).toBeCloseTo(1);
+    const answer = context.sources.at(-1)!;
+    await flush();
+    audio.cue("groan");
+    const reaction = context.sources.at(-1)!;
+    const full = outputGain(answer);
+    const ordinary = outputGain(reaction);
+    expect(full).toBeGreaterThan(0);
+    expect(ordinary).toBeGreaterThan(0);
+    speaking = true;
+    vi.advanceTimersByTime(200);
+    expect(outputGain(reaction)).toBeCloseTo(ordinary * 0.35);
+    // The old 9 dB cut masked the reply at the end of the second inning.
+    expect(outputGain(answer)).toBeGreaterThanOrEqual(full * 0.7);
+    audio.setVolumes({ ...contextLevels, crowd: 0 });
+    expect(answer.stop).toHaveBeenCalledOnce();
+    audio.dispose();
+  });
+
+  it.each([2200, 6500, 9000])(
+    "hears the runner on a ground single without cutting off the bat at %d ms",
+    async (speed) => {
+      const play = event(
+        { ...game, pitchKey: 5 },
+        { ...game, pitchKey: 6, baseLayout: [1, 0, 0], baseRunnerIds: ["a0", null, null] },
+        { kind: "single", contact: "ground" },
+      );
+      const audio = createBroadcastAudio();
+      audio.setVolumes({ crowd: 0, ambience: 0, effects: 1 });
+      const context = contexts[0];
+      // The stride bank only accepts a recording long enough to contain
+      // the isolated cleat contacts. The empty default mock has none.
+      context.decodeAudioData.mockResolvedValue({
+        duration: 1.7,
+        sampleRate: 1000,
+        getChannelData: () => new Float32Array(1700).fill(0.5),
+      });
+      await flush();
+      const director = new CueDirector();
+      let impact: ReturnType<typeof makeSource> | undefined;
+      let release = Infinity;
+      let strides = 0;
+      for (let tick = 1; ; tick++) {
+        context.currentTime = tick / 60;
+        const progress = broadcastProgressAtElapsed(speed, play, context.currentTime * 1000);
+        if (progress >= 1) break;
+        if (impact && context.currentTime >= release) impact.onended?.();
+        const frame = sampleBroadcastPlay(play, progress);
+        const cue = director.update({ play, frame, progress, speed, silent: false });
+        if (!cue) continue;
+        const sound = typeof cue === "object" ? cue.impact : cue;
+        const count = context.sources.length;
+        audio.cue(sound);
+        if (sound === "bat") {
+          impact = context.sources[count];
+          // The 500.52 ms bat recording skips 50 ms of room tone.
+          release = context.currentTime + 0.45052;
+        }
+        if (sound === "run" && context.sources.length > count) {
+          expect(context.sources[count].start).toHaveBeenCalledOnce();
+          expect(outputGain(context.sources[count])).toBeGreaterThan(0);
+          expect(
+            frame.players.some(
+              (p) => p.motion === "run" && (p.role === "batter" || p.role === "runner"),
+            ),
+          ).toBe(true);
+          strides++;
+        }
+      }
+      audio.dispose();
+      expect(impact?.stop).not.toHaveBeenCalled();
+      expect(strides).toBe(1);
+    },
+  );
 });

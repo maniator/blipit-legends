@@ -26,6 +26,7 @@ export interface AudioGraph {
   effectsGain: GainNode;
   reactionGain: GainNode;
   musicGain: GainNode;
+  answerGain: GainNode;
 }
 
 export function openAudioGraph(): AudioGraph | null {
@@ -45,16 +46,24 @@ export function openAudioGraph(): AudioGraph | null {
     const effectsGain = context.createGain();
     const reactionGain = context.createGain();
     const musicGain = context.createGain();
-    // A fixed output margin keeps the sum of the five full-scale buses
-    // under unity. Moving the organ fader never changes the other four.
+    // The audience answering the organ shares the crowd slider but has
+    // a different speech envelope from ordinary cheers and groans.
+    const answerGain = context.createGain();
     const master = context.createGain();
     master.gain.value = 0.86;
     master.connect(context.destination);
-    for (const gain of [crowdGain, ambienceGain, effectsGain, reactionGain, musicGain]) {
+    for (const gain of [
+      crowdGain,
+      ambienceGain,
+      effectsGain,
+      reactionGain,
+      musicGain,
+      answerGain,
+    ]) {
       gain.gain.value = 0;
       gain.connect(master);
     }
-    return { context, crowdGain, ambienceGain, effectsGain, reactionGain, musicGain };
+    return { context, crowdGain, ambienceGain, effectsGain, reactionGain, musicGain, answerGain };
   } catch {
     if (context) void context.close().catch(() => {});
     return null;
@@ -84,6 +93,7 @@ export function updateMix(
   setGain(graph.crowdGain, volumes.crowd * 0.22 * variation * (speech ? 0.28 : 1), time);
   const underVoice = celebrating ? 0.78 : 0.35;
   setGain(graph.reactionGain, volumes.crowd * REACTION_GAIN * (speech ? underVoice : 1), time);
+  setGain(graph.answerGain, volumes.crowd * REACTION_GAIN * (speech ? 0.86 : 1), time);
   setGain(graph.ambienceGain, volumes.ambience * 0.12 * (speech ? 0.25 : 1), time);
   setGain(graph.effectsGain, volumes.effects * 0.4 * (speech ? 0.45 : 1), time);
   setGain(graph.musicGain, volumes.music * MUSIC_GAIN * (speech || fieldCall ? 0.24 : 1), time);
