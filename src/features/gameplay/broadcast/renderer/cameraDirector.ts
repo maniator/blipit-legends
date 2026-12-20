@@ -51,6 +51,12 @@ function advancingRunner(players: AnimatedPlayer[]) {
   }, undefined);
 }
 
+/** A lead runner can reach home well before a ball in the gap is picked
+ * up. Let the visible approach trigger the live cut, even without a throw. */
+function atHome(player: AnimatedPlayer) {
+  return player.runningHome && Math.hypot(player.position[0], player.position[2]) <= 6.5;
+}
+
 export function chooseShot(
   mode: CameraMode,
   { phase, kind, contact, reducedMotion, frame, thirdOut, aspect = 16 / 9 }: ShotContext,
@@ -98,7 +104,8 @@ export function chooseShot(
     if (
       (kind === "single" || kind === "double" || kind === "triple") &&
       frame.players.some(
-        (p) => p.hands?.holding || (p.defense?.role === "pursuit" && p.motion === "throw"),
+        (p) =>
+          atHome(p) || p.hands?.holding || (p.defense?.role === "pursuit" && p.motion === "throw"),
       )
     )
       return "runner";
@@ -240,6 +247,27 @@ export function shotPose(
   if (shot === "runner") {
     const breaker = players.find((player) => player.attempt);
     if (breaker) return attemptShot(breaker, ball, side);
+    // Look across the third-base line. Keep one composition as successive
+    // runners come through, rather than panning back to a runner already
+    // past home. A homer still stays with the ball until it clears the wall.
+    if (kind === "single" || kind === "double" || kind === "triple" || kind === "home-run") {
+      const scorers = players.filter((player) => player.runningHome);
+      const crossing = scorers.some(atHome);
+      // Return to the hitter once the last home-run escort has walked
+      // clear. A solo shot follows the hitter all the way round.
+      if (
+        crossing &&
+        (kind === "home-run"
+          ? scorers.some(
+              (p) => p.motion === "run" || Math.hypot(p.position[0], p.position[2]) < 2.4,
+            )
+          : scorers.length > 1)
+      ) {
+        // Offset toward the mound so neither dugout's exit lane lines
+        // up with the incoming runner in the lens.
+        return follow([-7.5, 4.8, 16.2], [0.4, 1.05, 0.4], 8.4);
+      }
+    }
     // After the outfielder controls the ball, keep the runner rounding
     // third in view until the plate crossing. Let a following runner take
     // over once the first has slowed to a walk beyond the plate.

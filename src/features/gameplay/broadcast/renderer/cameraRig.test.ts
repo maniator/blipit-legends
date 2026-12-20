@@ -9,6 +9,7 @@ import {
   sampleBroadcastPlay,
   sampleFieldTransition,
 } from "../model";
+import { broadcastPlayDuration, broadcastProgressAtElapsed } from "../model/play";
 import { event, game, sequence } from "../model/transitionFixtures.testHelpers";
 import { shotPose } from "./cameraDirector";
 import { CameraRig } from "./cameraRig";
@@ -16,6 +17,74 @@ import { CameraRig } from "./cameraRig";
 const idle: BroadcastFrame = { players: [], ball: [0, 2, 18], phase: "pitch" };
 
 describe("camera rig", () => {
+  it.each(["double", "triple", "home-run"] as const)(
+    "keeps every scorer and home in view on a bases-loaded %s",
+    (kind) => {
+      const bases: typeof game.baseRunnerIds = [null, null, null];
+      if (kind !== "home-run") bases[kind === "double" ? 1 : 2] = "a0";
+      const play = event(
+        {
+          ...game,
+          pitchKey: 59,
+          score: [1, 3],
+          baseLayout: [1, 1, 1],
+          baseRunnerIds: ["a8", "a7", "a6"],
+        },
+        {
+          ...game,
+          pitchKey: 60,
+          score: [kind === "home-run" ? 5 : 4, 3],
+          batterIndex: [1, 0],
+          baseLayout: [0, Number(kind === "double"), Number(kind === "triple")],
+          baseRunnerIds: bases,
+        },
+        { kind, contact: kind === "home-run" ? "deep" : "line" },
+      );
+      const duration = broadcastPlayDuration(6500, play);
+      const delta = 1000 / 30;
+      const rig = new CameraRig(document.createElement("canvas"), "automatic");
+      try {
+        for (const [width, height] of [
+          [1440, 738],
+          [320, 780],
+        ]) {
+          rig.resize(width, height);
+          const seen = new Set<string>();
+          let extent = 0;
+          for (let ms = 0; ms < duration; ms += delta) {
+            const p = broadcastProgressAtElapsed(6500, play, ms);
+            const frame = sampleBroadcastPlay(play, p);
+            rig.update({
+              frame,
+              kind,
+              contact: play.contact,
+              delta,
+              seeking: ms === 0,
+              reducedMotion: false,
+            });
+            if (p < 0.6) continue;
+            rig.camera.updateMatrixWorld();
+            for (const player of frame.players) {
+              if (!player.runningHome && !(kind === "home-run" && player.role === "batter"))
+                continue;
+              const [x, , z] = player.position;
+              if (Math.hypot(x, z) > 2) continue;
+              seen.add(player.id);
+              for (const point of [new Vector3(), new Vector3(x, 0, z), new Vector3(x, 1.8, z)]) {
+                point.project(rig.camera);
+                extent = Math.max(extent, Math.abs(point.x), Math.abs(point.y), Math.abs(point.z));
+              }
+            }
+          }
+          expect(seen.size).toBe(kind === "home-run" ? 4 : 3);
+          expect(extent).toBeLessThan(1);
+        }
+      } finally {
+        rig.dispose();
+      }
+    },
+  );
+
   it.each([1, 7])("protects the inning %d edit without losing a custom orbit", (inning) => {
     const cut = sequence({ ...game, inning }, { ...game, atBat: 1, inning });
     const canvas = document.createElement("canvas");
