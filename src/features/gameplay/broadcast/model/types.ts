@@ -145,6 +145,8 @@ export interface PursuitSteps {
   barehand?: boolean;
   /** Weight of a low, glove-forward shuffle on an infield approach. */
   shuffle?: number;
+  /** Bring the glove forward over the last stride toward a rolling ball. */
+  roller?: number;
   /** Elapsed field milliseconds from the high catch and the two supports. */
   leap?: { ms: number; launch: Vec3; heading: number; landing: Vec3; plant: number };
   left: PursuitStep;

@@ -1,4 +1,4 @@
-import { type Mesh, Triangle, Vector3 } from "three";
+import { Line3, type Mesh, Quaternion, Triangle, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -222,6 +222,80 @@ it.each([
           expect(glove.getWorldDirection(new Vector3()).y).toBeLessThan(-0.1);
           expect(new Vector3(...actor.ballPosition!()!).distanceTo(ball)).toBeLessThan(0.008);
         }
+      }
+    } finally {
+      actor.dispose();
+      factory.dispose();
+    }
+  },
+);
+
+it.each([
+  [132, "triple", "deep", "p_fix_home_8", "L"],
+  [185, "triple", "line", "p_14_L2", "R"],
+  [8, "single", "ground", "p_fix_home_7", "R"],
+  [81, "single", "ground", "p_fix_home_7", "R"],
+  [190, "single", "fly", "p_14_L2", "R"],
+] as const)(
+  "keeps both forearms clear of the thighs from the last stride through recovery on #%i",
+  async (pitchKey, kind, contact, id, handedness) => {
+    const play = event(game, { ...game, pitchKey }, { kind, contact });
+    play.before.teams =
+      pitchKey === 185 || pitchKey === 190 ? ["ct_test_28", "ct_test_14"] : ["LAK", "RIV"];
+    const [a] = assignments(play);
+    expect(a.run).toBeDefined();
+    expect(!!a.releaseAt).toBe(kind === "triple");
+    Object.assign(a.player, { id, handedness });
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    const actor = factory.createCharacter(a.player);
+    const joint = (name: string) => actor.group.getObjectByName(name)!;
+    const at = broadcastElapsedAtProgress(speed, play, a.catchAt);
+    try {
+      for (let ms = -400; ms <= 640; ms += 20) {
+        const p = ms ? broadcastProgressAtElapsed(speed, play, at + ms) : a.catchAt;
+        const f = sampleBroadcastPlay(play, p).players.find((player) => player.id === id)!;
+        actor.group.position.fromArray(f.position);
+        actor.group.rotation.y = f.heading;
+        actor.setAnimation(f.motion, f.motionProgress, f.hands, f.strideWeight, f.defense);
+        // A correct ball socket can still leave the lower arm inside the thigh.
+        // Allow room for the forearm and the trouser leg, even on a held single.
+        for (const side of ["left", "right"]) {
+          const point = (name: string) => joint(side + name).getWorldPosition(new Vector3());
+          const thigh = new Line3(point("Thigh"), point("Shin"));
+          const arm = new Line3(point("Forearm"), point("Hand"));
+          for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+            const sample = arm.at(u, new Vector3());
+            const nearest = thigh.closestPointToPoint(sample, true, new Vector3());
+            expect(nearest.distanceTo(sample), side + " arm clearance at " + ms).toBeGreaterThan(
+              0.125,
+            );
+          }
+        }
+        if (ms !== 0) continue;
+        const feet = ["leftFoot", "rightFoot"].map(joint);
+        const prints = feet.map((foot) => ({
+          position: foot.getWorldPosition(new Vector3()),
+          rotation: foot.getWorldQuaternion(new Quaternion()),
+        }));
+        actor.setAnimation(
+          f.motion,
+          f.motionProgress,
+          { ...f.hands, scoop: 0 },
+          f.strideWeight,
+          f.defense,
+        );
+        feet.forEach((foot, i) => {
+          expect(foot.getWorldPosition(new Vector3()).distanceTo(prints[i].position)).toBeLessThan(
+            0.00001,
+          );
+          expect(
+            foot
+              .getWorldQuaternion(new Quaternion())
+              .normalize()
+              .angleTo(prints[i].rotation.normalize()),
+          ).toBeLessThan(0.00001);
+        });
       }
     } finally {
       actor.dispose();

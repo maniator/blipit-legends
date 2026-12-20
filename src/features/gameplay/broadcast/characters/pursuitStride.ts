@@ -132,3 +132,22 @@ export function pursuitStride(
       .multiply(new Quaternion().setFromEuler(new Euler(pitch, yaw, 0, "YXZ")));
   }
 }
+
+/** Turn each knee out about the hip-to-ankle line to clear the forearms.
+ * Undo the rotation at the ankle so the cleat keeps its position and tilt. */
+export function openPickup(bones: ReadonlyMap<string, Bone>, weight: number) {
+  for (const side of ["left", "right"] as const) {
+    const thigh = bones.get(side + "Thigh")!;
+    const shin = bones.get(side + "Shin")!;
+    const foot = bones.get(side + "Foot")!;
+    const sole = thigh.quaternion.clone().multiply(shin.quaternion).multiply(foot.quaternion);
+    const axis = foot.position
+      .clone()
+      .applyQuaternion(shin.quaternion)
+      .add(shin.position)
+      .normalize();
+    const angle = (side === "left" ? -1 : 1) * 0.39 * weight;
+    thigh.quaternion.multiply(new Quaternion().setFromAxisAngle(axis, angle));
+    foot.quaternion.copy(thigh.quaternion).multiply(shin.quaternion).invert().multiply(sole);
+  }
+}

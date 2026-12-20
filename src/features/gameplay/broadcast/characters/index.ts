@@ -47,7 +47,7 @@ import { diveEntry, presentLowGlove } from "./lowCatchEntry";
 import { moundFooting } from "./mound";
 import { animationPose } from "./poses";
 import { poseTransition } from "./poseTransition";
-import { pursuitStride } from "./pursuitStride";
+import { openPickup, pursuitStride } from "./pursuitStride";
 import { returnPivot } from "./returnPivot";
 import { returnPose, returnThrow } from "./returnThrow";
 import { plantSlidingCatch, slidingCatch } from "./slidingCatch";
@@ -402,7 +402,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
               : spread;
           }
         }
-        if (animation === "run" && defense?.steps?.infield)
+        if (animation === "run" && (defense?.steps?.infield || defense?.steps?.roller))
           carryGrounder(bones, mirror, defense.steps);
         if (defense && (animation === "field" || animation === "throw")) fielding.squareFeet();
         if ((moving || animation === "jump") && defense?.steps) {
@@ -536,7 +536,9 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
                 },
               );
             },
-            animation === "field" && defense.steps?.infield && !defense.steps.barehand
+            animation === "field" &&
+              (defense.steps?.infield || defense.steps?.roller) &&
+              !defense.steps.barehand
               ? "scoop"
               : hands?.guard !== undefined
                 ? "receive"
@@ -551,6 +553,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         if (defense?.infieldGather)
           gatherGrounder(group, model, bones, mirror, defense.infieldGather);
         if (defense?.force) fielding.footwork(defense.force);
+        if (hands?.scoop) openPickup(bones, hands.scoop);
         if (delivery && drive && mix) {
           mix(delivery.weight, () => {
             drive(delivery.progress, false);

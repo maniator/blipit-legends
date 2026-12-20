@@ -11,6 +11,7 @@ import {
 } from "./defensiveStance";
 import { BASES, clamp01, distanceXZ, interpolate } from "./field";
 import { infieldSteps } from "./infieldSteps";
+import { approachRoll } from "./outfieldReturn";
 import { easeBetween } from "./pitchMotion";
 import { pose } from "./pose";
 import { originOf, pursuit } from "./pursuit";
@@ -100,6 +101,8 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   )
     defense.steps = pursuitSteps(play, path, a);
   else if (grounder && p <= catchAt) defense.steps = infieldSteps(play, path, route, a.barehand);
+  if (a.run && defense.steps)
+    defense.steps.roller = easeBetween(p, arrival - 0.029, arrival + 0.005);
   if (p < arrival && moving) {
     return { ...route, defense };
   }
@@ -136,30 +139,23 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       blend: 1 - easeBetween(reach, motion === "dive" ? 0.28 : low ? 0.4 : 0, blendEnd),
     };
   }
-  // Start an infielder's scoop out in front. Let the ball come up
-  // into the open web without dragging the mitt through the leading leg.
-  const open =
-    defense.steps?.infield && !a.barehand
-      ? relative(plant, heading, { height: 1.08, forward: 0.95, left: sign * 0.09 })
-      : relative(plant, facing, { height: 1, forward: 0.23, left: sign * 0.32 });
-  let glove = interpolate(open, pocket, reach);
-  if (a.run && !caught) {
-    // Get the web down before the last hop. Bring the glove back
-    // slightly, then sweep forward into the ball. A straight descent
-    // catches a rising roller on the fingertips above the pocket.
-    const lower = easeBetween(reach, 0.59, 0.95);
-    glove[1] += lower * (pocket[1] - glove[1]);
-    const draw = 0.052 * lower * (1 - easeBetween(reach, 0.875, 1));
-    glove[0] -= Math.sin(facing) * draw;
-    glove[2] -= Math.cos(facing) * draw;
-  }
-  if (caught) glove = pocket;
-  else if (motion === "jump") {
-    glove = interpolate(
-      relative(plant, heading, { height: 1.29, forward: 0.395, left: sign * 0.36 }),
-      carryPocket(pocket, plant, heading - facing),
-      reach,
-    );
+  let glove = pocket;
+  if (!caught) {
+    if (a.run) glove = approachRoll(plant, pocket, facing, reach);
+    else if (motion === "jump") {
+      glove = interpolate(
+        relative(plant, heading, { height: 1.29, forward: 0.395, left: sign * 0.36 }),
+        carryPocket(pocket, plant, heading - facing),
+        reach,
+      );
+    } else {
+      // Start an infielder's scoop out in front of the leading leg.
+      const open =
+        defense.steps?.infield && !a.barehand
+          ? relative(plant, heading, { height: 1.08, forward: 0.95, left: sign * 0.09 })
+          : relative(plant, facing, { height: 1, forward: 0.23, left: sign * 0.32 });
+      glove = interpolate(open, pocket, reach);
+    }
   }
   if (a.base) {
     defense.bag = BASES[a.base];
@@ -241,6 +237,12 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       ],
       [1, relative(plant, facing, { height: 1.3, forward: 0.35, left: sign * 0.16 })],
     ]);
+    if (a.run) {
+      // With no relay, lift the pocket past the knees before drawing it in.
+      const lift = 0.24 * easeBetween(recover, 0, 0.25) * (1 - easeBetween(recover, 0.5, 1));
+      glove[0] += Math.sin(facing) * lift;
+      glove[2] += Math.cos(facing) * lift;
+    }
   }
   // The bare hand protects the pocket as the ball arrives. Hand off at
   // the exact same point used to start the relay, for either handedness.
@@ -312,7 +314,8 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       hands.backhand = easeBetween(reach, 0.2, 0.91) * (1 - easeBetween(p, catchAt, exchange));
     if (a.run) {
       const lift = releaseAt ? exchange : catchAt + 0.075;
-      hands.scoop = easeBetween(reach, 0.66, 0.95) * (1 - easeBetween(p, catchAt, lift));
+      hands.scoop =
+        easeBetween(reach, 0.4, 0.9) * (1 - easeBetween(p, catchAt + 0.4 * (lift - catchAt), lift));
     }
     hands.roll = Math.PI * clamp01((1.08 - glove[1]) / 0.72) - 0.72 * (hands.backhand ?? 0);
   }

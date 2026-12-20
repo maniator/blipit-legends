@@ -145,7 +145,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       );
     // Tip the open face toward a rising roller before solving the wrist.
     // The web stays on the ball while the fingertips clear the turf.
-    if (scoop) rotation.multiply(tilt.setFromAxisAngle(aim.set(1, 0, 0), -0.52 * scoop));
+    if (mitt && scoop) rotation.multiply(tilt.setFromAxisAngle(aim.set(1, 0, 0), -0.52 * scoop));
     if (mitt && cover) rotation.slerp(inward, cover);
     offset.copy(mitt ? socket : grip);
     if (brace) {
@@ -167,7 +167,8 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     }
     bend.x += sign * (0.2 - guard * 0.097);
     bend.y -= MathUtils.lerp(0.3 - 0.26 * raised * (1 - drive), 0.36, guard);
-    bend.z -= 0.18 - 0.34 * backhand;
+    // Bring both elbows forward over the knees as the bare hand covers the web.
+    bend.z -= 0.18 - 0.34 * backhand - 0.48 * scoop;
     // Lead the bare arm past the knee instead of folding it back
     // into the trouser leg as the pitcher reaches down for a bunt.
     if (!mitt) bend.z += outfieldDrive + 0.25 * (barehand ?? 0);
@@ -308,7 +309,12 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       if (targets?.throwing)
         reach(
           targets.throwing,
-          { brace: targets.brace, layback: targets.layback, barehand: targets.barehand },
+          {
+            scoop: targets.scoop,
+            brace: targets.brace,
+            layback: targets.layback,
+            barehand: targets.barehand,
+          },
           delivery,
         );
     },
