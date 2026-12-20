@@ -1,6 +1,6 @@
 import { waypoint } from "./battery";
 import { type Assignment, relative, type stance } from "./defensiveStance";
-import { interpolate } from "./field";
+import { throwArc as arc } from "./field";
 import type { Vec3 } from "./types";
 
 /** Meet the ball with the bare hand just above the open mitt. The
@@ -29,17 +29,6 @@ interface Exchange {
 /** The pivot man guards the back of the mitt before taking the ball. */
 export function guardThrow(plant: Vec3, facing: number, sign: number, pocket: Vec3) {
   return relative(plant, facing, { height: pocket[1] - 0.105, forward: 0.46, left: -sign * 0.042 });
-}
-
-/** The fast part of the throw runs through the release marker. Use
- * matched tangents there so the hand never parks on the launch point. */
-function arc(t: number, [a, b, c, d]: [Vec3, Vec3, Vec3, Vec3]): Vec3 {
-  const mid = interpolate(b, c, t);
-  return interpolate(
-    interpolate(interpolate(a, b, t), mid, t),
-    interpolate(mid, interpolate(c, d, t), t),
-    t,
-  );
 }
 
 /** Both hands meet during the transfer. The throwing arm cocks, releases

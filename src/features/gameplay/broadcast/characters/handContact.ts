@@ -53,7 +53,9 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
   let holding: HandTargets["holding"];
   let receive: HandTargets["receive"];
   let guardWeight = 0;
-  let outfieldDrive = 0;
+  let elbowLead = 0;
+  let mittLead = 0;
+  let recovery = 0;
 
   function reach(
     target: Vec3,
@@ -171,7 +173,8 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     bend.z -= 0.18 - 0.34 * backhand - 0.48 * scoop;
     // Lead the bare arm past the knee instead of folding it back
     // into the trouser leg as the pitcher reaches down for a bunt.
-    if (!mitt) bend.z += outfieldDrive + 0.25 * (barehand ?? 0);
+    if (mitt) bend.z += mittLead;
+    else bend.z += elbowLead + 0.25 * (barehand ?? 0);
     model.localToWorld(bend);
     // Follow the turning chest through the hand break. Keep the elbow
     // low, then open the upper arm with the stride. Only blend into the
@@ -265,14 +268,15 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       );
     }
     solveArm(bones, side, destination, bend);
-    if ((follow || freeGlove) && wrist.parent instanceof Bone) {
+    const relax = mitt ? 0 : Math.max(follow, recovery);
+    if ((relax || freeGlove) && wrist.parent instanceof Bone) {
       model.worldToLocal(wrist.getWorldPosition(aim));
       model.worldToLocal(wrist.parent.getWorldPosition(arc));
       aim.sub(arc).normalize();
       fingers.set(0, 1, 0).applyQuaternion(rotation);
       tilt
         .setFromUnitVectors(fingers, aim)
-        .slerp(parentRotation.identity(), freeGlove ? 0.25 : 1 - follow * 0.88);
+        .slerp(parentRotation.identity(), freeGlove ? 0.25 : 1 - relax * 0.88);
       rotation.premultiply(tilt);
     }
     // Avoid decomposing non-uniformly scaled world matrices into quaternions.
@@ -287,7 +291,9 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       holding = targets?.holding;
       receive = targets?.receive;
       guardWeight = targets?.guard ?? 0;
-      outfieldDrive = targets?.outfieldDrive ?? 0;
+      elbowLead = targets?.pop?.elbowLead ?? targets?.outfieldDrive ?? 0;
+      recovery = targets?.pop?.follow ?? 0;
+      mittLead = (targets?.pop?.replace ?? 0) * 0.351;
       const squeeze = targets?.squeeze ?? 0;
       if (glove instanceof Mesh && glove.morphTargetInfluences)
         glove.morphTargetInfluences[0] = squeeze;

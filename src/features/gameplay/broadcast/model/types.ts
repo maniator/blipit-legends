@@ -98,6 +98,8 @@ export interface HandTargets {
   };
   /** World-space feet and weight transfer on a throw down to a base. */
   pop?: {
+    elbowLead: number;
+    follow: number;
     load: number;
     stride: number;
     replace: number;

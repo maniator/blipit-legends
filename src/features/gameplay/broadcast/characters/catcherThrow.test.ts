@@ -2,7 +2,7 @@ import { type Object3D, type SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { ATTEMPT, attemptPhase } from "../model/actionClock";
+import { ATTEMPT, attemptPhase, attemptTime } from "../model/actionClock";
 import { BASES, BOX_DIRT } from "../model/field";
 import { sampleBroadcastPlay } from "../model/movement";
 import { event, game } from "../model/transitionFixtures.testHelpers";
@@ -156,15 +156,36 @@ it.each(["R", "L"] as const)(
             .getObjectByName("fieldingGlove")!
             .localToWorld(new Vector3(0, 0.105, 0.083));
           expect(grip.distanceTo(web)).toBeLessThan(0.002);
+          // The grip must drive through the release without parking or
+          // reversing when the clock switches to the flight interval.
+          const releaseMs = attemptTime(play.kind, ATTEMPT.throw);
+          const palm = (ms: number) => {
+            poseAt(attemptPhase(play.kind, releaseMs + ms));
+            return group
+              .getObjectByName("throwingPalm")!
+              .localToWorld(new Vector3(0, 0.099, 0.055));
+          };
+          const center = palm(0);
+          const drive = center.clone().sub(palm(-1));
+          const through = palm(1).sub(center);
+          expect(drive.length()).toBeGreaterThan(0.007);
+          expect(through.distanceTo(drive)).toBeLessThan(0.00035);
           const stance = poseAt(ATTEMPT.receive);
           const trail = (handedness === "R" ? "right" : "left") + "Foot";
           const pivoter = point(trail);
+          const elbow = (handedness === "R" ? "right" : "left") + "Forearm";
+          let previous = point(elbow);
           let replace = 0,
             stride = 0,
             follow = 0;
           for (let ms = 2430; ms <= 4750; ms += 12) {
             const p = attemptPhase(play.kind, ms);
             const foot = poseAt(p);
+            // The former IK pole could flip across the shoulder in a frame,
+            // even though the wrist still hit both handoff markers.
+            const current = point(elbow);
+            expect(current.distanceTo(previous), id + " elbow at " + ms).toBeLessThan(0.15);
+            previous = current;
             const [front, rear] = soles();
             expect(Math.abs(Math.min(front, rear)), id + " support at " + ms).toBeLessThan(0.002);
             if (p <= ATTEMPT.transfer) {

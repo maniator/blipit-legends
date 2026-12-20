@@ -173,33 +173,31 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
   const toss = stealing ? ATTEMPT.throw : 0.655;
   const { glove: ready, throwing: safe } = receivingSet(throwingSide);
   const reach = stealing ? ready : target;
-  const pop = stealing ? catcherThrow(p, play.stealBase ?? 2, throwingSide, exchange) : undefined;
+  const pop = stealing ? catcherThrow(p, play.stealBase ?? 2, throwingSide) : undefined;
   const glove =
-    pop && p >= transfer
-      ? pop.glove
-      : waypoint(p, [
-          [0, ready],
-          [catchAt * 0.52, ready],
-          [catchAt - 0.014, reach],
-          [catchAt, reach],
-          [catchAt + 0.041, [reach[0], reach[1] - 0.028, reach[2] - 0.098]],
-          [transfer, exchange],
-          [toss, [0.25 * throwingSide, 1.25, -1.15]],
-          [toss + 0.15, ready],
-        ]);
+    pop?.glove ??
+    waypoint(p, [
+      [0, ready],
+      [catchAt * 0.52, ready],
+      [catchAt - 0.014, reach],
+      [catchAt, reach],
+      [catchAt + 0.041, [reach[0], reach[1] - 0.028, reach[2] - 0.098]],
+      [transfer, exchange],
+      [toss, [0.25 * throwingSide, 1.25, -1.15]],
+      [toss + 0.15, ready],
+    ]);
   const throwing: Vec3 = pop?.release ?? [-throwingSide * 0.255, 1.635, -0.89];
   const hand =
-    pop && p >= transfer
-      ? pop.hand
-      : waypoint(p, [
-          [0, safe],
-          [catchAt + 0.03, safe],
-          [transfer, exchange],
-          [transfer + 0.078, [-0.39 * throwingSide, 1.69, -1.48]],
-          [toss, throwing],
-          [toss + 0.055, [0.06 * throwingSide, 1.29, -0.86]],
-          [toss + 0.18, safe],
-        ]);
+    pop?.hand ??
+    waypoint(p, [
+      [0, safe],
+      [catchAt + 0.03, safe],
+      [transfer, exchange],
+      [transfer + 0.078, [-0.39 * throwingSide, 1.69, -1.48]],
+      [toss, throwing],
+      [toss + 0.055, [0.06 * throwingSide, 1.29, -0.86]],
+      [toss + 0.18, safe],
+    ]);
   const receiver: HandTargets =
     returning || stealing
       ? {

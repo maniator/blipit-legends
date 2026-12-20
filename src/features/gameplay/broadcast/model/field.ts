@@ -62,6 +62,23 @@ export const DEFENSE: Record<string, Vec3> = {
 
 export const clamp01 = (value: number): number => Math.max(0, Math.min(value, 1));
 
+export function relative(from: Vec3, heading: number, { left = 0, height = 0, forward = 0 }): Vec3 {
+  const s = Math.sin(heading),
+    c = Math.cos(heading);
+  return [from[0] + c * left + s * forward, height, from[2] - s * left + c * forward];
+}
+
+/** The fast part of the throw runs through the release marker. Use
+ * matched tangents there so the hand never parks on the launch point. */
+export function throwArc(t: number, [a, b, c, d]: [Vec3, Vec3, Vec3, Vec3]): Vec3 {
+  const mid = interpolate(b, c, t);
+  return interpolate(
+    interpolate(interpolate(a, b, t), mid, t),
+    interpolate(mid, interpolate(c, d, t), t),
+    t,
+  );
+}
+
 export function waypoint(p: number, keys: readonly [number, Vec3][]): Vec3 {
   for (let i = 1; i < keys.length; i++) {
     const [end, to] = keys[i];

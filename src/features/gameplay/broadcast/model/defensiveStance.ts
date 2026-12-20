@@ -1,5 +1,5 @@
 import { appearanceForId } from "./appearance";
-import { distanceXZ, FIRST_PLANT, FIRST_REACH, FORCE_REACH, headingTo } from "./field";
+import { distanceXZ, FIRST_PLANT, FIRST_REACH, FORCE_REACH, headingTo, relative } from "./field";
 import { originOf } from "./pursuit";
 import type { TurfRun } from "./turf";
 import type { BroadcastPlayer, PlayerMotion, Vec3 } from "./types";
@@ -25,11 +25,7 @@ export interface Assignment {
   cutoffAt?: number;
 }
 
-export function relative(from: Vec3, heading: number, { left = 0, height = 0, forward = 0 }): Vec3 {
-  const s = Math.sin(heading),
-    c = Math.cos(heading);
-  return [from[0] + c * left + s * forward, height, from[2] - s * left + c * forward];
-}
+export { relative } from "./field";
 
 /** Carry the receiving target with the last turn of the shoulders. */
 export function carryPocket(pocket: Vec3, plant: Vec3, turn: number): Vec3 {
