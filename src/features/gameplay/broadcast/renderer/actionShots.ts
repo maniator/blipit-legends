@@ -77,9 +77,13 @@ export function fieldAngle(
     players.some((a) => a.defense?.role === "cutoff")
   )
     return returnShot(ball, pursuit, players, side);
+  // A liner can carry the right-side infielders into shallow right.
+  // Reverse from across the diamond to keep the web clear of the cap.
+  // The defensive slot stays fixed through the turn and the catch.
+  const reverseSide = pursuit?.slot === "2B" || pursuit?.slot === "1B" ? 1 : -side;
   const eye: Vec3 = replay
     ? outfield
-      ? [-side * 46, 15, 19]
+      ? [reverseSide * 46, 15, 19]
       : [25.8, 6.8, 13]
     : outfield
       ? [side * 30, 31, -16]
