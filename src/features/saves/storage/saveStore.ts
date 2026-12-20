@@ -210,13 +210,30 @@ function buildStore(getDbFn: GetDb) {
       const db = await getDbFn();
       const doc = await db.saves.findOne(saveId).exec();
       if (!doc) return;
-      await doc.patch({
-        progressIdx,
-        updatedAt: Date.now(),
-        ...(summary?.scoreSnapshot !== undefined && { scoreSnapshot: summary.scoreSnapshot }),
-        ...(summary?.inningSnapshot !== undefined && { inningSnapshot: summary.inningSnapshot }),
-        ...(summary?.stateSnapshot !== undefined && { stateSnapshot: summary.stateSnapshot }),
-        ...(summary?.setup !== undefined && { setup: summary.setup }),
+      // A second tab may have checkpointed this slot since findOne. Re-run
+      // the comparison against the winning revision after a write conflict.
+      await doc.incrementalModify((latest) => {
+        const saved = latest.stateSnapshot?.state;
+        const incoming = summary?.stateSnapshot?.state;
+        if (saved && incoming && saved.gameInstanceId === incoming.gameInstanceId) {
+          // A decision can be answered without advancing the pitch. In that
+          // case even the same pitch from a hidden window can be stale.
+          if (
+            saved.pitchKey > incoming.pitchKey ||
+            (saved.pitchKey === incoming.pitchKey &&
+              (saved.decisionLog?.length ?? 0) > (incoming.decisionLog?.length ?? 0))
+          )
+            return latest;
+        }
+        return {
+          ...latest,
+          progressIdx,
+          updatedAt: Date.now(),
+          ...(summary?.scoreSnapshot !== undefined && { scoreSnapshot: summary.scoreSnapshot }),
+          ...(summary?.inningSnapshot !== undefined && { inningSnapshot: summary.inningSnapshot }),
+          ...(summary?.stateSnapshot !== undefined && { stateSnapshot: summary.stateSnapshot }),
+          ...(summary?.setup !== undefined && { setup: summary.setup }),
+        };
       });
     },
 

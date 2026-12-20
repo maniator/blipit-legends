@@ -218,6 +218,47 @@ describe("SaveStore.appendEvents", () => {
 });
 
 describe("SaveStore.updateProgress", () => {
+  it("keeps the answered prompt if two windows checkpoint the same pitch", async () => {
+    const id = await store.createSave(makeSetup());
+    const state = makeState({ pitchKey: 28, gameInstanceId: "game-28", decisionLog: [] });
+    const waiting = {
+      state: { ...state, pendingDecision: { kind: "defensive_shift" as const } },
+      rngState: 20,
+    };
+    const answered = {
+      state: { ...state, pendingDecision: null, decisionLog: ["Shift on"] },
+      rngState: 21,
+      managerInput: { kind: "answered" as const },
+    };
+    await store.updateProgress(id, 28, { stateSnapshot: waiting });
+    await Promise.all([
+      store.updateProgress(id, 28, { stateSnapshot: waiting }),
+      store.updateProgress(id, 28, { stateSnapshot: answered }),
+    ]);
+    // The inactive copy can receive a pagehide after the answer was saved.
+    await store.updateProgress(id, 28, { stateSnapshot: waiting });
+    const saved = await db.saves.findOne(id).exec();
+    expect(saved?.stateSnapshot?.state.pendingDecision).toBeNull();
+    expect(saved?.stateSnapshot?.managerInput).toEqual({ kind: "answered" });
+    expect(saved?.stateSnapshot?.rngState).toBe(21);
+  });
+
+  it("ignores an older copy of a game after the next pitch is on disk", async () => {
+    const id = await store.createSave(makeSetup());
+    const save = (pitchKey: number) =>
+      store.updateProgress(id, pitchKey, {
+        stateSnapshot: {
+          state: makeState({ pitchKey, gameInstanceId: "game-29" }),
+          rngState: pitchKey + 1,
+        },
+      });
+    await save(29);
+    await save(28);
+    const saved = await db.saves.findOne(id).exec();
+    expect(saved?.progressIdx).toBe(29);
+    expect(saved?.stateSnapshot?.rngState).toBe(30);
+  });
+
   it("updates progressIdx and updatedAt", async () => {
     const saveId = await store.createSave(makeSetup());
     const before = Date.now();

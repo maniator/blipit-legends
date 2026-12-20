@@ -122,7 +122,9 @@ async function initDb(
   const db = await createRxDatabase<DbCollections>({
     name,
     storage: storage as RxStorage<object, object>,
-    multiInstance: false,
+    // A manager can return to a tab whose save changed in another window.
+    // Keep reactive save lists in sync as well as the on-disk checkpoint.
+    multiInstance: true,
     // Close any stale DB instance with the same name that might still be
     // registered in RxDB's in-process registry from a previous render cycle
     // (e.g., during PWA updates when the old epoch is still in memory while
