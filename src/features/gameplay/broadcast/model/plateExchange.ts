@@ -158,7 +158,10 @@ function reset(
         motion: "lead",
         hands: { arrival: { base: prior.hands.arrival.base, turn: t } },
       });
-      return turn(pivot, prior.heading, settled.heading, t);
+      // Square the shoulders just before the outside cleat comes down.
+      return time < 1.4
+        ? turn(pivot, prior.heading, settled.heading, time / 1.4)
+        : { ...pivot, heading: settled.heading, facing: settled.facing };
     }
     const pivot = pose(player, { motion: "walk", motionProgress: t / 2 });
     pivot.strideWeight = 0.24 * Math.sin(Math.PI * t);
