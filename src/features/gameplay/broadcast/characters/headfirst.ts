@@ -1,4 +1,4 @@
-import { type Bone, type Object3D, Quaternion, Vector3 } from "three";
+import { type Bone, type Object3D, Vector3 } from "three";
 
 import { BAG_SIZE, BAG_TOP, INFIELD_HEIGHT } from "../model/field";
 import { easeBetween } from "../model/pitchMotion";
@@ -6,7 +6,8 @@ import { prone } from "./dive";
 import { locomotion, soleHeight } from "./gait";
 import { facePalm, solveArm, solveLimb } from "./grip";
 import { type BonePose, keyframes } from "./poses";
-import { joinPlant, joinRun, type Reach } from "./slideEntry";
+import { joinPlant, joinRun, type Reach, unwindShin } from "./slideEntry";
+import { turnOnBag } from "./slideExit";
 
 // Load the front knee and push off the other toe before extending.
 // The hands and shoulders lead. Keep the legs trailing through contact,
@@ -92,10 +93,11 @@ export function reachBase(
   group: Object3D,
   model: Object3D,
   bones: ReadonlyMap<string, Bone>,
-  { progress: p, mirror, onBag, stride }: Reach,
+  state: Reach,
 ) {
+  const { progress: p, mirror, onBag, settle: exit } = state;
   const sign = mirror ? -1 : 1;
-  joinRun(group, model, bones, { progress: p, mirror, onBag, stride });
+  joinRun(group, model, bones, state);
   const reach = easeBetween(p, 0.09, 0.55);
   const recover = easeBetween(p, 0.795, 0.984);
   const release = easeBetween(p, 0.918, 0.957);
@@ -147,17 +149,22 @@ export function reachBase(
       .lerp(group.localToWorld(pole), easeBetween(p, 0.803, 0.834));
     const settle = joinPlant(thigh, calf, ankle, easeBetween(p, 0.803, 0.816));
     solveLimb(thigh, calf, ankle, anchor, knee);
-    // Unwind the shin around its long axis as the sole levels out.
-    // Keep the solved knee and ankle centers fixed through the turn.
-    const upper = bones.get("hips")!.quaternion.clone().multiply(thigh.quaternion);
-    const axis = ankle.position.clone().normalize();
-    const base = upper.clone().multiply(calf.quaternion);
-    const roll = new Quaternion().setFromUnitVectors(axis, axis.clone().applyQuaternion(base));
-    calf.quaternion.slerp(upper.clone().invert().multiply(roll), weight);
-    ankle.quaternion.slerp(upper.multiply(calf.quaternion).invert(), weight);
+    const flat = unwindShin(bones.get("hips")!, thigh, calf, ankle, weight);
+    ankle.quaternion.slerp(flat, weight);
     settle?.();
   }
-  if (!plant) return;
+  if (plant) supportHands(group, model, bones, state, plant);
+  if (exit) turnOnBag(group, model, bones, exit, mirror, true);
+}
+
+function supportHands(
+  group: Object3D,
+  model: Object3D,
+  bones: ReadonlyMap<string, Bone>,
+  { progress: p, mirror, onBag, settle: exit }: Reach,
+  plant: number,
+) {
+  const sign = mirror ? -1 : 1;
   const forward = group.getWorldDirection(new Vector3());
   // Keep the palm on the opposite half of the bag as the cleat lands.
   const room = onBag ? 0.088 * easeBetween(p, 0.826, 0.898) : 0;
@@ -186,11 +193,17 @@ export function reachBase(
       point.y + 0.04,
       point.z + 0.025 + (lead ? 0.72 * easeBetween(p, 0.845, 0.886) : 0),
     );
-    const hand = wrist.getWorldPosition(new Vector3()).lerp(group.localToWorld(target), plant);
+    // Once the weight transfers to the shoe, blend out the support pose
+    // in joint space. Chasing a rising wrist can flip a straight elbow.
+    const free = exit ? easeBetween(p, 0.924, 0.957) : 0;
+    const relaxed = joinPlant(shoulder, bones.get(side + "Forearm")!, wrist, 1 - free);
+    const grip = exit ? 1 - easeBetween(0.924, 0.918, 0.957) : plant;
+    const hand = wrist.getWorldPosition(new Vector3()).lerp(group.localToWorld(target), grip);
     const elbow = bones.get(side + "Forearm")!.getWorldPosition(new Vector3());
-    solveArm(bones, side, hand, elbow.lerp(group.localToWorld(pole), plant));
+    solveArm(bones, side, hand, elbow.lerp(group.localToWorld(pole), grip));
     const neutral = wrist.quaternion.clone();
     facePalm(bones, side, new Vector3(0, -1, 0), forward);
-    wrist.quaternion.slerp(neutral, 1 - plant);
+    wrist.quaternion.slerp(neutral, 1 - grip);
+    relaxed?.();
   }
 }

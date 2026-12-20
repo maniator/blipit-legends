@@ -194,6 +194,13 @@ function runAndTag(
       },
     };
   actor.attempt = attempt;
+  if (safe && actor.hands?.slide && motionProgress > 0.924) {
+    // Transfer from the palm or heel onto the pad before facing the
+    // mound. Keep the attempt and the slide active through recovery.
+    const settle = (motionProgress - 0.924) / (1 - 0.924);
+    actor.hands.slide.settle = { base: target, progress: settle };
+    return face(actor, travelHeading, headingTo(bag, MOUND), (settle - 0.19) / 0.81);
+  }
   if (!sliding) {
     actor.strideWeight = clamp01(t / 0.17);
     leadStep.drive = (fraction - start) * length;

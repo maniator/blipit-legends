@@ -6,6 +6,7 @@ import { locomotion, soleHeight } from "./gait";
 import { solveLimb } from "./grip";
 import { type BonePose, keyframes } from "./poses";
 import { joinPlant, joinRun, type Reach } from "./slideEntry";
+import { turnOnBag } from "./slideExit";
 
 const sink: BonePose = {
   hips: [-0.18, 0.025, 0.04],
@@ -194,4 +195,5 @@ export function plantHeel(
     ankle.quaternion.copy(shoe);
     settle?.();
   }
+  if (state.settle) turnOnBag(group, model, bones, state.settle, mirror, false);
 }
