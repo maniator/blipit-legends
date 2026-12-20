@@ -312,6 +312,23 @@ it.each(["line", "pop", "fly", "deep"] as const)(
   },
 );
 
+it("varies short first-pitch groundouts without losing the name or the outs on radio", () => {
+  const first = pitch();
+  const calls = new Set<string>();
+  for (const pitchKey of [155, 156, 157]) {
+    const before: SimulationEvent["before"] = { ...first.before, pitchKey, outs: 1, inning: 6 };
+    const plan = radio({
+      ...first,
+      before,
+      after: { ...before, pitchKey: pitchKey + 1, outs: 2 },
+      outcome: { kind: "groundout", forceBase: 1, contact: "ground" },
+    });
+    calls.add(plan.call);
+    expect(plan.analysis).toContain("Two away");
+  }
+  expect(calls).toEqual(new Set(["Anna Reyes grounds out.", "Groundout for Anna Reyes."]));
+});
+
 it("keeps a Classic strike-three take for a late installed voice without losing radio detail", () => {
   const first = pitch();
   const before: SimulationEvent["before"] = {

@@ -128,6 +128,10 @@ export function playByPlay(facts: Facts, radio = false, liveField = false): stri
     }
     case "groundout":
       if (outcome.sacrificeBunt) return `A sacrifice bunt by ${batter}.`;
+      // With no earlier count to introduce the hitter, keep the name and
+      // result in one short phrase so a live radio read can make the reveal.
+      if (radio && opening && !runs && !after.gameOver)
+        return pick(`${hitter} grounds out.`, `Groundout for ${batter}.`);
       return pick(
         `${hitter} grounds out.`,
         `Ground ball. They retire ${batter} at first.`,
