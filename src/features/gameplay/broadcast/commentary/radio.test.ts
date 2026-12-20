@@ -255,6 +255,28 @@ it.each(["line", "pop", "fly", "deep"] as const)(
   },
 );
 
+it("reserves a short recorded strike three when a cold voice would crowd out the inning", () => {
+  const first = pitch();
+  const before: SimulationEvent["before"] = { ...first.before, pitchKey: 12, outs: 2, strikes: 2 };
+  const play: SimulationEvent = {
+    ...first,
+    before,
+    after: { ...before, pitchKey: 13, atBat: 1, outs: 0, strikes: 0 },
+    outcome: { kind: "strikeout", swung: true },
+  };
+  const options = { speed: 700, style: "radio", recorded: true } as const;
+  const live = buildCommentary([play], options)!;
+  expect(live.recordings).toEqual({ call: "swing" });
+  expect(live.analysis).toBe("Middle of the first. No score.");
+  expect(buildCommentary([play], { ...options, recorded: false })?.recordings).toBeUndefined();
+  const fly = buildCommentary(
+    [{ ...play, before: { ...before, strikes: 0 }, outcome: { kind: "flyout", contact: "pop" } }],
+    options,
+  );
+  expect(fly?.call).toMatch(/Anna Reyes pops out/);
+  expect(fly?.recordings).toBeUndefined();
+});
+
 it("keeps the inning in the audible strikeout handoff and counts every stranded runner", () => {
   const first = pitch();
   const before: SimulationEvent["before"] = {

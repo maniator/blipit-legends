@@ -203,7 +203,12 @@ export function recordedExchange(
           : `${facts.batter} takes first.`;
     return { call: "intentionalWalk", detail };
   }
-  if (detailed && !routine) return;
+  // A cold system voice can use most of the exchange on strike three.
+  // Keep the recorded out available if the personalized reading is late,
+  // leaving the analyst time for the inning and score. First-pitch outs
+  // still need their named call because there may have been no introduction.
+  const closingStrike = classic && facts.halfChanged && outcome.kind === "strikeout";
+  if (detailed && !routine && !closingStrike) return;
   const call = routine ? countCall(facts, radio) : lead(facts, noDevice);
   if (!call) return;
   // 3D has its own synchronized, skippable inning-break clock.
