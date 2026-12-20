@@ -145,6 +145,19 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     const approach = chest.localToWorld(
       new Vector3(across * (lead ? 0.315 : 0.265), lead ? -0.19 : -0.105, lead ? 0.29 : 0.345),
     );
+    if (swing.exit && lead && (swing.exit.finish === "take" || swing.exit.finish === "prepare")) {
+      // With no follow-through the hands start at the back shoulder.
+      // Drop the lead elbow under the grip as the knob passes the chest.
+      const lower = MathUtils.smoothstep(swing.exit.airborne, -0.177, -0.058);
+      pole.lerp(actor.localToWorld(new Vector3(across * 0.34, 0.94, 0.09)), lower);
+      approach.lerp(actor.localToWorld(new Vector3(across * 0.24, 1.25, -0.085)), lower);
+    }
+    if (swing.exit && !lead) {
+      const draw =
+        MathUtils.smoothstep(swing.exit.airborne, -0.15, -0.075) *
+        (1 - MathUtils.smoothstep(swing.exit.airborne, -0.075, 0));
+      pole.add(new Vector3(-sign * 0.06, -0.06, 0).applyQuaternion(facing).multiplyScalar(draw));
+    }
     const reach = target.clone().sub(approach);
     const release = swing.exit && !lead ? MathUtils.smoothstep(swing.exit.airborne, -0.15, 0) : 0;
     if (release) {
@@ -182,5 +195,8 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
     }
     const opening = swing.exit ? MathUtils.smoothstep(swing.exit.airborne, 0, 0.081) : 0;
     gripHandle(bones, side, target, direction, outward, pole, wrap * (1 - release), opening);
+    // Unwind the wrist along with the fingers. Keeping the grip after
+    // release can fold the hand against the forearm on the first stride.
+    if (opening) bones.get(side + "Hand")!.quaternion.slerp(new Quaternion(), opening);
   }
 }

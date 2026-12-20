@@ -17,9 +17,16 @@ export function unload(grip: Vector3, axis: Vector3, side: number, exit: Exit) {
   const letGo = MathUtils.smoothstep(exit.airborne, -0.18, 0);
   const lower = MathUtils.smoothstep(exit.airborne, 0, 0.42);
   grip.lerp(release(side), letGo);
+  axis.lerp(aim(side), letGo);
+  if (exit.finish === "take" || exit.finish === "prepare") {
+    // On a walk, bring the barrel around the visor before lowering it.
+    const around = 4 * letGo * (1 - letGo);
+    grip.z += 0.09 * around;
+    axis.z += 0.31 * around;
+  }
   grip.y -= lower * 0.37;
   grip.x -= lower * side * 0.15;
-  axis.lerp(aim(side), letGo).normalize();
+  axis.normalize();
 }
 
 /** Replayable toss in the box frame. Rotate about the bat's balance
@@ -28,17 +35,19 @@ export function unload(grip: Vector3, axis: Vector3, side: number, exit: Exit) {
 export function dropBat(actor: Object3D, bat: Object3D, sign: number, exit: Exit) {
   const t = exit.airborne;
   if (t < 0) return;
-  const flight = 0.46;
+  // Let the barrel turn past the front edge of the box. A toss back
+  // across the lead shoulder crosses the runner's first stride.
+  const flight = 0.43;
   const u = Math.min(1, t / flight);
   const bounce = Math.max(0, Math.min(1, (t - flight) / 0.16));
   const rest = MathUtils.smoothstep(t, flight, 0.87);
   const direction = aim(sign);
   const center = release(sign).addScaledVector(direction, pivot - handle);
-  direction.applyAxisAngle(up, sign * (1.29 * u + 0.22 * rest));
+  direction.applyAxisAngle(up, sign * (1.95 * u + 0.22 * rest));
   direction.y = MathUtils.lerp(direction.y, 0.014, u) - 0.293 * Math.sin(u * Math.PI);
   direction.normalize();
-  center.x -= sign * (0.295 * u + 0.129 * rest);
-  center.z -= 0.82 * u + 0.118 * rest;
+  center.x += sign * (0.95 * u + 0.095 * rest);
+  center.z -= 0.18 * u + 0.05 * rest;
   // Support both the 23 mm knob and the 33 mm barrel above the real
   // chalk mesh. The dirt and painted lines sit above the scene origin.
   const floor =
