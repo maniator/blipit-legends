@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { repertoire, type Song } from "./repertoire";
-import { arrange, OrganBook, parkVoice } from "./score";
+import { arrange, instrumentalReply, OrganBook, parkVoice } from "./score";
 import { organSamples, SAMPLE_RATE } from "./tonewheel";
 
 const entries = Object.keys(repertoire) as Song[];
@@ -29,6 +29,27 @@ describe("ballpark score", () => {
     expect(new Set(parks.map((p) => parkVoice(p).transpose)).size).toBeGreaterThan(1);
     expect(new Set(parks.map((p) => parkVoice(p).brightness)).size).toBeGreaterThan(2);
     expect(new Set(parks.map((p) => parkVoice(p).swing)).size).toBeGreaterThan(2);
+  });
+
+  it("answers each stop with a soft echo of the same chart in the same park", () => {
+    for (const [version, chart] of repertoire.break.entries()) {
+      const piece = arrange({ park: "Comets", song: "break", version });
+      chart.forEach(([chord], i) => {
+        if (chord !== "stop") return;
+        const at = (piece.seconds * i) / 4;
+        const reply = instrumentalReply(piece, at);
+        expect(reply.seconds).toBeCloseTo(piece.seconds / 4);
+        expect(reply.voice).toBe(piece.voice);
+        expect(reply.version).toBe(version);
+        expect(reply.notes).toHaveLength(3);
+        for (const note of reply.notes) {
+          expect(note.manual).toBe("lower");
+          expect(note.at + note.duration).toBeLessThan(reply.seconds);
+          expect(piece.notes.some((n) => n.at < at && n.pitch === note.pitch)).toBe(true);
+        }
+        expect(reply.responses).toEqual([]);
+      });
+    }
   });
 
   it("contains playable notes, uncluttered crowd answers, natural tempos and bounded cadences", () => {

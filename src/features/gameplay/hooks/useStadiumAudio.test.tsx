@@ -6,6 +6,7 @@ import { BroadcastPacer } from "@feat/gameplay/broadcast/model/pacing";
 import type { ViewMode } from "@feat/gameplay/broadcast/ui/preferences";
 import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
+import { isSpeechPending } from "@feat/gameplay/utils/announce";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -99,6 +100,19 @@ it("opens once per live Classic game and releases the timer when muted or hidden
   expect(pacer.classicMusicRemaining()).toBe(0);
   unmount();
   expect(pacer.hasStadiumMusic()).toBe(false);
+});
+
+it("checks queued speech at Classic inning breaks without extending the phrase", () => {
+  const { pacer, restore, strike } = classic();
+  restore({ inning: 3, strikes: 2, outs: 2 });
+  strike();
+  vi.advanceTimersByTime(675);
+  expect(mixer.music).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ song: "break", speechPending: isSpeechPending }),
+  );
+  expect(pacer.classicMusicRemaining()).toBeGreaterThan(0);
+  vi.advanceTimersByTime(1660);
+  expect(pacer.classicMusicRemaining()).toBe(0);
 });
 
 it("starts the stretch after Classic contact and keeps the music clock through fader changes", () => {

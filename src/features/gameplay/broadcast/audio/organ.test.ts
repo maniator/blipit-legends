@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AudioGraph } from "./mixer";
 import { BallparkOrgan } from "./organ";
@@ -12,8 +12,8 @@ function setup() {
     disconnect: vi.fn(),
   };
   const graph = {
-    musicGain: {},
-    answerGain: {},
+    musicGain: { name: "organ" },
+    answerGain: { name: "crowd" },
     context: {
       currentTime: 0,
       createGain: () => trim,
@@ -88,5 +88,84 @@ describe("ballpark organ", () => {
       return;
     }
     throw new Error("No audience answer in eighteen inning changes");
+  });
+});
+
+describe("Classic inning responses", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function inning(occupiedUntil: number, crowd = true) {
+    vi.useFakeTimers();
+    const state = setup();
+    const { context, graph, organ } = state;
+    // Break version 5 has stops at 1.76 and 5.28 seconds.
+    const speechPending = () => context.currentTime < occupiedUntil;
+    const cue = { song: "break", key: "half", park: "Park5", elapsed: 0, speechPending } as const;
+    const seconds = organ.follow(graph, { cue, crowd: crowd ? {} : undefined });
+    expect(seconds).toBeCloseTo(7.04);
+    function advance(now: number) {
+      const delta = Math.round((now - context.currentTime) * 1000);
+      context.currentTime = now;
+      vi.advanceTimersByTime(delta);
+    }
+    return { ...state, cue, advance };
+  }
+
+  it.each([4.2, 5.167])("brings the crowd back after a %s second exchange", (until) => {
+    const { advance, trim, node, graph } = inning(until);
+    advance(1.76);
+    expect(trim.connect.mock.calls.map(([gain]) => gain)).toEqual([
+      graph.musicGain,
+      graph.musicGain,
+    ]);
+    advance(5.28);
+    expect(trim.connect.mock.calls.at(-1)?.[0]).toBe(graph.answerGain);
+    expect(node.start.mock.calls.at(-1)?.[1]).toBeCloseTo(5.28);
+  });
+
+  it("restores both answers when a queued call finishes before the first stop", () => {
+    const { advance, trim, node, graph } = inning(1.25);
+    advance(1.76);
+    expect(trim.connect.mock.calls.at(-1)?.[0]).toBe(graph.answerGain);
+    expect(node.start.mock.calls.at(-1)?.[1]).toBeCloseTo(1.76);
+    advance(5.28);
+    expect(node.start).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a two-part call clear all the way through the last bar", () => {
+    const { advance, trim, graph } = inning(7.1);
+    advance(1.76);
+    advance(5.28);
+    expect(trim.connect).toHaveBeenCalledTimes(3);
+    expect(trim.connect).not.toHaveBeenCalledWith(graph.answerGain);
+  });
+
+  it("keeps both answers when quiet and does not start a muted crowd", () => {
+    const quiet = inning(0);
+    expect(quiet.trim.connect).toHaveBeenCalledWith(quiet.graph.answerGain);
+    const muted = inning(4.2, false);
+    muted.advance(5.28);
+    expect(muted.node.start).toHaveBeenCalledOnce();
+  });
+
+  it.each(["muteAudience", "silence"] as const)("cancels a pending response on %s", (action) => {
+    const { organ, node, advance } = inning(4.2);
+    advance(1.76);
+    organ[action]();
+    advance(5.28);
+    expect(node.start).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not let a late answer cross into a different play", () => {
+    const { organ, graph, node, advance, cue } = inning(4.2);
+    advance(1.76);
+    organ.follow(graph, { cue: { ...cue, key: "next", song: "entrance" } });
+    expect(node.stop).toHaveBeenCalledTimes(2);
+    advance(5.28);
+    expect(node.start).toHaveBeenCalledTimes(3);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

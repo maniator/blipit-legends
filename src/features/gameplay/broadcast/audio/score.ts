@@ -143,6 +143,24 @@ export function arrange({ song, park, version, scale = 1 }: Arrangement): Perfor
   return { song, version, voice, notes, responses, seconds: barStart * pulse };
 }
 
+/** Echo the last three notes of the preceding bar softly on the lower
+ * manual. Preserve the park's key and the rest of this four-bar chart. */
+export function instrumentalReply(piece: Performance, at: number): Performance {
+  const seconds = piece.seconds / 4;
+  const notes = piece.notes
+    .filter((note) => note.manual === "upper" && note.at < at)
+    .slice(-3)
+    .reverse()
+    .map(({ pitch }, i) => ({
+      manual: "lower" as const,
+      pitch,
+      at: ([0, 2, 5][i] * seconds) / 8,
+      duration: ((i === 2 ? 1.7 : 1.1) * seconds) / 8,
+      strength: 0.82,
+    }));
+  return { ...piece, notes, seconds, responses: [] };
+}
+
 /** Rotate each family independently. Multiple animation frames, seeks and
  * mute changes within one cue share the same score without consuming a turn. */
 export class OrganBook {

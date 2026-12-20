@@ -5,6 +5,8 @@ import type { Selection } from "./score";
 export interface MusicCue extends Selection {
   /** Seconds from the musical downbeat, including a seek after an interruption. */
   elapsed: number;
+  /** Classic inning breaks can check whether the booth still holds the mic. */
+  speechPending?: () => boolean;
 }
 
 interface Situation {

@@ -9,6 +9,7 @@ import type { PlaybackState } from "@feat/gameplay/broadcast/ui/preferences";
 import { classicContactMs } from "@feat/gameplay/components/Ball/constants";
 import { SPEED_FAST } from "@feat/gameplay/components/GameControls/constants";
 import { useGameContext, useSimulationEvent } from "@feat/gameplay/context/index";
+import { isSpeechPending } from "@feat/gameplay/utils/announce";
 
 interface ClassicMusic extends PlaybackState {
   audio: React.RefObject<BroadcastAudio | null>;
@@ -62,7 +63,10 @@ export function useClassicMusic({
     let playing = false;
     const timer = setTimeout(() => {
       if (broadcastHidden() || (!event && !pacer.introduce(key))) return;
-      const seconds = mixer.music?.({ key, song, park: teams[1], elapsed: 0 }) ?? 0;
+      const cue = { key, song, park: teams[1], elapsed: 0 };
+      // Include a queued reply, not just the voice currently on the mic.
+      const seconds =
+        mixer.music?.(song === "break" ? { ...cue, speechPending: isSpeechPending } : cue) ?? 0;
       playing = seconds > 0;
       if (playing && !paused && !gameOver) pacer.holdClassicMusic(seconds * 1000 + 60);
     }, delay);
