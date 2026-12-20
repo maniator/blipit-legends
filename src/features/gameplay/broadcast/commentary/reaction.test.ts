@@ -22,6 +22,20 @@ function call(
   const after = { ...before, ...result, pitchKey: before.pitchKey + 1 };
   return buildCommentary([{ before, after, outcome, sequence: 1 }], { ...studio, ...options })!;
 }
+it("lets a Classic radio final-out reaction and the spoken score finish before the watchdog", () => {
+  const grounder = { kind: "groundout", contact: "ground" } as const;
+  const last = { inning: 9, atBat: 1 as const, outs: 2, score: [2, 1] as [number, number] };
+  const options = { speed: 700, style: "radio" };
+  const final = call(grounder, last, { gameOver: true }, options);
+  expect(final.recordings?.call).toBe("finalOut");
+  expect(final.recordings?.detail).toMatch(/Pines.*two to one/i);
+  // A recorded clip, voice startup and a native score line exceeded 7.6 s.
+  expect(final.exchangeMs).toBeGreaterThanOrEqual(12000);
+  expect(final.exchangeMs).toBeLessThanOrEqual(15000);
+  const ordinary = call(grounder, { ...last, outs: 1 }, { outs: 2 }, options);
+  expect(ordinary.exchangeMs).toBeUndefined();
+});
+
 it("leaves room after a walk-off and gives the actual batter, result, team and score to the next voice", () => {
   const single = { kind: "single", contact: "ground" } as const;
   const late = { inning: 10, atBat: 1 as const, score: [2, 2] as [number, number] };

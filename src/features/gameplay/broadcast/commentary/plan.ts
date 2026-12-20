@@ -140,6 +140,10 @@ export function buildCommentary(
     // Give the crowd room before the other voice comes back in.
     plan.handoffMs = facts.walkOff ? 840 : facts.runs ? 610 : 340;
   }
+  // The final line can follow a studio clip, a handoff and native voice
+  // startup. No next pitch is waiting. Keep a bound for lost end events
+  // without interrupting a slower device midway through the score.
+  if (after.gameOver) plan.exchangeMs = Math.max(plan.exchangeMs ?? 0, 15_000);
   if (fast || action || options.explicit || !memory) return plan;
   if (kind === "steal" || (kind === "flyout" && facts.runs)) return linkSteals(facts, memory, plan);
   const exchange = conversation(facts, memory, plan, radio);
