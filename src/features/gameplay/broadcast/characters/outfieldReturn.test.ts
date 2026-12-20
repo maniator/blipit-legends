@@ -251,9 +251,11 @@ it.each([
     const actor = factory.createCharacter(a.player);
     const joint = (name: string) => actor.group.getObjectByName(name)!;
     const at = broadcastElapsedAtProgress(speed, play, a.catchAt);
+    // At progress 1 the broadcast has already returned to the next setup.
+    const end = kind === "single" ? broadcastElapsedAtProgress(speed, play, 1) - at : 660;
     const plants = new Map<string, Vector3>();
     try {
-      for (let ms = -400; ms <= (kind === "single" ? 1580 : 640); ms += 20) {
+      for (let ms = -400; ms < end; ms += 20) {
         const p = ms ? broadcastProgressAtElapsed(speed, play, at + ms) : a.catchAt;
         const frame = sampleBroadcastPlay(play, p);
         const f = frame.players.find((player) => player.id === id)!;
