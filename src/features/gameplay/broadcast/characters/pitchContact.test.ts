@@ -44,9 +44,9 @@ async function plate(handedness: "L" | "R", id: string) {
   const scene = new Scene();
   const factory = await loadCharacterFactory();
   const pool = new ActorPool(scene, factory);
-  function sample(p: number) {
+  function sample(p: number, idle = 0) {
     const frame = sampleBroadcastPlay(play, p);
-    pool.update(frame, 0);
+    pool.update(frame, idle);
     const [pitcher, catcher] = scene.children;
     const side = handedness === "L" ? "left" : "right";
     const hand = (actor: typeof pitcher) =>
@@ -446,6 +446,77 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
       dispose();
     }
   });
+  it("holds the same set through the return, idle breathing and next pitch", async () => {
+    const fixture = await plate(handedness, "actor-126");
+    try {
+      const { sample } = fixture;
+      const set = sample(0);
+      const side = handedness === "R" ? "right" : "left";
+      const mitt = handedness === "R" ? "left" : "right";
+      const joint = (name: string) =>
+        fixture.pitcher.getObjectByName(name)!.getWorldPosition(new Vector3());
+      // The glove folds alongside the ribs without folding the wrist back.
+      for (let ms = 900; ms <= 1350; ms += 10) {
+        sample(broadcastProgressAtElapsed(6500, fixture.play, ms));
+        const wrist = joint(mitt + "Hand");
+        const forearm = wrist.clone().sub(joint(mitt + "Forearm"));
+        const fingers = joint(mitt + "Finger3_1").sub(wrist);
+        expect(forearm.angleTo(fingers), String(ms)).toBeLessThan(1.18);
+      }
+      // Recover with the arm hanging, even while stepping back onto the rubber.
+      for (let i = 70; i <= 97; i++) {
+        sample(i / 100);
+        const shoulder = joint(side + "UpperArm");
+        const elbow = joint(side + "Forearm");
+        expect(shoulder.y - elbow.y, String(i)).toBeGreaterThan(0.145);
+      }
+      for (const frame of [sample(0.999), ...[0, 0.25, 0.5, 0.75].map((idle) => sample(1, idle))]) {
+        expect(frame.pitcherMitt.distanceTo(set.pitcherMitt)).toBeLessThan(0.008);
+        expect(frame.palm.distanceTo(set.palm)).toBeLessThan(0.008);
+        expect(frame.pitcherHand.distanceTo(set.pitcherHand)).toBeLessThan(0.015);
+      }
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  it("keeps the elbow below the shoulder as the hands separate and lifts the forearm with it", async () => {
+    const fixture = await plate(handedness, "actor-126");
+    try {
+      const side = handedness === "R" ? "right" : "left";
+      const point = (name: string) =>
+        fixture.pitcher.getObjectByName(side + name)!.getWorldPosition(new Vector3());
+      for (const stretch of [false, true]) {
+        if (stretch)
+          fixture.play.before.players.push({
+            ...fixture.play.before.players[0],
+            id: "runner",
+            role: "runner",
+            base: 1,
+          });
+        let bottom = Infinity;
+        let depth = 0;
+        let rise = 0;
+        for (let ms = 455; ms <= 1000; ms += 5) {
+          const { palm } = fixture.sample(broadcastProgressAtElapsed(6500, fixture.play, ms));
+          const shoulder = point("UpperArm");
+          const elbow = point("Forearm");
+          if (palm.y < bottom) {
+            bottom = palm.y;
+            depth = shoulder.y - elbow.y;
+          }
+          rise = Math.max(rise, elbow.y - palm.y);
+        }
+        // A hand orbiting a high elbow can clear the torso and still
+        // look like a windmill from the centre-field camera.
+        expect(depth).toBeGreaterThan(0.125);
+        expect(rise).toBeLessThan(0.14);
+      }
+    } finally {
+      fixture.dispose();
+    }
+  });
+
   it("circles the throwing hip without folding the wrist behind the jersey", async () => {
     const fixture = await plate(handedness, "actor-126");
     try {

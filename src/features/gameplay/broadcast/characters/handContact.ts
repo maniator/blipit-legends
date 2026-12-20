@@ -94,9 +94,10 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     const pitch = pitcher && delivery > 0;
     // Throwing and glove arms also pass shoulder height during a relay.
     // Ease the elbow pole across the shoulder instead of flipping its height.
-    const raised = pitch
-      ? MathUtils.smoothstep(aim.y, 0, 0.28)
-      : MathUtils.smoothstep(aim.y, 0, 0.16);
+    const drive = pitch
+      ? MathUtils.smoothstep(delivery, 0, 0.08) * (1 - MathUtils.smoothstep(delivery, 0.96, 1))
+      : 0;
+    const raised = MathUtils.smoothstep(aim.y, 0, 0.16 + 0.12 * drive);
     aim.x -= sign * 0.1;
     aim.y += 0.12 - 0.08 * raised;
     const cock =
@@ -111,7 +112,13 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     // Above the waist the pocket needs to face out, even though the
     // forearm is foreshortened. Relax it progressively on the follow-through.
     const faceOut = Math.min(1, Math.max(0, (aim.y + 0.65) * 1.8));
-    tilt.slerp(parentRotation.identity(), mitt ? 0.34 + 0.42 * faceOut : 0.15 + 0.85 * layback);
+    const tuck =
+      mitt && pitch
+        ? MathUtils.smoothstep(delivery, 0.44, DELIVERY) *
+          (1 - MathUtils.smoothstep(delivery, 0.68, 0.77))
+        : 0;
+    const upright = mitt ? 0.34 + (0.42 - 0.29 * tuck) * faceOut : 0.15 + 0.85 * layback;
+    tilt.slerp(parentRotation.identity(), upright);
     rotation.premultiply(tilt);
     if (mitt && cover) rotation.slerp(inward, cover);
     offset.copy(mitt ? socket : grip);
@@ -122,52 +129,42 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     }
 
     bend.x += sign * 0.2;
-    bend.y -= pitch ? 0.3 : 0.3 - 0.26 * raised;
+    bend.y -= 0.3 - 0.26 * raised * (1 - drive);
     bend.z -= 0.18;
-    if (pitch && !mitt) {
-      // The throwing wrist sweeps directly through the resting elbow pole
-      // as it drops out of the glove. Lift the pole behind the shoulder
-      // until the capture takes over, avoiding an inverted upper arm.
-      const split =
-        MathUtils.smoothstep(delivery, 0.207, 0.3) *
-        (1 - MathUtils.smoothstep(delivery, 0.306, 0.381));
-      bend.y += 0.3 * split;
-      bend.z -= 0.1 * split;
-    }
     model.localToWorld(bend);
-    if (pitcher && !mitt && delivery > 0.26 && delivery < 0.66) {
-      const blend =
-        MathUtils.smoothstep(delivery, 0.314, 0.44) *
-        (1 - MathUtils.smoothstep(delivery, 0.59, 0.66));
-      const [x, y, z] = capture(delivery).elbow;
-      shoulder.getWorldPosition(arc);
-      bend.lerp(arc.add(position.set(-sign * x, y, z)), blend);
-    }
-    // Guide the elbow relative to the rotating ribs while the ball circles
-    // the hip. Return to the measured elbow for acceleration and release.
-    if (pitch && !mitt && chest && delivery > 0.25 && delivery < DELIVERY) {
-      const track =
-        MathUtils.smoothstep(delivery, 0.25, 0.337) *
-        (1 - MathUtils.smoothstep(delivery, 0.479, DELIVERY));
-      const rise = MathUtils.smoothstep(delivery, 0.395, 0.496);
+    // Follow the turning chest through the hand break. Keep the elbow
+    // low, then open the upper arm with the stride. Only blend into the
+    // measured elbow when the wrist starts to lay back.
+    if (pitch && !mitt && chest && delivery < 0.556) {
+      const rise = MathUtils.smoothstep(delivery, 0.33, 0.504);
+      const open = MathUtils.smoothstep(delivery, 0.349, 0.435);
+      const rotate = MathUtils.smoothstep(delivery, 0.495, 0.54);
       shoulder.getWorldPosition(arc);
       chest
         .worldToLocal(arc)
         .add(
           position.set(
-            sign * 0.26,
-            -0.137 + 0.17 * rise,
-            0.046 + 0.17 * MathUtils.smoothstep(delivery, 0.32, 0.401),
+            sign * (0.135 - 0.155 * open + 0.18 * rotate),
+            -0.26 + 0.247 * rise,
+            0.089 + 0.189 * MathUtils.smoothstep(delivery, 0.358, 0.463),
           ),
         );
-      bend.lerp(chest.localToWorld(arc), track);
+      bend.lerp(chest.localToWorld(arc), MathUtils.smoothstep(delivery, 0, 0.18));
+    }
+    if (pitch && !mitt && delivery > 0.488 && delivery < 0.66) {
+      const blend =
+        MathUtils.smoothstep(delivery, 0.488, 0.556) *
+        (1 - MathUtils.smoothstep(delivery, 0.59, 0.66));
+      const [x, y, z] = capture(delivery).elbow;
+      shoulder.getWorldPosition(arc);
+      bend.lerp(arc.add(position.set(-sign * x, y, z)), blend);
     }
     // Solve to the ball first, extending the forearm through the grip.
     // Then rotate the hand down that line and solve to the actual wrist.
     // This keeps the fingers from curling back when the hand passes the hip.
-    if (pitch && !mitt && elbow && delivery > 0.25 && delivery < 0.55) {
+    if (pitch && !mitt && elbow && delivery > 0.176 && delivery < 0.55) {
       const weight =
-        MathUtils.smoothstep(delivery, 0.25, 0.309) *
+        MathUtils.smoothstep(delivery, 0.176, 0.265) *
         (1 - MathUtils.smoothstep(delivery, 0.453, 0.55));
       model.worldToLocal(shoulder.getWorldPosition(arc));
       const delta = aim.subVectors(destination, arc);
@@ -203,12 +200,21 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       const across = MathUtils.smoothstep(delivery, 0.63, 0.795);
       const recover = MathUtils.smoothstep(delivery, 0.795, 0.982);
       arc.set(
-        sign * (0.366 + 0.168 * extension - 0.338 * across + 0.283 * recover),
+        sign * (0.366 + 0.168 * extension - 0.338 * across + 0.197 * recover),
         0.004 + 0.473 * extension - 0.161 * across - 0.182 * recover,
-        0.472 + (0.2 - 0.5 * extension) * extension - 0.045 * across - 0.289 * recover,
+        0.472 + (0.2 - 0.5 * extension) * extension - 0.045 * across - 0.118 * recover,
       );
       destination.lerp(chest.localToWorld(arc), wristWeight);
-      bend.lerp(chest.localToWorld(arc.set(sign * 0.466, -0.151, 0.424)), follow);
+      bend.lerp(
+        chest.localToWorld(
+          arc.set(
+            sign * (0.466 - 0.146 * recover),
+            -0.151 - 0.046 * recover,
+            0.424 - 0.27 * recover,
+          ),
+        ),
+        follow,
+      );
     }
     solveArm(bones, side, destination, bend);
     if (follow && elbow) {

@@ -21,9 +21,17 @@ import type {
 
 export function sampleBroadcastIdle(snapshot: BroadcastSnapshot): BroadcastFrame {
   if (snapshot.gameOver && snapshot.victoryLine?.length) return finalFrame(snapshot);
+  const ball = initialBall(snapshot.players);
+  // Both hands stay on the set between the catch and the next lift.
+  // Breathing and the cap or grip routine still run over the resting pose.
+  const players = snapshot.players.map((player) =>
+    player.role === "pitcher"
+      ? pose(player, { facing: HOME, hands: { throwing: ball, glove: ball, squeeze: 1 } })
+      : waiting(player),
+  );
   return {
-    players: [...snapshot.players.map(waiting), ...sidelineActors(snapshot, 0)],
-    ball: initialBall(snapshot.players),
+    players: [...players, ...sidelineActors(snapshot, 0)],
+    ball,
     phase: "reset",
   };
 }

@@ -51,8 +51,9 @@ export function arc(
 export { waypoint } from "./field";
 
 const side = (p?: BroadcastPlayer) => (p?.handedness === "L" ? -1 : 1);
+const setPosition = (sign: number): Vec3 => [sign * 0.05, 1.64, 18.12];
 export function initialBall(players: BroadcastPlayer[]): Vec3 {
-  return [side(players.find((p) => p.role === "pitcher")) * 0.05, 1.64, 18.12];
+  return setPosition(side(players.find((p) => p.role === "pitcher")));
 }
 
 /** Shared origin for pitchers who must field or cover a base after contact. */
@@ -73,21 +74,22 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
   const rise = stretch ? 0.06 : 0.12 + ((style >> 4) & 3) * 0.018;
   const arm = { sign, slot, build: appearanceForId(pitcher?.id ?? "") };
   const release = throwingPath(DELIVERY, arm);
-  const set: Vec3 = [sign * 0.05, 1.64, 18.12];
+  const set = setPosition(sign);
   // Match the glove arc to the shoulder line. A fixed high set sends
   // the wrist directly past the elbow pole on short, broad builds.
   const shoulder = (arm.build.height - 1.045) * 1.27;
-  const gather: Vec3 = [sign * 0.08, 1.64 + rise + shoulder * (stretch ? 0.5 : 1), 18.12];
+  const gather: Vec3 = [sign * 0.08, 1.565 + rise + shoulder * (stretch ? 0.5 : 1), 18.12];
   const rest = waypoint(q, [
     [0, set],
     [GATHER, gather],
     [0.633, [-sign * 0.12, 1.09, step[2] - 0.69]],
     [0.72, [-sign * 0.25, 0.95, step[2] - 0.4]],
     [0.84, [sign * 0.26, 1.11, step[2] - 0.32]],
-    [0.935, [sign * 0.34, 1.22, step[2] - 0.23]],
-    [1, [sign * 0.3, 1.43, 18.24]],
+    [0.935, [sign * 0.22, 1.22, step[2] - 0.405]],
+    [1, [sign * 0.22, 1.43, 18.082]],
   ]);
-  const blend = easeBetween(q, GATHER, 0.33) * (1 - easeBetween(p, 0.192, 0.247));
+  const separate = easeBetween(q, GATHER, 0.33);
+  const blend = separate * (1 - easeBetween(p, 0.192, 0.247));
   const hand = blend
     ? interpolate(rest, throwingPath(q, { ...arm, motion }), blend)
     : interpolate(rest, set, easeBetween(p, 0.89, 1));
@@ -96,8 +98,9 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
     [0, set],
     [GATHER, gather],
     [0.406, [-sign * 0.3, 1.68 + shoulder, 17.65]],
-    [DELIVERY, [-sign * 0.34, 1.39, step[2] - 0.39]],
-    [0.697, [-sign * 0.38, 1.03, step[2] - 0.46]],
+    [0.55, [-sign * 0.323, 1.335, step[2] - 0.433]],
+    [0.626, [-sign * 0.276, 1.181, step[2] - 0.535]],
+    [0.697, [-sign * 0.315, 1.03, step[2] - 0.46]],
     [0.84, [-sign * 0.24, 1.21, step[2] - 0.48]],
     [0.945, [-sign * 0.25, 1.37, step[2] - 0.38]],
     [1, returned],
@@ -105,7 +108,7 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
   // Bring both hands around the turning shoulder line before they
   // separate. As the stride opens, the glove leads and the ball trails.
   const turn = -sign * 0.36 * Math.sin(motion.shoulders);
-  hand[0] += turn * (1 - easeBetween(q, 0.268, 0.387));
+  hand[0] += turn * (1 - separate);
   ready[0] += turn * (1 - easeBetween(q, 0.416, 0.551));
   ready[2] -= 0.287 * easeBetween(q, 0.27, 0.449) * (1 - easeBetween(q, 0.47, 0.62));
   const mitt = waypoint(p, [
