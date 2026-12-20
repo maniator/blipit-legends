@@ -57,7 +57,10 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
           : motion === "field"
             ? 0.059
             : 0.048;
-  const arrival = catchAt - (motion === "dive" ? 0.096 : a.base ? 0.055 : pickup);
+  // On a liner, start the slide 600 ms before the take. Load the
+  // throwing-side leg on the last step before the glove-side heel skids.
+  const entry = motion === "slide" ? 0.084 : motion === "dive" ? 0.096 : a.base ? 0.055 : pickup;
+  const arrival = catchAt - entry;
   const origin = originOf(player);
   const through =
     !a.base && !cutoffAt && (motion === "catch" || motion === "slide" || motion === "dive");
@@ -86,7 +89,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   if (moving && low && p < catchAt) {
     // Push off the throwing-side cleat, leaving the glove side free
     // to reach. Keep the final support on the actual running line.
-    const plant = arrival + (catchAt - arrival) * (motion === "dive" ? 0.2 : 0.18);
+    const plant = arrival + entry * (motion === "dive" ? 0.2 : 0.36);
     defense.steps = pursuitSteps(play, path, a, plant);
   } else if (
     moving &&
@@ -129,7 +132,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     defense.approach = {
       stride: route.motionProgress,
       weight: route.strideWeight ?? 1,
-      blend: 1 - easeBetween(reach, motion === "dive" ? 0.28 : low ? 0.33 : 0, blendEnd),
+      blend: 1 - easeBetween(reach, motion === "dive" ? 0.28 : low ? 0.4 : 0, blendEnd),
     };
   }
   // Start an infielder's scoop out in front. Let the ball come up

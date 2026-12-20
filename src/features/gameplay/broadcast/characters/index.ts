@@ -43,7 +43,7 @@ import { headfirstPose, reachBase } from "./headfirst";
 import { hitterRig } from "./hitter";
 import { carryGrounder, gatherGrounder } from "./infieldSteps";
 import { fitUniform } from "./jersey";
-import { lowCatchEntry, presentLowGlove } from "./lowCatchEntry";
+import { diveEntry, presentLowGlove } from "./lowCatchEntry";
 import { moundFooting } from "./mound";
 import { animationPose } from "./poses";
 import { poseTransition } from "./poseTransition";
@@ -431,7 +431,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         }
         if (slide)
           (dive ? reachBase : plantHeel)(group, model, bones, { progress: p, mirror, ...slide });
-        else if (animation === "slide" && defense)
+        // While running, solve the plant after mixing the final stride.
+        else if (animation === "slide" && defense && !defense.approach?.blend)
           plantSlidingCatch(group, model, bones, p, mirror);
         else if (animation === "slide" && !defense) {
           // The sampled runner position represents the leading cleat.
@@ -535,8 +536,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
                 : undefined,
           );
           if (animation !== "jump" && defense.stride === undefined) fielding.ground();
-          if (defense.steps && (animation === "dive" || animation === "slide"))
-            lowCatchEntry(model, bones, p, animation === "dive", mirror);
+          if (defense.steps && animation === "dive") diveEntry(model, bones, p, mirror);
+          if (animation === "slide") plantSlidingCatch(group, model, bones, p, mirror);
         }
         if (animation === "field" && defense?.steps)
           pursuitStride(group, model, bones, defense.steps, 2 * p);

@@ -5,7 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { assignments } from "../model/coverage";
 import { distanceXZ } from "../model/field";
 import { sampleBroadcastPlay } from "../model/movement";
+import { broadcastElapsedAtProgress, broadcastProgressAtElapsed } from "../model/play";
 import { event, game } from "../model/transitionFixtures.testHelpers";
+import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
 import { loadCharacterFactory } from "./index";
 import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 
@@ -34,13 +36,59 @@ it.each(["L", "R"] as const)(
         const name = skin.skeleton.bones[indices.getX(i)].name;
         return name === trail + "Hand" || name.startsWith(trail + "Finger");
       });
-      const sample = (phase: number) => {
-        const frame = sampleBroadcastPlay(play, catchAt + 0.5 * (phase - 0.5));
+      const pose = (p: number) => {
+        const frame = sampleBroadcastPlay(play, p);
         const f = frame.players.find((actor) => actor.id === player.id)!;
         group.position.fromArray(f.position);
         group.rotation.y = f.heading;
         actor.setAnimation(f.motion, f.motionProgress, f.hands, f.strideWeight, f.defense);
         group.updateMatrixWorld(true);
+        return frame;
+      };
+      // The 112 replay used to drop upright into a seated pose in ~200 ms.
+      // Check the last loaded step, heel skid and descent on the live clock.
+      const pace = BROADCAST_REALISTIC_PACE_MS;
+      const catchMs = broadcastElapsedAtProgress(pace, play, catchAt);
+      const shoes = group.getObjectByName("Footwear") as SkinnedMesh;
+      const shoeIndices = shoes.geometry.attributes.skinIndex;
+      const sole = (side: string) => {
+        const i = shoes.skeleton.bones.findIndex((b) => b.name === side + "Foot");
+        const point = new Vector3();
+        let floor = Infinity;
+        for (let v = 0; v < shoeIndices.count; v++) {
+          if (shoeIndices.getX(v) === i)
+            floor = Math.min(
+              floor,
+              shoes.getVertexPosition(v, point).applyMatrix4(shoes.matrixWorld).y,
+            );
+        }
+        return floor;
+      };
+      let previous = Infinity;
+      for (let ms = -390; ms < 0; ms += 10) {
+        pose(broadcastProgressAtElapsed(pace, play, catchMs + ms));
+        const hip = joint("hips");
+        if (ms === -380) {
+          expect(hip.y).toBeLessThan(0.77);
+          expect(
+            group.worldToLocal(joint("upperChest")).z - group.worldToLocal(hip.clone()).z,
+          ).toBeGreaterThan(0.12);
+          expect(Math.abs(sole(trail))).toBeLessThan(0.005);
+        }
+        if (ms >= -240) expect(Math.abs(sole(lead))).toBeLessThan(0.005);
+        if (Number.isFinite(previous)) {
+          expect(previous - hip.y).toBeLessThan(0.03);
+          expect(hip.y - previous).toBeLessThan(0.002);
+        }
+        previous = hip.y;
+        const knee = joint(trail + "Shin"),
+          ankle = joint(trail + "Foot");
+        const toe = group.getObjectByName(trail + "Foot")!.getWorldDirection(new Vector3());
+        expect(toe.angleTo(knee.clone().sub(ankle))).toBeGreaterThan(0.7);
+        expect(ankle.sub(knee).angleTo(joint(trail + "Thigh").sub(knee))).toBeGreaterThan(0.75);
+      }
+      const sample = (phase: number) => {
+        const frame = pose(catchAt + 0.5 * (phase - 0.5));
         expect(
           new Vector3(...actor.ballPosition!()!).distanceTo(new Vector3(...frame.ball)),
         ).toBeLessThan(0.008);

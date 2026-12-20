@@ -1,6 +1,6 @@
 import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
 
-import { soleHeight } from "./gait";
+import { soleHeight, soleProfile } from "./gait";
 import { plantLeg } from "./plantLeg";
 import { animationPose, type BonePose, keyframes } from "./poses";
 
@@ -80,11 +80,20 @@ export function plantSlidingCatch(
   mirror: boolean,
 ) {
   const { lerp, smoothstep } = MathUtils;
-  const weight = smoothstep(p, 0.425, 0.49) * (1 - smoothstep(p, 0.97, 1));
-  if (!weight) return;
+  if (p < 0.035 || p >= 1) return;
   const hips = bones.get("hips")!;
-  const seated = weight * (1 - smoothstep(p, 0.58, 0.69));
-  const lower = 0.05 * model.scale.y * seated;
+  const seated = smoothstep(p, 0.425, 0.49) * (1 - smoothstep(p, 0.58, 0.69));
+  const h = model.position.y / model.scale.y + hips.position.y;
+  // Move the chest over the supporting knee while keeping the gaze up.
+  // Cap the pelvis through the last stride and join the seated pose
+  // before the glove locks to the ball.
+  const load = smoothstep(p, 0.055, 0.205) * (1 - smoothstep(p, 0.228, 0.391));
+  bones.get("spine")!.rotation.x += 0.22 * load;
+  bones.get("neck")!.rotation.x -= 0.18 * load;
+  const height = lerp(0.865, 0.075, smoothstep(p, 0.038, 0.558));
+  const lower =
+    model.scale.y * (0.05 * seated + Math.max(0, h - height) * (1 - smoothstep(p, 0.402, 0.425)));
+  if (!lower && p < 0.2) return;
   model.position.y -= lower;
   bones.get("spine")!.rotation.z += (mirror ? -1 : 1) * 0.15 * seated;
   // The rising mitt passes eye level on shorter builds. Keep the chin
@@ -104,9 +113,14 @@ export function plantSlidingCatch(
     const foot = bones.get(side + "Foot")!;
     const step = lead ? smoothstep(p, 0.61, 0.77) : smoothstep(p, 0.77, 0.91);
     const lift = Math.sin(Math.PI * step);
-    const pitch = lead ? -1.45 * (1 - step) : 0;
-    const y = soleHeight(Math.cos(pitch), Math.sin(pitch)) + 0.086 * lift;
-    const start = lead ? 0.816 : lerp(0.47, 0.206, smoothstep(p, 0.49, 0.625));
+    const weight = smoothstep(p, 0.2, lead ? 0.295 : 0.35) * (1 - smoothstep(p, 0.97, 1));
+    const extend = smoothstep(p, 0.198, 0.418);
+    const pitch = lead ? -1.45 * (1 - step) * extend : 0.59 * (1 - smoothstep(p, 0.226, 0.43));
+    const y =
+      soleHeight(Math.cos(pitch), Math.sin(pitch)) +
+      0.086 * lift +
+      (lead ? 0 : 0.034 * (1 - smoothstep(p, 0.37, 0.45)));
+    const start = lead ? lerp(0.37, 0.816, extend) : lerp(0.47, 0.206, smoothstep(p, 0.49, 0.625));
     const target = new Vector3(
       sign * (lerp(lead ? 0.244 : 0.327, 0.196, step) + 0.102 * lift),
       y,
@@ -118,6 +132,21 @@ export function plantSlidingCatch(
       .slerp(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch), weight);
     const point = foot.getWorldPosition(new Vector3());
     point.y += lower;
+    if (!lead && p > 0.16 && p < 0.31) {
+      // Roll the heel over the front studs. A flat sole here folds
+      // the ankle against the shin as the knee passes over the foot.
+      const [depth, length] = soleProfile[soleProfile.length - 1];
+      const push = smoothstep(p, 0.16, 0.238) * (1 - smoothstep(p, 0.24, 0.31));
+      const toe = 0.61 * push;
+      const c = Math.cos(toe);
+      const s = Math.sin(toe);
+      group.worldToLocal(point);
+      const liftOff = 0.01 * smoothstep(p, 0.203, 0.238) * (1 - smoothstep(p, 0.25, 0.296));
+      point.y += model.scale.y * (soleHeight(c, s) - soleHeight(1, 0) + liftOff);
+      point.z += model.scale.z * (length * (1 - c) + depth * s);
+      group.localToWorld(point);
+      pose.premultiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), toe));
+    }
     point.lerp(group.localToWorld(target), weight);
     const open =
       0.85 *
