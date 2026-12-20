@@ -107,6 +107,10 @@ export function leadMarks(
       blend,
     );
     const pole = group.localToWorld(new Vector3(sign * 0.38 * (1 - stride), 0.52, 1));
+    // Hand the bend back to the animated knee during push-off. Matching
+    // the ankle alone leaves a visible snap when the shuffle solve ends.
+    if (drive > 1.05)
+      pole.lerp(shin.getWorldPosition(new Vector3()), smoothstep(drive, 1.05, 1.56));
     return { thigh, shin, foot, ankle, sole, pole };
   });
   return { height, legs };

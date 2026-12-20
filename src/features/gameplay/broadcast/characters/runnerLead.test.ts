@@ -169,3 +169,50 @@ it("keeps an inside cleat on the bag through a hold, the turn and the next lead"
     factory.dispose();
   }
 });
+
+it("hands the knee bend back to the traveling gait without a one-frame snap", async () => {
+  vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+  const factory = await loadCharacterFactory();
+  try {
+    const id = "p_fix_away_4";
+    const play = event(
+      { ...game, baseLayout: [1, 0, 0], baseRunnerIds: [id, null, null] },
+      { ...game, baseLayout: [1, 1, 0], baseRunnerIds: ["a0", id, null] },
+      { kind: "walk", intentional: false },
+    );
+    const runner = play.before.players.find((p) => p.id === id)!;
+    const pose = (p: number) => sampleBroadcastPlay(play, p).players.find((a) => a.id === id)!;
+    let before = 0.36,
+      after = 0.98;
+    for (let i = 0; i < 26; i++) {
+      const mid = (before + after) / 2;
+      if ((pose(mid).hands?.leadStep?.drive ?? Infinity) < 1.56) before = mid;
+      else after = mid;
+    }
+    for (const side of ["R", "L"] as const) {
+      runner.handedness = side;
+      const actor = factory.createCharacter(runner);
+      const { group } = actor;
+      const sample = (p: number) => {
+        const step = pose(p);
+        group.position.fromArray(step.position);
+        group.rotation.y = step.heading;
+        actor.setAnimation(step.motion, step.motionProgress, step.hands, step.strideWeight);
+        group.updateMatrixWorld(true);
+        return ["Uniform", "Footwear"].flatMap((name) => {
+          const mesh = group.getObjectByName(name) as SkinnedMesh;
+          return Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) =>
+            mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld),
+          );
+        });
+      };
+      const start = sample(before);
+      const end = sample(after);
+      const jump = end.reduce((max, point, i) => Math.max(max, point.distanceTo(start[i])), 0);
+      expect(jump).toBeLessThan(0.0001);
+      actor.dispose();
+    }
+  } finally {
+    factory.dispose();
+  }
+});
