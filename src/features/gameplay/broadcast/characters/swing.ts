@@ -130,14 +130,12 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
         ? chest.localToWorld(new Vector3(across * 0.42, -0.29, 0.425))
         : chest.localToWorld(new Vector3(across * 0.416, -0.418, 0.377));
       target.lerp(free, open);
-      if (!lead) {
-        // Draw the upper hand toward its shoulder while the lower
-        // hand opens below the departing knob.
-        const clear =
-          MathUtils.smoothstep(swing.exit.airborne, 0, 0.107) *
-          (1 - MathUtils.smoothstep(swing.exit.airborne, 0.107, 0.29));
-        target.y += clear * 0.077;
-      }
+      // Open on opposite sides of the departing handle. Let the
+      // bottom hand drop while the upper hand returns to its shoulder.
+      const clear =
+        MathUtils.smoothstep(swing.exit.airborne, 0, 0.087) *
+        (1 - MathUtils.smoothstep(swing.exit.airborne, 0.098, 0.232));
+      target.y += clear * (lead ? -0.113 : 0.171);
     }
     // Keep the bend plane relative to the turning ribcage. Project the
     // forearm approach onto the plane across the handle for the wrist roll.
@@ -170,12 +168,14 @@ export function poseBat(actor: Object3D, swing: SwingPose) {
       pole.add(new Vector3(-sign * 0.06, -0.06, 0).applyQuaternion(facing).multiplyScalar(draw));
     }
     const reach = target.clone().sub(approach);
-    const release = swing.exit && !lead ? MathUtils.smoothstep(swing.exit.airborne, -0.15, 0) : 0;
+    const release =
+      swing.exit && !lead ? MathUtils.smoothstep(swing.exit.airborne, -0.15, -0.028) : 0;
     if (release) {
       // As the rear hand leaves the shoulder the forearm can line up
       // with the bat. Transfer the wrist roll to the frame of the
-      // handle before that alignment can reverse the palm.
-      const plane = new Vector3(0.095 * sign, 0.16, 0.095).applyQuaternion(facing);
+      // handle before that alignment can reverse the palm. Keep the
+      // wrist above the lower forearm as the bat rolls toward the field.
+      const plane = new Vector3(0.095 * sign, 0.035, 0.095).applyQuaternion(facing);
       reach.lerp(plane, release);
     }
     const outward = direction.clone().cross(reach).multiplyScalar(across);

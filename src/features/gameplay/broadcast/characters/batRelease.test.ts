@@ -24,14 +24,28 @@ function clearance({ x, y, z }: Vector3) {
 }
 
 it.each([
-  ["walk", 20, "p_fix_home_4", "R", 2, [289, 312, 328, 361, 372, 411, 478, 546, 601]],
-  ["walk", 20, "p_fix_home_4", "L", 2, [289, 312, 328, 361, 372, 411, 478, 546, 601]],
+  [
+    "walk",
+    20,
+    "p_fix_home_4",
+    "R",
+    2,
+    [289, 312, 328, 361, 372, 411, 457, 478, 493, 505, 546, 601],
+  ],
+  [
+    "walk",
+    20,
+    "p_fix_home_4",
+    "L",
+    2,
+    [289, 312, 328, 361, 372, 411, 457, 478, 493, 505, 546, 601],
+  ],
   ["foul", 15, "p_fix_home_1", "R", 0, [90, 105, 110, 115]],
   ["swinging-strike", 110, "p_fix_home_4", "L", 1, [89, 96, 104, 110]],
   ["strikeout", 113, "p_fix_home_4", "L", 2, [126, 132, 138, 141]],
   ["groundout", 11, "p_fix_home_1", "R", 0, [317, 324, 327, 330]],
-  ["flyout", 125, "p_fix_home_8", "L", 1, [520, 540, 560, 575, 610]],
-  ["flyout", 43, "p_fix_away_1", "R", 0, [500, 515, 522, 530, 560]],
+  ["flyout", 125, "p_fix_home_8", "L", 1, [448, 484, 500, 520, 540, 560, 575, 610]],
+  ["flyout", 43, "p_fix_away_1", "R", 0, [447, 484, 500, 515, 522, 530, 560]],
 ] as const)(
   "clears the helmet and both arms through %s on %i (%s, %s)",
   async (kind, pitchKey, id, handedness, strikes, times) => {
@@ -105,6 +119,18 @@ it.each([
           const elbow = chest.worldToLocal(joint(trail + "Forearm"));
           expect(hand.z).toBeGreaterThan(0.22);
           expect(Math.hypot(elbow.x, elbow.z)).toBeGreaterThan(0.215);
+        }
+        if (exit && exit.airborne > 0.035 && exit.airborne < 0.125) {
+          // Watch both open palms through the first arm swing, when the
+          // top hand used to cross the other wrist on its way down.
+          expect(joint("leftHand").distanceTo(joint("rightHand"))).toBeGreaterThan(0.065);
+          for (const [a, b] of [
+            ["left", "right"],
+            ["right", "left"],
+          ]) {
+            const palm = joint(a + "Finger3_1");
+            expect(palm.distanceTo(joint(b + "Hand"))).toBeGreaterThan(0.082);
+          }
         }
         if (exit && exit.airborne > 0.1) {
           // Run mixing used to turn the open hand back through the forearm.
