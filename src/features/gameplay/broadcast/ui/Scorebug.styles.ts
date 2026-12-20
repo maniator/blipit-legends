@@ -5,9 +5,6 @@ import styled from "styled-components";
 export const ScorebugShell = styled.section`
   grid-row: 1;
   position: relative;
-  /* Expanded details cross into the camera row. Keep the Manage button
-     below them until Close, Escape or focus moving to the decision. */
-  z-index: 4;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   background: ${({ theme }) => theme.colors.bgGameDeep};

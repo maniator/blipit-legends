@@ -21,6 +21,9 @@ const Toggle = styled.button`
 
 const Panel = styled.section`
   position: absolute;
+  /* Only the open panel covers Manage. A closed scoreboard must stay
+     behind the fullscreen Decision Tuning dialog and its Close button. */
+  z-index: 4;
   inset: 100% 0 auto;
   max-height: min(42dvh, 210px);
   overflow: auto;
