@@ -1,7 +1,7 @@
 import { type BroadcastPlay, type BroadcastSnapshot } from "@feat/gameplay/broadcast/model";
 import { describe, expect, it, vi } from "vitest";
 
-import { Replay } from "./replay";
+import { drawProgress, Replay } from "./replay";
 
 const before = Object.freeze<BroadcastSnapshot>({
   teams: ["a", "b"],
@@ -71,6 +71,15 @@ describe("instant replay", () => {
     expect(replay.display()).toBeNull();
     expect(paint).not.toHaveBeenCalled();
   });
+  it("shows clearance once across a dropped frame without dragging a seek or a skip back to the wall", () => {
+    expect(drawProgress(homer, 0.658, 0.694)).toBe(0.67);
+    expect(drawProgress(homer, 0.67, 0.694)).toBe(0.694);
+    expect(drawProgress(homer, 0.73, 0.73)).toBe(0.73);
+    expect(drawProgress(homer, 0.72, 0.64)).toBe(0.64);
+    expect(drawProgress(homer, 0.58, 1)).toBe(1);
+    expect(drawProgress(pitch, 0.658, 0.694)).toBe(0.694);
+  });
+
   it("shows a stable result at clearance in either direction and holds FINAL until the last frame", () => {
     const replay = new Replay();
     const walkOff = {

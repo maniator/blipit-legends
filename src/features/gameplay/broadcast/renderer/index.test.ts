@@ -5,12 +5,14 @@ import {
   type BroadcastPlay,
   broadcastPlayDuration,
   type BroadcastSnapshot,
+  sampleBroadcastPlay,
 } from "@feat/gameplay/broadcast/model";
 import { setFloatingWindow } from "@feat/gameplay/broadcast/pip/visibility";
 import { createStadium } from "@feat/gameplay/broadcast/stadium";
 import { Group } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ActorPool } from "./actorPool";
 import { makeGraphics } from "./graphics";
 import { createBroadcastRenderer } from "./index";
 import { Replay } from "./replay";
@@ -348,6 +350,7 @@ describe("renderer lifecycle", () => {
     const picture = vi.fn();
     const renderer = await mount(vi.fn(), vi.fn(), onOutcome);
     renderer.setFrameOutput(picture);
+    const draw = vi.spyOn(ActorPool.prototype, "update");
     renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: false });
     const wall = broadcastElapsedAtProgress(6500, homeRun, broadcastOutcomeProgress(homeRun));
     // The renderer advances its first frame by 34 ms. Use that as the
@@ -358,7 +361,9 @@ describe("renderer lifecycle", () => {
     expect(stadium.setScoreboard).toHaveBeenLastCalledWith(
       expect.objectContaining({ awayScore: 0 }),
     );
-    rafCallback?.(wall + 1);
+    rafCallback?.(wall + 52);
+    const crossing = sampleBroadcastPlay(homeRun, broadcastOutcomeProgress(homeRun)).ball;
+    expect(draw.mock.lastCall?.[0].ball).toEqual(crossing);
     const visible = picture.mock.lastCall?.[1];
     expect(visible).toMatchObject({
       score: [1, 0],
@@ -369,7 +374,9 @@ describe("renderer lifecycle", () => {
       expect.objectContaining({ awayScore: 1, inning: "TOP 1" }),
     );
     const updates = stadium.setScoreboard.mock.calls.length;
-    rafCallback?.(wall + 101);
+    rafCallback?.(wall + 152);
+    expect(draw.mock.lastCall?.[0].ball).not.toEqual(crossing);
+    draw.mockRestore();
     expect(picture.mock.lastCall?.[1]).toBe(visible);
     expect(stadium.setScoreboard).toHaveBeenCalledTimes(updates);
     expect(onOutcome).not.toHaveBeenCalled();

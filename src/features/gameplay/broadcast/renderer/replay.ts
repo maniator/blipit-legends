@@ -35,6 +35,17 @@ export function heldScore(play: BroadcastPlay, progress: number) {
   return hasLiveResult(play) && progress >= reactionProgress(play) ? liveScore(play) : play.before;
 }
 
+/** Fast playback or a long refresh can step straight from in front of
+ * the wall into the seats. Draw the crossing for that frame, without
+ * rewinding the clock or changing the position of a paused seek. */
+export function drawProgress(play: BroadcastPlay | null, previous: number, next: number) {
+  if (play?.kind === "home-run" && next < 1) {
+    const wall = broadcastOutcomeProgress(play);
+    if (previous < wall && next >= wall) return wall;
+  }
+  return next;
+}
+
 interface ReplayState {
   last: BroadcastPlay | null;
   highlight: BroadcastPlay | null;

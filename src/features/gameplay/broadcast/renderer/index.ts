@@ -36,7 +36,7 @@ import { LiveCalls } from "./liveCalls";
 import { liveMusic } from "./liveMusic";
 import { type BroadcastSceneState, PlaybackClock } from "./playback";
 import type { GraphicsQuality } from "./quality";
-import { heldScore, type Replay, revealProgress } from "./replay";
+import { drawProgress, heldScore, type Replay, revealProgress } from "./replay";
 import { createSlideClay } from "./slideClay";
 
 export type { CameraMode } from "./cameraDirector";
@@ -295,6 +295,7 @@ export async function createBroadcastRenderer(
         // A natural final frame may carry the crowd reaction. A forced
         // settle (Skip, background, reduced motion) must stay silent.
         const liveFrame = clock.animating;
+        const previous = clip && replay ? replay.progress : clock.progress;
         if (clip) replay?.tick(delta);
         // Compiling the first stadium view or resuming after a GPU stall
         // must not consume the walk-up before a second frame can be seen.
@@ -304,7 +305,11 @@ export async function createBroadcastRenderer(
             reducedMotion,
           );
         syncScoreboard();
-        const progress = clip && replay ? replay.progress : clock.progress;
+        const progress = drawProgress(
+          play,
+          previous,
+          clip && replay ? replay.progress : clock.progress,
+        );
         const sampled =
           play && progress < 1
             ? sampleBroadcastPlay(play, progress)
