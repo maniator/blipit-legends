@@ -6,6 +6,8 @@ import { fieldAngle } from "./actionShots";
 import type { CameraMode } from "./cameraDirector";
 import { chooseShot, framingScale, shotPose } from "./cameraDirector";
 
+const PITCH_HOLD_MS = 75;
+
 interface DirectorFrame {
   frame: BroadcastFrame;
   kind?: BroadcastPlay["kind"];
@@ -158,7 +160,7 @@ export class CameraRig {
       next !== "presentation" &&
       this.shot !== "presentation" &&
       this.shot &&
-      this.timeSinceCut < (this.shot === "pitching" ? 75 : 330)
+      this.timeSinceCut < (this.shot === "pitching" ? PITCH_HOLD_MS : 330)
     ) {
       next = this.shot;
     }
@@ -216,7 +218,9 @@ export class CameraRig {
       this.target.copy(this.targetBuffer);
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
-      this.timeSinceCut = 0;
+      // A seek can land one frame before the ball leaves the pitching lens.
+      // Let the director cut on resume without restarting the pitch hold.
+      this.timeSinceCut = seeking && next === "pitching" ? PITCH_HOLD_MS : 0;
     } else {
       // Dampen movement without letting a fast throw outrun the frame.
       const radius = this.camera.position.distanceTo(this.targetBuffer);

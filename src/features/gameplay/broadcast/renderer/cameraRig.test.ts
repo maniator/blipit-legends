@@ -13,6 +13,7 @@ import { broadcastPlayDuration, broadcastProgressAtElapsed } from "../model/play
 import { event, game, sequence } from "../model/transitionFixtures.testHelpers";
 import { shotPose } from "./cameraDirector";
 import { CameraRig } from "./cameraRig";
+import { Replay } from "./replay";
 
 const idle: BroadcastFrame = { players: [], ball: [0, 2, 18], phase: "pitch" };
 
@@ -333,6 +334,57 @@ describe("camera rig", () => {
     expect(rig.camera.position.toArray()).toEqual([1.8, 30, -28]);
     rig.dispose();
   });
+
+  it.each([
+    [320, 780, 19, 0.161, "double", "line", "curveball"],
+    [1024, 640, 29, 0.165, "double", "line", "curveball"],
+    [1024, 640, 23, 0.193, "flyout", "fly", "fastball"],
+  ] as const)(
+    "keeps the ball in frame at %d × %d after seeking back to contact on pitch %d",
+    (width, height, pitchKey, fraction, kind, contact, pitchType) => {
+      const play = event(
+        { ...game, pitchKey: pitchKey - 1 },
+        { ...game, pitchKey },
+        { kind, contact, pitchType },
+      );
+      const replay = new Replay();
+      replay.remember(play);
+      replay.start(play, true);
+      const rig = new CameraRig(document.createElement("canvas"), "automatic");
+      rig.resize(width, height);
+      const delta = 1000 / 60;
+      const draw = () => {
+        const frame = sampleBroadcastPlay(play, replay.progress);
+        rig.update({
+          frame,
+          kind,
+          contact,
+          delta,
+          reducedMotion: false,
+          replaying: true,
+          seeking: !replay.animating,
+        });
+        rig.camera.updateMatrixWorld();
+        return new Vector3(...frame.ball).project(rig.camera);
+      };
+      try {
+        replay.seek(0.6);
+        draw();
+        // Seek to the last part of the swing still inside the center-field lens.
+        replay.seek(fraction);
+        draw();
+        expect(rig.camera.position.z).toBe(62);
+        replay.toggle();
+        for (let i = 0; i < 6; i++) {
+          replay.tick(delta);
+          const { x, y, z } = draw();
+          expect(Math.max(Math.abs(x), Math.abs(y), Math.abs(z))).toBeLessThan(1);
+        }
+      } finally {
+        rig.dispose();
+      }
+    },
+  );
 
   it("shows the exact lens and target in one paused replay frame, even when seeking in reverse", () => {
     const state = createFreshGameState(["away", "home"]);
