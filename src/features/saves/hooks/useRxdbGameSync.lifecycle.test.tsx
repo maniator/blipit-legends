@@ -139,6 +139,7 @@ it("saves the latest command before React publishes it and ignores duplicate lif
     inningSnapshot: { inning: 1, atBat: 0 },
     stateSnapshot: {
       state: expect.objectContaining({ strikes: 1, pitchKey: 1 }),
+      playByPlay: ["Called strike 1."],
       rngState: getRngState(),
       managerControls: controls,
     },
