@@ -159,6 +159,40 @@ describe("DecisionPanel", () => {
     }
   });
 
+  it("holds a covered broadcast decision until the scoreboard closes", () => {
+    vi.useFakeTimers();
+    const field = document.createElement("div");
+    const host = document.createElement("div");
+    host.setAttribute("data-manager-host", "");
+    field.append(host);
+    document.body.append(field);
+    try {
+      const state = makeContextValue({ pendingDecision: { kind: "bunt" } });
+      renderWithContext(<DecisionPanel host={host} strategy="balanced" />, state);
+      const panel = screen.getByTestId("manager-decision-panel");
+      vi.spyOn(panel, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 10, 320, 100));
+      vi.spyOn(host, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 200));
+      act(() => vi.advanceTimersByTime(3000));
+      const info = document.createElement("section");
+      info.setAttribute("data-scoreboard-details", "");
+      field.prepend(info);
+      act(() => vi.advanceTimersByTime(60000));
+      expect(state.dispatch).not.toHaveBeenCalled();
+      expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "7");
+      info.remove();
+      act(() => vi.advanceTimersByTime(1000));
+      expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "6");
+      fireEvent.click(screen.getByRole("button", { name: /yes, bunt/i }));
+      expect(state.dispatch).toHaveBeenCalledExactlyOnceWith({
+        type: "bunt_attempt",
+        payload: { strategy: "balanced" },
+      });
+    } finally {
+      field.remove();
+      vi.useRealTimers();
+    }
+  });
+
   it("never auto-skips a clipped decision inside a short broadcast viewport", () => {
     vi.useFakeTimers();
     const host = document.createElement("div");

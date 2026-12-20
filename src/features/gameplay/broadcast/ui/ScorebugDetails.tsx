@@ -88,7 +88,7 @@ export default function ScorebugDetails({
         {expanded ? "Close" : "Info"}
       </Toggle>
       {expanded && (
-        <Panel id={id} aria-label="Scoreboard details" tabIndex={0}>
+        <Panel id={id} data-scoreboard-details="" aria-label="Scoreboard details" tabIndex={0}>
           <div>
             <strong>Away</strong> <span>{teams[0]}</span>
           </div>

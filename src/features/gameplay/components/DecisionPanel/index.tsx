@@ -28,8 +28,12 @@ const covered = (target: HTMLDivElement) =>
   document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]');
 
 const fullyVisible = (target: HTMLDivElement): boolean => {
+  // Info overlays this same field without moving the decision's bounds.
+  // Gate only the clock so a newly arriving choice can still take focus.
+  const portal = target.closest("[data-manager-host]");
+  if (portal?.parentElement?.querySelector("[data-scoreboard-details]")) return false;
   const bounds = target.getBoundingClientRect();
-  const host = target.closest("[data-manager-host]")?.getBoundingClientRect();
+  const host = portal?.getBoundingClientRect();
   return (
     bounds.height > 0 &&
     bounds.width > 0 &&

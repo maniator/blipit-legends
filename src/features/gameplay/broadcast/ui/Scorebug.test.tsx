@@ -48,6 +48,13 @@ function snapshot(overrides: Partial<BroadcastSnapshot> = {}): BroadcastSnapshot
 }
 
 describe("Scorebug", () => {
+  it("announces singular runs and pitch counts without changing the compact display", () => {
+    render(<Scorebug snapshot={snapshot({ score: [1, 0], balls: 1, strikes: 1 })} />);
+    expect(screen.getByLabelText("Away: North City Owls, 1 run")).toHaveTextContent("1");
+    expect(screen.getByLabelText("Home: Sunset Coyotes, 0 runs")).toHaveTextContent("0");
+    expect(screen.getByLabelText("1 ball, 1 strike")).toHaveTextContent("B 1 · S 1");
+  });
+
   it("exposes the supplied live inning, score, count, matchup and occupied bases", () => {
     render(<Scorebug snapshot={snapshot()} pitcherPitchCount={48} />);
     const panel = screen.getByRole("region", { name: "Broadcast scoreboard" });

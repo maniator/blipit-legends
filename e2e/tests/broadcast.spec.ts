@@ -174,6 +174,17 @@ test.describe("3D Broadcast functional rendering", { tag: renderingTags }, () =>
     const manager = page.getByTestId("manager-mode-toggle");
     await manager.check();
     await expect(manager).toBeChecked();
+    const manage = page.getByTestId("broadcast-manage");
+    await expect(manage).toBeVisible();
+    const info = page.getByRole("button", { name: "Scoreboard details" });
+    await info.click();
+    const details = page.getByRole("region", { name: "Scoreboard details" });
+    // This point in the first team row lies over the closed Manage drawer.
+    // Checking visibility alone missed the button intercepting taps here.
+    await details.click({ position: { x: 24, y: 20 }, trial: true });
+    await info.press("Escape");
+    await expect(details).toBeHidden();
+    await manage.click({ trial: true });
     await expect(page.getByRole("combobox").filter({ hasText: "Balanced" })).toBeVisible();
     await manager.uncheck();
     await expect(manager).not.toBeChecked();

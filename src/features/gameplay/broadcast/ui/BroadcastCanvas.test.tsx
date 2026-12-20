@@ -209,7 +209,8 @@ async function playbackHarness(speed = 6500, paused = false) {
   const creation = vi.mocked(createBroadcastRenderer).mock.calls[0][0];
   const playKey = () => renderer.update.mock.calls.at(-1)?.[0].play?.eventKey as string;
   const scorebug = () => within(screen.getByRole("region", { name: "Broadcast scoreboard" }));
-  const count = (strikes: number) => scorebug().getByLabelText(`2 balls, ${strikes} strikes`);
+  const count = (strikes: number) =>
+    scorebug().getByLabelText(strikes === 1 ? "2 balls, 1 strike" : `2 balls, ${strikes} strikes`);
   const strike = () =>
     act(() => dispatch({ type: "strike", payload: { swung: false, pitchType: "curveball" } }));
   return {
@@ -405,7 +406,7 @@ describe("BroadcastCanvas presentation boundary", () => {
     const key = playKey();
     expect(key).toBeTruthy();
     expect(count(0)).toBeVisible();
-    expect(scorebug().queryByLabelText("2 balls, 1 strikes")).not.toBeInTheDocument();
+    expect(scorebug().queryByLabelText("2 balls, 1 strike")).not.toBeInTheDocument();
     expect(
       scorebug().getByRole("group", { name: "Contextual broadcast graphic" }),
     ).not.toHaveTextContent("Called strike");
@@ -511,7 +512,7 @@ describe("BroadcastCanvas presentation boundary", () => {
     pacer.waitForOutcome(key, spoken);
     act(() => creation.onResultVisible?.("older:1"));
     expect(spoken).not.toHaveBeenCalled();
-    expect(scorebug().getByLabelText("2 balls, 1 strikes")).toBeVisible();
+    expect(scorebug().getByLabelText("2 balls, 1 strike")).toBeVisible();
     expect(scorebug().getByLabelText("Away: Away, 2 runs")).toBeVisible();
     expect(scorebug().queryByText("Home run")).not.toBeInTheDocument();
     fireEvent.click(scorebug().getByLabelText("Scoreboard details"));

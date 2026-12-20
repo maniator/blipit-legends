@@ -77,6 +77,10 @@ function PlayerLabel({ name }: { name?: string }) {
 
 /** Responsive, accessible scoreboard. No timers, simulation subscriptions,
  * or outcome inference: even fullscreen uses exactly the supplied snapshot. */
+function countOf(n: number, noun: "run" | "ball" | "strike" | "out") {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
 export default function Scorebug({ snapshot, pitcherPitchCount, graphic: context }: ScorebugProps) {
   const graphic = snapshot.liveResult ?? context;
   const batter = snapshot.players.find((player) => player.role === "batter");
@@ -96,8 +100,8 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic: context
   });
 
   const half = snapshot.atBat === 0 ? "Top" : "Bottom";
-  const countText = `${snapshot.balls} balls, ${snapshot.strikes} strikes`;
-  const outText = `${snapshot.outs} ${snapshot.outs === 1 ? "out" : "outs"}`;
+  const countText = `${countOf(snapshot.balls, "ball")}, ${countOf(snapshot.strikes, "strike")}`;
+  const outText = countOf(snapshot.outs, "out");
   const showPitches =
     typeof pitcherPitchCount === "number" &&
     Number.isFinite(pitcherPitchCount) &&
@@ -118,7 +122,7 @@ export default function Scorebug({ snapshot, pitcherPitchCount, graphic: context
               <TeamScoreRow
                 key={team}
                 $color={teamColor(snapshot, team)}
-                aria-label={`${team === 0 ? "Away" : "Home"}: ${name}, ${score} runs`}
+                aria-label={`${team === 0 ? "Away" : "Home"}: ${name}, ${countOf(score, "run")}`}
               >
                 <TeamName title={name}>
                   <FullName>{name}</FullName>
