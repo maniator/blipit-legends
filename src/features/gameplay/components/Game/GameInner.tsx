@@ -28,6 +28,7 @@ import {
 import { ManagerSession, useManagerSession } from "@feat/gameplay/hooks/useManagerSession";
 import { useManagerSettings } from "@feat/gameplay/hooks/useManagerSettings";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
+import { rememberSlot, resumeSlot } from "@feat/saves/hooks/resumeSlot";
 import { type BufferedGameAction, useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -79,18 +80,6 @@ const maybeShowStealClampToast = (
     _stealClampToastShown = true;
     showToast(true);
   }
-};
-
-/** Finds the best save to auto-resume: prefer seed+snapshot match, fallback to any snapshot. */
-const findMatchedSave = (saves: SaveRecord[]): SaveRecord | null => {
-  const currentSeed = getSeed()?.toString(36);
-  let anySnapshot: SaveRecord | null = null;
-  for (const s of saves) {
-    if (s.stateSnapshot == null) continue;
-    if (currentSeed != null && s.seed === currentSeed) return s; // best match
-    if (anySnapshot == null) anySnapshot = s; // first snapshot fallback
-  }
-  return anySnapshot;
 };
 
 interface Props {
@@ -245,7 +234,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [rxAutoSave, setRxAutoSave] = React.useState<SaveRecord | null>(null);
   React.useEffect(() => {
     if (restoredRef.current) return;
-    const matched = findMatchedSave(saves);
+    const matched = resumeSlot(saves, getSeed()?.toString(36));
     if (!matched) return;
     restoredRef.current = true;
     setRxAutoSave(matched);
@@ -287,6 +276,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         : getDefaultDecisionValues(),
     );
     rxSaveIdRef.current = rxAutoSave.id;
+    rememberSlot(rxAutoSave.id);
     // If the restored save was already FINAL, mark it so history sync skips re-commit.
     setWasAlreadyFinalOnLoad(snap.state.gameOver === true);
     setGameActive(true);
@@ -491,6 +481,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     );
 
     rxSaveIdRef.current = pendingLoadSave.id;
+    rememberSlot(pendingLoadSave.id);
     // If the loaded save was already FINAL, mark it so history sync skips re-commit.
     setWasAlreadyFinalOnLoad(snap.state.gameOver === true);
     setGameActive(true);
@@ -553,6 +544,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       );
 
       rxSaveIdRef.current = slot.id;
+      rememberSlot(slot.id);
       // If the loaded save was already FINAL, mark it so history sync skips re-commit.
       setWasAlreadyFinalOnLoad(snap.state.gameOver === true);
       setGameActive(true); // no-op if already active; triggers scheduler if game was over

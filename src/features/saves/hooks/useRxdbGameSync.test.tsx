@@ -48,6 +48,36 @@ describe("useRxdbGameSync", () => {
     vi.clearAllMocks();
   });
 
+  it("records a new game paused before the first pitch and its first live command", async () => {
+    const refs = makeRefs(null);
+    let ctx = makeContextValue({ pitchKey: 0 });
+    const { result, rerender } = renderHook(
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef),
+      {
+        wrapper: ({ children }) => (
+          <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
+        ),
+      },
+    );
+    await act(async () => result.current("new-game"));
+    expect(saveStoreModule.SaveStore.updateProgress).toHaveBeenCalledWith(
+      "new-game",
+      0,
+      expect.objectContaining({ stateSnapshot: expect.objectContaining({ rngState: 42 }) }),
+    );
+    await act(async () => {
+      refs.actionBufferRef.current.push({ type: "strike", at: 0, payload: { swung: false } });
+      ctx = makeContextValue({ pitchKey: 1 });
+      rerender();
+    });
+    expect(saveStoreModule.SaveStore.updateProgress).toHaveBeenLastCalledWith(
+      "new-game",
+      1,
+      expect.objectContaining({ stateSnapshot: expect.objectContaining({ rngState: 42 }) }),
+    );
+    expect(saveStoreModule.SaveStore.appendEvents).toHaveBeenCalledTimes(1);
+  });
+
   it("does not flush on initial render", () => {
     const refs = makeRefs();
     renderSync(refs);

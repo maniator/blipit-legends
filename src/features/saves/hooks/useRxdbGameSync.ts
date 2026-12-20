@@ -9,6 +9,7 @@ import { getRngState } from "@shared/utils/rng";
 import type { StateSnapshot } from "@storage/types";
 
 import { createProgressWriter } from "./progressCheckpoint";
+import { rememberSlot } from "./resumeSlot";
 
 /** Action types that represent meaningful game events (stored in the event log). */
 const GAME_EVENT_TYPES = new Set([
@@ -127,7 +128,8 @@ export const useRxdbGameSync = (
       gameOver ||
       halfKey !== prior.halfKey ||
       pendingDecision !== prior.pendingDecision ||
-      (slotOpened && (pitchKey > 0 || pendingDecision)) ||
+      slotOpened ||
+      (pitchKey === 1 && prior.pitchKey === 0 && createdSaveId === saveId) ||
       samePitchDecision ||
       (document.hidden && pitchKey !== prior.pitchKey)
     )
@@ -164,14 +166,15 @@ export const useRxdbGameSync = (
     };
   }, []);
 
-  // A restored slot takes precedence over a late create. Only wake the
-  // component if play actually started before the database was ready.
+  // A restored slot takes precedence over a late create. A new slot needs
+  // its own snapshot even if the user pauses before the first pitch.
   return React.useCallback(
     (id: string) => {
       if (rxSaveIdRef.current !== null) return;
       rxSaveIdRef.current = id;
-      if (actionBufferRef.current.some((a) => GAME_EVENT_TYPES.has(a.type))) setCreatedSaveId(id);
+      rememberSlot(id);
+      setCreatedSaveId(id);
     },
-    [rxSaveIdRef, actionBufferRef],
+    [rxSaveIdRef],
   );
 };
