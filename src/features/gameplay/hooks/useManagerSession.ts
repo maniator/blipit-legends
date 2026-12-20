@@ -12,7 +12,7 @@ const ANSWERED = { kind: "answered" } as const;
 /** Share one answer and one unconfirmed selection between controls and save writers. */
 export const useManagerSession = (
   game: State,
-  enabled: boolean,
+  managerModeAllowed: boolean,
   settings?: ReturnType<typeof useManagerSettings>,
 ) => {
   const [candidate, selectCandidate] = React.useState<PinchHitterCandidate>();
@@ -24,9 +24,9 @@ export const useManagerSession = (
     [candidate],
   );
 
-  const restoreInput = React.useCallback((snapshot: StateSnapshot, managing: boolean) => {
+  const restoreInput = React.useCallback((snapshot: StateSnapshot, hasTeam: boolean) => {
     const { state } = snapshot;
-    const input = managing && !state.gameOver ? snapshot.managerInput : undefined;
+    const input = hasTeam && !state.gameOver ? snapshot.managerInput : undefined;
     const decision = state.pendingDecision;
     setAnsweredOnRestore(input?.kind === "answered" && !decision);
     selectCandidate(
@@ -42,7 +42,7 @@ export const useManagerSession = (
   const captureInput = (latest: State): StateSnapshot["managerInput"] => {
     // The command reader can be ahead of React during a page hide or a save.
     if (
-      !enabled ||
+      !managerModeAllowed ||
       latest.gameOver ||
       latest.gameInstanceId !== game.gameInstanceId ||
       latest.inning !== game.inning ||

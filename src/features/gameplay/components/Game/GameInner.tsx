@@ -204,7 +204,8 @@ const GameInner: React.FunctionComponent<Props> = ({
         : undefined,
     [gameActive, managerModeAllowed, managerMode, managedTeam, strategy, currentDecisionValues],
   );
-  const session = useManagerSession(game, managerControls?.managerMode === true, settings);
+  // Turning off the controls hides a decision but does not consume or reset it.
+  const session = useManagerSession(game, managerControls !== undefined, settings);
   const { restoreInput } = session;
   const attachCreatedSave = useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
     wasAlreadyFinalOnLoad,
@@ -260,7 +261,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     const { stateSnapshot: snap } = rxAutoSave;
     if (!snap) return;
     const setup = managerSetupForRestore(rxAutoSave);
-    restoreInput(snap, setup.managerMode && setup.managedTeam !== null);
+    restoreInput(snap, setup.managedTeam !== null);
     seasonGameIdRef.current = undefined;
     if (snap.rngState !== null) {
       restoreSeed(rxAutoSave.seed);
@@ -477,7 +478,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     });
 
     const setup = managerSetupForRestore(pendingLoadSave);
-    restoreInput(snap, setup.managerMode && setup.managedTeam !== null);
+    restoreInput(snap, setup.managedTeam !== null);
     setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
     setManagerMode(setup.managerMode && setup.managedTeam !== null);
     setManagedTeam(setup.managedTeam ?? 0);
@@ -539,7 +540,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       });
 
       const setup = managerSetupForRestore(slot);
-      restoreInput(snap, setup.managerMode && setup.managedTeam !== null);
+      restoreInput(snap, setup.managedTeam !== null);
       setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
       setManagerMode(setup.managerMode && setup.managedTeam !== null);
       setManagedTeam(setup.managedTeam ?? 0);

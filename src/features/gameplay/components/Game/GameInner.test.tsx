@@ -244,6 +244,42 @@ describe("GameInner — auto-save resume", () => {
     expect(rngModule.restoreRng).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a pending hitter choice while Manager Mode is disabled across a save", async () => {
+    const slot = makeAutoSaveSlot();
+    const save: SaveRecord = {
+      ...slot,
+      stateSnapshot: {
+        ...slot.stateSnapshot,
+        managerControls: { managerMode: false, managedTeam: 0, strategy: "contact" },
+        managerInput: { kind: "pinch_hitter", benchPlayerId: "ph2" },
+        state: {
+          ...slot.stateSnapshot.state,
+          atBat: 0,
+          batterIndex: [0, 0],
+          pendingDecision: {
+            kind: "pinch_hitter",
+            teamIdx: 0,
+            lineupIdx: 0,
+            candidates: [
+              { id: "ph1", name: "Lee", contactMod: 10, powerMod: 0 },
+              { id: "ph2", name: "Patel", contactMod: 0, powerMod: 10 },
+            ],
+          },
+        },
+      },
+    };
+    render(
+      <GameProviderWrapper>
+        <GameInner pendingLoadSave={save} />
+      </GameProviderWrapper>,
+    );
+    expect(screen.queryByTestId("pinch-hitter-select")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("manager-mode-toggle"));
+    expect(await screen.findByTestId("pinch-hitter-select", {}, { timeout: 5000 })).toHaveValue(
+      "ph2",
+    );
+  });
+
   it("falls back to the save header when the checkpoint controls are invalid", () => {
     const slot = makeAutoSaveSlot();
     const save: SaveRecord = {
