@@ -6,6 +6,8 @@ import {
   attemptDuration,
   attemptPhase,
   attemptTime,
+  FLIGHT_END,
+  GLOVE_CLOSE,
   isAttempt,
   PITCH_CONTACT,
   RELEASE,
@@ -205,10 +207,11 @@ export function broadcastOutcomeProgress(outcome: BroadcastTimingOutcome): numbe
       return 0;
     case "strikeout":
       return PITCH_CONTACT + 0.02;
-    case "foul":
     case "flyout":
+      return FLIGHT_END + GLOVE_CLOSE;
+    case "foul":
     case "home-run":
-      return 0.67;
+      return FLIGHT_END;
     case "groundout":
     case "fielder-choice":
       return outcome.forceBase === undefined ? 0.69 : 0.82;

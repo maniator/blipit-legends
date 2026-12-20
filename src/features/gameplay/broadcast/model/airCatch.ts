@@ -1,3 +1,4 @@
+import { GLOVE_CLOSE } from "./actionClock";
 import { type Assignment, relative, stance } from "./defensiveStance";
 import { clamp01, distanceXZ, headingTo, HOME, interpolate } from "./field";
 import { easeBetween } from "./pitchMotion";
@@ -55,7 +56,7 @@ export function airCatch(
       forward: 0.13 + 0.17 * reach - 0.18 * relaxed - sway,
       left: -sign * (0.29 - 0.23 * cradle + 0.24 * relaxed),
     }),
-    squeeze: clamp01(after / 0.015),
+    squeeze: clamp01(after / GLOVE_CLOSE),
     holding: after >= 0 ? "glove" : undefined,
   };
   const finalStride = 0.52 * Math.sin(Math.PI * forward);

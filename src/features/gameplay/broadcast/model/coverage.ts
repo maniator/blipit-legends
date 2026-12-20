@@ -1,4 +1,4 @@
-import { attemptCatch } from "./actionClock";
+import { attemptCatch, FLIGHT_END } from "./actionClock";
 import { isSteal } from "./battery";
 import { BASES, distanceXZ, FIRST_REACH, HOME, interpolate } from "./field";
 import { type Assignment, RELAY_CATCH } from "./fielding";
@@ -55,7 +55,7 @@ function collectorAssignment(
   if (play.kind === "flyout") {
     const motion =
       pocket[1] < 0.5 ? "dive" : pocket[1] < 0.8 ? "slide" : pocket[1] > 1.95 ? "jump" : "catch";
-    return { player, source: HOME, pocket, motion, catchAt: 0.67 };
+    return { player, source: HOME, pocket, motion, catchAt: FLIGHT_END };
   }
   const barehand = !!play.forceBase && !!(play.bunt || play.sacrificeBunt);
   if (!run) {

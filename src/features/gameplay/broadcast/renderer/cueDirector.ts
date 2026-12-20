@@ -12,8 +12,9 @@ import {
   RETURN_CATCH,
   returnsToPitcher,
 } from "@feat/gameplay/broadcast/model";
-import { ATTEMPT } from "@feat/gameplay/broadcast/model/actionClock";
+import { ATTEMPT, FLIGHT_END } from "@feat/gameplay/broadcast/model/actionClock";
 import { assignments } from "@feat/gameplay/broadcast/model/coverage";
+import { hasLiveResult } from "@feat/gameplay/broadcast/model/play";
 
 import { reactionProgress, revealProgress } from "./replay";
 
@@ -153,10 +154,10 @@ export class CueDirector {
     }
     if (crossed(reactionAt)) {
       const reaction = crowdReaction(play);
-      // A third out closes the glove on the same frame as the crowd
-      // reacts. Mix the two independent buses. Never replay a missed
-      // impact from an earlier marker on a skip or late settlement.
-      if (reaction && progress < 1 && this.catches.includes(reactionAt))
+      // At low frame rates impact and closure can land on one draw.
+      // Keep both sounds without repeating an impact already heard.
+      const impactAt = play.kind === "flyout" && hasLiveResult(play) ? FLIGHT_END : reactionAt;
+      if (reaction && progress < 1 && crossed(impactAt) && this.catches.includes(impactAt))
         return { impact: "glove", crowd: reaction };
       if (reaction) return reaction;
     }

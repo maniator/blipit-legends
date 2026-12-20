@@ -1,4 +1,5 @@
 import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
+import { FLIGHT_END } from "./actionClock";
 import { supportDefense } from "./backups";
 import { arc as flight, PITCH_CONTACT, sampleBattery } from "./battery";
 import { assignments } from "./coverage";
@@ -21,7 +22,7 @@ const arc = (from: Vec3, to: Vec3, t: number, height: number) =>
 function foulSkip(landing: Vec3, p: number): Vec3 {
   // The first bounce and the umpire's signal share the reveal frame.
   // Carry two shorter hops into a slowing roll before the side screen.
-  const t = clamp01((p - 0.67) / 0.31);
+  const t = clamp01((p - FLIGHT_END) / 0.31);
   const carry = 1 + 0.42 * t * (2 - t);
   const hop = t < 0.35 ? t / 0.35 : clamp01((t - 0.35) / 0.17);
   const height = 4 * (t < 0.35 ? 0.39 : 0.09) * hop * (1 - hop);
@@ -58,7 +59,7 @@ function separate(
   const forward = end[2] - origin[2];
   if (t <= 0 || t >= 1 || forward < 1 || play.bunt || play.sacrificeBunt) return position;
   const time = (p: number) => broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, p);
-  const seconds = (time(0.67) - time(PITCH_CONTACT)) / 1000;
+  const seconds = (time(FLIGHT_END) - time(PITCH_CONTACT)) / 1000;
   const launch = play.contact === "pop" ? 14 : play.contact === "fly" ? 22 : 31;
   // Integrate a decaying velocity. Its contribution starts at gain,
   // decreases to -gain/11 and sums to exactly zero at the endpoint.
@@ -73,11 +74,11 @@ function battedFlight(play: BroadcastPlay, p: number, contact: Vec3, collector?:
   const landing =
     collector?.run?.landing ??
     (play.kind === "flyout" && collector ? collector.pocket : landingPoint(play));
-  const t = clamp01((p - PITCH_CONTACT) / (0.67 - PITCH_CONTACT));
-  if (p >= 0.67 && collector && collector.catchAt > 0.67) {
+  const t = clamp01((p - PITCH_CONTACT) / (FLIGHT_END - PITCH_CONTACT));
+  if (p >= FLIGHT_END && collector && collector.catchAt > FLIGHT_END) {
     // Keep the final hop moving forward. A confirmed hit must touch turf
     // before a defender can take possession.
-    const u = (p - 0.67) / (collector.catchAt - 0.67);
+    const u = (p - FLIGHT_END) / (collector.catchAt - FLIGHT_END);
     if (collector.run) {
       const roll =
         play.kind === "triple"
@@ -103,12 +104,13 @@ function battedFlight(play: BroadcastPlay, p: number, contact: Vec3, collector?:
     return separate(play, contact, landing, position, t, 0.18);
   }
   if (hitsBackstop(play)) {
-    if (p < 0.67) return arc(contact, landing, t, 1.75);
-    return arc(landing, [landing[0] * 0.95, 0.08, -16.1], (p - 0.67) / 0.205, 1.05);
+    if (p < FLIGHT_END) return arc(contact, landing, t, 1.75);
+    return arc(landing, [landing[0] * 0.95, 0.08, -16.1], (p - FLIGHT_END) / 0.205, 1.05);
   }
-  if (play.kind === "foul") return p < 0.67 ? arc(contact, landing, t, 3.15) : foulSkip(landing, p);
-  if (play.kind === "home-run" && p > 0.67) {
-    const u = clamp01((p - 0.67) / (0.003 + 0.001 * landing[1]));
+  if (play.kind === "foul")
+    return p < FLIGHT_END ? arc(contact, landing, t, 3.15) : foulSkip(landing, p);
+  if (play.kind === "home-run" && p > FLIGHT_END) {
+    const u = clamp01((p - FLIGHT_END) / (0.003 + 0.001 * landing[1]));
     const reach = 1 + u * landing[1] * 0.008;
     return [landing[0] * reach, landing[1] * (1 - u) + 1.1 * u, landing[2] * reach];
   }

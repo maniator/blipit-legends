@@ -3,6 +3,10 @@ import type { BroadcastPlay } from "./types";
 
 export const RELEASE = 0.16;
 export const PITCH_CONTACT = 0.36;
+export const FLIGHT_END = 0.67;
+// First contact produces the glove sound. The fielder secures the
+// catch as the web closes around the ball on the following frames.
+export const GLOVE_CLOSE = 0.015;
 export const RETURN_CATCH = 0.9;
 
 type Kind = BroadcastPlay["kind"];

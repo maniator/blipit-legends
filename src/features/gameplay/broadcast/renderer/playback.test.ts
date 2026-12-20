@@ -82,6 +82,10 @@ describe("presentation clock", () => {
     clock.progress = 0.6699;
     expect(clock.takeVisibleResult()).toBeUndefined();
     clock.progress = 0.67;
+    expect(clock.takeVisibleResult()).toBeUndefined();
+    clock.progress = 0.68499;
+    expect(clock.takeVisibleResult()).toBeUndefined();
+    clock.progress = 0.685;
     expect(clock.takeVisibleResult()).toBe("two");
     expect(clock.takeOutcome(1)).toBeUndefined();
     clock.update({ ...frame, paused: true });

@@ -1,4 +1,4 @@
-import { ATTEMPT } from "./actionClock";
+import { ATTEMPT, GLOVE_CLOSE } from "./actionClock";
 import { airCatch } from "./airCatch";
 import { waypoint } from "./battery";
 import { type Assignment, GATHER_POSE, relative, RETURN_STEP, stance } from "./defensiveStance";
@@ -79,7 +79,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   const turn = releaseAt ? (returning ? easeBetween(gather, 0, 0.819) : gather) : 0;
   const delta = Math.atan2(Math.sin(direction - facing), Math.cos(direction - facing));
   const heading = caught ? facing + delta * turn : route.heading;
-  const squeeze = progress(p, catchAt, catchAt + 0.015);
+  const squeeze = progress(p, catchAt, catchAt + GLOVE_CLOSE);
   const hands: HandTargets = { squeeze };
   let action: PlayerMotion = motion;
   let phase = progress(p, arrival, catchAt) * 0.5;
@@ -103,7 +103,8 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   if (caught) glove = pocket;
   if (a.base) {
     defense.bag = BASES[a.base];
-    if (a.base === 1) defense.stretch = reach * (1 - progress(p, catchAt + 0.015, catchAt + 0.085));
+    if (a.base === 1)
+      defense.stretch = reach * (1 - progress(p, catchAt + GLOVE_CLOSE, catchAt + 0.085));
   }
   if (throwing) {
     // Keep the eyes on the ball through the take, then pick up the

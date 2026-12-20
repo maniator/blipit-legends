@@ -160,7 +160,7 @@ describe("presentation cue direction", () => {
   });
 
   it.each([0, 1] as const)(
-    "mixes the third-out glove and reaction once for batting side %d",
+    "sounds contact first and reacts to a closed mitt once for batting side %d",
     (side) => {
       const director = new CueDirector();
       const catchPlay = play("flyout", "third-out", side);
@@ -171,9 +171,19 @@ describe("presentation cue direction", () => {
         director.update({ play: catchPlay, progress, silent });
       expect(sample(PITCH_CONTACT)).toBe("bat");
       expect(sample(0.669)).toBeUndefined();
-      expect(sample(0.67)).toEqual({ impact: "glove", crowd: side ? "groan" : "applause" });
+      const squeezeAt = (p: number) =>
+        sampleBroadcastPlay(catchPlay, p).players.find((a) => a.hands?.holding === "glove")?.hands
+          ?.squeeze;
+      expect(squeezeAt(0.67)).toBe(0);
+      expect(sample(0.67)).toBe("glove");
       expect(sample(0.68)).toBeUndefined();
+      expect(squeezeAt(0.685)).toBe(1);
+      expect(sample(0.685)).toBe(side ? "groan" : "applause");
       expect(sample(1)).toBeUndefined();
+      catchPlay.eventKey = "one-frame";
+      expect(sample(0.669)).not.toBe("glove");
+      expect(sample(0.69)).toEqual({ impact: "glove", crowd: side ? "groan" : "applause" });
+      expect(sample(0.7)).toBeUndefined();
       catchPlay.eventKey = "skip";
       expect(sample(1, true)).toBeUndefined();
       expect(sample(1)).toBeUndefined();
