@@ -143,6 +143,16 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       ? relative(plant, heading, { height: 1.08, forward: 0.95, left: sign * 0.09 })
       : relative(plant, facing, { height: 1, forward: 0.23, left: sign * 0.32 });
   let glove = interpolate(open, pocket, reach);
+  if (a.run && !caught) {
+    // Get the web down before the last hop. Bring the glove back
+    // slightly, then sweep forward into the ball. A straight descent
+    // catches a rising roller on the fingertips above the pocket.
+    const lower = easeBetween(reach, 0.59, 0.95);
+    glove[1] += lower * (pocket[1] - glove[1]);
+    const draw = 0.052 * lower * (1 - easeBetween(reach, 0.875, 1));
+    glove[0] -= Math.sin(facing) * draw;
+    glove[2] -= Math.cos(facing) * draw;
+  }
   if (caught) glove = pocket;
   else if (motion === "jump") {
     glove = interpolate(
@@ -300,6 +310,10 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   if (motion === "field" && !a.barehand) {
     if (feet.backhand && p < exchange)
       hands.backhand = easeBetween(reach, 0.2, 0.91) * (1 - easeBetween(p, catchAt, exchange));
+    if (a.run) {
+      const lift = releaseAt ? exchange : catchAt + 0.075;
+      hands.scoop = easeBetween(reach, 0.66, 0.95) * (1 - easeBetween(p, catchAt, lift));
+    }
     hands.roll = Math.PI * clamp01((1.08 - glove[1]) / 0.72) - 0.72 * (hands.backhand ?? 0);
   }
   if (caught && (!releaseAt || p <= releaseAt))

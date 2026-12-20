@@ -1,11 +1,13 @@
-import { Vector3 } from "three";
+import { type Mesh, Triangle, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { GATHER_SHARE } from "../model/actionClock";
 import { assignments } from "../model/coverage";
 import { sampleBroadcastPlay } from "../model/movement";
+import { broadcastElapsedAtProgress, broadcastProgressAtElapsed } from "../model/play";
 import { event, game } from "../model/transitionFixtures.testHelpers";
+import { BROADCAST_REALISTIC_PACE_MS as speed } from "../pacingConstants";
 import { loadCharacterFactory } from "./index";
 import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 
@@ -146,6 +148,79 @@ it.each(["R", "L"] as const)(
               expect(drive.y).toBeGreaterThan(0.24);
             }
           }
+        }
+      }
+    } finally {
+      actor.dispose();
+      factory.dispose();
+    }
+  },
+);
+
+it.each([
+  [69, "double", "deep", "p_fix_home_8", "L"],
+  [132, "triple", "deep", "p_fix_home_8", "L"],
+  [185, "triple", "line", "p_14_L2", "R"],
+  // Reuse the same carom with a tall, narrow build close to full reach.
+  [185, "triple", "line", "carom15-144023", "R"],
+] as const)(
+  "fields the wall return on #%i through the open web",
+  async (pitchKey, kind, contact, id, handedness) => {
+    const play = event(game, { ...game, pitchKey }, { kind, contact });
+    play.before.teams = pitchKey === 185 ? ["ct_test_28", "ct_test_14"] : ["LAK", "RIV"];
+    const [a] = assignments(play);
+    expect(a.run?.carom).toBeDefined();
+    Object.assign(a.player, { id, handedness });
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    const actor = factory.createCharacter(a.player);
+    try {
+      const glove = actor.group.getObjectByName("fieldingGlove") as Mesh;
+      const faces = glove.geometry.index!;
+      const vertices = Array.from(
+        { length: glove.geometry.attributes.position.count },
+        () => new Vector3(),
+      );
+      const triangle = new Triangle();
+      const nearest = new Vector3();
+      const at = broadcastElapsedAtProgress(speed, play, a.catchAt);
+      for (const ms of [-60, -40, -32, -28, -24, -20, -15, -8, -1, 0]) {
+        const frame = sampleBroadcastPlay(
+          play,
+          ms ? broadcastProgressAtElapsed(speed, play, at + ms) : a.catchAt,
+        );
+        const f = frame.players.find((p) => p.id === id)!;
+        actor.group.position.fromArray(f.position);
+        actor.group.rotation.y = f.heading;
+        actor.setAnimation(f.motion, f.motionProgress, f.hands, f.strideWeight, f.defense);
+        actor.group.updateMatrixWorld(true);
+        expect(f.hands?.holding).toBe(ms === 0 ? "glove" : undefined);
+        // Check the actual curved pocket and lacing against the 37 mm
+        // ball. Testing the socket alone misses contact at the fingertips.
+        const ball = new Vector3(...frame.ball);
+        let floor = Infinity;
+        vertices.forEach((point, i) => {
+          glove.getVertexPosition(i, point).applyMatrix4(glove.matrixWorld);
+          floor = Math.min(floor, point.y);
+        });
+        expect(floor, "warning track at " + ms).toBeGreaterThan(0.018);
+        let distance = Infinity;
+        for (let i = 0; i < faces.count; i += 3) {
+          triangle.setFromPointsAndIndices(
+            vertices,
+            faces.getX(i),
+            faces.getX(i + 1),
+            faces.getX(i + 2),
+          );
+          distance = Math.min(
+            distance,
+            triangle.closestPointToPoint(ball, nearest).distanceTo(ball),
+          );
+        }
+        expect(distance, "leather at " + ms).toBeGreaterThan(0.037);
+        if (!ms) {
+          expect(glove.getWorldDirection(new Vector3()).y).toBeLessThan(-0.1);
+          expect(new Vector3(...actor.ballPosition!()!).distanceTo(ball)).toBeLessThan(0.008);
         }
       }
     } finally {

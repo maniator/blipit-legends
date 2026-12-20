@@ -103,6 +103,8 @@ export interface HandTargets {
   squeeze?: number;
   /** Roll the fingers down to scoop or tag. */
   roll?: number;
+  /** Tip the web toward the last rise of a rolling ball. */
+  scoop?: number;
   /** Reach outside the throwing-side knee on a lateral pickup. */
   backhand?: number;
   /** Bend at the belt to lift a bunted ball off the grass. */

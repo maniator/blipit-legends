@@ -60,6 +60,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     {
       mitt = false,
       roll = 0,
+      scoop = 0,
       backhand = 0,
       barehand,
       throwing,
@@ -68,6 +69,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
     }: {
       mitt?: boolean;
       roll?: number;
+      scoop?: number;
       backhand?: number;
       barehand?: number;
       throwing?: Vec3;
@@ -141,6 +143,9 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       rotation.premultiply(
         parentRotation.setFromAxisAngle(aim.set(0, 1, 0), sign * 0.26 * backhand),
       );
+    // Tip the open face toward a rising roller before solving the wrist.
+    // The web stays on the ball while the fingertips clear the turf.
+    if (scoop) rotation.multiply(tilt.setFromAxisAngle(aim.set(1, 0, 0), -0.52 * scoop));
     if (mitt && cover) rotation.slerp(inward, cover);
     offset.copy(mitt ? socket : grip);
     if (brace) {
@@ -293,6 +298,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
           {
             mitt: true,
             roll: targets.roll,
+            scoop: targets.scoop,
             backhand: targets.backhand,
             barehand: targets.barehand,
             throwing: fielding ? undefined : targets.throwing,
