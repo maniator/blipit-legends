@@ -132,11 +132,13 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
       blend: 1 - easeBetween(reach, motion === "dive" ? 0.28 : low ? 0.33 : 0, blendEnd),
     };
   }
-  let glove = interpolate(
-    relative(plant, facing, { height: 1, forward: 0.23, left: sign * 0.32 }),
-    pocket,
-    reach,
-  );
+  // Start an infielder's scoop out in front. Let the ball come up
+  // into the open web without dragging the mitt through the leading leg.
+  const open =
+    defense.steps?.infield && !a.barehand
+      ? relative(plant, heading, { height: 1.08, forward: 0.95, left: sign * 0.09 })
+      : relative(plant, facing, { height: 1, forward: 0.23, left: sign * 0.32 });
+  let glove = interpolate(open, pocket, reach);
   if (caught) glove = pocket;
   else if (motion === "jump") {
     glove = interpolate(

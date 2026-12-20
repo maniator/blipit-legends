@@ -9,6 +9,10 @@ import type { AnimatedPlayer, BroadcastPlay, Footprint, PursuitSteps } from "./t
 
 const angle = (radians: number) => Math.atan2(Math.sin(radians), Math.cos(radians));
 
+// Set both cleats just behind the hips with the toes open toward
+// the knees. The same prints carry through the turn into the throw.
+export const infieldScoop = { width: 0.336, z: -0.105, yaw: 0.15, spread: 0.21 };
+
 /** Use a drop step to keep sight of a short grounder. Open the hips
  * further on a long chase. Keep the exact path and interception time. */
 export function infieldSteps(
@@ -81,8 +85,12 @@ export function infieldSteps(
     const yaw = turn((n + other) / 2);
     const side = n % 2 === (leftFirst ? 0 : 1) ? 1 : -1;
     function ankle(f: Footprint, sign: number) {
-      const width = f.stance === "scoop" ? 0.243 : 0.165 - 0.1 * f.speed + 0.12 * (f.side ?? 0);
-      return relative(f.position, f.heading, { left: sign * width });
+      const scoop = f.stance === "scoop";
+      const width = scoop ? infieldScoop.width : 0.165 - 0.1 * f.speed + 0.12 * (f.side ?? 0);
+      return relative(f.position, f.heading, {
+        left: sign * width,
+        forward: scoop ? infieldScoop.z : 0,
+      });
     }
     const [x, , z] = ankle(foot, side);
     const [mx, , mz] = ankle(mate, -side);

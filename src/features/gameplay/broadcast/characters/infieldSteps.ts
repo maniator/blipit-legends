@@ -1,7 +1,8 @@
 import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
 
 import { GATHER_SHARE } from "../model/actionClock";
-import type { AnimatedPlayer } from "../model/types";
+import { infieldScoop } from "../model/infieldSteps";
+import type { AnimatedPlayer, PursuitSteps } from "../model/types";
 import { solveLimb } from "./grip";
 import { stanceOffsets } from "./pursuitStride";
 import { backFoot, leadFoot } from "./returnThrow";
@@ -12,13 +13,28 @@ type Gather = NonNullable<NonNullable<AnimatedPlayer["defense"]>["infieldGather"
 
 /** Carry the pocket ahead of the knees on a shuffle. Keep the eyes up
  * as the torso inclines, leaving a little counter-swing for balance. */
-export function shuffleGrounder(bones: ReadonlyMap<string, Bone>, mirror: boolean, weight: number) {
+export function carryGrounder(
+  bones: ReadonlyMap<string, Bone>,
+  mirror: boolean,
+  { shuffle: weight = 0, phase, settle }: PursuitSteps,
+) {
   bones.get("spine")!.rotation.x += 0.24 * weight;
   bones.get("neck")!.rotation.x -= 0.24 * weight;
   for (const side of ["left", "right"] as const) {
     const glove = (side === "left") !== mirror;
-    bones.get(side + "UpperArm")!.rotation.x -= (glove ? 0.59 : 0.38) * weight;
-    bones.get(side + "Forearm")!.rotation.x -= (glove ? 0.43 : 0.39) * weight;
+    const arm = bones.get(side + "UpperArm")!.rotation;
+    const forearm = bones.get(side + "Forearm")!.rotation;
+    arm.x -= (glove ? 0.59 : 0.38) * weight;
+    forearm.x -= (glove ? 0.43 : 0.39) * weight;
+    if (glove) {
+      // Swing outside the thigh, then bring the web forward as the
+      // final strides shorten. Don't swing back through the rising knee.
+      const sign = mirror ? -1 : 1;
+      arm.x = lerp(arm.x, -0.55, settle);
+      arm.y = lerp(arm.y, -sign * 0.16, settle);
+      arm.z = lerp(arm.z + sign * 0.2 * smoothstep(phase, 0, 1), -sign * 0.42, settle);
+      forearm.x = lerp(forearm.x, -0.42, settle);
+    }
   }
 }
 
@@ -32,7 +48,8 @@ export function gatherGrounder(
   { plant, facing, turn, gather, finish, sidearm }: Gather,
 ) {
   const hips = bones.get("hips")!;
-  const { width, z } = stanceOffsets.scoop;
+  const { width, z, yaw } = infieldScoop;
+  const spread = infieldScoop.spread * (1 - smoothstep(gather, 0.1, 0.5));
   for (const side of ["left", "right"] as const) {
     const sign = side === "left" ? 1 : -1;
     const lead = (side === "left") !== mirror;
@@ -59,7 +76,7 @@ export function gatherGrounder(
       .add(new Vector3(...plant))
       .lerp(foot.getWorldPosition(new Vector3()), blend);
     const pole = group
-      .localToWorld(new Vector3(sign * 0.36, 0.5, 0.9))
+      .localToWorld(new Vector3(sign * (0.36 + spread), 0.5, 0.9))
       .lerp(shin.getWorldPosition(new Vector3()), blend);
     const current = hips.quaternion
       .clone()
@@ -67,7 +84,7 @@ export function gatherGrounder(
       .multiply(shin.quaternion)
       .multiply(foot.quaternion);
     const sole = new Quaternion()
-      .setFromAxisAngle(up, heading - group.rotation.y)
+      .setFromAxisAngle(up, heading - group.rotation.y + sign * yaw * (1 - shift))
       .slerp(current, blend);
     if (finish > 0) {
       // Land the trailing foot in its final print as it swings through.

@@ -1,5 +1,6 @@
 import { type Bone, Euler, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
 
+import { infieldScoop } from "../model/infieldSteps";
 import type { Footprint, PursuitSteps } from "../model/types";
 import { catchLeap } from "./catchLeap";
 import { soleHeight } from "./gait";
@@ -24,7 +25,7 @@ export function pursuitStride(
   model: Object3D,
   bones: ReadonlyMap<string, Bone>,
   steps: PursuitSteps,
-  scoop: boolean,
+  scoop?: number,
 ) {
   const hips = bones.get("hips")!;
   const { phase, shuffle = 0 } = steps;
@@ -33,17 +34,20 @@ export function pursuitStride(
     steps.leap && catchLeap(steps.leap, { group, scale, phase, leftFirst: steps.leftFirst });
   function ankle({ position, heading, stance, speed, side = 0 }: Footprint, sign: number) {
     // Widen lateral shuffles, narrow the track in a full sprint.
-    const width = stance ? stanceOffsets[stance].width : 0.165 - speed * 0.1 + 0.12 * side;
-    const z = stance ? stanceOffsets[stance].z : 0;
+    const print =
+      stance === "scoop" && steps.infield ? infieldScoop : stance && stanceOffsets[stance];
+    const width = print ? print.width : 0.165 - speed * 0.1 + 0.12 * side;
+    const z = print?.z ?? 0;
     const point = new Vector3(sign * width * scale.x, 0, z * scale.z);
     point.applyAxisAngle(up, heading).add(new Vector3(...position));
     return group.worldToLocal(point).divide(scale);
   }
 
   const stride = 0.868 - 0.024 * Math.cos(2 * Math.PI * phase);
-  let height = scoop
-    ? hips.position.y + model.position.y / scale.y
-    : lerp(lerp(stride, 0.928, steps.reach), 0.945, steps.settle);
+  let height =
+    scoop !== undefined
+      ? hips.position.y + model.position.y / scale.y
+      : lerp(lerp(stride, 0.928, steps.reach), 0.945, steps.settle);
   if (steps.infield) {
     // Stay loaded for the shuffle. Start lowering the hips before the
     // braking cleat lands so a long reach cannot jerk the torso down.
@@ -71,6 +75,8 @@ export function pursuitStride(
     const delta = to.heading - from.heading;
     let yaw =
       from.heading + weight * Math.atan2(Math.sin(delta), Math.cos(delta)) - group.rotation.y;
+    if (steps.infield && to.stance === "scoop")
+      yaw += sign * infieldScoop.yaw * (from.stance === "scoop" ? 1 : weight);
     const speed = lerp(from.speed, to.speed, weight);
     const arc = smoothstep(swing, 0, 0.37) * smoothstep(1 - swing, 0, 0.37);
     point.x += sign * arc * Math.max(0, 0.09 - point.x * sign);
@@ -97,13 +103,14 @@ export function pursuitStride(
     height = Math.min(height, point.y + reach - hip.y + hips.position.y);
     return { thigh, shin, foot, point, yaw, pitch, speed, sign };
   });
-  if (!scoop && !steps.infield) {
+  if (scoop === undefined && !steps.infield) {
     const entry = smoothstep(phase, 0, 1.5);
     height = lerp(0.841, height, entry);
   }
   model.position.y = scale.y * (height - hips.position.y);
+  const spread = steps.infield ? infieldScoop.spread * smoothstep(scoop ?? 0, 0.08, 0.58) : 0;
   for (const { thigh, shin, foot, point, yaw, pitch, speed, sign } of legs) {
-    const pole = new Vector3(sign * (0.36 - 0.22 * speed), 0.5, 0.9);
+    const pole = new Vector3(sign * (0.36 - 0.22 * speed + spread), 0.5, 0.9);
     solveLimb(
       thigh,
       shin,

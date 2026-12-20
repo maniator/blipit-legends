@@ -41,7 +41,7 @@ import { poseReadyHands, setFingerGrip } from "./grip";
 import { contactRig } from "./handContact";
 import { headfirstPose, reachBase } from "./headfirst";
 import { hitterRig } from "./hitter";
-import { gatherGrounder, shuffleGrounder } from "./infieldSteps";
+import { carryGrounder, gatherGrounder } from "./infieldSteps";
 import { fitUniform } from "./jersey";
 import { lowCatchEntry, presentLowGlove } from "./lowCatchEntry";
 import { moundFooting } from "./mound";
@@ -385,11 +385,11 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         // Apply the split step after the stride solver has placed the legs.
         // Applying it before that solve erases the defender's first weight shift.
         if (defense?.ready) fielding.ready(defense.ready);
-        if (animation === "run" && defense?.steps?.shuffle)
-          shuffleGrounder(bones, mirror, defense.steps.shuffle);
+        if (animation === "run" && defense?.steps?.infield)
+          carryGrounder(bones, mirror, defense.steps);
         if (defense && (animation === "field" || animation === "throw")) fielding.squareFeet();
         if ((moving || animation === "jump") && defense?.steps) {
-          pursuitStride(group, model, bones, defense.steps, false);
+          pursuitStride(group, model, bones, defense.steps);
           if (defense.steps.lowReach) presentLowGlove(bones, mirror, defense.steps.lowReach);
         } else if (!moving || strideWeight < 1 || defense?.ready) {
           model.position.y = 0;
@@ -523,7 +523,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             lowCatchEntry(model, bones, p, animation === "dive", mirror);
         }
         if (animation === "field" && defense?.steps)
-          pursuitStride(group, model, bones, defense.steps, true);
+          pursuitStride(group, model, bones, defense.steps, 2 * p);
         if (defense?.infieldGather)
           gatherGrounder(group, model, bones, mirror, defense.infieldGather);
         if (defense?.force) fielding.footwork(defense.force);

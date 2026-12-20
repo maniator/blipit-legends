@@ -62,6 +62,12 @@ it.each([
     const actor = factory.createCharacter(player);
     const group = actor.group;
     const glove = group.getObjectByName("fieldingGlove")!;
+    const pants = group.getObjectByName("Uniform") as SkinnedMesh;
+    const leg = pants.geometry.attributes.skinIndex;
+    const cloth = Array.from({ length: leg.count }, (_, i) => i).filter((i) =>
+      /Thigh|Shin/.test(pants.skeleton.bones[leg.getX(i)].name),
+    );
+    expect(cloth.length).toBeGreaterThan(0);
     const shoe = group.getObjectByName("Footwear") as SkinnedMesh;
     const { position, skinIndex } = shoe.geometry.attributes;
     const point = new Vector3();
@@ -122,6 +128,17 @@ it.each([
         air = Math.min(feet[0].y, feet[1].y) < 0.012 ? 0 : air + 10;
         expect(air).toBeLessThanOrEqual(slot === "2B" ? 0 : 90);
         group.updateMatrixWorld(true);
+        if (ms >= time(catchAt - 0.06) && ms <= transfer) {
+          // The leather extends about 12 cm either side of the socket.
+          // Check the trouser surface as the knees bend, not just the joints.
+          const pocket = glove.localToWorld(new Vector3(0, 0.105, 0.083));
+          let gap = Infinity;
+          for (const i of cloth) {
+            pants.getVertexPosition(i, point).applyMatrix4(pants.matrixWorld);
+            gap = Math.min(gap, point.distanceTo(pocket));
+          }
+          expect(gap).toBeGreaterThan(0.14);
+        }
         // Track the same loaded studs. A foot rotating on the spot can
         // drag its heel even though the ankle itself barely moves.
         for (const foot of tread) {
@@ -165,6 +182,12 @@ it.each([
         legs(time + 0.1).forEach((q, i) => expect(q.angleTo(before[i])).toBeLessThan(0.02));
       }
       const catchFeet = sample(take).feet;
+      for (const [i, side] of ["left", "right"].entries()) {
+        const shoe = group.getObjectByName(side + "Foot")!;
+        const toe = new Vector3().setFromMatrixColumn(shoe.matrixWorld, 2).setY(0);
+        const knee = group.getObjectByName(side + "Shin")!.getWorldPosition(new Vector3());
+        expect(knee.sub(catchFeet[i]).setY(0).angleTo(toe)).toBeLessThan(0.08);
+      }
       const support = sample(transfer).feet.map((foot, i) => foot.distanceTo(catchFeet[i]));
       expect(Math.min(...support)).toBeLessThan(0.005);
       expect(Math.max(...support)).toBeGreaterThan(0.06);
