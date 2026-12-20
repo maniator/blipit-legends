@@ -144,6 +144,19 @@ export function buildCommentary(
   // startup. No next pitch is waiting. Keep a bound for lost end events
   // without interrupting a slower device midway through the score.
   if (after.gameOver) plan.exchangeMs = Math.max(plan.exchangeMs ?? 0, 15_000);
+  // Radio has no visible scorebug to fall back on. If a live reading
+  // misses the neural deadline, the device may only have time for one
+  // turn. Put the score in that turn without delaying the next pitch.
+  // A performed reaction still hands off its own detail when heard.
+  // A device lead bypasses it, even with the studio analyst selected.
+  const solo = !plan.recordings || (plan.recordings.detail && !plan.recordings.analysis);
+  if (radio && facts.runs > 0 && !after.gameOver && solo && !options.leadMuted) {
+    const lead =
+      memory && !options.explicit && !action && kind === "flyout"
+        ? linkSteals(facts, memory, plan)
+        : plan;
+    return { ...lead, call: lead.call + " " + scoreLine(facts, true), analysis: undefined };
+  }
   if (fast || action || options.explicit || !memory) return plan;
   if (kind === "steal" || (kind === "flyout" && facts.runs)) return linkSteals(facts, memory, plan);
   const exchange = conversation(facts, memory, plan, radio);

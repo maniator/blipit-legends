@@ -23,6 +23,8 @@ export interface CommentaryOptions {
   recorded?: boolean;
   /** A device without any listed speech voices can still call radio results. */
   noDeviceVoices?: boolean;
+  /** Keep a score reply available when only the analyst is on air. */
+  leadMuted?: boolean;
   style?: "tv" | "radio";
   /** A command that arrived while autoplay was paused. */
   explicit?: boolean;

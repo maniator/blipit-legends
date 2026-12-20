@@ -22,6 +22,14 @@ export function playByPlay(facts: Facts, radio = false, liveField = false): stri
         : outcome.kind === "single" && outcome.bunt
           ? "Bunt single!"
           : `${hitter} ${outcome.kind}s!`;
+    // On radio the score is part of this turn. Keep the hitter on
+    // single-run plays. Call multiple runners home in one short clause
+    // without inferring an RBI from the scoreboard.
+    if (radio && outcome.kind !== "fielder-choice") {
+      if (runs === 1) return result;
+      const hit = outcome.kind === "single" && outcome.bunt ? "bunt single" : outcome.kind;
+      return `${start(number(runs))} score on a ${hit}!`;
+    }
     return `${result} ${runs === 1 ? "A run scores!" : start(number(runs)) + " runs score!"}`;
   }
   switch (outcome.kind) {
@@ -128,7 +136,9 @@ export function playByPlay(facts: Facts, radio = false, liveField = false): stri
     case "flyout":
       if (outcome.bunt) return `${hitter} pops up the bunt. Caught!`;
       if (runs && after.outLog.length > before.outLog.length && after.outLog.at(-1)?.isSacFly)
-        return `Sacrifice fly! ${hitter} brings the run home.`;
+        return radio
+          ? `Sacrifice fly by ${batter}!`
+          : `Sacrifice fly! ${hitter} brings the run home.`;
       if (outcome.contact === "pop") return pick("Popped up, and caught.", `${hitter} pops out.`);
       if (outcome.contact === "line") return pick("Line drive, caught!", `${hitter} lines out.`);
       if (outcome.contact === "deep")

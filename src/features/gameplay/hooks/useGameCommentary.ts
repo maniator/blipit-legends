@@ -145,7 +145,11 @@ export function useGameCommentary({
       conversation: lead.level && analyst.level ? conversation.current : undefined,
       // A ready worker can miss a reveal. Keep recorded Radio coverage
       // when the device cannot supply an immediate reading.
-      noDeviceVoices: !voices.length,
+      // The system default can speak before voiceschanged supplies a list.
+      // A selected device lead cannot play a studio-only score reply.
+      noDeviceVoices:
+        !voices.length && !(lead.voice && lead.level && window.speechSynthesis?.speak),
+      leadMuted: !lead.level,
       explicit: paused,
       rosters: [awayTeamDoc, homeTeamDoc],
     });

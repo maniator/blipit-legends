@@ -69,6 +69,87 @@ it("keeps the count on two-strike fouls and identifies a new three-two count", (
   ).toMatch(/full count|three and two/i);
 });
 
+it.each([700, 1200, 6500])(
+  "puts a tying sacrifice fly and the score in one radio call at %i",
+  (speed) => {
+    const source = pitch();
+    const before: SimulationEvent["before"] = {
+      ...source.before,
+      inning: 8,
+      score: [1, 2],
+      outs: 1,
+      baseLayout: [0, 0, 1],
+    };
+    const event: SimulationEvent = {
+      ...source,
+      before,
+      after: {
+        ...before,
+        pitchKey: before.pitchKey + 1,
+        score: [2, 2],
+        outs: 2,
+        baseLayout: [0, 0, 0],
+        outLog: [{ team: 0, batterNum: 1, playerId: "a", isSacFly: true }],
+      },
+      outcome: { kind: "flyout", contact: "deep" },
+    };
+    const tv = buildCommentary([event], { speed, recorded: true })!;
+    const call = buildCommentary([event], {
+      speed,
+      recorded: true,
+      style: "radio",
+      conversation: {},
+    })!;
+    expect(call.call).toMatch(/sacrifice fly.*Anna Reyes.*tied at two/i);
+    expect(call.delayMs).toBe(tv.delayMs);
+    expect(call.analysis).toBeUndefined();
+    expect(tv.analysis).toBe("We're tied at two.");
+    expect(tv.call).not.toMatch(/tied/);
+    const muted = buildCommentary([event], { speed, style: "radio", leadMuted: true });
+    expect(muted?.analysis).toBe("We're tied at two.");
+    const ordinary = { ...event, after: { ...event.after, outLog: [] } };
+    expect(radio(ordinary).call).not.toMatch(/sacrifice/i);
+  },
+);
+
+it("includes the new lead in the same radio turn without awarding an RBI", () => {
+  const event = pitch();
+  const result = radio({
+    ...event,
+    outcome: { kind: "fielder-choice", contact: "ground" },
+    after: { ...event.after, score: [1, 0] },
+  });
+  expect(result.call).toMatch(/fielder's choice.*Pilots.*one to nothing/i);
+  expect(result.call).not.toMatch(/RBI|drives in/i);
+  expect(result.analysis).toBeUndefined();
+});
+
+it("leaves room for team names on a one-run hit and counts multiple runners", () => {
+  const event = pitch();
+  const outcome = { kind: "single", contact: "ground" } as const;
+  const single = radio({ ...event, outcome, after: { ...event.after, score: [1, 0] } });
+  expect(single.call).toBe("Anna Reyes singles! Pilots, one to nothing.");
+  const two = radio({ ...event, outcome, after: { ...event.after, score: [2, 0] } });
+  expect(two.call).toMatch(/Two score on a single! Pilots, two to nothing/i);
+});
+
+it("covers a device lead when a recorded tie reaction is available but does not play", () => {
+  const source = pitch();
+  const event: SimulationEvent = {
+    ...source,
+    before: { ...source.before, inning: 8, score: [1, 2] },
+    after: { ...source.after, inning: 8, score: [2, 2] },
+    outcome: { kind: "single", contact: "ground" },
+  };
+  const result = buildCommentary([event], { speed: 1200, recorded: true, style: "radio" })!;
+  expect(result.call).toMatch(/Anna Reyes singles.*tied at two/i);
+  expect(result.analysis).toBeUndefined();
+  expect(result.recordings).toEqual({
+    call: "tieGame",
+    detail: expect.stringMatching(/Anna Reyes.*two apiece/i),
+  });
+});
+
 it("never displaces a final or a score change", () => {
   const event = pitch();
   expect(

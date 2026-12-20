@@ -158,6 +158,33 @@ it("shares only this game's conversation, and forgets it on same-game restores",
   }
 });
 
+it("keeps the chosen device lead on radio before the voice list arrives", () => {
+  const plan = vi.spyOn(commentary, "buildCommentary");
+  const mixer = vi.spyOn(studio, "openBooth").mockReturnValue(() => {});
+  const preferences = {
+    commentaryStyle: "radio",
+    recordedCommentary: true,
+    "commentaryVoice:lead": "device",
+    "commentaryLevel:analyst": 0,
+  };
+  try {
+    for (const [key, value] of Object.entries(preferences))
+      localStorage.setItem(key, JSON.stringify(value));
+    const { result, unmount } = setup();
+    act(() => result.current.dispatch({ type: "strike" }));
+    expect(plan.mock.calls.at(-1)?.[1]).toMatchObject({
+      style: "radio",
+      leadMuted: false,
+      noDeviceVoices: false,
+    });
+    unmount();
+  } finally {
+    for (const key of Object.keys(preferences)) localStorage.removeItem(key);
+    mixer.mockRestore();
+    plan.mockRestore();
+  }
+});
+
 it("keeps the Radio fallback when a local renderer is ready but no native voice is listed", () => {
   const plan = vi.spyOn(commentary, "buildCommentary");
   const mixer = vi.spyOn(studio, "openBooth").mockReturnValue(() => {});

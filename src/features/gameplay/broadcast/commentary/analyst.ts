@@ -3,7 +3,10 @@ import { Hit } from "@shared/constants/hitTypes";
 import { type Facts, number, ordinal } from "./facts";
 import { changeContext, starterNote } from "./playerContext";
 
-export function scoreLine({ before, after, team, walkOff, halfChanged, runs }: Facts): string {
+export function scoreLine(
+  { before, after, team, walkOff, halfChanged, runs }: Facts,
+  brief = false,
+): string {
   const [away, home] = after.score;
   // Rotate by the half just completed, including when resuming a saved game.
   const half = (before.inning - 1) * 2 + before.atBat;
@@ -21,6 +24,7 @@ export function scoreLine({ before, after, team, walkOff, halfChanged, runs }: F
   const leader = away > home ? 0 : 1;
   const trailing = after.score[1 - leader];
   const score = `${number(after.score[leader])} to ${trailing ? number(trailing) : "nothing"}`;
+  if (brief && !after.gameOver) return `${team(leader)}, ${score}.`;
   if (walkOff) return `A walk-off win for ${team(1)}, ${score}!`;
   if (after.gameOver) return `A win for ${team(leader)}, ${score}!`;
   // Labels can be cities, plural nicknames or user-chosen names.
