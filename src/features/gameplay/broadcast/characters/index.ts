@@ -512,7 +512,11 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
                 },
               );
             },
-            hands?.guard !== undefined,
+            animation === "field" && defense.steps?.infield
+              ? "scoop"
+              : hands?.guard !== undefined
+                ? "receive"
+                : undefined,
           );
           if (animation !== "jump" && defense.stride === undefined) fielding.ground();
           if (defense.steps && (animation === "dive" || animation === "slide"))

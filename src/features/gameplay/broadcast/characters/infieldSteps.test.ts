@@ -1,4 +1,4 @@
-import { Quaternion, type SkinnedMesh, Vector3 } from "three";
+import { type Object3D, Quaternion, type SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -16,6 +16,14 @@ import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 
 beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
+
+// The player scales differ along each axis. Compose joint rotations
+// directly so matrix shear cannot register as a turn of the wrist.
+function orientation(node: Object3D) {
+  const q = node.quaternion.clone();
+  for (let parent = node.parent; parent; parent = parent.parent) q.premultiply(parent.quaternion);
+  return q.normalize();
+}
 
 // Reproduce the two-metre retreat, both feeds to second, the change
 // from a shuffle to a run (#230/#131), and a turn from each side.
@@ -53,6 +61,7 @@ it.each([
     const factory = await loadCharacterFactory();
     const actor = factory.createCharacter(player);
     const group = actor.group;
+    const glove = group.getObjectByName("fieldingGlove")!;
     const shoe = group.getObjectByName("Footwear") as SkinnedMesh;
     const { position, skinIndex } = shoe.geometry.attributes;
     const point = new Vector3();
@@ -97,8 +106,16 @@ it.each([
         air = 0,
         slip = 0;
       let returnLift = 0;
+      let lastWeb = orientation(glove);
       for (let ms = read; ms <= reset + 10; ms += 10) {
         const { feet, hip } = sample(ms);
+        // A shortest-path reversal in the last stride can flip the
+        // web by sixty degrees even with a perfect pickup socket.
+        if (ms <= take) {
+          const web = orientation(glove);
+          expect(web.angleTo(lastWeb)).toBeLessThan(0.44);
+          lastWeb = web;
+        }
         if (ms > release) returnLift = Math.max(returnLift, feet[handedness === "R" ? 0 : 1].y);
         expect(Math.abs(hip.y - previous.hip.y)).toBeLessThan(0.04);
         expect(feet[0].distanceTo(feet[1])).toBeGreaterThan(0.14);
@@ -125,9 +142,7 @@ it.each([
         }
         const travel = (ms - read) / (take - read);
         if ([209, 13, 104].includes(pitchKey) && travel > 0.25 && travel < 0.65) {
-          const pocket = group
-            .getObjectByName("fieldingGlove")!
-            .localToWorld(new Vector3(0, 0.105, 0.083));
+          const pocket = glove.localToWorld(new Vector3(0, 0.105, 0.083));
           expect(group.worldToLocal(pocket).z).toBeGreaterThan(0.4);
           expect(hip.y).toBeLessThan(0.76);
           expect(Math.max(feet[0].y, feet[1].y)).toBeLessThan(0.08);
@@ -142,7 +157,7 @@ it.each([
       function legs(ms: number) {
         sample(ms);
         return ["leftThigh", "rightThigh", "leftShin", "rightShin"].map((name) =>
-          group.getObjectByName(name)!.getWorldQuaternion(new Quaternion()).normalize(),
+          orientation(group.getObjectByName(name)!),
         );
       }
       for (const time of [take, transfer, release, reset]) {
