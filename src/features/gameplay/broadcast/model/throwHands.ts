@@ -227,7 +227,13 @@ export function throwHands(
           [releaseAt + across, cross],
           [
             releaseAt + across + (finish - across) * 0.43,
-            relative(plant, direction, { height: 0.802, forward: 0.464, left: sign * 0.12 }),
+            // A low throw carries the hips past the stride foot. Keep
+            // the forearm ahead of the thigh until the leg has cleared.
+            relative(plant, direction, {
+              height: 0.802,
+              forward: sidearm ? 0.52 : 0.464,
+              left: sign * 0.12,
+            }),
           ],
           [
             releaseAt + finish,
