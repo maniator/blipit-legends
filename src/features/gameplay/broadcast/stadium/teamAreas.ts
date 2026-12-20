@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { bullpenScreen } from "../model/bullpen";
 import { createBench } from "./bench";
 import { point } from "./geometry";
 import { type StadiumMaterials, visualNoise } from "./materials";
@@ -118,6 +119,7 @@ function dugouts(group: THREE.Group, materials: StadiumMaterials, signs: Part[])
 }
 
 function bullpens(group: THREE.Group, materials: StadiumMaterials) {
+  const { start, end, edge } = bullpenScreen;
   const strips: Part[] = [],
     mounds: Part[] = [],
     rubbers: Part[] = [],
@@ -145,19 +147,19 @@ function bullpens(group: THREE.Group, materials: StadiumMaterials) {
         yaw: (side * Math.PI) / 4,
       });
     }
-    for (const s of [33.9, 57.05]) {
-      screens.push({ a: position(s, 1.88), b: position(s, 7.21), low: 0.12, high: 2.5 });
+    for (const s of [start, end]) {
+      screens.push({ a: position(s, edge), b: position(s, 7.21), low: 0.12, high: 2.5 });
       rails.push(piece(s, 4.545, 2.5, [0.055, 0.055, 5.33]));
-      for (const offset of [1.88, 4.545, 7.21])
+      for (const offset of [edge, 4.545, 7.21])
         rails.push(piece(s, offset, 1.25, [0.076, 2.5, 0.076]));
     }
     rails.push(
-      piece(45.475, 1.88, 1.44, [23.15, 0.14, 0.18]),
-      piece(45.475, 1.88, 0.22, [23.15, 0.42, 0.15]),
+      piece((start + end) / 2, edge, 1.44, [end - start, 0.14, 0.18]),
+      piece((start + end) / 2, edge, 0.22, [end - start, 0.42, 0.15]),
     );
-    screens.push({ a: position(33.9, 1.88), b: position(57.05, 1.88), low: 0.4, high: 1.4 });
+    screens.push({ a: position(start, edge), b: position(end, edge), low: 0.4, high: 1.4 });
     for (let i = 1; i < 9; i++)
-      rails.push(piece(33.9 + (i * 23.15) / 9, 1.88, 0.87, [0.08, 1.12, 0.08]));
+      rails.push(piece(start + (i * (end - start)) / 9, edge, 0.87, [0.08, 1.12, 0.08]));
   }
   batch(group, "Coach boxes", materials.chalk, boxes);
   batch(group, "On-deck clay", materials.clay, deck, new THREE.CylinderGeometry(1, 1, 1, 36));

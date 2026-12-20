@@ -1,4 +1,5 @@
 import { initialBall } from "./battery";
+import { screenLane } from "./bullpen";
 import { clamp01, distanceXZ, HOME, MOUND } from "./field";
 import { setInBox } from "./plateExchange";
 import { pose } from "./pose";
@@ -31,6 +32,11 @@ function entrance(player: BroadcastPlayer): Vec3 {
 }
 
 function farGate(player: BroadcastPlayer) {
+  // The straight run from the far gate to the corner outfield cuts
+  // through the bullpen. The same applies to the outside passing lane
+  // of a shifted middle infielder. Leave via the plate end in both cases.
+  if (player.role === "fielder" && screenLane(dugout(player.team, true), player.position) > -1.2)
+    return false;
   // The plate-side gate avoids traffic around the corner coach on
   // journeys across the diamond, including the runner at second.
   return (
@@ -41,7 +47,10 @@ function farGate(player: BroadcastPlayer) {
 
 /** Select a pair of passing lanes around the stationary fielders and
  * base coaches. Reversing the route automatically uses the other lane. */
-function passingLane(from: Vec3, to: Vec3, occupied: BroadcastPlayer[]) {
+function passingLane(from: Vec3, to: Vec3, occupied: BroadcastPlayer[], gateDirection = 0) {
+  const side = gateDirection * Math.sign(gateDirection > 0 ? from[0] : to[0]);
+  const limit =
+    gateDirection > 0 ? screenLane(from, to) : gateDirection < 0 ? screenLane(to, from) : -Infinity;
   const dx = to[0] - from[0],
     dz = to[2] - from[2];
   const length = Math.hypot(dx, dz);
@@ -51,15 +60,19 @@ function passingLane(from: Vec3, to: Vec3, occupied: BroadcastPlayer[]) {
   const maximum = Math.max(1.15, length * 0.18, Math.min(6, length * 0.26));
   let best = 0.8,
     bestGap = 0;
-  for (let lane = 0.8; lane < maximum; lane += 0.4) {
+  for (let width = 0.8; width < maximum; width += 0.4) {
+    // Keep the lanes apart when the screen forces both players infield.
+    const center = limit + width > 0 ? side * (limit + width + (width - 0.8)) : 0;
+    const lane = center + width;
     let gap = Infinity;
     for (const { position } of occupied) {
       const x = position[0] - from[0],
         z = position[2] - from[2];
       const t = (x * dx + z * dz) / (length * length);
       if (t <= 0 || t >= 1) continue;
-      const offset = Math.abs(x * dz - z * dx) / length;
-      gap = Math.min(gap, Math.abs(offset - lane * Math.sin(t * Math.PI)));
+      const weight = Math.sin(t * Math.PI);
+      const offset = (z * dx - x * dz) / length - center * weight;
+      gap = Math.min(gap, Math.abs(Math.abs(offset) - width * weight));
     }
     if (gap > 0.94) return lane;
     if (gap > bestGap) {
@@ -145,7 +158,7 @@ export function sampleSubstitution(play: BroadcastPlay, p: number): BroadcastFra
     // the back of the box. An arcing passing lane would cross the catcher.
     const lane =
       change && player.role !== "umpire" && player.slot !== "in-hole"
-        ? passingLane(from, player.position, occupied)
+        ? passingLane(from, player.position, occupied, !old && player.role === "fielder" ? 1 : 0)
         : 0;
     const carry = player.role === "batter" || player.role === "on-deck";
     const actor =
@@ -182,7 +195,7 @@ export function sampleSubstitution(play: BroadcastPlay, p: number): BroadcastFra
         player.role === "pitcher" || distanceXZ(player.position, exit) < 18 ? "walk" : "run";
       const lane = reserve
         ? 0.28 * teamSide(player.team)
-        : passingLane(player.position, exit, occupied);
+        : passingLane(player.position, exit, occupied, player.role === "fielder" ? -1 : 0);
       const carry = player.role === "batter" || player.role === "on-deck";
       const walk = travel(
         player,

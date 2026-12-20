@@ -16,10 +16,18 @@ function checkRoutes(sample: (p: number) => BroadcastFrame, seconds: number) {
   let minimum = Infinity;
   let closest = "";
   let peak = 0;
+  let fenceGap = Infinity;
   let previous = sample(0).players;
   for (let i = 1; i <= 120; i++) {
     const players = sample(i / 120).players;
     for (const [index, player] of players.entries()) {
+      if (player.role === "fielder") {
+        const x = Math.abs(player.position[0]),
+          z = player.position[2];
+        const along = (x + z) * Math.SQRT1_2;
+        const outside = (x - z) * Math.SQRT1_2;
+        fenceGap = Math.min(fenceGap, Math.max(33.9 - along, 1.88 - outside, along - 57.05));
+      }
       const prior = previous.find((p) => p.team === player.team && p.id === player.id);
       if (prior)
         peak = Math.max(peak, (distanceXZ(prior.position, player.position) * 120) / seconds);
@@ -38,6 +46,7 @@ function checkRoutes(sample: (p: number) => BroadcastFrame, seconds: number) {
   }
   expect(minimum, closest).toBeGreaterThan(0.62);
   expect(peak).toBeLessThan(9);
+  expect(fenceGap, "clear the bullpen screen").toBeGreaterThan(0.35);
 }
 
 it.each([0, 1] as const)(
@@ -153,7 +162,7 @@ it.each([0, 1] as const)(
 );
 
 it.each([0, 1] as const)(
-  "routes both shifted middle infielders around a loaded corner on team %d",
+  "routes shifted infielders and outfielders around the loaded corner and net on team %d",
   (team) => {
     const atBat = team ? 0 : 1;
     const offense = game.lineupOrder[atBat];
@@ -169,15 +178,17 @@ it.each([0, 1] as const)(
       baseLayout: [1, 1, 1],
       baseRunnerIds: [offense[7], offense[6], offense[5]],
     };
-    const lineupOrder: typeof game.lineupOrder = [...game.lineupOrder];
-    const playerOutId = lineupOrder[team][team ? 2 : 4];
-    lineupOrder[team] = lineupOrder[team].map((id) => (id === playerOutId ? "bench" : id));
-    const play = event(
-      before,
-      { ...before, lineupOrder },
-      { kind: "substitution", team, substitution: "batter", playerInId: "bench", playerOutId },
-    );
-    checkRoutes((p) => sampleBroadcastPlay(play, p), broadcastPlayDuration(6500, play) / 1000);
+    for (const slot of team ? [2, 7] : [4, 5]) {
+      const lineupOrder: typeof game.lineupOrder = [...before.lineupOrder];
+      const playerOutId = before.lineupOrder[team][slot];
+      lineupOrder[team] = lineupOrder[team].map((id) => (id === playerOutId ? "bench" : id));
+      const play = event(
+        before,
+        { ...before, lineupOrder },
+        { kind: "substitution", team, substitution: "batter", playerInId: "bench", playerOutId },
+      );
+      checkRoutes((p) => sampleBroadcastPlay(play, p), broadcastPlayDuration(6500, play) / 1000);
+    }
   },
 );
 

@@ -1,3 +1,4 @@
+import { screenLane } from "./bullpen";
 import { distanceXZ } from "./field";
 import { stepDistance } from "./pose";
 import { dugout, routePoint, teamSide } from "./sideline";
@@ -23,7 +24,13 @@ export function gateRoute(player: BroadcastPlayer, index: number) {
   const speed = nearCoach ? 2.35 : length > 30 ? 6.8 : length > 10 ? 4.7 : 2.1;
   const ease = Math.min(nearCoach ? 0.58 : 0.37, (0.96 * speed) / length);
   const across = player.position[0] * gate[0] < 0;
-  const lane = across || player.slot === "2B" ? 1.6 : ((index % 3) - 1) * Math.min(1.5, length / 6);
+  const preferred =
+    across || player.slot === "2B" ? 1.6 : ((index % 3) - 1) * Math.min(1.5, length / 6);
+  const side = teamSide(player.team);
+  const lane =
+    player.role === "fielder"
+      ? -side * Math.max(-side * preferred, screenLane(gate, player.position))
+      : preferred;
   return { gate, length, lane, ease, speed, duration: length / speed };
 }
 
