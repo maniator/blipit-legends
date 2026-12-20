@@ -69,6 +69,37 @@ function stopOnBag(actor: AnimatedPlayer, base: number) {
   }
 }
 
+// Drive out of the last shuffle, then ease back to route speed on the
+// straight. Match both distance and pace before the 12 m corner arc.
+const turnMetres = 0.75;
+function firstStride(play: BroadcastPlay, covered: number, legs: number) {
+  const metres = distanceXZ(BASES[1], BASES[2]);
+  const distance = covered * metres;
+  const straight = 12.5;
+  if (distance >= straight) return;
+  const time = (p: number) => broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, p);
+  const speed = (legs * metres * 1000) / (time(0.98) - time(PITCH_CONTACT));
+  // Integrate a linear rise, a sprint and a short return to cruise.
+  // On fast extra-base plays shorten the push to stay below 9.6 m/s.
+  const settle = 2.5;
+  const room = 2 * straight - settle;
+  const rise = Math.max(0, Math.min(2.25, room * (1 - speed / 9.58)));
+  const peak = room / (room - rise);
+  const remaining = straight - distance;
+  const drive =
+    distance < rise
+      ? (peak * distance ** 2) / (2 * rise)
+      : remaining < settle
+        ? distance - ((peak - 1) * remaining ** 2) / (2 * settle)
+        : peak * (distance - rise / 2);
+  // Turn evenly in time, finishing as the first traveling foot loads.
+  const plant =
+    turnMetres < (peak * rise) / 2
+      ? Math.sqrt((2 * turnMetres * rise) / peak)
+      : turnMetres / peak + rise / 2;
+  return { distance: drive / metres, turn: distance / plant };
+}
+
 /** Follow real bases in order, never interpolate a runner straight across the diamond. */
 function basePath(
   play: BroadcastPlay,
@@ -86,7 +117,9 @@ function basePath(
   // metres so the runner does not speed up after rounding the next bag.
   const headStart = takingLead && start === PITCH_CONTACT ? leadSize(from) : 0;
   const fraction = clamp01((progress - start) / (0.98 - start)) + throughHome;
-  const t = headStart + fraction * (n - headStart);
+  const covered = fraction * (n - headStart);
+  const push = headStart ? firstStride(play, covered, n - headStart) : undefined;
+  const t = headStart + (push?.distance ?? covered);
   const step = Math.min(n - 1, Math.floor(t));
   const current = step === 0 ? player.position : BASES[from + step];
   const target = BASES[Math.min(4, from + step + 1)];
@@ -97,7 +130,12 @@ function basePath(
   }
   // Nine full strides per 90-foot leg. Play one continuous gait across
   // the corner instead of restarting a new cycle at each bag.
-  const phase = n > 1 ? leftSupport(player, 9 * t) : stride(current, position);
+  // A mirrored runner still pushes off the same shuffle foot. Match
+  // the physical plant as in runAndTag, including on a single leg.
+  const phase =
+    n > 1
+      ? leftSupport(player, 9 * t)
+      : (stride(current, position) + (from && player.handedness === "L" ? 1 / 6 : 0)) % 1;
   const corner = Math.round(t);
   if (corner > 0 && corner < n) {
     const arc = roundBase(player, from + corner, t - corner, phase);
@@ -126,10 +164,14 @@ function basePath(
           drive,
         },
       };
+    if (drive < turnMetres) {
+      const mark = interpolate(current, target, headStart);
+      const turn = push?.turn ?? Math.sqrt(drive / turnMetres);
+      return face(actor, headingTo(mark, MOUND), actor.heading, turn);
+    }
   }
-  if (step === 0 && t - headStart < 0.13) {
-    const startHeading = from ? headingTo(position, MOUND) : player.heading;
-    return face(actor, startHeading, actor.heading, (t - headStart) / 0.13);
+  if (!from && step === 0 && t < 0.13) {
+    return face(actor, player.heading, actor.heading, t / 0.13);
   }
   return actor;
 }
