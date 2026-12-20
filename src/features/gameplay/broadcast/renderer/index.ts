@@ -36,7 +36,7 @@ import { LiveCalls } from "./liveCalls";
 import { liveMusic } from "./liveMusic";
 import { type BroadcastSceneState, PlaybackClock } from "./playback";
 import type { GraphicsQuality } from "./quality";
-import { type Replay, revealProgress } from "./replay";
+import { heldScore, type Replay, revealProgress } from "./replay";
 import { createSlideClay } from "./slideClay";
 
 export type { CameraMode } from "./cameraDirector";
@@ -207,7 +207,9 @@ export async function createBroadcastRenderer(
     const { snapshot, play } = clock.current;
     const displayed =
       replay?.display() ??
-      (play && !clock.canShowOutcome(revealProgress(play)) ? play.before : snapshot);
+      (play && !clock.canShowOutcome(revealProgress(play))
+        ? heldScore(play, clock.progress)
+        : snapshot);
     if (displayed === displayedScore) return;
     displayedScore = displayed;
     stadium.setScoreboard({

@@ -5,6 +5,7 @@ import {
   broadcastProgressAtElapsed,
   broadcastRevealProgress,
 } from "@feat/gameplay/broadcast/model";
+import { liveScore } from "@feat/gameplay/broadcast/model/graphics";
 import { hasLiveResult } from "@feat/gameplay/broadcast/model/play";
 import { BROADCAST_REALISTIC_PACE_MS as SPEED } from "@feat/gameplay/broadcast/pacingConstants";
 
@@ -27,6 +28,11 @@ export function reactionProgress(play: BroadcastPlay) {
   if (hasLiveResult(play)) return broadcastOutcomeProgress(play);
   const at = play.kind === "strikeout" ? 0.8 : play.kind === "double-play" ? 0.985 : 0.9;
   return Math.max(at, revealProgress(play));
+}
+
+/** Score during a play whose next lineup or FINAL is still withheld. */
+export function heldScore(play: BroadcastPlay, progress: number) {
+  return hasLiveResult(play) && progress >= reactionProgress(play) ? liveScore(play) : play.before;
 }
 
 interface ReplayState {
@@ -66,7 +72,7 @@ export class Replay {
   display = () => {
     const { clip } = this.state;
     if (!clip) return null;
-    return this.progress < revealProgress(clip) ? clip.before : clip.after;
+    return this.progress < revealProgress(clip) ? heldScore(clip, this.progress) : clip.after;
   };
   get animating() {
     return this.state.playing;

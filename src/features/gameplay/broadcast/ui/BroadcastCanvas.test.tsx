@@ -568,6 +568,10 @@ describe("BroadcastCanvas presentation boundary", () => {
     expect(scorebug().getByLabelText("2 balls, 1 strike")).toBeVisible();
     expect(scorebug().getByLabelText("Away: Away, 2 runs")).toBeVisible();
     expect(scorebug().queryByText("Home run")).not.toBeInTheDocument();
+    expect(onPresentedState.mock.lastCall?.[0]).toMatchObject({
+      score: [2, 1],
+      baseLayout: [0, 1, 1],
+    });
     fireEvent.click(scorebug().getByLabelText("Scoreboard details"));
     expect(scorebug().getByLabelText("Baserunners")).toBeVisible();
     act(() => creation.onResultVisible?.(key));
@@ -580,8 +584,10 @@ describe("BroadcastCanvas presentation boundary", () => {
     );
     expect(scorebug().queryByLabelText(/balls|Base occupancy|Baserunners|Lucas Vaughn/)).toBeNull();
     expect(onPresentedState.mock.lastCall?.[0]).toMatchObject({
-      score: [2, 1],
-      baseLayout: [0, 1, 1],
+      score: [5, 1],
+      baseLayout: [0, 0, 0],
+      gameOver: false,
+      batterIndex: initial.batterIndex,
     });
     const send = renderer.setFrameOutput.mock.lastCall?.[0];
     const canvas = document.createElement("canvas");
@@ -659,7 +665,9 @@ describe("BroadcastCanvas presentation boundary", () => {
       /Grand slam.*4 runs score/,
     );
     expect(scorebug().queryByText(/final|walk-off/i)).toBeNull();
-    expect(onPresentedState.mock.lastCall?.[0]).toMatchObject({ gameOver: false });
+    const held = onPresentedState.mock.lastCall?.[0];
+    expect(held).toMatchObject({ score: [2, 5], gameOver: false, inning: 9, atBat: 1 });
+    expect(held?.inningRuns[1][8]).toBe(4);
     act(() => creation.onOutcomePresented?.(key));
     expect(scorebug().getByText("FINAL")).toBeVisible();
     expect(scorebug().getByText(/Walk-off/)).toBeVisible();

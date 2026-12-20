@@ -30,9 +30,23 @@ function stealCount(before: BroadcastSnapshot, after: BroadcastSnapshot) {
     : undefined;
 }
 
+// A play and its projections are immutable. React reads the replay frame
+// as an external store and the stadium uses identity to avoid re-uploading
+// a texture. Both need the same object until the next score boundary.
+const visibleResults = new WeakMap<BroadcastPlay, ScoreboardSnapshot>();
+
+export function liveScore(play: BroadcastPlay): ScoreboardSnapshot {
+  let frame = visibleResults.get(play);
+  if (!frame) {
+    frame = resultFrame(play);
+    visibleResults.set(play, frame);
+  }
+  return frame;
+}
+
 /** Keep the old half and matchup while the play finishes, even on a
  * walk-off. The settled snapshot owns the next batter or final score. */
-export function liveScore({
+function resultFrame({
   before,
   after,
   kind,

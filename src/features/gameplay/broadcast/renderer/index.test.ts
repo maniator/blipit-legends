@@ -1,5 +1,7 @@
 import { loadCharacterFactory } from "@feat/gameplay/broadcast/characters";
 import {
+  broadcastElapsedAtProgress,
+  broadcastOutcomeProgress,
   type BroadcastPlay,
   broadcastPlayDuration,
   type BroadcastSnapshot,
@@ -338,6 +340,42 @@ describe("renderer lifecycle", () => {
       new KeyboardEvent("keydown", { key: "ArrowLeft", cancelable: true }),
     );
     expect(requests).toHaveBeenCalledTimes(initialRequests + 4);
+    renderer.dispose();
+  });
+
+  it("publishes the same score to the stadium and floating picture at clearance, before FINAL", async () => {
+    const onOutcome = vi.fn();
+    const picture = vi.fn();
+    const renderer = await mount(vi.fn(), vi.fn(), onOutcome);
+    renderer.setFrameOutput(picture);
+    renderer.update({ snapshot: after, play: homeRun, speed: 6500, paused: false });
+    const wall = broadcastElapsedAtProgress(6500, homeRun, broadcastOutcomeProgress(homeRun));
+    // The renderer advances its first frame by 34 ms. Use that as the
+    // first timestamp and leave a full floating frame between samples.
+    rafCallback?.(34);
+    rafCallback?.(wall - 90);
+    expect(picture.mock.lastCall?.[1]).toBe(snapshot);
+    expect(stadium.setScoreboard).toHaveBeenLastCalledWith(
+      expect.objectContaining({ awayScore: 0 }),
+    );
+    rafCallback?.(wall + 1);
+    const visible = picture.mock.lastCall?.[1];
+    expect(visible).toMatchObject({
+      score: [1, 0],
+      gameOver: false,
+      liveResult: { label: "Home run" },
+    });
+    expect(stadium.setScoreboard).toHaveBeenLastCalledWith(
+      expect.objectContaining({ awayScore: 1, inning: "TOP 1" }),
+    );
+    const updates = stadium.setScoreboard.mock.calls.length;
+    rafCallback?.(wall + 101);
+    expect(picture.mock.lastCall?.[1]).toBe(visible);
+    expect(stadium.setScoreboard).toHaveBeenCalledTimes(updates);
+    expect(onOutcome).not.toHaveBeenCalled();
+    rafCallback?.(broadcastPlayDuration(6500, homeRun));
+    expect(picture.mock.lastCall?.[1]).toBe(after);
+    expect(onOutcome).toHaveBeenCalledExactlyOnceWith(homeRun.eventKey);
     renderer.dispose();
   });
 

@@ -3,13 +3,22 @@ import { describe, expect, it, vi } from "vitest";
 
 import { Replay } from "./replay";
 
-const before = Object.freeze({
+const before = Object.freeze<BroadcastSnapshot>({
+  teams: ["a", "b"],
+  teamLabels: ["Away", "Home"],
+  pitchKey: 1,
+  balls: 0,
+  strikes: 0,
+  outs: 0,
+  gameOver: false,
+  defensiveShift: false,
   gameId: "spring",
+  players: [],
   score: [1, 0],
   inning: 3,
   atBat: 0,
-}) as BroadcastSnapshot;
-const after = Object.freeze({ ...before, score: [2, 0] }) as BroadcastSnapshot;
+});
+const after = Object.freeze<BroadcastSnapshot>({ ...before, pitchKey: 2, score: [2, 0] });
 const homer = Object.freeze({ before, after, kind: "home-run", eventKey: "hr" }) as BroadcastPlay;
 const pitch = { before: after, after, kind: "ball", eventKey: "pitch" } as BroadcastPlay;
 
@@ -62,6 +71,35 @@ describe("instant replay", () => {
     expect(replay.display()).toBeNull();
     expect(paint).not.toHaveBeenCalled();
   });
+  it("shows a stable result at clearance in either direction and holds FINAL until the last frame", () => {
+    const replay = new Replay();
+    const walkOff = {
+      ...homer,
+      before: { ...before, inning: 9, atBat: 1 as const },
+      after: {
+        ...after,
+        inning: 9,
+        atBat: 1 as const,
+        score: [1, 4] as [number, number],
+        gameOver: true,
+      },
+      walkOff: true,
+    };
+    replay.remember(walkOff);
+    replay.start(walkOff, true);
+    replay.seek(0.85);
+    const shown = replay.display();
+    expect(shown).toMatchObject({ score: [1, 4], liveResult: { label: "Grand slam" } });
+    expect(shown).toBe(replay.display());
+    expect(shown?.gameOver).toBeFalsy();
+    replay.seek(1);
+    expect(replay.display()).toBe(walkOff.after);
+    replay.seek(0.999);
+    expect(replay.display()).toBe(shown);
+    replay.seek(0.1);
+    expect(replay.display()).toBe(walkOff.before);
+  });
+
   it("starts reduced-motion playback still and uses the selected rate after explicit play", () => {
     const replay = new Replay();
     replay.remember(pitch);

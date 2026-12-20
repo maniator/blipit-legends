@@ -68,6 +68,11 @@ import {
 } from "./styles";
 import { useFrameField } from "./useFrameField";
 
+interface PendingOutcome {
+  key: string;
+  homer?: { state: State; log: readonly string[] };
+}
+
 export interface BroadcastCanvasProps {
   frameOutput?: FrameOutput;
   onReplayChange?: (active: boolean) => void;
@@ -134,7 +139,7 @@ export default function BroadcastCanvas({
   const [activePlay, setActivePlay] = React.useState<string | null>(null);
   const [phase, setPhase] = React.useState<FieldTransitionCue>();
   const [heldSnapshot, setHeldSnapshot] = React.useState<ScoreboardSnapshot | null>(null);
-  const pendingOutcome = React.useRef<string | null>(null);
+  const pendingOutcome = React.useRef<PendingOutcome | null>(null);
   const manualPlay = React.useRef(false);
   const [replay] = React.useState(() => new Replay());
   const replayFrame = React.useSyncExternalStore(replay.subscribe, replay.display);
@@ -181,7 +186,7 @@ export default function BroadcastCanvas({
   const releaseOutcome = React.useCallback(
     (key: string) => {
       pacer.reveal(key);
-      if (pendingOutcome.current !== key) return;
+      if (pendingOutcome.current?.key !== key) return;
       pendingOutcome.current = null;
       setHeldSnapshot(null);
       onPresentedState?.(null);
@@ -224,7 +229,24 @@ export default function BroadcastCanvas({
         if (duration > 0) {
           manualPlay.current = playback.paused;
           setActivePlay(next.eventKey);
-          pendingOutcome.current = next.eventKey;
+          const pending: PendingOutcome = { key: next.eventKey };
+          pendingOutcome.current = pending;
+          if (next.kind === "home-run" && event) {
+            // A clearance confirms the hit and runs. Keep the live batter,
+            // inning, announcements and managerial gate until the trot ends.
+            const { before, after } = event;
+            pending.homer = {
+              state: {
+                ...before,
+                score: after.score,
+                inningRuns: after.inningRuns,
+                playLog: after.playLog,
+                baseLayout: after.baseLayout,
+                baseRunnerIds: after.baseRunnerIds,
+              },
+              log: priorLog,
+            };
+          }
           setHeldSnapshot(next.before);
           onPresentedState?.(event?.before ?? null, priorLog);
           // Fast still needs frame-based audio and may switch to Realistic
@@ -384,12 +406,17 @@ export default function BroadcastCanvas({
         const { play } = currentFrame.current;
         if (
           controller.signal.aborted ||
-          pendingOutcome.current !== key ||
+          pendingOutcome.current?.key !== key ||
           play?.eventKey !== key ||
           !hasLiveResult(play)
         )
           return;
         setHeldSnapshot((held) => (held === play.before ? liveScore(play) : held));
+        const pending = pendingOutcome.current;
+        if (pending.homer) {
+          onPresentedState?.(pending.homer.state, pending.homer.log);
+          pending.homer = undefined;
+        }
         pacer.reveal(key);
       },
       onPlayComplete: (key) => {
@@ -466,10 +493,11 @@ export default function BroadcastCanvas({
     const before = currentFrame.current.play?.before;
     renderer.current?.setFrameOutput(
       frameOutput && liveResult
-        ? (canvas, score) => frameOutput(canvas, score === before ? liveResult : score)
+        ? (canvas, score) =>
+            frameOutput(canvas, score === before || score === heldSnapshot ? liveResult : score)
         : frameOutput,
     );
-  }, [frameOutput, ready, liveResult]);
+  }, [frameOutput, ready, liveResult, heldSnapshot]);
 
   React.useEffect(() => {
     renderer.current?.setQuality(quality);
@@ -493,7 +521,7 @@ export default function BroadcastCanvas({
   const showingReplay = Boolean(replayFrame);
   React.useLayoutEffect(() => onReplayChange?.(showingReplay), [onReplayChange, showingReplay]);
 
-  const displayed = replayFrame ?? liveResult ?? heldSnapshot ?? snapshot;
+  const displayed: ScoreboardSnapshot = replayFrame ?? liveResult ?? heldSnapshot ?? snapshot;
   const occupied = displayed.players.flatMap((player) =>
     player.role === "runner" && player.base ? [player.base] : [],
   );
@@ -556,7 +584,7 @@ export default function BroadcastCanvas({
         </FullscreenActions>
         {canReplay && <ReplayControls replay={replay} reducedMotion={reducedMotion} />}
       </BroadcastViewport>
-      <FieldStatus>{liveResult?.liveResult?.title ?? bases}</FieldStatus>
+      <FieldStatus>{displayed.liveResult?.title ?? bases}</FieldStatus>
       {camera === "free" && (
         <FieldStatus>
           Drag to orbit. Pinch or scroll to zoom. Use arrow keys to orbit and +/− to zoom when the
