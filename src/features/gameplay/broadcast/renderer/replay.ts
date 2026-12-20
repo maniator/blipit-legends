@@ -6,7 +6,7 @@ import {
   broadcastRevealProgress,
 } from "@feat/gameplay/broadcast/model";
 import { liveScore } from "@feat/gameplay/broadcast/model/graphics";
-import { hasLiveResult } from "@feat/gameplay/broadcast/model/play";
+import { hasLiveResult, pendingAdvance } from "@feat/gameplay/broadcast/model/play";
 import { BROADCAST_REALISTIC_PACE_MS as SPEED } from "@feat/gameplay/broadcast/pacingConstants";
 
 function scoring(play: BroadcastPlay) {
@@ -19,14 +19,7 @@ export function revealProgress(play?: BroadcastPlay | null) {
         ...play,
         scoreChanged: scoring(play),
         gameOver: play.after.gameOver,
-        tagUp:
-          play.kind === "flyout" &&
-          !play.halfChanged &&
-          play.after.players.some(
-            (runner) =>
-              runner.role === "runner" &&
-              !play.before.players.some((p) => p.role === "runner" && p.base === runner.base),
-          ),
+        runnerAdvance: pendingAdvance(play),
       })
     : 1;
 }

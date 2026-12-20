@@ -7,7 +7,7 @@ import {
 } from "@feat/gameplay/components/GameControls/constants";
 import type { SimulationEvent } from "@feat/gameplay/context/simulationEvents";
 
-import { broadcastOutcomeDelay } from "../model/play";
+import { awaitsRunner, broadcastOutcomeDelay } from "../model/play";
 import {
   BROADCAST_FAST_PACE_MS,
   BROADCAST_REALISTIC_PACE_MS,
@@ -134,10 +134,11 @@ export function buildCommentary(
         scoreChanged: facts.runs > 0,
         // Classic already displays the settled bases. In 3D the analyst
         // can name the new base only once the runner has reached it.
-        tagUp:
-          kind === "flyout" &&
+        runnerAdvance:
           speed >= BROADCAST_FAST_PACE_MS &&
-          after.baseLayout.some((occupied, i) => occupied && !before.baseLayout[i]),
+          awaitsRunner(kind, () =>
+            after.baseLayout.some((occupied, i) => occupied && !before.baseLayout[i]),
+          ),
         halfChanged: facts.halfChanged,
         gameOver: after.gameOver,
       }),

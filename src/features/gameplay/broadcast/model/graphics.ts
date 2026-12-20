@@ -52,6 +52,7 @@ function resultFrame({
   kind,
   contact,
   stealBase,
+  forceBase,
 }: BroadcastPlay): ScoreboardSnapshot {
   const team = before.atBat;
   const detail = before.players.find((player) => player.role === "batter")?.name ?? "";
@@ -61,6 +62,25 @@ function resultFrame({
     pitcherPitchCount:
       before.atBat === after.atBat ? after.pitcherPitchCount : after.completedHalfPitchCount,
   };
+  if (
+    forceBase !== undefined &&
+    (kind === "fielder-choice" || kind === "groundout" || kind === "double-play")
+  ) {
+    const retired = before.players.find((p) => p.role === "runner" && p.base === forceBase - 1);
+    const base = forceBase === 1 ? "first" : forceBase === 2 ? "second" : "third";
+    return {
+      ...frame,
+      outs: after.outs,
+      players: before.players.filter((p) => p !== retired),
+      liveResult: {
+        kind: "play",
+        team,
+        label: after.outs === 1 ? "1 out" : "2 outs",
+        title: kind === "double-play" ? "Double play" : "Out at " + base,
+        detail: forceBase === 1 ? detail : (retired?.name ?? ""),
+      },
+    };
+  }
   if (kind === "caught-stealing") {
     const runner = before.players.find(
       (p) => p.role === "runner" && p.base === (stealBase ?? 2) - 1,

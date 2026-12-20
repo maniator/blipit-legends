@@ -85,6 +85,67 @@ describe("instant replay", () => {
       expect(replay.display()).toBe(play.before);
     },
   );
+  it.each([
+    ["fielder-choice", 2, "Out at second"],
+    ["groundout", 1, "Out at first"],
+  ] as const)(
+    "shows the %s out before a runner moving from second reaches third",
+    (kind, forceBase, title) => {
+      const start: typeof game = {
+        ...game,
+        baseLayout: [1, 1, 0],
+        baseRunnerIds: ["a8", "a7", null],
+      };
+      const choice = kind === "fielder-choice";
+      const play = event(
+        start,
+        {
+          ...start,
+          outs: 1,
+          baseLayout: choice ? [1, 0, 1] : [0, 1, 1],
+          baseRunnerIds: choice ? ["a0", null, "a7"] : [null, "a8", "a7"],
+        },
+        { kind, forceBase, contact: "ground" },
+      );
+      const replay = new Replay();
+      replay.remember(play);
+      replay.start(play);
+      const seek = (p: number) => {
+        replay.seek(broadcastElapsedAtProgress(6500, play, p) / broadcastPlayDuration(6500, play));
+        return replay.display();
+      };
+      const clock = new PlaybackClock();
+      clock.update({ snapshot: play.after, play, speed: 6500, paused: false });
+      const at = revealProgress(play);
+      expect(at).toBe(0.98);
+      clock.progress = 0.8199;
+      expect(clock.takeVisibleResult()).toBeUndefined();
+      expect(seek(clock.progress)).toBe(play.before);
+      clock.progress = 0.82;
+      expect(clock.takeVisibleResult()).toBe(play.eventKey);
+      expect(clock.takeVisibleResult()).toBeUndefined();
+      const out = seek(0.8201);
+      expect(out).toMatchObject({ outs: 1, liveResult: { title } });
+      const runners = out!.players.filter((p) => p.role === "runner").map((p) => p.id);
+      expect(runners).toContain("a7");
+      expect(runners.includes("a8")).toBe(!choice);
+      expect(out!.players.some((p) => p.role === "runner" && p.base === 3)).toBe(false);
+      for (const p of [0.82, 0.9, 0.9799]) {
+        clock.progress = p;
+        expect(clock.takeOutcome(at)).toBeUndefined();
+        const runner = sampleBroadcastPlay(play, p).players.find((r) => r.id === "a7")!;
+        expect(distanceXZ(BASES[3], runner.position)).toBeGreaterThan(0);
+      }
+      expect(seek(0.9799)).toBe(out);
+      clock.progress = 0.98;
+      expect(clock.takeOutcome(at)).toBe(play.eventKey);
+      expect(clock.takeOutcome(at)).toBeUndefined();
+      expect(seek(0.9801)).toBe(play.after);
+      expect(seek(0.9)).toBe(out);
+      expect(seek(0.8)).toBe(play.before);
+    },
+  );
+
   it("keeps a bounded last play and highlight, discarding both on load", () => {
     const replay = new Replay();
     replay.remember(homer);

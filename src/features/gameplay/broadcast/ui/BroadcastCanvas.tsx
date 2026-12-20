@@ -24,7 +24,7 @@ import {
   broadcastRest,
   introductionKey,
 } from "@feat/gameplay/broadcast/model/pacing";
-import { hasLiveResult } from "@feat/gameplay/broadcast/model/play";
+import { hasLiveForce, hasLiveResult } from "@feat/gameplay/broadcast/model/play";
 import { BROADCAST_REALISTIC_PACE_MS } from "@feat/gameplay/broadcast/pacingConstants";
 import { broadcastHidden } from "@feat/gameplay/broadcast/pip/visibility";
 import type {
@@ -412,6 +412,9 @@ export default function BroadcastCanvas({
         )
           return;
         setHeldSnapshot((held) => (held === play.before ? liveScore(play) : held));
+        // The booth and full result can mention the next bag. A force
+        // by itself only updates the live scorebug, including in PiP.
+        if (hasLiveForce(play)) return;
         const pending = pendingOutcome.current;
         if (pending.homer) {
           onPresentedState?.(pending.homer.state, pending.homer.log);

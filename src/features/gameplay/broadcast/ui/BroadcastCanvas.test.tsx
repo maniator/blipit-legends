@@ -467,6 +467,49 @@ describe("BroadcastCanvas presentation boundary", () => {
     }
   });
 
+  it("reports the force on the live and floating views without releasing the advancing runner early", async () => {
+    const { dispatch, initial, creation, playKey, pacer, scorebug, frameOutput } =
+      await playbackHarness();
+    act(() =>
+      dispatch({
+        type: "restore_game",
+        payload: {
+          ...initial,
+          inning: 7,
+          atBat: 0,
+          outs: 0,
+          baseLayout: [1, 1, 0],
+          baseRunnerIds: ["first", "second", null],
+        },
+      }),
+    );
+    const roll = mockRandom(0.5);
+    try {
+      act(() => dispatch({ type: "bunt_attempt", payload: { strategy: "balanced" } }));
+    } finally {
+      roll.mockRestore();
+    }
+    const key = playKey();
+    const spoken = vi.fn();
+    pacer.waitForOutcome(key, spoken);
+    const { before, after } = renderer.update.mock.calls.at(-1)?.[0].play;
+    act(() => creation.onResultVisible?.(key));
+    expect(scorebug().getByText("Out at first")).toBeVisible();
+    expect(spoken).not.toHaveBeenCalled();
+    const send = renderer.setFrameOutput.mock.lastCall?.[0];
+    const canvas = document.createElement("canvas");
+    send(canvas, before);
+    expect(frameOutput.mock.lastCall?.[1]).toMatchObject({
+      outs: 1,
+      liveResult: { title: "Out at first" },
+    });
+    send(canvas, after);
+    expect(frameOutput.mock.lastCall?.[1]).toBe(after);
+    act(() => creation.onOutcomePresented?.(key));
+    expect(spoken).toHaveBeenCalledExactlyOnceWith(false);
+    expect(scorebug().queryByText("Out at first")).toBeNull();
+    expect(scorebug().getByLabelText("Base occupancy")).toBeVisible();
+  });
   it("calls the third out on possession without showing the next half during the recovery", async () => {
     const { dispatch, initial, scorebug, creation, playKey, pacer, onPresentedState, frameOutput } =
       await playbackHarness(6500);

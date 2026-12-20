@@ -88,7 +88,8 @@ export type BroadcastTimingOutcome = Pick<BroadcastPlay, "kind"> & {
   intentionalWalk?: boolean;
   walkOff?: boolean;
   scoreChanged?: boolean;
-  tagUp?: boolean;
+  /** A live runner will reach a new base after a catch or force. */
+  runnerAdvance?: boolean;
   halfChanged?: boolean;
   gameOver?: boolean;
 };
@@ -231,11 +232,47 @@ export function broadcastOutcomeProgress(outcome: BroadcastTimingOutcome): numbe
   }
 }
 
+/** The batter replaces the runner forced off first on a fielder's
+ * choice, even when the same bases end up occupied. */
+export function awaitsRunner(kind: BroadcastPlay["kind"], newlyOccupied: () => boolean) {
+  return (
+    kind === "fielder-choice" ||
+    ((kind === "flyout" || kind === "groundout" || kind === "double-play") && newlyOccupied())
+  );
+}
+
+export function pendingAdvance(play: BroadcastPlay) {
+  return (
+    !play.halfChanged &&
+    awaitsRunner(play.kind, () =>
+      play.after.players.some(
+        (runner) =>
+          runner.role === "runner" &&
+          !play.before.players.some((p) => p.role === "runner" && p.base === runner.base),
+      ),
+    )
+  );
+}
+
+/** The force is visible before the runner behind it arrives. Keep the
+ * combination of outs and runners private until that second moment. */
+export function hasLiveForce(play: BroadcastPlay) {
+  return (
+    play.forceBase !== undefined &&
+    !play.after.gameOver &&
+    !play.halfChanged &&
+    play.after.outs > play.before.outs &&
+    play.after.score.every((score, i) => score === play.before.score[i]) &&
+    pendingAdvance(play)
+  );
+}
+
 /** Some results are conclusive before the shot ends. The booth, crowd and
  * live scorebug can react together without starting the next matchup. */
 export function hasLiveResult(play: BroadcastPlay) {
   return (
     play.kind === "home-run" ||
+    hasLiveForce(play) ||
     ((play.kind === "flyout" || play.kind === "caught-stealing") &&
       play.halfChanged &&
       play.before.outs === 2 &&
@@ -247,9 +284,8 @@ export function hasLiveResult(play: BroadcastPlay) {
 /** Scoring, inning and final status are held until the play settles. */
 export function broadcastRevealProgress(outcome: BroadcastTimingOutcome): number {
   if (outcome.scoreChanged || outcome.halfChanged || outcome.gameOver || outcome.walkOff) return 1;
-  // The glove closes before a tagging runner reaches the new base.
-  // Hold the combined result until the same touch as a runner on a hit.
-  if (outcome.kind === "flyout" && outcome.tagUp) return 0.98;
+  // A force or catch can precede the final touch by more than a second.
+  if (outcome.runnerAdvance) return 0.98;
   return broadcastOutcomeProgress(outcome);
 }
 

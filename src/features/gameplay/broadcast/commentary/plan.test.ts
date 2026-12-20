@@ -5,6 +5,7 @@ import { Hit } from "@shared/constants/hitTypes";
 import { getRngState } from "@shared/utils/rng";
 import { describe, expect, it } from "vitest";
 
+import { broadcastElapsedAtProgress } from "../model/play";
 import { buildCommentary } from "./plan";
 
 const game = createFreshGameState(["ct_x", "ct_y"], ["Owls", "Foxes"]);
@@ -151,3 +152,16 @@ describe("broadcast copy from committed events", () => {
     expect(plan.call).toMatch(/Joe May.*strike/i);
   });
 });
+
+it.each(["fielder-choice", "groundout"] as const)(
+  "holds the %s call until the runner reaches third in 3D",
+  (kind) => {
+    const event = play(
+      { kind, contact: "ground", forceBase: kind === "groundout" ? 1 : 2 },
+      { outs: 1, baseLayout: kind === "groundout" ? [0, 1, 1] : [1, 0, 1] },
+      { baseLayout: [1, 1, 0] },
+    );
+    const at = Math.round(broadcastElapsedAtProgress(6500, event.outcome, 0.98));
+    expect(report(event, 6500).delayMs).toBe(at);
+  },
+);

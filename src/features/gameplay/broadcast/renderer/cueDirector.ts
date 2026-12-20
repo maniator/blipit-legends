@@ -14,6 +14,7 @@ import {
 } from "@feat/gameplay/broadcast/model";
 import { ATTEMPT, GLOVE_CLOSE } from "@feat/gameplay/broadcast/model/actionClock";
 import { assignments } from "@feat/gameplay/broadcast/model/coverage";
+import { hasLiveForce } from "@feat/gameplay/broadcast/model/play";
 
 import { reactionProgress, revealProgress } from "./replay";
 
@@ -140,8 +141,9 @@ export class CueDirector {
     const stealing = play.kind === "steal" || play.kind === "caught-stealing";
     // At Fast the throw, call and applause can cross the same screen
     // refresh. Keep each bus once without sending sound on a silent seek.
-    // A third-out tag is conclusive before the next half can be shown.
-    const verdictAt = play.kind === "caught-stealing" ? reactionAt : revealProgress(play);
+    // A tag or force can be conclusive while the rest of the play is live.
+    const verdictAt =
+      play.kind === "caught-stealing" || hasLiveForce(play) ? reactionAt : revealProgress(play);
     const ruling =
       progress < 1 && crossed(Math.max(0.45, verdictAt + 0.025))
         ? umpireCue(play.kind, play.swung)
