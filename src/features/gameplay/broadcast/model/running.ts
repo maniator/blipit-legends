@@ -16,17 +16,43 @@ import type { AnimatedPlayer, BroadcastPlay, BroadcastPlayer, Vec3 } from "./typ
 
 /** A secondary lead is presentation only. A tagging runner returns to
  * their original base before breaking on the catch. */
-function leadFraction(p: number, clearPivot = false) {
-  const retreat = clearPivot ? (1 - p) / 0.12 : (0.63 - p) / 0.21;
-  return clamp01(p / 0.18) * clamp01(retreat);
+function leadFraction(play: BroadcastPlay, p: number, clearPivot = false) {
+  // The pitch, flight and throw use different stretches of the clock.
+  // Keep the same short steps on a long fly as on an ordinary pitch.
+  const time = (phase: number) =>
+    broadcastElapsedAtProgress(BROADCAST_REALISTIC_PACE_MS, play, phase);
+  if (p < 0.18) return stepDistance(time(p) / Math.min(980, time(0.18)), 0.22, 0.24);
+  const start = clearPivot ? 0.88 : 0.42;
+  const end = clearPivot ? 1 : 0.63;
+  if (p <= start) return 1;
+  if (p >= end) return 0;
+  const duration = Math.min(980, time(end) - time(start));
+  return 1 - stepDistance((time(p) - time(start)) / duration, 0.22, 0.24);
 }
 const leadSize = (base: number) => (base === 3 ? 0.053 : 0.082);
 
-function lead(player: BroadcastPlayer, p: number, { clearPivot = false } = {}) {
+function lead(
+  play: BroadcastPlay,
+  player: BroadcastPlayer,
+  p: number,
+  { clearPivot = false } = {},
+) {
   const base = player.base ?? 1;
-  const motionProgress = leadFraction(p, clearPivot);
+  const motionProgress = leadFraction(play, p, clearPivot);
   const position = interpolate(player.position, BASES[base + 1], motionProgress * leadSize(base));
-  return pose(player, { motion: "lead", motionProgress, position, facing: MOUND });
+  return pose(player, {
+    motion: "lead",
+    motionProgress,
+    position,
+    facing: MOUND,
+    hands: {
+      leadStep: {
+        base,
+        length: distanceXZ(BASES[base], BASES[base + 1]) * leadSize(base),
+        drive: 0,
+      },
+    },
+  });
 }
 // The exported run has three full gait cycles. The inside foot supports
 // the runner at 14% of a cycle, half a cycle later in the mirrored rig.
@@ -35,8 +61,17 @@ function leftSupport(player: BroadcastPlayer, cycles: number) {
   return (4 + (cycles + plant) / 3) % 1;
 }
 
+/** The last strides of a standing arrival use the same plant as
+ * the ensuing turn in the plate exchange. A force out has no such turn. */
+function stopOnBag(actor: AnimatedPlayer, base: number) {
+  if (base < 4 && distanceXZ(actor.position, BASES[base]) < 6) {
+    actor.hands = { ...actor.hands, arrival: { base, turn: 0 } };
+  }
+}
+
 /** Follow real bases in order, never interpolate a runner straight across the diamond. */
 function basePath(
+  play: BroadcastPlay,
   player: BroadcastPlayer,
   to: number,
   progress: number,
@@ -46,10 +81,10 @@ function basePath(
   const from = player.base ?? 0;
   const n = Math.max(1, to - from);
   const takingLead = from > 0 && start >= PITCH_CONTACT;
-  if (takingLead && progress <= start) return lead(player, progress);
+  if (from && progress <= start) return lead(play, player, takingLead ? progress : 0);
   // A secondary lead shortens the first leg. Allocate time by remaining
   // metres so the runner does not speed up after rounding the next bag.
-  const headStart = takingLead ? leadFraction(start) * leadSize(from) : 0;
+  const headStart = takingLead && start === PITCH_CONTACT ? leadSize(from) : 0;
   const fraction = clamp01((progress - start) / (0.98 - start)) + throughHome;
   const t = headStart + fraction * (n - headStart);
   const step = Math.min(n - 1, Math.floor(t));
@@ -79,8 +114,21 @@ function basePath(
     motion: progress <= start ? (player.role === "runner" ? "lead" : "swing") : "run",
     motionProgress: progress <= start ? progress / Math.max(start, 0.001) : phase,
   });
+  if (from && step === 0) {
+    // After a tag-up there is no head start. Drive off the pad itself.
+    const metres = distanceXZ(current, target);
+    const drive = (t - headStart) * metres;
+    if (drive < 3.6)
+      actor.hands = {
+        leadStep: {
+          base: from,
+          length: headStart * metres,
+          drive,
+        },
+      };
+  }
   if (step === 0 && t - headStart < 0.13) {
-    const startHeading = takingLead ? headingTo(position, MOUND) : player.heading;
+    const startHeading = from ? headingTo(position, MOUND) : player.heading;
     return face(actor, startHeading, actor.heading, (t - headStart) / 0.13);
   }
   return actor;
@@ -236,7 +284,7 @@ export function runnerPose(
     // The pivot has the force before the runner arrives. Ease to a stop
     // short of the bag rather than running through the relay or a held runner.
     const braking = clamp01((progress - 0.82) / 0.18);
-    return basePath(player, 2, progress - 0.09 * braking ** 2, PITCH_CONTACT);
+    return basePath(play, player, 2, progress - 0.09 * braking ** 2, PITCH_CONTACT);
   }
   if (
     (play.halfChanged || play.after.gameOver) &&
@@ -253,6 +301,7 @@ export function runnerPose(
     const covered = Math.min(step, stop) + 0.17 * brake * (1 - brake / 2);
     const at = PITCH_CONTACT + covered * (0.98 - PITCH_CONTACT);
     const run = basePath(
+      play,
       player,
       from + 1,
       progress <= PITCH_CONTACT ? progress : at,
@@ -284,7 +333,7 @@ export function runnerPose(
           const touch = timeAfterContact(play, arrival);
           const through =
             (timeAfterContact(play, progress) - touch) / (touch - timeAfterContact(play, start));
-          return basePath(player, 4, arrival, start, through / (1 - ramp / 2));
+          return basePath(play, player, 4, arrival, start, through / (1 - ramp / 2));
         }
         const exit: Vec3 = [player.team === 0 ? 7 : -7, 0, -2.4];
         // A trail runner can still be sprinting through home on a live
@@ -301,17 +350,18 @@ export function runnerPose(
     }
     const elapsed = travelFraction(play, progress, start, arrival);
     if (progress > start) progress = start + stepDistance(elapsed, ramp, 0) * (0.98 - start);
-    const runner = basePath(player, destination, progress, start);
+    const runner = basePath(play, player, destination, progress, start);
     if (runner.motion === "run" && destination < 4) {
       runner.strideWeight = clamp01(((0.98 - progress) * (destination - from)) / 0.052);
     }
+    if (!forced && runner.motion === "run") stopOnBag(runner, destination);
     if (ramp && runner.motion === "run")
       runner.strideWeight = Math.min(runner.strideWeight ?? 1, elapsed / (ramp * 0.6));
     return runner;
   }
   // An existing runner held at second stays in their secondary lead until
   // the relay leaves the bag. Their settled position comes from play.after.
-  return lead(player, progress, { clearPivot: play.kind === "double-play" && from === 2 });
+  return lead(play, player, progress, { clearPivot: play.kind === "double-play" && from === 2 });
 }
 
 /** Only the load absorbs differences between pitch speeds. The final
@@ -397,7 +447,7 @@ function battingAction(
     const turnDuration = 0.12;
     const turn = clamp01(afterCatch / turnDuration);
     const braking = afterCatch - turnDuration * turn * (1 - turn / 2);
-    const run = basePath(player, 1, progress - braking, departure);
+    const run = basePath(play, player, 1, progress - braking, departure);
     if (!turn) return run;
     const drift = 11 * braking;
     const position: Vec3 = [run.position[0] - drift, 0, run.position[2] - drift];
@@ -418,7 +468,7 @@ function battingAction(
     const ramp = play.kind === "walk" ? 0.1 : 0.095 / dest;
     const fraction = stepDistance(distance, ramp, throughBase ? 0 : ramp);
     const t = departure + fraction * (0.98 - departure);
-    const running = basePath(player, dest, t, departure);
+    const running = basePath(play, player, dest, t, departure);
     if (throughBase) {
       // Hit the outside edge of first with the inside foot and continue
       // through the bag, leaving room for the covering fielder.
@@ -442,6 +492,7 @@ function battingAction(
         motionProgress: (0.65 * (progress - arrival)) / (1 - arrival),
       });
     }
+    if (!throughBase) stopOnBag(running, dest);
     const strideWeight = clamp01(
       (throughBase ? distance : Math.min(distance, 1 - distance)) / ramp,
     );

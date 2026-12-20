@@ -160,6 +160,11 @@ export function waiting(player: BroadcastPlayer) {
     return sidelinePose(player, 0);
   if (player.role === "batter") return pose(player, { motion: "prepare" });
   if (player.role === "catcher") return pose(player, { motion: "receive", facing: MOUND });
-  if (player.role === "runner") return pose(player, { motion: "lead", facing: MOUND });
+  if (player.role === "runner")
+    return pose(player, {
+      motion: "lead",
+      facing: MOUND,
+      hands: player.base ? { leadStep: { base: player.base, length: 0, drive: 0 } } : undefined,
+    });
   return pose(player, { facing: player.role === "pitcher" ? HOME : directionPoint(player) });
 }

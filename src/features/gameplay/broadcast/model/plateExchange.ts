@@ -148,8 +148,16 @@ function reset(
   const start = 0.16 + (index % 4) * 0.075;
   if (player.role === "runner" && distance < 0.015) {
     const settled = waiting(player);
+    if (prior.motion === "lead") return settled;
     const t = clamp01(time / 0.95);
     if (t === 1) return settled;
+    if (prior.hands?.arrival) {
+      const pivot = pose(player, {
+        motion: "lead",
+        hands: { arrival: { base: prior.hands.arrival.base, turn: t } },
+      });
+      return turn(pivot, prior.heading, settled.heading, t);
+    }
     const pivot = pose(player, { motion: "walk", motionProgress: t / 2 });
     pivot.strideWeight = 0.24 * Math.sin(Math.PI * t);
     return turn(pivot, prior.heading, settled.heading, t);

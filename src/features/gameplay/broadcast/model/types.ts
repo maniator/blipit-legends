@@ -80,8 +80,8 @@ export interface HandTargets {
   throughFirst?: number;
   /** Distance from the bag to the secondary lead and metres into the sprint. */
   leadStep?: { base: number; length: number; drive: number };
-  /** Support the trailing cleat on the bag before accelerating from a tag-up. */
-  tagUp?: { base: number; departing: boolean };
+  /** A standing arrival keeps its inside cleat on the pad through the turn. */
+  arrival?: { base: number; turn: number };
   /** Signed route distance from a bag being rounded, not a stopping point. */
   corner?: { base: number; metres: number; heading: number };
   /** Shared pitch crossing and swing intent in the hitter's box. */

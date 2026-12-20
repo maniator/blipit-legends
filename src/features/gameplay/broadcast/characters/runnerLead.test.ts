@@ -4,8 +4,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ATTEMPT } from "../model/actionClock";
 import { BAG_SIZE, BAG_TOP, BASES, INFIELD_HEIGHT } from "../model/field";
-import { sampleBroadcastPlay } from "../model/movement";
+import { sampleBroadcastIdle, sampleBroadcastPlay } from "../model/movement";
 import { event, game } from "../model/transitionFixtures.testHelpers";
+import {
+  createFieldTransition,
+  fieldTransitionDuration,
+  sampleFieldTransition,
+} from "../model/transitions";
 import { loadCharacterFactory } from "./index";
 import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 
@@ -98,3 +103,54 @@ it.each(["L", "R"] as const)(
     }
   },
 );
+
+it("keeps an inside cleat on the bag through a hold, the turn and the next lead", async () => {
+  vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+  const factory = await loadCharacterFactory();
+  try {
+    const play = event(
+      { ...game, baseLayout: [1, 0, 1], baseRunnerIds: ["Cruz", null, "Cho"] },
+      { ...game, batterIndex: [1, 0], baseLayout: [1, 1, 1], baseRunnerIds: ["a0", "Cruz", "Cho"] },
+      { kind: "single", contact: "line" },
+    );
+    const change = createFieldTransition(play.after, play)!;
+    const duration = fieldTransitionDuration(6500, change);
+    const next = event(
+      { ...game, batterIndex: [1, 0], baseLayout: [1, 1, 1], baseRunnerIds: ["a0", "Cruz", "Cho"] },
+      game,
+    );
+    const idle = sampleBroadcastIdle(play.after);
+    for (const runner of play.after.players.filter((p) => p.role === "runner")) {
+      const bag = new Vector3(...BASES[runner.base!]);
+      const actor = factory.createCharacter(runner);
+      const { group } = actor;
+      const shoe = group.getObjectByName("Footwear") as SkinnedMesh;
+      let plant: Vector3 | undefined;
+      let last: Vector3 | undefined;
+      for (const frame of [
+        sampleBroadcastPlay(play, 0.999999),
+        ...Array.from({ length: 51 }, (_, i) => sampleFieldTransition(change, (i * 20) / duration)),
+        idle,
+        sampleBroadcastPlay(next, 0),
+      ]) {
+        const step = frame.players.find((a) => a.id === runner.id)!;
+        group.position.fromArray(step.position);
+        group.rotation.y = step.heading;
+        actor.setAnimation(step.motion, step.motionProgress, step.hands, step.strideWeight);
+        group.updateMatrixWorld(true);
+        const [left, right] = clearance(shoe, bag);
+        expect(Math.abs(left)).toBeLessThan(0.003);
+        expect(right).toBeGreaterThan(-0.003);
+        const ankle = group.getObjectByName("leftFoot")!.getWorldPosition(new Vector3());
+        plant ??= ankle;
+        expect(ankle.distanceTo(plant)).toBeLessThan(0.001);
+        const trail = group.getObjectByName("rightFoot")!.getWorldPosition(new Vector3());
+        if (last) expect(trail.distanceTo(last)).toBeLessThan(runner.base === 3 ? 0.001 : 0.09);
+        last = trail;
+      }
+      actor.dispose();
+    }
+  } finally {
+    factory.dispose();
+  }
+});
