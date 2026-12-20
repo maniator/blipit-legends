@@ -91,7 +91,7 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
   } else if (
     moving &&
     player.role === "fielder" &&
-    (fly || motion === "jump" || (a.run && p <= catchAt))
+    (fly || motion === "jump" || (a.run && p <= catchAt) || (cutoffAt && p < cutoffAt))
   )
     defense.steps = pursuitSteps(play, path, a);
   else if (moving && motion === "field" && !a.run && player.role === "fielder" && p <= catchAt)

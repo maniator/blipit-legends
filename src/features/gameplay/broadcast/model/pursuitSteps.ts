@@ -47,6 +47,8 @@ export function pursuitSteps(
   const { back, finish } = catchRecovery(a);
   const home = count + (back ? 12 : 9);
   const end = fly ? home : count;
+  // The cutoff man comes to a standstill while signaling for the throw.
+  const idle = fly || a.cutoffAt !== undefined;
   const runout: Curve = [
     [0, count],
     [CATCH_COAST, count + 3],
@@ -76,7 +78,7 @@ export function pursuitSteps(
       speed: last
         ? 0
         : clamp01(distance / 9) * Math.max(through ? 0.65 : 0, pose.strideWeight ?? 0),
-      stance: last ? (fly ? "idle" : "scoop") : undefined,
+      stance: last ? (idle ? "idle" : "scoop") : undefined,
     };
   }
 
@@ -100,6 +102,6 @@ export function pursuitSteps(
     reach: fly
       ? easeBetween(p - arrive, -0.04, -0.003) * (1 - easeBetween(p - arrive, GLOVE_CLOSE, 0.065))
       : 0,
-    settle: fly ? easeBetween(phase, end - 2, end) : 0,
+    settle: idle ? easeBetween(phase, end - 2, end) : 0,
   };
 }
