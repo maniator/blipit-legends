@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { type SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -11,6 +11,74 @@ import { loadExport, mockPlayerTextures } from "./rigFixture.testHelpers";
 
 beforeEach(mockPlayerTextures);
 afterEach(() => vi.restoreAllMocks());
+
+it.each(["L", "R"] as const)(
+  "braces the %s throwing hand and plants one cleat at a time after the slide on #112",
+  async (handedness) => {
+    const play = event(game, { ...game, pitchKey: 112 }, { kind: "flyout", contact: "line" });
+    play.before.teams = ["LAK", "RIV"];
+    const [{ player, catchAt, motion }] = assignments(play);
+    expect(motion).toBe("slide");
+    Object.assign(player, { id: "p_fix_away_7", handedness });
+    vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValue(await loadExport());
+    const factory = await loadCharacterFactory();
+    try {
+      const actor = factory.createCharacter({ ...player, color: "#114477" });
+      const group = actor.group;
+      const lead = handedness === "R" ? "left" : "right";
+      const trail = handedness === "R" ? "right" : "left";
+      const joint = (name: string) => group.getObjectByName(name)!.getWorldPosition(new Vector3());
+      const skin = group.getObjectByName("Skin") as SkinnedMesh;
+      const indices = skin.geometry.attributes.skinIndex;
+      const fingers = Array.from({ length: indices.count }, (_, i) => i).filter((i) => {
+        const name = skin.skeleton.bones[indices.getX(i)].name;
+        return name === trail + "Hand" || name.startsWith(trail + "Finger");
+      });
+      const sample = (phase: number) => {
+        const frame = sampleBroadcastPlay(play, catchAt + 0.5 * (phase - 0.5));
+        const f = frame.players.find((actor) => actor.id === player.id)!;
+        group.position.fromArray(f.position);
+        group.rotation.y = f.heading;
+        actor.setAnimation(f.motion, f.motionProgress, f.hands, f.strideWeight, f.defense);
+        group.updateMatrixWorld(true);
+        expect(
+          new Vector3(...actor.ballPosition!()!).distanceTo(new Vector3(...frame.ball)),
+        ).toBeLessThan(0.008);
+        const wrist = joint(trail + "Hand");
+        const arm = wrist.clone().sub(joint(trail + "Forearm"));
+        expect(arm.angleTo(joint(trail + "Finger3_1").sub(wrist))).toBeLessThan(1.5);
+        expect(joint(lead + "Shin").distanceTo(joint(lead + "Hand"))).toBeGreaterThan(0.12);
+        return { lead: joint(lead + "Foot"), trail: joint(trail + "Foot") };
+      };
+      for (const phase of [0.5, 0.55, 0.6]) {
+        sample(phase);
+        const vertex = new Vector3();
+        let floor = Infinity;
+        for (const i of fingers) {
+          skin.getVertexPosition(i, vertex).applyMatrix4(skin.matrixWorld);
+          floor = Math.min(floor, vertex.y);
+        }
+        expect(Math.abs(floor)).toBeLessThan(0.005);
+      }
+      // The cleats coast with the runner until the slide stops.
+      const brace = sample(0.63);
+      const change = sample(0.77);
+      for (let i = 63; i <= 100; i++) {
+        const feet = sample(i / 100);
+        const support = i < 77 ? feet.trail : feet.lead;
+        expect(support.distanceTo(i < 77 ? brace.trail : change.lead)).toBeLessThan(0.01);
+        const gaze = group.getObjectByName("head")!.getWorldDirection(new Vector3());
+        expect(gaze.y).toBeLessThan(0.18);
+        if (i === 69) expect(feet.lead.y - support.y).toBeGreaterThan(0.06);
+        if (i === 84) expect(feet.trail.y - support.y).toBeGreaterThan(0.06);
+      }
+      expect(sample(0.63)).toEqual(brace);
+      actor.dispose();
+    } finally {
+      factory.dispose();
+    }
+  },
+);
 
 it.each(["R", "L"] as const)(
   "slides under a low liner and protects the ball with the %s thrower's glove",

@@ -47,7 +47,7 @@ import { poseTransition } from "./poseTransition";
 import { pursuitStride } from "./pursuitStride";
 import { returnPivot } from "./returnPivot";
 import { returnPose, returnThrow } from "./returnThrow";
-import { slidingCatch } from "./slidingCatch";
+import { plantSlidingCatch, slidingCatch } from "./slidingCatch";
 import { poseBat } from "./swing";
 import { trackLeap } from "./trackLeap";
 import type { AnimationName, CharacterFactory, CharacterOptions } from "./types";
@@ -409,6 +409,8 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
         }
         if (slide)
           (dive ? reachBase : plantHeel)(group, model, bones, { progress: p, mirror, ...slide });
+        else if (animation === "slide" && defense)
+          plantSlidingCatch(group, model, bones, p, mirror);
         else if (animation === "slide" && !defense) {
           // The sampled runner position represents the leading cleat.
           // Offset the hips so the foot reaches the base at that instant.
