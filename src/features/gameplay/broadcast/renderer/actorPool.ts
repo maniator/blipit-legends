@@ -77,7 +77,9 @@ export class ActorPool {
       const resting =
         frame.phase === "reset" &&
         !frame.transition &&
-        !player.hands &&
+        // Resting targets keep the set and receiving pocket in place.
+        // They must not freeze a free actor's breathing or head movement.
+        !player.hands?.holding &&
         (player.motion === "prepare" || player.motion === "receive" || player.motion === "idle");
       // Slow independent breath and wrist rhythms underneath the role-specific work.
       const phase = idleProgress * entry.tempo + entry.offset;
