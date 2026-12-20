@@ -2,7 +2,7 @@ import { Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { GATHER_SHARE } from "../model/actionClock";
+import { GATHER_SHARE, PITCH_CONTACT } from "../model/actionClock";
 import { assignments } from "../model/coverage";
 import { sampleBroadcastPlay } from "../model/movement";
 import { event, game } from "../model/transitionFixtures.testHelpers";
@@ -44,6 +44,7 @@ it.each([
         group.rotation.y = f.heading;
         actor.setAnimation(f.motion, f.motionProgress, f.hands, f.strideWeight, f.defense);
         group.updateMatrixWorld(true);
+        if (p < catchAt - 0.02) return f;
         if (p < catchAt) {
           expect(frame.ball[1]).toBeCloseTo(0.045, 6);
           expect(f.hands?.holding).toBeUndefined();
@@ -55,11 +56,22 @@ it.each([
         }
         return f;
       };
+      // Neither supporting cleat can slide from the delivery landing
+      // to an infielder's default stance while the pitcher reads the bunt.
+      sample(PITCH_CONTACT);
+      const left = joint("leftFoot"),
+        right = joint("rightFoot");
+      sample(PITCH_CONTACT + 0.016);
+      expect(joint("leftFoot").distanceTo(left)).toBeLessThan(0.01);
+      expect(joint("rightFoot").distanceTo(right)).toBeLessThan(0.01);
       expect(sample(catchAt - 0.012).defense?.steps?.infield).toBe(true);
       sample(catchAt - 0.002);
       const toe = joint(lead + "Foot");
       const take = sample(catchAt);
       expect(toe.distanceTo(joint(lead + "Foot"))).toBeLessThan(0.01);
+      expect(take.hands?.flipOpen).toBe(1);
+      const palm = group.getObjectByName("throwingPalm")!;
+      expect(new Vector3(0, 0, 1).transformDirection(palm.matrixWorld).y).toBeLessThan(-0.9);
       const elbow = joint(trail + "Forearm");
       expect(elbow.distanceTo(joint(trail + "Shin"))).toBeGreaterThan(0.14);
       const fingers = new Vector3(0, 1, 0).transformDirection(mitt.matrixWorld);

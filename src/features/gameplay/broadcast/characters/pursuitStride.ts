@@ -3,6 +3,7 @@ import { type Bone, Euler, MathUtils, type Object3D, Quaternion, Vector3 } from 
 import { infieldScoop } from "../model/infieldSteps";
 import type { Footprint, PursuitSteps } from "../model/types";
 import { catchLeap } from "./catchLeap";
+import type { PitchLanding } from "./delivery";
 import { soleHeight } from "./gait";
 import { solveLimb } from "./grip";
 
@@ -26,6 +27,7 @@ export function pursuitStride(
   bones: ReadonlyMap<string, Bone>,
   steps: PursuitSteps,
   scoop?: number,
+  landing?: PitchLanding,
 ) {
   const hips = bones.get("hips")!;
   const { phase, shuffle = 0 } = steps;
@@ -71,10 +73,14 @@ export function pursuitStride(
     // keep it there later on landing, before straightening for contact.
     const u = Math.PI * swing;
     const weight = smoothstep(swing, 0, 1) + 0.065 * Math.sin(u) ** 2 * Math.cos(u);
-    const point = ankle(from, sign).lerp(ankle(to, sign), weight);
-    const delta = to.heading - from.heading;
-    let yaw =
-      from.heading + weight * Math.atan2(Math.sin(delta), Math.cos(delta)) - group.rotation.y;
+    const start = landing && from.stance === "ready" ? landing[side] : undefined;
+    const first = start
+      ? group.worldToLocal(new Vector3(start.x, 0, start.z)).divide(scale)
+      : ankle(from, sign);
+    const point = first.lerp(ankle(to, sign), weight);
+    const heading = start?.heading ?? from.heading;
+    const delta = to.heading - heading;
+    let yaw = heading + weight * Math.atan2(Math.sin(delta), Math.cos(delta)) - group.rotation.y;
     if (steps.infield && to.stance === "scoop")
       yaw += sign * infieldScoop.yaw * (from.stance === "scoop" ? 1 : weight);
     const speed = lerp(from.speed, to.speed, weight);

@@ -6,6 +6,8 @@ import { capture, easeBetween, LANDING, READY } from "../model/pitchMotion";
 import { soleHeight, soleProfile } from "./gait";
 import { solveLimb } from "./grip";
 
+export type PitchLanding = Record<"left" | "right", { x: number; z: number; heading: number }>;
+
 /** Retarget the measured pelvic lead and knee lift with two hard cleat
  * targets. All positions are resampled for each seek, including reverse replay. */
 export function pitchRig(
@@ -35,7 +37,21 @@ export function pitchRig(
     const rest = group.worldToLocal(foot.getWorldPosition(new Vector3()));
     return { lead, thigh, shin, foot, rest, target: new Vector3(), toe: 0 };
   });
-  return function drive(progress: number, stretch: boolean) {
+  const front = { offset: 0.06, advance: plant, yaw: 0.09 };
+  const rear = { offset: -0.111, advance: 1.18, yaw: -0.14 };
+  // The first running stride pushes off the same two cleat prints
+  // that ended the pitch. These coordinates are relative to the rubber.
+  function landing(side: "left" | "right") {
+    const lead = (side === "left") !== leftHanded;
+    const { rest } = legs[lead ? 0 : 1];
+    const print = lead ? front : rear;
+    return {
+      x: MOUND[0] - rest.x - sign * print.offset,
+      z: MOUND[2] - print.advance,
+      heading: Math.PI + sign * print.yaw,
+    };
+  }
+  function drive(progress: number, stretch: boolean) {
     if (progress >= 1) return;
     const motion = capture(progress);
     const lift = stretch ? motion.stretch : motion.windup;
@@ -91,7 +107,7 @@ export function pitchRig(
         0.077 * Math.sin((first + second + third) * Math.PI));
     const start = group.worldToLocal(pivot.fromArray(MOUND)).z;
     const trailing = easeBetween(progress, 0.402, 0.547) * (1 - land);
-    const pivotYaw = sign * (-0.77 + 0.63 * land) * weight;
+    const pivotYaw = sign * (-0.77 + (0.77 + rear.yaw) * land) * weight;
     for (const leg of legs) {
       const { lead, thigh, shin, foot, rest, target } = leg;
       // The group faces the plate (+Z locally). The back toe trails the
@@ -104,11 +120,11 @@ export function pitchRig(
         const swing = Math.sin(first * Math.PI) + Math.sin(third * Math.PI);
         advance =
           rest.z +
-          (plant - rest.z) * (stride - first) +
+          (front.advance - rest.z) * (stride - first) +
           (0.62 - rest.z) * (first - third) +
           0.31 * kick -
           0.029 * tuck;
-        target.x = rest.x + sign * (-0.165 * kick + 0.06 * (stride - first));
+        target.x = rest.x + sign * (-0.165 * kick + front.offset * (stride - first));
         rise = 0.404 * kick + 0.097 * swing + 0.091 * tuck;
         toe = 0.39 * kick - 0.105 * swing;
       } else {
@@ -116,8 +132,10 @@ export function pitchRig(
         const swing = Math.sin(second * Math.PI);
         // Draw the foot under shorter builds before opening the leg out.
         advance =
-          rest.z + (0.5 + shorten - rest.z) * (push - land) + (1.18 - rest.z) * (land - second);
-        target.x = rest.x - sign * (0.38 * model.scale.x * around + 0.111 * (land - second));
+          rest.z +
+          (0.5 + shorten - rest.z) * (push - land) +
+          (rear.advance - rest.z) * (land - second);
+        target.x = rest.x - sign * (0.38 * model.scale.x * around - rear.offset * (land - second));
         rise = 0.695 * sweep + 0.115 * swing;
         toe = 1.045 * trailing - 0.094 * swing;
         // Turn and lift the heel around the actual front studs. Undo
@@ -151,8 +169,9 @@ export function pitchRig(
       rotation.copy(hips.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert();
       foot.quaternion
         .copy(rotation)
-        .multiply(rotation.setFromAxisAngle(across, lead ? sign * 0.09 * weight : pivotYaw))
+        .multiply(rotation.setFromAxisAngle(across, lead ? sign * front.yaw * weight : pivotYaw))
         .multiply(rotation.setFromAxisAngle(pitch, toe));
     }
-  };
+  }
+  return { drive, landing: { left: landing("left"), right: landing("right") } };
 }

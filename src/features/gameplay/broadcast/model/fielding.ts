@@ -272,6 +272,14 @@ export function fieldPlayer(a: Assignment, p: number, play: BroadcastPlay): Anim
     // counterbalance outside the knee as the shoulders dip to the turf.
     const dip = easeBetween(reach, 0.28, 0.94) * (1 - easeBetween(p, catchAt, exchange));
     hands.barehand = dip;
+    // Receive with a spread hand, curl around the ball, then open again
+    // through release. A tight fist would close through the ball.
+    hands.flipOpen =
+      easeBetween(reach, 0, 0.65) *
+      (1 -
+        0.275 * easeBetween(gather, 0, 0.16) +
+        0.275 * easeBetween(finish, 0, 0.06) -
+        0.45 * easeBetween(finish, 0.3, 1));
     const ready = relative(plant, heading, { height: 1.04, forward: 0.64, left: -sign * 0.17 });
     const away = relative(plant, heading, {
       height: 0.86 - 0.37 * dip,

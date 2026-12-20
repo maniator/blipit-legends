@@ -217,6 +217,12 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       tilt.setFromUnitVectors(from, line).multiply(parentRotation);
       rotation.slerp(tilt, weight);
     }
+    if (!mitt && barehand) {
+      // Turn the fingertips across the top of the rolling ball. The
+      // thumb stays above the turf as the heel of the hand closes in.
+      const axis = aim.set(-2, -2 * sign, sign).normalize();
+      rotation.multiply(parentRotation.setFromAxisAngle(axis, 0.6 * barehand));
+    }
     offset.applyQuaternion(rotation);
     destination.sub(offset);
     model.localToWorld(destination);

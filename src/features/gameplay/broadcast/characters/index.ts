@@ -302,10 +302,11 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
       options.role === "batter"
         ? hitterRig(group, model, bones, options.id, options.handedness === "L")
         : undefined;
-    const drive =
+    const pitching =
       options.role === "pitcher"
         ? pitchRig(group, model, bones, options.handedness === "L")
         : undefined;
+    const drive = pitching?.drive;
     const mix =
       (drive || hitting || options.role === "fielder") &&
       poseTransition(model, bones, options.handedness === "L");
@@ -405,7 +406,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
           carryGrounder(bones, mirror, defense.steps);
         if (defense && (animation === "field" || animation === "throw")) fielding.squareFeet();
         if ((moving || animation === "jump") && defense?.steps) {
-          pursuitStride(group, model, bones, defense.steps);
+          pursuitStride(group, model, bones, defense.steps, undefined, pitching?.landing);
           if (defense.steps.lowReach) presentLowGlove(bones, mirror, defense.steps.lowReach);
         } else if (!moving || strideWeight < 1 || defense?.ready) {
           model.position.y = 0;
