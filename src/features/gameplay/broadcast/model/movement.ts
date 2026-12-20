@@ -1,6 +1,7 @@
 import { BROADCAST_REALISTIC_PACE_MS } from "../pacingConstants";
 import { ATTEMPT, isAttempt, RETURN_CATCH } from "./actionClock";
 import { initialBall, PITCH_CONTACT, returnsToPitcher, sampleBattery } from "./battery";
+import { receivingSet } from "./catcherThrow";
 import { clamp01, distanceXZ, HOME, interpolate, MOUND } from "./field";
 import { easeBetween, LANDING } from "./pitchMotion";
 import { watchDrive } from "./plateCrew";
@@ -24,11 +25,13 @@ export function sampleBroadcastIdle(snapshot: BroadcastSnapshot): BroadcastFrame
   const ball = initialBall(snapshot.players);
   // Both hands stay on the set between the catch and the next lift.
   // Breathing and the cap or grip routine still run over the resting pose.
-  const players = snapshot.players.map((player) =>
-    player.role === "pitcher"
-      ? pose(player, { facing: HOME, hands: { throwing: ball, glove: ball, squeeze: 1 } })
-      : waiting(player),
-  );
+  const players = snapshot.players.map((player) => {
+    if (player.role === "pitcher")
+      return pose(player, { facing: HOME, hands: { throwing: ball, glove: ball, squeeze: 1 } });
+    const actor = waiting(player);
+    if (player.role === "catcher") actor.hands = receivingSet(player.handedness === "L" ? -1 : 1);
+    return actor;
+  });
   return {
     players: [...players, ...sidelineActors(snapshot, 0)],
     ball,

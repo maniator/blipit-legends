@@ -102,7 +102,7 @@ export function prepareDefense(body: Body, { kind, time: t, target }: Routine): 
     case "signal": {
       plant(body, { drop: 0.031 * w, sway: -sign * 0.06 * w });
       hold(body, { pocket: true, weight: w, offset: [sign * 0.16, -0.173, 0.305] });
-      hold(body, { weight: w, offset: [-sign * 0.055, -0.406, 0.217], turn: Math.PI - 0.09 });
+      hold(body, { weight: w, offset: [0, -0.406, 0.217], turn: Math.PI - 0.09 });
       // The bare hand signs between the thighs, shielded by the mitt.
       const index = bones.get(rear + "Finger2_1");
       const middle = bones.get(rear + "Finger3_1");

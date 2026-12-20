@@ -11,7 +11,7 @@ import {
   RETURN_CATCH,
 } from "./actionClock";
 import { appearanceForId } from "./appearance";
-import { catcherThrow } from "./catcherThrow";
+import { catcherThrow, receivingSet } from "./catcherThrow";
 import { clamp01, interpolate, waypoint } from "./field";
 import { flightFraction, hittingPlan, throughPlate } from "./hitting";
 import {
@@ -163,7 +163,7 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
   const catchAt = stealing ? ATTEMPT.receive : PITCH_CONTACT;
   const transfer = stealing ? ATTEMPT.transfer : 0.505;
   const toss = stealing ? ATTEMPT.throw : 0.655;
-  const ready: Vec3 = [0.14 * throwingSide, 0.91, -1.06];
+  const { glove: ready, throwing: safe } = receivingSet(throwingSide);
   const reach = stealing ? ready : target;
   const pop = stealing ? catcherThrow(p, play.stealBase ?? 2, throwingSide, exchange) : undefined;
   const glove =
@@ -180,7 +180,6 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
           [toss + 0.15, ready],
         ]);
   const throwing: Vec3 = pop?.release ?? [-throwingSide * 0.255, 1.635, -0.89];
-  const safe: Vec3 = [-throwingSide * 0.285, 0.515, -1.26];
   const hand =
     pop && p >= transfer
       ? pop.hand

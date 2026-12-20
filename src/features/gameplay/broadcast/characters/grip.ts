@@ -152,10 +152,13 @@ function getHandAxes(bones: ReadonlyMap<string, Bone>, side: Side) {
   return result;
 }
 
+const callLift = (progress: number) => Math.min(1, Math.sin(Math.PI * progress) * 1.16) ** 2;
+
 export function setFingerGrip(
   bones: ReadonlyMap<string, Bone>,
   role: CharacterRole,
   animation: AnimationName,
+  progress: number,
 ) {
   const flexion =
     animation === "run"
@@ -171,7 +174,14 @@ export function setFingerGrip(
     // bare fist here pushes the fingertips out through the leather pocket.
     if (!axes) continue;
     const brace = animation === "dive" && !axes.inGlove;
-    const curl = brace ? -0.17 : axes.inGlove ? 0.15 : flexion;
+    const strike = role === "umpire" && animation === "call" && side === "right";
+    const curl = strike
+      ? flexion + (1 - flexion) * callLift(progress)
+      : brace
+        ? -0.17
+        : axes.inGlove
+          ? 0.15
+          : flexion;
     for (const finger of axes.fingers) {
       // Spread the opposed thumb alongside the palm for ground support.
       if (brace && finger === axes.fingers[0])
@@ -326,13 +336,13 @@ export function poseReadyHands(
       const direction = side === "left" ? 1 : -1;
       if (!shin) continue;
       const knee = shin.localToWorld(new Vector3(0, 0.075, 0.055));
-      const lift = call ? Math.min(1, Math.sin(Math.PI * progress) * 1.16) : 0;
+      const lift = call ? callLift(progress) : 0;
       const signal = foul
         ? new Vector3(direction * 0.32, 0.49, 0.08)
         : side === "right"
           ? new Vector3(-0.55, 0.31, 0.13)
           : new Vector3(0.27, -0.26, 0.2);
-      knee.lerp(chest.localToWorld(signal), lift * lift);
+      knee.lerp(chest.localToWorld(signal), lift);
       solveArm(bones, side, knee, chest.localToWorld(new Vector3(direction * 0.38, -0.24, 0.04)));
       const wrist = bones.get(side + "Hand");
       if (wrist && side === "right") wrist.rotation.x = -lift * 0.27;

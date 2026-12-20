@@ -3,11 +3,18 @@ import { BASES, DEFENSE, headingTo, interpolate, waypoint } from "./field";
 import { easeBetween } from "./pitchMotion";
 import type { Vec3 } from "./types";
 
+// Both return paths and the rest between pitches meet in the same squat.
+// Keep the bare hand protected behind the leg until a transfer or a sign.
+export function receivingSet(sign: number): { glove: Vec3; throwing: Vec3 } {
+  return { glove: [0.14 * sign, 0.91, -1.06], throwing: [-0.285 * sign, 0.515, -1.26] };
+}
+
 // A short replacement step under the throwing hip frees the lead cleat
 // to stride at the bag. The mitt, hand and outbound arc share the same
 // exchange and release marks. All positions below are in field metres.
 export function catcherThrow(p: number, base: number, sign: number, exchange: Vec3) {
   const { transfer, throw: toss } = ATTEMPT;
+  const ready = receivingSet(sign);
   const home = DEFENSE.C;
   const angle = headingTo(home, BASES[base]);
   const set = easeBetween(p, 0.454, 0.56);
@@ -35,7 +42,7 @@ export function catcherThrow(p: number, base: number, sign: number, exchange: Ve
     [toss, at(0.303, 1.193, 0.62)],
     [0.676, at(0.265, 1.015, 0.772)],
     [0.78, at(0.296, 0.95, 0.601)],
-    [0.947, [0.14 * sign, 0.91, -1.06]],
+    [0.947, ready.glove],
   ]);
   const hand = waypoint(p, [
     [transfer, exchange],
@@ -47,7 +54,7 @@ export function catcherThrow(p: number, base: number, sign: number, exchange: Ve
     [0.637, at(0.072, 1.257, 1.025)],
     [0.688, at(0.11, 0.976, 0.84)],
     [0.764, at(-0.209, 0.927, 0.686)],
-    [0.947, [-0.285 * sign, 0.515, -1.26]],
+    [0.947, ready.throwing],
   ]);
   return {
     position,

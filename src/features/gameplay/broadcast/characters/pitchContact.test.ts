@@ -471,6 +471,8 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
         expect(shoulder.y - elbow.y, String(i)).toBeGreaterThan(0.145);
       }
       for (const frame of [sample(0.999), ...[0, 0.25, 0.5, 0.75].map((idle) => sample(1, idle))]) {
+        expect(frame.catcherHand.distanceTo(set.catcherHand)).toBeLessThan(0.015);
+        expect(frame.catcherMitt.distanceTo(set.catcherMitt)).toBeLessThan(0.008);
         expect(frame.pitcherMitt.distanceTo(set.pitcherMitt)).toBeLessThan(0.008);
         expect(frame.palm.distanceTo(set.palm)).toBeLessThan(0.008);
         expect(frame.pitcherHand.distanceTo(set.pitcherHand)).toBeLessThan(0.015);

@@ -348,7 +348,7 @@ export async function loadCharacterFactory(signal?: AbortSignal): Promise<Charac
             mirror ? -rotation[2] : rotation[2],
           );
         }
-        setFingerGrip(bones, options.role, dive ? "dive" : animation);
+        setFingerGrip(bones, options.role, dive ? "dive" : animation, p);
         if (!hands) poseReadyHands(bones, options.role, animation, p, mirror);
         // Recenter the posed skeleton on its supporting foot; the scene owns
         // horizontal movement and the authoritative base/outcome positions.

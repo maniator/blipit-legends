@@ -74,7 +74,14 @@ describe("player asset factory", () => {
     const height = (joint: string) =>
       umpire.group.getObjectByName(joint)!.getWorldPosition(new Vector3()).y;
     const strike = height("leftHand");
+    const flexion = (side: string) =>
+      Math.abs(umpire.group.getObjectByName(side + "Finger3_2")!.quaternion.w);
+    expect(flexion("right")).toBeLessThan(0.9);
+    expect(flexion("left")).toBeGreaterThan(0.99);
+    umpire.setAnimation("call", 1);
+    expect(flexion("right")).toBeGreaterThan(0.99);
     umpire.setAnimation("foul-call", 0.5);
+    expect(flexion("right")).toBeGreaterThan(0.99);
     expect(height("leftHand")).toBeGreaterThan(strike);
     for (const hand of ["leftHand", "rightHand"])
       expect(height(hand)).toBeGreaterThan(height("head"));
