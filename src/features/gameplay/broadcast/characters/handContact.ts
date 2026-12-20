@@ -3,7 +3,7 @@ import { Bone, MathUtils, Mesh, Object3D, Quaternion, Vector3 } from "three";
 import { capture, DELIVERY, GATHER } from "../model/pitchMotion";
 import type { HandTargets, Vec3 } from "../model/types";
 import { handBasis } from "./equipment";
-import { solveArm } from "./grip";
+import { bendJoint, solveArm } from "./grip";
 
 interface ContactRig {
   bones: ReadonlyMap<string, Bone>;
@@ -120,9 +120,7 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       rotation.slerp(palmDown, brace);
       offset.lerp(heel, brace);
     }
-    offset.applyQuaternion(rotation);
-    destination.sub(offset);
-    model.localToWorld(destination);
+
     bend.x += sign * 0.2;
     bend.y -= pitch ? 0.3 : 0.3 - 0.26 * raised;
     bend.z -= 0.18;
@@ -145,6 +143,50 @@ export function contactRig(model: Object3D, { bones, leftHanded, pitcher }: Cont
       shoulder.getWorldPosition(arc);
       bend.lerp(arc.add(position.set(-sign * x, y, z)), blend);
     }
+    // Guide the elbow relative to the rotating ribs while the ball circles
+    // the hip. Return to the measured elbow for acceleration and release.
+    if (pitch && !mitt && chest && delivery > 0.25 && delivery < DELIVERY) {
+      const track =
+        MathUtils.smoothstep(delivery, 0.25, 0.337) *
+        (1 - MathUtils.smoothstep(delivery, 0.479, DELIVERY));
+      const rise = MathUtils.smoothstep(delivery, 0.395, 0.496);
+      shoulder.getWorldPosition(arc);
+      chest
+        .worldToLocal(arc)
+        .add(
+          position.set(
+            sign * 0.26,
+            -0.137 + 0.17 * rise,
+            0.046 + 0.17 * MathUtils.smoothstep(delivery, 0.32, 0.401),
+          ),
+        );
+      bend.lerp(chest.localToWorld(arc), track);
+    }
+    // Solve to the ball first, extending the forearm through the grip.
+    // Then rotate the hand down that line and solve to the actual wrist.
+    // This keeps the fingers from curling back when the hand passes the hip.
+    if (pitch && !mitt && elbow && delivery > 0.25 && delivery < 0.55) {
+      const weight =
+        MathUtils.smoothstep(delivery, 0.25, 0.309) *
+        (1 - MathUtils.smoothstep(delivery, 0.453, 0.55));
+      model.worldToLocal(shoulder.getWorldPosition(arc));
+      const delta = aim.subVectors(destination, arc);
+      const pole = model.worldToLocal(position.copy(bend)).sub(arc);
+      const joint = bendJoint(
+        elbow.position.length(),
+        wrist.position.length() + grip.length(),
+        delta,
+        pole,
+      );
+      const line = delta.sub(joint).normalize();
+      parentRotation.setFromAxisAngle(rollAxis, (-sign * Math.PI) / 2);
+      const from = fingers.copy(grip).normalize().applyQuaternion(parentRotation);
+      tilt.setFromUnitVectors(from, line).multiply(parentRotation);
+      rotation.slerp(tilt, weight);
+    }
+    offset.applyQuaternion(rotation);
+    destination.sub(offset);
+    model.localToWorld(destination);
     // Once the ball leaves the hand, the wrist travels around the ribs.
     // A world-space target would cut through the turning torso as the
     // stride foot stays planted. Return to that target before the relay.

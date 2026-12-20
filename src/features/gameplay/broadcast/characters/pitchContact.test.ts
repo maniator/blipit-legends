@@ -446,6 +446,45 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
       dispose();
     }
   });
+  it("circles the throwing hip without folding the wrist behind the jersey", async () => {
+    const fixture = await plate(handedness, "actor-126");
+    try {
+      const side = handedness === "R" ? "right" : "left";
+      for (const stretch of [false, true]) {
+        if (stretch)
+          fixture.play.before.players.push({
+            ...fixture.play.before.players[0],
+            id: "runner",
+            role: "runner",
+            base: 1,
+          });
+        let low = 0;
+        for (let i = 65; i <= 160; i++) {
+          const { ball, palm, flexion } = fixture.sample(i / 1000);
+          const model = fixture.pitcher;
+          const chest = model.getObjectByName("upperChest")!;
+          const joint = (name: string) =>
+            chest.worldToLocal(model.getObjectByName(side + name)!.getWorldPosition(new Vector3()));
+          const shoulder = joint("UpperArm");
+          const elbow = joint("Forearm");
+          expect(ball.distanceTo(palm), String(i)).toBeLessThan(0.002);
+          expect(flexion[0], String(i)).toBeLessThan(1.25);
+          // Use the moving shirt plane. A correct backswing travels away
+          // from the plate, but never behind the lower back.
+          const hand = chest.worldToLocal(palm);
+          if (hand.y < shoulder.y) {
+            low++;
+            expect(hand.z, String(i)).toBeGreaterThan(shoulder.z - 0.1);
+            expect(elbow.z, String(i)).toBeGreaterThan(shoulder.z - 0.06);
+          }
+        }
+        expect(low).toBeGreaterThan(20);
+      }
+    } finally {
+      fixture.dispose();
+    }
+  });
+
   it("keeps the low throwing elbow on the same arc as the ball clears the glove", async () => {
     const fixture = await plate(handedness, "actor-126");
     try {

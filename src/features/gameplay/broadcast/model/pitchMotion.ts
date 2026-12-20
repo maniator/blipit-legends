@@ -109,17 +109,29 @@ export function throwingPath(
   const [x, y, z] = motion.palm;
   const acceleration = easeBetween(progress, 0.51, 0.588);
   const turn = motion.shoulders;
+  // Sweep outside the hip in the rotating shoulder frame. Rejoin the
+  // captured path before release so the hand and live ball share one origin.
+  const separate = easeBetween(progress, 0.28, 0.362) * (1 - easeBetween(progress, 0.428, 0.548));
+  const forward = 0.304 * separate;
+  const outward = 0.297 * separate;
   const origin = deliveryOrigin(progress, motion);
   const slotWeight = easeBetween(progress, 0.443, 0.566);
   return [
     sign *
       build.width *
-      (0.17 * Math.cos(turn) + x * (0.69 - 0.115 * acceleration) + slot * slotWeight),
-    1.61 +
+      ((0.17 + outward) * Math.cos(turn) -
+        forward * Math.sin(turn) +
+        x * (0.69 - 0.115 * acceleration) +
+        slot * slotWeight),
+    1.61 -
+      0.113 * separate +
       (0.69 + 0.13 * acceleration) * y +
       (0.036 - slot + (build.height - 1.06) * 1.27) * slotWeight,
     origin[2] +
       build.depth *
-        (-0.165 * Math.sin(turn) + (0.58 + 0.46 * acceleration) * z - 0.308 * acceleration),
+        (-(0.165 + outward) * Math.sin(turn) -
+          forward * Math.cos(turn) +
+          (0.58 + 0.46 * acceleration) * z -
+          0.308 * acceleration),
   ];
 }

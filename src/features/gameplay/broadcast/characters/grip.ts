@@ -31,25 +31,30 @@ export function solveLimb(
   const upper = elbow.position.length();
   const lower = hand.position.length();
   const delta = parent.worldToLocal(target.clone()).sub(shoulder.position);
+  const pole = parent.worldToLocal(elbowPole.clone()).sub(shoulder.position);
+  const joint = bendJoint(upper, lower, delta, pole);
+  shoulder.quaternion.setFromUnitVectors(
+    elbow.position.clone().normalize(),
+    joint.clone().normalize(),
+  );
+  const forearm = delta.sub(joint).applyQuaternion(shoulder.quaternion.clone().invert());
+  elbow.quaternion.setFromUnitVectors(hand.position.clone().normalize(), forearm.normalize());
+}
+
+/** Return the bend point in rig space. Clamp delta to the reachable span
+ * in place and use the supplied pole as scratch space. */
+export function bendJoint(upper: number, lower: number, delta: Vector3, pole: Vector3) {
   const distance = Math.max(
     Math.abs(upper - lower) + 0.001,
     Math.min(upper + lower - 0.001, delta.length()),
   );
   const axis = delta.normalize();
-  const pole = parent.worldToLocal(elbowPole.clone()).sub(shoulder.position);
   pole.addScaledVector(axis, -pole.dot(axis)).normalize();
   const along = (upper * upper - lower * lower + distance * distance) / (2 * distance);
   const bend = Math.sqrt(Math.max(0, upper * upper - along * along));
   const joint = axis.clone().multiplyScalar(along).addScaledVector(pole, bend);
-  shoulder.quaternion.setFromUnitVectors(
-    elbow.position.clone().normalize(),
-    joint.clone().normalize(),
-  );
-  const forearm = axis
-    .multiplyScalar(distance)
-    .sub(joint)
-    .applyQuaternion(shoulder.quaternion.clone().invert());
-  elbow.quaternion.setFromUnitVectors(hand.position.clone().normalize(), forearm.normalize());
+  axis.multiplyScalar(distance);
+  return joint;
 }
 
 function setWorldQuaternion(object: Object3D, rotation: Quaternion) {
