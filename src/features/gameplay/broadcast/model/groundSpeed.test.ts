@@ -39,3 +39,45 @@ it.each([
     expect(sampleBall(play, fielder.catchAt)).toEqual(fielder.pocket);
   }
 });
+
+it.each([
+  { key: 185, kind: "triple", contact: "line", pitchType: "slider" },
+  { key: 212, kind: "triple", contact: "deep", pitchType: "fastball" },
+  { key: 20, kind: "double", contact: "line", pitchType: "fastball" },
+  { key: 68, kind: "single", contact: "line", pitchType: "fastball" },
+  { key: 51, kind: "single", contact: "ground", pitchType: "fastball" },
+  { key: 51, kind: "single", contact: "ground", pitchType: "fastball", bunt: true },
+] as const)("slows through the curved pickup on %o", ({ key, ...outcome }) => {
+  const play = event(game, { ...game, pitchKey: key }, outcome);
+  play.before.teams =
+    key === 185
+      ? ["ct_test_28", "ct_test_14"]
+      : key === 212
+        ? ["ct_fixture_away_00", "ct_fixture_home_00"]
+        : ["LAK", "RIV"];
+  const [fielder] = assignments(play);
+  if (key === 185 || key === 212 || key === 20) expect(fielder.run?.carom).toBeDefined();
+  const take = broadcastElapsedAtProgress(pace, play, fielder.catchAt);
+  const at = (ms: number) => sampleBall(play, broadcastProgressAtElapsed(pace, play, take + ms));
+  // The flat approach and the lift must share a velocity. Look through
+  // the whole turn, including its entry and the final millisecond.
+  let last = at(-180);
+  expect(last[1]).toBeCloseTo(0.045, 6);
+  let speed = Infinity;
+  let vertical = 0;
+  for (let ms = -179; ms <= 0; ms++) {
+    const point = at(ms);
+    const rise = 1000 * (point[1] - last[1]);
+    const step = Math.hypot(1000 * distanceXZ(last, point), rise);
+    expect(step).toBeLessThanOrEqual(speed + 1e-8);
+    // A sudden turn at constant speed would still snap upward. The
+    // previous ramp added 1.45 m/s vertically in a single step.
+    expect(Math.abs(rise - vertical)).toBeLessThan(0.05);
+    expect(rise).toBeGreaterThanOrEqual(0);
+    expect(distanceXZ(point, fielder.pocket)).toBeLessThan(distanceXZ(last, fielder.pocket));
+    last = point;
+    speed = step;
+    vertical = rise;
+  }
+  expect(last).toEqual(fielder.pocket);
+});

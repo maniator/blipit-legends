@@ -62,35 +62,75 @@ export function groundHeight(t: number, { from, soft }: { from: number; soft: bo
   return 0.045 + hop((u - 0.75) / 0.25, 0.205);
 }
 
-/** Rebounds die out into a roll. The last few centimeters enter the
- * pocket just above the grass, without bending the path toward a glove. */
+/** Bend the last tenth of a second's horizontal distance into a circular
+ * arc tangent to the turf. Count the full arc length toward the roll. */
+function rollIntoPocket(
+  { landing, pocket, carom }: TurfRun,
+  { distance, flatStart, liftWidth }: { distance: number; flatStart: number; liftWidth: number },
+) {
+  const from = carom?.point ?? landing;
+  const length = distanceXZ(from, pocket);
+  // After a carom, one unit of normalized travel covers fewer meters.
+  const scale = length / (1 - (carom?.fraction ?? 0));
+  const height = pocket[1] - landing[1];
+  const width = Math.max(height, scale * liftWidth);
+  const radius = (width * width + height * height) / (2 * height);
+  const arc = 2 * radius * Math.atan(height / width);
+  // Ease the extra distance into the flat roll only. The squared
+  // fraction preserves the incoming speed at the last bounce or wall.
+  const q = (distance - flatStart) / (1 - flatStart);
+  // Signed distance from the tangent point, measured along the path.
+  const travel = width - scale * (1 - distance) + (arc - width) * q * q;
+  const angle = Math.max(0, travel) / radius;
+  const along = travel <= 0 ? travel : radius * Math.sin(angle);
+  const ball = interpolate(from, pocket, 1 - (width - along) / length);
+  ball[1] = landing[1] + radius * (1 - Math.cos(angle));
+  return ball;
+}
+
+/** Rebounds die out into a roll. Keep the same heading into the glove. */
 export function sampleRoll(
   run: TurfRun,
   progress: number,
   seconds: number,
   { contact, bunt }: Pick<BroadcastPlay, "contact" | "bunt">,
-) {
+): Vec3 {
   const ground = contact === "ground";
   const { landing, pocket, carom } = run;
   const t = clamp01(progress);
+  if (t === 1) return [...pocket];
   // A grounder has already given up most of its speed on the dirt.
   // The airborne drives hit the grass much faster than their mean roll.
-  const d = t + (ground ? 0.06 : 0.3) * t * (1 - t);
+  const drag = ground ? 0.06 : 0.3;
+  const distance = (s: number) => s + drag * s * (1 - s);
+  const d = distance(t);
+  const period = ground ? 0.39 : 0.88;
+  const lastHop = 1.56,
+    lastSpan = 0.31;
+  const flatStart = Math.max(
+    carom?.fraction ?? 0,
+    bunt ? 0 : distance(((lastHop + lastSpan) * period) / seconds),
+  );
+  if (d > flatStart && pocket[1] > landing[1])
+    return rollIntoPocket(run, {
+      distance: d,
+      flatStart,
+      liftWidth: 1 - distance(1 - 0.1 / seconds),
+    });
   const ball = !carom
     ? interpolate(landing, pocket, d)
     : d <= carom.fraction
       ? interpolate(landing, carom.point, d / carom.fraction)
       : interpolate(carom.point, pocket, (d - carom.fraction) / (1 - carom.fraction));
-  const elapsed = t * seconds;
-  const u = elapsed / (ground ? 0.39 : 0.88);
+  const u = (t * seconds) / period;
   // A deadened bunt is already rolling before it reaches this segment.
   const rise = bunt ? 0 : ground ? 0.105 : 0.86;
   const bounce =
     u < 1
       ? hop(u, rise)
-      : u < 1.56
+      : u < lastHop
         ? hop((u - 1) / 0.56, rise * 0.31)
-        : hop(clamp01((u - 1.56) / 0.31), rise * 0.096);
-  ball[1] = landing[1] + bounce + (pocket[1] - landing[1]) * clamp01(1 - (seconds - elapsed) / 0.1);
+        : hop(clamp01((u - lastHop) / lastSpan), rise * 0.096);
+  ball[1] = landing[1] + bounce;
   return ball;
 }
