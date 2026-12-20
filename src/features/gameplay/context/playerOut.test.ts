@@ -34,11 +34,17 @@ describe("playerOut", () => {
     expect(next.gameOver).toBe(true);
   });
 
-  it("resets strikes and balls on out", () => {
+  it("resets strikes and balls when the out completes the plate appearance", () => {
     const { log } = makeLogs();
-    const next = playerOut(makeState({ outs: 0, strikes: 2, balls: 3 }), log);
+    const next = playerOut(makeState({ outs: 0, strikes: 2, balls: 3 }), log, true);
     expect(next.strikes).toBe(0);
     expect(next.balls).toBe(0);
+  });
+
+  it("preserves the full count when only a runner is retired", () => {
+    const { log } = makeLogs();
+    const next = playerOut(makeState({ outs: 0, strikes: 2, balls: 3 }), log, false);
+    expect(next).toMatchObject({ outs: 1, strikes: 2, balls: 3 });
   });
 
   it("does NOT rotate batting order when batterCompleted=false (caught stealing)", () => {

@@ -149,14 +149,14 @@ export const playerOut = (
   // and are reset in nextHalfInning.
   return {
     ...stateWithPitcherOut,
-    strikes: 0,
-    balls: 0,
     outs: newOuts,
     pendingDecision: null,
     onePitchModifier: null,
     hitType: undefined,
     ...(batterCompleted
       ? {
+          strikes: 0,
+          balls: 0,
           pinchHitterStrategy: null as Strategy | null,
         }
       : {}),

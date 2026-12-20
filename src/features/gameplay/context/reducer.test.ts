@@ -311,6 +311,45 @@ describe("steal_attempt", () => {
     expect(state.baseLayout[1]).toBe(0);
     expect(state.baseLayout[2]).toBe(1);
   });
+  it.each([0, 1] as const)(
+    "retains the live count on an unsuccessful steal from base index %i",
+    (base) => {
+      const before = makeState({
+        baseLayout: base === 0 ? [1, 0, 0] : [0, 1, 0],
+        outs: 1,
+        balls: 2,
+        strikes: 1,
+        batterIndex: [4, 2],
+      });
+      const { state } = dispatchAction(before, "steal_attempt", { base, successPct: 0 });
+      expect(state).toMatchObject({
+        outs: 2,
+        balls: 2,
+        strikes: 1,
+        batterIndex: before.batterIndex,
+        baseLayout: [0, 0, 0],
+      });
+    },
+  );
+  it("clears the count for a new half when the runner makes the third out", () => {
+    const before = makeState({
+      baseLayout: [1, 0, 0],
+      atBat: 0,
+      inning: 1,
+      outs: 2,
+      balls: 2,
+      strikes: 1,
+      batterIndex: [4, 2],
+    });
+    const { state } = dispatchAction(before, "steal_attempt", { base: 0, successPct: 0 });
+    expect(state).toMatchObject({
+      outs: 0,
+      atBat: 1,
+      balls: 0,
+      strikes: 0,
+      batterIndex: before.batterIndex,
+    });
+  });
   it("caught stealing: runner removed, out recorded", () => {
     const { state, logs } = dispatchAction(
       makeState({ baseLayout: [1, 0, 0], outs: 0 }),
