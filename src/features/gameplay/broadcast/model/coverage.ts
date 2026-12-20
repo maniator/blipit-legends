@@ -7,7 +7,7 @@ import { type Assignment, RELAY_CATCH, releasePoint } from "./fielding";
 import { outfieldReturn } from "./outfieldReturn";
 import { broadcastElapsedAtProgress, broadcastProgressAtElapsed } from "./play";
 import { isBatted, landingPoint, sampleHash, selectedFielder, turfRun } from "./spray";
-import { stealContact, stealPocket } from "./stealContact";
+import { stealPocket, tagPocket } from "./stealContact";
 import type { TurfRun } from "./turf";
 import type { BroadcastPlay, BroadcastPlayer, Vec3 } from "./types";
 
@@ -100,19 +100,7 @@ export function assignments(play: BroadcastPlay): Assignment[] {
       : play.kind === "double-play" && base === 1
         ? RELAY_CATCH
         : 0.82;
-    let tag: Vec3 | undefined;
-    if (stealing) {
-      const prior = BASES[base - 1];
-      const { reach, height, style } = stealContact(play);
-      tag = interpolate(BASES[base], prior, reach / distanceXZ(BASES[base], prior));
-      if (style === "feet-first") {
-        // Sweep the outside of the shoe. Centering the pocket on the
-        // ankle buries the glove's web in the runner's rising shin.
-        tag[0] += base === 2 ? -0.069 : 0.069;
-        tag[2] += 0.069;
-      }
-      tag[1] = height;
-    }
+    const tag = stealing ? tagPocket(play, player) : undefined;
     // Meet the throw out in front of the bag, leaving the pivot foot on
     // the pad. A tag has its own receiving lane and sweeping action.
     const bag = BASES[base];

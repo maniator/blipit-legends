@@ -5,7 +5,7 @@ import { easeBetween } from "../model/pitchMotion";
 import { locomotion, soleHeight } from "./gait";
 import { solveLimb } from "./grip";
 import { type BonePose, keyframes } from "./poses";
-import { joinRun, type Reach } from "./slideEntry";
+import { joinPlant, joinRun, type Reach } from "./slideEntry";
 
 const sink: BonePose = {
   hips: [-0.18, 0.025, 0.04],
@@ -101,7 +101,7 @@ export function plantHeel(
   joinRun(group, model, bones, state);
   const { progress: p, mirror, onBag, hook } = state;
   if (p <= 0.19) {
-    model.position.y += INFIELD_HEIGHT * easeBetween(p, 0, 0.19);
+    model.position.y += INFIELD_HEIGHT;
     return;
   }
   const sign = mirror ? -1 : 1;
@@ -120,11 +120,13 @@ export function plantHeel(
   const wide = hook ? drop * (1 - easeBetween(p, 0.72, 0.844)) : 0;
   // Roll the weight over the heel toward the open side of the bag.
   // The cover's lane stays on the same side when the lead leg swaps.
-  const shift = hook ? easeBetween(p, 0.72, 0.84) * (1 - easeBetween(p, 0.89, 0.975)) : 0;
+  const shift = easeBetween(p, 0.72, 0.84) * (1 - easeBetween(p, 0.89, 0.975));
   const outside = 0.28 * wide - sign * 0.18 * shift;
-  const tuck = hook ? easeBetween(p, 0.415, 0.65) * (1 - rise) : 0;
-  const sweep = 0.38 * wide * (1 - easeBetween(p, 0.495, 0.718));
-  if (hook) {
+  const tuck = easeBetween(p, 0.415, 0.65) * (1 - rise);
+  // Draw the heel under the web before the last forward glide. The
+  // tag can then reach the outer edge without crossing the rising toe.
+  const sweep = 0.38 * wide * (1 - easeBetween(p, 0.497, 0.66));
+  if (p > 0.735) {
     // Draw the balance arm behind the folded leg as the mitt lifts.
     const pull = easeBetween(p, 0.735, 0.827) * (1 - easeBetween(p, 0.91, 0.99));
     const arm = bones.get(mirror ? "leftUpperArm" : "rightUpperArm")!;
@@ -175,6 +177,7 @@ export function plantHeel(
       lead ? 0.388 : 0.211,
     ).multiply(model.scale);
     previous.y += INFIELD_HEIGHT;
+    const settle = joinPlant(thigh, shin, ankle, easeBetween(p, 0.19, 0.22));
     solveLimb(
       thigh,
       shin,
@@ -189,5 +192,6 @@ export function plantHeel(
       .invert()
       .multiply(new Quaternion().setFromAxisAngle(pitch, angle));
     ankle.quaternion.copy(shoe);
+    settle?.();
   }
 }

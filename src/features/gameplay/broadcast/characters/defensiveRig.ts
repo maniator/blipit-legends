@@ -1,6 +1,6 @@
 import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
 
-import { BAG_TOP, FIRST_SHIFT } from "../model/field";
+import { BAG_TOP, FIRST_SHIFT, INFIELD_HEIGHT } from "../model/field";
 import type { AnimatedPlayer, HandTargets, Vec3 } from "../model/types";
 import { baseFootwork } from "./baseFootwork";
 import { flightGaze } from "./flightGaze";
@@ -47,13 +47,13 @@ export function defensiveRig(
 
   /** Mixing rotations changes the low point of the shoe. Clear the
    * actual tread before solving the arm targets, preserving airborne steps. */
-  function ground() {
+  function ground(height = 0) {
     let floor = 0;
     for (const foot of cleats) {
       if (!foot) continue;
       group.worldToLocal(foot.getWorldPosition(point));
       const matrix = foot.matrixWorld.elements;
-      floor = Math.min(floor, point.y - soleHeight(matrix[5], -matrix[9], matrix[1]));
+      floor = Math.min(floor, point.y - height - soleHeight(matrix[5], -matrix[9], matrix[1]));
     }
     model.position.y -= floor;
   }
@@ -126,29 +126,33 @@ export function defensiveRig(
     // position and orientation on the dirt. Let the knees track outwards.
     const sin = Math.sin(heading),
       cos = Math.cos(heading);
+    const sole = INFIELD_HEIGHT + 0.089 * model.scale.y;
+    model.position.y += (1 - load) * (sole - 0.085 * model.scale.y);
+    if (!load) return ground(INFIELD_HEIGHT);
     for (const leg of ["left", "right"]) {
       // Step back with the free-hand side while the glove side still
       // supports the torso. Then lift the remaining cleat off the dirt.
       const start = leg === side ? 0 : 0.46;
       const step = MathUtils.smoothstep(recovery, start, start + 0.46);
-      const weight = load * (1 - step);
-      if (!weight) continue;
       const direction = leg === "left" ? 1 : -1;
       const thigh = bones.get(leg + "Thigh"),
         shin = bones.get(leg + "Shin");
       const foot = bones.get(leg + "Foot");
       if (!thigh || !shin || !foot) continue;
-      const offset = direction * 0.31;
+      // Each foot lands on a fixed mark behind its receiving plant.
+      // Following the rising squat here drags the toe through the clay.
+      const offset = direction * (0.31 - 0.105 * step);
+      const back = 0.19 + 0.1 * step;
       target.set(
-        center[0] + cos * offset - 0.095 * sin,
-        0.085 * model.scale.y,
-        center[2] - sin * offset - 0.095 * cos,
+        center[0] + cos * offset - back * sin,
+        sole,
+        center[2] - sin * offset - back * cos,
       );
-      foot.getWorldPosition(point).lerp(target, weight);
+      foot.getWorldPosition(point).lerp(target, load);
       point.y += 0.055 * Math.sin(Math.PI * step);
       shin
         .getWorldPosition(pole)
-        .lerp(group.localToWorld(target.set(direction * 0.18, 0.45, 0.7)), weight);
+        .lerp(group.localToWorld(target.set(direction * 0.18, 0.45, 0.53)), load);
       solveLimb(thigh, shin, foot, point, pole);
       yaw.setFromAxisAngle(vertical, heading - group.rotation.y + direction * 0.13);
       orientation
@@ -157,8 +161,9 @@ export function defensiveRig(
         .multiply(shin.quaternion)
         .invert()
         .multiply(yaw);
-      foot.quaternion.slerp(orientation, weight);
+      foot.quaternion.slerp(orientation, load);
     }
+    if (load < 1) ground(INFIELD_HEIGHT);
   }
 
   function balanceHand({ weight, recovery }: NonNullable<Fielding["tagPlant"]>) {
@@ -179,7 +184,7 @@ export function defensiveRig(
   function follow(cue: Fielding, hands?: HandTargets) {
     if (cue.force) pivot(cue.force);
     if (cue.bag && cue.stretch) plant(cue.bag, cue.stretch);
-    if (cue.tagPlant?.weight) tagPlant(cue.tagPlant);
+    if (cue.tagPlant) tagPlant(cue.tagPlant);
     if (cue.flight && cue.track) {
       watchFly(cue.track, cue.flight, hands?.glove);
     } else if (neck && cue.track) {

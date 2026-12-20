@@ -11,6 +11,20 @@ export interface Reach {
   stride: number;
 }
 
+/** An ankle and knee can agree in position while the shin is still
+ * twisted. Blend all three rotations from this frame's underlying pose. */
+export function joinPlant(thigh: Bone, shin: Bone, ankle: Bone, weight: number) {
+  if (weight >= 1) return;
+  const upper = thigh.quaternion.clone(),
+    lower = shin.quaternion.clone(),
+    boot = ankle.quaternion.clone();
+  return () => {
+    thigh.quaternion.slerp(upper, 1 - weight);
+    shin.quaternion.slerp(lower, 1 - weight);
+    ankle.quaternion.slerp(boot, 1 - weight);
+  };
+}
+
 /** Preserve the last sprinting stride on both entries, including the
  * phase of the planted foot, then blend into the slide's push-off. */
 export function joinRun(

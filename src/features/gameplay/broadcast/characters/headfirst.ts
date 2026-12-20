@@ -1,12 +1,12 @@
 import { type Bone, type Object3D, Quaternion, Vector3 } from "three";
 
-import { BAG_TOP, INFIELD_HEIGHT } from "../model/field";
+import { BAG_SIZE, BAG_TOP, INFIELD_HEIGHT } from "../model/field";
 import { easeBetween } from "../model/pitchMotion";
 import { prone } from "./dive";
 import { locomotion, soleHeight } from "./gait";
 import { facePalm, solveArm, solveLimb } from "./grip";
 import { type BonePose, keyframes } from "./poses";
-import { joinRun, type Reach } from "./slideEntry";
+import { joinPlant, joinRun, type Reach } from "./slideEntry";
 
 // Load the front knee and push off the other toe before extending.
 // The hands and shoulders lead. Keep the legs trailing through contact,
@@ -66,7 +66,18 @@ export function headfirstPose(progress: number, stride: number) {
       [0.87, prone.tuck],
       [0.89, prone.transfer],
       [0.915, prone.step],
-      [0.946, prone.drive],
+      // Drop the elbows back toward the ribs once the supporting hands
+      // lift. The dive's outstretched arms would swing into the tagger.
+      [
+        0.946,
+        {
+          ...prone.drive,
+          leftUpperArm: [-0.6, 0, -0.32],
+          rightUpperArm: [-0.6, 0, 0.32],
+          leftForearm: [-0.5, 0, 0],
+          rightForearm: [-0.5, 0, 0],
+        },
+      ],
       [0.967, rise],
       [1, standing],
     ],
@@ -92,7 +103,7 @@ export function reachBase(
   const length = model.scale.z * 0.985 - (onBag ? 0 : 0.055);
   model.position.z = -length * reach * (1 - recover);
   model.position.x = -sign * 0.107 * reach * (1 - recover);
-  model.position.y += INFIELD_HEIGHT * easeBetween(p, 0, 0.19);
+  model.position.y += INFIELD_HEIGHT;
   // The knees take the weight as the lead toe leaves the ground.
   model.position.y += 0.012 * easeBetween(p, 0.79, 0.8) * (1 - easeBetween(p, 0.8, 0.806));
   // Stand astride the edge after a safe slide. When tagged short,
@@ -134,6 +145,7 @@ export function reachBase(
     const knee = calf
       .getWorldPosition(new Vector3())
       .lerp(group.localToWorld(pole), easeBetween(p, 0.803, 0.834));
+    const settle = joinPlant(thigh, calf, ankle, easeBetween(p, 0.803, 0.816));
     solveLimb(thigh, calf, ankle, anchor, knee);
     // Unwind the shin around its long axis as the sole levels out.
     // Keep the solved knee and ankle centers fixed through the turn.
@@ -143,6 +155,7 @@ export function reachBase(
     const roll = new Quaternion().setFromUnitVectors(axis, axis.clone().applyQuaternion(base));
     calf.quaternion.slerp(upper.clone().invert().multiply(roll), weight);
     ankle.quaternion.slerp(upper.multiply(calf.quaternion).invert(), weight);
+    settle?.();
   }
   if (!plant) return;
   const forward = group.getWorldDirection(new Vector3());
@@ -160,10 +173,13 @@ export function reachBase(
     // Bring the elbow forward as the knee passes it. On a caught
     // attempt the unweighted hand also swings clear of the rising knee.
     const clear = onBag ? 0 : 0.275 * easeBetween(p, 0.886, 0.923);
+    // Plant the trailing palm outside the bag, including the outstretched
+    // thumb. A caught runner has only the near strip of dirt to reach for.
+    const edge = BAG_SIZE / 2 + 0.135 * model.scale.x;
     const target = new Vector3(
-      lead ? sign * (0.03 - room) : point.x - sign * 0.035,
+      lead ? sign * (0.03 - room) : -sign * edge,
       height,
-      lead ? -0.075 + clear : point.z + 0.26 - 0.18 * easeBetween(p, 0.7, 0.85),
+      lead ? (onBag ? -0.075 : -0.11 + clear) : point.z + 0.26 - 0.18 * easeBetween(p, 0.7, 0.85),
     );
     const pole = new Vector3(
       point.x + (lead ? sign : -sign) * 0.32,
@@ -171,7 +187,8 @@ export function reachBase(
       point.z + 0.025 + (lead ? 0.72 * easeBetween(p, 0.845, 0.886) : 0),
     );
     const hand = wrist.getWorldPosition(new Vector3()).lerp(group.localToWorld(target), plant);
-    solveArm(bones, side, hand, group.localToWorld(pole));
+    const elbow = bones.get(side + "Forearm")!.getWorldPosition(new Vector3());
+    solveArm(bones, side, hand, elbow.lerp(group.localToWorld(pole), plant));
     const neutral = wrist.quaternion.clone();
     facePalm(bones, side, new Vector3(0, -1, 0), forward);
     wrist.quaternion.slerp(neutral, 1 - plant);
