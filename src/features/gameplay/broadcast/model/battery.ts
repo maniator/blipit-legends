@@ -61,7 +61,12 @@ export function pitcherStep(p: number) {
   return deliveryOrigin(pitchMotionProgress(p));
 }
 
-function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: boolean) {
+function delivery(
+  pitcher: BroadcastPlayer | undefined,
+  p: number,
+  stretch: boolean,
+  returning: boolean,
+) {
   const sign = side(pitcher);
   const style = parseInt(fnv1a(pitcher?.id ?? ""), 16);
   const slot = (style % 5) * 0.022;
@@ -93,7 +98,10 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
   const hand = blend
     ? interpolate(rest, throwingPath(q, { ...arm, motion }), blend)
     : interpolate(rest, set, easeBetween(p, 0.89, 1));
-  const returned: Vec3 = [-sign * 0.17, 1.65, 17.99];
+  // Show a shoulder-high target on the last step back to the rubber.
+  const returned: Vec3 = returning
+    ? [-sign * 0.17, 1.78 + shoulder, 18.04]
+    : [-sign * 0.17, 1.65, 17.99];
   const ready = waypoint(q, [
     [0, set],
     [GATHER, gather],
@@ -114,7 +122,7 @@ function delivery(pitcher: BroadcastPlayer | undefined, p: number, stretch: bool
   const mitt = waypoint(p, [
     [0, ready],
     [RETURN_CATCH, ready],
-    [0.935, [-sign * 0.15, 1.62, 18.1]],
+    [0.935, [-sign * 0.15, returning ? 1.67 + 0.4 * shoulder : 1.62, 18.1]],
     [1, set],
   ]);
   const hands: HandTargets = {
@@ -138,7 +146,7 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
   const stealing = isSteal(play);
   const stretch = players.some((player) => player.role === "runner");
   const pitch = play.intentionalWalk ? 0 : deliveryPhase(play, p);
-  const windup = delivery(pitcher, recovery ?? pitch, stretch);
+  const windup = delivery(pitcher, recovery ?? pitch, stretch, returning);
   const outside = play.kind === "ball" || play.kind === "walk";
   const high = play.pitchType === "fastball";
   const lift =
@@ -216,6 +224,21 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
       };
     }
   }
+  const tossHeight = 1.17;
+  if (returning) {
+    const weight = easeBetween(windup.progress, 0.97, 0.992) * (1 - easeBetween(p, 0.903, 0.933));
+    if (weight > 0) {
+      // Face the final tangent of the toss, then give with it before
+      // turning inward for the set. The pitcher looks down the -Z axis.
+      const [x, y, z] = windup.returned;
+      windup.hands.receive = {
+        direction: [x - throwing[0], throwing[1] - y + 4 * tossHeight, z - throwing[2]],
+        weight,
+        lowPitch: 0,
+        returnToss: true,
+      };
+    }
+  }
   let ball: Vec3;
   if (play.intentionalWalk || play.kind === "shift" || play.kind === "substitution")
     ball = windup.hand;
@@ -248,7 +271,7 @@ export function sampleBattery(play: BroadcastPlay, p: number, { recovery }: Batt
   } else if (p < RETURN_CATCH)
     ball = arc(throwing, windup.returned, {
       progress: (p - toss) / (RETURN_CATCH - toss),
-      height: 1.17,
+      height: tossHeight,
     });
   else {
     windup.hands.holding = "glove";

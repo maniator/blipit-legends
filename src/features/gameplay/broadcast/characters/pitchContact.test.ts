@@ -10,6 +10,7 @@ import {
   createBroadcastSnapshot,
   PITCH_CONTACT,
   RELEASE,
+  RETURN_CATCH,
   sampleBroadcastPlay,
 } from "../model";
 import { MOUND, moundHeight } from "../model/field";
@@ -446,6 +447,49 @@ describe.each(["L", "R"] as const)("%s throwing side on the actual GLB skeleton"
       dispose();
     }
   });
+  it.each(["wide-18345", "toss-45585"])(
+    "presents %s's pocket to the descending toss and gives with the catch",
+    async (id) => {
+      const fixture = await plate(handedness, id);
+      try {
+        // A short, broad build and a tall, narrow one both receive
+        // the return above the chest from a right-handed catcher.
+        fixture.play.before.players.find((p) => p.role === "catcher")!.handedness = "R";
+        const { sample } = fixture;
+        const incoming = sample(RETURN_CATCH - 0.001).ball;
+        const contact = sample(RETURN_CATCH);
+        const mitt = fixture.pitcher.getObjectByName("fieldingGlove")!;
+        const face = () => new Vector3(0, 0, 1).transformDirection(mitt.matrixWorld);
+        const joint = (name: string) =>
+          fixture.pitcher.getObjectByName(name)!.getWorldPosition(new Vector3());
+        const side = handedness === "R" ? "left" : "right";
+        const chest = joint("upperChest");
+        expect(contact.pitcherMitt.y - chest.y).toBeGreaterThan(0.12);
+        expect(chest.z - contact.pitcherMitt.z).toBeGreaterThan(0.35);
+        expect(face().angleTo(incoming.sub(contact.ball))).toBeLessThan(0.05);
+        expect(new Vector3(0, 1, 0).transformDirection(mitt.matrixWorld).y).toBeGreaterThan(0.85);
+        const give = sample(RETURN_CATCH + 0.035);
+        expect(give.pitcherMitt.z - contact.pitcherMitt.z).toBeGreaterThan(0.04);
+        expect(contact.pitcherMitt.y - give.pitcherMitt.y).toBeGreaterThan(0.04);
+        let previous: Vector3 | undefined;
+        for (let i = -32; i <= 24; i++) {
+          const p = RETURN_CATCH + i / 400;
+          const frame = sample(p);
+          const normal = face();
+          if (previous) expect(normal.angleTo(previous)).toBeLessThan(0.3);
+          previous = normal;
+          if (i >= 0) expect(frame.pitcherMitt.distanceTo(frame.ball)).toBeLessThan(0.002);
+          if (p > 0.94) continue;
+          const wrist = joint(side + "Hand");
+          const forearm = wrist.clone().sub(joint(side + "Forearm"));
+          expect(forearm.angleTo(joint(side + "Finger3_1").sub(wrist))).toBeLessThan(1.42);
+        }
+        expect(sample(RETURN_CATCH)).toEqual(contact);
+      } finally {
+        fixture.dispose();
+      }
+    },
+  );
   it("holds the same set through the return, idle breathing and next pitch", async () => {
     const fixture = await plate(handedness, "actor-126");
     try {

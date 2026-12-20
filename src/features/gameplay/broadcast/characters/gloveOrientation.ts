@@ -55,6 +55,12 @@ export function gloveOrientation(scale: Vector3, leftHanded: boolean) {
       normal.applyAxisAngle(across, flex);
       fingers.crossVectors(normal, across);
       tilt.setFromRotationMatrix(basis.makeBasis(across, fingers, normal));
+      // The catcher's toss always arrives from straight ahead. Go
+      // directly into the set without swinging the glove out to the side.
+      if (receive.returnToss) {
+        rotation.slerp(tilt, receive.weight);
+        return;
+      }
       // A direct shortest-path slerp flips when a fly crosses behind
       // the player. Follow a quadratic path through the same open
       // glove orientation on every frame, selecting its hemisphere.
