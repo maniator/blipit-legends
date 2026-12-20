@@ -150,6 +150,7 @@ export function useGameCommentary({
       noDeviceVoices:
         !voices.length && !(lead.voice && lead.level && window.speechSynthesis?.speak),
       leadMuted: !lead.level,
+      analystMuted: !analyst.level,
       explicit: paused,
       rosters: [awayTeamDoc, homeTeamDoc],
     });

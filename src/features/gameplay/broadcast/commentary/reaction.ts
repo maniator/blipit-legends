@@ -7,7 +7,12 @@ import type { CommentaryPlan } from "./types";
  * Never base this choice on player ratings or the simulated animation. */
 export function reaction(
   facts: Facts,
-  { noDevice, local, radio }: { noDevice: boolean; local: boolean; radio?: boolean },
+  {
+    noDevice,
+    local,
+    radio,
+    paced,
+  }: { noDevice: boolean; local: boolean; radio: boolean; paced: boolean },
 ): CommentaryPlan["recordings"] {
   const {
     outcome,
@@ -70,9 +75,10 @@ export function reaction(
         detail: named ? `${batter} clears the bases. ${homerScore()}` : score(),
       };
     }
-    // Without the local worker, preserve the studio's late, count-specific
-    // takes. With it, save the name and score for the second speaker.
-    if (!canReadScore || (!local && before.inning >= 9 && margin <= 0 && result >= 0)) return;
+    // The trot leaves room for the device to name the hitter and give
+    // the score. Keep the short run-count take for an unpaced late homer.
+    if (!canReadScore || (!paced && !local && before.inning >= 9 && margin <= 0 && result >= 0))
+      return;
     const dramatic = late && margin <= 0 && result >= 0;
     if (!homer) return;
     const detail = named

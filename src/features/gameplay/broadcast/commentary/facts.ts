@@ -25,6 +25,7 @@ export interface CommentaryOptions {
   noDeviceVoices?: boolean;
   /** Keep a score reply available when only the analyst is on air. */
   leadMuted?: boolean;
+  analystMuted?: boolean;
   style?: "tv" | "radio";
   /** A command that arrived while autoplay was paused. */
   explicit?: boolean;

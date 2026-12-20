@@ -36,6 +36,60 @@ it("lets a Classic radio final-out reaction and the spoken score finish before t
   expect(ordinary.exchangeMs).toBeUndefined();
 });
 
+it.each([
+  [1, "solo shot", "Pines, four to three", "lateSolo"],
+  [2, "two-run homer", "We're tied at three", "lateTwoRun"],
+  [3, "three-run homer", "Pines, four to three", "lateThreeRun"],
+] as const)(
+  "a paced %i-run rally names the hitter even without an installed voice",
+  (runs, swing, score, clip) => {
+    const hr = { kind: "home-run", contact: "deep" } as const;
+    const away = runs === 1 ? 3 : 1;
+    const before: Partial<typeof state> = {
+      inning: 9,
+      score: [away, 3],
+      baseLayout: [runs > 1 ? 1 : 0, runs > 2 ? 1 : 0, 0],
+    };
+    const after: Partial<typeof state> = { score: [away + runs, 3], baseLayout: [0, 0, 0] };
+    for (const style of ["tv", "radio"]) {
+      const options = { style, directedBreak: true };
+      const paced = call(hr, before, after, options);
+      expect(paced.recordings).toMatchObject({
+        call: "bigHomer",
+        detail: `A ${swing} for Bea Ford. ${score}.`,
+      });
+      expect(paced.exchangeMs).toBeGreaterThanOrEqual(9500);
+      const offline = call(hr, before, after, { ...options, noDeviceVoices: true });
+      expect(offline.recordings?.call).toBe(clip);
+      const classic = call(hr, before, after, { ...options, speed: 700 });
+      expect(classic.exchangeMs).toBeUndefined();
+    }
+  },
+);
+
+it.each(["tv", "radio"])(
+  "keeps the whole paced homer on the open %s mic without a voice bank",
+  (style) => {
+    const hr = { kind: "home-run", contact: "deep" } as const;
+    const before: Partial<typeof state> = { inning: 9, score: [1, 3], baseLayout: [1, 0, 0] };
+    const options = { style, directedBreak: true, recorded: false };
+    const tie = call(hr, before, { score: [3, 3] }, { ...options, analystMuted: true });
+    expect(tie.call).toMatch(/(?=.*Bea Ford)(?=.*two-run homer).*tied at three/i);
+    expect(tie.call.match(/tied at three/gi)).toHaveLength(1);
+    expect(tie.exchangeMs).toBeGreaterThanOrEqual(9500);
+    expect(tie.analysis).toBeUndefined();
+    const win = call(
+      hr,
+      { ...before, atBat: 1, score: [3, 2] },
+      { score: [3, 4], gameOver: true },
+      { ...options, leadMuted: true },
+    );
+    expect(win.analysis).toMatch(/(?=.*Jo Hill)(?=.*two-run homer).*Bears.*four to three/i);
+    expect(win.analysis?.match(/four to three/gi)).toHaveLength(1);
+    expect(win.exchangeMs).toBeGreaterThanOrEqual(15000);
+  },
+);
+
 it("leaves room after a walk-off and gives the actual batter, result, team and score to the next voice", () => {
   const single = { kind: "single", contact: "ground" } as const;
   const late = { inning: 10, atBat: 1 as const, score: [2, 2] as [number, number] };

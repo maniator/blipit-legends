@@ -106,6 +106,7 @@ export function buildCommentary(
       options.recorded && !fast && !action
         ? recordedExchange(facts, {
             observation: fresh?.clip,
+            paced: Boolean(stadiumIntro),
             radio,
             detailed: radio && !options.noDeviceVoices,
             noDevice: Boolean(options.noDeviceVoices),
@@ -134,10 +135,6 @@ export function buildCommentary(
     energy: excited ? "excited" : routine.has(kind) ? "calm" : "normal",
   };
   if (isPerformance(plan.recordings?.call)) {
-    // A full homer detail can take seven seconds after the reaction and crowd beat.
-    // Use the changeover already on screen, only when the field directs the reveal.
-    if (stadiumIntro && kind === "home-run" && plan.recordings?.detail)
-      plan.exchangeMs = HOME_RUN_EXCHANGE_MS;
     plan.energy = "excited";
     // Give the crowd room before the other voice comes back in.
     plan.handoffMs = facts.walkOff ? 840 : facts.runs ? 610 : 340;
@@ -146,6 +143,18 @@ export function buildCommentary(
   // startup. No next pitch is waiting. Keep a bound for lost end events
   // without interrupting a slower device midway through the score.
   if (after.gameOver) plan.exchangeMs = Math.max(plan.exchangeMs ?? 0, 15_000);
+  if (stadiumIntro && kind === "home-run") {
+    // Use the time already available during the trot. With one mic open,
+    // the full result must fit in that speaker's turn even when the bank
+    // is unavailable. A played interjection keeps its own shorter detail.
+    plan.exchangeMs ??= HOME_RUN_EXCHANGE_MS;
+    if (options.leadMuted || options.analystMuted) {
+      const complete = after.gameOver ? call : `${call} ${scoreLine(facts, true)}`;
+      return options.leadMuted
+        ? { ...plan, analysis: complete }
+        : { ...plan, call: complete, analysis: undefined };
+    }
+  }
   // Radio has no visible scorebug to fall back on. If a live reading
   // misses the neural deadline, the device may only have time for one
   // turn. Put the score in that turn without delaying the next pitch.
