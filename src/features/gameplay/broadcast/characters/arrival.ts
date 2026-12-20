@@ -40,7 +40,7 @@ export function plantArrival(
       ankle
         .set(
           radius * Math.sin(angle),
-          INFIELD_HEIGHT + 0.089 * model.scale.y + 0.172 * Math.sin(Math.PI * swing),
+          INFIELD_HEIGHT + 0.089 * model.scale.y + 0.19 * Math.sin(Math.PI * swing),
           radius * Math.cos(angle),
         )
         .add(bag);

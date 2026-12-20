@@ -109,14 +109,24 @@ it("keeps an inside cleat on the bag through a hold, the turn and the next lead"
   const factory = await loadCharacterFactory();
   try {
     const play = event(
-      { ...game, baseLayout: [1, 0, 1], baseRunnerIds: ["Cruz", null, "Cho"] },
-      { ...game, batterIndex: [1, 0], baseLayout: [1, 1, 1], baseRunnerIds: ["a0", "Cruz", "Cho"] },
+      { ...game, baseLayout: [1, 0, 1], baseRunnerIds: ["p_fix_away_7", null, "Cho"] },
+      {
+        ...game,
+        batterIndex: [1, 0],
+        baseLayout: [1, 1, 1],
+        baseRunnerIds: ["a0", "p_fix_away_7", "Cho"],
+      },
       { kind: "single", contact: "line" },
     );
     const change = createFieldTransition(play.after, play)!;
     const duration = fieldTransitionDuration(6500, change);
     const next = event(
-      { ...game, batterIndex: [1, 0], baseLayout: [1, 1, 1], baseRunnerIds: ["a0", "Cruz", "Cho"] },
+      {
+        ...game,
+        batterIndex: [1, 0],
+        baseLayout: [1, 1, 1],
+        baseRunnerIds: ["a0", "p_fix_away_7", "Cho"],
+      },
       game,
     );
     const idle = sampleBroadcastIdle(play.after);
@@ -129,7 +139,12 @@ it("keeps an inside cleat on the bag through a hold, the turn and the next lead"
       let last: Vector3 | undefined;
       for (const frame of [
         sampleBroadcastPlay(play, 0.999999),
-        ...Array.from({ length: 81 }, (_, i) => sampleFieldTransition(change, (i * 20) / duration)),
+        // The long cleat on the runner from yes-272-1 #199 comes
+        // closest to the rim between the 140 and 160 ms samples.
+        ...Array.from({ length: 81 }, (_, i) => i * 20)
+          .concat((1000 * 17) / 120)
+          .sort((a, b) => a - b)
+          .map((ms) => sampleFieldTransition(change, ms / duration)),
         idle,
         sampleBroadcastPlay(next, 0),
       ]) {
