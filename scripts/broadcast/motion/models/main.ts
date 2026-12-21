@@ -1,11 +1,14 @@
 /** Poses the broadcast's own player models, one requested frame at a time. Driven by `shoot.mjs`. */
 import {
+  applyFootwork,
+  blendPoses,
   getMotionInfo,
   planIdle,
   planMotionSteps,
   REST_SKELETON,
   sampleMotion,
   solvePose,
+  turnSeconds,
 } from "@feat/broadcast/motion";
 import type { MotionName, MotionParams } from "@feat/broadcast/motion/types";
 import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
@@ -34,6 +37,8 @@ export interface Placed {
   x?: number;
   z?: number;
   yaw?: number;
+  /** Turning on the spot by this many degrees and into this motion; `t` runs over the turn. */
+  turn?: { degrees: number; into: MotionName };
   /** Seeds the look; the same id is the same player. */
   id: string;
   spec?: Partial<CharacterSpec>;
@@ -93,6 +98,19 @@ const player = ({ id, spec }: Placed): Character => {
   return found;
 };
 
+const poseOf = ({ motion, t, params, turn }: Placed) => {
+  const own: MotionParams = params ?? { side: "R" };
+  const now = sampleMotion(motion, t, own);
+  if (!turn) return { pose: now, turned: 0 };
+  const angle = (turn.degrees * Math.PI) / 180;
+  const quarter = turn.into === motion ? 0 : Math.PI / 2;
+  const progress = Math.min(1, t / turnSeconds(Math.abs(angle) + quarter));
+  const eased = progress * progress * (3 - 2 * progress);
+  const after = sampleMotion(turn.into, 0, own);
+  const work = { before: now, after, turn: angle, turned: angle * eased, progress };
+  return { pose: applyFootwork(blendPoses(now, after, eased), work), turned: angle * eased };
+};
+
 const draw = (shot: Shot, width: number, height: number): void => {
   const camera = new PerspectiveCamera(shot.fov, width / height, 0.1, 500);
   camera.position.set(...shot.from);
@@ -100,10 +118,10 @@ const draw = (shot: Shot, width: number, height: number): void => {
   for (const { object } of cast.values()) object.visible = false;
   for (const placed of shot.actors) {
     const character = player(placed);
-    const pose = sampleMotion(placed.motion, placed.t, placed.params);
+    const { pose, turned } = poseOf(placed);
     character.object.visible = true;
     character.object.position.set(placed.x ?? 0, 0, placed.z ?? 0);
-    character.object.rotation.y = placed.yaw ?? 0;
+    character.object.rotation.y = (placed.yaw ?? 0) + turned;
     character.setDistance(4);
     character.applyPose(solvePose(pose, REST_SKELETON));
     character.setBat(pose.batDir);

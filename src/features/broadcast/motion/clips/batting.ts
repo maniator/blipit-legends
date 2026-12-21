@@ -19,17 +19,45 @@ export const CONTACT_POINT = [0.38, 0.8, 0.92] as const;
 export const batArmL = hand("l", [-0.3, -0.1, 0.36], { elbow: [0.35, -0.9, 0.35] });
 export const batArmR = hand("r", [0.12, -0.12, 0.2], { elbow: [1, -0.55, -0.6] });
 
+interface Stance {
+  /** Front foot, metres toward the pitcher and away from the plate. */
+  wide: number;
+  open: number;
+  /** Hip height, and how far the trunk bends over the plate, degrees. */
+  hip: number;
+  bend: number;
+  /** Weight toward the back leg, metres. */
+  back: number;
+  /** Bottom hand on the bat, and the way the barrel points. */
+  hands: Vec3;
+  barrel: Vec3;
+}
+
+/** Ways to wait for a pitch. Knees bent, hips back, hands by the rear shoulder in all of them. */
+const STANCES: readonly Stance[] = [
+  // Balanced.
+  { wide: 0.42, open: 0, hip: 0.82, bend: 28, back: 0.03, hands: [-0.24, 1.23, 0.33], barrel: [-0.36, 0.72, -0.56] }, // prettier-ignore
+  // Deep crouch, feet wide.
+  { wide: 0.46, open: 0.04, hip: 0.76, bend: 33, back: 0.02, hands: [-0.24, 1.14, 0.36], barrel: [-0.42, 0.62, -0.62] }, // prettier-ignore
+  // Front foot pulled off the plate, chest showing to the pitcher.
+  { wide: 0.4, open: 0.17, hip: 0.83, bend: 27, back: 0.06, hands: [-0.27, 1.25, 0.3], barrel: [-0.22, 0.82, -0.48] }, // prettier-ignore
+  // Taller, hands high and the bat nearly upright.
+  { wide: 0.36, open: 0.05, hip: 0.865, bend: 23, back: 0.04, hands: [-0.28, 1.36, 0.3], barrel: [-0.26, 0.9, -0.3] }, // prettier-ignore
+  // Sitting on the back leg, the bat laid flat behind the head.
+  { wide: 0.43, open: 0.02, hip: 0.8, bend: 27, back: 0.1, hands: [-0.31, 1.22, 0.3], barrel: [-0.6, 0.42, -0.66] }, // prettier-ignore
+];
+
 export const stance = (style: number) => {
-  const open = styled(style, -0.03, 0.12);
-  const crouch = styled((style * 7) % 1, 0, 0.05);
-  const high = styled((style * 3) % 1, -0.05, 0.07);
+  const { wide, open, hip, bend, back, hands, barrel } =
+    STANCES[Math.round(style * 16) % STANCES.length];
+  const own = ((Math.round(style * 16) * 7) % 16) / 15 - 0.5;
   return {
-    pelvis: [-0.05, 0.9 - crouch, -0.08],
-    hips: [2 + open * 70, 18, 0],
-    chest: [-7, 13 + crouch * 60, 2],
-    footL: [0.35, 0, 0.09 - open, 12 + open * 160, 0],
-    footR: [-0.36, 0, 0.09, -4, 2],
-    bat: [-0.23, 1.31 + high, 0.39, -0.34, 0.86, -0.3 - high],
+    pelvis: [-back, hip + own * 0.02, -0.17 - open * 0.25],
+    hips: [2 + open * 75, bend, 0],
+    chest: [-8, 12 + own * 4, 2],
+    footL: [wide, 0, 0.09 - open, 14 + open * 130, 0],
+    footR: [-0.36, 0, 0.09, -8, 2],
+    bat: [hands[0], hands[1] + own * 0.03, hands[2], ...barrel],
   };
 };
 
@@ -68,7 +96,7 @@ const FINISH = {
   pelvis: [0.1, 0.93, 0.02],
   hips: [90, -4, 3],
   chest: [34, -4, 4],
-  footL: [0.5, 0, 0.09, 48, 0],
+  footL: [0.55, 0, 0.09, 48, 0],
   footR: [-0.36, 0, 0.09, 68, 58],
   bat: [0.08, 1.45, -0.35, -0.86, -0.04, 0.12],
 };
@@ -88,16 +116,16 @@ const swing = (style: number, c: number, launch: number, end: number): AuthoredC
     reach: { marker: "contact", with: "bat", before: launch * 0.75, after: 0.12 * k },
     pelvis: [
       key(0, s.pelvis),
-      [go * 0.55, -0.12, s.pelvis[1], -0.07],
-      [go, 0.0, 0.875, -0.06],
-      [before(0.07), 0.05, 0.885, -0.02],
+      [go * 0.55, -0.12, s.pelvis[1] + 0.02, -0.14],
+      [go, 0.0, 0.85, -0.12],
+      [before(0.07), 0.05, 0.87, -0.06],
       [c, 0.08, 0.9, 0.02],
       key(after(0.22), FINISH.pelvis),
     ],
     hips: [
       key(0, s.hips),
-      [go * 0.6, -12, 15, 2],
-      [go, 2, 15, 3],
+      [go * 0.6, -12, 22, 2],
+      [go, 2, 21, 3],
       [before(0.1), 32, 10, 5],
       [before(0.05), 56, 5, 7],
       [c, 74, 2, 8],
@@ -138,10 +166,10 @@ const swing = (style: number, c: number, launch: number, end: number): AuthoredC
     footL: [
       key(0, s.footL),
       [go * 0.25, ...s.footL],
-      [go * 0.6, 0.27, kick, 0.1, 2, 16],
-      [go * 0.88, 0.46, 0.04, 0.1, 18, 8],
-      [go - 0.02, 0.5, 0, 0.09, 26, 0],
-      [before(0.05), 0.5, 0, 0.09, 30, 0],
+      [go * 0.6, 0.32, kick, 0.08, 2, 16],
+      [go * 0.88, 0.51, 0.04, 0.1, 18, 8],
+      [go - 0.02, 0.55, 0, 0.09, 26, 0],
+      [before(0.05), 0.55, 0, 0.09, 30, 0],
       key(after(0.12), FINISH.footL),
     ],
     footR: [
@@ -195,7 +223,7 @@ export const batPractice: ClipBuilder = ({ style }) => {
     footL: [
       ...clip.footL,
       [2.05, ...FINISH.footL],
-      [2.28, 0.42, 0.06, 0.08, 30, 12],
+      [2.28, 0.48, 0.06, 0.08, 30, 12],
       key(2.5, s.footL),
     ],
     footR: back(clip.footR, s.footR),
@@ -219,8 +247,8 @@ export const batTake: ClipBuilder = ({ style }) => {
     ...clip,
     markers: { plant: 0.43 },
     reach: undefined,
-    pelvis: [...until(clip.pelvis), [0.7, 0.0, 0.88, -0.07], key(1.35, s.pelvis)],
-    hips: [...until(clip.hips), [0.7, 0, 16, 2], key(1.35, s.hips)],
+    pelvis: [...until(clip.pelvis), [0.7, 0.0, 0.85, -0.12], key(1.35, s.pelvis)],
+    hips: [...until(clip.hips), [0.7, 0, 22, 2], key(1.35, s.hips)],
     chest: [...until(clip.chest), [0.7, -14, 14, 2], key(1.35, s.chest)],
     look: [
       [0, ...PITCHER],
@@ -234,8 +262,8 @@ export const batTake: ClipBuilder = ({ style }) => {
     armR: stillArm(batArmR),
     footL: [
       ...until(clip.footL),
-      [0.95, 0.5, 0, 0.09, 26, 0],
-      [1.12, 0.42, 0.05, 0.09, 20, 10],
+      [0.95, 0.55, 0, 0.09, 26, 0],
+      [1.12, 0.47, 0.05, 0.09, 20, 10],
       key(1.3, s.footL),
     ],
     footR: still(s.footR),
@@ -272,7 +300,7 @@ export const batBunt: ClipBuilder = ({ style }) => {
     footL: [
       key(0, s.footL),
       [0.08, ...s.footL],
-      [0.22, 0.36, 0.05, 0.02, 40, 8],
+      [0.22, 0.4, 0.05, 0.02, 40, 8],
       [0.36, 0.36, 0, 0.0, 62, 0],
     ],
     footR: [key(0, s.footR), [0.1, ...s.footR], [0.4, -0.36, 0, 0.09, 52, 32]],
