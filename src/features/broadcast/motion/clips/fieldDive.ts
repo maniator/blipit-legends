@@ -1,24 +1,8 @@
-import { hand, joints } from "../arms";
+import { hand } from "../arms";
 import { pin } from "../clip";
 import type { Keys } from "../tracks";
 import type { AuthoredClip, ClipBuilder } from "./shared";
-import {
-  at,
-  BALL_LOOK,
-  DROP,
-  GATHER,
-  gatherL,
-  gatherR,
-  idleWaves,
-  key,
-  READY,
-  readyArmL,
-  readyArmR,
-  STAND,
-  still,
-  stillArm,
-} from "./shared";
-import { throwArms, throwBody } from "./throwing";
+import { gatherL, gatherR, key, READY, readyArmL, readyArmR, STAND } from "./shared";
 
 /** Full-extension dive; the glove side is a forehand, the far side a backhand. */
 export const fieldDive: ClipBuilder = ({ target }): AuthoredClip => {

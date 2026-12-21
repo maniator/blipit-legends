@@ -1,7 +1,7 @@
 /** Right-handed fielders: glove on the left (+x), the ball and the throw ahead (+z). */
-import { hand, joints } from "../arms";
+import { hand } from "../arms";
 import { pin } from "../clip";
-import type { AuthoredClip, ClipBuilder } from "./shared";
+import type { ClipBuilder } from "./shared";
 import {
   at,
   BALL_LOOK,
@@ -14,7 +14,6 @@ import {
   READY,
   readyArmL,
   readyArmR,
-  STAND,
   still,
   stillArm,
 } from "./shared";

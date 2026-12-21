@@ -1,23 +1,16 @@
 import { hand, joints } from "../arms";
-import { pin } from "../clip";
-import type { AuthoredClip, ClipBuilder } from "./shared";
+import type { ClipBuilder } from "./shared";
 import {
-  at,
   BALL_LOOK,
-  DROP,
   GATHER,
   gatherL,
   gatherR,
-  idleWaves,
   key,
   READY,
   readyArmL,
   readyArmR,
   STAND,
-  still,
-  stillArm,
 } from "./shared";
-import { throwArms, throwBody } from "./throwing";
 
 /** Set up under a fly ball and catch it with two hands above the cap. */
 export const fieldCatchHigh: ClipBuilder = () => {
