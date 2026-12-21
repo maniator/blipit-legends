@@ -10,7 +10,9 @@ import type { Mesh } from "three";
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, expect, it } from "vitest";
 
-import { filmGame, label, takeTurn } from "./games.testHelper";
+import { takeTurn } from "@test/helpers/takeTurn";
+
+import { filmGame, label } from "./games.testHelper";
 
 const FRAME = 1 / 30;
 /** Picture heights a second. The reported cameras whipped round at 19. */
