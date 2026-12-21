@@ -16,7 +16,7 @@ export const createPeopleTexture = (people: readonly Person[], seed: number): Da
       [
         seat.x, seat.y, seat.z, seat.yaw,
         colors.shirt.getHex(), colors.trim.getHex(), colors.trousers.getHex(), colors.skin.getHex(),
-        p.pattern, p.sleeve, p.trousers, p.hair,
+        p.pattern + (p.loyal ? 10 * ((p.supports ?? 0) + 1) : 0), p.sleeve, p.trousers, p.hair,
         p.scale, p.headWidth, p.headLength, p.bag,
         Math.round(p.beard * 100) + 0.02 + pick(seed, i, 90) * 0.96,
         (p.cap ? 1 : 0) + (p.shades ? 2 : 0),

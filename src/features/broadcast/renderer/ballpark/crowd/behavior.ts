@@ -92,7 +92,7 @@ export const respond = (m: Mind, r: Reaction, dice: number, style: number): Clip
         );
       }
       return some(
-        { handsOnHead: 22, palmsOut: 14, slump: 26, folded: 20, standGasp: 6, back: 12 },
+        { handsOnHead: 12, palmsOut: 9, slump: 36, folded: 24, standGasp: 4, back: 15 },
         style,
       );
     case "cheer":

@@ -104,7 +104,7 @@ const meshTexture = (): DataTexture => {
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const line = (x + y) % 16 < 2 || (x - y + size) % 16 < 2;
+      const line = (x + y) % 16 < 1 || (x - y + size) % 16 < 1;
       data.set([255, 255, 255, line ? 255 : 0], (y * size + x) * 4);
     }
   }
@@ -214,14 +214,14 @@ export const createFences = (
   const netting = new MeshBuilder();
   const from = gaps[0]! - half - 6;
   const to = gaps[1]! + half + 6;
-  const cell = 1 / 0.36;
+  const cell = 1 / 0.2;
   netting.strip(
     span(from, to, 0.12, LOW_WALL_HEIGHT, 3),
     span(from, to, 0.12, NET_HEIGHT, 3),
     "#ffffff",
     [cell, (NET_HEIGHT - LOW_WALL_HEIGHT) * cell],
   );
-  const net = new Mesh(netting.build(), sheer(texture, "#15181a", 0.2));
+  const net = new Mesh(netting.build(), sheer(texture, "#15181a", 0.16));
   const link = new MeshBuilder();
   for (const [a, b] of pens) {
     link.strip(span(a, b, 0, 1.25), span(a, b, 0, FENCE_HEIGHT), "#ffffff", [4, 5.4]);

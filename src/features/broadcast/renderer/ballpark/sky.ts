@@ -22,6 +22,8 @@ export interface Atmosphere {
   cloud: string;
   cloudCover: number;
   ground: string;
+  /** Colour of the light that falls from the open sky into shade. */
+  skyLight: string;
   skyFill: number;
   environment: number;
   fogColor: string;
@@ -34,33 +36,35 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
   day: {
     sun: new Vector3(-0.62, 0.72, -0.16).normalize(),
     sunColor: "#fff1dc",
-    sunPower: 4.2,
-    zenith: "#2a64b4",
-    horizon: "#b9d3ea",
+    sunPower: 3.3,
+    zenith: "#1f58a8",
+    horizon: "#9fc4e6",
     glow: "#fff3d6",
     cloud: "#ffffff",
-    cloudCover: 0.5,
+    cloudCover: 0.36,
     ground: "#6c7a52",
+    skyLight: "#b9d3f0",
     skyFill: 0.55,
-    environment: 0.85,
+    environment: 0.72,
     fogColor: "#b4cbdf",
     fogDensity: 0.00085,
     floodlights: 0,
   },
   sunset: {
     sun: new Vector3(-0.78, 0.36, 0.2).normalize(),
-    sunColor: "#ffb777",
-    sunPower: 3.4,
-    zenith: "#33487f",
-    horizon: "#f0a673",
-    glow: "#ff9a4d",
-    cloud: "#ffb48e",
-    cloudCover: 0.62,
+    sunColor: "#ffd2a1",
+    sunPower: 3.2,
+    zenith: "#3a62a6",
+    horizon: "#e9b793",
+    glow: "#ffa45c",
+    cloud: "#ffcdb0",
+    cloudCover: 0.46,
     ground: "#57553f",
-    skyFill: 0.55,
-    environment: 0.75,
-    fogColor: "#c99a83",
-    fogDensity: 0.0011,
+    skyLight: "#a9bfe6",
+    skyFill: 0.95,
+    environment: 0.95,
+    fogColor: "#b9a6a4",
+    fogDensity: 0.0008,
     floodlights: 0.55,
   },
   night: {
@@ -73,6 +77,7 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     cloud: "#232a3e",
     cloudCover: 0.4,
     ground: "#2c3528",
+    skyLight: "#2a3550",
     skyFill: 0.5,
     environment: 0.6,
     fogColor: "#141b2c",
@@ -101,7 +106,7 @@ void main() {
   if (d.y > 0.02) {
     vec2 p = d.xz / (d.y + 0.16) * 0.085 + time * 0.00022;
     float n = puff(p);
-    float amount = smoothstep(1.0 - cover, 1.18 - cover, n + 0.18) * smoothstep(0.02, 0.2, d.y);
+    float amount = smoothstep(0.95 - cover, 1.2 - cover, n + 0.12) * smoothstep(0.02, 0.2, d.y);
     float lit = clamp(0.62 + (n - puff(p + sun.xz * 0.012)) * 3.2, 0.25, 1.15);
     color = mix(color, cloud * lit, amount * 0.86);
     vec2 cell = floor(d.xz / (d.y + 0.35) * 210.0);

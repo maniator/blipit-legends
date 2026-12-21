@@ -6,7 +6,9 @@ import type { Ballpark, QualityLevel, TimeOfDay } from "@feat/broadcast/renderer
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 import {
   ACESFilmicToneMapping,
+  type BufferGeometry,
   CapsuleGeometry,
+  type InstancedMesh,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -107,6 +109,18 @@ const api = {
       programs: renderer.info.programs?.length ?? 0,
       ms: performance.now() - start,
     };
+  },
+  /** The heaviest visible meshes, in triangles. */
+  heaviest(): string[] {
+    const found: [number, string][] = [];
+    scene.traverseVisible((o) => {
+      if (!(o instanceof Mesh)) return;
+      const g = o.geometry as BufferGeometry & { instanceCount?: number };
+      const copies = g.instanceCount ?? (o as unknown as InstancedMesh).count ?? 1;
+      const each = (g.index?.count ?? g.getAttribute("position")?.count ?? 0) / 3;
+      found.push([each * copies, `${o.parent?.name}/${o.name} ${each} x ${copies}`]);
+    });
+    return found.sort((a, b) => b[0] - a[0]).slice(0, 14).map(([n, s]) => `${Math.round(n)} ${s}`); // prettier-ignore
   },
   close(): { geometries: number; textures: number } {
     park?.dispose();

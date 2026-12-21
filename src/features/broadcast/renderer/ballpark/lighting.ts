@@ -66,7 +66,7 @@ export const createLighting = (
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   group.add(key, key.target);
-  group.add(new HemisphereLight(a.horizon, a.ground, a.skyFill));
+  group.add(new HemisphereLight(a.skyLight, a.ground, a.skyFill));
   if (a.floodlights > 0.8 && quality !== "low") {
     // Banks on the other side of the park fill in, as they do at a real night game.
     const fill = new DirectionalLight("#eaf0ff", 1.0);

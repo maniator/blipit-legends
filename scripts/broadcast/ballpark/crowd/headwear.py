@@ -146,12 +146,22 @@ def _brim(cap_points, skull, s, size):
 
 
 def _shades(eyes, s):
-    boxes = []
-    for x in (-1, 1):
-        c = (eyes[0] + eyes[1]) / 2 + np.array([x * 0.033, 0.0, 0.022]) * s
-        boxes.append(_box(c, np.array([0.027, 0.017, 0.004]) * s))
-        boxes.append(_box(c + np.array([x * 0.041, 0.004, -0.045]) * s, np.array([0.002, 0.004, 0.05]) * s))
-    return merge(boxes)
+    """Curved lenses that clear the brow and cheekbones, with arms back to the ears."""
+    parts, middle = [], (eyes[0] + eyes[1]) / 2
+    wrap = lambda x: 0.037 - 7.5 * x**2
+    turn = np.linspace(0, 2 * np.pi, 14, endpoint=False)
+    for side in (-1, 1):
+        x = 0.0335 + 0.0285 * np.sign(np.cos(turn)) * np.abs(np.cos(turn)) ** 0.7
+        y = 0.0215 * np.sign(np.sin(turn)) * np.abs(np.sin(turn)) ** 0.8 - 0.002
+        rim = np.stack([side * x, y, wrap(x)], 1)
+        lens = np.concatenate([rim, [[side * 0.0335, -0.002, wrap(0.0335) + 0.003]]])
+        n = np.arange(len(turn))
+        rim_pairs = [n, np.roll(n, -1)][::side]
+        parts.append((middle + lens * s, np.stack([*rim_pairs, np.full(len(n), len(n))], 1)))
+        arm = np.array([side * 0.068, 0.006, -0.036])
+        parts.append(_box(middle + arm * s, np.array([0.002, 0.004, 0.046]) * s))
+    parts.append(_box(middle + np.array([0, 0.007, 0.037]) * s, np.array([0.007, 0.0025, 0.002]) * s))
+    return merge(parts)
 
 
 def _box(centre, half):
@@ -218,9 +228,9 @@ def _hand_props(joints, s):
 
 # Rows and columns of each shell, near to far. The farthest figures wear one hair shape only and
 # no separate cap: the shader tints their hair with the cap colour instead.
-HAIR_GRID = [(11, 28), (5, 12), (3, 7), (3, 5)]
-CAP_GRID = [(8, 24), (4, 12), (3, 7), None]
-BRIM_GRID = [(4, 9), (2, 4), (2, 2), None]
+HAIR_GRID = [(11, 28), (4, 9), (3, 6), (3, 5)]
+CAP_GRID = [(8, 24), (4, 9), (3, 6), None]
+BRIM_GRID = [(4, 9), (2, 3), (2, 2), None]
 
 
 def pieces(library, shape, joints, spec, level):
@@ -240,7 +250,8 @@ def pieces(library, shape, joints, spec, level):
     def add(part, geometry, bone="head", tint=None):
         p, t = geometry
         shade = np.ones(len(p)) if tint is None else tint
-        out.append(Piece(part, p, t, _bound(len(p), bone), np.zeros(len(p)), shade))
+        height = (p[:, 1] - p[:, 1].min()) / np.ptp(p[:, 1])
+        out.append(Piece(part, p, t, _bound(len(p), bone), height, shade))
 
     if level >= 2:
         chin_edge = lambda around: np.full_like(around, 2.75)

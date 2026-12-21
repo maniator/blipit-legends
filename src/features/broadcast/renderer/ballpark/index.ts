@@ -51,7 +51,13 @@ export const createBallpark: CreateBallpark = async (options) => {
     builders.metal,
     timeOfDay === "day" ? 1.1 : 0.95,
   );
-  const around = createSurroundings(design, atmosphere, builders, quality === "low" ? 0.55 : 1);
+  const around = createSurroundings(
+    design,
+    atmosphere,
+    detail,
+    builders,
+    quality === "low" ? 0.55 : 1,
+  );
 
   const surfaces = createSurfaces(detail);
   const glow = createGlass(0.1 + atmosphere.floodlights * 1.1);
