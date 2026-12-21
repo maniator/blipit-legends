@@ -2,6 +2,7 @@ import * as React from "react";
 
 import AnnouncerField from "../AnnouncerField";
 import Icon from "../Icon";
+import OfflineSection from "../OfflineSection";
 import type { AlertControls, PictureControls, VoiceControls } from "../props";
 import QualityField from "../QualityField";
 import type { BroadcastSettings } from "../settings";
@@ -153,6 +154,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
           onChange={(quality) => onChange({ quality })}
         />
         {choice("timeOfDay", "Time of day", TIME_OPTIONS)}
+        <OfflineSection />
       </Group>
     </div>
   );

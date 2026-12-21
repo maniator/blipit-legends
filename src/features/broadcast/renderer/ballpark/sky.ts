@@ -45,7 +45,7 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     ground: "#6c7a52",
     skyLight: "#b9d3f0",
     skyFill: 0.16,
-    environment: 0.62,
+    environment: 1.25,
     fogColor: "#b4cbdf",
     fogDensity: 0.00085,
     floodlights: 0,
@@ -62,7 +62,7 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     ground: "#57553f",
     skyLight: "#b4c4e4",
     skyFill: 0.55,
-    environment: 1.1,
+    environment: 1.25,
     fogColor: "#b9a6a4",
     fogDensity: 0.0008,
     floodlights: 0.55,
@@ -79,7 +79,7 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     ground: "#2c3528",
     skyLight: "#5a6888",
     skyFill: 0.8,
-    environment: 0.6,
+    environment: 0.85,
     fogColor: "#141b2c",
     fogDensity: 0.0012,
     floodlights: 1,
@@ -89,7 +89,7 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
 const FRAGMENT = /* glsl */ `
 uniform sampler2D detailMap;
 uniform vec3 zenith, horizon, glow, cloud, earth, sun;
-uniform float cover, night, time;
+uniform float cover, night, time, disc;
 varying vec3 vWay;
 float puff(vec2 p) {
   float n = texture2D(detailMap, p).b * 0.55 + texture2D(detailMap, p * 2.3 + 0.4).b * 0.28;
@@ -102,7 +102,7 @@ void main() {
   float near = max(dot(d, sun), 0.0);
   color += glow * (pow(near, 6.0) * 0.16 + pow(near, 60.0) * 0.35) * (1.0 - night);
   color += glow * exp(-up * 7.0) * 0.5 * night;
-  color += vec3(1.0, 0.95, 0.85) * smoothstep(0.9994, 0.9998, near) * 12.0 * (1.0 - night);
+  color += vec3(1.0, 0.95, 0.85) * smoothstep(0.9994, 0.9998, near) * 12.0 * (1.0 - night) * disc;
   if (d.y > 0.02) {
     vec2 p = d.xz / (d.y + 0.16) * 0.085 + time * 0.00022;
     float n = puff(p);
@@ -135,6 +135,7 @@ export const createSky = (detail: Texture, a: Atmosphere, night: boolean): Mesh 
       cover: { value: a.cloudCover },
       night: { value: night ? 1 : 0 },
       time: { value: 0 },
+      disc: { value: 1 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWay;

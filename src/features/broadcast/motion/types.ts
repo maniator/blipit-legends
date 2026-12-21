@@ -127,7 +127,13 @@ export type MotionName =
   | "umpire_count"
   | "runner_settle"
   | "runner_extend"
-  | "runner_retreat";
+  | "runner_retreat"
+  // Away from the ball while it is live
+  | "field_watch"
+  | "field_drift"
+  | "field_fake"
+  | "coach_wave"
+  | "coach_stop";
 
 export type MotionMarker = "release" | "contact" | "catch" | "plant" | "touch" | "call";
 

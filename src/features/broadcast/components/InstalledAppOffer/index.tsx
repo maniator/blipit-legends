@@ -3,6 +3,7 @@ import * as React from "react";
 import { broadcastSupport } from "@feat/broadcast/support";
 import { useMediaQuery } from "usehooks-ts";
 
+import OfflineSection from "../OfflineSection";
 import VoiceQuestion from "../VoiceQuestion";
 
 /**
@@ -16,7 +17,12 @@ const InstalledAppOffer: React.FunctionComponent = () => {
 
 const Offer: React.FunctionComponent = () => {
   const [problem] = React.useState(broadcastSupport);
-  return problem ? null : <VoiceQuestion title="Get the studio announcers for 3D games?" />;
+  if (problem) return null;
+  return (
+    <VoiceQuestion title="Get the studio announcers for 3D games?">
+      <OfflineSection />
+    </VoiceQuestion>
+  );
 };
 
 export default InstalledAppOffer;

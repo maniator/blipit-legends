@@ -9,18 +9,19 @@ const OUT = 0.75;
 type Row = readonly number[];
 const REST_BAT = BAT_REST.bat as Row;
 
-/** Bat lying on top of the front shoulder, held by the bottom hand. */
-const SHOULDERED: Row = [0.17, 1.27, 0.35, 0.1, 0.78, -0.61];
+/** The barrel by the ankles, the arm straight. */
+const HANGING: Row = [0.27, 0.86, 0.2, -0.12, -0.72, 0.68];
+const HALFWAY: Row = [0.24, 1.0, 0.38, 0.05, 0.3, 0.95];
 
-/** Waiting out of the box: the bat hangs from the bottom hand, or goes up onto the shoulder. */
+/** Waiting: the bat on the shoulder, let down for a while now and then. */
 export const batRest: ClipBuilder = ({ style }) => {
   const nth = Math.round(style * 16);
   const duration = 9 + ((nth * 7) % 16) * 0.3;
   const up = 1.6 + (nth % 4) * 0.2;
   const down = duration - 1.7;
-  const shoulder = nth % 5 !== 0;
+  const lets = nth % 3 === 0;
   const glance = nth % 2 ? 1 : -1;
-  const lifted = hand("l", [-0.03, -0.27, 0.24], { elbow: [0.5, -0.9, -0.2] });
+  const lowered = hand("l", [0.14, -0.46, 0.12], { elbow: [0.5, -0.2, -1], turn: 15 });
   const left: Row = [0.06, 0.95, 0];
   const shift = duration * 0.45;
   return {
@@ -55,12 +56,12 @@ export const batRest: ClipBuilder = ({ style }) => {
       [down - 0.6, glance * 8, 1.4, 12],
       key(down + 0.3, BAT_REST.look),
     ],
-    armL: shoulder
+    armL: lets
       ? [
           [0, BAT_REST.armL],
           [up, BAT_REST.armL],
-          [up + 0.9, lifted],
-          [down, lifted],
+          [up + 0.9, lowered],
+          [down, lowered],
           [down + 1, BAT_REST.armL],
         ]
       : stillArm(BAT_REST.armL),
@@ -69,14 +70,14 @@ export const batRest: ClipBuilder = ({ style }) => {
     footR: still(BAT_REST.footR),
     gripL: [[0, 1]],
     gripR: [[0, 0.55]],
-    bat: shoulder
+    bat: lets
       ? [
           key(0, REST_BAT),
           key(up, REST_BAT),
-          [up + 0.45, 0.2, 1.0, 0.36, 0.05, 0.35, 0.93],
-          [up + 0.95, ...SHOULDERED],
-          [down, ...SHOULDERED],
-          [down + 0.5, 0.2, 1.0, 0.36, 0.05, 0.35, 0.93],
+          [up + 0.45, ...HALFWAY],
+          [up + 0.95, ...HANGING],
+          [down, ...HANGING],
+          [down + 0.5, ...HALFWAY],
           key(down + 1, REST_BAT),
         ]
       : still(REST_BAT),
@@ -84,8 +85,8 @@ export const batRest: ClipBuilder = ({ style }) => {
     waves: [
       { on: "chest", at: 1, size: 1, cycles: 3, phase: style },
       { on: "pelvis", at: 1, size: 0.003, cycles: 3, phase: style + 0.2 },
-      { on: "bat", at: 3, size: shoulder ? 0.03 : 0.12, cycles: 4, phase: style },
-      { on: "bat", at: 5, size: shoulder ? 0.02 : 0.08, cycles: 5, phase: style + 0.2 },
+      { on: "bat", at: 3, size: 0.03, cycles: 4, phase: style },
+      { on: "bat", at: 5, size: 0.02, cycles: 5, phase: style + 0.2 },
     ],
   };
 };
@@ -208,9 +209,8 @@ export const batStepOut: ClipBuilder = ({ style }) => {
       at(1.06, BAT_REST.footL, 0, -OUT),
     ],
     bat: [
-      [0.4, -0.1, 1.18, 0.3, -0.2, 0.9, 0.2],
-      [0.85, 0.16, 1.02, 0.02, 0.0, 0.5, 0.85],
-      [1.3, 0.32, 0.9, -0.44, -0.1, -0.35, 0.92],
+      [0.4, -0.1, 1.2, 0.34, -0.15, 0.95, 0.1],
+      [0.9, 0.12, 1.18, 0.02, 0.1, 0.95, 0.15],
     ],
     onBat: [
       [0.5, 1, 1],
@@ -265,7 +265,8 @@ export const batStepIn: ClipBuilder = ({ style }) => {
     ],
     footL: [[0.56, ...BAT_REST.footL], [0.82, 0.26, 0.07, 0.5, 14, 14], at(1.08, to.footL, 0, OUT)],
     bat: [
-      [0.8, 0.3, 0.94, 0.6, -0.05, -0.3, 0.95],
+      [0.45, 0.17, 1.18, 0.62, 0.05, 0.9, 0.4],
+      [0.95, 0.16, 0.98, 0.98, 0.05, 0.1, 0.98],
       [1.7, 0.05, 0.86, 1.06, 0.1, -0.5, 0.85],
       [2.05, ...tap(0)],
       [2.2, ...tap(0.07)],

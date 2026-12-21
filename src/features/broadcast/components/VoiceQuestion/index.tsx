@@ -9,8 +9,9 @@ import { Card } from "./styles";
  * Asks about the studio voices where the player has not been asked yet. It belongs in the page,
  * never over the picture: it must not cover, move or delay a manager decision.
  */
-const VoiceQuestion: React.FunctionComponent<{ title?: string }> = ({
+const VoiceQuestion: React.FunctionComponent<React.PropsWithChildren<{ title?: string }>> = ({
   title = "Want more natural announcers?",
+  children,
 }) => {
   const { state, choice } = useStudioVoices();
   const [asked, setAsked] = React.useState(false);
@@ -26,6 +27,7 @@ const VoiceQuestion: React.FunctionComponent<{ title?: string }> = ({
     <Card aria-label="Studio voices" data-testid="voice-question">
       <h2>{title}</h2>
       <VoicePackSection />
+      {children}
     </Card>
   );
 };

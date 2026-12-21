@@ -18,6 +18,7 @@ import {
   useBroadcastScene,
 } from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
+import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
 import {
@@ -43,6 +44,10 @@ export interface BroadcastStageProps {
 }
 
 const REPLAY_REFRESH_MS = 100;
+const SAVE_DELAY_MS = 10_000;
+/** The viewer asked their browser to use less data. */
+const saverMode = (): boolean =>
+  (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   manager,
@@ -122,6 +127,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       attach(null);
     };
   }, [attach, director, ready, whenReady]);
+
+  // From now on 3D should work without a connection too. The game's own loading comes first.
+  React.useEffect(() => {
+    if (!ready || saverMode()) return;
+    const timer = window.setTimeout(() => void saveOffline(), SAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [ready]);
 
   // Lets local tooling step the clock and film chosen moments; absent from production builds.
   React.useEffect(() => {

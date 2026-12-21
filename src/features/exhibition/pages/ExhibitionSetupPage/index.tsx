@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import AnnouncerField from "@feat/broadcast/components/AnnouncerField";
+import OfflineSection from "@feat/broadcast/components/OfflineSection";
 import { announcerChoice, useBroadcastSettings } from "@feat/broadcast/components/settings";
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
@@ -145,6 +146,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
               {announcerChoice(broadcastSettings) !== "off" && <VoicePackSection />}
             </>
           )}
+          {!broadcastProblem && <OfflineSection />}
         </FieldGroup>
 
         <FieldGroup>
