@@ -156,7 +156,7 @@ vec3 shirtColor(float kind) {
     if (front) c *= 1.0 - 0.25 * line(vRest.w - 0.63, 0.006) * step(0.04, abs(p.x)) * step(abs(p.x), 0.13);
     c = mix(c, vTrim, step(vRest.w, 0.535) * 0.6);
   } else if (kind == 5.0) {
-    vec2 g = vec2(p.x, (vRest.w - 0.79) * 0.62);
+    vec2 g = vec2(p.x, (vRest.w - 0.79) * 1.05);
     if (front && team > 0.5) c = mix(c, vTrim, lettering(vec2(p.x / 0.24, (vRest.w - 0.79) * 5.0)));
     else if (front) c = mix(c, vTrim, (1.0 - smoothstep(0.044, 0.05, length(g))) * step(0.006, abs(g.y + 0.01)));
   }

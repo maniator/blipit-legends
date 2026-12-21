@@ -113,7 +113,22 @@ const demand = (seat: Seat, fill: number): number => {
   const near = 1 - Math.min(1, Math.hypot(seat.x, seat.z) / 175);
   const bias = { lower: 0.24, upper: -0.16, bleacher: 0, porch: -0.04 }[section.tier.name];
   const depth = (seat.row / section.tier.rows) * 0.14;
-  return Math.min(0.955, Math.max(0.05, fill + bias + near * 0.2 - depth - 0.02));
+  // Smaller crowds gather where the pitching camera looks.
+  const pull = near ** 3 * Math.min(0.6, Math.max(0, 0.6 - fill));
+  return Math.min(0.955, Math.max(0.05, fill + bias + near * 0.2 + pull - depth - 0.02));
+};
+
+/** The `fill` that sells the wanted share of seats once every section's pull is counted. */
+const fillFor = (seats: readonly Seat[], share: number): number => {
+  const sample = seats.filter((_, i) => i % 29 === 0);
+  let [low, high] = [-1, 1.5];
+  for (let i = 0; i < 24; i++) {
+    const middle = (low + high) / 2;
+    const sold = sample.reduce((sum, seat) => sum + demand(seat, middle), 0) / sample.length;
+    if (sold < share) low = middle;
+    else high = middle;
+  }
+  return (low + high) / 2;
 };
 
 const allegiance = (seed: number, party: number, seat: Seat): 0 | 1 | null => {
@@ -187,7 +202,7 @@ export const seatCrowd = (
   teams: readonly [TeamLook, TeamLook],
 ): Person[] => {
   const people: Person[] = [];
-  const fill = ATTENDANCE[quality] / seats.length;
+  const fill = fillFor(seats, ATTENDANCE[quality] / seats.length);
   let party = 0;
   let i = 0;
   while (i < seats.length) {

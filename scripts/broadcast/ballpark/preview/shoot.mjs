@@ -5,12 +5,11 @@
  *
  * Runs on software rendering when no GPU is present, so its timings say nothing about real devices.
  */
+import { chromium } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-
-import { chromium } from "@playwright/test";
 import { createServer } from "vite";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -25,6 +24,7 @@ const VIEWS = {
   center: { from: [0, 16, -128], to: [0, 6, 20], fov: 55 },
   dugout: { from: [9, 1.8, -8], to: [23, 1.2, 3], fov: 40 },
   crowd: { from: [4, 3.2, 8], to: [9, 3.6, 24], fov: 24 },
+  stand: { from: [1.5, 4.6, 2], to: [7, 4.4, 24], fov: 26 },
   close: { from: [3, 2.4, 14.5], to: [5.5, 3.1, 21.5], fov: 22 },
   faces: { from: [4.3, 2.9, 16.4], to: [5.2, 2.7, 20], fov: 24 },
   mound: { from: [5, 1.4, -10], to: [0, 0.7, -18.4], fov: 30 },
@@ -43,6 +43,9 @@ const { values, positionals } = parseArgs({
     size: { type: "string", default: "1280x720" },
     at: { type: "string", default: "10" },
     react: { type: "string" },
+    film: { type: "string" },
+    fps: { type: "string", default: "24" },
+    weigh: { type: "boolean", default: false },
   },
 });
 
@@ -60,7 +63,7 @@ const server = await createServer({
       "@shared": path.join(repo, "src/shared"),
     },
   },
-  server: { port: 0, fs: { allow: [repo] } },
+  server: { port: 0, hmr: false, watch: null, fs: { allow: [repo] } },
 });
 await server.listen();
 const browser = await chromium.launch({
@@ -93,8 +96,36 @@ try {
         };
       })
     : undefined;
-  let time = Number(values.at);
-  for (const name of positionals.length ? positionals : Object.keys(VIEWS)) {
+  const time = Number(values.at);
+  // --film 4 saves numbered frames for four seconds from --at, easing from the first view to the second.
+  if (values.film) {
+    const [a, b = a] = positionals.map((name) => VIEWS[name]);
+    const total = Math.round(Number(values.film) * Number(values.fps));
+    const mix = (p, q, t) =>
+      Array.isArray(p) ? p.map((v, i) => mix(v, q[i], t)) : p + (q - p) * t;
+    for (let i = 0; i < total; i++) {
+      const t = i / Math.max(1, total - 1);
+      const ease = t * t * (3 - 2 * t);
+      const image = await page.evaluate(
+        (f) => {
+          window.preview.frame(f);
+          return document.querySelector("canvas").toDataURL("image/jpeg", 0.92);
+        },
+        {
+          from: mix(a.from, b.from, ease),
+          to: mix(a.to, b.to, ease),
+          fov: mix(a.fov, b.fov, ease),
+          time: time + i / Number(values.fps),
+          reactions: i === 0 ? reactions : undefined,
+        },
+      );
+      const file = path.join(values.out, `${String(i).padStart(4, "0")}.jpg`);
+      writeFileSync(file, Buffer.from(image.split(",")[1], "base64"));
+    }
+    positionals.length = 0;
+  }
+  const wanted = positionals.length ? positionals : Object.keys(VIEWS);
+  for (const name of values.film ? [] : wanted) {
     const stats = await page.evaluate((f) => window.preview.frame(f), {
       ...VIEWS[name],
       time,
@@ -106,6 +137,9 @@ try {
     const file = path.join(values.out, `${name}-${values.time}-${values.quality}.jpg`);
     writeFileSync(file, Buffer.from(image.split(",")[1], "base64"));
     console.log(file, JSON.stringify(stats));
+    if (values.weigh) {
+      console.log((await page.evaluate(() => window.preview.heaviest())).join("\n"));
+    }
   }
   console.log("after dispose", JSON.stringify(await page.evaluate(() => window.preview.close())));
 } finally {

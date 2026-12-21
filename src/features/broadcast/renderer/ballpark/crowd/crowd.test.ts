@@ -1,0 +1,117 @@
+import { readFileSync } from "node:fs";
+import { type InstancedBufferGeometry, Mesh, PerspectiveCamera, Texture } from "three";
+import { describe, expect, it, vi } from "vitest";
+
+import type { QualityLevel, TeamLook } from "../../types";
+import { createCrowd } from ".";
+import { parseCrowd } from "./library";
+
+vi.mock("./letters", async () => {
+  const three = await import("three");
+  return { createLetters: () => new three.Texture() };
+});
+
+const file = readFileSync("public/broadcast/ballpark/crowd.bin");
+const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
+const teams: readonly [TeamLook, TeamLook] = [
+  { primary: "#1f4e8c", secondary: "#f2b632", home: false, abbreviation: "HAR" },
+  { primary: "#a3262e", secondary: "#f4efe4", home: true, abbreviation: "OAK" },
+];
+const open = (quality: QualityLevel) =>
+  createCrowd({ library: parseCrowd(bytes), detail: new Texture(), quality, teams, identity: "x" });
+
+const cameraAt = (from: [number, number, number], to: [number, number, number], fov: number) => {
+  const camera = new PerspectiveCamera(fov, 16 / 9, 0.1, 3000);
+  camera.position.set(...from);
+  camera.lookAt(...to);
+  camera.updateMatrixWorld();
+  return camera;
+};
+const pitching = cameraAt([6, 9, -125], [0, 1.4, 0], 9);
+const nearStands = cameraAt([3, 2.4, 14.5], [5.5, 3.1, 21.5], 22);
+
+/** Everything sent to the GPU this frame. */
+const snapshot = (crowd: ReturnType<typeof open>): number[] =>
+  crowd.group.children.flatMap((child) => {
+    const g = (child as Mesh).geometry as InstancedBufferGeometry;
+    const pose = g.getAttribute("pose") as unknown as { data: { array: Float32Array; stride: number } }; // prettier-ignore
+    return Array.from(pose.data.array.slice(0, g.instanceCount * pose.data.stride));
+  });
+const triangles = (crowd: ReturnType<typeof open>): number =>
+  crowd.group.children.reduce((sum, child) => {
+    const g = (child as Mesh).geometry as InstancedBufferGeometry;
+    return sum + (g.index!.count / 3) * g.instanceCount;
+  }, 0);
+
+describe("createCrowd", () => {
+  it("fills the pitching camera's background with hundreds of people on every tier", () => {
+    const load = (["low", "medium", "high", "ultra"] as const).map((quality) => {
+      const crowd = open(quality);
+      crowd.update(5, pitching);
+      const people = crowd.shown.reduce((a, b) => a + b);
+      const cost = { people, triangles: triangles(crowd) };
+      crowd.dispose();
+      return cost;
+    });
+    expect(load[0]!.people).toBeGreaterThan(800);
+    expect(load[0]!.triangles).toBeLessThan(700_000);
+    for (let i = 1; i < 4; i++) expect(load[i]!.people).toBeGreaterThan(load[i - 1]!.people);
+  });
+
+  it("caps the most detailed bodies and spends them on the closest people", () => {
+    const crowd = open("high");
+    crowd.update(5, nearStands);
+    expect(crowd.shown[0]).toBeGreaterThan(40);
+    expect(crowd.shown[0]).toBeLessThanOrEqual(120);
+    crowd.dispose();
+  });
+
+  it("gives every geometry a normal attribute, or three.js would shade it flat", () => {
+    const crowd = open("low");
+    for (const mesh of crowd.group.children) {
+      expect((mesh as Mesh).geometry.getAttribute("normal")).toBeDefined();
+    }
+    crowd.dispose();
+  });
+
+  it("freezes when the clock is paused and matches again after seeking back", () => {
+    const crowd = open("low");
+    crowd.update(20, nearStands);
+    const first = snapshot(crowd);
+    crowd.update(20, nearStands);
+    expect(snapshot(crowd)).toEqual(first);
+    crowd.react("roar", 1, 1);
+    crowd.update(23, nearStands);
+    expect(snapshot(crowd)).not.toEqual(first);
+    // The roar lies ahead of this moment, so nobody has heard it yet.
+    crowd.update(19, nearStands);
+    crowd.update(20, nearStands);
+    expect(snapshot(crowd)).toEqual(first);
+    crowd.dispose();
+  });
+
+  it("holds still between reactions when motion is reduced", () => {
+    const crowd = open("low");
+    crowd.setReducedMotion(true);
+    crowd.update(20, nearStands);
+    const first = snapshot(crowd);
+    crowd.update(31, nearStands);
+    expect(snapshot(crowd)).toEqual(first);
+    crowd.dispose();
+  });
+
+  it("looks where it is told to", () => {
+    const crowd = open("low");
+    crowd.update(20, nearStands);
+    const first = snapshot(crowd);
+    crowd.setFocus([40, 20, -60]);
+    crowd.update(21, nearStands);
+    crowd.update(20, nearStands);
+    expect(snapshot(crowd)).not.toEqual(first);
+    crowd.setFocus(null);
+    crowd.update(21, nearStands);
+    crowd.update(20, nearStands);
+    expect(snapshot(crowd)).toEqual(first);
+    crowd.dispose();
+  });
+});

@@ -35,13 +35,13 @@ interface CrowdOptions {
 }
 
 /** How many of the closest people get the most detailed body. */
-const CLOSE_UPS: Record<QualityLevel, number> = { low: 16, medium: 60, high: 170, ultra: 340 };
+const CLOSE_UPS: Record<QualityLevel, number> = { low: 12, medium: 48, high: 120, ultra: 300 };
 /** Screen pixels per metre at which each level takes over from the one below it. */
 const STEPS: Record<QualityLevel, readonly [number, number, number]> = {
-  low: [170, 48, 19],
-  medium: [130, 36, 14],
-  high: [105, 27, 11],
-  ultra: [85, 21, 8],
+  low: [170, 72, 28],
+  medium: [135, 56, 21],
+  high: [105, 42, 15],
+  ultra: [85, 28, 10],
 };
 const LEVELS = 4;
 const INFIELD = new Vector3(0, 1.2, -9);
