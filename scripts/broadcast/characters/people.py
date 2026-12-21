@@ -12,6 +12,7 @@ import grip
 import headgear
 import numpy as np
 from athlete import BUILDS, MORPHS, REST, Athlete
+from expressions import EXPRESSIONS
 from garments import ramp
 from glb import Writer
 from helmet import helmet
@@ -362,15 +363,26 @@ def skin_tone(image):
     return np.median(linear(cheeks.astype(float)), 0)
 
 
-def write(writer, name, part, faces, weights):
+def write(writer, name, part, faces, weights, shapes=MORPHS):
     keep, f = ordered(faces, len(part.v))
     joints, share = top_four(weights[keep])
-    writer.mesh(name, f, part.v[keep], part.n[keep], part.uv[keep], joints, share, part.z[keep], part.m[keep], MORPHS)
+    writer.mesh(name, f, part.v[keep], part.n[keep], part.uv[keep], joints, share, part.z[keep], part.m[keep], shapes)
     return len(f)
 
 
 def budget(name, level):
     return int(BUDGET[name] * LEVELS[level] * FIRMER.get(level, {}).get(name, 1))
+
+
+def lit_lids(v, f, n, blink):
+    """An open eye folds its lid away from the light, so lids are lit the way they face when shut."""
+    _, first, weld = np.unique(np.round(v, 5), axis=0, return_index=True, return_inverse=True)
+    weld = weld.reshape(-1)
+    shut = normals((v + blink)[first], weld[f])[weld]
+    moved = np.linalg.norm(blink, axis=1)
+    share = ramp(moved / moved.max(), 0.1, 0.5)[:, None]
+    n = n * (1 - share) + shut * share
+    return n / np.linalg.norm(n, axis=1, keepdims=True)
 
 
 def faces(tailor, bare):
@@ -383,10 +395,18 @@ def faces(tailor, bare):
         # Collarbones stay under the jersey when the shoulders move.
         sunk = ramp(neckline(v), 0.0, 0.02) * ramp(-v[:, 1], -1.60, -1.56)
         v, f, n, uv, w = rooted(tailor, (v - n * 0.010 * sunk[:, None], f, n, uv, w), bare)
+        moving = np.zeros((len(v), len(EXPRESSIONS), 3))
+        moving[: len(person.source)] = person.expressions[person.source]
+        lit = lit_lids(v, f, n, moving[:, list(EXPRESSIONS).index("blink")])
         part = tailor.part("head", "skin", "face", v, f, n, uv, w)
+        still = moving[:, :0]
         writer, sizes = Writer("MIT, Copyright (c) 2020 Microsoft"), {}
         for level in LEVELS:
-            sizes[level] = write(writer, level, part, simplify(part, budget("head", level), part.w, tailor.names), part.w)
+            head = simplify(part, budget("head", level), part.w, tailor.names)
+            # Nobody can read a face from further away.
+            part.n, part.m = (lit, moving) if level == "near" else (n, still)
+            sizes[level] = write(writer, level, part, head, part.w, list(EXPRESSIONS))
+            part.n = n
         size = writer.save(folder / f"{avatar}.glb")
         save(person.images["head_color"], folder / f"{avatar}.webp", (1024, 1024), 86)
         save(person.images["head_normal"], folder / f"{avatar}-normal.webp", (512, 512), 82)

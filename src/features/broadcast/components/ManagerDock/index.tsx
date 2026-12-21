@@ -7,6 +7,7 @@ import { useGameContext } from "@feat/gameplay/context/index";
 
 import type { ManagerControls } from "../props";
 import { SrOnly } from "../shared.styles";
+import { useOutOfSight } from "../useOutOfSight";
 import { DecisionRegion, ManagerScope } from "./styles";
 
 /** Manager Mode switches, substitutions and tuning, exactly as in Classic. */
@@ -38,6 +39,8 @@ export const DecisionDock: React.FunctionComponent<DecisionDockProps> = ({
   const { pendingDecision } = useGameContext();
   const regionRef = React.useRef<HTMLDivElement>(null);
   const waiting = pendingDecision !== null;
+  // Nobody should lose a decision they could not see.
+  const outOfSight = useOutOfSight(regionRef, waiting);
 
   // Decisions are timed, so keyboard users need to land on one at once, unless they are busy
   // elsewhere on the page. Focus goes back afterwards.
@@ -66,7 +69,10 @@ export const DecisionDock: React.FunctionComponent<DecisionDockProps> = ({
     >
       <SrOnly role="alert">{waiting ? "Manager decision needed." : ""}</SrOnly>
       <ManagerScope>
-        <DecisionPanel strategy={controls.strategy} countdownPaused={countdownPaused} />
+        <DecisionPanel
+          strategy={controls.strategy}
+          countdownPaused={countdownPaused || outOfSight}
+        />
       </ManagerScope>
     </DecisionRegion>
   );

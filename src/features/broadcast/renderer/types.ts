@@ -29,6 +29,19 @@ export interface CharacterSpec {
   catcherGear: boolean;
 }
 
+export type Mood = "calm" | "focused" | "happy" | "annoyed" | "tired" | "shouting";
+
+/** What someone's face should show right now. */
+export interface FaceCue {
+  mood: Mood;
+  /** 0 barely … 1 fully. */
+  intensity: number;
+  /** World point the eyes follow, or null to look ahead. */
+  lookAt: readonly [number, number, number] | null;
+  /** Presentation seconds, so that faces pause with the broadcast. */
+  time: number;
+}
+
 export interface Character {
   /** Add to the scene; position and rotation.y are set by the scene runner. */
   object: Object3D;
@@ -37,6 +50,8 @@ export interface Character {
   applyPose(pose: SolvedPose): void;
   /** Show or hide the bat, held in the bottom hand along the pose's bat direction. */
   setBat(direction: readonly [number, number, number] | null): void;
+  /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
+  setFace?(cue: FaceCue): void;
   /** Pick a level of detail for the distance from the camera in metres. */
   setDistance(metres: number): void;
   dispose(): void;

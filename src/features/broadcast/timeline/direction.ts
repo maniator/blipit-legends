@@ -164,3 +164,23 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   }
   if (big >= 0.25) draft.cue({ t: t + 3, kind: "booth", beat: "aftermath" });
 };
+
+/** Seconds a face is on the air. */
+const FACE_SECONDS = 2.2;
+
+/**
+ * A look at the hitter's face after a big hit, or the pitcher's after a run scores on an out.
+ * Returns when the picture may change again.
+ */
+export const showFeeling = (draft: ScriptDraft, event: PitchEvent | StealEvent): number => {
+  if (event.kind !== "pitch" || event.outcome !== "in_play" || event.endsGame) return 0;
+  const long = event.result === "double" || event.result === "triple";
+  if (event.result === "homerun" || (!long && event.runs === 0)) return 0;
+  const subject = event.outs > 0 ? "P" : "batter";
+  const actor = draft.get(subject);
+  // Not while they are still running.
+  const t = Math.max(draft.revealAt + 1.2, Math.min(actor.idleFrom, draft.revealAt + 2.6));
+  if (actor.track.visible[1] < t + FACE_SECONDS) return 0;
+  draft.shot({ t, kind: "face_close", subject });
+  return t + FACE_SECONDS;
+};

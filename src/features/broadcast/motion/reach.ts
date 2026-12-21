@@ -28,33 +28,24 @@ import {
 
 const ARM_LIMIT = 0.535;
 
+const handOf = (pose: BodyPose, side: Side) =>
+  side === "l"
+    ? { wrist: pose.handL, dir: pose.handDirL, palm: pose.palmL }
+    : { wrist: pose.handR, dir: pose.handDirR, palm: pose.palmR };
+
 /** Center of a ball held by the glove or the bare hand. `throws` is the player's throwing side. */
 export const ballPoint = (
   pose: BodyPose,
   held: "glove" | "throwing",
   throws: "L" | "R" = "R",
 ): Vec3 => {
-  const left = (held === "glove") === (throws === "R");
-  return left
-    ? handPoint(
-        pose.handL,
-        pose.handDirL,
-        pose.palmL,
-        held === "glove" ? GLOVE_POCKET : BALL_IN_FINGERS,
-      )
-    : handPoint(
-        pose.handR,
-        pose.handDirR,
-        pose.palmR,
-        held === "glove" ? GLOVE_POCKET : BALL_IN_FINGERS,
-      );
+  const side: Side = (held === "glove") === (throws === "R") ? "l" : "r";
+  return handPoint(side, handOf(pose, side), held === "glove" ? GLOVE_POCKET : BALL_IN_FINGERS);
 };
 
 /** Fingertips-side center of a hand, for touching a base. */
 export const palmPoint = (pose: BodyPose, side: Side): Vec3 =>
-  side === "l"
-    ? handPoint(pose.handL, pose.handDirL, pose.palmL, { along: 0.13, out: 0.02 })
-    : handPoint(pose.handR, pose.handDirR, pose.palmR, { along: 0.13, out: 0.02 });
+  handPoint(side, handOf(pose, side), { along: 0.13, out: 0.02 });
 
 /** Under the ball of a foot. */
 export const solePoint = (pose: BodyPose, side: Side): Vec3 => {

@@ -63,7 +63,10 @@ export async function startGameViaPlayBall(page: Page, options: GameConfig = {})
   );
 
   await expect(setupSurface).not.toBeVisible({ timeout: 25_000 });
-  await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+  // Classic shows the scoreboard; 3D Broadcast replaces it with its own stage.
+  await expect(page.getByTestId("scoreboard").or(page.getByTestId("broadcast-stage"))).toBeVisible({
+    timeout: 15_000,
+  });
   await expectNoRawIdsVisible(page);
 }
 
