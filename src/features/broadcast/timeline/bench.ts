@@ -21,7 +21,9 @@ const seenIn = ({ kind }: Shot, batting: 0 | 1): readonly (0 | 1)[] => {
   if (kind === "dugout") return [batting];
   if (kind === "first_base_side") return [AWAY];
   if (kind === "third_base_side") return [HOME];
-  return kind === "batter_close" || kind === "player_close" ? [AWAY, HOME] : [];
+  return kind === "batter_close" || kind === "face_close" || kind === "player_close"
+    ? [AWAY, HOME]
+    : [];
 };
 
 /** Teammates with nothing to do now: hitters waiting their turn, or the reserves. */

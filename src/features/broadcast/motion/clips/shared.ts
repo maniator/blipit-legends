@@ -5,12 +5,21 @@ import type { ArmKey, Clip } from "../clip";
 import { RECORDED_STAND } from "../recorded/people";
 import type { Keys } from "../tracks";
 
+/** Where a swing sends the ball. */
+export interface SwingAim {
+  /** 1 pulled, 0 up the middle, -1 the other way. */
+  pull: number;
+  /** -1 on the ground, 0 on a line, 1 in the air. */
+  loft: number;
+}
+
 /** What a clip may depend on. Everything is authored right-handed; `side` is for real asymmetry. */
 export interface ClipContext {
   style: number;
   side: "L" | "R";
   /** Contact point in the authored (right-handed) frame. */
   target?: Vec3;
+  aim?: SwingAim;
 }
 export interface MotionExit {
   x: number;

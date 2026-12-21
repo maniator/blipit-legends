@@ -3,8 +3,10 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { hand } from "../arms";
 import { styled } from "../clip";
 import { WALK } from "../gait";
+import { RECORDED_SWINGS } from "../recorded/swing";
 import type { Keys } from "../tracks";
-import type { AuthoredClip, ClipBuilder } from "./shared";
+import { DEG, smooth } from "../vec";
+import type { AuthoredClip, ClipBuilder, SwingAim } from "./shared";
 import { key, STAND, still, stillArm } from "./shared";
 import { sprintStart } from "./sprint";
 
@@ -93,22 +95,54 @@ export const batStance: ClipBuilder = ({ style }) => {
 };
 
 const FINISH = {
-  pelvis: [0.1, 0.93, 0.02],
-  hips: [90, -4, 3],
-  chest: [34, -4, 4],
-  footL: [0.55, 0, 0.09, 48, 0],
-  footR: [-0.36, 0, 0.09, 68, 58],
-  bat: [0.08, 1.45, -0.35, -0.86, -0.04, 0.12],
+  pelvis: [0.12, 0.92, -0.03],
+  hips: [108, 6, -4],
+  chest: [44, -14, 0],
+  footL: [0.55, 0, 0.09, 58, 0],
+  footR: [-0.36, 0, 0.09, 78, 60],
+  bat: [0.06, 1.43, -0.34, -0.86, -0.08, 0.16],
 };
 
+/** Seconds the recorded swing takes from the hands starting to contact. */
+const RECORDED_LAUNCH = 0.2;
+
 /** Load, stride, and swing with contact at `c`; `launch` seconds before it the hands go. */
-const swing = (style: number, c: number, launch: number, end: number): AuthoredClip => {
+const swing = (
+  style: number,
+  { c, launch, end, aim }: { c: number; launch: number; end: number; aim?: SwingAim },
+): AuthoredClip => {
   const s = stance(style);
+  const { pull = 0, loft = 0 } = aim ?? {};
   const go = c - launch;
   const k = launch / 0.17;
   const kick = styled((style * 5) % 1, 0.05, 0.24);
   const before = (seconds: number): number => c - seconds * k;
   const after = (seconds: number): number => c + seconds * k;
+  const recorded = RECORDED_SWINGS[Math.round(style * 16) % RECORDED_SWINGS.length];
+  /** The recorded trunk, from the load to the end of the follow-through, at a batter's tempo. */
+  const trunk = (from: readonly number[], keys: Keys, to: readonly number[], add: Vec3): Keys => {
+    const first = keys[0][0];
+    const played = keys.slice(1).map(([t, yaw, pitch, roll]) => {
+      const through = smooth((t + 0.1) / 0.1) * smooth(1 - (t - 0.05) / 0.2);
+      return [
+        t < -RECORDED_LAUNCH
+          ? (go * (t - first)) / (-RECORDED_LAUNCH - first)
+          : c + (t * launch) / RECORDED_LAUNCH,
+        yaw + add[0] * through,
+        pitch + add[1] * through,
+        roll + add[2] * through,
+      ];
+    });
+    return [key(0, from), ...played, key(end, to)];
+  };
+  /** The barrel gets round sooner on a pulled ball and trails on one hit the other way. */
+  const barrel = (t: number, row: readonly number[], share: number): number[] => {
+    const [x, y, z, dx, dy, dz] = row;
+    const turn = pull * share * 14 * DEG;
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+    return [t, x, y, z, dx * cos + dz * sin, dy, dz * cos - dx * sin];
+  };
+  const high = loft * 0.09;
   return {
     duration: end,
     loop: false,
@@ -116,39 +150,21 @@ const swing = (style: number, c: number, launch: number, end: number): AuthoredC
     reach: { marker: "contact", with: "bat", before: launch * 0.75, after: 0.12 * k },
     pelvis: [
       key(0, s.pelvis),
-      [go * 0.55, -0.12, s.pelvis[1] + 0.02, -0.14],
-      [go, 0.0, 0.85, -0.12],
-      [before(0.07), 0.05, 0.87, -0.06],
-      [c, 0.08, 0.9, 0.02],
-      key(after(0.22), FINISH.pelvis),
+      [go * 0.55, -0.11, s.pelvis[1] + 0.02, -0.17],
+      [go, 0.0, 0.85, -0.16],
+      [before(0.07), 0.06, 0.87, -0.12],
+      [c, 0.08, 0.88, -0.09],
+      [after(0.12), 0.1, 0.9, -0.07],
+      key(after(0.36), FINISH.pelvis),
     ],
-    hips: [
-      key(0, s.hips),
-      [go * 0.6, -12, 22, 2],
-      [go, 2, 21, 3],
-      [before(0.1), 32, 10, 5],
-      [before(0.05), 56, 5, 7],
-      [c, 74, 2, 8],
-      [after(0.08), 86, -2, 6],
-      key(after(0.25), FINISH.hips),
-    ],
-    chest: [
-      key(0, s.chest),
-      [go * 0.6, -14, 13, 3],
-      [go, -24, 12, 6],
-      [before(0.1), -26, 8, 12],
-      [before(0.05), -17, 4, 16],
-      [c, -5, 2, 17],
-      [after(0.05), 10, 0, 13],
-      [after(0.12), 25, -3, 7],
-      key(after(0.28), FINISH.chest),
-    ],
+    hips: trunk(s.hips, recorded.hips, FINISH.hips, [pull * 7, 0, 0]),
+    chest: trunk(s.chest, recorded.chest, FINISH.chest, [pull * 8, loft * -4, loft * 3]),
     look: [
       [0, ...PITCHER],
       [go, ...PITCHER],
       [before(0.03), 1.0, 0.8, 0.95],
       [after(0.08), 0.6, 0.75, 0.9],
-      [after(0.4), 14, 2.5, 5],
+      [after(0.4), 14, 2.5 + loft * 3, 5 - pull * 9],
     ],
     armL: [
       [0, batArmL],
@@ -170,14 +186,14 @@ const swing = (style: number, c: number, launch: number, end: number): AuthoredC
       [go * 0.88, 0.51, 0.04, 0.1, 18, 8],
       [go - 0.02, 0.55, 0, 0.09, 26, 0],
       [before(0.05), 0.55, 0, 0.09, 30, 0],
-      key(after(0.12), FINISH.footL),
+      key(after(0.2), FINISH.footL),
     ],
     footR: [
       key(0, s.footR),
       [go, ...s.footR],
       [before(0.06), -0.36, 0, 0.09, 26, 30],
       [c, -0.36, 0, 0.09, 50, 46],
-      key(after(0.2), FINISH.footR),
+      key(after(0.26), FINISH.footR),
     ],
     gripL: [[0, 1]],
     gripR: [[0, 1]],
@@ -188,35 +204,38 @@ const swing = (style: number, c: number, launch: number, end: number): AuthoredC
       [before(0.12), -0.29, 1.2, 0.38, -0.6, 0.6, -0.52],
       [before(0.08), -0.16, 1.09, 0.4, -0.95, 0.12, -0.22],
       [before(0.045), 0.0, 0.98, 0.44, -0.87, -0.17, 0.45],
-      [before(0.02), 0.13, 0.93, 0.41, -0.45, -0.2, 0.87],
-      [c, 0.24, 0.91, 0.33, 0.21, -0.17, 0.96],
-      [after(0.025), 0.3, 0.93, 0.25, 0.74, -0.11, 0.66],
-      [after(0.055), 0.33, 0.99, 0.15, 0.99, 0.02, 0.05],
-      [after(0.1), 0.34, 1.1, -0.06, 0.7, 0.24, -0.66],
-      [after(0.16), 0.3, 1.25, -0.25, 0.0, 0.32, -0.94],
-      [after(0.23), 0.19, 1.38, -0.33, -0.62, 0.16, -0.76],
-      key(after(0.33), FINISH.bat),
+      barrel(before(0.02), [0.13, 0.93, 0.41, -0.45, -0.2, 0.87], 0.6),
+      barrel(c, [0.24, 0.91, 0.33, 0.21, -0.17, 0.96], 1),
+      barrel(after(0.025), [0.3, 0.93 + high * 0.3, 0.25, 0.74, -0.11, 0.66], 0.8),
+      barrel(after(0.055), [0.33, 0.99 + high * 0.6, 0.15, 0.99, 0.02, 0.05], 0.5),
+      [after(0.1), 0.34, 1.1 + high, -0.06, 0.7, 0.24 + loft * 0.15, -0.66],
+      [after(0.16), 0.3, 1.25 + high * 1.3, -0.25, 0.0, 0.32 + loft * 0.2, -0.94],
+      [after(0.23), 0.17, 1.37 + high, -0.36, -0.68, 0.16 + loft * 0.1, -0.62],
+      [after(0.33), 0.06, 1.42 + high * 0.6, -0.36, -0.82, -0.06, 0.2],
+      key(end, FINISH.bat),
     ],
   };
 };
 
-export const batSwing: ClipBuilder = ({ style }) => swing(style, 0.62, 0.17, 1.2);
+export const batSwing: ClipBuilder = ({ style, aim }) =>
+  swing(style, { c: 0.62, launch: 0.17, end: 1.2, aim });
 /** On-deck swing: the same path at a loosening-up tempo. */
 export const batPractice: ClipBuilder = ({ style }) => {
-  const clip = swing(style, 0.95, 0.34, 2.9);
+  const clip = swing(style, { c: 0.95, launch: 0.34, end: 1.85 });
   const s = stance(style);
-  const back = (keys: Keys, row: readonly number[]): Keys => [
-    ...keys,
+  const back = (keys: Keys, row: readonly number[], home = 2.7): Keys => [
+    ...keys.filter((k) => k[0] < 1.85),
     [1.85, ...keys[keys.length - 1].slice(1)],
-    key(2.7, row),
+    key(home, row),
   ];
   return {
     ...clip,
+    duration: 2.9,
     reach: undefined,
     markers: {},
     pelvis: back(clip.pelvis, s.pelvis),
-    hips: back(clip.hips, s.hips),
-    chest: back(clip.chest, s.chest),
+    hips: back(clip.hips, s.hips, 2.5),
+    chest: back(clip.chest, s.chest, 2.5),
     armL: [...clip.armL, [1.85, clip.armL[clip.armL.length - 1][1]], [2.7, batArmL]],
     armR: [...clip.armR, [1.85, clip.armR[clip.armR.length - 1][1]], [2.7, batArmR]],
     look: back(clip.look, PITCHER),
@@ -229,9 +248,8 @@ export const batPractice: ClipBuilder = ({ style }) => {
     footR: back(clip.footR, s.footR),
     bat: [
       ...(clip.bat as Keys),
-      [1.85, ...FINISH.bat],
       [2.16, 0.22, 1.16, 0.18, 0.0, 0.8, -0.6],
-      [2.42, 0.06, 1.1, 0.42, 0.1, 0.98, -0.05],
+      [2.42, -0.04, 1.16, 0.42, -0.05, 0.92, -0.3],
       key(2.7, s.bat),
     ],
   };
@@ -240,7 +258,7 @@ export const batPractice: ClipBuilder = ({ style }) => {
 /** Load and stride, recognize the pitch, hold up and watch it into the mitt. */
 export const batTake: ClipBuilder = ({ style }) => {
   const s = stance(style);
-  const clip = swing(style, 0.62, 0.17, 1.6);
+  const clip = swing(style, { c: 0.62, launch: 0.17, end: 1.6 });
   const until = <T extends readonly unknown[]>(keys: readonly T[]): T[] =>
     keys.filter((k) => (k[0] as number) <= 0.46);
   return {
