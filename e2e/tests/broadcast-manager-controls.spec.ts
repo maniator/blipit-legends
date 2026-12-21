@@ -254,7 +254,6 @@ test.describe("3D substitutions", { tag: "@desktop-only" }, () => {
   });
 
   test("changing another hitter keeps the waiting decision", async ({ page }) => {
-    test.fail(true, "Known bug on master too: any batter change drops the waiting decision.");
     await openIn(page, "broadcast");
     await loadScenario(page, STEAL);
     await expect(decisionPanel(page)).toBeVisible();
