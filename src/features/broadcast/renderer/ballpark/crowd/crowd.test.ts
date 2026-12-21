@@ -1,3 +1,5 @@
+import "./inflate.testHelper";
+
 import { readFileSync } from "node:fs";
 import { type InstancedBufferGeometry, Mesh, PerspectiveCamera, Texture, Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
@@ -21,8 +23,8 @@ const teams: readonly [TeamLook, TeamLook] = [
   { primary: "#1f4e8c", secondary: "#f2b632", home: false, abbreviation: "HAR" },
   { primary: "#a3262e", secondary: "#f4efe4", home: true, abbreviation: "OAK" },
 ];
-const open = (quality: QualityLevel) =>
-  createCrowd({ library: parseCrowd(bytes, plainFaces(1)), quality, teams, identity: "x" });
+const library = await parseCrowd(bytes, plainFaces(1));
+const open = (quality: QualityLevel) => createCrowd({ library, quality, teams, identity: "x" });
 
 const cameraAt = (from: [number, number, number], to: [number, number, number], fov: number) => {
   const camera = new PerspectiveCamera(fov, 16 / 9, 0.1, 3000);

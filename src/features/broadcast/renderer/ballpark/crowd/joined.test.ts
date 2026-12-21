@@ -6,7 +6,7 @@ import { createWalkers, FOOTING, stepOf } from "./walkers";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const library = readLibrary();
+const library = await readLibrary();
 const POSES = library.header.poses;
 const BLENDS: [string, string][] = [
   ["sit_clap_open", "sit_clap_shut"],

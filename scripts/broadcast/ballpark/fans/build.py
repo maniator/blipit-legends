@@ -6,11 +6,12 @@
 The GLB files are the `engine/` versions from huggingface.co/datasets/codepawl/rocketbox-avatars-glb,
 made from github.com/microsoft/Microsoft-Rocketbox (MIT, Copyright (c) 2020 Microsoft).
 
-Layout of `crowd.bin`: "BLPC", uint32 header length, JSON header, then the arrays the header points
-to, each aligned to four bytes.
+Layout of `crowd.bin`: "BLPC", uint32 header length, JSON header, then a gzip stream of the arrays
+the header points to. Each array holds steps from one row to the next, see `packed`.
 """
 
 import ctypes
+import gzip
 import json
 import pathlib
 import struct
@@ -185,7 +186,7 @@ class Fan:
         if level == 0:
             yield "shades", headwear.shades(self.eyes, self.size), "head"
         hand = np.linalg.norm(self.joints["middle_01_r"] - self.joints["hand_r"]) / 0.1
-        for part, geometry, bone in headwear.hand_props(self.joints, hand):
+        for part, geometry, bone in headwear.hand_props(self.joints, hand, level == 0):
             if part in PROPS[level]:
                 yield part, geometry, bone
         if "tray" in PROPS[level]:
@@ -206,13 +207,34 @@ def pack(v):
     order = np.argsort(-v["weights"], axis=1)[:, :2]
     pair = np.take_along_axis(v["weights"], order, 1)
     position = np.zeros((len(order), 4), np.int16)
-    position[:, :3] = np.round(v["position"] * UNITS_PER_METRE)
+    # Half a millimetre, an eighth of a pixel and two degrees are finer than anyone can see.
+    position[:, :3] = np.round(v["position"] * UNITS_PER_METRE / 4) * 4
     position[:, 3] = v["part"] + 32 * byte(v["level"]).astype(int)
     normal = np.full((len(order), 4), 127, np.int8)
-    normal[:, :3] = np.round(v["normal"] * 127)
+    normal[:, :3] = np.clip(np.round(v["normal"] * 32) * 4, -127, 127)
     skin = np.stack([order[:, 0], order[:, 1], byte(pair[:, 0] / pair.sum(1)), byte(v["along"])], 1).astype(np.uint8)
-    uv = np.round(v["uv"] * 65535).astype(np.uint16)
+    uv = np.minimum(np.round(v["uv"] * 4096) * 16, 65535).astype(np.uint16)
     return dict(position=position, normal=normal, skin=skin, uv=uv, gape=move(v["gape"]), purse=move(v["purse"]))
+
+
+def packed(rows):
+    """Steps from each row to the next, column by column, low bytes before high ones."""
+    rows = rows.view(np.uint16 if rows.itemsize == 2 else np.uint8)
+    steps = np.diff(rows, axis=0, prepend=np.zeros((1, rows.shape[1]), rows.dtype)).T
+    low = (steps & 255).astype(np.uint8).tobytes()
+    return low + ((steps >> 8).astype(np.uint8).tobytes() if rows.itemsize == 2 else b"")
+
+
+def tidy(arrays, triangles):
+    """Neighbours next to each other, which draws faster and packs smaller."""
+    count = len(arrays["position"])
+    order = np.zeros(triangles.size, np.uint32)
+    meshoptimizer.optimize_vertex_cache(order, triangles.reshape(-1).astype(np.uint32), vertex_count=count)
+    _, first = np.unique(order, return_index=True)
+    kept = order[np.sort(first)]
+    place = np.zeros(count, np.uint16)
+    place[kept] = np.arange(len(kept))
+    return {k: np.ascontiguousarray(a[kept]) for k, a in arrays.items()}, place[order].reshape(-1, 3)
 
 
 class Writer:
@@ -220,8 +242,7 @@ class Writer:
         self.blobs, self.size = [], 0
 
     def add(self, array):
-        raw = array.tobytes()
-        raw += b"\0" * (-len(raw) % 4)
+        raw = packed(array)
         at, self.size = self.size, self.size + len(raw)
         self.blobs.append(raw)
         return at
@@ -241,11 +262,11 @@ def main(folder):
         levels = []
         for i in range(4):
             v, triangles = fan.lod(i)
-            arrays = pack(v)
+            arrays, triangles = tidy(pack(v), triangles)
             if i > 1:
                 del arrays["gape"], arrays["purse"]
             levels.append(dict(
-                vertices=len(v["part"]), triangles=len(triangles), index=out.add(triangles.astype(np.uint16)),
+                vertices=len(arrays["position"]), triangles=len(triangles), index=out.add(triangles),
                 **{k: out.add(a) for k, a in arrays.items()},
             ))  # fmt: skip
         mask, light = pictures.shirt(body, fan.level(body.positions))
@@ -260,14 +281,13 @@ def main(folder):
         print(spec["name"], round(fan.stature, 2), [(l["vertices"], l["triangles"]) for l in levels], round(light, 3))
     texture = np.array(matrices).reshape(len(CAST) * len(names), len(BONES) * 3, 4)
     header = dict(
-        version=4, unitsPerMetre=UNITS_PER_METRE, seatHeight=SEAT_HEIGHT, parts=PARTS, gape=GAPE, bones=len(BONES),
-        headBones=[INDEX["neck_01"], INDEX["head"]], poses=names, matrices=out.add(texture.astype(np.float16)), bodies=bodies,
+        version=5, unitsPerMetre=UNITS_PER_METRE, seatHeight=SEAT_HEIGHT, parts=PARTS, gape=GAPE, bones=len(BONES),
+        headBones=[INDEX["neck_01"], INDEX["head"]], poses=names, matrices=out.add(texture.astype(np.float16).reshape(len(texture), -1)), bodies=bodies,
     )  # fmt: skip
     text = json.dumps(header, separators=(",", ":")).encode()
-    text += b" " * (-len(text) % 4)
-    (OUT / "crowd.bin").write_bytes(b"BLPC" + struct.pack("<I", len(text)) + text + b"".join(out.blobs))
-    Image.fromarray(np.concatenate(faces)).save(OUT / "faces.webp", quality=82, method=6)
-    Image.fromarray(np.concatenate(cloths)).save(OUT / "cloth.webp", quality=60, method=6)
+    (OUT / "crowd.bin").write_bytes(b"BLPC" + struct.pack("<I", len(text)) + text + gzip.compress(b"".join(out.blobs), 9, mtime=0))
+    Image.fromarray(np.concatenate(faces)).save(OUT / "faces.webp", quality=72, method=6)
+    Image.fromarray(np.concatenate(cloths)).save(OUT / "cloth.webp", quality=30, method=6)
     for name in ("crowd.bin", "faces.webp", "cloth.webp"):
         print(name, round((OUT / name).stat().st_size / 1e6, 2), "MB")
 
