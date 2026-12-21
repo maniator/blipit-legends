@@ -1,0 +1,290 @@
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  Group,
+  IcosahedronGeometry,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  Points,
+  PointsMaterial,
+  Quaternion,
+  Vector3,
+} from "three";
+
+import type { ParkDesign } from "./design";
+import { fenceAt, HOME_PLATE_U, offsetPoint, WALL_LENGTH } from "./layout";
+import type { MeshBuilder, Point } from "./meshBuilder";
+import type { Atmosphere } from "./sky";
+import { rowPath } from "./stands";
+import { between, pick } from "./variety";
+
+/** Batter's eye, light towers, trees, hills and the city beyond. */
+
+export interface Surroundings {
+  group: Group;
+  dispose(): void;
+}
+
+const batterEye = (painted: MeshBuilder, masonry: MeshBuilder): void => {
+  const from = fenceAt(-0.19);
+  const to = fenceAt(0.19);
+  const path = (out: number, y: number): Point[] => {
+    // The centre of the fence is where the wall line starts and ends.
+    const left = rowPath(from, WALL_LENGTH, out, 3);
+    const right = rowPath(0, to, out, 3).slice(1);
+    return [...left, ...right].map(([x, z]) => [x, y, z]);
+  };
+  masonry.strip(path(0.34, 0.5), path(8, 2.2), "#3c5a2b");
+  // Kept low where the pitching camera looks over it, and tall behind that camera.
+  painted.strip(path(14, 0), path(14, 13), "#10241b");
+  masonry.strip(path(8, 2.2), path(14, 2.6), "#33502a");
+};
+
+const towers = (metal: MeshBuilder, design: ParkDesign): { at: Point; aim: Point }[] => {
+  const spots: [number, number, number][] = [
+    [HOME_PLATE_U - 34, 38, 47],
+    [HOME_PLATE_U + 34, 38, 47],
+    [HOME_PLATE_U - 92, 37, 49],
+    [HOME_PLATE_U + 92, 37, 49],
+    [fenceAt(0.5), 33, 46],
+    [fenceAt(-0.56), 33, 46],
+  ];
+  return spots.map(([u, out, height]) => {
+    const [x, z] = offsetPoint(u, out);
+    const legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const; // prettier-ignore
+    const leg = (i: number, y: number): Point => {
+      const spread = 1.7 - (y / height) * 0.9;
+      const [a, b] = legs[i % 4]!;
+      return [x + a * spread, y, z + b * spread];
+    };
+    for (let i = 0; i < 4; i++) {
+      metal.beam(leg(i, 0), leg(i, height), 0.28, design.steel);
+      for (let y = 14; y < height - 5; y += 5.5) {
+        metal.beam(leg(i, y), leg(i + 1, y + 5.5), 0.11, design.steel);
+        metal.beam(leg(i, y), leg(i + 1, y), 0.11, design.steel);
+      }
+    }
+    return { at: [x, height, z], aim: [0, 0, -45] };
+  });
+};
+
+const lampBanks = (banks: { at: Point; aim: Point }[], metal: MeshBuilder, power: number) => {
+  const columns = 9;
+  const rows = 5;
+  const lamp = new PlaneGeometry(0.85, 0.85);
+  const off = new Color("#cfd4d6");
+  const on = new Color("#fff9ec").multiplyScalar(1 + power * 5);
+  const material = new MeshBasicMaterial({ color: off.lerp(on, power), fog: false });
+  const lamps = new InstancedMesh(lamp, material, banks.length * columns * rows);
+  const matrix = new Matrix4();
+  const up = new Vector3(0, 1, 0);
+  let n = 0;
+  for (const { at, aim } of banks) {
+    const ahead = new Vector3(aim[0] - at[0], (aim[1] - at[1]) * 0.55, aim[2] - at[2]).normalize();
+    const side = new Vector3().crossVectors(up, ahead).normalize();
+    const rise = new Vector3().crossVectors(ahead, side);
+    const turn = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(side, rise, ahead));
+    const place = (x: number, y: number, z: number): Vector3 =>
+      new Vector3(...at)
+        .addScaledVector(side, x)
+        .addScaledVector(rise, y)
+        .addScaledVector(ahead, z);
+    for (let r = 0; r < rows; r++) {
+      const y = (r - (rows - 1) / 2) * 1.05;
+      const l = place(-columns * 0.55, y - 0.55, 0.1);
+      const e = place(columns * 0.55, y - 0.55, 0.1);
+      metal.beam([l.x, l.y, l.z], [e.x, e.y, e.z], 0.14, "#5d6466");
+      for (let c = 0; c < columns; c++) {
+        matrix.compose(place((c - (columns - 1) / 2) * 1.02, y, 0.3), turn, new Vector3(1, 1, 1));
+        lamps.setMatrixAt(n++, matrix);
+      }
+    }
+  }
+  lamps.computeBoundingSphere();
+  return lamps;
+};
+
+const glowTexture = (): CanvasTexture => {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const g = canvas.getContext("2d");
+  if (g) {
+    const fade = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fade.addColorStop(0, "rgba(255,250,235,1)");
+    fade.addColorStop(0.18, "rgba(255,246,225,0.42)");
+    fade.addColorStop(0.5, "rgba(230,235,255,0.09)");
+    fade.addColorStop(1, "rgba(220,230,255,0)");
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 64, 64);
+  }
+  return new CanvasTexture(canvas);
+};
+
+const halos = (banks: { at: Point }[], power: number) => {
+  const geometry = new BufferGeometry();
+  const at = new Float32Array(banks.flatMap((b) => [...b.at]));
+  geometry.setAttribute("position", new BufferAttribute(at, 3));
+  const map = glowTexture();
+  const material = new PointsMaterial({
+    map,
+    size: 42,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.75 * power,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  return { points: new Points(geometry, material), map };
+};
+
+/** An angle anywhere around the park, though most fall beyond the outfield. */
+const leaning = (t: number): number => Math.PI * (t * 2 - 1) * (0.45 + 0.55 * Math.abs(t * 2 - 1));
+
+/** Buildings with a grid of windows, thicker and taller to one side of center field. */
+const city = (design: ParkDesign, a: Atmosphere, count: number): Mesh => {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const tints: number[] = [];
+  const index: number[] = [];
+  const tint = new Color();
+  for (let i = 0; i < count; i++) {
+    const angle = leaning(pick(design.seed, i, 60));
+    const r = between(330, 760, pick(design.seed, i, 61));
+    const downtown = Math.exp(-(((angle - 0.38) / 0.33) ** 2));
+    const h =
+      between(14, 34, pick(design.seed, i, 62)) +
+      downtown * between(20, 150, pick(design.seed, i, 63) ** 2);
+    const w = between(11, 26, pick(design.seed, i, 64));
+    const d = between(11, 24, pick(design.seed, i, 65));
+    const x = Math.sin(angle) * r;
+    const z = -Math.cos(angle) * r;
+    tint
+      .set(["#8d8a84", "#a08c78", "#7d8792", "#94857c", "#b0a698"][i % 5]!)
+      .multiplyScalar(between(0.6, 1, pick(design.seed, i, 66)));
+    const sides: [number, number, number, number, number][] = [
+      [-w, d, w, d, 0], [w, d, w, -d, 1], [w, -d, -w, -d, 2], [-w, -d, -w, d, 3],
+    ]; // prettier-ignore
+    for (const [ax, az, bx, bz, k] of sides) {
+      const s = positions.length / 3;
+      positions.push(x + ax, 0, z + az, x + bx, 0, z + bz, x + bx, h, z + bz, x + ax, h, z + az);
+      const n = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]][k]!; // prettier-ignore
+      const run = Math.hypot(bx - ax, bz - az) / 3.4;
+      const shift = Math.floor(pick(design.seed, i, 67) * 60);
+      uvs.push(shift, 0, shift + run, 0, shift + run, h / 3.6, shift, h / 3.6);
+      for (let v = 0; v < 4; v++) {
+        normals.push(...n);
+        tints.push(tint.r, tint.g, tint.b);
+      }
+      index.push(s, s + 1, s + 2, s, s + 2, s + 3);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
+  geometry.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
+  geometry.setAttribute("color", new BufferAttribute(new Float32Array(tints), 3));
+  geometry.setIndex(index);
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+  material.defines = { ...material.defines, USE_UV: "" };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.lit = { value: a.floodlights };
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float lit;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        /* glsl */ `
+        vec2 cell = floor(vUv), at = fract(vUv);
+        float soft = clamp(1.0 - max(fwidth(vUv.x), fwidth(vUv.y)) * 1.1, 0.0, 1.0);
+        float pane = step(0.2, at.x) * step(at.x, 0.8) * step(0.28, at.y) * step(at.y, 0.82);
+        float who = fract(sin(dot(cell, vec2(41.3, 289.1))) * 9173.7);
+        pane = mix(0.32, pane, soft);
+        diffuseColor.rgb *= 1.0 - 0.55 * pane;
+        float awake = mix(0.35, step(0.62, who), soft);
+        totalEmissiveRadiance += vec3(1.0, 0.76, 0.44) * pane * awake * lit * lit * (0.35 + 0.5 * who);`,
+      );
+  };
+  return new Mesh(geometry, material);
+};
+
+const trees = (design: ParkDesign, count: number): InstancedMesh => {
+  const geometry = new IcosahedronGeometry(1, 3);
+  const at = geometry.getAttribute("position");
+  const seeds = new Map<string, number>();
+  for (let i = 0; i < at.count; i++) {
+    const key = [at.getX(i), at.getY(i), at.getZ(i)].map((v) => v.toFixed(3)).join();
+    const bump = seeds.get(key) ?? 0.8 + pick(design.seed, seeds.size, 70) * 0.42;
+    seeds.set(key, bump);
+    at.setXYZ(i, at.getX(i) * bump, at.getY(i) * bump, at.getZ(i) * bump);
+  }
+  // Rounded normals make each crown read as foliage instead of facets.
+  geometry.setAttribute("normal", at.clone());
+  geometry.normalizeNormals();
+  const material = new MeshStandardMaterial({ roughness: 1 });
+  const mesh = new InstancedMesh(geometry, material, count);
+  const matrix = new Matrix4();
+  const color = new Color();
+  for (let i = 0; i < count; i++) {
+    const angle = leaning(pick(design.seed, i, 71));
+    const r = between(172, 330, pick(design.seed, i, 72) ** 1.4);
+    const s = between(3.6, 7.5, pick(design.seed, i, 73));
+    const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), i * 2.4);
+    matrix.compose(
+      new Vector3(Math.sin(angle) * r, s * 0.95, -Math.cos(angle) * r),
+      turn,
+      new Vector3(s, s * 1.15, s),
+    );
+    mesh.setMatrixAt(i, matrix);
+    mesh.setColorAt(
+      i,
+      color.setHSL(
+        between(0.22, 0.31, pick(design.seed, i, 74)),
+        0.42,
+        between(0.1, 0.19, pick(design.seed, i, 75)),
+      ),
+    );
+  }
+  mesh.computeBoundingSphere();
+  return mesh;
+};
+
+export const createSurroundings = (
+  design: ParkDesign,
+  a: Atmosphere,
+  builders: { masonry: MeshBuilder; painted: MeshBuilder; metal: MeshBuilder },
+  amount: number,
+): Surroundings => {
+  batterEye(builders.painted, builders.masonry);
+  const banks = towers(builders.metal, design);
+  const lamps = lampBanks(banks, builders.metal, a.floodlights);
+  const skyline = city(design, a, Math.round(130 * amount));
+  const wood = trees(design, Math.round(260 * amount));
+  const land = new Mesh(
+    new PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2).translate(0, -0.25, 0),
+    new MeshStandardMaterial({ color: "#3f4636", roughness: 1 }),
+  );
+  const group = new Group();
+  group.add(land, skyline, wood, lamps);
+  const halo = a.floodlights > 0 ? halos(banks, a.floodlights) : null;
+  if (halo) group.add(halo.points);
+  return {
+    group,
+    dispose: () => {
+      for (const mesh of [land, skyline, wood, lamps, ...(halo ? [halo.points] : [])]) {
+        mesh.geometry.dispose();
+        (mesh.material as MeshStandardMaterial).dispose();
+      }
+      wood.dispose();
+      lamps.dispose();
+      halo?.map.dispose();
+    },
+  };
+};
