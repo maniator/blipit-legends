@@ -1,7 +1,10 @@
 import * as React from "react";
 
+import AnnouncerField from "@feat/broadcast/components/AnnouncerField";
+import { announcerChoice, useBroadcastSettings } from "@feat/broadcast/components/settings";
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
+import VoicePackSection from "@feat/broadcast/components/VoicePackSection";
 import { broadcastSupport } from "@feat/broadcast/support";
 import StarterPitcherSelector from "@feat/exhibition/components/StarterPitcherSelector";
 import { useNavigate, useOutletContext } from "react-router";
@@ -56,6 +59,9 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
 
   const [view, setView] = useLocalStorage<GameView>("gameView", "classic");
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
+
+  const [broadcastSettings, setBroadcastSettings] = useBroadcastSettings();
+  const in3D = view === "broadcast" && !broadcastProblem;
 
   // Derive starting-pitcher selector values once (avoids IIFE in JSX).
   const isAwayManaged = managed === "0";
@@ -133,6 +139,12 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             unavailableReason={broadcastProblem}
           />
           <SeedHint>You can switch at any time during the game.</SeedHint>
+          {in3D && (
+            <>
+              <AnnouncerField settings={broadcastSettings} onChange={setBroadcastSettings} />
+              {announcerChoice(broadcastSettings) !== "off" && <VoicePackSection />}
+            </>
+          )}
         </FieldGroup>
 
         <FieldGroup>

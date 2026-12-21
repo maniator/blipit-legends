@@ -266,7 +266,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             onResetView: () => status.scene.resetFreeView(),
           }}
           alerts={alerts}
-          voice={{ kind: sound.voice, reason: sound.voiceReason, pack: sound.pack }}
+          voice={{ kind: sound.voice, reason: sound.voiceReason }}
           manager={manager}
           caption={sound.caption}
           reducedMotion={reducedMotion}

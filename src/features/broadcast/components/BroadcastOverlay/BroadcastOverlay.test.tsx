@@ -56,7 +56,7 @@ const setup = (
     floating: null,
     picture: { autoLevel: "medium", size: () => null, onResetView: vi.fn() },
     alerts: { volume: 0.5, onVolumeChange: vi.fn(), onToggleMute: vi.fn() },
-    voice: { kind: "device", reason: null, pack: null },
+    voice: { kind: "device", reason: null },
     manager: manager(),
     caption: null,
     reducedMotion: false,
@@ -310,12 +310,49 @@ describe("controls", () => {
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({
       muted: { ...DEFAULT_BROADCAST_SETTINGS.muted, booth: true },
     });
-    fireEvent.change(panel.getByLabelText("Commentary"), { target: { value: "radio" } });
-    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ commentary: "radio" });
-    fireEvent.click(panel.getByLabelText("Commentary captions"));
+    fireEvent.change(panel.getByLabelText("Announcers"), { target: { value: "radio" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ commentary: "radio" }),
+    );
+    fireEvent.click(panel.getByLabelText("Captions"));
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({ captions: true });
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(screen.queryByTestId("broadcast-settings")).toBeNull();
+  });
+
+  it("turns the announcers off without losing the choice of radio", () => {
+    const settings = { ...DEFAULT_BROADCAST_SETTINGS, commentary: "radio" as const };
+    const { props } = setup({}, { settings });
+    press("Broadcast settings");
+    fireEvent.change(screen.getByLabelText("Announcers"), { target: { value: "off" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({
+      muted: { ...settings.muted, booth: true },
+    });
+  });
+
+  it("mentions keyboard shortcuts only once there is a keyboard, and says what they do", () => {
+    const touchOnly = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    const media = vi
+      .spyOn(window, "matchMedia")
+      .mockReturnValue(touchOnly as unknown as MediaQueryList);
+    setup();
+    press("Broadcast settings");
+    expect(screen.queryByLabelText("Keyboard shortcuts")).toBeNull();
+    fireEvent.keyDown(document.body, { key: "x" });
+    expect(screen.getByLabelText("Keyboard shortcuts")).toBeChecked();
+    expect(screen.getByText("Change camera")).toBeInTheDocument();
+    media.mockRestore();
+  });
+
+  it("moves focus into an opened panel and back to its button", () => {
+    setup();
+    const opener = screen.getByRole("button", { name: "Broadcast settings" });
+    opener.focus();
+    fireEvent.click(opener);
+    const close = screen.getByRole("button", { name: "Close broadcast settings" });
+    expect(close).toHaveFocus();
+    fireEvent.click(close);
+    expect(opener).toHaveFocus();
   });
 
   it("captions the booth when asked", () => {

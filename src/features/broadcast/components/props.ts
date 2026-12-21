@@ -1,4 +1,3 @@
-import type { VoicePack } from "@feat/broadcast/booth";
 import type { BoothLine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
@@ -60,8 +59,6 @@ export interface VoiceControls {
   kind: VoiceEngineKind;
   /** Why the booth is not using the studio voices, when it gave them up by itself. */
   reason: string | null;
-  /** Null until the booth has looked for the download. */
-  pack: VoicePack | null;
 }
 
 export interface ManagerControls {
