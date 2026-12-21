@@ -135,6 +135,11 @@ const easeToward = (track: ActorTrack, reach: ReachConstraint, t: number): numbe
     return Math.sign(gap) === Math.sign(t - reach.t) ? Math.min(ease, Math.abs(gap)) : ease;
   }, reach.ease);
 
+/** A bat carried through a motion that says nothing about it: hanging from a relaxed arm. */
+const CARRIED_BAT: Vec3 = [0.08, -0.9, 0.42];
+const withBat = (pose: BodyPose): BodyPose =>
+  pose.batDir ? pose : { ...pose, batDir: CARRIED_BAT };
+
 export interface ActorFrame {
   root: Root;
   scale: number;
@@ -147,13 +152,17 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const scale = heightScaleOf(track.playerId);
   const i = segmentIndex(track.segments, t);
   const seg = track.segments[i];
-  let pose = segmentPose(seg, t, root);
+  const { batUntil } = track.equipment;
+  const hasBat = batUntil !== undefined && t < batUntil;
+  // Equipment belongs to the player's situation, never to whichever motion is playing.
+  const equip = hasBat ? withBat : (p: BodyPose) => p;
+  let pose = equip(segmentPose(seg, t, root));
   const since = t - seg.t0;
   if (i > 0 && since < BLEND_SECONDS) {
     // A finished motion stays where it ended even though the path has moved on under it.
     const previous = track.segments[i - 1];
     const old = isLocomotion(previous.motion) ? root : carriedRoot(track, seg.t0, root);
-    const outgoing = rebasePose(segmentPose(previous, t, old), old, root, scale);
+    const outgoing = rebasePose(equip(segmentPose(previous, t, old)), old, root, scale);
     // Let it ride along with the new motion, so the crossfade adds no speed of its own.
     const start = segmentPose(seg, seg.t0, root).pelvis;
     const [dx, dz] = [pose.pelvis[0] - start[0], pose.pelvis[2] - start[2]];
@@ -167,8 +176,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const target = toLocal(root, scale, reach.target);
     pose = applyReach(pose, reach.hand, target, smooth(1 - off / ease), track.throws);
   }
-  const { batUntil } = track.equipment;
-  return { root, scale, pose, hasBat: batUntil !== undefined && t < batUntil };
+  return { root, scale, pose, hasBat };
 };
 
 /** Where a ball sits in this actor's hand or glove. */

@@ -24,6 +24,7 @@ import { CameraRig } from "../cameras/CameraRig";
 import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
 import { FrameGovernor } from "./FrameGovernor";
+import { LooseBat } from "./LooseBat";
 import { createSketchLibrary } from "./sketchCharacters";
 
 export interface SceneParts {
@@ -64,10 +65,13 @@ export class BroadcastScene {
   private readonly scene = new Scene();
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
+  private readonly bat: LooseBat;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
   private orbit: OrbitControls | null = null;
   private clock = 0;
+  private size: readonly [number, number] | null = null;
+  private resized = false;
 
   private constructor(
     private readonly renderer: WebGLRenderer,
@@ -78,8 +82,9 @@ export class BroadcastScene {
   ) {
     this.scene = scene;
     this.ball = new BallView(scene);
+    this.bat = new LooseBat(scene);
     this.actors = new ActorPool(scene, library, options.looks);
-    this.governor = new FrameGovernor(this.pixelRatios, (ratio) => this.applyPixelRatio(ratio));
+    this.governor = new FrameGovernor(this.pixelRatios, () => (this.resized = true));
     options.canvas.addEventListener("webglcontextlost", this.handleLost);
     // Something worth looking at until the first play is ready.
     this.camera.position.set(0, 36, 34);
@@ -144,12 +149,17 @@ export class BroadcastScene {
     return { min: Math.min(min, screen), max: Math.min(max, screen) };
   }
 
-  private applyPixelRatio(ratio: number): void {
-    this.renderer.setPixelRatio(ratio);
-  }
-
   resize(width: number, height: number): void {
     if (width < 1 || height < 1) return;
+    this.size = [width, height];
+    this.resized = true;
+  }
+
+  /** Resizing wipes the canvas, so it only ever happens right before a new picture is drawn. */
+  private applySize(): void {
+    if (!this.resized || !this.size) return;
+    this.resized = false;
+    const [width, height] = this.size;
     this.renderer.setPixelRatio(this.governor.ratio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
@@ -193,6 +203,7 @@ export class BroadcastScene {
 
   /** Draws one frame. `dt` is presentation time, so a paused broadcast holds still. */
   render(frame: SceneFrame | null, mode: CameraMode, dt: number): void {
+    this.applySize();
     this.clock += dt;
     this.setFree(mode === "free");
     if (frame) {
@@ -200,6 +211,7 @@ export class BroadcastScene {
       this.orbit?.update();
       this.camera.updateMatrixWorld();
       this.actors.update(frame.script, frame.time, this.camera);
+      this.bat.update(frame.script, frame.time);
       const held = frame.script.ball.some(
         (s) => s.kind === "held" && s.t0 <= frame.time && frame.time < s.t1,
       );
@@ -224,6 +236,7 @@ export class BroadcastScene {
     this.orbit?.dispose();
     this.actors.dispose();
     this.ball.dispose();
+    this.bat.dispose();
     this.library.dispose();
     this.park.dispose();
     this.renderer.dispose();
