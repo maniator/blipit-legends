@@ -17,7 +17,7 @@ const line = (text: string, priority = 6, speaker: BoothLine["speaker"] = "play_
 });
 
 /** Lines take exactly one second, on the fake clock, unless cut off or paused. */
-const createFakeEngine = () => {
+const createFakeEngine = (slow: { readyAfter?: number; unheard?: string[] } = {}) => {
   const said: string[] = [];
   const cut: string[] = [];
   const prepared: string[] = [];
@@ -26,23 +26,24 @@ const createFakeEngine = () => {
   let paused = false;
   const engine: VoiceEngine = {
     kind: "silent",
+    whenReady: () => new Promise((resolve) => setTimeout(resolve, slow.readyAfter ?? 0)),
     prepare: async (l) => void prepared.push(l.text),
     speak: (l, signal) =>
       new Promise((resolve) => {
         said.push(l.text);
         mostAtOnce = Math.max(mostAtOnce, ++live);
         let left = 1000;
-        const end = () => {
+        const end = (heard: boolean) => {
           clearInterval(tick);
           live--;
-          resolve();
+          resolve(heard);
         };
         const tick = setInterval(() => {
-          if (!paused && (left -= 50) <= 0) end();
+          if (!paused && (left -= 50) <= 0) end(!slow.unheard?.includes(l.text));
         }, 50);
         signal.addEventListener("abort", () => {
           cut.push(l.text);
-          end();
+          end(false);
         });
       }),
     setPaused: (p) => void (paused = p),
@@ -53,8 +54,8 @@ const createFakeEngine = () => {
 };
 
 type Script = Partial<Record<BoothBeat, BoothLine[]>>;
-const setUp = (plays: Script[]) => {
-  const fake = createFakeEngine();
+const setUp = (plays: Script[], slow?: Parameters<typeof createFakeEngine>[0]) => {
+  const fake = createFakeEngine(slow);
   const captions: (string | null)[] = [];
   const writer: CommentaryWriter = {
     write: ({ event, beat }) => plays[event.seq - 1][beat] ?? [],
@@ -158,6 +159,57 @@ describe("booth conductor", () => {
     booth.cue(2, "result");
     await pass(100);
     expect(said).toContain("Next.");
+  });
+
+  const HELLO: Script = {
+    welcome: [line("Hello."), { ...line("Thanks, Walt.", 4, "color"), reply: true }],
+    matchup: [line("Leading off.")],
+  };
+
+  it("holds the welcome until a slow voice is ready, then plays the whole exchange", async () => {
+    const { booth, plan, said, captions } = setUp([HELLO], { readyAfter: 3000 });
+    plan(1);
+    booth.cue(1, "welcome");
+    await pass(2900);
+    expect(said).toEqual([]);
+    expect(captions).toEqual([]);
+    await pass(3000);
+    expect(said).toEqual(["Hello.", "Thanks, Walt."]);
+  });
+
+  it("drops the whole welcome if play starts before the voice does", async () => {
+    const { booth, plan, said } = setUp([HELLO], { readyAfter: 5000 });
+    plan(1);
+    booth.cue(1, "welcome");
+    await pass(4000);
+    booth.cue(1, "matchup");
+    await pass(8000);
+    expect(said).toEqual(["Leading off."]);
+  });
+
+  it("does not wait for ever for a voice that never comes", async () => {
+    const { booth, plan, said } = setUp([HELLO], { readyAfter: 1e9 });
+    plan(1);
+    booth.cue(1, "welcome");
+    await pass(9000);
+    expect(said).toContain("Hello.");
+    const ready = vi.fn();
+    void booth.whenReady(2000).then(ready);
+    await pass(2100);
+    expect(ready).toHaveBeenCalled();
+  });
+
+  it("never answers a line the audience did not hear", async () => {
+    const answer = { ...line("Good one, Walt.", 4, "color"), reply: true };
+    const again = { ...line("I try.", 2), reply: true };
+    const { booth, plan, said } = setUp(
+      [{ between_pitches: [line("Joke."), answer, again, line("Two and one.")] }],
+      { unheard: ["Joke."] },
+    );
+    plan(1);
+    booth.cue(1, "between_pitches");
+    await pass(6000);
+    expect(said).toEqual(["Joke.", "Two and one."]);
   });
 
   it("holds everything while paused and carries on afterwards", async () => {
