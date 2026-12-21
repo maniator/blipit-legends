@@ -9,8 +9,11 @@ import {
   TextureLoader,
 } from "three";
 
+import type { TimeOfDay } from "../types";
+
 /**
- * Photographs from ambientCG (CC0), prepared by `scripts/broadcast/ballpark/photos/build.py`.
+ * Photographs from ambientCG and skies from Poly Haven (both CC0), prepared by the scripts in
+ * `scripts/broadcast/ballpark/photos/` and `skies/`.
  * Ground pictures hold light relative to their average, a quarter meaning average, so shaders
  * multiply a tuned colour by four times the picture.
  */
@@ -20,6 +23,8 @@ export interface Photos {
   concrete: Texture;
   /** One layer per kind of building, ground floor at the bottom. */
   facades: DataArrayTexture;
+  /** The whole sky above the horizon, sun in the middle, or null to paint one. */
+  sky: Texture | null;
   dispose(): void;
 }
 
@@ -60,14 +65,27 @@ export const pixelsOf = (image: HTMLImageElement) => {
 };
 
 /** Pictures only add realism, so a missing one never stops the broadcast. */
-export const loadPhotos = async (baseUrl: string, anisotropy: number): Promise<Photos> => {
-  const root = `${baseUrl.replace(/\/$/, "")}/broadcast/ballpark/photos/`;
+export const loadPhotos = async (
+  baseUrl: string,
+  anisotropy: number,
+  time: TimeOfDay,
+): Promise<Photos> => {
+  const root = `${baseUrl.replace(/\/$/, "")}/broadcast/ballpark/`;
   const loader = new TextureLoader();
   const load = (name: string): Promise<Texture | null> =>
     loader.loadAsync(`${root}${name}.webp`).catch(() => null);
-  const [grass, clay, concrete, sheet] = await Promise.all(
-    ["grass", "clay", "concrete", "facades"].map(load),
-  );
+  const [grass, clay, concrete, sheet, sky] = await Promise.all([
+    ...["grass", "clay", "concrete", "facades"].map((name) => load(`photos/${name}`)),
+    // Floodlights hide the night sky, so that one stays painted.
+    time === "night" ? null : load(`skies/${time}`),
+  ]);
+  if (sky) {
+    sky.colorSpace = SRGBColorSpace;
+    sky.wrapS = RepeatWrapping;
+    // Smaller copies would show as a line where the two ends of the picture meet.
+    sky.generateMipmaps = false;
+    sky.minFilter = LinearFilter;
+  }
   const fronts = sheet && pixelsOf(sheet.image as HTMLImageElement);
   const kinds = FACADES.length;
   const facades =
@@ -80,5 +98,6 @@ export const loadPhotos = async (baseUrl: string, anisotropy: number): Promise<P
     concrete: tiling(concrete ?? plain(), anisotropy),
     facades: tiling(facades ?? new DataArrayTexture(flat, 1, 1, FACADES.length), anisotropy),
   };
-  return { ...all, dispose: () => Object.values(all).forEach((t) => t.dispose()) };
+  const dispose = (): void => [...Object.values(all), sky].forEach((t) => t?.dispose());
+  return { ...all, sky: sky ?? null, dispose };
 };

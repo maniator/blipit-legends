@@ -4,7 +4,7 @@ import { packArm, unpackArm } from "./arms";
 import { compileClip, type CompiledClip, localTime, sampleClip } from "./clip";
 import { batCarry } from "./clips/batting";
 import { RUN_CATCH } from "./clips/fieldAir";
-import type { AuthoredClip, ContactKind, MotionExit } from "./clips/shared";
+import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame } from "./frame";
 import { type Footfall, gaitFrame, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
@@ -32,14 +32,26 @@ interface ReadyClip extends CompiledClip {
 }
 const cache = new Map<string, ReadyClip>();
 
+/** Halves, so every swing in a game comes from a small set too. */
+const stepAim = (aim: MotionParams["aim"]): MotionParams["aim"] => {
+  const step = (v: number): number => Math.round(clamp(v, -1, 1) * 2) / 2 + 0;
+  return aim && { pull: step(aim.pull), loft: step(aim.loft) };
+};
+
 type ClipName = Exclude<MotionName, LocomotionName>;
 const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip => {
   const style = Math.round(clamp(params.style ?? 0.5, 0, 1) * STYLE_STEPS) / STYLE_STEPS;
   const far = target !== undefined && target[0] < 0;
-  const id = `${name}|${style}|${params.side}|${far}`;
+  const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
+  const id = `${name}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}`;
   let ready = cache.get(id);
   if (!ready) {
-    const context = { style, side: params.side, target: far ? ([-1, 0, 0] as const) : undefined };
+    const context: ClipContext = {
+      style,
+      side: params.side,
+      target: far ? [-1, 0, 0] : undefined,
+      aim,
+    };
     ready = compileClip(CLIPS[name](context)) as ReadyClip;
     const { reach, markers } = ready.clip;
     if (reach) {

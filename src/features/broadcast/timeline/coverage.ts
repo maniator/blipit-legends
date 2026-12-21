@@ -127,7 +127,7 @@ export const coverTrot = (vary: Cosmetic): { after: number; look: Look }[] => {
     { after: 5.2, look: middle[0] },
     { after: 8, look: batter },
     { after: 12.5, look: middle[1] },
-    { after: 15.2, look: vary.chance(0.5) ? closeOn("batter") : batter },
+    { after: 15.2, look: look("face_close", "batter") },
   ];
 };
 

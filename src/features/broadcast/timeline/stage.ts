@@ -38,7 +38,8 @@ export interface Stage {
 
 export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
   const players = script.actors.flatMap((track): StagePlayer[] => {
-    if (track.team === null || track.visible[1] <= t) return [];
+    // Coaches keep to their boxes, so nobody has to bring them back.
+    if (track.team === null || track.visible[1] <= t || track.role.startsWith("coach_")) return [];
     const { root, hasBat } = sampleActor(track, t);
     const { role, team, playerId, throws, equipment } = track;
     const { at, yaw } = root;

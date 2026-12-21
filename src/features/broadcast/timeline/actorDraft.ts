@@ -181,6 +181,15 @@ export class ActorDraft {
     if (this.carrying && t > this.carrying.t0 && t < this.carrying.end) this.cut(t);
   }
 
+  /** Shapes the swing in progress at `t` once it is known where the ball goes. */
+  aimSwing(t: number, aim: MotionParams["aim"]): void {
+    this.track.segments = this.track.segments.map((s) =>
+      s.motion === "bat_swing" && s.t0 <= t && t < s.t1
+        ? { ...s, params: { ...s.params, aim } }
+        : s,
+    );
+  }
+
   /** Plays a motion so that its marker falls exactly at `at`. Returns when it ends. */
   sync({ motion, marker, at, then = "stand", target }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params());
