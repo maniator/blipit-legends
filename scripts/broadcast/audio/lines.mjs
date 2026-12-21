@@ -30,6 +30,18 @@ const VENDORS = [
   ["Popcorn! Fresh popcorn!", "af_kore", 0.95],
 ];
 
+/** Single fans heard over the murmur. Nothing here may claim anything about the game. */
+const FANS = [
+  ["Come on now, let's go!", "am_puck", 0.95],
+  ["Here we go, here we go!", "am_liam", 1],
+  ["Let's go, baby!", "af_nova", 0.95],
+  ["You got this!", "af_jessica", 0.95],
+  ["Hey, over here! Two, please!", "am_echo", 1],
+  ["Come on, blue!", "am_michael", 0.95],
+  ["Woo! Let's go!", "af_sky", 0.95],
+  ["Down in front!", "am_adam", 0.95],
+];
+
 const DUGOUT = [
   ["Good eye, good eye!", "am_michael", 1.1],
   ["Come on now, let's go, right here!", "am_adam", 1.1],
@@ -54,6 +66,7 @@ export const CROWD_LINES = {
   hey: everyone(["Hey!"], 0.95),
   charge: everyone(["Charge!"], 0.85),
   vendor: VENDORS,
+  fan: FANS,
   dugout: DUGOUT,
 };
 
