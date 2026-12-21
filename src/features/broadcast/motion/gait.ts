@@ -207,42 +207,39 @@ export const planFootfalls = (
   t0: number,
   t1: number,
 ): Footfall[] => {
-  const TICK = 1 / 60;
-  const speedAt = (t: number): number => {
-    const [a, b] = [Math.max(t0, t - 0.12), Math.min(t1, t + 0.12)];
-    return (distanceAt(b) - distanceAt(a)) / Math.max(1e-6, b - a);
+  // Distance is read once at even moments; everything else comes from those readings.
+  const count = Math.max(2, Math.ceil((t1 - t0) / 0.05));
+  const tick = Math.max(1e-6, (t1 - t0) / count);
+  const at = Array.from({ length: count + 1 }, (_, i) => distanceAt(t0 + i * tick));
+  const between = (values: readonly number[], x: number): number => {
+    const i = clamp(Math.floor(x), 0, count - 1);
+    return lerp(values[i], values[i + 1], clamp(x - i, 0, 1));
   };
-  const landingAt = (t: number, at: number): Footfall => ({
-    at,
-    speed: speedAt(t),
-    push: (speedAt(t + 0.15) - speedAt(t - 0.15)) / 0.3,
-  });
-  const [start, end] = [distanceAt(t0), distanceAt(t1)];
-  const lengthAt = (t: number): number => {
-    const { speed, push } = landingAt(t, 0);
-    return stepLength(gait, speed, push);
-  };
-  // How many steps the whole way takes, as a running total that may end in a fraction.
-  const ticks: { t: number; steps: number; at: number }[] = [{ t: t0, steps: 0, at: start }];
-  for (let t = t0; t < t1; ) {
-    const next = Math.min(t1, t + TICK);
-    const last = ticks[ticks.length - 1];
-    const at = distanceAt(next);
-    ticks.push({ t: next, at, steps: last.steps + (at - last.at) / lengthAt((t + next) / 2) });
-    t = next;
+  /** Rate of change around a moment, over a stretch wide enough to smooth the path's corners. */
+  const rate = (values: readonly number[], reach: number): number[] =>
+    values.map((_, i) => {
+      const [from, to] = [Math.max(0, i - reach), Math.min(count, i + reach)];
+      return (values[to] - values[from]) / ((to - from) * tick);
+    });
+  const speed = rate(at, 2);
+  const push = rate(speed, 2);
+  const lengths = speed.map((v, i) => stepLength(gait, v, push[i]));
+  // How many steps the way takes so far; the total may end in a fraction.
+  const steps = [0];
+  for (let i = 1; i <= count; i += 1) {
+    steps.push(steps[i - 1] + ((at[i] - at[i - 1]) * 2) / (lengths[i - 1] + lengths[i]));
   }
-  const raw = ticks[ticks.length - 1].steps;
-  const count = speedAt(t1) > 3 && raw > 3 ? 2 * Math.round(raw / 2) : Math.max(1, Math.round(raw));
+  const raw = steps[count];
+  const whole =
+    speed[count] > 3 && raw > 3 ? 2 * Math.round(raw / 2) : Math.max(1, Math.round(raw));
   const falls: Footfall[] = [];
   let i = 0;
-  for (let n = 0; n < count; n += 1) {
-    const goal = (raw * n) / count;
-    while (i < ticks.length - 2 && ticks[i + 1].steps < goal) i += 1;
-    const [a, b] = [ticks[i], ticks[i + 1]];
-    const k = clamp((goal - a.steps) / Math.max(1e-9, b.steps - a.steps), 0, 1);
-    falls.push(landingAt(lerp(a.t, b.t, k), lerp(a.at, b.at, k)));
+  for (let n = 0; n <= whole; n += 1) {
+    const goal = (raw * n) / whole;
+    while (i < count - 1 && steps[i + 1] < goal) i += 1;
+    const x = n === whole ? count : i + (goal - steps[i]) / Math.max(1e-9, steps[i + 1] - steps[i]);
+    falls.push({ at: between(at, x), speed: between(speed, x), push: between(push, x) });
   }
-  falls.push(landingAt(t1, end));
   return falls;
 };
 

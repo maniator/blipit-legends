@@ -153,14 +153,14 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
 
 /**
  * The steps of a walk, jog or run between two times, for `MotionParams.footfalls`. `distanceAt` is
- * the same running total that is passed as `travelled`.
+ * the same running total that is passed as `travelled`. Empty for motions that stay in place.
  */
 export const planMotionSteps = (
-  name: LocomotionName,
+  name: MotionName,
   distanceAt: (t: number) => number,
   t0: number,
   t1: number,
-): Footfall[] => planFootfalls(GAITS[name], distanceAt, t0, t1);
+): Footfall[] => (isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, t0, t1) : []);
 
 export const sampleMotion: SampleMotion = (name, t, params) => {
   const mirrored = params.side === "L";
