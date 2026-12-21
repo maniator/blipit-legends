@@ -14,9 +14,10 @@ const f = (n: number): string => n.toFixed(4);
 export const GROUND_DECLARATIONS = /* glsl */ `
 uniform sampler2D detailMap;
 uniform sampler2D wallMap;
+uniform sampler2D grassPhoto;
+uniform sampler2D clayPhoto;
 uniform vec4 wallMapFrame;
 uniform float mowing;
-uniform float grassSheen;
 varying vec3 vGround;
 float gRough;
 float gBump;
@@ -84,10 +85,11 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float inner = step(grassIn, 0.0);
   m = mix(m, stripe(a + b + sway * 0.6, 2.4, soft), inner);
   float facing = dot(normalize(toEye.xz + 1e-4), mix(lay, vec2(0.0, 1.0), inner));
-  // Two layers of blades, the finer one only where the camera is close enough to see it.
-  float closeUp = clamp(1.0 - px * 30.0, 0.0, 1.0);
-  float blade = mix(mix(near.r, 0.45, clamp(px * 5.0, 0.0, 1.0)), texture2D(detailMap, p.yx * 1.13 + 0.61).r, 0.45 * closeUp);
-  vec3 grass = mix(vec3(0.014, 0.044, 0.008), vec3(0.088, 0.158, 0.032), blade);
+  // Photographed blades about a metre and a half across, turned so the repeat never lines up
+  // with the mowing. The picture is relative to its average, hence the four.
+  vec3 blades = texture2D(grassPhoto, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.62).rgb * 4.0;
+  float blade = dot(blades, vec3(0.3, 0.6, 0.1)) * 0.4;
+  vec3 grass = vec3(0.047, 0.095, 0.019) * blades;
   // Tufts and thin patches between half a metre and a few metres across. These are what a long
   // lens still resolves from center field, where single blades have long since blurred away.
   vec4 tuft = texture2D(detailMap, p * 0.19 + 0.53);
@@ -109,13 +111,13 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float swept = length(sweep) + (mid.b - 0.5) * 0.5;
   float drag_ = texture2D(detailMap, vec2(swept * 0.9, atan(sweep.x, sweep.y) * 0.8)).g;
   float groove = sin(swept * 62.0 + near.b * 5.0) * clamp(1.0 - px * 14.0, 0.0, 1.0);
-  float fine = texture2D(detailMap, p * 1.9 + 0.23).g;
-  clay *= 0.82 + 0.36 * drag_ + 0.07 * groove + 0.5 * (fine - 0.45);
+  vec3 grit = texture2D(clayPhoto, mat2(0.6, 0.8, -0.8, 0.6) * p * 0.55).rgb * 4.0;
+  clay *= (0.82 + 0.36 * drag_ + 0.07 * groove) * grit;
   float worn = 1.0 - smoothstep(0.0, 0.9, length((p - vec2(sign(p.x) * 0.95, -0.2)) * vec2(1.4, 0.8)));
   worn = max(worn, 1.0 - smoothstep(0.0, 1.1, length((p - vec2(0.0, ${f(-RUBBER_DISTANCE + 0.5)})) * vec2(1.3, 0.8))));
   worn = max(worn, 0.7 - 0.7 * smoothstep(0.0, 1.0, length(p - vec2(0.0, 1.6))));
   clay *= 1.0 - 0.3 * worn * (0.6 + 0.8 * near.g);
-  vec3 cinder = mix(vec3(0.150, 0.076, 0.044), vec3(0.245, 0.132, 0.080), near.g) * (0.86 + 0.28 * mid.b);
+  vec3 cinder = mix(vec3(0.150, 0.076, 0.044), vec3(0.245, 0.132, 0.080), near.g) * (0.86 + 0.28 * mid.b) * grit;
 
   vec3 color = mix(grass, cinder, track);
   color = mix(color, clay, dirt);
@@ -147,7 +149,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   color = mix(color, vec3(0.80, 0.79, 0.76), clamp(chalk, 0.0, 0.94));
 
   gRough = mix(0.93, 0.97, bare);
-  gBump = mix(blade * 0.8, near.g * 0.55 - worn * near.b * 0.8, bare) ;
+  gBump = mix(min(blade, 0.8) * 0.8, min(grit.g, 1.6) * 0.16 + near.g * 0.3 - worn * near.b * 0.8, bare) ;
   return color;
 }
 `;
