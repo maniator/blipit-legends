@@ -62,3 +62,24 @@ export const Channel = styled.div`
     cursor: pointer;
   }
 `;
+
+export const Keys = styled.dl`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.lg};
+  margin: 0 0 ${({ theme }) => theme.spacing.sm};
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+
+  div {
+    display: flex;
+    gap: ${({ theme }) => theme.spacing.s6};
+  }
+  dt {
+    color: ${({ theme }) => theme.colors.textPrimary};
+    font-weight: 700;
+  }
+  dd {
+    margin: 0;
+  }
+`;

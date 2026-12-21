@@ -1,6 +1,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  type DataArrayTexture,
   DataTexture,
   HalfFloatType,
   InterleavedBuffer,
@@ -9,7 +10,9 @@ import {
   RGBAFormat,
 } from "three";
 
-/** Reads `crowd.bin`; `scripts/broadcast/ballpark/crowd/build.py` documents the layout. */
+import { loadFaces } from "./faces";
+
+/** Reads `crowd.bin`; `scripts/broadcast/ballpark/fans/build.py` documents the layout. */
 
 interface LevelHeader {
   vertices: number;
@@ -17,6 +20,9 @@ interface LevelHeader {
   position: number;
   normal: number;
   skin: number;
+  uv: number;
+  gape?: number;
+  purse?: number;
   index: number;
 }
 
@@ -24,7 +30,8 @@ interface Header {
   version: number;
   unitsPerMetre: number;
   seatHeight: number;
-  parts: string[];
+  /** How far a face moves at most, in metres. */
+  gape: number;
   bones: number;
   headBones: [number, number];
   poses: string[];
@@ -36,16 +43,21 @@ export interface Body {
   name: string;
   stature: number;
   neck: readonly [number, number, number];
-  /** The left eye; the right one mirrors it. */
-  eye: readonly [number, number, number];
-  mouth: readonly [number, number, number];
+  /** Middle of the skull. */
+  crown: readonly [number, number, number];
+  /** Has loose hair cut out of its picture. */
+  strands: boolean;
+  /** How light the shirt is in the photograph, so another colour can take its place. */
+  cloth: number;
   /** Near to far. */
   levels: BufferGeometry[];
 }
 
 export interface CrowdLibrary {
-  header: Pick<Header, "unitsPerMetre" | "parts" | "bones" | "headBones" | "poses">;
+  header: Pick<Header, "unitsPerMetre" | "gape" | "bones" | "headBones" | "poses">;
   bodies: Body[];
+  /** One layer per body: photographs, with recolourable cloth or strands of hair in alpha. */
+  faces: DataArrayTexture;
   /** One row per body and pose; three texels per bone. */
   matrices: DataTexture;
   poseCount: number;
@@ -55,14 +67,14 @@ export interface CrowdLibrary {
 
 const MAGIC = 0x43504c42; // "BLPC"
 
-export const parseCrowd = (buffer: ArrayBuffer): CrowdLibrary => {
+export const parseCrowd = (buffer: ArrayBuffer, faces: DataArrayTexture): CrowdLibrary => {
   const view = new DataView(buffer);
   if (buffer.byteLength < 8 || view.getUint32(0, true) !== MAGIC) {
     throw new Error("Not a crowd file");
   }
   const size = view.getUint32(4, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, size))) as Header;
-  if (header.version !== 3) throw new Error(`Unsupported crowd file version ${header.version}`);
+  if (header.version !== 4) throw new Error(`Unsupported crowd file version ${header.version}`);
   const base = 8 + size;
 
   const geometryOf = (l: LevelHeader): BufferGeometry => {
@@ -72,9 +84,16 @@ export const parseCrowd = (buffer: ArrayBuffer): CrowdLibrary => {
     const normal = new Int8Array(buffer, base + l.normal, l.vertices * 4);
     const shading = new InterleavedBuffer(normal, 4);
     g.setAttribute("normal", new InterleavedBufferAttribute(shading, 3, 0, true));
-    g.setAttribute("crease", new InterleavedBufferAttribute(shading, 1, 3, true));
     const skin = new Uint8Array(buffer, base + l.skin, l.vertices * 4);
     g.setAttribute("skin", new BufferAttribute(skin, 4));
+    const uv = new Uint16Array(buffer, base + l.uv, l.vertices * 2);
+    g.setAttribute("uv", new BufferAttribute(uv, 2, true));
+    for (const move of ["gape", "purse"] as const) {
+      const at = l[move];
+      if (at === undefined) continue;
+      const by = new Int8Array(buffer, base + at, l.vertices * 4);
+      g.setAttribute(move, new BufferAttribute(by, 4, true));
+    }
     g.setIndex(new BufferAttribute(new Uint16Array(buffer, base + l.index, l.triangles * 3), 1));
     return g;
   };
@@ -97,6 +116,7 @@ export const parseCrowd = (buffer: ArrayBuffer): CrowdLibrary => {
   return {
     header,
     bodies,
+    faces,
     matrices,
     poseCount: header.poses.length,
     pose: (name) => {
@@ -106,14 +126,19 @@ export const parseCrowd = (buffer: ArrayBuffer): CrowdLibrary => {
     },
     dispose: () => {
       matrices.dispose();
+      faces.dispose();
       bodies.forEach((b) => b.levels.forEach((g) => g.dispose()));
     },
   };
 };
 
-export const loadCrowd = async (baseUrl: string): Promise<CrowdLibrary> => {
-  const root = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-  const response = await fetch(`${root}broadcast/ballpark/crowd.bin`);
-  if (!response.ok) throw new Error(`Crowd file unavailable (${response.status})`);
-  return parseCrowd(await response.arrayBuffer());
+export const loadCrowd = async (baseUrl: string, anisotropy: number): Promise<CrowdLibrary> => {
+  const root = `${baseUrl.replace(/\/$/, "")}/broadcast/ballpark/`;
+  const load = async (): Promise<ArrayBuffer> => {
+    const response = await fetch(`${root}crowd.bin`);
+    if (!response.ok) throw new Error(`Crowd file unavailable (${response.status})`);
+    return response.arrayBuffer();
+  };
+  const [buffer, faces] = await Promise.all([load(), loadFaces(root, anisotropy)]);
+  return parseCrowd(buffer, faces);
 };

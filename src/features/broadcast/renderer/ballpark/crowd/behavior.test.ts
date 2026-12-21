@@ -5,13 +5,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { behave, type Reaction } from "./behavior";
 import { CLIPS } from "./clips";
+import { plainFaces } from "./faces";
 import { parseCrowd } from "./library";
 import { SONG } from "./lyrics";
 import { createWalkers, stepOf } from "./walkers";
 
 const file = readFileSync("public/broadcast/ballpark/crowd.bin");
 const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
-const library = parseCrowd(bytes);
+const library = parseCrowd(bytes, plainFaces(1));
 
 const fans = Array.from({ length: 400 }, (_, i) => ({
   seed: Math.imul(i + 1, 2654435761) >>> 0,
@@ -42,7 +43,7 @@ describe("the crowd file", () => {
         expect(() => [library.pose(clip.home), library.pose(m.from), library.pose(m.to)]).not.toThrow(); // prettier-ignore
       }
     }
-    expect(library.bodies).toHaveLength(13);
+    expect(library.bodies).toHaveLength(17);
     for (const { levels } of library.bodies) {
       const sizes = levels.map((g) => g.index!.count);
       expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
@@ -51,7 +52,7 @@ describe("the crowd file", () => {
   });
 
   it("rejects anything else", () => {
-    expect(() => parseCrowd(new ArrayBuffer(4))).toThrow("Not a crowd file");
+    expect(() => parseCrowd(new ArrayBuffer(4), plainFaces(1))).toThrow("Not a crowd file");
     expect(() => library.pose("moonwalk")).toThrow("moonwalk");
   });
 });

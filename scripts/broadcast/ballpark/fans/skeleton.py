@@ -174,3 +174,19 @@ class Solver:
             out[i, :, :3] = rot[bone]
             out[i, :, 3] = at[bone] - rot[bone] @ self.rest[bone]
         return out
+
+
+def along(points, joints, side, chain):
+    """Fraction of the way down a limb, measured along its bones."""
+    pts = [joints[b + side] for b in chain]
+    lengths = [np.linalg.norm(b - a) for a, b in zip(pts, pts[1:])]
+    total, start = sum(lengths), 0.0
+    best, out = np.full(len(points), 1e9), np.zeros(len(points))
+    for a, b, length in zip(pts, pts[1:], lengths):
+        t = np.clip((points - a) @ (b - a) / length**2, 0, 1)
+        gap = np.linalg.norm(points - (a + t[:, None] * (b - a)), axis=1)
+        closer = gap < best
+        best = np.where(closer, gap, best)
+        out = np.where(closer, (start + t * length) / total, out)
+        start += length
+    return out

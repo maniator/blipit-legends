@@ -1,3 +1,4 @@
+import { SAMPLE_RATE } from "./kokoro";
 import type { VoicePack } from "./pack";
 import type { FromWorker, SpeechJob, ToWorker } from "./protocol";
 
@@ -15,6 +16,8 @@ export interface SynthPool {
 export interface SynthPoolOptions {
   pack: VoicePack;
   onFailure: (reason: string) => void;
+  /** How long a clip took to make, and how long it plays. */
+  onClip?: (madeInS: number, lastsS: number) => void;
   createWorker?: () => Worker;
   plan?: WorkerPlan;
 }
@@ -56,12 +59,13 @@ interface Clip {
 const keyOf = ({ speaker, energy, text }: SpeechJob) => `${speaker}|${energy}|${text}`;
 
 export const createSynthPool = (options: SynthPoolOptions): SynthPool => {
-  const { pack, onFailure, createWorker = defaultWorker, plan = planWorkers() } = options;
+  const { pack, onFailure, onClip, createWorker = defaultWorker, plan = planWorkers() } = options;
   const clips = new Map<string, Clip>();
   const queue: Clip[] = [];
   const idle: Worker[] = [];
   const workers = new Set<Worker>();
   const running = new Map<Worker, Clip>();
+  const startedAt = new Map<Worker, number>();
   let disposed = false;
   let anyReady = false;
 
@@ -79,6 +83,7 @@ export const createSynthPool = (options: SynthPoolOptions): SynthPool => {
       const clip = queue.shift()!;
       clip.state = "running";
       running.set(worker, clip);
+      startedAt.set(worker, performance.now());
       worker.postMessage({ type: "speak", job: clip.job } satisfies ToWorker);
     }
   };
@@ -111,8 +116,11 @@ export const createSynthPool = (options: SynthPoolOptions): SynthPool => {
         // The second copy loads only once the first has proved that it can.
         if (remaining > 1) launch(files, remaining - 1);
       } else {
+        const madeInS = (performance.now() - (startedAt.get(worker) ?? 0)) / 1000;
         running.get(worker)?.settle(data.samples);
         running.delete(worker);
+        if (data.samples) onClip?.(madeInS, data.samples.length / SAMPLE_RATE);
+        if (disposed) return;
       }
       idle.push(worker);
       dispatch();

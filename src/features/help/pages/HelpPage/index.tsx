@@ -3,7 +3,7 @@ import * as React from "react";
 import HelpContent from "@feat/help/components/HelpContent";
 import { useNavigate } from "react-router";
 
-import { BackBtn, PageContainer, PageHeader, PageTitle } from "./styles";
+import { BackBtn, CreditsLink, PageContainer, PageHeader, PageTitle } from "./styles";
 
 /**
  * Standalone help page — renders the same content as InstructionsModal
@@ -30,6 +30,7 @@ const HelpPage: React.FunctionComponent = () => {
       <PageTitle>⚾ How to Play</PageTitle>
 
       <HelpContent />
+      <CreditsLink to="/credits">Credits and licenses</CreditsLink>
     </PageContainer>
   );
 };

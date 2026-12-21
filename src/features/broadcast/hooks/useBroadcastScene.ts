@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import type { Director } from "@feat/broadcast/director/Director";
+import { whyFailed } from "@feat/broadcast/downloadProblem";
 import { createBallpark } from "@feat/broadcast/renderer/ballpark";
 import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
 import { SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
@@ -15,10 +16,6 @@ export type SceneStatus =
   | { phase: "failed"; reason: string };
 
 /** `fetch` rejects with a TypeError when nothing answered; anything else is about this device. */
-const whyFailed = (error: unknown): string =>
-  !navigator.onLine || error instanceof TypeError
-    ? "3D Broadcast could not be downloaded. Check your connection, then choose 3D to try again."
-    : "3D Broadcast stopped working, so the game is in Classic view. Choose 3D to try again.";
 
 /** Conservative on phones: heat and battery matter more than the last bit of detail. */
 export const autoQuality = (): QualityLevel => {

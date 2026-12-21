@@ -19,6 +19,7 @@ import { IconButton } from "../shared.styles";
 import type { PanelName } from "../TransportBar";
 import TransportBar from "../TransportBar";
 import { useDocumentHidden } from "../useDocumentHidden";
+import { useHasKeyboard } from "../useHasKeyboard";
 import { useIdleControls } from "../useIdleControls";
 import { useShortcuts } from "../useShortcuts";
 import ViewActions from "../ViewActions";
@@ -79,7 +80,23 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const gameKey = `${state.gameInstanceId ?? ""}-${revealed?.seq ?? 0}`;
   const showFinal = state.gameOver && !graphic && !replaying && hiddenFinal !== gameKey;
 
-  const togglePanel = (name: PanelName) => setPanel((open) => (open === name ? null : name));
+  const hasKeyboard = useHasKeyboard();
+  const closeRef = React.useRef<HTMLButtonElement>(null);
+  const openerRef = React.useRef<Element | null>(null);
+  const togglePanel = (name: PanelName) => {
+    if (panel === null) openerRef.current = document.activeElement;
+    setPanel(panel === name ? null : name);
+  };
+  // On upright phones the panel covers the button that opened it, so focus goes along.
+  const wasOpen = React.useRef(false);
+  const open = panel !== null;
+  React.useEffect(() => {
+    if (open === wasOpen.current) return;
+    wasOpen.current = open;
+    if (open) closeRef.current?.focus({ preventScroll: true });
+    else if (openerRef.current instanceof HTMLElement)
+      openerRef.current.focus({ preventScroll: true });
+  }, [open]);
 
   useShortcuts(settings.shortcuts, {
     k: state.gameOver ? null : () => playback.onPausedChange(!playback.paused),
@@ -118,7 +135,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             />
           </FinalSlot>
         )}
-        <SideSlot>
+        <SideSlot $tall={panel !== null && !deciding}>
           {managing && (
             <DecisionDock
               controls={controls}
@@ -131,6 +148,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               <PanelHeader>
                 <h2>{panelTitle}</h2>
                 <IconButton
+                  ref={closeRef}
                   type="button"
                   onClick={() => setPanel(null)}
                   aria-label={`Close ${panelTitle.toLowerCase()}`}
@@ -145,6 +163,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   picture={picture}
                   alerts={alerts}
                   voice={voice}
+                  hasKeyboard={hasKeyboard}
                 />
               ) : (
                 <ManagerPanel manager={manager} />
@@ -164,6 +183,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         <TransportSlot
           $idle={controlsIdle}
           $deciding={deciding}
+          $covered={panel !== null && !deciding}
           $still={reducedMotion}
           data-idle={controlsIdle}
         >

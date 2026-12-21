@@ -1,3 +1,4 @@
+import type { GroundPoint } from "@feat/broadcast/field/geometry";
 import { distance, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { StealEvent } from "@feat/gameplay/context/playEvents";
@@ -84,6 +85,17 @@ export const playSteal = (
 
   const calledAt = tagAt + 0.55;
   callIt(draft, "ump_third", calledAt, event.success ? "safe" : "out");
+  // The tag is over: give the runner the bag back.
+  const [x, z] = spot;
+  const [bx, bz] = bagSpot(bag);
+  const apart = distance(spot, [bx, bz]) || 1;
+  const clear: GroundPoint = [x + ((x - bx) / apart) * 1.6, z + ((z - bz) / apart) * 1.6];
+  fielder.go({
+    t0: calledAt + 0.35,
+    t1: calledAt + 1.6,
+    via: [clear],
+    yaw: yawToward(clear, [0, 0]),
+  });
   if (event.success) settleOnBag(draft, role, bag, arrive + 2.2);
   else headIn(draft, role, { t: arrive + 2.4, team: event.battingTeam });
 

@@ -36,16 +36,16 @@ describe("seatCrowd", () => {
   });
 
   it("mixes every age, sex and build", () => {
-    const share = Array.from({ length: 12 }, () => 0);
+    const share = Array.from({ length: 17 }, () => 0);
     for (const p of people) share[p.body]!++;
     for (const count of share) expect(count / people.length).toBeGreaterThan(0.015);
-    expect(Math.max(...share) / people.length).toBeLessThan(0.3);
+    expect(Math.max(...share) / people.length).toBeLessThan(0.12);
   });
 
   it("rarely seats look-alikes side by side", () => {
     const look = (i: number): string => {
       const { body, pattern, colors } = people[i]!;
-      return [body, pattern, colors.shirt.getHex(), colors.skin.getHex()].join();
+      return [body, pattern, colors.shirt.getHex(), colors.cap.getHex()].join();
     };
     let twins = 0;
     for (let i = 1; i < people.length; i++) if (look(i) === look(i - 1)) twins++;
