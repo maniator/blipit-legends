@@ -172,4 +172,32 @@ describe("createCrowd", () => {
     expect(snapshot(crowd)).toEqual(first);
     crowd.dispose();
   });
+
+  it("claps along with a tune until it is stopped, and saves the song for the first note", () => {
+    const claps = Array.from({ length: 20 }, (_, i) => i * 0.5);
+    const rally = { startsIn: 0.5, seconds: 10, claps, sung: false };
+    const at = (time: number, act: (crowd: ReturnType<typeof open>) => void): number[] => {
+      const crowd = open("low");
+      crowd.update(20, nearStands);
+      act(crowd);
+      crowd.update(time, nearStands);
+      const seen = snapshot(crowd);
+      crowd.dispose();
+      return seen;
+    };
+    const idle = at(26, () => {});
+    expect(at(26, (c) => c.keepTime(rally))).not.toEqual(idle);
+    expect(
+      at(26, (c) => {
+        c.keepTime(rally);
+        c.keepTime(null);
+      }),
+    ).toEqual(idle);
+    const song = { startsIn: 8, seconds: 37, claps: [0.4, 0.8], sung: true };
+    const announced = at(26, (c) => {
+      c.keepTime(song);
+      c.react("stretch", 1, null);
+    });
+    expect(announced).not.toEqual(at(26, (c) => c.react("stretch", 1, null)));
+  });
 });

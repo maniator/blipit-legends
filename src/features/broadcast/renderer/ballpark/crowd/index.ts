@@ -6,7 +6,7 @@ import { buildSeats, SECTIONS } from "../stands";
 import { pick, seedOf } from "../variety";
 import { createView, sharpness, type VisibleSection } from "../visibility";
 import { type Batch, createBatches, FLOATS } from "./batches";
-import { behave, LONGEST_REACTION, type Reaction } from "./behavior";
+import { behave, LONGEST_REACTION, type Music, type Reaction } from "./behavior";
 import { PROP_PART, TRAY_PART } from "./clips";
 import { createLetters } from "./letters";
 import type { CrowdLibrary } from "./library";
@@ -18,12 +18,26 @@ export interface Crowd {
   group: Group;
   update(time: number, camera: Camera): void;
   react(kind: CrowdReaction, intensity: number, favors: 0 | 1 | null): void;
+  /**
+   * Music they can hear, `startsIn` seconds from now, or null when it stops. Tell them before a
+   * `stretch`, so that they sing with the organ and not with the announcement before it.
+   */
+  keepTime(music: CrowdMusic | null): void;
   /** Where to look. Null returns eyes to the batter and pitcher. */
   setFocus(point: readonly [number, number, number] | null): void;
   setReducedMotion(reduced: boolean): void;
   /** People on screen at each level of detail, nearest first. */
   readonly shown: readonly number[];
   dispose(): void;
+}
+
+/** A tune with a part for the crowd. Times are in seconds. */
+export interface CrowdMusic {
+  startsIn: number;
+  seconds: number;
+  /** Seconds from the first note of each clap, in order. */
+  claps: readonly number[];
+  sung: boolean;
 }
 
 interface CrowdOptions {
@@ -108,6 +122,7 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
   const focus = INFIELD.clone();
   const shown = [0, 0, 0, 0];
   let reactions: Reaction[] = [];
+  let music: Music | null = null;
   let now = 0;
   let still = false;
   let drawnAt = -1;
@@ -247,6 +262,11 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
     for (const batch of walking.values()) batch.flush();
   };
 
+  const note = (reaction: Reaction): void => {
+    reactions.push(reaction);
+    if (reactions.length > MAX_REACTIONS) reactions.shift();
+  };
+
   return {
     group: batches.group,
     shown,
@@ -288,8 +308,18 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
     react: (kind, intensity, favors) => {
       const strength = Math.min(1, Math.max(0, intensity));
       if (strength === 0) return;
-      reactions.push({ kind, at: now, intensity: strength, favors });
-      if (reactions.length > MAX_REACTIONS) reactions.shift();
+      const song =
+        kind === "stretch" && music?.sung && music.until === undefined ? music : undefined;
+      note({ kind, at: now, intensity: strength, favors, music: song });
+    },
+    keepTime: (next) => {
+      if (music && music.until === undefined) music.until = now;
+      if (!next) return;
+      const { startsIn, ...tune } = next;
+      music = { ...tune, at: now + startsIn };
+      // The organist plays for the home side.
+      if (!tune.sung && tune.claps.length)
+        note({ kind: "rally", at: now, intensity: 1, favors: 1, music });
     },
     setFocus: (point) => {
       if (point) focus.set(...point);
