@@ -29,9 +29,13 @@ const DRAWING = [
  * on a machine without a graphics card; everything around the picture is the real thing. The
  * announcers are muted because the first pitch waits for them.
  */
-export const openIn = async (page: Page, view: View): Promise<void> => {
+export const openIn = async (
+  page: Page,
+  view: View,
+  pacing: "realistic" | "fast" = "fast",
+): Promise<void> => {
   await page.addInitScript(
-    ([chosen, calls]) => {
+    ([chosen, pace, calls]) => {
       const once = (key: string, value: unknown) => {
         if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(value));
       };
@@ -40,12 +44,12 @@ export const openIn = async (page: Page, view: View): Promise<void> => {
       once("speed", 150);
       once("broadcastSettings", {
         quality: "low",
-        pacing: "fast",
+        pacing: pace,
         muted: { booth: true, crowd: true, effects: true, music: true, pa: true },
       });
       for (const call of calls) WebGL2RenderingContext.prototype[call] = () => {};
     },
-    [view, DRAWING] as const,
+    [view, pacing, DRAWING] as const,
   );
 };
 
@@ -96,7 +100,9 @@ export const loadScenario = async (page: Page, scenario: Scenario = {}): Promise
     buffer: Buffer.from(JSON.stringify(save)),
   });
   await expect(
-    page.getByTestId("scoreboard").or(page.locator('[data-testid="broadcast-stage"][data-ready="true"]')),
+    page
+      .getByTestId("scoreboard")
+      .or(page.locator('[data-testid="broadcast-stage"][data-ready="true"]')),
   ).toBeVisible({ timeout: 120_000 });
 };
 
@@ -144,3 +150,41 @@ export const playOn = async (
 };
 
 export { prompt as decisionText };
+
+/** Taps on touch screens, clicks elsewhere, after waking controls that have stepped aside. */
+export const press = async (page: Page, target: Locator): Promise<void> => {
+  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
+  const act = (locator: Locator, options: object = {}) =>
+    touch ? locator.tap(options) : locator.click(options);
+  const idle = page.locator('[data-testid="broadcast-stage"] [data-idle="true"]');
+  if (await idle.count()) {
+    const box = (await page.getByTestId("broadcast-stage").boundingBox())!;
+    await act(page.getByTestId("broadcast-stage"), {
+      position: { x: box.width / 2, y: box.height / 2 },
+    });
+    await expect(idle).toHaveCount(0);
+  }
+  await act(target);
+};
+
+export const pressDecision = (page: Page, name: string): Promise<void> =>
+  press(page, decisionPanel(page).getByRole("button", { name, exact: true }));
+
+export const openManager = async (page: Page): Promise<Locator> => {
+  await press(page, page.getByRole("button", { name: "Manager", exact: true }));
+  const panel = page.getByTestId("broadcast-manager-panel");
+  await expect(panel).toBeVisible();
+  return panel;
+};
+
+export const openSubstitutions = async (page: Page): Promise<Locator> => {
+  const manager = await openManager(page);
+  await press(page, manager.getByRole("button", { name: "Substitution", exact: true }));
+  const panel = page.getByTestId("substitution-panel");
+  await expect(panel).toBeVisible();
+  return panel;
+};
+
+/** Pitches thrown by the pitcher on the mound, as the scorebug tells it. */
+export const pitchCount = async (page: Page): Promise<number> =>
+  Number(/(\d+) pitch/.exec((await scorebug(page).textContent()) ?? "")![1]);
