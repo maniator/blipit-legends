@@ -72,7 +72,10 @@ export const playTaken = (
     const end = batter.play("dejected", calledAt + 0.5);
     headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
     if (event.endsHalf || vary.chance(0.25)) draft.get("P").play("celebrate", calledAt + 0.6);
-    return calledAt + 2;
+    if (hurried) return calledAt + 2;
+    // Stay with the hitter for the walk back, then the next one comes up.
+    draft.shot({ t: calledAt + 0.9, kind: "player_close", subject: "batter" });
+    return calledAt + 5;
   }
   if (result === "walk") {
     callIt(draft, "ump_plate", calledAt, "ball");

@@ -30,14 +30,14 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
     title: "People",
     items: [
       {
-        what: "Players, coaches and umpires",
-        by: "Microsoft Rocketbox avatars. Copyright © 2020 Microsoft. Refitted, simplified and dressed in baseball uniforms.",
+        what: "Players, coaches, umpires and fans",
+        by: "Microsoft Rocketbox avatars. Copyright © 2020 Microsoft. Refitted, simplified and dressed for the ballpark.",
         license: "MIT License",
         source: "https://github.com/microsoft/Microsoft-Rocketbox",
         licenseUrl: "/broadcast/characters/LICENSE-rocketbox.txt",
       },
       {
-        what: "Skeleton and crowd bodies",
+        what: "Skeleton the players move with",
         by: "MakeHuman community. Reshaped and simplified.",
         source: "http://www.makehumancommunity.org",
         ...CC0,
