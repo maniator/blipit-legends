@@ -7,8 +7,7 @@ describe("useGameRefs", () => {
   it("returns skipDecision false initially", () => {
     const { result } = renderHook(() =>
       useGameRefs({
-        strikes: 0,
-        balls: 0,
+        atBatKey: "1-0-0",
         pendingDecision: null,
       }),
     );
@@ -20,8 +19,7 @@ describe("useGameRefs", () => {
     const { result, rerender } = renderHook(
       ({ pd }) =>
         useGameRefs({
-          strikes: 0,
-          balls: 0,
+          atBatKey: "1-0-0",
           pendingDecision: pd,
         }),
       { initialProps: { pd: null as typeof pending | null } },
@@ -32,39 +30,36 @@ describe("useGameRefs", () => {
     expect(result.current.skipDecision).toBe(true);
   });
 
-  it("skipDecision persists across pitches (not reset after one pitch)", () => {
+  const answerDecision = () => {
     const pending = { kind: "bunt" as const };
-    const { result, rerender } = renderHook(
-      ({ pd, strikes, balls }) =>
-        useGameRefs({
-          strikes,
-          balls,
-          pendingDecision: pd,
-        }),
-      { initialProps: { pd: null as typeof pending | null, strikes: 1, balls: 0 } },
+    const atBatKey = "1-0-0";
+    const hook = renderHook(
+      (props: { pendingDecision: typeof pending | null; atBatKey: string }) => useGameRefs(props),
+      { initialProps: { pendingDecision: null as typeof pending | null, atBatKey } },
     );
-    rerender({ pd: pending, strikes: 1, balls: 0 });
-    rerender({ pd: null, strikes: 1, balls: 0 });
+    hook.rerender({ pendingDecision: pending, atBatKey });
+    return hook;
+  };
+
+  it("skipDecision persists for the rest of the same at-bat", () => {
+    const { result, rerender } = answerDecision();
+    rerender({ pendingDecision: null, atBatKey: "1-0-0" });
     expect(result.current.skipDecision).toBe(true);
-    rerender({ pd: null, strikes: 2, balls: 0 });
+    rerender({ pendingDecision: null, atBatKey: "1-0-0" });
     expect(result.current.skipDecision).toBe(true);
   });
 
-  it("skipDecision resets to false when new batter detected (count back to 0-0)", () => {
-    const pending = { kind: "bunt" as const };
-    const { result, rerender } = renderHook(
-      ({ pd, strikes, balls }) =>
-        useGameRefs({
-          strikes,
-          balls,
-          pendingDecision: pd,
-        }),
-      { initialProps: { pd: null as typeof pending | null, strikes: 1, balls: 0 } },
-    );
-    rerender({ pd: pending, strikes: 1, balls: 0 });
-    rerender({ pd: null, strikes: 1, balls: 0 });
+  it("resets for the next batter even when the count never left 0-0", () => {
+    const { result, rerender } = answerDecision();
+    rerender({ pendingDecision: null, atBatKey: "1-0-0" });
     expect(result.current.skipDecision).toBe(true);
-    rerender({ pd: null, strikes: 0, balls: 0 });
+    rerender({ pendingDecision: null, atBatKey: "1-0-1" });
+    expect(result.current.skipDecision).toBe(false);
+  });
+
+  it("does not skip the next batter when the decision itself ended the at-bat", () => {
+    const { result, rerender } = answerDecision();
+    rerender({ pendingDecision: null, atBatKey: "1-0-1" });
     expect(result.current.skipDecision).toBe(false);
   });
 });

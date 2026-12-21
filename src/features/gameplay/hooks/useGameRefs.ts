@@ -3,8 +3,8 @@ import * as React from "react";
 import { DecisionType } from "@feat/gameplay/context/index";
 
 export interface UseGameRefsOptions {
-  strikes: number;
-  balls: number;
+  /** Identifies the current plate appearance; changes whenever a new one starts. */
+  atBatKey: string;
   pendingDecision: DecisionType | null;
 }
 
@@ -13,8 +13,7 @@ export interface UseGameRefsOptions {
  * Returns a boolean value (not a ref) for proper React data flow.
  */
 export const useGameRefs = ({
-  strikes,
-  balls,
+  atBatKey,
   pendingDecision,
 }: UseGameRefsOptions): { skipDecision: boolean } => {
   // Track decision transitions - skip re-evaluation immediately after a decision resolves
@@ -28,16 +27,13 @@ export const useGameRefs = ({
     prevPendingDecision.current = pendingDecision;
   }, [pendingDecision]);
 
-  // Reset skip when a new batter comes to the plate (count returns to 0-0 from non-zero).
-  // This allows decisions to be re-evaluated for each new at-bat.
-  const prevCountRef = React.useRef({ balls, strikes });
+  // Reset skip when a new batter comes to the plate, so decisions are re-evaluated for
+  // each at-bat. The count can't signal this: an at-bat that ends on its first pitch
+  // never leaves 0-0. This effect must stay after the one above so that a decision that
+  // itself ends the at-bat (e.g. a bunt) doesn't skip the next batter's decisions.
   React.useEffect(() => {
-    const prev = prevCountRef.current;
-    if (balls === 0 && strikes === 0 && (prev.balls > 0 || prev.strikes > 0)) {
-      setSkipDecision(false);
-    }
-    prevCountRef.current = { balls, strikes };
-  }, [balls, strikes]);
+    setSkipDecision(false);
+  }, [atBatKey]);
 
   return { skipDecision };
 };
