@@ -1,3 +1,5 @@
+import { forgetSlowDevice } from "./slowDevice";
+
 /**
  * The optional professional-voice download. Everything is served from this site, checked against
  * the manifest and kept in Cache Storage, so after one download the booth works offline.
@@ -160,6 +162,7 @@ export const createVoicePack = (baseUrl = "/broadcast/voices/"): VoicePack => {
     async remove() {
       if (!manifest) return;
       await caches.delete(`${PREFIX}${manifest.version}`);
+      forgetSlowDevice();
       set({ status: "available", bytes: total() });
     },
     async read(name) {
