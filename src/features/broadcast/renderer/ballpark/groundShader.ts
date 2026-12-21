@@ -34,10 +34,14 @@ float gBump;
 
 float band(float d, float half_, float w) { return 1.0 - smoothstep(half_ - w, half_ + w, abs(d)); }
 float below(float d, float edge, float w) { return 1.0 - smoothstep(edge - w, edge + w, d); }
-float boxEdge(vec2 p, vec2 c, vec2 h, float t, float w) {
-  vec2 q = abs(p - c) - h;
-  float d = max(q.x, q.y);
-  return band(d + t, t, w);
+// How much of a distance one pixel covers. Each edge is softened by its own amount, so lines that
+// run away from a low camera stay as crisp as the ones across it.
+float pixel(float d) { return clamp(fwidth(d) * 0.6, 0.002, 0.6); }
+float boxEdge(vec2 p, vec2 c, vec2 h, float t) {
+  vec2 q = abs(p - c) - h, w = vec2(pixel(p.x), pixel(p.y));
+  float across = band(q.x + t, t, w.x) * below(q.y, 0.0, w.y);
+  float along = band(q.y + t, t, w.y) * below(q.x, 0.0, w.x);
+  return max(across, along);
 }
 float stripe(float x, float width, float w) {
   float s = abs(fract(x / (width * 2.0)) - 0.5) * 2.0 * width - width * 0.5;
@@ -60,7 +64,9 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float mound = length(p - vec2(0.0, ${f(MOUND_CENTRE_Z)}));
 
   // Dirt: everything inside the infield arc that is not the grass square, plus the lanes home.
-  float e = px + 0.03;
+  // Blades and grains overlap the boundary, so it is never a clean curve.
+  float e = 0.03 + min(px, 0.05);
+  ragged += (near.r - 0.4) * 0.10;
   float arc = length(p - vec2(0.0, ${f(-RUBBER_DISTANCE)})) - ${f(95 * FT)} + ragged;
   float square_ = max(max(-a, -b), max(a - BP, b - BP)) + ${f(3 * FT)};
   float corners = min(min(length(vec2(a - BP, b)), length(vec2(a, b - BP))), length(vec2(a - BP, b - BP)));
@@ -89,8 +95,10 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float inner = step(grassIn, 0.0);
   m = mix(m, stripe(a + b + sway * 0.6, 2.4, soft), inner);
   float facing = dot(normalize(toEye.xz + 1e-4), mix(lay, vec2(0.0, 1.0), inner));
-  float blade = mix(near.r, 0.45, clamp(px * 6.0, 0.0, 1.0));
-  vec3 grass = mix(vec3(0.020, 0.052, 0.010), vec3(0.074, 0.132, 0.026), blade);
+  // Two layers of blades, the finer one only where the camera is close enough to see it.
+  float closeUp = clamp(1.0 - px * 30.0, 0.0, 1.0);
+  float blade = mix(mix(near.r, 0.45, clamp(px * 5.0, 0.0, 1.0)), texture2D(detailMap, p.yx * 1.13 + 0.61).r, 0.45 * closeUp);
+  vec3 grass = mix(vec3(0.014, 0.044, 0.008), vec3(0.088, 0.158, 0.032), blade);
   // Tufts and thin patches between half a metre and a few metres across. These are what a long
   // lens still resolves from center field, where single blades have long since blurred away.
   vec4 tuft = texture2D(detailMap, p * 0.19 + 0.53);
@@ -102,13 +110,18 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   grass *= vec3(1.0) + m * (0.08 + 0.12 * abs(facing)) * vec3(1.15, 1.0, 0.7);
 
   // Infield clay: dragged smooth, damp around home, scuffed where feet dig in.
-  vec3 clay = mix(vec3(0.150, 0.066, 0.032), vec3(0.285, 0.142, 0.076), near.g);
+  vec3 clay = mix(vec3(0.165, 0.083, 0.043), vec3(0.330, 0.182, 0.104), near.g);
   vec4 clod = texture2D(detailMap, p * 0.23 + 0.37);
   clay *= 0.8 + 0.3 * mid.b + (clod.b - 0.5) * 0.6 + (clod.g - 0.5) * 0.35;
   // Watered before the game and drying unevenly.
-  clay *= mix(vec3(0.70, 0.64, 0.60), vec3(1.0), smoothstep(0.36, 0.58, mid.b * 0.55 + wide.b * 0.45));
-  float drag_ = texture2D(detailMap, vec2(length(p - vec2(0.0, ${f(-RUBBER_DISTANCE)})) * 0.9, atan(p.x, p.y) * 0.35)).g;
-  clay *= 0.82 + 0.36 * drag_;
+  clay *= mix(vec3(0.70, 0.66, 0.63), vec3(1.0), smoothstep(0.36, 0.58, mid.b * 0.55 + wide.b * 0.45));
+  // Fine grooves left by the drag mat, swept around the mound, with grit scattered over them.
+  vec2 sweep = p - vec2(0.0, ${f(-RUBBER_DISTANCE)});
+  float swept = length(sweep) + (mid.b - 0.5) * 0.5;
+  float drag_ = texture2D(detailMap, vec2(swept * 0.9, atan(sweep.x, sweep.y) * 0.8)).g;
+  float groove = sin(swept * 62.0 + near.b * 5.0) * clamp(1.0 - px * 14.0, 0.0, 1.0);
+  float fine = texture2D(detailMap, p * 1.9 + 0.23).g;
+  clay *= 0.82 + 0.36 * drag_ + 0.07 * groove + 0.5 * (fine - 0.45);
   float worn = 1.0 - smoothstep(0.0, 0.9, length((p - vec2(sign(p.x) * 0.95, -0.2)) * vec2(1.4, 0.8)));
   worn = max(worn, 1.0 - smoothstep(0.0, 1.1, length((p - vec2(0.0, ${f(-RUBBER_DISTANCE + 0.5)})) * vec2(1.3, 0.8))));
   worn = max(worn, 0.7 - 0.7 * smoothstep(0.0, 1.0, length(p - vec2(0.0, 1.6))));
@@ -123,20 +136,21 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   color *= 0.55 + 0.45 * smoothstep(0.0, 1.4, wall);
 
   // Chalk, slightly broken up by the ground beneath it.
-  float w = px * 0.75;
+  float wa = pixel(a), wb = pixel(b), wx = pixel(p.x), wy = pixel(p.y);
   float outOfBox = step(1.45, home);
-  float lineA = band(b - 0.051, 0.051, w) * step(0.0, a) * step(0.3, wall);
-  float lineB = band(a - 0.051, 0.051, w) * step(0.0, b) * step(0.3, wall);
+  float lineA = band(b - 0.051, 0.051, wb) * step(0.0, a) * step(0.3, wall);
+  float lineB = band(a - 0.051, 0.051, wa) * step(0.0, b) * step(0.3, wall);
   float chalk = max(lineA, lineB) * outOfBox;
   vec2 q = vec2(abs(p.x), p.y + ${f(8.5 * 0.0254)});
-  chalk = max(chalk, boxEdge(q, vec2(${f((8.5 + 6 + 24) * 0.0254)}, 0.0), vec2(${f(2 * FT)}, ${f(3 * FT)}), 0.051, w));
-  float catcher = band(abs(p.x) - ${f(21.5 * 0.0254)}, 0.04, w) * step(0.75, p.y) * step(p.y, 2.5);
-  catcher = max(catcher, band(p.y - 2.5, 0.04, w) * step(abs(p.x), ${f(23 * 0.0254)}));
+  chalk = max(chalk, boxEdge(q, vec2(${f((8.5 + 6 + 24) * 0.0254)}, 0.0), vec2(${f(2 * FT)}, ${f(3 * FT)}), 0.051));
+  float catcher = band(abs(p.x) - ${f(21.5 * 0.0254)}, 0.04, wx) * step(0.75, p.y) * step(p.y, 2.5);
+  catcher = max(catcher, band(p.y - 2.5, 0.04, wy) * step(abs(p.x), ${f(23 * 0.0254)}));
   chalk = max(chalk, catcher);
-  float runLane = band(b + ${f(3 * FT)}, 0.045, w) * step(BP * 0.5, a) * step(a, BP);
+  float runLane = band(b + ${f(3 * FT)}, 0.045, wb) * step(BP * 0.5, a) * step(a, BP);
   chalk = max(chalk, runLane);
   vec2 c1 = vec2(a, -b); vec2 c3 = vec2(b, -a);
   vec2 coach = c1.y > c3.y ? c1 : c3;
+  float w = max(wa, wb);
   float cb = band(coach.y - 4.6, 0.045, w) * step(18.6, coach.x) * step(coach.x, 24.7);
   cb = max(cb, (band(coach.x - 18.6, 0.045, w) + band(coach.x - 24.7, 0.045, w)) * step(4.6, coach.y) * step(coach.y, 6.4));
   chalk = max(chalk, cb);
