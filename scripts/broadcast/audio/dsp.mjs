@@ -34,7 +34,7 @@ export const prepareVoice = (wave, rate, shout) => {
   let energy = 0;
   for (let i = 0; i < out.length; i++) {
     low += (out[i] - low) * k;
-    out[i] = low + (out[i] - low) * (1.3 + 3.2 * shout);
+    out[i] = low + (out[i] - low) * (1 + 1.8 * shout);
     energy += out[i] * out[i];
   }
   const scale = 0.12 / Math.sqrt(energy / out.length + 1e-9);
@@ -54,7 +54,8 @@ export const addSound = ([left, right], sound, options) => {
   const length = Math.floor((sound.length - 2) / step);
   const l = gain * Math.cos(((pan + 1) * Math.PI) / 4);
   const r = gain * Math.sin(((pan + 1) * Math.PI) / 4);
-  const air = 1 - 0.8 * distance;
+  // Air and other people swallow the top of a distant voice.
+  const air = 1 - Math.exp((-2 * Math.PI * 14000 * 0.15 ** distance) / RATE);
   let smooth = 0;
   for (let i = 0; i < length; i++) {
     let index = start + i;
@@ -131,7 +132,7 @@ const stadium = (seconds, side) => {
   let energy = 0;
   for (let i = 0; i < out.length; i++) {
     const t = i / out.length;
-    smooth += (noise() * 2 - 1 - smooth) * (0.75 - 0.5 * t);
+    smooth += (noise() * 2 - 1 - smooth) * (0.4 - 0.32 * t);
     out[i] = smooth * Math.exp(-5.5 * t) * Math.min(1, i / (0.012 * RATE));
     energy += out[i] ** 2;
   }
@@ -144,39 +145,22 @@ export const addStadium = (scene, { seconds = 1.5, dry = 0.55, wet = 0.6, wrap =
     return channel.map((v, i) => v * dry + hall[i] * wet);
   });
 
-/** Far-off thousands: voice-shaped noise that breathes. `envelope(t)` returns 0–1. */
-export const addThrong = (scene, { seed, gain, envelope, brightness = 1 }) => {
-  const seconds = scene[0].length / RATE;
-  const swells = Array.from({ length: 5 }, (_, i) => {
-    const phase = createNoise(`${seed}${i}`)() * 2 * Math.PI;
-    // Whole cycles, so loops stay seamless.
-    return (t) => Math.sin((2 * Math.PI * (i + 2) * t) / seconds + phase) / (i + 2);
-  });
-  scene.forEach((channel, side) => {
-    const noise = createNoise(`${seed}|${side}`);
-    const bands = [
-      [480, 2.2, 0.8],
-      [980, 2, 0.9],
-      [1750, 1.7, 0.65 * brightness],
-      [3000, 1.5, 0.4 * brightness],
-    ].map(([hz, q, level]) => {
-      const f = 2 * Math.sin((Math.PI * hz) / RATE);
-      return { f, damp: 1 / q, level, low: 0, band: 0 };
-    });
-    for (let i = 0; i < channel.length; i++) {
-      const t = i / RATE;
-      const x = noise() * 2 - 1;
-      let y = 0;
-      for (const b of bands) {
-        b.low += b.f * b.band;
-        b.band += b.f * (x - b.low - b.damp * b.band);
-        y += b.band * b.level;
+/** Rolls off sibilants and clap edges: hundreds of them overlapping turn into hiss. */
+export const soften = (scene, hz) =>
+  scene.map((channel) => {
+    const k = 1 - Math.exp((-2 * Math.PI * hz) / RATE);
+    const out = Float32Array.from(channel);
+    for (let pass = 0; pass < 3; pass++) {
+      // Settle on the end first, so loops do not click.
+      let low = 0;
+      for (let i = Math.max(0, out.length - 2000); i < out.length; i++) low += (out[i] - low) * k;
+      for (let i = 0; i < out.length; i++) {
+        low += (out[i] - low) * k;
+        out[i] = low;
       }
-      const breath = 1 + 0.35 * swells.reduce((sum, s) => sum + s(t), 0);
-      channel[i] += y * gain * breath * envelope(t);
     }
+    return out;
   });
-};
 
 /** Clears the rumble hundreds of overlapping chests leave behind, as a broadcast mixer would. */
 const clearRumble = (channel, hz) => {

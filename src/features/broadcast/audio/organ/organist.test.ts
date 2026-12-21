@@ -22,6 +22,14 @@ describe("organist", () => {
     expect(new Set(PARKS.map(program)).size).toBe(PARKS.length);
   });
 
+  it("changes the program between games but keeps the instrument", () => {
+    const first = (game: string) => {
+      const organist = createOrganist(`Mesa Foxes|${game}`, createOrganIdentity("Mesa Foxes"));
+      return Array.from({ length: 8 }, () => organist.choose("at_bat", 9)!.tune.id).join();
+    };
+    expect(first("game 1")).not.toBe(first("game 2"));
+  });
+
   it("gives parks different instruments", () => {
     const voices = PARKS.map((park) => JSON.stringify(createOrganIdentity(park)));
     expect(new Set(voices).size).toBe(PARKS.length);

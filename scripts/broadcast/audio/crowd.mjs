@@ -1,4 +1,4 @@
-import { addSound, addStadium, addThrong, createNoise, createStereo, level, RATE } from "./dsp.mjs";
+import { addSound, addStadium, createNoise, createStereo, level, RATE, soften } from "./dsp.mjs";
 
 /** Extra audio on both ends of a loop, so decoder padding never reaches the loop points. */
 export const LOOP_MARGIN = 0.5;
@@ -27,7 +27,7 @@ const addPeople = (scene, voices, options) => {
 
 const clapSound = (noise) => {
   const out = new Float32Array(Math.floor(0.05 * RATE));
-  const hz = 900 + noise() * 1500;
+  const hz = 650 + noise() * 850;
   const f = 2 * Math.sin((Math.PI * hz) / RATE);
   let low = 0;
   let band = 0;
@@ -75,7 +75,7 @@ const swell = (rise, hold, fall) => (t) =>
 const burst = (spread, straggle) => (noise) =>
   0.03 + noise() ** 1.7 * spread + (noise() < 0.25 ? noise() * straggle : 0);
 
-const bed = (voices, { seed, seconds, talkers, cheers, throng, applause = 0 }) => {
+const bed = (voices, { seed, seconds, talkers, cheers, applause = 0 }) => {
   const scene = createStereo(seconds);
   const wrap = scene[0].length;
   const anywhere = (noise) => noise() * seconds;
@@ -98,20 +98,20 @@ const bed = (voices, { seed, seconds, talkers, cheers, throng, applause = 0 }) =
     const at = ((i + 0.3) * seconds) / voices.vendor.length;
     addSound(scene, voice, { at, gain: 0.35, pan: i % 2 ? 0.6 : -0.6, distance: 0.55, wrap });
   });
-  if (applause) addApplause(scene, { seed, people: 14, envelope: () => 0.7, gain: applause, wrap });
-  addThrong(scene, { seed, gain: throng, envelope: () => 1 });
-  return withMargins(level(addStadium(scene, { wrap: true }), -25));
+  if (applause) addApplause(scene, { seed, people: 8, envelope: () => 0.7, gain: applause, wrap });
+  return withMargins(level(soften(addStadium(scene, { wrap: true, wet: 0.45 }), 5500), -26));
 };
 
 const reaction = (voices, spec) => {
-  const { seed, seconds, kinds, throng, envelope, applause, loudness, brightness } = spec;
+  const { seed, seconds, kinds, applause, loudness } = spec;
   const scene = createStereo(seconds);
   for (const [kind, options] of Object.entries(kinds)) {
     addPeople(scene, voices[kind], { seed: `${seed}${kind}`, ...options });
   }
   if (applause) addApplause(scene, { seed, ...applause });
-  addThrong(scene, { seed, gain: throng, envelope, brightness });
-  return level(addStadium(scene), loudness, { fade: Math.min(1, seconds * 0.25) });
+  return level(soften(addStadium(scene, { wet: 0.45 }), 8500), loudness, {
+    fade: Math.min(1, seconds * 0.25),
+  });
 };
 
 const cheer = (voices, seed, big) =>
@@ -125,11 +125,8 @@ const cheer = (voices, seed, big) =>
         lift: big ? 1.16 : 1.1,
       },
     },
-    throng: big ? 0.9 : 0.5,
-    brightness: big ? 1.5 : 1.2,
-    envelope: big ? swell(0.35, 4.2, 1.9) : swell(0.25, 1.1, 1.1),
     applause: {
-      people: big ? 110 : 80,
+      people: big ? 40 : 28,
       envelope: big ? swell(1.2, 6, 1.5) : swell(0.5, 2.4, 1),
       gain: big ? 1.3 : 1.2,
     },
@@ -147,9 +144,6 @@ const sigh = (voices, kind, seed, options) =>
         lift: options.lift,
       },
     },
-    throng: options.throng,
-    brightness: options.brightness,
-    envelope: swell(0.2, options.spread, 0.6),
     loudness: options.loudness,
   });
 
@@ -157,7 +151,7 @@ const sigh = (voices, kind, seed, options) =>
 const unison = (voices, seed, kind) => {
   const noise = createNoise(seed);
   const scene = createStereo(kind === "clap" ? 1 : 1.9);
-  for (let i = 0; i < (kind === "clap" ? 220 : 260); i++) {
+  for (let i = 0; i < (kind === "clap" ? 70 : 220); i++) {
     const sound = kind === "clap" ? clapSound(noise) : pick(voices[kind], noise);
     const at = 0.03 + (noise() + noise() + noise()) * (kind === "clap" ? 0.018 : 0.035);
     const distance = noise();
@@ -171,19 +165,20 @@ const unison = (voices, seed, kind) => {
     });
   }
   const loudness = kind === "clap" ? -22 : -16;
-  return level(addStadium(scene, { seconds: 1.1, wet: 0.45 }), loudness, { fade: 0.3 });
+  // Nearly dry: a rhythm of claps with long tails runs together into a wash.
+  const room = kind === "clap" ? { seconds: 0.35, wet: 0.2 } : { seconds: 0.9, wet: 0.4 };
+  return level(soften(addStadium(scene, room), 8500), loudness, { fade: 0.3 });
 };
 
 /** name → () => stereo scene */
 export const crowdClips = (voices) => ({
-  bed_low: () => bed(voices, { seed: "low", seconds: 17, talkers: 210, cheers: 4, throng: 0.1 }),
+  bed_low: () => bed(voices, { seed: "low", seconds: 17, talkers: 95, cheers: 4 }),
   bed_high: () =>
     bed(voices, {
       seed: "high",
       seconds: 13,
-      talkers: 330,
-      cheers: 130,
-      throng: 0.35,
+      talkers: 170,
+      cheers: 170,
       applause: 0.4,
     }),
   cheer_1: () => cheer(voices, "cheer1", false),
@@ -196,9 +191,7 @@ export const crowdClips = (voices) => ({
       seed: "applause1",
       seconds: 5.5,
       kinds: { cheer: { count: 30, when: burst(2.5, 1) } },
-      throng: 0.04,
-      envelope: swell(0.4, 2, 1),
-      applause: { people: 150, envelope: swell(0.6, 2.4, 1.2), gain: 3 },
+      applause: { people: 45, envelope: swell(0.6, 2.4, 1.2), gain: 5 },
       loudness: -19,
     }),
   applause_2: () =>
@@ -206,9 +199,7 @@ export const crowdClips = (voices) => ({
       seed: "applause2",
       seconds: 4.5,
       kinds: { cheer: { count: 18, when: burst(2, 1) } },
-      throng: 0.04,
-      envelope: swell(0.4, 1.5, 0.9),
-      applause: { people: 110, envelope: swell(0.5, 1.6, 1), gain: 3 },
+      applause: { people: 36, envelope: swell(0.5, 1.6, 1), gain: 5 },
       loudness: -20,
     }),
   groan_1: () =>
@@ -217,8 +208,6 @@ export const crowdClips = (voices) => ({
       count: 330,
       spread: 0.45,
       lift: 0.95,
-      throng: 0.18,
-      brightness: 0.4,
       loudness: -18,
     }),
   groan_2: () =>
@@ -227,8 +216,6 @@ export const crowdClips = (voices) => ({
       count: 260,
       spread: 0.6,
       lift: 0.92,
-      throng: 0.15,
-      brightness: 0.4,
       loudness: -19,
     }),
   gasp_1: () =>
@@ -237,8 +224,6 @@ export const crowdClips = (voices) => ({
       count: 300,
       spread: 0.22,
       lift: 1.05,
-      throng: 0.14,
-      brightness: 0.7,
       loudness: -19,
     }),
   gasp_2: () =>
@@ -247,8 +232,6 @@ export const crowdClips = (voices) => ({
       count: 260,
       spread: 0.3,
       lift: 1.08,
-      throng: 0.12,
-      brightness: 0.7,
       loudness: -20,
     }),
   boo_1: () =>
@@ -257,8 +240,6 @@ export const crowdClips = (voices) => ({
       count: 330,
       spread: 1.4,
       lift: 0.93,
-      throng: 0.12,
-      brightness: 0.3,
       loudness: -19,
     }),
   boo_2: () =>
@@ -267,21 +248,16 @@ export const crowdClips = (voices) => ({
       count: 260,
       spread: 1.1,
       lift: 0.95,
-      throng: 0.1,
-      brightness: 0.3,
       loudness: -20,
     }),
   anticipate_1: () =>
     reaction(voices, {
       seed: "rise1",
       seconds: 6,
-      throng: 0.55,
-      brightness: 1.1,
-      envelope: (t) => Math.min(1, (t / 3.6) ** 1.6) * Math.exp(-Math.max(0, t - 4.2)),
       kinds: {
         cheer: { count: 220, when: (noise) => 4.6 * Math.sqrt(noise()), lift: 1.08, gain: 0.8 },
       },
-      applause: { people: 60, envelope: (t) => Math.min(1, t / 3), gain: 1.2 },
+      applause: { people: 20, envelope: (t) => Math.min(1, t / 3), gain: 1.2 },
       loudness: -20,
     }),
   clap_1: () => unison(voices, "clap1", "clap"),
