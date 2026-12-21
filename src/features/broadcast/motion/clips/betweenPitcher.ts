@@ -197,8 +197,8 @@ const signs = (shakes: number, side: number): ReturnType<ClipBuilder> => {
     ],
     footL: [
       [go, ...STAND.footL],
-      [go + 0.4, 0.16, 0, 0.19, -10, 10],
-      [go + 0.62, 0.02, 0.07, 0.28, -50, 14],
+      [go + 0.34, ...STAND.footL],
+      [go + 0.6, 0.06, 0.07, 0.26, -36, 14],
       [go + 0.86, ...COME_SET.footL],
     ],
     footR: [

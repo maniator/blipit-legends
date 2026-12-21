@@ -146,7 +146,8 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
   const [from, to] = [spot(done / pairs), spot(Math.min(1, (done + 1) / pairs))];
   if (swing <= 0) return from;
   if (swing >= 1) return to;
-  const k = smooth(swing);
+  // Up before it goes anywhere, and there before it comes down.
+  const k = smooth((swing - 0.08) / 0.84);
   const far = Math.min(1, Math.hypot(...sub(to.ball, from.ball)) / 0.25 + Math.abs(to.yaw - from.yaw)); // prettier-ignore
   const air = Math.sin(Math.PI * swing);
   const ball = mix(from.ball, to.ball, k);

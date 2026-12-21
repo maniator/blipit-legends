@@ -97,7 +97,7 @@ const bring = (
 ): void => {
   const metres = distance(actor.where(start).at, to.at);
   if (metres < 0.3) {
-    actor.face(start, to.yaw, 0.5);
+    actor.face(start, to.yaw);
     return;
   }
   const t1 = Math.min(deadline, start + strollSeconds(metres));
