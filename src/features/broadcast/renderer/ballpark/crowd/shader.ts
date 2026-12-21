@@ -7,7 +7,7 @@ import type { CrowdLibrary } from "./library";
 
 const VERTEX_DECLARATIONS = /* glsl */ `
 attribute vec4 rest;
-attribute vec4 facing;
+attribute float crease;
 attribute vec4 skin;
 attribute vec4 pose;
 attribute vec4 gaze;
@@ -54,7 +54,7 @@ float part = mod(rest.w, 32.0);
 float level = floor(rest.w / 32.0) / 255.0;
 float along = skin.w / 255.0;
 vec3 p = rest.xyz / UNITS;
-vec3 n = facing.xyz;
+vec3 n = normal;
 bool capped = mod(extra.y, 2.0) > 0.5;
 
 bool shown = part < 3.5
@@ -93,11 +93,11 @@ vec3 objectNormal = turnBody * localNormal;
 vec3 crowdPosition = shown ? turnBody * (local * build.x) + seat.xyz + vec3(0.0, gaze.w, 0.0) : seat.xyz;
 
 vRest = vec4(rest.xyz / UNITS, level);
-vMark = vec4(along, facing.w, part, smoothstep(-0.1, 0.75, local.y));
+vMark = vec4(along, crease, part, smoothstep(-0.1, 0.75, local.y));
 vShirt = unpackColor(tone.x);
 vTrim = unpackColor(tone.y);
 vLegs = unpackColor(tone.z);
-vSkin = unpackColor(tone.w);
+vSkin = unpackColor(tone.w) * vec3(0.90, 0.74, 0.64);
 vWear = vec4(worn.x, worn.y, worn.z, extra.x);
 if (part > 3.5 && part < 6.5) vShirt = unpackColor(LONE_HAIR && capped ? extra.w : extra.z);
 if (part > 6.5 && part < 8.5) vShirt = unpackColor(extra.w);
@@ -113,10 +113,26 @@ flat varying vec3 vLegs;
 flat varying vec3 vSkin;
 flat varying vec4 vWear;
 uniform sampler2D detailMap;
+uniform sampler2D letters;
+uniform vec3 eyeAt;
+uniform vec3 mouthAt;
 
 float line(float d, float w) { return 1.0 - smoothstep(w, w + 0.004, abs(d)); }
 
+// The letters sheet holds the visitors' and home names above a row of numerals.
+float lettering(vec2 p) {
+  if (max(abs(p.x), abs(p.y)) > 0.5 || vMark.x > 0.02) return 0.0;
+  float row = floor(vWear.x / 10.0) - 1.0;
+  if (row < 0.0) return 0.0;
+  return texture2D(letters, vec2(p.x + 0.5, 1.0 - (row + 0.5 - p.y) / 3.0)).r;
+}
+float numeral(vec2 p, float n) {
+  if (max(abs(p.x), abs(p.y)) > 0.5 || vMark.x > 0.02) return 0.0;
+  return texture2D(letters, vec2((n + p.x + 0.5) / 10.0, (p.y + 0.5) / 3.0)).r;
+}
+
 vec3 shirtColor(float kind) {
+  float team = floor(vWear.x / 10.0);
   vec3 p = vRest.xyz;
   vec3 c = vShirt;
   bool front = p.z > 0.02;
@@ -124,17 +140,11 @@ vec3 shirtColor(float kind) {
     if (kind == 6.0) c = mix(c, vTrim, line(fract(p.x * 22.0) - 0.5, 0.05) * 0.8);
     if (front) c = mix(c, vTrim, line(abs(p.x) - 0.012, 0.0025) * step(vRest.w, 0.97));
     // Lettering across the chest and a number on the back, as they read from a few rows away.
-    float row = (vRest.w - 0.80) * 14.0;
-    if (abs(p.x) < 0.135 && abs(row) < 0.5 && vMark.x < 0.02) {
-      vec2 g = vec2(p.x * 42.0, row);
-      float glyph = step(0.24, fract(g.x)) * step(0.3, fract(sin(floor(g.x) * 91.7 + floor(row * 3.0 + 9.0) * 17.3) * 437.5));
-      if (front) c = mix(c, vTrim, glyph);
-    }
-    float back = (vRest.w - 0.74) * 5.2;
-    if (!front && abs(p.x) < 0.1 && abs(back) < 0.5 && vMark.x < 0.02) {
-      vec2 g = vec2(abs(p.x) - 0.052, back);
-      float ring = max(abs(g.x) / 0.04, abs(g.y) / 0.5);
-      c = mix(c, vTrim, step(0.55, ring) * step(ring, 1.0));
+    if (front) c = mix(c, vTrim, lettering(vec2(p.x / 0.27, (vRest.w - 0.80) * 6.5)));
+    else {
+      float digit = floor(fract(vWear.w * 13.7) * 10.0), other = floor(fract(vWear.w * 5.3) * 10.0);
+      vec2 g = vec2(-p.x / 0.11, (vRest.w - 0.735) * 4.4);
+      c = mix(c, vTrim, max(numeral(g + vec2(0.5, 0.0), digit), numeral(g - vec2(0.5, 0.0), other)));
     }
   } else if (kind == 2.0) {
     c = mix(c, vTrim, step(0.5, fract(p.y * 9.0)));
@@ -147,9 +157,30 @@ vec3 shirtColor(float kind) {
     c = mix(c, vTrim, step(vRest.w, 0.535) * 0.6);
   } else if (kind == 5.0) {
     vec2 g = vec2(p.x, (vRest.w - 0.79) * 0.62);
-    if (front) c = mix(c, vTrim, (1.0 - smoothstep(0.052, 0.058, length(g))) * step(0.02, abs(length(g) - 0.034)));
+    if (front && team > 0.5) c = mix(c, vTrim, lettering(vec2(p.x / 0.24, (vRest.w - 0.79) * 5.0)));
+    else if (front) c = mix(c, vTrim, (1.0 - smoothstep(0.044, 0.05, length(g))) * step(0.006, abs(g.y + 0.01)));
   }
   return c;
+}
+
+// Brows, lips and warmer cheeks, painted at full sharpness whatever the mesh.
+vec3 face(vec3 skin) {
+  float person = fract(vWear.w * 11.3), age = fract(vWear.w * 3.1);
+  float size = eyeAt.x / 0.032;
+  vec2 e = vec2(abs(vRest.x) - eyeAt.x, vRest.y - eyeAt.y) / size;
+  vec2 m = vec2(vRest.x, vRest.y - mouthAt.y) / size;
+  vec3 c = skin;
+  float cheek = 1.0 - smoothstep(0.008, 0.03, length(e - vec2(0.010, -0.034)));
+  c *= mix(vec3(1.0), vec3(1.07, 0.87, 0.84), max(cheek, 1.0 - smoothstep(0.004, 0.02, length(vec2(m.x, m.y - 0.036)))) * 0.75);
+  float arch = 0.0195 + 0.003 * person - 7.0 * (e.x - 0.004) * (e.x - 0.004);
+  float brow = (1.0 - smoothstep(0.0018, 0.0044, abs(e.y - arch))) * (1.0 - smoothstep(0.016, 0.022, abs(e.x - 0.001)));
+  c = mix(c, vTrim * 0.55, brow * (0.55 + 0.35 * person));
+  float lid = (1.0 - smoothstep(0.0012, 0.0032, abs(e.y - 0.0068 + 16.0 * e.x * e.x))) * step(abs(e.x), 0.017);
+  c *= 1.0 - 0.6 * lid;
+  float lips = 1.0 - smoothstep(0.7, 1.05, length(m / vec2(0.0235, 0.0088)));
+  c = mix(c, c * vec3(0.86, 0.56, 0.54), lips * 0.85);
+  float parting = (1.0 - smoothstep(0.0006, 0.0022, abs(m.y))) * (1.0 - smoothstep(0.018, 0.025, abs(m.x)));
+  return c * (1.0 - 0.6 * parting) * (1.0 - 0.1 * age);
 }
 
 vec3 spectatorColor(out float gloss) {
@@ -159,8 +190,9 @@ vec3 spectatorColor(out float gloss) {
   vec3 c;
   if (part == 0.0) {
     if (vRest.w >= 0.5) {
-      c = shirtColor(vWear.x);
-      if (vWear.x == 1.0) c = mix(c, vTrim, line(along - vWear.y + 0.03, 0.018) * step(0.05, along));
+      float kind = mod(vWear.x, 10.0);
+      c = shirtColor(kind);
+      if (kind == 1.0) c = mix(c, vTrim, line(along - vWear.y + 0.03, 0.018) * step(0.05, along));
       c = mix(c, c * 0.72, step(0.972, vRest.w));
       if (along > vWear.y) c = vSkin;
     } else {
@@ -178,12 +210,16 @@ vec3 spectatorColor(out float gloss) {
   } else if (part == 1.0) {
     float beard = floor(vWear.w) / 100.0;
     c = mix(vSkin, vTrim * 0.7, clamp(along * beard, 0.0, 0.92));
-    c.r *= 1.0 + 0.06 * (1.0 - vMark.y);
+    if (vRest.z > mouthAt.z - 0.05) c = face(c);
     gloss = 0.55;
   } else if (part == 2.0) { c = vSkin; gloss = 0.6;
-  } else if (part == 3.0) { c = vec3(0.72); gloss = 0.15;
+  } else if (part == 3.0) {
+    float d = length(vec2(abs(vRest.x) - eyeAt.x, vRest.y - eyeAt.y)) / (eyeAt.x / 0.032);
+    vec3 iris = mix(vec3(0.05, 0.022, 0.01), vec3(0.09, 0.16, 0.22), step(0.8, fract(vWear.w * 17.9)) * step(0.3, vSkin.r));
+    c = mix(mix(vec3(0.01), iris, smoothstep(0.0024, 0.0032, d)), vec3(0.62, 0.58, 0.55), smoothstep(0.0055, 0.0068, d));
+    gloss = 0.12;
   } else if (part < 6.5) { c = vShirt * (0.8 + 0.4 * texture2D(detailMap, vec2(atan(vRest.x, vRest.z) * 2.2, vRest.y * 0.6)).r); gloss = 0.62;
-  } else if (part == 7.0) { c = vShirt; if (vRest.z > 0.06 && abs(vRest.x) < 0.028 && vMark.x < 0.5) c = mix(c, vTrim, 0.85);
+  } else if (part == 7.0) { c = vShirt; if (vRest.z > 0.05 && length(vec2(vRest.x, (along - 0.34) * 0.11)) < 0.02) c = mix(c, vTrim, 0.85);
   } else if (part == 8.0) c = vShirt * 0.8;
   else if (part == 9.0) { c = vec3(0.012); gloss = 0.12; }
   else if (part == 10.0) { c = mix(vec3(0.75), vec3(0.45, 0.04, 0.05), step(0.5, fract(vWear.w * 3.7))); gloss = 0.4; }
@@ -191,7 +227,8 @@ vec3 spectatorColor(out float gloss) {
   else if (part == 12.0) c = vec3(0.55, 0.27, 0.1);
   else if (part == 13.0) c = mix(vec3(0.7, 0.55, 0.08), vShirt, 0.5);
   else c = vec3(0.6, 0.42, 0.05);
-  return c * vMark.y * (0.42 + 0.58 * vMark.w);
+  // Cloth and skin reflect well under half of the light that hits them.
+  return c * 0.62 * vMark.y * (0.4 + 0.6 * vMark.w);
 }
 `;
 
@@ -199,6 +236,7 @@ export interface CrowdMaterialOptions {
   library: CrowdLibrary;
   people: Texture;
   detail: Texture;
+  letters: Texture;
   body: number;
   level: number;
   rich: boolean;
@@ -222,7 +260,10 @@ export const createCrowdMaterial = (o: CrowdMaterialOptions): Material => {
     shader.uniforms.people = { value: o.people };
     shader.uniforms.matrices = { value: library.matrices };
     shader.uniforms.detailMap = { value: o.detail };
+    shader.uniforms.letters = { value: o.letters };
     shader.uniforms.bodyRow = { value: body * library.poseCount };
+    shader.uniforms.eyeAt = { value: library.bodies[body]!.eye };
+    shader.uniforms.mouthAt = { value: library.bodies[body]!.mouth };
     shader.uniforms.neckAt = { value: library.bodies[body]!.neck };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERTEX_DECLARATIONS}`)

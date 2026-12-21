@@ -30,6 +30,7 @@ interface BatchOptions {
   library: CrowdLibrary;
   people: Texture;
   detail: Texture;
+  letters: Texture;
   body: number;
   level: number;
   capacity: number;
@@ -45,7 +46,9 @@ export const createBatches = () => {
     const geometry = new InstancedBufferGeometry();
     geometry.setIndex(source.index);
     geometry.setAttribute("rest", source.getAttribute("position"));
-    geometry.setAttribute("facing", source.getAttribute("normal"));
+    // It must be called "normal": without one, three.js falls back to flat shading.
+    geometry.setAttribute("normal", source.getAttribute("normal"));
+    geometry.setAttribute("crease", source.getAttribute("crease"));
     geometry.setAttribute("skin", source.getAttribute("skin"));
     const stride = o.walking ? WALK_FLOATS : FLOATS;
     const data = new Float32Array(Math.max(1, o.capacity) * stride);

@@ -26,6 +26,7 @@ const VIEWS = {
   dugout: { from: [9, 1.8, -8], to: [23, 1.2, 3], fov: 40 },
   crowd: { from: [4, 3.2, 8], to: [9, 3.6, 24], fov: 24 },
   close: { from: [3, 2.4, 14.5], to: [5.5, 3.1, 21.5], fov: 22 },
+  faces: { from: [4.3, 2.9, 16.4], to: [5.2, 2.7, 20], fov: 24 },
   mound: { from: [5, 1.4, -10], to: [0, 0.7, -18.4], fov: 30 },
   outfield: { from: [-6, 5, -20], to: [20, 6, -120], fov: 40 },
   board: { from: [10, 4, 0], to: [-40, 12, -125], fov: 26 },

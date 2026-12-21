@@ -3,6 +3,8 @@ import {
   BufferGeometry,
   DataTexture,
   HalfFloatType,
+  InterleavedBuffer,
+  InterleavedBufferAttribute,
   NearestFilter,
   RGBAFormat,
 } from "three";
@@ -27,13 +29,16 @@ interface Header {
   headBones: [number, number];
   poses: string[];
   matrices: number;
-  bodies: { name: string; stature: number; neck: [number, number, number]; lods: LevelHeader[] }[];
+  bodies: (Omit<Body, "levels"> & { lods: LevelHeader[] })[];
 }
 
 export interface Body {
   name: string;
   stature: number;
   neck: readonly [number, number, number];
+  /** The left eye; the right one mirrors it. */
+  eye: readonly [number, number, number];
+  mouth: readonly [number, number, number];
   /** Near to far. */
   levels: BufferGeometry[];
 }
@@ -57,7 +62,7 @@ export const parseCrowd = (buffer: ArrayBuffer): CrowdLibrary => {
   }
   const size = view.getUint32(4, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, size))) as Header;
-  if (header.version !== 1) throw new Error(`Unsupported crowd file version ${header.version}`);
+  if (header.version !== 2) throw new Error(`Unsupported crowd file version ${header.version}`);
   const base = 8 + size;
 
   const geometryOf = (l: LevelHeader): BufferGeometry => {
@@ -65,7 +70,9 @@ export const parseCrowd = (buffer: ArrayBuffer): CrowdLibrary => {
     const position = new Int16Array(buffer, base + l.position, l.vertices * 4);
     g.setAttribute("position", new BufferAttribute(position, 4));
     const normal = new Int8Array(buffer, base + l.normal, l.vertices * 4);
-    g.setAttribute("normal", new BufferAttribute(normal, 4, true));
+    const shading = new InterleavedBuffer(normal, 4);
+    g.setAttribute("normal", new InterleavedBufferAttribute(shading, 3, 0, true));
+    g.setAttribute("crease", new InterleavedBufferAttribute(shading, 1, 3, true));
     const skin = new Uint8Array(buffer, base + l.skin, l.vertices * 4);
     g.setAttribute("skin", new BufferAttribute(skin, 4));
     g.setIndex(new BufferAttribute(new Uint16Array(buffer, base + l.index, l.triangles * 3), 1));

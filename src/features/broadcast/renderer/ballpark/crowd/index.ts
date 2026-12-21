@@ -8,6 +8,7 @@ import { createView, sharpness, type VisibleSection } from "../visibility";
 import { type Batch, createBatches, FLOATS } from "./batches";
 import { behave, LONGEST_REACTION, type Reaction } from "./behavior";
 import { PROP_PART } from "./clips";
+import { createLetters } from "./letters";
 import type { CrowdLibrary } from "./library";
 import { Pattern, type Person, seatCrowd } from "./people";
 import { createPeopleTexture } from "./peopleTexture";
@@ -69,7 +70,8 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
   const texture = createPeopleTexture(cast, seed);
   const batches = createBatches();
   const rich = quality !== "low";
-  const base = { library, people: texture, detail, rich };
+  const letters = createLetters(teams);
+  const base = { library, people: texture, detail, letters, rich };
   const seated: (Batch | null)[][] = bodies.map((count, body) =>
     Array.from({ length: LEVELS }, (_, level) => {
       if (!count) return null;
@@ -88,6 +90,7 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
 
   const view = createView();
   const eye = new Vector3();
+  const ahead = new Vector3();
   const focus = INFIELD.clone();
   const shown = [0, 0, 0, 0];
   let reactions: Reaction[] = [];
@@ -122,9 +125,28 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
     data[o + 7] = m.lift;
   };
 
+  /** Distance within which people are the closest few, however the camera is placed. */
+  const closeUpRange = (visible: readonly VisibleSection[], reach: number): number => {
+    const distances: number[] = [];
+    for (const { id, distance } of visible) {
+      if (distance > reach) break;
+      const { start, count } = ranges[id]!;
+      for (let i = start; i < start + count; i++) {
+        const { x, y, z } = people[i]!.seat;
+        const d = Math.hypot(x - eye.x, y + 0.8 - eye.y, z - eye.z);
+        if (d < reach && inFront(x, y, z)) distances.push(d);
+      }
+    }
+    if (distances.length <= CLOSE_UPS[quality]) return reach;
+    return distances.sort((a, b) => a - b)[CLOSE_UPS[quality]]!;
+  };
+
+  const inFront = (x: number, y: number, z: number): boolean =>
+    (x - eye.x) * ahead.x + (y - eye.y) * ahead.y + (z - eye.z) * ahead.z > 0;
+
   const fill = (visible: readonly VisibleSection[], time: number, zoom: number): void => {
     const [near, middle, far] = STEPS[quality];
-    let closeUps = CLOSE_UPS[quality];
+    const limit = closeUpRange(visible, zoom / near);
     shown.fill(0);
     for (const levels of seated) for (const batch of levels) if (batch) batch.count = 0;
     for (const { id, pixels } of visible) {
@@ -136,11 +158,10 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
         let level = coarse;
         if (coarse < 3) {
           const own = zoom / Math.max(0.5, Math.hypot(x - eye.x, y + 0.8 - eye.y, z - eye.z));
-          level = own > near && closeUps > 0 ? 0 : own > middle ? 1 : own > far ? 2 : 3;
+          level = zoom / own < limit ? 0 : own > middle ? 1 : own > far ? 2 : 3;
         }
         const levels = seated[person.body]!;
         if (level === 0 && levels[0]!.count >= levels[0]!.capacity) level = 1;
-        if (level === 0) closeUps--;
         shown[level]!++;
         place(levels[level]!, i, person, time);
       }
@@ -187,6 +208,7 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
       }
       const visible = view.sections(camera);
       eye.setFromMatrixPosition(camera.matrixWorld);
+      camera.getWorldDirection(ahead);
       const key = visible.map((v) => v.id).join();
       const closest = visible[0]?.pixels ?? 0;
       // Distant crowds move at a lower rate; nobody can tell, and phones stay cool.
@@ -214,6 +236,7 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
     dispose: () => {
       batches.dispose();
       texture.dispose();
+      letters.dispose();
       library.dispose();
     },
   };
@@ -231,6 +254,7 @@ const dressWalker = (
   return {
     ...model,
     body,
+    loyal: false,
     pattern: Pattern.stripes,
     cap: true,
     shades: false,

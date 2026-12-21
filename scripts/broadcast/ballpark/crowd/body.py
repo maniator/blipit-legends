@@ -83,7 +83,7 @@ def _along(points, joints, side, chain):
 
 
 def build(library, spec):
-    """Pieces of a spectator for each level of detail, plus rest joints and the mouth."""
+    """Pieces of a spectator for each level of detail, plus rest joints, the mouth and the left eye."""
     shape = library.shape(**spec["shape"])
     scale = spec["stature"] / np.ptp(shape[np.unique(library.faces["body"]), 1])
     shape = shape * scale
@@ -96,7 +96,8 @@ def build(library, spec):
         body = [suit, *skin] if level < 2 else [_close(suit)]
         levels.append(body + headwear.pieces(library, shape, joints, spec, level))
     mouth = shape[np.unique(library.faces["joint-mouth"])].mean(0)
-    return levels, joints, mouth
+    eye = shape[np.unique(library.faces["helper-l-eye"])].mean(0)
+    return levels, joints, mouth, eye
 
 
 def _close(piece):

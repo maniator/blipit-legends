@@ -28,7 +28,7 @@ OUT = pathlib.Path(__file__).resolve().parents[4] / "public/broadcast/ballpark/c
 UNITS_PER_METRE = 8192
 # Triangles kept per level of detail, near to far. Other parts are generated at each level.
 BUDGET = {
-    "suit": (1900, 360, 96, 44), "skin": (1200, 150, 999, 999), "hand": (230, 20, 0, 0),
+    "suit": (1900, 300, 90, 44), "skin": (1300, 130, 999, 999), "hand": (230, 18, 0, 0),
     "eye": (999, 0, 0, 0), "cup": (99, 18, 0, 0), "phone": (12, 12, 0, 0),
     "snack": (99, 0, 0, 0), "finger": (99, 28, 14, 0), "tray": (12, 12, 12, 12),
 }  # fmt: skip
@@ -60,7 +60,7 @@ def lod(pieces, level):
         pair = np.take_along_axis(weights, order, 1)
         level_at = mix(piece.level) if piece.level is not None else np.ones(len(p))
         columns.append(dict(
-            position=p, normal=normals_of(p, t), part=np.full(len(p), PART[piece.part]),
+            position=p, normal=smooth(piece, mix), part=np.full(len(p), PART[piece.part]),
             bones=order, weight=pair[:, 0] / pair.sum(1), along=mix(piece.along),
             tint=mix(piece.tint), level=level_at,
         ))  # fmt: skip
@@ -68,6 +68,13 @@ def lod(pieces, level):
         start += len(p)
     joined = {k: np.concatenate([c[k] for c in columns]) for k in columns[0]}
     return joined, np.concatenate(faces)
+
+
+def smooth(piece, mix):
+    """Normals of the detailed surface, so simplified faces and cloth still shade softly."""
+    detailed = normals_of(piece.positions, piece.triangles)
+    n = np.stack([mix(detailed[:, i]) for i in range(3)], axis=1)
+    return n / np.maximum(1e-9, np.linalg.norm(n, axis=1))[:, None]
 
 
 def pack(v):
@@ -110,7 +117,7 @@ def main(wheel):
         sys.exit(f"Unexpected wheel {library.sha256}")
     out, bodies, matrices, names = Writer(), [], [], None
     for spec in CAST:
-        detail, joints, mouth = build(library, spec)
+        detail, joints, mouth, eye = build(library, spec)
         solver = solver_for(detail[0], joints, mouth)
         poses = key_poses(solver)
         names = names or list(poses)
@@ -123,12 +130,15 @@ def main(wheel):
                 vertices=len(position), triangles=len(faces), position=out.add(position),
                 normal=out.add(normal), skin=out.add(skin), index=out.add(faces.astype(np.uint16)),
             ))  # fmt: skip
-        neck = [round(float(x), 4) for x in joints["neck_01"]]
-        bodies.append(dict(name=spec["name"], stature=spec["stature"], neck=neck, lods=levels))
+        at = lambda point: [round(float(x), 4) for x in point]
+        bodies.append(dict(
+            name=spec["name"], stature=spec["stature"], neck=at(joints["neck_01"]),
+            eye=at(eye), mouth=at(mouth), lods=levels,
+        ))  # fmt: skip
         print(spec["name"], [(l["vertices"], l["triangles"]) for l in levels])
     texture = np.array(matrices).reshape(len(CAST) * len(names), len(BONES) * 3, 4)
     header = dict(
-        version=1, unitsPerMetre=UNITS_PER_METRE, seatHeight=SEAT_HEIGHT, parts=PARTS,
+        version=2, unitsPerMetre=UNITS_PER_METRE, seatHeight=SEAT_HEIGHT, parts=PARTS,
         bones=len(BONES), headBones=[INDEX["neck_01"], INDEX["head"]], poses=names,
         matrices=out.add(texture.astype(np.float16)), bodies=bodies,
     )  # fmt: skip

@@ -21,6 +21,8 @@ export interface Person {
   body: number;
   /** Which club they support, or null for people just enjoying the day. */
   supports: 0 | 1 | null;
+  /** Wearing the club's colours. */
+  loyal: boolean;
   /** 0 sleepy … 1 first on their feet. */
   energy: number;
   /** Friends share a number and tend to react together. */
@@ -158,6 +160,7 @@ const dress = (
   );
   const grown = [0, 1, 2, 3].includes(body);
   return {
+    loyal,
     pattern,
     sleeve:
       warm || p(53) < 0.12

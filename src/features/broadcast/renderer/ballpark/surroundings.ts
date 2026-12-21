@@ -15,6 +15,7 @@ import {
   Points,
   PointsMaterial,
   Quaternion,
+  type Texture,
   Vector3,
 } from "three";
 
@@ -177,9 +178,9 @@ const city = (design: ParkDesign, a: Atmosphere, count: number): Mesh => {
       const s = positions.length / 3;
       positions.push(x + ax, 0, z + az, x + bx, 0, z + bz, x + bx, h, z + bz, x + ax, h, z + az);
       const n = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]][k]!; // prettier-ignore
-      const run = Math.hypot(bx - ax, bz - az) / 3.4;
+      const run = Math.hypot(bx - ax, bz - az) / 2.7;
       const shift = Math.floor(pick(design.seed, i, 67) * 60);
-      uvs.push(shift, 0, shift + run, 0, shift + run, h / 3.6, shift, h / 3.6);
+      uvs.push(shift, 0, shift + run, 0, shift + run, h / 3.3, shift, h / 3.3);
       for (let v = 0; v < 4; v++) {
         normals.push(...n);
         tints.push(tint.r, tint.g, tint.b);
@@ -207,7 +208,7 @@ const city = (design: ParkDesign, a: Atmosphere, count: number): Mesh => {
         float pane = step(0.2, at.x) * step(at.x, 0.8) * step(0.28, at.y) * step(at.y, 0.82);
         float who = fract(sin(dot(cell, vec2(41.3, 289.1))) * 9173.7);
         pane = mix(0.32, pane, soft);
-        diffuseColor.rgb *= 1.0 - 0.55 * pane;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.14, 0.18) * (0.6 + 0.8 * who), 0.62 * pane);
         float awake = mix(0.35, step(0.62, who), soft);
         totalEmissiveRadiance += vec3(1.0, 0.76, 0.44) * pane * awake * lit * lit * (0.35 + 0.5 * who);`,
       );
@@ -215,7 +216,7 @@ const city = (design: ParkDesign, a: Atmosphere, count: number): Mesh => {
   return new Mesh(geometry, material);
 };
 
-const trees = (design: ParkDesign, count: number): InstancedMesh => {
+const trees = (design: ParkDesign, detail: Texture, count: number): InstancedMesh => {
   const geometry = new IcosahedronGeometry(1, 3);
   const at = geometry.getAttribute("position");
   const seeds = new Map<string, number>();
@@ -229,6 +230,27 @@ const trees = (design: ParkDesign, count: number): InstancedMesh => {
   geometry.setAttribute("normal", at.clone());
   geometry.normalizeNormals();
   const material = new MeshStandardMaterial({ roughness: 1 });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.detailMap = { value: detail };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLeaf;")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvLeaf = position + instanceMatrix[3].xyz * 0.13;",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vLeaf;\nuniform sampler2D detailMap;",
+      )
+      .replace(
+        "#include <map_fragment>",
+        /* glsl */ `
+        float leaf = texture2D(detailMap, vLeaf.xy * 0.55).g * 0.5 + texture2D(detailMap, vLeaf.zy * 0.55 + 0.3).g * 0.5;
+        float clump = texture2D(detailMap, vLeaf.xz * 0.21 + vLeaf.y * 0.17).b;
+        diffuseColor.rgb *= (0.25 + 1.5 * leaf) * (0.45 + clump);`,
+      );
+  };
   const mesh = new InstancedMesh(geometry, material, count);
   const matrix = new Matrix4();
   const color = new Color();
@@ -259,6 +281,7 @@ const trees = (design: ParkDesign, count: number): InstancedMesh => {
 export const createSurroundings = (
   design: ParkDesign,
   a: Atmosphere,
+  detail: Texture,
   builders: { masonry: MeshBuilder; painted: MeshBuilder; metal: MeshBuilder },
   amount: number,
 ): Surroundings => {
@@ -266,7 +289,7 @@ export const createSurroundings = (
   const banks = towers(builders.metal, design);
   const lamps = lampBanks(banks, builders.metal, a.floodlights);
   const skyline = city(design, a, Math.round(130 * amount));
-  const wood = trees(design, Math.round(260 * amount));
+  const wood = trees(design, detail, Math.round(260 * amount));
   const land = new Mesh(
     new PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2).translate(0, -0.25, 0),
     new MeshStandardMaterial({ color: "#3f4636", roughness: 1 }),
