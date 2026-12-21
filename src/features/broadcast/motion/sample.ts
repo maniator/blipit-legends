@@ -143,6 +143,7 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     speed,
     style: params.style ?? 0.5,
     footfalls: params.footfalls,
+    turning: params.turning,
   });
   if (name === "bat_walk") {
     const { pelvis } = frame;

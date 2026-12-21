@@ -1,18 +1,18 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 
-import { type ArmGoal, FOREARM, hand, UPPER_ARM } from "./arms";
-import type { FootGoal, Frame } from "./frame";
+import { type FootGoal, type Frame, hipDrop } from "./frame";
 import { recordedStroll } from "./recorded/people";
+import { recordedFeet, recordedRun } from "./recorded/running";
 import type { Side } from "./skeleton";
 import { buildTrack, type Keys, sampleTrack, type Track } from "./tracks";
-import { addScaled, clamp, DEG, lerp, smooth } from "./vec";
+import { clamp, DEG, lerp, smooth } from "./vec";
 
 /**
  * Locomotion. The cycle advances with distance travelled, never with time: each foot is put down
  * at a spot and stays there while the body passes over it, whatever the speed does meanwhile.
  *
- * Step length and time on the ground follow measured running, 3.5 to 9 m/s: Dorn, Schache and
- * Pandy, J Exp Biol 215 (2012), table 2; foot placement at speed from Bissas et al. (2019).
+ * How the feet and the body move is recorded from real people. How long a step is at each speed
+ * follows measured running, 3.5 to 9 m/s: Dorn, Schache and Pandy, J Exp Biol 215 (2012), table 2.
  */
 export interface Gait {
   /** Metres covered by one full cycle (two steps). */
@@ -25,15 +25,6 @@ export interface Gait {
   /** Heel lift during stance: `[fraction of stance, degrees]`. Negative lands on the heel. */
   roll: Keys;
   width: number;
-  pelvisHeight: number;
-  bounce: number;
-  lean: number;
-  hipTurn: number;
-  hipDrop: number;
-  /** Upper-arm swing forward and back, and elbow bend, degrees. */
-  armForward: number;
-  armBack: number;
-  elbow: number;
   /** Speed at which the gait looks as authored. */
   speed: number;
 }
@@ -56,76 +47,21 @@ export const WALK: Gait = {
     [1, 54],
   ],
   width: 0.09,
-  pelvisHeight: 0.965,
-  bounce: 0.018,
-  lean: 3,
-  hipTurn: 6,
-  hipDrop: 3,
-  armForward: 22,
-  armBack: 20,
-  elbow: 22,
   speed: 1.4,
 };
+const WALK_HEIGHT = 0.965;
+const WALK_LEAN = 3;
+/** Halfway up the recorded runners' bounce. */
+const RUNNING_HEIGHT = 0.955;
 
-export const JOG: Gait = {
-  stride: 2.6,
-  strike: 0.38,
-  toeOff: -0.5,
-  swing: [
-    [0, 0, -0.5, 58],
-    [0.28, 0.27, -0.55, 78],
-    [0.55, 0.25, 0.02, 40],
-    [0.8, 0.13, 0.42, 2],
-    [1, 0, 0.38, -4],
-  ],
-  roll: [
-    [0, -4],
-    [0.2, 0],
-    [0.5, 4],
-    [1, 58],
-  ],
-  width: 0.07,
-  pelvisHeight: 0.93,
-  bounce: 0.036,
-  lean: 8,
-  hipTurn: 8,
-  hipDrop: 4,
-  armForward: 30,
-  armBack: 42,
-  elbow: 85,
-  speed: 3.4,
-};
+export const JOG: Gait = { ...recordedFeet("jogA"), width: 0.055 };
 
-export const RUN: Gait = {
-  stride: 4.06,
-  strike: 0.39,
-  toeOff: -0.53,
-  swing: [
-    [0, 0, -0.53, 69],
-    [0.17, 0.32, -0.7, 92],
-    [0.36, 0.52, -0.36, 88],
-    [0.58, 0.44, 0.3, 42],
-    [0.78, 0.27, 0.62, 12],
-    [0.92, 0.09, 0.52, 6],
-    [1, 0, 0.39, 6],
-  ],
-  roll: [
-    [0, 6],
-    [0.3, 3],
-    [0.55, 17],
-    [1, 69],
-  ],
-  width: 0.05,
-  pelvisHeight: 0.895,
-  bounce: 0.028,
-  lean: 13,
-  hipTurn: 11,
-  hipDrop: 4,
-  armForward: 42,
-  armBack: 62,
-  elbow: 92,
-  speed: 7.5,
-};
+export const RUN: Gait = { ...recordedFeet("run"), width: 0.05 };
+
+/** As fast as anyone here gets, metres a second. */
+const FLAT_OUT = 8.5;
+/** 0 at the recorded runner's speed, 1 flat out. */
+const drive = (speed: number): number => clamp((speed - RUN.speed) / (FLAT_OUT - RUN.speed), 0, 1);
 
 interface GaitTracks {
   swing: Track;
@@ -174,7 +110,7 @@ interface Step extends Footfall {
   contact: number;
 }
 
-/** Jogging grows into sprinting: 0 at a jog's pace, 1 at a sprint's. */
+/** Jogging grows into running: 0 at the recorded jog's pace, 1 at the recorded run's. */
 const urgency = (gait: Gait, speed: number): number =>
   gait === WALK ? 0 : smooth((speed - JOG.speed) / (RUN.speed - JOG.speed));
 
@@ -264,7 +200,7 @@ const stepAt = (gait: Gait, falls: readonly Footfall[] | undefined, n: number): 
   }
   const k = urgency(gait, fall.speed);
   const own = gait === WALK ? WALK : JOG;
-  const reach = clamp(length / lerp(own.stride / 2, RUN.stride / 2, k), 0.3, 1.06);
+  const reach = clamp(length / lerp(own.stride / 2, RUN.stride / 2, k), 0.3, 1.1);
   const strike = lerp(own.strike, RUN.strike, k) * reach;
   const toeOff = lerp(own.toeOff, RUN.toeOff, k) * reach;
   return { ...fall, length, strike, contact: strike - toeOff };
@@ -290,37 +226,18 @@ const footAt = (
   const gone = at - from.at;
   const k = urgency(gait, from.speed);
   if (gone < from.contact) {
-    const [pitch] = sampleBoth(gait, "roll", gone / from.contact, k);
+    const spent = gone / from.contact;
+    // Flat out, people push off right through the toes.
+    const pitch = sampleBoth(gait, "roll", spent, k)[0] + 14 * drive(from.speed) * spent ** 3;
     const heel = pitch < 0 ? 0.13 * Math.sin(-pitch * DEG) : 0;
     return { ball: [x, heel, from.strike - gone], yaw, pitch: pitch * DEG };
   }
   const u = clamp((gone - from.contact) / (to.at - from.at - from.contact), 0, 1);
-  const [height, along, pitch] = sampleBoth(gait, "swing", u, lerp(k, urgency(gait, to.speed), u));
+  const [height, along, lift] = sampleBoth(gait, "swing", u, lerp(k, urgency(gait, to.speed), u));
+  const pitch = lift + 14 * drive(from.speed) * Math.max(0, 1 - 2 * u) ** 2;
   const z = lerp(from.strike - from.contact, to.strike, along);
   const heel = pitch < 0 ? 0.13 * Math.sin(-pitch * DEG) : 0;
   return { ball: [x, Math.max(0, height * vigor) + heel, z], yaw, pitch: pitch * DEG };
-};
-
-/** Arm pumping fore and aft in the plane of travel; `swing` is -1 (back) … 1 (forward). */
-export type ArmSwing = Pick<Gait, "armForward" | "armBack" | "elbow">;
-export const pumpArm = (side: Side, gait: ArmSwing, swing: number, vigor: number): ArmGoal => {
-  const effort = lerp(0.5, 1, clamp(vigor, 0, 1));
-  const shoulder = (swing > 0 ? gait.armForward : gait.armBack) * swing * effort * DEG;
-  const elbow = (gait.elbow + 12 * swing * effort) * DEG;
-  // The hand crosses toward the breastbone in front and clears the hip behind.
-  const out = 0.16 + 0.12 * Math.max(0, -swing);
-  const inward = 0.3 * Math.max(0, swing);
-  const upper: Vec3 = [
-    UPPER_ARM * out,
-    -UPPER_ARM * Math.cos(shoulder),
-    UPPER_ARM * Math.sin(shoulder),
-  ];
-  const wrist: Vec3 = [
-    upper[0] - FOREARM * inward,
-    upper[1] - FOREARM * Math.cos(shoulder + elbow),
-    upper[2] + FOREARM * Math.sin(shoulder + elbow),
-  ];
-  return hand(side, wrist, { elbow: addScaled(upper, wrist, -0.5), turn: 8, flex: 4 });
 };
 
 export interface GaitMoment {
@@ -328,14 +245,18 @@ export interface GaitMoment {
   speed: number;
   style: number;
   footfalls?: readonly Footfall[];
+  turning?: number;
 }
+
+/** Steepest anyone leans into a turn, radians, and the sideways pull, m/s², that comes close to it. */
+const BANK = { most: 0.3, pull: 9 };
 
 /** How fast the recorded person was walking, metres a second in our size. */
 const RECORDED_PACE = 0.95;
 
 export const gaitFrame = (
   gait: Gait,
-  { travelled, speed, style, footfalls }: GaitMoment,
+  { travelled, speed, style, footfalls, turning = 0 }: GaitMoment,
 ): Frame => {
   // The step under way: the last landing at or before this point.
   let n = Math.floor((2 * travelled) / gait.stride);
@@ -355,43 +276,26 @@ export const gaitFrame = (
   const pace = footfalls ? lerp(now.speed, next.speed, progress) : speed;
   const k = urgency(gait, footfalls ? pace : gait.speed);
   const own = gait === WALK ? WALK : JOG;
-  const mix = (name: "pelvisHeight" | "bounce" | "lean" | "hipTurn" | "hipDrop"): number =>
-    lerp(own[name], RUN[name], k);
-  const vigor = clamp(Math.abs(pace) / lerp(own.speed, RUN.speed, k), 0.35, 1.1);
-
-  // One swing of the arms per cycle, opposite to the legs, mid-swing at mid-stance.
+  const vigor =
+    clamp(Math.abs(pace) / lerp(own.speed, RUN.speed, k), 0.35, 1.1) * (1 + 0.12 * drive(pace));
   const phaseL = (progress + (onLeft ? 0 : 1)) / 2;
-  const turn = Math.cos(2 * Math.PI * (phaseL - 0.02));
-  // Lowest halfway through the time on the ground.
-  const low = lerp(now.contact / now.length, next.contact / next.length, progress) / 2;
-  const height =
-    mix("pelvisHeight") - mix("bounce") * vigor * Math.cos(2 * Math.PI * (progress - low));
-  const sway = Math.sin(2 * Math.PI * (phaseL + 0.25 - low / 2));
-  // The body leans into a start and sits back against a stop.
-  const push = lerp(now.push, next.push, progress);
-  const lean =
-    mix("lean") * lerp(0.6, 1.1, clamp(vigor, 0, 1)) +
-    clamp(push * 2.6, -8, 14) * (gait === WALK ? 0.3 : 1) +
-    (style - 0.5) * 2;
-  const hipYaw = -mix("hipTurn") * turn * vigor;
-  const drop = mix("hipDrop") * sway * vigor;
-  const arms: ArmSwing = {
-    armForward: lerp(own.armForward, RUN.armForward, k),
-    armBack: lerp(own.armBack, RUN.armBack, k),
-    elbow: lerp(own.elbow, RUN.elbow, k),
-  };
   const [before, after] = [step(n - 1), step(n + 2)];
   const standing = { from: now, to: after, at: travelled };
   const swinging = { from: before, to: next, at: travelled };
   const footL = footAt(gait, onLeft ? standing : swinging, "l", vigor);
   const footR = footAt(gait, onLeft ? swinging : standing, "r", vigor);
+  const push = lerp(now.push, next.push, progress);
   if (gait === WALK) {
     // Feet are placed by the plan, the rest of the body is someone's real walk in the same phase.
     const strides = Math.floor(n / 2) + phaseL + Math.round(style * 5);
     const size = clamp(Math.abs(pace) / RECORDED_PACE, 0.25, 1.35) * lerp(0.85, 1.15, style);
     const { pelvis, hips, chest, look, armL, armR } = recordedStroll(strides, size);
+    const lean =
+      WALK_LEAN * lerp(0.6, 1.1, clamp(vigor, 0, 1)) +
+      clamp(push * 0.8, -2.4, 4.2) +
+      (style - 0.5) * 2;
     return {
-      pelvis: [pelvis[0], WALK.pelvisHeight + pelvis[1], pelvis[2]],
+      pelvis: [pelvis[0], WALK_HEIGHT + pelvis[1], pelvis[2]],
       pelvisRot: [hips[0] * DEG, (hips[1] + lean * 0.5) * DEG, hips[2] * DEG],
       chestRot: [chest[0] * DEG, (chest[1] + lean * 0.7) * DEG, chest[2] * DEG],
       look: [12 * Math.sin(look[0] * DEG), 1.5 - 12 * Math.sin(look[1] * DEG), 12],
@@ -404,17 +308,62 @@ export const gaitFrame = (
       bat: null,
     };
   }
+  const { pelvis, hips, chest, gaze, armL, armR } = recordedRun({
+    phase: phaseL,
+    urgency: k,
+    style,
+    size: clamp(vigor, 0.6, 1.15),
+  });
+  // The body leans into a start and into a sprint, and sinks and sits back against a stop.
+  const lean = clamp(push * 2.6, -9, 14) + 4 * drive(pace) + (style - 0.5) * 3;
+  const sink = 0.012 + 0.045 * drive(pace) + 0.012 * clamp(-push, 0, 4);
+  // The faster someone runs, the flatter.
+  const height =
+    RUNNING_HEIGHT + (pelvis[1] - RUNNING_HEIGHT) * (1 - 0.12 * k - 0.2 * drive(pace)) - sink;
+  const bank = BANK.most * Math.tanh((pace * turning) / BANK.pull);
+  const trunk = {
+    // Our feet are a little longer than theirs; further forward, the hips open as far as theirs did.
+    pelvis: [
+      pelvis[0] + height * Math.sin(bank),
+      height * Math.cos(bank),
+      pelvis[2] + lerp(0.045, 0.02, k),
+    ] as Vec3,
+    pelvisRot: [hips[0] * DEG, (hips[1] + lean * 0.6) * DEG, hips[2] * DEG - bank] as Vec3,
+  };
+  const drop = Math.max(hipDrop(trunk, footL, "l"), hipDrop(trunk, footR, "r"));
   return {
-    pelvis: [gait.width * 0.32 * sway, height, 0],
-    pelvisRot: [hipYaw * DEG, lean * 0.7 * DEG, drop * DEG],
-    chestRot: [-hipYaw * 2.1 * DEG, lean * 0.45 * DEG, -drop * 0.9 * DEG],
-    look: [0, 1.62, 12],
-    armL: pumpArm("l", arms, -turn, vigor),
-    armR: pumpArm("r", arms, turn, vigor),
+    ...trunk,
+    pelvis: [trunk.pelvis[0], trunk.pelvis[1] - drop, trunk.pelvis[2]],
+    chestRot: [chest[0] * DEG, (chest[1] + lean * 0.4) * DEG, chest[2] * DEG + bank * 0.35],
+    look: [12 * Math.sin(gaze * DEG) + 5 * bank, 1.62, 12],
+    armL,
+    armR,
     footL,
     footR,
     gripL: 0.55,
     gripR: 0.55,
     bat: null,
+  };
+};
+
+/**
+ * A steady run `ahead` metres past a landing of the left foot, as rows for clips that take over
+ * from a run or hand over to one: turns and heel lift in degrees, feet as x, height, z, yaw, lift.
+ */
+export const runningRows = (speed: number, ahead: number, style = 0.5) => {
+  const length = stepLength(RUN, speed);
+  const footfalls = Array.from({ length: 6 }, (_, i) => ({ at: i * length, speed, push: 0 }));
+  const frame = gaitFrame(RUN, { travelled: 2 * length + ahead, speed, style, footfalls });
+  const degrees = (turns: Vec3): number[] => turns.map((v) => v / DEG);
+  const foot = ({ ball, yaw, pitch }: FootGoal): number[] => [...ball, yaw / DEG, pitch / DEG];
+  return {
+    step: length,
+    pelvis: frame.pelvis as readonly number[],
+    hips: degrees(frame.pelvisRot),
+    chest: degrees(frame.chestRot),
+    armL: frame.armL,
+    armR: frame.armR,
+    footL: foot(frame.footL),
+    footR: foot(frame.footR),
   };
 };

@@ -170,6 +170,13 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
   return falls;
 };
 
+const TURN_REACH = 0.3;
+/** Radians a second to the left, over a stretch wide enough to lean into and out of a turn. */
+const turningAt = (track: ActorTrack, t: number): number => {
+  const [before, after] = [sampleRoot(track, t - TURN_REACH), sampleRoot(track, t + TURN_REACH)];
+  return turnBy(0, after.yaw - before.yaw, 1) / (2 * TURN_REACH);
+};
+
 const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
   if (!isLocomotion(seg.motion))
     return sampleMotion(seg.motion, seg.offset + (t - seg.t0), seg.params);
@@ -180,6 +187,7 @@ const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root
     speed: root.speed / scale,
     travelled: root.travelled / scale,
     footfalls: footfallsOf(track, seg, scale),
+    turning: RUNS.has(seg.motion) ? turningAt(track, t) : 0,
   });
 };
 
