@@ -124,25 +124,26 @@ const holdHandle = (
   elbowDir: Vec3,
 ): { wrist: Vec3; dir: Vec3; palm: Vec3; bend: Vec3 } => {
   const s = side === "l" ? 1 : -1;
-  let wrist = grip;
-  let dir: Vec3 = [0, 0, 1];
-  let palm: Vec3 = [0, 1, 0];
-  let bend = elbowDir;
-  for (let i = 0; i < 4; i += 1) {
+  const settle = (wrist: Vec3): { forearm: Vec3; bend: Vec3 } => {
     const shoulder = shoulderOf(torso, side, wrist);
-    bend = elbowBend(torso, side, shoulder, wrist, elbowDir);
+    const bend = elbowBend(torso, side, shoulder, wrist, elbowDir);
     const { joint } = solveJoint(shoulder, wrist, bend, UPPER_ARM, FOREARM);
-    const forearm = normalize(sub(wrist, joint));
-    const along = clamp(dot(forearm, handle), -0.45, 0.6);
-    // Knuckles follow the forearm, drawn down and ahead of the chest. Without that
-    // pull the wrist would flip when the handle runs along the forearm.
-    const ahead = rotate(torso.chest, [-s * 0.2, -0.6, 0.3]);
-    const across = normalize(reject(addScaled(forearm, ahead, 0.8), handle));
-    dir = normalize(addScaled(across, handle, along * 0.75));
-    palm = normalize(cross(dir, handle));
-    if (s < 0) palm = [-palm[0], -palm[1], -palm[2]];
-    wrist = addScaled(addScaled(grip, dir, -GRIP.along), palm, -GRIP.out);
-  }
+    return { forearm: normalize(sub(wrist, joint)), bend };
+  };
+  // Worked out from the handle, not from the wrist that results: fed back into itself, a forearm
+  // in line with the handle has two answers and the wrist flips between them.
+  const near = addScaled(grip, normalize(sub(shoulderOf(torso, side, grip), grip)), GRIP.along);
+  const { forearm } = settle(near);
+  const along = clamp(dot(forearm, handle), -0.45, 0.6);
+  // Knuckles follow the forearm, drawn down and ahead of the chest. Without that
+  // pull the wrist would flip when the handle runs along the forearm.
+  const ahead = rotate(torso.chest, [-s * 0.2, -0.6, 0.3]);
+  const across = normalize(reject(addScaled(forearm, ahead, 1.1), handle));
+  const dir = normalize(addScaled(across, handle, along * 0.75));
+  let palm = normalize(cross(dir, handle));
+  if (s < 0) palm = [-palm[0], -palm[1], -palm[2]];
+  const wrist = addScaled(addScaled(grip, dir, -GRIP.along), palm, -GRIP.out);
+  const { bend } = settle(wrist);
   return { wrist, dir, palm, bend };
 };
 
