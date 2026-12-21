@@ -4,6 +4,7 @@ import { ANNOUNCERS } from "@feat/broadcast/booth";
 import { useGameContext } from "@feat/gameplay/context/index";
 
 import FinalCard from "../FinalCard";
+import FreeViewBar from "../FreeViewBar";
 import GraphicCard from "../GraphicCard";
 import { useGraphicQueue } from "../graphics/useGraphicQueue";
 import Icon from "../Icon";
@@ -44,6 +45,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   replay,
   fullscreen,
   floating,
+  picture,
   alerts,
   voice,
   manager,
@@ -101,7 +103,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
         </BugSlot>
-        <LowerSlot $covered={deciding || panel !== null}>
+        <LowerSlot $covered={deciding || panel !== null} $clear={controlsIdle}>
           {graphic && !replaying && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
@@ -139,6 +141,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                 <SettingsPanel
                   settings={settings}
                   onChange={onSettingsChange}
+                  picture={picture}
                   alerts={alerts}
                   voice={voice}
                 />
@@ -177,6 +180,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             />
           )}
           {!replaying && <ViewActions fullscreen={fullscreen} floating={floating} />}
+          {settings.camera === "free" && !deciding && panel === null && (
+            <FreeViewBar
+              onReset={picture.onResetView}
+              onLeave={() => onSettingsChange({ camera: "auto" })}
+            />
+          )}
         </TransportSlot>
       </Frame>
     </Stage>

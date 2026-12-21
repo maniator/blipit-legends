@@ -54,6 +54,7 @@ const setup = (
     replay: null,
     fullscreen: { active: false, onToggle: vi.fn() },
     floating: null,
+    picture: { autoLevel: "medium", size: () => null, onResetView: vi.fn() },
     alerts: { volume: 0.5, onVolumeChange: vi.fn(), onToggleMute: vi.fn() },
     voice: { kind: "device", reason: null, pack: null },
     manager: manager(),

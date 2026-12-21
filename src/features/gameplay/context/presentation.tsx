@@ -24,6 +24,10 @@ export interface PresentationGate {
   ready: boolean;
   /** Outcomes are settled without being acted out. */
   instant: boolean;
+  /** Someone needs the game to stand still between pitches. */
+  held: boolean;
+  /** Keeps the next pitch from being thrown until the returned function is called. */
+  hold: () => () => void;
   /** Called by the view once it can show plays, and with null when it goes away. */
   attach: (source: PresentationSource | null) => void;
 }
@@ -48,6 +52,17 @@ export const PresentationProvider: React.FunctionComponent<{
     source ? source.snapshot() : NOTHING_SHOWN,
   );
 
+  const [holds, setHolds] = React.useState(0);
+  const hold = React.useCallback(() => {
+    let released = false;
+    setHolds((count) => count + 1);
+    return () => {
+      if (!released) setHolds((count) => count - 1);
+      released = true;
+    };
+  }, []);
+  const held = holds > 0;
+
   const waiting = shown ? events.find((event) => event.seq > shown.revealedSeq) : undefined;
   const ready = shown !== null && !waiting && shown.settled;
 
@@ -63,8 +78,8 @@ export const PresentationProvider: React.FunctionComponent<{
   else if (active && !ready) value = { ...live, pendingDecision: null };
 
   const gate = React.useMemo(
-    () => (active ? { ready, instant, attach } : null),
-    [active, ready, instant],
+    () => (active ? { ready, instant, held, hold, attach } : null),
+    [active, ready, instant, held, hold],
   );
 
   return (

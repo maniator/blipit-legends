@@ -12,7 +12,11 @@ import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden"
 import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { Director } from "@feat/broadcast/director/Director";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
-import { useBroadcastLoop, useBroadcastScene } from "@feat/broadcast/hooks/useBroadcastScene";
+import {
+  autoQuality,
+  useBroadcastLoop,
+  useBroadcastScene,
+} from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
@@ -249,7 +253,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           <progress max={1} value={status.progress || undefined} />
         </Loading>
       )}
-      {ready && (
+      {status.phase === "ready" && (
         <BroadcastOverlay
           teams={looks}
           revealed={show.revealed}
@@ -268,6 +272,11 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               ? { active: floating.active, failed: floating.failed, onToggle: floating.toggle }
               : null
           }
+          picture={{
+            autoLevel: autoQuality(),
+            size: () => ({ width: status.canvas.width, height: status.canvas.height }),
+            onResetView: () => status.scene.resetFreeView(),
+          }}
           alerts={alerts}
           voice={{ kind: sound.voice, reason: sound.voiceReason, pack: sound.pack }}
           manager={manager}

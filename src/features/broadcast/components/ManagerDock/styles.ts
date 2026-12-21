@@ -1,5 +1,7 @@
 import styled from "styled-components";
 
+import { cq } from "../containerQueries";
+
 /**
  * Hosts Classic's manager components unchanged. Only their fit is adjusted here: touch-sized
  * controls, and the tuning sheet laid out inside the dock instead of over the page.
@@ -58,7 +60,6 @@ export const DecisionRegion = styled.div`
   flex-shrink: 0;
   max-height: 100%;
   overflow-y: auto;
-  overscroll-behavior: contain;
   border-radius: ${({ theme }) => theme.radii.xl};
 
   &:focus {
@@ -76,6 +77,12 @@ export const DecisionRegion = styled.div`
   }
   && [data-testid="pinch-hitter-select"] {
     width: 100%;
+  }
+  ${cq.squat} {
+    && [data-testid="manager-decision-panel"] {
+      gap: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+      padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.sm};
+    }
   }
 
   /* A pinch-hit choice carries many facts. Keep the timer and the buttons in view above them;
