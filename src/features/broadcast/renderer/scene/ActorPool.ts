@@ -33,6 +33,10 @@ const keyOf = (track: ActorTrack): string => {
 };
 
 /** Turns actor tracks into posed characters, reusing one character per player and outfit. */
+/** Left-handed hitters hold the knob end in the right hand, whichever hand they throw with. */
+const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
+  segments[0]?.params.side === "L" ? "r" : "l";
+
 export class ActorPool {
   private readonly entries = new Map<string, Entry>();
   private readonly frustum = new Frustum();
@@ -164,7 +168,7 @@ export class ActorPool {
     const distance = camera.position.distanceTo(this.sphere.center) * zoom;
     character.setDistance(distance);
     character.applyPose(solvePose(pose, REST_SKELETON));
-    character.setBat(hasBat ? pose.batDir : null);
+    character.setBat(hasBat ? pose.batDir : null, bottomHand(track));
     return distance;
   }
 

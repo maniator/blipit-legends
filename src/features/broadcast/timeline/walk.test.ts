@@ -40,6 +40,8 @@ describe("the next hitter", () => {
       const walk = batter?.segments.find((s) => s.motion === "bat_walk" && s.t0 < digIn);
       if (!batter || !walk) continue;
       arrivals += 1;
+      const swings = batter.segments.some((s) => s.motion === "bat_loosen" && s.t0 < digIn);
+      if (pacing === "realistic") expect(swings).toBe(true);
       let last = sampleRoot(batter, walk.t0);
       for (let t = walk.t0; t < digIn; t += 0.1) {
         const now = sampleRoot(batter, t);

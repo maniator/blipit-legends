@@ -81,12 +81,12 @@ export const createSketchLibrary = (): CharacterLibrary => {
           }
           skull.position.copy(at.head).y += 0.09;
         },
-        setBat: (direction) => {
+        setBat: (direction, held = spec.throws === "R" ? "l" : "r") => {
           bat.visible = direction !== null;
           if (!direction) return;
           d.set(direction[0], direction[1], direction[2]).normalize();
           bat.quaternion.setFromUnitVectors(UP, d);
-          bat.position.copy(at[spec.throws === "R" ? "hand_l" : "hand_r"]).addScaledVector(d, 0.4);
+          bat.position.copy(at[`hand_${held}`]).addScaledVector(d, 0.4);
         },
         setDistance: () => {},
         dispose: () => {
