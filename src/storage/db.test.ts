@@ -141,18 +141,20 @@ describe("getDb hidden-team restore failure", () => {
   it("still opens the DB and never wipes it, even for a schema-failure code", async () => {
     await db.close();
     const removeRxDatabaseMock = vi.fn();
+    const restoreMock = vi.fn().mockRejectedValue({ code: "DM4" });
     vi.resetModules();
     vi.doMock("rxdb", async (importActual) => ({
       ...(await importActual<typeof import("rxdb")>()),
       removeRxDatabase: removeRxDatabaseMock,
     }));
     vi.doMock("@feat/customTeams/storage/customTeamNameIndex", () => ({
-      restoreTeamsMissingNameLowercase: vi.fn().mockRejectedValue({ code: "DM4" }),
+      restoreTeamsMissingNameLowercase: restoreMock,
     }));
 
     const dbModule = await import("./db");
     try {
       expect((await dbModule.getDb()).teams).toBeDefined();
+      expect(restoreMock).toHaveBeenCalledTimes(1);
       expect(removeRxDatabaseMock).not.toHaveBeenCalled();
       expect(dbModule.wasDbReset()).toBe(false);
     } finally {

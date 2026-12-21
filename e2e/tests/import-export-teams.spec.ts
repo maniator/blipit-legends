@@ -326,57 +326,63 @@ test.describe("Custom Teams — Import/Export", { tag: "@desktop-only" }, () => 
     await expect(page.getByTestId("custom-team-list-item")).toHaveCount(1);
   });
 
-  test("teams from an older export file stay listed after a reload, and hidden ones come back", async ({
-    page,
-  }) => {
-    await importTeamsFixture(page, "fixture-teams.json", { returnHome: false });
-    const list = page.getByTestId("custom-team-list");
-    const expectTeamsListed = async () => {
-      await expect(list.getByText("Visitors").first()).toBeVisible({ timeout: 15_000 });
-      await expect(list.getByText("Locals").first()).toBeVisible();
-    };
-    await expectTeamsListed();
-    await page.reload();
-    await expectTeamsListed();
+  test.describe("teams from older export files", () => {
+    // The service worker answers every navigation with the app, which would bypass the
+    // blank page this test routes.
+    test.use({ serviceWorkers: "block" });
 
-    // Put the stored teams in the state older app versions left them in, from a page that
-    // does not run the app so its database connection cannot interfere.
-    await page.route("**/blank-for-test", (route) =>
-      route.fulfill({ contentType: "text/html", body: "<p>blank</p>" }),
-    );
-    await page.goto("/blank-for-test");
-    await expect(page.getByText("blank", { exact: true })).toBeVisible();
-    const changed = await page.evaluate(async () => {
-      const info = (await indexedDB.databases()).find((d) =>
-        /^rxdb-dexie-.*--teams$/.test(d.name!),
+    test("teams from an older export file stay listed after a reload, and hidden ones come back", async ({
+      page,
+    }) => {
+      await importTeamsFixture(page, "fixture-teams.json", { returnHome: false });
+      const list = page.getByTestId("custom-team-list");
+      const expectTeamsListed = async () => {
+        await expect(list.getByText("Visitors").first()).toBeVisible({ timeout: 15_000 });
+        await expect(list.getByText("Locals").first()).toBeVisible();
+      };
+      await expectTeamsListed();
+      await page.reload();
+      await expectTeamsListed();
+
+      // Put the stored teams in the state older app versions left them in, from a page that
+      // does not run the app so its database connection cannot interfere.
+      await page.route("**/blank-for-test", (route) =>
+        route.fulfill({ contentType: "text/html", body: "<p>blank</p>" }),
       );
-      const idb = await new Promise<IDBDatabase>((res, rej) => {
-        const req = indexedDB.open(info!.name!);
-        req.onsuccess = () => res(req.result);
-        req.onerror = () => rej(req.error);
+      await page.goto("/blank-for-test");
+      await expect(page.getByText("blank", { exact: true })).toBeVisible();
+      const changed = await page.evaluate(async () => {
+        const info = (await indexedDB.databases()).find((d) =>
+          /^rxdb-dexie-.*--teams$/.test(d.name!),
+        );
+        const idb = await new Promise<IDBDatabase>((res, rej) => {
+          const req = indexedDB.open(info!.name!);
+          req.onsuccess = () => res(req.result);
+          req.onerror = () => rej(req.error);
+        });
+        return new Promise<number>((res, rej) => {
+          let count = 0;
+          const tx = idb.transaction("docs", "readwrite");
+          tx.objectStore("docs").openCursor().onsuccess = (e) => {
+            const cursor = (e.target as IDBRequest<IDBCursorWithValue | null>).result;
+            if (!cursor) return;
+            const { nameLowercase: _dropped, ...rest } = cursor.value;
+            cursor.update(rest);
+            count++;
+            cursor.continue();
+          };
+          tx.oncomplete = () => {
+            idb.close();
+            res(count);
+          };
+          tx.onerror = () => rej(tx.error);
+        });
       });
-      return new Promise<number>((res, rej) => {
-        let count = 0;
-        const tx = idb.transaction("docs", "readwrite");
-        tx.objectStore("docs").openCursor().onsuccess = (e) => {
-          const cursor = (e.target as IDBRequest<IDBCursorWithValue | null>).result;
-          if (!cursor) return;
-          const { nameLowercase: _dropped, ...rest } = cursor.value;
-          cursor.update(rest);
-          count++;
-          cursor.continue();
-        };
-        tx.oncomplete = () => {
-          idb.close();
-          res(count);
-        };
-        tx.onerror = () => rej(tx.error);
-      });
-    });
-    expect(changed).toBeGreaterThanOrEqual(2);
+      expect(changed).toBeGreaterThanOrEqual(2);
 
-    await page.goto("/teams");
-    await expectTeamsListed();
+      await page.goto("/teams");
+      await expectTeamsListed();
+    });
   });
 });
 
