@@ -1,0 +1,204 @@
+import type { DefensivePosition, GroundPoint } from "@feat/broadcast/field/geometry";
+import {
+  BASES,
+  batterSpot,
+  DEFENSIVE_POSITIONS,
+  distance,
+  dugoutSpot,
+  FIELDER_SPOTS,
+  HOME,
+  onDeckSpot,
+  yawToward,
+} from "@feat/broadcast/field/geometry";
+import type { State } from "@feat/gameplay/context/index";
+import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
+
+import type { ActorOptions } from "./actorDraft";
+import { battingSide, defenseOf, pitchingHand, throwingHand } from "./cast";
+import { sampleActor } from "./sampling";
+import type { ActorRole, ActorTrack, PlayScript } from "./types";
+
+/** Who was where when the previous script ended, so the next one starts from there. */
+export interface StagePlayer {
+  role: ActorRole;
+  team: 0 | 1;
+  playerId: string | null;
+  at: GroundPoint;
+  yaw: number;
+  throws: "L" | "R";
+  hasBat: boolean;
+  equipment: ActorTrack["equipment"];
+}
+
+export interface Stage {
+  players: StagePlayer[];
+  /** Who has the ball, if anyone does. */
+  holder: ActorRole | null;
+}
+
+export const stageAfter = (script: PlayScript): Stage => {
+  const t = script.duration;
+  const players = script.actors.flatMap((track): StagePlayer[] => {
+    if (track.team === null || track.visible[1] <= t) return [];
+    const { root, hasBat } = sampleActor(track, t);
+    const { role, team, playerId, throws, equipment } = track;
+    const { at, yaw } = root;
+    return [{ role, team, playerId, throws, equipment, at, yaw, hasBat }];
+  });
+  const last = script.ball[script.ball.length - 1];
+  return { players, holder: last?.kind === "held" ? last.by : null };
+};
+
+const LEAD: readonly number[] = [3.4, 4.2, 3];
+const nextBag = (base: 0 | 1 | 2): GroundPoint => (base === 2 ? HOME : BASES[base + 1]);
+
+/** A leading runner faces the infield with the next base on their right. */
+export const leadOff = (base: 0 | 1 | 2): { at: GroundPoint; yaw: number } => {
+  const [from, to] = [BASES[base], nextBag(base)];
+  const d = distance(from, to);
+  const [dx, dz] = [(to[0] - from[0]) / d, (to[1] - from[1]) / d];
+  // Third-base runners lead in foul territory.
+  const foul = base === 2 ? -0.9 : 0;
+  return {
+    at: [from[0] + dx * LEAD[base] + foul, from[1] + dz * LEAD[base]],
+    yaw: Math.atan2(dz, -dx),
+  };
+};
+
+/** Just off the bag on the side away from the next base's line. */
+export const onBag = (base: 0 | 1 | 2): GroundPoint => {
+  const [x, z] = BASES[base];
+  return base === 1 ? [x + 0.35, z + 0.25] : [x * 1.015, z];
+};
+
+const SHIFTED: Partial<Record<DefensivePosition, GroundPoint>> = {
+  "1B": [16, -27],
+  "2B": [17, -47],
+  SS: [3.5, -42],
+  "3B": [-10, -34],
+  CF: [8, -97],
+  LF: [-36, -80],
+};
+
+/** Ready spot for a fielder, mirrored toward the batter's pull side when the shift is on. */
+export const fieldSpot = (position: DefensivePosition, state: State): GroundPoint => {
+  const spot = FIELDER_SPOTS[position];
+  if (!state.defensiveShift || position === "P" || position === "C") return spot;
+  const batter = resolveBatterPlayerId(state, state.atBat, state.batterIndex[state.atBat]);
+  if (battingSide(state, batter) === "L") return SHIFTED[position] ?? spot;
+  const mirror: Record<string, DefensivePosition> = {
+    "1B": "3B",
+    "3B": "1B",
+    "2B": "SS",
+    SS: "2B",
+    LF: "RF",
+    RF: "LF",
+    CF: "CF",
+  };
+  const other = SHIFTED[mirror[position]];
+  return other && position !== "1B" ? [-other[0], other[1]] : spot;
+};
+
+type CastMember = Omit<ActorOptions, "idle">;
+
+/** Everyone the state says is on the field, at their ready spots. */
+export const castFor = (state: State): CastMember[] => {
+  const batting = state.atBat;
+  const fielding = (1 - batting) as 0 | 1;
+  const defense = defenseOf(state, fielding);
+  const fielders = DEFENSIVE_POSITIONS.map((position): CastMember => {
+    const at = fieldSpot(position, state);
+    const id = defense[position];
+    const throws =
+      position === "P" ? pitchingHand(state, fielding, id) : throwingHand(id, position);
+    return {
+      role: position,
+      team: fielding,
+      playerId: id,
+      at,
+      yaw: yawToward(at, position === "C" ? FIELDER_SPOTS.P : HOME),
+      side: throws,
+      throws,
+      equipment: {
+        glove: position === "C" ? "mitt" : "field",
+        head: position === "C" ? "mask" : "cap",
+      },
+    };
+  });
+  const slot = state.batterIndex[batting];
+  const batterId = resolveBatterPlayerId(state, batting, slot);
+  const bats = battingSide(state, batterId);
+  const nextId = resolveBatterPlayerId(state, batting, (slot + 1) % 9);
+  const deck = onDeckSpot(batting);
+  const offense: CastMember[] = [
+    {
+      role: "batter",
+      team: batting,
+      playerId: batterId,
+      at: batterSpot(bats),
+      yaw: bats === "R" ? Math.PI / 2 : -Math.PI / 2,
+      side: bats,
+      throws: "R",
+      equipment: { glove: "none", head: "helmet", batUntil: Infinity },
+    },
+    {
+      role: "on_deck",
+      team: batting,
+      playerId: nextId,
+      at: deck,
+      yaw: yawToward(deck, FIELDER_SPOTS.P),
+      side: battingSide(state, nextId),
+      throws: "R",
+      equipment: { glove: "none", head: "helmet", batUntil: Infinity },
+    },
+  ];
+  const runners = ([0, 1, 2] as const)
+    .filter((base) => state.baseLayout[base])
+    .map(
+      (base): CastMember => ({
+        role: `runner_${(base + 1) as 1 | 2 | 3}`,
+        team: batting,
+        playerId: state.baseRunnerIds?.[base] ?? null,
+        ...leadOff(base),
+        side: "R",
+        throws: "R",
+        equipment: { glove: "none", head: "helmet" },
+      }),
+    );
+  return [...fielders, ...offense, ...runners];
+};
+
+/**
+ * Pairs cast members with people already on the field: by identity first, then, for runners
+ * the simulator cannot name, by whoever of that team is standing closest to the base.
+ */
+export const matchStage = (
+  cast: CastMember[],
+  stage: Stage,
+): { origins: Map<ActorRole, StagePlayer>; leaving: StagePlayer[] } => {
+  const free = new Set(stage.players);
+  const origins = new Map<ActorRole, StagePlayer>();
+  const take = (role: ActorRole, player: StagePlayer | undefined): void => {
+    if (!player) return;
+    origins.set(role, player);
+    free.delete(player);
+  };
+  for (const member of cast) {
+    if (!member.playerId) continue;
+    take(
+      member.role,
+      [...free].find((p) => p.team === member.team && p.playerId === member.playerId),
+    );
+  }
+  for (const member of cast) {
+    if (origins.has(member.role) || !member.role.startsWith("runner")) continue;
+    const near = [...free]
+      .filter((p) => p.team === member.team && distance(p.at, member.at) < 9)
+      .sort((a, b) => distance(a.at, member.at) - distance(b.at, member.at));
+    take(member.role, near[0]);
+  }
+  return { origins, leaving: [...free] };
+};
+
+export const nearDugout = (player: StagePlayer): boolean =>
+  distance(player.at, dugoutSpot(player.team)) < 2.5;
