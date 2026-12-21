@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import BroadcastGate from "@feat/broadcast/components/BroadcastGate";
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
@@ -25,7 +26,6 @@ import {
 import { useGameControls } from "./useGameControls";
 import VolumeControls from "./VolumeControls";
 
-const BroadcastStage = React.lazy(() => import("@feat/broadcast/components/BroadcastStage"));
 const DecisionPanel = React.lazy(() => import("@feat/gameplay/components/DecisionPanel"));
 const InstructionsModal = React.lazy(() => import("@feat/help/components/InstructionsModal"));
 const SavesModal = React.lazy(() => import("@feat/saves/components/SavesModal"));
@@ -255,21 +255,19 @@ const GameControls: React.FunctionComponent<Props> = ({
         )}
       </Controls>
       {inBroadcast && (
-        <React.Suspense fallback={null}>
-          <BroadcastStage
-            manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
-            alerts={{
-              volume: alertVolume,
-              onVolumeChange: handleAlertVolumeChange,
-              onToggleMute: handleToggleAlertMute,
-            }}
-            paused={paused}
-            onPausedChange={setPaused}
-            onNewGame={onNewGame}
-            isCommitting={isCommitting}
-            onUnavailable={onBroadcastUnavailable}
-          />
-        </React.Suspense>
+        <BroadcastGate
+          manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
+          alerts={{
+            volume: alertVolume,
+            onVolumeChange: handleAlertVolumeChange,
+            onToggleMute: handleToggleAlertMute,
+          }}
+          paused={paused}
+          onPausedChange={setPaused}
+          onNewGame={onNewGame}
+          isCommitting={isCommitting}
+          onUnavailable={onBroadcastUnavailable}
+        />
       )}
       {!inBroadcast && gameStarted && managerMode && (
         <React.Suspense fallback={null}>

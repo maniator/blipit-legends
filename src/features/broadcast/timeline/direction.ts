@@ -95,11 +95,13 @@ export const directContact = (
 ): void => {
   draft.cue({ t: contactAt, kind: "booth", beat: "contact" });
   const deep = draft.hit?.fielder?.endsWith("F") === true || event.result === "homerun";
-  draft.shot({
-    t: contactAt + 0.32,
-    kind: coverContact(vary, deep),
-    subject: "ball",
-  });
+  const cover = coverContact(vary, deep);
+  draft.shot({ t: contactAt + 0.32, kind: cover, subject: "ball" });
+  // Late in a fly ball the story is whoever is running under it.
+  const under = draft.hit?.fielder;
+  const flight = draft.revealAt - contactAt;
+  if (event.result === "fly_out" && deep && under && flight > 3)
+    draft.shot({ t: draft.revealAt - 1.9, kind: cover, subject: under });
   // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing.
   if (event.result === "double" || event.result === "triple")
     draft.shot({
@@ -161,4 +163,24 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
     else if (event.runs > 0) draft.cue({ t: t + 1, kind: "organ", piece: "run", maxDuration: 6 });
   }
   if (big >= 0.25) draft.cue({ t: t + 3, kind: "booth", beat: "aftermath" });
+};
+
+/** Seconds a face is on the air. */
+const FACE_SECONDS = 2.2;
+
+/**
+ * A look at the hitter's face after a big hit, or the pitcher's after a run scores on an out.
+ * Returns when the picture may change again.
+ */
+export const showFeeling = (draft: ScriptDraft, event: PitchEvent | StealEvent): number => {
+  if (event.kind !== "pitch" || event.outcome !== "in_play" || event.endsGame) return 0;
+  const long = event.result === "double" || event.result === "triple";
+  if (event.result === "homerun" || (!long && event.runs === 0)) return 0;
+  const subject = event.outs > 0 ? "P" : "batter";
+  const actor = draft.get(subject);
+  // Not while they are still running.
+  const t = Math.max(draft.revealAt + 1.2, Math.min(actor.idleFrom, draft.revealAt + 2.6));
+  if (actor.track.visible[1] < t + FACE_SECONDS) return 0;
+  draft.shot({ t, kind: "face_close", subject });
+  return t + FACE_SECONDS;
 };

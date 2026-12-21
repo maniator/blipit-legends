@@ -1,3 +1,4 @@
+import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type { PlayScript, Shot, ShotKind } from "@feat/broadcast/timeline/types";
 import type { PerspectiveCamera } from "three";
 
@@ -12,9 +13,12 @@ interface View {
   replaying: boolean;
 }
 
-const REPLAY_ANGLES: ShotKind[] = ["behind_plate", "infield_action", "wide"];
+const REPLAY_ANGLES: ShotKind[] = ["behind_plate", "infield_action", "infield_high"];
 /** Seconds a camera that stays on air takes to come back to the next pitch. */
 const RETURN = 1.6;
+
+/** Metres a camera can shift between two pictures and still be the same camera. */
+const ONE_CAMERA = 1.5;
 
 const shotAt = ({ script, time }: View): Shot => {
   let current: Shot = script.shots[0] ?? { t: 0, kind: "center_field", subject: null };
@@ -28,7 +32,7 @@ const shotAt = ({ script, time }: View): Shot => {
 /** Cuts between shots and follows smoothly within one. */
 export class CameraRig {
   private kind: ShotKind | null = null;
-  private script: PlayScript | null = null;
+  private place: Vec3 | null = null;
   private operator: Operator | null = null;
   /** Aim x, y, z and lens angle on screen now. */
   private aim = [0, 1, 0, 30];
@@ -52,20 +56,22 @@ export class CameraRig {
 
     const upright = this.camera.aspect < 0.85;
     const assignment = { script, shot, upright, fresh: directing };
-    if (!this.operator?.serves(assignment)) this.operator = new Operator(assignment);
+    const handover = !this.operator?.serves(assignment);
+    if (!this.operator || handover) this.operator = new Operator(assignment);
     const framing = this.operator.at(time);
     const { position, target } = framing;
     this.metres = Math.hypot(...target.map((v, axis) => v - position[axis]));
     const wanted = [...target, fovFor(framing, this.metres, this.camera.aspect)];
 
-    // The same camera carries on across plays instead of jumping to a new start.
-    if (kind !== this.kind) this.returning = 0;
-    else if (script !== this.script && this.script) {
+    // The same camera swings round to its next subject; any other is a cut.
+    const moved = this.place && Math.hypot(...position.map((v, axis) => v - this.place![axis]));
+    if (kind !== this.kind || moved === null || moved > ONE_CAMERA) this.returning = 0;
+    else if (handover) {
       this.drift = this.aim.map((v, i) => v - wanted[i]);
       this.returning = 1;
     }
     this.kind = kind;
-    this.script = script;
+    this.place = position;
     this.returning = Math.max(0, this.returning - dt / RETURN);
     const left = this.returning * this.returning * (3 - 2 * this.returning);
     this.aim = wanted.map((v, i) => v + this.drift[i] * left);

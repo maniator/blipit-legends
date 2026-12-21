@@ -8,6 +8,9 @@ import { useLocalStorage } from "usehooks-ts";
 
 export type CameraChoice = "auto" | "free" | ShotKind;
 export type QualityChoice = "auto" | QualityLevel;
+/** The player's answer about downloading the studio voices. "wifi" waits for Wi-Fi. */
+export type VoiceChoice = "ask" | "wifi" | "yes" | "no";
+export type AnnouncerChoice = CommentaryStyle | "off";
 
 /** Viewer preferences for 3D Broadcast. Independent of Classic's speed and volumes. */
 export interface BroadcastSettings {
@@ -16,6 +19,7 @@ export interface BroadcastSettings {
   quality: QualityChoice;
   timeOfDay: TimeOfDay;
   commentary: CommentaryStyle;
+  studioVoices: VoiceChoice;
   captions: boolean;
   /** Single-letter shortcuts; can be turned off for speech-input users. */
   shortcuts: boolean;
@@ -57,10 +61,17 @@ export const TIME_OPTIONS: Option<TimeOfDay>[] = [
   { value: "night", label: "Night" },
 ];
 
-export const COMMENTARY_OPTIONS: Option<CommentaryStyle>[] = [
+const COMMENTARY_OPTIONS: Option<CommentaryStyle>[] = [
   { value: "television", label: "Television" },
   { value: "radio", label: "Radio" },
 ];
+
+export const ANNOUNCER_OPTIONS: Option<AnnouncerChoice>[] = [
+  ...COMMENTARY_OPTIONS,
+  { value: "off", label: "Off" },
+];
+
+const VOICE_CHOICES: VoiceChoice[] = ["ask", "wifi", "yes", "no"];
 
 export const CHANNELS: Option<AudioChannel>[] = [
   { value: "booth", label: "Commentary" },
@@ -76,6 +87,7 @@ export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   quality: "auto",
   timeOfDay: "day",
   commentary: "television",
+  studioVoices: "ask",
   captions: false,
   shortcuts: true,
   volumes: { booth: 1, crowd: 0.7, effects: 0.8, music: 0.6, pa: 0.6 },
@@ -103,6 +115,8 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     quality: pick(QUALITY_OPTIONS, source.quality, defaults.quality),
     timeOfDay: pick(TIME_OPTIONS, source.timeOfDay, defaults.timeOfDay),
     commentary: pick(COMMENTARY_OPTIONS, source.commentary, defaults.commentary),
+    studioVoices:
+      VOICE_CHOICES.find((choice) => choice === source.studioVoices) ?? defaults.studioVoices,
     captions: flag(source.captions, defaults.captions),
     shortcuts: flag(source.shortcuts, defaults.shortcuts),
     volumes: { ...defaults.volumes },
@@ -119,6 +133,21 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
 /** What the mixer should play for a channel right now. */
 export const effectiveVolume = (settings: BroadcastSettings, channel: AudioChannel): number =>
   settings.muted[channel] ? 0 : settings.volumes[channel];
+
+/** "Off" is the commentary channel muted, so this and the volume control always agree. */
+export const announcerChoice = (settings: BroadcastSettings): AnnouncerChoice =>
+  effectiveVolume(settings, "booth") === 0 ? "off" : settings.commentary;
+
+export const chooseAnnouncers = (
+  settings: BroadcastSettings,
+  choice: AnnouncerChoice,
+): Partial<BroadcastSettings> => {
+  const muted = { ...settings.muted, booth: choice === "off" };
+  if (choice === "off") return { muted };
+  const { volumes } = settings;
+  const booth = volumes.booth || DEFAULT_BROADCAST_SETTINGS.volumes.booth;
+  return { commentary: choice, muted, volumes: { ...volumes, booth } };
+};
 
 export const nextCamera = (camera: CameraChoice): CameraChoice => {
   const index = CAMERA_OPTIONS.findIndex((option) => option.value === camera);

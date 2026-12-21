@@ -16,6 +16,7 @@ import {
 import { assemble, liningOf } from "./assemble";
 import type { CharacterAssets, Level } from "./assets";
 import { createDecals } from "./decals";
+import { EXPRESSIONS, LivingFace } from "./expression";
 import { createIdentity } from "./identity";
 import { createKitMaterial, createSkinMaterial } from "./materials";
 import { createOutfit } from "./outfit";
@@ -40,6 +41,8 @@ const DECAL_WIDTH: Record<QualityLevel, number> = {
 /** Radius around the pelvis that holds the figure in any stretch, with its bat or glove. */
 const REACHABLE = 1.9;
 const UP = new Vector3(0, 1, 0);
+/** Between the eyes, from the head joint. */
+const EYES = new Vector3(0, 1.715, 0.1).sub(new Vector3(...skeletonRest.bones.head.position));
 
 /** Both hands on the handle are closer together than this. */
 const TWO_HANDED = 0.24;
@@ -106,7 +109,7 @@ export const createCharacter = (
     const hat = lining && { lining, gap: HAT_GAP[level], helmet: spec.head === "helmet" };
     const meshes = [
       wear(assemble(parts, outfit.kit, outfit, identity.shapes, true), kit),
-      wear(assemble(parts, outfit.skin, outfit, identity.shapes, false, hat), skin),
+      wear(assemble(parts, outfit.skin, outfit, identity.shapes, false, hat, EXPRESSIONS), skin),
     ];
     levels.set(level, meshes);
     return meshes;
@@ -142,6 +145,11 @@ export const createCharacter = (
     }
   };
 
+  const living = new LivingFace(spec.id);
+  const head = rig.bone("head");
+  const toHead = new Matrix4();
+  const target = new Vector3();
+
   return {
     object,
     scale: identity.scale,
@@ -149,6 +157,19 @@ export const createCharacter = (
       rig.apply(pose);
       // Slides and dives travel metres from the actor's origin.
       bounds.center.fromArray(pose.pelvisPosition);
+    },
+    setFace: (cue) => {
+      const influences = current && levels.get(current)?.[1]?.morphTargetInfluences;
+      if (!influences?.length) return;
+      let gaze: [yaw: number, pitch: number] | null = null;
+      if (cue.lookAt) {
+        head.updateWorldMatrix(true, false);
+        target.fromArray(cue.lookAt).applyMatrix4(toHead.copy(head.matrixWorld).invert()).sub(EYES);
+        const flat = Math.hypot(target.x, target.z);
+        gaze = [Math.atan2(target.x, target.z), Math.atan2(target.y, flat)];
+      }
+      living.update(cue, gaze);
+      EXPRESSIONS.forEach((name, i) => (influences[i] = living.values[name]));
     },
     setBat: (direction) => {
       if (!direction) {

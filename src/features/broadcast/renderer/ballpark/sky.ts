@@ -87,13 +87,18 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
 };
 
 const FRAGMENT = /* glsl */ `
-uniform sampler2D detailMap;
+uniform sampler2D detailMap, photo;
 uniform vec3 zenith, horizon, glow, cloud, earth, sun;
-uniform float cover, night, time, disc;
+uniform float cover, night, time, disc, real;
 varying vec3 vWay;
 float puff(vec2 p) {
   float n = texture2D(detailMap, p).b * 0.55 + texture2D(detailMap, p * 2.3 + 0.4).b * 0.28;
   return n + texture2D(detailMap, p * 5.1 + 0.7).b * 0.17;
+}
+// The light that the film curve would turn into this colour.
+vec3 undeveloped(vec3 c) {
+  vec3 b = 0.59 * c - 0.03, a = 2.51 - 2.43 * c;
+  return (b + sqrt(b * b + 0.56 * a * c)) / (2.0 * a);
 }
 void main() {
   vec3 d = normalize(vWay);
@@ -113,13 +118,24 @@ void main() {
     float star = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
     color += vec3(step(0.9975, star)) * (star - 0.997) * 90.0 * night * (1.0 - amount) * up;
   }
+  if (real * disc > 0.5) {
+    float round = atan(d.z, d.x) - atan(sun.z, sun.x);
+    color = undeveloped(texture2D(photo, vec2(0.5 + round / 6.2831853, asin(up) / 1.5707963)).rgb);
+    color = mix(earth, color, smoothstep(-0.01, 0.07, d.y));
+  }
   color = mix(color, earth, 1.0 - smoothstep(-0.04, 0.0, d.y));
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
-export const createSky = (detail: Texture, a: Atmosphere, night: boolean): Mesh => {
+/** `photo` is the sky that is seen. The light in the park always comes from the painted one. */
+export const createSky = (
+  detail: Texture,
+  a: Atmosphere,
+  night: boolean,
+  photo: Texture | null,
+): Mesh => {
   const color = (hex: string): Color => new Color(hex);
   const material = new ShaderMaterial({
     side: BackSide,
@@ -136,6 +152,8 @@ export const createSky = (detail: Texture, a: Atmosphere, night: boolean): Mesh 
       night: { value: night ? 1 : 0 },
       time: { value: 0 },
       disc: { value: 1 },
+      photo: { value: photo },
+      real: { value: photo ? 1 : 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWay;

@@ -1,6 +1,7 @@
 import { aisleAt, type Section, SECTIONS } from "../stands";
 import { pick } from "../variety";
 import { ease } from "./clips";
+import { BODIES } from "./people";
 
 /** Vendors and people on their way to the concourse, going up and down the aisles. */
 
@@ -38,13 +39,13 @@ export const createWalkers = (seed: number, density: number): Walker[] =>
     if (s.tier.name === "lower" && t < 0.55 * density) {
       walkers.push({
         vendor: true,
-        body: 12,
+        body: BODIES.vendor,
         section: s.id,
         pace: 0.52,
         shift: pick(seed, s.id, 81) * 90,
       });
     } else if (t > 1 - 0.6 * density) {
-      const body = [1, 5, 8, 2][Math.floor(pick(seed, s.id, 82) * 4)]!;
+      const body = [6, 9, 5, 8][Math.floor(pick(seed, s.id, 82) * 4)]!;
       walkers.push({
         vendor: false,
         body,

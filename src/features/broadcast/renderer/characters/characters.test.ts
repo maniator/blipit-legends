@@ -10,6 +10,7 @@ import { alongArm, DECAL_RECTS, decalAt } from "./assemble";
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
 import { chooseLevel } from "./character";
 import { DECAL_TILES } from "./decals";
+import { EXPRESSIONS } from "./expression";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
 import { contrasting, createOutfit } from "./outfit";
@@ -58,7 +59,10 @@ const serveFiles = () => {
     const bytes = readFileSync(path.join(FOLDER, url.split("/broadcast/characters/")[1]));
     return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
   });
-  vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
+  vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => {
+    const image = Object.assign(new Image(), { width: 1024, height: 1024 });
+    return new Texture(image);
+  });
 };
 
 let assets: CharacterAssets;
@@ -347,6 +351,26 @@ describe("character", () => {
     character.dispose();
   });
 
+  it("moves the face up close, and only there", () => {
+    const { character, meshes } = visible(library, player);
+    const face = meshes.find((m) => m.geometry.morphAttributes.position)!;
+    expect(face.geometry.morphAttributes.position).toHaveLength(EXPRESSIONS.length);
+    character.applyPose(pose());
+    const { position } = character.object;
+    const shout = { mood: "shouting", intensity: 1, time: 1 } as const;
+    character.setFace!({ ...shout, lookAt: [position.x + 3, 1.7, position.z + 3] });
+    const value = (name: (typeof EXPRESSIONS)[number]) =>
+      face.morphTargetInfluences![EXPRESSIONS.indexOf(name)];
+    expect(value("open")).toBeGreaterThan(0.6);
+    expect(value("look_left")).toBeGreaterThan(0.8);
+    character.dispose();
+
+    const distant = visible(library, player, 20);
+    for (const mesh of distant.meshes) expect(mesh.geometry.morphAttributes.position).toBeFalsy();
+    expect(() => distant.character.setFace!({ ...shout, lookAt: null })).not.toThrow();
+    distant.character.dispose();
+  });
+
   it("points the bat where the pose says, whatever the hand is doing", () => {
     const character = library.create({ ...player, head: "helmet" });
     const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.1);
@@ -383,6 +407,19 @@ describe("loading", () => {
     });
     expect([...low.levels.keys()]).toEqual(["mid", "far"]);
     expect(seen.at(-1)).toBe(1);
+  });
+
+  it("halves the face textures on phones, and only there", async () => {
+    const context = { drawImage: vi.fn() } as unknown as CanvasRenderingContext2D;
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
+    const widths = async (quality: "medium" | "high") => {
+      const { faces, textures } = await loadCharacterAssets({ quality, baseUrl: "/" });
+      const width = (t: Texture) => (t.image as { width: number }).width;
+      return [width([...faces.values()][0].color), width(textures.kitMask)];
+    };
+    expect(await widths("medium")).toEqual([512, 1024]);
+    expect(await widths("high")).toEqual([1024, 1024]);
+    canvas.mockRestore();
   });
 
   it("reports a missing file", async () => {

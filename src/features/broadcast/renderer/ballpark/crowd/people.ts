@@ -14,6 +14,8 @@ export const Pattern = {
   jacket: 4,
   logo: 5,
   pinstripe: 6,
+  /** The shirt they were photographed in. */
+  own: 7,
 } as const;
 
 export interface Person {
@@ -29,23 +31,19 @@ export interface Person {
   party: number;
   /** A friend to talk to: 1 on the person's left, -1 on the right, 0 nobody. */
   friend: -1 | 0 | 1;
-  hair: number;
   cap: boolean;
   shades: boolean;
   finger: boolean;
   pattern: number;
-  sleeve: number;
-  trousers: number;
-  bag: number;
-  beard: number;
   scale: number;
   headWidth: number;
-  headLength: number;
-  colors: { shirt: Color; trim: Color; trousers: Color; skin: Color; hair: Color; cap: Color };
+  colors: { shirt: Color; trim: Color; cap: Color };
 }
 
 /** Bodies in `crowd.bin`, in order. */
-export const BODIES = { man: [0, 1, 2], oldMan: 3, woman: [4, 5, 6], oldWoman: 7, teenBoy: 8, teenGirl: 9, boy: 10, girl: 11, vendor: 12 } as const; // prettier-ignore
+export const BODIES = { man: [0, 1, 2, 3, 4, 5, 6], oldMan: 7, woman: [8, 9, 10, 11, 12, 13], oldWoman: 14, teenBoy: [4, 5, 6], teenGirl: [8, 10, 11], boy: 15, girl: 16, vendor: 2 } as const; // prettier-ignore
+/** Bodies whose hair fits under a cap. */
+const CAPPED = new Set([2, 3, 4, 7, 15]);
 
 export const ATTENDANCE: Record<QualityLevel, number> = {
   low: 9500,
@@ -54,30 +52,7 @@ export const ATTENDANCE: Record<QualityLevel, number> = {
   ultra: 21500,
 };
 
-const SKIN = [
-  "#f0c9ad",
-  "#e5b592",
-  "#d9a27c",
-  "#c68b62",
-  "#a96f49",
-  "#8a5636",
-  "#6b4029",
-  "#4d2d1e",
-];
-const HAIR = ["#17120f", "#2a1b13", "#3f2818", "#5b3a20", "#7e5a33", "#b08a52", "#8a3f20"];
-const GRAY = ["#8d8b88", "#b9b7b3", "#dcdad6", "#6d6a67"];
 const CASUAL = ["#e9e6df", "#2b2e33", "#5d6a78", "#8a2f2f", "#365a45", "#c9b48a", "#7a8fa8", "#444a3c", "#b46a45", "#d9d3c4", "#59405e", "#a8adb1", "#d8b04c", "#6e8f7a"]; // prettier-ignore
-const LEGWEAR = [
-  "#27344c",
-  "#3a4a66",
-  "#1d2026",
-  "#8a7a5e",
-  "#4c4f52",
-  "#5a6d8c",
-  "#b3a688",
-  "#2f3a30",
-];
-
 type Party = readonly number[];
 const { man, woman, oldMan, oldWoman, teenBoy, teenGirl, boy, girl } = BODIES;
 
@@ -100,7 +75,7 @@ const partyOf = (seed: number, n: number): Party => {
       return p(1) < 0.7 ? [oldMan, oldWoman] : [oldMan, child(2)];
     case 5:
       return Array.from({ length: 2 + Math.floor(p(1) * 3) }, (_, i) =>
-        p(20 + i) < 0.5 ? teenBoy : teenGirl,
+        choose(p(20 + i) < 0.5 ? teenBoy : teenGirl, p(24 + i)),
       );
     default:
       return [adult(1), oldWoman, child(3)];
@@ -164,34 +139,16 @@ const dress = (
       [shirt, trim, pattern] = [primary, new Color(team.secondary), Pattern.logo];
     else [shirt, trim, pattern] = [primary, new Color(team.secondary), Pattern.jacket];
   }
+  if (!loyal && p(39) < 0.45) pattern = Pattern.own;
   shirt = shirt.clone().multiplyScalar(between(0.78, 1.02, p(46)));
-  const warm = pattern === Pattern.jacket || pattern === Pattern.flannel;
   const capColor = loyal && team ? new Color(p(47) < 0.8 ? team.primary : team.secondary) : new Color(choose(CASUAL, p(48))); // prettier-ignore
-  const old = body === oldMan || body === oldWoman;
-  const feminine = [4, 5, 6, 7, 9, 11].includes(body);
-  const skin = new Color(choose(SKIN, p(49))).multiplyScalar(between(0.9, 1.05, p(50)));
-  const hair = new Color(
-    old && p(51) < 0.85 ? choose(GRAY, p(52)) : choose(HAIR, p(52) ** (skin.r < 0.3 ? 3 : 1)),
-  );
-  const grown = [0, 1, 2, 3].includes(body);
   return {
     loyal,
     pattern,
-    sleeve:
-      warm || p(53) < 0.12
-        ? 0.97
-        : feminine
-          ? between(0.08, 0.4, p(54))
-          : between(0.24, 0.46, p(54)),
-    trousers:
-      p(55) < 0.42 ? between(feminine ? 0.24 : 0.42, 0.54, p(56)) : between(0.9, 0.99, p(56)),
-    bag: warm ? between(0.012, 0.024, p(57)) : between(0.0, 0.012, p(57)),
-    beard: grown && p(58) < 0.42 ? between(0.25, 0.95, p(59)) : 0,
-    cap: p(60) < (loyal ? 0.6 : 0.24) * (feminine ? 0.55 : 1),
+    cap: CAPPED.has(body) && p(60) < (loyal ? 0.85 : 0.4),
     shades: p(61) < 0.2,
     finger: loyal && p(62) < 0.02,
-    hair: Math.floor(p(63) * 3),
-    colors: { shirt, trim, trousers: new Color(choose(LEGWEAR, p(64))), skin, hair, cap: capColor },
+    colors: { shirt, trim, cap: capColor },
   };
 };
 
@@ -232,7 +189,6 @@ export const seatCrowd = (
         ),
         scale: between(0.955, 1.045, p(35)),
         headWidth: between(0.94, 1.06, p(36)),
-        headLength: between(0.96, 1.05, p(37)),
         ...dress(seed, i, body, supports, teams),
       });
       i++;

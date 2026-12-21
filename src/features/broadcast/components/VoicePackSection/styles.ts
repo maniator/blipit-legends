@@ -20,3 +20,9 @@ export const Progress = styled.progress`
   width: 100%;
   accent-color: ${({ theme }) => theme.colors.accentPrimary};
 `;
+
+export const Buttons = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.sm};
+`;

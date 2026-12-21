@@ -29,7 +29,10 @@ OVERHEAD.lookAt(0, 0, -40);
 export const createBallpark: CreateBallpark = async (options) => {
   const { baseUrl, quality, renderer } = options;
   const sharp = quality === "low" ? 2 : Math.min(16, renderer.capabilities.getMaxAnisotropy());
-  const [library, photos] = await Promise.all([loadCrowd(baseUrl), loadPhotos(baseUrl, sharp)]);
+  const [library, photos] = await Promise.all([
+    loadCrowd(baseUrl, sharp),
+    loadPhotos(baseUrl, sharp, options.timeOfDay),
+  ]);
   const undo: (() => void)[] = [];
   const dispose = (): void => {
     while (undo.length) undo.pop()!();
@@ -66,7 +69,7 @@ const assemble = (
 
   const root = new Group();
   root.name = "ballpark";
-  const sky = createSky(detail, atmosphere, timeOfDay === "night");
+  const sky = createSky(detail, atmosphere, timeOfDay === "night", photos.sky);
   own(sky.geometry);
   own(sky.material as Material);
   const lighting = own(createLighting(scene, renderer, quality, atmosphere, sky));
@@ -107,7 +110,7 @@ const assemble = (
   });
   const windows = new Mesh(own(builders.glow.build()), glow);
   const seats = own(createSeats(design, quality));
-  const crowd = own(createCrowd({ library, detail, quality, teams, identity }));
+  const crowd = own(createCrowd({ library, quality, teams, identity }));
 
   root.add(sky, lighting.group, ground.group, fences.group, board.group, around.group);
   root.add(...structures, windows, seats.group, crowd.group);

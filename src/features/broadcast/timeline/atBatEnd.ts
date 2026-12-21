@@ -72,7 +72,12 @@ export const playTaken = (
     const end = batter.play("dejected", calledAt + 0.5);
     headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
     if (event.endsHalf || vary.chance(0.25)) draft.get("P").play("celebrate", calledAt + 0.6);
-    return calledAt + 2;
+    if (hurried) return calledAt + 2;
+    // Stay with the hitter for the walk back, then the next one comes up.
+    // Head down first; the face shows once they look up and leave.
+    draft.shot({ t: calledAt + 0.9, kind: "player_close", subject: "batter" });
+    draft.shot({ t: end + 0.2, kind: "face_close", subject: "batter" });
+    return end + 2.6;
   }
   if (result === "walk") {
     callIt(draft, "ump_plate", calledAt, "ball");
@@ -112,6 +117,16 @@ export const playFoul = (
   draft.highlight = [Math.max(0, delivery.release - 1), cross + 1.5];
   // The umpire hands out a fresh ball.
   draft.hold(cross + hang + 0.6, "C", "throwing");
-  const over = Math.max(cross + hang + 0.7, draft.revealAt + 0.6);
+  // Nobody follows the camera back from the seats: cut home to whoever is getting ready again.
+  const back = cross + hang + (kind === "back" ? 0.9 : 0.5);
+  draft.shot({
+    t: back,
+    ...vary.pick([
+      { kind: "batter_close", subject: "batter" },
+      { kind: "pitcher_close", subject: "P" },
+      { kind: "player_close", subject: "batter" },
+    ] as const),
+  });
+  const over = Math.max(back + (hurried ? 0 : 1.8), draft.revealAt + 0.6);
   return hurried ? over : Math.max(over, unwind(draft, cross + 1, { swung: true, vary }));
 };

@@ -16,6 +16,8 @@ export interface ShotContext {
   /** What the shot follows, already on the ground plane for actors. */
   subject: Vec3 | null;
   subjectYaw: number;
+  /** The subject is somebody, not the ball. */
+  person: boolean;
   /** Ball in the air or on the ground after contact. */
   ball: Vec3 | null;
   ballLive: boolean;
@@ -50,6 +52,22 @@ const follow = (position: Vec3, ball: Vec3, span: Framing["span"]): Framing => {
 /** Rise over run of the highest a following camera looks. */
 const STEEPEST = 0.14;
 
+/** From the waist up on upright screens, where a whole body leaves the face tiny. */
+const portrait = (at: Vec3, y: number, upright: boolean): Pick<Framing, "target" | "span"> =>
+  upright
+    ? { target: above(at, 1.42), span: [1.45, 1.4] }
+    : { target: above(at, y), span: [2.6, 2.1] };
+
+/** A following shot sized for the screen: tighter when upright, tighter still on a person. */
+const chase = (
+  position: Vec3,
+  { subject, person, upright }: ShotContext,
+  [width, height]: Framing["span"],
+): Framing => {
+  const k = (upright ? 0.8 : 1) * (person ? 0.75 : 1);
+  return follow(position, subject ?? MOUND, [width * k, height * k]);
+};
+
 type Frame = (context: ShotContext) => Framing;
 
 const fixed =
@@ -67,25 +85,23 @@ const FRAMES: Record<ShotKind, Frame> = {
   behind_pitcher: fixed([1.9, 2.6, -26.5], [0, 1.05, 0], [6.5, 4.6]),
   wide: () => ({ position: [-15, 13, 16.5], target: [2, 0, -22], span: [46, 26] }),
   overview: () => ({ position: [0, 36, 34], target: [0, 0, -42], span: [96, 60] }),
-  batter_close: ({ subject, subjectYaw }) => {
+  batter_close: ({ subject, subjectYaw, upright }) => {
     const at = subject ?? PLATE;
     return {
       position: [at[0] + Math.sin(subjectYaw) * 5.5, 1.7, at[2] + Math.cos(subjectYaw) * 5.5 - 5],
-      target: above(at, 1.2),
-      span: [2.6, 2.1],
+      ...portrait(at, 1.2, upright),
     };
   },
-  pitcher_close: ({ subject }) => {
+  pitcher_close: ({ subject, upright }) => {
     const at = subject ?? MOUND;
     return {
       position: [at[0] - 4.5, 1.9, at[2] + 9],
-      target: above(at, 1.35),
-      span: [2.6, 2.1],
+      ...portrait(at, 1.35, upright),
     };
   },
   mound_visit: () => ({ position: [7, 2.3, -9], target: [0, 1.2, -17.8], span: [6, 4] }),
-  infield_action: ({ subject }) => follow([0, 9, 15], subject ?? MOUND, [11.5, 7]),
-  outfield_track: ({ subject }) => follow([0, 13, 16.5], subject ?? MOUND, [13, 8]),
+  infield_action: (context) => chase([0, 9, 15], context, [11.5, 7]),
+  outfield_track: (context) => chase([0, 13, 16.5], context, [13, 8]),
   runner: ({ subject }) => ({
     position: [0, 6.5, 14.5],
     target: track(subject ?? PLATE),
@@ -99,8 +115,8 @@ const FRAMES: Record<ShotKind, Frame> = {
       span: [8, 4.5],
     };
   },
-  outfield_high: ({ subject }) => follow([-17, 21, 27], subject ?? MOUND, [14, 8.5]),
-  infield_high: ({ subject }) => follow([15.5, 12, 15], subject ?? MOUND, [12, 7.5]),
+  outfield_high: (context) => chase([-17, 21, 27], context, [14, 8.5]),
+  infield_high: (context) => chase([15.5, 12, 15], context, [12, 7.5]),
   first_base_side: () => ({ position: [16.5, 1.9, -6.5], target: [0, 1.15, -0.4], span: [4.6, 3] }),
   third_base_side: () => ({
     position: [-16.5, 1.9, -6.5],
@@ -111,13 +127,21 @@ const FRAMES: Record<ShotKind, Frame> = {
     const at = subject ?? MOUND;
     return { position: [at[0] + 19, 2.2, at[2] + 9], target: above(at, 1.3), span: [3.4, 2.5] };
   },
-  player_close: ({ subject, subjectYaw }) => {
+  player_close: ({ subject, subjectYaw, upright }) => {
     const at = subject ?? MOUND;
     const a = subjectYaw + 0.45;
     return {
       position: [at[0] + Math.sin(a) * 9, 1.8, at[2] + Math.cos(a) * 9],
-      target: above(at, 1.25),
-      span: [2.7, 2.3],
+      ...portrait(at, 1.25, upright),
+    };
+  },
+  face_close: ({ subject, subjectYaw }) => {
+    const at = subject ?? MOUND;
+    const a = subjectYaw + 0.35;
+    return {
+      position: [at[0] + Math.sin(a) * 8, 1.75, at[2] + Math.cos(a) * 8],
+      target: above(at, 1.56),
+      span: [1.15, 0.95],
     };
   },
   // Upright screens have height to spare: fill it with stands and field instead of sky.
