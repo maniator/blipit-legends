@@ -1,0 +1,54 @@
+import { distance } from "@feat/broadcast/field/geometry";
+import type { PlayEvent } from "@feat/gameplay/context/index";
+import { expect, it, vi } from "vitest";
+
+import { playGame } from "@test/helpers/broadcast";
+
+import { buildPlayScript } from "./buildScript";
+import { sampleActor } from "./sampling";
+import type { Stage } from "./stage";
+import { castFor, stageAfter } from "./stage";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const WINDUPS = new Set(["pitch_windup", "pitch_stretch"]);
+const TRAVELLING = new Set(["walk", "jog", "run", "bat_walk"]);
+
+it.each(["realistic", "brisk", "fast"] as const)(
+  "never pitches before the field is clear and everyone is set, %s",
+  (pacing) => {
+    const problems: string[] = [];
+    let pitches = 0;
+    for (const seed of [11, 42, 777]) {
+      let stage: Stage | null = null;
+      for (const event of playGame(seed).events as PlayEvent[]) {
+        const script = buildPlayScript(event, { stage, pacing });
+        stage = stageAfter(script);
+        const note = (text: string) => problems.push(`${seed}#${event.seq} ${text}`);
+        const pitcher = script.actors.find((a) => a.role === "P");
+        const windup = pitcher?.segments.find((s) => WINDUPS.has(s.motion));
+        if (!windup) continue;
+        pitches++;
+        const t = windup.t0;
+        const posts = new Map(castFor(event.before).map((m) => [m.role, m]));
+        for (const track of script.actors) {
+          if (track.team === null || track.visible[0] > t || track.visible[1] <= t) continue;
+          const post = posts.get(track.role);
+          // Teammates watching from the dugout are not on the field.
+          if (!post) {
+            if (!track.role.startsWith("bench_")) note(`${track.role} is still on the field`);
+            continue;
+          }
+          const metres = distance(sampleActor(track, t).root.at, post.at);
+          if (metres > 0.45) note(`${track.role} is ${metres.toFixed(1)} m from their post`);
+          const doing = track.segments.filter((s) => s.t0 <= t).slice(-1)[0].motion;
+          if (TRAVELLING.has(doing)) note(`${track.role} is still moving`);
+        }
+        const ball = script.ball.filter((s) => s.t0 <= t).slice(-1)[0];
+        if (ball.kind !== "held" || ball.by !== "P") note("the pitcher does not have the ball");
+      }
+    }
+    expect(pitches).toBeGreaterThan(500);
+    expect(problems.slice(0, 15)).toEqual([]);
+  },
+);

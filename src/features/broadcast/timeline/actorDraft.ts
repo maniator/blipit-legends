@@ -1,7 +1,8 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { distance, yawToward } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
-import { getMotionExit, getMotionInfo, getMotionPoint } from "@feat/broadcast/motion";
+import type { IdleKind } from "@feat/broadcast/motion";
+import { getMotionExit, getMotionInfo, getMotionPoint, planIdle } from "@feat/broadcast/motion";
 import type { MotionMarker, MotionName, MotionParams } from "@feat/broadcast/motion/types";
 
 import { heightScaleOf, styleOf } from "./cosmetic";
@@ -89,6 +90,16 @@ export class ActorDraft {
     return { at, yaw };
   }
 
+  /** When the journey planned so far ends. */
+  get arrival(): number {
+    return this.track.path[this.track.path.length - 1].t;
+  }
+
+  /** When the last movement planned so far gives way to waiting. */
+  get idleFrom(): number {
+    return this.track.segments[this.track.segments.length - 1].t0;
+  }
+
   /** Root and pose at a moment, for lining props up with the body. */
   frame(t: number): ActorFrame {
     return sampleActor(this.fresh(), t);
@@ -166,7 +177,7 @@ export class ActorDraft {
 
   /** Plays a motion so that its marker falls exactly at `at`. Returns when it ends. */
   sync({ motion, marker, at, then = "stand", target }: MarkedMotion): number {
-    const info = getMotionInfo(motion);
+    const info = getMotionInfo(motion, this.params());
     const lead = info.markers[marker] ?? info.duration / 2;
     const t0 = Math.max(0, at - lead);
     const end = at - lead + info.duration;
@@ -176,8 +187,30 @@ export class ActorDraft {
     return end;
   }
 
+  lasts(motion: MotionName): number {
+    return getMotionInfo(motion, this.params()).duration;
+  }
+
+  /** Small things people do while they wait, from `from` until `until`, then the resting pose. */
+  idle(kind: IdleKind, seed: string, { from, until }: { from: number; until: number }): void {
+    const [first] = this.track.segments.filter((s) => s.t0 <= from).slice(-1);
+    const entries = planIdle(
+      kind,
+      `${this.track.playerId ?? this.track.role}:${seed}`,
+      from,
+      until,
+    );
+    for (const { motion, t0, t1, offset, style } of entries) {
+      this.push(motion, t0, t1, offset);
+      const { segments } = this.track;
+      const last = segments[segments.length - 1];
+      last.params = { ...last.params, style };
+    }
+    this.loop(first?.motion ?? "stand", until);
+  }
+
   play(motion: MotionName, t: number, then: MotionName = "stand"): number {
-    const end = t + getMotionInfo(motion).duration;
+    const end = t + this.lasts(motion);
     this.interrupt(t);
     this.push(motion, t, end, 0);
     this.finish(motion, { t0: t, end }, then);

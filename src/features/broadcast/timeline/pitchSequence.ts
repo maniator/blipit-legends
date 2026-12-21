@@ -45,10 +45,29 @@ const locate = (event: PitchEvent | StealEvent, vary: Cosmetic): Vec3 => {
   ]);
 };
 
-/** Pitcher comes set and throws; catcher, umpire and batter prepare; the ball is on its way. */
+const SIGNING = 3.4;
+
+/** Catcher gets down and gives signs; the pitcher leans in and agrees, or shakes one off. */
+const takeSign = (
+  draft: ScriptDraft,
+  { set, armed, vary }: { set: number; armed: number; vary: Cosmetic },
+): void => {
+  const pitcher = draft.get("P");
+  const motion = vary.chance(0.25) ? "pitch_sign_shake" : "pitch_sign_nod";
+  const start = set - pitcher.lasts(motion);
+  if (start < Math.max(armed + 0.8, 1.5)) return;
+  pitcher.play(motion, start, "pitch_set");
+  const catcher = draft.get("C");
+  const down = Math.max(0.5, set - SIGNING);
+  if (catcher.idleFrom > down) return;
+  catcher.loop("catcher_crouch", down);
+  catcher.idle("catcher", `signs:${set.toFixed(1)}`, { from: down + 0.2, until: set });
+};
+
 const turnedFrom = (a: number, b: number): number =>
   Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
+/** Pitcher comes set and throws; catcher, umpire and batter prepare; the ball is on its way. */
 export const deliver = (
   draft: ScriptDraft,
   event: PitchEvent | StealEvent,
@@ -65,12 +84,15 @@ export const deliver = (
   const square = Math.max(0, release - lead - 1.4);
   for (const { role, yaw } of castFor(event.before)) {
     const actor = draft.actors.get(role);
-    if (actor && role !== "on_deck" && turnedFrom(actor.where(square).yaw, yaw) > 0.12)
-      actor.face(square, yaw, 0.45);
+    if (!actor || role === "on_deck") continue;
+    const t = Math.max(square, actor.arrival);
+    if (turnedFrom(actor.where(t).yaw, yaw) > 0.12) actor.face(t, yaw, 0.45);
   }
-  pitcher.loop("pitch_set", Math.max(0, release - lead - 0.9));
+  const set = Math.max(0, release - lead - 0.9);
+  takeSign(draft, { set, armed: assembly.armed, vary });
+  pitcher.loop("pitch_set", set);
   pitcher.sync({ motion, marker: "release", at: release, then: "field_ready" });
-  catcher.loop("catcher_crouch", Math.max(0, assembly.ready - 0.9));
+  catcher.loop("catcher_crouch", Math.max(0, Math.min(assembly.ready - 0.9, set - 1.8)));
   draft.get("ump_plate").loop("umpire_ready", Math.max(0, assembly.ready - 0.5));
   for (const role of ["1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const)
     draft.get(role).loop("field_ready", Math.max(0, release - vary.range(1, 1.5)));

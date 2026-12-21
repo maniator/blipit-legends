@@ -98,6 +98,13 @@ export const directContact = (
       kind: "runner",
       subject: "batter",
     });
+  // Once the ball is on its way back in, the question is whether the hitter tries for more.
+  if (event.result === "single" && deep)
+    draft.shot({
+      t: Math.max(contactAt + 3, draft.revealAt - 0.5),
+      kind: "runner",
+      subject: "batter",
+    });
   if (event.contact === "deep_fly" || event.contact === "medium_fly" || event.result === "homerun")
     draft.cue({
       t: contactAt + 0.5,

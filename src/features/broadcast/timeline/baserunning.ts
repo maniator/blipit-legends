@@ -31,7 +31,7 @@ interface Run {
   start: number;
   arrive: number;
   /** How the runner reaches the last bag. */
-  finish: "through" | "slide" | "stop";
+  finish: "through" | "slide" | "stop" | "round";
   /** Speed carried in from a break, m/s. */
   speed?: number;
 }
@@ -55,8 +55,45 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
     actor.go({ t0: arrive, t1: arrive + 1.7, via: [past], from: 7.4 });
     return;
   }
+  if (finish === "round") {
+    roundBag(actor, { ...run, via });
+    return;
+  }
   actor.go({ t0: start, t1: arrive, via, from: speed });
 };
+
+/** Metres past the bag before a runner who is staying puts the brakes on. */
+const TURN = { wide: 1.3, far: 5.6 };
+
+/**
+ * Touches the bag on the run, makes a wide turn toward the next one and pulls up to read the
+ * ball. Whoever plans the rest brings them back.
+ */
+const roundBag = (
+  actor: ActorDraft,
+  { to, start, arrive, via, speed }: Run & { via: GroundPoint[] },
+): void => {
+  const bag = via[via.length - 1];
+  const next = bagSpot((to + 1) as Bag);
+  const metres = distance(bag, next);
+  const [dx, dz] = [(next[0] - bag[0]) / metres, (next[1] - bag[1]) / metres];
+  // Outward is away from the middle of the diamond.
+  const past = (along: number, wide: number): GroundPoint => [
+    bag[0] + dx * along - dz * wide,
+    bag[1] + dz * along + dx * wide,
+  ];
+  actor.go({ t0: start, t1: arrive, via, from: speed, carry: true });
+  actor.go({
+    t0: arrive,
+    t1: arrive + ROUNDING,
+    via: [past(2.6, TURN.wide), past(TURN.far, 0.4)],
+    from: 6.4,
+    then: "field_ready",
+  });
+};
+
+/** Seconds from the bag to standing still up the line. */
+export const ROUNDING = 1.6;
 
 /** Full speed until the slide begins; the slide itself covers the last few metres. */
 const slideInto = (

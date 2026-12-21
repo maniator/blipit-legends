@@ -16,6 +16,8 @@ import type {
   Shot,
   SoundId,
 } from "./types";
+import type { Span } from "./waiting";
+import { fillWaits } from "./waiting";
 
 interface Throw {
   from: ActorRole;
@@ -43,6 +45,8 @@ export class ScriptDraft {
   significance = 0;
   highlight: readonly [number, number] = [0, 0];
   hit: BattedDirection | null = null;
+  /** When nothing is at stake and people may fidget. */
+  readonly quiet: Span[] = [];
 
   add(options: ActorOptions): ActorDraft {
     const actor = new ActorDraft(options);
@@ -147,7 +151,9 @@ export class ScriptDraft {
       revealAt: this.revealAt,
       significance: this.significance,
       highlight: this.highlight,
-      actors: [...this.actors.values()].map((a) => a.track),
+      actors: [...this.actors.values()].map(({ track }) =>
+        fillWaits(track, { quiet: this.quiet, seed: `${event.seq}`, duration }),
+      ),
       ball: this.ball,
       cues: [...this.cues].sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),
