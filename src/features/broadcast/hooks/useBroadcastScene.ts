@@ -3,6 +3,7 @@ import * as React from "react";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import type { Director } from "@feat/broadcast/director/Director";
 import { createBallpark } from "@feat/broadcast/renderer/ballpark";
+import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
 import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import type { QualityLevel, TeamLook } from "@feat/broadcast/renderer/types";
 import { appLog } from "@shared/utils/logger";
@@ -68,7 +69,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
           !abort.signal.aborted && setStatus({ phase: "loading", progress }),
         onContextLost: () => fail(new Error("WebGL context lost")),
       },
-      { createBallpark, loadCharacterLibrary: null },
+      { createBallpark, loadCharacterLibrary },
     ).then((created) => {
       if (abort.signal.aborted) {
         created.dispose();

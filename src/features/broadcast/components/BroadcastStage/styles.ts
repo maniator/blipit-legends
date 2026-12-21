@@ -8,7 +8,7 @@ export const StageFrame = styled.section<{ $fills: boolean }>`
   max-height: 78dvh;
   overflow: hidden;
   background: ${({ theme }) => theme.colors.bgVoid};
-  border-radius: 8px;
+  border-radius: ${({ theme }) => theme.radii.md};
 
   ${mq.mobile} {
     aspect-ratio: 4 / 5;
@@ -16,7 +16,7 @@ export const StageFrame = styled.section<{ $fills: boolean }>`
     border-radius: 0;
   }
 
-  @media (max-width: 950px) and (orientation: landscape) {
+  ${mq.phoneLandscape} {
     aspect-ratio: auto;
     height: 88dvh;
     max-height: none;
