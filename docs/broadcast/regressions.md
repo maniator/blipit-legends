@@ -7,6 +7,7 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Reported                                         | Test                                                 |
 | ------------------------------------------------ | ---------------------------------------------------- |
 | Pitcher throws toward second                     | `regressions/pitching`, `timeline/facing`            |
+| Ball goes through the glove                      | `regressions/glove`                                  |
 | Pitch thrown while the last runner is leaving    | `timeline/fieldReady`                                |
 | Batter's bat disappears and comes back           | `timeline/equipment`                                 |
 | Everyone stands in a semi T-pose                 | `regressions/waiting`                                |
@@ -17,6 +18,8 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Walked batter is not shown walking               | `timeline/walk`, `regressions/reported`              |
 | Nobody in the picture on long hits               | `regressions/reported`                               |
 | Zippy cameras, lens snapping back after a foul   | `regressions/cameras`, `renderer/cameras/cameraWork` |
+| Next batter runs in and spins round              | `regressions/arrivals`                               |
+| Legs jump when leaving the box                   | `regressions/arrivals`                               |
 | Home run replay shows the sky or an empty field  | `regressions/cameras`                                |
 | Empty dugouts                                    | `regressions/cameras`, `regressions/reported`        |
 | Scoreboard cut off on an upright phone           | `regressions/cameras`                                |
