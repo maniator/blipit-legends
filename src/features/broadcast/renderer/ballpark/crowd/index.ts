@@ -1,5 +1,5 @@
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
-import { type Camera, Color, type Group, Matrix4, type Texture, Vector2, Vector3 } from "three";
+import { type Camera, Color, type Group, Matrix4, Vector2, Vector3 } from "three";
 
 import type { QualityLevel, TeamLook } from "../../types";
 import { buildSeats, SECTIONS } from "../stands";
@@ -7,7 +7,7 @@ import { pick, seedOf } from "../variety";
 import { createView, sharpness, type VisibleSection } from "../visibility";
 import { type Batch, createBatches, FLOATS } from "./batches";
 import { behave, LONGEST_REACTION, type Reaction } from "./behavior";
-import { PROP_PART } from "./clips";
+import { PROP_PART, TRAY_PART } from "./clips";
 import { createLetters } from "./letters";
 import type { CrowdLibrary } from "./library";
 import { Pattern, type Person, seatCrowd } from "./people";
@@ -28,7 +28,6 @@ export interface Crowd {
 
 interface CrowdOptions {
   library: CrowdLibrary;
-  detail: Texture;
   quality: QualityLevel;
   teams: readonly [TeamLook, TeamLook];
   identity: string;
@@ -65,7 +64,7 @@ const packMouth = (open = 0, round = 0.5): number =>
 
 const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v));
 
-export const createCrowd = ({ library, detail, quality, teams, identity }: CrowdOptions): Crowd => {
+export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions): Crowd => {
   const seed = seedOf(`crowd:${identity}`);
   const people = seatCrowd(buildSeats(), seed, quality, teams);
   const seeds = people.map((_, i) => Math.floor(pick(seed, i, 91) * 4294967296));
@@ -86,7 +85,7 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
   const batches = createBatches();
   const rich = quality !== "low";
   const letters = createLetters(teams);
-  const base = { library, people: texture, detail, letters, rich };
+  const base = { library, people: texture, letters, rich };
   const seated: (Batch | null)[][] = bodies.map((count, body) =>
     Array.from({ length: LEVELS }, (_, level) => {
       if (!count) return null;
@@ -235,7 +234,7 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
           s.mix,
           0,
           0,
-          -1,
+          w.vendor ? TRAY_PART : -1,
           s.slope,
           s.x,
           s.y,
@@ -324,13 +323,10 @@ const dressWalker = (
     pattern: Pattern.stripes,
     cap: true,
     shades: false,
-    sleeve: 0.4,
-    trousers: 0.95,
     colors: {
       ...model.colors,
       shirt: new Color("#f2c230"),
       trim: new Color("#f6efdc"),
-      trousers: new Color("#24262b"),
       cap: new Color(teams[1].primary),
     },
   };

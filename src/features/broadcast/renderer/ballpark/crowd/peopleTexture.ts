@@ -4,7 +4,7 @@ import { pick } from "../variety";
 import type { Person } from "./people";
 
 const PER_ROW = 256;
-const TEXELS = 5;
+const TEXELS = 3;
 
 /** Everything about each person that never changes, read by the vertex shader. */
 export const createPeopleTexture = (people: readonly Person[], seed: number): DataTexture => {
@@ -15,13 +15,8 @@ export const createPeopleTexture = (people: readonly Person[], seed: number): Da
     data.set(
       [
         seat.x, seat.y, seat.z, seat.yaw,
-        colors.shirt.getHex(), colors.trim.getHex(), colors.trousers.getHex(), colors.skin.getHex(),
-        p.pattern + (p.loyal ? 10 * ((p.supports ?? 0) + 1) : 0), p.sleeve, p.trousers, p.hair,
-        p.scale, p.headWidth, p.headLength, p.bag,
-        Math.round(p.beard * 100) + 0.02 + pick(seed, i, 90) * 0.96,
-        (p.cap ? 1 : 0) + (p.shades ? 2 : 0),
-        colors.hair.getHex(),
-        colors.cap.getHex(),
+        colors.shirt.getHex(), colors.trim.getHex(), colors.cap.getHex(), (p.cap ? 1 : 0) + (p.shades ? 2 : 0),
+        p.pattern + (p.loyal ? 10 * ((p.supports ?? 0) + 1) : 0), pick(seed, i, 90), p.scale, p.headWidth,
       ],
       i * TEXELS * 4,
     ); // prettier-ignore

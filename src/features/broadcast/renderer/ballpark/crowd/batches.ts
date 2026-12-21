@@ -29,7 +29,6 @@ export interface Batch {
 interface BatchOptions {
   library: CrowdLibrary;
   people: Texture;
-  detail: Texture;
   letters: Texture;
   body: number;
   level: number;
@@ -48,7 +47,11 @@ export const createBatches = () => {
     geometry.setAttribute("rest", source.getAttribute("position"));
     // It must be called "normal": without one, three.js falls back to flat shading.
     geometry.setAttribute("normal", source.getAttribute("normal"));
-    geometry.setAttribute("crease", source.getAttribute("crease"));
+    geometry.setAttribute("uv", source.getAttribute("uv"));
+    for (const move of ["gape", "purse"]) {
+      const by = source.getAttribute(move);
+      if (by) geometry.setAttribute(move, by);
+    }
     geometry.setAttribute("skin", source.getAttribute("skin"));
     const stride = o.walking ? WALK_FLOATS : FLOATS;
     const data = new Float32Array(Math.max(1, o.capacity) * stride);

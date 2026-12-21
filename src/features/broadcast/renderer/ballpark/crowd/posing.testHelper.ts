@@ -1,17 +1,18 @@
 import { readFileSync } from "node:fs";
 import { DataUtils } from "three";
 
+import { plainFaces } from "./faces";
 import { type CrowdLibrary, parseCrowd } from "./library";
 
 /** Does the shader's posing on the CPU, so tests can measure where every point of a body ends up. */
 
 export type Point = readonly [number, number, number];
 
-export const PART = { suit: 0, skin: 1, hand: 2 } as const;
+export const PART = { head: 16, body: 17 } as const;
 
 export const readLibrary = (): CrowdLibrary => {
   const file = readFileSync("public/broadcast/ballpark/crowd.bin");
-  return parseCrowd(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer); // prettier-ignore
+  return parseCrowd(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, plainFaces(1)); // prettier-ignore
 };
 
 export interface Body {
