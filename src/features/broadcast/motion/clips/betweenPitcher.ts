@@ -118,8 +118,8 @@ export const pitchRosin: ClipBuilder = () => {
     ],
     footR: [
       [0.55, ...STAND.footR],
-      [0.95, -0.15, 0, 0.08, -14, 42],
-      [1.15, -0.15, 0, 0.08, -14, 42],
+      [0.95, ...STAND.footR.slice(0, 4), 42],
+      [1.15, ...STAND.footR.slice(0, 4), 42],
       [1.7, ...STAND.footR],
     ],
     armL: [

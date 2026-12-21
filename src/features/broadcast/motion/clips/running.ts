@@ -1,6 +1,6 @@
 import { hand } from "../arms";
 import type { ClipBuilder } from "./shared";
-import { idleWaves, still, stillArm } from "./shared";
+import { heldReady, still, stillArm } from "./shared";
 import { sprintStart } from "./sprint";
 
 /** Runners take their lead facing the infield, so the next base is to their right (-x). */
@@ -14,10 +14,8 @@ export const LEAD = {
 export const leadArmL = hand("l", [0.08, -0.42, 0.24], { elbow: [0.8, -0.4, -0.4], turn: 50 });
 export const leadArmR = hand("r", [0.1, -0.4, 0.26], { elbow: [0.8, -0.4, -0.4], turn: 50 });
 
-export const runnerLead: ClipBuilder = () => ({
-  duration: 2.4,
-  loop: true,
-  markers: {},
+export const runnerLead: ClipBuilder = ({ style }) => ({
+  ...heldReady(style, 0.6),
   pelvis: still(LEAD.pelvis),
   hips: still(LEAD.hips),
   chest: still(LEAD.chest),
@@ -27,9 +25,8 @@ export const runnerLead: ClipBuilder = () => ({
   footL: still(LEAD.footL),
   footR: still(LEAD.footR),
   waves: [
-    ...(idleWaves(1.2) ?? []),
-    { on: "pelvis", at: 0, size: 0.03, cycles: 2 },
-    { on: "pelvis", at: 1, size: 0.012, cycles: 4, phase: 0.1 },
+    { on: "pelvis", at: 0, size: 0.03, cycles: 7 },
+    { on: "pelvis", at: 1, size: 0.01, cycles: 14, phase: 0.1 },
   ],
 });
 

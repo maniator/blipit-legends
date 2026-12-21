@@ -121,6 +121,7 @@ export type MotionName =
   | "idle_hips"
   | "idle_stretch"
   | "idle_look"
+  | "idle_fidget"
   | "umpire_rise"
   | "umpire_crouch"
   | "umpire_dust"

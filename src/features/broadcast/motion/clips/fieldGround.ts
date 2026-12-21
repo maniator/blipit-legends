@@ -9,7 +9,7 @@ import {
   GATHER,
   gatherL,
   gatherR,
-  idleWaves,
+  heldReady,
   key,
   READY,
   readyArmL,
@@ -19,10 +19,8 @@ import {
 } from "./shared";
 import { throwArms, throwBody } from "./throwing";
 
-export const fieldReady: ClipBuilder = () => ({
-  duration: 2.6,
-  loop: true,
-  markers: {},
+export const fieldReady: ClipBuilder = ({ style }) => ({
+  ...heldReady(style, 0.6),
   pelvis: still(READY.pelvis),
   hips: still(READY.hips),
   chest: still(READY.chest),
@@ -31,7 +29,7 @@ export const fieldReady: ClipBuilder = () => ({
   armR: stillArm(readyArmR),
   footL: still(READY.footL),
   footR: still(READY.footR),
-  waves: [...(idleWaves(1) ?? []), { on: "pelvis", at: 1, size: 0.012, cycles: 2, phase: 0.4 }],
+  waves: [{ on: "pelvis", at: 1, size: 0.01, cycles: 5, phase: 0.4 }],
 });
 
 /** Low, wide base with the glove on the ground out front and the bare hand ready above it. */

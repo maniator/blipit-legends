@@ -63,7 +63,7 @@ export const fieldCatchHigh: ClipBuilder = () => {
     ],
     footR: [
       key(0, STAND.footR),
-      [0.9, -0.15, 0, 0.08, -14, 0],
+      [0.9, ...STAND.footR],
       [1.0, -0.24, 0.05, 0.08, -40, 14],
       [1.14, -0.34, 0, 0.06, -62, 10],
     ],

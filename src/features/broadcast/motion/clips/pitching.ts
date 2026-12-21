@@ -3,7 +3,7 @@ import { styled } from "../clip";
 import type { AuthoredClip, ClipBuilder } from "./shared";
 import {
   at,
-  idleWaves,
+  heldReady,
   key,
   READY,
   readyArmL,
@@ -38,10 +38,8 @@ export const setArmR = hand("r", [-0.09, -0.25, 0.27], {
   flex: 25,
 });
 
-export const pitchSet: ClipBuilder = () => ({
-  duration: 4,
-  loop: true,
-  markers: {},
+export const pitchSet: ClipBuilder = ({ style }) => ({
+  ...heldReady(style, 0.25),
   pelvis: still(SET.pelvis),
   hips: still(SET.hips),
   chest: still(SET.chest),
@@ -52,7 +50,7 @@ export const pitchSet: ClipBuilder = () => ({
   footR: still(SET.footR),
   gripL: [[0, 0.5]],
   gripR: [[0, 0.7]],
-  waves: idleWaves(0.7),
+  waves: [{ on: "chest", at: 1, size: 0.8, cycles: 3 }],
 });
 
 interface Tempo {
