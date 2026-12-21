@@ -2,6 +2,7 @@
 import {
   getMotionInfo,
   planIdle,
+  planMotionSteps,
   REST_SKELETON,
   sampleMotion,
   solvePose,
@@ -9,6 +10,7 @@ import {
 import type { MotionName, MotionParams } from "@feat/broadcast/motion/types";
 import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
 import type { Character, CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/types";
+import { travel } from "@feat/broadcast/timeline/route";
 import {
   ACESFilmicToneMapping,
   Color,
@@ -110,12 +112,55 @@ const draw = (shot: Shot, width: number, height: number): void => {
   renderer.render(scene, camera);
 };
 
+interface Journey {
+  motion: "walk" | "jog" | "run";
+  metres: number;
+  seconds: number;
+  carry: boolean;
+}
+
+/** Distance covered along a straight route planned the way the timeline plans it. */
+const progressOf = ({ metres, seconds, carry }: Journey): ((t: number) => number) => {
+  const route = travel(
+    [
+      [0, 0],
+      [0, metres],
+    ],
+    { t0: 0, t1: seconds, carry },
+  );
+  const keys = [{ t: 0, at: [0, 0] as const }, ...(route?.keys ?? [])];
+  return (t) => {
+    const i = keys.findIndex((key) => key.t >= t);
+    if (i < 0) return metres;
+    if (i === 0) return 0;
+    const [a, b] = [keys[i - 1], keys[i]];
+    return a.at[1] + ((b.at[1] - a.at[1]) * (t - a.t)) / (b.t - a.t);
+  };
+};
+
 const api = {
   open: async (): Promise<void> => {
     library = await loadCharacterLibrary({ quality: "high", baseUrl: "/" });
   },
   infoOf: getMotionInfo,
   planIdle,
+  runFrame: (journey: Journey, t: number, w: number, h: number): string => {
+    const distanceAt = progressOf(journey);
+    const footfalls = planMotionSteps(journey.motion, distanceAt, 0, journey.seconds);
+    const z = distanceAt(t);
+    const params: MotionParams = { side: "R", style: 0.5, travelled: z, footfalls };
+    const spec = { head: "helmet", glove: "none" } as const;
+    return api.frame(
+      {
+        actors: [{ motion: journey.motion, t, params, id: "runner", z, spec }],
+        from: [8, 1.5, z + 2],
+        to: [0, 0.95, z],
+        fov: 19,
+      },
+      w,
+      h,
+    );
+  },
   /** Many shots tiled into one image. */
   sheet: (
     shots: { shot: Shot; label: string }[],

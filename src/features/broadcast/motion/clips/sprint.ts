@@ -1,6 +1,6 @@
 import { type ArmGoal } from "../arms";
 import type { ArmKey } from "../clip";
-import { pumpArm, RUN } from "../gait";
+import { gaitFrame, pumpArm, RUN } from "../gait";
 import type { Keys } from "../tracks";
 import { DEG, lerp } from "../vec";
 import type { AuthoredClip } from "./shared";
@@ -117,14 +117,19 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
   const rear = feet[foot];
   const planted = rear[rear.length - 1].slice(1);
   const off = plants[plants.length - 2] + 0.1;
-  const [nextX, nextZ] = spot(travel(end + 0.05) - 0.06, -RUN.width);
-  const [rx, rz] = spot(finish - 0.31, -RUN.width);
+  const gaitFoot = (ahead: number) =>
+    gaitFrame(RUN, { travelled: ahead, speed: RUN.speed, style: 0.5 }).footR;
+  const airborne = (t: number): number[] => {
+    const { ball, pitch } = gaitFoot(travel(t) - finish);
+    const [x, z] = spot(travel(t) + ball[2], ball[0]);
+    return [t, x, ball[1], z, heading, pitch / DEG];
+  };
   rear.push(
     [off - 0.08, ...planted],
     [off, planted[0], 0, planted[2], heading, 62],
-    [end, rx, 0.51, rz, heading, 86],
+    airborne(end),
     // Already swinging through, as the gait continues it.
-    [end + 0.05, nextX, 0.49, nextZ, heading, 70],
+    airborne(end + 0.05),
   );
   const reachFar = 40;
   return {
