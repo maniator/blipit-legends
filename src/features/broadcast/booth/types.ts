@@ -1,4 +1,4 @@
-import type { BoothBeat } from "@feat/broadcast/timeline/types";
+import type { BattedDirection, BoothBeat } from "@feat/broadcast/timeline/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 
 export type Announcer = "play_by_play" | "color";
@@ -24,6 +24,8 @@ export interface BoothRequest {
   style: CommentaryStyle;
   /** 0–1. */
   significance: number;
+  /** Where the play script sends the ball, so words and pictures agree. */
+  ball?: BattedDirection;
 }
 
 /** Writes commentary from typed facts. Same inputs and history always give the same words. */
