@@ -195,6 +195,27 @@ describe("DecisionPanel", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "intentional_walk" });
   });
 
+  it("holds the countdown while paused, then resumes where it left off", () => {
+    vi.useFakeTimers();
+    const ctx = makeContextValue({ pendingDecision: { kind: "bunt" } });
+    const panel = (countdownPaused?: boolean) => (
+      <GameContext.Provider value={ctx}>
+        <DecisionPanel strategy="balanced" countdownPaused={countdownPaused} />
+      </GameContext.Provider>
+    );
+    const { rerender } = render(panel());
+    act(() => vi.advanceTimersByTime(4000));
+    rerender(panel(true));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(ctx.dispatch).not.toHaveBeenCalled();
+    expect(screen.getByText("timer paused")).toBeInTheDocument();
+    rerender(panel(false));
+    expect(screen.getByText("auto-skip 6s")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(6000));
+    expect(ctx.dispatch).toHaveBeenCalledWith({ type: "skip_decision" });
+    vi.useRealTimers();
+  });
+
   it("auto-skips after countdown reaches zero", () => {
     vi.useFakeTimers();
     const dispatch = vi.fn();

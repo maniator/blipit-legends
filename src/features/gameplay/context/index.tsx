@@ -30,6 +30,18 @@ export const useGameContext = (): ContextValue => {
   return ctx;
 };
 
+const AuthoritativeGameContext = React.createContext<ContextValue | undefined>(undefined);
+
+/**
+ * What the simulator knows right now, even while a broadcast is still acting it out.
+ * Use it for anything that persists or resumes the game; use `useGameContext` for display.
+ */
+export const useAuthoritativeGameContext = (): ContextValue => {
+  const ctx = React.useContext(AuthoritativeGameContext);
+  const shown = useGameContext();
+  return ctx ?? shown;
+};
+
 const PlayEventsContext = React.createContext<PlayEvent[]>([]);
 
 /** Recent typed simulation events, oldest first. Empty outside a GameProviderWrapper. */
@@ -82,16 +94,18 @@ export const GameProviderWrapper: React.FunctionComponent<{
     rawDispatch(action);
   }, []);
 
+  const value: ContextValue = {
+    ...state,
+    dispatch,
+    log: logState.announcements,
+    dispatchLog: injectingDispatch,
+  };
+
   return (
-    <GameContext.Provider
-      value={{
-        ...state,
-        dispatch,
-        log: logState.announcements,
-        dispatchLog: injectingDispatch,
-      }}
-    >
-      <PlayEventsContext.Provider value={events}>{children}</PlayEventsContext.Provider>
-    </GameContext.Provider>
+    <AuthoritativeGameContext.Provider value={value}>
+      <GameContext.Provider value={value}>
+        <PlayEventsContext.Provider value={events}>{children}</PlayEventsContext.Provider>
+      </GameContext.Provider>
+    </AuthoritativeGameContext.Provider>
   );
 };

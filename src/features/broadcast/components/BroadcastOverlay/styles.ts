@@ -1,0 +1,158 @@
+import styled from "styled-components";
+
+import { cq, STAGE_CONTAINER } from "../containerQueries";
+import { panelSurface } from "../shared.styles";
+
+/** Covers the stage without taking its pointer events, so the camera stays draggable. */
+export const Stage = styled.div`
+  position: absolute;
+  inset: 0;
+  container: ${STAGE_CONTAINER} / size;
+  pointer-events: none;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  color: ${({ theme }) => theme.colors.textPrimary};
+  text-align: left;
+`;
+
+export const Frame = styled.div`
+  display: grid;
+  grid-template:
+    "bug side" auto
+    "lower side" minmax(0, 1fr)
+    "caption caption" auto
+    "transport transport" auto / minmax(0, 1fr) auto;
+  gap: ${({ theme }) => theme.spacing.sm};
+  height: 100%;
+  box-sizing: border-box;
+  padding: max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-top))
+    max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-right))
+    max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-bottom))
+    max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-left));
+
+  ${cq.narrow} {
+    grid-template:
+      "bug" auto
+      "lower" minmax(0, 1fr)
+      "caption" auto
+      "transport" auto / minmax(0, 1fr);
+    padding: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-top))
+      max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right))
+      max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-bottom))
+      max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left));
+  }
+`;
+
+export const BugSlot = styled.div`
+  grid-area: bug;
+  min-width: 0;
+`;
+
+export const LowerSlot = styled.div<{ $covered: boolean }>`
+  grid-area: lower;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  min-height: 0;
+
+  ${cq.narrow} {
+    visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
+  }
+`;
+
+export const FinalSlot = styled.div`
+  grid-area: lower / bug / lower / side;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+
+  /* Beside the scorebug instead of below it. */
+  ${cq.short} {
+    grid-area: bug / bug / lower / side;
+    justify-content: flex-end;
+    padding-left: 272px;
+  }
+  ${cq.narrow} {
+    grid-area: lower;
+    padding-left: 0;
+  }
+`;
+
+export const SideSlot = styled.div`
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: ${({ theme }) => theme.spacing.sm};
+  width: 380px;
+  max-width: 48cqw;
+  min-height: 0;
+
+  &:empty {
+    display: none;
+  }
+  ${cq.narrow} {
+    grid-area: lower;
+    width: 100%;
+    max-width: none;
+  }
+`;
+
+/** On small stages a waiting decision takes the whole slot; the panel returns afterwards. */
+export const Panel = styled.section<{ $yields: boolean }>`
+  ${panelSurface}
+  pointer-events: auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.md};
+  border-radius: ${({ theme }) => theme.radii.xl};
+
+  ${cq.narrow} {
+    display: ${({ $yields }) => ($yields ? "none" : "block")};
+  }
+  ${cq.short} {
+    display: ${({ $yields }) => ($yields ? "none" : "block")};
+  }
+`;
+
+export const PanelHeader = styled.header`
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: ${({ theme }) => theme.colors.bgSurface};
+  margin: 0 -${({ theme }) => theme.spacing.md};
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.xs} 0
+    ${({ theme }) => theme.spacing.md};
+
+  h2 {
+    margin: 0;
+    font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
+  }
+`;
+
+export const Caption = styled.p`
+  ${panelSurface}
+  grid-area: caption;
+  justify-self: center;
+  max-width: 60ch;
+  margin: 0;
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.md};
+  border-radius: ${({ theme }) => theme.radii.md};
+  font-size: ${({ theme }) => theme.fontSizes.display};
+  line-height: 1.35;
+
+  strong {
+    margin-right: ${({ theme }) => theme.spacing.s6};
+    color: ${({ theme }) => theme.colors.textScoreHeader};
+  }
+`;
+
+export const TransportSlot = styled.div`
+  grid-area: transport;
+  display: flex;
+  justify-content: center;
+`;
