@@ -21,7 +21,7 @@ import {
 import type { Delivery } from "./pitchSequence";
 import { callIt } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
-import type { ActorRole, Pacing } from "./types";
+import type { ActorRole } from "./types";
 
 const roleOf = (move: RunnerMove): ActorRole =>
   move.from === "batter" ? "batter" : `runner_${(move.from + 1) as 1 | 2 | 3}`;
@@ -256,7 +256,7 @@ const roundTheBases = (ctx: PlayContext): number => {
 export const playBall = (
   draft: ScriptDraft,
   event: PitchEvent,
-  { delivery, vary, pacing }: { delivery: Delivery; vary: Cosmetic; pacing: Pacing },
+  { delivery, vary, hurried }: { delivery: Delivery; vary: Cosmetic; hurried: boolean },
 ): number => {
   const contactAt = delivery.cross;
   const spots = Object.fromEntries(
@@ -283,7 +283,7 @@ export const playBall = (
     draft.revealAt = plan.clears ?? contactAt + 4;
     draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.5];
     const home = roundTheBases(ctx);
-    return pacing === "fast" ? Math.min(home, draft.revealAt + QUICK_TROT) : home;
+    return hurried ? Math.min(home, draft.revealAt + QUICK_TROT) : home;
   }
 
   const bags = event.moves.flatMap((m): Bag[] =>
