@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createStadiumAudio } from ".";
 import { FakeAudioContext } from "./fakeAudio.testHelper";
-import type { StadiumAudio } from "./types";
+import type { CrowdMusic, StadiumAudio } from "./types";
 
 /** Vendors, fans and whistles come and go on their own. */
 const LIFE = /^(fan|vendor|scatter|whistle)_/;
@@ -284,6 +284,66 @@ describe("createStadiumAudio", () => {
       expect(cluster.length).toBeLessThan(8);
       ctx.advance(8);
       expect(ctx.keysBetween(9, 12)).toBeGreaterThan(5);
+    });
+  });
+
+  describe("telling the stands about the music", () => {
+    let heard: (CrowdMusic | null)[];
+    beforeEach(() => {
+      heard = [];
+      audio.onMusic((music) => heard.push(music));
+    });
+
+    it("says when the song starts, after the announcement", async () => {
+      const ctx = await unlock();
+      const seconds = audio.playOrgan("stretch", { maxDuration: 45 });
+      expect(heard).toHaveLength(1);
+      const { startsIn, claps, seconds: length, sung } = heard[0]!;
+      expect(sung).toBe(true);
+      expect(claps.length).toBeGreaterThan(0);
+      expect(startsIn).toBeGreaterThan(5);
+      expect(startsIn + length).toBeCloseTo(seconds, 1);
+      expect(ctx.keysBetween(0, startsIn - 0.05)).toBe(0);
+      expect(ctx.keysBetween(startsIn - 0.05, startsIn + 1)).toBeGreaterThan(0);
+    });
+
+    it("keeps the hands moving when only the crowd is muted", async () => {
+      await unlock();
+      audio.setVolume("crowd", 0);
+      audio.playOrgan("clap", { maxDuration: 12 });
+      expect(heard[0]!.claps.length).toBeGreaterThan(0);
+      expect(heard[0]!.startsIn).toBeLessThan(0.1);
+    });
+
+    it("says nothing when the music is muted", async () => {
+      await unlock();
+      audio.setVolume("music", 0);
+      audio.playOrgan("stretch", { maxDuration: 45 });
+      expect(heard).toEqual([]);
+    });
+
+    it.each([
+      ["faded", () => audio.fadeOrgan(0.8)],
+      ["flushed", () => audio.flush()],
+      ["muted", () => audio.setVolume("music", 0)],
+      ["disposed", () => audio.dispose()],
+    ])("says once that the tune was %s", async (_, stop) => {
+      await unlock();
+      audio.playOrgan("clap", { maxDuration: 12 });
+      stop();
+      stop();
+      expect(heard).toHaveLength(2);
+      expect(heard[1]).toBeNull();
+    });
+
+    it("stops telling a listener that has left", async () => {
+      await unlock();
+      const late: unknown[] = [];
+      const leave = audio.onMusic((music) => late.push(music));
+      leave();
+      audio.playOrgan("clap", { maxDuration: 12 });
+      expect(late).toEqual([]);
+      expect(heard).toHaveLength(1);
     });
   });
 

@@ -62,7 +62,7 @@ export const PA_SESSION = session(
   },
 );
 
-const VENDORS = [
+export const VENDORS = [
   line(
     "Peanuts! Get your peanuts here!",
     "A cheerful, booming American ballpark vendor in his sixties with a gravelly New York voice, hollering a sing-song sales pitch up the stadium aisle.",
