@@ -1,10 +1,12 @@
 import type { BoothLine } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
 
+import { pitchMoments } from "./banter/moments";
+import type { Moment } from "./banter/parse";
 import type { Booth } from "./context";
 import { color, mood, pbp, PRIORITY, reply } from "./context";
 import { findInsights } from "./insights";
-import { CHATTER, CHATTER_REPLY, INSIGHT } from "./phrases/insights";
+import { INSIGHT } from "./phrases/insights";
 import * as OPEN from "./phrases/opening";
 import { FIRST_PITCH_RADIO, WINDUP_RADIO, WINDUP_TV } from "./phrases/pitches";
 import { viewTokens } from "./tokens";
@@ -106,6 +108,7 @@ export const matchup = (booth: Booth, state: State): BoothLine[] => {
 
 export const betweenPitches = (booth: Booth, state: State): BoothLine[] => {
   const { deck, style, available } = booth;
+  booth.banter.tick();
   const view = buildView(state);
   const stakes = leverage(view);
   const appetite = (style === "radio" ? 0.5 : 0.24) + stakes * 0.15;
@@ -113,25 +116,35 @@ export const betweenPitches = (booth: Booth, state: State): BoothLine[] => {
     const lines = insightLine(booth, view, available);
     if (lines.length) return lines;
   }
-  if (stakes < 0.35 && deck.roll("chatter") < (style === "radio" ? 0.2 : 0.09)) {
-    const fact = `chatter:${state.inning}${state.atBat}`;
-    if (deck.hasTold(fact)) return [];
-    const quip = deck.draw(CHATTER, {}, { maxSeconds: available, strict: true });
-    if (!quip || deck.hasTold(quip)) return [];
-    deck.tell(quip);
-    deck.tell(fact);
-    const left = available - estimateSeconds(quip);
-    const answer =
-      deck.roll("reply") < 0.5
-        ? deck.draw(CHATTER_REPLY, {}, { maxSeconds: left, strict: true })
-        : null;
-    return [
-      ...color(quip, "calm", PRIORITY.chatter + 1),
-      ...reply(pbp(answer, "calm", PRIORITY.chatter)),
-    ];
-  }
-  return [];
+  return chat(booth, view, stakes);
 };
+
+/** Pitches of quiet between conversations, so the game always has room to breathe. */
+const BREATHER = 3;
+
+const chat = (booth: Booth, view: BoothView, stakes: number): BoothLine[] => {
+  const { deck, banter, style, available } = booth;
+  if (banter.quietFor() < BREATHER) return [];
+  const eager = (banter.storyDue() ? 0.36 : 0.17) + (style === "radio" ? 0.2 : 0);
+  if (deck.roll("chat") > eager) return [];
+  // With the game on the line they talk about the game or not at all.
+  const tense = stakes > 0.5;
+  const moments = pitchMoments(view, booth.memory).filter((m) => !tense || !IDLE.has(m));
+  const { batter, pitcher } = view;
+  return banter.choose({
+    slot: "pitch",
+    moments,
+    seconds: available,
+    priority: PRIORITY.chatter,
+    tokens: {
+      batter: batter.named ? batter.short : undefined,
+      pitcher: pitcher?.named ? pitcher.short : undefined,
+    },
+  });
+};
+
+/** Moments that are no reason to interrupt a tight spot. */
+const IDLE = new Set<Moment>(["any", "early", "late"]);
 
 export const windup = (booth: Booth, state: State): BoothLine[] => {
   const { deck, style, available } = booth;

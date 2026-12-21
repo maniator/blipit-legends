@@ -7,6 +7,7 @@ import type {
   SubstitutionEvent,
 } from "@feat/gameplay/context/playEvents";
 
+import type { Moment } from "./banter/parse";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
@@ -16,12 +17,12 @@ import { reactionTokens, settledState } from "./plays";
 import type { Tokens } from "./tokens";
 import { teamTokens, viewTokens } from "./tokens";
 import { buildView, largestDeficit } from "./view";
-import { plural, spell } from "./words";
+import { plural, secondsFor, spell } from "./words";
 
 /** How likely Josie is to have something to say about a play, 0–1. */
 const appetite = (booth: Booth, event: PitchEvent, significance: number): number => {
   if (!event.result) return 0;
-  const base = booth.style === "radio" ? 0.3 : 0.22;
+  const base = booth.style === "radio" ? 0.42 : 0.22;
   const special: Partial<Record<NonNullable<PitchEvent["result"]>, number>> = {
     homerun: 1,
     triple: 0.9,
@@ -35,14 +36,50 @@ const appetite = (booth: Booth, event: PitchEvent, significance: number): number
   return Math.max(base, special[event.result] ?? 0, significance);
 };
 
+/** Share of remarks that become a conversation when the two of them have one to offer. */
+const TALK_IT_OVER = 0.55;
+
+const react = (booth: Booth, when: Moment, tokens: Tokens = {}, spent = 0): BoothLine[] =>
+  booth.deck.roll("react") < TALK_IT_OVER
+    ? booth.banter.choose({
+        slot: "pitch",
+        moments: [when],
+        seconds: booth.available - spent,
+        priority: PRIORITY.insight,
+        tokens,
+      })
+    : [];
+
+const TALKED_ABOUT: Partial<Record<NonNullable<PitchEvent["result"]>, Moment>> = {
+  homerun: "after_homerun",
+  triple: "after_triple",
+  double: "after_double",
+  single: "after_single",
+  walk: "after_walk",
+  strikeout: "after_strikeout",
+  double_play: "after_double_play",
+  line_out: "after_line_out",
+  fly_out: "after_fly_out",
+  ground_out: "after_ground_out",
+};
+
 const steal = (booth: Booth, event: StealEvent): BoothLine[] => {
   if (booth.deck.roll("steal") > 0.6) return [];
+  const talk = react(booth, event.success ? "after_steal" : "after_caught_stealing");
+  if (talk.length) return talk;
   const bank = event.success ? REACT.STEAL_REACTION.safe : REACT.STEAL_REACTION.out;
   const text = booth.deck.draw(bank, viewTokens(buildView(settledState(event))), {
     maxSeconds: booth.available,
     strict: true,
   });
   return color(text, "engaged", PRIORITY.insight);
+};
+
+/** General remarks wear out fast: one airing per game. */
+const once = (booth: Booth, text: string | null): string | null => {
+  if (!text || booth.deck.hasTold(text)) return null;
+  booth.deck.tell(text);
+  return text;
 };
 
 export const aftermath = (booth: Booth, event: PlayEvent, significance: number): BoothLine[] => {
@@ -57,7 +94,9 @@ export const aftermath = (booth: Booth, event: PlayEvent, significance: number):
   const fit = { maxSeconds: booth.available, strict: true };
   const energy = significance > 0.7 ? "excited" : "engaged";
   const say = (bank: readonly string[] | undefined, extra: Tokens = {}) =>
-    bank ? color(deck.draw(bank, { ...tokens, ...extra }, fit), energy, PRIORITY.insight) : [];
+    bank
+      ? color(once(booth, deck.draw(bank, { ...tokens, ...extra }, fit)), energy, PRIORITY.insight)
+      : [];
 
   const caughtUp =
     before.score[team] < before.score[other] && after.score[team] >= after.score[other];
@@ -76,14 +115,12 @@ export const aftermath = (booth: Booth, event: PlayEvent, significance: number):
   const threat = before.baseLayout[1] || before.baseLayout[2];
   if (event.endsHalf && event.runs === 0 && threat && close) return say(REACT.STRANDED_REACTION);
   if (event.outcome === "intentional_walk") return [];
-  return say(REACT.REACTION[event.result]);
-};
-
-/** General remarks wear out fast: one airing per game. */
-const once = (booth: Booth, text: string | null): string | null => {
-  if (!text || booth.deck.hasTold(text)) return null;
-  booth.deck.tell(text);
-  return text;
+  const moment = TALKED_ABOUT[event.result];
+  const batter = spokenPlayer(before, team, event.batterId);
+  const talk = moment
+    ? react(booth, moment, { batter: batter.named ? batter.short : undefined })
+    : [];
+  return talk.length ? talk : say(REACT.REACTION[event.result]);
 };
 
 export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[] => {
@@ -102,8 +139,16 @@ export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[
   };
   const news = pitching ? BREAK.PITCHING_CHANGE : BREAK.PINCH_HITTER;
   const view = pitching ? BREAK.PITCHING_CHANGE_COLOR : BREAK.PINCH_HITTER_COLOR;
+  const call = pbp(deck.draw(news, tokens), "engaged", PRIORITY.call);
+  const talk = react(
+    booth,
+    pitching ? "after_pitching_change" : "after_pinch_hitter",
+    {},
+    secondsFor(call),
+  );
+  if (talk.length) return [...call, ...talk];
   return [
-    ...pbp(deck.draw(news, tokens), "engaged", PRIORITY.call),
+    ...call,
     ...(pitching ? pbp(deck.draw(BREAK.PITCHER_EXIT, tokens), "calm", PRIORITY.setup) : []),
     ...reply(color(once(booth, deck.draw(view, tokens)), "calm", PRIORITY.insight)),
   ];
@@ -112,8 +157,11 @@ export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[
 const shift = (booth: Booth, event: ShiftEvent): BoothLine[] => {
   const tokens = viewTokens(buildView(event.after));
   const bank = event.on ? BREAK.SHIFT_ON : BREAK.SHIFT_OFF;
+  const news = pbp(booth.deck.draw(bank, tokens), "calm", PRIORITY.setup);
+  const talk = event.on ? react(booth, "after_shift", {}, secondsFor(news)) : [];
+  if (talk.length) return [...news, ...talk];
   return [
-    ...pbp(booth.deck.draw(bank, tokens), "calm", PRIORITY.setup),
+    ...news,
     ...(event.on
       ? reply(
           color(once(booth, booth.deck.draw(BREAK.SHIFT_COLOR, tokens)), "calm", PRIORITY.insight),
@@ -127,54 +175,17 @@ export const decision = (booth: Booth, event: PlayEvent, presented: State): Boot
   const pending = presented.pendingDecision;
   if (!pending) return [];
   const tokens = viewTokens(buildView(presented));
+  const news = pbp(
+    booth.deck.draw(BREAK.DECISION[pending.kind] ?? [], tokens),
+    "engaged",
+    PRIORITY.setup,
+  );
+  const talk = react(booth, "while_deciding", {}, secondsFor(news));
+  if (talk.length) return [...news, ...talk];
   return [
-    ...pbp(booth.deck.draw(BREAK.DECISION[pending.kind] ?? [], tokens), "engaged", PRIORITY.setup),
+    ...news,
     ...reply(
       color(once(booth, booth.deck.draw(BREAK.DECISION_REPLY, tokens)), "calm", PRIORITY.chatter),
     ),
   ];
 };
-
-export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
-  const { deck } = booth;
-  booth.sinceReset = 0;
-  // `presented` is already in the new half; describe the one that just finished.
-  const next = presented.atBat;
-  const team = (1 - next) as 0 | 1;
-  const inning = next === 1 ? presented.inning : presented.inning - 1;
-  if (inning < 1) return [];
-  const finished = buildView({ ...presented, inning, atBat: team });
-  const reached = presented.playLog.filter((p) => p.inning === inning && p.half === team);
-  const walks = reached.filter((p) => p.event === 4).length;
-  const hits = reached.length - walks;
-  const runs = presented.inningRuns[team][inning - 1] ?? 0;
-  const tokens: Tokens = {
-    ...viewTokens(finished),
-    point: next === 1 ? "middle" : "end",
-    runsWord: plural(runs, "run"),
-    hitsWord: hits > 0 ? plural(hits, "hit") : "no hits",
-  };
-  const order = presented.lineupOrder[next];
-  const due = [0, 1, 2].map((i) => {
-    const id = order[(presented.batterIndex[next] + i) % Math.max(1, order.length)];
-    return id ? spokenPlayer(presented, next, id).short : "";
-  });
-  const quiet = runs === 0 && reached.length === 0 && inning <= 9;
-  const recap = runs > 0 ? BREAK.HALF_RUNS : quiet ? BREAK.HALF_IN_ORDER : BREAK.HALF_EMPTY;
-  const ahead: Tokens = {
-    next: spokenTeam(presented.teamLabels[next]).short,
-    due: due.every(Boolean) ? `${due[0]}, ${due[1]}, and ${due[2]}` : undefined,
-  };
-  const chat = deck.roll("break") < 0.45 ? deck.draw(BREAK.BREAK_COLOR, tokens) : null;
-  return [
-    ...pbp(deck.draw(recap, tokens), "calm", PRIORITY.setup),
-    ...pbp(deck.draw(BREAK.LINE_AT_BREAK, tokens), "engaged", PRIORITY.score),
-    ...color(once(booth, chat), "calm", PRIORITY.chatter),
-    ...pbp(deck.draw(BREAK.DUE_UP, ahead), "calm", PRIORITY.insight),
-  ];
-};
-
-export const stretch = (booth: Booth): BoothLine[] => [
-  ...pbp(booth.deck.draw(BREAK.STRETCH, {}), "engaged", PRIORITY.setup),
-  ...reply(color(booth.deck.draw(BREAK.STRETCH_REPLY, {}), "calm", PRIORITY.insight)),
-];

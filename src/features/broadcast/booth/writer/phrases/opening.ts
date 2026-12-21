@@ -36,7 +36,7 @@ export const LEADOFF_SCORED = [
 
 /** First trip of the day: introduce the hitter. */
 export const INTRODUCE = [
-  "Now batting, the {position}, {batterFull}.",
+  "It brings up the {position}, {batterFull}.",
   "Here's {batterFull}, the {position}.",
   "That'll bring up the {position}, {batterFull}.",
   "{batterFull} steps in for the first time today.",
