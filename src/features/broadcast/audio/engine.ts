@@ -14,10 +14,13 @@ import { createOrganist } from "./organ/organist";
 import { createOrganPlayer } from "./organ/player";
 import { createGate, createSounding } from "./sounding";
 import { createStage } from "./stage";
-import type { AudioChannel, StadiumAudio } from "./types";
+import type { AudioChannel, CrowdMusic, StadiumAudio } from "./types";
 
-/** Everything that needs a live audio clock. `StadiumAudio` adds unlocking and pausing. */
-export interface Engine extends Omit<StadiumAudio, "unlock" | "setPaused" | "boothInput"> {
+/** Everything that needs a live audio clock. `StadiumAudio` adds unlocking, pausing and listeners. */
+export interface Engine extends Omit<
+  StadiumAudio,
+  "unlock" | "setPaused" | "boothInput" | "onMusic"
+> {
   readonly booth: AudioNode;
   setOpen(open: boolean, seconds: number): void;
   /** Fetches whatever has not arrived yet. */
@@ -32,6 +35,8 @@ export interface EngineOptions {
   fetcher: FetchClip;
   /** Offline rendering schedules the organ and the stands in one piece. */
   chunkSeconds?: number;
+  /** See `StadiumAudio.onMusic`. */
+  onMusic?: (music: CrowdMusic | null) => void;
 }
 
 const UMPIRE_TAKES: Record<UmpireCall, readonly ClipName[]> = {
@@ -56,7 +61,7 @@ const REACTION_HANDOVER = 0.5;
 const VOICE_HANDOVER = 0.06;
 
 export const createEngine = (options: EngineOptions): Engine => {
-  const { ctx, identity, game = "", fetcher, chunkSeconds } = options;
+  const { ctx, identity, game = "", fetcher, chunkSeconds, onMusic } = options;
   const house = createOrganIdentity(identity);
   const mixer = createMixer(ctx, house.hall);
   const clips = createClipLibrary(ctx, fetcher);
@@ -101,9 +106,14 @@ export const createEngine = (options: EngineOptions): Engine => {
   const umpire = createSounding(ctx);
   const repeats = createGate(() => ctx.currentTime);
 
+  /** The stands have been told of a tune and not yet that it stopped. */
+  let following = false;
+
   const fadeOrgan = (seconds: number): void => {
     organ.fade(seconds);
     ceremony.flush(seconds);
+    if (following) onMusic?.(null);
+    following = false;
   };
 
   return {
@@ -189,6 +199,13 @@ export const createEngine = (options: EngineOptions): Engine => {
         if (performance.shout)
           crowd.shout(performance.shout.kind, music + performance.shout.at, ceremony);
       }
+      following = true;
+      onMusic?.({
+        startsIn: music - ctx.currentTime,
+        claps: performance.claps,
+        seconds: performance.duration,
+        sung: tune.sung === true,
+      });
       return wait + performance.duration;
     },
     fadeOrgan,
