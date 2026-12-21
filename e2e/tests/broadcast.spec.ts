@@ -213,12 +213,14 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
 
     await page.getByRole("button", { name: "How to play" }).click();
     await expect(stopped).toBeAttached();
+    await page.setViewportSize({ width: 844, height: 390 });
     // Longer than a decision lasts when it can be seen.
     await page.waitForTimeout(12_000);
     await expect(panel).toBeAttached();
     await page.keyboard.press("Escape");
 
-    await page.mouse.move(200, 600);
+    // Held sideways, the page scrolls far enough to take the whole decision away.
+    await page.mouse.move(200, 200);
     await page.mouse.wheel(0, 5000);
     await expect(stopped).toBeAttached();
     await page.waitForTimeout(12_000);
