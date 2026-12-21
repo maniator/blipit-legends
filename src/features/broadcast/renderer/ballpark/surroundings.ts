@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
+  type Camera,
   CanvasTexture,
   Color,
   Group,
@@ -30,6 +31,7 @@ import { between, pick } from "./variety";
 
 export interface Surroundings {
   group: Group;
+  update(camera: Camera): void;
   dispose(): void;
 }
 
@@ -300,6 +302,11 @@ export const createSurroundings = (
   if (halo) group.add(halo.points);
   return {
     group,
+    /** Points ignore the lens, so grow the glow by hand when a long lens fills the frame. */
+    update: (camera: Camera): void => {
+      if (!halo) return;
+      (halo.points.material as PointsMaterial).size = 17 * camera.projectionMatrix.elements[5]!;
+    },
     dispose: () => {
       for (const mesh of [land, skyline, wood, lamps, ...(halo ? [halo.points] : [])]) {
         mesh.geometry.dispose();

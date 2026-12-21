@@ -48,10 +48,10 @@ export interface Person {
 export const BODIES = { man: [0, 1, 2], oldMan: 3, woman: [4, 5, 6], oldWoman: 7, teenBoy: 8, teenGirl: 9, boy: 10, girl: 11, vendor: 12 } as const; // prettier-ignore
 
 export const ATTENDANCE: Record<QualityLevel, number> = {
-  low: 5200,
-  medium: 9500,
-  high: 15500,
-  ultra: 20500,
+  low: 9500,
+  medium: 16000,
+  high: 18500,
+  ultra: 21500,
 };
 
 const SKIN = [
@@ -111,11 +111,11 @@ const partyOf = (seed: number, n: number): Party => {
 const demand = (seat: Seat, fill: number): number => {
   const section = SECTIONS[seat.section]!;
   const near = 1 - Math.min(1, Math.hypot(seat.x, seat.z) / 175);
-  const bias = { lower: 0.24, upper: -0.16, bleacher: 0, porch: -0.04 }[section.tier.name];
+  const bias = { lower: 0.24, upper: -0.16, bleacher: 0.12, porch: 0.02 }[section.tier.name];
   const depth = (seat.row / section.tier.rows) * 0.14;
   // Smaller crowds gather where the pitching camera looks.
-  const pull = near ** 3 * Math.min(0.6, Math.max(0, 0.6 - fill));
-  return Math.min(0.955, Math.max(0.05, fill + bias + near * 0.2 + pull - depth - 0.02));
+  const pull = near ** 3 * 0.5 * Math.min(0.6, Math.max(0, 0.6 - fill));
+  return Math.min(0.955, Math.max(0.12, fill + bias + near * 0.2 + pull - depth - 0.02));
 };
 
 /** The `fill` that sells the wanted share of seats once every section's pull is counted. */

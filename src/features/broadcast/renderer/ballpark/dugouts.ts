@@ -1,4 +1,4 @@
-import { bullpenSpot, RUBBER_DISTANCE } from "@feat/broadcast/field/geometry";
+import { RUBBER_DISTANCE } from "@feat/broadcast/field/geometry";
 
 import type { TeamLook } from "../types";
 import { shade } from "./bowl";
@@ -132,16 +132,14 @@ const bullpen = (team: 0 | 1, parts: Parts, design: ParkDesign): void => {
     painted.quad(near, far, raised(far), raised(near), design.wall);
     painted.quad(far, near, raised(near), raised(far), design.wall);
   }
-  // Two throwing lanes parallel to the wall, each with a mound, rubber and plate.
-  const [sx, sz] = bullpenSpot(team);
-  const heading = Math.atan2(sx, -sz) + Math.PI / 2;
-  for (const lane of [0.9, 3.6]) {
-    const out = [Math.sin(Math.atan2(sx, -sz)), -Math.cos(Math.atan2(sx, -sz))] as const;
-    const along = [Math.sin(heading), -Math.cos(heading)] as const;
+  // Two straight throwing lanes alongside the wall, each with a mound, rubber and plate.
+  const middle = wallAt((a + b) / 2);
+  const along = [-middle.nz * side, middle.nx * side] as const;
+  for (const lane of BULLPEN.lanes) {
     const spot = (t: number, h: number): Point => [
-      sx + out[0] * lane + along[0] * t * -side,
+      middle.x + middle.nx * lane + along[0] * t,
       h,
-      sz + out[1] * lane + along[1] * t * -side,
+      middle.z + middle.nz * lane + along[1] * t,
     ];
     const yaw = Math.atan2(along[0], along[1]);
     masonry.box(spot(9.2 - RUBBER_DISTANCE, 0), [1.1, 0.012, 1.7], yaw, "#9a5c38");

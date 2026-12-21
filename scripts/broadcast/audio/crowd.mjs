@@ -1,4 +1,6 @@
 import { addSound, addStadium, createNoise, createStereo, level, RATE, soften } from "./dsp.mjs";
+import { singSong } from "./sing.mjs";
+import { SONG_SECONDS } from "./song.mjs";
 
 /** Extra audio on both ends of a loop, so decoder padding never reaches the loop points. */
 export const LOOP_MARGIN = 0.5;
@@ -84,7 +86,7 @@ const bed = (voices, { seed, seconds, talkers, cheers, applause = 0 }) => {
     count: talkers,
     when: anywhere,
     wrap,
-    near: 0.06,
+    near: 0.16,
   });
   addPeople(scene, voices.cheer, {
     seed: `${seed}c`,
@@ -94,12 +96,8 @@ const bed = (voices, { seed, seconds, talkers, cheers, applause = 0 }) => {
     near: 0.02,
     gain: 0.5,
   });
-  voices.vendor.forEach((voice, i) => {
-    const at = ((i + 0.3) * seconds) / voices.vendor.length;
-    addSound(scene, voice, { at, gain: 0.35, pan: i % 2 ? 0.6 : -0.6, distance: 0.55, wrap });
-  });
   if (applause) addApplause(scene, { seed, people: 8, envelope: () => 0.7, gain: applause, wrap });
-  return withMargins(level(soften(addStadium(scene, { wrap: true, wet: 0.45 }), 5500), -26));
+  return withMargins(level(soften(addStadium(scene, { wrap: true, wet: 0.45 }), 5500), -22));
 };
 
 const reaction = (voices, spec) => {
@@ -260,12 +258,75 @@ export const crowdClips = (voices) => ({
       applause: { people: 20, envelope: (t) => Math.min(1, t / 3), gain: 1.2 },
       loudness: -20,
     }),
+  scatter_1: () => scattered("scatter1", 7),
+  scatter_2: () => scattered("scatter2", 11),
+  whistle_1: () => whistle("whistle1"),
+  whistle_2: () => whistle("whistle2"),
   clap_1: () => unison(voices, "clap1", "clap"),
   clap_2: () => unison(voices, "clap2", "clap"),
   clap_3: () => unison(voices, "clap3", "clap"),
   shout_hey: () => unison(voices, "hey", "hey"),
   shout_charge: () => unison(voices, "charge", "charge"),
 });
+
+/** A few people in one row starting to clap. */
+const scattered = (seed, people) => {
+  const scene = createStereo(3.6);
+  addApplause(scene, { seed, people, envelope: swell(0.3, 1.8, 0.7), gain: 1 });
+  return level(soften(addStadium(scene, { seconds: 0.6, wet: 0.25 }), 8500), -25, { fade: 0.5 });
+};
+
+/** Two fingers in the mouth: a pure tone that jumps up and falls away. */
+const whistle = (seed) => {
+  const noise = createNoise(seed);
+  const sound = new Float32Array(Math.floor(0.75 * RATE));
+  const base = 1750 + noise() * 350;
+  let phase = 0;
+  for (let i = 0; i < sound.length; i++) {
+    const t = i / RATE;
+    const hz =
+      t < 0.2 ? base + 2200 * t : base + 900 * Math.sin(Math.min(1, (t - 0.2) / 0.4) * 2.7);
+    phase += (2 * Math.PI * hz) / RATE;
+    const gap = Math.min(1, Math.abs(t - 0.2) / 0.02);
+    sound[i] = Math.sin(phase) * gap * Math.min(1, t / 0.02, (0.75 - t) / 0.1) * 0.3;
+  }
+  const scene = createStereo(1.6);
+  addSound(scene, sound, { at: 0, gain: 1, rate: RATE, distance: 0.2 });
+  return level(addStadium(scene, { seconds: 1, wet: 0.5 }), -27, { fade: 0.3 });
+};
+
+export const VENDOR_CLIP = { distance: 0.35, loudness: -22 };
+export const FAN_CLIP = { distance: 0.4, loudness: -23 };
+/** One person somewhere in the seats, mono so each hearing can come from a new place. */
+export const inTheStands = (voice, { distance, loudness }) => {
+  const scene = createStereo(voice.length / 24000 + 0.8);
+  addSound(scene, voice, { at: 0.01, gain: 1, distance });
+  const [left] = level(addStadium(scene, { seconds: 0.9, dry: 0.7, wet: 0.4 }), loudness, {
+    fade: 0.3,
+  });
+  return [left];
+};
+
+/** The whole park singing. `choir` comes from sing.mjs; the vowel of beat one falls at 0.15 s. */
+export const singalong = (choir) => {
+  const scene = createStereo(SONG_SECONDS + 1);
+  const noise = createNoise("singalong");
+  for (let person = 0; person < 72; person++) {
+    const { octave, syllables } = choir[person % choir.length];
+    const size = 0.92 + noise() * 0.2;
+    const distance = person < 16 ? 0.15 + noise() * 0.2 : 0.35 + noise() * 0.45;
+    addSound(scene, singSong(syllables, octave, { seed: `singer${person}`, size }), {
+      at: 0,
+      pitch: size,
+      pan: noise() * 1.8 - 0.9,
+      distance,
+      gain: 1.05 - distance,
+    });
+  }
+  return level(soften(addStadium(scene, { seconds: 1, dry: 0.75, wet: 0.35 }), 8500), -16, {
+    fade: 0.5,
+  });
+};
 
 /** Bench chatter: a handful of nearby men, mono so it can be placed at the dugout. */
 export const dugoutClip = (voices) => {

@@ -30,6 +30,7 @@ const keyOf = (event: PlayEvent): string => {
   const { before, inning, battingTeam } = event;
   return [
     "play",
+    before.gameInstanceId ?? "",
     ...before.teams,
     inning,
     battingTeam,
@@ -78,7 +79,6 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
 
   const delivery = deliver(draft, event, { assembly, vary });
   directBuildUp(draft, event, { assembly, delivery, vary });
-  fillBench(draft, event.before);
   let over = act(draft, event, { delivery, vary });
   directResult(draft, event, pacing);
 
@@ -91,6 +91,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   }
   if (event.endsGame) over = finale(draft, event, { over, pacing });
   else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
+  fillBench(draft, event);
   return draft.finish(event, over + (settled ? 0.2 : 0));
 };
 
@@ -106,6 +107,6 @@ const act = (
     motion: event.contact === "bunt" ? "bat_bunt" : "bat_swing",
   });
   const over = playBall(draft, event, context);
-  directContact(draft, event, context.delivery.cross);
+  directContact(draft, event, { contactAt: context.delivery.cross, vary: context.vary });
   return over;
 };

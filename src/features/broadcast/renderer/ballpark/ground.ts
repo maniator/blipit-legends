@@ -142,15 +142,15 @@ const basesGeometry = (): BufferGeometry => {
     b.box(inward, [half, 0.032, half], Math.PI / 4, white);
   });
   b.box(
-    [RUBBER[0], groundHeight(...RUBBER) - 0.02, RUBBER[1] + 0.076],
+    [RUBBER[0], groundHeight(...RUBBER) - 0.02, RUBBER[1] - 0.076],
     [0.305, 0.016, 0.076],
     0,
     white,
   );
   const y = 0.012;
   const w = 0.2159;
-  b.quad([-w, y, -w], [-w, y, -2 * w], [w, y, -2 * w], [w, y, -w], white);
-  b.quad([-w, y, -w], [w, y, -w], [0, y, 0], [0, y, 0], white);
+  b.quad([w, y, -w], [w, y, -2 * w], [-w, y, -2 * w], [-w, y, -w], white);
+  b.quad([0, y, 0], [w, y, -w], [-w, y, -w], [0, y, 0], white);
   return b.build();
 };
 

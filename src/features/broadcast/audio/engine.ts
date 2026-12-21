@@ -6,6 +6,7 @@ import type { ClipName, FetchClip } from "./clips";
 import { CLIP_NAMES, createClipLibrary } from "./clips";
 import { createCrowdPlayer } from "./crowd/crowdPlayer";
 import { createDugout } from "./crowd/dugout";
+import { createStadiumLife } from "./crowd/life";
 import { createFieldPlayer } from "./effects/fieldPlayer";
 import { createMixer } from "./mixer";
 import { createOrganIdentity } from "./organ/identity";
@@ -29,8 +30,8 @@ export interface EngineOptions {
   /** Varies the organ program between games at the same park. */
   game?: string;
   fetcher: FetchClip;
-  /** Offline rendering schedules the organ in one piece. */
-  organChunkSeconds?: number;
+  /** Offline rendering schedules the organ and the stands in one piece. */
+  chunkSeconds?: number;
 }
 
 const UMPIRE_TAKES: Record<UmpireCall, readonly ClipName[]> = {
@@ -55,7 +56,7 @@ const REACTION_HANDOVER = 0.5;
 const VOICE_HANDOVER = 0.06;
 
 export const createEngine = (options: EngineOptions): Engine => {
-  const { ctx, identity, game = "", fetcher, organChunkSeconds } = options;
+  const { ctx, identity, game = "", fetcher, chunkSeconds } = options;
   const house = createOrganIdentity(identity);
   const mixer = createMixer(ctx, house.hall);
   const clips = createClipLibrary(ctx, fetcher);
@@ -75,6 +76,15 @@ export const createEngine = (options: EngineOptions): Engine => {
     stage,
     sounding: reactions,
   });
+  const murmurs = createSounding(ctx);
+  const life = createStadiumLife({
+    ctx,
+    clips,
+    output: mixer.inputs.crowd,
+    seed: `${identity}|${game}`,
+    sounding: murmurs,
+    chunkSeconds,
+  });
   const dugout = createDugout(ctx, clips, mixer.inputs.effects, dugoutSpot(1));
   const announcements = createAnnouncements(ctx, clips, mixer.inputs.pa);
   const organist = createOrganist(`${identity}|${game}`, house);
@@ -82,8 +92,10 @@ export const createEngine = (options: EngineOptions): Engine => {
     ctx,
     identity: house,
     destination: mixer.organInput,
-    chunkSeconds: organChunkSeconds,
+    chunkSeconds,
   });
+  let loaded = false;
+  let disposed = false;
   const calls = new Map<UmpireCall, number>();
   /** One umpire has one voice, so a new call replaces the last. */
   const umpire = createSounding(ctx);
@@ -102,13 +114,16 @@ export const createEngine = (options: EngineOptions): Engine => {
       await clips.load(["bed_low", "bed_high"]);
       crowd.refresh();
       await clips.load(CLIP_NAMES);
+      loaded = true;
       dugout.refresh();
+      if (!disposed) life.setRunning(volumes.crowd > 0);
     },
     setVolume: (channel, volume) => {
       volumes[channel] = volume;
       mixer.setVolume(channel, volume);
       if (channel === "crowd") {
         crowd.setAudible(volume > 0);
+        if (loaded) life.setRunning(volume > 0);
         if (volume === 0) reactions.flush(SKIP_FADE);
       }
       if (channel === "effects") dugout.setAudible(volume > 0);
@@ -116,6 +131,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     },
     flush: () => {
       effects.flush(SKIP_FADE);
+      murmurs.flush(SKIP_FADE * 3);
       umpire.flush(SKIP_FADE);
       crowd.calm();
       reactions.flush(SKIP_FADE * 3);
@@ -125,7 +141,10 @@ export const createEngine = (options: EngineOptions): Engine => {
       stage.setListener(pose);
       dugout.setPresent(pose !== null);
     },
-    setExcitement: crowd.setExcitement,
+    setExcitement: (level) => {
+      crowd.setExcitement(level);
+      life.setExcitement(level);
+    },
     playSound: (sound, at, gain) => {
       if (volumes.effects === 0 || !repeats.pass(sound, SAME_SOUND_GAP)) return;
       field.play(sound, at, gain);
@@ -157,10 +176,12 @@ export const createEngine = (options: EngineOptions): Engine => {
       if (announced) announcements.announce(piece, start, ceremony);
       const choice = volumes.music > 0 ? organist.choose(piece, maxDuration - wait) : null;
       if (!choice) return announced ? spoken : 0;
-      const { performance } = choice;
+      const { tune, performance } = choice;
       const music = start + wait;
-      organ.play(performance, music, BRIGHT.has(piece));
+      // A singalong belongs to the crowd; the organ only carries it.
+      organ.play(performance, music, { bright: BRIGHT.has(piece), level: tune.sung ? 0.6 : 1 });
       if (volumes.crowd > 0) {
+        if (tune.sung) crowd.sing(music, performance.body, ceremony);
         performance.claps.forEach((at) => crowd.clap(music + at, ceremony));
         if (performance.shout)
           crowd.shout(performance.shout.kind, music + performance.shout.at, ceremony);
@@ -170,7 +191,9 @@ export const createEngine = (options: EngineOptions): Engine => {
     fadeOrgan,
     dispose: () => {
       fadeOrgan(0);
+      disposed = true;
       crowd.dispose();
+      life.setRunning(false);
       dugout.setAudible(false);
       organ.dispose();
       mixer.dispose();

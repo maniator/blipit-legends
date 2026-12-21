@@ -1,3 +1,4 @@
+import { groundHeight } from "@feat/broadcast/field/ground";
 import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
 import type {
   Character,
@@ -8,7 +9,7 @@ import type {
 import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
 import { sampleActor } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
-import type { Camera, Object3D } from "three";
+import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
 
 interface Entry {
@@ -18,6 +19,8 @@ interface Entry {
 
 /** Enough for both sides, runners, umpires and a reliever, with headgear variants kept warm. */
 const KEEP = 44;
+/** Half-angle tangent of the 50° lens that detail distances are measured with. */
+const REFERENCE_LENS = Math.tan((25 * Math.PI) / 180);
 
 const keyOf = (track: ActorTrack): string => {
   const { head, glove } = track.equipment;
@@ -77,7 +80,7 @@ export class ActorPool {
     return missing !== undefined;
   }
 
-  update(script: PlayScript, time: number, camera: Camera): void {
+  update(script: PlayScript, time: number, camera: PerspectiveCamera): void {
     this.frameNumber++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
@@ -92,10 +95,16 @@ export class ActorPool {
     if (this.entries.size > KEEP) this.evict();
   }
 
-  private place(character: Character, track: ActorTrack, time: number, camera: Camera): void {
+  private place(
+    character: Character,
+    track: ActorTrack,
+    time: number,
+    camera: PerspectiveCamera,
+  ): void {
     const { root, scale, pose, hasBat } = sampleActor(track, time);
     const { object } = character;
-    object.position.set(root.at[0], 0, root.at[1]);
+    const ground = groundHeight(...root.at);
+    object.position.set(root.at[0], ground, root.at[1]);
     object.rotation.y = root.yaw;
     object.scale.setScalar(scale);
     this.sphere.center.set(
@@ -105,7 +114,9 @@ export class ActorPool {
     );
     object.visible = this.frustum.intersectsSphere(this.sphere);
     if (!object.visible) return;
-    character.setDistance(camera.position.distanceTo(this.sphere.center));
+    // A long lens brings people close: what matters is how large they are in the picture.
+    const zoom = Math.tan((camera.fov * Math.PI) / 360) / REFERENCE_LENS;
+    character.setDistance(camera.position.distanceTo(this.sphere.center) * zoom);
     character.applyPose(solvePose(pose, REST_SKELETON));
     character.setBat(hasBat ? pose.batDir : null);
   }

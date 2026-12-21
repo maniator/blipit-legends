@@ -3,9 +3,10 @@ import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { crowdClips, dugoutClip } from "./crowd.mjs";
+import { crowdClips, dugoutClip, FAN_CLIP, inTheStands, singalong, VENDOR_CLIP } from "./crowd.mjs";
 import { addSound, addStadium, createStereo, encode, level, prepareVoice } from "./dsp.mjs";
 import { createSpeaker, VOICE_RATE } from "./kokoro.mjs";
+import { loadChoir } from "./sing.mjs";
 import { CROWD_LINES, PA_LINES, UMPIRE_LINES } from "./lines.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -18,7 +19,7 @@ const wanted = (name) => name.startsWith(only);
 if (!only) readdirSync(out).forEach((file) => rmSync(path.join(out, file)));
 
 const speak = await createSpeaker(tools, cache);
-const SHOUT = { chatter: 0, dugout: 0.6, vendor: 0.8 };
+const SHOUT = { chatter: 0, dugout: 0.6, vendor: 0.8, fan: 0.8 };
 const voices = {};
 for (const [kind, lines] of Object.entries(CROWD_LINES)) {
   voices[kind] = [];
@@ -29,6 +30,16 @@ for (const [kind, lines] of Object.entries(CROWD_LINES)) {
 
 for (const [name, render] of Object.entries(crowdClips(voices))) {
   if (wanted(name)) encode(path.join(out, `${name}.mp3`), render(), "80k");
+}
+const solo = { vendor: VENDOR_CLIP, fan: FAN_CLIP };
+for (const [kind, options] of Object.entries(solo)) {
+  for (const [i, voice] of voices[kind].entries()) {
+    const name = `${kind}_${i + 1}`;
+    if (wanted(name)) encode(path.join(out, `${name}.mp3`), inTheStands(voice, options), "48k");
+  }
+}
+if (wanted("singalong")) {
+  encode(path.join(out, "singalong.mp3"), singalong(await loadChoir(speak)), "80k");
 }
 if (wanted("dugout")) encode(path.join(out, "dugout.mp3"), dugoutClip(voices), "40k");
 

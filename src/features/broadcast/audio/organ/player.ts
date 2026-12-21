@@ -11,7 +11,7 @@ const LEAD_IN = 1.5;
 const HANDOVER = 0.12;
 
 export interface OrganPlayer {
-  play(performance: Performance, start: number, bright: boolean): void;
+  play(performance: Performance, start: number, options: { bright: boolean; level: number }): void;
   /** Releases the keys over `seconds`; the hall rings on. */
   fade(seconds: number): void;
   dispose(): void;
@@ -60,9 +60,10 @@ export const createOrganPlayer = (options: OrganPlayerOptions): OrganPlayer => {
     current = null;
   };
 
-  const play: OrganPlayer["play"] = (performance, start, bright) => {
+  const play: OrganPlayer["play"] = (performance, start, { bright, level }) => {
     if (current && current.end > start) fade(HANDOVER);
     const gain = ctx.createGain();
+    gain.gain.value = level;
     gain.connect(cabinet.input);
     const voices = bright ? full : house;
     const playing: Playing = {
