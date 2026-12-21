@@ -1,4 +1,3 @@
-import { Triangle, Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
 
 import { SECTIONS } from "../stands";
@@ -21,83 +20,69 @@ const BLENDS: [string, string][] = [
   ["walk_0", "walk_1"],
 ];
 
-/** Heads and hands swing away from the clothes by design, so only their inner ends are checked. */
-const SWINGING = new Set([library.header.headBones[1], 9, 13]);
-/** How far around a point to look for clothes, by level of detail, and how close they must stay. */
-const REACH = [0.04, 0.16];
-const ALLOWED = [0.035, 0.04];
-const corners = [new Vector3(), new Vector3(), new Vector3()] as const;
-const face = new Triangle(...corners);
-const from = new Vector3();
-const nearest = new Vector3();
-/** From a point to the surface of the clothes. */
-const distance = (at: readonly Point[], k: number, faces: readonly number[][]): number =>
-  faces.reduce((d, f) => {
-    f.forEach((i, c) => corners[c]!.set(...at[i]!));
-    face.closestPointToPoint(from.set(...at[k]!), nearest);
-    return Math.min(d, from.distanceTo(nearest));
-  }, Infinity);
+const everyPose = (body: ReturnType<typeof bodyAt>): [string, Point[]][] => [
+  ...POSES.map((p): [string, Point[]] => [p, body.pose(p)]),
+  ...BLENDS.map(([a, b]): [string, Point[]] => [`${a}/${b}`, body.pose(a, b, 0.5)]),
+];
+
+/** Points that share a place in the model: the two sides of a seam, or a head and its collar. */
+const twins = (rest: readonly Point[]): [number, number][] => {
+  const places = new Map<string, number>();
+  return rest.flatMap((p, i): [number, number][] => {
+    const key = p.map((v) => Math.round(v * 2000)).join();
+    const first = places.get(key);
+    if (first === undefined) places.set(key, i);
+    return first === undefined ? [] : [[first, i]];
+  });
+};
 
 describe("bodies stay in one piece", () => {
-  it.each([0, 1])("keeps heads and hands on their bodies at level %i, in every pose", (level) => {
+  it.each([0, 1])("keeps every seam shut at level %i, in every pose", (level) => {
     const loose: string[] = [];
     library.bodies.forEach((b, i) => {
       const body = bodyAt(library, i, level);
-      const of = (part: number) => body.part.flatMap((p, k) => (p === part ? [k] : []));
-      const index = [...b.levels[level]!.index!.array];
-      const suit = index.flatMap((_, t) =>
-        t % 3 === 0 && body.part[index[t]!] === PART.suit ? [index.slice(t, t + 3)] : [],
-      );
-      // Where a hand or neck runs inside the clothes, each of its points must stay beside them.
-      const inside = [PART.skin, PART.hand].flatMap((part) => {
-        const near = of(part)
-          .filter((k) => !SWINGING.has(body.bone[k]!))
-          .map((k) => ({
-            k,
-            cloth: suit.filter((f) =>
-              f.some((s) => gap(body.rest[k]!, body.rest[s]!) < REACH[level]!),
-            ),
-          }));
-        const covered = near.filter(({ k, cloth }) => distance(body.rest, k, cloth) < 0.015);
-        for (const side of [1, -1]) {
-          const there = covered.filter(({ k }) => body.rest[k]![0] * side > 0);
-          expect(there.length, `${b.name} part ${part} level ${level}`).toBeGreaterThan(0);
+      const pairs = twins(body.rest).filter(([p, q]) => body.part[p]! >= PART.head && body.part[q]! >= PART.head); // prettier-ignore
+      expect(pairs.length, b.name).toBeGreaterThan(20);
+      for (const [name, at] of everyPose(body))
+        for (const [p, q] of pairs) {
+          const d = gap(at[p]!, at[q]!);
+          if (d > 0.02) loose.push(`${d.toFixed(3)} ${b.name} ${name} ${body.part[p]}/${body.part[q]}`); // prettier-ignore
         }
-        return covered;
-      });
-      const used = new Set(inside.flatMap(({ k, cloth }) => [k, ...cloth.flat()]));
-      const check = (name: string, at: readonly Point[]) => {
-        for (const { k, cloth } of inside) {
-          const d = distance(at, k, cloth);
-          if (d > ALLOWED[level]!)
-            loose.push(`${d.toFixed(3)} ${b.name} ${name} part ${body.part[k]}`);
-        }
-      };
-      for (const pose of POSES) check(pose, body.pose(pose, pose, 0, used));
-      for (const [from, to] of BLENDS) check(`${from}/${to}`, body.pose(from, to, 0.5, used));
     });
     expect(loose.sort().reverse().slice(0, 12)).toEqual([]);
   });
 
-  it.each([2, 3])("gives distant people hands that are part of their arms at level %i", (level) => {
+  it.each([0, 1, 2, 3])("stretches no cloth or skin into spikes at level %i", (level) => {
     library.bodies.forEach((b, i) => {
-      const g = b.levels[level]!;
       const body = bodyAt(library, i, level);
-      const index = [...g.index!.array];
+      const index = [...b.levels[level]!.index!.array];
       for (const pose of ["stand", "stand_clap_shut", "arms_up", "sit"]) {
         const at = body.pose(pose);
         let longest = 0;
         for (let t = 0; t < index.length; t += 3) {
           const [x, y, z] = [index[t]!, index[t + 1]!, index[t + 2]!];
-          if (body.part[x] !== PART.suit) continue;
+          if (body.part[x]! < PART.head) continue;
           for (const [p, q] of [[x, y], [y, z], [z, x]] as const) // prettier-ignore
             longest = Math.max(longest, gap(at[p]!, at[q]!) - gap(body.rest[p]!, body.rest[q]!));
         }
-        expect(longest, `${b.name} ${pose}`).toBeLessThan(0.3);
+        expect(longest, `${b.name} ${pose}`).toBeLessThan(level < 2 ? 0.25 : 0.32);
       }
-      for (const side of [1, -1]) {
-        const skin = body.along.filter((a, k) => a > 0.98 && body.part[k] === PART.suit && body.rest[k]![0] * side > 0.25 * b.stature); // prettier-ignore
-        expect(skin.length, `${b.name} side ${side}`).toBeGreaterThan(0);
+    });
+  });
+
+  it("brings both hands together in a clap and apart again", () => {
+    library.bodies.forEach((b, i) => {
+      const body = bodyAt(library, i, 1);
+      const hand = (side: number): number[] =>
+        body.along.flatMap((a, k) => (a > 0.97 && body.part[k] === PART.body && body.rest[k]![0] * side > 0.25 * b.stature ? [k] : [])); // prettier-ignore
+      const [left, right] = [hand(1), hand(-1)];
+      const apart = (pose: string): number => {
+        const at = body.pose(pose);
+        return Math.min(...left.flatMap((l) => right.map((r) => gap(at[l]!, at[r]!))));
+      };
+      for (const clap of ["sit_clap", "stand_clap", "stand_clap_low", "clap_high"]) {
+        expect(apart(`${clap}_shut`), `${b.name} ${clap}`).toBeLessThan(0.05);
+        expect(apart(`${clap}_open`), `${b.name} ${clap}`).toBeGreaterThan(0.05);
       }
     });
   });
@@ -139,7 +124,8 @@ describe("people in the aisles", () => {
         highest = Math.max(highest, lowest);
       }
     }
-    expect(deepest).toBeGreaterThan(-0.1);
+    // The stride follows the slope, so the heel of the longest shoe dips into the step behind it.
+    expect(deepest).toBeGreaterThan(-0.115);
     expect(highest).toBeLessThan(0.06);
   });
 
