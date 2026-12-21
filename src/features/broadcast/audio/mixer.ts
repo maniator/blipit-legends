@@ -18,7 +18,7 @@ const TRIM: Record<AudioChannel, number> = {
   booth: 1,
   crowd: 0.8,
   effects: 0.95,
-  music: 0.62,
+  music: 0.46,
   pa: 0.7,
 };
 /** How far each bed drops while the announcers talk. */
