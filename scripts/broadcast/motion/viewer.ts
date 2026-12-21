@@ -14,6 +14,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
+  PerspectiveCamera,
   Quaternion,
   Scene,
   SphereGeometry,
@@ -23,6 +24,7 @@ import {
 
 import {
   ballPoint,
+  getMotionExit,
   getMotionInfo,
   getMotionPoint,
   REST_SKELETON,
@@ -160,55 +162,39 @@ const VIEW_DIRECTION: Record<View, [number, number, number]> = {
   corner: [-0.75, 0.4, 0.85],
 };
 
-export const renderSheet = (options: SheetOptions): string => {
-  const { motion, params, times, views, span, cell, follow, glove } = options;
-  const [w, h] = cell;
-  const canvas = document.createElement("canvas");
-  const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-  renderer.setSize(w * times.length, h * views.length, false);
-  renderer.setScissorTest(true);
+/** A lit scene with the figure, bat and ball, posed for any moment of a motion. */
+const buildStage = (motion: MotionName, params: MotionParams, glove: boolean) => {
   const scene = new Scene();
   scene.background = new Color("#8fa58a");
-  const grid = new GridHelper(20, 40, "#334433", "#6e8468");
-  scene.add(grid, new AmbientLight("#ffffff", 1.4));
   const sun = new DirectionalLight("#ffffff", 2.4);
   sun.position.set(3, 6, 4);
-  scene.add(sun);
+  scene.add(new AmbientLight("#ffffff", 1.4), sun);
   const nodes = buildFigure(glove ? (params.side === "R" ? "l" : "r") : null);
-  scene.add(nodes.pelvis);
+  const actor = new Group();
+  actor.add(nodes.pelvis);
+  scene.add(actor);
   const bat = new Group();
   bat.add(limb(new Vector3(0, BAT.knob, 0), new Vector3(0, 0.3, 0), 0.016, 0.017, PALETTE.bat));
   const barrel = limb(new Vector3(), new Vector3(0, 0.45, 0), 0.02, 0.033, PALETTE.bat);
   barrel.position.y = BAT.barrelEnd - 0.45;
   bat.add(barrel);
-  scene.add(bat);
+  actor.add(bat);
   const ball = new Mesh(new SphereGeometry(0.037, 14, 10), PALETTE.ball);
-  scene.add(ball);
-  const aspect = h / w;
-  const camera = new OrthographicCamera(
-    -span / 2,
-    span / 2,
-    (span / 2) * aspect,
-    (-span / 2) * aspect,
-    0.1,
-    60,
-  );
-  const { markers } = getMotionInfo(motion);
-  times.forEach((t, column) => {
-    const pose = sampleMotion(motion, t, params);
+  actor.add(ball);
+
+  const show = (name: MotionName, t: number, pose: BodyPose): void => {
+    const { markers } = getMotionInfo(name);
     applyPose(nodes, pose);
     bat.visible = pose.batDir !== null;
     if (pose.batDir) {
-      const leftHanded = params.side === "L";
-      const [wrist, dir, palm] = leftHanded
+      const inRight = (params.side === "L") !== (name === "bat_walk");
+      const [wrist, dir, palm] = inRight
         ? [pose.handR, pose.handDirR, pose.palmR]
         : [pose.handL, pose.handDirL, pose.palmL];
-      const right = motion === "bat_walk";
-      const hold = right ? [pose.handR, pose.handDirR, pose.palmR] : [wrist, dir, palm];
       bat.position
-        .copy(v(hold[0]))
-        .addScaledVector(v(hold[1]), GRIP.along)
-        .addScaledVector(v(hold[2]), GRIP.out);
+        .copy(v(wrist))
+        .addScaledVector(v(dir), GRIP.along)
+        .addScaledVector(v(palm), GRIP.out);
       bat.quaternion.copy(
         new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), v(pose.batDir).normalize()),
       );
@@ -222,8 +208,34 @@ export const renderSheet = (options: SheetOptions): string => {
     } else if (caught !== undefined && t >= caught - 1e-6) {
       ball.position.copy(v(ballPoint(pose, "glove", params.side)));
     } else if (contact !== undefined) {
-      ball.position.copy(v(getMotionPoint(motion, "contact", params) ?? [0, -1, 0]));
+      ball.position.copy(v(getMotionPoint(name, "contact", params) ?? [0, -1, 0]));
     } else ball.visible = false;
+  };
+  return { scene, sun, actor, ball, show };
+};
+
+export const renderSheet = (options: SheetOptions): string => {
+  const { motion, params, times, views, span, cell, follow, glove } = options;
+  const [w, h] = cell;
+  const canvas = document.createElement("canvas");
+  const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(w * times.length, h * views.length, false);
+  renderer.setScissorTest(true);
+  const { scene, show } = buildStage(motion, params, glove);
+  scene.add(new GridHelper(20, 40, "#334433", "#6e8468"));
+  const aspect = h / w;
+  const camera = new OrthographicCamera(
+    -span / 2,
+    span / 2,
+    (span / 2) * aspect,
+    (-span / 2) * aspect,
+    0.1,
+    60,
+  );
+  const { markers } = getMotionInfo(motion);
+  times.forEach((t, column) => {
+    const pose = sampleMotion(motion, t, params);
+    show(motion, t, pose);
     const focus = follow
       ? new Vector3(pose.pelvis[0], 0.9, pose.pelvis[2])
       : new Vector3(0, 0.9, 0);
@@ -255,6 +267,90 @@ export const renderSheet = (options: SheetOptions): string => {
   renderer.dispose();
   renderer.forceContextLoss();
   return sheet.toDataURL("image/jpeg", 0.9);
+};
+
+export interface Shot {
+  title: string;
+  /** Motions played one after another, each starting where the last one ended. */
+  motions: MotionName[];
+  params: MotionParams;
+  glove: boolean;
+  camera: [number, number, number];
+  /** Metres from the figure's middle that the camera keeps in view. */
+  zoom: number;
+}
+
+/** Continuous playback for preview videos: `frame(t)` draws one moment and returns a JPEG. */
+export const openFilm = (shot: Shot, size: [number, number]) => {
+  const [w, h] = size;
+  const canvas = document.createElement("canvas");
+  const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(w, h, false);
+  renderer.shadowMap.enabled = true;
+  const { scene, sun, actor, ball, show } = buildStage(shot.motions[0], shot.params, shot.glove);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
+  scene.add(sun.target);
+  actor.traverse((part) => {
+    part.castShadow = true;
+  });
+  ball.material = new MeshStandardMaterial({ color: "#ffffff" });
+  const ground = new Mesh(new BoxGeometry(60, 0.02, 60), material("#a98a62"));
+  ground.position.y = -0.01;
+  ground.receiveShadow = true;
+  scene.add(ground, new GridHelper(60, 60, "#94754f", "#94754f"));
+  const camera = new PerspectiveCamera(26, w / h, 0.1, 100);
+  const label = document.createElement("canvas");
+  label.width = w;
+  label.height = h;
+  const ctx = label.getContext("2d") as CanvasRenderingContext2D;
+
+  const starts: { motion: MotionName; t0: number; x: number; z: number; yaw: number }[] = [];
+  let [t0, x, z, yaw] = [0, 0, 0, 0];
+  for (const motion of shot.motions) {
+    starts.push({ motion, t0, x, z, yaw });
+    const exit = getMotionExit(motion, shot.params);
+    x += Math.cos(yaw) * exit.x + Math.sin(yaw) * exit.z;
+    z += -Math.sin(yaw) * exit.x + Math.cos(yaw) * exit.z;
+    yaw += exit.yaw;
+    t0 += getMotionInfo(motion).duration;
+  }
+  const center = new Vector3();
+  return {
+    duration: t0,
+    frame: (t: number, note: string): string => {
+      const at = starts.filter((s) => s.t0 <= t).pop() ?? starts[0];
+      const pose = sampleMotion(at.motion, t - at.t0, shot.params);
+      show(at.motion, t - at.t0, pose);
+      const { release, contact } = getMotionInfo(at.motion).markers;
+      if (release !== undefined && t - at.t0 > release) ball.visible = false;
+      if (contact !== undefined) ball.visible = false;
+      actor.position.set(at.x, 0, at.z);
+      actor.rotation.y = at.yaw;
+      actor.updateMatrixWorld(true);
+      center.copy(v(pose.pelvis)).applyMatrix4(actor.matrixWorld);
+      center.y = 0.85;
+      sun.target.position.copy(center);
+      sun.position.copy(center).add(new Vector3(3, 6, 4));
+      camera.position
+        .copy(center)
+        .addScaledVector(new Vector3(...shot.camera).normalize(), shot.zoom);
+      camera.lookAt(center);
+      renderer.render(scene, camera);
+      ctx.drawImage(canvas, 0, 0);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "600 26px sans-serif";
+      ctx.fillText(shot.title, 28, 46);
+      ctx.font = "18px sans-serif";
+      ctx.fillText(note, 28, 74);
+      return label.toDataURL("image/jpeg", 0.92);
+    },
+    close: () => {
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+  };
 };
 
 export const infoOf = (motion: MotionName) => getMotionInfo(motion);

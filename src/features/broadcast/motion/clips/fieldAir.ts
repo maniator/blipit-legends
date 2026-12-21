@@ -15,8 +15,9 @@ import {
 /** Set up under a fly ball and catch it with two hands above the cap. */
 export const fieldCatchHigh: ClipBuilder = () => {
   const c = 0.6;
-  const up = joints("l", { raise: 118, forward: 62, external: 78, bend: 62, turn: 10, flex: -28 });
-  const upR = joints("r", { raise: 108, forward: 62, external: 78, bend: 78, turn: 10, flex: -20 });
+  const over = { elbow: [0.75, -0.55, 0.35] as const };
+  const up = hand("l", [-0.02, 0.4, 0.3], { ...over, turn: 10, flex: -28 });
+  const upR = hand("r", [-0.13, 0.36, 0.33], { ...over, turn: 10, flex: -20 });
   return {
     duration: 1.3,
     loop: false,
@@ -79,8 +80,8 @@ export const fieldLeap: ClipBuilder = () => {
     pelvis: [
       key(0, READY.pelvis),
       [0.16, 0, 0.68, -0.1],
-      [0.26, 0.02, 0.98, 0.02],
-      [0.38, 0.04, 1.33, 0.08],
+      [0.26, 0.02, 0.95, 0.0],
+      [0.38, 0.04, 1.28, 0.06],
       [c, 0.05, 1.47, 0.12],
       [0.62, 0.05, 1.35, 0.16],
       [0.76, 0.04, 0.96, 0.2],
@@ -114,6 +115,7 @@ export const fieldLeap: ClipBuilder = () => {
     armL: [
       [0, readyArmL],
       [0.16, hand("l", [0.12, -0.44, 0.0], { elbow: [0.6, -0.2, -0.9] })],
+      [0.26, hand("l", [0.12, -0.06, 0.42], { elbow: [0.6, -0.8, -0.2] })],
       [0.36, joints("l", { raise: 140, forward: 50, external: 90, bend: 40, turn: 10 })],
       [c, joints("l", { raise: 164, forward: 30, external: 90, bend: 12, turn: 10, flex: -12 })],
       [0.7, joints("l", { raise: 120, forward: 50, external: 80, bend: 60 })],
@@ -131,8 +133,9 @@ export const fieldLeap: ClipBuilder = () => {
       key(0, READY.footL),
       [0.18, 0.36, 0, 0.12, 14, 16],
       [0.27, 0.34, 0, 0.12, 10, 62],
-      [0.38, 0.22, 0.32, -0.04, 4, 66],
-      [c, 0.16, 0.42, -0.22, 0, 70],
+      [0.33, 0.28, 0.17, 0.02, 7, 68],
+      [0.4, 0.22, 0.34, -0.04, 4, 66],
+      [c, 0.16, 0.5, -0.2, 0, 70],
       [0.64, 0.2, 0.26, 0.12, 6, 48],
       [0.77, 0.26, 0, 0.36, 12, 20],
       [0.86, 0.26, 0, 0.36, 12, 0],
@@ -141,7 +144,8 @@ export const fieldLeap: ClipBuilder = () => {
       key(0, READY.footR),
       [0.18, -0.36, 0, 0.06, -14, 16],
       [0.28, -0.34, 0, 0.06, -10, 64],
-      [0.4, -0.2, 0.34, -0.14, -6, 72],
+      [0.33, -0.28, 0.17, -0.02, -8, 70],
+      [0.4, -0.2, 0.36, -0.14, -6, 72],
       [c, -0.14, 0.56, -0.34, -4, 82],
       [0.66, -0.2, 0.3, 0.0, -8, 52],
       [0.79, -0.24, 0, 0.22, -14, 24],

@@ -135,7 +135,7 @@ export const sampleClip = ({ clip, tracks }: CompiledClip, time: number): Frame 
   const vec = (v: number[] | null, k = 1): Vec3 => (v ? [v[0] * k, v[1] * k, v[2] * k] : [0, 0, 0]);
   const { bat } = channels;
   const hold = tracks.onBat ? read("onBat") : [1, 1];
-  const held = bat && t < (clip.batUntil ?? Infinity);
+
   return {
     pelvis: vec(channels.pelvis),
     pelvisRot: vec(channels.hips, DEG),
@@ -147,13 +147,14 @@ export const sampleClip = ({ clip, tracks }: CompiledClip, time: number): Frame 
     footR: foot(channels.footR as number[]),
     gripL: tracks.gripL ? read("gripL")[0] : 0.35,
     gripR: tracks.gripR ? read("gripR")[0] : 0.35,
-    bat: held
+    bat: bat
       ? {
           grip: vec(bat),
           dir: [bat[3], bat[4], bat[5]],
           spread: bat[6],
           bottom: hold[0],
           top: hold[1],
+          dropped: t >= (clip.batUntil ?? Infinity),
         }
       : null,
   };

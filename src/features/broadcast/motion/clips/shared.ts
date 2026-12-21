@@ -22,6 +22,8 @@ export interface AuthoredClip extends Clip {
   /** Where the actor's origin ends up; the next motion starts from there. */
   exit?: MotionExit;
   /** The marker whose contact point `target` moves, and what makes the contact. */
+  /** What makes contact at the `touch` marker when no target moves it. */
+  touch?: ContactKind;
   reach?: {
     marker: "catch" | "contact" | "touch";
     with: ContactKind;
@@ -33,7 +35,7 @@ export type ClipBuilder = (context: ClipContext) => AuthoredClip;
 
 /** Relaxed standing, used wherever a motion returns to neutral. */
 export const STAND = {
-  pelvis: [0, 0.982, 0],
+  pelvis: [0, 0.994, 0],
   hips: [0, 2, 0],
   chest: [0, 2, 0],
   look: [0, 1.5, 15],

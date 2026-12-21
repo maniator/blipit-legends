@@ -198,8 +198,9 @@ export const getMotionPoint = (
   const authored = mirrored ? mirrorPose(pose) : pose;
   let kind = MARKER_CONTACT[marker];
   if (!kind && !isLocomotion(name)) {
-    const { reach } = clipFor(name, params).clip;
+    const { reach, touch } = clipFor(name, params).clip;
     if (reach?.marker === marker) kind = reach.with;
+    else if (marker === "touch") kind = touch;
   }
   const point = contactPoint(authored, kind ?? "footL");
   return mirrored ? mirrorVec(point) : point;
