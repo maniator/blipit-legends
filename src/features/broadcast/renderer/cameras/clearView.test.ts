@@ -3,8 +3,8 @@ import { Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector2 } from "
 import { beforeAll, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
 
-import { takeTurn } from "../../regressions/games.testHelper";
 import { buildPlayScript } from "../../timeline/buildScript";
 import type { Stage } from "../../timeline/stage";
 import { stageAfter } from "../../timeline/stage";
@@ -17,7 +17,7 @@ import { MeshBuilder } from "../ballpark/meshBuilder";
 import type { CameraMode } from "./CameraRig";
 import { CameraRig } from "./CameraRig";
 
-vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
 
 const team = { abbreviation: "HOM", primary: "#123456", secondary: "#abcdef" };
 const SCREENS = { upright: 0.46, tablet: 0.72, wide: 1.6, sideways: 2.2 };

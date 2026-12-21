@@ -3,6 +3,7 @@ import type { PlayEvent } from "@feat/gameplay/context/index";
 import { expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
 import { sampleActor, sampleRoot } from "./sampling";
@@ -16,12 +17,13 @@ const TRAVELLING = new Set(["walk", "jog", "run", "bat_walk"]);
 
 it.each(["realistic", "brisk", "fast"] as const)(
   "never pitches before the field is clear and everyone is set, %s",
-  (pacing) => {
+  async (pacing) => {
     const problems: string[] = [];
     let pitches = 0;
     for (const seed of [11, 42, 777]) {
       let stage: Stage | null = null;
       for (const event of playGame(seed).events as PlayEvent[]) {
+        await takeTurn();
         const script = buildPlayScript(event, { stage, pacing });
         stage = stageAfter(script);
         const note = (text: string) => problems.push(`${seed}#${event.seq} ${text}`);
