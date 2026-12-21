@@ -102,7 +102,7 @@ const Scorebug: React.FunctionComponent<Props> = ({ view, teams, teamNames }) =>
         <Matchup aria-hidden="true">
           <Player title={view.batter}>
             <Role>AB</Role>
-            <Name>{shortName(view.batter)}</Name>
+            <Name data-testid="bug-batter">{shortName(view.batter)}</Name>
           </Player>
           <Player title={view.pitcher}>
             <Role>P</Role>
