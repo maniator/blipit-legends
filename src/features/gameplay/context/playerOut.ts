@@ -123,10 +123,9 @@ export const playerOut = (
       pitchingTeam,
       (entry) => ({
         ...entry,
-        // Only credit the pitcher with this out when the batter's plate appearance is over.
-        // Caught-stealing / pickoff outs (batterCompleted=false) are runner outs and do
-        // not count toward innings pitched (IP) or batters faced.
-        outsPitched: batterCompleted ? entry.outsPitched + 1 : entry.outsPitched,
+        // Every out counts toward innings pitched, including runner outs (caught stealing,
+        // the lead out of a double play). Batters faced only counts completed plate appearances.
+        outsPitched: entry.outsPitched + 1,
         battersFaced: batterCompleted ? entry.battersFaced + 1 : entry.battersFaced,
       }),
     ),
