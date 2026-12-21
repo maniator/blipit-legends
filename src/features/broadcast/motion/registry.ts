@@ -78,6 +78,8 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   bat_rest: betweenBat.batRest,
   bat_step_out: betweenBat.batStepOut,
   bat_step_in: betweenBat.batStepIn,
+  bat_relax: betweenBat.batRelax,
+  bat_leave: betweenBat.batLeave,
   bat_gloves: betweenBat.batGloves,
   bat_loosen: betweenBat.batLoosen,
   bat_twist: betweenBat.batTwist,

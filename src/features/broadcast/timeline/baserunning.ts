@@ -4,7 +4,7 @@ import { getMotionInfo } from "@feat/broadcast/motion";
 
 import type { ActorDraft } from "./actorDraft";
 import type { Bag } from "./fielding";
-import { bagSpot } from "./fielding";
+import { bagSpot, outerEdge } from "./fielding";
 import type { ScriptDraft } from "./scriptDraft";
 import type { ActorRole } from "./types";
 
@@ -40,8 +40,9 @@ interface Run {
 export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void => {
   const { from, to, start, arrive, finish, speed } = run;
   const actor = draft.get(role);
-  const via = bagsBetween(from, to).map(bagSpot);
-  if (!via.length) return;
+  const bags = bagsBetween(from, to);
+  if (!bags.length) return;
+  const via = [...bags.slice(0, -1).map(bagSpot), outerEdge(to)];
   const bag = via[via.length - 1];
   const before = via.length > 1 ? via[via.length - 2] : actor.where(start).at;
   const heading = yawToward(before, bag);

@@ -101,6 +101,22 @@ describe("Director", () => {
     expect(director.frame()!.time).toBe(live);
   });
 
+  it("plays a replay asked for while paused, and pauses the replay itself on request", () => {
+    const director = new Director("realistic");
+    director.enqueue([events[0]]);
+    director.skip();
+    director.setPaused(true);
+    director.startReplay();
+    const from = director.replay()!.time;
+    director.advance(0.2);
+    const moved = director.replay()!.time;
+    expect(moved).toBeGreaterThan(from);
+    director.setPaused(false);
+    director.setPaused(true);
+    director.advance(0.2);
+    expect(director.replay()!.time).toBe(moved);
+  });
+
   it("replays silently and never reveals again", () => {
     const onCue = vi.fn();
     const director = new Director("realistic", { onCue });
@@ -126,7 +142,9 @@ describe("Director", () => {
     const { before, after, inning, battingTeam } = events[0];
     director.enqueue([{ kind: "session", seq: 99, before, after, inning, battingTeam }]);
     expect(onFlush).toHaveBeenCalled();
-    expect(director.frame()).toBeNull();
+    // The new game's players wait in their places instead of leaving an empty field.
+    expect(director.frame()!.script.event.kind).toBe("session");
+    expect(director.frame()!.script.actors.length).toBeGreaterThan(9);
     expect(director.snapshot()).toMatchObject({ settled: true, revealed: null, revealedSeq: 99 });
   });
 });

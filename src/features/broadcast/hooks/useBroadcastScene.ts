@@ -12,7 +12,13 @@ import { appLog } from "@shared/utils/logger";
 export type SceneStatus =
   | { phase: "loading"; progress: number }
   | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
-  | { phase: "failed" };
+  | { phase: "failed"; reason: string };
+
+/** `fetch` rejects with a TypeError when nothing answered; anything else is about this device. */
+const whyFailed = (error: unknown): string =>
+  !navigator.onLine || error instanceof TypeError
+    ? "3D Broadcast could not be downloaded. Check your connection, then choose 3D to try again."
+    : "3D Broadcast stopped working, so the game is in Classic view. Choose 3D to try again.";
 
 /** Conservative on phones: heat and battery matter more than the last bit of detail. */
 export const autoQuality = (): QualityLevel => {
@@ -54,12 +60,13 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const fail = (error: unknown) => {
       if (abort.signal.aborted) return;
       appLog.error("[broadcast] 3D view unavailable:", error);
-      setStatus({ phase: "failed" });
+      setStatus({ phase: "failed", reason: whyFailed(error) });
     };
     BroadcastScene.create(
       {
         canvas: surface,
         quality: quality === "auto" ? autoQuality() : quality,
+        adaptive: quality === "auto",
         timeOfDay,
         looks: JSON.parse(looksKey) as readonly [TeamLook, TeamLook],
         identity,

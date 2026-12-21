@@ -46,6 +46,52 @@ export const prepareVoice = (wave, rate, shout) => {
   return out;
 };
 
+const FRAME_SECONDS = 0.02;
+/** Stretches of sound with their pauses, as [start, end] sample positions. */
+const phrases = (wave, rate) => {
+  const frame = Math.floor(FRAME_SECONDS * rate);
+  const loud = [];
+  for (let from = 0; from + frame <= wave.length; from += frame) {
+    let sum = 0;
+    for (let i = from; i < from + frame; i++) sum += wave[i] ** 2;
+    loud.push(Math.sqrt(sum / frame));
+  }
+  const gate = Math.max(...loud) * 0.06;
+  const found = [];
+  let last = null;
+  loud.forEach((value, i) => {
+    if (value <= gate) return;
+    // Under a tenth of a second is a consonant, not a pause.
+    if (last && i * frame - last[1] < 0.1 * rate) last[1] = (i + 1) * frame;
+    else found.push((last = [i * frame, (i + 1) * frame]));
+  });
+  // Under a fifth of a second is a breath or a click.
+  return found.filter(([from, to]) => to - from > 0.2 * rate);
+};
+
+const slice = (wave, rate, from, to) =>
+  wave.slice(Math.max(0, from - Math.floor(0.03 * rate)), to + Math.floor(0.08 * rate));
+
+/** One breath cut at every pause, giving several separate shouts by the same person. */
+export const shouts = (wave, rate) =>
+  phrases(wave, rate).map(([from, to]) => slice(wave, rate, from, to));
+
+/** A recording cut into `count` pieces at its longest pauses. */
+export const cutInto = (wave, rate, count) => {
+  const found = phrases(wave, rate);
+  if (found.length < count) throw new Error(`Heard ${found.length} pieces, expected ${count}`);
+  const breaks = found
+    .slice(1)
+    .map(([from], i) => ({ i: i + 1, pause: from - found[i][1] }))
+    .sort((a, b) => b.pause - a.pause)
+    .slice(0, count - 1)
+    .map(({ i }) => i)
+    .sort((a, b) => a - b);
+  return [0, ...breaks].map((first, n) =>
+    slice(wave, rate, found[first][0], found[(breaks[n] ?? found.length) - 1][1]),
+  );
+};
+
 /** Mixes a mono sound into the scene; `pitch` also changes size, as it does for people. */
 export const addSound = ([left, right], sound, options) => {
   const { at, gain, pan = 0, pitch = 1, rate = 24000, wrap = 0, distance = 0 } = options;

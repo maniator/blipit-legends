@@ -19,10 +19,15 @@ const TRIM: Record<AudioChannel, number> = {
   crowd: 0.8,
   effects: 0.95,
   music: 0.46,
-  pa: 0.7,
+  pa: 1.05,
 };
 /** How far each bed drops while the announcers talk. */
 const DUCK = { crowd: 0.42, music: 0.62 };
+/** When and where the announcer's voice comes back from the other side of the park. */
+const FAR_DECKS = [
+  { seconds: 0.13, loudness: 0.42, side: -0.7 },
+  { seconds: 0.27, loudness: 0.3, side: 0.75 },
+];
 const CEILING = 0.96;
 /** Brings a full scene with announcers to about −16 LUFS. */
 const OUTPUT_LEVEL = 1.55;
@@ -129,6 +134,8 @@ export const createMixer = (ctx: BaseAudioContext, hallSeconds: number): Mixer =
     [crowdDuck, DUCK.crowd],
     [musicDuck, DUCK.music],
   ]);
+  // The park hushes a little for its announcer, but stays around the voice.
+  listen(faders.pa, [[crowdDuck, DUCK.crowd * 0.6]]);
 
   const horns = (destination: AudioNode, dry: number, wet: number): AudioNode => {
     const input = filter(ctx, "highpass", 95);
@@ -143,7 +150,39 @@ export const createMixer = (ctx: BaseAudioContext, hallSeconds: number): Mixer =
     return input;
   };
   const organInput = horns(musicDuck, 0.8, 0.5);
-  const paInput = horns(faders.pa, 0.75, 0.6);
+
+  /**
+   * The stadium announcer. The booth is close, dry and full-range, so this is everything it is
+   * not: small overdriven horns with no lows or highs, repeated late from the far decks.
+   */
+  const loudspeakers = (destination: AudioNode): AudioNode => {
+    const input = filter(ctx, "highpass", 320);
+    const honk = filter(ctx, "peaking", 1500, 1);
+    honk.gain.value = 5;
+    const horn = filter(ctx, "lowpass", 3800);
+    const hall = ctx.createConvolver();
+    hall.buffer = createHallImpulse(ctx, hallSeconds);
+    input
+      .connect(filter(ctx, "highpass", 260))
+      .connect(honk)
+      .connect(shaper(ctx, 1025, (x) => Math.tanh(2.2 * x) / 2.2))
+      .connect(horn);
+    horn.connect(gain(0.75)).connect(destination);
+    horn.connect(hall).connect(gain(0.6)).connect(destination);
+    for (const { seconds, loudness, side } of FAR_DECKS) {
+      const delay = ctx.createDelay(1);
+      delay.delayTime.value = seconds;
+      const place = ctx.createStereoPanner();
+      place.pan.value = side;
+      horn
+        .connect(delay)
+        .connect(filter(ctx, "lowpass", 2200))
+        .connect(gain(loudness))
+        .connect(place)
+        .connect(destination);
+    }
+    return input;
+  };
 
   return {
     organInput,
@@ -152,7 +191,7 @@ export const createMixer = (ctx: BaseAudioContext, hallSeconds: number): Mixer =
       crowd: crowdDuck,
       effects: faders.effects,
       music: musicDuck,
-      pa: paInput,
+      pa: loudspeakers(faders.pa),
     },
     setVolume: (channel, volume) => {
       const target = Math.max(0, Math.min(1, volume)) * TRIM[channel];

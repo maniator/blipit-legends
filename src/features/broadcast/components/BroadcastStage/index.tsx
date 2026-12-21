@@ -77,22 +77,25 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const sceneRef = React.useRef<BroadcastScene | null>(null);
   const soundRef = React.useRef(sound);
   soundRef.current = sound;
-  const [director] = React.useState(
-    () =>
-      new Director(
-        settings.pacing,
-        {
-          onScript: (script) => soundRef.current.onScript(script),
-          onCue: (cue, script, late) => {
-            soundRef.current.onCue(cue, script, late);
-            if (cue.kind === "crowd")
-              sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
-          },
-          onFlush: () => soundRef.current.onFlush(),
+  const [director] = React.useState(() => {
+    const seq = events[events.length - 1]?.seq ?? 0;
+    const created = new Director(
+      settings.pacing,
+      {
+        onScript: (script) => soundRef.current.onScript(script),
+        onCue: (cue, script, late) => {
+          soundRef.current.onCue(cue, script, late);
+          if (cue.kind === "crowd")
+            sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
         },
-        events[events.length - 1]?.seq ?? 0,
-      ),
-  );
+        onFlush: () => soundRef.current.onFlush(),
+      },
+      seq,
+    );
+    const { inning, atBat: battingTeam } = live;
+    created.standBy({ kind: "session", seq, before: live, after: live, inning, battingTeam });
+    return created;
+  });
   const show = React.useSyncExternalStore(director.subscribe, director.snapshot);
 
   const looks = teamLooks(live);
@@ -137,8 +140,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
   React.useEffect(() => director.setPaused(paused), [director, paused]);
   React.useEffect(() => {
-    if (status.phase === "failed")
-      onUnavailable("3D Broadcast could not start on this device, so the game is in Classic view.");
+    if (status.phase === "failed") onUnavailable(status.reason);
   }, [status, onUnavailable]);
 
   const managing = manager.controls?.managerMode === true && !shown.gameOver;

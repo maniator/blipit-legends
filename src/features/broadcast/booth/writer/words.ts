@@ -65,3 +65,6 @@ export const sentenceCase = (text: string): string =>
 /** Conversational broadcast pace, including the breath after a sentence. */
 export const estimateSeconds = (text: string): number =>
   0.25 + text.length / 15.5 + (text.match(/[.!?…]\s/g)?.length ?? 0) * 0.3;
+
+export const secondsFor = (lines: readonly { text: string }[]): number =>
+  lines.reduce((sum, line) => sum + estimateSeconds(line.text), 0);

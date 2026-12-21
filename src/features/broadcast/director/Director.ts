@@ -55,6 +55,8 @@ export class Director {
   private replayState: Replay | null = null;
   private lastPlay: PlayScript | null = null;
   private paused = false;
+  /** A replay asked for while the game is paused still plays. */
+  private replayPaused = false;
   private pacing: Pacing;
   private subscribers = new Set<() => void>();
   private current: DirectorSnapshot;
@@ -133,12 +135,23 @@ export class Director {
   private reset(event: PlayEvent): void {
     this.listener.onFlush?.();
     this.queue = [];
-    this.script = null;
-    this.stage = null;
+    this.standBy(event);
     this.replayState = null;
     this.lastPlay = null;
-    this.shownReveal = true;
     this.publish({ revealed: null, revealedSeq: event.seq });
+  }
+
+  /**
+   * Players in their places until the first play arrives, which can take a while when the game
+   * waits for a manager. Nothing in it is news, so it is over before it starts.
+   */
+  standBy(event: PlayEvent): void {
+    const pacing = this.pacing === "instant" ? "realistic" : this.pacing;
+    this.script = buildPlayScript(event, { stage: null, pacing });
+    this.time = this.script.duration;
+    this.nextCue = this.script.cues.length;
+    this.shownReveal = true;
+    this.stage = null;
   }
 
   /** Makes an outcome public without showing how it happened. */
@@ -155,7 +168,8 @@ export class Director {
   private startNext(): void {
     const event = this.queue.shift();
     if (!event || this.pacing === "instant") return;
-    const stage = this.script ? stageAfter(this.script, this.time) : this.stage;
+    const joining = !this.script || this.script.event.kind === "session";
+    const stage = joining ? this.stage : stageAfter(this.script!, this.time);
     this.script = buildPlayScript(event, { stage, pacing: this.pacing });
     this.time = 0;
     this.nextCue = 0;
@@ -165,11 +179,12 @@ export class Director {
 
   /** Moves presentation time on by `dt` real seconds. */
   advance(dt: number): void {
-    if (this.paused || dt <= 0) return;
+    if (dt <= 0) return;
     if (this.replayState) {
-      this.advanceReplay(dt);
+      if (!this.replayPaused) this.advanceReplay(dt);
       return;
     }
+    if (this.paused) return;
     let left = Math.min(dt, MAX_STEP) * RATE[this.pacing];
     while (this.script) {
       const wasPlaying = this.playing;
@@ -220,6 +235,7 @@ export class Director {
   }
 
   setPaused(paused: boolean): void {
+    if (paused !== this.paused) this.replayPaused = paused;
     this.paused = paused;
     this.publish();
   }
@@ -239,6 +255,7 @@ export class Director {
     if (!this.lastPlay || !this.current.canReplay) return;
     this.listener.onFlush?.();
     const [from, to] = this.lastPlay.highlight;
+    this.replayPaused = false;
     this.replayState = { from, to, time: from, rate: REPLAY_RATE };
     this.publish();
   }

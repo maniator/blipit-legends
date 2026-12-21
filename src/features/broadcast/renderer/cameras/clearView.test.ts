@@ -1,6 +1,6 @@
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector2 } from "three";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
@@ -53,37 +53,45 @@ const scriptsOf = (seed: number): PlayScript[] => {
   });
 };
 
-it("never puts a camera inside the building or behind a wall, on any screen shape", () => {
-  const park = structure();
+let park: Mesh[];
+let scripts: PlayScript[];
+beforeAll(() => {
+  park = structure();
+  scripts = scriptsOf(42);
+});
+
+it("notices a camera buried under the seats behind home plate", () => {
   const ray = new Raycaster();
-  const problems = new Set<string>();
-  const seen = new Set<string>();
-  const look = (script: PlayScript, time: number, mode: CameraMode, label: string): void => {
-    for (const [screen, aspect] of Object.entries(SCREENS)) {
-      const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
-      new CameraRig(camera).update({ script, time, replaying: false }, mode, 1);
-      camera.updateMatrixWorld();
-      // Out on the field there is nothing to be inside of.
-      if (distanceToWall(camera.position.x, camera.position.z) > IN_THE_WAY + 3) continue;
-      const key = `${screen}${camera.position.toArray().map((v) => v.toFixed(0))}${camera.rotation.toArray().slice(0, 2).map((v) => (v as number).toFixed(1))}`; // prettier-ignore
-      if (seen.has(key)) continue;
-      seen.add(key);
-      for (const [x, y] of SPOTS) {
-        ray.setFromCamera(new Vector2(x, y), camera);
-        const hit = ray.intersectObjects(park, false)[0];
-        if (hit && hit.distance < IN_THE_WAY)
-          problems.add(`${label} on ${screen}: ${hit.distance.toFixed(1)} m at ${x},${y}`);
-      }
-    }
-  };
-  // The check itself must notice a camera under the seats behind home plate.
   const buried = new PerspectiveCamera(45, SCREENS.upright, 0.3, 900);
   buried.position.set(0, 2, 27);
   buried.updateMatrixWorld();
   ray.setFromCamera(new Vector2(0, -0.4), buried);
   expect(ray.intersectObjects(park, false)[0].distance).toBeLessThan(IN_THE_WAY * 2);
+});
 
-  const scripts = scriptsOf(42);
+// One screen at a time, so a slow machine still answers the test runner in between.
+it.each(Object.entries(SCREENS))("never puts a camera inside the building (%s)", (_, aspect) => {
+  const ray = new Raycaster();
+  const problems = new Set<string>();
+  const seen = new Set<string>();
+  const look = (script: PlayScript, time: number, mode: CameraMode, label: string): void => {
+    const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
+    new CameraRig(camera).update({ script, time, replaying: false }, mode, 1);
+    camera.updateMatrixWorld();
+    // Out on the field there is nothing to be inside of.
+    if (distanceToWall(camera.position.x, camera.position.z) > IN_THE_WAY + 3) return;
+    const at = camera.position.toArray().map((v) => v.toFixed(0));
+    const turn = [camera.rotation.x, camera.rotation.y].map((v) => v.toFixed(1));
+    const key = [...at, ...turn].join();
+    if (seen.has(key)) return;
+    seen.add(key);
+    for (const [x, y] of SPOTS) {
+      ray.setFromCamera(new Vector2(x, y), camera);
+      const hit = ray.intersectObjects(park, false)[0];
+      if (hit && hit.distance < IN_THE_WAY)
+        problems.add(`${label}: ${hit.distance.toFixed(1)} m at ${x},${y}`);
+    }
+  };
   for (const script of scripts) {
     script.shots.forEach((shot, i) => {
       const end = script.shots[i + 1]?.t ?? script.duration;

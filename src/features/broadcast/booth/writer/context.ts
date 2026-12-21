@@ -1,5 +1,6 @@
 import type { BoothLine, BoothRequest, CommentaryStyle, Energy } from "@feat/broadcast/booth/types";
 
+import type { BanterDirector } from "./banter/director";
 import type { Deck } from "./deck";
 import type { BoothMemory } from "./memory";
 
@@ -9,6 +10,7 @@ export type BattedBall = NonNullable<BoothRequest["ball"]>;
 
 export interface Booth {
   deck: Deck;
+  banter: BanterDirector;
   memory: BoothMemory;
   style: CommentaryStyle;
   available: number;

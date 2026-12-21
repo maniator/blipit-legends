@@ -16,19 +16,38 @@ import type { ScriptDraft } from "./scriptDraft";
 export type Bag = 0 | 1 | 2 | 3;
 export const bagSpot = (bag: Bag): GroundPoint => (bag === 3 ? HOME : BASES[bag]);
 
-/** Where a fielder waits at a bag nobody will be put out at, leaving the runner room to stand. */
-export const offBag = (bag: Bag): GroundPoint => {
-  const [x, z] = bagSpot(bag);
-  const [dx, dz] = (
-    [
-      [-0.75, 0.35],
-      [-0.65, 0.5],
-      [0.75, 0.3],
-      [0.7, -0.5],
-    ] as const
-  )[bag];
-  return [x + dx, z + dz];
-};
+type Offsets = readonly [first: GroundPoint, second: GroundPoint, third: GroundPoint, home: GroundPoint]; // prettier-ignore
+const beside =
+  (offsets: Offsets) =>
+  (bag: Bag): GroundPoint => {
+    const [x, z] = bagSpot(bag);
+    const [dx, dz] = offsets[bag];
+    return [x + dx, z + dz];
+  };
+
+/** Where a fielder waits at a bag nobody will be put out at: clear of the turn and of a lead. */
+export const offBag = beside([
+  [-1.3, -0.4],
+  [-0.3, -1.25],
+  [-0.3, 1.25],
+  [0.95, -0.85],
+]);
+
+/** Where a fielder takes a throw to retire someone: a foot at the bag, out of the runner's lane. */
+export const inFrontOf = beside([
+  [-0.52, -0.42],
+  [-0.4, 0.52],
+  [0.45, 0.52],
+  [0.5, -0.65],
+]);
+
+/** The side of the bag a runner goes for, away from the fielder's foot. */
+export const outerEdge = beside([
+  [0.17, 0.17],
+  [0.14, -0.14],
+  [-0.14, -0.14],
+  [-0.12, 0.12],
+]);
 
 const REACT = 0.28;
 

@@ -183,15 +183,5 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   }, []);
 
   const audio = React.useCallback(() => audioRef.current, []);
-  return {
-    onScript,
-    onCue,
-    onFlush,
-    whenReady,
-    audio,
-    caption,
-    voice,
-    voiceReason,
-    pack,
-  };
+  return { onScript, onCue, onFlush, whenReady, audio, caption, voice, voiceReason, pack };
 };

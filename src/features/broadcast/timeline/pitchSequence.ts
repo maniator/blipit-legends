@@ -55,7 +55,8 @@ const takeSign = (
   const pitcher = draft.get("P");
   const motion = vary.chance(0.25) ? "pitch_sign_shake" : "pitch_sign_nod";
   const start = set - pitcher.lasts(motion);
-  if (start < Math.max(armed + 0.8, 1.5)) return;
+  // Nobody takes a sign with their back to the catcher.
+  if (start < Math.max(armed + 0.8, 1.5, pitcher.arrival)) return;
   pitcher.play(motion, start, "pitch_set");
   const catcher = draft.get("C");
   const down = Math.max(0.5, set - SIGNING);
@@ -81,14 +82,19 @@ export const deliver = (
   const release = assembly.ready + vary.range(0.5, 1.1) + lead;
 
   // Whoever turned to take a throw, back up a base or chat has to square up again.
-  const square = Math.max(0, release - lead - 1.4);
+  const set = Math.max(0, release - lead - 0.9);
+  const square = Math.max(0, set - 0.8);
   for (const { role, yaw } of castFor(event.before)) {
     const actor = draft.actors.get(role);
     if (!actor || role === "on_deck") continue;
-    const t = Math.max(square, actor.arrival);
-    if (turnedFrom(actor.where(t).yaw, yaw) > 0.12) actor.face(t, yaw, 0.45);
+    // The pitcher turns round as soon as the ball is back, to have time for the sign.
+    const t = Math.max(
+      role === "P" ? Math.min(square, actor.idleFrom + 0.3) : square,
+      actor.arrival,
+    );
+    const latest = role === "P" ? set : release;
+    if (turnedFrom(actor.where(t).yaw, yaw) > 0.12) actor.face(t, yaw, Math.max(0.2, latest - t));
   }
-  const set = Math.max(0, release - lead - 0.9);
   takeSign(draft, { set, armed: assembly.armed, vary });
   pitcher.loop("pitch_set", set);
   pitcher.sync({ motion, marker: "release", at: release, then: "field_ready" });
