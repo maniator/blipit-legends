@@ -365,6 +365,16 @@ describe("steal_attempt", () => {
     expect(state.strikes).toBe(0);
     expect(state.batterIndex[0]).toBe(5);
   });
+  it("fielder's choice resets the count and moves to the next batter", () => {
+    vi.spyOn(rngModule, "random").mockReturnValue(0.6); // ground out, no double play
+    const { state, logs } = dispatchAction(
+      makeState({ baseLayout: [1, 0, 0], outs: 0, balls: 2, strikes: 1, batterIndex: [4, 0] }),
+      "hit",
+      { battedBallType: "weak_grounder" },
+    );
+    expect(logs.some((l) => l.includes("fielder's choice"))).toBe(true);
+    expect(state).toMatchObject({ outs: 1, balls: 0, strikes: 0, batterIndex: [5, 0] });
+  });
   it("steal increments pitchKey", () => {
     const { state } = dispatchAction(
       makeState({ baseLayout: [1, 0, 0], pitchKey: 7 }),
