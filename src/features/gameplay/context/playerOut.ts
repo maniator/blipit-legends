@@ -81,9 +81,11 @@ export interface PlayerOutOptions {
  * Record an out and handle half-inning transitions.
  *
  * batterCompleted: true  → the *batter's* at-bat is over (strikeout, pop-out, bunt out).
- *                          Rotates the batting order to the next batter.
+ *                          Rotates the batting order and resets the count.
  * batterCompleted: false → a *runner* was put out (caught stealing).
- *                          The same batter remains at the plate; order does NOT rotate.
+ *                          The same batter remains at the plate with the same count;
+ *                          order does NOT rotate. If it is the third out, the half-inning
+ *                          ends and that batter leads off next time with a fresh count.
  */
 export const playerOut = (
   state: State,
@@ -143,19 +145,19 @@ export const playerOut = (
   log(newOuts === 1 ? "One out." : "Two outs.");
   // Only clear per-batter state when the batter's at-bat is actually over.
   // When batterCompleted=false (caught stealing), the same batter stays at the
-  // plate, so pinchHitterStrategy must persist for that at-bat.
+  // plate, so the count and pinchHitterStrategy must persist for that at-bat.
   // defensiveShift and defensiveShiftOffered persist for the whole half-inning
   // and are reset in nextHalfInning.
   return {
     ...stateWithPitcherOut,
-    strikes: 0,
-    balls: 0,
     outs: newOuts,
     pendingDecision: null,
     onePitchModifier: null,
     hitType: undefined,
     ...(batterCompleted
       ? {
+          strikes: 0,
+          balls: 0,
           pinchHitterStrategy: null as Strategy | null,
         }
       : {}),
