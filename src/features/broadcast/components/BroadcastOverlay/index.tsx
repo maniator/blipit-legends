@@ -1,0 +1,164 @@
+import * as React from "react";
+
+import { useGameContext } from "@feat/gameplay/context/index";
+
+import FinalCard from "../FinalCard";
+import GraphicCard from "../GraphicCard";
+import { useGraphicQueue } from "../graphics/useGraphicQueue";
+import Icon from "../Icon";
+import { DecisionDock, ManagerPanel } from "../ManagerDock";
+import type { BroadcastOverlayProps } from "../props";
+import ReplayBar from "../ReplayBar";
+import Scorebug from "../Scorebug";
+import { scorebugView, thirdOutView } from "../scorebugView";
+import { nextCamera } from "../settings";
+import SettingsPanel from "../SettingsPanel";
+import { IconButton } from "../shared.styles";
+import type { PanelName } from "../TransportBar";
+import TransportBar from "../TransportBar";
+import { useDocumentHidden } from "../useDocumentHidden";
+import { useShortcuts } from "../useShortcuts";
+import {
+  BugSlot,
+  Caption,
+  FinalSlot,
+  Frame,
+  LowerSlot,
+  Panel,
+  PanelHeader,
+  SideSlot,
+  Stage,
+  TransportSlot,
+} from "./styles";
+
+const SPEAKER_LABELS = { play_by_play: "Play-by-play", color: "Color" } as const;
+
+/** Everything drawn over the 3D view. All essential information is ordinary, readable DOM. */
+const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
+  teams,
+  revealed,
+  settings,
+  onSettingsChange,
+  playback,
+  replay,
+  fullscreen,
+  manager,
+  caption,
+  reducedMotion,
+  onNewGame,
+  isCommitting = false,
+}) => {
+  const state = useGameContext();
+  const overlayRef = React.useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = React.useState<PanelName | null>(null);
+  const [hiddenFinal, setHiddenFinal] = React.useState<string | null>(null);
+  const pageHidden = useDocumentHidden();
+
+  const replaying = replay !== null;
+  const graphic = useGraphicQueue({
+    revealed,
+    pacing: settings.pacing,
+    held: playback.paused || replaying,
+  });
+
+  const playOnAir = graphic?.kind === "play" || graphic?.kind === "homerun";
+  const view = (playOnAir && revealed ? thirdOutView(revealed) : null) ?? scorebugView(state);
+
+  const { controls } = manager;
+  const managing = controls !== null && controls.managerMode && !state.gameOver;
+  const deciding = managing && state.pendingDecision !== null;
+
+  // A game restarted from the final card gets its own final card.
+  const gameKey = `${state.gameInstanceId ?? ""}-${revealed?.seq ?? 0}`;
+  const showFinal = state.gameOver && !graphic && !replaying && hiddenFinal !== gameKey;
+
+  const togglePanel = (name: PanelName) => setPanel((open) => (open === name ? null : name));
+
+  useShortcuts(settings.shortcuts, {
+    k: state.gameOver ? null : () => playback.onPausedChange(!playback.paused),
+    n: playback.onSkip,
+    r: replay ? replay.onExit : playback.onReplay,
+    c: () => onSettingsChange({ camera: nextCamera(settings.camera) }),
+    f: fullscreen.onToggle,
+    escape: panel ? () => setPanel(null) : null,
+  });
+
+  const panelTitle =
+    panel === "settings" ? "Broadcast settings" : controls ? "Manager" : "Simulation";
+
+  return (
+    <Stage ref={overlayRef} data-testid="broadcast-overlay">
+      <Frame>
+        <BugSlot>
+          <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
+        </BugSlot>
+        <LowerSlot $covered={deciding || panel !== null}>
+          {graphic && !replaying && (
+            <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
+          )}
+        </LowerSlot>
+        {showFinal && (
+          <FinalSlot>
+            <FinalCard
+              onNewGame={onNewGame}
+              isCommitting={isCommitting}
+              onHide={() => setHiddenFinal(gameKey)}
+            />
+          </FinalSlot>
+        )}
+        <SideSlot>
+          {managing && (
+            <DecisionDock
+              controls={controls}
+              countdownPaused={playback.paused || replaying || pageHidden}
+              overlayRef={overlayRef}
+            />
+          )}
+          {panel && (
+            <Panel $yields={deciding} aria-label={panelTitle}>
+              <PanelHeader>
+                <h2>{panelTitle}</h2>
+                <IconButton
+                  type="button"
+                  onClick={() => setPanel(null)}
+                  aria-label={`Close ${panelTitle.toLowerCase()}`}
+                >
+                  <Icon name="close" />
+                </IconButton>
+              </PanelHeader>
+              {panel === "settings" ? (
+                <SettingsPanel settings={settings} onChange={onSettingsChange} />
+              ) : (
+                <ManagerPanel manager={manager} />
+              )}
+            </Panel>
+          )}
+        </SideSlot>
+        {settings.captions && caption && (
+          <Caption data-testid="broadcast-caption">
+            <strong>{SPEAKER_LABELS[caption.speaker]}</strong>
+            {caption.text}
+          </Caption>
+        )}
+        <TransportSlot>
+          {replay ? (
+            <ReplayBar replay={replay} />
+          ) : (
+            <TransportBar
+              playback={playback}
+              fullscreen={fullscreen}
+              settings={settings}
+              onSettingsChange={onSettingsChange}
+              canManage={controls !== null}
+              gameOver={state.gameOver}
+              openPanel={panel}
+              onTogglePanel={togglePanel}
+            />
+          )}
+        </TransportSlot>
+      </Frame>
+    </Stage>
+  );
+};
+
+export default BroadcastOverlay;
