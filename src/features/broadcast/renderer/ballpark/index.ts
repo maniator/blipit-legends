@@ -131,6 +131,7 @@ const assemble = (
       board.update(time, still);
     },
     react: crowd.react,
+    keepTime: crowd.keepTime,
     setScoreboard: board.show,
     setReducedMotion: (reduced) => {
       still = reduced;

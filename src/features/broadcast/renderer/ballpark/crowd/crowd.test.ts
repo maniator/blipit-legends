@@ -200,4 +200,24 @@ describe("createCrowd", () => {
     });
     expect(announced).not.toEqual(at(26, (c) => c.react("stretch", 1, null)));
   });
+
+  it("sings straight away when the sound is off and no music is ever announced", () => {
+    const sing = (hush: boolean): number[] => {
+      const crowd = open("low");
+      crowd.update(20, nearStands);
+      if (hush) crowd.keepTime(null);
+      crowd.react("stretch", 1, null);
+      crowd.update(26, nearStands);
+      const seen = snapshot(crowd);
+      crowd.update(20 + 26, nearStands);
+      expect(snapshot(crowd)).not.toEqual(seen);
+      crowd.dispose();
+      return seen;
+    };
+    const quiet = open("low");
+    quiet.update(26, nearStands);
+    expect(sing(false)).not.toEqual(snapshot(quiet));
+    expect(sing(true)).toEqual(sing(false));
+    quiet.dispose();
+  });
 });

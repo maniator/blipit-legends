@@ -1,4 +1,4 @@
-import type { CrowdReaction } from "@feat/broadcast/timeline/types";
+import type { CrowdMusic, CrowdReaction } from "@feat/broadcast/timeline/types";
 import { type Camera, Color, type Group, Matrix4, Vector2, Vector3 } from "three";
 
 import type { QualityLevel, TeamLook } from "../../types";
@@ -29,15 +29,6 @@ export interface Crowd {
   /** People on screen at each level of detail, nearest first. */
   readonly shown: readonly number[];
   dispose(): void;
-}
-
-/** A tune with a part for the crowd. Times are in seconds. */
-export interface CrowdMusic {
-  startsIn: number;
-  seconds: number;
-  /** Seconds from the first note of each clap, in order. */
-  claps: readonly number[];
-  sung: boolean;
 }
 
 interface CrowdOptions {

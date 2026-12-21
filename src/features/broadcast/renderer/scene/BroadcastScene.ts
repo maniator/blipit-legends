@@ -9,7 +9,7 @@ import type {
   TimeOfDay,
 } from "@feat/broadcast/renderer/types";
 import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
+import type { CrowdMusic, CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
 import {
   ACESFilmicToneMapping,
   PCFSoftShadowMap,
@@ -186,6 +186,10 @@ export class BroadcastScene {
 
   react(reaction: CrowdReaction, intensity: number, favors: 0 | 1 | null): void {
     this.park.react(reaction, intensity, favors);
+  }
+
+  keepTime(music: CrowdMusic | null): void {
+    this.park.keepTime(music);
   }
 
   setScoreboard(feed: ScoreboardFeed): void {

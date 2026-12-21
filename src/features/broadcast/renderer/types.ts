@@ -1,5 +1,5 @@
 import type { SolvedPose } from "@feat/broadcast/motion/types";
-import type { CrowdReaction } from "@feat/broadcast/timeline/types";
+import type { CrowdMusic, CrowdReaction } from "@feat/broadcast/timeline/types";
 import type { Camera, Object3D, Scene, WebGLRenderer } from "three";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
@@ -86,6 +86,11 @@ export interface Ballpark {
   update(time: number, dt: number, camera: Camera): void;
   /** Crowd response; `favors` decides which supporters celebrate and which deflate. */
   react(reaction: CrowdReaction, intensity: number, favors: 0 | 1 | null): void;
+  /**
+   * Music the crowd can hear, or null when it stops. Comes before a `stretch` reaction, so that
+   * they sing with the organ and not with the announcement. Without it they keep their own time.
+   */
+  keepTime(music: CrowdMusic | null): void;
   setScoreboard(feed: ScoreboardFeed): void;
   setReducedMotion(reduced: boolean): void;
   dispose(): void;
