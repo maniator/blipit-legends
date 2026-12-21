@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
-import { type InstancedBufferGeometry, Mesh, PerspectiveCamera, Texture } from "three";
+import { type InstancedBufferGeometry, Mesh, PerspectiveCamera, Texture, Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
 
 import type { QualityLevel, TeamLook } from "../../types";
+import { buildSeats } from "../stands";
+import { seedOf } from "../variety";
 import { createCrowd } from ".";
 import { parseCrowd } from "./library";
+import { seatCrowd } from "./people";
 
 vi.mock("./letters", async () => {
   const three = await import("three");
@@ -28,6 +31,8 @@ const cameraAt = (from: [number, number, number], to: [number, number, number], 
   return camera;
 };
 const pitching = cameraAt([6, 9, -125], [0, 1.4, 0], 9);
+/** The outfield tracking shot, from its place among the seats behind home. */
+const followingToLeft = cameraAt([0, 13, 16.5], [-45, 3, -90], 9);
 const nearStands = cameraAt([3, 2.4, 14.5], [5.5, 3.1, 21.5], 22);
 
 /** Everything sent to the GPU this frame. */
@@ -67,6 +72,44 @@ describe("createCrowd", () => {
     expect(crowd.shown[0]).toBeGreaterThan(40);
     expect(crowd.shown[0]).toBeLessThanOrEqual(120);
     crowd.dispose();
+  });
+
+  it("draws everyone in the picture and nobody behind a camera that sits in the stands", () => {
+    const people = seatCrowd(buildSeats(), seedOf("crowd:x"), "high", teams);
+    const crowd = open("high");
+    crowd.update(5, followingToLeft);
+    const drawn = new Set<number>();
+    for (const child of crowd.group.children) {
+      const g = (child as Mesh).geometry as InstancedBufferGeometry;
+      const pose = g.getAttribute("pose") as unknown as { data: { array: Float32Array; stride: number } }; // prettier-ignore
+      for (let i = 0; i < g.instanceCount; i++) drawn.add(pose.data.array[i * pose.data.stride]!);
+    }
+    const visible = people.flatMap(({ seat }, i) => {
+      const p = new Vector3(seat.x, seat.y + 0.8, seat.z).applyMatrix4(
+        followingToLeft.matrixWorldInverse,
+      );
+      if (p.z >= 0) return [];
+      p.applyMatrix4(followingToLeft.projectionMatrix);
+      return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 ? [i] : [];
+    });
+    expect(visible.length).toBeGreaterThan(100);
+    expect(visible.filter((i) => !drawn.has(i))).toEqual([]);
+    expect(crowd.shown[0]).toBeLessThanOrEqual(120);
+    expect(triangles(crowd)).toBeLessThan(2_000_000);
+    crowd.dispose();
+  });
+
+  it("finds the right people again as soon as the camera pans", () => {
+    const panned = cameraAt([0, 13, 16.5], [45, 3, -90], 9);
+    const crowd = open("high");
+    crowd.update(5, followingToLeft);
+    crowd.update(5.001, panned);
+    const after = [...crowd.shown];
+    crowd.dispose();
+    const fresh = open("high");
+    fresh.update(5.001, panned);
+    expect(after).toEqual([...fresh.shown]);
+    fresh.dispose();
   });
 
   it("gives every geometry a normal attribute, or three.js would shade it flat", () => {
