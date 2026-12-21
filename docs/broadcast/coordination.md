@@ -22,9 +22,9 @@ How the parallel workstreams fit together. The lead thread owns this file, the i
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | Lead       | `src/features/gameplay/**`, `field/`, `timeline/`, `hooks/`, `renderer/scene/`, `renderer/cameras/`, all `types.ts`, `docs/broadcast/` | `PlayScript`, director, cameras, wiring      |
 | Characters | `scripts/broadcast/characters/`, `public/broadcast/characters/`, `renderer/characters/`                                                | `LoadCharacterLibrary`                       |
-| Motion     | `motion/` except `types.ts`                                                                                                            | `SampleMotion`, `GetMotionInfo`, `SolvePose` |
+| Motion     | `motion/` except `types.ts`, `scripts/broadcast/motion/`                                                                               | `SampleMotion`, `GetMotionInfo`, `SolvePose` |
 | Ballpark   | `scripts/broadcast/ballpark/`, `public/broadcast/ballpark/`, `renderer/ballpark/`                                                      | `CreateBallpark`                             |
-| Audio      | `audio/`, `public/broadcast/audio/`                                                                                                    | `CreateStadiumAudio`                         |
+| Audio      | `audio/`, `scripts/broadcast/audio/`, `public/broadcast/audio/`                                                                        | `CreateStadiumAudio`                         |
 | Booth      | `booth/`, `scripts/broadcast/voices/`                                                                                                  | `CommentaryWriter`, `VoiceEngine`            |
 | Overlay    | `components/`                                                                                                                          | Scorebug, graphics, Manager Mode dock        |
 

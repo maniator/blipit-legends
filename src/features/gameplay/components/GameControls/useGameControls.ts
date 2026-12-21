@@ -7,6 +7,7 @@ import {
   getDefaultDecisionValues,
   sanitizeManagerDecisionValues,
 } from "@feat/gameplay/context/managerDecisionValues";
+import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler";
 import { useGameAudio } from "@feat/gameplay/hooks/useGameAudio";
 import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
@@ -25,6 +26,9 @@ import { SPEED_FAST, SPEED_INSTANT, SPEED_NORMAL, SPEED_SLOW } from "./constants
 
 const VALID_STRATEGIES: Strategy[] = ["balanced", "aggressive", "patient", "contact", "power"];
 const VALID_SPEEDS = [SPEED_SLOW, SPEED_NORMAL, SPEED_FAST, SPEED_INSTANT];
+
+/** The broadcast itself fills the time between pitches; this only yields to the browser. */
+const BROADCAST_PITCH_DELAY = 60;
 
 /** Wires all game-controls hooks and localStorage state into a single value. */
 export const useGameControls = ({
@@ -117,7 +121,11 @@ export const useGameControls = ({
     }) as [Record<string, PitchingRole>, Record<string, PitchingRole>];
   }, [awayTeamDoc, homeTeamDoc]);
 
-  useGameAudio(inning, atBat, gameOver, dispatchLog);
+  // Set while 3D Broadcast is showing: pitches then wait for the picture, not for a timer.
+  const presentation = usePresentationGate();
+  const broadcasting = presentation !== null;
+
+  useGameAudio(inning, atBat, gameOver, dispatchLog, !broadcasting);
 
   const handlePitch = usePitchDispatch({
     dispatch,
@@ -136,9 +144,9 @@ export const useGameControls = ({
     pendingDecision,
     managerMode: safeManagerMode,
     gameOver,
-    muted: safeAnnouncementVolume === 0,
-    speed: safeSpeed,
-    paused,
+    muted: !broadcasting && safeAnnouncementVolume === 0,
+    speed: presentation ? (presentation.instant ? 0 : BROADCAST_PITCH_DELAY) : safeSpeed,
+    paused: paused || presentation?.ready === false,
     handlePitch,
     inning,
     atBat,

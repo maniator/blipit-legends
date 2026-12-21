@@ -1,0 +1,76 @@
+import type { CrowdReaction } from "@feat/broadcast/timeline/types";
+
+import type { ClipLibrary, ClipName } from "../clips";
+import type { Sounding } from "../sounding";
+import type { Stage } from "../stage";
+import { createBed } from "./bed";
+import { planReaction } from "./reactions";
+
+export interface CrowdPlayer {
+  setExcitement(level: number): void;
+  react(reaction: CrowdReaction, intensity: number, favors: 0 | 1 | null): void;
+  /** The whole house on one beat, at a time on the audio clock. */
+  clap(when: number, sounding: Sounding): void;
+  shout(kind: "hey" | "charge", when: number, sounding: Sounding): void;
+  setAudible(audible: boolean): void;
+  /** Call when more clips have arrived. */
+  refresh(): void;
+  dispose(): void;
+}
+
+export interface CrowdPlayerOptions {
+  ctx: BaseAudioContext;
+  clips: ClipLibrary;
+  output: AudioNode;
+  stage: Stage;
+  sounding: Sounding;
+}
+
+/** Home supporters fill the first-base side, visitors a corner behind third. */
+const SECTION_X = { home: 0.25, visitors: -0.7 };
+const CLAPS: readonly ClipName[] = ["clap_1", "clap_2", "clap_3"];
+
+export const createCrowdPlayer = (options: CrowdPlayerOptions): CrowdPlayer => {
+  const { ctx, clips, output, stage, sounding } = options;
+  const bed = createBed(ctx, clips, output);
+  const counts = new Map<string, number>();
+  let audible = true;
+
+  /** Alternates takes and shades the speed, so the same cheer is never heard twice running. */
+  const playTake = (
+    takes: readonly ClipName[],
+    settings: { gain: number; pan?: number; when?: number; target?: Sounding },
+  ): void => {
+    const { gain, pan = 0, when, target = sounding } = settings;
+    const count = counts.get(takes[0]) ?? 0;
+    counts.set(takes[0], count + 1);
+    const buffer = clips.get(takes[count % takes.length]);
+    if (!audible || !buffer) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = [1, 0.96, 1.03, 0.985, 1.015][count % 5];
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+    panner.connect(output);
+    target.start(source, { gain, destination: panner, when, onEnd: () => panner.disconnect() });
+  };
+
+  return {
+    setExcitement: bed.setExcitement,
+    react: (reaction, intensity, favors) => {
+      const { voices, lift } = planReaction(reaction, intensity, favors);
+      voices.forEach(({ takes, gain, section }) =>
+        playTake(takes, { gain, pan: stage.panToward(SECTION_X[section]) }),
+      );
+      if (audible) bed.lift(lift);
+    },
+    clap: (when, target) => playTake(CLAPS, { gain: 0.8, when, target }),
+    shout: (kind, when, target) => playTake([`shout_${kind}`], { gain: 0.9, when, target }),
+    setAudible: (next) => {
+      audible = next;
+      bed.setRunning(next);
+    },
+    refresh: () => bed.setRunning(audible),
+    dispose: () => bed.setRunning(false),
+  };
+};

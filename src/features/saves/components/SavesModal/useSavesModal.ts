@@ -6,7 +6,7 @@ import {
   resolveTeamLabel,
 } from "@feat/customTeams/adapters/customTeamAdapter";
 import type { State, Strategy } from "@feat/gameplay/context/index";
-import { useGameContext } from "@feat/gameplay/context/index";
+import { useAuthoritativeGameContext } from "@feat/gameplay/context/index";
 import {
   getDefaultDecisionValues,
   type ManagerDecisionValues,
@@ -70,6 +70,7 @@ export const useSavesModal = ({
   onLoadSave,
 }: Params): SavesModalState => {
   const ref = React.useRef<HTMLDialogElement>(null);
+  // Authoritative: a save must match the RNG state even while a play is still on screen.
   // Exclude `dispatch` (function) and `log` (announcements array) — only serializable
   // State fields must reach fullState; functions cannot be stored in IndexedDB (DataCloneError).
   const {
@@ -80,7 +81,7 @@ export const useSavesModal = ({
     inning,
     pitchKey,
     ...gameStateRest
-  } = useGameContext();
+  } = useAuthoritativeGameContext();
   // Reactive saves list — auto-updates when any save is mutated in RxDB.
   const { saves, createSave, updateProgress, deleteSave, exportRxdbSave, importRxdbSave } =
     useSaveStore();

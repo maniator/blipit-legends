@@ -1,0 +1,125 @@
+import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import { distance, dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
+import { getMotionInfo } from "@feat/broadcast/motion";
+
+import type { ActorDraft } from "./actorDraft";
+import type { Bag } from "./fielding";
+import { bagSpot } from "./fielding";
+import type { ScriptDraft } from "./scriptDraft";
+import type { ActorRole } from "./types";
+
+/** Seconds, contact to bag. */
+export const TO_FIRST = 4.75;
+export const FROM_LEAD = 3.75;
+export const PER_BASE = 3.65;
+
+const bagsBetween = (from: Bag | "batter", to: Bag): Bag[] => {
+  const first = from === "batter" ? 0 : from + 1;
+  return Array.from({ length: Math.max(0, to - first + 1) }, (_, i) => (first + i) as Bag);
+};
+
+/** When this runner naturally arrives, running hard from contact at `t`. */
+export const naturalArrival = (from: Bag | "batter", to: Bag, t: number): number => {
+  const legs = bagsBetween(from, to).length;
+  if (legs === 0) return t;
+  return t + (from === "batter" ? TO_FIRST : FROM_LEAD) + (legs - 1) * PER_BASE;
+};
+
+interface Run {
+  from: Bag | "batter";
+  to: Bag;
+  start: number;
+  arrive: number;
+  /** How the runner reaches the last bag. */
+  finish: "through" | "slide" | "stop";
+  /** Speed carried in from a break, m/s. */
+  speed?: number;
+}
+
+/** Runs the bases, touching each one, and arrives exactly on time. */
+export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void => {
+  const { from, to, start, arrive, finish, speed } = run;
+  const actor = draft.get(role);
+  const via = bagsBetween(from, to).map(bagSpot);
+  if (!via.length) return;
+  const bag = via[via.length - 1];
+  const before = via.length > 1 ? via[via.length - 2] : actor.where(start).at;
+  const heading = yawToward(before, bag);
+  if (finish === "slide") {
+    slideInto(draft, actor, { ...run, via, heading });
+    return;
+  }
+  if (finish === "through") {
+    actor.go({ t0: start, t1: arrive, via, from: speed, carry: true });
+    const past: GroundPoint = [bag[0] + Math.sin(heading) * 6.5, bag[1] + Math.cos(heading) * 6.5];
+    actor.go({ t0: arrive, t1: arrive + 1.7, via: [past], from: 7.4 });
+    return;
+  }
+  actor.go({ t0: start, t1: arrive, via, from: speed });
+};
+
+/** Full speed until the slide begins; the slide itself covers the last few metres. */
+const slideInto = (
+  draft: ScriptDraft,
+  actor: ActorDraft,
+  { start, arrive, via, heading, speed }: Run & { via: GroundPoint[]; heading: number },
+): void => {
+  const bag = via[via.length - 1];
+  const point: Vec3 = [bag[0], 0.08, bag[1]];
+  const takeoff = actor.spotFor("slide_feet", "touch", point, heading);
+  const lead = getMotionInfo("slide_feet").markers.touch ?? 0.7;
+  const t1 = arrive - lead;
+  actor.go({
+    t0: start,
+    t1,
+    via: [...via.slice(0, -1), takeoff],
+    from: speed,
+    carry: true,
+  });
+  actor.settleFacing(t1, heading, 0.2);
+  actor.sync({ motion: "slide_feet", marker: "touch", at: arrive });
+  draft.sound(arrive - lead * 0.6, "slide", point, 0.7);
+};
+
+/** Takes a few steps, reads the ball, and returns. */
+export const bluff = (draft: ScriptDraft, role: ActorRole, base: Bag, t: number): void => {
+  const actor = draft.get(role);
+  const home = bagSpot(base);
+  const next = bagSpot((base + 1) as Bag);
+  const from = actor.where(t).at;
+  const k = 3.2 / distance(home, next);
+  const out: GroundPoint = [from[0] + (next[0] - home[0]) * k, from[1] + (next[1] - home[1]) * k];
+  actor.go({ t0: t + 0.2, t1: t + 1.5, via: [out] });
+  const spot = besideBag(base);
+  const t1 = t + 2.6 + distance(out, spot) / 2.6;
+  actor.go({ t0: t + 2.6, t1, via: [spot], yaw: yawToward(spot, [0, -14]) });
+};
+
+/** Runner is caught out on the bases or finished scoring: off to the dugout. */
+export const headIn = (
+  draft: ScriptDraft,
+  role: ActorRole,
+  { t, team, jog = false }: { t: number; team: 0 | 1; jog?: boolean },
+): number => {
+  const actor = draft.get(role);
+  const dugout = dugoutSpot(team);
+  const t1 = t + distance(actor.where(t).at, dugout) / (jog ? 3.6 : 2);
+  actor.go({ t0: t, t1, via: [dugout] });
+  actor.hide(t1);
+  return t1;
+};
+
+/** Standing spot for a runner who owns a base, clear of the fielder covering it. */
+export const besideBag = (base: Bag): GroundPoint => {
+  const [x, z] = bagSpot(base);
+  if (base === 0) return [x + 0.45, z + 0.35];
+  if (base === 1) return [x + 0.5, z + 0.3];
+  return [x - 0.45, z + 0.35];
+};
+
+export const settleOnBag = (draft: ScriptDraft, role: ActorRole, base: Bag, t: number): void => {
+  const actor = draft.get(role);
+  const spot = besideBag(base);
+  const metres = distance(actor.where(t).at, spot);
+  actor.go({ t0: t, t1: t + metres / 1.9 + 0.3, via: [spot], yaw: yawToward(spot, [0, -14]) });
+};

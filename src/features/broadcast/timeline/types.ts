@@ -25,6 +25,8 @@ export type ActorRole =
   | "runner_2"
   | "runner_3"
   | "relief"
+  /** Players leaving the field: batters and runners put out, runners who scored, a side retired. */
+  | `exit_${number}`
   | "ump_plate"
   | "ump_first"
   | "ump_third";
@@ -169,6 +171,11 @@ export interface Shot {
   focus?: GroundPoint;
 }
 
+export interface BattedDirection {
+  toward: "left" | "left_center" | "center" | "right_center" | "right";
+  fielder: ActorRole | null;
+}
+
 export interface PlayScript {
   event: PlayEvent;
   /** Seconds at natural speed. */
@@ -183,6 +190,8 @@ export interface PlayScript {
   ball: BallSegment[];
   cues: Cue[];
   shots: Shot[];
+  /** Where a batted ball goes; null when nothing was put in play. */
+  hit: BattedDirection | null;
 }
 
 /** How much of the ceremony between and around plays is kept. */

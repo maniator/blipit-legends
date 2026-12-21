@@ -1,0 +1,109 @@
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+
+import { assemble } from "./assemble";
+import { awardFirst, playFoul, playTaken } from "./atBatEnd";
+import { changePitcher, holdStage, pinchHit, shiftDefense } from "./ceremony";
+import { cosmeticFor } from "./cosmetic";
+import { directBuildUp, directContact, directResult } from "./direction";
+import { finale, retireSide } from "./halfEnd";
+import { playBall } from "./inPlay";
+import type { Delivery } from "./pitchSequence";
+import { deliver, returnToPitcher, swingAt } from "./pitchSequence";
+import { ScriptDraft } from "./scriptDraft";
+import { significanceOf } from "./significance";
+import type { Stage } from "./stage";
+import { playSteal } from "./steal";
+import type { Pacing, PlayScript } from "./types";
+
+export interface BuildOptions {
+  /** Where the previous script left everyone; null when the broadcast joins the game here. */
+  stage: Stage | null;
+  pacing: Exclude<Pacing, "instant">;
+}
+
+/** How long the picture stays on the play once it is over. */
+const TAIL = { realistic: 1.6, brisk: 0.7, fast: 0.2 } as const;
+const BIG_TAIL = { realistic: 4, brisk: 2, fast: 0.6 } as const;
+
+const keyOf = (event: PlayEvent): string => {
+  const { before, inning, battingTeam } = event;
+  return [
+    "play",
+    ...before.teams,
+    inning,
+    battingTeam,
+    before.batterIndex[battingTeam],
+    before.outs,
+    before.balls,
+    before.strikes,
+    ...before.score,
+    before.pitchKey ?? 0,
+    event.kind,
+  ].join(":");
+};
+
+/** Turns one typed event into the complete, synchronized picture of it. Pure. */
+export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlayScript => {
+  const { stage, pacing } = options;
+  const draft = new ScriptDraft();
+  draft.significance = significanceOf(event);
+
+  if (event.kind !== "pitch" && event.kind !== "steal") {
+    holdStage(draft, event, stage);
+    draft.hold(0, "P", "glove");
+    const seconds =
+      event.kind === "pitching_change"
+        ? changePitcher(draft, event, pacing)
+        : event.kind === "pinch_hitter"
+          ? pinchHit(draft, event, pacing)
+          : event.kind === "defensive_shift"
+            ? shiftDefense(draft, event, pacing)
+            : 0.5;
+    if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
+    directResult(draft, event, pacing);
+    return draft.finish(event, seconds);
+  }
+
+  const vary = cosmeticFor(keyOf(event));
+  const assembly = assemble(draft, event.before, { stage, pacing });
+  if (event.kind === "pitch" && event.outcome === "intentional_walk") {
+    const t = assembly.ready;
+    draft.revealAt = t;
+    draft.shot({ t: 0, kind: "wide", subject: null });
+    const end = awardFirst(draft, event, t);
+    directResult(draft, event, pacing);
+    return draft.finish(event, pacing === "realistic" ? end : t + 2);
+  }
+
+  const delivery = deliver(draft, event, { assembly, vary });
+  directBuildUp(draft, event, { assembly, delivery, vary });
+  let over = act(draft, event, { delivery, vary });
+  directResult(draft, event, pacing);
+
+  const settled = event.kind === "pitch" && !event.result;
+  if (settled) {
+    if (draft.ball[draft.ball.length - 1].kind === "held" && pacing !== "fast")
+      over = returnToPitcher(draft, over + 0.3);
+  } else {
+    over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
+  }
+  if (event.endsGame) over = finale(draft, event, { over, pacing });
+  else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
+  return draft.finish(event, over + (settled ? 0.2 : 0));
+};
+
+const act = (
+  draft: ScriptDraft,
+  event: Extract<PlayEvent, { kind: "pitch" | "steal" }>,
+  context: { delivery: Delivery; vary: ReturnType<typeof cosmeticFor> },
+): number => {
+  if (event.kind === "steal") return playSteal(draft, event, context);
+  if (event.outcome === "foul") return playFoul(draft, event, context);
+  if (event.outcome !== "in_play") return playTaken(draft, event, context);
+  swingAt(draft, context.delivery, {
+    motion: event.contact === "bunt" ? "bat_bunt" : "bat_swing",
+  });
+  const over = playBall(draft, event, context);
+  directContact(draft, event, context.delivery.cross);
+  return over;
+};

@@ -1,0 +1,154 @@
+import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { getMotionInfo } from "@feat/broadcast/motion";
+import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+
+import type { Assembly } from "./assemble";
+import { flight, flightPosition } from "./ballistics";
+import type { Cosmetic } from "./cosmetic";
+import { toLocal } from "./sampling";
+import type { ScriptDraft } from "./scriptDraft";
+import type { UmpireCall } from "./types";
+
+/** Seconds from hand to plate and extra acceleration that bends the path (arm side = +x here). */
+const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
+  fastball: { time: 0.43, bend: [1.2, 5, 0] },
+  slider: { time: 0.48, bend: [-3.5, -0.5, 0] },
+  curveball: { time: 0.53, bend: [-2.2, -6, 0] },
+  changeup: { time: 0.51, bend: [2.4, 0.5, 0] },
+};
+
+/** Depth of the contact plane, just in front of the plate. */
+const CONTACT_Z = -0.5;
+const MITT_Z = 1.15;
+
+export interface Delivery {
+  release: number;
+  /** When the ball reaches the contact plane, and where. */
+  cross: number;
+  crossing: Vec3;
+  /** When it reaches the mitt, if nobody hits it. */
+  caught: number;
+}
+
+const locate = (event: PitchEvent | StealEvent, vary: Cosmetic): Vec3 => {
+  const inZone = (): Vec3 => [vary.range(-0.2, 0.2), vary.range(0.55, 1.0), CONTACT_Z];
+  if (event.kind === "steal") return [vary.range(-0.3, 0.3), vary.range(0.9, 1.25), CONTACT_Z];
+  const missing =
+    event.outcome === "ball" || (event.outcome === "swinging_strike" && vary.chance(0.6));
+  if (!missing) return inZone();
+  const side = vary.chance(0.5) ? 1 : -1;
+  return vary.pick<Vec3>([
+    [side * vary.range(0.36, 0.62), vary.range(0.5, 1.05), CONTACT_Z],
+    [vary.range(-0.25, 0.25), vary.range(0.2, 0.36), CONTACT_Z],
+    [vary.range(-0.25, 0.25), vary.range(1.25, 1.5), CONTACT_Z],
+  ]);
+};
+
+/** Pitcher comes set and throws; catcher, umpire and batter prepare; the ball is on its way. */
+export const deliver = (
+  draft: ScriptDraft,
+  event: PitchEvent | StealEvent,
+  { assembly, vary }: { assembly: Assembly; vary: Cosmetic },
+): Delivery => {
+  const pitcher = draft.get("P");
+  const catcher = draft.get("C");
+  const runnersOn = event.before.baseLayout.some(Boolean);
+  const motion = runnersOn ? "pitch_stretch" : "pitch_windup";
+  const lead = getMotionInfo(motion).markers.release ?? 1.2;
+  const release = assembly.ready + vary.range(0.5, 1.1) + lead;
+
+  pitcher.loop("pitch_set", Math.max(0, release - lead - 0.9));
+  pitcher.sync({ motion, marker: "release", at: release, then: "field_ready" });
+  catcher.loop("catcher_crouch", Math.max(0, assembly.ready - 0.9));
+  draft.get("ump_plate").loop("umpire_ready", Math.max(0, assembly.ready - 0.5));
+  for (const role of ["1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const)
+    draft.get(role).loop("field_ready", Math.max(0, release - vary.range(1, 1.5)));
+  draft.get("batter").loop("bat_stance", Math.max(0, assembly.ready - 0.6));
+  for (const role of ["runner_1", "runner_2", "runner_3"] as const)
+    draft.actors.get(role)?.loop("runner_lead", Math.max(0, assembly.ready - 0.3));
+
+  const kind = (event.kind === "pitch" && event.pitchType) || "fastball";
+  const pitch = PITCHES[kind] ?? PITCHES.fastball;
+  const from = pitcher.hand("throwing", release);
+  const crossing = locate(event, vary);
+  const arm = pitcher.track.throws === "R" ? -1 : 1;
+  const bend: Vec3 = [pitch.bend[0] * arm, pitch.bend[1], pitch.bend[2]];
+  const time = pitch.time * vary.range(0.97, 1.03);
+  const toMitt = (MITT_Z - from[2]) / (CONTACT_Z - from[2]);
+  const caught = release + time * toMitt;
+  const mitt: Vec3 = [
+    crossing[0] * 1.06,
+    Math.max(0.16, crossing[1] - 0.22 * (toMitt - 1) * 10 * 0.35),
+    MITT_Z,
+  ];
+
+  draft.hold(Math.max(0, release - lead - 0.9), "P", "throwing");
+  const pitched = flight(release, caught, from, mitt, bend);
+  draft.fly(pitched);
+  draft.shot({ t: 0, kind: "pitcher_close", subject: "P" });
+  const cross = release + time;
+  return { release, cross, crossing: flightPosition(pitched, cross), caught };
+};
+
+/** The pitch pops the mitt. */
+export const receivePitch = (draft: ScriptDraft, { caught }: Delivery): void => {
+  const flightSegment = draft.ball[draft.ball.length - 1];
+  const mitt = flightSegment.kind === "flight" ? flightSegment.to : ([0, 0.7, MITT_Z] as const);
+  const catcher = draft.get("C");
+  const { root } = catcher.frame(caught);
+  catcher.sync({
+    motion: "catcher_receive",
+    marker: "catch",
+    at: caught,
+    then: "catcher_crouch",
+    target: toLocal(root, catcher.scale, mitt),
+  });
+  catcher.reach("glove", caught, mitt, 0.22);
+  draft.hold(caught, "C", "glove");
+  draft.sound(caught, "glove_pop", mitt, 0.9);
+};
+
+export const swingAt = (
+  draft: ScriptDraft,
+  { cross, crossing }: Delivery,
+  options: { motion?: "bat_swing" | "bat_bunt"; miss?: number } = {},
+): number => {
+  const batter = draft.get("batter");
+  const { root } = batter.frame(cross);
+  const { motion = "bat_swing", miss = 0 } = options;
+  const point: Vec3 = [crossing[0], crossing[1] + miss, crossing[2]];
+  return batter.sync({
+    motion,
+    marker: "contact",
+    at: cross,
+    then: "stand",
+    target: toLocal(root, batter.scale, point),
+  });
+};
+
+const CALL_MOTION = {
+  strike: "umpire_strike",
+  strikeout: "umpire_strikeout",
+  out: "umpire_out",
+  safe: "umpire_safe",
+} as const;
+
+/** Voice and signal together. */
+export const callIt = (
+  draft: ScriptDraft,
+  umpire: "ump_plate" | "ump_first" | "ump_third",
+  t: number,
+  call: UmpireCall,
+): void => {
+  draft.cue({ t, kind: "umpire", call });
+  const motion = CALL_MOTION[call as keyof typeof CALL_MOTION];
+  if (motion) draft.get(umpire).sync({ motion, marker: "call", at: t });
+};
+
+/** Catcher stands and lobs it back. */
+export const returnToPitcher = (draft: ScriptDraft, release: number): number => {
+  const arrive = release + 1;
+  draft.get("P").loop("stand", Math.max(0, release - 1));
+  draft.throwTo({ from: "C", to: "P", release, arrive, throwMotion: "field_throw" });
+  return arrive;
+};
