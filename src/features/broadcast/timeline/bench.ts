@@ -4,17 +4,33 @@ import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlaye
 
 import { throwingHand } from "./cast";
 import type { ScriptDraft } from "./scriptDraft";
-import type { ActorRole } from "./types";
+import type { Stage } from "./stage";
+import type { ActorRole, ShotKind } from "./types";
 
 const SEATS = 6;
 
+/** Cameras low enough, and turned far enough round, to look into a dugout. */
+const LOOKS_IN = new Set<ShotKind>([
+  "dugout",
+  "batter_close",
+  "player_close",
+  "first_base_side",
+  "third_base_side",
+  "mound_visit",
+]);
+
 /**
  * Fills the batting side's dugout with teammates who are not on the field, for as long as a
- * dugout shot is on the air. Nobody is animated where no camera looks.
+ * camera may see it. Nobody is animated where no camera looks. Someone still on the way in from
+ * the last play takes a seat after this one.
  */
-export const fillBench = (draft: ScriptDraft, event: PitchEvent | StealEvent): void => {
+export const fillBench = (
+  draft: ScriptDraft,
+  event: PitchEvent | StealEvent,
+  stage: Stage | null,
+): void => {
   const state = event.before;
-  const visits = draft.shots.filter((shot) => shot.kind === "dugout").map((shot) => shot.t);
+  const visits = draft.shots.filter((shot) => LOOKS_IN.has(shot.kind)).map((shot) => shot.t);
   if (!visits.length) return;
   const from = Math.min(...visits);
   const last = Math.max(...visits);
@@ -22,6 +38,7 @@ export const fillBench = (draft: ScriptDraft, event: PitchEvent | StealEvent): v
   const happy = event.kind === "pitch" && event.runs > 0 && last > draft.revealAt;
   const team = state.atBat;
   const busy = new Set([...draft.actors.values()].map(({ track }) => track.playerId));
+  stage?.players.forEach(({ role, playerId }) => role.startsWith("bench_") || busy.add(playerId));
   const waiting = Array.from({ length: 9 }, (_, i) => resolveBatterPlayerId(state, team, i)).filter(
     (id) => !busy.has(id),
   );
