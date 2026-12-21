@@ -26,6 +26,7 @@ export function withNameLowercase<T extends { name: string }>(
  * the very index these docs are missing from.
  *
  * @returns The number of teams restored.
+ * @throws The first write error, after every hidden team has been tried.
  */
 export async function restoreTeamsMissingNameLowercase(
   teams: RxCollection<TeamRecord>,
@@ -40,10 +41,15 @@ export async function restoreTeamsMissingNameLowercase(
   if (hiddenIds.length === 0) return 0;
 
   const hiddenDocs = await teams.findByIds(hiddenIds).exec();
-  await Promise.all(
+  // `patch`, not `incrementalPatch`: if the storage write fails, the incremental queue never
+  // settles, which would hang app startup. `patch` rejects, and also refuses to write over a
+  // change another tab made in the meantime.
+  const results = await Promise.allSettled(
     Array.from(hiddenDocs.values()).map((doc) =>
-      doc.incrementalPatch({ nameLowercase: doc.name.toLowerCase() }),
+      doc.patch({ nameLowercase: doc.name.toLowerCase() }),
     ),
   );
-  return hiddenDocs.size;
+  const failure = results.find((r) => r.status === "rejected");
+  if (failure) throw failure.reason;
+  return results.length;
 }

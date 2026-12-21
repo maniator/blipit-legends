@@ -345,6 +345,7 @@ test.describe("Custom Teams — Import/Export", { tag: "@desktop-only" }, () => 
       route.fulfill({ contentType: "text/html", body: "<p>blank</p>" }),
     );
     await page.goto("/blank-for-test");
+    await expect(page.getByText("blank", { exact: true })).toBeVisible();
     const changed = await page.evaluate(async () => {
       const info = (await indexedDB.databases()).find((d) =>
         /^rxdb-dexie-.*--teams$/.test(d.name!),

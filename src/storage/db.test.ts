@@ -137,6 +137,33 @@ describe("getDb schema recovery behavior", () => {
   });
 });
 
+describe("getDb hidden-team restore failure", () => {
+  it("still opens the DB and never wipes it, even for a schema-failure code", async () => {
+    await db.close();
+    const removeRxDatabaseMock = vi.fn();
+    vi.resetModules();
+    vi.doMock("rxdb", async (importActual) => ({
+      ...(await importActual<typeof import("rxdb")>()),
+      removeRxDatabase: removeRxDatabaseMock,
+    }));
+    vi.doMock("@feat/customTeams/storage/customTeamNameIndex", () => ({
+      restoreTeamsMissingNameLowercase: vi.fn().mockRejectedValue({ code: "DM4" }),
+    }));
+
+    const dbModule = await import("./db");
+    try {
+      expect((await dbModule.getDb()).teams).toBeDefined();
+      expect(removeRxDatabaseMock).not.toHaveBeenCalled();
+      expect(dbModule.wasDbReset()).toBe(false);
+    } finally {
+      await dbModule._resetDbSingletonForTests();
+      vi.resetModules();
+      vi.doUnmock("rxdb");
+      vi.doUnmock("@feat/customTeams/storage/customTeamNameIndex");
+    }
+  });
+});
+
 describe("savesCollection / eventsCollection helpers (singleton)", () => {
   // RxDB's OSS build limits concurrent collections to 16. With 11 collections per
   // DB (createTestDb) + 11 for the getDb() singleton = 22, we'd exceed the limit.

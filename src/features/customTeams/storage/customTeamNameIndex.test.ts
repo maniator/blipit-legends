@@ -123,7 +123,22 @@ describe("teams already hidden", () => {
     });
 
     expect(await restoreTeamsMissingNameLowercase(db.teams)).toBe(1);
+    await reload();
     expect(await listNames()).toContain(doc.name);
+  });
+
+  it("make the repair reject, not hang, when a write fails, and return on the next load", async () => {
+    const { teams } = await CustomTeamStore.importCustomTeams(olderExport);
+    await hideAllTeams();
+    const db = await getDb();
+    const writes = vi
+      .spyOn(db.teams.storageInstance, "bulkWrite")
+      .mockRejectedValue(new Error("QuotaExceededError"));
+    await expect(restoreTeamsMissingNameLowercase(db.teams)).rejects.toThrow("QuotaExceededError");
+    writes.mockRestore();
+
+    await reload();
+    expect(await listNames()).toEqual(teams.map((t) => t.name).sort());
   });
 
   it("do not bring back deleted teams, and healthy teams are not rewritten", async () => {
