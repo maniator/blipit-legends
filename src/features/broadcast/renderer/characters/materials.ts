@@ -153,6 +153,13 @@ const BUMP_READ = "vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 
 const KIT_BUMPS = `vec3 mapN = vSheet > 2.5 ? vec3( 0.0, 0.0, 1.0 ) : mix( texture2D( normalMap, vNormalMapUv ), texture2D( clothNormal, vNormalMapUv ), step( 0.5, vSheet ) ).xyz * 2.0 - 1.0`;
 const SKIN_BUMPS = `vec3 mapN = mix( texture2D( normalMap, vNormalMapUv ), texture2D( armNormal, vNormalMapUv ), step( 0.5, vSheet ) ).xyz * 2.0 - 1.0`;
 
+const FACING = "float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;";
+/**
+ * An arm across the chest pushes the cloth of the armpit through itself. Those folds keep the light
+ * of the cloth around them; only sleeve ends and the collar show a real inside.
+ */
+const FOLDED = `float faceDirection = gl_FrontFacing || ( vSheet > 0.5 && vSheet < 2.5 && vRest.w < 0.6 && vRest.y < 1.46 ) ? 1.0 : - 1.0;`;
+
 const patch = (
   material: MeshStandardMaterial,
   kind: "KIT" | "SKIN",
@@ -173,6 +180,10 @@ const patch = (
       .replace(
         "#include <normal_fragment_maps>",
         ShaderChunk.normal_fragment_maps.replace(BUMP_READ, kit ? KIT_BUMPS : SKIN_BUMPS),
+      )
+      .replace(
+        "#include <normal_fragment_begin>",
+        ShaderChunk.normal_fragment_begin.replace(FACING, kit ? FOLDED : FACING),
       )
       .replace("#include <color_fragment>", kit ? KIT_COLOR : SKIN_COLOR)
       .replace(

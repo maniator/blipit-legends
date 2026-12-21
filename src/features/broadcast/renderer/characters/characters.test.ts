@@ -1,24 +1,24 @@
 import rest from "@feat/broadcast/motion/skeletonRest.json";
 import { BONES, type SolvedPose } from "@feat/broadcast/motion/types";
 import type { CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/types";
-import { readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { type Bone, Quaternion, type SkinnedMesh, Texture, TextureLoader, Vector3 } from "three";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { DECAL_RECTS, decalAt } from "./assemble";
+import { alongArm, DECAL_RECTS, decalAt } from "./assemble";
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
 import { chooseLevel } from "./character";
 import { DECAL_TILES } from "./decals";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
 import { contrasting, createOutfit } from "./outfit";
+import people from "./people.json";
 import { CharacterRig, MIRRORED_BONES, RIG_BONES } from "./rig";
 import { applyShapes } from "./shape";
 
 const FOLDER = path.resolve("public/broadcast/characters");
 const LEVELS: Level[] = ["near", "mid", "far"];
-const TEXTURES = ["kit-normal", "kit-mask", "skin-normal", "skin-mask"];
 
 const player: CharacterSpec = {
   id: "player-1",
@@ -55,7 +55,7 @@ const triangles = (meshes: SkinnedMesh[]) =>
 
 const serveFiles = () => {
   vi.stubGlobal("fetch", async (url: string) => {
-    const bytes = readFileSync(path.join(FOLDER, path.basename(url)));
+    const bytes = readFileSync(path.join(FOLDER, url.split("/broadcast/characters/")[1]));
     return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
   });
   vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
@@ -76,9 +76,9 @@ afterAll(() => {
 
 describe("shipped models", () => {
   it("stay within the download budget", () => {
-    const files = [...LEVELS.map((l) => `athlete-${l}.glb`), ...TEXTURES.map((t) => `${t}.webp`)];
+    const files = readdirSync(FOLDER, { recursive: true, encoding: "utf8" });
     const total = files.reduce((n, f) => n + statSync(path.join(FOLDER, f)).size, 0);
-    expect(total).toBeLessThan(3 * 1024 * 1024);
+    expect(total).toBeLessThan(6 * 1024 * 1024);
   });
 
   it("hold the same parts at every level, bound to real bones with whole weights", () => {
@@ -97,27 +97,25 @@ describe("shipped models", () => {
     }
   });
 
-  it("bend every finger joint", () => {
+  it("bend every joint of every finger", () => {
     const hand = assets.levels.get("near")!.get("hand")!;
     const used = new Set([...hand.skinIndex].filter((_, i) => hand.skinWeight[i] > 0.3));
-    for (const name of ["fingers_l", "fingers_mid_l", "fingers_tip_l", "thumb_tip_l"]) {
-      expect(used.has(RIG_BONES.indexOf(name)), name).toBe(true);
+    for (const finger of ["thumb", "index", "middle", "ring", "pinky"]) {
+      for (const joint of [1, 2, 3]) {
+        const name = `${finger}_${joint}_l`;
+        expect(used.has(RIG_BONES.indexOf(name)), name).toBe(true);
+      }
     }
   });
 
-  it("keep hair off the ears", () => {
-    const widest = (name: string) => {
-      const { position, count } = assets.levels.get("near")!.get(name)!;
-      let most = 0;
-      for (let i = 0; i < count; i++) {
-        const [x, y, z] = position.subarray(i * 3, i * 3 + 3);
-        if (y > 1.68 && y < 1.72 && z > 0.035 && z < 0.055) most = Math.max(most, Math.abs(x));
-      }
-      return most;
-    };
-    expect(widest("head")).toBeGreaterThan(0.08);
-    expect(widest("hair_short")).toBeLessThan(0.08);
-    expect(widest("hair_full")).toBeLessThan(0.08);
+  it("give at least 18 players and 4 veterans a face of their own at every level", () => {
+    expect(people.filter((p) => !p.veteran).length).toBeGreaterThanOrEqual(18);
+    expect(people.filter((p) => p.veteran).length).toBeGreaterThanOrEqual(4);
+    for (const { face } of people) {
+      const { heads } = assets.faces.get(face)!;
+      expect([...heads.keys()].sort(), face).toEqual([...LEVELS].sort());
+      for (const head of heads.values()) expect(head.index.length).toBeGreaterThan(0);
+    }
   });
 });
 
@@ -130,8 +128,15 @@ describe("identity", () => {
     expect(createIdentity(player)).toEqual(createIdentity({ ...player }));
     expect(new Set(many.map((m) => JSON.stringify(m))).size).toBe(200);
     expect(new Set(many.map((m) => m.skin)).size).toBeGreaterThanOrEqual(6);
-    expect(new Set(many.map((m) => m.hairStyle)).size).toBe(3);
-    expect(many.every((m) => m.stubble >= 0 && m.stubble <= 1)).toBe(true);
+    expect(new Set(many.map((m) => m.face)).size).toBeGreaterThanOrEqual(18);
+  });
+
+  it("gives umpires and coaches older faces than players", () => {
+    const veterans = new Set(people.filter((p) => p.veteran).map((p) => p.face));
+    expect(many.some((m) => veterans.has(m.face))).toBe(false);
+    for (let i = 0; i < 20; i++) {
+      expect(veterans.has(createIdentity({ id: `u${i}`, kind: "umpire" }).face)).toBe(true);
+    }
   });
 
   it("keeps heights believable", () => {
@@ -169,6 +174,14 @@ describe("outfit", () => {
       expect(!!kit.find((p) => p.part === "glove")!.mirrored).toBe(right);
       const hands = skin.filter((p) => p.part === "hand");
       expect(hands.map((p) => !!p.mirrored)).toEqual([!right]);
+    }
+  });
+
+  it("covers the ear that faces the pitcher", () => {
+    for (const throws of ["L", "R"] as const) {
+      const spec: CharacterSpec = { ...player, head: "helmet", throws };
+      const { kit } = createOutfit(spec, createIdentity(spec));
+      expect(!!kit.find((p) => p.part === "helmet")!.mirrored).toBe(throws === "L");
     }
   });
 
@@ -214,8 +227,20 @@ describe("lettering", () => {
 
   it("leaves everything else blank", () => {
     expect(Math.abs(decalAt("pants", 0, 1, 0)[0])).toBeGreaterThan(0.5);
-    expect(Math.abs(decalAt("cap", 0, 1.8, -0.05)[0])).toBeGreaterThan(0.5);
+    expect(decalAt("cap", 0, 1.8, -0.05)[1]).toBeGreaterThan(0.5);
     expect(decalAt("cap", 0, 1.806, 0.15).slice(0, 2)).toEqual([0, 0]);
+  });
+});
+
+describe("sleeves", () => {
+  it("measures along the arm and ignores the flank below it", () => {
+    const [shoulder, elbow] = [rest.bones.upperarm_l.position, rest.bones.lowerarm_l.position];
+    expect(alongArm(elbow[0], elbow[1], elbow[2])).toBeCloseTo(1, 5);
+    const middle = shoulder.map((s, k) => (s + elbow[k]) / 2);
+    expect(alongArm(middle[0], middle[1], middle[2])).toBeCloseTo(0.5, 5);
+    expect(alongArm(-middle[0], middle[1], middle[2])).toBeCloseTo(0.5, 5);
+    expect(alongArm(0, 1.3, 0.1)).toBe(-1);
+    expect(alongArm(0.19, 1.1, 0.02)).toBe(-1);
   });
 });
 
@@ -227,7 +252,7 @@ describe("rig", () => {
     expect(RIG_BONES[MIRRORED_BONES[RIG_BONES.indexOf("hand_l")]]).toBe("hand_r");
   });
 
-  it("bends knees at half angle and curls every finger joint", () => {
+  it("bends knees at half angle and closes the fingers as far as the pose asks", () => {
     const rig = new CharacterRig();
     const bend = new Quaternion().setFromAxisAngle(X, 1.6);
     rig.apply(pose({ calf_l: bend, fingers_l: bend }));
@@ -235,7 +260,8 @@ describe("rig", () => {
       2 * Math.acos(Math.min(1, Math.abs(rig.bone(name).quaternion.w)));
     expect(angle("knee_l")).toBeCloseTo(0.8, 4);
     expect(angle("knee_r")).toBeCloseTo(0, 4);
-    expect(angle("fingers_mid_l")).toBeCloseTo(1.6, 4);
+    expect(angle("index_2_l")).toBeGreaterThan(0.5);
+    expect(angle("index_2_r")).toBeCloseTo(0, 4);
     expect(() => rig.bone("tail")).toThrow(/tail/);
     rig.dispose();
   });
@@ -253,16 +279,16 @@ describe("rig", () => {
 
 describe("shapes", () => {
   it("returns the stored part untouched when nothing is blended", () => {
-    const head = assets.levels.get("far")!.get("head")!;
-    expect(applyShapes(head, {})).toBe(head);
+    const jersey = assets.levels.get("far")!.get("jersey")!;
+    expect(applyShapes(jersey, {})).toBe(jersey);
   });
 
   it("moves vertices by the blended amount and keeps unit normals", () => {
-    const head = assets.levels.get("mid")!.get("head") as PartGeometry;
-    const { position, normal } = applyShapes(head, { square: 0.5 });
-    const offsets = head.shapes.get("square")!;
-    expect(position[3]).toBeCloseTo(head.position[3] + offsets[3] * 0.5, 5);
-    expect(position).not.toEqual(head.position);
+    const jersey = assets.levels.get("mid")!.get("jersey") as PartGeometry;
+    const { position, normal } = applyShapes(jersey, { heavy: 0.5 });
+    const offsets = jersey.shapes.get("heavy")!;
+    expect(position[3]).toBeCloseTo(jersey.position[3] + offsets[3] * 0.5, 5);
+    expect(position).not.toEqual(jersey.position);
     for (let i = 0; i < normal.length; i += 3) {
       expect(Math.hypot(normal[i], normal[i + 1], normal[i + 2])).toBeCloseTo(1, 3);
     }

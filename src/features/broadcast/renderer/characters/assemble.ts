@@ -15,18 +15,14 @@ const CAP_FRONT = 1.806;
 
 /** Which lettering tile a vertex belongs to, and where it falls on it (−0.5 … 0.5). */
 export const decalAt = (part: string, x: number, y: number, z: number): number[] => {
-  const name =
-    part === "jersey"
-      ? z > 0
-        ? "chest"
-        : "back"
-      : (part === "cap" || part === "helmet") && z > 0.06
-        ? "cap"
-        : null;
+  const hat = part === "cap" || part === "helmet";
+  const name = part === "jersey" ? (z > 0 ? "chest" : "back") : hat ? "cap" : null;
   if (!name) return [9, 9, 0];
   const { covers } = DECAL_TILES[name];
-  const middle = name === "cap" ? CAP_FRONT : covers[1];
-  return [(x - covers[0]) / covers[2], (y - middle) / covers[3], TILE[name]];
+  // Behind the front panel the crown climbs steadily out of the tile, so nothing jumps across it.
+  const behind = hat ? Math.max(0, 0.07 - z) * 20 : 0;
+  const middle = hat ? CAP_FRONT : covers[1];
+  return [(x - covers[0]) / covers[2], (y - middle) / covers[3] + behind, TILE[name]];
 };
 
 /** Which texture a part wears; the shaders pick by this number. */

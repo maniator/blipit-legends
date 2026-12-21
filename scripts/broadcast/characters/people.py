@@ -95,8 +95,42 @@ def neckline(v):
     """Metres outside the neck opening, seen from above: an oval with a soft V in front."""
     x, z = np.abs(v[:, 0]), v[:, 2] - 0.004
     front = 0.088 + 0.026 * np.clip(1 - x / 0.05, 0, 1)
-    r = np.hypot(x / 0.080, z / np.where(z > 0, front, 0.074))
+    r = np.hypot(x / 0.080, z / np.where(z > 0, front, 0.060))
     return np.where(v[:, 1] > 1.38, (r - 1) * 0.075, 0.1)
+
+
+def rooted(tailor, neck, bare):
+    """Carries the neck on down inside the jersey, or a bowed head lifts its cut edge into view."""
+    v, f, n, uv, w = neck
+    _, first, weld = np.unique(np.round(v, 5), axis=0, return_index=True, return_inverse=True)
+    weld = weld.reshape(-1)
+    edges = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    key = np.sort(weld[edges], 1)
+    _, inverse, count = np.unique(key, axis=0, return_inverse=True, return_counts=True)
+    rim = edges[(count[inverse.reshape(-1)] == 1) & (v[edges][:, :, 1].max(1) < 1.68) & (v[edges][:, :, 1].min(1) > 1.52)]
+    torso, skin = Nearest(bare[0]), BVHTree.FromPolygons(bare[0].tolist(), bare[1].tolist())
+    ids = np.unique(rim)
+    row = np.full(len(v), -1)
+    row[ids] = np.arange(len(ids))
+    # The photo is only flesh a little way in from its border, so the added skin samples there.
+    touching = f[np.isin(f, ids).any(1)]
+    inner = np.array([touching[(touching == i).any(1)].ravel() for i in ids], object)
+    flesh = uv[ids] + 0.4 * np.array([uv[k[~np.isin(k, ids)]].mean(0) - uv[i] if (~np.isin(k, ids)).any() else [0, 0] for i, k in zip(ids, inner)])
+    top = ids
+    for drop, inset in ((0.022, 0.004), (0.050, 0.010), (0.085, 0.014)):
+        q = v[ids] * [1.12, 1, 1.12] - [0, drop, 0]
+        for i, p in enumerate(q):
+            at, normal, _, _ = skin.find_nearest(Vector(p))
+            q[i] = np.array(at) - np.array(normal) * inset
+        new = len(v) + np.arange(len(ids))
+        a, b = row[rim[:, 0]], row[rim[:, 1]]
+        side = np.concatenate([np.stack([top[b], top[a], new[a]], 1), np.stack([top[b], new[a], new[b]], 1)])
+        v, f, uv = np.concatenate([v, q]), np.concatenate([f, side]), np.concatenate([uv, flesh])
+        n = np.concatenate([n, n[ids]])
+        share = ramp(np.array([drop]), 0.0, 0.05)
+        w = np.concatenate([w, w[ids] * (1 - share) + torso.blend(q, bare[4], 4) * share])
+        top = new
+    return v, f, n, uv, w
 
 
 def garments(tailor, wearer):
@@ -158,10 +192,29 @@ def jersey(tailor, wearer, cloth):
     return v, f, n, uv, w
 
 
-def collar(tailor, shirt, wide=0.016, thick=0.0022, count=96):
+def neck_edge(shirt):
+    """Points along the neck opening, wherever it was cut and wherever the shirt was already open."""
+    v, f = shirt[:2]
+    _, first, weld = np.unique(np.round(v, 5), axis=0, return_index=True, return_inverse=True)
+    corner = weld.reshape(-1)[f]
+    edges = np.sort(np.concatenate([corner[:, [0, 1]], corner[:, [1, 2]], corner[:, [2, 0]]]), 1)
+    edges, count = np.unique(edges, axis=0, return_counts=True)
+    a, b = np.moveaxis(v[first][edges[count == 1]], 1, 0)
+    near = (np.abs(a[:, 0]) < 0.12) & (a[:, 1] > 1.47) & (b[:, 1] > 1.47)
+    return np.concatenate([a[near] * (1 - t) + b[near] * t for t in np.linspace(0, 1, 6)])
+
+
+def under_collar(shirt, depth=0.0035):
+    """Sinks the raw edge of the neck opening inside the band that covers it."""
+    v, f, n, uv, w = shirt
+    away = KDTree(neck_edge(shirt)).query(v)[0]
+    return v - n * depth * (1 - ramp(away, 0.004, 0.014))[:, None], f, n, uv, w
+
+
+def collar(tailor, shirt, wide=0.018, thick=0.0036, count=96):
     """A rolled band sewn along the neck opening."""
     v, _, n, _, w = shirt
-    q = v[np.abs(neckline(v)) < 0.0006]
+    q = neck_edge(shirt)
     around = np.arctan2(q[:, 0], q[:, 2] - 0.004)
     ring = []
     for t in np.linspace(-np.pi, np.pi, 121)[:-1]:
@@ -172,10 +225,12 @@ def collar(tailor, shirt, wide=0.016, thick=0.0022, count=96):
     length = np.r_[0, np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1))]
     t = np.linspace(0, length[-1], count, endpoint=False)
     line = np.stack([np.interp(t, length, ring[:, k]) for k in range(3)], 1)
-    for _ in range(6):
+    for _ in range(3):
         line = (np.roll(line, 1, 0) + 2 * line + np.roll(line, -1, 0)) / 4
     near = Nearest(v)
     out = near.blend(line, n, 4)
+    for _ in range(40):  # the front is two layers of cloth, and their folds would twist the band
+        out = (np.roll(out, 1, 0) + 2 * out + np.roll(out, -1, 0)) / 4
     out /= np.linalg.norm(out, axis=1, keepdims=True)
     up = np.cross(np.roll(line, -1, 0) - np.roll(line, 1, 0), out)
     up /= np.linalg.norm(up, axis=1, keepdims=True) * np.sign(up[:, 1].mean())
@@ -191,9 +246,10 @@ def collar(tailor, shirt, wide=0.016, thick=0.0022, count=96):
 def undershirt(tailor, body, shirt):
     """The avatar's own vest, showing in the V of the neck and sunk under the jersey elsewhere."""
     v, f, n, uv, w = body
-    v, f, n, uv, w = clip(v, f, np.minimum(0.15 - np.abs(v[:, 0]), v[:, 1] - 1.40), n, uv, w)
+    v, f, n, uv, w = clip(v, f, np.minimum(np.minimum(0.15 - np.abs(v[:, 0]), v[:, 1] - 1.40), 1.532 - v[:, 1]), n, uv, w)
     cloth = BVHTree.FromPolygons(shirt[0].tolist(), shirt[1].tolist())
     past = ramp(neckline(v), -0.002, 0.012)
+    v = v + n * 0.004 * (1 - past)[:, None]
     for i in range(len(v)):
         at, _, face, distance = cloth.find_nearest(Vector(v[i]))
         outward = shirt[2][shirt[1][face]].mean(0)
@@ -256,7 +312,7 @@ class HatBlock(headgear.Skull):
 def cap(block):
     eye = block.mark["eye"][1]
     rim = lambda t: eye + 0.036 - 0.040 * (1 - np.cos(t)) / 2  # noqa: E731
-    v, f = headgear.dome(block, 0.0030, rim, lambda t: 0.012 + 0.010 * np.cos(t), rows=18)
+    v, f = headgear.dome(block, 0.0060, rim, lambda t: 0.012 + 0.010 * np.cos(t), rows=18)
     parts = [headgear.shell_part(block, "crown", "cap", v, f, 0.003)]
     parts += headgear.visor(block, "bill", "bill", v, 13, length=0.068, droop=0.26, curve=0.036, spread=0.015)
     parts.append(headgear.knob(block, v[-1], 0.0065, "button"))
@@ -317,7 +373,7 @@ def budget(name, level):
     return int(BUDGET[name] * LEVELS[level] * FIRMER.get(level, {}).get(name, 1))
 
 
-def faces(tailor):
+def faces(tailor, bare):
     folder = OUT / "faces"
     folder.mkdir(exist_ok=True)
     people = []
@@ -326,7 +382,7 @@ def faces(tailor):
         v, f, n, uv, w = person.cut(person.is_head)
         # Collarbones stay under the jersey when the shoulders move.
         sunk = ramp(neckline(v), 0.0, 0.02) * ramp(-v[:, 1], -1.60, -1.56)
-        v = v - n * 0.010 * sunk[:, None]
+        v, f, n, uv, w = rooted(tailor, (v - n * 0.010 * sunk[:, None], f, n, uv, w), bare)
         part = tailor.part("head", "skin", "face", v, f, n, uv, w)
         writer, sizes = Writer("MIT, Copyright (c) 2020 Microsoft"), {}
         for level in LEVELS:
@@ -349,7 +405,7 @@ if __name__ == "__main__":
     leg_v, leg_f, leg_n, leg_uv, leg_w = rounded(*slacks)
     knee = clip(leg_v, leg_f, leg_v[:, 1] - KNEE_PANTS, leg_n, leg_uv, leg_w)
     parts = [
-        tailor.part("jersey", "jersey", "cloth", *shirt),
+        tailor.part("jersey", "jersey", "cloth", *under_collar(shirt)),
         tailor.part("pants", "pants", "cloth", leg_v, leg_f, leg_n, leg_uv, leg_w),
         tailor.part("pants_high", "pants", "cloth", *knee),
         tailor.part("collar", "collar", "plain", *collar(tailor, shirt)),
@@ -371,7 +427,7 @@ if __name__ == "__main__":
         size = writer.save(OUT / f"people-{level}.glb")
         print(f"people-{level}.glb {size / 1024:5.0f} KB", counts)
 
-    (RENDERER / "people.json").write_text(json.dumps(faces(tailor), indent=2) + "\n")
+    (RENDERER / "people.json").write_text(json.dumps(faces(tailor, bare), indent=2) + "\n")
     rig = {
         "zones": ZONES,
         "morphs": MORPHS,
