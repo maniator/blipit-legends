@@ -10,7 +10,7 @@ import type { Mesh } from "three";
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, expect, it } from "vitest";
 
-import { filmGame, label } from "./games.testHelper";
+import { filmGame, label, takeTurn } from "./games.testHelper";
 
 const FRAME = 1 / 30;
 /** Picture heights a second. The reported cameras whipped round at 19. */
@@ -29,11 +29,12 @@ it.each([
   ["wide", 1.78, 11],
 ])(
   "no camera whips round, or snaps in after a foul, in a complete game, %s",
-  (_, aspect, seed) => {
+  async (_, aspect, seed) => {
     const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
     const rig = new CameraRig(camera);
     const problems: string[] = [];
     for (const script of filmGame(seed)) {
+      await takeTurn();
       const foul = script.event.kind === "pitch" && script.event.outcome === "foul";
       script.shots.forEach((shot, i) => {
         const end = Math.min(script.shots[i + 1]?.t ?? Infinity, script.duration);
