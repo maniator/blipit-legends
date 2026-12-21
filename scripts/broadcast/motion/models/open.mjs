@@ -1,4 +1,4 @@
-/** Serve the player-model page and open it in a headless browser as `window.models`. */
+/** Serve one of the viewer pages next to this folder and open it in a headless browser. */
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,10 +8,11 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "../../../..");
 
-export const openModels = async () => {
+/** `name` is what the page puts on `window` once it is ready to be driven. */
+export const openPage = async (root, name) => {
   const server = await createServer({
     configFile: false,
-    root: here,
+    root,
     publicDir: path.join(repo, "public"),
     logLevel: "warn",
     cacheDir: path.join(repo, "node_modules/.vite-motion"),
@@ -32,8 +33,7 @@ export const openModels = async () => {
   const page = await browser.newPage();
   page.on("pageerror", (error) => console.error(error.stack));
   await page.goto(server.resolvedUrls.local[0]);
-  await page.waitForFunction(() => window.models, undefined, { timeout: 60000 });
-  await page.evaluate(() => window.models.open());
+  await page.waitForFunction((key) => window[key], name, { timeout: 60000 });
   return {
     page,
     close: async () => {
@@ -41,4 +41,11 @@ export const openModels = async () => {
       await server.close();
     },
   };
+};
+
+/** The player-model page, with its players loaded, as `window.models`. */
+export const openModels = async () => {
+  const opened = await openPage(here, "models");
+  await opened.page.evaluate(() => window.models.open());
+  return opened;
 };
