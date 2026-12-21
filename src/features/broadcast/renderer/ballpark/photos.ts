@@ -1,0 +1,86 @@
+import {
+  DataArrayTexture,
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RepeatWrapping,
+  SRGBColorSpace,
+  type Texture,
+  TextureLoader,
+} from "three";
+
+/**
+ * Photographs from ambientCG (CC0), prepared by `scripts/broadcast/ballpark/photos/build.py`.
+ * Ground pictures hold light relative to their average, a quarter meaning average, so shaders
+ * multiply a tuned colour by four times the picture.
+ */
+export interface Photos {
+  grass: Texture;
+  clay: Texture;
+  concrete: Texture;
+  /** One layer per kind of building, ground floor at the bottom. */
+  facades: DataArrayTexture;
+  dispose(): void;
+}
+
+/** Bays across and floors up in each building picture, and where in its bay a window is centred. */
+export const FACADES = [
+  { bays: 6, floors: 6, centre: 0 },
+  { bays: 6, floors: 6, centre: 0 },
+  { bays: 6, floors: 6, centre: 0 },
+  { bays: 14, floors: 8, centre: 0.5 },
+] as const;
+
+/** Exactly average, so a park whose pictures failed to load keeps its painted look. */
+const AVERAGE = 137;
+
+const tiling = <T extends Texture>(texture: T, anisotropy: number): T => {
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = anisotropy;
+  texture.needsUpdate = true;
+  return texture;
+};
+
+const plain = (): DataTexture =>
+  new DataTexture(new Uint8Array([AVERAGE, AVERAGE, AVERAGE, 255]), 1, 1);
+
+const layersOf = (image: CanvasImageSource & { width: number; height: number }) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const pen = canvas.getContext("2d", { willReadFrequently: true });
+  if (!pen) return null;
+  pen.drawImage(image, 0, 0);
+  const { data } = pen.getImageData(0, 0, image.width, image.height);
+  return new DataArrayTexture(
+    new Uint8Array(data.buffer),
+    image.width,
+    image.height / FACADES.length,
+    FACADES.length,
+  );
+};
+
+/** Pictures only add realism, so a missing one never stops the broadcast. */
+export const loadPhotos = async (baseUrl: string, anisotropy: number): Promise<Photos> => {
+  const root = `${baseUrl.replace(/\/$/, "")}/broadcast/ballpark/photos/`;
+  const loader = new TextureLoader();
+  const load = (name: string): Promise<Texture | null> =>
+    loader.loadAsync(`${root}${name}.webp`).catch(() => null);
+  const [grass, clay, concrete, sheet] = await Promise.all(
+    ["grass", "clay", "concrete", "facades"].map(load),
+  );
+  const facades = sheet && layersOf(sheet.image as HTMLImageElement);
+  sheet?.dispose();
+  const flat = new Uint8Array(FACADES.length * 4).fill(AVERAGE);
+  const all = {
+    grass: tiling(grass ?? plain(), anisotropy),
+    clay: tiling(clay ?? plain(), anisotropy),
+    concrete: tiling(concrete ?? plain(), anisotropy),
+    facades: tiling(facades ?? new DataArrayTexture(flat, 1, 1, FACADES.length), anisotropy),
+  };
+  return { ...all, dispose: () => Object.values(all).forEach((t) => t.dispose()) };
+};

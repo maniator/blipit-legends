@@ -33,7 +33,12 @@ describe("groundHeight", () => {
 
 describe("ground", () => {
   it("lays home plate and the rubber where they can be seen from above", () => {
-    const { group, dispose } = createGround(new Texture(), designFor("x", home), false);
+    const { group, dispose } = createGround(
+      new Texture(),
+      { grass: new Texture(), clay: new Texture() },
+      designFor("x", home),
+      false,
+    );
     group.updateMatrixWorld(true);
     const hit = (x: number, z: number): number => {
       const down = new Raycaster(new Vector3(x, 5, z), new Vector3(0, -1, 0));
