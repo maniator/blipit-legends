@@ -53,7 +53,7 @@ describe("playerOut", () => {
     expect(next.batterIndex[0]).toBe(3);
   });
 
-  it("does NOT increment outsPitched or battersFaced when batterCompleted=false (caught stealing)", () => {
+  it("increments outsPitched but not battersFaced when batterCompleted=false (caught stealing)", () => {
     const { log } = makeLogs();
     const pitcherEntry = {
       teamIdx: 1 as 0 | 1,
@@ -76,7 +76,7 @@ describe("playerOut", () => {
       log,
       false,
     );
-    expect(next.pitcherGameLog![1][0].outsPitched).toBe(5); // unchanged — runner out, not batter out
+    expect(next.pitcherGameLog![1][0].outsPitched).toBe(6); // runner outs count toward IP
     expect(next.pitcherGameLog![1][0].battersFaced).toBe(7); // unchanged
   });
 

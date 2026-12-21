@@ -12,6 +12,7 @@ import { advanceRunners } from "./advanceRunners";
 import type { DecisionType } from "./decisionTypes";
 import type { State } from "./gameStateTypes";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "./managerDecisionValues";
+import { createPitcherLogEntry } from "./pitcherLog";
 import type { ModPreset, TeamCustomPlayerOverrides } from "./playerTypes";
 import { canProcessActionAfterGameOver, detectDecision } from "./reducer";
 
@@ -310,6 +311,21 @@ describe("steal_attempt", () => {
     });
     expect(state.baseLayout[1]).toBe(0);
     expect(state.baseLayout[2]).toBe(1);
+  });
+  it("a caught stealing plus a double play credits the pitcher with a full inning", () => {
+    vi.spyOn(rngModule, "random").mockReturnValue(0); // roll 0 → double play
+    const { reducer } = makeReducer();
+    const start = makeState({ baseLayout: [1, 0, 0], outs: 0 });
+    const caught = reducer(
+      { ...start, pitcherGameLog: [[], [createPitcherLogEntry(1, "p1", start)]] },
+      { type: "steal_attempt", payload: { base: 0, successPct: 0 } },
+    );
+    const end = reducer(
+      { ...caught, baseLayout: [1, 0, 0] },
+      { type: "hit", payload: { battedBallType: "weak_grounder" } },
+    );
+    expect(end.atBat).toBe(1); // three outs: the half-inning is over
+    expect(end.pitcherGameLog[1][0]).toMatchObject({ outsPitched: 3, battersFaced: 1 });
   });
   it("caught stealing: runner removed, out recorded", () => {
     const { state, logs } = dispatchAction(
