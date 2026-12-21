@@ -185,6 +185,35 @@ describe("neural engine on a slow device", () => {
   });
 });
 
+describe("neural engine before sound is allowed", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("is ready only with a running model and an unlocked mixer, and admits it was not heard", async () => {
+    const worker = new FakeWorker();
+    let mixer: AudioNode | null = null;
+    const engine = createNeuralEngine({
+      pack: readyPack,
+      onUnusable: vi.fn(),
+      output: () => mixer,
+      plan: { workers: 1, threads: 1 },
+      createWorker: () => worker as unknown as Worker,
+    });
+    const ready = vi.fn();
+    void engine.whenReady(never()).then(ready);
+    await flushPromises();
+    const spoken = engine.speak(line("Welcome."), never());
+    worker.reply({ type: "ready" });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await spoken).toBe(false);
+    expect(ready).not.toHaveBeenCalled();
+    mixer = {} as AudioNode;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(ready).toHaveBeenCalled();
+    engine.dispose();
+  });
+});
+
 describe("voice engine selection", () => {
   it("falls back when the pack is not downloaded, and respects silence", () => {
     const pack = { getState: () => ({ status: "available", bytes: 1 }) } as unknown as VoicePack;

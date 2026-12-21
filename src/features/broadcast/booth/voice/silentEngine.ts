@@ -8,8 +8,12 @@ export const createSilentEngine = (): VoiceEngine => {
   const timers = createPausableTimers();
   return {
     kind: "silent",
+    whenReady: async () => undefined,
     prepare: async () => undefined,
-    speak: (line, signal) => timers.wait(estimateSeconds(line.text) * 1000, signal),
+    async speak(line, signal) {
+      await timers.wait(estimateSeconds(line.text) * 1000, signal);
+      return !signal.aborted;
+    },
     setPaused: timers.setPaused,
     setVolume: () => undefined,
     dispose: timers.dispose,

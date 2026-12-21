@@ -47,10 +47,10 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     get kind() {
       return engine.kind;
     },
+    whenReady: (signal: AbortSignal) => engine.whenReady(signal),
     prepare: (line: BoothLine, signal: AbortSignal) =>
       engine.prepare(line, signal).catch(() => undefined),
-    speak: (line: BoothLine, signal: AbortSignal) =>
-      engine.speak(line, signal).catch(() => undefined),
+    speak: (line: BoothLine, signal: AbortSignal) => engine.speak(line, signal).catch(() => false),
     setPaused(next) {
       paused = next;
       engine.setPaused(next);

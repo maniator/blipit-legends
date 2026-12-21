@@ -1,7 +1,7 @@
 import type { Announcer, BoothLine, Energy, VoiceEngine } from "@feat/broadcast/booth/types";
 
 import { estimateSeconds } from "../writer/words";
-import { createPausableTimers } from "./pausable";
+import { createPausableTimers, until } from "./pausable";
 
 /** The phone's or computer's own voices: the labeled fallback when studio voices cannot run. */
 
@@ -31,13 +31,16 @@ export const pickDeviceVoices = (
 export const hasDeviceVoice = (): boolean =>
   typeof speechSynthesis !== "undefined" && typeof SpeechSynthesisUtterance !== "undefined";
 
+/** Phones refuse to speak until the page has been touched. Older browsers cannot tell us. */
+const maySpeak = (): boolean => navigator.userActivation?.hasBeenActive ?? true;
+
 export const createDeviceEngine = (): VoiceEngine => {
   const synth = window.speechSynthesis;
   const timers = createPausableTimers();
   const current = new Set<() => void>();
   let volume = 1;
 
-  const utter = (line: BoothLine, signal: AbortSignal): Promise<void> =>
+  const utter = (line: BoothLine, signal: AbortSignal): Promise<boolean> =>
     new Promise((resolve) => {
       const voices = pickDeviceVoices(synth.getVoices());
       const voice = voices[line.speaker];
@@ -51,32 +54,43 @@ export const createDeviceEngine = (): VoiceEngine => {
       utterance.pitch = PITCH[line.energy] * register;
       utterance.volume = volume;
       const watchdog = new AbortController();
-      const done = () => {
+      const done = (heard: boolean) => {
         watchdog.abort();
         signal.removeEventListener("abort", cancel);
         current.delete(cancel);
-        resolve();
+        resolve(heard);
       };
       const cancel = () => {
         synth.cancel();
-        done();
+        done(false);
       };
-      utterance.onend = done;
-      utterance.onerror = done;
+      let began = false;
+      utterance.onstart = () => void (began = true);
+      utterance.onend = () => done(true);
+      utterance.onerror = () => done(false);
       signal.addEventListener("abort", cancel, { once: true });
       current.add(cancel);
       synth.speak(utterance);
       // Some browsers never report the end of an utterance.
       const limit = estimateSeconds(line.text) * 2000 + 2500;
-      void timers.wait(limit, watchdog.signal).then(() => !watchdog.signal.aborted && cancel());
+      void timers.wait(limit, watchdog.signal).then(() => {
+        if (watchdog.signal.aborted) return;
+        synth.cancel();
+        done(began);
+      });
     });
 
   return {
     kind: "device",
+    whenReady: (signal) =>
+      until(() => volume === 0 || (synth.getVoices().length > 0 && maySpeak()), signal),
     prepare: async () => undefined,
     async speak(line, signal) {
-      if (signal.aborted) return;
-      if (volume === 0) return timers.wait(estimateSeconds(line.text) * 1000, signal);
+      if (signal.aborted) return false;
+      if (volume === 0) {
+        await timers.wait(estimateSeconds(line.text) * 1000, signal);
+        return !signal.aborted;
+      }
       return utter(line, signal);
     },
     setPaused(paused) {

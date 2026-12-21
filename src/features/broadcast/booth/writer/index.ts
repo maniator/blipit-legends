@@ -31,7 +31,12 @@ export const fitToTime = (lines: BoothLine[], available: number): BoothLine[] =>
     left -= seconds;
     return true;
   });
-  return kept.sort((a, b) => a.order - b.order).map(({ line }) => line);
+  const orders = new Set(kept.map(({ order }) => order));
+  // Lines are visited in order, so losing an opening remark loses the whole exchange after it.
+  return lines.filter((line, order) => {
+    if (orders.has(order) && line.reply && !orders.has(order - 1)) orders.delete(order);
+    return orders.has(order);
+  });
 };
 
 const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {

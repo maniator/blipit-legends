@@ -2,7 +2,7 @@ import type { BoothLine } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
 
 import type { Booth } from "./context";
-import { color, mood, pbp, PRIORITY } from "./context";
+import { color, mood, pbp, PRIORITY, reply } from "./context";
 import { findInsights } from "./insights";
 import { CHATTER, CHATTER_REPLY, INSIGHT } from "./phrases/insights";
 import * as OPEN from "./phrases/opening";
@@ -28,11 +28,14 @@ const isLeadoff = (view: BoothView): boolean => {
 export const welcome = (booth: Booth, state: State): BoothLine[] => {
   const view = buildView(state);
   const tokens = viewTokens(view);
+  const fit = { maxSeconds: booth.available };
   const underway = state.inning > 1 || state.outs > 0 || state.atBat === 1 || view.pitches > 0;
-  if (underway) return pbp(booth.deck.draw(OPEN.WELCOME_BACK, tokens), "engaged", PRIORITY.setup);
+  // A broadcast has to say hello, so the greeting outranks the clock.
+  if (underway)
+    return pbp(booth.deck.draw(OPEN.WELCOME_BACK, tokens, fit), "engaged", PRIORITY.call);
   return [
-    ...pbp(booth.deck.draw(OPEN.WELCOME, tokens), "engaged", PRIORITY.setup),
-    ...color(booth.deck.draw(OPEN.WELCOME_REPLY, tokens), "engaged", PRIORITY.insight),
+    ...pbp(booth.deck.draw(OPEN.WELCOME, tokens, fit), "engaged", PRIORITY.call),
+    ...reply(color(booth.deck.draw(OPEN.WELCOME_REPLY, tokens), "engaged", PRIORITY.insight)),
   ];
 };
 
@@ -118,11 +121,14 @@ export const betweenPitches = (booth: Booth, state: State): BoothLine[] => {
     deck.tell(quip);
     deck.tell(fact);
     const left = available - estimateSeconds(quip);
-    const reply =
+    const answer =
       deck.roll("reply") < 0.5
         ? deck.draw(CHATTER_REPLY, {}, { maxSeconds: left, strict: true })
         : null;
-    return [...color(quip, "calm", PRIORITY.chatter + 1), ...pbp(reply, "calm", PRIORITY.chatter)];
+    return [
+      ...color(quip, "calm", PRIORITY.chatter + 1),
+      ...reply(pbp(answer, "calm", PRIORITY.chatter)),
+    ];
   }
   return [];
 };
