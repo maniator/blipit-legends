@@ -91,9 +91,13 @@ const FRAMES: Record<ShotKind, Frame> = {
     target: track(subject ?? PLATE),
     span: [6.5, 4],
   }),
-  dugout: ({ battingTeam }) => {
+  dugout: ({ battingTeam, upright }) => {
     const [x, z] = dugoutSpot(battingTeam);
-    return { position: [x * 0.35, 2.3, z - 9], target: [x, 1.2, z + 1], span: [8, 4.5] };
+    return {
+      position: [x * 0.35, 2.3, z - 9],
+      target: [x, upright ? 2.4 : 1.2, z + 1],
+      span: [8, 4.5],
+    };
   },
   outfield_high: ({ subject }) => follow([-17, 21, 27], subject ?? MOUND, [14, 8.5]),
   infield_high: ({ subject }) => follow([15.5, 12, 15], subject ?? MOUND, [12, 7.5]),
@@ -119,7 +123,7 @@ const FRAMES: Record<ShotKind, Frame> = {
   // Upright screens have height to spare: fill it with stands and field instead of sky.
   scoreboard: ({ upright }) => ({
     position: [6, 7, -24],
-    target: [-45, upright ? 5 : 18, -138],
+    target: upright ? [-50, 10, -138] : [-45, 18, -138],
     span: [38, 27],
     whole: true,
   }),
