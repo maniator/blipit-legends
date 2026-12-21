@@ -4,6 +4,7 @@ import {
   completedGamesV1CollectionConfig,
   pitcherGameStatsV1CollectionConfig,
 } from "@feat/careerStats/storage/schemaV1";
+import { restoreTeamsMissingNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
 import {
   playersV1CollectionConfig,
   teamsV1CollectionConfig,
@@ -115,6 +116,20 @@ async function resetIfEpochChanged(storage: RxStorage<unknown, unknown>): Promis
   return wasReset;
 }
 
+/**
+ * Restores teams hidden from the lists by a missing `nameLowercase` before anything reads
+ * the DB. A failure is logged and retried on the next load; it must never block startup
+ * or reach the schema-failure recovery path, which wipes the DB.
+ */
+async function restoreHiddenTeams(db: BallgameDb): Promise<void> {
+  try {
+    const restored = await restoreTeamsMissingNameLowercase(db.teams);
+    if (restored > 0) appLog.log(`[db] Restored ${restored} team(s) hidden from the team lists.`);
+  } catch (err: unknown) {
+    appLog.warn("[db] Failed to restore hidden teams; will retry on next load:", err);
+  }
+}
+
 async function initDb(
   storage: RxStorage<unknown, unknown>,
   name = "ballgame",
@@ -145,6 +160,7 @@ async function initDb(
       seasonGames: seasonGamesCollectionConfig,
       seasonPlayerState: seasonPlayerStateCollectionConfig,
     });
+    await restoreHiddenTeams(db);
     return db;
   } catch (err) {
     // Best-effort cleanup: close partially initialized instances so retries do
