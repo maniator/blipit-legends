@@ -4,7 +4,7 @@ import bpy
 import numpy as np
 from garments import mesh_object
 
-MARGIN = 5  # texels
+MARGIN = 9  # texels
 FLAT = 14  # texels reserved for each untextured patch
 
 

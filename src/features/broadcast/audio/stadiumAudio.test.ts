@@ -4,6 +4,9 @@ import { createStadiumAudio } from ".";
 import { FakeAudioContext } from "./fakeAudio.testHelper";
 import type { StadiumAudio } from "./types";
 
+/** Vendors, fans and whistles come and go on their own. */
+const LIFE = /^(fan|vendor|scatter|whistle)_/;
+
 const settle = async () => {
   for (let i = 0; i < 30; i++) await Promise.resolve();
 };
@@ -67,8 +70,33 @@ describe("createStadiumAudio", () => {
   it("starts the crowd hum once and offers the booth an input", async () => {
     const ctx = await unlock();
     await unlock();
-    expect(ctx.sounding().sort()).toEqual(["bed_high", "bed_low"]);
+    expect(
+      ctx
+        .sounding()
+        .filter((name) => !LIFE.test(name))
+        .sort(),
+    ).toEqual(["bed_high", "bed_low"]);
     expect(audio.boothInput()).not.toBeNull();
+  });
+
+  it("fills the time between pitches, and stops when the crowd is muted", async () => {
+    const ctx = await unlock();
+    const moments = () =>
+      ctx.nodes.filter((node) => LIFE.test(node.buffer?.name ?? "") && node.startedAt !== null);
+    ctx.advance(60);
+    const starts = moments().map((node) => node.startedAt!);
+    expect(starts.length).toBeGreaterThan(10);
+    const gaps = starts.slice(1).map((at, i) => at - starts[i]);
+    expect(Math.max(...gaps)).toBeLessThan(9);
+    audio.setVolume("crowd", 0);
+    ctx.advance(1);
+    const before = moments().length;
+    ctx.advance(60);
+    expect(moments().length).toBe(before);
+    expect(ctx.sounding()).toEqual([]);
+    audio.setVolume("crowd", 1);
+    ctx.advance(20);
+    expect(moments().length).toBeGreaterThan(before);
   });
 
   it("schedules nothing on a channel at 0", async () => {
@@ -90,7 +118,12 @@ describe("createStadiumAudio", () => {
     expect(ctx.sounding().some((name) => name.startsWith("clap_"))).toBe(true);
     audio.setVolume("music", 0);
     ctx.advance(0.5);
-    expect(ctx.sounding().sort()).toEqual(["bed_high", "bed_low"]);
+    expect(
+      ctx
+        .sounding()
+        .filter((name) => !LIFE.test(name))
+        .sort(),
+    ).toEqual(["bed_high", "bed_low"]);
   });
 
   it("freezes the clock on pause and carries on from the same place", async () => {
@@ -127,10 +160,15 @@ describe("createStadiumAudio", () => {
     ctx.advance(6);
     audio.flush();
     ctx.advance(1);
-    expect(ctx.sounding().sort()).toEqual(["bed_high", "bed_low"]);
-    const before = ctx.nodes.length;
+    expect(
+      ctx
+        .sounding()
+        .filter((name) => !LIFE.test(name))
+        .sort(),
+    ).toEqual(["bed_high", "bed_low"]);
+    const from = ctx.currentTime;
     ctx.advance(30);
-    expect(ctx.nodes.length).toBe(before);
+    expect(ctx.keysBetween(from + 5, from + 30)).toBe(0);
   });
 
   it("announces the stretch before the organ comes in, within the time allowed", async () => {
@@ -138,6 +176,7 @@ describe("createStadiumAudio", () => {
     const seconds = audio.playOrgan("stretch", { maxDuration: 45 });
     expect(seconds).toBeLessThanOrEqual(45);
     expect(ctx.sounding()).toContain("pa_stretch");
+    expect(ctx.sounding()).toContain("singalong");
     expect(ctx.keysBetween(0, 5)).toBe(0);
     expect(ctx.keysBetween(5, 9)).toBeGreaterThan(5);
   });
@@ -176,7 +215,7 @@ describe("createStadiumAudio", () => {
 
   describe("when cues arrive late and bunched", () => {
     const reactions = (ctx: FakeAudioContext) =>
-      ctx.sounding().filter((name) => !name.startsWith("bed_"));
+      ctx.sounding().filter((name) => !name.startsWith("bed_") && !LIFE.test(name));
 
     it("hears one moment once", async () => {
       const ctx = await unlock();

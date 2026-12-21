@@ -1,0 +1,358 @@
+import rest from "@feat/broadcast/motion/skeletonRest.json";
+import { BONES, type SolvedPose } from "@feat/broadcast/motion/types";
+import type { CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/types";
+import { readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { type Bone, Quaternion, type SkinnedMesh, Texture, TextureLoader, Vector3 } from "three";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { DECAL_RECTS, decalAt } from "./assemble";
+import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
+import { chooseLevel } from "./character";
+import { DECAL_TILES } from "./decals";
+import { createIdentity } from "./identity";
+import { loadCharacterLibrary } from "./index";
+import { contrasting, createOutfit } from "./outfit";
+import { CharacterRig, MIRRORED_BONES, RIG_BONES } from "./rig";
+import { applyShapes } from "./shape";
+
+const FOLDER = path.resolve("public/broadcast/characters");
+const LEVELS: Level[] = ["near", "mid", "far"];
+const TEXTURES = ["kit-normal", "kit-mask", "skin-normal", "skin-mask"];
+
+const player: CharacterSpec = {
+  id: "player-1",
+  kind: "player",
+  look: { primary: "#14305e", secondary: "#c8102e", home: true, abbreviation: "HAW" },
+  jerseyName: "Rivera",
+  jerseyNumber: "27",
+  head: "cap",
+  glove: "none",
+  throws: "R",
+  catcherGear: false,
+};
+const catcher: CharacterSpec = { ...player, head: "mask", glove: "mitt", catcherGear: true };
+
+const pose = (turns: Partial<Record<string, Quaternion>> = {}): SolvedPose =>
+  ({
+    pelvisPosition: rest.bones.pelvis.position,
+    rotations: Object.fromEntries(
+      BONES.map((name) => [name, (turns[name] ?? new Quaternion()).toArray()]),
+    ),
+  }) as unknown as SolvedPose;
+
+const visible = (library: CharacterLibrary, spec: CharacterSpec, metres = 1) => {
+  const character = library.create(spec);
+  character.setDistance(metres);
+  const meshes: SkinnedMesh[] = [];
+  character.object.traverse((o) => {
+    if ((o as SkinnedMesh).isSkinnedMesh && o.visible) meshes.push(o as SkinnedMesh);
+  });
+  return { character, meshes };
+};
+const triangles = (meshes: SkinnedMesh[]) =>
+  meshes.reduce((n, m) => n + m.geometry.index!.count / 3, 0);
+
+const serveFiles = () => {
+  vi.stubGlobal("fetch", async (url: string) => {
+    const bytes = readFileSync(path.join(FOLDER, path.basename(url)));
+    return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
+  });
+  vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
+};
+
+let assets: CharacterAssets;
+let library: CharacterLibrary;
+beforeAll(async () => {
+  serveFiles();
+  assets = await loadCharacterAssets({ quality: "high", baseUrl: "/" });
+  library = await loadCharacterLibrary({ quality: "high", baseUrl: "/" });
+});
+afterAll(() => {
+  library.dispose();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("shipped models", () => {
+  it("stay within the download budget", () => {
+    const files = [...LEVELS.map((l) => `athlete-${l}.glb`), ...TEXTURES.map((t) => `${t}.webp`)];
+    const total = files.reduce((n, f) => n + statSync(path.join(FOLDER, f)).size, 0);
+    expect(total).toBeLessThan(3 * 1024 * 1024);
+  });
+
+  it("hold the same parts at every level, bound to real bones with whole weights", () => {
+    const names = [...assets.levels.get("near")!.keys()].sort();
+    for (const level of LEVELS) {
+      const parts = assets.levels.get(level)!;
+      expect([...parts.keys()].sort()).toEqual(names);
+      for (const [name, part] of parts) {
+        expect(part.index.length, `${name} ${level}`).toBeGreaterThan(0);
+        expect(Math.max(...part.skinIndex)).toBeLessThan(RIG_BONES.length);
+        for (let i = 0; i < part.count; i++) {
+          const sum = part.skinWeight.subarray(i * 4, i * 4 + 4).reduce((a, b) => a + b, 0);
+          expect(Math.abs(sum - 1)).toBeLessThan(0.02);
+        }
+      }
+    }
+  });
+
+  it("bend every finger joint", () => {
+    const hand = assets.levels.get("near")!.get("hand")!;
+    const used = new Set([...hand.skinIndex].filter((_, i) => hand.skinWeight[i] > 0.3));
+    for (const name of ["fingers_l", "fingers_mid_l", "fingers_tip_l", "thumb_tip_l"]) {
+      expect(used.has(RIG_BONES.indexOf(name)), name).toBe(true);
+    }
+  });
+
+  it("keep hair off the ears", () => {
+    const widest = (name: string) => {
+      const { position, count } = assets.levels.get("near")!.get(name)!;
+      let most = 0;
+      for (let i = 0; i < count; i++) {
+        const [x, y, z] = position.subarray(i * 3, i * 3 + 3);
+        if (y > 1.68 && y < 1.72 && z > 0.035 && z < 0.055) most = Math.max(most, Math.abs(x));
+      }
+      return most;
+    };
+    expect(widest("head")).toBeGreaterThan(0.08);
+    expect(widest("hair_short")).toBeLessThan(0.08);
+    expect(widest("hair_full")).toBeLessThan(0.08);
+  });
+});
+
+describe("identity", () => {
+  const many = Array.from({ length: 200 }, (_, i) =>
+    createIdentity({ id: `p${i}`, kind: "player" }),
+  );
+
+  it("never changes for one person and varies across a league", () => {
+    expect(createIdentity(player)).toEqual(createIdentity({ ...player }));
+    expect(new Set(many.map((m) => JSON.stringify(m))).size).toBe(200);
+    expect(new Set(many.map((m) => m.skin)).size).toBeGreaterThanOrEqual(6);
+    expect(new Set(many.map((m) => m.hairStyle)).size).toBe(3);
+    const bearded = many.filter((m) => m.beard).length;
+    expect(bearded).toBeGreaterThan(20);
+    expect(bearded).toBeLessThan(100);
+  });
+
+  it("keeps heights believable", () => {
+    for (const { scale } of many) {
+      expect(scale * 1.83).toBeGreaterThan(1.7);
+      expect(scale * 1.83).toBeLessThan(2.0);
+    }
+  });
+
+  it("does not touch Math.random", () => {
+    const random = vi.spyOn(Math, "random");
+    createIdentity(player);
+    expect(random).not.toHaveBeenCalled();
+    random.mockRestore();
+  });
+});
+
+describe("outfit", () => {
+  const wearing = (spec: CharacterSpec) =>
+    createOutfit(spec, createIdentity(spec)).kit.map((p) => p.part);
+
+  it("dresses each role", () => {
+    expect(wearing(player)).toContain("cap");
+    expect(wearing({ ...player, head: "helmet" })).toContain("helmet");
+    expect(wearing(catcher)).toEqual(
+      expect.arrayContaining(["catcher_helmet", "mask", "mitt", "chest_protector", "shin_guard"]),
+    );
+  });
+
+  it("puts the glove on the hand that does not throw, and hides that hand", () => {
+    for (const throws of ["L", "R"] as const) {
+      const spec: CharacterSpec = { ...player, glove: "field", throws };
+      const { kit, skin } = createOutfit(spec, createIdentity(spec));
+      const right = throws === "L";
+      expect(!!kit.find((p) => p.part === "glove")!.mirrored).toBe(right);
+      const hands = skin.filter((p) => p.part === "hand");
+      expect(hands.map((p) => !!p.mirrored)).toEqual([!right]);
+    }
+  });
+
+  it("colors home, road and umpire uniforms from the spec", () => {
+    const base = (spec: CharacterSpec) => createOutfit(spec, createIdentity(spec)).paints;
+    const road = base({ ...player, look: { ...player.look!, home: false } });
+    expect(base(player).cap.base).toBe(0x14305e);
+    expect(base(player).jersey.base).not.toBe(road.jersey.base);
+    const umpire = base({ ...player, kind: "umpire", look: null });
+    expect(umpire.jersey.base).toBe(umpire.jersey.trim);
+  });
+
+  it("falls back when a color cannot be read or would not stand out", () => {
+    const spec = { ...player, look: { ...player.look!, primary: "teal" } };
+    expect(createOutfit(spec, createIdentity(spec)).paints.cap.base).toBe(0x1f3a68);
+    expect(contrasting(0xffffff, 0xfefefe)).not.toBe(0xfefefe);
+    expect(contrasting(0xffffff, 0x14305e)).toBe(0x14305e);
+  });
+});
+
+describe("lettering", () => {
+  const read = (name: "back" | "chest", u: number) => {
+    const [x, , w] = DECAL_RECTS[Object.keys(DECAL_TILES).indexOf(name)];
+    return x + (u + 0.5) * w;
+  };
+
+  it("reads left to right from the front and from behind", () => {
+    // The figure's left is +x: on the viewer's right from the front, on their left from behind.
+    const [left] = decalAt("jersey", 0.1, 1.32, 0.1);
+    const [right] = decalAt("jersey", -0.1, 1.32, 0.1);
+    expect(read("chest", left)).toBeGreaterThan(read("chest", right));
+    expect(read("back", left)).toBeLessThan(read("back", right));
+  });
+
+  it("never sweeps across a sleeve where front meets back", () => {
+    for (const x of [-0.35, 0.35]) {
+      const front = decalAt("jersey", x, 1.4, 0.001)[0];
+      const back = decalAt("jersey", x, 1.4, -0.001)[0];
+      expect(Math.sign(front)).toBe(Math.sign(back));
+      expect(Math.min(Math.abs(front), Math.abs(back))).toBeGreaterThan(0.5);
+    }
+  });
+
+  it("leaves everything else blank", () => {
+    expect(Math.abs(decalAt("pants", 0, 1, 0)[0])).toBeGreaterThan(0.5);
+    expect(Math.abs(decalAt("cap", 0, 1.8, -0.05)[0])).toBeGreaterThan(0.5);
+    expect(decalAt("cap", 0, 1.806, 0.15).slice(0, 2)).toEqual([0, 0]);
+  });
+});
+
+describe("rig", () => {
+  const X = new Vector3(1, 0, 0);
+
+  it("pairs left and right bones", () => {
+    MIRRORED_BONES.forEach((other, i) => expect(MIRRORED_BONES[other]).toBe(i));
+    expect(RIG_BONES[MIRRORED_BONES[RIG_BONES.indexOf("hand_l")]]).toBe("hand_r");
+  });
+
+  it("bends knees at half angle and curls every finger joint", () => {
+    const rig = new CharacterRig();
+    const bend = new Quaternion().setFromAxisAngle(X, 1.6);
+    rig.apply(pose({ calf_l: bend, fingers_l: bend }));
+    const angle = (name: string) =>
+      2 * Math.acos(Math.min(1, Math.abs(rig.bone(name).quaternion.w)));
+    expect(angle("knee_l")).toBeCloseTo(0.8, 4);
+    expect(angle("knee_r")).toBeCloseTo(0, 4);
+    expect(angle("fingers_mid_l")).toBeCloseTo(1.6, 4);
+    expect(() => rig.bone("tail")).toThrow(/tail/);
+    rig.dispose();
+  });
+
+  it("leaves a limb's own roll out of the hip helper", () => {
+    const rig = new CharacterRig();
+    const a = rest.bones.thigh_l.position;
+    const b = rest.bones.calf_l.position;
+    const axis = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+    rig.apply(pose({ thigh_l: new Quaternion().setFromAxisAngle(axis, 0.7) }));
+    expect(Math.abs(rig.bone("hip_l").quaternion.w)).toBeCloseTo(1, 5);
+    rig.dispose();
+  });
+});
+
+describe("shapes", () => {
+  it("returns the stored part untouched when nothing is blended", () => {
+    const head = assets.levels.get("far")!.get("head")!;
+    expect(applyShapes(head, {})).toBe(head);
+  });
+
+  it("moves vertices by the blended amount and keeps unit normals", () => {
+    const head = assets.levels.get("mid")!.get("head") as PartGeometry;
+    const { position, normal } = applyShapes(head, { square: 0.5 });
+    const offsets = head.shapes.get("square")!;
+    expect(position[3]).toBeCloseTo(head.position[3] + offsets[3] * 0.5, 5);
+    expect(position).not.toEqual(head.position);
+    for (let i = 0; i < normal.length; i += 3) {
+      expect(Math.hypot(normal[i], normal[i + 1], normal[i + 2])).toBeCloseTo(1, 3);
+    }
+  });
+});
+
+describe("levels of detail", () => {
+  it("coarsens with distance and holds near a boundary", () => {
+    expect(chooseLevel(5, null, "high")).toBe("near");
+    expect(chooseLevel(20, "near", "high")).toBe("mid");
+    expect(chooseLevel(80, "mid", "high")).toBe("far");
+    expect(chooseLevel(10.5, "near", "high")).toBe("near");
+    expect(chooseLevel(10.5, "mid", "high")).toBe("mid");
+    expect(chooseLevel(1, null, "low")).toBe("mid");
+  });
+
+  it("spends about 13k, 5k and 2k triangles", () => {
+    const near = triangles(visible(library, player, 1).meshes);
+    const mid = triangles(visible(library, player, 25).meshes);
+    const far = triangles(visible(library, player, 90).meshes);
+    expect(near).toBeGreaterThan(8000);
+    expect(near).toBeLessThan(14000);
+    expect(mid).toBeLessThan(5000);
+    expect(far).toBeLessThan(1700);
+    expect(triangles(visible(library, catcher, 90).meshes)).toBeLessThan(2600);
+  });
+});
+
+describe("character", () => {
+  const boneAt = (root: { getObjectByName(name: string): unknown }, name: string) =>
+    root.getObjectByName(name) as Bone;
+
+  it("draws with two meshes at a time and swaps them by distance", () => {
+    const { character, meshes } = visible(library, player, 1);
+    expect(meshes).toHaveLength(2);
+    character.setDistance(90);
+    expect(meshes.every((m) => !m.visible)).toBe(true);
+    character.setDistance(1);
+    expect(meshes.every((m) => m.visible)).toBe(true);
+  });
+
+  it("applies a pose to the contract's bones", () => {
+    const character = library.create(player);
+    const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.4);
+    character.applyPose(pose({ head: turn }));
+    expect(boneAt(character.object, "head").quaternion.angleTo(turn)).toBeCloseTo(0, 5);
+  });
+
+  it("points the bat where the pose says, whatever the hand is doing", () => {
+    const character = library.create({ ...player, head: "helmet" });
+    const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.1);
+    character.applyPose(pose({ lowerarm_l: turn, spine_02: turn }));
+    const direction = new Vector3(0.3, 0.8, -0.5).normalize();
+    character.setBat([direction.x, direction.y, direction.z]);
+    character.object.updateMatrixWorld(true);
+    const bat = boneAt(character.object, "hand_l").children.find((c) => "isMesh" in c)!;
+    const aim = new Vector3(0, 1, 0).applyQuaternion(bat.getWorldQuaternion(new Quaternion()));
+    expect(aim.distanceTo(direction)).toBeLessThan(1e-4);
+    character.setBat(null);
+    expect(bat.visible).toBe(false);
+  });
+
+  it("frees its geometry once and leaves the scene", () => {
+    const { character, meshes } = visible(library, player);
+    const freed = vi.fn();
+    meshes.forEach((m) => m.geometry.addEventListener("dispose", freed));
+    character.dispose();
+    character.dispose();
+    expect(freed).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("loading", () => {
+  afterEach(serveFiles);
+
+  it("skips the close-up models on the low preset and reports progress", async () => {
+    const seen: number[] = [];
+    const low = await loadCharacterAssets({
+      quality: "low",
+      baseUrl: "/app/",
+      onProgress: (f) => seen.push(f),
+    });
+    expect([...low.levels.keys()]).toEqual(["mid", "far"]);
+    expect(seen.at(-1)).toBe(1);
+  });
+
+  it("reports a missing file", async () => {
+    vi.stubGlobal("fetch", async () => ({ ok: false, status: 404 }));
+    await expect(loadCharacterLibrary({ quality: "low", baseUrl: "/" })).rejects.toThrow(/404/);
+  });
+});

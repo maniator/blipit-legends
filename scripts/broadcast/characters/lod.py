@@ -22,12 +22,15 @@ NEAR = {
 }  # fmt: skip
 LEVELS = {"near": 1.0, "mid": 0.32, "far": 0.085}
 # Hard shells and shoes fall apart sooner than cloth, so they keep more of their budget.
-FIRMER = {"shoe": 1.5, "helmet": 1.6, "catcher_helmet": 1.5, "cap": 1.4, "eyes": 1.5}
+FIRMER = {"shoe": 1.5, "helmet": 1.6, "catcher_helmet": 2.4, "cap": 1.4, "eyes": 1.5, "mask": 4.0, "chest_protector": 3.0}
+# Coarse cloth can bulge through what is worn over it, so that stands further off at a distance.
+STANDOFF = {"mid": {"chest_protector": 0.003}, "far": {"chest_protector": 0.012, "shin_guard": 0.004}}
 
 
 def budget(part, level):
     extra = 1 if level == "near" else FIRMER.get(part.name, 1)
     return max(int(NEAR[part.name] * LEVELS[level] * extra), 24)
+
 JOINTS = ("elbow", "knee", "hip", "shoulder")
 
 
@@ -39,8 +42,9 @@ def simplify(part, target, weights, names):
     if target * 3 >= len(f):
         return f.reshape(-1, 3).astype(int)
     bends = [names.index(f"{j}_{s}") for j in JOINTS for s in "lr"]
-    attributes = np.concatenate([part.n, weights[:, bends]], 1).astype(np.float32)
-    importance = np.array([0.35] * 3 + [0.25] * len(bends), np.float32)
+    # Texture coordinates count too, or straight cuts across curved seams sample the empty gutter.
+    attributes = np.concatenate([part.n, weights[:, bends], part.uv * 2], 1).astype(np.float32)
+    importance = np.array([0.35] * 3 + [0.25] * len(bends) + [1.0] * 2, np.float32)
     out = np.zeros(len(f), np.uint32)
     count = mo.simplify_with_attributes(
         out, f, part.v.astype(np.float32), np.ascontiguousarray(attributes), importance,

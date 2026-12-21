@@ -54,6 +54,21 @@ def smooth(values, f, steps, amount=0.5, fixed=None):
     return out
 
 
+def even_hems(v, f, steps):
+    """Irons ragged open edges by smoothing each one along itself."""
+    e, n = edges(f)
+    rim = e[n == 1]
+    out, count = v.copy(), np.bincount(rim.ravel(), minlength=len(v))
+    for _ in range(steps):
+        total = np.zeros_like(out)
+        np.add.at(total, rim[:, 0], out[rim[:, 1]])
+        np.add.at(total, rim[:, 1], out[rim[:, 0]])
+        on = count == 2
+        out[on] += (total[on] / 2 - out[on]) * 0.5
+    moved = smooth(out - v, f, 12, fixed=count > 0)  # carry the cloth behind the edge along
+    return v + moved
+
+
 def subdivide(v, f, *attributes, levels=1, round_off=True):
     """Loop-style 1:4 split. `round_off` smooths positions the way Loop subdivision does."""
     attributes = [np.asarray(a, float) for a in attributes]

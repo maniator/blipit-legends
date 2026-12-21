@@ -1,5 +1,6 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { distance, yawToward } from "@feat/broadcast/field/geometry";
+import { groundHeight } from "@feat/broadcast/field/ground";
 import { getMotionExit, getMotionInfo, getMotionPoint } from "@feat/broadcast/motion";
 import type { MotionMarker, MotionName, MotionParams } from "@feat/broadcast/motion/types";
 
@@ -198,7 +199,7 @@ export class ActorDraft {
   ): Vec3 {
     const p = getMotionPoint(motion, marker, this.params(target)) ?? ORIGIN;
     const [x, z] = offsetBy(at, yaw, p[0] * this.scale, p[2] * this.scale);
-    return [x, p[1] * this.scale, z];
+    return [x, groundHeight(...at) + p[1] * this.scale, z];
   }
 
   face(t: number, toward: GroundPoint | number, seconds = 0.35): void {

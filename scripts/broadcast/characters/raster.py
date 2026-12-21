@@ -34,7 +34,7 @@ def gather(owner, bary, f, values):
     return out
 
 
-def bleed(image, filled, steps=8):
+def bleed(image, filled, steps=16):
     """Grows chart colors outwards into the gutters."""
     image, filled = image.copy(), filled.copy()
     for _ in range(steps):

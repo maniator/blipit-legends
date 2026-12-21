@@ -1,5 +1,6 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
+import { groundHeight } from "@feat/broadcast/field/ground";
 import type { PerspectiveCamera, Scene } from "three";
 import { Mesh, MeshStandardMaterial, SphereGeometry } from "three";
 
@@ -25,7 +26,7 @@ export class BallView {
   update(at: Vec3 | null, inHand: boolean, camera: PerspectiveCamera): void {
     this.mesh.visible = at !== null;
     if (!at) return;
-    this.mesh.position.set(at[0], Math.max(BALL_RADIUS, at[1]), at[2]);
+    this.mesh.position.set(at[0], Math.max(BALL_RADIUS + groundHeight(at[0], at[2]), at[1]), at[2]);
     const metres = camera.position.distanceTo(this.mesh.position);
     const pictureHeight = 2 * metres * Math.tan((camera.fov * Math.PI) / 360);
     const wanted = (MIN_SCREEN * pictureHeight) / (2 * BALL_RADIUS);

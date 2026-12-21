@@ -16,9 +16,9 @@ export const decalAt = (part: string, x: number, y: number, z: number): number[]
   const name =
     part === "jersey" ? (z > 0 ? "chest" : "back") : part === "cap" && z > 0.06 ? "cap" : null;
   if (!name) return [9, 9, 0];
-  const { covers, side } = DECAL_TILES[name];
+  const { covers } = DECAL_TILES[name];
   const middle = name === "cap" ? CAP_FRONT : covers[1];
-  return [(side * (x - covers[0])) / covers[2], (y - middle) / covers[3], TILE[name]];
+  return [(x - covers[0]) / covers[2], (y - middle) / covers[3], TILE[name]];
 };
 
 const FALLBACK: Paint = { base: 0x888888, trim: 0x888888 };
@@ -106,4 +106,10 @@ const triple = (part: PartGeometry, i: number): [number, number, number] => [
   part.position[i * 3 + 2],
 ];
 
-export const DECAL_RECTS = TILES.map(({ at }) => at);
+/**
+ * Tiles seen from behind read right to left. Turning the rectangle rather than the vertices keeps
+ * `decal.x` continuous where front meets back, so sleeves never sweep across the lettering.
+ */
+export const DECAL_RECTS = TILES.map(({ at: [x, y, w, h], side }) =>
+  side > 0 ? [x, y, w, h] : [x + w, y, -w, h],
+);

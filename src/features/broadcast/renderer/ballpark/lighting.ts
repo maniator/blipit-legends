@@ -1,4 +1,5 @@
 import {
+  ACESFilmicToneMapping,
   type Camera,
   Color,
   DirectionalLight,
@@ -63,8 +64,6 @@ export const createLighting = (
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.03;
   key.shadow.radius = a.floodlights > 0.8 ? 3.5 : 1.6;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
   group.add(key, key.target);
   group.add(new HemisphereLight(a.skyLight, a.ground, a.skyFill));
   if (a.floodlights > 0.8 && quality !== "low") {
@@ -76,15 +75,31 @@ export const createLighting = (
     group.add(fill, back);
   }
 
-  const environment = environmentFrom(renderer, sky);
+  let environment = environmentFrom(renderer, sky);
   const before = {
     environment: scene.environment,
     intensity: scene.environmentIntensity,
     fog: scene.fog,
+    shadows: renderer.shadowMap.enabled,
+    shadowType: renderer.shadowMap.type,
+    curve: renderer.toneMapping,
   };
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  // Every light level here assumes a filmic curve; without it the park looks grey and flat.
+  renderer.toneMapping = ACESFilmicToneMapping;
   scene.environment = environment.texture;
   scene.environmentIntensity = a.environment;
-  scene.fog = new FogExp2(new Color(a.fogColor), a.fogDensity);
+  const fog = new FogExp2(new Color(a.fogColor), a.fogDensity);
+  scene.fog = fog;
+  // The browser may drop everything on the GPU; three.js refills it all except drawn textures.
+  const redraw = (): void => {
+    const ours = scene.environment === environment.texture;
+    environment.free();
+    environment = environmentFrom(renderer, sky);
+    if (ours) scene.environment = environment.texture;
+  };
+  renderer.domElement.addEventListener("webglcontextrestored", redraw);
 
   const ray = new Raycaster();
   const centre = new Vector3();
@@ -142,10 +157,17 @@ export const createLighting = (
     dispose: () => {
       key.shadow.map?.dispose();
       key.dispose();
+      renderer.domElement.removeEventListener("webglcontextrestored", redraw);
+      // A replacement park may already be up; leave what it set alone.
+      if (scene.environment === environment.texture) {
+        scene.environment = before.environment;
+        scene.environmentIntensity = before.intensity;
+        renderer.shadowMap.enabled = before.shadows;
+        renderer.shadowMap.type = before.shadowType;
+        renderer.toneMapping = before.curve;
+      }
+      if (scene.fog === fog) scene.fog = before.fog;
       environment.free();
-      scene.environment = before.environment;
-      scene.environmentIntensity = before.intensity;
-      scene.fog = before.fog;
     },
   };
 };

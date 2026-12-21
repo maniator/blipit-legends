@@ -39,6 +39,7 @@ CUPPED = dict(to="mouth", offset=(0.13, -0.12, 0.11), pole=(0.9, -0.7, 0.1), fin
 PALMS_OUT = dict(to="shoulder", offset=(0.4, -0.38, 0.52), pole=(0.4, -1, -0.7), fingers=(0.6, 0.1, 0.8), palm=(0, 1, 0.1), shrug=8)
 TALKING = dict(to="chest", offset=(0.26, -0.12, 0.45), pole=(0.6, -1, -0.4), fingers=(0.1, 0.35, 0.9), palm=(-0.7, 0.6, 0))
 STRETCH = dict(to="shoulder", offset=(0.0, 0.97, -0.02), pole=(1, 0, 0.1), fingers=(-0.35, 1, 0), palm=(-0.3, 0, 1), shrug=20)
+ON_FRIEND = dict(to="shoulder", offset=(0.66, 0.06, -0.12), pole=(0.3, -1, -0.5), fingers=(1, -0.25, 0.35), palm=(0, -1, 0.1), shrug=8)
 TRAY = dict(to="chest", offset=(0.26, -0.36, 0.32), pole=(0.7, -1, -0.8), fingers=(-0.1, 0.05, 1), palm=(-0.6, 0.8, 0))
 SWING_FORE = dict(to="shoulder", offset=(0.1, -0.86, 0.32), pole=(0.3, -0.3, -1), fingers=(-0.05, -0.85, 0.5), palm=(-1, 0, 0))
 SWING_BACK = dict(to="shoulder", offset=(0.14, -0.9, -0.24), pole=(0.3, 0, -1), fingers=(0, -1, -0.1), palm=(-1, 0, 0))
@@ -139,6 +140,12 @@ def key_poses(s):
         "palms_out": stand(PALMS_OUT, PALMS_OUT, chest=(-2, 0, 0), head=(-4, 0, 0)),
         "stretch_left": stand(STRETCH, STRETCH, chest=(-4, 0, 16), head=(-4, 0, 6), sway=0.04),
         "stretch_right": stand(STRETCH, STRETCH, chest=(-4, 0, -16), head=(-4, 0, -6), sway=-0.04),
+        "sway_left": stand(BY_SIDE, BY_SIDE, chest=(0, 4, 9), head=(-3, 0, 4), sway=0.055),
+        "sway_right": stand(BY_SIDE, BY_SIDE, chest=(0, -4, -9), head=(-3, 0, -4), sway=-0.055),
+        "arm_left_left": stand(ON_FRIEND, BY_SIDE, chest=(0, 0, 9), head=(-3, 0, 4), sway=0.055),
+        "arm_left_right": stand(ON_FRIEND, BY_SIDE, chest=(0, 0, -9), head=(-3, 0, -4), sway=-0.055),
+        "arm_right_left": stand(BY_SIDE, ON_FRIEND, chest=(0, 0, 9), head=(-3, 0, 4), sway=0.055),
+        "arm_right_right": stand(BY_SIDE, ON_FRIEND, chest=(0, 0, -9), head=(-3, 0, -4), sway=-0.055),
     }
     for i in range(4):
         left, right = (SWING_BACK, SWING_FORE) if i < 2 else (SWING_FORE, SWING_BACK)

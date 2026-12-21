@@ -10,7 +10,13 @@ import type {
 } from "@feat/broadcast/renderer/types";
 import { sampleBall } from "@feat/broadcast/timeline/sampling";
 import type { CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
-import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import {
+  ACESFilmicToneMapping,
+  PCFSoftShadowMap,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+} from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import type { CameraMode } from "../cameras/CameraRig";
@@ -18,6 +24,7 @@ import { CameraRig } from "../cameras/CameraRig";
 import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
 import { FrameGovernor } from "./FrameGovernor";
+import { LooseBat } from "./LooseBat";
 import { createSketchLibrary } from "./sketchCharacters";
 
 export interface SceneParts {
@@ -44,7 +51,13 @@ export interface SceneFrame {
   replaying: boolean;
 }
 
-const PIXEL_RATIO: Record<QualityLevel, number> = { low: 1, medium: 1.35, high: 1.75, ultra: 2 };
+/** Sharpest and softest picture per level, in device pixels per CSS pixel. */
+const PIXEL_RATIO: Record<QualityLevel, { min: number; max: number }> = {
+  low: { min: 1.2, max: 1.5 },
+  medium: { min: 1.5, max: 2.25 },
+  high: { min: 1.5, max: 2.5 },
+  ultra: { min: 2, max: 3 },
+};
 
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
 export class BroadcastScene {
@@ -52,10 +65,13 @@ export class BroadcastScene {
   private readonly scene = new Scene();
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
+  private readonly bat: LooseBat;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
   private orbit: OrbitControls | null = null;
   private clock = 0;
+  private size: readonly [number, number] | null = null;
+  private resized = false;
 
   private constructor(
     private readonly renderer: WebGLRenderer,
@@ -66,8 +82,9 @@ export class BroadcastScene {
   ) {
     this.scene = scene;
     this.ball = new BallView(scene);
+    this.bat = new LooseBat(scene);
     this.actors = new ActorPool(scene, library, options.looks);
-    this.governor = new FrameGovernor(this.maxPixelRatio, (ratio) => this.applyPixelRatio(ratio));
+    this.governor = new FrameGovernor(this.pixelRatios, () => (this.resized = true));
     options.canvas.addEventListener("webglcontextlost", this.handleLost);
     // Something worth looking at until the first play is ready.
     this.camera.position.set(0, 36, 34);
@@ -81,9 +98,13 @@ export class BroadcastScene {
     const { canvas, quality, onProgress, signal } = options;
     const renderer = new WebGLRenderer({
       canvas,
-      antialias: quality !== "low",
+      // Phones resolve multisampling on the chip, so smooth edges are nearly free there.
+      antialias: true,
       powerPreference: "high-performance",
     });
+    // Compresses bright sun the way film does; without it whites clip and shadows turn grey.
+    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1;
     renderer.shadowMap.enabled = quality !== "low";
     renderer.shadowMap.type = PCFSoftShadowMap;
     const scene = new Scene();
@@ -122,16 +143,23 @@ export class BroadcastScene {
     this.options.onContextLost();
   };
 
-  private get maxPixelRatio(): number {
-    return Math.min(PIXEL_RATIO[this.options.quality], window.devicePixelRatio || 1);
-  }
-
-  private applyPixelRatio(ratio: number): void {
-    this.renderer.setPixelRatio(ratio);
+  private get pixelRatios(): { min: number; max: number } {
+    const { min, max } = PIXEL_RATIO[this.options.quality];
+    const screen = window.devicePixelRatio || 1;
+    return { min: Math.min(min, screen), max: Math.min(max, screen) };
   }
 
   resize(width: number, height: number): void {
     if (width < 1 || height < 1) return;
+    this.size = [width, height];
+    this.resized = true;
+  }
+
+  /** Resizing wipes the canvas, so it only ever happens right before a new picture is drawn. */
+  private applySize(): void {
+    if (!this.resized || !this.size) return;
+    this.resized = false;
+    const [width, height] = this.size;
     this.renderer.setPixelRatio(this.governor.ratio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
@@ -175,6 +203,7 @@ export class BroadcastScene {
 
   /** Draws one frame. `dt` is presentation time, so a paused broadcast holds still. */
   render(frame: SceneFrame | null, mode: CameraMode, dt: number): void {
+    this.applySize();
     this.clock += dt;
     this.setFree(mode === "free");
     if (frame) {
@@ -182,6 +211,7 @@ export class BroadcastScene {
       this.orbit?.update();
       this.camera.updateMatrixWorld();
       this.actors.update(frame.script, frame.time, this.camera);
+      this.bat.update(frame.script, frame.time);
       const held = frame.script.ball.some(
         (s) => s.kind === "held" && s.t0 <= frame.time && frame.time < s.t1,
       );
@@ -206,6 +236,7 @@ export class BroadcastScene {
     this.orbit?.dispose();
     this.actors.dispose();
     this.ball.dispose();
+    this.bat.dispose();
     this.library.dispose();
     this.park.dispose();
     this.renderer.dispose();

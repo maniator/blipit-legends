@@ -1,5 +1,7 @@
 /** Moment-by-moment poses. Pure functions of time, so pausing, seeking and replays just work. */
 
+import { STRETCH } from "@feat/broadcast/audio/organ/repertoire/ceremony";
+
 export type Prop = "none" | "cup" | "phone" | "snack" | "finger";
 export const PROP_PART: Record<Prop, number> = {
   none: -1,
@@ -19,7 +21,13 @@ export interface Moment {
   watching: boolean;
   /** Extra height, for bouncing on the spot. */
   lift: number;
+  /** How far the mouth is open, from 0 to just under 1. */
+  voice?: number;
 }
+
+/** The stretch tune, "Take Me Out to the Ball Game", so bodies keep time with the organ. */
+export const SONG = { bpm: STRETCH[0]!.bpm, meter: 3, bars: 32 } as const;
+export const SONG_SECONDS = (SONG.bars * SONG.meter * 60) / SONG.bpm;
 
 export const ease = (t: number): number => {
   const c = Math.min(1, Math.max(0, t));
@@ -67,7 +75,8 @@ export interface Clip {
   home: string;
   standing: boolean;
   prop?: Prop;
-  play(t: number, tempo: number): Moment;
+  /** `t` runs from when this person joined in, `news` from the event that set everyone off. */
+  play(t: number, tempo: number, news: number): Moment;
 }
 
 const sitting = (home: string, play?: Clip["play"], prop?: Prop): Clip => ({
@@ -135,14 +144,28 @@ export const CLIPS = {
   standGasp: upright("gasp", () => hold("gasp")),
   jeer: upright("jeer", (t, k) => alternate("jeer", "palms_out", t, 0.35 + k * 0.2)),
   palmsOut: upright("palms_out", () => hold("palms_out")),
-  // Everyone sways with the song, so tempo is shared and only the depth of the lean differs.
-  stretch: upright("stand", (t, k) =>
-    t < 5
-      ? alternate("stretch_left", "stretch_right", t, 0.24)
-      : k < 0.6
-        ? alternate("clap_high_open", "clap_high_shut", t, 1.55)
-        : alternate("wave_in", "wave_out", t, 0.775),
-  ),
+  sway: upright("sway_left", (_t, k, news) => swaying("sway", k, news)),
+  // An arm around the friend on that side.
+  armLeft: upright("arm_left_left", (_t, k, news) => swaying("arm_left", k, news)),
+  armRight: upright("arm_right_left", (_t, k, news) => swaying("arm_right", k, news)),
+  stretchOut: upright("stretch_left", (t) => {
+    const once = 1 / 0.24;
+    if (t < once) return alternate("stretch_left", "stretch_right", t, 0.24);
+    return between("stretch_left", "stand", ease(t - once), hold("stand"));
+  }),
+  songClap: upright("stand_clap_open", (_t, k, news) => {
+    const { beat, late } = songAt(news, k);
+    // Hands meet on the second and third beats, as the organist asks.
+    const inBar = (((beat - late * 0.16) % SONG.meter) + SONG.meter) % SONG.meter;
+    const gap = Math.min(Math.abs(inBar - 1), Math.abs(inBar - 2));
+    const shut = 1 - ease(gap / 0.45);
+    return between("stand_clap_open", "stand_clap_shut", shut, singing(news, k, 0.7));
+  }),
+  songWave: upright("wave_in", (_t, k, news) => {
+    const { bar, late } = songAt(news, k);
+    const swing = 0.5 - 0.5 * Math.cos((bar - late * 0.15) * Math.PI);
+    return between("wave_in", "wave_out", swing, singing(news, k, 0.9));
+  }),
 } satisfies Record<string, Clip>;
 
 export type ClipName = keyof typeof CLIPS;
@@ -152,6 +175,31 @@ function talk(pose: string, t: number, k: number): Moment {
   const at = t % (5 + k * 3);
   if (at < 0.6) return between("sit", pose, ease(at / 0.6), base);
   // Nodding and gesturing: drift partway back and forth while turned to a friend.
-  if (at < 4) return between(pose, "sit", 0.09 + 0.09 * Math.sin(at * (3 + k * 2)), base);
+  if (at < 4) {
+    const voice = Math.max(0, Math.sin(at * (9 + k * 4))) * 0.35;
+    return between(pose, "sit", 0.09 + 0.09 * Math.sin(at * (3 + k * 2)), { ...base, voice });
+  }
   return between(pose, "sit", ease((at - 4) / 0.6), at > 4.4 ? hold("sit") : base);
+}
+
+function songAt(news: number, k: number): { beat: number; bar: number; late: number } {
+  const beat = Math.max(0, (news * SONG.bpm) / 60);
+  return { beat, bar: beat / SONG.meter, late: ((k * 7.3) % 1) - 0.35 };
+}
+
+/** One lean to each side every two bars. Whole rows go the same way, but nobody is exact. */
+function swaying(pose: "sway" | "arm_left" | "arm_right", k: number, news: number): Moment {
+  const { bar, late } = songAt(news, k);
+  const swing = Math.sin((bar - late * 0.12) * Math.PI) * (0.55 + 0.45 * k);
+  return between(`${pose}_left`, `${pose}_right`, 0.5 + 0.5 * swing, singing(news, k, 0.85));
+}
+
+/** Mouths open on the notes and close between phrases; some people only mumble along. */
+function singing(news: number, k: number, share: number): Moment {
+  const base = hold("stand");
+  if (news < 0 || news > SONG_SECONDS || (k * 13.7) % 1 > share) return base;
+  const { beat, bar, late } = songAt(news, k);
+  const note = Math.abs(Math.cos((beat - 0.25 - late * 0.12) * Math.PI));
+  const breath = bar % 4 > 3.35 ? 0.1 : 1;
+  return { ...base, voice: note * breath * (0.45 + 0.5 * ((k * 5.1) % 1)) };
 }

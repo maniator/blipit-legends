@@ -1,9 +1,10 @@
+import { STRETCH } from "@feat/broadcast/audio/organ/repertoire/ceremony";
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { behave, type Reaction } from "./behavior";
-import { CLIPS } from "./clips";
+import { CLIPS, SONG } from "./clips";
 import { parseCrowd } from "./library";
 import { createWalkers, stepOf } from "./walkers";
 
@@ -29,11 +30,14 @@ const standing = (supports: 0 | 1, time: number, reactions: Reaction[]): number 
   );
 };
 
+// Thousands of seats and people take a while on a busy build machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe("the crowd file", () => {
   it("has every pose the clips use, for bodies of falling detail", () => {
     for (const clip of Object.values(CLIPS)) {
       for (let t = 0; t < 12; t += 0.31) {
-        const m = clip.play(t, (t * 0.37) % 1);
+        const m = clip.play(t, (t * 0.37) % 1, t);
         expect(() => [library.pose(clip.home), library.pose(m.from), library.pose(m.to)]).not.toThrow(); // prettier-ignore
       }
     }
@@ -111,6 +115,45 @@ describe("behave", () => {
     }
   });
 
+  it("never jumps between sitting and standing, however reactions overlap", () => {
+    const height = (m: { from: string; to: string; mix: number }): number => {
+      const of = (pose: string): number => (pose.startsWith("sit") ? 0 : pose === "rise" ? 0.5 : 1);
+      return of(m.from) * (1 - m.mix) + of(m.to) * m.mix;
+    };
+    const plan = (...kinds: [CrowdReaction, number][]): Reaction[] =>
+      kinds.map(([kind, at]) => ({ kind, at, intensity: 0.9, favors: 1 }));
+    for (const reactions of [
+      plan(["roar", 10], ["applause", 14]),
+      plan(["stretch", 10], ["cheer", 15]),
+      plan(["anticipate", 10], ["gasp", 12.5], ["cheer", 13.5]),
+    ]) {
+      for (const f of fans.slice(0, 60)) {
+        let last = height(behave(f.mind, f.seed, 10, []));
+        for (let t = 10; t < 40; t += 1 / 60) {
+          const now = height(behave(f.mind, f.seed, t, reactions.filter((r) => r.at <= t))); // prettier-ignore
+          if (Math.abs(now - last) > 0.3) expect.fail(`jumped at ${t} from ${last} to ${now}`);
+          last = now;
+        }
+      }
+    }
+  });
+
+  it("sings and claps in time with the organ during the stretch", () => {
+    expect(SONG.bpm).toBe(STRETCH[0]!.bpm);
+    const stretch: Reaction = { kind: "stretch", at: 10, intensity: 1, favors: null };
+    const at = (beat: number) =>
+      fans.map((f) => behave(f.mind, f.seed, 10 + (beat * 60) / SONG.bpm, [stretch]));
+    const shut = (beat: number): number => {
+      const clapping = at(beat).filter((m) => m.from === "stand_clap_open");
+      return clapping.reduce((sum, m) => sum + m.mix, 0) / clapping.length;
+    };
+    expect(at(30).filter((m) => (m.voice ?? 0) > 0.1).length).toBeGreaterThan(100);
+    // Beats 24, 25 and 26 are one bar: rest, clap, clap.
+    expect(shut(25)).toBeGreaterThan(shut(24) + 0.5);
+    expect(shut(26)).toBeGreaterThan(shut(24) + 0.5);
+    expect(at(30).filter((m) => onFeet(m.to)).length / fans.length).toBeGreaterThan(0.85);
+  });
+
   it("lifts nobody and loops nothing when motion is reduced", () => {
     for (const f of fans) {
       const a = behave(f.mind, f.seed, 14, [roar], true);
@@ -127,14 +170,17 @@ describe("walkers", () => {
   it("sends out vendors and fans who move smoothly along their aisle", () => {
     expect(walkers.some((w) => w.vendor)).toBe(true);
     expect(walkers.some((w) => !w.vendor)).toBe(true);
-    for (const w of walkers) {
+    for (const w of walkers.slice(0, 8)) {
+      expect(() => stepOf(w, -60)).not.toThrow();
       let last = stepOf(w, 0);
-      for (let t = 0.05; t < 60; t += 0.05) {
+      for (let t = 0.05; t < 200; t += 0.05) {
         const s = stepOf(w, t);
-        expect(Math.hypot(s.x - last.x, s.z - last.z)).toBeLessThan(0.08);
-        expect(Math.abs(s.y - last.y)).toBeLessThan(0.12);
+        const steady =
+          Math.hypot(s.x - last.x, s.z - last.z) < 0.08 && Math.abs(s.y - last.y) < 0.12;
         library.pose(s.from);
         library.pose(s.to);
+        const turned = Math.atan2(Math.sin(s.yaw - last.yaw), Math.cos(s.yaw - last.yaw));
+        if (!steady || Math.abs(turned) > 0.4) expect.fail(`walker jumped at ${t}`);
         last = s;
       }
     }

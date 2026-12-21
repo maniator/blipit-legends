@@ -108,7 +108,7 @@ export const createKitMaterial = (
     maskMap: { value: textures.kitMask },
     decalMap: { value: decals ?? textures.kitMask },
     lettered: { value: decals ? 1 : 0 },
-    decalRects: { value: DECAL_RECTS.map((r) => new Vector4(...r)) },
+    decalRects: { value: DECAL_RECTS.map((r) => new Vector4().fromArray(r)) },
   });
   return material;
 };

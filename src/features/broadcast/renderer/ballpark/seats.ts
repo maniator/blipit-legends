@@ -78,15 +78,26 @@ const seatMaterial = (): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec4 place;")
+      .replace(
+        "#include <common>",
+        "#include <common>\nattribute vec4 place;\nvarying float vShade;",
+      )
       .replace(
         "#include <beginnormal_vertex>",
         `#include <beginnormal_vertex>
         float cs = cos(place.w), sn = sin(place.w);
         mat3 turn = mat3(cs, 0.0, -sn, 0.0, 1.0, 0.0, sn, 0.0, cs);
-        objectNormal = turn * objectNormal;`,
+        // Sun-faded unevenly, and darker down where legs and the next row block the light.
+        float faded = fract(sin(dot(place.xz, vec2(12.99, 78.23))) * 43758.5);
+        vShade = (0.45 + 0.55 * smoothstep(0.25, 0.85, position.y)) * (0.84 + 0.26 * faded);        objectNormal = turn * objectNormal;`,
       )
       .replace("#include <begin_vertex>", "vec3 transformed = turn * position + place.xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vShade;")
+      .replace(
+        "#include <color_fragment>",
+        "#include <color_fragment>\ndiffuseColor.rgb *= vShade;",
+      );
   };
   return material;
 };
@@ -116,7 +127,7 @@ export const createSeats = (design: ParkDesign, quality: QualityLevel) => {
     group,
     update: (camera: Camera): void => {
       const visible = view.sections(camera);
-      const key = visible.map((v) => `${v.id}${v.pixels > 70 ? "n" : "f"}`).join();
+      const key = visible.map((v) => v.id * 2 + Number(v.pixels > 70)).sort((a, b) => a - b).join(); // prettier-ignore
       if (key === drawn) return;
       drawn = key;
       const lists = [near, far].map((g) => g.getAttribute("place") as InstancedBufferAttribute);

@@ -17,7 +17,7 @@ export type SceneStatus =
 export const autoQuality = (): QualityLevel => {
   const cores = navigator.hardwareConcurrency || 4;
   const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
-  if (touch) return cores >= 8 ? "medium" : "low";
+  if (touch) return cores >= 6 ? "medium" : "low";
   return cores >= 8 ? "high" : "medium";
 };
 
@@ -124,8 +124,8 @@ export const useBroadcastLoop = ({ director, status, camera, onFrame }: LoopOpti
       const shown = director.frame();
       if (shown && !shown.replaying) scene.prepare(shown.script);
       const still = director.snapshot().paused && !shown?.replaying;
-      scene.render(shown, latest.current.camera, still ? 0 : Math.min(seconds, 0.1));
       scene.measure(seconds);
+      scene.render(shown, latest.current.camera, still ? 0 : Math.min(seconds, 0.1));
       latest.current.onFrame?.(scene);
     };
     frame = requestAnimationFrame(draw);
