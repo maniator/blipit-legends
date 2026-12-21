@@ -2,7 +2,7 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 
 import restData from "./skeletonRest.json";
 import type { BoneName, SkeletonRest } from "./types";
-import { add, addScaled, length, sub } from "./vec";
+import { addScaled, cross, length, sub } from "./vec";
 
 export type Side = "l" | "r";
 export const SIDES: readonly Side[] = ["l", "r"];
@@ -45,21 +45,33 @@ export const LEG_REACH =
 export interface HandPoint {
   along: number;
   out: number;
+  /** Metres toward the little finger; negative toward the thumb. */
+  across?: number;
 }
 /** Center of a gripped handle. */
 export const GRIP: HandPoint = { along: 0.088, out: 0.03 };
 /** Center of a ball held in the fingertips. */
 export const BALL_IN_FINGERS: HandPoint = { along: 0.135, out: 0.052 };
-/** Center of a ball in the pocket of a glove or mitt. */
-export const GLOVE_POCKET: HandPoint = { along: 0.15, out: 0.07 };
+/**
+ * Center of a ball in the pocket of a glove or mitt, between thumb and first finger. Measured on
+ * the shapes in `scripts/broadcast/characters/equipment.py`: any higher and it sticks out through
+ * the fingers when the glove closes.
+ */
+export const GLOVE_POCKET: HandPoint = { along: 0.102, out: 0.058, across: -0.022 };
 
 /** Bat, measured from the bottom hand's grip center toward the barrel. */
 export const BAT = {
-  topHand: 0.09,
+  topHand: 0.082,
   sweetSpot: 0.62,
   barrelEnd: 0.79,
   knob: -0.07,
 } as const;
 
-export const handPoint = (wrist: Vec3, dir: Vec3, palm: Vec3, at: HandPoint): Vec3 =>
-  add(addScaled(wrist, dir, at.along), [palm[0] * at.out, palm[1] * at.out, palm[2] * at.out]);
+export const handPoint = (
+  side: Side,
+  { wrist, dir, palm }: { wrist: Vec3; dir: Vec3; palm: Vec3 },
+  at: HandPoint,
+): Vec3 => {
+  const point = addScaled(addScaled(wrist, dir, at.along), palm, at.out);
+  return addScaled(point, cross(dir, palm), (at.across ?? 0) * (side === "l" ? 1 : -1));
+};

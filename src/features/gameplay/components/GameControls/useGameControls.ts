@@ -37,7 +37,7 @@ export const useGameControls = ({
   gameStarted?: boolean;
 } = {}) => {
   const { dispatch, dispatchLog, log: _log, ...currentState }: ContextValue = useGameContext();
-  const { strikes, balls, pendingDecision, teams, inning, atBat, gameOver } = currentState;
+  const { pendingDecision, teams, inning, atBat, batterIndex, gameOver } = currentState;
 
   const [speed, setSpeed] = useLocalStorage("speed", SPEED_NORMAL);
   const [announcementVolume, setAnnouncementVolumeState] = useLocalStorage("announcementVolume", 1);
@@ -54,6 +54,8 @@ export const useGameControls = ({
   // emitter timing in usehooks-ts v3.
   const [paused, setPaused] = React.useState(false);
   const [currentSaveId, setCurrentSaveId] = React.useState<string | null>(null);
+  const [loadCount, setLoadCount] = React.useState(0);
+  const notifySaveLoaded = React.useCallback(() => setLoadCount((n) => n + 1), []);
 
   // Sanitize values read from localStorage — invalid entries are coerced to safe defaults
   // and immediately written back so the bad value is evicted on first render.
@@ -97,8 +99,10 @@ export const useGameControls = ({
   }, [gameOver]);
 
   const { skipDecision } = useGameRefs({
-    strikes,
-    balls,
+    inning,
+    atBat,
+    batterIndex,
+    loadCount,
     pendingDecision,
   });
 
@@ -205,6 +209,7 @@ export const useGameControls = ({
     handlePitch,
     currentSaveId,
     setCurrentSaveId,
+    notifySaveLoaded,
     ...playerControls,
   };
 };

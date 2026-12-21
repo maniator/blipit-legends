@@ -55,6 +55,13 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
       },
       {
+        what: "Swinging",
+        by: "Carnegie Mellon University motion capture database, mocap.cs.cmu.edu, created with funding from NSF EIA-0196217. Shortened and fitted to our players.",
+        license: "Free to use, not to be resold as recordings",
+        source: "http://mocap.cs.cmu.edu",
+        licenseUrl: "http://mocap.cs.cmu.edu/faqs.php",
+      },
+      {
         what: "Standing, stretching and looking around",
         by: "Microsoft Rocketbox motion recordings. Copyright © 2020 Microsoft. Shortened and fitted to our players.",
         license: "MIT License",

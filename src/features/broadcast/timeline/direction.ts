@@ -87,6 +87,9 @@ const boothOpening = (kind: Assembly["kind"]) => {
   return kind === "new_batter" ? ("matchup" as const) : ("between_pitches" as const);
 };
 
+/** Seconds after contact to look at the outfielder, and before a home run lands to look away. */
+const CHASE = { after: 1.7, leaves: 1.1 };
+
 /** Follow the ball once it is hit. */
 export const directContact = (
   draft: ScriptDraft,
@@ -102,6 +105,13 @@ export const directContact = (
   const flight = draft.revealAt - contactAt;
   if (event.result === "fly_out" && deep && under && flight > 3)
     draft.shot({ t: draft.revealAt - 1.9, kind: cover, subject: under });
+  if (event.result !== "fly_out" && deep && under?.endsWith("F") && flight > CHASE.after + 1.5) {
+    // Past the infield there is only grass around the ball: show who is going after it.
+    const chasing = cover === "outfield_high" ? "outfield_track" : "outfield_high";
+    draft.shot({ t: contactAt + CHASE.after, kind: chasing, subject: under });
+    if (event.result === "homerun")
+      draft.shot({ t: draft.revealAt - CHASE.leaves, kind: cover, subject: "ball" });
+  }
   // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing.
   if (event.result === "double" || event.result === "triple")
     draft.shot({
@@ -163,4 +173,24 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
     else if (event.runs > 0) draft.cue({ t: t + 1, kind: "organ", piece: "run", maxDuration: 6 });
   }
   if (big >= 0.25) draft.cue({ t: t + 3, kind: "booth", beat: "aftermath" });
+};
+
+/** Seconds a face is on the air. */
+const FACE_SECONDS = 2.2;
+
+/**
+ * A look at the hitter's face after a big hit, or the pitcher's after a run scores on an out.
+ * Returns when the picture may change again.
+ */
+export const showFeeling = (draft: ScriptDraft, event: PitchEvent | StealEvent): number => {
+  if (event.kind !== "pitch" || event.outcome !== "in_play" || event.endsGame) return 0;
+  const long = event.result === "double" || event.result === "triple";
+  if (event.result === "homerun" || (!long && event.runs === 0)) return 0;
+  const subject = event.outs > 0 ? "P" : "batter";
+  const actor = draft.get(subject);
+  // Not while they are still running.
+  const t = Math.max(draft.revealAt + 1.2, Math.min(actor.idleFrom, draft.revealAt + 2.6));
+  if (actor.track.visible[1] < t + FACE_SECONDS) return 0;
+  draft.shot({ t, kind: "face_close", subject });
+  return t + FACE_SECONDS;
 };

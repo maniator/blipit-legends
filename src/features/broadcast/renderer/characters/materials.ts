@@ -103,16 +103,22 @@ diffuseColor.rgb *= detail.r;
 `;
 
 /** Where the avatars' face maps keep the eyeball. */
-const EYE = { left: 0.17, right: 0.35, top: 0.16 };
+const EYE = { left: 0.2, right: 0.35, top: 0.16 };
+/** … and the inside of the mouth, which hardly any daylight reaches. */
+const MOUTH = { right: 0.195, top: 0.38 };
 /** Sheets: 0 photo face, 1 arms and hands. */
 const SKIN_COLOR = /* glsl */ `
 vec3 photo = texture2D( faceMap, vNormalMapUv ).rgb * tint;
 // The arm map is centered on one half, so it can take any skin tone.
 vec3 flesh = texture2D( armMap, vNormalMapUv ).rgb * 2.0;
 float rough = 0.55;
+float gloss = 1.0;
 if ( vSheet < 0.5 ) {
   diffuseColor.rgb = photo * vColor.rgb;
   rough -= 0.40 * step( ${EYE.left}, vNormalMapUv.x ) * step( vNormalMapUv.x, ${EYE.right} ) * step( vNormalMapUv.y, ${EYE.top} );
+  float inside = step( vNormalMapUv.x, ${MOUTH.right} ) * step( vNormalMapUv.y, ${MOUTH.top} );
+  diffuseColor.rgb *= 1.0 - 0.45 * inside;
+  gloss = 1.0 - inside;
 } else {
   float weight = dot( flesh, vec3( 0.333 ) );
   diffuseColor.rgb = vColor.rgb * mix( flesh, vec3( mix( 1.0, weight, 0.5 ) ), vTrim.a );
@@ -146,6 +152,14 @@ void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometry
   reflectedLight.directDiffuse += woven * rim * 0.35 * ( 0.25 + 0.75 * facing ) * directLight.color * BRDF_Lambert( material.diffuseColor );
 }
 #define RE_Direct RE_Direct_Cloth
+`;
+
+/** The dark of the mouth must not mirror the sky. */
+const SKIN_GLOSS = /* glsl */ `
+#include <lights_physical_fragment>
+material.specularColor *= gloss;
+material.specularColorBlended *= gloss;
+material.specularF90 *= gloss;
 `;
 
 const BUMP_READ = "vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0";
@@ -185,6 +199,7 @@ const patch = (
         "#include <normal_fragment_begin>",
         ShaderChunk.normal_fragment_begin.replace(FACING, kit ? FOLDED : FACING),
       )
+      .replace("#include <lights_physical_fragment>", (chunk) => (kit ? chunk : SKIN_GLOSS))
       .replace("#include <color_fragment>", kit ? KIT_COLOR : SKIN_COLOR)
       .replace(
         "#include <roughnessmap_fragment>",

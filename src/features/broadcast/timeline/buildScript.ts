@@ -4,8 +4,10 @@ import { assemble } from "./assemble";
 import { awardFirst, playFoul, playTaken } from "./atBatEnd";
 import { fillBench } from "./bench";
 import { changePitcher, holdStage, pinchHit, shiftDefense } from "./ceremony";
+import { postCoaches } from "./coaches";
 import { cosmeticFor } from "./cosmetic";
-import { directBuildUp, directContact, directResult } from "./direction";
+import { directBuildUp, directContact, directResult, showFeeling } from "./direction";
+import { standDown } from "./fielding";
 import { finale, retireSide } from "./halfEnd";
 import { playBall } from "./inPlay";
 import type { Delivery } from "./pitchSequence";
@@ -64,6 +66,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.quiet.push([0, seconds]);
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);
+    if (event.kind === "pinch_hitter") fillBench(draft, event, stage);
     return draft.finish(event, seconds);
   }
 
@@ -74,9 +77,9 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.quiet.push([0, t]);
     draft.revealAt = t;
     draft.shot({ t: 0, kind: "wide", subject: null });
-    const end = awardFirst(draft, event, t);
+    const end = awardFirst(draft, event, { t, hurried: pacing === "fast" });
     directResult(draft, event, pacing);
-    return draft.finish(event, pacing === "fast" ? t + 2 : end);
+    return draft.finish(event, end);
   }
 
   draft.quiet.push([0, assembly.ready]);
@@ -93,11 +96,18 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   } else {
     over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
   }
+  if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event));
   if (event.endsGame) over = finale(draft, event, { over, pacing });
   else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
+  // A ball over the fence or a runner safe at the bag leaves nothing to crouch for.
+  const decided = event.kind === "steal" || (event.kind === "pitch" && event.result === "homerun");
+  const relaxed = decided ? Math.min(deadAt, draft.revealAt + 0.5) : deadAt;
+  standDown(draft, relaxed);
+  const contactAt = event.kind === "pitch" && event.outcome === "in_play" ? delivery.cross : null;
+  postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });
   fillBench(draft, event, stage);
   const duration = over + (settled ? 0.2 : 0);
-  draft.quiet.push([deadAt, duration]);
+  draft.quiet.push([relaxed, duration]);
   return draft.finish(event, duration);
 };
 
