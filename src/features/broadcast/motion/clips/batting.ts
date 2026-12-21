@@ -67,7 +67,7 @@ const FINISH = {
   hips: [90, -4, 3],
   chest: [34, -4, 4],
   footL: [0.5, 0, 0.09, 48, 0],
-  footR: [-0.32, 0, 0.1, 68, 58],
+  footR: [-0.36, 0, 0.09, 68, 58],
   bat: [0.08, 1.45, -0.35, -0.86, -0.04, 0.12],
 };
 
@@ -145,8 +145,8 @@ const swing = (style: number, c: number, launch: number, end: number): AuthoredC
     footR: [
       key(0, s.footR),
       [go, ...s.footR],
-      [before(0.06), -0.35, 0, 0.09, 26, 30],
-      [c, -0.34, 0, 0.09, 50, 46],
+      [before(0.06), -0.36, 0, 0.09, 26, 30],
+      [c, -0.36, 0, 0.09, 50, 46],
       key(after(0.2), FINISH.footR),
     ],
     gripL: [[0, 1]],
@@ -187,8 +187,15 @@ export const batPractice: ClipBuilder = ({ style }) => {
     pelvis: back(clip.pelvis, s.pelvis),
     hips: back(clip.hips, s.hips),
     chest: back(clip.chest, s.chest),
+    armL: [...clip.armL, [1.85, clip.armL[clip.armL.length - 1][1]], [2.7, batArmL]],
+    armR: [...clip.armR, [1.85, clip.armR[clip.armR.length - 1][1]], [2.7, batArmR]],
     look: back(clip.look, PITCHER),
-    footL: back(clip.footL, s.footL),
+    footL: [
+      ...clip.footL,
+      [2.05, ...FINISH.footL],
+      [2.28, 0.42, 0.06, 0.08, 30, 12],
+      key(2.5, s.footL),
+    ],
     footR: back(clip.footR, s.footR),
     bat: [
       ...(clip.bat as Keys),
@@ -266,7 +273,7 @@ export const batBunt: ClipBuilder = ({ style }) => {
       [0.22, 0.36, 0.05, 0.02, 40, 8],
       [0.36, 0.36, 0, 0.0, 62, 0],
     ],
-    footR: [key(0, s.footR), [0.1, ...s.footR], [0.4, -0.34, 0, 0.12, 52, 32]],
+    footR: [key(0, s.footR), [0.1, ...s.footR], [0.4, -0.36, 0, 0.09, 52, 32]],
     gripL: [[0, 1]],
     gripR: [
       [0, 1],

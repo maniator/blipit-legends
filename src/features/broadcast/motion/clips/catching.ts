@@ -77,8 +77,18 @@ export const catcherThrow: ClipBuilder = () => {
     chest: [key(0, CROUCH.chest), [0.1, -8, 16, 0], ...body.chest],
     armL: [[0, mittDeep], ...arms.armL],
     armR: [[0, bareSafe], ...arms.armR],
-    footL: [key(0, CROUCH.footL), [0.07, ...CROUCH.footL], ...body.footL],
-    footR: [key(0, CROUCH.footR), [0.05, ...CROUCH.footR], ...body.footR],
+    footL: [
+      key(0, CROUCH.footL),
+      [0.04, ...CROUCH.footL],
+      [0.11, 0.25, 0.05, 0.24, -5, 12],
+      ...body.footL,
+    ],
+    footR: [
+      key(0, CROUCH.footR),
+      [0.03, ...CROUCH.footR],
+      [0.1, -0.34, 0.03, 0.08, -48, 18],
+      ...body.footR,
+    ],
   };
 };
 

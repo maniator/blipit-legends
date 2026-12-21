@@ -79,9 +79,13 @@ const aimBat = (frame: Frame, delta: Vec3, w: number): Frame => {
   return {
     ...frame,
     bat: { ...frame.bat, dir: aimed, grip: addScaled(goal, aimed, -BAT.sweetSpot) },
-    pelvis: add(frame.pelvis, [delta[0] * 0.3 * w, -drop * 0.22, delta[2] * 0.15 * w]),
+    pelvis: add(frame.pelvis, [delta[0] * 0.3 * w, -drop * 0.32, delta[2] * 0.15 * w]),
     // Low pitches are reached by bending over the plate, not by dropping the arms alone.
-    chestRot: [frame.chestRot[0], frame.chestRot[1], frame.chestRot[2] + drop * 0.45],
+    chestRot: [
+      frame.chestRot[0],
+      frame.chestRot[1] + Math.max(0, drop) * 0.45,
+      frame.chestRot[2] + drop * 0.45,
+    ],
   };
 };
 

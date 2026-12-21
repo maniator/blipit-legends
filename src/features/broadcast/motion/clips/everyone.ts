@@ -232,6 +232,6 @@ export const warmupThrow: ClipBuilder = () => {
     armL: [[0, glove], ...arms.armL],
     armR: [[0, ball], ...arms.armR],
     footL: [key(0, STAND.footL), [0.1, 0.18, 0.04, 0.24, -20, 8], ...body.footL],
-    footR: [at(0, STAND.footR), ...body.footR],
+    footR: [at(0, STAND.footR), [0.1, -0.26, 0.05, 0.07, -38, 14], ...body.footR],
   };
 };

@@ -117,11 +117,14 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
   const rear = feet[foot];
   const planted = rear[rear.length - 1].slice(1);
   const off = plants[plants.length - 2] + 0.1;
-  const [rx, rz] = spot(finish - 0.55, -RUN.width);
+  const [nextX, nextZ] = spot(travel(end + 0.05) - 0.06, -RUN.width);
+  const [rx, rz] = spot(finish - 0.31, -RUN.width);
   rear.push(
     [off - 0.08, ...planted],
     [off, planted[0], 0, planted[2], heading, 62],
-    [end, rx, 0.45, rz, heading, 90],
+    [end, rx, 0.51, rz, heading, 86],
+    // Already swinging through, as the gait continues it.
+    [end + 0.05, nextX, 0.49, nextZ, heading, 70],
   );
   const reachFar = 40;
   return {
