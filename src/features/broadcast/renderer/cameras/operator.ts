@@ -20,6 +20,8 @@ const EVERY = 0.1;
 const SETTLES = 1.2;
 /** Picture heights a second the view may slide by before the lens opens up. */
 const COMFORTABLE = 2;
+/** A camera with less time than this left after contact holds its picture and lets the cut come. */
+const WORTH_FOLLOWING = 1;
 
 const contactTimes = new WeakMap<PlayScript, number>();
 /** Last moment the ball leaves the bat, if it does, so cameras know when to follow it. */
@@ -35,6 +37,8 @@ const contactTime = (script: PlayScript): number => {
 export interface Assignment {
   script: PlayScript;
   shot: Shot;
+  /** When the next camera takes over. */
+  until: number;
   upright: boolean;
   /** Cut to at `shot.t`: nothing before that moment is this camera's business. */
   fresh: boolean;
@@ -50,8 +54,9 @@ const ballAt = (script: PlayScript, time: number): Vec3 | null => {
   return sampleBall(script, time);
 };
 
-const contextAt = ({ script, shot, upright }: Assignment, time: number): ShotContext => {
+const contextAt = ({ script, shot, until, upright }: Assignment, time: number): ShotContext => {
   const ball = ballAt(script, time);
+  const contact = contactTime(script);
   const actor = script.actors.find((a) => a.role === shot.subject);
   // The body, not the spot it is planned from: a batter stepping out leaves that behind.
   const frame = actor && sampleActor(actor, time);
@@ -63,7 +68,7 @@ const contextAt = ({ script, shot, upright }: Assignment, time: number): ShotCon
     subjectYaw:
       shot.subject === "C" ? Math.PI : actor ? sampleActor(actor, shot.t + SETTLES).root.yaw : 0,
     ball,
-    ballLive: time > contactTime(script) + 0.15,
+    ballLive: time > contact + 0.15 && until > contact + WORTH_FOLLOWING,
     focus: shot.focus ?? null,
     battingTeam: script.event.battingTeam,
     upright,
@@ -88,32 +93,35 @@ export class Operator {
 
   /** What the camera shows at `time`, with its moves eased. */
   at(time: number): Framing {
-    const { shot, fresh } = this.assignment;
+    const { shot, until, fresh } = this.assignment;
+    // What comes after the cut is the next camera's business.
+    const last = Math.max(Math.floor(time / EVERY), Math.ceil(until / EVERY) - 1);
     const from = Math.max(time - BEHIND, fresh ? Math.min(shot.t, time) : -Infinity);
     const position = [0, 0, 0];
     const target = [0, 0, 0];
+    // Averaged as ratios, so a lens opens as steadily as it closes.
     const span = [0, 0];
     let total = 0;
     let whole = false;
-    let slid = 0;
+    let open = 0;
     for (let i = Math.ceil(from / EVERY); i * EVERY < time + AHEAD; i++) {
       const away = i * EVERY < time ? (time - i * EVERY) / BEHIND : (i * EVERY - time) / AHEAD;
       const weight = 0.5 + 0.5 * Math.cos(Math.PI * away);
-      const framing = this.framing(i);
+      const framing = this.framing(Math.min(i, last));
       framing.position.forEach((v, axis) => (position[axis] += v * weight));
       framing.target.forEach((v, axis) => (target[axis] += v * weight));
-      framing.span.forEach((v, axis) => (span[axis] += v * weight));
-      const next = this.framing(i + 1).target;
-      slid += Math.hypot(...next.map((v, axis) => v - framing.target[axis])) * weight;
+      framing.span.forEach((v, axis) => (span[axis] += Math.log(v) * weight));
+      const next = this.framing(Math.min(i + 1, last)).target;
+      const slide = Math.hypot(...next.map((v, axis) => v - framing.target[axis])) / EVERY;
+      open += Math.log(Math.max(1, slide / COMFORTABLE / framing.span[1])) * weight;
       whole ||= framing.whole === true;
       total += weight;
     }
     const mean = (sum: number) => sum / total;
-    const open = Math.max(1, mean(slid) / EVERY / COMFORTABLE / mean(span[1]));
     return {
       position: position.map(mean) as unknown as Vec3,
       target: target.map(mean) as unknown as Vec3,
-      span: span.map((sum) => mean(sum) * open) as unknown as Framing["span"],
+      span: span.map((sum) => Math.exp(mean(sum + open))) as unknown as Framing["span"],
       whole,
     };
   }

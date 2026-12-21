@@ -147,12 +147,12 @@ export const headIn = (
   return t1;
 };
 
-/** Standing spot for a runner who owns a base, clear of the fielder covering it. */
+/** Where a runner who owns a base stands: a foot on the bag, clear of the fielder covering it. */
 export const besideBag = (base: Bag): GroundPoint => {
   const [x, z] = bagSpot(base);
-  if (base === 0) return [x + 0.45, z + 0.35];
-  if (base === 1) return [x + 0.5, z + 0.3];
-  return [x - 0.45, z + 0.35];
+  if (base === 0) return [x + 0.3, z + 0.22];
+  if (base === 1) return [x + 0.32, z + 0.18];
+  return [x - 0.3, z + 0.22];
 };
 
 export const settleOnBag = (draft: ScriptDraft, role: ActorRole, base: Bag, t: number): void => {

@@ -34,11 +34,18 @@ describe("playerOut", () => {
     expect(next.gameOver).toBe(true);
   });
 
-  it("resets strikes and balls on out", () => {
+  it("resets strikes and balls when the batter is out", () => {
     const { log } = makeLogs();
-    const next = playerOut(makeState({ outs: 0, strikes: 2, balls: 3 }), log);
+    const next = playerOut(makeState({ outs: 0, strikes: 2, balls: 3 }), log, true);
     expect(next.strikes).toBe(0);
     expect(next.balls).toBe(0);
+  });
+
+  it("keeps the count when only a runner is out (batterCompleted=false)", () => {
+    const { log } = makeLogs();
+    const next = playerOut(makeState({ outs: 0, strikes: 1, balls: 2 }), log, false);
+    expect(next.strikes).toBe(1);
+    expect(next.balls).toBe(2);
   });
 
   it("does NOT rotate batting order when batterCompleted=false (caught stealing)", () => {
@@ -53,7 +60,7 @@ describe("playerOut", () => {
     expect(next.batterIndex[0]).toBe(3);
   });
 
-  it("does NOT increment outsPitched or battersFaced when batterCompleted=false (caught stealing)", () => {
+  it("increments outsPitched but not battersFaced when batterCompleted=false (caught stealing)", () => {
     const { log } = makeLogs();
     const pitcherEntry = {
       teamIdx: 1 as 0 | 1,
@@ -76,7 +83,7 @@ describe("playerOut", () => {
       log,
       false,
     );
-    expect(next.pitcherGameLog![1][0].outsPitched).toBe(5); // unchanged — runner out, not batter out
+    expect(next.pitcherGameLog![1][0].outsPitched).toBe(6); // runner outs count toward IP
     expect(next.pitcherGameLog![1][0].battersFaced).toBe(7); // unchanged
   });
 

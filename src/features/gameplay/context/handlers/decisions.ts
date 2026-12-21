@@ -6,6 +6,23 @@ import type { ReducerCtx } from "../reducerHelpers";
 import { withDecisionLog } from "../reducerHelpers";
 
 /**
+ * Resolves what happens to a waiting decision when a bench player enters the lineup.
+ * Only a pinch-hitter decision for the replaced slot is answered by the substitution.
+ * A pinch-hitter decision for another slot stays open without the player just used,
+ * and every other decision is unaffected.
+ */
+const pendingDecisionAfterBatterSub = (
+  pending: DecisionType | null,
+  teamIdx: 0 | 1,
+  lineupIdx: number,
+  benchPlayerId: string,
+): DecisionType | null => {
+  if (pending?.kind !== "pinch_hitter" || pending.teamIdx !== teamIdx) return pending;
+  if (pending.lineupIdx === lineupIdx) return null;
+  return { ...pending, candidates: pending.candidates.filter((c) => c.id !== benchPlayerId) };
+};
+
+/**
  * Handles manager/UI decision state actions.
  * Returns `undefined` for any action type that is not a decision action,
  * allowing the root reducer to fall through to its own branches.
@@ -134,8 +151,12 @@ export const handleDecisionsAction = (
           lineupOrder: newLineupOrder,
           rosterBench: newRosterBench,
           substitutedOut: newSubOut,
-          // Clear the pending decision so the new batter's at-bat proceeds immediately.
-          pendingDecision: null,
+          pendingDecision: pendingDecisionAfterBatterSub(
+            state.pendingDecision,
+            teamIdx,
+            lineupIdx,
+            benchPlayerId,
+          ),
         };
       }
 
