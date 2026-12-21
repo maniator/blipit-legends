@@ -84,9 +84,14 @@ const hearMore = async (
 ): Promise<Spoken[]> => {
   const from = await lineCount(page);
   const since = async () => (await spokenLines(page)).slice(from);
-  await expect
-    .poll(async () => (await since()).filter((line) => line.by === by).length, { timeout: 60_000 })
-    .toBeGreaterThanOrEqual(count);
+  await expect(async () => {
+    const heard = await since();
+    // Says what was heard instead, which is the first question when this fails.
+    const story = heard.map((line) => `${line.by} at ${Math.round(line.at / 1000)} s`).join(", ");
+    expect(heard.filter((line) => line.by === by).length, `heard: ${story}`).toBeGreaterThanOrEqual(
+      count,
+    );
+  }).toPass({ timeout: 60_000, intervals: [100] });
   return since();
 };
 
@@ -106,6 +111,12 @@ const interruptLine = async (page: Page, interrupt: () => Promise<void>): Promis
   await interrupt();
   await expect.poll(() => lineOnAir(page)).toBeNull();
   return line!;
+};
+
+/** The controls step aside while nobody touches anything, so this wakes them first. */
+const pressControl = async (page: Page, name: "Pause" | "Resume"): Promise<void> => {
+  await page.keyboard.press("Shift");
+  await page.getByRole("button", { name, exact: true }).click();
 };
 
 const expectSilence = async (page: Page): Promise<void> => {
@@ -138,11 +149,9 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
   test("a pause holds the line, and resuming says it again", async ({ page }) => {
     await startGame(page, {}, UNHURRIED);
     await hearMore(page, 1);
-    const held = await interruptLine(page, () =>
-      page.getByRole("button", { name: "Pause", exact: true }).click(),
-    );
+    const held = await interruptLine(page, () => pressControl(page, "Pause"));
     await expectSilence(page);
-    await page.getByRole("button", { name: "Resume", exact: true }).click();
+    await pressControl(page, "Resume");
     expect((await hearMore(page, 1))[0].text).toBe(held);
     await hearMore(page, 2);
   });
@@ -169,14 +178,12 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
 
   test("a game paused before leaving stays paused, then talks again", async ({ page }) => {
     await startGame(page, {}, UNHURRIED);
-    await interruptLine(page, () =>
-      page.getByRole("button", { name: "Pause", exact: true }).click(),
-    );
+    await interruptLine(page, () => pressControl(page, "Pause"));
     await leaveForAnotherApp(page);
     await page.waitForTimeout(1000);
     await comeBack(page);
     await expectSilence(page);
-    await page.getByRole("button", { name: "Resume", exact: true }).click();
+    await pressControl(page, "Resume");
     await hearMore(page, 3);
   });
 
@@ -382,9 +389,9 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     const { panel } = await studioGame(page, context);
     await pressIn(panel, /^Download \(/);
     await hearMore(page, 1, "studio");
-    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await pressControl(page, "Pause");
     await expectSilence(page);
-    await page.getByRole("button", { name: "Resume", exact: true }).click();
+    await pressControl(page, "Resume");
     await hearMore(page, 2, "studio");
     await leaveForAnotherApp(page);
     await page.waitForTimeout(2000);
