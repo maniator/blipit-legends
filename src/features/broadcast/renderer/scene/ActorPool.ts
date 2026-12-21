@@ -7,7 +7,8 @@ import type {
   TeamLook,
 } from "@feat/broadcast/renderer/types";
 import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
-import { sampleActor } from "@feat/broadcast/timeline/sampling";
+import { faceFor } from "@feat/broadcast/timeline/moods";
+import { sampleActor, sampleBall } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
@@ -21,6 +22,8 @@ interface Entry {
 const KEEP = 44;
 /** The clock waits this early in a script until its whole cast is built. */
 export const SETTING_UP = 0.25;
+/** Metres, through the reference lens, within which a face is large enough to read. */
+const FACES_WITHIN = 16;
 /** Half-angle tangent of the 50° lens that detail distances are measured with. */
 const REFERENCE_LENS = Math.tan((25 * Math.PI) / 180);
 
@@ -36,6 +39,8 @@ export class ActorPool {
   private readonly matrix = new Matrix4();
   private readonly sphere = new Sphere(new Vector3(), 2.2);
   private frameNumber = 0;
+  private current: PlayScript | null = null;
+  private earlier: PlayScript | null = null;
 
   constructor(
     private readonly root: Object3D,
@@ -112,25 +117,35 @@ export class ActorPool {
     this.frameNumber++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
+    if (script !== this.current) {
+      // A replay of an old play has no use for how the newest one went.
+      const follows = this.current && this.current.event.seq < script.event.seq;
+      this.earlier = follows ? this.current : null;
+      this.current = script;
+    }
+    const surroundings = { ball: sampleBall(script, time), earlier: this.earlier };
     for (const track of script.actors) {
       if (time < track.visible[0] || time > track.visible[1]) continue;
       // As a play opens, people still being built join over the next frames instead of all in one.
       if (time < SETTING_UP && !this.entries.has(keyOf(track))) continue;
       const entry = this.entryFor(track, script);
       entry.usedAt = this.frameNumber;
-      this.place(entry.character, track, time, camera);
+      const distance = this.place(entry.character, track, time, camera);
+      if (distance < FACES_WITHIN)
+        entry.character.setFace?.(faceFor(script, track, time, surroundings));
     }
     for (const { character, usedAt } of this.entries.values())
       if (usedAt !== this.frameNumber) character.object.visible = false;
     if (this.entries.size > KEEP) this.evict();
   }
 
+  /** Returns how far away the person appears to be; infinitely far when out of the picture. */
   private place(
     character: Character,
     track: ActorTrack,
     time: number,
     camera: PerspectiveCamera,
-  ): void {
+  ): number {
     const { root, scale, pose, hasBat } = sampleActor(track, time);
     const { object } = character;
     const ground = groundHeight(...root.at);
@@ -143,12 +158,14 @@ export class ActorPool {
       root.at[1] + pose.pelvis[2] * scale,
     );
     object.visible = this.frustum.intersectsSphere(this.sphere);
-    if (!object.visible) return;
+    if (!object.visible) return Infinity;
     // A long lens brings people close: what matters is how large they are in the picture.
     const zoom = Math.tan((camera.fov * Math.PI) / 360) / REFERENCE_LENS;
-    character.setDistance(camera.position.distanceTo(this.sphere.center) * zoom);
+    const distance = camera.position.distanceTo(this.sphere.center) * zoom;
+    character.setDistance(distance);
     character.applyPose(solvePose(pose, REST_SKELETON));
     character.setBat(hasBat ? pose.batDir : null);
+    return distance;
   }
 
   private evict(): void {
