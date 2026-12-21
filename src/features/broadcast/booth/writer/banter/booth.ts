@@ -31,6 +31,7 @@ booth-peanut-bag [peanuts] pitch any | W: You're putting peanut shells in my bag
 booth-sandwich-missing [sandwich] pitch any | W: Have you seen my sandwich? / J: Egg salad? Wax paper? / W: Yes. / J: No.
 booth-sandwich-napkin [sandwich] break any after:booth-sandwich-missing | W: My sandwich is gone. There's just a napkin in there. / J: Anything on the napkin? / W: It says seven. / J: Well. Somebody's tough but honest.
 booth-sandwich-bread [sandwich] break any after:booth-sandwich-napkin | W: Seven. For my sandwich. / J: The egg's an eight. The bread dragged it down. / W: Dot bakes that bread. / J: Oh. / W: She's listening. / J: Nine.
+booth-sandwich-memory [sandwich] break any after:booth-sandwich-bread not:say-egg-salad | J: What was in the sandwich? / W: You know what was in it. / J: I like to hear you say it. / W: Egg salad. / J: There he is.
 booth-elevator-buns [elevator] break any | W: Where were you before the game? / J: Stuck in the elevator with a cart of hot dog buns. / W: How long? / J: Four buns.
 booth-hook-key [key] break any | W: There's one coat hook in here. Your coat's on it. / J: Use the nail. / W: The nail's for the key. / J: What's the key for? / W: Nobody knows. It came with the nail.
 booth-key-hooks [key] break any after:booth-hook-key | J: I found out what that old key opens. / W: The one on the nail? / J: Closet down the hall. / W: What's in it? / J: Coat hooks.
