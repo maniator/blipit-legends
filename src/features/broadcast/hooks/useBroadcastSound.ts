@@ -20,6 +20,8 @@ import { setAnnouncementsSuppressed } from "@feat/gameplay/utils/announce";
 import { boothRequests } from "./boothRequests";
 
 const CHANNELS: AudioChannel[] = ["booth", "crowd", "effects", "music", "pa"];
+/** Longest the first play waits for the announcers to find their voices. */
+const BOOTH_PATIENCE_MS = 6000;
 /** Seconds after which a cue is history and would only confuse. */
 const STALE = { sound: 0.4, umpire: 0.8, crowd: 1.5, organ: 2, booth: 1.5 } as const;
 
@@ -27,6 +29,8 @@ export interface BroadcastSound {
   onScript: (script: PlayScript) => void;
   onCue: (cue: Cue, script: PlayScript, late: number) => void;
   onFlush: () => void;
+  /** Resolves when the booth can speak, or after a while if it cannot. Never rejects. */
+  whenReady: () => Promise<void>;
   audio: () => StadiumAudio | null;
   caption: BoothLine | null;
   voice: VoiceEngineKind;
@@ -56,6 +60,8 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const [pack, setPack] = React.useState<VoicePack | null>(null);
   const latest = React.useRef({ settings, state, paused });
   latest.current = { settings, state, paused };
+
+  const checked = React.useRef<Promise<unknown>>(Promise.resolve());
 
   const applyVolumes = React.useCallback(() => {
     const { settings: now } = latest.current;
@@ -106,7 +112,11 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
       status = next.status;
       if (live && changed) openBooth();
     });
-    void voices.check().then(() => live && setPack(voices));
+    // The check may reopen the booth, so nothing should be said before it is over.
+    checked.current = voices.check().then(
+      () => live && setPack(voices),
+      () => undefined,
+    );
 
     return () => {
       live = false;
@@ -162,6 +172,26 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     boothRef.current?.flush();
   }, []);
 
+  const whenReady = React.useCallback(async () => {
+    const { settings: now } = latest.current;
+    if (now.pacing === "instant" || effectiveVolume(now, "booth") === 0) return;
+    const patience = new Promise((resolve) => setTimeout(resolve, BOOTH_PATIENCE_MS));
+    await Promise.race([
+      patience,
+      checked.current.then(() => boothRef.current?.whenReady(BOOTH_PATIENCE_MS)),
+    ]).catch(() => undefined);
+  }, []);
+
   const audio = React.useCallback(() => audioRef.current, []);
-  return { onScript, onCue, onFlush, audio, caption, voice, voiceReason, pack };
+  return {
+    onScript,
+    onCue,
+    onFlush,
+    whenReady,
+    audio,
+    caption,
+    voice,
+    voiceReason,
+    pack,
+  };
 };

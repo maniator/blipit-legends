@@ -12,7 +12,11 @@ import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden"
 import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { Director } from "@feat/broadcast/director/Director";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
-import { useBroadcastLoop, useBroadcastScene } from "@feat/broadcast/hooks/useBroadcastScene";
+import {
+  autoQuality,
+  useBroadcastLoop,
+  useBroadcastScene,
+} from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
@@ -104,11 +108,17 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   // The simulator may only continue once there is a picture to show it in.
   const attach = gate?.attach;
   const ready = status.phase === "ready";
+  const { whenReady } = sound;
   React.useEffect(() => {
     if (!attach || !ready) return;
-    attach(director);
-    return () => attach(null);
-  }, [attach, director, ready]);
+    let live = true;
+    // The park is on screen meanwhile; the first pitch waits so the welcome is not cut off.
+    void whenReady().then(() => live && attach(director));
+    return () => {
+      live = false;
+      attach(null);
+    };
+  }, [attach, director, ready, whenReady]);
 
   // Lets local tooling step the clock and film chosen moments; absent from production builds.
   React.useEffect(() => {
@@ -229,7 +239,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           <progress max={1} value={status.progress || undefined} />
         </Loading>
       )}
-      {ready && (
+      {status.phase === "ready" && (
         <BroadcastOverlay
           teams={looks}
           revealed={show.revealed}
@@ -248,6 +258,11 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               ? { active: floating.active, failed: floating.failed, onToggle: floating.toggle }
               : null
           }
+          picture={{
+            autoLevel: autoQuality(),
+            size: () => ({ width: status.canvas.width, height: status.canvas.height }),
+            onResetView: () => status.scene.resetFreeView(),
+          }}
           alerts={alerts}
           voice={{ kind: sound.voice, reason: sound.voiceReason, pack: sound.pack }}
           manager={manager}

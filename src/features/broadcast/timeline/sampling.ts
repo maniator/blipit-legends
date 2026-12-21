@@ -1,7 +1,8 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
-import { applyReach, ballPoint, sampleMotion } from "@feat/broadcast/motion";
-import type { BodyPose, MotionName, MotionParams } from "@feat/broadcast/motion/types";
+import type { Footfall } from "@feat/broadcast/motion";
+import { applyReach, ballPoint, planMotionSteps, sampleMotion } from "@feat/broadcast/motion";
+import type { BodyPose, MotionName } from "@feat/broadcast/motion/types";
 
 import { flightPosition } from "./ballistics";
 import { heightScaleOf } from "./cosmetic";
@@ -102,11 +103,31 @@ const segmentIndex = (segments: ActorSegment[], t: number): number => {
   return i;
 };
 
-const segmentPose = (seg: ActorSegment, t: number, root: Root): BodyPose => {
-  const params: MotionParams = isLocomotion(seg.motion)
-    ? { ...seg.params, speed: root.speed, travelled: root.travelled }
-    : seg.params;
-  return sampleMotion(seg.motion, seg.offset + (t - seg.t0), params);
+const footfallPlans = new WeakMap<ActorTrack, Map<ActorSegment, Footfall[]>>();
+/** The steps of one journey. Kept per track object, because a draft's path still changes. */
+const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footfall[] => {
+  let plans = footfallPlans.get(track);
+  if (!plans) footfallPlans.set(track, (plans = new Map()));
+  let falls = plans.get(seg);
+  if (!falls) {
+    const end = Math.min(seg.t1, track.path[track.path.length - 1].t);
+    const distanceAt = (t: number) => sampleRoot(track, t).travelled / scale;
+    plans.set(seg, (falls = planMotionSteps(seg.motion, distanceAt, seg.t0, end)));
+  }
+  return falls;
+};
+
+const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
+  if (!isLocomotion(seg.motion))
+    return sampleMotion(seg.motion, seg.offset + (t - seg.t0), seg.params);
+  // Poses are for the reference height, so distances are measured in the same units.
+  const scale = heightScaleOf(track.playerId);
+  return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
+    ...seg.params,
+    speed: root.speed / scale,
+    travelled: root.travelled / scale,
+    footfalls: footfallsOf(track, seg, scale),
+  });
 };
 
 /** Re-expresses a pose from one root frame in another, so the body does not move in the world. */
@@ -156,15 +177,15 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const hasBat = batUntil !== undefined && t < batUntil;
   // Equipment belongs to the player's situation, never to whichever motion is playing.
   const equip = hasBat ? withBat : (p: BodyPose) => p;
-  let pose = equip(segmentPose(seg, t, root));
+  let pose = equip(segmentPose(track, seg, t, root));
   const since = t - seg.t0;
   if (i > 0 && since < BLEND_SECONDS) {
     // A finished motion stays where it ended even though the path has moved on under it.
     const previous = track.segments[i - 1];
     const old = isLocomotion(previous.motion) ? root : carriedRoot(track, seg.t0, root);
-    const outgoing = rebasePose(equip(segmentPose(previous, t, old)), old, root, scale);
+    const outgoing = rebasePose(equip(segmentPose(track, previous, t, old)), old, root, scale);
     // Let it ride along with the new motion, so the crossfade adds no speed of its own.
-    const start = segmentPose(seg, seg.t0, root).pelvis;
+    const start = segmentPose(track, seg, seg.t0, root).pelvis;
     const [dx, dz] = [pose.pelvis[0] - start[0], pose.pelvis[2] - start[2]];
     const before = movePose(outgoing, dx, dz, 0);
     pose = blendPoses(before, pose, smooth(Math.max(0, since / BLEND_SECONDS)));

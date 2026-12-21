@@ -5,7 +5,7 @@ import { idleWaves, key, STAND, standArmL, standArmR, still, stillArm } from "./
 import { throwArms, throwBody } from "./throwing";
 
 /** Catcher faces the pitcher (+z) with the mitt on the left hand. */
-const CROUCH = {
+export const CROUCH = {
   pelvis: [0, 0.42, -0.14],
   hips: [0, 16, 0],
   chest: [0, 10, 0],
@@ -13,9 +13,17 @@ const CROUCH = {
   footL: [0.31, 0, 0.13, 32, 24, 14],
   footR: [-0.31, 0, 0.1, -32, 24, 14],
 };
-const mittOut = hand("l", [-0.08, -0.08, 0.46], { elbow: [0.75, -0.65, 0], turn: 15, flex: -38 });
+export const mittOut = hand("l", [-0.08, -0.08, 0.46], {
+  elbow: [0.75, -0.65, 0],
+  turn: 15,
+  flex: -38,
+});
 const mittDeep = hand("l", [-0.08, -0.09, 0.41], { elbow: [0.75, -0.65, 0], turn: 15, flex: -22 });
-const bareSafe = hand("r", [0.08, -0.44, -0.02], { elbow: [0.6, 0, -0.8], turn: 30, flex: 10 });
+export const bareSafe = hand("r", [0.08, -0.44, -0.02], {
+  elbow: [0.6, 0, -0.8],
+  turn: 30,
+  flex: 10,
+});
 export const MITT_TARGET = [0.05, 0.72, 0.62] as const;
 
 export const catcherCrouch: ClipBuilder = () => ({
@@ -93,7 +101,7 @@ export const catcherThrow: ClipBuilder = () => {
 };
 
 /** Plate umpire's slot stance, hands near the knees, head level over the catcher. */
-const SLOT = {
+export const SLOT = {
   pelvis: [0, 0.72, -0.3],
   hips: [0, 34, 0],
   chest: [0, 6, 0],
@@ -101,12 +109,12 @@ const SLOT = {
   footL: [0.3, 0, 0.2, 14, 0],
   footR: [-0.32, 0, 0.0, -20, 0],
 };
-const slotL = pin("l", [0.3, 0.68, 0.2], {
+export const slotArmL = pin("l", [0.3, 0.68, 0.2], {
   elbow: [0.9, 0, -0.3],
   turn: 60,
   flex: 20,
 });
-const slotR = pin("r", [-0.32, 0.68, 0.06], {
+export const slotArmR = pin("r", [-0.32, 0.68, 0.06], {
   elbow: [0.9, 0, -0.3],
   turn: 60,
   flex: 20,
@@ -120,15 +128,13 @@ export const umpireReady: ClipBuilder = () => ({
   hips: still(SLOT.hips),
   chest: still(SLOT.chest),
   look: still(SLOT.look),
-  armL: stillArm(slotL),
-  armR: stillArm(slotR),
+  armL: stillArm(slotArmL),
+  armR: stillArm(slotArmR),
   footL: still(SLOT.footL),
   footR: still(SLOT.footR),
   waves: idleWaves(0.4),
 });
 
-const slotArmL = hand("l", [0.06, -0.36, 0.32], { elbow: [0.9, 0, -0.3], turn: 60, flex: 10 });
-const slotArmR = hand("r", [0.06, -0.36, 0.32], { elbow: [0.9, 0, -0.3], turn: 60, flex: 10 });
 const rise = (end: number) => ({
   footL: [
     key(0, SLOT.footL),

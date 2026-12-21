@@ -54,6 +54,14 @@ def smooth(values, f, steps, amount=0.5, fixed=None):
     return out
 
 
+def hollows(v, f, n, steps):
+    """How far each vertex sits below its surroundings, in metres; negative on ridges."""
+    _, first, weld = np.unique(np.round(v, 5), axis=0, return_index=True, return_inverse=True)
+    weld = weld.reshape(-1)  # patches repeat their seam vertices
+    whole = v[first]
+    return np.sum((smooth(whole, weld[f], steps) - whole)[weld] * n, axis=1)
+
+
 def even_hems(v, f, steps):
     """Irons ragged open edges by smoothing each one along itself."""
     e, n = edges(f)

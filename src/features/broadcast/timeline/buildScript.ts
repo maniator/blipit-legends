@@ -61,6 +61,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
           : event.kind === "defensive_shift"
             ? shiftDefense(draft, event, pacing)
             : 0.5;
+    draft.quiet.push([0, seconds]);
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);
     return draft.finish(event, seconds);
@@ -70,6 +71,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   const assembly = assemble(draft, event.before, { stage, pacing });
   if (event.kind === "pitch" && event.outcome === "intentional_walk") {
     const t = assembly.ready;
+    draft.quiet.push([0, t]);
     draft.revealAt = t;
     draft.shot({ t: 0, kind: "wide", subject: null });
     const end = awardFirst(draft, event, t);
@@ -77,11 +79,13 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     return draft.finish(event, pacing === "realistic" ? end : t + 2);
   }
 
+  draft.quiet.push([0, assembly.ready]);
   const delivery = deliver(draft, event, { assembly, vary });
   directBuildUp(draft, event, { assembly, delivery, vary });
   let over = act(draft, event, { delivery, vary });
   directResult(draft, event, pacing);
 
+  const deadAt = over;
   const settled = event.kind === "pitch" && !event.result;
   if (settled) {
     if (draft.ball[draft.ball.length - 1].kind === "held" && pacing !== "fast")
@@ -92,7 +96,9 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   if (event.endsGame) over = finale(draft, event, { over, pacing });
   else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
   fillBench(draft, event);
-  return draft.finish(event, over + (settled ? 0.2 : 0));
+  const duration = over + (settled ? 0.2 : 0);
+  draft.quiet.push([deadAt, duration]);
+  return draft.finish(event, duration);
 };
 
 const act = (

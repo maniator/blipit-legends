@@ -59,6 +59,10 @@ const BODY = 1.5;
 const TURNED = 0.12;
 const HEAD_HEIGHT = 1.15;
 
+/** Six bits each, in the fraction of a number; the shader takes them apart again. */
+const packMouth = (open = 0, round = 0.5): number =>
+  (Math.round(Math.min(1, open) * 63) + (Math.round(round * 62) + 0.5) / 64) / 64;
+
 const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v));
 
 export const createCrowd = ({ library, detail, quality, teams, identity }: CrowdOptions): Crowd => {
@@ -155,9 +159,9 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
     }
     doing[o + 4] = yaw;
     doing[o + 5] = pitch;
-    // The whole part is what they hold; the fraction is how far their mouth is open.
+    // The whole part is what they hold; the fraction packs how open and how round the mouth is.
     const held = person.finger && m.prop === "none" ? PROP_PART.finger : PROP_PART[m.prop];
-    doing[o + 6] = held + (still ? 0 : Math.min(0.98, m.voice ?? 0));
+    doing[o + 6] = held + (still ? 0 : packMouth(m.voice, m.round));
     doing[o + 7] = m.lift;
   };
 
@@ -232,7 +236,7 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
           0,
           0,
           -1,
-          0,
+          s.slope,
           s.x,
           s.y,
           s.z,

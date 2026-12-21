@@ -5,6 +5,7 @@ import { DECAL_TILES } from "./decals";
 import type { Outfit, Paint, Piece } from "./outfit";
 import { MIRRORED_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
+import { goesUnder, HatLining, HATS, tuckUnder } from "./tuck";
 
 const TILES = Object.values(DECAL_TILES);
 const TILE = Object.fromEntries(Object.keys(DECAL_TILES).map((name, i) => [name, i]));
@@ -21,6 +22,9 @@ export const decalAt = (part: string, x: number, y: number, z: number): number[]
   return [(x - covers[0]) / covers[2], (y - middle) / covers[3], TILE[name]];
 };
 
+/** Skin sits this much deeper under a hat than hair does, so it never shows through. */
+const UNDER_HAIR = 0.004;
+
 const FALLBACK: Paint = { base: 0x888888, trim: 0x888888 };
 
 /** Merges the chosen parts into one skinned geometry with the wearer's shape and colors. */
@@ -30,6 +34,7 @@ export const assemble = (
   outfit: Outfit,
   shapes: Readonly<Record<string, number>>,
   lettering: boolean,
+  hat: { lining: HatLining; gap: number } | null = null,
 ): BufferGeometry => {
   const chosen = pieces.flatMap((piece) => {
     const part = parts.get(piece.part);
@@ -59,7 +64,17 @@ export const assemble = (
   for (const { piece, part } of chosen) {
     const shaped = applyShapes(part, shapes);
     const flip = piece.mirrored ? -1 : 1;
-    position.set(shaped.position, v * 3);
+    position.set(
+      hat && goesUnder(piece.part)
+        ? tuckUnder(
+            shaped.position,
+            hat.lining,
+            hat.gap + (piece.part === "head" ? UNDER_HAIR : 0),
+            piece.part === "head",
+          )
+        : shaped.position,
+      v * 3,
+    );
     normal.set(shaped.normal, v * 3);
     uv.set(part.uv, v * 2);
     skinWeight.set(part.skinWeight, v * 4);
@@ -98,6 +113,17 @@ export const assemble = (
   geometry.setAttribute("trim", new BufferAttribute(trim, 4));
   if (decal) geometry.setAttribute("decal", new BufferAttribute(decal, 3));
   return geometry;
+};
+
+/** The inside of the hat someone wears, in their own head shape. */
+export const liningOf = (
+  parts: PartSet,
+  pieces: readonly Piece[],
+  shapes: Readonly<Record<string, number>>,
+): HatLining | null => {
+  const hat = pieces.find((piece) => HATS.has(piece.part));
+  const part = hat && parts.get(hat.part);
+  return part ? new HatLining(applyShapes(part, shapes).position, part.index) : null;
 };
 
 const triple = (part: PartGeometry, i: number): [number, number, number] => [

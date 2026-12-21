@@ -1,3 +1,4 @@
+export { ANNOUNCERS } from "./announcers";
 export type { BoothConductor, BoothConductorOptions } from "./conductor";
 export { createBoothConductor } from "./conductor";
 export type { VoiceEngineOptions } from "./voice/index";

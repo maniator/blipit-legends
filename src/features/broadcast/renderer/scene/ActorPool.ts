@@ -19,6 +19,8 @@ interface Entry {
 
 /** Enough for both sides, runners, umpires and a reliever, with headgear variants kept warm. */
 const KEEP = 44;
+/** The clock waits this early in a script until its whole cast is built. */
+export const SETTING_UP = 0.25;
 /** Half-angle tangent of the 50° lens that detail distances are measured with. */
 const REFERENCE_LENS = Math.tan((25 * Math.PI) / 180);
 
@@ -73,6 +75,32 @@ export class ActorPool {
     return entry;
   }
 
+  /** Puts one of each kind of person in the scene while their materials are being prepared. */
+  async rehearse(prepare: () => Promise<void>): Promise<void> {
+    const extras = (["cap", "helmet", "mask"] as const).map((head) =>
+      this.library.create({
+        id: `rehearsal:${head}`,
+        kind: head === "mask" ? "umpire" : "player",
+        look: head === "mask" ? null : this.looks[head === "cap" ? 0 : 1],
+        jerseyName: "",
+        jerseyNumber: "0",
+        head,
+        glove: head === "cap" ? "field" : "none",
+        throws: "R",
+        catcherGear: false,
+      }),
+    );
+    extras.forEach(({ object }) => this.root.add(object));
+    try {
+      await prepare();
+    } finally {
+      for (const extra of extras) {
+        this.root.remove(extra.object);
+        extra.dispose();
+      }
+    }
+  }
+
   /** Builds at most one missing character, so a new cast never stalls a frame. */
   prepare(script: PlayScript): boolean {
     const missing = script.actors.find((track) => !this.entries.has(keyOf(track)));
@@ -86,6 +114,8 @@ export class ActorPool {
     this.frustum.setFromProjectionMatrix(this.matrix);
     for (const track of script.actors) {
       if (time < track.visible[0] || time > track.visible[1]) continue;
+      // As a play opens, people still being built join over the next frames instead of all in one.
+      if (time < SETTING_UP && !this.entries.has(keyOf(track))) continue;
       const entry = this.entryFor(track, script);
       entry.usedAt = this.frameNumber;
       this.place(entry.character, track, time, camera);

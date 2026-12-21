@@ -51,7 +51,8 @@ const assemble = (
   const atmosphere = ATMOSPHERES[timeOfDay];
   const design = designFor(identity, teams[1]);
   const detail = own(createDetailTexture(DETAIL_SIZE[quality]));
-  detail.anisotropy = quality === "low" ? 2 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  detail.anisotropy =
+    quality === "low" ? 2 : Math.min(16, renderer.capabilities.getMaxAnisotropy());
 
   const root = new Group();
   root.name = "ballpark";

@@ -187,7 +187,7 @@ const buildStage = (motion: MotionName, params: MotionParams, glove: boolean) =>
     applyPose(nodes, pose);
     bat.visible = pose.batDir !== null;
     if (pose.batDir) {
-      const inRight = (params.side === "L") !== (name === "bat_walk");
+      const inRight = params.side === "L";
       const [wrist, dir, palm] = inRight
         ? [pose.handR, pose.handDirR, pose.palmR]
         : [pose.handL, pose.handDirL, pose.palmL];

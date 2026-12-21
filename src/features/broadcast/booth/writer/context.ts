@@ -27,6 +27,10 @@ export const pbp = (text: string | null, energy: Energy, priority: number): Boot
 export const color = (text: string | null, energy: Energy, priority: number): BoothLine[] =>
   text ? [{ speaker: "color", text, energy, priority }] : [];
 
+/** Marks lines that answer the one before them, and are dropped along with it. */
+export const reply = (lines: BoothLine[]): BoothLine[] =>
+  lines.map((line) => ({ ...line, reply: true }));
+
 /** Mood before the pitch, from what is at stake and never from what is about to happen. */
 export const mood = (leverage: number): Energy =>
   leverage > 0.75 ? "excited" : leverage > 0.45 ? "engaged" : "calm";

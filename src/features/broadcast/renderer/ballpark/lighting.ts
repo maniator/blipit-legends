@@ -68,8 +68,8 @@ export const createLighting = (
   group.add(new HemisphereLight(a.skyLight, a.ground, a.skyFill));
   if (a.floodlights > 0.8 && quality !== "low") {
     // Banks on the other side of the park fill in, as they do at a real night game.
-    const fill = new DirectionalLight("#eaf0ff", 1.0);
-    fill.position.set(0.7, 0.75, 0.35);
+    const fill = new DirectionalLight("#eaf0ff", 1.7);
+    fill.position.set(0.4, 0.6, 0.75);
     const back = new DirectionalLight("#eaf0ff", 0.55);
     back.position.set(0.1, 0.7, -0.8);
     group.add(fill, back);

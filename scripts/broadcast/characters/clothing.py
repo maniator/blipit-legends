@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from athlete import MORPHS
 from garments import BELT, collar, ramp, suit
-from meshops import clip, even_hems, normals, smooth, subdivide
+from meshops import Nearest, clip, compact, even_hems, normals, smooth, subdivide, triangulate
 from part import Part, join, slab
 
 
@@ -17,12 +17,21 @@ def garment(work, name):
 def jersey(athlete, work):
     v, f, w, m = garment(work, "jersey")
     v, f, w, m = clip(v, f, v[:, 1] - (BELT - 0.010), w, m)  # the belt hides the join
-    # The collar rides on the chest: following the neck or one collarbone would crease it.
-    names = list(athlete.joints)
-    w[:, names.index("spine_03")] += w[:, names.index("neck_01")] + w[:, names.index("head")]
-    w[:, [names.index("neck_01"), names.index("head")]] = 0
-    near = (1 - ramp(collar(v) - v[:, 1], 0.02, 0.08)) * (np.abs(v[:, 0]) < 0.13)
-    w += (smooth(w, f, 60) - w) * smooth(near, f, 10)[:, None]
+    # The neckband lies on the skin and moves with it, so it neither stands up nor lets skin through.
+    skin_f = triangulate(athlete.group("body"))
+    skin_f = skin_f[np.all((athlete.vertices[skin_f, 1] > 1.36) & (np.abs(athlete.vertices[skin_f, 0]) < 0.22), axis=1)]
+    used, skin_f, skin_v = compact(skin_f, athlete.vertices)
+    skin_v, skin_f, skin_w, skin_m = subdivide(skin_v, skin_f, athlete.bone_weights()[used], athlete.morphs()[used], levels=2)
+    near = (1 - ramp(collar(v) - v[:, 1], 0.012, 0.075)) * (np.abs(v[:, 0]) < 0.17) * (v[:, 1] > 1.40)
+    near = smooth(near, f, 6)
+    close, lookup = near > 0.01, Nearest(skin_v)
+    move, follow, shape = np.zeros_like(v), w.copy(), m.copy()
+    move[close] = lookup.blend(v[close], skin_v, 3) + normals(v, f)[close] * 0.0045 - v[close]
+    follow[close] = lookup.blend(v[close], skin_w, 6)
+    shape[close] = lookup.blend(v[close], skin_m, 6)
+    v = v + smooth(move * near[:, None], f, 4)
+    w = w + (smooth(follow, f, 2) - w) * near[:, None]
+    m = m + (smooth(shape, f, 4) - m) * near[:, None, None]
     part = Part("jersey", v, f, w, m, "jersey")
     armhole = lambda p: np.abs(p[:, 0]) - 0.205 + 0.15 * (p[:, 1] - 1.35)  # noqa: E731
     part.split("sleeve", armhole).split("front", lambda p: p[:, 2] - 0.005)

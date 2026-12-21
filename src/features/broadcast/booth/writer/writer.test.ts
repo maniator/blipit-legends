@@ -8,7 +8,7 @@ import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
 import type { SpokenBeat } from "../testing/transcript";
 import { asScript, makeNamedMatchup, narrate } from "../testing/transcript";
-import { createCommentaryWriter } from "./index";
+import { createCommentaryWriter, fitToTime } from "./index";
 import { countWords, scoreWords } from "./tokens";
 import { estimateSeconds, spell } from "./words";
 
@@ -196,5 +196,33 @@ describe("direction and location", () => {
     const script = asScript(narrate(game.events, initial, { withBall: false }));
     expect(script).not.toMatch(/to (left|right|center|left-center|right-center)( field)?[.!,]/);
     expect(script).not.toMatch(/\[result\] .*(outside|inside|dirt|knees|corner|down the middle)/i);
+  });
+});
+
+describe("when time is short", () => {
+  it("always opens with the welcome itself, never with the answer to it", () => {
+    const { game, initial } = aired[0];
+    for (let available = 0; available <= 14; available += 0.5) {
+      const writer = createCommentaryWriter();
+      writer.reset(initial);
+      const lines = writer.write({
+        beat: "welcome",
+        event: game.events[0],
+        presented: initial,
+        available,
+        style: "television",
+        significance: 0,
+      });
+      expect(lines[0]?.speaker).toBe("play_by_play");
+      expect(lines[0].reply).toBeUndefined();
+    }
+  });
+
+  it("loses a whole exchange along with its opening remark", () => {
+    const say = (text: string, priority: number, reply?: boolean) =>
+      ({ speaker: "color", energy: "calm", text, priority, reply }) as const;
+    const long = say("This is a remark that goes on for a good deal longer than there is time.", 2);
+    const kept = fitToTime([long, say("Ha!", 4, true), say("So.", 4, true), say("Ball.", 6)], 3);
+    expect(kept.map((l) => l.text)).toEqual(["Ball."]);
   });
 });

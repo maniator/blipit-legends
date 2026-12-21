@@ -6,7 +6,7 @@ import { batCarry } from "./clips/batting";
 import { RUN_CATCH } from "./clips/fieldAir";
 import type { AuthoredClip, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame } from "./frame";
-import { gaitFrame } from "./gait";
+import { type Footfall, gaitFrame, planFootfalls } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
 import { applyReach, ballPoint, palmPoint, solePoint } from "./reach";
 import { CLIPS, GAITS, isLocomotion, type LocomotionName } from "./registry";
@@ -125,13 +125,18 @@ const mixRow = (a: number[], b: number[], w: number): number[] => a.map((v, i) =
 const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams, target?: Vec3) => {
   const gait = GAITS[name];
   const speed = params.speed ?? gait.speed;
-  const frame = gaitFrame(gait, params.travelled ?? speed * t, speed, params.style ?? 0.5);
+  const frame = gaitFrame(gait, {
+    travelled: params.travelled ?? speed * t,
+    speed,
+    style: params.style ?? 0.5,
+    footfalls: params.footfalls,
+  });
   if (name === "bat_walk") {
     const { pelvis } = frame;
-    const armR = unpackArm(mixRow(packArm(frame.armR), packArm(batCarry.armR), 0.75));
-    const pose = finishFrame({ ...frame, pelvis, armR, gripR: 1 });
+    const armL = unpackArm(mixRow(packArm(frame.armL), packArm(batCarry.armL), 0.75));
+    const pose = finishFrame({ ...frame, pelvis, armL, gripL: 1 });
     // Held near the balance point with the barrel trailing down and forward.
-    return { ...pose, batDir: normalize([0.05, -0.42, 0.9]) as Vec3 };
+    return { ...pose, batDir: normalize(batCarry.dir) as Vec3 };
   }
   if (name !== "field_catch_run") return finishFrame(frame);
   const up = window(t, RUN_CATCH.catch, 0.34, 0.36);
@@ -146,6 +151,17 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
   return applyReach(pose, "glove", target, window(t, RUN_CATCH.catch, 0.26, 0.3));
 };
 
+/**
+ * The steps of a walk, jog or run between two times, for `MotionParams.footfalls`. `distanceAt` is
+ * the same running total that is passed as `travelled`. Empty for motions that stay in place.
+ */
+export const planMotionSteps = (
+  name: MotionName,
+  distanceAt: (t: number) => number,
+  t0: number,
+  t1: number,
+): Footfall[] => (isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, t0, t1) : []);
+
 export const sampleMotion: SampleMotion = (name, t, params) => {
   const mirrored = params.side === "L";
   const target = params.target && mirrored ? mirrorVec(params.target) : params.target;
@@ -155,7 +171,7 @@ export const sampleMotion: SampleMotion = (name, t, params) => {
   return mirrored ? mirrorPose(pose) : pose;
 };
 
-export const getMotionInfo: GetMotionInfo = (name): MotionInfo => {
+export const getMotionInfo: GetMotionInfo = (name, params): MotionInfo => {
   if (isLocomotion(name)) {
     if (name === "field_catch_run") {
       return { duration: RUN_CATCH.duration, loop: false, markers: { catch: RUN_CATCH.catch } };
@@ -163,7 +179,7 @@ export const getMotionInfo: GetMotionInfo = (name): MotionInfo => {
     const { stride, speed } = GAITS[name];
     return { duration: stride / speed, loop: true, markers: {} };
   }
-  const { duration, loop, markers } = clipFor(name, { side: "R" }).clip;
+  const { duration, loop, markers } = clipFor(name, { side: "R", style: params?.style }).clip;
   return { duration, loop, markers: { ...markers } };
 };
 
@@ -195,7 +211,7 @@ export const getMotionPoint = (
   marker: MotionMarker,
   params: MotionParams,
 ): Vec3 | null => {
-  const time = getMotionInfo(name).markers[marker];
+  const time = getMotionInfo(name, params).markers[marker];
   if (time === undefined) return null;
   const mirrored = params.side === "L";
   const pose = sampleMotion(name, time, params);

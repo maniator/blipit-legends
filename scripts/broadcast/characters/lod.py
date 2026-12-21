@@ -15,7 +15,7 @@ simplifier.lib.meshopt_simplifyWithAttributes.restype = _z
 
 # Near-level triangle budgets; paired parts are counted once.
 NEAR = {
-    "head": 2600, "eyes": 100, "arm": 420, "hand": 700, "hair_short": 420, "hair_full": 480, "beard": 800,
+    "head": 2600, "eyes": 100, "arm": 420, "hand": 700, "wrist": 90, "hair_short": 420, "hair_full": 480,
     "jersey": 2400, "pants": 2000, "pants_high": 1700, "belt": 300, "sock": 260, "shoe": 520,
     "cap": 560, "helmet": 660, "catcher_helmet": 360, "mask": 1000, "glove": 1300, "mitt": 1100,
     "chest_protector": 640, "shin_guard": 280, "bat": 320,
@@ -27,8 +27,14 @@ FIRMER = {"shoe": 1.5, "helmet": 1.6, "catcher_helmet": 2.4, "cap": 1.4, "eyes":
 STANDOFF = {"mid": {"chest_protector": 0.003}, "far": {"chest_protector": 0.012, "shin_guard": 0.004}}
 
 
+# Hats sit on top of a player's outline, where a coarse one looks crumpled.
+FAR_HATS = {"cap": 3.4, "helmet": 3.8, "catcher_helmet": 4.5}
+
+
 def budget(part, level):
     extra = 1 if level == "near" else FIRMER.get(part.name, 1)
+    if level == "far":
+        extra = FAR_HATS.get(part.name, extra)
     return max(int(NEAR[part.name] * LEVELS[level] * extra), 24)
 
 JOINTS = ("elbow", "knee", "hip", "shoulder")

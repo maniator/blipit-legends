@@ -1,8 +1,15 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { describe, expect, it } from "vitest";
 
+import { solePoint } from "./reach";
 import { GAITS, isLocomotion } from "./registry";
-import { getMotionExit, getMotionInfo, getMotionPoint, sampleMotion } from "./sample";
+import {
+  getMotionExit,
+  getMotionInfo,
+  getMotionPoint,
+  planMotionSteps,
+  sampleMotion,
+} from "./sample";
 import { REST_SKELETON } from "./skeleton";
 import { ALL_MOTIONS, angleBetween, distance, footDrift, momentOf, play } from "./testProbe";
 import type { BoneName, MotionName, MotionParams } from "./types";
@@ -96,6 +103,8 @@ describe.each(ALL_MOTIONS)("%s", (name) => {
     // A pitcher's back toe drags off the rubber as the hips pull it forward.
     const drags = name === "pitch_windup" || name === "pitch_stretch";
     expect(footDrift(moments, "l", speed)).toBeLessThan(0.02);
+    // Smoothing the dirt is done by dragging the right foot over it.
+    if (name === "field_smooth") return;
     expect(footDrift(moments, "r", speed)).toBeLessThan(drags ? 0.16 : 0.02);
   });
 
@@ -158,6 +167,18 @@ describe("neighboring motions", () => {
     ["run", "slide_head"],
     ["slide_feet", "stand"],
     ["slide_head", "stand"],
+    ["pitch_sign_nod", "pitch_set"],
+    ["pitch_sign_shake", "pitch_set"],
+    ["catcher_rise", "stand"],
+    ["catcher_squat", "catcher_crouch"],
+    ["bat_step_out", "bat_rest"],
+    ["bat_step_in", "bat_stance"],
+    ["field_creep", "field_ready"],
+    ["umpire_rise", "stand"],
+    ["umpire_crouch", "umpire_ready"],
+    ["runner_settle", "runner_lead"],
+    ["runner_extend", "runner_lead"],
+    ["runner_retreat", "runner_lead"],
   ];
   it.each(chains)("%s ends where %s begins", (from, to) => {
     const { duration, loop } = getMotionInfo(from);
@@ -228,6 +249,72 @@ describe("baseball mechanics", () => {
     const moments = play("run", { ...RIGHT, speed }, 240);
     expect(footDrift(moments, "l", speed)).toBeLessThan(0.02);
     expect(footDrift(moments, "r", speed)).toBeLessThan(0.02);
+  });
+
+  /** From rest to full speed and, unless carrying on, back to a stop. */
+  const journey = (total: number, seconds: number, carry: boolean) => {
+    const down = carry ? 0 : 0.6;
+    const top = total / (seconds - 0.45 - down / 2);
+    return (t: number): number => {
+      if (t < 0.9) return (top * t * t) / 1.8;
+      const left = Math.max(0, seconds - t);
+      return left < down ? total - (top * left * left) / (2 * down) : top * (t - 0.45);
+    };
+  };
+
+  it.each([
+    ["run", 27.4, 4.4, true],
+    ["run", 15, 2.8, false],
+    ["jog", 30, 6.7, false],
+    ["walk", 6, 4.6, false],
+  ] as const)(
+    "puts each foot down once per step: %s %s m in %s s",
+    (name, total, seconds, carry) => {
+      const travelled = journey(total, seconds, carry);
+      const footfalls = planMotionSteps(name, travelled, 0, seconds);
+      expect(footfalls[0].at).toBe(0);
+      expect(footfalls[footfalls.length - 1].at).toBeCloseTo(total, 6);
+      if (carry) expect(footfalls.length % 2).toBe(1);
+      const down: Record<"l" | "r", number | null> = { l: null, r: null };
+      for (let t = 0; t < seconds; t += 1 / 120) {
+        const pose = sampleMotion(name, t, { ...RIGHT, footfalls, travelled: travelled(t) });
+        for (const side of ["l", "r"] as const) {
+          const [, y, z] = solePoint(pose, side);
+          const spot = z + travelled(t);
+          if (y > 0.001) down[side] = null;
+          else {
+            down[side] ??= spot;
+            expect(Math.abs(spot - (down[side] ?? 0))).toBeLessThan(0.03);
+          }
+        }
+      }
+    },
+  );
+
+  // Dorn, Schache & Pandy (2012), table 2: speed, stride rate (Hz), time on the ground (s).
+  it.each([
+    [3.49, 1.31, 0.243],
+    [5.17, 1.47, 0.188],
+    [6.96, 1.75, 0.145],
+    [8.99, 2.18, 0.118],
+  ])("runs at %s m/s with the rhythm of a real runner", (speed, rate, contact) => {
+    const travelled = (t: number): number => speed * t;
+    const footfalls = planMotionSteps("run", travelled, 0, 6);
+    const steps = footfalls.length - 1;
+    expect(steps / 2 / 6 / rate).toBeGreaterThan(0.9);
+    expect(steps / 2 / 6 / rate).toBeLessThan(1.1);
+    let grounded = 0;
+    const heights: number[] = [];
+    for (let i = 0; i < 6 * 240; i += 1) {
+      const t = i / 240;
+      const pose = sampleMotion("run", t, { ...RIGHT, footfalls, travelled: travelled(t) });
+      if (solePoint(pose, "l")[1] <= 0.001) grounded += 1 / 240;
+      heights.push(pose.pelvis[1]);
+    }
+    expect(grounded / (steps / 2) / contact).toBeGreaterThan(0.85);
+    expect(grounded / (steps / 2) / contact).toBeLessThan(1.15);
+    // Bouncing higher than this reads as hopping.
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.09);
   });
 
   const targets: [MotionName, "contact" | "catch", Vec3][] = [

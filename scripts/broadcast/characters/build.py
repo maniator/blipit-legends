@@ -61,7 +61,7 @@ if __name__ == "__main__":
         if part.atlas != "kit":
             sources[part.name], part.uv = part.uv, paint_skin.layout(part, mark)
     weights = {
-        p.name: full_weights(names, np.pad(p.w, ((0, 0), (0, len(bones)))), p.v, athlete, p.name == "hand") for p in parts.values()
+        p.name: full_weights(names, np.pad(p.w, ((0, 0), (0, len(bones)))), p.v, athlete, p.name in ("hand", "wrist")) for p in parts.values()
     }
     levels = {
         level: {p.name: simplify(p, budget(p, level), weights[p.name], names) for p in parts.values()}

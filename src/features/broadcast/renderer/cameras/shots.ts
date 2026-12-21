@@ -20,6 +20,8 @@ export interface ShotContext {
   /** Ground point the shot is about when it follows nobody. */
   focus: GroundPoint | null;
   battingTeam: 0 | 1;
+  /** The screen is taller than it is wide. */
+  upright: boolean;
 }
 
 const above = (p: Vec3, y: number): Vec3 => [p[0], y, p[2]];
@@ -50,7 +52,11 @@ const fixed =
     ballLive && ball ? { position, ...follow(ball, [20, 13]) } : { position, target, span };
 
 const FRAMES: Record<ShotKind, Frame> = {
-  center_field: fixed([-7.5, 9.5, -114], [0.2, 1.35, -5], [6.2, 5.4]),
+  // From higher up, mound and plate stack one above the other and fill an upright screen.
+  center_field: (context) =>
+    context.upright
+      ? fixed([-7.5, 15.5, -112], [0.15, 0.9, -6.5], [5.7, 5.4])(context)
+      : fixed([-7.5, 9.5, -114], [0.2, 1.35, -5], [6.2, 5.4])(context),
   behind_plate: fixed([1.6, 3.6, 13.5], [0, 1.3, -14], [13, 9]),
   behind_pitcher: fixed([1.9, 2.6, -26.5], [0, 1.05, 0], [6.5, 4.6]),
   wide: () => ({ position: [-15, 13, 16.5], target: [2, 0, -22], span: [46, 26] }),
@@ -78,7 +84,7 @@ const FRAMES: Record<ShotKind, Frame> = {
   }),
   outfield_track: ({ subject }) => ({
     position: [0, 13, 16.5],
-    ...follow(subject ?? MOUND, [22, 14]),
+    ...follow(subject ?? MOUND, [17, 11]),
   }),
   runner: ({ subject }) => ({
     position: [0, 6.5, 14.5],
@@ -91,7 +97,7 @@ const FRAMES: Record<ShotKind, Frame> = {
   },
   outfield_high: ({ subject }) => ({
     position: [-17, 21, 27],
-    ...follow(subject ?? MOUND, [25, 16]),
+    ...follow(subject ?? MOUND, [19, 12]),
   }),
   infield_high: ({ subject }) => ({
     position: [15.5, 12, 15],

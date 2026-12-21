@@ -9,10 +9,11 @@ from dataclasses import dataclass
 import numpy as np
 
 import headwear
+import mouth
 from skeleton import INDEX, joints_of, weights_of
 
 PARTS = ["suit", "skin", "hand", "eye", "hair_a", "hair_b", "hair_c", "cap", "brim", "shades",
-         "cup", "phone", "snack", "finger", "tray"]  # fmt: skip
+         "cup", "phone", "snack", "finger", "tray", "teeth"]  # fmt: skip
 PART = {name: i for i, name in enumerate(PARTS)}
 
 
@@ -21,7 +22,8 @@ class Piece:
     """Triangles of one part.
 
     `along` runs 0–1 down a limb (or marks where a beard grows), `tint` darkens creases, and
-    `level` is a height every body shares: 0.1 ankle, 0.5 shirt hem, 1 collar.
+    `level` is a height every body shares: 0.1 ankle, 0.5 shirt hem, 1 collar. On skin and teeth
+    it is how far a point follows the jaw. `face` holds the mouth's centre and size, on faces only.
     """
 
     part: str
@@ -31,6 +33,7 @@ class Piece:
     along: np.ndarray
     tint: np.ndarray
     level: np.ndarray | None = None
+    face: tuple | None = None
 
 
 def triangles_of(quads):
@@ -93,21 +96,34 @@ def build(library, spec):
     skin = _skin(library, shape, joints, weights)
     levels = []
     for level in range(4):
-        body = [suit, *skin] if level < 2 else [_close(suit)]
+        body = [suit, *skin[: 3 if level else 4]] if level < 2 else [_close(suit, joints)]
         levels.append(body + headwear.pieces(library, shape, joints, spec, level))
-    mouth = shape[np.unique(library.faces["joint-mouth"])].mean(0)
+    joint = shape[np.unique(library.faces["joint-mouth"])].mean(0)
     eye = shape[np.unique(library.faces["helper-l-eye"])].mean(0)
-    return levels, joints, mouth, eye, _lips(library, shape)
+    return levels, joints, joint, eye, mouth.meeting(shape)
 
 
-def _close(piece):
-    """Cap open cuffs and collar so distant versions can be reduced much further."""
+def _close(piece, joints):
+    """Cap the collar and turn the cuffs into mittens, so distant versions can be reduced further.
+
+    Growing the hands out of the sleeves leaves nothing that could come apart from the arm.
+    """
     edges = np.vstack([piece.triangles[:, [0, 1]], piece.triangles[:, [1, 2]], piece.triangles[:, [2, 0]]])
     pairs = {tuple(e) for e in edges}
     follow = {b: a for a, b in pairs if (b, a) not in pairs}
     p, t = [piece.positions], [piece.triangles]
     extra = {k: [getattr(piece, k)] for k in ("weights", "along", "tint", "level")}
     count = len(piece.positions)
+
+    def add(points, loop, **given):
+        nonlocal count
+        p.append(points)
+        for k, v in extra.items():
+            own = getattr(piece, k)[loop]
+            v.append(given.get(k, own if len(points) > 1 else own.mean(0, keepdims=True)))
+        count += len(points)
+        return np.arange(count - len(points), count)
+
     while follow:
         start = at = next(iter(follow))
         loop = []
@@ -116,11 +132,24 @@ def _close(piece):
             at = follow.pop(at)
         if at != start:
             continue
-        p.append(piece.positions[loop].mean(0, keepdims=True))
-        for k, v in extra.items():
-            v.append(getattr(piece, k)[loop].mean(0, keepdims=True))
-        t.append(np.array([[a, b, count] for a, b in zip(loop, loop[1:] + loop[:1])]))
-        count += 1
+        ring, last = piece.positions[loop], np.array(loop)
+        middle = ring.mean(0, keepdims=True)
+        side = "_l" if middle[0, 0] > 0 else "_r"
+        if np.linalg.norm(middle - joints["hand" + side]) < 0.09:
+            on_hand = np.zeros((len(loop), len(INDEX)))
+            on_hand[:, INDEX["hand" + side]] = 1
+            knuckles = joints["middle_01" + side]
+            to = knuckles - joints["hand" + side]
+            wide = knuckles + to * 0.25 + (ring - middle) * 1.25
+            skin = dict(weights=on_hand, along=np.ones(len(loop)))
+            outer = add(wide, loop, **skin)
+            t.append(np.stack([last, np.roll(last, -1), outer], 1))
+            t.append(np.stack([np.roll(last, -1), np.roll(outer, -1), outer], 1))
+            last, middle = outer, (knuckles + to * 0.95)[None]
+            tip = add(middle, loop, weights=on_hand[:1], along=np.ones(1))[0]
+        else:
+            tip = add(middle, loop)[0]
+        t.append(np.stack([last, np.roll(last, -1), np.full(len(last), tip)], 1))
     joined = {k: np.concatenate(v) for k, v in extra.items()}
     return Piece("suit", np.concatenate(p), np.concatenate(t), **joined)
 
@@ -144,9 +173,11 @@ def _suit(library, shape, joints, weights):
         limb[arm], limb[leg] = 1, 2
     foot = w[:, INDEX["foot_l"]] + w[:, INDEX["foot_r"]]
     size = np.ptp(p[:, 1]) / 1.7
-    strength = np.where(limb == 0, 0.55, 0.4) * (1 - 0.8 * foot)
+    # The sleeve closes onto the wrist, so the hand grows out of it without a step.
+    wrist = np.where(limb == 1, mouth.smoothstep(0.72, 0.97, along), 0)
+    strength = np.where(limb == 0, 0.55, 0.4) * (1 - 0.8 * foot) * (1 - wrist)
     p = relax(p, t, strength, 7)
-    pad = np.select([limb == 1, limb == 2], [0.009, 0.013], 0.012) * size
+    pad = np.select([limb == 1, limb == 2], [0.009 - 0.0075 * wrist, 0.013], 0.012) * size
     p = p + normals_of(p, t) * (pad * (1 - foot) + 0.006 * foot)[:, None]
     _shape_shoes(p, w, joints)
     marks = [p[:, 1].min(), joints["foot_l"][1], joints["pelvis"][1] - 0.03 * size, collar]
@@ -179,12 +210,23 @@ def _skin(library, shape, joints, weights):
     inside = shape[faces].mean(1)
     keep &= ~_inside_mouth(inside, shape[np.unique(library.faces["joint-mouth"])].mean(0))
     p, t, w = compact(shape, faces[keep], weights)
-    out.append(Piece("skin", p, t, _rigid(w), _beard(p, _lips(library, shape), joints), _face_shade(p, library, shape)))
+    ids, size, lips = np.unique(faces[keep]), mouth.size_of(library, shape), mouth.meeting(shape)
+    jaw = mouth.jaw_weights(p, t, *np.searchsorted(ids, [mouth.UPPER, mouth.LOWER]), lips, size)
+    shade = _face_shade(p, library, shape)
+    shade[mouth.lining(p, normals_of(p, t), lips, size)] = 0.06
+    beard = _beard(p, _lips(library, shape), joints)
+    out.append(Piece("skin", p, t, _rigid(w), beard, shade, jaw, (lips, size)))
     for side in ("l", "r"):
         hand = weights[:, INDEX["hand_" + side]]
-        chosen = (hand[faces] > 0.35).any(1)
+        # Reach well up into the sleeve: the two overlap however the wrist bends.
+        elbow, wrist = joints["lowerarm_" + side], joints["hand_" + side]
+        down = (shape - elbow) @ (wrist - elbow) / ((wrist - elbow) ** 2).sum()
+        near = np.linalg.norm(shape - wrist, axis=1) < 0.09
+        chosen = ((hand > 0.35) | (near & (down > 0.82)))[faces].any(1)
         p, t, w = compact(shape, faces[chosen], weights)
         out.append(Piece("hand", p, t, _rigid(w), np.zeros(len(p)), np.ones(len(p))))
+    p, t, jaw, shade = mouth.interior(library, shape, size)
+    out.append(Piece("teeth", p, t, headwear.bound(len(p), "head"), np.zeros(len(p)), shade, jaw))
     return out
 
 
@@ -198,13 +240,14 @@ def _inside_mouth(c, mouth):
 
 
 def _lips(library, shape):
-    """Where the lips meet: level with the gap between the teeth. The mouth joint is well above it."""
-    return np.mean([shape[np.unique(library.faces[f"helper-{k}-teeth"])].mean(0) for k in ("upper", "lower")], 0)
+    """Height at which the lips meet, at the depth of the teeth. The mouth joint is well above it."""
+    teeth = np.mean([shape[np.unique(library.faces[f"helper-{k}-teeth"])].mean(0) for k in ("upper", "lower")], 0)
+    return np.array([0, mouth.meeting(shape)[1], teeth[2]])
 
 
-def _beard(p, mouth, joints):
+def _beard(p, lips_at, joints):
     """1 where a beard grows: jaw, chin and upper lip."""
-    d = p - mouth
+    d = p - lips_at
     front = np.clip((d[:, 2] + 0.075) / 0.03, 0, 1)
     below = np.clip((0.022 - d[:, 1] - np.abs(d[:, 0]) * -0.35) / 0.012, 0, 1)
     throat = np.clip((d[:, 1] + 0.075) / 0.02, 0, 1)
@@ -223,7 +266,6 @@ def _face_shade(p, library, shape):
         brow = eye + np.array([0.003 * (1 if side == "l" else -1), 0.021, 0.02])
         d = (p - brow) / np.array([0.02, 0.0045, 0.03])
         shade -= 0.55 * np.exp(-((d**2).sum(1)))
-    mouth = _lips(library, shape)
-    d = (p - mouth) / np.array([0.022, 0.006, 0.04])
+    d = (p - _lips(library, shape)) / np.array([0.022, 0.006, 0.04])
     shade -= 0.3 * np.exp(-((d**2).sum(1)))
     return np.clip(shade, 0.2, 1)

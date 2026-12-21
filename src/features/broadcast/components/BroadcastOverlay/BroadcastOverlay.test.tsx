@@ -54,6 +54,7 @@ const setup = (
     replay: null,
     fullscreen: { active: false, onToggle: vi.fn() },
     floating: null,
+    picture: { autoLevel: "medium", size: () => null, onResetView: vi.fn() },
     alerts: { volume: 0.5, onVolumeChange: vi.fn(), onToggleMute: vi.fn() },
     voice: { kind: "device", reason: null, pack: null },
     manager: manager(),
@@ -327,7 +328,7 @@ describe("controls", () => {
     const { update } = setup({}, { caption });
     expect(screen.queryByTestId("broadcast-caption")).toBeNull();
     update({}, { caption, settings: { ...DEFAULT_BROADCAST_SETTINGS, captions: true } });
-    expect(screen.getByTestId("broadcast-caption")).toHaveTextContent("ColorHe sat on that one.");
+    expect(screen.getByTestId("broadcast-caption")).toHaveTextContent("JosieHe sat on that one.");
   });
 });
 

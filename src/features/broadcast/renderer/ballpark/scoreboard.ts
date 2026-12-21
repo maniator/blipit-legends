@@ -188,7 +188,7 @@ const createRibbon = (design: ParkDesign, home: TeamLook, brightness: number) =>
   const b = new MeshBuilder();
   for (const t of TIERS) {
     if (t.name !== "upper" && t.name !== "porch") continue;
-    const path = rowPath(t.from, t.to, t.start - 0.14, 3);
+    const path = rowPath(t.from, t.to, t.start - 0.3, 1.5);
     const line = (y: number): Point[] => path.map(([x, z]) => [x, y, z]);
     b.strip(line(t.baseHeight - 1.25), line(t.baseHeight - 0.35), "#ffffff", [1 / 28.8, 1]);
   }

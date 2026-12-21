@@ -6,6 +6,21 @@ export interface PausableTimers {
   dispose(): void;
 }
 
+const POLL_MS = 100;
+
+/** Resolves when `ready` turns true or the wait is abandoned. */
+export const until = (ready: () => boolean, signal: AbortSignal): Promise<void> =>
+  new Promise((resolve) => {
+    if (signal.aborted || ready()) return resolve();
+    const finish = () => {
+      clearInterval(poll);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const poll = setInterval(() => ready() && finish(), POLL_MS);
+    signal.addEventListener("abort", finish, { once: true });
+  });
+
 export const createPausableTimers = (): PausableTimers => {
   const active = new Set<{ pause: () => void; resume: () => void; finish: () => void }>();
   let paused = false;

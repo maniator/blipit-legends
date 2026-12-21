@@ -1,7 +1,7 @@
 import type { ParkDesign } from "./design";
 import { offsetPoint, stops } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
-import { AISLE, rowPath, type Section, SECTIONS, type Tier, TIERS } from "./stands";
+import { aisleAt, type Row, rowPath, type Section, SECTIONS, type Tier, TIERS } from "./stands";
 
 /** The seating bowl: stepped concrete, aisles, railings, club level, facade and roof. */
 
@@ -26,19 +26,30 @@ const steps = (section: Section, parts: BowlParts, design: ParkDesign): void => 
     parts.masonry.strip(raise(front, row.y), raise(back, row.y), tread);
     const below = rows[i - 1]?.y ?? Math.max(0, row.y - 0.9);
     parts.masonry.strip(raise(front, below), raise(front, row.y), design.concrete);
-    if (i % 2 === 0) aisleStep(section, row.out, row.y, rows[i + 1]?.y ?? row.y, parts);
+    const next = rows[i + 1];
+    if (next) aisleStep(section, row, next.y, parts, design);
   });
 };
 
-const aisleStep = (s: Section, out: number, y: number, next: number, parts: BowlParts): void => {
-  // Intermediate steps with a painted edge in the aisle on the section's first side.
-  const [x, z] = offsetPoint(s.from, out + s.tier.tread * 0.76);
-  const [fx, fz] = offsetPoint(s.from, out);
-  const yaw = Math.atan2(fx - x, fz - z);
-  const rise = Math.max(0.1, (next - y) / 2);
-  parts.masonry.box([x, y, z], [AISLE / 2, rise / 2, s.tier.tread * 0.24], yaw, "#b9b4aa");
-  const [nx, nz] = offsetPoint(s.from, out + s.tier.tread * 0.53);
-  parts.painted.box([nx, y + rise, nz], [AISLE / 2, 0.006, 0.03], yaw, "#d8b23a");
+/** An aisle runs along each section's first side; a deck's first section has it all to one side. */
+const aisleStep = (
+  s: Section,
+  row: Row,
+  next: number,
+  parts: BowlParts,
+  design: ParkDesign,
+): void => {
+  // One step halfway up each row, with a painted edge.
+  const { x, z, yaw, halfWidth } = aisleAt(s, row.out + s.tier.tread * (0.5 + 0.25));
+  const rise = (next - row.y) / 2;
+  parts.masonry.box(
+    [x, row.y, z],
+    [halfWidth, rise / 2, s.tier.tread * 0.25],
+    yaw,
+    shade(design.concrete, 0.9),
+  );
+  const edge = aisleAt(s, row.out + s.tier.tread * 0.53);
+  parts.painted.box([edge.x, row.y + rise, edge.z], [halfWidth, 0.006, 0.03], yaw, "#d8b23a");
 };
 
 const railings = (section: Section, parts: BowlParts, design: ParkDesign): void => {
@@ -159,7 +170,21 @@ const clubLevel = (parts: BowlParts, design: ParkDesign): void => {
     pane(0.94, 1, floor + 0.55, ceiling, parts.painted, design.steel);
     pane(0.06, 0.94, ceiling - 0.4, ceiling, parts.painted, design.steel);
     const warm = ["#ffd9a0", "#ffe6bf", "#e8c48c", "#8d7a5e", "#ffdfae"][(i * 7) % 5]!;
-    pane(0.06, 0.94, floor + 0.55, ceiling - 0.4, parts.glow, warm);
+    // A lit ceiling, a room fading into shade, and the dark shapes of tables and guests below.
+    const sill = floor + 0.55;
+    const head = ceiling - 0.4;
+    const at = (t: number): number => sill + (head - sill) * t;
+    pane(0.06, 0.94, at(0.82), head, parts.glow, warm);
+    pane(0.06, 0.94, at(0.4), at(0.82), parts.glow, shade(warm, 0.62));
+    for (let k = 0; k < 11; k++) {
+      const [l, r] = [k, k + 1].map((n) => 0.06 + (0.88 * n) / 11) as [number, number];
+      const tall = 0.08 + 0.2 * (((i * 13 + k * 29) % 17) / 17);
+      pane(l, r, at(0), at(tall), parts.glow, shade(warm, 0.2));
+      pane(l, r, at(tall), at(0.4), parts.glow, shade(warm, 0.42));
+    }
+    for (const t of [0.28, 0.5, 0.72]) {
+      parts.metal.beam(mix(t, sill), mix(t, head), 0.1, design.steel);
+    }
   }
 };
 

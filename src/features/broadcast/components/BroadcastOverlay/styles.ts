@@ -59,7 +59,7 @@ export const BugSlot = styled.div`
   min-width: 0;
 `;
 
-export const LowerSlot = styled.div<{ $covered: boolean }>`
+export const LowerSlot = styled.div<{ $covered: boolean; $clear: boolean }>`
   grid-area: lower;
   display: flex;
   align-items: flex-end;
@@ -68,6 +68,10 @@ export const LowerSlot = styled.div<{ $covered: boolean }>`
 
   ${cq.narrow} {
     visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
+    /* The pitcher stands at the bottom of an upright picture, so cards go to the top, below
+       the view buttons while those are showing. */
+    align-items: flex-start;
+    padding-top: ${({ $clear }) => ($clear ? 0 : "52px")};
   }
 `;
 

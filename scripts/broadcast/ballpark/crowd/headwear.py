@@ -5,7 +5,7 @@ import numpy as np
 from skeleton import INDEX, BONES
 
 
-def _bound(count, bone):
+def bound(count, bone):
     w = np.zeros((count, len(BONES)))
     w[:, INDEX[bone]] = 1
     return w
@@ -251,7 +251,7 @@ def pieces(library, shape, joints, spec, level):
         p, t = geometry
         shade = np.ones(len(p)) if tint is None else tint
         height = (p[:, 1] - p[:, 1].min()) / np.ptp(p[:, 1])
-        out.append(Piece(part, p, t, _bound(len(p), bone), height, shade))
+        out.append(Piece(part, p, t, bound(len(p), bone), height, shade))
 
     if level >= 2:
         chin_edge = lambda around: np.full_like(around, 2.75)

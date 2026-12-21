@@ -11,6 +11,8 @@ export interface BoothLine {
   energy: Energy;
   /** Higher survives when time is short; result calls outrank color. */
   priority: number;
+  /** Answers the line before it, so it is only worth saying if that line was heard. */
+  reply?: boolean;
 }
 
 export interface BoothRequest {
@@ -39,10 +41,15 @@ export type VoiceEngineKind = "neural" | "device" | "silent";
 
 export interface VoiceEngine {
   readonly kind: VoiceEngineKind;
+  /** Resolves once a line spoken now would be heard: voices loaded and sound allowed. */
+  whenReady(signal: AbortSignal): Promise<void>;
   /** Prepare audio ahead of time. Must be cancellable and must never throw. */
   prepare(line: BoothLine, signal: AbortSignal): Promise<void>;
-  /** Resolves when the line has finished or been cancelled. */
-  speak(line: BoothLine, signal: AbortSignal): Promise<void>;
+  /**
+   * Resolves when the line has finished or been cancelled. False if the audience never heard
+   * it, because it was late, blocked or cut off. A muted booth counts as heard.
+   */
+  speak(line: BoothLine, signal: AbortSignal): Promise<boolean>;
   setPaused(paused: boolean): void;
   setVolume(volume: number): void;
   dispose(): void;
