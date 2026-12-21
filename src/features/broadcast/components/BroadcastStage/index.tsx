@@ -264,6 +264,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             onPausedChange,
             onSkip: show.canSkip ? () => director.skip() : null,
             onReplay: show.canReplay ? () => director.startReplay() : null,
+            unfolding: show.unfolding,
           }}
           replay={replay}
           fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}

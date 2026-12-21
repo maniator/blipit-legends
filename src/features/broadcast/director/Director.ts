@@ -31,6 +31,8 @@ export interface DirectorSnapshot {
   revealed: PlayEvent | null;
   /** Nothing left to show: the simulator may continue. */
   settled: boolean;
+  /** The latest public outcome is still being played out: runners on their way, a trot. */
+  unfolding: boolean;
   paused: boolean;
   replaying: boolean;
   canReplay: boolean;
@@ -71,6 +73,7 @@ export class Director {
       revealedSeq,
       revealed: null,
       settled: true,
+      unfolding: false,
       paused: false,
       replaying: false,
       canReplay: false,
@@ -106,6 +109,7 @@ export class Director {
       ...this.current,
       ...patch,
       settled: this.queue.length === 0 && !this.playing,
+      unfolding: this.playing && this.shownReveal,
       paused: this.paused,
       replaying: this.replayState !== null,
       canReplay: this.lastPlay !== null && (this.script !== this.lastPlay || this.shownReveal),
