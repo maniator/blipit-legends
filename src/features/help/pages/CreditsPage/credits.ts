@@ -79,6 +79,12 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         source: "https://ambientcg.com",
         ...CC0,
       },
+      {
+        what: "Photos of the sky",
+        by: "“Kloofendal 48d Partly Cloudy” and “Belfast Sunset” by Poly Haven. Cropped, resized and turned.",
+        source: "https://polyhaven.com",
+        ...CC0,
+      },
     ],
   },
   {

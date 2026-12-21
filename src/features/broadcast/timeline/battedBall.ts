@@ -233,7 +233,8 @@ const homer = (origin: Origin, event: PitchEvent, vary: Cosmetic): BattedPlan =>
   }
   const under = along(angle, wall - 1);
   return {
-    segments: [seg, { t0: seg.t1, t1: 1e6, kind: "dead", at: seg.to }],
+    // Into somebody's hands, or down behind the wall: either way it is gone.
+    segments: [seg, { t0: seg.t1, t1: seg.t1 + 0.1, kind: "dead", at: seg.to }],
     fielder: nearest([under[0], under[2]], OUTFIELD, origin.spots),
     fielded: null,
     beaten: null,
