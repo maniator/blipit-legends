@@ -36,8 +36,7 @@ export interface Stage {
   holder: ActorRole | null;
 }
 
-export const stageAfter = (script: PlayScript): Stage => {
-  const t = script.duration;
+export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
   const players = script.actors.flatMap((track): StagePlayer[] => {
     if (track.team === null || track.visible[1] <= t) return [];
     const { root, hasBat } = sampleActor(track, t);
