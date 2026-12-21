@@ -7,6 +7,7 @@ import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { TeamWithRoster } from "@storage/types";
 import { makeState } from "@test/helpers/gameplay";
 
+import type { BanterHistory } from "../writer/banter/history";
 import { createCommentaryWriter } from "../writer/index";
 
 /** Test-only: a matchup between two generated clubs with real names, and a stand-in director. */
@@ -91,10 +92,15 @@ const ballFor = (event: PlayEvent): BoothRequest["ball"] => {
 export const narrate = (
   events: PlayEvent[],
   initial: State,
-  options: { style?: CommentaryStyle; pace?: number; withBall?: boolean } = {},
+  options: {
+    style?: CommentaryStyle;
+    pace?: number;
+    withBall?: boolean;
+    history?: BanterHistory;
+  } = {},
 ): SpokenBeat[] => {
-  const { style = "television", pace = 1, withBall = true } = options;
-  const writer = createCommentaryWriter();
+  const { style = "television", pace = 1, withBall = true, history } = options;
+  const writer = createCommentaryWriter(history);
   writer.reset(initial);
   const out: SpokenBeat[] = [];
   let lastBatter = "";

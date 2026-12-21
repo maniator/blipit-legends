@@ -7,9 +7,13 @@ import type {
 import type { State } from "@feat/gameplay/context/index";
 
 import * as after from "./after";
+import { createBanterDirector } from "./banter/director";
+import type { BanterHistory } from "./banter/history";
+import { createHistory } from "./banter/history";
 import type { Booth, PitchSpot } from "./context";
 import { PRIORITY } from "./context";
 import { createDeck } from "./deck";
+import { halfBreak, stretch } from "./halfInning";
 import { createMemory } from "./memory";
 import * as plays from "./plays";
 import * as setup from "./setup";
@@ -66,9 +70,9 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
     case "decision":
       return after.decision(booth, event, presented);
     case "half_break":
-      return after.halfBreak(booth, presented);
+      return halfBreak(booth, presented);
     case "stretch":
-      return after.stretch(booth);
+      return stretch(booth);
     case "final":
       return final(booth, presented);
   }
@@ -85,9 +89,17 @@ const isPublic = ({ beat, event }: WriterRequest): boolean =>
 const seedOf = (state: State | null): string =>
   state ? (state.gameInstanceId ?? state.teamLabels.join("|")) : "booth";
 
-export const createCommentaryWriter = (): CommentaryWriter => {
+/** The words depend only on the game and on `history`, what this listener has heard before. */
+export const createCommentaryWriter = (
+  history: BanterHistory = createHistory(),
+): CommentaryWriter => {
+  const converse = (state: State | null) => {
+    history.open(seedOf(state));
+    return createBanterDirector(createDeck(`${seedOf(state)}:banter`), history);
+  };
   const fresh = (state: State | null): Booth => ({
     deck: createDeck(seedOf(state)),
+    banter: converse(state),
     memory: createMemory(),
     style: "television" as CommentaryStyle,
     available: 0,
@@ -95,18 +107,19 @@ export const createCommentaryWriter = (): CommentaryWriter => {
     remarks: 0,
     lastRemark: new Map(),
   });
-  let booth = fresh(null);
+  let opened: Booth | null = null;
 
   return {
     reset(state) {
-      booth = fresh(state);
+      opened = fresh(state);
     },
     write(request) {
+      const booth = (opened ??= fresh(null));
       booth.style = request.style;
       booth.available = request.available;
       const lines = compose(booth, request);
       if (isPublic(request)) booth.memory.watched(request.event);
-      return fitToTime(lines, request.available);
+      return booth.banter.settle(fitToTime(lines, request.available));
     },
   };
 };

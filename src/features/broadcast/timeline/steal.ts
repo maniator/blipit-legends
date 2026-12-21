@@ -6,7 +6,7 @@ import { throwTime } from "./ballistics";
 import { headIn, runBases, settleOnBag } from "./baserunning";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
-import { bagSpot } from "./fielding";
+import { bagSpot, inFrontOf } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { callIt, receivePitch } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
@@ -49,7 +49,7 @@ export const playSteal = (
   const arrive = event.success ? natural : Math.max(natural, ball + margin);
   const ballAt = event.success ? Math.max(ball, arrive + margin) : ball;
 
-  const spot = bagSpot(bag);
+  const spot = inFrontOf(bag);
   fielder.go({
     t0: breakAt + 0.3,
     t1: ballAt - 0.7,

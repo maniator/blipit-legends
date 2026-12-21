@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import Icon from "../Icon";
-import type { FullscreenControls, PlaybackControls } from "../props";
+import type { PlaybackControls } from "../props";
 import type { BroadcastSettings, CameraChoice } from "../settings";
 import { CAMERA_OPTIONS, PACING_OPTIONS } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
@@ -11,7 +11,6 @@ export type PanelName = "manager" | "settings";
 
 type Props = {
   playback: PlaybackControls;
-  fullscreen: FullscreenControls;
   settings: BroadcastSettings;
   onSettingsChange: (patch: Partial<BroadcastSettings>) => void;
   /** False in spectator games, where the panel only tunes the AI. */
@@ -23,7 +22,6 @@ type Props = {
 
 const TransportBar: React.FunctionComponent<Props> = ({
   playback,
-  fullscreen,
   settings,
   onSettingsChange,
   canManage,
@@ -33,7 +31,6 @@ const TransportBar: React.FunctionComponent<Props> = ({
 }) => {
   const { paused, onPausedChange, onSkip, onReplay } = playback;
   const pauseLabel = paused ? "Resume" : "Pause";
-  const fullscreenLabel = fullscreen.active ? "Exit full screen" : "Full screen";
   const managerLabel = canManage ? "Manager" : "Simulation";
   return (
     <Bar role="toolbar" aria-label="Broadcast controls" data-testid="broadcast-transport">
@@ -108,14 +105,6 @@ const TransportBar: React.FunctionComponent<Props> = ({
         title="Settings"
       >
         <Icon name="settings" />
-      </IconButton>
-      <IconButton
-        type="button"
-        onClick={fullscreen.onToggle}
-        aria-label={fullscreenLabel}
-        title={fullscreenLabel}
-      >
-        <Icon name={fullscreen.active ? "shrink" : "expand"} />
       </IconButton>
     </Bar>
   );

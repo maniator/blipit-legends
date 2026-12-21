@@ -23,7 +23,7 @@ export interface Outfit {
   paints: Record<string, Paint>;
 }
 
-const HOME_WHITE = 0xf0efea;
+const HOME_WHITE = 0xdddcd6;
 const ROAD_GRAY = 0xa9adb1;
 const UMPIRE_SHIRT = 0x1c2230;
 const UMPIRE_SLACKS = 0x5c6066;

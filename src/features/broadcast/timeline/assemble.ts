@@ -24,7 +24,7 @@ const LEAD_TIME: Record<Exclude<Pacing, "instant">, Record<PreKind, number>> = {
     same_batter: 6.8,
     new_batter: 11.5,
     new_half: 22,
-    stretch: 44,
+    stretch: 48,
     opening: 5,
     first_pitch: 20,
   },
