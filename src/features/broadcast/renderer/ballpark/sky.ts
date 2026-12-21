@@ -35,8 +35,8 @@ export interface Atmosphere {
 export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
   day: {
     sun: new Vector3(-0.62, 0.72, -0.16).normalize(),
-    sunColor: "#fff1dc",
-    sunPower: 3.3,
+    sunColor: "#ffe9c8",
+    sunPower: 4.6,
     zenith: "#1f58a8",
     horizon: "#9fc4e6",
     glow: "#fff3d6",
@@ -44,8 +44,8 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     cloudCover: 0.36,
     ground: "#6c7a52",
     skyLight: "#b9d3f0",
-    skyFill: 0.55,
-    environment: 0.72,
+    skyFill: 0.16,
+    environment: 0.62,
     fogColor: "#b4cbdf",
     fogDensity: 0.00085,
     floodlights: 0,
@@ -53,7 +53,7 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
   sunset: {
     sun: new Vector3(-0.78, 0.36, 0.2).normalize(),
     sunColor: "#ffd2a1",
-    sunPower: 3.2,
+    sunPower: 4.4,
     zenith: "#3a62a6",
     horizon: "#e9b793",
     glow: "#ffa45c",
@@ -61,8 +61,8 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     cloudCover: 0.46,
     ground: "#57553f",
     skyLight: "#a9bfe6",
-    skyFill: 0.95,
-    environment: 0.95,
+    skyFill: 0.4,
+    environment: 0.85,
     fogColor: "#b9a6a4",
     fogDensity: 0.0008,
     floodlights: 0.55,
@@ -113,7 +113,7 @@ void main() {
     float star = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
     color += vec3(step(0.9975, star)) * (star - 0.997) * 90.0 * night * (1.0 - amount) * up;
   }
-  color = mix(color, earth, smoothstep(0.0, -0.04, d.y));
+  color = mix(color, earth, 1.0 - smoothstep(-0.04, 0.0, d.y));
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

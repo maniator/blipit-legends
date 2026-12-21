@@ -80,6 +80,10 @@ export const createDecals = (
   const fill = css(jersey.trim);
   const edge = css(contrasting(jersey.trim, jersey.base, 0xf5f5f2));
   const h = canvas.height;
+  // Clear pixels are black, which would bleed a dark outline around the jersey's lettering.
+  g.fillStyle = "rgba(255, 255, 255, 0.004)";
+  g.fillRect(0, 0, width / 2, h);
+  g.fillRect(width / 2, 0, width / 2, h / 2);
 
   letter(g, {
     text: spec.jerseyName.toUpperCase(),

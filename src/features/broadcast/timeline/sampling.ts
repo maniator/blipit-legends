@@ -1,4 +1,5 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import { groundHeight } from "@feat/broadcast/field/ground";
 import { applyReach, ballPoint, sampleMotion } from "@feat/broadcast/motion";
 import type { BodyPose, MotionName, MotionParams } from "@feat/broadcast/motion/types";
 
@@ -79,7 +80,7 @@ export const sampleRoot = (track: ActorTrack, t: number): Root => {
 export const toWorld = (root: Root, scale: number, p: Vec3): Vec3 => {
   const c = Math.cos(root.yaw);
   const s = Math.sin(root.yaw);
-  const [x, y, z] = [p[0] * scale, p[1] * scale, p[2] * scale];
+  const [x, y, z] = [p[0] * scale, groundHeight(...root.at) + p[1] * scale, p[2] * scale];
   return [root.at[0] + x * c + z * s, y, root.at[1] - x * s + z * c];
 };
 
@@ -88,7 +89,11 @@ export const toLocal = (root: Root, scale: number, p: Vec3): Vec3 => {
   const s = Math.sin(root.yaw);
   const dx = p[0] - root.at[0];
   const dz = p[2] - root.at[1];
-  return [(dx * c - dz * s) / scale, p[1] / scale, (dx * s + dz * c) / scale];
+  return [
+    (dx * c - dz * s) / scale,
+    (p[1] - groundHeight(...root.at)) / scale,
+    (dx * s + dz * c) / scale,
+  ];
 };
 
 const segmentIndex = (segments: ActorSegment[], t: number): number => {
@@ -107,7 +112,7 @@ const segmentPose = (seg: ActorSegment, t: number, root: Root): BodyPose => {
 /** Re-expresses a pose from one root frame in another, so the body does not move in the world. */
 const rebasePose = (pose: BodyPose, from: Root, to: Root, scale: number): BodyPose => {
   if (from === to) return pose;
-  const origin = toLocal(to, scale, [from.at[0], 0, from.at[1]]);
+  const origin = toLocal(to, scale, [from.at[0], groundHeight(...from.at), from.at[1]]);
   return movePose(pose, origin[0], origin[2], from.yaw - to.yaw);
 };
 
@@ -130,6 +135,11 @@ const easeToward = (track: ActorTrack, reach: ReachConstraint, t: number): numbe
     return Math.sign(gap) === Math.sign(t - reach.t) ? Math.min(ease, Math.abs(gap)) : ease;
   }, reach.ease);
 
+/** A bat carried through a motion that says nothing about it: hanging from a relaxed arm. */
+const CARRIED_BAT: Vec3 = [0.08, -0.9, 0.42];
+const withBat = (pose: BodyPose): BodyPose =>
+  pose.batDir ? pose : { ...pose, batDir: CARRIED_BAT };
+
 export interface ActorFrame {
   root: Root;
   scale: number;
@@ -142,13 +152,17 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const scale = heightScaleOf(track.playerId);
   const i = segmentIndex(track.segments, t);
   const seg = track.segments[i];
-  let pose = segmentPose(seg, t, root);
+  const { batUntil } = track.equipment;
+  const hasBat = batUntil !== undefined && t < batUntil;
+  // Equipment belongs to the player's situation, never to whichever motion is playing.
+  const equip = hasBat ? withBat : (p: BodyPose) => p;
+  let pose = equip(segmentPose(seg, t, root));
   const since = t - seg.t0;
   if (i > 0 && since < BLEND_SECONDS) {
     // A finished motion stays where it ended even though the path has moved on under it.
     const previous = track.segments[i - 1];
     const old = isLocomotion(previous.motion) ? root : carriedRoot(track, seg.t0, root);
-    const outgoing = rebasePose(segmentPose(previous, t, old), old, root, scale);
+    const outgoing = rebasePose(equip(segmentPose(previous, t, old)), old, root, scale);
     // Let it ride along with the new motion, so the crossfade adds no speed of its own.
     const start = segmentPose(seg, seg.t0, root).pelvis;
     const [dx, dz] = [pose.pelvis[0] - start[0], pose.pelvis[2] - start[2]];
@@ -162,8 +176,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const target = toLocal(root, scale, reach.target);
     pose = applyReach(pose, reach.hand, target, smooth(1 - off / ease), track.throws);
   }
-  const { batUntil } = track.equipment;
-  return { root, scale, pose, hasBat: batUntil !== undefined && t < batUntil };
+  return { root, scale, pose, hasBat };
 };
 
 /** Where a ball sits in this actor's hand or glove. */

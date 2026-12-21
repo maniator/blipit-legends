@@ -181,19 +181,21 @@ def mask(skull):
         depth = np.interp(t, [-0.1, 0.3, 0.6, 1.1], [0.075, 0.098, 0.100, 0.088])
         return np.stack([np.sin(angle) * half, np.broadcast_to(y, np.shape(angle)), 0.080 + np.cos(angle) * depth], -1)
 
-    wide = np.linspace(-1.25, 1.25, 17)
     top, low = eye[1] + 0.052, chin - 0.012
+    middle, tall = (top + low) / 2, (top - low) / 2
+    # The frame is a rounded rectangle in (angle, height): |a|^p + |y|^p = 1.
+    power = 3.4
+    bulge = lambda s: np.sign(s) * np.abs(s) ** (2 / power)  # noqa: E731
+    reach = lambda y: 1.25 * (1 - np.abs((y - middle) / tall) ** power) ** (1 / power)  # noqa: E731
     wires = []
     for y in np.linspace(low + 0.028, top - 0.018, 6):
         if abs(y - eye[1]) > 0.014:
-            wires.append(tube(front(wide, y), 0.0030))
+            wires.append(tube(front(np.linspace(-1, 1, 17) * reach(y), y), 0.0030))
     for x in (-0.42, 0.42):
         ys = np.linspace(low, top, 12)
         wires.append(tube(np.stack([front(np.array(x), y) for y in ys]), 0.0030))
-    outline = [front(np.array(a), top) for a in np.linspace(-1.25, 1.25, 12)]
-    outline += [front(np.array(1.25), y) for y in np.linspace(top, low, 9)[1:-1]]
-    outline += [front(np.array(a), low) for a in np.linspace(1.25, -1.25, 12)]
-    outline += [front(np.array(-1.25), y) for y in np.linspace(low, top, 9)[1:-1]]
+    turn = np.linspace(0, 2 * np.pi, 36, endpoint=False)
+    outline = [front(np.array(a), y) for a, y in zip(1.25 * bulge(np.sin(turn)), middle + tall * bulge(np.cos(turn)))]
     wires.append(tube(outline, 0.0042, closed=True))
     parts = []
     for v, f in wires:
@@ -216,8 +218,12 @@ def mask(skull):
 
 def catcher_helmet(skull):
     eye = skull.mark["eye"][1]
-    rim = lambda t: eye + 0.048 - 0.055 * (1 - np.cos(t)) / 2  # noqa: E731
-    v, f = dome(skull, 0.014, rim, lambda t: 0.010 + 0 * t, ears=False)
+
+    def rim(t):  # wraps the ears and meets the cage at the cheeks
+        side = np.abs(np.arctan2(np.sin(t), np.cos(t)))
+        return eye + 0.048 - 0.118 * ramp(side, 0.80, 1.15) + 0.050 * ramp(side, 2.0, 2.6)
+
+    v, f = dome(skull, 0.010, rim, lambda t: 0.010 + 0 * t, ears=True, rows=20)
     return join("catcher_helmet", shell_part(skull, "shell", "helmet", v, f, 0.008))
 
 

@@ -162,6 +162,14 @@ export type ShotKind =
   | "dugout"
   | "crowd"
   | "overview"
+  | "outfield_high"
+  | "infield_high"
+  | "first_base_side"
+  | "third_base_side"
+  | "pitcher_profile"
+  | "player_close"
+  | "scoreboard"
+  | "skyline"
   | "mound_visit";
 
 export interface Shot {

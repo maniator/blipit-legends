@@ -117,7 +117,7 @@ def main(wheel):
         sys.exit(f"Unexpected wheel {library.sha256}")
     out, bodies, matrices, names = Writer(), [], [], None
     for spec in CAST:
-        detail, joints, mouth, eye = build(library, spec)
+        detail, joints, mouth, eye, lips = build(library, spec)
         solver = solver_for(detail[0], joints, mouth)
         poses = key_poses(solver)
         names = names or list(poses)
@@ -133,7 +133,7 @@ def main(wheel):
         at = lambda point: [round(float(x), 4) for x in point]
         bodies.append(dict(
             name=spec["name"], stature=spec["stature"], neck=at(joints["neck_01"]),
-            eye=at(eye), mouth=at(mouth), lods=levels,
+            eye=at(eye), mouth=at(lips), lods=levels,
         ))  # fmt: skip
         print(spec["name"], [(l["vertices"], l["triangles"]) for l in levels])
     texture = np.array(matrices).reshape(len(CAST) * len(names), len(BONES) * 3, 4)

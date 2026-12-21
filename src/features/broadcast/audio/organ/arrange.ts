@@ -7,6 +7,8 @@ export interface Performance {
   notes: Note[];
   claps: number[];
   shout: { at: number; kind: "hey" | "charge" } | null;
+  /** Seconds of the tune as written, before any closing cadence. */
+  body: number;
   /** Includes the ring of the last chord. */
   duration: number;
 }
@@ -95,10 +97,11 @@ export const arrange = (tune: Tune, options: ArrangeOptions): Performance | null
   let notes: Note[] = [];
   let claps: number[] = [];
   let end = beats;
+  let body = beats;
   if (beats <= room) {
-    const body = beats - (tune.pickup ?? 0);
+    const again = beats - (tune.pickup ?? 0);
     const choruses = REPEATABLE.has(tune.piece)
-      ? Math.min(MAX_CHORUSES, 1 + Math.floor((room - beats) / body))
+      ? Math.min(MAX_CHORUSES, 1 + Math.floor((room - beats) / again))
       : 1;
     for (let i = 0; i < choruses; i++) {
       const lift = tune.piece === "tension" ? i : Math.min(i, 2) * 2;
@@ -106,11 +109,12 @@ export const arrange = (tune: Tune, options: ArrangeOptions): Performance | null
         ...chorus
           // The pickup of a later chorus would sound over the end of the one before it.
           .filter((note) => i === 0 || note.at >= (tune.pickup ?? 0) - 1e-6)
-          .map((note) => ({ ...note, at: note.at + i * body, midi: note.midi + lift })),
+          .map((note) => ({ ...note, at: note.at + i * again, midi: note.midi + lift })),
       );
-      claps.push(...chorusClaps.map((at) => at + i * body));
+      claps.push(...chorusClaps.map((at) => at + i * again));
     }
-    end = beats + (choruses - 1) * body;
+    end = beats + (choruses - 1) * again;
+    body = end;
   } else {
     if (tune.shout) return null;
     const phrase = tune.phrase ?? DEFAULT_PHRASE;
@@ -124,6 +128,7 @@ export const arrange = (tune: Tune, options: ArrangeOptions): Performance | null
       .concat(cadence(tune, cut));
     claps = chorusClaps.filter((at) => at < cut - 1e-6);
     end = cut + CADENCE;
+    body = cut;
   }
 
   return {
@@ -137,6 +142,7 @@ export const arrange = (tune: Tune, options: ArrangeOptions): Performance | null
       .sort((a, b) => a.at - b.at),
     claps: claps.map((at) => at * beat),
     shout: tune.shout ? { at: (end - 1) * beat, kind: tune.shout } : null,
+    body: body * beat,
     duration: end * beat + RELEASE,
   };
 };

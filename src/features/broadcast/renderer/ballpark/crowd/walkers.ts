@@ -62,7 +62,7 @@ export const stepOf = (w: Walker, time: number): Step => {
   const walk = length / legs / w.pace;
   const rest = w.vendor ? 6.5 : 14;
   const cycle = (walk + rest) * legs;
-  const at = (time + w.shift) % (cycle * 2);
+  const at = (((time + w.shift) % (cycle * 2)) + cycle * 2) % (cycle * 2);
   const upward = at < cycle;
   const local = upward ? at : at - cycle;
   const leg = Math.min(legs - 1, Math.floor(local / (walk + rest)));
@@ -83,14 +83,16 @@ export const stepOf = (w: Walker, time: number): Step => {
     // Turn to face the seats, call out, then set off again.
     const pause = into - walk;
     const calling = w.vendor && pause > 1.4 && pause < 3.6;
-    const turn = ease(pause / 0.8) - ease((pause - rest + 0.8) / 0.8);
+    const away = ease((pause - rest + 0.8) / 0.8);
+    // At either end of the aisle, carry on around to face back the way they came.
+    const turn = ease(pause / 0.8) * 1.4 + away * (leg === legs - 1 ? Math.PI - 1.4 : -1.4);
     const still = w.vendor ? "vend_stand" : "stand";
     const swell = calling ? ease((pause - 1.4) / 0.4) - ease((pause - 3.2) / 0.4) : 0;
     return {
       x,
       y,
       z,
-      yaw: heading + turn * 1.4,
+      yaw: heading + turn,
       from: still,
       to: w.vendor ? "vend_call" : still,
       mix: swell,

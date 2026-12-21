@@ -57,6 +57,7 @@ export class CameraRig {
       subjectYaw: root?.yaw ?? 0,
       ball,
       ballLive: time > this.contactAt + 0.15,
+      focus: shot.focus ?? null,
       battingTeam: script.event.battingTeam,
     };
   }

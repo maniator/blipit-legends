@@ -6,6 +6,8 @@ twist, and finger joints repeat the knuckles' curl. `rig.json` tells the rendere
 """
 
 import numpy as np
+from makehuman import FINGERS
+from meshops import Nearest
 
 # name: (parent, position rule, driver, rule, share)
 HALVES = {
@@ -26,17 +28,51 @@ def helpers(athlete, vertices):
             out.append((f"{name}_{s}", parent, j[f"{driver}_{s}"], f"{driver}_{s}", mode, share))
         middle = (j[f"lowerarm_{s}"] + j[f"hand_{s}"]) / 2
         out.append((f"forearm_{s}", f"lowerarm_{s}", middle, f"hand_{s}", "twist", 0.6))
-        joint = lambda bone: np.mean([athlete.mh.rig_joint(vertices, f"{f}_{bone}_{s}") for f in ("index", "middle", "ring", "pinky")], axis=0)  # noqa: E731
+        joint = lambda bone: np.mean([athlete.mh.rig_joint(vertices, f"{f}_{bone}_{s}") for f in FINGERS], axis=0)  # noqa: E731
         out.append((f"fingers_mid_{s}", f"fingers_{s}", joint("02"), f"fingers_{s}", "copy", 1.0))
         out.append((f"fingers_tip_{s}", f"fingers_mid_{s}", joint("03"), f"fingers_{s}", "copy", 0.7))
         out.append((f"thumb_tip_{s}", f"thumb_{s}", athlete.mh.rig_joint(vertices, f"thumb_03_{s}"), f"thumb_{s}", "copy", 1.0))
     return out
 
 
-def full_weights(names, w, v, athlete):
-    """Moves shared joint weight onto the half-angle bones. `w` covers `names`."""
+def curl_shares(athlete):
+    """How much of each base vertex's finger and thumb weight belongs to the outer joints."""
+    raw, count = athlete.mh.raw_weights, len(athlete.mh.base.vertices)
+
+    def total(bones):
+        out = np.zeros(count)
+        for bone in bones:
+            for index, weight in raw.get(bone) or []:
+                out[int(index)] += weight
+        return out
+
+    out = {}
+    for s in "lr":
+        joints = [total(f"{f}_{k}_{s}" for f in FINGERS) for k in ("01", "02", "03")]
+        whole = np.maximum(sum(joints), 1e-6)
+        out[f"fingers_mid_{s}"], out[f"fingers_tip_{s}"] = joints[1] / whole, joints[2] / whole
+        tip = total([f"thumb_03_{s}"])
+        out[f"thumb_tip_{s}"] = tip / np.maximum(tip + total([f"thumb_01_{s}", f"thumb_02_{s}"]), 1e-6)
+    return out
+
+
+def full_weights(names, w, v, athlete, hand=False):
+    """Moves shared joint weight onto the half-angle bones. `w` covers `names`.
+
+    `hand` also spreads the fingers over their three joints; gloves bend as one piece.
+    """
     w = w.copy()
     column = {n: i for i, n in enumerate(names)}
+    if hand:
+        near = Nearest(athlete.vertices[: athlete.mh.body_count])
+        for name, share in curl_shares(athlete).items():
+            knuckle = column[name.replace("_mid", "").replace("_tip", "")]
+            moved = w[:, knuckle] * near.blend(v, share[: athlete.mh.body_count], 3)
+            w[:, column[name]] = moved
+        for s in "lr":
+            w[:, column[f"fingers_{s}"]] -= w[:, column[f"fingers_mid_{s}"]] + w[:, column[f"fingers_tip_{s}"]]
+            w[:, column[f"thumb_{s}"]] -= w[:, column[f"thumb_tip_{s}"]]
+        w = np.maximum(w, 0)
     for s in "lr":
         torso = [column[n] for n in ("spine_01", "spine_02", "spine_03", f"clavicle_{s}")]
         pairs = [

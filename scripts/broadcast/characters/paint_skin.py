@@ -25,9 +25,9 @@ def layout(part, mark):
         x, y, side = EYE
         return part.uv * side * 0.46 + [x + side / 2, y + side / 2]
     x, y, w, h = STRANDS
-    around = np.arctan2(part.v[:, 0], part.v[:, 2] - 0.02) / np.pi
+    around = np.abs(np.arctan2(part.v[:, 0], part.v[:, 2] - 0.02)) / np.pi  # mirrored, so no seam at the back
     up = (part.v[:, 1] - mark["mouth"][1] + 0.10) / 0.26
-    return np.stack([x + w * (0.5 + 0.49 * around), y + h * np.clip(up, 0, 1)], 1)
+    return np.stack([x + w * (0.01 + 0.98 * around), y + h * np.clip(up, 0, 1)], 1)
 
 
 def sample(athlete, name, uv):
@@ -68,9 +68,9 @@ def paint(athlete, parts, sources, near, size):
             flush = np.maximum(flush, 0.92 * lips)
             shade -= 0.12 * sample(athlete, "eyelids", original) + 0.10 * lips
             hairs = brows(eye, x, y, z, pore[hit], patchy[hit])
-            scalp = np.clip(hairline(mark, at) / 0.010 + 0.1, 0, 1) * np.clip(0.88 + 0.12 * pore[hit], 0, 1)
+            scalp = ramp(hairline(mark, at) + 0.0012 * pore[hit], -0.002, 0.007) * np.clip(0.88 + 0.12 * pore[hit], 0, 1)
             hairs = np.maximum(hairs, scalp)
-            stubble = np.clip(beard_line(mark, at) / 0.012 + 0.15, 0, 1)
+            stubble = ramp(beard_line(mark, at) + 0.0022 * pore[hit] + 0.0015 * patchy[hit], -0.004, 0.011)
             under = ramp(-y, -(mouth[1] - 0.05), -(mouth[1] - 0.09))
             stubble *= (1 - under * 0.7) * np.clip(0.72 + 0.22 * pore[hit], 0, 1) * 0.46
             hairs = np.maximum(hairs, stubble)
