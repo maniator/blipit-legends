@@ -17,6 +17,7 @@ import fast_simplification
 import numpy as np
 from scipy.spatial import cKDTree
 
+import mouth
 from body import PART, PARTS, build, compact, normals_of
 from cast import CAST
 from mpfb import Library
@@ -28,14 +29,13 @@ OUT = pathlib.Path(__file__).resolve().parents[4] / "public/broadcast/ballpark/c
 UNITS_PER_METRE = 8192
 # Triangles kept per level of detail, near to far. Other parts are generated at each level.
 BUDGET = {
-    "suit": (1900, 300, 90, 44), "skin": (1300, 130, 999, 999), "hand": (230, 18, 0, 0),
+    "suit": (1900, 300, 96, 48), "skin": (1600, 150, 999, 999), "hand": (460, 44, 0, 0),
     "eye": (999, 0, 0, 0), "cup": (99, 18, 0, 0), "phone": (12, 12, 0, 0),
     "snack": (99, 0, 0, 0), "finger": (99, 28, 14, 0), "tray": (12, 12, 12, 12),
 }  # fmt: skip
 
 
-def simplify(piece, wanted):
-    p, t = piece.positions, piece.triangles
+def simplify(p, t, wanted):
     if wanted >= len(t):
         return p, t
     q, u = fast_simplification.simplify(
@@ -44,18 +44,38 @@ def simplify(piece, wanted):
     return compact(np.asarray(q, float), np.asarray(u).reshape(-1, 3))
 
 
+def opened(piece):
+    return mouth.dropped(piece.positions, piece.level, *piece.face)
+
+
+def reduced(piece, wanted):
+    """A lighter version of a piece, and the closest original points to each of its own.
+
+    Faces are reduced with the mouth open and enlarged, so the lips stay apart and keep their shape.
+    """
+    if not piece.face:
+        p, t = simplify(piece.positions, piece.triangles, wanted)
+        return p, t, cKDTree(piece.positions).query(p, k=min(3, len(piece.positions)))
+    centre = piece.face[0]
+    ajar = piece.positions + opened(piece)
+    p, t = simplify(mouth.magnify(ajar, centre), piece.triangles, wanted)
+    p = mouth.magnify(p, centre, back=True)
+    return p, t, cKDTree(ajar).query(p, k=3)
+
+
 def lod(pieces, level):
     columns, faces, start = [], [], 0
     for piece in pieces:
         wanted = BUDGET.get(piece.part, (999,) * 4)[level]
         if not wanted:
             continue
-        p, t = simplify(piece, wanted)
-        near = cKDTree(piece.positions).query(p, k=min(3, len(piece.positions)))
+        p, t, near = reduced(piece, wanted)
         share = 1 / (near[0] + 1e-5)
         share /= share.sum(1, keepdims=True)
         mix = lambda values: np.einsum("vk,vk->v", values[near[1]], share)
         weights = np.einsum("vkb,vk->vb", piece.weights[near[1]], share)
+        if piece.face:
+            p = p - np.stack([mix(gap) for gap in opened(piece).T], 1)
         order = np.argsort(-weights, axis=1)[:, :2]
         pair = np.take_along_axis(weights, order, 1)
         level_at = mix(piece.level) if piece.level is not None else np.ones(len(p))
@@ -89,9 +109,9 @@ def pack(v):
     return position, normal, skin.astype(np.uint8)
 
 
-def solver_for(pieces, joints, mouth):
+def solver_for(pieces, joints, face):
     solver = Solver(joints)
-    solver.face = mouth
+    solver.face = face
     suit = pieces[0].positions
     level = joints["spine_03"][1] + 0.05
     band = (np.abs(suit[:, 1] - level) < 0.05) & (np.abs(suit[:, 0]) < 0.05)
@@ -117,8 +137,8 @@ def main(wheel):
         sys.exit(f"Unexpected wheel {library.sha256}")
     out, bodies, matrices, names = Writer(), [], [], None
     for spec in CAST:
-        detail, joints, mouth, eye, lips = build(library, spec)
-        solver = solver_for(detail[0], joints, mouth)
+        detail, joints, face, eye, lips = build(library, spec)
+        solver = solver_for(detail[0], joints, face)
         poses = key_poses(solver)
         names = names or list(poses)
         matrices += [solver.place(pose)[0] for pose in poses.values()]
@@ -138,7 +158,7 @@ def main(wheel):
         print(spec["name"], [(l["vertices"], l["triangles"]) for l in levels])
     texture = np.array(matrices).reshape(len(CAST) * len(names), len(BONES) * 3, 4)
     header = dict(
-        version=2, unitsPerMetre=UNITS_PER_METRE, seatHeight=SEAT_HEIGHT, parts=PARTS,
+        version=3, unitsPerMetre=UNITS_PER_METRE, seatHeight=SEAT_HEIGHT, parts=PARTS,
         bones=len(BONES), headBones=[INDEX["neck_01"], INDEX["head"]], poses=names,
         matrices=out.add(texture.astype(np.float16)), bodies=bodies,
     )  # fmt: skip
