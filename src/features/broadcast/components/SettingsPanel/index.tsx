@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import Icon from "../Icon";
+import OfflineSection from "../OfflineSection";
 import type { AlertControls, VoiceControls } from "../props";
 import type { BroadcastSettings } from "../settings";
 import {
@@ -124,6 +125,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({ settings, onChange, ale
         <GroupTitle>Picture</GroupTitle>
         {choice("quality", "Graphics quality", QUALITY_OPTIONS)}
         {choice("timeOfDay", "Time of day", TIME_OPTIONS)}
+        <OfflineSection />
       </Group>
     </div>
   );

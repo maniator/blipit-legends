@@ -3635,7 +3635,6 @@ __metadata:
     vite-plugin-pwa: "npm:^1.2.0"
     vitest: "npm:3.2.4"
     workbox-core: "npm:^7.4.0"
-    workbox-expiration: "npm:^7.4.0"
     workbox-precaching: "npm:^7.4.0"
     workbox-routing: "npm:^7.4.0"
     workbox-strategies: "npm:^7.4.0"
@@ -9865,16 +9864,6 @@ __metadata:
     idb: "npm:^7.0.1"
     workbox-core: "npm:7.4.0"
   checksum: 10c0/d4f5e96e6d58d74a1be7d8c842e68e9fc2d4a22664f629ec71570039a1876e033ca1e54d68eccded83d901999e48fb388c1f807b14f706b9b83c7b3ab5815cf8
-  languageName: node
-  linkType: hard
-
-"workbox-expiration@npm:^7.4.0":
-  version: 7.4.1
-  resolution: "workbox-expiration@npm:7.4.1"
-  dependencies:
-    idb: "npm:^7.0.1"
-    workbox-core: "npm:7.4.1"
-  checksum: 10c0/d940f2f263b5c1b5a27c4e0b7df9c44c9a8d9aa4ac4c8217610cee6e235aa4d97608d8713bb95a0da3228f145209e8cbc3d4ebc51455bd72a60d33f706640e15
   languageName: node
   linkType: hard
 

@@ -8,6 +8,8 @@ export interface Framing {
   target: Vec3;
   /** Metres that must fit at the target: width and height. */
   span: readonly [width: number, height: number];
+  /** Cutting off the sides would lose the point of the shot, even on an upright screen. */
+  whole?: boolean;
 }
 
 export interface ShotContext {
@@ -114,7 +116,13 @@ const FRAMES: Record<ShotKind, Frame> = {
       span: [2.7, 2.3],
     };
   },
-  scoreboard: () => ({ position: [6, 7, -24], target: [-45, 18, -138], span: [38, 27] }),
+  // Upright screens have height to spare: fill it with stands and field instead of sky.
+  scoreboard: ({ upright }) => ({
+    position: [6, 7, -24],
+    target: [-45, upright ? 5 : 18, -138],
+    span: [38, 27],
+    whole: true,
+  }),
   skyline: () => ({ position: [16, 37, 28], target: [-6, 12, -120], span: [118, 70] }),
   crowd: ({ battingTeam, focus }) => {
     if (focus) {
@@ -134,9 +142,13 @@ const FRAMES: Record<ShotKind, Frame> = {
 export const frameShot = (kind: ShotKind, context: ShotContext): Framing => FRAMES[kind](context);
 
 /** Vertical field of view that fits a span at a distance, whatever the screen's shape. */
-export const fovFor = (span: Framing["span"], metres: number, aspect: number): number => {
+export const fovFor = (
+  { span, whole }: Pick<Framing, "span" | "whole">,
+  metres: number,
+  aspect: number,
+): number => {
   // Upright screens cannot fit a wide scene and still show people: keep to the heart of it.
-  const width = span[0] * Math.min(1, 0.32 + aspect * 0.68);
+  const width = whole ? span[0] : span[0] * Math.min(1, 0.32 + aspect * 0.68);
   const height = Math.max(span[1], width / aspect);
   const fov = (2 * Math.atan(height / 2 / Math.max(1, metres)) * 180) / Math.PI;
   return Math.min(72, Math.max(2.4, fov));

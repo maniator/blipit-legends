@@ -3,6 +3,8 @@ import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
+import { offlineList } from "./scripts/broadcast/offlineList";
+
 export default defineConfig(({ mode }) => ({
   root: "src",
   publicDir: path.resolve(__dirname, "public"),
@@ -62,6 +64,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    offlineList(path.resolve(__dirname, "dist")),
     VitePWA({
       strategies: "injectManifest",
       srcDir: ".",
