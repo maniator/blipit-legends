@@ -9,7 +9,7 @@ import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
-import { bagSpot, coverFor, fieldBall, quickestRelease, supportPlay } from "./fielding";
+import { bagSpot, coverFor, fieldBall, offBag, quickestRelease, supportPlay } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { callIt } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
@@ -147,10 +147,12 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
     const release = Math.max(freeAt, late - flightTime, covered - flightTime);
     const arrive = release + flightTime;
     if (cover !== plan.fielder) {
-      if (distance(pin.where(arrive - 0.8).at, bagSpot(bag)) > 0.4)
-        pin.go({ t0: breaks, t1: arrive - 0.8, via: [bagSpot(bag)] });
+      const contested = target !== undefined && arrive - target.arrive < 0.9;
+      const post = contested ? bagSpot(bag) : offBag(bag);
+      if (distance(pin.where(arrive - 0.8).at, post) > 0.4)
+        pin.go({ t0: breaks, t1: arrive - 0.8, via: [post] });
       draft.throwTo({ from: plan.fielder, to: cover, release, arrive });
-      if (target && arrive - target.arrive < 0.9) close = target;
+      if (contested) close = target;
     }
   }
   for (const runner of safe) {

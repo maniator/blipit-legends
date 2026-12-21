@@ -74,7 +74,8 @@ describe("buildPlayScript over complete games", () => {
       for (const cue of script.cues) {
         if (cue.t >= script.revealAt) continue;
         if (cue.kind === "booth") expect(["result", "aftermath", "final"]).not.toContain(cue.beat);
-        if (cue.kind === "crowd") expect(["anticipate", "cheer", "gasp"]).toContain(cue.reaction);
+        if (cue.kind === "crowd")
+          expect(["anticipate", "cheer", "gasp", "stretch"]).toContain(cue.reaction);
       }
     }
   });
@@ -116,6 +117,8 @@ describe("buildPlayScript over complete games", () => {
       for (const was of stage.players) {
         const now = script.actors.find((a) => a.playerId === was.playerId && a.team === was.team);
         if (!now || !was.playerId) continue;
+        // Went down the steps unseen and has sat down since.
+        if (now.role.startsWith("bench_") && now.visible[0] > 0.3) continue;
         const gap = distance(sampleActor(now, 0).root.at, was.at);
         if (gap > 0.05)
           problems.push(`${label(script)} ${was.role}→${now.role} ${gap.toFixed(1)} m`);

@@ -16,6 +16,20 @@ import type { ScriptDraft } from "./scriptDraft";
 export type Bag = 0 | 1 | 2 | 3;
 export const bagSpot = (bag: Bag): GroundPoint => (bag === 3 ? HOME : BASES[bag]);
 
+/** Where a fielder waits at a bag nobody will be put out at, leaving the runner room to stand. */
+export const offBag = (bag: Bag): GroundPoint => {
+  const [x, z] = bagSpot(bag);
+  const [dx, dz] = (
+    [
+      [-0.75, 0.35],
+      [-0.65, 0.5],
+      [0.75, 0.3],
+      [0.7, -0.5],
+    ] as const
+  )[bag];
+  return [x + dx, z + dz];
+};
+
 const REACT = 0.28;
 
 /** Who takes throws at a bag while `busy` is fielding the ball. */
@@ -129,7 +143,7 @@ export const supportPlay = (
     busy.add(who);
     const actor = draft.get(who);
     const t0 = contactAt + REACT + 0.1;
-    const spot = bagSpot(bag);
+    const spot = offBag(bag);
     const metres = distance(actor.where(t0).at, spot);
     if (metres < 0.4) continue;
     const from = plan.fielded ? plan.fielded.at : ([0, 0, -60] as const);

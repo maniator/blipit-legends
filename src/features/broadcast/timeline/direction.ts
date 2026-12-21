@@ -108,6 +108,13 @@ export const directContact = (draft: ScriptDraft, event: PitchEvent, contactAt: 
     kind: landing ? "outfield_track" : "infield_action",
     subject: "ball",
   });
+  // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing.
+  if (event.result === "double" || event.result === "triple")
+    draft.shot({
+      t: Math.max(contactAt + 2.4, draft.revealAt - 2.2),
+      kind: "runner",
+      subject: "batter",
+    });
   if (event.contact === "deep_fly" || event.contact === "medium_fly" || event.result === "homerun")
     draft.cue({
       t: contactAt + 0.5,

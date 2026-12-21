@@ -101,6 +101,12 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     return () => attach(null);
   }, [attach, director, ready]);
 
+  // Lets local tooling step the clock and film chosen moments; absent from production builds.
+  React.useEffect(() => {
+    if (!import.meta.env.DEV || status.phase !== "ready") return;
+    Object.assign(window, { broadcastDebug: { director, scene: status.scene } });
+  }, [director, status]);
+
   const seen = React.useRef(events[events.length - 1]?.seq ?? 0);
   React.useEffect(() => {
     const fresh = events.filter((event) => event.seq > seen.current);

@@ -69,6 +69,11 @@ export class BroadcastScene {
     this.actors = new ActorPool(scene, library, options.looks);
     this.governor = new FrameGovernor(this.maxPixelRatio, (ratio) => this.applyPixelRatio(ratio));
     options.canvas.addEventListener("webglcontextlost", this.handleLost);
+    // Something worth looking at until the first play is ready.
+    this.camera.position.set(0, 36, 34);
+    this.camera.lookAt(0, 0, -42);
+    this.camera.fov = 48;
+    this.camera.updateProjectionMatrix();
     park.setReducedMotion(options.reducedMotion);
   }
 

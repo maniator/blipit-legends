@@ -63,6 +63,18 @@ export const batterSpot = (bats: "L" | "R"): GroundPoint => [bats === "R" ? -0.9
 
 /** Home team uses the first-base dugout. */
 export const dugoutSpot = (team: 0 | 1): GroundPoint => (team === 1 ? [23, 2] : [-23, 2]);
+/** A place on the dugout bench or at its rail; `seat` counts metres from the middle. */
+export const benchSpot = (
+  team: 0 | 1,
+  { seat, standing }: { seat: number; standing: boolean },
+): { at: GroundPoint; yaw: number } => {
+  const side = team === 1 ? 1 : -1;
+  const [x, z] = standing ? [22.7, 1.55] : [24.68, 3.43];
+  return {
+    at: [side * (x + seat * Math.SQRT1_2), z - seat * Math.SQRT1_2],
+    yaw: side * -0.75 * Math.PI,
+  };
+};
 export const onDeckSpot = (team: 0 | 1): GroundPoint => (team === 1 ? [11.3, 4] : [-11.3, 4]);
 export const bullpenSpot = (team: 0 | 1): GroundPoint => (team === 1 ? [58, -98] : [-58, -98]);
 

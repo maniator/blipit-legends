@@ -2,6 +2,7 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import { assemble } from "./assemble";
 import { awardFirst, playFoul, playTaken } from "./atBatEnd";
+import { fillBench } from "./bench";
 import { changePitcher, holdStage, pinchHit, shiftDefense } from "./ceremony";
 import { cosmeticFor } from "./cosmetic";
 import { directBuildUp, directContact, directResult } from "./direction";
@@ -77,6 +78,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
 
   const delivery = deliver(draft, event, { assembly, vary });
   directBuildUp(draft, event, { assembly, delivery, vary });
+  fillBench(draft, event.before);
   let over = act(draft, event, { delivery, vary });
   directResult(draft, event, pacing);
 

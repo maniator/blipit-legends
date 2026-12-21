@@ -27,14 +27,25 @@ const MOUND: Vec3 = [0, 1.2, -18.4];
 /** Keeps a following shot from pointing below the grass or above the lights. */
 const track = (p: Vec3, floor = 1.2): Vec3 => [p[0], Math.min(26, Math.max(floor, p[1])), p[2]];
 
+/**
+ * Follows a batted ball the way an operator does: tilting up only part of the way on high ones
+ * and opening the lens, so the field and whoever is under the ball stay in the picture.
+ */
+const follow = (ball: Vec3, span: Framing["span"]): Pick<Framing, "target" | "span"> => {
+  const height = Math.max(0, ball[1] - 3);
+  const lift = 1 + Math.min(1, height / 28);
+  return {
+    target: [ball[0], Math.max(1.2, Math.min(ball[1], 3 + height * 0.42)), ball[2]],
+    span: [span[0] * lift, span[1] * lift],
+  };
+};
+
 type Frame = (context: ShotContext) => Framing;
 
 const fixed =
   (position: Vec3, target: Vec3, span: Framing["span"]): Frame =>
   ({ ball, ballLive }) =>
-    ballLive && ball
-      ? { position, target: track(ball), span: [20, 13] }
-      : { position, target, span };
+    ballLive && ball ? { position, ...follow(ball, [20, 13]) } : { position, target, span };
 
 const FRAMES: Record<ShotKind, Frame> = {
   center_field: fixed([-9, 9.5, -114], [0.2, 1.35, -5], [6.2, 5.4]),
@@ -61,13 +72,11 @@ const FRAMES: Record<ShotKind, Frame> = {
   mound_visit: () => ({ position: [7, 2.3, -9], target: [0, 1.2, -17.8], span: [6, 4] }),
   infield_action: ({ subject }) => ({
     position: [0, 9, 15],
-    target: track(subject ?? MOUND),
-    span: [13, 8],
+    ...follow(subject ?? MOUND, [13, 8]),
   }),
   outfield_track: ({ subject }) => ({
     position: [0, 13, 16.5],
-    target: track(subject ?? MOUND),
-    span: [22, 14],
+    ...follow(subject ?? MOUND, [22, 14]),
   }),
   runner: ({ subject }) => ({
     position: [0, 6.5, 14.5],

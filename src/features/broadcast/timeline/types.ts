@@ -27,6 +27,8 @@ export type ActorRole =
   | "relief"
   /** Players leaving the field: batters and runners put out, runners who scored, a side retired. */
   | `exit_${number}`
+  /** Teammates in the dugout, present only while a camera is on them. */
+  | `bench_${number}`
   | "ump_plate"
   | "ump_first"
   | "ump_third";
