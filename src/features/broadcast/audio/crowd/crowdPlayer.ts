@@ -67,7 +67,7 @@ export const createCrowdPlayer = (options: CrowdPlayerOptions): CrowdPlayer => {
       );
       if (audible) bed.lift(lift);
     },
-    clap: (when, target) => playTake(CLAPS, { gain: 0.8, when, target }),
+    clap: (when, target) => playTake(CLAPS, { gain: 0.45, when, target }),
     shout: (kind, when, target) => playTake([`shout_${kind}`], { gain: 0.9, when, target }),
     setAudible: (next) => {
       audible = next;
