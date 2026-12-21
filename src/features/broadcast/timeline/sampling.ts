@@ -1,7 +1,16 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
 import type { Footfall } from "@feat/broadcast/motion";
-import { applyReach, ballPoint, planMotionSteps, sampleMotion } from "@feat/broadcast/motion";
+import {
+  applyFootwork,
+  applyReach,
+  ballPoint,
+  footworkSeconds,
+  getMotionInfo,
+  needsSteps,
+  planMotionSteps,
+  sampleMotion,
+} from "@feat/broadcast/motion";
 import type { BodyPose, MotionName } from "@feat/broadcast/motion/types";
 
 import { flightPosition } from "./ballistics";
@@ -144,6 +153,7 @@ const carriedRoot = (track: ActorTrack, endedAt: number, now: Root): Root => {
   return { ...old, at: [old.at[0] + now.at[0] - at[0], old.at[1] + now.at[1] - at[1]] };
 };
 
+const clamp01 = (k: number): number => Math.min(1, Math.max(0, k));
 const smooth = (k: number): number => k * k * (3 - 2 * k);
 
 export type HandKind = "glove" | "throwing";
@@ -168,28 +178,187 @@ export interface ActorFrame {
   hasBat: boolean;
 }
 
+/**
+ * A stretch in which the feet have to go somewhere: into another motion, round to another facing,
+ * or both. Bodies may blend from one to the next, feet have to be lifted and put down.
+ */
+interface Change {
+  t0: number;
+  t1: number;
+  /** End of the crossfade from the motion before; `t0` when the motion stays the same. */
+  blended: number;
+  /** Null when both feet are fine where they are. */
+  steps: { from: Root; before: BodyPose; after: BodyPose; turn: number; travel: Ground2 } | null;
+}
+type Ground2 = readonly [x: number, z: number];
+
+/** Where a change begins, and how long the path keeps turning on the spot in it. */
+interface Start {
+  t: number;
+  /** Segment that starts here, or -1 for a turn within one. */
+  segment: number;
+  /** The one the body is leaving. */
+  leaving: number;
+  turnsUntil: number;
+}
+
+const TURNING = 7 * (Math.PI / 180);
+/** Turning faster than this on the move, radians a second, takes more than the gait's own steps. */
+const SHARP = 2;
+/** Seconds a motion that is under way at once, such as a throw or a run, gives the feet. */
+const HURRIED = 0.46;
+/** A turn that begins this soon after a new motion belongs to it. */
+const TOGETHER = 0.3;
+/** Too short to be seen as a wait or a turn of its own before the next motion. */
+const BRIEF = 0.2;
+
+/** Stretches of path that swing round faster than planted feet could follow. */
+const turnsOf = ({ path }: ActorTrack): [from: number, until: number][] => {
+  const turns: [number, number][] = [];
+  path.forEach((b, i) => {
+    const a = path[i - 1];
+    const seconds = b.t - (a?.t ?? b.t);
+    if (!a || seconds < 1e-4) return;
+    const turn = Math.abs(turnBy(0, (b.yaw ?? 0) - (a.yaw ?? 0), 1));
+    const still = Math.hypot(b.at[0] - a.at[0], b.at[1] - a.at[1]) <= 0.01;
+    if (still ? turn < TURNING : turn / seconds < SHARP) return;
+    const last = turns[turns.length - 1];
+    if (last && a.t - last[1] < 1e-3) last[1] = b.t;
+    else turns.push([a.t, b.t]);
+  });
+  return turns;
+};
+
+/** One start for each new motion; a moment's idling between two movements is skipped. */
+const motionStarts = ({ segments }: ActorTrack): Start[] =>
+  segments.slice(1).reduce<Start[]>((starts, { t0 }, n) => {
+    const last = starts[starts.length - 1];
+    const idled = last && t0 - last.t < BRIEF && getMotionInfo(segments[n].motion).loop;
+    const start = { t: t0, segment: n + 1, leaving: n, turnsUntil: t0 };
+    return idled
+      ? [...starts.slice(0, -1), { ...start, t: last.t, leaving: last.leaving }]
+      : [...starts, start];
+  }, []);
+
+const changeStarts = (track: ActorTrack): Start[] => {
+  const starts = motionStarts(track);
+  for (const [t0, t1] of turnsOf(track)) {
+    const cuts = starts.map((s) => s.t).filter((t) => t > t0 + 1e-4 && t < t1 - 1e-4);
+    [t0, ...cuts].forEach((from, n) => {
+      const until = cuts[n] ?? t1;
+      const before = starts.filter((s) => s.t <= from + 1e-4);
+      const latest = before.reduce((best, s) => (best && best.t > s.t ? best : s), before[0]);
+      const next = starts.find((s) => s.segment >= 0 && s.t > from + 1e-4 && s.t - from < BRIEF);
+      if (latest && from < latest.t + TOGETHER) latest.turnsUntil = until;
+      else if (next && cuts.includes(next.t)) next.t = from;
+      else starts.push({ t: from, segment: -1, leaving: -1, turnsUntil: until });
+    });
+  }
+  return starts.sort((a, b) => a.t - b.t);
+};
+
+const LOOPS_ON = 1e5;
+/** No change takes longer than this once the path has stopped turning. */
+const LONGEST = 1.6;
+
+const planChange = (track: ActorTrack, start: Start, next: number): Change => {
+  const scale = heightScaleOf(track.playerId);
+  const t0 = start.t;
+  const from = sampleRoot(track, t0);
+  const earlier = t0 - 1e-4;
+  const before = rebasePose(bodyAt(track, earlier), sampleRoot(track, earlier), from, scale);
+  const { segments } = track;
+  const seg = segments[start.segment < 0 ? segmentIndex(segments, t0) : start.segment];
+  const settles = !isLocomotion(seg.motion) && seg.t1 > LOOPS_ON;
+  const end = (seconds: number) =>
+    Math.min(next, Math.max(start.turnsUntil, t0 + Math.min(seconds, LONGEST)));
+  const reach = (t1: number) => {
+    const to = sampleRoot(track, t1);
+    const after = withBatOf(track, t1)(segmentPose(track, seg, Math.max(seg.t0, t1 - 1e-4), to));
+    const [x, , z] = toLocal(from, scale, [to.at[0], groundHeight(...from.at), to.at[1]]);
+    return { from, before, after, turn: turnBy(0, to.yaw - from.yaw, 1), travel: [x, z] as const };
+  };
+  let steps = reach(end(HURRIED));
+  let t1 = end(HURRIED);
+  if (!needsSteps(steps.before, steps.after, steps.turn, steps.travel)) {
+    const blended = start.segment < 0 ? t0 : Math.min(next, t0 + BLEND_SECONDS);
+    return { t0, t1: blended, blended, steps: null };
+  }
+  if (settles) {
+    t1 = end(footworkSeconds(steps.before, steps.after, steps.turn));
+    steps = reach(t1);
+  }
+  const fade = settles ? t1 - t0 : BLEND_SECONDS;
+  return { t0, t1, blended: start.segment < 0 ? t0 : Math.min(t1, t0 + fade), steps };
+};
+
+const changePlans = new WeakMap<ActorTrack, { starts: Start[]; changes: Map<Start, Change> }>();
+/** The change under way at a moment, planned once per track object. */
+const changeAt = (track: ActorTrack, t: number): { start: Start; change: Change } | null => {
+  let plan = changePlans.get(track);
+  if (!plan) changePlans.set(track, (plan = { starts: changeStarts(track), changes: new Map() }));
+  const { starts, changes } = plan;
+  let i = starts.length - 1;
+  while (i >= 0 && starts[i].t > t) i--;
+  if (i < 0) return null;
+  const start = starts[i];
+  if (t > start.turnsUntil + LONGEST && t > start.t + LONGEST) return null;
+  let change = changes.get(start);
+  if (!change) {
+    change = planChange(track, start, starts[i + 1]?.t ?? Infinity);
+    changes.set(start, change);
+  }
+  return t < change.t1 ? { start, change } : null;
+};
+
+/** Equipment belongs to the player's situation, never to whichever motion is playing. */
+const holdsBat = ({ equipment: { batUntil } }: ActorTrack, t: number): boolean =>
+  batUntil !== undefined && t < batUntil;
+const withBatOf = (track: ActorTrack, t: number) =>
+  holdsBat(track, t) ? withBat : (pose: BodyPose) => pose;
+
+/** The body with its feet, before any hand is pulled to the ball. */
+const bodyAt = (track: ActorTrack, t: number): BodyPose => {
+  const root = sampleRoot(track, t);
+  const scale = heightScaleOf(track.playerId);
+  const equip = withBatOf(track, t);
+  const { segments } = track;
+  const now = changeAt(track, t);
+  if (!now) return equip(segmentPose(track, segments[segmentIndex(segments, t)], t, root));
+  const { start, change } = now;
+  const seg = segments[start.segment < 0 ? segmentIndex(segments, t) : start.segment];
+  let pose = equip(segmentPose(track, seg, Math.max(t, seg.t0), root));
+  if (t < change.blended) {
+    // A finished motion stays where it ended even though the path has moved on under it.
+    const previous = segments[start.leaving];
+    const old = isLocomotion(previous.motion) ? root : carriedRoot(track, start.t, root);
+    const outgoing = rebasePose(equip(segmentPose(track, previous, t, old)), old, root, scale);
+    // Let it ride along with the new motion, so the crossfade adds no speed of its own.
+    const first = segmentPose(track, seg, seg.t0, root).pelvis;
+    const [dx, dz] = [pose.pelvis[0] - first[0], pose.pelvis[2] - first[2]];
+    const k = (t - change.t0) / Math.max(1e-6, change.blended - change.t0);
+    pose = blendPoses(movePose(outgoing, dx, dz, 0), pose, smooth(clamp01(k)));
+  }
+  if (!change.steps) return pose;
+  const { from, before, after, turn, travel } = change.steps;
+  const [x, , z] = toLocal(from, scale, [root.at[0], groundHeight(...from.at), root.at[1]]);
+  const turned = turnBy(0, root.yaw - from.yaw, 1);
+  return applyFootwork(pose, {
+    before,
+    after,
+    turn,
+    travel,
+    // Nearly half a circle can come out as the other way round.
+    turned: Math.abs(turned - turn) > Math.PI ? turned + 2 * Math.PI * Math.sign(turn) : turned,
+    travelled: [x, z],
+    progress: (t - change.t0) / (change.t1 - change.t0),
+  });
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = heightScaleOf(track.playerId);
-  const i = segmentIndex(track.segments, t);
-  const seg = track.segments[i];
-  const { batUntil } = track.equipment;
-  const hasBat = batUntil !== undefined && t < batUntil;
-  // Equipment belongs to the player's situation, never to whichever motion is playing.
-  const equip = hasBat ? withBat : (p: BodyPose) => p;
-  let pose = equip(segmentPose(track, seg, t, root));
-  const since = t - seg.t0;
-  if (i > 0 && since < BLEND_SECONDS) {
-    // A finished motion stays where it ended even though the path has moved on under it.
-    const previous = track.segments[i - 1];
-    const old = isLocomotion(previous.motion) ? root : carriedRoot(track, seg.t0, root);
-    const outgoing = rebasePose(equip(segmentPose(track, previous, t, old)), old, root, scale);
-    // Let it ride along with the new motion, so the crossfade adds no speed of its own.
-    const start = segmentPose(track, seg, seg.t0, root).pelvis;
-    const [dx, dz] = [pose.pelvis[0] - start[0], pose.pelvis[2] - start[2]];
-    const before = movePose(outgoing, dx, dz, 0);
-    pose = blendPoses(before, pose, smooth(Math.max(0, since / BLEND_SECONDS)));
-  }
+  let pose = bodyAt(track, t);
   for (const reach of track.reaches) {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
@@ -197,7 +366,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const target = toLocal(root, scale, reach.target);
     pose = applyReach(pose, reach.hand, target, smooth(1 - off / ease), track.throws);
   }
-  return { root, scale, pose, hasBat };
+  return { root, scale, pose, hasBat: holdsBat(track, t) };
 };
 
 /** Where a ball sits in this actor's hand or glove. */
