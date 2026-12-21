@@ -2,6 +2,7 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 
 import { type ArmGoal, packArm, unpackArm } from "./arms";
 import { type FootGoal, type Frame, HANDLE_SPREAD, reachGoal } from "./frame";
+import { recordedSway } from "./recorded/people";
 import { REST_SKELETON, type Side } from "./skeleton";
 import { solveTorso } from "./solver";
 import { buildTrack, type Keys, sampleTrack, type Track } from "./tracks";
@@ -55,6 +56,8 @@ export interface Clip extends MotionInfo {
   /** The bat leaves the hands here. */
   batUntil?: number;
   waves?: readonly Wave[];
+  /** Recorded balance and breath under the authored movement: which take, and how much of it. */
+  sway?: { take: number; size: number };
 }
 
 type TrackName = WaveChannel | "armL" | "armR" | "gripL" | "gripR" | "onBat";
@@ -131,6 +134,20 @@ export const sampleClip = ({ clip, tracks }: CompiledClip, time: number): Frame 
     if (channel) {
       channel[at] += size * Math.sin(2 * Math.PI * ((cycles * t) / clip.duration + phase));
     }
+  }
+  if (clip.sway) {
+    const { take, size } = clip.sway;
+    const { pelvis, hips, chest, look } = channels as Record<WaveChannel, number[]>;
+    const sway = recordedSway(take, t, clip.duration);
+    for (let k = 0; k < 3; k += 1) {
+      pelvis[k] += sway[k] * size;
+      hips[k] += sway[3 + k] * size;
+      chest[k] += sway[6 + k] * size;
+    }
+    // The gaze is a point; a quarter of the recorded glances keeps it on what the motion is about.
+    const reach = Math.hypot(look[0], look[2]);
+    look[0] += reach * Math.sin(sway[9] * DEG * size * 0.25);
+    look[1] -= reach * Math.sin(sway[10] * DEG * size * 0.25);
   }
   const vec = (v: number[] | null, k = 1): Vec3 => (v ? [v[0] * k, v[1] * k, v[2] * k] : [0, 0, 0]);
   const { bat } = channels;

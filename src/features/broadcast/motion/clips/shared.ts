@@ -2,6 +2,7 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 
 import { hand } from "../arms";
 import type { ArmKey, Clip } from "../clip";
+import { RECORDED_STAND } from "../recorded/people";
 import type { Keys } from "../tracks";
 
 /** What a clip may depend on. Everything is authored right-handed; `side` is for real asymmetry. */
@@ -34,17 +35,9 @@ export interface AuthoredClip extends Clip {
 export type ClipBuilder = (context: ClipContext) => AuthoredClip;
 
 /** Relaxed standing, used wherever a motion returns to neutral: weight on the right leg. */
-export const STAND = {
-  pelvis: [-0.045, 0.982, 0.01],
-  hips: [4, 1, -4],
-  chest: [-3, 5, 5],
-  look: [0, 1.5, 15],
-  footL: [0.16, 0, 0.19, 20, 0],
-  footR: [-0.15, 0, 0.08, -14, 0],
-} as const;
-/** Arms hang by their own weight: close to the thighs, elbows soft, hands a little in front. */
-export const standArmL = hand("l", [0.075, -0.485, 0.08], { elbow: [0.4, -0.1, -1], turn: 25 });
-export const standArmR = hand("r", [0.045, -0.49, 0.1], { elbow: [0.35, -0.1, -1], turn: 35 });
+export const STAND = RECORDED_STAND;
+export const standArmL = RECORDED_STAND.armL;
+export const standArmR = RECORDED_STAND.armR;
 
 /** Athletic ready position: weight on the balls of the feet, hands out in front. */
 export const READY = {
@@ -101,3 +94,11 @@ export const gatherR = hand("r", [-0.1, -0.2, 0.26], {
 export const BALL_LOOK = [0, 1, 18] as const;
 /** Elbow direction of a glove working near the ground. */
 export const DROP = { elbow: [0.6, -0.5, -0.5] as const };
+
+/** A ready stance is held, never frozen: slow enough a loop for the recorded balance to show. */
+export const heldReady = (style: number, size: number) => ({
+  duration: 10.4,
+  loop: true as const,
+  markers: {},
+  sway: { take: Math.round(style * 16), size },
+});

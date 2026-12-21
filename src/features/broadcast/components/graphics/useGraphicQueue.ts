@@ -22,13 +22,20 @@ interface Options {
   pacing: Pacing;
   /** Freezes the current graphic: user pause or replay. */
   held: boolean;
+  /** The revealed play is still going on, so the next hitter is not introduced yet. */
+  unfolding: boolean;
 }
 
 /**
  * Shows the graphics for the latest revealed play one after another. A newer play replaces
  * whatever is left, so the queue is bounded by a single event.
  */
-export const useGraphicQueue = ({ revealed, pacing, held }: Options): BroadcastGraphic | null => {
+export const useGraphicQueue = ({
+  revealed,
+  pacing,
+  held,
+  unfolding,
+}: Options): BroadcastGraphic | null => {
   const events = usePlayEvents();
   const [history, setHistory] = React.useState<AtBatHistory>(EMPTY_HISTORY);
   const known = extendHistory(history, events);
@@ -46,7 +53,8 @@ export const useGraphicQueue = ({ revealed, pacing, held }: Options): BroadcastG
   const [done, setDone] = React.useState<{ seq: number; ids: string[] }>({ seq: -1, ids: [] });
   const seq = revealed?.seq ?? -1;
   const finished = done.seq === seq ? done.ids : [];
-  const current = queue.find((graphic) => !finished.includes(graphic.id)) ?? null;
+  const next = queue.find((graphic) => !finished.includes(graphic.id)) ?? null;
+  const current = unfolding && next?.kind === "matchup" ? null : next;
   const currentId = current?.id ?? null;
   const holdMs = (current?.hold ?? 0) * scale * 1000;
 

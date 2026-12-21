@@ -1,9 +1,11 @@
 import { hand } from "../arms";
 import { pin } from "../clip";
+import { recordedTake } from "../recorded/people";
+import { buildTrack, sampleTrack } from "../tracks";
 import { batArmL, batArmR, PITCHER } from "./batting";
-import { BAT_REST, gesture, inStance } from "./neutral";
+import { BAT_REST, batWithChest, gesture, inStance } from "./neutral";
 import type { ClipBuilder } from "./shared";
-import { at, key, still, stillArm } from "./shared";
+import { at, key, stillArm } from "./shared";
 
 const OUT = 0.75;
 type Row = readonly number[];
@@ -13,49 +15,34 @@ const REST_BAT = BAT_REST.bat as Row;
 const HANGING: Row = [0.27, 0.86, 0.2, -0.12, -0.72, 0.68];
 const HALFWAY: Row = [0.24, 1.0, 0.38, 0.05, 0.3, 0.95];
 
-/** Waiting: the bat on the shoulder, let down for a while now and then. */
+/** Where the bat is, before the body moves: on the shoulder, or let down for a while. */
+const batPath = (up: number, down: number): ((t: number) => Row) => {
+  const track = buildTrack([
+    key(0, REST_BAT),
+    key(up, REST_BAT),
+    [up + 0.45, ...HALFWAY],
+    [up + 0.95, ...HANGING],
+    [down, ...HANGING],
+    [down + 0.5, ...HALFWAY],
+    key(down + 1, REST_BAT),
+  ]);
+  return (t) => sampleTrack(track, t);
+};
+
+/** Waiting: a recording of someone standing about, with a bat on the shoulder or let down. */
 export const batRest: ClipBuilder = ({ style }) => {
   const nth = Math.round(style * 16);
-  const duration = 9 + ((nth * 7) % 16) * 0.3;
+  const take = recordedTake("stand", nth);
+  const { duration } = take;
+  const lets = nth % 3 === 0;
   const up = 1.6 + (nth % 4) * 0.2;
   const down = duration - 1.7;
-  const lets = nth % 3 === 0;
-  const glance = nth % 2 ? 1 : -1;
   const lowered = hand("l", [0.14, -0.46, 0.12], { elbow: [0.5, -0.2, -1], turn: 15 });
-  const left: Row = [0.06, 0.95, 0];
-  const shift = duration * 0.45;
+  const path = lets ? batPath(up, down) : () => REST_BAT;
   return {
-    duration,
+    ...take,
     loop: true,
     markers: {},
-    pelvis: [
-      key(0, BAT_REST.pelvis),
-      key(shift, BAT_REST.pelvis),
-      key(shift + 0.9, left),
-      key(down, left),
-      key(down + 1, BAT_REST.pelvis),
-    ],
-    hips: [
-      key(0, BAT_REST.hips),
-      key(shift, BAT_REST.hips),
-      [shift + 0.9, 0, 5, 5],
-      [down, 0, 5, 5],
-      key(down + 1, BAT_REST.hips),
-    ],
-    chest: [
-      key(0, BAT_REST.chest),
-      key(shift, BAT_REST.chest),
-      [shift + 1.1, 3, 9, -6],
-      [down, 3, 9, -6],
-      key(down + 1, BAT_REST.chest),
-    ],
-    look: [
-      key(0, BAT_REST.look),
-      [shift - 0.8, 0, 1.4, 15],
-      [shift, glance * 8, 1.4, 12],
-      [down - 0.6, glance * 8, 1.4, 12],
-      key(down + 0.3, BAT_REST.look),
-    ],
     armL: lets
       ? [
           [0, BAT_REST.armL],
@@ -65,29 +52,13 @@ export const batRest: ClipBuilder = ({ style }) => {
           [down + 1, BAT_REST.armL],
         ]
       : stillArm(BAT_REST.armL),
-    armR: stillArm(BAT_REST.armR),
-    footL: still(BAT_REST.footL),
-    footR: still(BAT_REST.footR),
     gripL: [[0, 1]],
     gripR: [[0, 0.55]],
-    bat: lets
-      ? [
-          key(0, REST_BAT),
-          key(up, REST_BAT),
-          [up + 0.45, ...HALFWAY],
-          [up + 0.95, ...HANGING],
-          [down, ...HANGING],
-          [down + 0.5, ...HALFWAY],
-          key(down + 1, REST_BAT),
-        ]
-      : still(REST_BAT),
+    bat: take.pelvis.map(([t, ...pelvis], i) => {
+      const trunk = { pelvis, hips: take.hips[i].slice(1), chest: take.chest[i].slice(1) };
+      return [t, ...batWithChest(path(t), BAT_REST, trunk)];
+    }),
     onBat: [[0, 1, 0]],
-    waves: [
-      { on: "chest", at: 1, size: 1, cycles: 3, phase: style },
-      { on: "pelvis", at: 1, size: 0.003, cycles: 3, phase: style + 0.2 },
-      { on: "bat", at: 3, size: 0.03, cycles: 4, phase: style },
-      { on: "bat", at: 5, size: 0.02, cycles: 5, phase: style + 0.2 },
-    ],
   };
 };
 

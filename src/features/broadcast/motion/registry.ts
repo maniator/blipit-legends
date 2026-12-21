@@ -93,6 +93,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   idle_hips: betweenField.idleHips,
   idle_stretch: betweenField.idleStretch,
   idle_look: betweenField.idleLook,
+  idle_fidget: betweenField.idleFidget,
   umpire_rise: betweenField.umpireRise,
   umpire_crouch: betweenField.umpireCrouch,
   umpire_dust: betweenField.umpireDust,
