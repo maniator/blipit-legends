@@ -57,13 +57,14 @@ export const STRETCH = tunesFor("stretch", [
     id: "st_ball_game",
     title: "Take Me Out to the Ball Game",
     source: "Albert Von Tilzer, 1908",
-    bpm: 168,
+    bpm: 156,
     meter: 3,
     key: "C",
     accompaniment: "waltz",
     claps: ".xx",
+    sung: true,
     melody:
-      "hC4 qC5 | qA4 qG4 qE4 | h.G4 | h.D4 | hC4 qC5 | qA4 qG4 qE4 | h.G4~ | h.G4 | qA4 qG#4 qA4 | qE4 qF4 qG4 | hA4 qF4 | h.D4 | hA4 qA4 | qA4 qB4 qC5 | qD5 qB4 qA4 | qG4 qE4 qD4 | hC4 qC5 | qA4 qG4 qE4 | h.G4 | h.D4 | hC4 qD4 | qE4 qF4 qG4 | h.A4 | qA4 qA4 qB4 | h.C5 | h.C5 | qC5 qB4 qA4 | qG4 qF#4 qG4 | h.A4 | h.B4 | h.C5~ | h.C5",
+      "hC4 qC5 | qA4 qG4 qE4 | h.G4 | h.D4 | hC4 qC5 | qA4 qG4 qE4 | h.G4~ | h.G4 | qA4 qG#4 qA4 | qE4 qF4 qG4 | hA4 qF4 | h.D4 | hA4 qA4 | qA4 qB4 qC5 | qD5 qB4 qA4 | qG4 qE4 qD4 | hC4 qC5 | qA4 qG4 qE4 | h.G4 | h.D4 | qC4 qC4 qD4 | qE4 qF4 qG4 | h.A4~ | qA4 qA4 qB4 | h.C5 | h.C5 | qC5 qB4 qA4 | qG4 qF#4 qG4 | h.A4 | h.B4 | h.C5~ | h.C5",
     chords:
       "C | C | G7 | G7 | C | C | G7 | G7 | A7 | A7 | Dm | Dm | D7 | D7 | G7 | G7 | C | C | G7 | G7 | C | C7 | F | F | F | F#dim | C | A7 | D7 | G7 | C | C",
   },

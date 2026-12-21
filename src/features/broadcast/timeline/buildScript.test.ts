@@ -12,6 +12,8 @@ import type { PlayScript } from "./types";
 
 /** Set to sample every play instead of a third of them. */
 const STRESS = Boolean(process.env.BROADCAST_STRESS);
+/** Looks differ from game to game; another value here films the same games another way. */
+const GAME = process.env.BROADCAST_GAME ?? "test-game";
 const STEP = 0.08;
 const SEEDS = [11, 42, 777];
 
@@ -23,7 +25,9 @@ interface Shown {
 /** Scripts for a whole game, each continuing from the last, as the director builds them. */
 const broadcast = (events: PlayEvent[], pacing: "realistic" | "brisk" | "fast"): Shown[] => {
   let stage: Stage | null = null;
-  return events.map((event) => {
+  return events.map((played) => {
+    const before = { ...played.before, gameInstanceId: GAME };
+    const event = { ...played, before } as PlayEvent;
     const shown = { script: buildPlayScript(event, { stage, pacing }), stage };
     stage = stageAfter(shown.script);
     return shown;

@@ -1,10 +1,13 @@
+import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
 import type { Cosmetic } from "./cosmetic";
+import type { Occasion } from "./coverage";
+import { coverContact, coverTrot, coverWait } from "./coverage";
 import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
-import type { CrowdReaction, Pacing } from "./types";
+import type { CrowdReaction, OrganPiece, Pacing } from "./types";
 
 /** Cameras, booth, crowd and organ for the time before the pitch. */
 export const directBuildUp = (
@@ -18,52 +21,16 @@ export const directBuildUp = (
   const live = Math.max(0.4, delivery.release - 2.3);
   const pressure = before.outs === 2 || before.strikes === 2 || before.baseLayout[1];
 
-  if (kind === "stretch") {
-    directStretch(draft, live);
-  } else if (kind === "new_half" || kind === "opening" || kind === "first_pitch") {
-    draft.shot({ t: 0, kind: "overview", subject: null });
-    if (live > 9) {
-      draft.shot({ t: live * 0.36, kind: "dugout", subject: "batter" });
-      draft.shot({ t: live * 0.58, kind: "crowd", subject: null });
-      draft.shot({ t: live * 0.76, kind: "pitcher_close", subject: "P" });
-    }
-    if (kind === "first_pitch") {
-      draft.cue({ t: 0.4, kind: "organ", piece: "pregame", maxDuration: Math.max(2, live - 3) });
-      draft.cue({ t: Math.max(0, live - 0.8), kind: "umpire", call: "play_ball" });
-    }
-    if (kind === "new_half")
-      draft.cue({
-        t: 0.4,
-        kind: "organ",
-        piece: "half_inning",
-        maxDuration: Math.max(2, live - 4),
-      });
-  } else if (kind === "new_batter") {
-    draft.shot({ t: 0, kind: "wide", subject: null });
-    if (live > 5) {
-      draft.shot({ t: live * 0.25, kind: "batter_close", subject: "batter" });
-      draft.shot({ t: live * 0.7, kind: "pitcher_close", subject: "P" });
-    }
-    if (before.atBat === 1 && live > 5)
-      draft.cue({ t: 0.6, kind: "organ", piece: "at_bat", maxDuration: live - 2.5 });
-  } else {
-    const cutaway = live > 4 && vary.chance(0.22);
-    const first = cutaway
-      ? vary.pick(["crowd", "dugout", "wide"] as const)
-      : vary.pick(["pitcher_close", "batter_close", "center_field"] as const);
-    draft.shot({ t: 0, kind: first, subject: first === "batter_close" ? "batter" : "P" });
-    if (live > 4 && vary.chance(0.6))
-      draft.shot({
-        t: live * 0.5,
-        kind: first === "batter_close" ? "pitcher_close" : "batter_close",
-        subject: first === "batter_close" ? "P" : "batter",
-      });
-    if (live > 5 && vary.chance(0.3)) {
-      const piece = pressure ? (before.atBat === 1 ? "charge" : "tension") : "clap";
-      draft.cue({ t: 0.8, kind: "organ", piece, maxDuration: live - 2 });
-    }
-  }
-  const look = before.baseLayout[0] && vary.chance(0.25) ? "behind_pitcher" : "center_field";
+  const occasion: Occasion =
+    kind === "stretch" || kind === "new_batter"
+      ? kind
+      : kind === "same_batter"
+        ? "between_pitches"
+        : "break";
+  const looks = coverWait(before, { occasion, seconds: live, vary });
+  looks.forEach((look, i) => draft.shot({ t: (live * i) / looks.length, ...look }));
+  playIn(draft, before, { kind, live, vary });
+  const look = before.baseLayout[0] && vary.chance(0.3) ? "behind_pitcher" : "center_field";
   draft.shot({ t: live, kind: event.kind === "steal" ? "wide" : look, subject: null });
 
   draft.cue({ t: Math.min(0.4, ready / 4), kind: "booth", beat: boothOpening(kind) });
@@ -78,18 +45,30 @@ export const directBuildUp = (
     });
 };
 
-/** Everyone stands, the organ plays, and the crowd gets the pictures. */
-const directStretch = (draft: ScriptDraft, live: number): void => {
-  draft.cue({ t: 0.5, kind: "organ", piece: "stretch", maxDuration: Math.max(2, live - 2) });
-  draft.cue({ t: 0.8, kind: "crowd", reaction: "stretch", intensity: 1, favors: null });
-  const cuts = ["overview", "crowd", "wide", "dugout", "crowd", "pitcher_close"] as const;
-  cuts.forEach((kind, i) =>
-    draft.shot({
-      t: (live * i) / cuts.length,
-      kind,
-      subject: kind === "pitcher_close" ? "P" : null,
-    }),
-  );
+/** What the organist and umpire do with the wait. */
+const playIn = (
+  draft: ScriptDraft,
+  before: State,
+  { kind, live, vary }: { kind: Assembly["kind"]; live: number; vary: Cosmetic },
+): void => {
+  const organ = (t: number, piece: OrganPiece, maxDuration: number) =>
+    draft.cue({ t, kind: "organ", piece, maxDuration });
+  const homeBats = before.atBat === 1;
+  if (kind === "stretch") {
+    organ(0.5, "stretch", Math.max(2, live - 2));
+    draft.cue({ t: 0.8, kind: "crowd", reaction: "stretch", intensity: 1, favors: null });
+  } else if (kind === "first_pitch") {
+    organ(0.4, "pregame", Math.max(2, live - 3));
+    draft.cue({ t: Math.max(0, live - 0.8), kind: "umpire", call: "play_ball" });
+  } else if (kind === "new_half") {
+    organ(0.4, "half_inning", Math.max(2, live - 4));
+  } else if (kind === "new_batter" && homeBats && live > 5) {
+    organ(0.6, "at_bat", live - 2.5);
+  } else if (kind === "same_batter" && live > 5 && vary.chance(0.34)) {
+    const tense = before.outs === 2 || before.strikes === 2 || before.baseLayout[1];
+    const pieces: OrganPiece[] = tense ? ["tension", "clap"] : ["clap", "clap", "at_bat"];
+    organ(0.8, homeBats && tense ? vary.pick(["charge", "clap"]) : vary.pick(pieces), live - 2);
+  }
 };
 
 const boothOpening = (kind: Assembly["kind"]) => {
@@ -100,12 +79,16 @@ const boothOpening = (kind: Assembly["kind"]) => {
 };
 
 /** Follow the ball once it is hit. */
-export const directContact = (draft: ScriptDraft, event: PitchEvent, contactAt: number): void => {
+export const directContact = (
+  draft: ScriptDraft,
+  event: PitchEvent,
+  { contactAt, vary }: { contactAt: number; vary: Cosmetic },
+): void => {
   draft.cue({ t: contactAt, kind: "booth", beat: "contact" });
-  const landing = draft.hit?.fielder?.endsWith("F") || event.result === "homerun";
+  const deep = draft.hit?.fielder?.endsWith("F") === true || event.result === "homerun";
   draft.shot({
     t: contactAt + 0.32,
-    kind: landing ? "outfield_track" : "infield_action",
+    kind: coverContact(vary, deep),
     subject: "ball",
   });
   // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing.
@@ -124,9 +107,8 @@ export const directContact = (draft: ScriptDraft, event: PitchEvent, contactAt: 
       favors: event.battingTeam,
     });
   if (event.result === "homerun") {
-    draft.shot({ t: draft.revealAt + 1.6, kind: "runner", subject: "batter" });
-    draft.shot({ t: draft.revealAt + 6, kind: "crowd", subject: null });
-    draft.shot({ t: draft.revealAt + 8.5, kind: "runner", subject: "batter" });
+    for (const { after, look } of coverTrot(vary))
+      draft.shot({ t: draft.revealAt + after, ...look });
   }
 };
 

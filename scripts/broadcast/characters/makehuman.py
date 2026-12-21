@@ -49,6 +49,8 @@ class Base:
 
 
 class MakeHuman:
+    body_count = STATURE_BODY_VERTS  # later vertices are helper geometry
+
     def __init__(self, data: Path):
         self.root = Path(data) / "mpfb2"
         licence = (self.root / "LICENSE.md").read_text()

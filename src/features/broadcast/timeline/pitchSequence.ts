@@ -7,6 +7,7 @@ import { flight, flightPosition } from "./ballistics";
 import type { Cosmetic } from "./cosmetic";
 import { toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
+import { castFor } from "./stage";
 import type { UmpireCall } from "./types";
 
 /** Seconds from hand to plate and extra acceleration that bends the path (arm side = +x here). */
@@ -45,6 +46,9 @@ const locate = (event: PitchEvent | StealEvent, vary: Cosmetic): Vec3 => {
 };
 
 /** Pitcher comes set and throws; catcher, umpire and batter prepare; the ball is on its way. */
+const turnedFrom = (a: number, b: number): number =>
+  Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
 export const deliver = (
   draft: ScriptDraft,
   event: PitchEvent | StealEvent,
@@ -57,6 +61,13 @@ export const deliver = (
   const lead = getMotionInfo(motion).markers.release ?? 1.2;
   const release = assembly.ready + vary.range(0.5, 1.1) + lead;
 
+  // Whoever turned to take a throw, back up a base or chat has to square up again.
+  const square = Math.max(0, release - lead - 1.4);
+  for (const { role, yaw } of castFor(event.before)) {
+    const actor = draft.actors.get(role);
+    if (actor && role !== "on_deck" && turnedFrom(actor.where(square).yaw, yaw) > 0.12)
+      actor.face(square, yaw, 0.45);
+  }
   pitcher.loop("pitch_set", Math.max(0, release - lead - 0.9));
   pitcher.sync({ motion, marker: "release", at: release, then: "field_ready" });
   catcher.loop("catcher_crouch", Math.max(0, assembly.ready - 0.9));

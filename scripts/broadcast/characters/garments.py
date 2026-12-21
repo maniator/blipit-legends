@@ -80,9 +80,9 @@ def ramp(x, a, b):
 
 def collar(v):
     """Height of the neck opening: high behind, falling to a shallow V in front."""
-    front = ramp(v[:, 2], -0.04, 0.09)
-    notch = 0.050 * np.clip(1 - np.abs(v[:, 0]) / 0.05, 0, 1) * (v[:, 2] > 0.04)
-    return 1.602 - 0.082 * front - notch
+    # A plane cuts the neck in one clean oval; the V is a second, gentler cut in front.
+    notch = 0.052 * np.clip(1 - np.hypot(v[:, 0], 0.004) / 0.066, 0, 1) * ramp(v[:, 2], 0.02, 0.06)
+    return 1.602 - 0.58 * np.clip(v[:, 2] + 0.05, 0, 0.15) - notch
 
 
 def sleeve(athlete, v):
