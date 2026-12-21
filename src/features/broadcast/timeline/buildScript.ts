@@ -4,6 +4,7 @@ import { assemble } from "./assemble";
 import { awardFirst, playFoul, playTaken } from "./atBatEnd";
 import { fillBench } from "./bench";
 import { changePitcher, holdStage, pinchHit, shiftDefense } from "./ceremony";
+import { postCoaches } from "./coaches";
 import { cosmeticFor } from "./cosmetic";
 import { directBuildUp, directContact, directResult } from "./direction";
 import { finale, retireSide } from "./halfEnd";
@@ -95,6 +96,8 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   }
   if (event.endsGame) over = finale(draft, event, { over, pacing });
   else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
+  const contactAt = event.kind === "pitch" && event.outcome === "in_play" ? delivery.cross : null;
+  postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });
   fillBench(draft, event, stage);
   const duration = over + (settled ? 0.2 : 0);
   draft.quiet.push([deadAt, duration]);

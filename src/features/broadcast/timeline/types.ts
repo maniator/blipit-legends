@@ -29,6 +29,9 @@ export type ActorRole =
   | `exit_${number}`
   /** Teammates in the dugout, present only while a camera is on them. */
   | `bench_${number}`
+  /** Base coaches of the side at bat. */
+  | "coach_first"
+  | "coach_third"
   | "ump_plate"
   | "ump_first"
   | "ump_third";
