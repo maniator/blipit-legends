@@ -1,10 +1,12 @@
+import { physiqueOf } from "@feat/broadcast/timeline/physique";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Texture, TextureLoader } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { makeState } from "@test/testHelpers";
+
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
-import { createIdentity } from "./identity";
 import { applyShapes } from "./shape";
 import { ABOVE_EARS, HAT_GAP, HatLining, SKULL, tuckUnder } from "./tuck";
 
@@ -21,7 +23,10 @@ const ALLOWED: Record<Level, number> = { near: 0.0025, mid: 0.0025, far: 0.005 }
 const BUILDS = [
   {},
   ...["heavy", "lean", "power"].map((name) => ({ [name]: 1 })),
-  ...Array.from({ length: 4 }, (_, i) => createIdentity({ id: `ump-${i}`, kind: "umpire" }).shapes),
+  ...Array.from({ length: 4 }, (_, i) => {
+    const { heavy, lean, power } = physiqueOf(makeState(), null, `ump-${i}`);
+    return { heavy, lean, power };
+  }),
 ];
 
 let assets: CharacterAssets;

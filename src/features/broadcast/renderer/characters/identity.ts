@@ -1,11 +1,12 @@
 import type { CharacterSpec } from "@feat/broadcast/renderer/types";
+import type { Physique } from "@feat/broadcast/timeline/physique";
 import { Color } from "three";
 
 import { Casting, type Look } from "./casting";
 import people from "./people.json";
 import { trait } from "./traits";
 
-/** How one person looks. Derived from their id alone, so it never changes between games. */
+/** How one person looks. Derived from their id and body alone, so it never changes in a game. */
 export interface Identity extends Look {
   /** Uniform scale relative to the 1.83 m reference athlete. */
   scale: number;
@@ -36,27 +37,19 @@ const WOOD = [0xc79a63, 0xb98550, 0x3a2418, 0x1d1715, 0x8c4a2a];
 const pick = <T>(list: readonly T[], value: number): T =>
   list[Math.min(list.length - 1, Math.floor(value * list.length))];
 
-const build = (id: string, umpire: boolean): Record<string, number> => {
-  const kind = trait(id, "build");
-  const amount = 0.35 + 0.65 * trait(id, "build-amount");
-  if (umpire) return { heavy: 0.35 + 0.5 * amount };
-  if (kind < 0.3) return { lean: amount * 0.9 };
-  if (kind < 0.62) return { power: amount };
-  if (kind < 0.76) return { heavy: amount * 0.7 };
-  return { power: amount * 0.3 };
-};
+const AVERAGE: Physique = { height: 1, heavy: 0, lean: 0, power: 0.12 };
 
 export const createIdentity = (
-  spec: Pick<CharacterSpec, "id" | "kind">,
+  spec: Pick<CharacterSpec, "id" | "kind" | "physique">,
   look: Look = new Casting().lookOf(spec),
 ): Identity => {
-  const { id, kind } = spec;
+  const { id, kind, physique = AVERAGE } = spec;
+  const { height, ...shapes } = physique;
   const of = (name: string) => trait(id, name);
   const { face, tint } = look;
   return {
-    // Two rolls average toward 1.86 m; the extremes are 1.74 m and 1.99 m.
-    scale: 0.951 + 0.137 * ((of("height") + of("height-2")) / 2),
-    shapes: build(id, kind === "umpire"),
+    scale: height,
+    shapes,
     ...look,
     skin: toneOf(face, tint),
     hair: hairOf(face),

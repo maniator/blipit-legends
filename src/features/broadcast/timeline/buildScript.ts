@@ -49,7 +49,7 @@ const keyOf = (event: PlayEvent): string => {
 /** Turns one typed event into the complete, synchronized picture of it. Pure. */
 export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const { stage, pacing } = options;
-  const draft = new ScriptDraft();
+  const draft = new ScriptDraft(event.before);
   draft.significance = significanceOf(event);
 
   if (event.kind !== "pitch" && event.kind !== "steal") {

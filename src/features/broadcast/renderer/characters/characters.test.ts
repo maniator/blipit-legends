@@ -130,7 +130,7 @@ describe("identity", () => {
 
   it("never changes for one person and varies across a league", () => {
     expect(createIdentity(player)).toEqual(createIdentity({ ...player }));
-    expect(new Set(many.map((m) => JSON.stringify(m))).size).toBe(200);
+    expect(new Set(many.map((m) => JSON.stringify(m))).size).toBeGreaterThan(190);
     expect(new Set(many.map((m) => m.skin)).size).toBeGreaterThanOrEqual(6);
     expect(new Set(many.map((m) => m.face)).size).toBeGreaterThanOrEqual(18);
   });
@@ -143,11 +143,12 @@ describe("identity", () => {
     }
   });
 
-  it("keeps heights believable", () => {
-    for (const { scale } of many) {
-      expect(scale * 1.83).toBeGreaterThan(1.7);
-      expect(scale * 1.83).toBeLessThan(2.0);
-    }
+  it("takes size and build from the spec", () => {
+    const physique = { height: 1.08, heavy: 0.4, lean: 0, power: 0.3 };
+    const { scale, shapes, face } = createIdentity({ ...player, physique });
+    expect(scale).toBe(1.08);
+    expect(shapes).toEqual({ heavy: 0.4, lean: 0, power: 0.3 });
+    expect(face).toBe(createIdentity(player).face);
   });
 
   it("does not touch Math.random", () => {
