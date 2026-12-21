@@ -14,10 +14,11 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Hopping run                                      | `regressions/running`, `motion/motion`               |
 | Pitcher turns without moving their feet          | `timeline/footing`                                   |
 | Runners stop dead at first                       | `regressions/running`                                |
-| Walked batter is not shown walking               | `timeline/walk` (Realistic and Brisk)                |
+| Walked batter is not shown walking               | `timeline/walk`, `regressions/reported`              |
+| Nobody in the picture on long hits               | `regressions/reported`                               |
 | Zippy cameras, lens snapping back after a foul   | `regressions/cameras`, `renderer/cameras/cameraWork` |
 | Home run replay shows the sky or an empty field  | `regressions/cameras`                                |
-| Empty dugouts                                    | `regressions/cameras`                                |
+| Empty dugouts                                    | `regressions/cameras`, `regressions/reported`        |
 | Scoreboard cut off on an upright phone           | `regressions/cameras`                                |
 | Pixelated picture                                | `regressions/picture`                                |
 | Blank frame when the picture changes size        | `regressions/picture`                                |

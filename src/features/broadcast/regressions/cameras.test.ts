@@ -153,8 +153,6 @@ it.each([
 it("shows teammates in every dugout the camera looks into", () => {
   let visits = 0;
   for (const script of game) {
-    // A pinch hitter's walk out of the dugout is not covered yet.
-    if (script.event.kind === "pinch_hitter") continue;
     for (const shot of script.shots.filter(({ kind }) => kind === "dugout")) {
       visits++;
       const inside = script.actors.filter(
