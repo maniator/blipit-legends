@@ -1,65 +1,90 @@
-import { renderHook } from "@testing-library/react";
+import * as React from "react";
+
+import type { GameAction, State } from "@feat/gameplay/context/index";
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { makeReducer, makeState } from "@test/testHelpers";
+
 import { useGameRefs } from "./useGameRefs";
+import { usePitchDispatch } from "./usePitchDispatch";
+
+/** Runs the real reducer, skip tracking and pitch handler together, as GameControls does. */
+const useManagedGame = (initial: State) => {
+  const [{ reducer }] = React.useState(makeReducer);
+  const [state, dispatch] = React.useReducer(reducer, initial);
+  const [loadCount, setLoadCount] = React.useState(0);
+  const { skipDecision } = useGameRefs({ ...state, loadCount });
+  const pitch = usePitchDispatch({
+    dispatch,
+    currentState: state,
+    managerMode: true,
+    strategy: "balanced",
+    managedTeam: 0,
+    skipDecision,
+  });
+  const load = (saved: State) => {
+    dispatch({ type: "restore_game", payload: saved });
+    setLoadCount((n) => n + 1);
+  };
+  return { state, dispatch, skipDecision, pitch, load };
+};
+
+// Runner on 2nd, 6th inning, tied: a bunt is offered at any low count with 0 or 1 out.
+// The speed-neutral steal odds (60%) stay under the human offer threshold.
+const buntState = () => makeState({ baseLayout: [0, 1, 0], inning: 6, atBat: 0 });
+
+const setup = (initial: State = buntState()) => {
+  const { result } = renderHook(() => useManagedGame(initial));
+  const send = (action: GameAction) => act(() => result.current.dispatch(action));
+  const pitch = () => act(() => result.current.pitch());
+  return { result, send, pitch };
+};
+
+const offerAndSkip = (game: ReturnType<typeof setup>) => {
+  game.pitch();
+  expect(game.result.current.state.pendingDecision).toEqual({ kind: "bunt" });
+  game.send({ type: "skip_decision" });
+  expect(game.result.current.skipDecision).toBe(true);
+};
 
 describe("useGameRefs", () => {
-  it("returns skipDecision false initially", () => {
-    const { result } = renderHook(() =>
-      useGameRefs({
-        atBatKey: "1-0-0",
-        pendingDecision: null,
-      }),
-    );
-    expect(result.current.skipDecision).toBe(false);
+  it("does not skip decisions initially", () => {
+    expect(setup().result.current.skipDecision).toBe(false);
   });
 
-  it("sets skipDecision when pendingDecision transitions null→non-null→null", () => {
-    const pending = { kind: "bunt" as const };
-    const { result, rerender } = renderHook(
-      ({ pd }) =>
-        useGameRefs({
-          atBatKey: "1-0-0",
-          pendingDecision: pd,
-        }),
-      { initialProps: { pd: null as typeof pending | null } },
-    );
-    expect(result.current.skipDecision).toBe(false);
-    rerender({ pd: pending });
-    rerender({ pd: null });
-    expect(result.current.skipDecision).toBe(true);
+  it("keeps skipping for the rest of the at-bat as the count changes", () => {
+    const game = setup();
+    offerAndSkip(game);
+    game.send({ type: "strike", payload: { swung: true } });
+    expect(game.result.current.state.strikes).toBe(1);
+    expect(game.result.current.skipDecision).toBe(true);
   });
 
-  const answerDecision = () => {
-    const pending = { kind: "bunt" as const };
-    const atBatKey = "1-0-0";
-    const hook = renderHook(
-      (props: { pendingDecision: typeof pending | null; atBatKey: string }) => useGameRefs(props),
-      { initialProps: { pendingDecision: null as typeof pending | null, atBatKey } },
-    );
-    hook.rerender({ pendingDecision: pending, atBatKey });
-    return hook;
-  };
-
-  it("skipDecision persists for the rest of the same at-bat", () => {
-    const { result, rerender } = answerDecision();
-    rerender({ pendingDecision: null, atBatKey: "1-0-0" });
-    expect(result.current.skipDecision).toBe(true);
-    rerender({ pendingDecision: null, atBatKey: "1-0-0" });
-    expect(result.current.skipDecision).toBe(true);
-  });
-
-  it("resets for the next batter even when the count never left 0-0", () => {
-    const { result, rerender } = answerDecision();
-    rerender({ pendingDecision: null, atBatKey: "1-0-0" });
-    expect(result.current.skipDecision).toBe(true);
-    rerender({ pendingDecision: null, atBatKey: "1-0-1" });
-    expect(result.current.skipDecision).toBe(false);
+  it("offers the next batter's decision when the last at-bat ended on its first pitch", () => {
+    const game = setup();
+    offerAndSkip(game);
+    game.send({ type: "hit", payload: { battedBallType: "pop_up" } });
+    expect(game.result.current.state).toMatchObject({ batterIndex: [1, 0], balls: 0, strikes: 0 });
+    game.pitch();
+    expect(game.result.current.state.pendingDecision).toEqual({ kind: "bunt" });
   });
 
   it("does not skip the next batter when the decision itself ended the at-bat", () => {
-    const { result, rerender } = answerDecision();
-    rerender({ pendingDecision: null, atBatKey: "1-0-1" });
-    expect(result.current.skipDecision).toBe(false);
+    const game = setup();
+    game.pitch();
+    game.send({ type: "bunt_attempt", payload: { strategy: "balanced" } });
+    expect(game.result.current.state.batterIndex).toEqual([1, 0]);
+    expect(game.result.current.skipDecision).toBe(false);
+  });
+
+  it("offers decisions again when a loaded save restores the same at-bat", () => {
+    const saved = buntState();
+    const game = setup(saved);
+    offerAndSkip(game);
+    act(() => game.result.current.load(saved));
+    expect(game.result.current.skipDecision).toBe(false);
+    game.pitch();
+    expect(game.result.current.state.pendingDecision).toEqual({ kind: "bunt" });
   });
 });

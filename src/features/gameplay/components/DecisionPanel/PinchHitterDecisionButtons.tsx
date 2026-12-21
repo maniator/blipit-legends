@@ -34,7 +34,10 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
   );
 
   React.useEffect(() => {
-    setSelectedCandidateId(candidates.length > 0 ? candidates[0].id : "");
+    // Keep the user's pick when a substitution elsewhere only shortens the list.
+    setSelectedCandidateId((prev) =>
+      candidates.some((c) => c.id === prev) ? prev : (candidates[0]?.id ?? ""),
+    );
   }, [candidates, teamIdx, lineupIdx]);
 
   if (candidates.length === 0) {
