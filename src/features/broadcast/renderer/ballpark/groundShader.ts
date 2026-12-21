@@ -97,9 +97,9 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   clay *= 0.84 + 0.3 * mid.b;
   float drag_ = texture2D(detailMap, vec2(length(p - vec2(0.0, ${f(-RUBBER_DISTANCE)})) * 0.9, atan(p.x, p.y) * 0.35)).g;
   clay *= 0.93 + 0.14 * drag_;
-  float worn = smoothstep(0.9, 0.0, length((p - vec2(sign(p.x) * 0.95, -0.2)) * vec2(1.4, 0.8)));
-  worn = max(worn, smoothstep(1.1, 0.0, length((p - vec2(0.0, ${f(-RUBBER_DISTANCE + 0.5)})) * vec2(1.3, 0.8))));
-  worn = max(worn, 0.7 * smoothstep(1.0, 0.0, length(p - vec2(0.0, 1.6))));
+  float worn = 1.0 - smoothstep(0.0, 0.9, length((p - vec2(sign(p.x) * 0.95, -0.2)) * vec2(1.4, 0.8)));
+  worn = max(worn, 1.0 - smoothstep(0.0, 1.1, length((p - vec2(0.0, ${f(-RUBBER_DISTANCE + 0.5)})) * vec2(1.3, 0.8))));
+  worn = max(worn, 0.7 - 0.7 * smoothstep(0.0, 1.0, length(p - vec2(0.0, 1.6))));
   clay *= 1.0 - 0.3 * worn * (0.6 + 0.8 * near.g);
   vec3 cinder = mix(vec3(0.150, 0.076, 0.044), vec3(0.245, 0.132, 0.080), near.g) * (0.86 + 0.28 * mid.b);
 

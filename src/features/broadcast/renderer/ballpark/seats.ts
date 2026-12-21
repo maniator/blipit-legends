@@ -116,7 +116,7 @@ export const createSeats = (design: ParkDesign, quality: QualityLevel) => {
     group,
     update: (camera: Camera): void => {
       const visible = view.sections(camera);
-      const key = visible.map((v) => `${v.id}${v.pixels > 70 ? "n" : "f"}`).join();
+      const key = visible.map((v) => v.id * 2 + Number(v.pixels > 70)).sort((a, b) => a - b).join(); // prettier-ignore
       if (key === drawn) return;
       drawn = key;
       const lists = [near, far].map((g) => g.getAttribute("place") as InstancedBufferAttribute);

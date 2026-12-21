@@ -113,7 +113,7 @@ void main() {
     float star = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
     color += vec3(step(0.9975, star)) * (star - 0.997) * 90.0 * night * (1.0 - amount) * up;
   }
-  color = mix(color, earth, smoothstep(0.0, -0.04, d.y));
+  color = mix(color, earth, 1.0 - smoothstep(-0.04, 0.0, d.y));
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

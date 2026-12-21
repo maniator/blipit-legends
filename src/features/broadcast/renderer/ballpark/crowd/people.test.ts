@@ -26,8 +26,10 @@ describe("seatCrowd", () => {
   });
 
   it("seats the same crowd for the same park and a different one elsewhere", () => {
-    expect(seatCrowd(seats, 7, "high", teams)).toEqual(people);
-    expect(seatCrowd(seats, 8, "high", teams)).not.toEqual(people);
+    // Comparing text is far quicker than walking 15,000 nested objects.
+    const text = (seed: number): string => JSON.stringify(seatCrowd(seats, seed, "high", teams));
+    expect(text(7) === JSON.stringify(people)).toBe(true);
+    expect(text(8) === JSON.stringify(people)).toBe(false);
   });
 
   it("mixes every age, sex and build", () => {

@@ -6,7 +6,7 @@
  * Runs on software rendering when no GPU is present, so its timings say nothing about real devices.
  */
 import { chromium } from "@playwright/test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -27,6 +27,7 @@ const VIEWS = {
   stand: { from: [1.5, 4.6, 2], to: [7, 4.4, 24], fov: 26 },
   close: { from: [3, 2.4, 14.5], to: [5.5, 3.1, 21.5], fov: 22 },
   faces: { from: [4.3, 2.9, 16.4], to: [5.2, 2.7, 20], fov: 24 },
+  portrait: { from: [4.75, 2.55, 18.2], to: [5.1, 2.35, 20], fov: 20 },
   mound: { from: [5, 1.4, -10], to: [0, 0.7, -18.4], fov: 30 },
   outfield: { from: [-6, 5, -20], to: [20, 6, -120], fov: 40 },
   board: { from: [10, 4, 0], to: [-40, 12, -125], fov: 26 },
@@ -44,6 +45,7 @@ const { values, positionals } = parseArgs({
     at: { type: "string", default: "10" },
     react: { type: "string" },
     film: { type: "string" },
+    part: { type: "string", default: "1/1" },
     fps: { type: "string", default: "24" },
     weigh: { type: "boolean", default: false },
   },
@@ -77,7 +79,7 @@ try {
     (m) => ["error", "warning"].includes(m.type()) && console.log(m.text().slice(0, 1500)),
   );
   page.on("pageerror", (e) => console.log("PAGE", e.stack));
-  await page.goto(`${server.resolvedUrls.local[0]}?w=${w}&h=${h}`);
+  await page.goto(`${server.resolvedUrls.local[0]}?w=${w}&h=${h}${values.film ? "&empty" : ""}`);
   await page.waitForFunction(() => window.preview, undefined, { timeout: 60000 });
   const ready = await page.evaluate(
     ([q, t, i]) => window.preview.open(q, t, i),
@@ -97,32 +99,41 @@ try {
       })
     : undefined;
   const time = Number(values.at);
-  // --film 4 saves numbered frames for four seconds from --at, easing from the first view to the second.
+  // --film shots.json saves numbered frames. Each shot eases from one view to another:
+  // [{ "from": "high", "to": "plate", "seconds": 4 }]. --part 2/3 renders the second third.
   if (values.film) {
-    const [a, b = a] = positionals.map((name) => VIEWS[name]);
-    const total = Math.round(Number(values.film) * Number(values.fps));
+    const shots = JSON.parse(readFileSync(values.film, "utf8"));
+    const fps = Number(values.fps);
     const mix = (p, q, t) =>
       Array.isArray(p) ? p.map((v, i) => mix(v, q[i], t)) : p + (q - p) * t;
-    for (let i = 0; i < total; i++) {
-      const t = i / Math.max(1, total - 1);
-      const ease = t * t * (3 - 2 * t);
-      const image = await page.evaluate(
-        (f) => {
-          window.preview.frame(f);
-          return document.querySelector("canvas").toDataURL("image/jpeg", 0.92);
-        },
-        {
+    const frames = [];
+    for (const { from, to = from, seconds } of shots) {
+      const [a, b] = [from, to].map((v) => (typeof v === "string" ? VIEWS[v] : v));
+      const total = Math.round(seconds * fps);
+      for (let i = 0; i < total; i++) {
+        const t = i / Math.max(1, total - 1);
+        const ease = t * t * (3 - 2 * t);
+        frames.push({
           from: mix(a.from, b.from, ease),
           to: mix(a.to, b.to, ease),
           fov: mix(a.fov, b.fov, ease),
-          time: time + i / Number(values.fps),
-          reactions: i === 0 ? reactions : undefined,
-        },
-      );
+          time: time + frames.length / fps,
+          reactions,
+        });
+      }
+    }
+    const [part, parts] = values.part.split("/").map(Number);
+    const first = Math.floor((frames.length * (part - 1)) / parts);
+    const last = Math.floor((frames.length * part) / parts);
+    for (let i = first; i < last; i++) {
+      const image = await page.evaluate((f) => {
+        window.preview.frame(f);
+        return document.querySelector("canvas").toDataURL("image/jpeg", 0.92);
+      }, frames[i]);
       const file = path.join(values.out, `${String(i).padStart(4, "0")}.jpg`);
       writeFileSync(file, Buffer.from(image.split(",")[1], "base64"));
     }
-    positionals.length = 0;
+    console.log(`frames ${first} to ${last - 1} of ${frames.length}`);
   }
   const wanted = positionals.length ? positionals : Object.keys(VIEWS);
   for (const name of values.film ? [] : wanted) {

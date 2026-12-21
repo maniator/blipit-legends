@@ -100,6 +100,15 @@ describe("createCrowd", () => {
     crowd.dispose();
   });
 
+  it("keeps its detail right when the camera moves while paused", () => {
+    const crowd = open("high");
+    crowd.update(20, nearStands);
+    const near = [...crowd.shown];
+    crowd.update(20, cameraAt([3, 2.4, 6.5], [5.5, 3.1, 21.5], 22));
+    expect(crowd.shown).not.toEqual(near);
+    crowd.dispose();
+  });
+
   it("looks where it is told to", () => {
     const crowd = open("low");
     crowd.update(20, nearStands);
