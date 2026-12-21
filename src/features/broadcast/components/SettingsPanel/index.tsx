@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import Icon from "../Icon";
+import type { AlertControls, VoiceControls } from "../props";
 import type { BroadcastSettings } from "../settings";
 import {
   CAMERA_OPTIONS,
@@ -11,16 +12,19 @@ import {
   TIME_OPTIONS,
 } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
+import VoicePackSection from "../VoicePackSection";
 import { Channel, Check, Field, Group, GroupTitle } from "./styles";
 
 type Props = {
   settings: BroadcastSettings;
   onChange: (patch: Partial<BroadcastSettings>) => void;
+  alerts: AlertControls;
+  voice: VoiceControls;
 };
 
 type ChoiceKey = "pacing" | "camera" | "commentary" | "quality" | "timeOfDay";
 
-const SettingsPanel: React.FunctionComponent<Props> = ({ settings, onChange }) => {
+const SettingsPanel: React.FunctionComponent<Props> = ({ settings, onChange, alerts, voice }) => {
   const choice = (
     key: ChoiceKey,
     label: string,
@@ -91,6 +95,30 @@ const SettingsPanel: React.FunctionComponent<Props> = ({ settings, onChange }) =
             </Channel>
           );
         })}
+        <Channel>
+          <span>Manager alerts</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={alerts.volume}
+            onChange={alerts.onVolumeChange}
+            aria-label="Manager alerts volume"
+          />
+          <IconButton
+            type="button"
+            aria-pressed={alerts.volume === 0}
+            aria-label="Mute manager alerts"
+            onClick={alerts.onToggleMute}
+          >
+            <Icon name={alerts.volume === 0 ? "muted" : "sound"} />
+          </IconButton>
+        </Channel>
+      </Group>
+      <Group>
+        <GroupTitle>Commentary voices</GroupTitle>
+        <VoicePackSection voice={voice} />
       </Group>
       <Group>
         <GroupTitle>Picture</GroupTitle>

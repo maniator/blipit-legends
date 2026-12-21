@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 export const Switch = styled.fieldset`
@@ -21,6 +22,10 @@ export const Choice = styled.label`
   font-weight: 600;
   cursor: pointer;
 
+  ${mq.mobile} {
+    padding: 0 ${({ theme }) => theme.spacing.md};
+  }
+
   input {
     position: absolute;
     inset: 0;
@@ -39,6 +44,18 @@ export const Choice = styled.label`
   &:has(input:disabled) {
     opacity: 0.5;
     cursor: default;
+  }
+`;
+
+/** On phones the word is only for screen readers, so the page controls fit on one line. */
+export const LongLabel = styled.span`
+  ${mq.mobile} {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 `;
 

@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { SrOnly } from "../shared.styles";
-import { Choice, Reason, Switch } from "./styles";
+import { Choice, LongLabel, Reason, Switch } from "./styles";
 
 export type GameView = "classic" | "broadcast";
 
@@ -10,23 +10,27 @@ export interface ViewSwitcherProps {
   onViewChange: (view: GameView) => void;
   /** Why 3D cannot be used here, in words for the viewer. Null when it can. */
   unavailableReason?: string | null;
+  /** Why 3D did not start last time. It can be tried again. */
+  lastFailure?: string | null;
 }
 
 const VIEWS: { value: GameView; label: string }[] = [
   { value: "classic", label: "Classic" },
-  { value: "broadcast", label: "3D Broadcast" },
+  { value: "broadcast", label: "3D" },
 ];
 
 export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
   view,
   onViewChange,
   unavailableReason = null,
+  lastFailure = null,
 }) => {
+  const note = unavailableReason ?? lastFailure;
   const name = React.useId();
   const reasonId = React.useId();
   return (
     <div data-testid="view-switcher">
-      <Switch aria-describedby={unavailableReason ? reasonId : undefined}>
+      <Switch aria-describedby={note ? reasonId : undefined}>
         <SrOnly as="legend">Game view</SrOnly>
         {VIEWS.map(({ value, label }) => (
           <Choice key={value}>
@@ -39,10 +43,11 @@ export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
               onChange={() => onViewChange(value)}
             />
             {label}
+            {value === "broadcast" && <LongLabel>&nbsp;Broadcast</LongLabel>}
           </Choice>
         ))}
       </Switch>
-      {unavailableReason && <Reason id={reasonId}>{unavailableReason}</Reason>}
+      {note && <Reason id={reasonId}>{note}</Reason>}
     </div>
   );
 };

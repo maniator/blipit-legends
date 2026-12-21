@@ -10,16 +10,24 @@ export const StageFrame = styled.section<{ $fills: boolean }>`
   background: ${({ theme }) => theme.colors.bgVoid};
   border-radius: ${({ theme }) => theme.radii.md};
 
+  ${mq.portraitNotMobile} {
+    aspect-ratio: 1;
+    max-height: 62dvh;
+  }
+
   ${mq.mobile} {
     aspect-ratio: 4 / 5;
     max-height: 60dvh;
     border-radius: 0;
   }
 
+  /* Everything below the one line of page controls. */
   ${mq.phoneLandscape} {
+    flex-shrink: 0;
     aspect-ratio: auto;
-    height: 88dvh;
+    height: calc(100dvh - 52px);
     max-height: none;
+    border-radius: 0;
   }
 
   &:fullscreen {

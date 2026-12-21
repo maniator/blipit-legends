@@ -2,12 +2,14 @@
 
 import { createLogger } from "@shared/utils/logger";
 import { clientsClaim } from "workbox-core";
+import { ExpirationPlugin } from "workbox-expiration";
 import {
   cleanupOutdatedCaches,
   createHandlerBoundToURL,
   precacheAndRoute,
 } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
+import { CacheFirst, NetworkFirst } from "workbox-strategies";
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
@@ -44,6 +46,30 @@ cleanupOutdatedCaches();
 // same-origin navigation request so client-side routes work while offline.
 // ---------------------------------------------------------------------------
 registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html")));
+
+// ---------------------------------------------------------------------------
+// 3D Broadcast — too large to install for people who never open it, so whatever
+// it loads is kept from then on and it works offline afterwards. Code has a hash
+// in its name; models and sounds do not, so those are checked when online.
+// Voices are left alone: the booth manages its own download.
+// ---------------------------------------------------------------------------
+registerRoute(
+  ({ url, sameOrigin }) =>
+    sameOrigin && /\/assets\/(broadcast\/|[^/]*\.worker-)/.test(url.pathname),
+  new CacheFirst({
+    cacheName: "ballgame-broadcast-code",
+    plugins: [new ExpirationPlugin({ maxEntries: 24, purgeOnQuotaError: true })],
+  }),
+);
+registerRoute(
+  ({ url, sameOrigin }) =>
+    sameOrigin && /\/broadcast\/(characters|ballpark|audio)\//.test(url.pathname),
+  new NetworkFirst({
+    cacheName: "ballgame-broadcast-media",
+    networkTimeoutSeconds: 8,
+    plugins: [new ExpirationPlugin({ maxEntries: 160, purgeOnQuotaError: true })],
+  }),
+);
 
 // Take immediate control of all open tabs on first install.
 clientsClaim();

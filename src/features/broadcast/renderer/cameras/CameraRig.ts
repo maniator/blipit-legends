@@ -37,6 +37,8 @@ export class CameraRig {
   private target: [number, number, number] = [0, 1, 0];
   private fov = 30;
   private script: PlayScript | null = null;
+  /** Distance to what the shot is about, for focusing the lens. */
+  metres = 40;
   private contactAt = Infinity;
 
   constructor(private readonly camera: PerspectiveCamera) {}
@@ -82,6 +84,7 @@ export class CameraRig {
       target[1] - position[1],
       target[2] - position[2],
     );
+    this.metres = metres;
     const fov = fovFor(span, metres, this.camera.aspect);
     // Quick enough for a line drive, slow enough to look hand-operated.
     const k = cut ? 1 : 1 - Math.exp(-dt * 5.5);
