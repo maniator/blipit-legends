@@ -3,13 +3,20 @@ import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CROWD_LINES } from "./cast.mjs";
+import { CROWD_LINES, PA_SESSION, UMPIRE_SESSIONS } from "./cast.mjs";
 import { crowdClips, dugoutClip, FAN_CLIP, inTheStands, singalong, VENDOR_CLIP } from "./crowd.mjs";
 import { loadLine } from "./designed.mjs";
-import { PERFORMANCES } from "./directions.mjs";
-import { addSound, addStadium, createStereo, encode, level, prepareVoice, shouts } from "./dsp.mjs";
+import {
+  addSound,
+  addStadium,
+  createStereo,
+  cutInto,
+  encode,
+  level,
+  prepareVoice,
+  shouts,
+} from "./dsp.mjs";
 import { createSpeaker, VOICE_RATE } from "./kokoro.mjs";
-import { loadPerformance } from "./perform.mjs";
 import { loadRecordings } from "./recordings.mjs";
 import { loadChoir } from "./sing.mjs";
 
@@ -43,10 +50,6 @@ for (const [kind, lines] of Object.entries(CROWD_LINES)) {
 for (const [name, render] of Object.entries(crowdClips({ voices, real: loadRecordings(cache) }))) {
   if (wanted(name)) encode(path.join(out, `${name}.mp3`), render(), "80k");
 }
-// The vendors' cries are performed; their first lines only introduced them.
-voices.vendor = Object.keys(PERFORMANCES)
-  .filter((clip) => clip.startsWith("vendor"))
-  .map((clip) => prepareVoice(loadPerformance(cache, clip), VOICE_RATE, SHOUT.vendor));
 const solo = { vendor: VENDOR_CLIP, fan: FAN_CLIP };
 for (const [kind, options] of Object.entries(solo)) {
   for (const [i, voice] of voices[kind].entries()) {
@@ -75,13 +78,16 @@ const single = (wave, { pitch, shout, wet, loudness }) => {
   });
   return [left];
 };
+const sessionClips = (prefix, { clips, line }, options) => {
+  const pieces = cutInto(loadLine(cache, line), VOICE_RATE, clips.length);
+  clips.forEach((clip, i) => {
+    const name = `${prefix}_${clip}`;
+    if (wanted(name)) encode(path.join(out, `${name}.mp3`), single(pieces[i], options), "48k");
+  });
+};
 const UMPIRE_AIR = { pitch: 0.95, shout: 0.15, wet: 0.22, loudness: -16 };
+for (const session of UMPIRE_SESSIONS) sessionClips("ump", session, UMPIRE_AIR);
 // The app adds the loudspeakers, so this one is dry.
-const PA_AIR = { pitch: 1, shout: 0, wet: 0, loudness: -16 };
-for (const name of Object.keys(PERFORMANCES).filter((clip) => !clip.startsWith("vendor"))) {
-  if (!wanted(name)) continue;
-  const air = name.startsWith("pa") ? PA_AIR : UMPIRE_AIR;
-  encode(path.join(out, `${name}.mp3`), single(loadPerformance(cache, name), air), "48k");
-}
+sessionClips("pa", PA_SESSION, { pitch: 1, shout: 0, wet: 0, loudness: -16 });
 const total = readdirSync(out).reduce((sum, file) => sum + statSync(path.join(out, file)).size, 0);
 console.log(`${readdirSync(out).length} clips, ${(total / 1e6).toFixed(2)} MB`);
