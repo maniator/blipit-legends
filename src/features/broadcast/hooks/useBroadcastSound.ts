@@ -2,18 +2,20 @@ import * as React from "react";
 
 import { createStadiumAudio } from "@feat/broadcast/audio";
 import type { AudioChannel, StadiumAudio } from "@feat/broadcast/audio/types";
-import type { BoothConductor, VoicePack } from "@feat/broadcast/booth";
+import type { BoothConductor } from "@feat/broadcast/booth";
 import {
   createBoothConductor,
   createCommentaryWriter,
   createVoiceEngine,
-  createVoicePack,
 } from "@feat/broadcast/booth";
 import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import { effectiveVolume } from "@feat/broadcast/components/settings";
 import { RATE } from "@feat/broadcast/director/Director";
 import type { Cue, PlayScript } from "@feat/broadcast/timeline/types";
+import { checkStudioVoices, studioVoicePack } from "@feat/broadcast/voices/studioVoices";
+import type { SwitchingEngine } from "@feat/broadcast/voices/switchingEngine";
+import { createSwitchingEngine } from "@feat/broadcast/voices/switchingEngine";
 import type { State } from "@feat/gameplay/context/index";
 import { setAnnouncementsSuppressed } from "@feat/gameplay/utils/announce";
 
@@ -36,7 +38,6 @@ export interface BroadcastSound {
   voice: VoiceEngineKind;
   /** Why the booth gave up the studio voices, in words for the viewer. */
   voiceReason: string | null;
-  pack: VoicePack | null;
 }
 
 interface Options {
@@ -53,11 +54,13 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const { identity, game, settings, paused, state } = options;
   const audioRef = React.useRef<StadiumAudio | null>(null);
   const boothRef = React.useRef<BoothConductor | null>(null);
-  const engineRef = React.useRef<VoiceEngine | null>(null);
+  const engineRef = React.useRef<SwitchingEngine | null>(null);
+  /** A new voice that has finished loading, for the next play to start with. */
+  const nextVoice = React.useRef<(() => void) | null>(null);
+  const started = React.useRef(false);
   const [caption, setCaption] = React.useState<BoothLine | null>(null);
   const [voice, setVoice] = React.useState<VoiceEngineKind>("silent");
   const [voiceReason, setVoiceReason] = React.useState<string | null>(null);
-  const [pack, setPack] = React.useState<VoicePack | null>(null);
   const latest = React.useRef({ settings, state, paused });
   latest.current = { settings, state, paused };
 
@@ -82,45 +85,73 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
 
-    const voices = createVoicePack(`${import.meta.env.BASE_URL}broadcast/voices/`);
+    const voices = studioVoicePack();
     let live = true;
-    let status = "";
-    const openBooth = () => {
-      boothRef.current?.dispose();
-      engineRef.current?.dispose();
-      const engine = createVoiceEngine({
+    started.current = false;
+    const createVoice = () => {
+      const engine: VoiceEngine = createVoiceEngine({
         output: () => audio.boothInput(),
         pack: voices,
         onKindChange: (kind, reason) => {
           if (!live) return;
-          setVoice(kind);
+          if (inUse === engine) setVoice(kind);
           setVoiceReason(reason);
         },
       });
-      const writer = createCommentaryWriter();
-      writer.reset(latest.current.state());
-      engineRef.current = engine;
-      boothRef.current = createBoothConductor({ writer, engine, onLine: setCaption });
-      boothRef.current.setPaused(latest.current.paused);
-      setVoice(engine.kind);
-      setVoiceReason(null);
-      applyVolumes();
+      return engine;
     };
-    openBooth();
+    let inUse: VoiceEngine | null = null;
+    inUse = createVoice();
+    const engine = createSwitchingEngine(inUse);
+    const writer = createCommentaryWriter();
+    writer.reset(latest.current.state());
+    engineRef.current = engine;
+    boothRef.current = createBoothConductor({ writer, engine, onLine: setCaption });
+    boothRef.current.setPaused(latest.current.paused);
+    setVoice(engine.kind);
+    setVoiceReason(null);
+    applyVolumes();
+
+    // Voices that arrive or are removed during a game warm up first, then take the next play.
+    let warming: { voice: VoiceEngine; stop: AbortController } | null = null;
+    const dropWarming = () => {
+      warming?.stop.abort();
+      warming?.voice.dispose();
+      warming = null;
+      nextVoice.current = null;
+    };
+    const changeVoice = () => {
+      dropWarming();
+      setVoiceReason(null);
+      const mine = { voice: createVoice(), stop: new AbortController() };
+      warming = mine;
+      const takeOver = () => {
+        warming = null;
+        nextVoice.current = null;
+        inUse = mine.voice;
+        engine.switchTo(mine.voice);
+        setVoice(mine.voice.kind);
+        applyVolumes();
+      };
+      if (!started.current) takeOver();
+      else
+        void mine.voice.whenReady(mine.stop.signal).then(() => {
+          if (warming === mine) nextVoice.current = takeOver;
+        });
+    };
+    let ready = voices.getState().status === "ready";
     const stopWatching = voices.subscribe((next) => {
-      const changed = next.status !== status && (next.status === "ready" || status === "ready");
-      status = next.status;
-      if (live && changed) openBooth();
+      if ((next.status === "ready") === ready) return;
+      ready = !ready;
+      changeVoice();
     });
-    // The check may reopen the booth, so nothing should be said before it is over.
-    checked.current = voices.check().then(
-      () => live && setPack(voices),
-      () => undefined,
-    );
+    // The check may change the voice, so nothing should be said before it is over.
+    checked.current = checkStudioVoices().catch(() => undefined);
 
     return () => {
       live = false;
       stopWatching();
+      dropWarming();
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
       boothRef.current?.dispose();
@@ -141,6 +172,9 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   }, [paused]);
 
   const onScript = React.useCallback((script: PlayScript) => {
+    started.current = true;
+    // Between plays, so nobody changes voice in the middle of a call.
+    nextVoice.current?.();
     const { commentary, pacing } = latest.current.settings;
     boothRef.current?.plan(boothRequests(script, { style: commentary, rate: RATE[pacing] }));
   }, []);
@@ -183,5 +217,5 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   }, []);
 
   const audio = React.useCallback(() => audioRef.current, []);
-  return { onScript, onCue, onFlush, whenReady, audio, caption, voice, voiceReason, pack };
+  return { onScript, onCue, onFlush, whenReady, audio, caption, voice, voiceReason };
 };

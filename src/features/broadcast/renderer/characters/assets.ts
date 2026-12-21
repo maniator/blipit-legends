@@ -112,8 +112,22 @@ const loadLevel = async (url: string, signal?: AbortSignal): Promise<PartSet> =>
   return parts;
 };
 
-const loadTexture = async (url: string, photo = false): Promise<Texture> => {
+/** Twenty-odd full-size faces would fill a phone's graphics memory; half the size takes a quarter. */
+const halve = (texture: Texture): void => {
+  const image = texture.image as HTMLImageElement;
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width / 2;
+  canvas.height = image.height / 2;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  texture.image = canvas;
+};
+
+const loadTexture = async (url: string, photo = false, small = false): Promise<Texture> => {
   const texture = await new TextureLoader().loadAsync(url);
+  if (small) halve(texture);
   texture.colorSpace = photo ? SRGBColorSpace : NoColorSpace;
   texture.anisotropy = photo ? 8 : 4;
   return texture;
@@ -157,8 +171,10 @@ export const loadCharacterAssets = async (options: {
     return result;
   };
   const loading: Promise<Texture>[] = [];
+  const small = quality === "low" || quality === "medium";
   const texture = (name: string, photo = false) => {
-    const work = track(loadTexture(`${root}/${name}.webp`, photo));
+    const face = name.startsWith("faces/");
+    const work = track(loadTexture(`${root}/${name}.webp`, photo, small && face));
     loading.push(work);
     return work;
   };

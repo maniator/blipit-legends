@@ -95,11 +95,13 @@ export const directContact = (
 ): void => {
   draft.cue({ t: contactAt, kind: "booth", beat: "contact" });
   const deep = draft.hit?.fielder?.endsWith("F") === true || event.result === "homerun";
-  draft.shot({
-    t: contactAt + 0.32,
-    kind: coverContact(vary, deep),
-    subject: "ball",
-  });
+  const cover = coverContact(vary, deep);
+  draft.shot({ t: contactAt + 0.32, kind: cover, subject: "ball" });
+  // Late in a fly ball the story is whoever is running under it.
+  const under = draft.hit?.fielder;
+  const flight = draft.revealAt - contactAt;
+  if (event.result === "fly_out" && deep && under && flight > 3)
+    draft.shot({ t: draft.revealAt - 1.9, kind: cover, subject: under });
   // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing.
   if (event.result === "double" || event.result === "triple")
     draft.shot({

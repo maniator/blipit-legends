@@ -58,7 +58,10 @@ const contextAt = ({ script, shot, upright }: Assignment, time: number): ShotCon
   const body = frame && toWorld(frame.root, frame.scale, frame.pose.pelvis);
   return {
     subject: shot.subject === "ball" ? ball : body ? [body[0], 0.9, body[2]] : null,
-    subjectYaw: actor ? sampleActor(actor, shot.t + SETTLES).root.yaw : 0,
+    person: Boolean(body),
+    // From the front, because behind a catcher there is always an umpire.
+    subjectYaw:
+      shot.subject === "C" ? Math.PI : actor ? sampleActor(actor, shot.t + SETTLES).root.yaw : 0,
     ball,
     ballLive: time > contactTime(script) + 0.15,
     focus: shot.focus ?? null,

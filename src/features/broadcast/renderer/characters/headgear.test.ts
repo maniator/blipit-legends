@@ -8,6 +8,9 @@ import { createIdentity } from "./identity";
 import { applyShapes } from "./shape";
 import { ABOVE_EARS, HAT_GAP, HatLining, SKULL, tuckUnder } from "./tuck";
 
+// Every head against every hat takes a while on a busy machine.
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
+
 const FOLDER = path.resolve("public/broadcast/characters");
 const STEPS = [96, 64] as const;
 const LEVELS: Level[] = ["near", "mid", "far"];

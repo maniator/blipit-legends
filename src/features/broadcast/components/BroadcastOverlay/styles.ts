@@ -44,8 +44,8 @@ export const Frame = styled.div<{ $busy: boolean }>`
   }
   ${cq.squat} {
     gap: ${({ theme }) => theme.spacing.xs};
-    padding-top: ${({ theme }) => theme.spacing.s6};
-    padding-bottom: ${({ theme }) => theme.spacing.s6};
+    padding-top: max(${({ theme }) => theme.spacing.s6}, env(safe-area-inset-top));
+    padding-bottom: max(${({ theme }) => theme.spacing.s6}, env(safe-area-inset-bottom));
   }
   ${cq.narrow} {
     grid-template:
@@ -100,7 +100,7 @@ export const FinalSlot = styled.div`
   }
 `;
 
-export const SideSlot = styled.div`
+export const SideSlot = styled.div<{ $tall: boolean }>`
   grid-area: side;
   display: flex;
   flex-direction: column;
@@ -116,8 +116,9 @@ export const SideSlot = styled.div`
   ${cq.short} {
     max-width: 44cqw;
   }
+  /* An open panel takes the controls' place too: a phone has little enough room for it. */
   ${cq.narrow} {
-    grid-area: lower;
+    grid-area: ${({ $tall }) => ($tall ? "lower / 1 / transport / 1" : "lower")};
     width: 100%;
     max-width: none;
   }
@@ -180,6 +181,7 @@ export const Caption = styled.p`
 export const TransportSlot = styled.div<{
   $idle: boolean;
   $deciding: boolean;
+  $covered: boolean;
   $still: boolean;
 }>`
   grid-area: transport;
@@ -196,13 +198,16 @@ export const TransportSlot = styled.div<{
   &:has(:focus-visible) {
     opacity: 1;
   }
+  ${cq.narrow} {
+    visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
+  }
   ${cq.tiny} {
     display: ${({ $deciding }) => ($deciding ? "none" : "flex")};
   }
   /* Hides only the buttons under the scorebug, where a waiting decision needs the room. */
   ${cq.cramped} {
     > [data-testid="broadcast-view-actions"] {
-      visibility: ${({ $deciding }) => ($deciding ? "hidden" : "visible")};
+      visibility: ${({ $deciding, $covered }) => ($deciding || $covered ? "hidden" : "visible")};
     }
   }
 `;
