@@ -204,6 +204,34 @@ describe("direction and location", () => {
   });
 });
 
+describe("a loaded game", () => {
+  const resume = (balls: number) => {
+    const { game } = aired[0];
+    const event = game.events.find((e) => e.kind === "pitch" && e.inning === 2)!;
+    const presented = { ...event.before, balls, strikes: 0 };
+    const writer = createCommentaryWriter();
+    writer.reset(presented);
+    return writer.write({
+      beat: "welcome",
+      event,
+      presented,
+      available: 14,
+      style: "television",
+      significance: 0,
+    });
+  };
+
+  it("carries on in the middle of an at-bat without a word", () => {
+    expect(resume(1)).toEqual([]);
+  });
+
+  it("introduces the next batter, and nobody says hello again", () => {
+    const said = resume(0).map((l) => l.text);
+    expect(said.length).toBeGreaterThan(0);
+    expect(said.join(" ")).not.toMatch(/welcome|we're back|everybody|brannigan/i);
+  });
+});
+
 describe("when time is short", () => {
   it("always opens with the welcome itself, never with the answer to it", () => {
     const { game, initial } = aired[0];

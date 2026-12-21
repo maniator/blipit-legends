@@ -4,17 +4,39 @@ What Walt Brannigan and Josie Calder say to each other when nothing needs callin
 different strengths and then cut and corrected by a separate editor, using the repository's `bmad-party-mode` approach.
 All of it is original to this project: the people, towns, teams and sayings are invented.
 
-## Reading and adding to it
+It is written in [ink](https://github.com/inkle/ink). The game reads the plain text itself, so no ink engine is sent to
+players. `inkjs` is a development dependency that the tests use to play every exchange as real ink.
 
-One exchange per line:
+## Editing it in Inky
 
-    id [topic] slot moment after:earlier-id not:clashing-id | W: Line. / J!: Louder. / W!!: Loudest.
+1. Open `banter.ink` in [Inky](https://github.com/inkle/inky). The five scripts it includes appear in the sidebar.
+2. Edit an exchange, or add one like this:
 
-- **slot**: `pitch` lasts at most seven seconds, `break` at most thirteen.
-- **moment**: what has to be true, from `parse.ts`. The line may rely on that and on nothing else about tonight's game.
-- **after**: picks up an earlier exchange. Stories continue a few pitches later, callbacks a couple of innings later.
-- **not**: exchanges that would contradict or echo this one in the same game.
-- `{batter}` and `{pitcher}` are names. Nobody in tonight's game is given a pronoun.
+   ```ink
+   === booth_duck_catcher ===
+   # topic:duck # slot:pitch # when:any # after:booth_duck_found
+   JOSIE: About that duck in your book.
+   WALT: Go on.
+   JOSIE: It's a catcher.
+   -> DONE
+   ```
+
+3. To hear it in Inky, put its name after the arrow in `banter.ink`.
+4. Run `yarn test src/features/broadcast/booth`. It names any exchange that is too long, clashes, or has a typo.
+
+| Tag                  | Meaning                                                                                                                                                                      |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `topic:`             | One word. Two exchanges on one topic are kept apart.                                                                                                                         |
+| `slot:`              | `pitch` is said between pitches, at most seven seconds. `break` is at most thirteen.                                                                                         |
+| `when:`              | What has to be true, from the list in `parse.ts`. Rely on that and nothing else about today.                                                                                 |
+| `after:`             | Optional. The exchange this one follows up. A story part airs a few pitches after the last one, other follow-ups a couple of innings later. Story names start with `story_`. |
+| `not:`               | Optional. Exchanges, separated by commas, that must not air in the same game.                                                                                                |
+| `engaged`, `excited` | After a line: how much feeling to put into it.                                                                                                                               |
+
+`{batter}` and `{pitcher}` are the names of tonight's players, who are never given a pronoun.
+
+Each line gets one voice recording, so ink's alternatives, conditions and choices are not used inside an exchange. To
+say it differently another day, write a second exchange. The game does the choosing.
 
 ## How it is chosen
 
