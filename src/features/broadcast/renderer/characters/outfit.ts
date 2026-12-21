@@ -55,10 +55,10 @@ const pieces = (spec: CharacterSpec, identity: Identity) => {
   const covered = spec.glove !== "none";
   const skin: Piece[] = [{ part: "head" }, { part: "eyes" }, ...pair("arm")];
   // A glove hides the hand inside it.
+  if (covered) skin.push({ part: "wrist", mirrored: gloveOnRight });
   if (!covered || gloveOnRight) skin.push({ part: "hand" });
   if (!covered || !gloveOnRight) skin.push({ part: "hand", mirrored: true });
   if (identity.hairStyle !== "none") skin.push({ part: identity.hairStyle });
-  if (identity.beard && spec.head !== "mask") skin.push({ part: "beard" });
 
   // Close-fitting knee pants keep shin guards from being swallowed by cloth.
   const highSocks = identity.highSocks || spec.catcherGear;
@@ -85,6 +85,9 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
   const { skin, flush } = identity;
   const bare: Paint = { base: skin, trim: flush, rough: 0.5 };
 
+  // Rawhide laces take on the color of the leather around them.
+  const laces = new Color(identity.leather).lerp(new Color(0xc9a878), 0.3).getHex();
+
   return {
     ...pieces(spec, identity),
     paints: {
@@ -95,7 +98,7 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
       hand: gloves ? { base: primary, trim: primary, rough: 0.7 } : bare,
       jersey: { base: cloth, trim },
       pants: { base: slacks, trim: umpire ? slacks : trim },
-      belt: { base: umpire ? BLACK : trim, trim: BLACK },
+      belt: { base: umpire ? BLACK : trim, trim: slacks }, // the trim is its loops
       metal: { base: 0xb9bcc0, trim: 0xb9bcc0, metal: 0.9 },
       sock: { base: primary, trim: accent },
       shoe: { base: BLACK, trim: umpire ? 0x2a2b2e : 0xe8e8e8 },
@@ -103,8 +106,8 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
       cap: { base: primary, trim: accent },
       bill: { base: primary, trim: primary },
       button: { base: primary, trim: primary },
-      glove: { base: identity.leather, trim: 0xd9c39a },
-      lace: { base: identity.leather, trim: 0xd9c39a },
+      glove: { base: identity.leather, trim: laces },
+      lace: { base: identity.leather, trim: laces },
       helmet: { base: primary, trim: accent },
       pad: { base: primary, trim: accent },
       cage: { base: 0x3a3c40, trim: 0x3a3c40, metal: 0.55 },

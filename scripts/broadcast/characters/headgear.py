@@ -140,11 +140,11 @@ def helmet(skull):
     def rim(t):
         side = np.abs(np.arctan2(np.sin(t), np.cos(t)))
         flap = ramp(side, 0.95, 1.20) * (1 - ramp(side, 1.95, 2.35))
-        return eye + 0.040 - 0.088 * flap - 0.040 * ramp(side, 1.95, 2.6)
+        return eye + 0.034 - 0.082 * flap - 0.040 * ramp(side, 1.95, 2.6)
 
-    v, f = dome(skull, 0.017, rim, lambda t: 0.012 + 0 * t, ears=True, rows=20)
+    v, f = dome(skull, 0.012, rim, lambda t: 0.007 + 0 * t, ears=True, rows=20)
     parts = [shell_part(skull, "shell", "helmet", v, f, 0.009)]
-    parts += visor(skull, "peak", "helmet", v, 12, length=0.052, droop=0.10, curve=0.016, spread=0.0)
+    parts += visor(skull, "peak", "helmet", v, 12, length=0.062, droop=0.16, curve=0.016, spread=0.0)
     return join("helmet", *parts)
 
 
@@ -177,8 +177,8 @@ def mask(skull):
     def front(angle, y):
         """A point on the cage: wide at the cheeks, standing well off the nose."""
         t = (y - chin) / (eye[1] + 0.05 - chin)
-        half = np.interp(t, [-0.1, 0.25, 0.7, 1.1], [0.052, 0.078, 0.088, 0.080])
-        depth = np.interp(t, [-0.1, 0.3, 0.6, 1.1], [0.075, 0.098, 0.100, 0.088])
+        half = np.interp(t, [-0.1, 0.25, 0.7, 1.1], [0.055, 0.082, 0.091, 0.082])
+        depth = np.interp(t, [-0.1, 0.3, 0.6, 1.1], [0.087, 0.110, 0.112, 0.098])
         return np.stack([np.sin(angle) * half, np.broadcast_to(y, np.shape(angle)), 0.080 + np.cos(angle) * depth], -1)
 
     top, low = eye[1] + 0.052, chin - 0.012

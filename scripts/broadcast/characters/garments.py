@@ -82,7 +82,7 @@ def collar(v):
     """Height of the neck opening: high behind, falling to a shallow V in front."""
     # A plane cuts the neck in one clean oval; the V is a second, gentler cut in front.
     notch = 0.052 * np.clip(1 - np.hypot(v[:, 0], 0.004) / 0.066, 0, 1) * ramp(v[:, 2], 0.02, 0.06)
-    return 1.602 - 0.58 * np.clip(v[:, 2] + 0.05, 0, 0.15) - notch
+    return 1.592 - 0.52 * np.clip(v[:, 2] + 0.05, 0, 0.15) - notch
 
 
 def sleeve(athlete, v):
@@ -141,10 +141,17 @@ GARMENTS = {
     "pants_high": lambda a: pants(a, 0.44, True),
 }
 
+CREASES = {"jersey": {"grow": 0.060}, "pants": {"grow": 0.050}, "pants_high": {"grow": 0.055}}
+
 if __name__ == "__main__":
     data, work, name = sys.argv[1:4]
     body, (rest, f), pinned, (weights, morphs), options = GARMENTS[name](Athlete(data))
+    rest_mesh, f0 = rest, f
     v = drape(body, (rest, f), pinned, **options)
     v, f, rest, weights, morphs = subdivide(v, f, rest, weights, morphs)
+    # A second pass on the finer cloth, cut a little too large, settles into real creases.
+    _, _, held = subdivide(rest_mesh, f0, pinned[:, None])
+    held = np.where(held[:, 0] > 0.5, held[:, 0], 0)
+    v = drape(body, (v, f), held, **CREASES[name], frames=25, stiffness=20, bend=0.08, damping=4)
     np.savez_compressed(Path(work) / f"{name}.npz", v=v, f=f, rest=rest, w=weights, m=morphs)
     print(name, len(v), "vertices", "finite" if np.isfinite(v).all() else "EXPLODED")

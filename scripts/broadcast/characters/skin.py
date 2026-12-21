@@ -58,11 +58,12 @@ def rim(mark, v):
 def head(athlete, mark):
     data = surface(athlete, "body")
     v, uv = data[0], data[5]
-    mouth_lining = (uv[:, 0] > 0.75) & (uv[:, 1] < 0.142)
+    # Only the front of the mouth is kept, so closed lips never show daylight.
+    mouth_lining = (uv[:, 0] > 0.75) & (uv[:, 1] < 0.142) & (v[:, 2] < mark["mouth"][2] - 0.022)
     # Skin under the jersey ends soon and sinks, so shrugging shoulders never push it through.
     below = collar(v) - v[:, 1]
-    data = (v - data[2] * 0.009 * ramp(below, 0.004, 0.022)[:, None], *data[1:])
-    value = np.minimum(0.038 - below, 0.155 - np.abs(v[:, 0]))
+    data = (v - data[2] * 0.012 * ramp(below, 0.004, 0.022)[:, None], *data[1:])
+    value = np.minimum(0.024 - below, 0.130 - np.abs(v[:, 0]))
     value = np.minimum(value, rim(mark, v) + 0.022 - v[:, 1])
     value[mouth_lining] = -1
     return cut("head", "skin", data, value)
@@ -93,7 +94,10 @@ def arm_and_hand(athlete):
     along = np.where((v[:, 0] > 0.2) & (v[:, 1] > 0.9), sleeve(athlete, v), -1)
     wrist, d = athlete.joints["hand_l"], np.array(athlete.hands["hand_l"]["direction"])
     past = np.where((v[:, 0] > 0.3) & (v[:, 1] > 0.9), (v - wrist) @ d + 0.012, -1)
-    return cut("arm", "arm", data, np.minimum(along - 0.60, -past + 0.003)), cut("hand", "hand", data, past)
+    # Fills the cuff of a fielder's glove, where the whole hand would poke through the leather.
+    wrist = cut("wrist", "arm", data, np.minimum(past, 0.036 - past))
+    wrist.v -= wrist.n * 0.0065 * ramp(np.array((wrist.v - athlete.joints["hand_l"]) @ d), 0.0, 0.022)[:, None]
+    return cut("arm", "arm", data, np.minimum(along - 0.60, -past + 0.003)), cut("hand", "hand", data, past), wrist
 
 
 def hairline(mark, v):
@@ -102,12 +106,14 @@ def hairline(mark, v):
     # Temples: recede from the hat line down to a narrow sideburn in front of the ear.
     front = mark["ear_front"] + 0.011 + 0.30 * np.clip(v[:, 1] - eye[1] + 0.005, 0, 1)
     sideburn = np.minimum(front - z, v[:, 1] - (eye[1] - 0.026))
-    nape = np.minimum(0.055 - z, v[:, 1] - (eye[1] - 0.075 + 0.35 * np.clip(z + 0.02, 0, 1)))
+    ragged = 0.0022 * np.sin(v[:, 0] * 410) + 0.0016 * np.sin(v[:, 0] * 930 + 1)
+    low = eye[1] - 0.070 - 0.010 * np.exp(-((v[:, 0] / 0.030) ** 2)) + ragged  # dips at the middle of the neck
+    nape = np.minimum(0.055 - z, v[:, 1] - (low + 0.35 * np.clip(z + 0.02, 0, 1)))
     return np.minimum(np.maximum(sideburn, nape), mark["ear"].distance(v) - 0.003)
 
 
-def beard_line(mark, v, moustache=True):
-    """Positive over the jaw, chin and (painted only) moustache."""
+def beard_line(mark, v):
+    """Positive where stubble grows: jaw, chin and moustache."""
     eye, mouth = mark["eye"], mark["mouth"]
     x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
     cheek = mouth[1] + 0.004 + 1.25 * np.clip(x - 0.032, 0, 1)  # climbs to the sideburns
@@ -115,8 +121,17 @@ def beard_line(mark, v, moustache=True):
     jaw = np.minimum(jaw, z - 0.035 - (mark["ear_front"] - 0.030) * ramp(y, eye[1] - 0.066, eye[1] - 0.045))
     lips = 0.011 - np.linalg.norm(np.stack([x * 0.42, y - mouth[1]], 1), axis=1)
     upper = np.minimum(mouth[1] + 0.021 - y, 0.034 - x)
-    full = np.maximum(jaw, np.minimum(upper, y - mouth[1])) if moustache else jaw
+    full = np.minimum(np.maximum(jaw, np.minimum(upper, y - mouth[1])), eye[1] - 0.032 - y)
     return np.where(lips > 0, -lips, full)
+
+
+def weld(part):
+    """Joins vertices split by a texture seam, which would part when the surface is lifted."""
+    _, first, index = np.unique(np.round(part.v, 6), axis=0, return_index=True, return_inverse=True)
+    for name in ("v", "n", "w", "m", "z", "uv"):
+        setattr(part, name, getattr(part, name)[first])
+    part.f = index.reshape(-1)[part.f]
+    return part
 
 
 def shell(athlete, mark, name, line, depth, steps=3):
@@ -124,20 +139,19 @@ def shell(athlete, mark, name, line, depth, steps=3):
     v = data[0]
     value = np.where((v[:, 1] > mark["neck"][1] - 0.03) & (np.abs(v[:, 0]) < 0.12), line(mark, v), -1)
     value = np.minimum(value, rim(mark, v) + 0.012 - v[:, 1])
-    part = cut(name, "hair", data, value)
-    grow = np.clip(line(mark, part.v) / 0.014, 0, 1)
-    lift = 0.0022 * np.clip(grow * 3, 0, 1) - 0.0008 + depth(mark, part.v) * grow
+    part = weld(cut(name, "hair", data, value))
+    # Clippers fade the back and sides: hair thins toward the neck.
+    grow = np.clip(line(mark, part.v) / np.where(part.v[:, 2] < 0.03, 0.032, 0.014), 0, 1)
+    lift = 0.0022 * np.clip(grow * 4, 0, 1) - 0.0008 + depth(mark, part.v) * grow
     part.v = part.v + smooth(part.n, part.f, 4) * lift[:, None]
     part.n = normals(part.v, part.f)
     return part
 
 
 def hair(athlete, mark):
-    # The beard's body starts inside its painted edge, so it fades into the cheek.
     # Hats squeeze hair flat near the rim, so it only gains body below it.
     # In front of the ears it stays cropped.
     free = lambda mark, v: ramp(rim(mark, v) - v[:, 1], 0.0, 0.035) * (1 - 0.9 * ramp(v[:, 2], mark["ear_front"] - 0.030, mark["ear_front"]))  # noqa: E731
     short = shell(athlete, mark, "hair_short", hairline, lambda k, v: 0.0008 + 0.004 * free(k, v))
     full = shell(athlete, mark, "hair_full", hairline, lambda k, v: 0.0010 + 0.011 * free(k, v))
-    beard = shell(athlete, mark, "beard", lambda k, v: beard_line(k, v, False) - 0.007, lambda k, v: 0.0024 * ramp(k["mouth"][1] - v[:, 1], 0.01, 0.06))
-    return [short, full, beard]
+    return [short, full]

@@ -4,7 +4,7 @@ import numpy as np
 
 RAYS = 24
 OUTFIT = ("head", "arm", "hand", "jersey", "pants", "belt", "shoe", "cap")
-PAIRED = ("arm", "hand", "sock", "shoe", "shin_guard")
+PAIRED = ("arm", "hand", "sock", "shoe", "shin_guard", "wrist")
 
 
 def hemisphere():
