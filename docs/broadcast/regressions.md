@@ -16,6 +16,7 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Pitcher turns without moving their feet          | `timeline/footing`                                   |
 | Runners stop dead at first                       | `regressions/running`                                |
 | Walked batter is not shown walking               | `timeline/walk`, `regressions/reported`              |
+| Game stops for good between innings              | `regressions/stuck`, `e2e/tests/broadcast-games`     |
 | Nobody in the picture on long hits               | `regressions/reported`                               |
 | Zippy cameras, lens snapping back after a foul   | `regressions/cameras`, `renderer/cameras/cameraWork` |
 | Next batter runs in and spins round              | `regressions/arrivals`                               |
