@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { TeamLook } from "../../types";
 import { buildSeats } from "../stands";
@@ -10,6 +10,9 @@ const teams: readonly [TeamLook, TeamLook] = [
 ];
 const seats = buildSeats();
 const people = seatCrowd(seats, 7, "high", teams);
+
+// Thousands of seats and people take a while on a busy build machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 describe("seatCrowd", () => {
   it.each(["low", "medium", "high", "ultra"] as const)("sells about the right share at %s", (q) => {

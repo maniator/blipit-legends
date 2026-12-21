@@ -1,4 +1,5 @@
 import {
+  ACESFilmicToneMapping,
   type Camera,
   Color,
   DirectionalLight,
@@ -81,9 +82,12 @@ export const createLighting = (
     fog: scene.fog,
     shadows: renderer.shadowMap.enabled,
     shadowType: renderer.shadowMap.type,
+    curve: renderer.toneMapping,
   };
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
+  // Every light level here assumes a filmic curve; without it the park looks grey and flat.
+  renderer.toneMapping = ACESFilmicToneMapping;
   scene.environment = environment.texture;
   scene.environmentIntensity = a.environment;
   const fog = new FogExp2(new Color(a.fogColor), a.fogDensity);
@@ -160,6 +164,7 @@ export const createLighting = (
         scene.environmentIntensity = before.intensity;
         renderer.shadowMap.enabled = before.shadows;
         renderer.shadowMap.type = before.shadowType;
+        renderer.toneMapping = before.curve;
       }
       if (scene.fog === fog) scene.fog = before.fog;
       environment.free();

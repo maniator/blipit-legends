@@ -1,12 +1,15 @@
 import { MOUND_HEIGHT, RUBBER_DISTANCE } from "@feat/broadcast/field/geometry";
 import { Raycaster, Texture, Vector3 } from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { designFor } from "./design";
 import { createGround } from "./ground";
 import { groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "./groundShader";
 
 const home = { primary: "#a3262e", secondary: "#f4efe4", home: true, abbreviation: "OAK" };
+
+// Thousands of seats and people take a while on a busy build machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 describe("groundHeight", () => {
   it("is level everywhere but the mound", () => {

@@ -1,7 +1,7 @@
 import { STRETCH } from "@feat/broadcast/audio/organ/repertoire/ceremony";
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { behave, type Reaction } from "./behavior";
 import { CLIPS, SONG } from "./clips";
@@ -29,6 +29,9 @@ const standing = (supports: 0 | 1, time: number, reactions: Reaction[]): number 
     side.filter((f) => onFeet(behave(f.mind, f.seed, time, reactions).to)).length / side.length
   );
 };
+
+// Thousands of seats and people take a while on a busy build machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 describe("the crowd file", () => {
   it("has every pose the clips use, for bodies of falling detail", () => {

@@ -27,6 +27,8 @@ const VIEWS = {
   stand: { from: [1.5, 4.6, 2], to: [7, 4.4, 24], fov: 26 },
   close: { from: [3, 2.4, 14.5], to: [5.5, 3.1, 21.5], fov: 22 },
   faces: { from: [4.3, 2.9, 16.4], to: [5.2, 2.7, 20], fov: 24 },
+  phone: { from: [6, 9, -125], to: [0, 2.6, 0], fov: 12 },
+  second: { from: [1, 2.2, -16], to: [-8, 1.6, -45], fov: 34 },
   portrait: { from: [4.75, 2.55, 18.2], to: [5.1, 2.35, 20], fov: 20 },
   mound: { from: [5, 1.4, -10], to: [0, 0.7, -18.4], fov: 30 },
   outfield: { from: [-6, 5, -20], to: [20, 6, -120], fov: 40 },

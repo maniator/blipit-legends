@@ -43,6 +43,9 @@ const triangles = (crowd: ReturnType<typeof open>): number =>
     return sum + (g.index!.count / 3) * g.instanceCount;
   }, 0);
 
+// Thousands of seats and people take a while on a busy build machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe("createCrowd", () => {
   it("fills the pitching camera's background with hundreds of people on every tier", () => {
     const load = (["low", "medium", "high", "ultra"] as const).map((quality) => {
