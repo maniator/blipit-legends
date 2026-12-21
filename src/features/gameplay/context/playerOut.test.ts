@@ -34,11 +34,18 @@ describe("playerOut", () => {
     expect(next.gameOver).toBe(true);
   });
 
-  it("resets strikes and balls on out", () => {
+  it("resets strikes and balls when the batter is out", () => {
     const { log } = makeLogs();
-    const next = playerOut(makeState({ outs: 0, strikes: 2, balls: 3 }), log);
+    const next = playerOut(makeState({ outs: 0, strikes: 2, balls: 3 }), log, true);
     expect(next.strikes).toBe(0);
     expect(next.balls).toBe(0);
+  });
+
+  it("keeps the count when only a runner is out (batterCompleted=false)", () => {
+    const { log } = makeLogs();
+    const next = playerOut(makeState({ outs: 0, strikes: 1, balls: 2 }), log, false);
+    expect(next.strikes).toBe(1);
+    expect(next.balls).toBe(2);
   });
 
   it("does NOT rotate batting order when batterCompleted=false (caught stealing)", () => {

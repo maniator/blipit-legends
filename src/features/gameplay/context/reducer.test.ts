@@ -330,6 +330,41 @@ describe("steal_attempt", () => {
     expect(state.baseLayout[1]).toBe(0);
     expect(state.baseLayout[2]).toBe(0);
   });
+  it("caught stealing keeps the count and the batter", () => {
+    const { state } = dispatchAction(
+      makeState({ baseLayout: [1, 0, 0], outs: 1, balls: 2, strikes: 1, batterIndex: [4, 0] }),
+      "steal_attempt",
+      { base: 0, successPct: 0 },
+    );
+    expect(state.outs).toBe(2);
+    expect(state.balls).toBe(2);
+    expect(state.strikes).toBe(1);
+    expect(state.batterIndex[0]).toBe(4);
+  });
+  it("caught stealing for the third out: same batter leads off next time with a fresh count", () => {
+    const { state } = dispatchAction(
+      makeState({ baseLayout: [1, 0, 0], outs: 2, balls: 2, strikes: 1, batterIndex: [4, 0] }),
+      "steal_attempt",
+      { base: 0, successPct: 0 },
+    );
+    expect(state.atBat).toBe(1);
+    expect(state.outs).toBe(0);
+    expect(state.balls).toBe(0);
+    expect(state.strikes).toBe(0);
+    expect(state.batterIndex[0]).toBe(4);
+  });
+  it("double play still resets the count and moves to the next batter", () => {
+    vi.spyOn(rngModule, "random").mockReturnValue(0); // roll 0 → double play
+    const { state } = dispatchAction(
+      makeState({ baseLayout: [1, 0, 0], outs: 0, balls: 2, strikes: 1, batterIndex: [4, 0] }),
+      "hit",
+      { battedBallType: "weak_grounder" },
+    );
+    expect(state.outs).toBe(2);
+    expect(state.balls).toBe(0);
+    expect(state.strikes).toBe(0);
+    expect(state.batterIndex[0]).toBe(5);
+  });
   it("steal increments pitchKey", () => {
     const { state } = dispatchAction(
       makeState({ baseLayout: [1, 0, 0], pitchKey: 7 }),
