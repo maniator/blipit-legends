@@ -5,7 +5,9 @@ import { renderHook } from "@testing-library/react";
 import { Group, PerspectiveCamera } from "three";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { filmGame, label, takeTurn } from "./games.testHelper";
+import { takeTurn } from "@test/helpers/takeTurn";
+
+import { filmGame, label } from "./games.testHelper";
 
 const look: TeamLook = {
   primary: "#123456",

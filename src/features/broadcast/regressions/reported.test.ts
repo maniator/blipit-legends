@@ -1,15 +1,22 @@
 import { FIRST } from "@feat/broadcast/field/geometry";
 import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
 import { sampleRoot } from "@feat/broadcast/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/types";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";
 
-import { distance, filmGame, isShown, label, takeTurn } from "./games.testHelper";
+import { takeTurn } from "@test/helpers/takeTurn";
+
+import { distance, filmGame, isShown, label } from "./games.testHelper";
 
 /** Reported: empty dugouts, also behind a pinch hitter walking out. */
-it("shows teammates in the dugout a pinch hitter comes out of", () => {
-  const visits = [11, 42, 777]
-    .flatMap((seed) => filmGame(seed))
+it("shows teammates in the dugout a pinch hitter comes out of", async () => {
+  const scripts: PlayScript[] = [];
+  for (const seed of [11, 42, 777]) {
+    await takeTurn();
+    scripts.push(...filmGame(seed));
+  }
+  const visits = scripts
     .filter(({ event }) => event.kind === "pinch_hitter")
     .flatMap((script) =>
       script.shots.filter(({ kind }) => kind === "dugout").map(({ t }) => ({ script, t })),
