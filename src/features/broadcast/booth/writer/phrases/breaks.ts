@@ -24,15 +24,6 @@ export const DUE_UP = [
   "Coming up for {next}, {due}.",
   "It'll be {due} for {next}.",
 ];
-export const BREAK_COLOR = [
-  "Time to stretch the legs and find somebody with a pretzel.",
-  "I like the pace of this one, Walt.",
-  "That grounds crew does beautiful work, by the way.",
-  "You can smell the onions from up here. I'm not strong enough for this job.",
-  "I've got a mustard situation on my scorecard, Walt. Carry on.",
-  "Nothing sounds like a ballpark between innings.",
-  "I'd be lying if I said I wasn't watching the fellow with the ice cream.",
-];
 export const STRETCH = [
   "Everybody up. It's time for the seventh-inning stretch.",
   "On your feet, everybody. The seventh-inning stretch.",
