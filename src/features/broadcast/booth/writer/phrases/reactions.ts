@@ -95,7 +95,7 @@ export const STEAL_REACTION = {
   safe: [
     "You steal that on the pitcher, not the catcher.",
     "That puts a little pressure on {pitcher}.",
-    "Good read, good jump, and it wasn't as close as it looked.",
+    "Good read, good jump, good slide. That's how you do it.",
   ],
   out: [
     "What a throw. Right on the bag.",

@@ -1,0 +1,97 @@
+import type { Announcer, BoothLine, Energy, VoiceEngine } from "@feat/broadcast/booth/types";
+
+import { estimateSeconds } from "../writer/words";
+import { createPausableTimers } from "./pausable";
+
+/** The phone's or computer's own voices: the labeled fallback when studio voices cannot run. */
+
+const MALE = /\b(guy|davis|tony|david|mark|aaron|alex|fred|tom|evan|nathan|reed|eddy|male)\b/i;
+const FEMALE = /\b(aria|jenny|samantha|zira|ava|allison|susan|nicky|joelle|female)\b/i;
+const POLISHED = /natural|neural|premium|enhanced|siri|google/i;
+
+const RATE: Record<Energy, number> = { calm: 1, engaged: 1.05, excited: 1.14, electric: 1.2 };
+const PITCH: Record<Energy, number> = { calm: 1, engaged: 1.02, excited: 1.08, electric: 1.12 };
+
+export const pickDeviceVoices = (
+  voices: SpeechSynthesisVoice[],
+): Record<Announcer, SpeechSynthesisVoice | null> => {
+  const american = voices.filter((v) => /^en[-_]US/i.test(v.lang));
+  const english = american.length ? american : voices.filter((v) => /^en/i.test(v.lang));
+  const best = (matches: RegExp, avoid: RegExp) =>
+    [...english]
+      .filter((v) => !avoid.test(v.name) || matches.test(v.name))
+      .map((v) => ({ v, score: (matches.test(v.name) ? 4 : 0) + (POLISHED.test(v.name) ? 2 : 0) }))
+      .sort((a, b) => b.score - a.score)[0]?.v ?? null;
+  // "Female" contains no whole word "male", so the two patterns never both match a label.
+  const lead = best(MALE, FEMALE);
+  const partner = best(FEMALE, MALE) ?? english.find((v) => v !== lead) ?? null;
+  return { play_by_play: lead ?? english[0] ?? null, color: partner ?? lead ?? null };
+};
+
+export const hasDeviceVoice = (): boolean =>
+  typeof speechSynthesis !== "undefined" && typeof SpeechSynthesisUtterance !== "undefined";
+
+export const createDeviceEngine = (): VoiceEngine => {
+  const synth = window.speechSynthesis;
+  const timers = createPausableTimers();
+  const current = new Set<() => void>();
+  let volume = 1;
+
+  const utter = (line: BoothLine, signal: AbortSignal): Promise<void> =>
+    new Promise((resolve) => {
+      const voices = pickDeviceVoices(synth.getVoices());
+      const voice = voices[line.speaker];
+      const utterance = new SpeechSynthesisUtterance(line.text);
+      utterance.voice = voice;
+      utterance.lang = voice?.lang ?? "en-US";
+      utterance.rate = RATE[line.energy];
+      // With a single installed voice, pitch is what tells the two announcers apart.
+      const shared = voices.play_by_play === voices.color;
+      const register = !shared ? 1 : line.speaker === "color" ? 1.18 : 0.88;
+      utterance.pitch = PITCH[line.energy] * register;
+      utterance.volume = volume;
+      const watchdog = new AbortController();
+      const done = () => {
+        watchdog.abort();
+        signal.removeEventListener("abort", cancel);
+        current.delete(cancel);
+        resolve();
+      };
+      const cancel = () => {
+        synth.cancel();
+        done();
+      };
+      utterance.onend = done;
+      utterance.onerror = done;
+      signal.addEventListener("abort", cancel, { once: true });
+      current.add(cancel);
+      synth.speak(utterance);
+      // Some browsers never report the end of an utterance.
+      const limit = estimateSeconds(line.text) * 2000 + 2500;
+      void timers.wait(limit, watchdog.signal).then(() => !watchdog.signal.aborted && cancel());
+    });
+
+  return {
+    kind: "device",
+    prepare: async () => undefined,
+    async speak(line, signal) {
+      if (signal.aborted) return;
+      if (volume === 0) return timers.wait(estimateSeconds(line.text) * 1000, signal);
+      return utter(line, signal);
+    },
+    setPaused(paused) {
+      timers.setPaused(paused);
+      if (paused) synth.pause();
+      else synth.resume();
+    },
+    setVolume(next) {
+      volume = Math.max(0, Math.min(1, next));
+      if (volume === 0) current.forEach((cancel) => cancel());
+    },
+    dispose() {
+      current.forEach((cancel) => cancel());
+      timers.dispose();
+      synth.resume();
+    },
+  };
+};
