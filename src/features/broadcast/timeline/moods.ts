@@ -65,28 +65,42 @@ const winded = (track: ActorTrack, time: number): number => {
   return 0;
 };
 
-/** 0 before the news arrives, 1 while it is fresh, then a trace for the rest of the play. */
+/** 0 before the news arrives, 1 while it is fresh, gone once the next pitch is near. */
 const freshness = (since: number): number => {
   if (since <= 0) return 0;
-  return since < 0.4 ? since / 0.4 : 1 - 0.6 * clamp((since - 5) / 4);
+  return since < 0.4 ? since / 0.4 : 1 - clamp((since - 8) / 8);
+};
+
+/** How a play leaves someone feeling: below zero is bad. `since` counts from the outcome. */
+const reaction = (
+  { event }: PlayScript,
+  track: ActorTrack,
+  since: number,
+): { feeling: number; felt: number; strength: number } => {
+  const { team, playerId, role } = track;
+  const delay = cosmeticFor(`mood:${event.seq}:${playerId ?? role}`).range(0.15, 0.7);
+  const defending = team !== event.battingTeam;
+  const feeling = fortune(event) * (defending ? -1 : 1) * share(track, event, defending);
+  // Some wear their heart on their sleeve and some never give anything away.
+  const felt = Math.abs(feeling) * (0.65 + 0.6 * styleOf(playerId));
+  return { feeling, felt, strength: clamp(felt) * freshness(since - delay) };
 };
 
 const moodOf = (
   script: PlayScript,
   track: ActorTrack,
   time: number,
+  earlier: PlayScript | null,
 ): { mood: Mood; intensity: number } => {
-  const { event, revealAt } = script;
+  const { revealAt } = script;
   const { team, playerId, role } = track;
   if (team === null) return { mood: "focused", intensity: time < revealAt ? 0.35 : 0 };
 
   const style = styleOf(playerId);
-  const delay = cosmeticFor(`mood:${event.seq}:${playerId ?? role}`).range(0.15, 0.7);
-  const defending = team !== event.battingTeam;
-  const feeling = fortune(event) * (defending ? -1 : 1) * share(track, event, defending);
-  // Some wear their heart on their sleeve and some never give anything away.
-  const felt = Math.abs(feeling) * (0.65 + 0.6 * style);
-  const strength = clamp(felt) * freshness(time - revealAt - delay);
+  const now = reaction(script, track, time - revealAt);
+  // Close-ups mostly come between plays, when the last one still shows.
+  const then = earlier && reaction(earlier, track, earlier.duration - earlier.revealAt + time);
+  const { feeling, felt, strength } = then && then.strength > now.strength ? then : now;
   const breath = winded(track, time);
   if (strength > 0.12 && strength > breath * 0.45) {
     if (feeling < 0) return { mood: "annoyed", intensity: strength };
@@ -118,14 +132,20 @@ const gazeOf = (
   return track.role === "C" ? MOUND : null;
 };
 
-/** `ball` is where `sampleBall` puts it at `time`; it is the same for everyone. */
+export interface Surroundings {
+  /** Where `sampleBall` puts the ball at this time; it is the same for everyone. */
+  ball: Vec3 | null;
+  /** The play shown right before this one. */
+  earlier: PlayScript | null;
+}
+
 export const faceFor = (
   script: PlayScript,
   track: ActorTrack,
   time: number,
-  ball: Vec3 | null,
+  { ball, earlier }: Surroundings,
 ): FaceCue => ({
-  ...moodOf(script, track, time),
+  ...moodOf(script, track, time, earlier),
   lookAt: gazeOf(script, track, time, ball),
   time,
 });

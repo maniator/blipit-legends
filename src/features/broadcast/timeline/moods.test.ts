@@ -14,7 +14,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const REACTIONS = ["happy", "annoyed", "shouting"];
 const face = (script: PlayScript, track: ActorTrack, t: number) =>
-  faceFor(script, track, t, sampleBall(script, t));
+  faceFor(script, track, t, { ball: sampleBall(script, t), earlier: null });
 const actor = (script: PlayScript, role: string) => script.actors.find((a) => a.role === role)!;
 const resultOf = ({ event }: PlayScript) => (event.kind === "pitch" ? event.result : null);
 
@@ -59,6 +59,18 @@ describe("moods", () => {
       expect(["happy", "shouting"]).toContain(face(script, actor(script, "batter"), t).mood);
       expect(face(script, actor(script, "P"), t).mood).toBe("annoyed");
     }
+  });
+
+  it("carries a feeling into the next play until the pitch is near", () => {
+    const i = scripts.findIndex(
+      (s) => resultOf(s) === "strikeout" && s.event.after.atBat === s.event.battingTeam,
+    );
+    const [earlier, script] = [scripts[i], scripts[i + 1]];
+    const mood = (t: number) =>
+      faceFor(script, actor(script, "P"), t, { ball: null, earlier }).mood;
+    expect(["happy", "shouting"]).toContain(mood(0));
+    expect(face(script, actor(script, "P"), 0).mood).toBe("focused");
+    expect(mood(script.revealAt - 0.01)).not.toBe("annoyed");
   });
 
   it("keeps umpires neutral and every value in range", () => {

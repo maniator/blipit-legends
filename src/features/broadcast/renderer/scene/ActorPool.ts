@@ -39,6 +39,8 @@ export class ActorPool {
   private readonly matrix = new Matrix4();
   private readonly sphere = new Sphere(new Vector3(), 2.2);
   private frameNumber = 0;
+  private current: PlayScript | null = null;
+  private earlier: PlayScript | null = null;
 
   constructor(
     private readonly root: Object3D,
@@ -115,7 +117,13 @@ export class ActorPool {
     this.frameNumber++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
-    const ball = sampleBall(script, time);
+    if (script !== this.current) {
+      // A replay of an old play has no use for how the newest one went.
+      const follows = this.current && this.current.event.seq < script.event.seq;
+      this.earlier = follows ? this.current : null;
+      this.current = script;
+    }
+    const surroundings = { ball: sampleBall(script, time), earlier: this.earlier };
     for (const track of script.actors) {
       if (time < track.visible[0] || time > track.visible[1]) continue;
       // As a play opens, people still being built join over the next frames instead of all in one.
@@ -123,7 +131,8 @@ export class ActorPool {
       const entry = this.entryFor(track, script);
       entry.usedAt = this.frameNumber;
       const distance = this.place(entry.character, track, time, camera);
-      if (distance < FACES_WITHIN) entry.character.setFace?.(faceFor(script, track, time, ball));
+      if (distance < FACES_WITHIN)
+        entry.character.setFace?.(faceFor(script, track, time, surroundings));
     }
     for (const { character, usedAt } of this.entries.values())
       if (usedAt !== this.frameNumber) character.object.visible = false;
