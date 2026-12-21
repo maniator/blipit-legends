@@ -34,7 +34,7 @@ export const FACADES = [
 /** Exactly average, so a park whose pictures failed to load keeps its painted look. */
 const AVERAGE = 137;
 
-const tiling = <T extends Texture>(texture: T, anisotropy: number): T => {
+export const tiling = <T extends Texture>(texture: T, anisotropy: number): T => {
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
@@ -48,20 +48,15 @@ const tiling = <T extends Texture>(texture: T, anisotropy: number): T => {
 const plain = (): DataTexture =>
   new DataTexture(new Uint8Array([AVERAGE, AVERAGE, AVERAGE, 255]), 1, 1);
 
-const layersOf = (image: CanvasImageSource & { width: number; height: number }) => {
+export const pixelsOf = (image: HTMLImageElement) => {
   const canvas = document.createElement("canvas");
   canvas.width = image.width;
   canvas.height = image.height;
   const pen = canvas.getContext("2d", { willReadFrequently: true });
   if (!pen) return null;
   pen.drawImage(image, 0, 0);
-  const { data } = pen.getImageData(0, 0, image.width, image.height);
-  return new DataArrayTexture(
-    new Uint8Array(data.buffer),
-    image.width,
-    image.height / FACADES.length,
-    FACADES.length,
-  );
+  const { data, width, height } = pen.getImageData(0, 0, image.width, image.height);
+  return { data: new Uint8Array(data.buffer), width, height };
 };
 
 /** Pictures only add realism, so a missing one never stops the broadcast. */
@@ -73,7 +68,10 @@ export const loadPhotos = async (baseUrl: string, anisotropy: number): Promise<P
   const [grass, clay, concrete, sheet] = await Promise.all(
     ["grass", "clay", "concrete", "facades"].map(load),
   );
-  const facades = sheet && layersOf(sheet.image as HTMLImageElement);
+  const fronts = sheet && pixelsOf(sheet.image as HTMLImageElement);
+  const kinds = FACADES.length;
+  const facades =
+    fronts && new DataArrayTexture(fronts.data, fronts.width, fronts.height / kinds, kinds);
   sheet?.dispose();
   const flat = new Uint8Array(FACADES.length * 4).fill(AVERAGE);
   const all = {

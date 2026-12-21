@@ -24,14 +24,15 @@ CUP_MOUTH = dict(to="mouth", offset=(0.13, -0.16, 0.24), pole=(0.8, -0.9, 0.1), 
 BITE = dict(to="mouth", offset=(0.05, -0.17, 0.14), pole=(0.8, -0.9, 0), fingers=(-0.35, 0.9, -0.3), palm=(-0.2, 0.2, -1))
 PHONE_LOW = dict(to="chest", offset=(0.05, -0.3, 0.42), pole=(0.8, -0.9, -0.2), fingers=(-0.35, 0.7, 0.6), palm=(-0.3, 0.7, -0.7))
 PHONE_UP = dict(to="mouth", offset=(0.05, 0.0, 0.52), pole=(0.8, -0.9, 0), fingers=(-0.2, 1, 0.1), palm=(-0.3, 0, -1))
-CLAP_OPEN = dict(to="chest", offset=(0.36, 0.0, 0.42), pole=(1, -0.55, -0.25), fingers=(0.08, 0.6, 0.75), palm=(-1, 0.05, 0.1), shrug=5)
-CLAP_SHUT = dict(to="chest", offset=(0.04, 0.03, 0.47), pole=(1, -0.8, -0.2), fingers=(-0.06, 0.72, 0.68), palm=(-1, 0, 0))
+# Elbows hang by the ribs and the forearms do the work; hands cross a little instead of praying.
+CLAP_OPEN = dict(to="chest", offset=(0.23, -0.05, 0.43), pole=(0.42, -1, -0.45), fingers=(0.05, 0.5, 0.85), palm=(-1, 0.1, 0.05))
+CLAP_SHUT = dict(to="chest", offset=(0.04, -0.03, 0.46), pole=(0.42, -1, -0.45), fingers=(-0.2, 0.62, 0.75), palm=(-1, -0.1, -0.1))
 # One hand held flat, the other coming down on it, low in front of the belly.
-CLAP_UNDER_OPEN = dict(to="chest", offset=(0.08, -0.31, 0.44), pole=(1, -0.7, -0.5), fingers=(-0.5, 0.1, 0.85), palm=(-0.15, 1, 0.05))
-CLAP_UNDER_SHUT = dict(to="chest", offset=(0.1, -0.24, 0.46), pole=(1, -0.7, -0.5), fingers=(-0.5, 0.15, 0.85), palm=(-0.25, 1, 0))
-CLAP_OVER_OPEN = dict(to="chest", offset=(0.24, 0.06, 0.4), pole=(1, -0.3, -0.4), fingers=(-0.3, 0.3, 0.85), palm=(-0.75, -0.7, 0), shrug=4)
-CLAP_OVER_SHUT = dict(to="chest", offset=(0.09, -0.155, 0.47), pole=(1, -0.5, -0.4), fingers=(-0.62, 0.1, 0.78), palm=(-0.2, -1, 0))
-CLAP_HIGH_OPEN = dict(to="mouth", offset=(0.42, 0.3, 0.22), pole=(1, -0.4, 0.1), fingers=(-0.1, 1, 0.1), palm=(-1, 0, 0.1))
+CLAP_UNDER_OPEN = dict(to="chest", offset=(0.08, -0.27, 0.45), pole=(0.6, -1, -0.5), fingers=(-0.5, 0.15, 0.85), palm=(-0.2, 1, 0.05))
+CLAP_UNDER_SHUT = dict(to="chest", offset=(0.1, -0.24, 0.46), pole=(0.6, -1, -0.5), fingers=(-0.5, 0.15, 0.85), palm=(-0.25, 1, 0))
+CLAP_OVER_OPEN = dict(to="chest", offset=(0.19, -0.02, 0.42), pole=(0.7, -0.8, -0.45), fingers=(-0.4, 0.3, 0.85), palm=(-0.6, -0.8, 0))
+CLAP_OVER_SHUT = dict(to="chest", offset=(0.09, -0.155, 0.47), pole=(0.7, -0.8, -0.45), fingers=(-0.62, 0.1, 0.78), palm=(-0.2, -1, 0))
+CLAP_HIGH_OPEN = dict(to="mouth", offset=(0.3, 0.36, 0.26), pole=(1, -0.5, 0.35), fingers=(0.05, 1, 0.1), palm=(-1, 0, 0.1))
 CLAP_HIGH_SHUT = dict(to="mouth", offset=(0.04, 0.45, 0.3), pole=(1, -0.3, 0.2), fingers=(-0.1, 1, 0.1), palm=(-1, 0, 0.1))
 ARM_UP = dict(to="shoulder", offset=(0.3, 0.88, 0.12), pole=(0.9, 0, 0.3), fingers=(0.1, 1, 0), palm=(-0.3, 0, 1), shrug=16)
 ARM_UP_BENT = dict(to="shoulder", offset=(0.34, 0.68, 0.22), pole=(1, -0.2, 0.2), fingers=(0, 1, 0.1), palm=(-0.4, 0, 1), shrug=12)
@@ -116,10 +117,10 @@ def key_poses(s):
         "sit_forward": sit(ELBOW_ON_KNEE, ELBOW_ON_KNEE, lean=50, chest=(24, 0, 0), head=(-22, 0, 0), splay=0.1, tuck=-0.06),
         "sit_arms_folded": sit(CROSSED_UNDER, CROSSED_OVER, lean=-8, chest=(3, 0, 0), splay=0.08),
         "sit_arm_over": sit(ON_THIGH, CHAIR_BACK, lean=-14, chest=(2, -9, 4), head=(5, 8, 0), splay=0.09, tuck=0.05),
-        "sit_clap_open": sit(CLAP_OPEN, CLAP_OPEN, chest=(2, 0, 0), head=(3, 0, 0)),
-        "sit_clap_shut": sit(CLAP_SHUT, CLAP_SHUT, chest=(9, 0, 0), head=(7, 0, 0)),
-        "sit_clap_low_open": sit(CLAP_UNDER_OPEN, CLAP_OVER_OPEN, chest=(5, -5, -2), head=(4, 3, 0)),
-        "sit_clap_low_shut": sit(CLAP_UNDER_SHUT, CLAP_OVER_SHUT, chest=(10, 2, 0), head=(6, 0, 0)),
+        "sit_clap_open": sit(CLAP_OPEN, CLAP_OPEN, chest=(6, 0, 0), head=(3, 0, 0)),
+        "sit_clap_shut": sit(CLAP_SHUT, CLAP_SHUT, chest=(7, 0, 0), head=(3, 0, 0)),
+        "sit_clap_low_open": sit(CLAP_UNDER_OPEN, CLAP_OVER_OPEN, chest=(7, -2, -1), head=(4, 2, 0)),
+        "sit_clap_low_shut": sit(CLAP_UNDER_SHUT, CLAP_OVER_SHUT, chest=(8, 0, -1), head=(4, 2, 0)),
         "sit_cup": sit(ON_THIGH, CUP_LAP),
         "sit_drink": sit(ON_THIGH, CUP_MOUTH, lean=-6, chest=(0, 0, 0), head=(-12, 0, 0)),
         "sit_snack": sit(CUP_LAP, IN_LAP, chest=(10, 0, 0), head=(10, 0, 0)),
@@ -135,12 +136,12 @@ def key_poses(s):
         "stand": stand(BY_SIDE, BY_SIDE),
         "stand_folded": stand(CROSSED_UNDER, CROSSED_OVER, sway=0.03),
         "stand_hips": stand(ON_HIP, ON_HIP, sway=-0.03, stance=0.13),
-        "stand_clap_open": stand(CLAP_OPEN, CLAP_OPEN, chest=(-1, 0, 0), sway=0.01),
-        "stand_clap_shut": stand(CLAP_SHUT, CLAP_SHUT, chest=(7, 0, 0), head=(7, 0, 0), sway=-0.01, bend=0.025),
-        "stand_clap_low_open": stand(CLAP_UNDER_OPEN, CLAP_OVER_OPEN, chest=(2, -5, -2), sway=-0.012),
-        "stand_clap_low_shut": stand(CLAP_UNDER_SHUT, CLAP_OVER_SHUT, chest=(8, 2, 0), head=(6, 0, 0), sway=0.006, bend=0.02),
-        "clap_high_open": stand(CLAP_HIGH_OPEN, CLAP_HIGH_OPEN, chest=(-3, 0, 0), head=(-8, 0, 0), bend=0.03),
-        "clap_high_shut": stand(CLAP_HIGH_SHUT, CLAP_HIGH_SHUT, chest=(1, 0, 0), head=(-8, 0, 0)),
+        "stand_clap_open": stand(CLAP_OPEN, CLAP_OPEN, chest=(2, 0, 0), sway=0.01),
+        "stand_clap_shut": stand(CLAP_SHUT, CLAP_SHUT, chest=(3.5, 0, 0), sway=0.01),
+        "stand_clap_low_open": stand(CLAP_UNDER_OPEN, CLAP_OVER_OPEN, chest=(4, -2, -1), sway=-0.012),
+        "stand_clap_low_shut": stand(CLAP_UNDER_SHUT, CLAP_OVER_SHUT, chest=(5, 0, -1), sway=-0.012),
+        "clap_high_open": stand(CLAP_HIGH_OPEN, CLAP_HIGH_OPEN, chest=(-3, 0, 0), head=(-8, 0, 0)),
+        "clap_high_shut": stand(CLAP_HIGH_SHUT, CLAP_HIGH_SHUT, chest=(-1.5, 0, 0), head=(-8, 0, 0)),
         "arms_up": stand(ARM_UP, ARM_UP, chest=(-8, 0, 0), head=(-10, 0, 0), up=0.03),
         "arms_up_low": stand(ARM_UP_BENT, ARM_UP_BENT, chest=(0, 0, 0), bend=0.05),
         "jump": stand(ARM_UP, ARM_UP, chest=(-6, 0, 0), head=(-8, 0, 0), up=0.17),

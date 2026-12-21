@@ -47,7 +47,11 @@ export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
           </Choice>
         ))}
       </Switch>
-      {note && <Reason id={reasonId}>{note}</Reason>}
+      {note && (
+        <Reason id={reasonId} role="status" data-testid="broadcast-unavailable">
+          {note}
+        </Reason>
+      )}
     </div>
   );
 };
