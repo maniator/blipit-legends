@@ -1,8 +1,9 @@
 import * as React from "react";
 
 import type { GameAction, State } from "@feat/gameplay/context/index";
+import * as rngModule from "@shared/utils/rng";
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeReducer, makeState } from "@test/testHelpers";
 
@@ -49,6 +50,8 @@ const offerAndSkip = (game: ReturnType<typeof setup>) => {
 };
 
 describe("useGameRefs", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("does not skip decisions initially", () => {
     expect(setup().result.current.skipDecision).toBe(false);
   });
@@ -64,6 +67,7 @@ describe("useGameRefs", () => {
   it("offers the next batter's decision when the last at-bat ended on its first pitch", () => {
     const game = setup();
     offerAndSkip(game);
+    vi.spyOn(rngModule, "random").mockReturnValue(0.5);
     game.send({ type: "hit", payload: { battedBallType: "pop_up" } });
     expect(game.result.current.state).toMatchObject({ batterIndex: [1, 0], balls: 0, strikes: 0 });
     game.pitch();
@@ -73,6 +77,7 @@ describe("useGameRefs", () => {
   it("does not skip the next batter when the decision itself ended the at-bat", () => {
     const game = setup();
     game.pitch();
+    vi.spyOn(rngModule, "random").mockReturnValue(0.5); // roll 50 → sacrifice bunt
     game.send({ type: "bunt_attempt", payload: { strategy: "balanced" } });
     expect(game.result.current.state.batterIndex).toEqual([1, 0]);
     expect(game.result.current.skipDecision).toBe(false);
