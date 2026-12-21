@@ -9,12 +9,9 @@ import {
   type Scenario,
   type View,
 } from "../utils/broadcastManager";
+import { SOFTWARE_3D } from "../utils/helpers";
 
-test.use({
-  launchOptions: {
-    args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
-  },
-});
+test.use({ launchOptions: SOFTWARE_3D });
 test.describe.configure({ timeout: 240_000 });
 
 const runnerOn = (base: 0 | 1 | 2) => ({

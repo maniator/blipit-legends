@@ -15,17 +15,14 @@ import {
   secondsLeft,
   skipPlayButton,
 } from "../utils/broadcastManager";
+import { SOFTWARE_3D } from "../utils/helpers";
 
 /**
  * Manager Mode around a running 3D game: changes made while a play is on screen or a decision is
  * waiting, the auto-skip timer, and pausing. What each answer does to the game is compared with
  * Classic in broadcast-manager-decisions.spec.ts.
  */
-test.use({
-  launchOptions: {
-    args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
-  },
-});
+test.use({ launchOptions: SOFTWARE_3D });
 test.describe.configure({ timeout: 240_000 });
 
 const SCREENS = {
