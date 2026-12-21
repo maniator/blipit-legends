@@ -96,6 +96,8 @@ describe.each(ALL_MOTIONS)("%s", (name) => {
     // A pitcher's back toe drags off the rubber as the hips pull it forward.
     const drags = name === "pitch_windup" || name === "pitch_stretch";
     expect(footDrift(moments, "l", speed)).toBeLessThan(0.02);
+    // Smoothing the dirt is done by dragging the right foot over it.
+    if (name === "field_smooth") return;
     expect(footDrift(moments, "r", speed)).toBeLessThan(drags ? 0.16 : 0.02);
   });
 
@@ -158,6 +160,18 @@ describe("neighboring motions", () => {
     ["run", "slide_head"],
     ["slide_feet", "stand"],
     ["slide_head", "stand"],
+    ["pitch_sign_nod", "pitch_set"],
+    ["pitch_sign_shake", "pitch_set"],
+    ["catcher_rise", "stand"],
+    ["catcher_squat", "catcher_crouch"],
+    ["bat_step_out", "bat_rest"],
+    ["bat_step_in", "bat_stance"],
+    ["field_creep", "field_ready"],
+    ["umpire_rise", "stand"],
+    ["umpire_crouch", "umpire_ready"],
+    ["runner_settle", "runner_lead"],
+    ["runner_extend", "runner_lead"],
+    ["runner_retreat", "runner_lead"],
   ];
   it.each(chains)("%s ends where %s begins", (from, to) => {
     const { duration, loop } = getMotionInfo(from);

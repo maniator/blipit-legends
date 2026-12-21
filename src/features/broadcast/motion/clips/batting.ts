@@ -1,23 +1,25 @@
+import type { Vec3 } from "@feat/broadcast/field/geometry";
+
 import { hand } from "../arms";
 import { styled } from "../clip";
 import { WALK } from "../gait";
 import type { Keys } from "../tracks";
 import type { AuthoredClip, ClipBuilder } from "./shared";
-import { key, STAND, standArmL, still, stillArm } from "./shared";
+import { key, STAND, still, stillArm } from "./shared";
 import { sprintStart } from "./sprint";
 
 /**
  * Right-handed batter facing the plate (+z), pitcher to the left (+x). The left hand holds the
  * bottom of the bat. Ball contact is out in front of the plate.
  */
-const PITCHER = [18.2, 1.6, 0.95];
+export const PITCHER = [18.2, 1.6, 0.95];
 export const CONTACT_POINT = [0.38, 0.8, 0.92] as const;
 
 /** Arms' own goals only shape the elbows while both hands are on the bat. */
-const batArmL = hand("l", [-0.3, -0.1, 0.36], { elbow: [0.35, -0.9, 0.35] });
-const batArmR = hand("r", [0.12, -0.12, 0.2], { elbow: [1, -0.55, -0.6] });
+export const batArmL = hand("l", [-0.3, -0.1, 0.36], { elbow: [0.35, -0.9, 0.35] });
+export const batArmR = hand("r", [0.12, -0.12, 0.2], { elbow: [1, -0.55, -0.6] });
 
-const stance = (style: number) => {
+export const stance = (style: number) => {
   const open = styled(style, -0.03, 0.12);
   const crouch = styled((style * 7) % 1, 0, 0.05);
   const high = styled((style * 3) % 1, -0.05, 0.07);
@@ -329,7 +331,8 @@ export const batDropRun: ClipBuilder = ({ side }) =>
 /** Bat carried at its balance point beside the thigh; used on top of the walking gait. */
 export const batCarry = {
   gait: WALK,
-  armR: hand("r", [0.1, -0.47, 0.1], { elbow: [0.5, -0.2, -1], turn: 15 }),
-  armL: standArmL,
+  /** The bottom hand carries it, as it does everywhere else. */
+  dir: [-0.05, -0.42, 0.9] as Vec3,
+  armL: hand("l", [0.1, -0.47, 0.1], { elbow: [0.5, -0.2, -1], turn: 15 }),
   stand: STAND,
 };

@@ -128,10 +128,10 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
   const frame = gaitFrame(gait, params.travelled ?? speed * t, speed, params.style ?? 0.5);
   if (name === "bat_walk") {
     const { pelvis } = frame;
-    const armR = unpackArm(mixRow(packArm(frame.armR), packArm(batCarry.armR), 0.75));
-    const pose = finishFrame({ ...frame, pelvis, armR, gripR: 1 });
+    const armL = unpackArm(mixRow(packArm(frame.armL), packArm(batCarry.armL), 0.75));
+    const pose = finishFrame({ ...frame, pelvis, armL, gripL: 1 });
     // Held near the balance point with the barrel trailing down and forward.
-    return { ...pose, batDir: normalize([0.05, -0.42, 0.9]) as Vec3 };
+    return { ...pose, batDir: normalize(batCarry.dir) as Vec3 };
   }
   if (name !== "field_catch_run") return finishFrame(frame);
   const up = window(t, RUN_CATCH.catch, 0.34, 0.36);
@@ -155,7 +155,7 @@ export const sampleMotion: SampleMotion = (name, t, params) => {
   return mirrored ? mirrorPose(pose) : pose;
 };
 
-export const getMotionInfo: GetMotionInfo = (name): MotionInfo => {
+export const getMotionInfo: GetMotionInfo = (name, params): MotionInfo => {
   if (isLocomotion(name)) {
     if (name === "field_catch_run") {
       return { duration: RUN_CATCH.duration, loop: false, markers: { catch: RUN_CATCH.catch } };
@@ -163,7 +163,7 @@ export const getMotionInfo: GetMotionInfo = (name): MotionInfo => {
     const { stride, speed } = GAITS[name];
     return { duration: stride / speed, loop: true, markers: {} };
   }
-  const { duration, loop, markers } = clipFor(name, { side: "R" }).clip;
+  const { duration, loop, markers } = clipFor(name, { side: "R", style: params?.style }).clip;
   return { duration, loop, markers: { ...markers } };
 };
 
@@ -195,7 +195,7 @@ export const getMotionPoint = (
   marker: MotionMarker,
   params: MotionParams,
 ): Vec3 | null => {
-  const time = getMotionInfo(name).markers[marker];
+  const time = getMotionInfo(name, params).markers[marker];
   if (time === undefined) return null;
   const mirrored = params.side === "L";
   const pose = sampleMotion(name, time, params);

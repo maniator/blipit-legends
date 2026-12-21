@@ -1,4 +1,7 @@
 import * as batting from "./clips/batting";
+import * as betweenBat from "./clips/betweenBat";
+import * as betweenField from "./clips/betweenField";
+import * as battery from "./clips/betweenPitcher";
 import * as catching from "./clips/catching";
 import * as everyone from "./clips/everyone";
 import * as air from "./clips/fieldAir";
@@ -62,4 +65,36 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   high_five: everyone.highFive,
   sit_bench: everyone.sitBench,
   warmup_throw: everyone.warmupThrow,
+  pitch_rub: battery.pitchRub,
+  pitch_wipe: battery.pitchWipe,
+  pitch_rosin: battery.pitchRosin,
+  pitch_sign_nod: battery.pitchSignNod,
+  pitch_sign_shake: battery.pitchSignShake,
+  catcher_signs: battery.catcherSigns,
+  catcher_rise: battery.catcherRise,
+  catcher_squat: battery.catcherSquat,
+  catcher_point: battery.catcherPoint,
+  mound_talk: battery.moundTalk,
+  bat_rest: betweenBat.batRest,
+  bat_step_out: betweenBat.batStepOut,
+  bat_step_in: betweenBat.batStepIn,
+  bat_gloves: betweenBat.batGloves,
+  bat_loosen: betweenBat.batLoosen,
+  bat_twist: betweenBat.batTwist,
+  field_smooth: betweenField.fieldSmooth,
+  field_creep: betweenField.fieldCreep,
+  field_punch: betweenField.fieldPunch,
+  field_outs: betweenField.fieldOuts,
+  field_catch_chest: betweenField.fieldCatchChest,
+  idle_cap: betweenField.idleCap,
+  idle_hips: betweenField.idleHips,
+  idle_stretch: betweenField.idleStretch,
+  idle_look: betweenField.idleLook,
+  umpire_rise: betweenField.umpireRise,
+  umpire_crouch: betweenField.umpireCrouch,
+  umpire_dust: betweenField.umpireDust,
+  umpire_count: betweenField.umpireCount,
+  runner_settle: betweenField.runnerSettle,
+  runner_extend: betweenField.runnerExtend,
+  runner_retreat: betweenField.runnerRetreat,
 };

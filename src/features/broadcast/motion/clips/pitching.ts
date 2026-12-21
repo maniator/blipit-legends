@@ -19,16 +19,24 @@ import {
  * Right-handed delivery, origin on the rubber, home plate along +z. The body is sideways in the
  * set position, so its yaw is about -90 degrees (chest toward third base).
  */
-const HOME_LOOK = [0, 0.8, 18.4];
-const SET = {
+export const HOME_LOOK = [0, 0.8, 18.4];
+export const SET = {
   pelvis: [-0.02, 0.965, 0.19],
   hips: [-88, 4, 0],
   chest: [-2, 7, 0],
   footL: [-0.1, 0, 0.42, -80, 0],
   footR: [-0.1, 0, 0.0, -90, 0],
 };
-const setArmL = hand("l", [-0.13, -0.24, 0.3], { elbow: [0.75, -0.65, 0], turn: 10, flex: 20 });
-const setArmR = hand("r", [-0.09, -0.25, 0.27], { elbow: [0.75, -0.65, 0], turn: 10, flex: 25 });
+export const setArmL = hand("l", [-0.13, -0.24, 0.3], {
+  elbow: [0.75, -0.65, 0],
+  turn: 10,
+  flex: 20,
+});
+export const setArmR = hand("r", [-0.09, -0.25, 0.27], {
+  elbow: [0.75, -0.65, 0],
+  turn: 10,
+  flex: 25,
+});
 
 export const pitchSet: ClipBuilder = () => ({
   duration: 4,

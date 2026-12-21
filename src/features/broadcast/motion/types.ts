@@ -92,7 +92,40 @@ export type MotionName =
   | "dejected"
   | "high_five"
   | "sit_bench"
-  | "warmup_throw";
+  | "warmup_throw"
+  // Between plays: one-shots that start and end in a neutral pose (see clips/neutral.ts)
+  | "pitch_rub"
+  | "pitch_wipe"
+  | "pitch_rosin"
+  | "pitch_sign_nod"
+  | "pitch_sign_shake"
+  | "catcher_signs"
+  | "catcher_rise"
+  | "catcher_squat"
+  | "catcher_point"
+  | "mound_talk"
+  | "bat_rest"
+  | "bat_step_out"
+  | "bat_step_in"
+  | "bat_gloves"
+  | "bat_loosen"
+  | "bat_twist"
+  | "field_smooth"
+  | "field_creep"
+  | "field_punch"
+  | "field_outs"
+  | "field_catch_chest"
+  | "idle_cap"
+  | "idle_hips"
+  | "idle_stretch"
+  | "idle_look"
+  | "umpire_rise"
+  | "umpire_crouch"
+  | "umpire_dust"
+  | "umpire_count"
+  | "runner_settle"
+  | "runner_extend"
+  | "runner_retreat";
 
 export type MotionMarker = "release" | "contact" | "catch" | "plant" | "touch" | "call";
 
@@ -117,7 +150,8 @@ export interface MotionParams {
 }
 
 export type SampleMotion = (name: MotionName, t: number, params: MotionParams) => BodyPose;
-export type GetMotionInfo = (name: MotionName) => MotionInfo;
+/** Some lengths depend on `style`; pass the params a motion will be played with. */
+export type GetMotionInfo = (motion: MotionName, params?: Partial<MotionParams>) => MotionInfo;
 
 export const BONES = [
   "pelvis",
