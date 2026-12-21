@@ -164,6 +164,11 @@ float numeral(vec2 p, float n) {
   return texture2D(letters, vec2((n + p.x + 0.5) / 10.0, (p.y + 0.5) / 3.0)).r;
 }
 
+float folds(vec3 p) {
+  float shift = vWear.w * 3.0;
+  return texture2D(detailMap, vec2(p.x * 1.5 + p.y * 0.5, p.y * 0.8 - p.x * 0.35) + shift).b * 0.65 + texture2D(detailMap, vec2(p.z * 2.1, p.y * 1.2) + shift).b * 0.35;
+}
+
 vec3 shirtColor(float kind) {
   float team = floor(vWear.x / 10.0);
   vec3 p = vRest.xyz;
@@ -258,9 +263,10 @@ vec3 spectatorColor(out float gloss) {
       if (vRest.w < 0.088) c = vRest.w < 0.022 ? vec3(0.75) : shoe < 0.45 ? vec3(0.72) : shoe < 0.75 ? vec3(0.04) : vec3(0.16, 0.09, 0.05);
     }
     if (c != vSkin) {
-      // Soft folds, deeper where cloth gathers.
-      float fold = texture2D(detailMap, vRest.xy * vec2(1.7, 0.9) + vWear.w).b * 0.6 + texture2D(detailMap, vRest.zy * vec2(2.3, 1.3)).b * 0.4;
-      c *= 0.72 + 0.56 * fold;
+      // Folds, lit from above and deepest where cloth gathers: elbows, waist and behind the knees.
+      float here = folds(vRest.xyz), above = folds(vRest.xyz + vec3(0.006, 0.014, 0.0));
+      float gathers = exp(-pow((along - 0.5) * 7.0, 2.0)) * step(0.05, along) + exp(-pow((vRest.w - 0.56) * 14.0, 2.0)) * step(along, 0.05);
+      c *= 0.80 + 0.40 * here + clamp((above - here) * (2.6 + 3.5 * gathers), -0.34, 0.24);
     } else gloss = 0.6;
   } else if (part == 1.0) {
     float beard = floor(vWear.w) / 100.0;

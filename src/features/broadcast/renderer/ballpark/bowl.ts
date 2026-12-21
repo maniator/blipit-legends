@@ -170,7 +170,21 @@ const clubLevel = (parts: BowlParts, design: ParkDesign): void => {
     pane(0.94, 1, floor + 0.55, ceiling, parts.painted, design.steel);
     pane(0.06, 0.94, ceiling - 0.4, ceiling, parts.painted, design.steel);
     const warm = ["#ffd9a0", "#ffe6bf", "#e8c48c", "#8d7a5e", "#ffdfae"][(i * 7) % 5]!;
-    pane(0.06, 0.94, floor + 0.55, ceiling - 0.4, parts.glow, warm);
+    // A lit ceiling, a room fading into shade, and the dark shapes of tables and guests below.
+    const sill = floor + 0.55;
+    const head = ceiling - 0.4;
+    const at = (t: number): number => sill + (head - sill) * t;
+    pane(0.06, 0.94, at(0.82), head, parts.glow, warm);
+    pane(0.06, 0.94, at(0.4), at(0.82), parts.glow, shade(warm, 0.62));
+    for (let k = 0; k < 11; k++) {
+      const [l, r] = [k, k + 1].map((n) => 0.06 + (0.88 * n) / 11) as [number, number];
+      const tall = 0.08 + 0.2 * (((i * 13 + k * 29) % 17) / 17);
+      pane(l, r, at(0), at(tall), parts.glow, shade(warm, 0.2));
+      pane(l, r, at(tall), at(0.4), parts.glow, shade(warm, 0.42));
+    }
+    for (const t of [0.28, 0.5, 0.72]) {
+      parts.metal.beam(mix(t, sill), mix(t, head), 0.1, design.steel);
+    }
   }
 };
 
