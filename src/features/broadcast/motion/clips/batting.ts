@@ -17,7 +17,7 @@ export const CONTACT_POINT = [0.38, 0.8, 0.92] as const;
 
 /** Arms' own goals only shape the elbows while both hands are on the bat. */
 export const batArmL = hand("l", [-0.3, -0.1, 0.36], { elbow: [0.35, -0.9, 0.35] });
-export const batArmR = hand("r", [0.12, -0.12, 0.2], { elbow: [1, -0.55, -0.6] });
+export const batArmR = hand("r", [0.12, -0.12, 0.2], { elbow: [0.8, -1, -0.2] });
 
 interface Stance {
   /** Front foot, metres toward the pitcher and away from the plate. */

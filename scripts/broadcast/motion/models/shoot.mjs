@@ -5,7 +5,7 @@
  *   node scripts/broadcast/motion/models/shoot.mjs --out /tmp/models run stand
  *
  * Options: --frames 8  --from 0.3  --to 0.8  --views front,left  --styles 0,0.5,1  --side L
- *          --speed 7  --span 2.3  --cell 230x300  --columns 8
+ *          --speed 7  --span 2.3  --middle 1.2  --cell 230x300  --columns 8
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -26,6 +26,7 @@ const { values, positionals } = parseArgs({
     side: text("R"),
     speed: { type: "string" },
     span: text("2.3"),
+    middle: { type: "string" },
     cell: text("230x300"),
     columns: { type: "string" },
   },
@@ -58,7 +59,7 @@ try {
           const angle = (ANGLES[view] * Math.PI) / 180;
           const distance = 7;
           const fov = (2 * Math.atan(span / 2 / distance) * 180) / Math.PI;
-          const middle = span / 2 - 0.15;
+          const middle = Number(values.middle ?? span / 2 - 0.15);
           shots.push({
             label: `${t.toFixed(2)} s, ${style}`,
             shot: {
