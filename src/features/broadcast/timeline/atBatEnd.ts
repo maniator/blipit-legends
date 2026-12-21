@@ -74,7 +74,8 @@ export const playTaken = (
     if (event.endsHalf || vary.chance(0.25)) draft.get("P").play("celebrate", calledAt + 0.6);
     if (hurried) return calledAt + 2;
     // Stay with the hitter for the walk back, then the next one comes up.
-    draft.shot({ t: calledAt + 0.9, kind: "player_close", subject: "batter" });
+    draft.shot({ t: calledAt + 0.9, kind: "face_close", subject: "batter" });
+    draft.shot({ t: calledAt + 2.7, kind: "player_close", subject: "batter" });
     return calledAt + 5;
   }
   if (result === "walk") {

@@ -135,6 +135,15 @@ const FRAMES: Record<ShotKind, Frame> = {
       ...portrait(at, 1.25, upright),
     };
   },
+  face_close: ({ subject, subjectYaw }) => {
+    const at = subject ?? MOUND;
+    const a = subjectYaw + 0.35;
+    return {
+      position: [at[0] + Math.sin(a) * 8, 1.75, at[2] + Math.cos(a) * 8],
+      target: above(at, 1.56),
+      span: [1.15, 0.95],
+    };
+  },
   // Upright screens have height to spare: fill it with stands and field instead of sky.
   scoreboard: ({ upright }) => ({
     position: [6, 7, -24],

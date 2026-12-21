@@ -171,6 +171,8 @@ export type ShotKind =
   | "third_base_side"
   | "pitcher_profile"
   | "player_close"
+  /** Head and shoulders, for how someone feels about what just happened. */
+  | "face_close"
   | "scoreboard"
   | "skyline"
   | "mound_visit";
