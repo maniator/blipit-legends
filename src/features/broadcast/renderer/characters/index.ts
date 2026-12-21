@@ -1,6 +1,6 @@
 import type { Character, LoadCharacterLibrary } from "@feat/broadcast/renderer/types";
 
-import { loadCharacterAssets } from "./assets";
+import { disposeAssets, loadCharacterAssets } from "./assets";
 import { createCharacter } from "./character";
 
 /** Fetches the models once and builds any number of players, coaches and umpires from them. */
@@ -20,7 +20,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async (options) => {
     },
     dispose: () => {
       for (const character of [...cast]) character.dispose();
-      Object.values(assets.textures).forEach((texture) => texture.dispose());
+      disposeAssets(assets);
     },
   };
 };

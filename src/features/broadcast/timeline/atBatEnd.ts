@@ -10,9 +10,13 @@ import type { Delivery } from "./pitchSequence";
 import { callIt, receivePitch, swingAt } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 
-/** Everyone who moves up on a walk strolls to the next base. */
+/** Everyone who moves up on a walk strolls to the next base, with the camera on the hitter. */
 export const awardFirst = (draft: ScriptDraft, event: PitchEvent, t: number): number => {
   const batter = draft.get("batter");
+  const lead = event.moves.find((move) => move.to === "home" && move.from !== "batter");
+  draft.shot({ t: t + 0.3, kind: "player_close", subject: "batter" });
+  draft.shot({ t: t + 3.4, kind: "runner", subject: lead ? "runner_3" : "batter" });
+  if (lead) draft.shot({ t: t + 7, kind: "runner", subject: "batter" });
   batter.track.equipment.batUntil = t + 0.5;
   draft.sound(t + 0.8, "bat_drop", [0.8, 0, 0.3], 0.3);
   let last = t;
@@ -72,8 +76,8 @@ export const playTaken = (
   }
   if (result === "walk") {
     callIt(draft, "ump_plate", calledAt, "ball");
-    awardFirst(draft, event, calledAt + 0.5);
-    return calledAt + 3;
+    const there = awardFirst(draft, event, calledAt + 0.5);
+    return hurried ? calledAt + 3 : there;
   }
   callIt(draft, "ump_plate", calledAt, outcome === "ball" ? "ball" : "strike");
   const over = calledAt + 0.8;

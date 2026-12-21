@@ -66,6 +66,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     revealed,
     pacing: settings.pacing,
     held: playback.paused || replaying,
+    unfolding: playback.unfolding,
   });
 
   const playOnAir = graphic?.kind === "play" || graphic?.kind === "homerun";

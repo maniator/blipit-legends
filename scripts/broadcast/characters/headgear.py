@@ -178,7 +178,7 @@ def mask(skull):
         """A point on the cage: wide at the cheeks, standing well off the nose."""
         t = (y - chin) / (eye[1] + 0.05 - chin)
         half = np.interp(t, [-0.1, 0.25, 0.7, 1.1], [0.055, 0.082, 0.091, 0.082])
-        depth = np.interp(t, [-0.1, 0.3, 0.6, 1.1], [0.087, 0.110, 0.112, 0.098])
+        depth = np.interp(t, [-0.1, 0.3, 0.6, 1.1], [0.100, 0.118, 0.118, 0.102])
         return np.stack([np.sin(angle) * half, np.broadcast_to(y, np.shape(angle)), 0.080 + np.cos(angle) * depth], -1)
 
     top, low = eye[1] + 0.052, chin - 0.012

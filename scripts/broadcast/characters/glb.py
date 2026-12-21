@@ -12,7 +12,8 @@ COMPONENT = {np.dtype("int8"): 5120, np.dtype("uint8"): 5121, np.dtype("int16"):
 
 
 class Writer:
-    def __init__(self):
+    def __init__(self, notice="CC0 1.0"):
+        self.notice = notice
         self.data, self.plain = bytearray(), 0
         self.views, self.accessors, self.meshes, self.nodes = [], [], [], []
 
@@ -79,7 +80,7 @@ class Writer:
     def save(self, path):
         extensions = ["KHR_mesh_quantization", "EXT_meshopt_compression"]
         document = {
-            "asset": {"version": "2.0", "generator": "blipit-legends characters", "copyright": "CC0 1.0"},
+            "asset": {"version": "2.0", "generator": "blipit-legends characters", "copyright": self.notice},
             "extensionsUsed": extensions, "extensionsRequired": extensions,
             "scene": 0, "scenes": [{"nodes": list(range(len(self.nodes)))}],
             "nodes": self.nodes, "meshes": self.meshes, "accessors": self.accessors, "bufferViews": self.views,
