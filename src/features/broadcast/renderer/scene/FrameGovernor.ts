@@ -1,19 +1,34 @@
 const WINDOW = 45;
-const SLOW = 1 / 38;
-const QUICK = 1 / 57;
-const FLOOR = 0.7;
+/** Below about 27 frames a second the picture visibly stutters. */
+const SLOW = 1 / 27;
+const QUICK = 1 / 50;
+const STEP = 0.85;
 
-/** Trades resolution for smoothness when a device falls behind, and earns it back slowly. */
+/**
+ * Trades a little resolution for smoothness when a device falls behind, and earns it back.
+ * It never goes below `min`: a blurred picture is worse than a few lost frames. If a cut does not
+ * help, the frame rate is limited by something else (battery saver, a slow display), so the
+ * sharpness is given straight back and left alone.
+ */
 export class FrameGovernor {
   ratio: number;
   private samples: number[] = [];
   private quickWindows = 0;
+  private beforeCut: { median: number; ratio: number } | null = null;
+  private givenUp = false;
 
   constructor(
-    private readonly max: number,
+    private readonly limits: { min: number; max: number },
     private readonly apply: (ratio: number) => void,
   ) {
-    this.ratio = max;
+    this.ratio = limits.max;
+  }
+
+  private set(ratio: number): void {
+    if (ratio === this.ratio) return;
+    this.ratio = ratio;
+    this.quickWindows = 0;
+    this.apply(ratio);
   }
 
   sample(seconds: number): void {
@@ -23,13 +38,19 @@ export class FrameGovernor {
     if (this.samples.length < WINDOW) return;
     const median = [...this.samples].sort((a, b) => a - b)[WINDOW >> 1];
     this.samples = [];
+    const cut = this.beforeCut;
+    this.beforeCut = null;
+    if (cut && median > cut.median * 0.94) {
+      this.givenUp = true;
+      this.set(cut.ratio);
+      return;
+    }
     this.quickWindows = median < QUICK ? this.quickWindows + 1 : 0;
-    let next = this.ratio;
-    if (median > SLOW) next = Math.max(FLOOR, this.ratio * 0.82);
-    else if (this.quickWindows >= 8) next = Math.min(this.max, this.ratio * 1.1);
-    if (next === this.ratio) return;
-    this.quickWindows = 0;
-    this.ratio = next;
-    this.apply(next);
+    if (median > SLOW && !this.givenUp && this.ratio > this.limits.min) {
+      this.beforeCut = { median, ratio: this.ratio };
+      this.set(Math.max(this.limits.min, this.ratio * STEP));
+    } else if (this.quickWindows >= 6) {
+      this.set(Math.min(this.limits.max, this.ratio / STEP));
+    }
   }
 }

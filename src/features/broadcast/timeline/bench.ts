@@ -1,5 +1,5 @@
 import { benchSpot } from "@feat/broadcast/field/geometry";
-import type { State } from "@feat/gameplay/context/index";
+import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import { throwingHand } from "./cast";
@@ -12,11 +12,14 @@ const SEATS = 6;
  * Fills the batting side's dugout with teammates who are not on the field, for as long as a
  * dugout shot is on the air. Nobody is animated where no camera looks.
  */
-export const fillBench = (draft: ScriptDraft, state: State): void => {
-  const index = draft.shots.findIndex((shot) => shot.kind === "dugout");
-  if (index < 0) return;
-  const from = draft.shots[index].t;
-  const until = draft.shots.find((shot) => shot.t > from)?.t ?? from + 6;
+export const fillBench = (draft: ScriptDraft, event: PitchEvent | StealEvent): void => {
+  const state = event.before;
+  const visits = draft.shots.filter((shot) => shot.kind === "dugout").map((shot) => shot.t);
+  if (!visits.length) return;
+  const from = Math.min(...visits);
+  const last = Math.max(...visits);
+  const until = Math.min(...draft.shots.map((s) => s.t).filter((t) => t > last), last + 6);
+  const happy = event.kind === "pitch" && event.runs > 0 && last > draft.revealAt;
   const team = state.atBat;
   const busy = new Set([...draft.actors.values()].map(({ track }) => track.playerId));
   const waiting = Array.from({ length: 9 }, (_, i) => resolveBatterPlayerId(state, team, i)).filter(
@@ -33,6 +36,7 @@ export const fillBench = (draft: ScriptDraft, state: State): void => {
       equipment: { glove: "none", head: "cap" },
       idle: standing ? "stand" : "sit_bench",
     });
+    if (happy) actor.play("celebrate", draft.revealAt + 0.2 * i, "celebrate");
     actor.track.visible = [from, until];
   });
 };

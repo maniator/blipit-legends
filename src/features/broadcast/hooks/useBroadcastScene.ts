@@ -17,7 +17,7 @@ export type SceneStatus =
 export const autoQuality = (): QualityLevel => {
   const cores = navigator.hardwareConcurrency || 4;
   const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
-  if (touch) return cores >= 8 ? "medium" : "low";
+  if (touch) return cores >= 6 ? "medium" : "low";
   return cores >= 8 ? "high" : "medium";
 };
 

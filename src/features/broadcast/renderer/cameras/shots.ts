@@ -17,6 +17,8 @@ export interface ShotContext {
   /** Ball in the air or on the ground after contact. */
   ball: Vec3 | null;
   ballLive: boolean;
+  /** Ground point the shot is about when it follows nobody. */
+  focus: GroundPoint | null;
   battingTeam: 0 | 1;
 }
 
@@ -48,7 +50,7 @@ const fixed =
     ballLive && ball ? { position, ...follow(ball, [20, 13]) } : { position, target, span };
 
 const FRAMES: Record<ShotKind, Frame> = {
-  center_field: fixed([-9, 9.5, -114], [0.2, 1.35, -5], [6.2, 5.4]),
+  center_field: fixed([-7.5, 9.5, -114], [0.2, 1.35, -5], [6.2, 5.4]),
   behind_plate: fixed([1.6, 3.6, 13.5], [0, 1.3, -14], [13, 9]),
   behind_pitcher: fixed([1.9, 2.6, -26.5], [0, 1.05, 0], [6.5, 4.6]),
   wide: () => ({ position: [-15, 13, 16.5], target: [2, 0, -22], span: [46, 26] }),
@@ -87,7 +89,45 @@ const FRAMES: Record<ShotKind, Frame> = {
     const [x, z] = dugoutSpot(battingTeam);
     return { position: [x * 0.35, 2.3, z - 9], target: [x, 1.2, z + 1], span: [8, 4.5] };
   },
-  crowd: ({ battingTeam }) => {
+  outfield_high: ({ subject }) => ({
+    position: [-17, 21, 27],
+    ...follow(subject ?? MOUND, [25, 16]),
+  }),
+  infield_high: ({ subject }) => ({
+    position: [15.5, 12, 15],
+    ...follow(subject ?? MOUND, [14, 9]),
+  }),
+  first_base_side: () => ({ position: [16.5, 1.9, -6.5], target: [0, 1.15, -0.4], span: [4.6, 3] }),
+  third_base_side: () => ({
+    position: [-16.5, 1.9, -6.5],
+    target: [0, 1.15, -0.4],
+    span: [4.6, 3],
+  }),
+  pitcher_profile: ({ subject }) => {
+    const at = subject ?? MOUND;
+    return { position: [at[0] + 19, 2.2, at[2] + 9], target: above(at, 1.3), span: [3.4, 2.5] };
+  },
+  player_close: ({ subject, subjectYaw }) => {
+    const at = subject ?? MOUND;
+    const a = subjectYaw + 0.45;
+    return {
+      position: [at[0] + Math.sin(a) * 9, 1.8, at[2] + Math.cos(a) * 9],
+      target: above(at, 1.25),
+      span: [2.7, 2.3],
+    };
+  },
+  scoreboard: () => ({ position: [6, 7, -24], target: [-45, 18, -138], span: [38, 27] }),
+  skyline: () => ({ position: [16, 37, 28], target: [-6, 12, -120], span: [118, 70] }),
+  crowd: ({ battingTeam, focus }) => {
+    if (focus) {
+      const metres = Math.hypot(...focus);
+      const back = Math.max(0.35, 1 - 24 / metres);
+      return {
+        position: [focus[0] * back, 3.4, focus[1] * back],
+        target: [focus[0] * 1.12, 5.2, focus[1] * 1.12],
+        span: [11, 6.4],
+      };
+    }
     const [x, z]: GroundPoint = dugoutSpot(battingTeam);
     return { position: [x * 0.2, 3.2, z - 10], target: [x * 1.35, 4.6, z + 8], span: [11, 6] };
   },
@@ -97,7 +137,9 @@ export const frameShot = (kind: ShotKind, context: ShotContext): Framing => FRAM
 
 /** Vertical field of view that fits a span at a distance, whatever the screen's shape. */
 export const fovFor = (span: Framing["span"], metres: number, aspect: number): number => {
-  const height = Math.max(span[1], span[0] / aspect);
+  // Upright screens cannot fit a wide scene and still show people: keep to the heart of it.
+  const width = span[0] * Math.min(1, 0.32 + aspect * 0.68);
+  const height = Math.max(span[1], width / aspect);
   const fov = (2 * Math.atan(height / 2 / Math.max(1, metres)) * 180) / Math.PI;
   return Math.min(72, Math.max(2.4, fov));
 };
