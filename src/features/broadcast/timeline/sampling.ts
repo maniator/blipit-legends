@@ -1,18 +1,15 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { sampleMotion } from "@feat/broadcast/motion";
+import { applyReach, ballPoint, sampleMotion } from "@feat/broadcast/motion";
 import type { BodyPose, MotionName, MotionParams } from "@feat/broadcast/motion/types";
 
 import { flightPosition } from "./ballistics";
 import { heightScaleOf } from "./cosmetic";
-import { blendPoses, movePose, withWrist } from "./poseBlend";
+import { blendPoses, movePose } from "./poseBlend";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
 
 const BLEND_SECONDS = 0.22;
-/** Wrist to the pocket of a glove, and to a ball held in the fingers. */
-export const GLOVE_REACH = 0.17;
-export const FINGER_REACH = 0.11;
 
 /** Motions moved by the path; every other motion carries its own displacement. */
 const LOCOMOTION: ReadonlySet<MotionName> = new Set([
@@ -124,8 +121,6 @@ const carriedRoot = (track: ActorTrack, endedAt: number, now: Root): Root => {
 const smooth = (k: number): number => k * k * (3 - 2 * k);
 
 export type HandKind = "glove" | "throwing";
-export const handSide = (track: ActorTrack, hand: HandKind): "L" | "R" =>
-  (track.throws === "R") === (hand === "throwing") ? "R" : "L";
 
 /** A reach lets go in time for the same hand's neighbouring one: catch first, then tag. */
 const easeToward = (track: ActorTrack, reach: ReachConstraint, t: number): number =>
@@ -164,12 +159,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
     if (off >= ease) continue;
-    const length = reach.hand === "glove" ? GLOVE_REACH : FINGER_REACH;
-    pose = withWrist(pose, handSide(track, reach.hand), {
-      point: toLocal(root, scale, reach.target),
-      length,
-      weight: smooth(1 - off / ease),
-    });
+    const target = toLocal(root, scale, reach.target);
+    pose = applyReach(pose, reach.hand, target, smooth(1 - off / ease), track.throws);
   }
   const { batUntil } = track.equipment;
   return { root, scale, pose, hasBat: batUntil !== undefined && t < batUntil };
@@ -178,15 +169,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
 /** Where a ball sits in this actor's hand or glove. */
 export const handPoint = (track: ActorTrack, t: number, hand: HandKind): Vec3 => {
   const { pose, root, scale } = sampleActor(track, t);
-  const left = handSide(track, hand) === "L";
-  const wrist = left ? pose.handL : pose.handR;
-  const dir = left ? pose.handDirL : pose.handDirR;
-  const length = hand === "glove" ? GLOVE_REACH : FINGER_REACH;
-  return toWorld(root, scale, [
-    wrist[0] + dir[0] * length,
-    wrist[1] + dir[1] * length,
-    wrist[2] + dir[2] * length,
-  ]);
+  return toWorld(root, scale, ballPoint(pose, hand, track.throws));
 };
 
 /** Seconds a ball takes to pass between a player's own hands. */
