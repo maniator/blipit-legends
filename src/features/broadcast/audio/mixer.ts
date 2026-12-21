@@ -24,6 +24,8 @@ const TRIM: Record<AudioChannel, number> = {
 /** How far each bed drops while the announcers talk. */
 const DUCK = { crowd: 0.42, music: 0.62 };
 const CEILING = 0.96;
+/** Brings a full scene with announcers to about −16 LUFS. */
+const OUTPUT_LEVEL = 1.55;
 const LIMIT_THRESHOLD = -9;
 const LIMIT_RATIO = 12;
 
@@ -91,7 +93,7 @@ export const createMixer = (ctx: BaseAudioContext, hallSeconds: number): Mixer =
   limiter.release.value = 0.18;
   // The node adds make-up gain by itself; give most of it back.
   const makeup = -LIMIT_THRESHOLD * (1 - 1 / LIMIT_RATIO) * 0.6;
-  const trim = gain(10 ** (-makeup / 20));
+  const trim = gain(OUTPUT_LEVEL * 10 ** (-makeup / 20));
   const ceiling = shaper(ctx, 4097, (x) => {
     const size = Math.abs(x);
     const knee = 0.8;

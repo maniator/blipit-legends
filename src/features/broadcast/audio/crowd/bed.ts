@@ -31,7 +31,7 @@ const LAYERS: readonly Layer[] = [
   {
     clip: "bed_high",
     seconds: 13,
-    level: (e) => 1.1 * Math.sin((e * Math.PI) / 2) ** 1.4,
+    level: (e) => 1.6 * Math.sin((e * Math.PI) / 2) ** 1.4,
     driftHz: 0.071,
   },
 ];
