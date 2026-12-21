@@ -69,10 +69,12 @@ export const createCharacter = (
 ): Character => {
   const identity = createIdentity(spec);
   const outfit = createOutfit(spec, identity);
+  const face = assets.faces.get(identity.face);
+  if (!face) throw new Error(`Unknown face ${identity.face}`);
   const rig = new CharacterRig();
   const decals = createDecals(spec, outfit, DECAL_WIDTH[quality]);
-  const kit = createKitMaterial(assets.textures, decals);
-  const skin = createSkinMaterial(assets.textures, identity.hair, identity.stubble);
+  const kit = createKitMaterial(assets.textures, decals, outfit.paints.belt.base);
+  const skin = createSkinMaterial(assets.textures, face, identity.tint);
 
   const object = new Group();
   object.name = `character-${spec.id}`;
@@ -97,10 +99,11 @@ export const createCharacter = (
   const dress = (level: Level): SkinnedMesh[] => {
     const known = levels.get(level);
     if (known) return known;
-    const parts = assets.levels.get(level);
-    if (!parts) return [];
+    const shared = assets.levels.get(level);
+    if (!shared) return [];
+    const parts = new Map([...shared, ["head", face.heads.get(level)!]]);
     const lining = liningOf(parts, outfit.kit, identity.shapes);
-    const hat = lining && { lining, gap: HAT_GAP[level] };
+    const hat = lining && { lining, gap: HAT_GAP[level], helmet: spec.head === "helmet" };
     const meshes = [
       wear(assemble(parts, outfit.kit, outfit, identity.shapes, true), kit),
       wear(assemble(parts, outfit.skin, outfit, identity.shapes, false, hat), skin),

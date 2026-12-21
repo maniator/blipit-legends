@@ -1,7 +1,9 @@
 import {
   Color,
+  DoubleSide,
   type IUniform,
   MeshStandardMaterial,
+  ShaderChunk,
   type Texture,
   Vector2,
   Vector4,
@@ -9,15 +11,20 @@ import {
 } from "three";
 
 import { DECAL_RECTS } from "./assemble";
-import type { CharacterTextures } from "./assets";
+import type { CharacterTextures, Face } from "./assets";
 
 /**
- * Both materials take their colors from the geometry (`color` and `trim`) and their detail from
- * one shared atlas, so every player reuses the same textures and the same two shader programs.
+ * Two materials dress a whole character, so one player costs two draw calls. Each vertex says
+ * which texture its part wears (`sheet`), what color it is (`color`, `trim`) and where it sat in
+ * the bind pose (`rest`), which is where seams, piping and stripes are drawn from.
  */
 const VERTEX_HEAD = /* glsl */ `
 attribute vec4 trim;
+attribute vec4 rest;
+attribute float sheet;
 varying vec4 vTrim;
+varying vec4 vRest;
+varying float vSheet;
 #ifdef LETTERED
 attribute vec3 decal;
 varying vec3 vDecal;
@@ -26,29 +33,65 @@ varying vec3 vDecal;
 const VERTEX_BODY = /* glsl */ `
 #include <begin_vertex>
 vTrim = trim;
+vRest = rest;
+vSheet = sheet;
 #ifdef LETTERED
 vDecal = decal;
 #endif
 `;
 const FRAGMENT_HEAD = /* glsl */ `
-uniform sampler2D maskMap;
 varying vec4 vTrim;
+varying vec4 vRest;
+varying float vSheet;
 #ifdef LETTERED
+uniform sampler2D kitMask;
+uniform sampler2D clothMap;
+uniform sampler2D clothNormal;
 uniform sampler2D decalMap;
 uniform float lettered;
+uniform vec3 beltColor;
 uniform vec4 decalRects[ ${DECAL_RECTS.length} ];
 varying vec3 vDecal;
-#endif
-#ifdef SKIN
-uniform vec3 hairColor;
-uniform float stubble;
+#else
+uniform sampler2D faceMap;
+uniform sampler2D armMap;
+uniform sampler2D armNormal;
+uniform float tint;
 #endif
 `;
+
+/** Sheets: 0 gear atlas, 1 jersey, 2 pants, 3 untextured. */
 const KIT_COLOR = /* glsl */ `
 #include <color_fragment>
-vec3 detail = texture2D( maskMap, vNormalMapUv ).rgb;
+vec3 detail = texture2D( kitMask, vNormalMapUv ).rgb;
+vec3 weave = texture2D( clothMap, vNormalMapUv ).rgb;
+float metal = vTrim.a;
+if ( vSheet > 2.5 ) {
+  detail = vec3( 1.0, 0.0, vTrim.a );
+  metal = 0.0;
+  // The six panels of a cap meet at stitched seams.
+  float seam = min( abs( vRest.x ), min( abs( vRest.x * 0.5 + ( vRest.z - 0.045 ) * 0.866 ), abs( vRest.x * 0.5 - ( vRest.z - 0.045 ) * 0.866 ) ) );
+  float crown = step( 1.765, vRest.y ) * step( vRest.z, 0.15 ) * step( 0.85, vTrim.a );
+  detail.r -= 0.35 * crown * smoothstep( 0.0014, 0.0004, seam );
+} else if ( vSheet > 0.5 ) {
+  float trimmed;
+  float edge = fwidth( vRest.x ) + 1e-5;
+  if ( vSheet < 1.5 ) {
+    float piping = vRest.z > 0.0 ? smoothstep( 0.0030 + edge, 0.0030, abs( abs( vRest.x ) - 0.022 ) ) : 0.0;
+    float cuff = smoothstep( 0.0, 0.012, vRest.w - 0.70 ) * smoothstep( 0.0, 0.012, 0.77 - vRest.w );
+    trimmed = max( piping, cuff );
+  } else {
+    float stripe = abs( vRest.z - mix( 0.018, 0.012, vRest.y ) );
+    trimmed = smoothstep( 0.0060, 0.0045, stripe ) * step( 0.12, abs( vRest.x ) ) * step( vRest.y, 1.03 );
+  }
+  detail = vec3( weave.r * 1.4, trimmed, mix( 0.92, 0.42, max( weave.g, weave.b ) ) );
+  metal = 0.0;
+}
 diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
-#ifdef LETTERED
+if ( vSheet > 1.5 && vSheet < 2.5 ) {
+  diffuseColor.rgb = mix( diffuseColor.rgb, beltColor, weave.g );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.6, 0.61, 0.63 ), weave.b );
+}
 {
   vec2 inside = step( abs( vDecal.xy ), vec2( 0.5 ) );
   vec4 area = decalRects[ int( vDecal.z + 0.5 ) ];
@@ -56,24 +99,25 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
   vec4 print = texture2D( decalMap, vec2( at.x, 1.0 - at.y ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, print.rgb, print.a * inside.x * inside.y * lettered );
 }
-#endif
 diffuseColor.rgb *= detail.r;
 `;
-/** Atlas coordinate of the level between nose tip and ear lobe. */
-const UPPER_FACE = 0.211;
-/** Above this the atlas holds the neck and the limbs. */
-const FACE_TOP = 0.42;
+
+/** Where the avatars' face maps keep the eyeball. */
+const EYE = { left: 0.17, right: 0.35, top: 0.16 };
+/** Sheets: 0 photo face, 1 arms and hands. */
 const SKIN_COLOR = /* glsl */ `
-#include <color_fragment>
-vec3 detail = texture2D( maskMap, vNormalMapUv ).rgb;
-diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
-// The atlas runs up the face along y: below the nose hair is stubble, above it brows and lashes.
-float upper = smoothstep( ${UPPER_FACE} - 0.004, ${UPPER_FACE} + 0.004, vNormalMapUv.y ) * step( vNormalMapUv.y, ${FACE_TOP} );
-float brow = smoothstep( 0.12, 0.85, detail.b ) * 0.92;
-float grown = smoothstep( 0.50, 0.92, detail.b ) * 0.9;
-float hair = mix( max( grown, min( detail.b, 0.5 ) * 1.3 * stubble ), brow, upper );
-diffuseColor.rgb = mix( diffuseColor.rgb, hairColor, hair );
-diffuseColor.rgb *= detail.r;
+vec3 photo = texture2D( faceMap, vNormalMapUv ).rgb * tint;
+// The arm map is centered on one half, so it can take any skin tone.
+vec3 flesh = texture2D( armMap, vNormalMapUv ).rgb * 2.0;
+float rough = 0.55;
+if ( vSheet < 0.5 ) {
+  diffuseColor.rgb = photo * vColor.rgb;
+  rough -= 0.40 * step( ${EYE.left}, vNormalMapUv.x ) * step( vNormalMapUv.x, ${EYE.right} ) * step( vNormalMapUv.y, ${EYE.top} );
+} else {
+  float weight = dot( flesh, vec3( 0.333 ) );
+  diffuseColor.rgb = vColor.rgb * mix( flesh, vec3( mix( 1.0, weight, 0.5 ) ), vTrim.a );
+  rough = mix( rough, 0.72, vTrim.a );
+}
 `;
 
 /**
@@ -85,7 +129,7 @@ const SKIN_LIGHT = /* glsl */ `
 void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   float facing = dot( geometryNormal, directLight.direction );
-  vec3 wrap = vec3( 0.42, 0.16, 0.08 );
+  vec3 wrap = vec3( 0.18, 0.08, 0.05 );
   vec3 soft = saturate( ( facing + wrap ) / ( ( 1.0 + wrap ) * ( 1.0 + wrap ) ) );
   reflectedLight.directDiffuse += max( soft - saturate( facing ), 0.0 ) * directLight.color * BRDF_Lambert( material.diffuseColor );
 }
@@ -104,11 +148,17 @@ void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometry
 #define RE_Direct RE_Direct_Cloth
 `;
 
+const BUMP_READ = "vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0";
+/** Every sheet is read, whichever is used, so that neighbouring pixels agree on the mip level. */
+const KIT_BUMPS = `vec3 mapN = vSheet > 2.5 ? vec3( 0.0, 0.0, 1.0 ) : mix( texture2D( normalMap, vNormalMapUv ), texture2D( clothNormal, vNormalMapUv ), step( 0.5, vSheet ) ).xyz * 2.0 - 1.0`;
+const SKIN_BUMPS = `vec3 mapN = mix( texture2D( normalMap, vNormalMapUv ), texture2D( armNormal, vNormalMapUv ), step( 0.5, vSheet ) ).xyz * 2.0 - 1.0`;
+
 const patch = (
   material: MeshStandardMaterial,
   kind: "KIT" | "SKIN",
   uniforms: Record<string, IUniform>,
 ) => {
+  const kit = kind === "KIT";
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -118,16 +168,20 @@ const patch = (
       .replace("#include <common>", `#include <common>\n${FRAGMENT_HEAD}`)
       .replace(
         "#include <lights_physical_pars_fragment>",
-        `#include <lights_physical_pars_fragment>\n${kind === "KIT" ? CLOTH_LIGHT : SKIN_LIGHT}`,
+        `#include <lights_physical_pars_fragment>\n${kit ? CLOTH_LIGHT : SKIN_LIGHT}`,
       )
-      .replace("#include <color_fragment>", kind === "KIT" ? KIT_COLOR : SKIN_COLOR)
+      .replace(
+        "#include <normal_fragment_maps>",
+        ShaderChunk.normal_fragment_maps.replace(BUMP_READ, kit ? KIT_BUMPS : SKIN_BUMPS),
+      )
+      .replace("#include <color_fragment>", kit ? KIT_COLOR : SKIN_COLOR)
       .replace(
         "#include <roughnessmap_fragment>",
-        `float roughnessFactor = ${kind === "KIT" ? "detail.b" : "clamp( vTrim.a + 0.10 - 0.30 * smoothstep( 0.35, 0.6, detail.g ) + 0.25 * ( 1.0 - detail.r ), 0.2, 1.0 )"};`,
+        `float roughnessFactor = ${kit ? "detail.b" : "rough"};`,
       )
       .replace(
         "#include <metalnessmap_fragment>",
-        `float metalnessFactor = ${kind === "KIT" ? "vTrim.a" : "0.0"};`,
+        `float metalnessFactor = ${kit ? "metal" : "0.0"};`,
       );
   };
   material.customProgramCacheKey = () => `broadcast-character-${kind}`;
@@ -136,17 +190,23 @@ const patch = (
 export const createKitMaterial = (
   textures: CharacterTextures,
   decals: Texture | null,
+  belt: number,
 ): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({
     vertexColors: true,
     normalMap: textures.kitNormal,
-    normalScale: new Vector2(1.25, 1.25),
+    normalScale: new Vector2(1, 1),
+    // Sleeves, collars and hats are open, so their insides show.
+    side: DoubleSide,
   });
   material.defines = { ...material.defines, LETTERED: "" };
   patch(material, "KIT", {
-    maskMap: { value: textures.kitMask },
+    kitMask: { value: textures.kitMask },
+    clothMap: { value: textures.cloth },
+    clothNormal: { value: textures.clothNormal },
     decalMap: { value: decals ?? textures.kitMask },
     lettered: { value: decals ? 1 : 0 },
+    beltColor: { value: new Color(belt) },
     decalRects: { value: DECAL_RECTS.map((r) => new Vector4().fromArray(r)) },
   });
   return material;
@@ -154,19 +214,19 @@ export const createKitMaterial = (
 
 export const createSkinMaterial = (
   textures: CharacterTextures,
-  hair: number,
-  stubble: number,
+  face: Pick<Face, "color" | "normal">,
+  tint: number,
 ): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({
     vertexColors: true,
-    normalMap: textures.skinNormal,
-    normalScale: new Vector2(1, 1),
+    normalMap: face.normal,
+    normalScale: new Vector2(0.9, 0.9),
   });
-  material.defines = { ...material.defines, SKIN: "" };
   patch(material, "SKIN", {
-    maskMap: { value: textures.skinMask },
-    hairColor: { value: new Color(hair) },
-    stubble: { value: stubble },
+    faceMap: { value: face.color },
+    armMap: { value: textures.arm },
+    armNormal: { value: textures.armNormal },
+    tint: { value: tint },
   });
   return material;
 };

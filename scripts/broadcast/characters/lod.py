@@ -24,7 +24,11 @@ LEVELS = {"near": 1.0, "mid": 0.32, "far": 0.085}
 # Hard shells and shoes fall apart sooner than cloth, so they keep more of their budget.
 FIRMER = {"shoe": 1.5, "helmet": 1.6, "catcher_helmet": 2.4, "cap": 1.4, "eyes": 1.5, "mask": 4.0, "chest_protector": 3.0}
 # Coarse cloth can bulge through what is worn over it, so that stands further off at a distance.
-STANDOFF = {"mid": {"chest_protector": 0.003}, "far": {"chest_protector": 0.012, "shin_guard": 0.004}}
+STANDOFF = {
+    "near": {"chest_protector": 0.006, "shin_guard": 0.005},
+    "mid": {"chest_protector": 0.010, "shin_guard": 0.007},
+    "far": {"chest_protector": 0.018, "shin_guard": 0.010},
+}
 
 
 # Hats sit on top of a player's outline, where a coarse one looks crumpled.

@@ -24,7 +24,9 @@
     "handle",
     "arm",
     "hand",
-    "lining"
+    "lining",
+    "collar",
+    "undershirt"
   ],
   "morphs": [
     "heavy",
@@ -176,6 +178,276 @@
       "driver": "thumb_r",
       "mode": "copy",
       "share": 1.0
+    },
+    {
+      "name": "thumb_1_l",
+      "parent": "hand_l",
+      "position": [0.5188, 1.1366, 0.2588],
+      "driver": "thumb_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.253, 0.0479, -0.0735, 0.9635]
+    },
+    {
+      "name": "thumb_2_l",
+      "parent": "thumb_1_l",
+      "position": [0.5108, 1.129, 0.2849],
+      "driver": "thumb_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [-0.0709, -0.0386, -0.0329, 0.9962]
+    },
+    {
+      "name": "thumb_3_l",
+      "parent": "thumb_2_l",
+      "position": [0.5058, 1.115, 0.3121],
+      "driver": "thumb_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.3877, 0.2114, 0.18, 0.879]
+    },
+    {
+      "name": "index_1_l",
+      "parent": "hand_l",
+      "position": [0.5582, 1.1055, 0.3059],
+      "driver": "fingers_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.1912, -0.2499, -0.1993, 0.928]
+    },
+    {
+      "name": "index_2_l",
+      "parent": "index_1_l",
+      "position": [0.5657, 1.0878, 0.3306],
+      "driver": "fingers_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.49, -0.4417, -0.4683, 0.5878]
+    },
+    {
+      "name": "index_3_l",
+      "parent": "index_2_l",
+      "position": [0.5677, 1.0722, 0.3485],
+      "driver": "fingers_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.356, -0.3209, -0.3403, 0.809]
+    },
+    {
+      "name": "middle_1_l",
+      "parent": "hand_l",
+      "position": [0.5699, 1.0898, 0.2923],
+      "driver": "fingers_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.2448, -0.2394, -0.2424, 0.9077]
+    },
+    {
+      "name": "middle_2_l",
+      "parent": "middle_1_l",
+      "position": [0.5769, 1.0661, 0.3212],
+      "driver": "fingers_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.2586, -0.2325, -0.2527, 0.9029]
+    },
+    {
+      "name": "middle_3_l",
+      "parent": "middle_2_l",
+      "position": [0.5785, 1.0475, 0.3427],
+      "driver": "fingers_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.3536, -0.3179, -0.3455, 0.809]
+    },
+    {
+      "name": "ring_1_l",
+      "parent": "hand_l",
+      "position": [0.5746, 1.0761, 0.2748],
+      "driver": "fingers_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.1519, -0.1345, -0.134, 0.97]
+    },
+    {
+      "name": "ring_2_l",
+      "parent": "ring_1_l",
+      "position": [0.578, 1.0546, 0.3006],
+      "driver": "fingers_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.3355, -0.3049, -0.2983, 0.8399]
+    },
+    {
+      "name": "ring_3_l",
+      "parent": "ring_2_l",
+      "position": [0.5782, 1.0387, 0.3191],
+      "driver": "fingers_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.2385, -0.2168, -0.2121, 0.9226]
+    },
+    {
+      "name": "pinky_1_l",
+      "parent": "hand_l",
+      "position": [0.5709, 1.0637, 0.2575],
+      "driver": "fingers_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.3908, -0.4264, -0.294, 0.7609]
+    },
+    {
+      "name": "pinky_2_l",
+      "parent": "pinky_1_l",
+      "position": [0.5691, 1.0437, 0.2785],
+      "driver": "fingers_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.515, -0.4741, -0.4055, 0.5878]
+    },
+    {
+      "name": "pinky_3_l",
+      "parent": "pinky_2_l",
+      "position": [0.5675, 1.0332, 0.2896],
+      "driver": "fingers_l",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.3742, -0.3445, -0.2946, 0.809]
+    },
+    {
+      "name": "thumb_1_r",
+      "parent": "hand_r",
+      "position": [-0.5188, 1.1366, 0.2588],
+      "driver": "thumb_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.253, -0.0479, 0.0735, 0.9635]
+    },
+    {
+      "name": "thumb_2_r",
+      "parent": "thumb_1_r",
+      "position": [-0.5108, 1.129, 0.2849],
+      "driver": "thumb_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [-0.0709, 0.0386, 0.0329, 0.9962]
+    },
+    {
+      "name": "thumb_3_r",
+      "parent": "thumb_2_r",
+      "position": [-0.5058, 1.115, 0.3121],
+      "driver": "thumb_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.3877, -0.2114, -0.18, 0.879]
+    },
+    {
+      "name": "index_1_r",
+      "parent": "hand_r",
+      "position": [-0.5582, 1.1055, 0.3059],
+      "driver": "fingers_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.1912, 0.2499, 0.1993, 0.928]
+    },
+    {
+      "name": "index_2_r",
+      "parent": "index_1_r",
+      "position": [-0.5657, 1.0878, 0.3306],
+      "driver": "fingers_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.49, 0.4417, 0.4683, 0.5878]
+    },
+    {
+      "name": "index_3_r",
+      "parent": "index_2_r",
+      "position": [-0.5677, 1.0722, 0.3485],
+      "driver": "fingers_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.356, 0.3209, 0.3403, 0.809]
+    },
+    {
+      "name": "middle_1_r",
+      "parent": "hand_r",
+      "position": [-0.5699, 1.0898, 0.2923],
+      "driver": "fingers_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.2448, 0.2394, 0.2424, 0.9077]
+    },
+    {
+      "name": "middle_2_r",
+      "parent": "middle_1_r",
+      "position": [-0.5769, 1.0661, 0.3212],
+      "driver": "fingers_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.2586, 0.2325, 0.2527, 0.9029]
+    },
+    {
+      "name": "middle_3_r",
+      "parent": "middle_2_r",
+      "position": [-0.5785, 1.0475, 0.3427],
+      "driver": "fingers_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.3536, 0.3179, 0.3455, 0.809]
+    },
+    {
+      "name": "ring_1_r",
+      "parent": "hand_r",
+      "position": [-0.5746, 1.0761, 0.2748],
+      "driver": "fingers_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.1519, 0.1345, 0.134, 0.97]
+    },
+    {
+      "name": "ring_2_r",
+      "parent": "ring_1_r",
+      "position": [-0.578, 1.0546, 0.3006],
+      "driver": "fingers_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.3355, 0.3049, 0.2983, 0.8399]
+    },
+    {
+      "name": "ring_3_r",
+      "parent": "ring_2_r",
+      "position": [-0.5782, 1.0387, 0.3191],
+      "driver": "fingers_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.2385, 0.2168, 0.2121, 0.9226]
+    },
+    {
+      "name": "pinky_1_r",
+      "parent": "hand_r",
+      "position": [-0.5709, 1.0637, 0.2575],
+      "driver": "fingers_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.3908, 0.4264, 0.294, 0.7609]
+    },
+    {
+      "name": "pinky_2_r",
+      "parent": "pinky_1_r",
+      "position": [-0.5691, 1.0437, 0.2785],
+      "driver": "fingers_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.515, 0.4741, 0.4055, 0.5878]
+    },
+    {
+      "name": "pinky_3_r",
+      "parent": "pinky_2_r",
+      "position": [-0.5675, 1.0332, 0.2896],
+      "driver": "fingers_r",
+      "mode": "grip",
+      "share": 1.0,
+      "closed": [0.3742, 0.3445, 0.2946, 0.809]
     }
   ]
 }
