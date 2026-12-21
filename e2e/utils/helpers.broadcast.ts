@@ -78,27 +78,72 @@ export const loadDecision = async (
 };
 
 /**
- * Runs the page's clock `speed` times faster and skips the drawing itself, so a whole game takes
- * a minute or two. All of the page's own code still runs. Call it before the first page load.
+ * Runs the page's clock up to `speed` times faster and skips the drawing itself, so a whole game
+ * takes a few minutes. All of the page's own code still runs. Call it before the first page load.
+ *
+ * No frame ever covers more than a tenth of a second of game time, like a slow phone. Longer
+ * frames jump over short waits, and hid a bug that froze real games. Frames run back to back
+ * instead of 60 times a second to make up for it.
  *
  * Timers under 200 ms keep their real length: they wait for the page to catch up, and shortening
  * them makes the scheduler see states no viewer could. Screenshots are blank, and a decision's
  * ten-second countdown shrinks too, so answer decisions from inside the page.
  */
-export const fastForward = async (page: Page, speed = 15): Promise<void> => {
+export const fastForward = async (page: Page, speed = 20): Promise<void> => {
   await page.addInitScript((k) => {
+    const LONGEST_FRAME = 100;
     const now = performance.now.bind(performance);
-    const date = Date.now.bind(Date);
-    const [start, startDate] = [now(), date()];
-    performance.now = () => start + (now() - start) * k;
-    Date.now = () => Math.round(startDate + (date() - startDate) * k);
-    const shorten = (ms = 0) => (ms < 200 ? ms : ms / k);
     const timeout = window.setTimeout.bind(window);
-    const interval = window.setInterval.bind(window);
-    window.setTimeout = ((run: TimerHandler, ms?: number, ...rest: unknown[]) =>
-      timeout(run, shorten(ms), ...rest)) as typeof window.setTimeout;
-    window.setInterval = ((run: TimerHandler, ms?: number, ...rest: unknown[]) =>
-      interval(run, Math.max(4, shorten(ms)), ...rest)) as typeof window.setInterval;
+    const stopTimeout = window.clearTimeout.bind(window);
+    const start = now();
+    const startDate = Date.now();
+    let real = start;
+    let clock = start;
+    performance.now = () => clock;
+    Date.now = () => Math.round(startDate + clock - start);
+
+    // Ids far above the browser's own, which short timers still use.
+    let nextId = 1e9;
+    let frames = new Map<number, FrameRequestCallback>();
+    const timers = new Map<number, { due: number; every: number | null; run: () => void }>();
+    const wait = (run: TimerHandler, ms: number, rest: unknown[], repeat: boolean): number => {
+      const call = () => (run as (...args: unknown[]) => void)(...rest);
+      timers.set(++nextId, { due: clock + ms, every: repeat ? ms : null, run: call });
+      return nextId;
+    };
+    window.setTimeout = ((run: TimerHandler, ms = 0, ...rest: unknown[]) =>
+      ms < 200 ? timeout(run, ms, ...rest) : wait(run, ms, rest, false)) as typeof setTimeout;
+    window.setInterval = ((run: TimerHandler, ms = 0, ...rest: unknown[]) =>
+      wait(run, Math.max(ms, 16), rest, true)) as typeof setInterval;
+    window.clearTimeout = window.clearInterval = (id) => {
+      timers.delete(Number(id));
+      stopTimeout(id);
+    };
+    window.requestAnimationFrame = (run) => {
+      frames.set(++nextId, run);
+      return nextId;
+    };
+    window.cancelAnimationFrame = (id) => void frames.delete(id);
+
+    const channel = new MessageChannel();
+    const again = () => channel.port2.postMessage(null);
+    channel.port1.onmessage = () => {
+      // Asked for first, so an error in the page's own code cannot stop the clock.
+      timeout(again, 0);
+      const elapsed = now() - real;
+      real += elapsed;
+      clock += Math.min(elapsed * k, LONGEST_FRAME);
+      for (const [id, timer] of [...timers]) {
+        if (timer.due > clock || !timers.has(id)) continue;
+        if (timer.every === null) timers.delete(id);
+        else timer.due = clock + timer.every;
+        timer.run();
+      }
+      const due = frames;
+      frames = new Map();
+      due.forEach((run) => run(clock));
+    };
+    again();
 
     const gl = WebGL2RenderingContext.prototype as unknown as Record<string, () => void>;
     for (const call of [
