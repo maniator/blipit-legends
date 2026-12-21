@@ -476,4 +476,26 @@ describe("pinch_hitter — selectedCandidateId resets when decision changes", ()
     const select2 = screen.getByTestId("pinch-hitter-select") as HTMLSelectElement;
     expect(select2.value).toBe("b3");
   });
+
+  it("keeps the selected candidate when another bench player leaves the list", async () => {
+    const candidate = (id: string) => ({ id, name: id, contactMod: 0, powerMod: 0 });
+    const decision = (ids: string[]): DecisionType => ({
+      kind: "pinch_hitter",
+      candidates: ids.map(candidate),
+      teamIdx: 0,
+      lineupIdx: 2,
+    });
+    const ui = (ids: string[]) => (
+      <DecisionButtons
+        pendingDecision={decision(ids)}
+        strategy="balanced"
+        onSkip={noop}
+        onDispatch={noop}
+      />
+    );
+    const { rerender } = render(ui(["b1", "b2", "b3"]));
+    await userEvent.selectOptions(screen.getByTestId("pinch-hitter-select"), "b3");
+    rerender(ui(["b1", "b3"]));
+    expect(screen.getByTestId("pinch-hitter-select")).toHaveValue("b3");
+  });
 });
