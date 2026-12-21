@@ -1,8 +1,6 @@
 import { hand } from "../arms";
-import { pin } from "../clip";
-import { pumpArm, RUN } from "../gait";
 import type { ClipBuilder } from "./shared";
-import { idleWaves, key, STAND, standArmL, standArmR, still, stillArm } from "./shared";
+import { idleWaves, still, stillArm } from "./shared";
 import { sprintStart } from "./sprint";
 
 /** Runners take their lead facing the infield, so the next base is to their right (-x). */
