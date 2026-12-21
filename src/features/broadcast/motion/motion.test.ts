@@ -198,8 +198,10 @@ describe("neighboring motions", () => {
   it.each(chains)("%s ends where %s begins", (from, to) => {
     const { duration, loop } = getMotionInfo(from);
     const exit = getMotionExit(from, RIGHT);
-    const end = momentOf(from, loop ? 0 : duration, RIGHT).joints;
-    const start = momentOf(to, 0, RIGHT).joints;
+    // Runs join their neighbors at the speed a runner has by then.
+    const quick = { ...RIGHT, footfalls: planMotionSteps("run", (t) => 7 * t, 0, 4) };
+    const end = momentOf(from, loop ? 0 : duration, from === "run" ? quick : RIGHT).joints;
+    const start = momentOf(to, 0, to === "run" ? quick : RIGHT).joints;
     const [c, s] = [Math.cos(exit.yaw), Math.sin(exit.yaw)];
     for (const bone of Object.keys(end) as BoneName[]) {
       const [x, y, z] = start[bone];
