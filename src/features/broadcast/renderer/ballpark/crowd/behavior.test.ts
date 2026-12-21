@@ -1,3 +1,5 @@
+import "./inflate.testHelper";
+
 import { STRETCH } from "@feat/broadcast/audio/organ/repertoire/ceremony";
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 import { readFileSync } from "node:fs";
@@ -12,7 +14,7 @@ import { createWalkers, stepOf } from "./walkers";
 
 const file = readFileSync("public/broadcast/ballpark/crowd.bin");
 const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
-const library = parseCrowd(bytes, plainFaces(1));
+const library = await parseCrowd(bytes, plainFaces(1));
 
 const fans = Array.from({ length: 400 }, (_, i) => ({
   seed: Math.imul(i + 1, 2654435761) >>> 0,
@@ -51,8 +53,8 @@ describe("the crowd file", () => {
     expect(file.byteLength).toBeLessThan(5_000_000);
   });
 
-  it("rejects anything else", () => {
-    expect(() => parseCrowd(new ArrayBuffer(4), plainFaces(1))).toThrow("Not a crowd file");
+  it("rejects anything else", async () => {
+    await expect(parseCrowd(new ArrayBuffer(4), plainFaces(1))).rejects.toThrow("Not a crowd file");
     expect(() => library.pose("moonwalk")).toThrow("moonwalk");
   });
 });

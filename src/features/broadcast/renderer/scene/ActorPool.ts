@@ -60,7 +60,7 @@ export class ActorPool {
     const id = team === null ? `ump:${own}` : personId(before, team, own);
     return {
       id,
-      kind: team === null ? "umpire" : "player",
+      kind: team === null ? "umpire" : track.role.startsWith("coach_") ? "coach" : "player",
       look: team === null ? null : this.looks[team],
       jerseyName: name.split(/\s+/).pop()?.toUpperCase() ?? "",
       jerseyNumber: String(1 + Math.floor(cosmeticFor(`number:${id}`).next() * 68)),

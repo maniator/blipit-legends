@@ -44,6 +44,9 @@ interface PlayContext {
   vary: Cosmetic;
 }
 
+/** Speed at the end of the first strides from the plate, m/s. */
+const OUT_OF_BOX = 7;
+
 /** Drops the bat and gets out of the box. */
 const leaveBox = ({ draft, contactAt }: PlayContext): number => {
   const batter = draft.get("batter");
@@ -122,7 +125,7 @@ const runTo = (
     start: batter ? leaveBox(ctx) : ctx.contactAt + 0.22,
     arrive,
     finish,
-    speed: batter ? 7 : undefined,
+    speed: batter ? OUT_OF_BOX : undefined,
   });
 };
 
@@ -234,6 +237,7 @@ const roundTheBases = (ctx: PlayContext): number => {
       start,
       arrive,
       finish: "stop",
+      speed: batter ? OUT_OF_BOX : undefined,
     });
     last = Math.max(last, arrive);
     const wait: GroundPoint = [2 + i * 0.9, 1.6 + i * 0.4];
@@ -250,6 +254,15 @@ const roundTheBases = (ctx: PlayContext): number => {
     headIn(draft, roleOf(move), { t: end, team: event.battingTeam, jog: true });
   }
   return last;
+};
+
+/** How a swing finishes: -1 for a ball on the ground, 1 for one in the air. */
+const LOFT: Partial<Record<NonNullable<PitchEvent["contact"]>, number>> = {
+  weak_grounder: -1,
+  hard_grounder: -0.5,
+  medium_fly: 0.5,
+  deep_fly: 1,
+  pop_up: 1,
 };
 
 /** Everything from contact to the ball being dead. Returns when the action is over. */
@@ -271,6 +284,10 @@ export const playBall = (
     { t: contactAt, at: delivery.crossing, spots, throws, pull },
     vary,
   );
+  draft.get("batter").aimSwing(contactAt, {
+    pull: (plan.angle * pull) / (Math.PI / 5),
+    loft: LOFT[event.contact ?? "bunt"] ?? 0,
+  });
   draft.hit = { toward: directionOf(plan.angle), fielder: plan.fielder };
   const ctx: PlayContext = { draft, event, plan, contactAt, vary };
 
@@ -307,6 +324,7 @@ export const playBall = (
     batter.go({
       t0: start,
       t1: stop,
+      from: OUT_OF_BOX,
       via: [[origin[0] + (toFirst[0] - origin[0]) * k, origin[1] + (toFirst[1] - origin[1]) * k]],
     });
     headIn(draft, "batter", { t: stop + 0.4, team: event.battingTeam });

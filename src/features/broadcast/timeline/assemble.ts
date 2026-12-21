@@ -3,19 +3,23 @@ import {
   distance,
   dugoutSpot,
   FIELDER_SPOTS,
+  onDeckSpot,
   UMPIRE_SPOTS,
   yawToward,
 } from "@feat/broadcast/field/geometry";
+import { getMotionExit, getMotionInfo } from "@feat/broadcast/motion";
 import type { State } from "@feat/gameplay/context/index";
 
 import type { ActorDraft } from "./actorDraft";
 import type { Cosmetic } from "./cosmetic";
 import { cosmeticFor } from "./cosmetic";
+import { offsetBy, routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
 import { castFor, matchStage, nearDugout } from "./stage";
 import type { Pacing } from "./types";
 
+type CastMember = ReturnType<typeof castFor>[number];
 type PreKind = "same_batter" | "new_batter" | "new_half" | "stretch" | "opening" | "first_pitch";
 
 /** Seconds of baseball time before the pitcher comes set. */
@@ -89,6 +93,9 @@ const addUmpires = (draft: ScriptDraft): void => {
 /** Unhurried travel time: a walk for a few steps, a jog across the field. */
 const strollSeconds = (metres: number): number =>
   metres < 0.3 ? 0 : metres / (metres < 9 ? WALK : metres > 60 ? 5.4 : JOG) + 0.6;
+
+/** With a bat on the shoulder, and time to ease off over the last steps. */
+const walkSeconds = (metres: number): number => (metres < 0.3 ? 0 : metres / WALK + 0.6);
 
 /** Room people leave each other when they pass, metres. */
 const BERTH = 1.6;
@@ -184,6 +191,83 @@ const SET_OFF = 1.1;
 /** Everyone is still this long before the pitcher comes set. */
 const SETTLE = 1.1;
 
+/** Stepping into the box and digging in, with a moment to square up to the plate first. */
+const STEP_IN = getMotionInfo("bat_step_in").duration + 0.5;
+/** Shortest walk worth showing before that. */
+const APPROACH = 2;
+/** From farther away than this, hitters jog in and only walk the last part. */
+const FAR = 25;
+
+/**
+ * A hitter's way to the plate: behind the umpire if the box is on the far side, then round to come
+ * in from behind the box, so the last steps already face the plate. Ends in the box, or beside it.
+ */
+const wayToBox = (
+  from: GroundPoint,
+  { at, yaw, side }: { at: GroundPoint; yaw: number; side: "L" | "R" },
+  stops: boolean,
+): GroundPoint[] => {
+  const { x, z } = getMotionExit("bat_step_in", { side });
+  const beside = offsetBy(at, yaw, -x, -z);
+  const out = Math.sign(at[0]);
+  const behind: GroundPoint[] =
+    from[0] * out < 0 ? [[-out * 1.5, UMPIRE_SPOTS.plate[1] + 1.9]] : [];
+  const near = distance(from, beside) < 2;
+  return [
+    from,
+    ...(near ? [] : [...behind, [out * 3.3, 1] as GroundPoint, offsetBy(beside, yaw, 0, -1)]),
+    beside,
+    ...(stops ? [] : [at]),
+  ];
+};
+
+/** The last `metres` of a route. */
+const lastPart = (route: GroundPoint[], metres: number): GroundPoint[] => {
+  const kept = [route[route.length - 1]];
+  let left = metres;
+  for (let i = route.length - 1; i > 0; i -= 1) {
+    const [a, b] = [route[i], route[i - 1]];
+    const step = distance(a, b);
+    if (step >= left) {
+      const k = left / Math.max(1e-6, step);
+      return [[a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], ...kept];
+    }
+    kept.unshift(b);
+    left -= step;
+  }
+  return kept;
+};
+
+interface WalkUp {
+  /** Where a jog in from the outfield ends and the walk begins. */
+  jogTo: GroundPoint | null;
+  route: GroundPoint[];
+  /** Pauses beside the box before stepping in. */
+  stops: boolean;
+}
+
+/** How the next hitter gets from `from` to the box, picked up on the way if time is short. */
+const planWalkUp = (from: GroundPoint, post: CastMember, seconds: number): WalkUp => {
+  const far = distance(from, post.at) > FAR;
+  const jogTo = far ? onDeckSpot(post.team === 1 ? 1 : 0) : null;
+  const stops = seconds > STEP_IN + APPROACH;
+  const walking = seconds - (stops ? STEP_IN : 0) - 0.6;
+  const route = wayToBox(jogTo ?? from, post, stops);
+  const reach = Math.max(0.5, walking) * WALK;
+  if (routeLength(route) > reach) return { jogTo: null, route: lastPart(route, reach), stops };
+  const spare = walking - routeLength(route) / WALK;
+  if (jogTo && spare < strollSeconds(distance(from, jogTo))) return { jogTo: null, route, stops };
+  return { jogTo, route, stops };
+};
+
+/** Time a hitter needs from `from` until the bat is up. */
+const walkUpSeconds = (from: GroundPoint, post: CastMember): number => {
+  const { jogTo, route } = planWalkUp(from, post, Infinity);
+  // Corners are rounded wide, which adds a little to the way.
+  const jog = jogTo ? strollSeconds(distance(from, jogTo)) : 0;
+  return jog + walkSeconds(routeLength(route) * 1.03) + STEP_IN + 0.1;
+};
+
 /** How long the field needs before a pitch may be thrown, if nobody is to be hurried. */
 const secondsNeeded = (
   cast: ReturnType<typeof castFor>,
@@ -191,7 +275,10 @@ const secondsNeeded = (
 ): number => {
   const arriving = cast.map((member) => {
     const from = origins.get(member.role)?.at ?? dugoutSpot(member.team!);
-    return SET_OFF + strollSeconds(distance(from, member.at)) + SETTLE;
+    const metres = distance(from, member.at);
+    const travel =
+      member.role === "batter" && metres > 1 ? walkUpSeconds(from, member) : strollSeconds(metres);
+    return SET_OFF + travel + SETTLE;
   });
   const going = leaving.filter((p) => !nearDugout(p)).map((p) => exitSeconds(p) + 0.8);
   return Math.max(0, ...arriving, ...going);
@@ -217,6 +304,25 @@ const resetInBox = (
     batter.play("bat_step_in", back, "bat_stance");
   } else if (spare > batter.lasts("bat_relax"))
     batter.play("bat_relax", from + vary.range(0, spare - batter.lasts("bat_relax")), "bat_stance");
+};
+
+/** The next hitter strolls up with the bat, gets ready beside the box and digs in. */
+const comeToBat = (
+  batter: ActorDraft,
+  post: { yaw: number },
+  { plan, start, deadline }: { plan: WalkUp; start: number; deadline: number },
+): void => {
+  const { jogTo, route, stops } = plan;
+  let t0 = start;
+  if (jogTo) {
+    const from = batter.where(start).at;
+    t0 += strollSeconds(distance(from, jogTo));
+    batter.go({ t0: start, t1: t0, via: [jogTo], then: "bat_rest" });
+  }
+  const latest = deadline - (stops ? STEP_IN : 0);
+  const t1 = Math.min(latest, t0 + walkSeconds(routeLength(route)));
+  batter.go({ t0, t1, via: route.slice(1), yaw: post.yaw, gait: "bat_walk" });
+  if (stops) batter.play("bat_step_in", deadline - batter.lasts("bat_step_in"), "bat_stance");
 };
 
 /** Teammates come up the dugout steps in file, not all out of the same spot. */
@@ -262,8 +368,18 @@ export const assemble = (
       (inPlace
         ? member.at
         : inFile(dugoutSpot(member.team!), member.at, fresh.indexOf(member.role)));
-    const staying = member.role === "batter" && kind === "same_batter";
-    const at = editedStart(source, member.at, deadline - start);
+    // During a pitching change the hitter may have wandered off, and walks up again.
+    const staying =
+      member.role === "batter" && kind === "same_batter" && distance(source, member.at) < 3;
+    const plan =
+      member.role === "batter" && !staying && !inPlace && distance(source, member.at) > 1
+        ? planWalkUp(source, member, deadline - start)
+        : null;
+    const at = plan
+      ? plan.jogTo
+        ? source
+        : plan.route[0]
+      : editedStart(source, member.at, deadline - start);
     const actor = draft.add({
       ...member,
       at,
@@ -271,6 +387,7 @@ export const assemble = (
       idle: staying && distance(at, member.at) < 0.3 ? "bat_stance" : "stand",
     });
     if (staying) resetInBox(actor, member, { from: start + 0.5, until: deadline, vary });
+    else if (plan) comeToBat(actor, member, { plan, start, deadline });
     else if (!inPlace) bring(actor, member, { start, deadline, others: runner ? [] : others });
   }
   leaving.forEach((player, index) => sendOff(draft, player, { index, gone: ready * 0.94 }));

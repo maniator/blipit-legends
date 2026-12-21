@@ -112,6 +112,47 @@ const segmentIndex = (segments: ActorSegment[], t: number): number => {
   return i;
 };
 
+/** Gaits that are one and the same at a given speed, so a change of name is not a change of step. */
+const RUNS = new Set<MotionName>(["jog", "run", "field_catch_run"]);
+/** Starts that end in the stride a run begins with, and what can take over from a run's last one. */
+const INTO_RUN = new Set<MotionName>([...RUNS, "bat_drop_run", "runner_break"]);
+const FROM_RUN = new Set<MotionName>([...RUNS, "slide_feet", "slide_head"]);
+/** Slower than this, metres a second, someone has all but stopped and steps off anew. */
+const UNDER_WAY = 2;
+
+/** Does the body carry its stride from one motion into the next? */
+const strideGoesOn = (track: ActorTrack, before: ActorSegment, after: ActorSegment): boolean => {
+  const { t0 } = after;
+  if (
+    Math.abs(before.t1 - t0) > 1e-3 ||
+    !RUNS.has(isLocomotion(after.motion) ? after.motion : before.motion)
+  )
+    return false;
+  if (!INTO_RUN.has(before.motion) || !FROM_RUN.has(after.motion)) return false;
+  // A slide or a sprint out of the box moves the body itself, so its root stands still.
+  return Math.max(...[-0.05, 0.05].map((d) => sampleRoot(track, t0 + d).speed)) > UNDER_WAY;
+};
+
+/** All the runs and jogs that make up one journey with this one. */
+const journeyOf = (
+  track: ActorTrack,
+  seg: ActorSegment,
+): [first: ActorSegment, last: ActorSegment] => {
+  if (!RUNS.has(seg.motion)) return [seg, seg];
+  const { segments } = track;
+  const at = segments.indexOf(seg);
+  let [i, j] = [at, at];
+  const joined = (n: number): boolean =>
+    n > 0 &&
+    n < segments.length &&
+    RUNS.has(segments[n - 1].motion) &&
+    RUNS.has(segments[n].motion) &&
+    strideGoesOn(track, segments[n - 1], segments[n]);
+  while (joined(i)) i -= 1;
+  while (joined(j + 1)) j += 1;
+  return [segments[i], segments[j]];
+};
+
 const footfallPlans = new WeakMap<ActorTrack, Map<ActorSegment, Footfall[]>>();
 /** The steps of one journey. Kept per track object, because a draft's path still changes. */
 const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footfall[] => {
@@ -119,9 +160,12 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
   if (!plans) footfallPlans.set(track, (plans = new Map()));
   let falls = plans.get(seg);
   if (!falls) {
-    const end = Math.min(seg.t1, track.path[track.path.length - 1].t);
+    const [first, last] = journeyOf(track, seg);
+    const end = Math.min(last.t1, track.path[track.path.length - 1].t);
     const distanceAt = (t: number) => sampleRoot(track, t).travelled / scale;
-    plans.set(seg, (falls = planMotionSteps(seg.motion, distanceAt, seg.t0, end)));
+    falls = plans.get(first) ?? planMotionSteps(first.motion, distanceAt, first.t0, end);
+    plans.set(first, falls);
+    plans.set(seg, falls);
   }
   return falls;
 };
@@ -231,7 +275,11 @@ const turnsOf = ({ path }: ActorTrack): [from: number, until: number][] => {
 
 /** One start for each new motion; a moment's idling between two movements is skipped. */
 const motionStarts = ({ segments }: ActorTrack): Start[] =>
-  segments.slice(1).reduce<Start[]>((starts, { t0 }, n) => {
+  segments.slice(1).reduce<Start[]>((starts, { t0, motion, offset, params }, n) => {
+    const before = segments[n];
+    // Cut in two for some other reason, such as the bat leaving the hands, but still going on.
+    const same = motion === before.motion && params.style === before.params.style;
+    if (same && Math.abs(before.offset + t0 - before.t0 - offset) < 1e-4) return starts;
     const last = starts[starts.length - 1];
     const idled = last && t0 - last.t < BRIEF && getMotionInfo(segments[n].motion).loop;
     const start = { t: t0, segment: n + 1, leaving: n, turnsUntil: t0 };
@@ -278,9 +326,10 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
     const [x, , z] = toLocal(from, scale, [to.at[0], groundHeight(...from.at), to.at[1]]);
     return { from, before, after, turn: turnBy(0, to.yaw - from.yaw, 1), travel: [x, z] as const };
   };
+  const goesOn = start.segment > 0 && strideGoesOn(track, segments[start.leaving], seg);
   let steps = reach(end(HURRIED));
   let t1 = end(HURRIED);
-  if (!needsSteps(steps.before, steps.after, steps.turn, steps.travel)) {
+  if (goesOn || !needsSteps(steps.before, steps.after, steps.turn, steps.travel)) {
     const blended = start.segment < 0 ? t0 : Math.min(next, t0 + BLEND_SECONDS);
     return { t0, t1: blended, blended, steps: null };
   }

@@ -1,0 +1,68 @@
+import { coachSpot, distance, dugoutSpot, HOME } from "@feat/broadcast/field/geometry";
+import { yawToward } from "@feat/broadcast/field/geometry";
+import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+
+import type { Assembly } from "./assemble";
+import type { ScriptDraft } from "./scriptDraft";
+
+const STROLL = 1.8;
+
+/** Seconds after contact before a coach can tell where the ball is headed. */
+const READS_IT = 1.5;
+
+interface CoachOptions {
+  kind: Assembly["kind"];
+  ready: number;
+  contactAt: number | null;
+  /** When the play is over and the side may leave the field. */
+  over: number;
+}
+
+/**
+ * The batting side's coaches in their boxes. They walk out with their team, send runners on or
+ * hold them up, and leave when the side is retired. Their signals follow the running, which
+ * viewers can already see, and never announce how it ends.
+ */
+export const postCoaches = (
+  draft: ScriptDraft,
+  event: PitchEvent | StealEvent,
+  { kind, ready, contactAt, over }: CoachOptions,
+): void => {
+  const team = event.battingTeam;
+  const walkingOut = kind === "new_half" || kind === "stretch" || kind === "first_pitch";
+  for (const base of ["first", "third"] as const) {
+    const post = coachSpot(base);
+    const dugout = dugoutSpot(team);
+    // Short breaks pick them up on the way.
+    const k = Math.min(1, (Math.max(0, ready - 2) * STROLL) / distance(dugout, post));
+    const at: typeof post = walkingOut
+      ? [post[0] + (dugout[0] - post[0]) * k, post[1] + (dugout[1] - post[1]) * k]
+      : post;
+    const yaw = yawToward(post, HOME);
+    const coach = draft.add({
+      role: `coach_${base}`,
+      team,
+      playerId: null,
+      at,
+      yaw,
+      side: "R",
+      equipment: { glove: "none", head: "cap" },
+      idle: "stand",
+    });
+    if (walkingOut && distance(at, post) > 0.5)
+      coach.go({ t0: 0.3, t1: 0.3 + distance(at, post) / STROLL, via: [post], yaw });
+
+    if (base === "third" && contactAt !== null && event.kind === "pitch") {
+      const running = event.moves.filter(({ from, to }) => from !== to && from !== 2);
+      if (event.result === "homerun") coach.play("celebrate", draft.revealAt + 0.4);
+      else if (running.some(({ to }) => to === "home"))
+        coach.play("coach_wave", contactAt + READS_IT);
+      else if (running.some(({ to }) => to === 2))
+        coach.play("coach_stop", contactAt + READS_IT + 1);
+    }
+    if (event.endsHalf) {
+      const t0 = Math.max(over + 0.5, coach.idleFrom);
+      coach.go({ t0, t1: t0 + distance(post, dugout) / STROLL, via: [dugout] });
+    }
+  }
+};

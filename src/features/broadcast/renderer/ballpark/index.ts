@@ -31,7 +31,7 @@ export const createBallpark: CreateBallpark = async (options) => {
   const sharp = quality === "low" ? 2 : Math.min(16, renderer.capabilities.getMaxAnisotropy());
   const [library, photos] = await Promise.all([
     loadCrowd(baseUrl, sharp),
-    loadPhotos(baseUrl, sharp),
+    loadPhotos(baseUrl, sharp, options.timeOfDay),
   ]);
   const undo: (() => void)[] = [];
   const dispose = (): void => {
@@ -69,7 +69,7 @@ const assemble = (
 
   const root = new Group();
   root.name = "ballpark";
-  const sky = createSky(detail, atmosphere, timeOfDay === "night");
+  const sky = createSky(detail, atmosphere, timeOfDay === "night", photos.sky);
   own(sky.geometry);
   own(sky.material as Material);
   const lighting = own(createLighting(scene, renderer, quality, atmosphere, sky));

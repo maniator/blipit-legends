@@ -5,6 +5,7 @@
  *   node scripts/broadcast/motion/models/shoot.mjs --out /tmp/models run stand
  *
  * Options: --frames 8  --from 0.3  --to 0.8  --views front,left  --styles 0,0.5,1  --side L
+ *          --aims 1:1,-1:0 (swings: pull:loft)
  *          --speed 7  --span 2.3  --middle 1.2  --cell 230x300  --columns 8
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -24,6 +25,7 @@ const { values, positionals } = parseArgs({
     views: text("front,left"),
     styles: text("0.5"),
     side: text("R"),
+    aims: text(""),
     speed: { type: "string" },
     span: text("2.3"),
     middle: { type: "string" },
@@ -53,7 +55,11 @@ try {
     const from = Number(values.from ?? 0);
     const to = Number(values.to ?? info.duration * (info.loop ? 1 - 1 / count : 1));
     const shots = [];
-    for (const style of list(values.styles).map(Number)) {
+    const looks = list(values.styles).flatMap((style) =>
+      list(values.aims).map((aim) => ({ style: Number(style), aim })),
+    );
+    for (const { style, aim } of looks) {
+      const [pull, loft] = aim.split(":").map(Number);
       for (const view of list(values.views)) {
         for (let i = 0; i < count; i += 1) {
           const t = from + ((to - from) * i) / Math.max(1, count - 1);
@@ -62,7 +68,7 @@ try {
           const fov = (2 * Math.atan(span / 2 / distance) * 180) / Math.PI;
           const middle = Number(values.middle ?? span / 2 - 0.15);
           shots.push({
-            label: `${t.toFixed(2)} s, ${style}`,
+            label: `${t.toFixed(2)} s, ${style} ${aim}`,
             shot: {
               actors: [
                 {
@@ -73,6 +79,7 @@ try {
                   params: {
                     style,
                     side: values.side,
+                    ...(aim ? { aim: { pull, loft } } : {}),
                     ...(values.speed ? { speed: Number(values.speed) } : {}),
                   },
                 },
