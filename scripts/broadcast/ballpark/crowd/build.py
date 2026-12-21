@@ -1,0 +1,143 @@
+"""Bakes spectators into `public/broadcast/ballpark/crowd.bin`.
+
+    pip download anny==0.6.2 --no-deps -d /tmp/anny
+    pip install numpy==2.* scipy fast-simplification
+    python build.py /tmp/anny/anny-0.6.2-py3-none-any.whl
+
+Layout: "BLPC", uint32 header length, JSON header, then the arrays the header points to, each
+aligned to four bytes. The same wheel always produces the same file.
+"""
+
+import json
+import pathlib
+import struct
+import sys
+
+import fast_simplification
+import numpy as np
+from scipy.spatial import cKDTree
+
+from body import PART, PARTS, build, compact, normals_of
+from cast import CAST
+from mpfb import Library
+from poses import SEAT_HEIGHT, key_poses
+from skeleton import BONES, INDEX, Solver
+
+WHEEL_SHA256 = "bad70bdc2be0dfa9880d60129c3a1339678f08f493184f637dc2825c3e27b8d2"
+OUT = pathlib.Path(__file__).resolve().parents[4] / "public/broadcast/ballpark/crowd.bin"
+UNITS_PER_METRE = 8192
+# Triangles kept per level of detail, near to far. Other parts are generated at each level.
+BUDGET = {
+    "suit": (1900, 360, 96, 44), "skin": (1200, 150, 999, 999), "hand": (230, 20, 0, 0),
+    "eye": (999, 0, 0, 0), "cup": (99, 18, 0, 0), "phone": (12, 12, 0, 0),
+    "snack": (99, 0, 0, 0), "finger": (99, 28, 14, 0), "tray": (12, 12, 12, 12),
+}  # fmt: skip
+
+
+def simplify(piece, wanted):
+    p, t = piece.positions, piece.triangles
+    if wanted >= len(t):
+        return p, t
+    q, u = fast_simplification.simplify(
+        p.astype(np.float32), t.astype(np.int32), target_count=max(4, wanted), agg=4
+    )
+    return compact(np.asarray(q, float), np.asarray(u).reshape(-1, 3))
+
+
+def lod(pieces, level):
+    columns, faces, start = [], [], 0
+    for piece in pieces:
+        wanted = BUDGET.get(piece.part, (999,) * 4)[level]
+        if not wanted:
+            continue
+        p, t = simplify(piece, wanted)
+        near = cKDTree(piece.positions).query(p, k=min(3, len(piece.positions)))
+        share = 1 / (near[0] + 1e-5)
+        share /= share.sum(1, keepdims=True)
+        mix = lambda values: np.einsum("vk,vk->v", values[near[1]], share)
+        weights = np.einsum("vkb,vk->vb", piece.weights[near[1]], share)
+        order = np.argsort(-weights, axis=1)[:, :2]
+        pair = np.take_along_axis(weights, order, 1)
+        level_at = mix(piece.level) if piece.level is not None else np.ones(len(p))
+        columns.append(dict(
+            position=p, normal=normals_of(p, t), part=np.full(len(p), PART[piece.part]),
+            bones=order, weight=pair[:, 0] / pair.sum(1), along=mix(piece.along),
+            tint=mix(piece.tint), level=level_at,
+        ))  # fmt: skip
+        faces.append(t + start)
+        start += len(p)
+    joined = {k: np.concatenate([c[k] for c in columns]) for k in columns[0]}
+    return joined, np.concatenate(faces)
+
+
+def pack(v):
+    byte = lambda x: np.clip(np.round(x * 255), 0, 255).astype(np.uint8)
+    position = np.zeros((len(v["position"]), 4), np.int16)
+    position[:, :3] = np.round(v["position"] * UNITS_PER_METRE)
+    position[:, 3] = v["part"] + 32 * byte(v["level"]).astype(int)
+    normal = np.zeros((len(position), 4), np.int8)
+    normal[:, :3] = np.round(v["normal"] * 127)
+    normal[:, 3] = np.round(v["tint"] * 127)
+    skin = np.stack([v["bones"][:, 0], v["bones"][:, 1], byte(v["weight"]), byte(v["along"])], 1)
+    return position, normal, skin.astype(np.uint8)
+
+
+def solver_for(pieces, joints, mouth):
+    solver = Solver(joints)
+    solver.face = mouth
+    suit = pieces[0].positions
+    level = joints["spine_03"][1] + 0.05
+    band = (np.abs(suit[:, 1] - level) < 0.05) & (np.abs(suit[:, 0]) < 0.05)
+    solver.sternum = np.array([0, level, suit[band, 2].max()])
+    return solver
+
+
+class Writer:
+    def __init__(self):
+        self.blobs, self.size = [], 0
+
+    def add(self, array):
+        raw = array.tobytes()
+        raw += b"\0" * (-len(raw) % 4)
+        at, self.size = self.size, self.size + len(raw)
+        self.blobs.append(raw)
+        return at
+
+
+def main(wheel):
+    library = Library(wheel)
+    if library.sha256 != WHEEL_SHA256:
+        sys.exit(f"Unexpected wheel {library.sha256}")
+    out, bodies, matrices, names = Writer(), [], [], None
+    for spec in CAST:
+        detail, joints, mouth = build(library, spec)
+        solver = solver_for(detail[0], joints, mouth)
+        poses = key_poses(solver)
+        names = names or list(poses)
+        matrices += [solver.place(pose)[0] for pose in poses.values()]
+        levels = []
+        for i, pieces in enumerate(detail):
+            v, faces = lod(pieces, i)
+            position, normal, skin = pack(v)
+            levels.append(dict(
+                vertices=len(position), triangles=len(faces), position=out.add(position),
+                normal=out.add(normal), skin=out.add(skin), index=out.add(faces.astype(np.uint16)),
+            ))  # fmt: skip
+        neck = [round(float(x), 4) for x in joints["neck_01"]]
+        bodies.append(dict(name=spec["name"], stature=spec["stature"], neck=neck, lods=levels))
+        print(spec["name"], [(l["vertices"], l["triangles"]) for l in levels])
+    texture = np.array(matrices).reshape(len(CAST) * len(names), len(BONES) * 3, 4)
+    header = dict(
+        version=1, unitsPerMetre=UNITS_PER_METRE, seatHeight=SEAT_HEIGHT, parts=PARTS,
+        bones=len(BONES), headBones=[INDEX["neck_01"], INDEX["head"]], poses=names,
+        matrices=out.add(texture.astype(np.float16)), bodies=bodies,
+    )  # fmt: skip
+    text = json.dumps(header, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_bytes(b"BLPC" + struct.pack("<I", len(text)) + text + b"".join(out.blobs))
+    print(OUT, round(OUT.stat().st_size / 1e6, 2), "MB")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
