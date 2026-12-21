@@ -42,7 +42,7 @@ export const SLOTTED: Neutral = { ...SLOT, armL: slotArmL, armR: slotArmR };
 export const LEADING: Neutral = { ...LEAD, look: [3, 1.4, 14], armL: leadArmL, armR: leadArmR };
 export const COME_SET: Neutral = { ...SET, look: HOME_LOOK, armL: setArmL, armR: setArmR };
 
-/** Off duty with a bat: feet apart, one knee loose, shoulders dropped, the bat hanging. */
+/** Off duty with a bat: feet apart, one knee loose, the bat lying on the front shoulder. */
 export const BAT_REST: Neutral = {
   pelvis: [-0.06, 0.962, 0],
   hips: [8, 5, -5],
@@ -50,9 +50,9 @@ export const BAT_REST: Neutral = {
   look: STAND.look,
   footL: [0.22, 0, 0.2, 26, 0],
   footR: [-0.18, 0, 0.05, -18, 0],
-  armL: hand("l", [0.14, -0.46, 0.12], { elbow: [0.5, -0.2, -1], turn: 15 }),
+  armL: hand("l", [-0.03, -0.27, 0.24], { elbow: [0.45, -1, -0.1] }),
   armR: standArmR,
-  bat: [0.27, 0.86, 0.2, -0.12, -0.72, 0.68],
+  bat: [0.17, 1.27, 0.35, 0.1, 0.78, -0.61],
   onBat: [1, 0],
 };
 export const inStance = (style: number): Neutral => ({

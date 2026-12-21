@@ -183,6 +183,9 @@ describe("neighboring motions", () => {
     ["runner_settle", "runner_lead"],
     ["runner_extend", "runner_lead"],
     ["runner_retreat", "runner_lead"],
+    ["field_watch", "field_drift"],
+    ["field_drift", "field_watch"],
+    ["field_fake", "field_fake"],
   ];
   it.each(chains)("%s ends where %s begins", (from, to) => {
     const { duration, loop } = getMotionInfo(from);

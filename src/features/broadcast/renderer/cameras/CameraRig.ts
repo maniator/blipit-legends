@@ -1,5 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
+import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript, Shot, ShotKind } from "@feat/broadcast/timeline/types";
 import type { PerspectiveCamera } from "three";
 
@@ -51,12 +51,14 @@ export class CameraRig {
     }
     const ball = sampleBall(script, time);
     const actor = script.actors.find((a) => a.role === shot.subject);
-    const root = actor && sampleRoot(actor, time);
+    // The body, not the spot it is planned from: a batter stepping out leaves that behind.
+    const frame = actor && sampleActor(actor, time);
+    const body = frame && toWorld(frame.root, frame.scale, frame.pose.pelvis);
     const subject: Vec3 | null =
-      shot.subject === "ball" ? ball : root ? [root.at[0], 0.9, root.at[1]] : null;
+      shot.subject === "ball" ? ball : body ? [body[0], 0.9, body[2]] : null;
     return {
       subject,
-      subjectYaw: root?.yaw ?? 0,
+      subjectYaw: frame?.root.yaw ?? 0,
       ball,
       ballLive: time > this.contactAt + 0.15,
       focus: shot.focus ?? null,
@@ -73,7 +75,7 @@ export class CameraRig {
     else if (view.replaying) kind = REPLAY_ANGLES[view.script.event.seq % REPLAY_ANGLES.length];
     const shot: Shot =
       view.replaying || mode !== "auto" ? { ...directed, kind, subject: "ball" } : directed;
-    const { position, target, span } = frameShot(kind, this.context(view, shot));
+    const { position, target, span, whole } = frameShot(kind, this.context(view, shot));
 
     const key = `${view.script.event.seq}:${view.replaying}:${mode}:${directed.t}:${kind}`;
     // The same camera carries on across plays instead of jumping to a new start.
@@ -85,7 +87,7 @@ export class CameraRig {
       target[2] - position[2],
     );
     this.metres = metres;
-    const fov = fovFor(span, metres, this.camera.aspect);
+    const fov = fovFor({ span, whole }, metres, this.camera.aspect);
     // Quick enough for a line drive, slow enough to look hand-operated.
     const k = cut ? 1 : 1 - Math.exp(-dt * 5.5);
     this.target = this.target.map((v, i) => v + (target[i] - v) * k) as [number, number, number];

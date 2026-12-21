@@ -1,14 +1,15 @@
 import * as React from "react";
 
 import Icon from "../Icon";
-import type { AlertControls, VoiceControls } from "../props";
+import OfflineSection from "../OfflineSection";
+import type { AlertControls, PictureControls, VoiceControls } from "../props";
+import QualityField from "../QualityField";
 import type { BroadcastSettings } from "../settings";
 import {
   CAMERA_OPTIONS,
   CHANNELS,
   COMMENTARY_OPTIONS,
   PACING_OPTIONS,
-  QUALITY_OPTIONS,
   TIME_OPTIONS,
 } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
@@ -18,13 +19,20 @@ import { Channel, Check, Field, Group, GroupTitle } from "./styles";
 type Props = {
   settings: BroadcastSettings;
   onChange: (patch: Partial<BroadcastSettings>) => void;
+  picture: PictureControls;
   alerts: AlertControls;
   voice: VoiceControls;
 };
 
-type ChoiceKey = "pacing" | "camera" | "commentary" | "quality" | "timeOfDay";
+type ChoiceKey = "pacing" | "camera" | "commentary" | "timeOfDay";
 
-const SettingsPanel: React.FunctionComponent<Props> = ({ settings, onChange, alerts, voice }) => {
+const SettingsPanel: React.FunctionComponent<Props> = ({
+  settings,
+  onChange,
+  picture,
+  alerts,
+  voice,
+}) => {
   const choice = (
     key: ChoiceKey,
     label: string,
@@ -122,8 +130,13 @@ const SettingsPanel: React.FunctionComponent<Props> = ({ settings, onChange, ale
       </Group>
       <Group>
         <GroupTitle>Picture</GroupTitle>
-        {choice("quality", "Graphics quality", QUALITY_OPTIONS)}
+        <QualityField
+          quality={settings.quality}
+          picture={picture}
+          onChange={(quality) => onChange({ quality })}
+        />
         {choice("timeOfDay", "Time of day", TIME_OPTIONS)}
+        <OfflineSection />
       </Group>
     </div>
   );

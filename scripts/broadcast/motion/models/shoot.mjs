@@ -40,6 +40,7 @@ const kitOf = (motion) => {
   if (motion.startsWith("umpire")) return { kind: "umpire", look: null, glove: "none" };
   if (motion.startsWith("bat_")) return { head: "helmet", glove: "none" };
   if (motion.startsWith("catcher")) return { head: "mask", glove: "mitt", catcherGear: true };
+  if (motion.startsWith("coach")) return { kind: "coach", glove: "none" };
   if (/^(slide|runner)/.test(motion)) return { head: "helmet", glove: "none" };
   return {};
 };
