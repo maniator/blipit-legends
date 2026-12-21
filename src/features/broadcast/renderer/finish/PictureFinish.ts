@@ -27,7 +27,7 @@ interface Recipe {
 }
 
 const RECIPES: Partial<Record<QualityLevel, Recipe>> = {
-  medium: { samples: 4, occlusion: 8, blur: 12 },
+  medium: { samples: 4, occlusion: 8, blur: 18 },
   high: { samples: 4, occlusion: 14, blur: 22 },
   ultra: { samples: 4, occlusion: 20, blur: 32 },
 };

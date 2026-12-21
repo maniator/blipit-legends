@@ -9,6 +9,9 @@ import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 import type { CrowdReaction, OrganPiece, Pacing } from "./types";
 
+const PA_SECONDS: Partial<Record<Assembly["kind"], number>> = { first_pitch: 8, stretch: 6 };
+const PA_CHANGE_SECONDS = 6;
+
 /** Cameras, booth, crowd and organ for the time before the pitch. */
 export const directBuildUp = (
   draft: ScriptDraft,
@@ -33,7 +36,13 @@ export const directBuildUp = (
   const look = before.baseLayout[0] && vary.chance(0.3) ? "behind_pitcher" : "center_field";
   draft.shot({ t: live, kind: event.kind === "steal" ? "wide" : look, subject: null });
 
-  draft.cue({ t: Math.min(0.4, ready / 4), kind: "booth", beat: boothOpening(kind) });
+  // The booth lets the public-address announcer finish.
+  const announced = live > 16 ? (PA_SECONDS[kind] ?? 0) : 0;
+  draft.cue({
+    t: announced || Math.min(0.4, ready / 4),
+    kind: "booth",
+    beat: boothOpening(kind),
+  });
   draft.cue({ t: delivery.release - 1.2, kind: "booth", beat: "windup" });
   if (pressure)
     draft.cue({
@@ -123,7 +132,8 @@ export const directContact = (
 export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacing): void => {
   const t = draft.revealAt;
   draft.cue({ t, kind: "reveal" });
-  draft.cue({ t: t + 0.05, kind: "booth", beat: "result" });
+  const announced = event.kind === "pitching_change" && pacing === "realistic";
+  draft.cue({ t: t + (announced ? PA_CHANGE_SECONDS : 0.05), kind: "booth", beat: "result" });
   if (event.kind !== "pitch" && event.kind !== "steal") return;
   const big = draft.significance;
   const offense = event.battingTeam;

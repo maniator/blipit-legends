@@ -27,7 +27,7 @@ it.each([42, 7])("keeps runners and fielders out of each other during play (game
     const script = buildPlayScript(event, { stage, pacing: "realistic" });
     stage = stageAfter(script);
     const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"));
-    const live = event.kind === "steal" ? script.shots[0].t : contact?.t;
+    const live = event.kind === "steal" ? script.revealAt - 4 : contact?.t;
     if (live === undefined || script.revealAt <= live) continue;
     const runners = script.actors.filter(({ role }) => /^(batter|runner_)/.test(role));
     const fielders = script.actors.filter(({ role }) => FIELDER.test(role));

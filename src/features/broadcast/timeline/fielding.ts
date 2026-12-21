@@ -36,7 +36,7 @@ export const offBag = beside([
 /** Where a fielder takes a throw to retire someone: a foot at the bag, out of the runner's lane. */
 export const inFrontOf = beside([
   [-0.52, -0.42],
-  [-0.5, 0.45],
+  [-0.4, 0.52],
   [0.45, 0.52],
   [0.5, -0.65],
 ]);
