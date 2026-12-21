@@ -119,6 +119,8 @@ const HIDDEN_TICK_MS = 500;
 const FRAME_OVERDUE_MS = 250;
 /** Breathing room between background frames, so a slow device never builds up a backlog. */
 const BACKGROUND_GAP_MS = 15;
+/** The game never waits longer than this for people to be built, whatever goes wrong. */
+const LONGEST_WAIT = 6;
 
 export const useBroadcastLoop = (options: LoopOptions): void => {
   const { director, status, camera, floating = false, onFrame } = options;
@@ -140,9 +142,12 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       return seconds;
     };
     let building = false;
+    let waited = 0;
     const draw = () => {
       const now = performance.now();
-      const early = building && (director.frame()?.time ?? 0) < SETTING_UP;
+      const incomplete = building && (director.frame()?.time ?? 0) < SETTING_UP;
+      waited = incomplete ? waited + (now - last) / 1000 : 0;
+      const early = incomplete && waited < LONGEST_WAIT;
       const seconds = early ? (now - last) / 1000 : advance();
       if (early) last = now;
       const shown = director.frame();

@@ -4,6 +4,7 @@ import { beforeAll, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
+import { takeTurn } from "../../regressions/games.testHelper";
 import { buildPlayScript } from "../../timeline/buildScript";
 import type { Stage } from "../../timeline/stage";
 import { stageAfter } from "../../timeline/stage";
@@ -69,38 +70,44 @@ it("notices a camera buried under the seats behind home plate", () => {
   expect(ray.intersectObjects(park, false)[0].distance).toBeLessThan(IN_THE_WAY * 2);
 });
 
-// One screen at a time, so a slow machine still answers the test runner in between.
-it.each(Object.entries(SCREENS))("never puts a camera inside the building (%s)", (_, aspect) => {
-  const ray = new Raycaster();
-  const problems = new Set<string>();
-  const seen = new Set<string>();
-  const look = (script: PlayScript, time: number, mode: CameraMode, label: string): void => {
-    const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
-    new CameraRig(camera).update({ script, time, replaying: false }, mode, 1);
-    camera.updateMatrixWorld();
-    // Out on the field there is nothing to be inside of.
-    if (distanceToWall(camera.position.x, camera.position.z) > IN_THE_WAY + 3) return;
-    const at = camera.position.toArray().map((v) => v.toFixed(0));
-    const turn = [camera.rotation.x, camera.rotation.y].map((v) => v.toFixed(1));
-    const key = [...at, ...turn].join();
-    if (seen.has(key)) return;
-    seen.add(key);
-    for (const [x, y] of SPOTS) {
-      ray.setFromCamera(new Vector2(x, y), camera);
-      const hit = ray.intersectObjects(park, false)[0];
-      if (hit && hit.distance < IN_THE_WAY)
-        problems.add(`${label}: ${hit.distance.toFixed(1)} m at ${x},${y}`);
+// One screen at a time, and a turn between plays, so a slow machine still answers the test runner.
+it.each(Object.entries(SCREENS))(
+  "never puts a camera inside the building (%s)",
+  async (_, aspect) => {
+    const ray = new Raycaster();
+    const problems = new Set<string>();
+    const seen = new Set<string>();
+    const look = (script: PlayScript, time: number, mode: CameraMode, label: string): void => {
+      const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
+      new CameraRig(camera).update({ script, time, replaying: false }, mode, 1);
+      camera.updateMatrixWorld();
+      // Out on the field there is nothing to be inside of.
+      if (distanceToWall(camera.position.x, camera.position.z) > IN_THE_WAY + 3) return;
+      const at = camera.position.toArray().map((v) => v.toFixed(0));
+      const turn = [camera.rotation.x, camera.rotation.y].map((v) => v.toFixed(1));
+      const key = [...at, ...turn].join();
+      if (seen.has(key)) return;
+      seen.add(key);
+      for (const [x, y] of SPOTS) {
+        ray.setFromCamera(new Vector2(x, y), camera);
+        const hit = ray.intersectObjects(park, false)[0];
+        if (hit && hit.distance < IN_THE_WAY)
+          problems.add(`${label}: ${hit.distance.toFixed(1)} m at ${x},${y}`);
+      }
+    };
+    for (const script of scripts) {
+      await takeTurn();
+      script.shots.forEach((shot, i) => {
+        const end = script.shots[i + 1]?.t ?? script.duration;
+        for (const k of [0.05, 0.6]) look(script, shot.t + (end - shot.t) * k, "auto", shot.kind);
+      });
     }
-  };
-  for (const script of scripts) {
-    script.shots.forEach((shot, i) => {
-      const end = script.shots[i + 1]?.t ?? script.duration;
-      for (const k of [0.05, 0.6]) look(script, shot.t + (end - shot.t) * k, "auto", shot.kind);
-    });
-  }
-  const live = scripts.filter(({ hit }) => hit).slice(0, 12);
-  for (const script of live)
-    for (const kind of CHOICES)
-      for (const time of [1, script.revealAt]) look(script, time, kind, `chosen ${kind}`);
-  expect([...problems].slice(0, 20)).toEqual([]);
-});
+    const live = scripts.filter(({ hit }) => hit).slice(0, 12);
+    for (const script of live) {
+      await takeTurn();
+      for (const kind of CHOICES)
+        for (const time of [1, script.revealAt]) look(script, time, kind, `chosen ${kind}`);
+    }
+    expect([...problems].slice(0, 20)).toEqual([]);
+  },
+);
