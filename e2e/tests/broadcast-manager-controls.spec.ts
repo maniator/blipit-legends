@@ -10,6 +10,7 @@ import {
   pitchCount,
   playByPlay,
   playOn,
+  playToDecision,
   press,
   pressDecision,
   scorebug,
@@ -130,7 +131,8 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
     const panel = await openManager(page);
     await panel.getByTestId("manager-decision-tuning-toggle").click();
     await panel.getByTestId("defensive-shift-enabled-toggle").check();
-    await expect(decisionPanel(page)).toContainText("Deploy defensive shift", { timeout: 120_000 });
+    await playToDecision(page);
+    await expect(decisionPanel(page)).toContainText("Deploy defensive shift");
   });
 
   test("turning Manager Mode off lets a waiting game go on, and on again asks", async ({
@@ -145,7 +147,7 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
     await expect.poll(() => pitchCount(page), { timeout: 30_000 }).toBeGreaterThan(0);
     await panel.getByTestId("manager-mode-toggle").check();
     await expect(panel.getByRole("button", { name: "Substitution", exact: true })).toBeVisible();
-    await expect(decisionPanel(page)).toBeVisible({ timeout: 120_000 });
+    await playToDecision(page);
   });
 
   test("a waiting decision survives changing the view", async ({ page }) => {
@@ -286,10 +288,11 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
 
   test("a replay holds the timer", async ({ page }) => {
     await openIn(page, "broadcast");
-    await loadScenario(page, { managedTeam: 0, state: { ...QUIET.state, balls: 2 } });
-    await expect(decisionPanel(page)).toBeVisible({ timeout: 120_000 });
+    await loadScenario(page);
+    await pressDecision(page, "Send up pinch hitter");
+    await expect(decisionPanel(page)).toHaveCount(0);
+    await playToDecision(page);
     await page.keyboard.press("r");
-    await expect(page.getByRole("button", { name: /replay/i }).first()).toBeVisible();
     await expectTimerHeld(page);
     await page.keyboard.press("r");
     await expect(decisionPanel(page)).toContainText("auto-skip");

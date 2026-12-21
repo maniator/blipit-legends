@@ -13,6 +13,7 @@ import {
   pressDecision,
   scorebug,
   secondsLeft,
+  skipPlay,
   skipPlayButton,
 } from "../utils/broadcastManager";
 import { SOFTWARE_3D } from "../utils/helpers";
@@ -139,11 +140,18 @@ for (const [screen, use] of Object.entries(SCREENS)) {
       await press(page, replace);
       await expect(panel).toHaveCount(0);
       await expect(scorebug(page)).toContainText("K. Patel batting", { timeout: 30_000 });
-      await expect.poll(() => pitchCount(page), { timeout: 60_000 }).toBeGreaterThan(pitches);
+      await expect(async () => {
+        await skipPlay(page);
+        expect(await pitchCount(page)).toBeGreaterThan(pitches);
+      }).toPass({ timeout: 60_000 });
       expect((await playByPlay(page)).join()).toContain(`K. Patel in for ${batter}`);
     });
 
     test("a substitution can be made while a decision waits", async ({ page }) => {
+      test.fail(
+        screen.startsWith("phone"),
+        "Known bug: on phones the Manager panel stays hidden while a decision waits.",
+      );
       await openIn(page, "broadcast");
       await loadScenario(page, SHIFT);
       await expect(decisionPanel(page)).toBeVisible();

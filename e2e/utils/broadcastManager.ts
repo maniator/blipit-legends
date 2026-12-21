@@ -113,6 +113,11 @@ export const skipPlayButton = (page: Page): Locator =>
 export const secondsLeft = async (page: Page): Promise<number> =>
   Number(await decisionPanel(page).getByRole("progressbar").getAttribute("aria-valuenow"));
 
+/** Ends the play on screen if there is one. The button does nothing between plays. */
+export const skipPlay = async (page: Page): Promise<void> => {
+  await skipPlayButton(page).dispatchEvent("click");
+};
+
 /** Play-by-play so far, oldest line first. */
 export const playByPlay = async (page: Page): Promise<string[]> => {
   const show = page.getByRole("button", { name: "Expand play-by-play" });
@@ -143,13 +148,22 @@ export const playOn = async (
       await skipDecision.click();
       await expect(decisionPanel(page)).toHaveCount(0);
     }
-    if (await skipPlayButton(page).count()) await page.keyboard.press("n");
+    if (await skipPlayButton(page).count()) await skipPlay(page);
     expect((await playByPlay(page)).length).toBeGreaterThanOrEqual(count);
   }).toPass({ timeout: 60_000, intervals: [100] });
   return { lines: (await playByPlay(page)).slice(0, count), prompts };
 };
 
 export { prompt as decisionText };
+
+/** Runs the 3D game on, skipping the acting-out, until it stops for the next decision. */
+export const playToDecision = async (page: Page): Promise<void> => {
+  await expect(async () => {
+    if (await decisionPanel(page).isVisible()) return;
+    await skipPlay(page);
+    expect(await decisionPanel(page).isVisible()).toBe(true);
+  }).toPass({ timeout: 120_000, intervals: [100] });
+};
 
 /** Taps on touch screens, clicks elsewhere, after waking controls that have stepped aside. */
 export const press = async (page: Page, target: Locator): Promise<void> => {
