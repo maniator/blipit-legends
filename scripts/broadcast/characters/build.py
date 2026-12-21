@@ -14,7 +14,7 @@ import paint_kit
 import paint_skin
 from athlete import MORPHS, REST, Athlete
 from glb import Writer
-from lod import LEVELS, budget, ordered, simplify
+from lod import LEVELS, STANDOFF, budget, ordered, simplify
 from part import ZONES
 from PIL import Image
 from rig import full_weights, helpers, top_four
@@ -78,7 +78,8 @@ if __name__ == "__main__":
         for part in parts.values():
             keep, f = ordered(faces[part.name], len(part.v))
             joints, share = top_four(weights[part.name][keep])
-            writer.mesh(part.name, f, part.v[keep], part.n[keep], part.uv[keep], joints, share, part.z[keep], part.m[keep], MORPHS)
+            v = part.v + part.n * STANDOFF.get(level, {}).get(part.name, 0)
+            writer.mesh(part.name, f, v[keep], part.n[keep], part.uv[keep], joints, share, part.z[keep], part.m[keep], MORPHS)
         size = writer.save(OUT / f"athlete-{level}.glb")
         print(f"athlete-{level}.glb {size / 1024:7.0f} KB ", {k: len(f) for k, f in faces.items()})
 
