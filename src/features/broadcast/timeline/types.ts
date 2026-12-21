@@ -1,0 +1,189 @@
+import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import type { MotionName, MotionParams } from "@feat/broadcast/motion/types";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+
+/**
+ * A play script is the single timeline that every presentation system reads: actors, ball,
+ * cameras, sound, booth and scorebug. It is built once, purely, from a typed play event, and
+ * only ever sampled afterwards — so pause, seek, skip and replay cannot desynchronize it.
+ */
+
+/** Fielding role, umpire, batter, or a runner keyed by the base they started from. */
+export type ActorRole =
+  | "P"
+  | "C"
+  | "1B"
+  | "2B"
+  | "3B"
+  | "SS"
+  | "LF"
+  | "CF"
+  | "RF"
+  | "batter"
+  | "on_deck"
+  | "runner_1"
+  | "runner_2"
+  | "runner_3"
+  | "relief"
+  | "ump_plate"
+  | "ump_first"
+  | "ump_third";
+
+export interface PathKey {
+  t: number;
+  at: GroundPoint;
+  /** Facing; defaults to the direction of travel. */
+  yaw?: number;
+}
+
+export interface ActorSegment {
+  t0: number;
+  t1: number;
+  motion: MotionName;
+  /** Motion-local time at `t0`. */
+  offset: number;
+  params: MotionParams;
+}
+
+/** Pulls a hand to a world-space point around `t`, so catches and tags truly touch. */
+export interface ReachConstraint {
+  t: number;
+  hand: "glove" | "throwing";
+  target: Vec3;
+  /** Seconds of ease on either side. */
+  ease: number;
+}
+
+export interface ActorTrack {
+  role: ActorRole;
+  team: 0 | 1 | null;
+  playerId: string | null;
+  throws: "L" | "R";
+  path: PathKey[];
+  segments: ActorSegment[];
+  reaches: ReachConstraint[];
+  equipment: {
+    glove: "none" | "field" | "mitt";
+    head: "cap" | "helmet" | "mask";
+    /** Bat is in hand until this time; undefined = never holds one. */
+    batUntil?: number;
+  };
+  /** Actor is on camera only within this window. */
+  visible: readonly [from: number, to: number];
+}
+
+export type BallSegment =
+  | { t0: number; t1: number; kind: "held"; by: ActorRole; hand: "glove" | "throwing" }
+  /** Constant-acceleration flight; `accel` includes gravity plus pitch break. */
+  | { t0: number; t1: number; kind: "flight"; from: Vec3; to: Vec3; accel: Vec3 }
+  | { t0: number; t1: number; kind: "roll"; from: Vec3; to: Vec3 }
+  | { t0: number; t1: number; kind: "dead"; at: Vec3 };
+
+export type SoundId =
+  | "bat_solid"
+  | "bat_weak"
+  | "bat_foul"
+  | "bat_bunt"
+  | "glove_pop"
+  | "glove_catch"
+  | "backstop"
+  | "wall"
+  | "slide"
+  | "run_steps"
+  | "bat_drop";
+
+export type UmpireCall = "ball" | "strike" | "strikeout" | "foul" | "out" | "safe" | "play_ball";
+
+export type CrowdReaction =
+  | "murmur"
+  | "anticipate"
+  | "cheer"
+  | "roar"
+  | "applause"
+  | "groan"
+  | "gasp"
+  | "boo"
+  | "stretch";
+
+export type OrganPiece =
+  | "at_bat"
+  | "charge"
+  | "clap"
+  | "tension"
+  | "strikeout"
+  | "run"
+  | "homerun"
+  | "half_inning"
+  | "pregame"
+  | "stretch"
+  | "victory"
+  | "postgame"
+  | "pitching_change";
+
+/** What the booth is being invited to talk about; the booth decides whether to. */
+export type BoothBeat =
+  | "welcome"
+  | "matchup"
+  | "between_pitches"
+  | "windup"
+  | "contact"
+  | "result"
+  | "aftermath"
+  | "substitution"
+  | "decision"
+  | "half_break"
+  | "stretch"
+  | "final";
+
+export type Cue = { t: number } & (
+  | { kind: "sound"; sound: SoundId; at: Vec3; gain: number }
+  | { kind: "umpire"; call: UmpireCall }
+  | { kind: "crowd"; reaction: CrowdReaction; intensity: number; favors: 0 | 1 | null }
+  | { kind: "organ"; piece: OrganPiece; maxDuration: number }
+  | { kind: "booth"; beat: BoothBeat }
+  /** The outcome is now public: scorebug, log and stats may show `event.after`. */
+  | { kind: "reveal" }
+);
+
+export type ShotKind =
+  | "center_field"
+  | "behind_plate"
+  | "behind_pitcher"
+  | "batter_close"
+  | "pitcher_close"
+  | "infield_action"
+  | "outfield_track"
+  | "runner"
+  | "wide"
+  | "dugout"
+  | "crowd"
+  | "overview"
+  | "mound_visit";
+
+export interface Shot {
+  t: number;
+  kind: ShotKind;
+  /** Role the camera follows, or the ball. */
+  subject: ActorRole | "ball" | null;
+  /** Spot the shot is framed around when nothing is followed. */
+  focus?: GroundPoint;
+}
+
+export interface PlayScript {
+  event: PlayEvent;
+  /** Seconds at natural speed. */
+  duration: number;
+  /** First moment the outcome may be known. */
+  revealAt: number;
+  /** 0 routine … 1 unforgettable. Drives replay, cinematics and booth energy. */
+  significance: number;
+  /** Portion worth replaying. */
+  highlight: readonly [from: number, to: number];
+  actors: ActorTrack[];
+  ball: BallSegment[];
+  cues: Cue[];
+  shots: Shot[];
+}
+
+/** How much of the ceremony between and around plays is kept. */
+export type Pacing = "realistic" | "brisk" | "fast" | "instant";
