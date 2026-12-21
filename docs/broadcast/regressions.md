@@ -7,6 +7,7 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Reported                                         | Test                                                 |
 | ------------------------------------------------ | ---------------------------------------------------- |
 | Pitcher throws toward second                     | `regressions/pitching`, `timeline/facing`            |
+| Ball goes through the glove                      | `regressions/glove`                                  |
 | Pitch thrown while the last runner is leaving    | `timeline/fieldReady`                                |
 | Batter's bat disappears and comes back           | `timeline/equipment`                                 |
 | Everyone stands in a semi T-pose                 | `regressions/waiting`                                |
