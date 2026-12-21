@@ -117,15 +117,18 @@ export const coverWait = (
 /** The pictures of a home run trot, by crew mood. */
 export const coverTrot = (vary: Cosmetic): { after: number; look: Look }[] => {
   const batter = look("runner", "batter");
-  const middle = shuffle(
-    vary,
-    [crowdLook(vary), look("dugout"), closeOn("P"), crowdLook(vary), look("scoreboard")],
-    2,
-  );
+  const opening = vary.chance(0.35) ? crowdLook(vary) : batter;
+  const asides = [crowdLook(vary), look("dugout"), closeOn("P"), look("scoreboard")];
+  // One look at the stands is plenty while the hero is still running.
+  const middle = shuffle(vary, opening === batter ? asides : asides.slice(1), 2);
   return [
-    { after: 1.6, look: vary.chance(0.35) ? crowdLook(vary) : batter },
-    { after: 5.2, look: middle[0] },
-    { after: 8, look: batter },
+    { after: 1.6, look: opening },
+    ...(opening === batter
+      ? [
+          { after: 5.2, look: middle[0] },
+          { after: 8, look: batter },
+        ]
+      : [{ after: 4.2, look: batter }]),
     { after: 12.5, look: middle[1] },
     { after: 15.2, look: look("face_close", "batter") },
   ];
