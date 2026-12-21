@@ -31,6 +31,8 @@ export interface Tune {
   claps?: string;
   /** What the crowd shouts on the last beat. */
   shout?: "hey" | "charge";
+  /** The crowd has a recorded part, so it is always played in the written key and tempo. */
+  sung?: boolean;
 }
 
 export type OrganPart = "lead" | "chord" | "bass";

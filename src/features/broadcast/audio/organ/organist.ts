@@ -24,10 +24,11 @@ const KEY_CYCLE = [0, 2, -1, 1, -2];
 export const createOrganist = (name: string, identity: OrganIdentity): Organist => {
   const rotation = createRotation<Tune>(`${name}|repertoire`);
   const plays = new Map<string, number>();
+  const tempoOf = (tune: Tune): number => (tune.sung ? 1 : identity.tempo);
   return {
     choose: (piece, maxSeconds) => {
       const pool = REPERTOIRE[piece].filter(
-        (tune) => shortestSeconds(tune, identity.tempo) <= maxSeconds,
+        (tune) => shortestSeconds(tune, tempoOf(tune)) <= maxSeconds,
       );
       if (pool.length === 0) return null;
       const tune = rotation(pool);
@@ -35,8 +36,8 @@ export const createOrganist = (name: string, identity: OrganIdentity): Organist 
       plays.set(tune.id, count + 1);
       const performance = arrange(tune, {
         maxSeconds,
-        tempo: identity.tempo,
-        transpose: identity.transpose + KEY_CYCLE[count % KEY_CYCLE.length],
+        tempo: tempoOf(tune),
+        transpose: tune.sung ? 0 : identity.transpose + KEY_CYCLE[count % KEY_CYCLE.length],
       });
       return performance && { tune, performance };
     },

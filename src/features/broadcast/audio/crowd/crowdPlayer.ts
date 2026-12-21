@@ -12,6 +12,8 @@ export interface CrowdPlayer {
   /** The whole house on one beat, at a time on the audio clock. */
   clap(when: number, sounding: Sounding): void;
   shout(kind: "hey" | "charge", when: number, sounding: Sounding): void;
+  /** The seventh-inning singalong; `seconds` is how much of the song there is time for. */
+  sing(when: number, seconds: number, sounding: Sounding): void;
   /** Drops any lingering swell at once. */
   calm(): void;
   setAudible(audible: boolean): void;
@@ -30,6 +32,8 @@ export interface CrowdPlayerOptions {
 
 /** Home supporters fill the first-base side, visitors a corner behind third. */
 const SECTION_X = { home: 0.25, visitors: -0.7 };
+/** Seconds of the recording before its first sung beat; see singalong in crowd.mjs. */
+const SONG_LEAD = 0.15;
 const CLAPS: readonly ClipName[] = ["clap_1", "clap_2", "clap_3"];
 
 export const createCrowdPlayer = (options: CrowdPlayerOptions): CrowdPlayer => {
@@ -69,6 +73,16 @@ export const createCrowdPlayer = (options: CrowdPlayerOptions): CrowdPlayer => {
     },
     clap: (when, target) => playTake(CLAPS, { gain: 0.45, when, target }),
     shout: (kind, when, target) => playTake([`shout_${kind}`], { gain: 0.9, when, target }),
+    sing: (when, seconds, target) => {
+      const buffer = clips.get("singalong");
+      if (!audible || !buffer) return;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const start = when - SONG_LEAD;
+      const level = target.start(source, { gain: 1, destination: output, when: start });
+      const end = when + seconds;
+      level.gain.setTargetAtTime(0, end, 0.15);
+    },
     setAudible: (next) => {
       audible = next;
       bed.setRunning(next);
