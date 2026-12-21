@@ -41,6 +41,8 @@ export const mq = {
   shortNotMobile: `@media (max-height: 760px) and (min-width: ${breakpoints.mobile + 1}px)`,
   /** Phones held sideways: very little height, no room for a page around the content. */
   phoneLandscape: `@media (max-width: 950px) and (max-height: 500px) and (orientation: landscape)`,
+  /** Tablets held upright and other tall, wide screens: plenty of height to spare. */
+  portraitNotMobile: `@media (min-width: ${breakpoints.mobile + 1}px) and (orientation: portrait)`,
   /**
    * Devices that support a fine pointer / hover (desktop, mouse/trackpad).
    * Use instead of raw `@media (hover: hover)` strings.

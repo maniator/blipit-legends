@@ -527,7 +527,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           </button>
         </StealClampNotice>
       )}
-      <GameDiv>
+      <GameDiv $broadcast={inBroadcast}>
         {!inBroadcast && <LineScore />}
         <GameControls
           key={gameKey}

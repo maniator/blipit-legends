@@ -255,6 +255,11 @@ const GameControls: React.FunctionComponent<Props> = ({
         <React.Suspense fallback={null}>
           <BroadcastStage
             manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
+            alerts={{
+              volume: alertVolume,
+              onVolumeChange: handleAlertVolumeChange,
+              onToggleMute: handleToggleAlertMute,
+            }}
             paused={paused}
             onPausedChange={setPaused}
             onNewGame={onNewGame}

@@ -1,4 +1,5 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
+import type { VoicePack } from "@feat/broadcast/booth";
+import type { BoothLine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
 import type ManagerModeControls from "@feat/gameplay/components/GameControls/ManagerModeControls";
 import type { PlayEvent } from "@feat/gameplay/context/index";
@@ -30,6 +31,28 @@ export interface FullscreenControls {
   onToggle: () => void;
 }
 
+/** The browser's Picture-in-Picture window. */
+export interface FloatingControls {
+  active: boolean;
+  failed: boolean;
+  onToggle: () => void;
+}
+
+/** Classic's alert sounds: the chime when a decision is waiting. */
+export interface AlertControls {
+  volume: number;
+  onVolumeChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  onToggleMute: () => void;
+}
+
+export interface VoiceControls {
+  kind: VoiceEngineKind;
+  /** Why the booth is not using the studio voices, when it gave them up by itself. */
+  reason: string | null;
+  /** Null until the booth has looked for the download. */
+  pack: VoicePack | null;
+}
+
 export interface ManagerControls {
   /** Null in spectator games, where nobody can manage but the AI can still be tuned. */
   controls: React.ComponentProps<typeof ManagerModeControls> | null;
@@ -47,6 +70,10 @@ export interface BroadcastOverlayProps {
   /** Set while a replay is on screen. */
   replay: ReplayControls | null;
   fullscreen: FullscreenControls;
+  /** Null where the browser cannot float the game. */
+  floating: FloatingControls | null;
+  alerts: AlertControls;
+  voice: VoiceControls;
   manager: ManagerControls;
   /** Commentary line being spoken, for captions. */
   caption: BoothLine | null;

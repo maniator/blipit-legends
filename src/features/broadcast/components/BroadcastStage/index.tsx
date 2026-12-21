@@ -1,10 +1,17 @@
 import * as React from "react";
 
 import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
-import type { ManagerControls, ReplayControls } from "@feat/broadcast/components/props";
+import type {
+  AlertControls,
+  ManagerControls,
+  ReplayControls,
+} from "@feat/broadcast/components/props";
+import { scorebugView } from "@feat/broadcast/components/scorebugView";
 import { useBroadcastSettings } from "@feat/broadcast/components/settings";
+import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden";
 import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { Director } from "@feat/broadcast/director/Director";
+import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
 import { useBroadcastLoop, useBroadcastScene } from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
@@ -22,6 +29,7 @@ import { Loading, StageFrame } from "./styles";
 
 export interface BroadcastStageProps {
   manager: ManagerControls;
+  alerts: AlertControls;
   paused: boolean;
   onPausedChange: (paused: boolean) => void;
   onNewGame?: () => void;
@@ -34,6 +42,7 @@ const REPLAY_REFRESH_MS = 100;
 
 const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   manager,
+  alerts,
   paused,
   onPausedChange,
   onNewGame,
@@ -122,15 +131,36 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       onUnavailable("3D Broadcast could not start on this device, so the game is in Classic view.");
   }, [status, onUnavailable]);
 
+  const managing = manager.controls?.managerMode === true && !shown.gameOver;
+  const floating = useFloatingWindow({
+    host: stageRef,
+    info: {
+      view: scorebugView(shown),
+      teams: looks,
+      decision: managing ? shown.pendingDecision : null,
+      paused,
+      replaying: show.replaying,
+    },
+    onPausedChange,
+  });
+
+  // While only the floating window can be seen, draw no more than it shows.
+  const { size: floatingSize } = floating;
+  const onlyFloating = useDocumentHidden() && floating.active;
   React.useEffect(() => {
     const element = stageRef.current;
     if (!element || status.phase !== "ready") return;
+    const small = onlyFloating ? floatingSize() : null;
+    if (small) {
+      status.scene.resize(small.width, small.height);
+      return;
+    }
     const fit = () => status.scene.resize(element.clientWidth, element.clientHeight);
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [status]);
+  }, [status, onlyFloating, floatingSize]);
 
   const { score, inning, atBat, balls, strikes, outs } = shown;
   const [awayScore, homeScore] = score;
@@ -156,7 +186,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     director,
     status,
     camera: settings.camera,
+    floating: floating.active,
     onFrame: (scene) => {
+      if (status.phase === "ready") floating.paint(status.canvas);
       const { position } = scene.camera;
       const forward = scene.camera.getWorldDirection(position.clone());
       sound.audio()?.setListener({
@@ -211,6 +243,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           }}
           replay={replay}
           fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
+          floating={
+            floating.supported
+              ? { active: floating.active, failed: floating.failed, onToggle: floating.toggle }
+              : null
+          }
+          alerts={alerts}
+          voice={{ kind: sound.voice, reason: sound.voiceReason, pack: sound.pack }}
           manager={manager}
           caption={sound.caption}
           reducedMotion={reducedMotion}

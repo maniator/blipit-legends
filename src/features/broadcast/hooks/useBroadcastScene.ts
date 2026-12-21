@@ -10,7 +10,7 @@ import { appLog } from "@shared/utils/logger";
 
 export type SceneStatus =
   | { phase: "loading"; progress: number }
-  | { phase: "ready"; scene: BroadcastScene }
+  | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
   | { phase: "failed" };
 
 /** Conservative on phones: heat and battery matter more than the last bit of detail. */
@@ -76,7 +76,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         return;
       }
       scene = created;
-      setStatus({ phase: "ready", scene: created });
+      setStatus({ phase: "ready", scene: created, canvas: surface });
     }, fail);
     return () => {
       abort.abort();
@@ -96,20 +96,29 @@ interface LoopOptions {
   director: Director;
   status: SceneStatus;
   camera: BroadcastSettings["camera"];
+  /** A floating window is showing the picture, so keep drawing while the page is hidden. */
+  floating?: boolean;
   onFrame?: (scene: BroadcastScene) => void;
 }
 
 /** Hidden tabs get no animation frames; a slow timer keeps the game moving instead. */
 const HIDDEN_TICK_MS = 500;
+/** Without a frame for this long, the page is not being shown even if it claims to be. */
+const FRAME_OVERDUE_MS = 250;
+/** Breathing room between background frames, so a slow device never builds up a backlog. */
+const BACKGROUND_GAP_MS = 15;
 
-export const useBroadcastLoop = ({ director, status, camera, onFrame }: LoopOptions): void => {
+export const useBroadcastLoop = (options: LoopOptions): void => {
+  const { director, status, camera, floating = false, onFrame } = options;
   const latest = React.useRef({ camera, onFrame });
   latest.current = { camera, onFrame };
+  const overdue = React.useRef<() => void>(() => {});
 
   React.useEffect(() => {
     if (status.phase !== "ready") return;
     const { scene } = status;
     let last = performance.now();
+    let drawn = last;
     let frame = 0;
     const advance = (): number => {
       const now = performance.now();
@@ -119,22 +128,42 @@ export const useBroadcastLoop = ({ director, status, camera, onFrame }: LoopOpti
       return seconds;
     };
     const draw = () => {
-      frame = requestAnimationFrame(draw);
       const seconds = advance();
       const shown = director.frame();
       if (shown && !shown.replaying) scene.prepare(shown.script);
       const still = director.snapshot().paused && !shown?.replaying;
       scene.render(shown, latest.current.camera, still ? 0 : Math.min(seconds, 0.1));
-      scene.measure(seconds);
+      // Background frames are slow by design and say nothing about the device.
+      if (!document.hidden) scene.measure(seconds);
       latest.current.onFrame?.(scene);
+      drawn = performance.now();
     };
-    frame = requestAnimationFrame(draw);
+    const loop = () => {
+      frame = requestAnimationFrame(loop);
+      draw();
+    };
+    frame = requestAnimationFrame(loop);
+    overdue.current = () => {
+      const wait = document.hidden ? BACKGROUND_GAP_MS : FRAME_OVERDUE_MS;
+      if (performance.now() - drawn >= wait) draw();
+    };
     const hidden = window.setInterval(() => {
       if (document.hidden) advance();
     }, HIDDEN_TICK_MS);
     return () => {
+      overdue.current = () => {};
       cancelAnimationFrame(frame);
       window.clearInterval(hidden);
     };
   }, [director, status]);
+
+  React.useEffect(() => {
+    if (!floating) return;
+    // Written in one expression so that the bundler recognises the worker.
+    const ticker = new Worker(new URL("../floating/ticker.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    ticker.onmessage = () => overdue.current();
+    return () => ticker.terminate();
+  }, [floating]);
 };
