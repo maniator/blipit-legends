@@ -1,111 +1,22 @@
 import { hand, joints } from "../arms";
-import type { ArmKey } from "../clip";
-import { pin, styled } from "../clip";
+import { pin } from "../clip";
+import { recordedTake } from "../recorded/people";
 import type { ClipBuilder } from "./shared";
 import { at, idleWaves, key, STAND, standArmL, standArmR, still, stillArm } from "./shared";
 import { throwArms, throwBody } from "./throwing";
 
-/** How someone waits once they have settled. Style picks one, so neighbours differ. */
-const HABITS: readonly { armL: ArmKey[1]; armR: ArmKey[1] }[] = (() => {
-  const onHip = (side: "l" | "r", x: number) =>
-    pin(side, [x, 1.03, 0.0], { elbow: [0.9, 0.1, -0.6], turn: 60, flex: 35 });
-  const thumbInBelt = pin("r", [-0.2, 0.96, 0.12], {
-    elbow: [0.7, -0.3, -0.9],
-    turn: 50,
-    flex: 25,
-  });
-  const gloveUnder = hand("l", [-0.16, -0.34, 0.2], {
-    elbow: [0.7, -0.7, -0.3],
-    turn: 30,
-    flex: 15,
-  });
-  const overGlove = hand("r", [-0.12, -0.33, 0.24], {
-    elbow: [0.7, -0.7, -0.3],
-    turn: 40,
-    flex: 20,
-  });
-  return [
-    { armL: standArmL, armR: standArmR },
-    { armL: onHip("l", 0.22), armR: standArmR },
-    { armL: gloveUnder, armR: overGlove },
-    { armL: standArmL, armR: thumbInBelt },
-    { armL: onHip("l", 0.22), armR: onHip("r", -0.22) },
-  ];
-})();
-
 /**
- * Waiting around: weight on one leg, then the other, hands settling wherever this person likes
- * them, a look at the surroundings. Length and timing follow style, so no two loops line up.
+ * Waiting around, as real people were recorded doing it: weight wandering from leg to leg, hands
+ * finding somewhere to be, looks at the surroundings, a foot moved now and then. Style picks the
+ * recording, so neighbours differ.
  */
-export const stand: ClipBuilder = ({ style }) => {
-  const nth = Math.round(style * 16);
-  const habit = HABITS[nth % HABITS.length];
-  const duration = 11 + ((nth * 7) % 16) * 0.35;
-  const settle = 2.2 + (nth % 3) * 0.4;
-  const shift = duration * styled(((nth * 5) % 16) / 15, 0.38, 0.5);
-  const back = duration - 2.6;
-  const glance = nth % 2 ? 1 : -1;
-  const left = [0.06, 0.982, 0.01];
-  return {
-    duration,
-    loop: true,
-    markers: {},
-    pelvis: [
-      key(0, STAND.pelvis),
-      key(shift, STAND.pelvis),
-      key(shift + 0.9, left),
-      key(back, left),
-      key(back + 1, STAND.pelvis),
-    ],
-    hips: [
-      key(0, STAND.hips),
-      key(shift, STAND.hips),
-      [shift + 0.9, -3, 1, 4],
-      [back, -3, 1, 4],
-      key(back + 1, STAND.hips),
-    ],
-    chest: [
-      key(0, STAND.chest),
-      key(shift - 0.1, STAND.chest),
-      [shift + 1.1, 4, 4, -5],
-      [back, 4, 6, -5],
-      key(back + 1.2, STAND.chest),
-    ],
-    look: [
-      key(0, STAND.look),
-      [shift * 0.55, 0, 1.4, 15],
-      [shift * 0.55 + 0.7, glance * 8, 1.1, 12],
-      [shift + 0.4, glance * 7, 1.2, 12],
-      [shift + 1.3, -glance * 3, 0.9, 9],
-      [back - 0.8, -glance * 3, 0.9, 9],
-      key(back + 0.2, STAND.look),
-    ],
-    armL: [
-      [0, standArmL],
-      [settle, standArmL],
-      [settle + 0.9, habit.armL],
-      [back - 0.3, habit.armL],
-      [back + 0.8, standArmL],
-    ],
-    armR: [
-      [0, standArmR],
-      [settle + 0.2, standArmR],
-      [settle + 1.15, habit.armR],
-      [back - 0.1, habit.armR],
-      [back + 1, standArmR],
-    ],
-    gripL: [[0, 0.55]],
-    gripR: [[0, 0.55]],
-    footL: still(STAND.footL),
-    footR: still(STAND.footR),
-    waves: [
-      { on: "chest", at: 1, size: 1, cycles: 3, phase: style },
-      { on: "pelvis", at: 1, size: 0.003, cycles: 3, phase: style + 0.2 },
-      { on: "chest", at: 0, size: 1.2, cycles: 2, phase: style + 0.7 },
-      { on: "pelvis", at: 0, size: 0.006, cycles: 2, phase: style + 0.4 },
-    ],
-  };
-};
+export const stand: ClipBuilder = ({ style }) => ({
+  ...recordedTake("stand", Math.round(style * 16)),
+  loop: true,
+  markers: {},
+  gripL: [[0, 0.55]],
+  gripR: [[0, 0.45]],
+});
 
 /** Two hops with the fists up; starts and ends on the ground. */
 export const celebrate: ClipBuilder = ({ style }) => {
@@ -131,7 +42,7 @@ export const celebrate: ClipBuilder = ({ style }) => {
     duration: 2.4,
     loop: true,
     markers: {},
-    pelvis: [key(0, STAND.pelvis), ...hop(0.25, 0.26), ...hop(1.0, 0.2), key(2.3, STAND.pelvis)],
+    pelvis: [key(0, STAND.pelvis), ...hop(0.25, 0.25), ...hop(1.0, 0.2), key(2.3, STAND.pelvis)],
     hips: [
       key(0, STAND.hips),
       [0.25, 0, 14, 0],
@@ -261,7 +172,7 @@ export const highFive: ClipBuilder = () => {
     footR: [
       [0, ...STAND.footR],
       [0.28, ...STAND.footR],
-      [c, -0.15, 0, 0.08, -14, 24],
+      [c, ...STAND.footR.slice(0, 4), 24],
       [0.75, ...STAND.footR],
     ],
     gripR: [
@@ -302,6 +213,7 @@ export const sitBench: ClipBuilder = ({ style }) => {
     footL: still([spread, 0, 0.3, 14, 0]),
     footR: still([-spread, 0, 0.24 - style * 0.12, -14, style * 24]),
     waves: idleWaves(0.7, style),
+    sway: { take: Math.round(style * 16), size: 0.6 },
   };
 };
 

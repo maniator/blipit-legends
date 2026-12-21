@@ -2,6 +2,7 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 
 import { type ArmGoal, FOREARM, hand, UPPER_ARM } from "./arms";
 import type { FootGoal, Frame } from "./frame";
+import { recordedStroll } from "./recorded/people";
 import type { Side } from "./skeleton";
 import { buildTrack, type Keys, sampleTrack, type Track } from "./tracks";
 import { addScaled, clamp, DEG, lerp, smooth } from "./vec";
@@ -329,6 +330,9 @@ export interface GaitMoment {
   footfalls?: readonly Footfall[];
 }
 
+/** How fast the recorded person was walking, metres a second in our size. */
+const RECORDED_PACE = 0.95;
+
 export const gaitFrame = (
   gait: Gait,
   { travelled, speed, style, footfalls }: GaitMoment,
@@ -379,6 +383,27 @@ export const gaitFrame = (
   const [before, after] = [step(n - 1), step(n + 2)];
   const standing = { from: now, to: after, at: travelled };
   const swinging = { from: before, to: next, at: travelled };
+  const footL = footAt(gait, onLeft ? standing : swinging, "l", vigor);
+  const footR = footAt(gait, onLeft ? swinging : standing, "r", vigor);
+  if (gait === WALK) {
+    // Feet are placed by the plan, the rest of the body is someone's real walk in the same phase.
+    const strides = Math.floor(n / 2) + phaseL + Math.round(style * 5);
+    const size = clamp(Math.abs(pace) / RECORDED_PACE, 0.25, 1.35) * lerp(0.85, 1.15, style);
+    const { pelvis, hips, chest, look, armL, armR } = recordedStroll(strides, size);
+    return {
+      pelvis: [pelvis[0], WALK.pelvisHeight + pelvis[1], pelvis[2]],
+      pelvisRot: [hips[0] * DEG, (hips[1] + lean * 0.5) * DEG, hips[2] * DEG],
+      chestRot: [chest[0] * DEG, (chest[1] + lean * 0.7) * DEG, chest[2] * DEG],
+      look: [12 * Math.sin(look[0] * DEG), 1.5 - 12 * Math.sin(look[1] * DEG), 12],
+      armL,
+      armR,
+      footL,
+      footR,
+      gripL: 0.5,
+      gripR: 0.4,
+      bat: null,
+    };
+  }
   return {
     pelvis: [gait.width * 0.32 * sway, height, 0],
     pelvisRot: [hipYaw * DEG, lean * 0.7 * DEG, drop * DEG],
@@ -386,8 +411,8 @@ export const gaitFrame = (
     look: [0, 1.62, 12],
     armL: pumpArm("l", arms, -turn, vigor),
     armR: pumpArm("r", arms, turn, vigor),
-    footL: footAt(gait, onLeft ? standing : swinging, "l", vigor),
-    footR: footAt(gait, onLeft ? swinging : standing, "r", vigor),
+    footL,
+    footR,
     gripL: 0.55,
     gripR: 0.55,
     bat: null,

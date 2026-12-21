@@ -44,6 +44,7 @@ const ROUTINES: Record<IdleKind, Routine> = {
       ["pitch_rosin", 2],
       ["idle_cap", 2],
       ["idle_look", 2],
+      ["idle_fidget", 2],
     ],
   },
   catcher: {
@@ -67,8 +68,9 @@ const ROUTINES: Record<IdleKind, Routine> = {
       ["idle_look", 3],
       ["idle_cap", 2],
       ["idle_hips", 2],
+      ["idle_fidget", 2],
       ["field_outs", 1],
-      ["idle_stretch", 1],
+      ["idle_stretch", 2],
     ],
   },
   outfielder: {
@@ -79,6 +81,7 @@ const ROUTINES: Record<IdleKind, Routine> = {
       ["idle_hips", 3],
       ["field_punch", 2],
       ["idle_cap", 2],
+      ["idle_fidget", 2],
       ["field_outs", 1],
     ],
   },
@@ -104,8 +107,9 @@ const ROUTINES: Record<IdleKind, Routine> = {
     habits: [
       ["idle_look", 3],
       ["idle_hips", 3],
-      ["idle_stretch", 1],
+      ["idle_stretch", 2],
       ["idle_cap", 1],
+      ["idle_fidget", 1],
     ],
   },
   on_deck: {
@@ -120,8 +124,6 @@ const ROUTINES: Record<IdleKind, Routine> = {
 
 /** These would look like a tic if they came round again. */
 const ONCE: ReadonlySet<MotionName> = new Set(["pitch_rosin", "field_outs", "idle_stretch"]);
-/** A resting loop stays in its opening pose at least this long before hands or weight move. */
-const NEUTRAL = 1.5;
 
 const weigh = (random: Cosmetic, options: Routine["habits"]): MotionName => {
   const total = options.reduce((sum, [, weight]) => sum + weight, 0);
@@ -158,9 +160,12 @@ export const planIdle = (
     if (t1 - t > 1e-6) entries.push({ motion, t0: t, t1, offset: 0, style });
     t = t1;
   };
-  const pause = (min: number, max: number) => add(rest, random.next(), random.range(min, max));
-
-  pause(0.2, NEUTRAL);
+  // Resting loops carry real, recorded movement, so they play to their end. Cutting one short
+  // after a moment would bring everyone back to the same pose over and over.
+  if (random.chance(0.5)) {
+    const style = random.next();
+    add(rest, style, lengthOf(rest, style));
+  }
   while (t < until) {
     const style = random.next();
     if (routine && !used.has(routine[0]) && random.chance(0.5)) {
@@ -168,7 +173,6 @@ export const planIdle = (
       if (t + steps.reduce((sum, step) => sum + step.seconds, 0) < until) {
         for (const { motion, seconds } of steps) add(motion, style, seconds);
         used.add(routine[0]);
-        pause(0.8, NEUTRAL);
         continue;
       }
     }
@@ -179,14 +183,13 @@ export const planIdle = (
         t + lengthOf(motion, style) < until,
     );
     // Sometimes just wait: a whole turn of the resting loop, which has a life of its own.
-    if (fits.length === 0 || random.chance(0.3)) {
+    if (fits.length === 0 || random.chance(0.45)) {
       add(rest, style, lengthOf(rest, style));
       continue;
     }
     last = weigh(random, fits);
     used.add(last);
     add(last, style, lengthOf(last, style));
-    pause(0.4, NEUTRAL);
   }
   return entries;
 };
