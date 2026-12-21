@@ -6,20 +6,27 @@ import { createPausableTimers, until } from "./pausable";
 import { createClipPlayer } from "./playback";
 import type { SpeechJob } from "./protocol";
 import type { SynthPool, SynthPoolOptions } from "./synthPool";
-import { createSynthPool } from "./synthPool";
+import { createSynthPool, planWorkers } from "./synthPool";
 
-export interface NeuralOptions extends Omit<SynthPoolOptions, "onFailure"> {
+export interface NeuralOptions extends Omit<SynthPoolOptions, "onFailure" | "onClip"> {
   /** Where speech goes, normally `StadiumAudio.boothInput`. Null until audio is unlocked. */
   output: () => AudioNode | null;
   /** Called once if this device cannot keep up or the model will not start. */
-  onUnusable: (reason: string) => void;
+  onUnusable: (reason: string, slow?: boolean) => void;
+  /** Called once if this device makes speech comfortably faster than it is spoken. */
+  onProven?: () => void;
 }
 
 /** How long to hold for audio still being made. A late call is worse than none. */
 const CALL_GRACE_MS = 900;
 const TALK_GRACE_MS = 2200;
-/** This many late lines in a row means the device is too slow, not merely warming up. */
-const MISSES_ALLOWED = 8;
+/** This many late lines in a row means the device is too slow after all. */
+const MISSES_ALLOWED = 3;
+/** Clips timed before judging the device. The one before them is slower, and not counted. */
+const TRIAL_CLIPS = 4;
+/** Making a clip may take this share of its length. The game needs the rest of the device. */
+const COMFORTABLE = 0.6;
+export const TOO_SLOW = "This device is too slow for the studio voices.";
 const SPLIT_OVER = 70;
 const MIN_PART = 24;
 
@@ -61,10 +68,33 @@ const requestInTime = async (
 };
 
 export const createNeuralEngine = (options: NeuralOptions): VoiceEngine => {
-  const { output, onUnusable, ...poolOptions } = options;
+  const { output, onUnusable, onProven, ...poolOptions } = options;
   const timers = createPausableTimers();
   const player = createClipPlayer();
-  const pool = createSynthPool({ ...poolOptions, onFailure: onUnusable });
+  const workers = poolOptions.plan?.workers ?? planWorkers().workers;
+  let clips = 0;
+  let made = 0;
+  let lasts = 0;
+  let judged = false;
+  const giveUp = () => {
+    judged = true;
+    onUnusable(TOO_SLOW, true);
+  };
+  const time = (madeInS: number, lastsS: number) => {
+    // A page in the background is slowed down by the browser, which says nothing of the device.
+    if (judged || document.hidden || clips++ === 0) return;
+    made += madeInS / workers;
+    lasts += lastsS;
+    if (clips <= TRIAL_CLIPS) return;
+    judged = true;
+    if (made <= lasts * COMFORTABLE) onProven?.();
+    else giveUp();
+  };
+  const pool = createSynthPool({
+    ...poolOptions,
+    onFailure: (reason) => onUnusable(reason),
+    onClip: time,
+  });
   let volume = 1;
   let misses = 0;
 
@@ -102,8 +132,8 @@ export const createNeuralEngine = (options: NeuralOptions): VoiceEngine => {
         misses = 0;
         return complete;
       }
-      if (pool.isReady() && ++misses >= MISSES_ALLOWED) {
-        onUnusable("This device is too slow for the studio voices.");
+      if (pool.isReady() && ++misses === MISSES_ALLOWED) {
+        giveUp();
         return false;
       }
       // Keep the caption up for as long as the line would have taken.
