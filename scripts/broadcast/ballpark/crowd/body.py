@@ -83,7 +83,7 @@ def _along(points, joints, side, chain):
 
 
 def build(library, spec):
-    """Pieces of a spectator for each level of detail, plus rest joints, the mouth and the left eye."""
+    """Pieces of a spectator for each level of detail, plus rest joints, mouth, left eye and lips."""
     shape = library.shape(**spec["shape"])
     scale = spec["stature"] / np.ptp(shape[np.unique(library.faces["body"]), 1])
     shape = shape * scale
@@ -97,7 +97,7 @@ def build(library, spec):
         levels.append(body + headwear.pieces(library, shape, joints, spec, level))
     mouth = shape[np.unique(library.faces["joint-mouth"])].mean(0)
     eye = shape[np.unique(library.faces["helper-l-eye"])].mean(0)
-    return levels, joints, mouth, eye
+    return levels, joints, mouth, eye, _lips(library, shape)
 
 
 def _close(piece):
@@ -177,10 +177,9 @@ def _skin(library, shape, joints, weights):
     keep = (head[faces] > 0.45).all(1)
     keep &= shape[faces][:, :, 1].min(1) > joints["neck_01"][1] - 0.035
     inside = shape[faces].mean(1)
-    lips_z = shape[np.unique(library.faces["joint-mouth"])].mean(0)
-    keep &= ~_inside_mouth(inside, lips_z)
+    keep &= ~_inside_mouth(inside, shape[np.unique(library.faces["joint-mouth"])].mean(0))
     p, t, w = compact(shape, faces[keep], weights)
-    out.append(Piece("skin", p, t, _rigid(w), _beard(p, lips_z, joints), _face_shade(p, library, shape)))
+    out.append(Piece("skin", p, t, _rigid(w), _beard(p, _lips(library, shape), joints), _face_shade(p, library, shape)))
     for side in ("l", "r"):
         hand = weights[:, INDEX["hand_" + side]]
         chosen = (hand[faces] > 0.35).any(1)
@@ -196,6 +195,11 @@ def _rigid(w):
 def _inside_mouth(c, mouth):
     d = c - mouth
     return (np.abs(d[:, 0]) < 0.03) & (np.abs(d[:, 1]) < 0.022) & (d[:, 2] < 0.012) & (d[:, 2] > -0.07)
+
+
+def _lips(library, shape):
+    """Where the lips meet: level with the gap between the teeth. The mouth joint is well above it."""
+    return np.mean([shape[np.unique(library.faces[f"helper-{k}-teeth"])].mean(0) for k in ("upper", "lower")], 0)
 
 
 def _beard(p, mouth, joints):
@@ -219,7 +223,7 @@ def _face_shade(p, library, shape):
         brow = eye + np.array([0.003 * (1 if side == "l" else -1), 0.021, 0.02])
         d = (p - brow) / np.array([0.02, 0.0045, 0.03])
         shade -= 0.55 * np.exp(-((d**2).sum(1)))
-    mouth = shape[np.unique(library.faces["joint-mouth"])].mean(0)
+    mouth = _lips(library, shape)
     d = (p - mouth) / np.array([0.022, 0.006, 0.04])
     shade -= 0.3 * np.exp(-((d**2).sum(1)))
     return np.clip(shade, 0.2, 1)

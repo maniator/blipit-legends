@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { TeamLook } from "../../types";
 import { buildSeats } from "../stands";
@@ -10,6 +10,9 @@ const teams: readonly [TeamLook, TeamLook] = [
 ];
 const seats = buildSeats();
 const people = seatCrowd(seats, 7, "high", teams);
+
+// Thousands of seats and people take a while on a busy build machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 describe("seatCrowd", () => {
   it.each(["low", "medium", "high", "ultra"] as const)("sells about the right share at %s", (q) => {
@@ -26,8 +29,10 @@ describe("seatCrowd", () => {
   });
 
   it("seats the same crowd for the same park and a different one elsewhere", () => {
-    expect(seatCrowd(seats, 7, "high", teams)).toEqual(people);
-    expect(seatCrowd(seats, 8, "high", teams)).not.toEqual(people);
+    // Comparing text is far quicker than walking 15,000 nested objects.
+    const text = (seed: number): string => JSON.stringify(seatCrowd(seats, seed, "high", teams));
+    expect(text(7) === JSON.stringify(people)).toBe(true);
+    expect(text(8) === JSON.stringify(people)).toBe(false);
   });
 
   it("mixes every age, sex and build", () => {

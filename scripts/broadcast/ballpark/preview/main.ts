@@ -58,6 +58,7 @@ for (const [x, z] of [
   );
   body.position.set(x!, 0.9, z!);
   body.castShadow = true;
+  body.visible = !query.has("empty");
   scene.add(body);
 }
 
@@ -86,16 +87,16 @@ const api = {
     camera.lookAt(...f.to);
     camera.updateMatrixWorld();
     const end = f.time ?? 10;
-    const pending = [...(f.reactions ?? [])];
+    const pending = (f.reactions ?? []).filter((r) => r.at > clock);
     // Step the crowd the way a real playback would, but draw only the last moment.
     while (clock < end) {
-      const next = Math.min(end, clock + 0.1);
-      while (pending[0] && pending[0].at <= next) {
+      const next = Math.min(end, clock + 0.1, pending[0]?.at ?? end);
+      park?.update(next, next - clock, camera);
+      clock = next;
+      while (pending[0] && pending[0].at <= clock) {
         const r = pending.shift()!;
         park?.react(r.kind, r.intensity, r.favors);
       }
-      park?.update(next, next - clock, camera);
-      clock = next;
     }
     park?.update(end, 0, camera);
     renderer.info.autoReset = false;
