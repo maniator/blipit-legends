@@ -39,8 +39,9 @@ def simplify(part, target, weights, names):
     if target * 3 >= len(f):
         return f.reshape(-1, 3).astype(int)
     bends = [names.index(f"{j}_{s}") for j in JOINTS for s in "lr"]
-    attributes = np.concatenate([part.n, weights[:, bends]], 1).astype(np.float32)
-    importance = np.array([0.35] * 3 + [0.25] * len(bends), np.float32)
+    # Texture coordinates count too, or straight cuts across curved seams sample the empty gutter.
+    attributes = np.concatenate([part.n, weights[:, bends], part.uv * 2], 1).astype(np.float32)
+    importance = np.array([0.35] * 3 + [0.25] * len(bends) + [1.0] * 2, np.float32)
     out = np.zeros(len(f), np.uint32)
     count = mo.simplify_with_attributes(
         out, f, part.v.astype(np.float32), np.ascontiguousarray(attributes), importance,

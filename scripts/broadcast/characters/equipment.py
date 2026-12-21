@@ -94,9 +94,6 @@ def mitt(athlete):
             d = bead if d is None else np.minimum(d, bead)
         d = union(d, ellipsoid(p, centre - [0, 0, 0.012], (0.100, 0.112, 0.024)), 0.014)
         d = subtract(d, ellipsoid(p, centre + [-0.004, 0.006, 0.048], (0.084, 0.096, 0.064)), 0.010)
-        # Break between the thumb side and the fingers, filled by the lacing.
-        notch = capsule(p, (-0.072, 0.262, 0.05), (-0.058, 0.196, 0.045), 0.010)
-        d = subtract(d, notch, 0.006)
         cuff = capsule(p, (-0.026, -0.004, 0.012), (0.026, -0.004, 0.012), 0.026)
         wrist = ellipsoid(p, (0, -0.020, 0.012), (0.034, 0.050, 0.020))
         return subtract(union(d, cuff, 0.016), wrist, 0.005)

@@ -90,7 +90,7 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
     paints: {
       skin: bare,
       eye: { base: 0xe9e4de, trim: identity.eyes, rough: 0.12 },
-      hair: { base: identity.hair, trim: identity.hair, rough: 0.62 },
+      hair: { base: identity.hair, trim: identity.hair, rough: 0.78 },
       arm: sleeve ? { base: primary, trim: primary, rough: 0.85 } : bare,
       hand: gloves ? { base: primary, trim: primary, rough: 0.7 } : bare,
       jersey: { base: cloth, trim },

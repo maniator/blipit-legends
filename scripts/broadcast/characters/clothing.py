@@ -5,13 +5,13 @@ from pathlib import Path
 import numpy as np
 from athlete import MORPHS
 from garments import BELT, ramp, suit
-from meshops import clip, normals, smooth, subdivide
+from meshops import clip, even_hems, normals, smooth, subdivide
 from part import Part, join, slab
 
 
 def garment(work, name):
     d = np.load(Path(work) / f"{name}.npz")
-    return d["v"], d["f"], smooth(d["w"], d["f"], 4), d["m"]
+    return even_hems(d["v"], d["f"], 40), d["f"], smooth(d["w"], d["f"], 4), d["m"]
 
 
 def jersey(athlete, work):

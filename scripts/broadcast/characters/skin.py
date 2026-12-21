@@ -2,7 +2,7 @@
 
 import numpy as np
 from garments import collar, ramp, sleeve
-from meshops import clip, normals, smooth, triangulate
+from meshops import Nearest, clip, normals, smooth, triangulate
 from part import Part
 from PIL import Image
 
@@ -15,7 +15,15 @@ def landmarks(athlete):
     pairs = {(a, b) for f, u, g in zip(mh.base.faces, mh.base.face_uvs, mh.base.face_groups) if g == "body" for a, b in zip(f, u)}
     size = lips.shape[0] - 1
     red = [a for a, b in pairs if lips[int((1 - mh.base.uvs[b][1]) * size), int(mh.base.uvs[b][0] * size)] > 0.5]
-    return {"eye": cube("joint-l-eye"), "mouth": v[red].mean(0) * [0, 1, 1], "head": athlete.joints["head"], "neck": athlete.joints["neck_01"]}
+    # The ears are whatever MakeHuman's ear shape sliders move.
+    ears = []
+    for side in "lr":
+        for slider, least in (("wing-incr", 0.15), ("shape-round", 0.5)):
+            index, delta = mh.target(f"ears/{side}-ear-{slider}")
+            size = np.linalg.norm(delta, axis=1)
+            ears.append(index[size > least * size.max()])
+    ears = v[np.concatenate(ears)]
+    return {"ear": Nearest(ears), "ear_front": ears[:, 2].max(), "eye": cube("joint-l-eye"), "mouth": v[red].mean(0) * [0, 1, 1], "head": athlete.joints["head"], "neck": athlete.joints["neck_01"]}
 
 
 def surface(athlete, *groups):
@@ -88,20 +96,21 @@ def arm_and_hand(athlete):
 def hairline(mark, v):
     """Positive where scalp hair grows, for the part of the head below a hat."""
     eye, z = mark["eye"], v[:, 2]
-    sideburn = np.minimum(0.052 - np.abs(z - 0.055), v[:, 1] - (eye[1] - 0.030))
+    # Temples: recede from the hat line down to a narrow sideburn in front of the ear.
+    front = mark["ear_front"] + 0.011 + 0.30 * np.clip(v[:, 1] - eye[1] + 0.005, 0, 1)
+    sideburn = np.minimum(front - z, v[:, 1] - (eye[1] - 0.026))
     nape = np.minimum(0.055 - z, v[:, 1] - (eye[1] - 0.075 + 0.35 * np.clip(z + 0.02, 0, 1)))
-    ear = 0.028 - np.linalg.norm((v - [0, eye[1] - 0.018, 0.022]) * [0, 0.85, 1.25], axis=1)
-    return np.minimum(np.maximum(np.minimum(sideburn, 0.06 - z + 0.02), nape), np.where(np.abs(v[:, 0]) > 0.05, -ear, 1))
+    return np.minimum(np.maximum(sideburn, nape), mark["ear"].distance(v) - 0.003)
 
 
 def beard_line(mark, v, moustache=True):
     """Positive over the jaw, chin and (painted only) moustache."""
     eye, mouth = mark["eye"], mark["mouth"]
     x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
-    cheek = mouth[1] + 0.002 + 0.75 * np.clip(x - 0.038, 0, 1)
+    cheek = mouth[1] + 0.004 + 1.25 * np.clip(x - 0.032, 0, 1)  # climbs to the sideburns
     jaw = np.minimum(cheek - y, y - (mouth[1] - 0.085 + 0.45 * np.clip(0.12 - z, 0, 0.12)))
-    jaw = np.minimum(jaw, z - 0.035)
-    lips = 0.013 - np.linalg.norm(np.stack([x * 0.45, y - mouth[1]], 1), axis=1)
+    jaw = np.minimum(jaw, z - 0.035 - (mark["ear_front"] - 0.030) * ramp(y, eye[1] - 0.066, eye[1] - 0.045))
+    lips = 0.011 - np.linalg.norm(np.stack([x * 0.42, y - mouth[1]], 1), axis=1)
     upper = np.minimum(mouth[1] + 0.021 - y, 0.034 - x)
     full = np.maximum(jaw, np.minimum(upper, y - mouth[1])) if moustache else jaw
     return np.where(lips > 0, -lips, full)
@@ -121,9 +130,11 @@ def shell(athlete, mark, name, line, depth, steps=3):
 
 
 def hair(athlete, mark):
+    # The beard's body starts inside its painted edge, so it fades into the cheek.
     # Hats squeeze hair flat near the rim, so it only gains body below it.
-    free = lambda mark, v: ramp(rim(mark, v) - v[:, 1], 0.0, 0.035)  # noqa: E731
-    short = shell(athlete, mark, "hair_short", hairline, lambda k, v: 0.0015 + 0.004 * free(k, v))
-    full = shell(athlete, mark, "hair_full", hairline, lambda k, v: 0.002 + 0.016 * free(k, v))
-    beard = shell(athlete, mark, "beard", lambda k, v: beard_line(k, v, False), lambda k, v: 0.0008 + 0.0050 * ramp(k["mouth"][1] - v[:, 1], 0.01, 0.06))
+    # In front of the ears it stays cropped.
+    free = lambda mark, v: ramp(rim(mark, v) - v[:, 1], 0.0, 0.035) * (1 - 0.9 * ramp(v[:, 2], mark["ear_front"] - 0.030, mark["ear_front"]))  # noqa: E731
+    short = shell(athlete, mark, "hair_short", hairline, lambda k, v: 0.0008 + 0.004 * free(k, v))
+    full = shell(athlete, mark, "hair_full", hairline, lambda k, v: 0.0010 + 0.011 * free(k, v))
+    beard = shell(athlete, mark, "beard", lambda k, v: beard_line(k, v, False) - 0.007, lambda k, v: 0.0024 * ramp(k["mouth"][1] - v[:, 1], 0.01, 0.06))
     return [short, full, beard]
