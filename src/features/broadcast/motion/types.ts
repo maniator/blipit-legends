@@ -143,6 +143,11 @@ export interface MotionParams {
   /** Ground speed in m/s and distance travelled in metres; used by locomotion only. */
   speed?: number;
   travelled?: number;
+  /**
+   * The journey's steps, from `planMotionSteps`. With them, step length and time on the ground fit
+   * the speed at every moment; without them every step has the gait's own length.
+   */
+  footfalls?: readonly { at: number; speed: number; push: number }[];
   /** Stable 0–1 values from the player's identity, for personal style. */
   style?: number;
   /** Where the bat meets, or the glove receives, the ball, in the actor's frame. */

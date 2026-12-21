@@ -6,7 +6,7 @@ import { batCarry } from "./clips/batting";
 import { RUN_CATCH } from "./clips/fieldAir";
 import type { AuthoredClip, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame } from "./frame";
-import { gaitFrame } from "./gait";
+import { type Footfall, gaitFrame, planFootfalls } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
 import { applyReach, ballPoint, palmPoint, solePoint } from "./reach";
 import { CLIPS, GAITS, isLocomotion, type LocomotionName } from "./registry";
@@ -125,7 +125,12 @@ const mixRow = (a: number[], b: number[], w: number): number[] => a.map((v, i) =
 const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams, target?: Vec3) => {
   const gait = GAITS[name];
   const speed = params.speed ?? gait.speed;
-  const frame = gaitFrame(gait, params.travelled ?? speed * t, speed, params.style ?? 0.5);
+  const frame = gaitFrame(gait, {
+    travelled: params.travelled ?? speed * t,
+    speed,
+    style: params.style ?? 0.5,
+    footfalls: params.footfalls,
+  });
   if (name === "bat_walk") {
     const { pelvis } = frame;
     const armL = unpackArm(mixRow(packArm(frame.armL), packArm(batCarry.armL), 0.75));
@@ -145,6 +150,17 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
   if (!target) return pose;
   return applyReach(pose, "glove", target, window(t, RUN_CATCH.catch, 0.26, 0.3));
 };
+
+/**
+ * The steps of a walk, jog or run between two times, for `MotionParams.footfalls`. `distanceAt` is
+ * the same running total that is passed as `travelled`.
+ */
+export const planMotionSteps = (
+  name: LocomotionName,
+  distanceAt: (t: number) => number,
+  t0: number,
+  t1: number,
+): Footfall[] => planFootfalls(GAITS[name], distanceAt, t0, t1);
 
 export const sampleMotion: SampleMotion = (name, t, params) => {
   const mirrored = params.side === "L";
