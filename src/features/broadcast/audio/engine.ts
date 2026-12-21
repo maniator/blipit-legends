@@ -11,7 +11,7 @@ import { createMixer } from "./mixer";
 import { createOrganIdentity } from "./organ/identity";
 import { createOrganist } from "./organ/organist";
 import { createOrganPlayer } from "./organ/player";
-import { createSounding } from "./sounding";
+import { createGate, createSounding } from "./sounding";
 import { createStage } from "./stage";
 import type { AudioChannel, StadiumAudio } from "./types";
 
@@ -26,6 +26,8 @@ export interface Engine extends Omit<StadiumAudio, "unlock" | "setPaused" | "boo
 export interface EngineOptions {
   ctx: BaseAudioContext;
   identity: string;
+  /** Varies the organ program between games at the same park. */
+  game?: string;
   fetcher: FetchClip;
   /** Offline rendering schedules the organ in one piece. */
   organChunkSeconds?: number;
@@ -45,9 +47,15 @@ const BRIGHT = new Set<OrganPiece>(["charge", "run", "homerun", "victory", "stre
 const MIN_MUSIC_AFTER_PA = 5;
 const PA_GAP = 0.35;
 const SKIP_FADE = 0.12;
+/** Seconds within which a repeat is the same moment reported twice, not a second event. */
+const SAME_SOUND_GAP = 0.06;
+const SAME_REACTION_GAP = 0.6;
+const MAX_REACTIONS = 4;
+const REACTION_HANDOVER = 0.5;
+const VOICE_HANDOVER = 0.06;
 
 export const createEngine = (options: EngineOptions): Engine => {
-  const { ctx, identity, fetcher, organChunkSeconds } = options;
+  const { ctx, identity, game = "", fetcher, organChunkSeconds } = options;
   const house = createOrganIdentity(identity);
   const mixer = createMixer(ctx, house.hall);
   const clips = createClipLibrary(ctx, fetcher);
@@ -69,7 +77,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   });
   const dugout = createDugout(ctx, clips, mixer.inputs.effects, dugoutSpot(1));
   const announcements = createAnnouncements(ctx, clips, mixer.inputs.pa);
-  const organist = createOrganist(identity, house);
+  const organist = createOrganist(`${identity}|${game}`, house);
   const organ = createOrganPlayer({
     ctx,
     identity: house,
@@ -77,6 +85,9 @@ export const createEngine = (options: EngineOptions): Engine => {
     chunkSeconds: organChunkSeconds,
   });
   const calls = new Map<UmpireCall, number>();
+  /** One umpire has one voice, so a new call replaces the last. */
+  const umpire = createSounding(ctx);
+  const repeats = createGate(() => ctx.currentTime);
 
   const fadeOrgan = (seconds: number): void => {
     organ.fade(seconds);
@@ -105,6 +116,8 @@ export const createEngine = (options: EngineOptions): Engine => {
     },
     flush: () => {
       effects.flush(SKIP_FADE);
+      umpire.flush(SKIP_FADE);
+      crowd.calm();
       reactions.flush(SKIP_FADE * 3);
       fadeOrgan(SKIP_FADE);
     },
@@ -114,7 +127,8 @@ export const createEngine = (options: EngineOptions): Engine => {
     },
     setExcitement: crowd.setExcitement,
     playSound: (sound, at, gain) => {
-      if (volumes.effects > 0) field.play(sound, at, gain);
+      if (volumes.effects === 0 || !repeats.pass(sound, SAME_SOUND_GAP)) return;
+      field.play(sound, at, gain);
     },
     playUmpire: (call) => {
       const count = calls.get(call) ?? 0;
@@ -125,10 +139,14 @@ export const createEngine = (options: EngineOptions): Engine => {
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       const [x, z] = UMPIRE_SPOTS.plate;
-      effects.start(source, { gain: 0.6, destination: stage.place([x, 1.6, z]) });
+      umpire.flush(VOICE_HANDOVER);
+      umpire.start(source, { gain: 0.6, destination: stage.place([x, 1.6, z]) });
     },
     playCrowd: (reaction, intensity, favors) => {
-      if (volumes.crowd > 0) crowd.react(reaction, intensity, favors);
+      if (volumes.crowd === 0 || !repeats.pass(`crowd|${reaction}`, SAME_REACTION_GAP)) return;
+      // Late cues arrive together; the newest reaction is the one that still matters.
+      if (reactions.count() >= MAX_REACTIONS) reactions.flush(REACTION_HANDOVER);
+      crowd.react(reaction, intensity, favors);
     },
     playOrgan: (piece, { maxDuration }) => {
       const start = ctx.currentTime + 0.03;

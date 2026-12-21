@@ -22,6 +22,7 @@ import {
   reject,
   rotate,
   scale,
+  smooth,
   sub,
 } from "./vec";
 
@@ -87,6 +88,19 @@ export const solveClavicle = (
   return multiply(torso.chest, swing);
 };
 
+/** Where a limb bends, given a preferred direction and a second opinion. */
+export const bendDirection = (root: Vec3, goal: Vec3, pole: Vec3, spare: Vec3): Vec3 => {
+  const dir = normalize(sub(goal, root), [0, -1, 0]);
+  const main = reject(normalize(pole), dir);
+  // A pole that lines up with the limb says nothing about its bend, and crossing that line would
+  // flip the joint; the spare direction carries it around instead.
+  const vague = 1 - smooth(length(main) / 0.7);
+  return normalize(addScaled(main, reject(normalize(spare), dir), vague), perpendicular(dir));
+};
+
+/** Elbows and knees fold until flesh meets flesh, not until the bones overlap. */
+const MAX_FOLD = 0.24;
+
 /** Position of the middle joint of a two-bone limb whose end reaches for `goal`. */
 export const solveJoint = (
   root: Vec3,
@@ -97,11 +111,7 @@ export const solveJoint = (
 ): { joint: Vec3; end: Vec3; bend: Vec3 } => {
   const line = sub(goal, root);
   const dir = normalize(line, [0, -1, 0]);
-  const reach = clamp(
-    length(line),
-    Math.abs(upper - lower) + 0.02,
-    (upper + lower) * MAX_EXTENSION,
-  );
+  const reach = clamp(length(line), (upper + lower) * MAX_FOLD, (upper + lower) * MAX_EXTENSION);
   const bend = normalize(reject(pole, dir), perpendicular(dir));
   const along = (upper * upper - lower * lower + reach * reach) / (2 * reach);
   const out = Math.sqrt(Math.max(0, upper * upper - along * along));
@@ -139,7 +149,7 @@ const solveLimb = (
 const toeAngle = (ankle: Vec3, foot: Quat, pitch: number, rest: SkeletonRest, side: Side) => {
   if (pitch <= 0) return 0;
   const ball = add(ankle, rotate(foot, boneOffset(rest, `ball_${side}`)));
-  const contact = clamp(1 - (ball[1] - BALL_HEIGHT) / 0.05, 0, 1);
+  const contact = 1 - smooth((ball[1] - BALL_HEIGHT) / 0.16);
   // On the ground the toes stay flat while the heel rises; in the air they relax.
   return -Math.min(pitch, 60 * DEG) * contact;
 };

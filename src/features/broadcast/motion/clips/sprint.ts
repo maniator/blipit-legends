@@ -22,16 +22,20 @@ export interface SprintStart {
   /** Foot that steps first; the plan must end on the left foot. */
   first: "L" | "R";
   plants: readonly number[];
+  /** Seconds to reach 63% of top speed; shorter is a harder push. */
+  build?: number;
   bat?: { until: number; keys: Keys; hold: Keys };
+  /** Lead arm on its way from the first pose into the running rhythm. */
+  through?: ArmKey;
 }
 
 const TOP_SPEED = 8.2;
 const TIME_CONSTANT = 0.8;
-export const sprintDistance = (t: number): number =>
-  t <= 0 ? 0 : TOP_SPEED * (t - TIME_CONSTANT * (1 - Math.exp(-t / TIME_CONSTANT)));
+const sprintDistance = (t: number, build: number): number =>
+  t <= 0 ? 0 : TOP_SPEED * (t - build * (1 - Math.exp(-t / build)));
 
 export const sprintStart = (plan: SprintStart): AuthoredClip => {
-  const { heading, from, delay, plants, bat } = plan;
+  const { heading, from, delay, plants, bat, build = TIME_CONSTANT } = plan;
   const end = plants[plants.length - 1];
   const [dx, dz] = [Math.sin(heading * DEG), Math.cos(heading * DEG)];
   /** Point `d` metres along the run and `side` metres to the runner's left. */
@@ -39,7 +43,7 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
     from.pelvis[0] + dx * d + dz * side,
     from.pelvis[2] + dz * d - dx * side,
   ];
-  const travel = (t: number): number => sprintDistance(t - delay);
+  const travel = (t: number): number => sprintDistance(t - delay, build);
   const grow = (t: number): number => Math.min(1, Math.max(0, (t - delay) / (end - delay)));
 
   const feet: Record<"L" | "R", number[][]> = {
@@ -49,12 +53,12 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
   const pelvis: number[][] = [[0, ...from.pelvis]];
   const hips: number[][] = [[0, ...from.hips]];
   const chest: number[][] = [[0, ...from.chest]];
-  const armL: ArmKey[] = [[0, from.armL]];
+  const armL: ArmKey[] = [[0, from.armL], ...(plan.through ? [plan.through] : [])];
   const armR: ArmKey[] = [[0, from.armR]];
   const other = { L: "R", R: "L" } as const;
   let foot = plan.first;
 
-  for (let t = 0.06; t < end; t += 0.08) {
+  for (let t = 0.06; t < end - 0.04; t += 0.08) {
     const [x, z] = spot(travel(t), 0);
     const settle = Math.min(1, t / 0.3);
     pelvis.push([t, x, lerp(from.pelvis[1], lerp(0.83, 0.915, grow(t)), settle), z]);
@@ -92,22 +96,35 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
     const turn = foot === "L" ? 1 : -1;
     hips.push([t, heading - RUN.hipTurn * turn, lean * 0.7, 0]);
     chest.push([t, RUN.hipTurn * 2.1 * turn, lean * 0.45, 0]);
-    armL.push([t, pumpArm("l", RUN, -turn, 1)]);
+    if (i > 0) {
+      const passing = (plants[i - 1] + t) / 2;
+      armL.push([passing, pumpArm("l", RUN, 0, 1)]);
+      armR.push([passing, pumpArm("r", RUN, 0, 1)]);
+    }
+    if (t > (plan.through?.[0] ?? 0)) armL.push([t, pumpArm("l", RUN, -turn, 1)]);
     armR.push([t, pumpArm("r", RUN, turn, 1)]);
     foot = other[foot];
   });
   const finish = travel(end);
   const [ex, ez] = spot(finish, 0);
-  pelvis.push([end, ex, RUN.pelvisHeight - 0.02, ez]);
+  const [nx, nz] = spot(travel(end + 0.08), 0);
+  // One key past the end keeps the runner at speed through the last frame.
+  pelvis.push(
+    [end, ex, RUN.pelvisHeight - 0.02, ez],
+    [end + 0.08, nx, RUN.pelvisHeight - 0.02, nz],
+  );
   // The foot in the air at the end is where the running gait has it half a cycle on.
   const rear = feet[foot];
   const planted = rear[rear.length - 1].slice(1);
-  const off = plants[plants.length - 2] + 0.12;
-  const [rx, rz] = spot(finish - 0.55, -RUN.width);
+  const off = plants[plants.length - 2] + 0.1;
+  const [nextX, nextZ] = spot(travel(end + 0.05) - 0.06, -RUN.width);
+  const [rx, rz] = spot(finish - 0.31, -RUN.width);
   rear.push(
     [off - 0.08, ...planted],
     [off, planted[0], 0, planted[2], heading, 62],
-    [end, rx, 0.45, rz, heading, 90],
+    [end, rx, 0.51, rz, heading, 86],
+    // Already swinging through, as the gait continues it.
+    [end + 0.05, nextX, 0.49, nextZ, heading, 70],
   );
   const reachFar = 40;
   return {

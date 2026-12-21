@@ -32,7 +32,7 @@ export const GameDiv = styled.main`
   }
 `;
 
-export const GameBody = styled.div`
+export const GameBody = styled.div<{ $single?: boolean }>`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.md};
@@ -41,7 +41,7 @@ export const GameBody = styled.div`
 
   ${mq.desktop} {
     display: grid;
-    grid-template-columns: 2.2fr 1fr;
+    grid-template-columns: ${({ $single }) => ($single ? "1fr" : "2.2fr 1fr")};
     gap: ${({ theme }) => theme.spacing.xl};
     align-items: stretch;
   }

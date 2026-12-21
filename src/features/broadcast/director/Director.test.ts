@@ -1,7 +1,8 @@
 import type { Cue, Pacing } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
-import { playGame } from "@test/helpers/broadcast";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+
+import { playGame } from "@test/helpers/broadcast";
 
 import { Director } from "./Director";
 

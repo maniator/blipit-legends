@@ -23,6 +23,7 @@ export const fieldStretchFirst: ClipBuilder = () => {
     duration: 1.5,
     loop: false,
     markers: { catch: c, touch: 0.12 },
+    touch: "footR",
     reach: { marker: "catch", with: "glove", before: 0.35, after: 0.25 },
     pelvis: [
       [0, 0, 0.88, 0.2],
@@ -51,9 +52,9 @@ export const fieldStretchFirst: ClipBuilder = () => {
     look: still(BALL_LOOK),
     armL: [
       [0, readyArmL],
-      [0.4, hand("l", [0.0, -0.08, 0.42], { elbow: [0.7, -0.7, 0], turn: 0, flex: -35 })],
-      [c, hand("l", [-0.02, 0.0, 0.53], { elbow: [0.6, -0.8, 0], turn: 10, flex: -38 })],
-      [c + 0.12, hand("l", [-0.02, -0.04, 0.46], { elbow: [0.6, -0.8, 0], turn: 10, flex: -10 })],
+      [0.4, pin("l", [0.05, 1.0, 1.05], { elbow: [0.7, -0.7, 0], turn: 0, flex: -35 })],
+      [c, pin("l", [0.03, 0.98, 1.6], { elbow: [0.6, -0.8, 0], turn: 10, flex: -38 })],
+      [c + 0.12, pin("l", [0.03, 0.96, 1.5], { elbow: [0.6, -0.8, 0], turn: 10, flex: -10 })],
       [1.05, gatherL],
       [1.45, readyArmL],
     ],
@@ -165,7 +166,8 @@ export const fieldPivot: ClipBuilder = () => {
   return {
     ...body,
     reach: { marker: "catch", with: "glove", before: 0.2, after: 0.12 },
-    markers: { ...body.markers, catch: c, touch: 0.3 },
+    markers: { ...body.markers, catch: c, touch: start },
+    touch: "footR",
     pelvis: [key(0, READY.pelvis), [c, 0, 0.84, -0.06], key(start, GATHER.pelvis), ...body.pelvis],
     hips: [key(0, READY.hips), [c, -8, 18, 0], key(start, GATHER.hips), ...body.hips],
     chest: [key(0, READY.chest), [c, -4, 10, 0], key(start, GATHER.chest), ...body.chest],

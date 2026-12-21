@@ -1,0 +1,130 @@
+import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
+import type {
+  Character,
+  CharacterLibrary,
+  CharacterSpec,
+  TeamLook,
+} from "@feat/broadcast/renderer/types";
+import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
+import { sampleActor } from "@feat/broadcast/timeline/sampling";
+import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { Camera, Object3D } from "three";
+import { Frustum, Matrix4, Sphere, Vector3 } from "three";
+
+interface Entry {
+  character: Character;
+  usedAt: number;
+}
+
+/** Enough for both sides, runners, umpires and a reliever, with headgear variants kept warm. */
+const KEEP = 44;
+
+const keyOf = (track: ActorTrack): string => {
+  const { head, glove } = track.equipment;
+  return [track.team ?? "ump", track.playerId ?? track.role, head, glove].join(":");
+};
+
+/** Turns actor tracks into posed characters, reusing one character per player and outfit. */
+export class ActorPool {
+  private readonly entries = new Map<string, Entry>();
+  private readonly frustum = new Frustum();
+  private readonly matrix = new Matrix4();
+  private readonly sphere = new Sphere(new Vector3(), 2.2);
+  private frameNumber = 0;
+
+  constructor(
+    private readonly root: Object3D,
+    private readonly library: CharacterLibrary,
+    private readonly looks: readonly [TeamLook, TeamLook],
+  ) {}
+
+  private specFor(track: ActorTrack, script: PlayScript): CharacterSpec {
+    const { team, playerId, equipment, throws } = track;
+    const { before, after } = script.event;
+    const find = (state: typeof before): string | undefined =>
+      team !== null && playerId ? state.playerOverrides?.[team]?.[playerId]?.nickname : undefined;
+    const name = find(before) ?? find(after) ?? "";
+    const id = `${team === null ? "ump" : before.teams[team]}:${playerId ?? track.role}`;
+    return {
+      id,
+      kind: team === null ? "umpire" : "player",
+      look: team === null ? null : this.looks[team],
+      jerseyName: name.split(/\s+/).pop()?.toUpperCase() ?? "",
+      jerseyNumber: String(1 + Math.floor(cosmeticFor(`number:${id}`).next() * 68)),
+      head: equipment.head,
+      glove: equipment.glove,
+      throws,
+      catcherGear: equipment.glove === "mitt",
+    };
+  }
+
+  private entryFor(track: ActorTrack, script: PlayScript): Entry {
+    const key = keyOf(track);
+    let entry = this.entries.get(key);
+    if (!entry) {
+      entry = { character: this.library.create(this.specFor(track, script)), usedAt: 0 };
+      entry.character.object.name = `actor:${key}`;
+      this.root.add(entry.character.object);
+      this.entries.set(key, entry);
+    }
+    return entry;
+  }
+
+  /** Builds at most one missing character, so a new cast never stalls a frame. */
+  prepare(script: PlayScript): boolean {
+    const missing = script.actors.find((track) => !this.entries.has(keyOf(track)));
+    if (missing) this.entryFor(missing, script).character.object.visible = false;
+    return missing !== undefined;
+  }
+
+  update(script: PlayScript, time: number, camera: Camera): void {
+    this.frameNumber++;
+    this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.frustum.setFromProjectionMatrix(this.matrix);
+    for (const track of script.actors) {
+      if (time < track.visible[0] || time > track.visible[1]) continue;
+      const entry = this.entryFor(track, script);
+      entry.usedAt = this.frameNumber;
+      this.place(entry.character, track, time, camera);
+    }
+    for (const { character, usedAt } of this.entries.values())
+      if (usedAt !== this.frameNumber) character.object.visible = false;
+    if (this.entries.size > KEEP) this.evict();
+  }
+
+  private place(character: Character, track: ActorTrack, time: number, camera: Camera): void {
+    const { root, scale, pose, hasBat } = sampleActor(track, time);
+    const { object } = character;
+    object.position.set(root.at[0], 0, root.at[1]);
+    object.rotation.y = root.yaw;
+    object.scale.setScalar(scale);
+    this.sphere.center.set(
+      root.at[0] + pose.pelvis[0] * scale,
+      1,
+      root.at[1] + pose.pelvis[2] * scale,
+    );
+    object.visible = this.frustum.intersectsSphere(this.sphere);
+    if (!object.visible) return;
+    character.setDistance(camera.position.distanceTo(this.sphere.center));
+    character.applyPose(solvePose(pose, REST_SKELETON));
+    character.setBat(hasBat ? pose.batDir : null);
+  }
+
+  private evict(): void {
+    const old = [...this.entries].sort((a, b) => a[1].usedAt - b[1].usedAt);
+    for (const [key, entry] of old.slice(0, this.entries.size - KEEP)) {
+      if (entry.usedAt === this.frameNumber) return;
+      this.root.remove(entry.character.object);
+      entry.character.dispose();
+      this.entries.delete(key);
+    }
+  }
+
+  dispose(): void {
+    for (const { character } of this.entries.values()) {
+      this.root.remove(character.object);
+      character.dispose();
+    }
+    this.entries.clear();
+  }
+}

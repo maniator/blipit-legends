@@ -25,14 +25,15 @@ export const celebrate: ClipBuilder = ({ style }) => {
   const down = { raise: 95, forward: 44, external: 82, bend: 88 };
   const hop = (t: number, big: number) => [
     [t, 0, 0.86, -0.04],
-    [t + 0.14, 0, 1.02 + big * 0.5, 0],
+    [t + 0.14, 0, 1.01 + big * 0.25, 0],
     [t + 0.29, 0, 1.0 + big, 0],
     [t + 0.44, 0, 1.0 + big * 0.4, 0],
     [t + 0.56, 0, 0.88, -0.04],
   ];
   const foot = (row: readonly number[], t: number, big: number) => [
     [t, ...row],
-    [t + 0.12, row[0], 0, row[2], row[3], 48],
+    [t + 0.13, row[0], 0, row[2], row[3], 56],
+    [t + 0.2, row[0], big * 0.5, row[2] - 0.04, row[3], 60],
     [t + 0.29, row[0], big, row[2] - 0.12, row[3], 56],
     [t + 0.48, row[0], 0.02, row[2], row[3], 20],
     [t + 0.54, ...row],
@@ -111,7 +112,7 @@ export const dejected: ClipBuilder = () => ({
   duration: 3.2,
   loop: false,
   markers: {},
-  pelvis: [key(0, STAND.pelvis), [0.9, 0.03, 0.968, -0.01], [3.2, 0.03, 0.965, -0.01]],
+  pelvis: [key(0, STAND.pelvis), [0.9, 0.03, 0.985, -0.01], [3.2, 0.03, 0.982, -0.01]],
   hips: [key(0, STAND.hips), [0.9, 4, 3, 2], [3.2, 4, 3, 2]],
   chest: [
     key(0, STAND.chest),
@@ -123,9 +124,9 @@ export const dejected: ClipBuilder = () => ({
   look: [
     [0, ...STAND.look],
     [0.5, 0, 2, 8],
-    [1.1, 0.3, 0, 1.3],
-    [2.4, -0.3, 0, 1.4],
-    [3.2, 0, 0, 1.4],
+    [1.1, 0.4, 0, 2.3],
+    [2.4, -0.4, 0, 2.6],
+    [3.2, 0, 0, 2.5],
   ],
   armL: [
     [0, standArmL],
@@ -149,7 +150,7 @@ export const highFive: ClipBuilder = () => {
     loop: false,
     markers: { touch: c },
     reach: { marker: "touch", with: "throwing", before: 0.25, after: 0.15 },
-    pelvis: [key(0, STAND.pelvis), [c, 0.0, 0.985, 0.06], [0.95, ...STAND.pelvis]],
+    pelvis: [key(0, STAND.pelvis), [c, 0.0, 1.0, 0.06], [0.95, ...STAND.pelvis]],
     hips: [key(0, STAND.hips), [0.2, -8, 1, 0], [c, 10, 4, 0], key(0.95, STAND.hips)],
     chest: [key(0, STAND.chest), [0.2, -10, -4, 0], [c, 12, 4, 0], key(0.95, STAND.chest)],
     look: [
@@ -231,6 +232,6 @@ export const warmupThrow: ClipBuilder = () => {
     armL: [[0, glove], ...arms.armL],
     armR: [[0, ball], ...arms.armR],
     footL: [key(0, STAND.footL), [0.1, 0.18, 0.04, 0.24, -20, 8], ...body.footL],
-    footR: [at(0, STAND.footR), ...body.footR],
+    footR: [at(0, STAND.footR), [0.1, -0.26, 0.05, 0.07, -38, 14], ...body.footR],
   };
 };

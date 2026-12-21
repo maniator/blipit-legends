@@ -15,19 +15,34 @@ import type { Stage, StagePlayer } from "./stage";
 import { castFor, matchStage, nearDugout } from "./stage";
 import type { Pacing } from "./types";
 
-type PreKind = "same_batter" | "new_batter" | "new_half" | "opening";
+type PreKind = "same_batter" | "new_batter" | "new_half" | "stretch" | "opening" | "first_pitch";
 
 /** Seconds of baseball time before the pitcher comes set. */
 const LEAD_TIME: Record<Exclude<Pacing, "instant">, Record<PreKind, number>> = {
-  realistic: { same_batter: 6.8, new_batter: 11.5, new_half: 22, opening: 5 },
-  brisk: { same_batter: 2.6, new_batter: 5, new_half: 8, opening: 3 },
-  fast: { same_batter: 0.8, new_batter: 1.8, new_half: 3, opening: 1.5 },
+  realistic: {
+    same_batter: 6.8,
+    new_batter: 11.5,
+    new_half: 22,
+    stretch: 44,
+    opening: 5,
+    first_pitch: 20,
+  },
+  brisk: { same_batter: 2.6, new_batter: 5, new_half: 8, stretch: 15, opening: 3, first_pitch: 8 },
+  fast: {
+    same_batter: 0.8,
+    new_batter: 1.8,
+    new_half: 3,
+    stretch: 4,
+    opening: 1.5,
+    first_pitch: 3,
+  },
 };
 
 const JOG = 4.6;
 const HUSTLE = 6.2;
 const WALK = 1.7;
 
+/** What kind of wait comes before the pitch, and who has to move during it. */
 export interface Assembly {
   kind: PreKind;
   /** Everyone is in place and the pitcher can come set. */
@@ -35,9 +50,15 @@ export interface Assembly {
 }
 
 const kindOf = (state: State, stage: Stage | null, batterId: string | null): PreKind => {
-  if (!stage || stage.players.length === 0) return "opening";
+  if (!stage || stage.players.length === 0) {
+    const untouched = state.inning === 1 && state.atBat === 0 && state.outs === 0;
+    return untouched && !state.balls && !state.strikes && state.batterIndex[0] === 0
+      ? "first_pitch"
+      : "opening";
+  }
   const pitcherTeam = stage.players.find((p) => p.role === "P")?.team;
-  if (pitcherTeam === state.atBat) return "new_half";
+  if (pitcherTeam === state.atBat)
+    return state.inning === 7 && state.atBat === 1 ? "stretch" : "new_half";
   const was = stage.players.find((p) => p.role === "batter");
   return was?.playerId === batterId ? "same_batter" : "new_batter";
 };
@@ -121,6 +142,8 @@ export const assemble = (
   const kind = kindOf(state, stage, batterId);
   const vary = cosmeticFor(`pre:${state.pitchKey ?? 0}:${state.inning}:${batterId}`);
   const ready = LEAD_TIME[pacing][kind] * vary.range(0.9, 1.12);
+  // Joining a game already under way: everyone is simply at their posts.
+  const inPlace = kind === "opening";
   const { origins, leaving } = matchStage(cast, stage ?? { players: [], holder: null });
 
   for (const member of cast) {
@@ -128,15 +151,15 @@ export const assemble = (
     const start = vary.range(0.05, kind === "same_batter" ? 0.4 : 1.1) * Math.min(1, ready / 5);
     const runner = member.role.startsWith("runner");
     const deadline = Math.max(start + 0.4, ready - (runner ? 0.4 : 1.1) * Math.min(1, ready / 5));
-    const source = origin?.at ?? (kind === "opening" ? member.at : dugoutSpot(member.team!));
+    const source = origin?.at ?? (inPlace ? member.at : dugoutSpot(member.team!));
     const at = editedStart(source, member.at, deadline - start);
     const actor = draft.add({
       ...member,
       at,
-      yaw: origin?.yaw ?? (kind === "opening" ? member.yaw : yawToward(at, member.at)),
+      yaw: origin?.yaw ?? (inPlace ? member.yaw : yawToward(at, member.at)),
       idle: member.role === "on_deck" ? "bat_practice" : "stand",
     });
-    if (kind !== "opening") bring(actor, member, { start, deadline });
+    if (!inPlace) bring(actor, member, { start, deadline });
   }
   leaving.forEach((player, i) => sendOff(draft, player, i));
   addUmpires(draft);

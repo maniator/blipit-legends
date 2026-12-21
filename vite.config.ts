@@ -61,7 +61,12 @@ export default defineConfig(({ mode }) => ({
       manifest: false,
       injectManifest: {
         rollupFormat: "es",
-        globPatterns: ["**/*.{js,css,html,woff2}", "images/**", "manifest.webmanifest"],
+        globPatterns: [
+          "**/*.{js,css,html,woff2}",
+          "images/**",
+          "manifest.webmanifest",
+          "broadcast/audio/*.mp3",
+        ],
       },
     }),
   ] as ViteUserConfig["plugins"],

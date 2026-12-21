@@ -6,15 +6,15 @@ import { throwArms, throwBody } from "./throwing";
 
 /** Catcher faces the pitcher (+z) with the mitt on the left hand. */
 const CROUCH = {
-  pelvis: [0, 0.4, -0.16],
-  hips: [0, 24, 0],
-  chest: [0, 16, 0],
+  pelvis: [0, 0.42, -0.14],
+  hips: [0, 16, 0],
+  chest: [0, 10, 0],
   look: [0, 1.4, 18],
   footL: [0.31, 0, 0.13, 32, 24, 14],
   footR: [-0.31, 0, 0.1, -32, 24, 14],
 };
-const mittOut = hand("l", [-0.06, -0.12, 0.43], { elbow: [0.75, -0.65, 0], turn: 15, flex: -38 });
-const mittDeep = hand("l", [-0.06, -0.13, 0.38], { elbow: [0.75, -0.65, 0], turn: 15, flex: -22 });
+const mittOut = hand("l", [-0.08, -0.08, 0.46], { elbow: [0.75, -0.65, 0], turn: 15, flex: -38 });
+const mittDeep = hand("l", [-0.08, -0.09, 0.41], { elbow: [0.75, -0.65, 0], turn: 15, flex: -22 });
 const bareSafe = hand("r", [0.08, -0.44, -0.02], { elbow: [0.6, 0, -0.8], turn: 30, flex: 10 });
 export const MITT_TARGET = [0.05, 0.72, 0.62] as const;
 
@@ -41,8 +41,8 @@ export const catcherReceive: ClipBuilder = () => {
     markers: { catch: c },
     reach: { marker: "catch", with: "glove", before: 0.34, after: 0.5 },
     pelvis: [key(0, CROUCH.pelvis), [c, 0, 0.42, -0.13], key(1.05, CROUCH.pelvis)],
-    hips: [key(0, CROUCH.hips), [c, 0, 27, 0], key(1.05, CROUCH.hips)],
-    chest: [key(0, CROUCH.chest), [c, 0, 18, 0], [c + 0.08, 0, 15, 0], key(1.05, CROUCH.chest)],
+    hips: [key(0, CROUCH.hips), [c, 0, 20, 0], key(1.05, CROUCH.hips)],
+    chest: [key(0, CROUCH.chest), [c, 0, 13, 0], [c + 0.08, 0, 9, 0], key(1.05, CROUCH.chest)],
     look: [key(0, CROUCH.look), [0.3, 0, 1, 6], [c, 0, 0.75, 1.2], [1.05, 0, 1.2, 10]],
     armL: [
       [0, mittOut],
@@ -77,8 +77,18 @@ export const catcherThrow: ClipBuilder = () => {
     chest: [key(0, CROUCH.chest), [0.1, -8, 16, 0], ...body.chest],
     armL: [[0, mittDeep], ...arms.armL],
     armR: [[0, bareSafe], ...arms.armR],
-    footL: [key(0, CROUCH.footL), [0.07, ...CROUCH.footL], ...body.footL],
-    footR: [key(0, CROUCH.footR), [0.05, ...CROUCH.footR], ...body.footR],
+    footL: [
+      key(0, CROUCH.footL),
+      [0.04, ...CROUCH.footL],
+      [0.11, 0.25, 0.05, 0.24, -5, 12],
+      ...body.footL,
+    ],
+    footR: [
+      key(0, CROUCH.footR),
+      [0.03, ...CROUCH.footR],
+      [0.1, -0.34, 0.03, 0.08, -48, 18],
+      ...body.footR,
+    ],
   };
 };
 
@@ -126,7 +136,12 @@ const rise = (end: number) => ({
     [0.42, 0.22, 0.04, 0.16, 13, 8],
     key(0.54, STAND.footL),
   ],
-  footR: [key(0, SLOT.footR), [end, ...SLOT.footR]],
+  footR: [
+    key(0, SLOT.footR),
+    [end - 0.32, ...SLOT.footR],
+    [end - 0.18, -0.23, 0.04, 0.04, -16, 10],
+    key(end - 0.04, STAND.footR),
+  ],
   look: [key(0, SLOT.look), [end, 0, 1.4, 16]],
 });
 
