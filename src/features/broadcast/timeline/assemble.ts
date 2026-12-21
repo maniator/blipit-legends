@@ -368,7 +368,9 @@ export const assemble = (
       (inPlace
         ? member.at
         : inFile(dugoutSpot(member.team!), member.at, fresh.indexOf(member.role)));
-    const staying = member.role === "batter" && kind === "same_batter";
+    // During a pitching change the hitter may have wandered off, and walks up again.
+    const staying =
+      member.role === "batter" && kind === "same_batter" && distance(source, member.at) < 3;
     const plan =
       member.role === "batter" && !staying && !inPlace && distance(source, member.at) > 1
         ? planWalkUp(source, member, deadline - start)

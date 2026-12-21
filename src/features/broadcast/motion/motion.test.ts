@@ -10,7 +10,7 @@ import {
   planMotionSteps,
   sampleMotion,
 } from "./sample";
-import { REST_SKELETON } from "./skeleton";
+import { BAT, REST_SKELETON } from "./skeleton";
 import {
   ALL_MOTIONS,
   angleBetween,
@@ -220,7 +220,7 @@ describe("baseball mechanics", () => {
         const [bottom, top] = side === "R" ? [left, right] : [right, left];
         const between = sub(top, bottom);
         expect(pose.batDir).not.toBeNull();
-        expect(Math.hypot(...between)).toBeCloseTo(0.09, 2);
+        expect(Math.hypot(...between)).toBeCloseTo(BAT.topHand, 2);
         expect(dot(normalize(between), pose.batDir as Vec3)).toBeGreaterThan(0.99);
       }
     }
