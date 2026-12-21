@@ -214,6 +214,62 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     }
   });
 
+  test("the scorebug keeps to a corner and cards to a slim strip on every screen", async ({
+    page,
+  }) => {
+    await enter3D(page);
+    await loadDecision(page);
+    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await page.getByRole("button", { name: "Send up pinch hitter" }).click();
+    const card = page.getByTestId("broadcast-graphic");
+    await expect(card).toBeVisible();
+    // The most that any card says: an inning summary, then a strikeout with both players.
+    const wordings = [
+      ["Middle of the 10th", "10 R, 11 H, 3 left on base", ""],
+      ["Double play", "", "C. Montgomery-Jones 5.2 IP, 7 H, 3 R, 9 K"],
+    ];
+    for (const [name, width, height] of SCREENS) {
+      await test.step(name, async () => {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        for (const [title, detail, person] of wordings) {
+          const size = await card.evaluate(
+            (element, words) => {
+              const [headline, people] = element.lastElementChild!.children;
+              headline.children[0].textContent = words[0];
+              headline.children[1].textContent = words[1];
+              (people as HTMLElement).style.display = words[2] ? "" : "none";
+              const [role, player] = people.firstElementChild!.children;
+              role.textContent = words[2] && "Pitching";
+              player.textContent = words[2];
+              const picture = element.closest('[data-testid="broadcast-stage"]')!;
+              const bug = picture.querySelector('[data-testid="broadcast-scorebug"]')!;
+              const [box, frame, corner] = [element, picture, bug].map((e) =>
+                e.getBoundingClientRect(),
+              );
+              return {
+                height: box.height,
+                clearance: frame.bottom - box.top,
+                width: box.width / frame.width,
+                bugWidth: corner.width / frame.width,
+                collides: corner.bottom > box.top && corner.right > box.left,
+              };
+            },
+            [title, detail, person],
+          );
+          const label = JSON.stringify(size);
+          expect(size.height, label).toBeLessThanOrEqual(64);
+          // The controls are up as well, because the game is paused.
+          expect(size.clearance, label).toBeLessThanOrEqual(width > 640 ? 150 : 138);
+          if (width > 640) expect(size.width, label).toBeLessThanOrEqual(0.36);
+          expect(size.bugWidth, label).toBeLessThan(0.6);
+          expect(size.collides, label).toBe(false);
+        }
+      });
+    }
+  });
+
   test("a decision behind the manager panel is not timed", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await enter3D(page);

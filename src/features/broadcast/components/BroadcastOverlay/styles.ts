@@ -65,8 +65,9 @@ export const BugSlot = styled.div`
   min-width: 0;
 `;
 
+/** Cards run along the bottom of the picture, in the controls' place while those are away. */
 export const LowerSlot = styled.div<{ $covered: boolean; $clear: boolean }>`
-  grid-area: lower;
+  grid-area: ${({ $clear }) => ($clear ? "lower / lower / transport / lower" : "lower")};
   display: flex;
   align-items: flex-end;
   min-width: 0;
@@ -74,10 +75,6 @@ export const LowerSlot = styled.div<{ $covered: boolean; $clear: boolean }>`
 
   ${cq.narrow} {
     visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
-    /* The pitcher stands at the bottom of an upright picture, so cards go to the top, below
-       the view buttons while those are showing. */
-    align-items: flex-start;
-    padding-top: ${({ $clear }) => ($clear ? 0 : "52px")};
   }
 `;
 
@@ -92,7 +89,7 @@ export const FinalSlot = styled.div`
   ${cq.short} {
     grid-area: bug / bug / lower / side;
     justify-content: flex-end;
-    padding-left: 368px;
+    padding-left: 192px;
   }
   ${cq.narrow} {
     grid-area: lower;
@@ -182,7 +179,6 @@ export const TransportSlot = styled.div<{
   $idle: boolean;
   $deciding: boolean;
   $covered: boolean;
-  $still: boolean;
 }>`
   grid-area: transport;
   display: flex;
@@ -190,7 +186,7 @@ export const TransportSlot = styled.div<{
   gap: ${({ theme }) => theme.spacing.sm};
   min-width: 0;
   opacity: ${({ $idle }) => ($idle ? 0 : 1)};
-  transition: ${({ $still }) => ($still ? "none" : "opacity 0.3s")};
+  /* At once: fading opacity over the 3D picture freezes it (see GraphicCard/styles.ts). */
 
   && > * {
     pointer-events: ${({ $idle }) => ($idle ? "none" : "auto")};
@@ -203,11 +199,5 @@ export const TransportSlot = styled.div<{
   }
   ${cq.tiny} {
     display: ${({ $deciding }) => ($deciding ? "none" : "flex")};
-  }
-  /* Hides only the buttons under the scorebug, where a waiting decision needs the room. */
-  ${cq.cramped} {
-    > [data-testid="broadcast-view-actions"] {
-      visibility: ${({ $deciding, $covered }) => ($deciding || $covered ? "hidden" : "visible")};
-    }
   }
 `;

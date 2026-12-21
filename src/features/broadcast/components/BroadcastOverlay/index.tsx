@@ -132,7 +132,10 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
         </BugSlot>
-        <LowerSlot $covered={deciding || panel !== null} $clear={controlsIdle}>
+        <LowerSlot
+          $covered={deciding || panel !== null}
+          $clear={controlsIdle && !settings.captions}
+        >
           {graphic && !replaying && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
@@ -196,7 +199,6 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           $idle={controlsIdle}
           $deciding={deciding}
           $covered={inFront}
-          $still={reducedMotion}
           data-idle={controlsIdle}
         >
           {replay ? (

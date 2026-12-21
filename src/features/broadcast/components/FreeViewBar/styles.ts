@@ -11,7 +11,7 @@ export const Bar = styled.div`
   gap: ${({ theme }) => theme.spacing.sm};
 
   ${cq.narrow} {
-    top: calc(max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-top)) + 130px);
+    top: calc(max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-top)) + 54px);
     right: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right));
   }
 `;
