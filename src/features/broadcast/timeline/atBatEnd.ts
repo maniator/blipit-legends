@@ -74,9 +74,10 @@ export const playTaken = (
     if (event.endsHalf || vary.chance(0.25)) draft.get("P").play("celebrate", calledAt + 0.6);
     if (hurried) return calledAt + 2;
     // Stay with the hitter for the walk back, then the next one comes up.
-    draft.shot({ t: calledAt + 0.9, kind: "face_close", subject: "batter" });
-    draft.shot({ t: calledAt + 2.7, kind: "player_close", subject: "batter" });
-    return calledAt + 5;
+    // Head down first; the face shows once they look up and leave.
+    draft.shot({ t: calledAt + 0.9, kind: "player_close", subject: "batter" });
+    draft.shot({ t: end + 0.2, kind: "face_close", subject: "batter" });
+    return end + 2.6;
   }
   if (result === "walk") {
     callIt(draft, "ump_plate", calledAt, "ball");
