@@ -25,14 +25,26 @@ const seenIn = ({ kind }: Shot, batting: 0 | 1): readonly (0 | 1)[] => {
 };
 
 /** Teammates with nothing to do now: hitters waiting their turn, or the reserves. */
-const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>): (string | null)[] => {
+const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>): string[] => {
   const known =
     team === state.atBat
       ? Array.from({ length: 9 }, (_, i) => resolveBatterPlayerId(state, team, i))
       : (state.rosterBench?.[team] ?? []);
-  const free = known.filter((id) => id !== null && !busy.has(id));
-  // Relievers and coaches the simulator doesn't name make up the numbers.
-  return [...free, ...Array<null>(SEATS).fill(null)].slice(0, SEATS);
+  return known.filter((id): id is string => id !== null && !busy.has(id));
+};
+
+/**
+ * Who sits where. Anyone seated in the last play keeps the place. Relievers and coaches the
+ * simulator doesn't name make up the numbers.
+ */
+const seatPlan = (waiting: string[], team: 0 | 1, stage: Stage | null): (string | null)[] => {
+  const before = Array.from(
+    { length: SEATS },
+    (_, i) => stage?.players.find(({ role }) => role === `bench_${team * SEATS + i}`)?.playerId,
+  );
+  const seated = before.map((id) => (id && waiting.includes(id) ? id : null));
+  const standing = waiting.filter((id) => !seated.includes(id));
+  return seated.map((id) => id ?? standing.shift() ?? null);
 };
 
 /**
@@ -61,7 +73,7 @@ export const fillBench = (
       event.kind === "pitch" &&
       event.runs > 0 &&
       last > draft.revealAt;
-    waitingFor(before, team, busy).forEach((playerId, i) => {
+    seatPlan(waitingFor(before, team, busy), team, stage).forEach((playerId, i) => {
       const standing = i >= SEATS - STANDING;
       const actor = draft.add({
         role: `bench_${team * SEATS + i}` as ActorRole,
