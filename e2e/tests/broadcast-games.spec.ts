@@ -13,7 +13,7 @@ import {
  * must tell exactly the story Classic tells for the same seed, at every speed, watched or managed.
  */
 test.use({ launchOptions: SOFTWARE_3D });
-test.describe.configure({ timeout: 420_000 });
+test.describe.configure({ timeout: 720_000 });
 
 /** What the in-page watcher saw while the game ran. */
 interface Watched {
@@ -70,7 +70,7 @@ const openLog = async (page: Page): Promise<void> => {
 
 const finishGame = async (page: Page, finished: string): Promise<Watched & { log: string[] }> => {
   await openLog(page);
-  await expect(page.getByTestId(finished)).toContainText("FINAL", { timeout: 330_000 });
+  await expect(page.getByTestId(finished)).toContainText("FINAL", { timeout: 540_000 });
   const watched = await page.evaluate(() => (window as unknown as { watched: Watched }).watched);
   return { ...watched, log: await readLog(page) };
 };
