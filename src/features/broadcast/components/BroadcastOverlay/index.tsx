@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { ANNOUNCERS } from "@feat/broadcast/booth";
 import { useGameContext } from "@feat/gameplay/context/index";
 
 import FinalCard from "../FinalCard";
@@ -30,8 +31,6 @@ import {
   Stage,
   TransportSlot,
 } from "./styles";
-
-const SPEAKER_LABELS = { play_by_play: "Play-by-play", color: "Color" } as const;
 
 /** Everything drawn over the 3D view. All essential information is ordinary, readable DOM. */
 const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
@@ -136,7 +135,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         </SideSlot>
         {settings.captions && caption && (
           <Caption data-testid="broadcast-caption">
-            <strong>{SPEAKER_LABELS[caption.speaker]}</strong>
+            <strong>{ANNOUNCERS[caption.speaker].first}</strong>
             {caption.text}
           </Caption>
         )}

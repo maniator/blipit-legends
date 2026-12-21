@@ -4,6 +4,7 @@ import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import type { Director } from "@feat/broadcast/director/Director";
 import { createBallpark } from "@feat/broadcast/renderer/ballpark";
 import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
+import { SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
 import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import type { QualityLevel, TeamLook } from "@feat/broadcast/renderer/types";
 import { appLog } from "@shared/utils/logger";
@@ -118,11 +119,15 @@ export const useBroadcastLoop = ({ director, status, camera, onFrame }: LoopOpti
       director.advance(seconds);
       return seconds;
     };
+    let building = false;
     const draw = () => {
       frame = requestAnimationFrame(draw);
-      const seconds = advance();
+      const now = performance.now();
+      const early = building && (director.frame()?.time ?? 0) < SETTING_UP;
+      const seconds = early ? (now - last) / 1000 : advance();
+      if (early) last = now;
       const shown = director.frame();
-      if (shown && !shown.replaying) scene.prepare(shown.script);
+      building = !!shown && !shown.replaying && scene.prepare(shown.script);
       const still = director.snapshot().paused && !shown?.replaying;
       scene.measure(seconds);
       scene.render(shown, latest.current.camera, still ? 0 : Math.min(seconds, 0.1));

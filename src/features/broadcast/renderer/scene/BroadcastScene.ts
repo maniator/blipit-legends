@@ -26,6 +26,7 @@ import { BallView } from "./BallView";
 import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
 import { createSketchLibrary } from "./sketchCharacters";
+import { warmUp } from "./warmUp";
 
 export interface SceneParts {
   loadCharacterLibrary: LoadCharacterLibrary | null;
@@ -128,8 +129,14 @@ export class BroadcastScene {
         people,
       ]);
       signal.throwIfAborted();
+      onProgress?.(0.9);
+      const created = new BroadcastScene(renderer, park, library, options, scene);
+      await created.actors.rehearse(() =>
+        warmUp(renderer, { scene, camera: created.camera, signal }),
+      );
+      signal.throwIfAborted();
       onProgress?.(1);
-      return new BroadcastScene(renderer, park, library, options, scene);
+      return created;
     } catch (error) {
       park?.dispose();
       library?.dispose();
