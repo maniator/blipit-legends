@@ -147,4 +147,48 @@ describe("Director", () => {
     expect(director.frame()!.script.actors.length).toBeGreaterThan(9);
     expect(director.snapshot()).toMatchObject({ settled: true, revealed: null, revealedSeq: 99 });
   });
+
+  describe("a manager's changes while paused", () => {
+    const change = (seq: number): PlayEvent => ({
+      ...events[1],
+      seq,
+      kind: "pinch_hitter",
+      team: 0,
+      inId: `in${seq}`,
+      outId: `out${seq}`,
+    });
+    const pitch = (seq: number): PlayEvent => ({
+      ...events.find((event) => event.kind === "pitch")!,
+      seq,
+    });
+
+    it("count at once, one after another, and are shown on resuming", () => {
+      const shown: number[] = [];
+      const director = new Director("realistic", {
+        onCue: (cue, script) => cue.kind === "reveal" && shown.push(script.event.seq),
+      });
+      director.setPaused(true);
+      for (const seq of [1, 2]) {
+        director.enqueue([change(seq)]);
+        expect(director.snapshot()).toMatchObject({ settled: true, revealedSeq: seq });
+      }
+      const seen: number[] = [];
+      director.subscribe(() => seen.push(director.snapshot().revealedSeq));
+      director.setPaused(false);
+      expect(director.snapshot().settled).toBe(false);
+      for (let i = 0; i < 400 && !director.snapshot().settled; i++) director.advance(0.25);
+      expect(shown).toEqual([1, 2]);
+      expect(new Set(seen)).toEqual(new Set([2]));
+      expect(director.snapshot().settled).toBe(true);
+    });
+
+    it("wait behind a pitch whose result nobody has seen", () => {
+      const director = new Director("realistic");
+      director.enqueue([pitch(1)]);
+      director.advance(0.1);
+      director.setPaused(true);
+      director.enqueue([change(2)]);
+      expect(director.snapshot()).toMatchObject({ settled: false, revealedSeq: 0 });
+    });
+  });
 });

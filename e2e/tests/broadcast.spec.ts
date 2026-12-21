@@ -228,6 +228,76 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await expect(panel.getByText(/auto-skip/)).toBeInViewport();
   });
 
+  test("the manager panel opens over a waiting decision on every screen", async ({ page }) => {
+    await enter3D(page);
+    await loadDecision(page);
+    const decision = page.getByTestId("manager-decision-panel");
+    await expect(decision).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    const open = page.getByRole("button", { name: "Manager", exact: true });
+    for (const [name, width, height] of SCREENS) {
+      await test.step(name, async () => {
+        await page.setViewportSize({ width, height });
+        await open.click();
+        await expect(page.getByTestId("manager-mode-toggle")).toBeInViewport();
+        // The smallest screens have to scroll the panel to reach this one.
+        const substitution = page.getByRole("button", { name: "Substitution" });
+        await substitution.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
+        await expect(substitution).toBeInViewport({ ratio: 1 });
+        await page.getByRole("button", { name: "Close manager" }).click();
+        await expect(decision).toBeInViewport({ ratio: 0.5 });
+      });
+    }
+  });
+
+  test("a decision behind the manager panel is not timed", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await enter3D(page);
+    await loadDecision(page);
+    const decision = page.getByTestId("manager-decision-panel");
+    await expect(decision).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Manager", exact: true }).click();
+    await expect(decision).toBeHidden();
+    // Longer than a decision lasts when it can be seen.
+    await page.waitForTimeout(12_000);
+    await expect(decision).toBeAttached();
+    await page.getByRole("button", { name: "Close manager" }).click();
+    await expect(decision.getByText(/auto-skip/)).toBeVisible();
+    await page.getByRole("button", { name: "Manager", exact: true }).click();
+    await page.getByTestId("manager-mode-toggle").uncheck();
+    await expect(decision).toHaveCount(0);
+  });
+
+  test("a paused game takes several changes in a row", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await enter3D(page);
+    await loadDecision(page);
+    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await page.getByRole("button", { name: "Manager", exact: true }).click();
+    const panel = page.getByTestId("substitution-panel");
+    const substitute = async (row: number): Promise<string> => {
+      await page.getByRole("button", { name: "Substitution" }).click();
+      await expect(panel.getByTestId("substitution-wait")).toHaveCount(0);
+      await panel.getByLabel("Player to replace").selectOption({ index: row });
+      const bench = panel.getByLabel("Bench player to bring in").locator("option:checked");
+      const name = (await bench.textContent())!.replace(/ \(.*/, "");
+      await panel.getByRole("button", { name: "Sub In" }).click();
+      return name;
+    };
+    const leadoff = await substitute(0);
+    await page.getByRole("button", { name: "Substitution" }).click();
+    const order = panel.getByLabel("Player to replace").locator("option");
+    await expect(order.first()).toContainText(leadoff);
+    await panel.getByRole("button", { name: "Close substitution panel" }).click();
+
+    // The third hitter is at the plate, so the scorebug shows this one at once.
+    const batter = await substitute(2);
+    await expect(page.getByTestId("bug-batter")).toHaveText(batter.split(" ").pop()!);
+    await page.getByRole("button", { name: "Close manager" }).click();
+    await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+  });
+
   for (const full of [false, true]) {
     test(`a pinch hitter chosen during a pitch bats next${full ? ", in full screen" : ""}`, async ({
       page,
