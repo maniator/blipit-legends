@@ -33,17 +33,18 @@ export interface AuthoredClip extends Clip {
 }
 export type ClipBuilder = (context: ClipContext) => AuthoredClip;
 
-/** Relaxed standing, used wherever a motion returns to neutral. */
+/** Relaxed standing, used wherever a motion returns to neutral: weight on the right leg. */
 export const STAND = {
-  pelvis: [0, 0.994, 0],
-  hips: [0, 2, 0],
-  chest: [0, 2, 0],
+  pelvis: [-0.045, 0.982, 0.01],
+  hips: [4, 1, -4],
+  chest: [-3, 5, 5],
   look: [0, 1.5, 15],
-  footL: [0.15, 0, 0.12, 12, 0],
+  footL: [0.16, 0, 0.19, 20, 0],
   footR: [-0.15, 0, 0.08, -14, 0],
 } as const;
-export const standArmL = hand("l", [0.13, -0.49, 0.06], { elbow: [0.5, -0.2, -1], turn: 25 });
-export const standArmR = hand("r", [0.13, -0.49, 0.06], { elbow: [0.5, -0.2, -1], turn: 25 });
+/** Arms hang by their own weight: close to the thighs, elbows soft, hands a little in front. */
+export const standArmL = hand("l", [0.075, -0.485, 0.08], { elbow: [0.4, -0.1, -1], turn: 25 });
+export const standArmR = hand("r", [0.045, -0.49, 0.1], { elbow: [0.35, -0.1, -1], turn: 35 });
 
 /** Athletic ready position: weight on the balls of the feet, hands out in front. */
 export const READY = {

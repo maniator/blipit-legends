@@ -4,15 +4,15 @@ import { idleWaves, still, stillArm } from "./shared";
 import { sprintStart } from "./sprint";
 
 /** Runners take their lead facing the infield, so the next base is to their right (-x). */
-const LEAD = {
+export const LEAD = {
   pelvis: [0, 0.76, -0.12],
   hips: [-6, 34, 0],
   chest: [-4, 12, 0],
   footL: [0.42, 0, 0.1, 10, 6],
   footR: [-0.42, 0, 0.06, -28, 6],
 };
-const leadArmL = hand("l", [0.08, -0.42, 0.24], { elbow: [0.8, -0.4, -0.4], turn: 50 });
-const leadArmR = hand("r", [0.1, -0.4, 0.26], { elbow: [0.8, -0.4, -0.4], turn: 50 });
+export const leadArmL = hand("l", [0.08, -0.42, 0.24], { elbow: [0.8, -0.4, -0.4], turn: 50 });
+export const leadArmR = hand("r", [0.1, -0.4, 0.26], { elbow: [0.8, -0.4, -0.4], turn: 50 });
 
 export const runnerLead: ClipBuilder = () => ({
   duration: 2.4,
