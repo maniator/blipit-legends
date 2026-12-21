@@ -4,6 +4,9 @@ import { createPitcherLogEntry, pushPitcherLogEntry } from "../pitcherLog";
 import type { Strategy } from "../playerTypes";
 import type { ReducerCtx } from "../reducerHelpers";
 import { withDecisionLog } from "../reducerHelpers";
+import { computeStealSuccessPct } from "../stealOdds";
+
+const BASE_NAMES = ["1st", "2nd", "3rd"] as const;
 
 /**
  * Resolves what happens to a waiting decision when a bench player enters the lineup.
@@ -20,6 +23,19 @@ const pendingDecisionAfterBatterSub = (
   if (pending?.kind !== "pinch_hitter" || pending.teamIdx !== teamIdx) return pending;
   if (pending.lineupIdx === lineupIdx) return null;
   return { ...pending, candidates: pending.candidates.filter((c) => c.id !== benchPlayerId) };
+};
+
+/**
+ * A waiting steal belongs to the runner, so a pinch runner gets odds of their own. Without the
+ * strategy that made the offer they cannot be worked out, and the offer lapses.
+ */
+const withRunnerStealOdds = (state: State, base: number, strategy?: Strategy): State => {
+  const pending = state.pendingDecision;
+  if (pending?.kind !== "steal" && pending?.kind !== "ibb_or_steal") return state;
+  if (pending.base !== base) return state;
+  if (!strategy) return { ...state, pendingDecision: null };
+  const successPct = computeStealSuccessPct(pending.base, strategy, state);
+  return { ...state, pendingDecision: { ...pending, successPct } };
 };
 
 /**
@@ -102,6 +118,8 @@ export const handleDecisionsAction = (
         benchPlayerId?: string;
         pitcherIdx?: number;
         reason?: string;
+        /** The managed team's strategy, for the steal odds of a pinch runner. */
+        strategy?: Strategy;
       };
       const { teamIdx, kind } = p;
       const getPlayerName = (id: string): string =>
@@ -143,10 +161,16 @@ export const handleDecisionsAction = (
         ];
         const reasonSuffix = p.reason ? ` (${p.reason})` : "";
         const teamName = state.teamLabels[teamIdx];
+        // Whoever replaces a player on base takes over that base, as a pinch runner.
+        const base =
+          state.atBat === teamIdx ? (state.baseRunnerIds ?? []).indexOf(oldPlayerId) : -1;
+        const runs = base >= 0 && Boolean(state.baseLayout[base]);
         log(
-          `${teamName}: ${getPlayerName(benchPlayerId)} in for ${getPlayerName(oldPlayerId)}${reasonSuffix}.`,
+          runs
+            ? `${teamName}: ${getPlayerName(benchPlayerId)} in to run for ${getPlayerName(oldPlayerId)} at ${BASE_NAMES[base]}${reasonSuffix}.`
+            : `${teamName}: ${getPlayerName(benchPlayerId)} in for ${getPlayerName(oldPlayerId)}${reasonSuffix}.`,
         );
-        return {
+        const substituted: State = {
           ...state,
           lineupOrder: newLineupOrder,
           rosterBench: newRosterBench,
@@ -158,6 +182,10 @@ export const handleDecisionsAction = (
             benchPlayerId,
           ),
         };
+        if (!runs) return substituted;
+        const baseRunnerIds = [...state.baseRunnerIds] as State["baseRunnerIds"];
+        baseRunnerIds[base] = benchPlayerId;
+        return withRunnerStealOdds({ ...substituted, baseRunnerIds }, base, p.strategy);
       }
 
       if (kind === "pitcher") {

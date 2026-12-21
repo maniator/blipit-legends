@@ -236,8 +236,9 @@ const HelpContent: React.FunctionComponent = () => (
         <Li>You have 10 seconds to decide; the game auto-skips if you don&apos;t.</Li>
         <Li>
           Click <strong>🔄 Substitution</strong> to make in-game roster changes: swap a batter from
-          the bench or make a pitching change. Pitching changes show how many batters the current
-          pitcher has faced (BF). Once a player is substituted out they cannot re-enter.
+          the bench, send in a pinch runner while your team has someone on base, or make a pitching
+          change. Pitching changes show how many batters the current pitcher has faced (BF). Once a
+          player is substituted out they cannot re-enter.
         </Li>
         <Li>
           The opposing (unmanaged) team makes its own AI decisions — pitching changes when their

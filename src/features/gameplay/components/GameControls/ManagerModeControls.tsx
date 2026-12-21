@@ -26,7 +26,8 @@ type Props = {
 const SubstitutionButton: React.FunctionComponent<{
   managedTeam: 0 | 1;
   teams: string[];
-}> = ({ managedTeam, teams }) => {
+  strategy: Strategy;
+}> = ({ managedTeam, teams, strategy }) => {
   const {
     dispatch,
     lineupOrder,
@@ -36,6 +37,9 @@ const SubstitutionButton: React.FunctionComponent<{
     playerOverrides,
     substitutedOut,
     pitcherBattersFaced,
+    atBat,
+    baseLayout,
+    baseRunnerIds,
     teams: gameTeams,
   } = useGameContext();
   const teamId = gameTeams[managedTeam];
@@ -69,8 +73,16 @@ const SubstitutionButton: React.FunctionComponent<{
           substitutedOut={substitutedOut[managedTeam]}
           pitcherRoles={pitcherRoles}
           pitcherBattersFaced={pitcherBattersFaced[managedTeam]}
+          runnerIds={
+            atBat === managedTeam
+              ? (baseRunnerIds ?? []).map((id, base) => (baseLayout[base] ? id : null))
+              : []
+          }
           onSubstitute={(payload) => {
-            dispatch({ type: "make_substitution", payload: { teamIdx: managedTeam, ...payload } });
+            dispatch({
+              type: "make_substitution",
+              payload: { teamIdx: managedTeam, strategy, ...payload },
+            });
             setShowPanel(false);
           }}
           onClose={() => setShowPanel(false)}
@@ -122,7 +134,9 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
             <option value="power">Power</option>
           </Select>
         </ToggleLabel>
-        {gameStarted && !gameOver && <SubstitutionButton managedTeam={managedTeam} teams={teams} />}
+        {gameStarted && !gameOver && (
+          <SubstitutionButton managedTeam={managedTeam} teams={teams} strategy={strategy} />
+        )}
         {notifPermission === "granted" && (
           <NotifBadge $ok={true} data-testid="notif-permission-badge">
             🔔 on

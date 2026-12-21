@@ -19,8 +19,7 @@ import { computeBatterFatigueFactor } from "./pitchSimulation";
 import type { Strategy } from "./playerTypes";
 import { PINCH_HITTER_CONTACT_WEIGHT, PINCH_HITTER_POWER_WEIGHT } from "./playerTypes";
 import { applyHandlersInOrder } from "./reducerHelpers";
-import { ZERO_MODS } from "./resolvePlayerMods";
-import { stratMod } from "./strategy";
+import { computeStealSuccessPct } from "./stealOdds";
 
 // Re-export stratMod so existing consumers (e.g. tests) can import from this module.
 export { stratMod } from "./strategy";
@@ -38,17 +37,6 @@ export const canProcessActionAfterGameOver = (action: GameAction): boolean =>
 
 const createLogger = (dispatchLogger: (action: LogAction) => void) => (message: string) => {
   dispatchLogger({ type: "log", payload: message });
-};
-
-const computeStealSuccessPct = (base: 0 | 1, strategy: Strategy, state: State): number => {
-  const base_pct = base === 0 ? 70 : 60;
-  const runnerId = state.baseRunnerIds?.[base] ?? null;
-  const runnerSpeedMod = runnerId
-    ? (state.resolvedMods?.[state.atBat as 0 | 1]?.[runnerId] ?? ZERO_MODS).speedMod
-    : 0;
-  // speedMod: +20 → 10% better steal odds; -20 → 10% worse
-  const speedFactor = 1 + runnerSpeedMod / 200;
-  return Math.round(base_pct * stratMod(strategy, "steal") * speedFactor);
 };
 
 /**

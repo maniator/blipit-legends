@@ -36,6 +36,8 @@ type Props = {
   pitcherRoles?: Record<string, PitchingRole>;
   /** Batters faced by the current pitcher (for fatigue display). */
   pitcherBattersFaced?: number;
+  /** Player on each base, 1st to 3rd, while this team bats. Null where nobody known stands. */
+  runnerIds?: (string | null)[];
   onSubstitute: (payload: SubstitutePayload) => void;
   onClose: () => void;
 };
@@ -47,6 +49,14 @@ const getPlayerLabel = (id: string, overrides: TeamCustomPlayerOverrides): strin
   const name = getPlayerName(id, overrides);
   const pos = overrides[id]?.position;
   return pos ? `${name} (${pos})` : name;
+};
+
+const BASE_NAMES = ["1st", "2nd", "3rd"];
+
+/** Speed is what a manager looks at when choosing a runner. */
+const getRunnerLabel = (id: string, overrides: TeamCustomPlayerOverrides): string => {
+  const speed = overrides[id]?.speedMod ?? 0;
+  return `${getPlayerLabel(id, overrides)}, speed ${speed > 0 ? "+" : ""}${speed}`;
 };
 
 /** Returns true if a pitcher with the given role can be used as an in-game reliever. */
@@ -67,6 +77,7 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   substitutedOut = [],
   pitcherRoles = {},
   pitcherBattersFaced = 0,
+  runnerIds = [],
   onSubstitute,
   onClose,
 }) => {
@@ -113,6 +124,14 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   }, [rosterPitchers, activePitcherIdx, substitutedOut, pitcherRoles]);
 
   const hasBench = eligibleBench.length > 0;
+  const runners = runnerIds.flatMap((id, base) => {
+    const lineupIdx = id ? lineupOrder.indexOf(id) : -1;
+    return id && lineupIdx >= 0 ? [{ id, base, lineupIdx }] : [];
+  });
+  // The lead runner is the usual one to replace. A runner who has left the bases no longer counts.
+  const [selectedRunnerId, setSelectedRunnerId] = React.useState<string | null>(null);
+  const selectedRunner =
+    runners.find(({ id }) => id === selectedRunnerId) ?? runners[runners.length - 1];
   const currentPitcherId = rosterPitchers[activePitcherIdx] ?? "";
   // Only show reliever-eligible pitchers that haven't been substituted out.
   const availablePitcherOptions = rosterPitchers
@@ -136,6 +155,15 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   const handleBatterSub = () => {
     if (!hasBench || !selectedBenchId) return;
     onSubstitute({ kind: "batter", lineupIdx: selectedLineupIdx, benchPlayerId: selectedBenchId });
+  };
+
+  const handleRunnerSub = () => {
+    if (!selectedRunner || !selectedBenchId) return;
+    onSubstitute({
+      kind: "batter",
+      lineupIdx: selectedRunner.lineupIdx,
+      benchPlayerId: selectedBenchId,
+    });
   };
 
   const handlePitcherChange = () => {
@@ -190,6 +218,43 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
           <EmptyNote>No bench players available.</EmptyNote>
         )}
       </Section>
+
+      {hasBench && selectedRunner && (
+        <Section>
+          <SectionTitle>Pinch Runner</SectionTitle>
+          <Row>
+            <SelectField
+              value={selectedRunner.id}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                setSelectedRunnerId(e.target.value)
+              }
+              aria-label="Runner to replace"
+            >
+              {runners.map(({ id, base }) => (
+                <option key={id} value={id}>
+                  {BASE_NAMES[base]}: {getRunnerLabel(id, playerOverrides)}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              value={selectedBenchId}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                setSelectedBenchId(e.target.value)
+              }
+              aria-label="Bench player to run"
+            >
+              {eligibleBench.map((id) => (
+                <option key={id} value={id}>
+                  {getRunnerLabel(id, playerOverrides)}
+                </option>
+              ))}
+            </SelectField>
+            <ActionButton type="button" onClick={handleRunnerSub}>
+              Send In to Run
+            </ActionButton>
+          </Row>
+        </Section>
+      )}
 
       <Section>
         <SectionTitle>Pitching Change</SectionTitle>
