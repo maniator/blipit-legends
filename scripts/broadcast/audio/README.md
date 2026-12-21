@@ -2,7 +2,7 @@
 
 Builds the crowd, umpire and public-address clips in `public/broadcast/audio/`. The organ, bat, glove, dirt and wall sounds are not here: the browser synthesizes them from `src/features/broadcast/audio/`.
 
-No recordings are used. Individual voices are spoken by Kokoro-82M (Apache 2.0) with its stock voices, then hundreds of them are varied in size, distance and timing, mixed with synthesized applause, softened at the top so overlapping sibilants and claps do not become hiss, and placed in a synthesized stadium.
+No recordings are used, and nobody real is imitated. Every umpire, vendor, fan and stadium announcer is a voice invented by Qwen3-TTS 1.7B VoiceDesign (Apache 2.0) from the written descriptions in `cast.mjs`. The sung syllables of "Take Me Out to the Ball Game" (words and music 1908, public domain) are spoken by Kokoro-82M (Apache 2.0) with its stock voices and moved onto the melody by `sing.mjs`. Hundreds of voices are then varied in size, distance and timing, mixed with synthesized applause, softened at the top so overlapping sibilants and claps do not become hiss, and placed in a synthesized stadium.
 
 ## Rebuild
 
@@ -11,18 +11,32 @@ The tools are kept out of the app's dependencies. Install them in a scratch fold
 ```bash
 mkdir /tmp/audio-tools && cd /tmp/audio-tools && npm init -y
 npm install --ignore-scripts kokoro-js@1.2.1 kokoro-q8-shards@1.0.0
+python3 -m venv py && py/bin/pip install qwen-tts==0.1.1
+```
+
+Download [Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) at revision `5ecdb67327fd37bb2e042aab12ff7391903235d3` (4.5 GB, keep the folder layout) into `/tmp/audio-tools/qwen`. Then:
+
+```bash
 cd <repository>/scripts/broadcast/audio
+node designed.mjs /tmp/audio-cache
+/tmp/audio-tools/py/bin/python voices.py /tmp/audio-tools/qwen /tmp/audio-cache
 for i in 0 1 2; do node prewarm.mjs /tmp/audio-tools /tmp/audio-cache $i 3 & done; wait
 node build.mjs /tmp/audio-tools /tmp/audio-cache
 ```
 
-`ffmpeg` with `libmp3lame` must be on the path. Speaking every line takes a few minutes once; after that a build takes about 20 seconds. Pass a name prefix as a third argument to rebuild only some clips, for example `roar`.
+`ffmpeg` with `libmp3lame` must be on the path. Speaking every line takes about 15 minutes on four processor cores; after that a build takes about 20 seconds. Pass a name prefix as a third argument to rebuild only some clips, for example `roar`.
 
-| File          | Role                                                        |
-| ------------- | ----------------------------------------------------------- |
-| `lines.mjs`   | Every line anyone says, and which voice says it             |
-| `kokoro.mjs`  | Offline speech, with the model's checksum verified          |
-| `dsp.mjs`     | Mixing, stadium reverb, leveling and MP3 encoding           |
-| `crowd.mjs`   | How each crowd clip is put together                         |
-| `prewarm.mjs` | Speaks a share of the lines, so several can run in parallel |
-| `build.mjs`   | Writes the clips                                            |
+The designed voices are sampled, so another machine or batch size gives different readings. To hear alternatives, run `node designed.mjs <cache> 3` before `voices.py`, listen, and set `take` on the line in `cast.mjs`.
+
+| File           | Role                                                            |
+| -------------- | --------------------------------------------------------------- |
+| `cast.mjs`     | Every spoken line, and a description of who says it             |
+| `designed.mjs` | Lists the lines still to be spoken, and loads the finished ones |
+| `voices.py`    | Speaks them with the voice-design model                         |
+| `song.mjs`     | Words, notes and singers of the singalong                       |
+| `kokoro.mjs`   | Speaks the sung syllables, with the model's checksum verified   |
+| `prewarm.mjs`  | Speaks a share of the syllables, so several can run in parallel |
+| `sing.mjs`     | Moves spoken syllables onto the melody                          |
+| `dsp.mjs`      | Mixing, stadium reverb, leveling and MP3 encoding               |
+| `crowd.mjs`    | How each crowd clip is put together                             |
+| `build.mjs`    | Writes the clips                                                |
