@@ -11,7 +11,15 @@ import {
   sampleMotion,
 } from "./sample";
 import { REST_SKELETON } from "./skeleton";
-import { ALL_MOTIONS, angleBetween, distance, footDrift, momentOf, play } from "./testProbe";
+import {
+  ALL_MOTIONS,
+  angleBetween,
+  distance,
+  footDrift,
+  type Moment,
+  momentOf,
+  play,
+} from "./testProbe";
 import type { BoneName, MotionName, MotionParams } from "./types";
 import { add, dot, normalize, reject, rotate, sub } from "./vec";
 
@@ -343,6 +351,50 @@ describe("baseball mechanics", () => {
       const { pose, joints } = momentOf(name, t, { side, style: 0.5, target: at });
       expect(distance(joints.hand_l, pose.handL)).toBeLessThan(0.06);
       expect(distance(joints.hand_r, pose.handR)).toBeLessThan(0.06);
+    }
+  });
+});
+
+describe("swings by where the ball goes", () => {
+  const swingTo = (pull: number, loft: number, style = 0): Moment[] =>
+    play("bat_swing", { side: "R", style, aim: { pull, loft } });
+  const at = (moments: Moment[], t: number) => moments[Math.round(t * 120)].pose;
+  const { markers, duration } = getMotionInfo("bat_swing");
+  const contact = markers.contact ?? 0;
+
+  it("turns the barrel round further on a pulled ball", () => {
+    const pulled = at(swingTo(1, 0), contact).batDir as Vec3;
+    const other = at(swingTo(-1, 0), contact).batDir as Vec3;
+    expect(pulled[0] - other[0]).toBeGreaterThan(0.3);
+  });
+
+  it("finishes higher on a fly ball than on a grounder", () => {
+    const fly = at(swingTo(0, 1), contact + 0.2);
+    const grounder = at(swingTo(0, -1), contact + 0.2);
+    expect(fly.handL[1] - grounder.handL[1]).toBeGreaterThan(0.12);
+  });
+
+  it("stays within what joints can do, and ends the same way for the run to first", () => {
+    const end = at(swingTo(0, 0), duration).handL;
+    for (const style of [0, 1 / 16]) {
+      for (const [pull, loft] of [
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1],
+      ]) {
+        // prettier-ignore
+        const moments = swingTo(pull, loft, style);
+        let turn = 0;
+        for (let i = 1; i < moments.length; i += 1)
+          for (const bone of ["hand_l", "hand_r", "lowerarm_l", "lowerarm_r"] as const)
+            turn = Math.max(
+              turn,
+              angleBetween(moments[i - 1].rotations[bone], moments[i].rotations[bone]) * 120,
+            );
+        expect(turn).toBeLessThan(56);
+        expect(distance(at(moments, duration).handL, end)).toBeLessThan(0.01);
+      }
     }
   });
 });
