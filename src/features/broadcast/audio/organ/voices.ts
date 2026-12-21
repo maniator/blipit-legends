@@ -5,6 +5,8 @@ import { createDrawbarWave, toneFrequency } from "./tone";
 const PART_LEVEL: Record<OrganPart, number> = { lead: 0.2, chord: 0.055, bass: 0.17 };
 const ATTACK = 0.006;
 const RELEASE = 0.03;
+/** Seconds a note may be late and still be worth playing. */
+const MISSED = 0.05;
 const KEY_CLICK_SECONDS = 0.012;
 
 export interface OrganVoices {
@@ -49,6 +51,8 @@ export const createOrganVoices = (
 
   return {
     play: (note, origin, destination) => {
+      // After a stall, missed notes are gone; playing them now would land them in one cluster.
+      if (origin + note.at < ctx.currentTime - MISSED) return;
       const start = Math.max(origin + note.at, ctx.currentTime);
       // A sliver of air between keys keeps repeated notes distinct.
       const end = Math.max(start + 0.05, origin + note.at + note.length - 0.025);

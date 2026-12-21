@@ -5,6 +5,8 @@ export interface CrowdBed {
   setExcitement(level: number): void;
   /** A swell after something happened, settling over several seconds. */
   lift(amount: number): void;
+  /** Ends a swell early, after a skip. */
+  calm(): void;
   setRunning(running: boolean): void;
 }
 
@@ -96,6 +98,10 @@ export const createBed = (
         level.gain.setTargetAtTime(layer.level(peak), now, 0.35);
       });
       settle(now + 1.5 + 3 * amount, 3);
+    },
+    calm: () => {
+      playing.forEach(({ level }) => level.gain.cancelScheduledValues(ctx.currentTime));
+      settle(ctx.currentTime, 0.3);
     },
     setRunning: (running) => {
       if (running) {

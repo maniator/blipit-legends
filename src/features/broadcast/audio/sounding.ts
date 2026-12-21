@@ -6,11 +6,27 @@ export interface Sounding {
   ): GainNode;
   /** Fades and stops everything, including what has not started yet. */
   flush(seconds: number): void;
+  /** How many are playing or waiting to. */
+  count(): number;
 }
+
+/** Lets an event through once per interval, so a burst of late cues does not stack up. */
+export const createGate = (now: () => number) => {
+  const last = new Map<string, number>();
+  return {
+    pass: (key: string, seconds: number): boolean => {
+      const at = last.get(key);
+      if (at !== undefined && now() - at < seconds) return false;
+      last.set(key, now());
+      return true;
+    },
+  };
+};
 
 export const createSounding = (ctx: BaseAudioContext): Sounding => {
   const active = new Map<AudioBufferSourceNode, GainNode>();
   return {
+    count: () => active.size,
     start: (source, { gain, destination, when = ctx.currentTime, onEnd }) => {
       const level = ctx.createGain();
       level.gain.value = Math.max(0, gain);

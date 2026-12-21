@@ -3,6 +3,8 @@ import type { Engine } from "./engine";
 import { createEngine } from "./engine";
 import type { AudioChannel, CreateStadiumAudio, StadiumAudio } from "./types";
 
+/** How long after asking the clock to start a cue may count on it doing so. */
+const STARTING_MS = 500;
 const PAUSE_FADE = 0.08;
 /** Lets the fade reach silence before the clock stops. */
 const SUSPEND_DELAY_MS = 120;
@@ -23,7 +25,7 @@ const openContext = (): AudioContext | null => {
  * Stadium sound for Classic and 3D. Browsers allow no audio before a gesture, so everything is
  * remembered until `unlock` and one-shots before it are simply not heard.
  */
-export const createStadiumAudio: CreateStadiumAudio = ({ identity }) => {
+export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
   let ctx: AudioContext | null = null;
   let engine: Engine | null = null;
   let paused = false;
@@ -32,6 +34,23 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity }) => {
   let listener: Parameters<StadiumAudio["setListener"]>[0] = null;
   let excitement: number | null = null;
   const volumes = new Map<AudioChannel, number>();
+
+  let startedAt = -Infinity;
+
+  const resume = (): Promise<void> => {
+    startedAt = performance.now();
+    return settle(ctx?.resume());
+  };
+
+  /**
+   * The engine, if a one-shot asked for now would be heard now. While the clock is stopped,
+   * cues would wait at one instant and all go off together when it restarts.
+   */
+  const live = (): Engine | null => {
+    if (paused || !ctx) return null;
+    const starting = performance.now() - startedAt < STARTING_MS;
+    return ctx.state === "running" || starting ? engine : null;
+  };
 
   const cancelSuspend = (): void => {
     if (suspending !== null) clearTimeout(suspending);
@@ -45,7 +64,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity }) => {
   const open = (): void => {
     ctx = openContext();
     if (!ctx) return;
-    engine = createEngine({ ctx, identity, fetcher: fetchClip });
+    engine = createEngine({ ctx, identity, game, fetcher: fetchClip });
     volumes.forEach((volume, channel) => engine?.setVolume(channel, volume));
     engine.setListener(listener);
     if (excitement !== null) engine.setExcitement(excitement);
@@ -58,7 +77,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity }) => {
       if (!ctx) open();
       if (!ctx || !engine) return;
       void engine.load();
-      await settle(ctx.resume());
+      await resume();
       // The gesture unlocks the context even when the broadcast itself is paused.
       if (paused && !disposed) await settle(ctx.suspend());
     },
@@ -72,7 +91,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity }) => {
       cancelSuspend();
       if (!ctx || !engine) return;
       if (!next) {
-        void settle(ctx.resume());
+        void resume();
         engine.setOpen(true, PAUSE_FADE);
         return;
       }
@@ -91,10 +110,10 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity }) => {
       excitement = level;
       engine?.setExcitement(level);
     },
-    playSound: (sound, at, gain) => engine?.playSound(sound, at, gain),
-    playUmpire: (call) => engine?.playUmpire(call),
-    playCrowd: (reaction, intensity, favors) => engine?.playCrowd(reaction, intensity, favors),
-    playOrgan: (piece, options) => engine?.playOrgan(piece, options) ?? 0,
+    playSound: (sound, at, gain) => live()?.playSound(sound, at, gain),
+    playUmpire: (call) => live()?.playUmpire(call),
+    playCrowd: (reaction, intensity, favors) => live()?.playCrowd(reaction, intensity, favors),
+    playOrgan: (piece, options) => live()?.playOrgan(piece, options) ?? 0,
     fadeOrgan: (seconds) => engine?.fadeOrgan(seconds),
     boothInput: () => engine?.booth ?? null,
     dispose: () => {

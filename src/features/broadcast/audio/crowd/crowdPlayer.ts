@@ -12,6 +12,8 @@ export interface CrowdPlayer {
   /** The whole house on one beat, at a time on the audio clock. */
   clap(when: number, sounding: Sounding): void;
   shout(kind: "hey" | "charge", when: number, sounding: Sounding): void;
+  /** Drops any lingering swell at once. */
+  calm(): void;
   setAudible(audible: boolean): void;
   /** Call when more clips have arrived. */
   refresh(): void;
@@ -57,6 +59,7 @@ export const createCrowdPlayer = (options: CrowdPlayerOptions): CrowdPlayer => {
 
   return {
     setExcitement: bed.setExcitement,
+    calm: bed.calm,
     react: (reaction, intensity, favors) => {
       const { voices, lift } = planReaction(reaction, intensity, favors);
       voices.forEach(({ takes, gain, section }) =>

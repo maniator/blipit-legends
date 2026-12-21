@@ -37,4 +37,6 @@ export interface StadiumAudio {
 export type CreateStadiumAudio = (options: {
   /** Home ballpark identity: picks organ registration, keys and repertoire order. */
   identity: string;
+  /** Stable text for this matchup, so one park's organist varies the program between games. */
+  game?: string;
 }) => StadiumAudio;
