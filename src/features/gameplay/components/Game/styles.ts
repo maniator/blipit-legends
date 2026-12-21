@@ -1,5 +1,5 @@
 import { mq } from "@shared/utils/mediaQueries";
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
 /**
  * Height of the fixed log panel on mobile.  Must stay in sync between
@@ -8,7 +8,41 @@ import styled from "styled-components";
  */
 const MOBILE_LOG_HEIGHT = "33dvh";
 
-export const GameDiv = styled.main`
+/** The 3D picture runs edge to edge on phones, and fills them when they are held sideways. */
+const broadcastFrame = css`
+  ${mq.mobile} {
+    width: 100%;
+    border: 0;
+    padding: 0 0 calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
+
+    > :first-child {
+      padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+    }
+  }
+  ${mq.phoneLandscape} {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    border: 0;
+    padding: 0;
+
+    > :first-child {
+      flex-wrap: nowrap;
+      height: 52px;
+      box-sizing: border-box;
+      padding: 0 max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right)) 0
+        max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left));
+    }
+    /* The statistics follow the picture instead of covering it. */
+    [data-testid="log-panel"] {
+      position: static;
+      height: auto;
+      width: auto;
+    }
+  }
+`;
+
+export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   color: ${({ theme }) => theme.colors.textPrimary};
   display: flex;
   flex-direction: column;
@@ -30,6 +64,8 @@ export const GameDiv = styled.main`
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
     padding-bottom: calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
   }
+
+  ${({ $broadcast }) => $broadcast && broadcastFrame}
 `;
 
 export const GameBody = styled.div<{ $single?: boolean }>`

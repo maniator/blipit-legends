@@ -18,7 +18,9 @@ import { IconButton } from "../shared.styles";
 import type { PanelName } from "../TransportBar";
 import TransportBar from "../TransportBar";
 import { useDocumentHidden } from "../useDocumentHidden";
+import { useIdleControls } from "../useIdleControls";
 import { useShortcuts } from "../useShortcuts";
+import ViewActions from "../ViewActions";
 import {
   BugSlot,
   Caption,
@@ -41,6 +43,9 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   playback,
   replay,
   fullscreen,
+  floating,
+  alerts,
+  voice,
   manager,
   caption,
   reducedMotion,
@@ -82,12 +87,17 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     escape: panel ? () => setPanel(null) : null,
   });
 
+  const controlsIdle = useIdleControls(
+    overlayRef,
+    playback.paused || replaying || deciding || panel !== null || state.gameOver,
+  );
+
   const panelTitle =
     panel === "settings" ? "Broadcast settings" : controls ? "Manager" : "Simulation";
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
-      <Frame>
+      <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
         </BugSlot>
@@ -126,26 +136,38 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                 </IconButton>
               </PanelHeader>
               {panel === "settings" ? (
-                <SettingsPanel settings={settings} onChange={onSettingsChange} />
+                <SettingsPanel
+                  settings={settings}
+                  onChange={onSettingsChange}
+                  alerts={alerts}
+                  voice={voice}
+                />
               ) : (
                 <ManagerPanel manager={manager} />
               )}
             </Panel>
           )}
         </SideSlot>
-        {settings.captions && caption && (
+        {settings.captions && caption && !floating?.failed && (
           <Caption data-testid="broadcast-caption">
             <strong>{ANNOUNCERS[caption.speaker].first}</strong>
             {caption.text}
           </Caption>
         )}
-        <TransportSlot>
+        {floating?.failed && (
+          <Caption role="alert">This browser could not open the floating window.</Caption>
+        )}
+        <TransportSlot
+          $idle={controlsIdle}
+          $deciding={deciding}
+          $still={reducedMotion}
+          data-idle={controlsIdle}
+        >
           {replay ? (
             <ReplayBar replay={replay} />
           ) : (
             <TransportBar
               playback={playback}
-              fullscreen={fullscreen}
               settings={settings}
               onSettingsChange={onSettingsChange}
               canManage={controls !== null}
@@ -154,6 +176,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               onTogglePanel={togglePanel}
             />
           )}
+          {!replaying && <ViewActions fullscreen={fullscreen} floating={floating} />}
         </TransportSlot>
       </Frame>
     </Stage>

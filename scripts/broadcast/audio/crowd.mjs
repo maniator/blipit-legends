@@ -9,7 +9,7 @@ const pick = (list, noise) => list[Math.floor(noise() * list.length)];
 
 /** Sizes from children to big men; most are ordinary. */
 const bodyPitch = (noise, lift) =>
-  (noise() < 0.12 ? 1.35 + noise() * 0.25 : 0.88 + noise() * 0.26) * lift;
+  (noise() < 0.1 ? 1.22 + noise() * 0.2 : 0.88 + noise() * 0.26) * lift;
 
 const addPeople = (scene, voices, options) => {
   const { seed, count, when, lift = 1, near = 0.15, wrap = 0, gain = 1 } = options;

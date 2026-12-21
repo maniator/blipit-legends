@@ -9,7 +9,15 @@ import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
-import { bagSpot, coverFor, fieldBall, offBag, quickestRelease, supportPlay } from "./fielding";
+import {
+  bagSpot,
+  coverFor,
+  fieldBall,
+  inFrontOf,
+  offBag,
+  quickestRelease,
+  supportPlay,
+} from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { callIt } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
@@ -59,7 +67,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     const bag = move.outAt as Bag;
     const more = i < outs.length - 1;
     const cover = coverFor(bag, plan.fielder);
-    const spot = bagSpot(bag);
+    const spot = inFrontOf(bag);
     const from = draft.get(holder).where(ready).at;
     const metres = distance(from, spot);
     let arrive: number;
@@ -162,7 +170,7 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
     const arrive = release + flightTime;
     if (cover !== plan.fielder) {
       const contested = target !== undefined && arrive - target.arrive < 0.9;
-      const post = contested ? bagSpot(bag) : offBag(bag);
+      const post = contested ? inFrontOf(bag) : offBag(bag);
       if (distance(pin.where(arrive - 0.8).at, post) > 0.4)
         pin.go({ t0: breaks, t1: arrive - 0.8, via: [post] });
       draft.throwTo({ from: plan.fielder, to: cover, release, arrive });
@@ -206,6 +214,8 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
 };
 
 const TROT = 5.1;
+/** At high speed the picture leaves the trot this long after the ball is gone. */
+const QUICK_TROT = 7;
 
 /** Everybody scores at a trot, in order, and is met at the plate. */
 const roundTheBases = (ctx: PlayContext): number => {
@@ -246,7 +256,7 @@ const roundTheBases = (ctx: PlayContext): number => {
 export const playBall = (
   draft: ScriptDraft,
   event: PitchEvent,
-  { delivery, vary }: { delivery: Delivery; vary: Cosmetic },
+  { delivery, vary, hurried }: { delivery: Delivery; vary: Cosmetic; hurried: boolean },
 ): number => {
   const contactAt = delivery.cross;
   const spots = Object.fromEntries(
@@ -272,7 +282,8 @@ export const playBall = (
   if (caughtAt === null) {
     draft.revealAt = plan.clears ?? contactAt + 4;
     draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.5];
-    return roundTheBases(ctx);
+    const home = roundTheBases(ctx);
+    return hurried ? Math.min(home, draft.revealAt + QUICK_TROT) : home;
   }
 
   const bags = event.moves.flatMap((m): Bag[] =>

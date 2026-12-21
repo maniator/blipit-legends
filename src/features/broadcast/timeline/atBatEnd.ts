@@ -33,11 +33,24 @@ export const awardFirst = (draft: ScriptDraft, event: PitchEvent, t: number): nu
   return last;
 };
 
+/** Between pitches a hitter lets go: out of the box, or a breath and a look round inside it. */
+const unwind = (
+  draft: ScriptDraft,
+  t: number,
+  { swung, vary }: { swung: boolean; vary: Cosmetic },
+): number => {
+  const batter = draft.get("batter");
+  if (swung) return batter.play("bat_leave", Math.max(t, batter.idleFrom + 0.5), "bat_rest");
+  return vary.chance(0.5)
+    ? batter.play("bat_step_out", t, "bat_rest")
+    : batter.play("bat_relax", t, "bat_stance");
+};
+
 /** A pitch nobody puts in play. Returns when the action is over. */
 export const playTaken = (
   draft: ScriptDraft,
   event: PitchEvent,
-  { delivery, vary }: { delivery: Delivery; vary: Cosmetic },
+  { delivery, vary, hurried }: { delivery: Delivery; vary: Cosmetic; hurried: boolean },
 ): number => {
   const { outcome, result } = event;
   const batter = draft.get("batter");
@@ -63,15 +76,18 @@ export const playTaken = (
     return calledAt + 3;
   }
   callIt(draft, "ump_plate", calledAt, outcome === "ball" ? "ball" : "strike");
-  batter.loop("stand", calledAt + 0.8);
-  return calledAt + 0.8;
+  const over = calledAt + 0.8;
+  if (hurried) return over;
+  const swung = outcome === "swinging_strike";
+  // The ball goes back to the pitcher meanwhile.
+  return Math.max(over, unwind(draft, calledAt + 0.1, { swung, vary }) - 1.3);
 };
 
 /** Contact, but out of play. */
 export const playFoul = (
   draft: ScriptDraft,
   event: PitchEvent,
-  { delivery, vary }: { delivery: Delivery; vary: Cosmetic },
+  { delivery, vary, hurried }: { delivery: Delivery; vary: Cosmetic; hurried: boolean },
 ): number => {
   const { cross, crossing } = delivery;
   swingAt(draft, delivery);
@@ -92,5 +108,6 @@ export const playFoul = (
   draft.highlight = [Math.max(0, delivery.release - 1), cross + 1.5];
   // The umpire hands out a fresh ball.
   draft.hold(cross + hang + 0.6, "C", "throwing");
-  return Math.max(cross + hang + 0.7, draft.revealAt + 0.6);
+  const over = Math.max(cross + hang + 0.7, draft.revealAt + 0.6);
+  return hurried ? over : Math.max(over, unwind(draft, cross + 1, { swung: true, vary }));
 };

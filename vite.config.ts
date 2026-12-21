@@ -11,6 +11,15 @@ export default defineConfig(({ mode }) => ({
     emptyOutDir: true,
     rollupOptions: {
       output: {
+        // Kept in their own folder so the service worker can leave them out of the first install.
+        chunkFileNames: ({ moduleIds }) =>
+          moduleIds.some((id) =>
+            /\/node_modules\/three\/|\/features\/broadcast\/(renderer|components\/BroadcastStage)\//.test(
+              id.split(path.sep).join("/"),
+            ),
+          )
+            ? "assets/broadcast/[name]-[hash].js"
+            : "assets/[name]-[hash].js",
         manualChunks(id) {
           const normalizedId = id.split(path.sep).join("/");
           if (
@@ -61,12 +70,9 @@ export default defineConfig(({ mode }) => ({
       manifest: false,
       injectManifest: {
         rollupFormat: "es",
-        globPatterns: [
-          "**/*.{js,css,html,woff2}",
-          "images/**",
-          "manifest.webmanifest",
-          "broadcast/audio/*.mp3",
-        ],
+        globPatterns: ["**/*.{js,css,html,woff2}", "images/**", "manifest.webmanifest"],
+        // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
+        globIgnores: ["assets/broadcast/**", "**/*.worker-*.js", "broadcast/**"],
       },
     }),
   ] as ViteUserConfig["plugins"],

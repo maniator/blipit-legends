@@ -34,6 +34,8 @@ export interface BroadcastSound {
   audio: () => StadiumAudio | null;
   caption: BoothLine | null;
   voice: VoiceEngineKind;
+  /** Why the booth gave up the studio voices, in words for the viewer. */
+  voiceReason: string | null;
   pack: VoicePack | null;
 }
 
@@ -54,6 +56,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const engineRef = React.useRef<VoiceEngine | null>(null);
   const [caption, setCaption] = React.useState<BoothLine | null>(null);
   const [voice, setVoice] = React.useState<VoiceEngineKind>("silent");
+  const [voiceReason, setVoiceReason] = React.useState<string | null>(null);
   const [pack, setPack] = React.useState<VoicePack | null>(null);
   const latest = React.useRef({ settings, state, paused });
   latest.current = { settings, state, paused };
@@ -88,7 +91,11 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
       const engine = createVoiceEngine({
         output: () => audio.boothInput(),
         pack: voices,
-        onKindChange: (kind) => live && setVoice(kind),
+        onKindChange: (kind, reason) => {
+          if (!live) return;
+          setVoice(kind);
+          setVoiceReason(reason);
+        },
       });
       const writer = createCommentaryWriter();
       writer.reset(latest.current.state());
@@ -96,6 +103,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
       boothRef.current = createBoothConductor({ writer, engine, onLine: setCaption });
       boothRef.current.setPaused(latest.current.paused);
       setVoice(engine.kind);
+      setVoiceReason(null);
       applyVolumes();
     };
     openBooth();
@@ -175,5 +183,5 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   }, []);
 
   const audio = React.useCallback(() => audioRef.current, []);
-  return { onScript, onCue, onFlush, whenReady, audio, caption, voice, pack };
+  return { onScript, onCue, onFlush, whenReady, audio, caption, voice, voiceReason, pack };
 };

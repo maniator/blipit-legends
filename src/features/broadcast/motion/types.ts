@@ -107,6 +107,8 @@ export type MotionName =
   | "bat_rest"
   | "bat_step_out"
   | "bat_step_in"
+  | "bat_relax"
+  | "bat_leave"
   | "bat_gloves"
   | "bat_loosen"
   | "bat_twist"

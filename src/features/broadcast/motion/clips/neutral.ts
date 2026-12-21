@@ -42,9 +42,14 @@ export const SLOTTED: Neutral = { ...SLOT, armL: slotArmL, armR: slotArmR };
 export const LEADING: Neutral = { ...LEAD, look: [3, 1.4, 14], armL: leadArmL, armR: leadArmR };
 export const COME_SET: Neutral = { ...SET, look: HOME_LOOK, armL: setArmL, armR: setArmR };
 
-/** Out of the box, the bat hanging from the bottom hand. */
+/** Off duty with a bat: feet apart, one knee loose, shoulders dropped, the bat hanging. */
 export const BAT_REST: Neutral = {
-  ...STAND,
+  pelvis: [-0.06, 0.962, 0],
+  hips: [8, 5, -5],
+  chest: [-5, 10, 6],
+  look: STAND.look,
+  footL: [0.22, 0, 0.2, 26, 0],
+  footR: [-0.18, 0, 0.05, -18, 0],
   armL: hand("l", [0.14, -0.46, 0.12], { elbow: [0.5, -0.2, -1], turn: 15 }),
   armR: standArmR,
   bat: [0.27, 0.86, 0.2, -0.12, -0.72, 0.68],
