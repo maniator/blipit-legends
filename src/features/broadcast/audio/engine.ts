@@ -182,7 +182,10 @@ export const createEngine = (options: EngineOptions): Engine => {
       organ.play(performance, music, { bright: BRIGHT.has(piece), level: tune.sung ? 0.6 : 1 });
       if (volumes.crowd > 0) {
         if (tune.sung) crowd.sing(music, performance.body, ceremony);
-        performance.claps.forEach((at) => crowd.clap(music + at, ceremony));
+        crowd.clap(
+          performance.claps.map((at) => music + at),
+          ceremony,
+        );
         if (performance.shout)
           crowd.shout(performance.shout.kind, music + performance.shout.at, ceremony);
       }
