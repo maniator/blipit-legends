@@ -73,8 +73,8 @@ export const fieldGround: ClipBuilder = () => {
     armL: [
       [0, readyArmL],
       [0.3, pin("l", [0.12, 0.3, 0.5], { ...DROP, turn: -80, flex: 0 })],
-      [c, pin("l", [0.05, 0.2, 0.58], { ...DROP, turn: -88, flex: 6 })],
-      [c + 0.08, pin("l", [0.05, 0.22, 0.5], { ...DROP, turn: -80, flex: 18 })],
+      [c, pin("l", [0.05, 0.13, 0.58], { ...DROP, turn: -88, flex: 6 })],
+      [c + 0.08, pin("l", [0.05, 0.16, 0.5], { ...DROP, turn: -80, flex: 18 })],
       [0.9, gatherL],
     ],
     armR: [

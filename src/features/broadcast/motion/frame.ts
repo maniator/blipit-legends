@@ -11,7 +11,14 @@ import {
   REST_SKELETON,
   type Side,
 } from "./skeleton";
-import { clavicleOrigin, solveClavicle, solveJoint, solveTorso, type TorsoFrame } from "./solver";
+import {
+  bendDirection,
+  clavicleOrigin,
+  solveClavicle,
+  solveJoint,
+  solveTorso,
+  type TorsoFrame,
+} from "./solver";
 import type { BodyPose } from "./types";
 import {
   add,
@@ -46,6 +53,8 @@ export interface BatGoal {
   /** How far each hand follows the bat rather than its own arm goal. */
   bottom: number;
   top: number;
+  /** Already falling: the hands still finish their motion from it, but nobody holds it. */
+  dropped?: boolean;
 }
 
 /** A pose as motions author it: torso, gaze, arms on the chest, feet on the ground. */
@@ -78,13 +87,26 @@ const restingShoulder = (torso: TorsoFrame, side: Side): Vec3 =>
     rotate(torso.chest, boneOffset(REST_SKELETON, `upperarm_${side}`)),
   );
 
+const elbowBend = (torso: TorsoFrame, side: Side, shoulder: Vec3, wrist: Vec3, pole: Vec3): Vec3 =>
+  bendDirection(
+    shoulder,
+    wrist,
+    pole,
+    rotate(torso.chest, [side === "l" ? 0.4 : -0.4, -0.8, -0.4]),
+  );
+
 /** Wrist and hand placement for an arm goal on a given torso. */
 export const placeArm = (torso: TorsoFrame, side: Side, goal: ArmGoal) => {
   const wrist = add(restingShoulder(torso, side), rotate(torso.chest, goal.at));
-  const elbowDir = rotate(torso.chest, goal.elbow);
   const shoulder = shoulderOf(torso, side, wrist);
+  const elbowDir = elbowBend(torso, side, shoulder, wrist, rotate(torso.chest, goal.elbow));
   const { joint } = solveJoint(shoulder, wrist, elbowDir, UPPER_ARM, FOREARM);
-  return { wrist, elbowDir, ...orientHand(side, shoulder, joint, wrist, goal.turn, goal.flex) };
+  return {
+    wrist,
+    pole: rotate(torso.chest, goal.elbow),
+    elbowDir,
+    ...orientHand(side, shoulder, joint, wrist, goal.turn, goal.flex),
+  };
 };
 
 /** The arm goal that puts the wrist at a point of the actor's frame. */
@@ -100,22 +122,28 @@ const holdHandle = (
   grip: Vec3,
   handle: Vec3,
   elbowDir: Vec3,
-): { wrist: Vec3; dir: Vec3; palm: Vec3 } => {
+): { wrist: Vec3; dir: Vec3; palm: Vec3; bend: Vec3 } => {
   const s = side === "l" ? 1 : -1;
   let wrist = grip;
   let dir: Vec3 = [0, 0, 1];
   let palm: Vec3 = [0, 1, 0];
+  let bend = elbowDir;
   for (let i = 0; i < 4; i += 1) {
     const shoulder = shoulderOf(torso, side, wrist);
-    const { joint } = solveJoint(shoulder, wrist, elbowDir, UPPER_ARM, FOREARM);
+    bend = elbowBend(torso, side, shoulder, wrist, elbowDir);
+    const { joint } = solveJoint(shoulder, wrist, bend, UPPER_ARM, FOREARM);
     const forearm = normalize(sub(wrist, joint));
     const along = clamp(dot(forearm, handle), -0.45, 0.6);
-    dir = normalize(addScaled(normalize(reject(forearm, handle)), handle, along * 0.75));
+    // Knuckles follow the forearm, drawn down and ahead of the chest. Without that
+    // pull the wrist would flip when the handle runs along the forearm.
+    const ahead = rotate(torso.chest, [-s * 0.2, -0.6, 0.3]);
+    const across = normalize(reject(addScaled(forearm, ahead, 0.8), handle));
+    dir = normalize(addScaled(across, handle, along * 0.75));
     palm = normalize(cross(dir, handle));
     if (s < 0) palm = [-palm[0], -palm[1], -palm[2]];
     wrist = addScaled(addScaled(grip, dir, -GRIP.along), palm, -GRIP.out);
   }
-  return { wrist, dir, palm };
+  return { wrist, dir, palm, bend };
 };
 
 const headRotation = (torso: TorsoFrame, look: Vec3): Vec3 => {
@@ -146,7 +174,7 @@ export const ankleOver = ({ ball, yaw, pitch }: FootGoal): Vec3 => {
   ];
 };
 
-const kneeDirection = (torso: TorsoFrame, foot: FootGoal, side: Side): Vec3 => {
+const kneeDirection = (torso: TorsoFrame, origin: Vec3, foot: FootGoal, side: Side): Vec3 => {
   const out = side === "l" ? 1 : -1;
   const forward = rotate(torso.pelvis, [0, 0, 1]);
   const yaw = foot.yaw + out * (foot.splay ?? 0) * DEG;
@@ -157,7 +185,9 @@ const kneeDirection = (torso: TorsoFrame, foot: FootGoal, side: Side): Vec3 => {
     Math.cos(yaw) * Math.cos(down),
   ];
   const outward = rotate(torso.pelvis, [out, 0, 0]);
-  return normalize(addScaled(add(forward, toe), outward, 0.08));
+  const open = 0.08 + Math.max(0, foot.splay ?? 0) / 40;
+  const hip = add(origin, rotate(torso.pelvis, boneOffset(REST_SKELETON, `thigh_${side}`)));
+  return bendDirection(hip, ankleOver(foot), addScaled(add(forward, toe), outward, open), outward);
 };
 
 /** Turn an authored frame into the solver's goals. */
@@ -168,16 +198,20 @@ export const finishFrame = (frame: Frame): BodyPose => {
   let batDir: Vec3 | null = null;
   if (frame.bat) {
     const { grip, spread, bottom, top } = frame.bat;
-    batDir = normalize(frame.bat.dir);
+    const handle = normalize(frame.bat.dir);
+    batDir = frame.bat.dropped ? null : handle;
     // Right-handed batters hold the knob end in the left hand.
     const holds = [
       { arm: left, side: "l" as const, at: grip, weight: bottom },
-      { arm: right, side: "r" as const, at: addScaled(grip, batDir, spread), weight: top },
+      { arm: right, side: "r" as const, at: addScaled(grip, handle, spread), weight: top },
     ];
     for (const { arm, side, at, weight } of holds) {
       if (weight <= 0) continue;
-      const held = holdHandle(torso, side, at, batDir, arm.elbowDir);
+      const held = holdHandle(torso, side, at, handle, arm.pole);
       arm.wrist = mix(arm.wrist, held.wrist, weight);
+      // Two opposed bends average to nothing, so the elbow is settled again for the blended wrist.
+      const pole = mix(arm.elbowDir, held.bend, weight);
+      arm.elbowDir = elbowBend(torso, side, shoulderOf(torso, side, arm.wrist), arm.wrist, pole);
       arm.dir = normalize(mix(arm.dir, held.dir, weight));
       arm.palm = normalize(reject(mix(arm.palm, held.palm, weight), arm.dir));
     }
@@ -195,8 +229,8 @@ export const finishFrame = (frame: Frame): BodyPose => {
     palmR: right.palm,
     elbowL: left.elbowDir,
     elbowR: right.elbowDir,
-    kneeL: kneeDirection(torso, frame.footL, "l"),
-    kneeR: kneeDirection(torso, frame.footR, "r"),
+    kneeL: kneeDirection(torso, frame.pelvis, frame.footL, "l"),
+    kneeR: kneeDirection(torso, frame.pelvis, frame.footR, "r"),
     footL: ankleOver(frame.footL),
     footR: ankleOver(frame.footR),
     footRotL: [frame.footL.yaw, frame.footL.pitch],
