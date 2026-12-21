@@ -55,7 +55,14 @@ export class CameraRig {
     const shot: Shot = directing ? directed : { ...directed, kind, subject: "ball" };
 
     const upright = this.camera.aspect < 0.85;
-    const assignment = { script, shot, upright, fresh: directing };
+    const until = script.shots.find(({ t }) => t > directed.t)?.t ?? Infinity;
+    const assignment = {
+      script,
+      shot,
+      until: directing ? until : Infinity,
+      upright,
+      fresh: directing,
+    };
     const handover = !this.operator?.serves(assignment);
     if (!this.operator || handover) this.operator = new Operator(assignment);
     const framing = this.operator.at(time);

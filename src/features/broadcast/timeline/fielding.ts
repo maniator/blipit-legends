@@ -52,6 +52,16 @@ export const outerEdge = beside([
 const REACT = 0.28;
 
 /** Who takes throws at a bag while `busy` is fielding the ball. */
+/** Fielders come up out of the crouch one after another once nothing is left to play for. */
+export const standDown = (draft: ScriptDraft, t: number): void => {
+  DEFENSIVE_POSITIONS.forEach((position, i) => {
+    const actor = draft.actors.get(position);
+    const [last] = actor?.track.segments.slice(-1) ?? [];
+    const at = t + ((i * 5) % 9) * 0.12;
+    if (last?.motion === "field_ready" && last.t0 < at) actor!.loop("stand", at);
+  });
+};
+
 export const coverFor = (bag: Bag, busy: DefensivePosition): DefensivePosition => {
   if (bag === 0) return busy === "1B" ? "P" : "1B";
   if (bag === 1) return ["SS", "3B", "LF", "P", "C"].includes(busy) ? "2B" : "SS";

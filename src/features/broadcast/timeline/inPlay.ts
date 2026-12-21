@@ -44,6 +44,9 @@ interface PlayContext {
   vary: Cosmetic;
 }
 
+/** Speed at the end of the first strides from the plate, m/s. */
+const OUT_OF_BOX = 7;
+
 /** Drops the bat and gets out of the box. */
 const leaveBox = ({ draft, contactAt }: PlayContext): number => {
   const batter = draft.get("batter");
@@ -122,7 +125,7 @@ const runTo = (
     start: batter ? leaveBox(ctx) : ctx.contactAt + 0.22,
     arrive,
     finish,
-    speed: batter ? 7 : undefined,
+    speed: batter ? OUT_OF_BOX : undefined,
   });
 };
 
@@ -234,6 +237,7 @@ const roundTheBases = (ctx: PlayContext): number => {
       start,
       arrive,
       finish: "stop",
+      speed: batter ? OUT_OF_BOX : undefined,
     });
     last = Math.max(last, arrive);
     const wait: GroundPoint = [2 + i * 0.9, 1.6 + i * 0.4];
@@ -320,6 +324,7 @@ export const playBall = (
     batter.go({
       t0: start,
       t1: stop,
+      from: OUT_OF_BOX,
       via: [[origin[0] + (toFirst[0] - origin[0]) * k, origin[1] + (toFirst[1] - origin[1]) * k]],
     });
     headIn(draft, "batter", { t: stop + 0.4, team: event.battingTeam });
