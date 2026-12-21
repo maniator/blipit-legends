@@ -16,6 +16,8 @@ Every shipped asset must be listed here before it is merged. Only licenses compa
 | Grass, dirt, concrete, brick and skyline photographs                               | Grass004, Ground054, Concrete034, Facade006, Facade018A, Facade019A and Facade020A from [ambientCG](https://ambientcg.com), read from the mirror `nyuuzyou/ambientcg` on Hugging Face                                           | ambientCG                                                            | CC0 1.0                                                                                             | Resized and made tileable by `scripts/broadcast/ballpark/photos/build.py`                                                   | `public/broadcast/ballpark/`                                           |
 | Crowd bodies                                                                       | MakeHuman / MPFB2 data in the PyPI wheel `anny` 0.6.2, pinned by hash in `scripts/broadcast/ballpark/crowd/build.py`                                                                                                            | MakeHuman community                                                  | CC0 1.0                                                                                             | Posed and simplified; clothing, hair, caps, signs and the park are original                                                 | `public/broadcast/ballpark/crowd.bin`                                  |
 
+<!-- The in-app credits page (src/features/help/pages/CreditsPage/credits.ts) must name every outside source listed here. -->
+
 ## Evaluated and not used
 
 | Candidate | Reason                                                                                            |
