@@ -203,6 +203,69 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await expect(page.getByTestId("broadcast-scorebug")).toContainText("Lee", { timeout: 30_000 });
   });
 
+  test("the clock on a decision stops while a dialog or scrolling hides it", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 640 });
+    await enter3D(page);
+    await loadDecision(page);
+    const panel = page.getByTestId("manager-decision-panel");
+    const stopped = panel.getByText("timer paused");
+    await expect(panel.getByText(/auto-skip/)).toBeVisible({ timeout: 30_000 });
+
+    await page.getByRole("button", { name: "How to play" }).click();
+    await expect(stopped).toBeAttached();
+    // Longer than a decision lasts when it can be seen.
+    await page.waitForTimeout(12_000);
+    await expect(panel).toBeAttached();
+    await page.keyboard.press("Escape");
+
+    await page.mouse.move(200, 600);
+    await page.mouse.wheel(0, 5000);
+    await expect(stopped).toBeAttached();
+    await page.waitForTimeout(12_000);
+    await page.mouse.wheel(0, -5000);
+    await expect(panel.getByText(/auto-skip/)).toBeInViewport();
+  });
+
+  for (const full of [false, true]) {
+    test(`a pinch hitter chosen during a pitch bats next${full ? ", in full screen" : ""}`, async ({
+      page,
+    }) => {
+      await enter3D(page);
+      await loadDecision(page);
+      if (full) await page.getByRole("button", { name: "Full screen" }).click();
+      await page.getByRole("button", { name: "Manager", exact: true }).click();
+      await page.getByRole("button", { name: "Skip", exact: true }).click();
+      // The pitch is on its way, and its result is already decided.
+      await page.getByRole("button", { name: "Substitution" }).click();
+      const panel = page.getByTestId("substitution-panel");
+      const send = panel.getByRole("button", { name: "Sub In" });
+      await expect(panel.getByTestId("substitution-wait")).toBeVisible();
+      await expect(send).toBeDisabled();
+      await expect(send).toBeEnabled({ timeout: 90_000 });
+
+      // The game stands still for as long as the manager needs.
+      const batter = page.getByTestId("bug-batter");
+      const before = (await batter.textContent())!;
+      const balls = page.getByTestId("broadcast-scorebug").getByRole("status");
+      const count = await balls.textContent();
+      await page.waitForTimeout(6_000);
+      await expect(batter).toHaveText(before);
+      await expect(balls).toHaveText(count!);
+
+      const replace = panel.getByLabel("Player to replace");
+      const order = await replace.locator("option").allTextContents();
+      await replace.selectOption({ index: order.findIndex((name) => name.includes(before)) });
+      const bench = panel.getByLabel("Bench player to bring in").locator("option:checked");
+      const hitter = (await bench.textContent())!.replace(/ \(.*/, "");
+      await send.click();
+      await expect(batter).toHaveText(hitter.split(" ").pop()!);
+
+      // The change counts from the very next pitch: this trip to the plate is the new hitter's.
+      const line = page.getByTestId("log-panel").getByRole("row", { name: hitter });
+      await expect(line).toHaveText(/\d/, { timeout: 150_000 });
+    });
+  }
+
   test("the controls step aside and come back for touch and keyboard", async ({ page }) => {
     await enter3D(page);
     await startGameViaPlayBallIn3D(page);
