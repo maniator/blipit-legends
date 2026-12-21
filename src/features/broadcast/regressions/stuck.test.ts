@@ -33,7 +33,7 @@ afterEach(() => {
 /** Reported: the game stops for good between innings. The clock waits for a cast to be built. */
 it.each([11, 42, 777])(
   "builds the cast of every play of a complete game, seed %s",
-  (seed) => {
+  async (seed) => {
     const pool = new ActorPool(new Group(), library, [look, look]);
     const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
     const stuck: string[] = [];
