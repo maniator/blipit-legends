@@ -7,7 +7,6 @@ import { changePitcher, holdStage, pinchHit, shiftDefense } from "./ceremony";
 import { postCoaches } from "./coaches";
 import { cosmeticFor } from "./cosmetic";
 import { directBuildUp, directContact, directResult, showFeeling } from "./direction";
-import { standDown } from "./fielding";
 import { finale, retireSide } from "./halfEnd";
 import { playBall } from "./inPlay";
 import type { Delivery } from "./pitchSequence";
@@ -17,6 +16,7 @@ import { significanceOf } from "./significance";
 import type { Stage } from "./stage";
 import { playSteal } from "./steal";
 import type { Pacing, PlayScript } from "./types";
+import { standDown, watchPlay } from "./watching";
 
 export interface BuildOptions {
   /** Where the previous script left everyone; null when the broadcast joins the game here. */
@@ -102,8 +102,9 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   // A ball over the fence or a runner safe at the bag leaves nothing to crouch for.
   const decided = event.kind === "steal" || (event.kind === "pitch" && event.result === "homerun");
   const relaxed = decided ? Math.min(deadAt, draft.revealAt + 0.5) : deadAt;
-  standDown(draft, relaxed);
   const contactAt = event.kind === "pitch" && event.outcome === "in_play" ? delivery.cross : null;
+  if (contactAt !== null) watchPlay(draft, { contactAt, until: relaxed });
+  standDown(draft, relaxed);
   postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });
   fillBench(draft, event, stage);
   const duration = over + (settled ? 0.2 : 0);

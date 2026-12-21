@@ -2,7 +2,7 @@
 
 `build.py` turns seventeen photographed people from Microsoft Rocketbox into three files in `public/broadcast/ballpark/`:
 
-- `crowd.bin`: every body at four levels of detail, how each face moves when the mouth opens or rounds, and one matrix texture holding every key pose for every body.
+- `crowd.bin` (gzip inside, read by `crowd/unpack.ts`): every body at four levels of detail, how each face moves when the mouth opens or rounds, and one matrix texture holding every key pose for every body.
 - `faces.webp`: one square per person with their body, face and loose hair.
 - `cloth.webp`: which parts of those squares are a shirt that may change colour, and how solid each strand of hair is.
 

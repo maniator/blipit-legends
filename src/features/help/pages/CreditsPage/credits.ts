@@ -79,6 +79,12 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         source: "https://ambientcg.com",
         ...CC0,
       },
+      {
+        what: "Photos of the sky",
+        by: "“Kloofendal 48d Partly Cloudy” and “Belfast Sunset” by Poly Haven. Cropped, resized and turned.",
+        source: "https://polyhaven.com",
+        ...CC0,
+      },
     ],
   },
   {
@@ -96,6 +102,18 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         by: "Invented with the Qwen3-TTS voice model by the Qwen team. No real person's voice is copied.",
         source: "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
         ...APACHE,
+      },
+      {
+        what: "How the umpires, vendors and stadium announcer say their lines",
+        by: "Performed with the VoxCPM2 voice model by OpenBMB.",
+        source: "https://huggingface.co/openbmb/VoxCPM2",
+        ...APACHE,
+      },
+      {
+        what: "Real applause, cheers, crowds and clapping hands",
+        by: "Freesound recordings by eeease, FoolBoyMedia, cognito perceptu, phillyfan972, djnicke, AlaskaRobotics, jayfrosting, jentlemen, HowardV, phmiller42, meisterleise and lafashion, from the FSD50K collection. Cut and mixed.",
+        source: "https://freesound.org",
+        ...CC0,
       },
       {
         what: "Studio announcer voices and the crowd singing",

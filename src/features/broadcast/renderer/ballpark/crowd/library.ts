@@ -11,6 +11,7 @@ import {
 } from "three";
 
 import { loadFaces } from "./faces";
+import { bytesFrom, inflate, wordsFrom } from "./unpack";
 
 /** Reads `crowd.bin`; `scripts/broadcast/ballpark/fans/build.py` documents the layout. */
 
@@ -67,41 +68,44 @@ export interface CrowdLibrary {
 
 const MAGIC = 0x43504c42; // "BLPC"
 
-export const parseCrowd = (buffer: ArrayBuffer, faces: DataArrayTexture): CrowdLibrary => {
+export const parseCrowd = async (
+  buffer: ArrayBuffer,
+  faces: DataArrayTexture,
+): Promise<CrowdLibrary> => {
   const view = new DataView(buffer);
   if (buffer.byteLength < 8 || view.getUint32(0, true) !== MAGIC) {
     throw new Error("Not a crowd file");
   }
   const size = view.getUint32(4, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, size))) as Header;
-  if (header.version !== 4) throw new Error(`Unsupported crowd file version ${header.version}`);
-  const base = 8 + size;
+  if (header.version !== 5) throw new Error(`Unsupported crowd file version ${header.version}`);
+  const data = await inflate(new Uint8Array(buffer, 8 + size));
 
   const geometryOf = (l: LevelHeader): BufferGeometry => {
     const g = new BufferGeometry();
-    const position = new Int16Array(buffer, base + l.position, l.vertices * 4);
+    const position = new Int16Array(wordsFrom(data, l.position, l.vertices, 4).buffer);
     g.setAttribute("position", new BufferAttribute(position, 4));
-    const normal = new Int8Array(buffer, base + l.normal, l.vertices * 4);
+    const normal = new Int8Array(bytesFrom(data, l.normal, l.vertices, 4).buffer);
     const shading = new InterleavedBuffer(normal, 4);
     g.setAttribute("normal", new InterleavedBufferAttribute(shading, 3, 0, true));
-    const skin = new Uint8Array(buffer, base + l.skin, l.vertices * 4);
+    const skin = bytesFrom(data, l.skin, l.vertices, 4);
     g.setAttribute("skin", new BufferAttribute(skin, 4));
-    const uv = new Uint16Array(buffer, base + l.uv, l.vertices * 2);
+    const uv = wordsFrom(data, l.uv, l.vertices, 2);
     g.setAttribute("uv", new BufferAttribute(uv, 2, true));
     for (const move of ["gape", "purse"] as const) {
       const at = l[move];
       if (at === undefined) continue;
-      const by = new Int8Array(buffer, base + at, l.vertices * 4);
+      const by = new Int8Array(bytesFrom(data, at, l.vertices, 4).buffer);
       g.setAttribute(move, new BufferAttribute(by, 4, true));
     }
-    g.setIndex(new BufferAttribute(new Uint16Array(buffer, base + l.index, l.triangles * 3), 1));
+    g.setIndex(new BufferAttribute(wordsFrom(data, l.index, l.triangles, 3), 1));
     return g;
   };
 
   const width = header.bones * 3;
   const height = header.bodies.length * header.poses.length;
   const matrices = new DataTexture(
-    new Uint16Array(buffer, base + header.matrices, width * height * 4),
+    wordsFrom(data, header.matrices, height, width * 4),
     width,
     height,
     RGBAFormat,

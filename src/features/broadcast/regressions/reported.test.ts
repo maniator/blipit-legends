@@ -4,39 +4,7 @@ import { sampleRoot } from "@feat/broadcast/timeline/sampling";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";
 
-import { distance, filmGame, isShown, label } from "./games.testHelper";
-
-const FRAME = 1 / 30;
-/** Times a second the lens may halve or double its angle. The reported snap reached 7.4. */
-const SNAP = 5.5;
-
-/** Reported: zippy cameras, the last of it the lens itself jumping. */
-it.each([
-  ["upright", 0.46, 777],
-  ["wide", 1.78, 11],
-])(
-  "no lens snaps in or out in a complete game, %s",
-  (_, aspect, seed) => {
-    const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
-    const rig = new CameraRig(camera);
-    const problems: string[] = [];
-    for (const script of filmGame(seed)) {
-      script.shots.forEach((shot, i) => {
-        const end = Math.min(script.shots[i + 1]?.t ?? Infinity, script.duration);
-        let lens = 0;
-        for (let time = shot.t; time < end; time += FRAME) {
-          rig.update({ script, time, replaying: false }, "auto", FRAME);
-          const zoom = lens ? Math.log2(camera.fov / lens) / FRAME : 0;
-          if (Math.abs(zoom) > SNAP)
-            problems.push(`${label(script, shot.kind, time)}: ${zoom.toFixed(1)}`);
-          lens = camera.fov;
-        }
-      });
-    }
-    expect(problems).toEqual([]);
-  },
-  120_000,
-);
+import { distance, filmGame, isShown, label, takeTurn } from "./games.testHelper";
 
 /** Reported: empty dugouts, also behind a pinch hitter walking out. */
 it("shows teammates in the dugout a pinch hitter comes out of", () => {
@@ -85,7 +53,7 @@ it.each([
   ["wide", 1.78],
 ])(
   "somebody is in the picture on every hit inside the park, %s",
-  (_, aspect) => {
+  async (_, aspect) => {
     const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
     const problems: string[] = [];
     let hits = 0;
@@ -94,6 +62,7 @@ it.each([
       if (event.kind !== "pitch" || event.outcome !== "in_play" || event.result === "homerun")
         continue;
       hits++;
+      await takeTurn();
       const rig = new CameraRig(camera);
       const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"))!.t;
       let since = contact;

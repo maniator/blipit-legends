@@ -58,9 +58,9 @@ def main() -> None:
     target.mkdir(parents=True, exist_ok=True)
 
     for name, photograph, contrast, flatten, quality in (
-        ("grass", "Grass004", 1.0, 0.06, 74),
-        ("clay", "Ground054", 1.5, 0.08, 80),
-        ("concrete", "Concrete034", 1.9, 0.2, 88),
+        ("grass", "Grass004", 1.0, 0.06, 56),
+        ("clay", "Ground054", 1.5, 0.08, 60),
+        ("concrete", "Concrete034", 1.9, 0.2, 74),
     ):
         ratio = relative(photo(source, photograph), contrast, flatten)
         save(target / f"{name}.webp", encoded(ratio / HEADROOM), quality)
@@ -74,7 +74,7 @@ def main() -> None:
         )[::-1]
         for name in FACADES
     ]
-    save(target / "facades.webp", np.concatenate(layers).astype(np.float32) / 255, 78)
+    save(target / "facades.webp", np.concatenate(layers).astype(np.float32) / 255, 66)
 
 
 if __name__ == "__main__":
