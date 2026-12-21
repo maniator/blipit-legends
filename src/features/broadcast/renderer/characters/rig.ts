@@ -57,9 +57,15 @@ interface Helper {
   mode: string;
   share: number;
   axis: Vector3;
+  /** Where a finger joint ends up around a bat handle. */
+  closed: Quaternion | null;
 }
 
-/** One character's bones: the pose contract's, plus helpers that keep joints full. */
+const DEGREES = Math.PI / 180;
+/** How far the pose turns the knuckles and the thumb when a hand is closed on a handle. */
+const FULL_GRIP: Record<string, number> = { fingers: 80 * DEGREES, thumb: 30 * DEGREES };
+
+/** One character's bones: the pose contract's, plus helpers for full joints and single fingers. */
 export class CharacterRig {
   readonly skeleton: Skeleton;
   readonly root: Bone;
@@ -93,6 +99,7 @@ export class CharacterRig {
       mode: h.mode,
       share: h.share,
       axis: limbAxis(h.driver),
+      closed: "closed" in h ? new Quaternion().fromArray(h.closed as number[]) : null,
     }));
   }
 
@@ -107,9 +114,13 @@ export class CharacterRig {
     for (const name of BONES) {
       this.bone(name).quaternion.fromArray(pose.rotations[name] as Quat as unknown as number[]);
     }
-    for (const { bone, driver, mode, share, axis } of this.helpers) {
+    for (const { bone, driver, mode, share, axis, closed } of this.helpers) {
       const q = driver.quaternion;
-      if (mode === "swing") {
+      if (closed) {
+        const angle = 2 * Math.acos(Math.min(1, Math.abs(q.w)));
+        const grip = Math.min(1, angle / FULL_GRIP[driver.name.slice(0, -2)]);
+        bone.quaternion.identity().slerp(closed, grip);
+      } else if (mode === "swing") {
         // Leave the limb's own roll out, or hips and shoulders wring like a towel.
         twistAbout(q, axis, twist).invert();
         bone.quaternion.copy(q).multiply(twist);
