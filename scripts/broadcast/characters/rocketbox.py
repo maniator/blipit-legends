@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 from garments import ramp
+from expressions import EXPRESSIONS
 from grip import FINGERS, frame
 from PIL import Image
 
@@ -57,6 +58,16 @@ def load(path):
         for g in x.groups:
             if group[g.group] >= 0:
                 w[x.index, group[g.group]] += g.weight
+    shapes = {}
+    for name, mix in EXPRESSIONS.items():
+        blend = np.zeros_like(v)
+        for key, amount in mix.items():
+            block = mesh.shape_keys.key_blocks[key]
+            moved, still = np.empty(len(v) * 3), np.empty(len(v) * 3)
+            block.data.foreach_get("co", moved)
+            mesh.shape_keys.reference_key.data.foreach_get("co", still)
+            blend += amount * (moved - still).reshape(-1, 3)
+        shapes[name] = upright(blend @ world[:3, :3].T)
     mesh.calc_loop_triangles()
     images = {}
     for image in bpy.data.images:
@@ -69,7 +80,7 @@ def load(path):
         "v": upright(v), "n": upright(n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)), "w": w / np.maximum(w.sum(1, keepdims=True), 1e-6),
         "uv": np.array([x.uv for x in mesh.uv_layers[0].data]), "corner": np.array([x.vertex_index for x in mesh.loops]),
         "f": np.array([t.loops for t in mesh.loop_triangles]), "material": np.array([t.material_index for t in mesh.loop_triangles]),
-        "materials": [m.name for m in mesh.materials], "bones": names, "heads": upright(heads), "images": images,
+        "materials": [m.name for m in mesh.materials], "bones": names, "shapes": shapes, "heads": upright(heads), "images": images,
     }  # fmt: skip
 
 
@@ -111,6 +122,8 @@ class Person:
         self.v = self.broaden(out)
         self.n = bent / np.maximum(np.linalg.norm(bent, axis=1, keepdims=True), 1e-6)
         self.raw = v
+        # The head is only ever moved, never turned, so its shapes fit as they are.
+        self.expressions = np.stack(list(raw["shapes"].values()), 1)
         head = next(i for i, m in enumerate(raw["materials"]) if "head" in m)
         body = next(i for i, m in enumerate(raw["materials"]) if "body" in m)
         self.is_head, self.is_body = raw["material"] == head, raw["material"] == body
@@ -166,6 +179,7 @@ class Person:
         lut = np.zeros(len(key), int)
         lut[use] = inverse.reshape(-1)
         pick = use[first]
+        self.source = self.corner[pick]  # which original vertex each one came from
         return self.v[self.corner[pick]], lut[f], self.n[pick], self.uv[pick], self.w[self.corner[pick]]
 
     def islands(self):

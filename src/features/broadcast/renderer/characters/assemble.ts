@@ -78,6 +78,8 @@ export const assemble = (
   shapes: Readonly<Record<string, number>>,
   lettering: boolean,
   hat: { lining: HatLining; gap: number; helmet: boolean } | null = null,
+  /** Shapes that stay adjustable, in the order of the mesh's influences. */
+  live: readonly string[] = [],
 ): BufferGeometry => {
   const chosen = pieces.flatMap((piece) => {
     const part = parts.get(piece.part);
@@ -95,6 +97,8 @@ export const assemble = (
   const rest = new Float32Array(vertices * 4);
   const sheet = new Uint8Array(vertices);
   const decal = lettering ? new Float32Array(vertices * 3) : null;
+  const movable = chosen.some(({ part }) => live.some((name) => part.shapes.has(name)));
+  const moves = movable ? live.map(() => new Float32Array(vertices * 3)) : [];
   const index = vertices > 65535 ? new Uint32Array(corners) : new Uint16Array(corners);
 
   const paints = ZONES.map((zone) => {
@@ -143,6 +147,10 @@ export const assemble = (
       index[f + t + 1] = v + part.index[t + (flip < 0 ? 2 : 1)];
       index[f + t + 2] = v + part.index[t + (flip < 0 ? 1 : 2)];
     }
+    moves.forEach((move, k) => {
+      const offsets = part.shapes.get(live[k]);
+      if (offsets) move.set(offsets, v * 3);
+    });
     v += part.count;
     f += part.index.length;
   }
@@ -158,6 +166,10 @@ export const assemble = (
   geometry.setAttribute("trim", new BufferAttribute(trim, 4));
   geometry.setAttribute("rest", new BufferAttribute(rest, 4));
   geometry.setAttribute("sheet", new BufferAttribute(sheet, 1));
+  if (movable) {
+    geometry.morphAttributes.position = moves.map((move) => new BufferAttribute(move, 3));
+    geometry.morphTargetsRelative = true;
+  }
   if (decal) geometry.setAttribute("decal", new BufferAttribute(decal, 3));
   return geometry;
 };
