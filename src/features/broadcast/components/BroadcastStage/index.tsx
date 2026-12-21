@@ -1,0 +1,219 @@
+import * as React from "react";
+
+import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
+import type { ManagerControls, ReplayControls } from "@feat/broadcast/components/props";
+import { useBroadcastSettings } from "@feat/broadcast/components/settings";
+import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
+import { Director } from "@feat/broadcast/director/Director";
+import { useBroadcastLoop, useBroadcastScene } from "@feat/broadcast/hooks/useBroadcastScene";
+import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
+import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
+import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
+import {
+  useAuthoritativeGameContext,
+  useGameContext,
+  usePlayEvents,
+} from "@feat/gameplay/context/index";
+import { usePresentationGate } from "@feat/gameplay/context/presentation";
+import { useMediaQuery } from "usehooks-ts";
+
+import { excitementOf } from "./excitement";
+import { Loading, StageFrame } from "./styles";
+
+export interface BroadcastStageProps {
+  manager: ManagerControls;
+  paused: boolean;
+  onPausedChange: (paused: boolean) => void;
+  onNewGame?: () => void;
+  isCommitting: boolean;
+  /** 3D cannot run here; the host goes back to Classic and says why. */
+  onUnavailable: (reason: string) => void;
+}
+
+const REPLAY_REFRESH_MS = 100;
+
+const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
+  manager,
+  paused,
+  onPausedChange,
+  onNewGame,
+  isCommitting,
+  onUnavailable,
+}) => {
+  const live = useAuthoritativeGameContext();
+  const shown = useGameContext();
+  const events = usePlayEvents();
+  const gate = usePresentationGate();
+  const [settings, setSettings] = useBroadcastSettings();
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const stageRef = React.useRef<HTMLElement>(null);
+  const canvasRef = React.useRef<HTMLCanvasElement>(null);
+  const fullscreen = useFullscreen(stageRef);
+
+  const liveRef = React.useRef(live);
+  liveRef.current = live;
+  const identity = live.teams[1];
+  const sound = useBroadcastSound({
+    identity,
+    game: live.teams.join(" at "),
+    settings,
+    paused,
+    state: React.useCallback(() => liveRef.current, []),
+  });
+
+  const sceneRef = React.useRef<BroadcastScene | null>(null);
+  const soundRef = React.useRef(sound);
+  soundRef.current = sound;
+  const [director] = React.useState(
+    () =>
+      new Director(
+        settings.pacing,
+        {
+          onScript: (script) => soundRef.current.onScript(script),
+          onCue: (cue, script, late) => {
+            soundRef.current.onCue(cue, script, late);
+            if (cue.kind === "crowd")
+              sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
+          },
+          onFlush: () => soundRef.current.onFlush(),
+        },
+        events[events.length - 1]?.seq ?? 0,
+      ),
+  );
+  const show = React.useSyncExternalStore(director.subscribe, director.snapshot);
+
+  const looks = teamLooks(live);
+  const status = useBroadcastScene({
+    canvas: canvasRef,
+    settings,
+    looks,
+    identity,
+    reducedMotion,
+  });
+  sceneRef.current = status.phase === "ready" ? status.scene : null;
+
+  // The simulator may only continue once there is a picture to show it in.
+  const attach = gate?.attach;
+  const ready = status.phase === "ready";
+  React.useEffect(() => {
+    if (!attach || !ready) return;
+    attach(director);
+    return () => attach(null);
+  }, [attach, director, ready]);
+
+  const seen = React.useRef(events[events.length - 1]?.seq ?? 0);
+  React.useEffect(() => {
+    const fresh = events.filter((event) => event.seq > seen.current);
+    if (!fresh.length) return;
+    seen.current = fresh[fresh.length - 1].seq;
+    director.enqueue(fresh);
+  }, [director, events]);
+
+  React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
+  React.useEffect(() => director.setPaused(paused), [director, paused]);
+  React.useEffect(() => {
+    if (status.phase === "failed")
+      onUnavailable("3D Broadcast could not start on this device, so the game is in Classic view.");
+  }, [status, onUnavailable]);
+
+  React.useEffect(() => {
+    const element = stageRef.current;
+    if (!element || status.phase !== "ready") return;
+    const fit = () => status.scene.resize(element.clientWidth, element.clientHeight);
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [status]);
+
+  const { score, inning, atBat, balls, strikes, outs } = shown;
+  const [awayScore, homeScore] = score;
+  React.useEffect(() => {
+    if (status.phase !== "ready") return;
+    status.scene.setScoreboard({
+      away: looks[0].abbreviation,
+      home: looks[1].abbreviation,
+      score: [awayScore, homeScore],
+      inning,
+      half: atBat,
+      balls,
+      strikes,
+      outs,
+    });
+    sound.audio()?.setExcitement(excitementOf(shown));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, awayScore, homeScore, inning, atBat, balls, strikes, outs]);
+
+  const [clip, setClip] = React.useState<{ position: number; rate: number } | null>(null);
+  const refreshed = React.useRef(0);
+  useBroadcastLoop({
+    director,
+    status,
+    camera: settings.camera,
+    onFrame: (scene) => {
+      const { position } = scene.camera;
+      const forward = scene.camera.getWorldDirection(position.clone());
+      sound.audio()?.setListener({
+        position: [position.x, position.y, position.z],
+        forward: [forward.x, forward.y, forward.z],
+      });
+      const replay = director.replay();
+      const now = performance.now();
+      if (!replay || now - refreshed.current < REPLAY_REFRESH_MS) return;
+      refreshed.current = now;
+      const position01 = (replay.time - replay.from) / (replay.to - replay.from);
+      setClip({ position: position01, rate: replay.rate });
+    },
+  });
+
+  const replay: ReplayControls | null = show.replaying
+    ? {
+        position: clip?.position ?? 0,
+        rate: clip?.rate ?? 0.5,
+        onSeek: (position) => director.seekReplay(position),
+        onRateChange: (rate) => director.setReplayRate(rate),
+        onExit: () => director.endReplay(),
+      }
+    : null;
+
+  return (
+    <StageFrame
+      ref={stageRef}
+      $fills={fullscreen.fillsViewport}
+      aria-label="3D broadcast"
+      data-testid="broadcast-stage"
+      data-ready={ready}
+    >
+      <canvas ref={canvasRef} hidden />
+      {status.phase === "loading" && (
+        <Loading role="status">
+          <p>Opening the ballpark…</p>
+          <progress max={1} value={status.progress || undefined} />
+        </Loading>
+      )}
+      {ready && (
+        <BroadcastOverlay
+          teams={looks}
+          revealed={show.revealed}
+          settings={settings}
+          onSettingsChange={setSettings}
+          playback={{
+            paused,
+            onPausedChange,
+            onSkip: show.canSkip ? () => director.skip() : null,
+            onReplay: show.canReplay ? () => director.startReplay() : null,
+          }}
+          replay={replay}
+          fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
+          manager={manager}
+          caption={sound.caption}
+          reducedMotion={reducedMotion}
+          onNewGame={onNewGame}
+          isCommitting={isCommitting}
+        />
+      )}
+    </StageFrame>
+  );
+};
+
+export default BroadcastStage;

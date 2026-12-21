@@ -38,7 +38,7 @@ export interface DirectorSnapshot {
 }
 
 /** Clock rate for each pace. Realistic plays at life speed. */
-const RATE: Record<Pacing, number> = { realistic: 1, brisk: 1.1, fast: 1.9, instant: 1 };
+export const RATE: Record<Pacing, number> = { realistic: 1, brisk: 1.1, fast: 1.9, instant: 1 };
 /** Beyond this many waiting plays the oldest are settled without being shown. */
 const MAX_QUEUE = 8;
 /** A hidden tab may wake once a second or less; never swallow more than this at once. */

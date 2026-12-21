@@ -18,12 +18,18 @@ export const directBuildUp = (
   const live = Math.max(0.4, delivery.release - 2.3);
   const pressure = before.outs === 2 || before.strikes === 2 || before.baseLayout[1];
 
-  if (kind === "new_half" || kind === "opening") {
+  if (kind === "stretch") {
+    directStretch(draft, live);
+  } else if (kind === "new_half" || kind === "opening" || kind === "first_pitch") {
     draft.shot({ t: 0, kind: "overview", subject: null });
     if (live > 9) {
       draft.shot({ t: live * 0.36, kind: "dugout", subject: "batter" });
       draft.shot({ t: live * 0.58, kind: "crowd", subject: null });
       draft.shot({ t: live * 0.76, kind: "pitcher_close", subject: "P" });
+    }
+    if (kind === "first_pitch") {
+      draft.cue({ t: 0.4, kind: "organ", piece: "pregame", maxDuration: Math.max(2, live - 3) });
+      draft.cue({ t: Math.max(0, live - 0.8), kind: "umpire", call: "play_ball" });
     }
     if (kind === "new_half")
       draft.cue({
@@ -72,9 +78,24 @@ export const directBuildUp = (
     });
 };
 
+/** Everyone stands, the organ plays, and the crowd gets the pictures. */
+const directStretch = (draft: ScriptDraft, live: number): void => {
+  draft.cue({ t: 0.5, kind: "organ", piece: "stretch", maxDuration: Math.max(2, live - 2) });
+  draft.cue({ t: 0.8, kind: "crowd", reaction: "stretch", intensity: 1, favors: null });
+  const cuts = ["overview", "crowd", "wide", "dugout", "crowd", "pitcher_close"] as const;
+  cuts.forEach((kind, i) =>
+    draft.shot({
+      t: (live * i) / cuts.length,
+      kind,
+      subject: kind === "pitcher_close" ? "P" : null,
+    }),
+  );
+};
+
 const boothOpening = (kind: Assembly["kind"]) => {
   if (kind === "new_half") return "half_break" as const;
-  if (kind === "opening") return "welcome" as const;
+  if (kind === "stretch") return "stretch" as const;
+  if (kind === "opening" || kind === "first_pitch") return "welcome" as const;
   return kind === "new_batter" ? ("matchup" as const) : ("between_pitches" as const);
 };
 
