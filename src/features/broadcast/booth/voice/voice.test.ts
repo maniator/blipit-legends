@@ -222,6 +222,72 @@ describe("voice engine selection", () => {
   });
 });
 
+describe("studio voices on trial", () => {
+  let worker: FakeWorker;
+  const seconds = (length: number) => new Float32Array(SAMPLE_RATE * length);
+  const onKindChange = vi.fn();
+  /** Makes five two-second clips, each taking `madeInMs`. */
+  const trial = async (madeInMs: number) => {
+    const engine = createVoiceEngine({ output: () => null, pack: readyPack, onKindChange });
+    await flushPromises();
+    worker.reply({ type: "ready" });
+    for (let i = 0; i < 5; i++) {
+      void engine.prepare(line(`Line ${i}.`), never());
+      await vi.advanceTimersByTimeAsync(madeInMs);
+      worker.reply({ type: "clip", samples: seconds(2) });
+      await flushPromises();
+    }
+    return engine;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    onKindChange.mockReset();
+    localStorage.clear();
+    worker = new FakeWorker();
+    vi.stubGlobal("Worker", function StubWorker() {
+      return worker;
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it("begins on the device's voice and moves to the studio when the device keeps up", async () => {
+    const early = createVoiceEngine({ output: () => null, pack: readyPack });
+    expect(early.kind).toBe("device");
+    early.dispose();
+    worker = new FakeWorker();
+    const engine = await trial(500);
+    expect(engine.kind).toBe("neural");
+    expect(onKindChange.mock.calls).toEqual([["neural", ""]]);
+  });
+
+  it("stays on the device's voice when it cannot, and does not try again next game", async () => {
+    const engine = await trial(6000);
+    expect(engine.kind).toBe("device");
+    expect(worker.terminated).toBe(true);
+    expect(onKindChange).toHaveBeenCalledExactlyOnceWith("device", expect.stringContaining("slow"));
+
+    worker = new FakeWorker();
+    const next = createVoiceEngine({ output: () => null, pack: readyPack });
+    await flushPromises();
+    expect(next.kind).toBe("device");
+    expect(worker.sent).toEqual([]);
+  });
+
+  it("never makes a line wait for the voice being tested", async () => {
+    const engine = createVoiceEngine({ output: () => null, pack: readyPack });
+    const prepared = vi.fn();
+    void engine.prepare(line("Welcome."), never()).then(prepared);
+    await flushPromises();
+    expect(prepared).toHaveBeenCalled();
+    engine.dispose();
+  });
+});
+
 describe("device voices", () => {
   const voice = (name: string, lang = "en-US") => ({ name, lang }) as SpeechSynthesisVoice;
 

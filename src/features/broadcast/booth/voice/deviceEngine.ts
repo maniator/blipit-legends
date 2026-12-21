@@ -111,6 +111,16 @@ export const createDeviceEngine = (): VoiceEngine => {
         });
     });
 
+  const holdAll = () => current.forEach(({ hold }) => hold());
+
+  // Phones cut speech off when the viewer switches apps, sometimes without telling the page.
+  const onVisibility = () => {
+    if (document.hidden) holdAll();
+    // Clear whatever the browser still thinks it is saying, so the next line starts clean.
+    else synth.cancel();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+
   return {
     kind: "device",
     whenReady: (signal) =>
@@ -124,7 +134,7 @@ export const createDeviceEngine = (): VoiceEngine => {
       }
       let outcome: Outcome = "held";
       while (outcome === "held") {
-        await until(() => !paused, signal);
+        await until(() => !paused && !document.hidden, signal);
         if (signal.aborted) return false;
         outcome = await utter(line, signal);
       }
@@ -135,13 +145,14 @@ export const createDeviceEngine = (): VoiceEngine => {
     setPaused(next) {
       paused = next;
       timers.setPaused(next);
-      if (next) current.forEach(({ hold }) => hold());
+      if (next) holdAll();
     },
     setVolume(next) {
       volume = Math.max(0, Math.min(1, next));
       if (volume === 0) current.forEach(({ cancel }) => cancel());
     },
     dispose() {
+      document.removeEventListener("visibilitychange", onVisibility);
       current.forEach(({ cancel }) => cancel());
       timers.dispose();
     },
