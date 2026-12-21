@@ -3,18 +3,27 @@ import type { Level, PartGeometry } from "./assets";
 /** Middle of the skull in the bind pose. Every hat surrounds it. */
 export const SKULL = [0, 1.765, 0.045] as const;
 export const HATS: ReadonlySet<string> = new Set(["cap", "helmet", "catcher_helmet"]);
-const UNDER_HATS: ReadonlySet<string> = new Set(["head", "hair_short", "hair_full"]);
+const UNDER_HATS: ReadonlySet<string> = new Set(["head"]);
 export const goesUnder = (part: string): boolean => UNDER_HATS.has(part);
 
 /** Nothing under a hat reaches below this, so the face and neck are never tested. */
 const LOWEST = 1.64;
+/** A batting helmet has room for the ears, so around them only the scalp above is pressed in. */
+export const ABOVE_EARS = 1.735;
+const FADE = 0.012;
 /** Clearance under a hat, in metres. Coarser models cut more corners, so they need more. */
 export const HAT_GAP: Record<Level, number> = { near: 0.003, mid: 0.0045, far: 0.011 };
-/** Also looks a little above each vertex, so skin just outside the brim slopes in under it. */
+/**
+ * Also looks above each vertex, so hair below the brim slopes in under it. The further below, the
+ * further it may stand out again.
+ */
 const LOOK_UP = [0, 0.01, 0.022];
-/** Skin behind the temples starts to slope in lower down, so it stays beneath the hair there. */
-const SKIN_LOOK_UP = [...LOOK_UP, 0.036];
+const BACK_LOOK_UP = [...LOOK_UP, 0.036, 0.052, 0.068];
+const LOOSEN = 0.12;
+const EAR_LOOSEN = 1.2;
 const TEMPLE = 0.05;
+/** Where ears stick out. A cap rests on them; it doesn't fold them away. */
+const byEar = (x: number, z: number): boolean => Math.abs(x) > 0.07 && z > -0.005 && z < 0.06;
 const AROUND = 32;
 const UP = 20;
 
@@ -99,25 +108,31 @@ export class HatLining {
   }
 }
 
-/** Presses skin and hair inside the hat, whatever the head's shape or level of detail. */
+/** Presses the scalp inside the hat, whatever the head's shape or level of detail. */
 export const tuckUnder = (
   position: Float32Array,
   hat: HatLining,
   gap: number,
-  skin = false,
+  lowestByEar = LOWEST,
 ): Float32Array => {
   const out = position.slice();
   for (let i = 0; i < out.length; i += 3) {
-    if (out[i + 1] < LOWEST) continue;
+    const ear = byEar(out[i], out[i + 2]);
+    const lowest = ear ? lowestByEar : LOWEST;
+    const share = Math.min(1, (out[i + 1] - lowest) / FADE + (lowest === LOWEST ? 1 : 0));
+    if (out[i + 1] < lowest || share <= 0) continue;
     const x = out[i] - SKULL[0];
     const y = out[i + 1] - SKULL[1];
     const z = out[i + 2] - SKULL[2];
     const r = Math.hypot(x, y, z);
     let limit = Infinity;
-    const lifts = skin && out[i + 2] < TEMPLE ? SKIN_LOOK_UP : LOOK_UP;
-    for (const lift of lifts) limit = Math.min(limit, hat.reach(x, y + lift, z));
+    const lifts = out[i + 2] < TEMPLE ? BACK_LOOK_UP : LOOK_UP;
+    const loosen = ear ? EAR_LOOSEN : LOOSEN;
+    for (const lift of lifts) {
+      limit = Math.min(limit, hat.reach(x, y + lift, z) + Math.max(0, lift - 0.01) * loosen);
+    }
     if (r <= limit - gap) continue;
-    const k = (limit - gap) / r;
+    const k = 1 + ((limit - gap) / r - 1) * share;
     out[i] = SKULL[0] + x * k;
     out[i + 1] = SKULL[1] + y * k;
     out[i + 2] = SKULL[2] + z * k;

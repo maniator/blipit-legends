@@ -76,7 +76,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.shot({ t: 0, kind: "wide", subject: null });
     const end = awardFirst(draft, event, t);
     directResult(draft, event, pacing);
-    return draft.finish(event, pacing === "realistic" ? end : t + 2);
+    return draft.finish(event, pacing === "fast" ? t + 2 : end);
   }
 
   draft.quiet.push([0, assembly.ready]);
