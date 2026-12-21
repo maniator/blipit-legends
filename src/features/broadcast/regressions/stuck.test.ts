@@ -5,7 +5,7 @@ import { renderHook } from "@testing-library/react";
 import { Group, PerspectiveCamera } from "three";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { filmGame, label } from "./games.testHelper";
+import { filmGame, label, takeTurn } from "./games.testHelper";
 
 const look: TeamLook = {
   primary: "#123456",
@@ -38,6 +38,7 @@ it.each([11, 42, 777])(
     const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
     const stuck: string[] = [];
     for (const script of filmGame(seed)) {
+      await takeTurn();
       let frames = 0;
       while (pool.prepare(script) && frames <= script.actors.length) {
         pool.update(script, 0, camera);
