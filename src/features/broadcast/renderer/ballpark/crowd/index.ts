@@ -1,5 +1,5 @@
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
-import { type Camera, Color, type Group, type Texture, Vector3 } from "three";
+import { type Camera, Color, type Group, Matrix4, type Texture, Vector2, Vector3 } from "three";
 
 import type { QualityLevel, TeamLook } from "../../types";
 import { buildSeats, SECTIONS } from "../stands";
@@ -51,6 +51,12 @@ const RATES = [60, 30, 12, 8] as const;
 /** After a jump in time longer than this, everyone is worked out afresh. */
 const STALE = 0.3;
 const MOVED = 0.2;
+/** People are kept this far past the edge of the picture, as a share of it, so a pan finds them. */
+const MARGIN = 1.35;
+/** Room for a whole person, arms up, around their seat. */
+const BODY = 1.5;
+/** Share of the picture's height the camera may turn before the crowd is chosen again. */
+const TURNED = 0.12;
 const HEAD_HEIGHT = 1.15;
 
 const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v));
@@ -105,6 +111,10 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
   let drawnFrom = "";
   let drawnFov = 0;
   const drawnEye = new Vector3();
+  const drawnAhead = new Vector3();
+  const clip = new Matrix4();
+  /** How much a metre at one metre away fills of half the picture, across and up. */
+  const scale = new Vector2();
   /** Set when something other than the clock or the camera changes what people do. */
   let changed = true;
   // What everyone was last seen doing, so that only a few have to be worked out each frame.
@@ -160,15 +170,25 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
       for (let i = start; i < start + count; i++) {
         const { x, y, z } = people[i]!.seat;
         const d = Math.hypot(x - eye.x, y + 0.8 - eye.y, z - eye.z);
-        if (d < reach && inFront(x, y, z)) distances.push(d);
+        if (d < reach && inPicture(x, y, z)) distances.push(d);
       }
     }
     if (distances.length <= CLOSE_UPS[quality]) return reach;
     return distances.sort((a, b) => a - b)[CLOSE_UPS[quality]]!;
   };
 
-  const inFront = (x: number, y: number, z: number): boolean =>
-    (x - eye.x) * ahead.x + (y - eye.y) * ahead.y + (z - eye.z) * ahead.z > 0;
+  /** Whole sections reach far past the picture, even behind a camera that sits in the stands. */
+  const inPicture = (x: number, y: number, z: number): boolean => {
+    const e = clip.elements;
+    const h = y + 0.8;
+    const w = e[3]! * x + e[7]! * h + e[11]! * z + e[15]!;
+    if (w < -BODY) return false;
+    const reach = Math.max(0, w) * MARGIN;
+    return (
+      Math.abs(e[0]! * x + e[4]! * h + e[8]! * z + e[12]!) < reach + BODY * scale.x &&
+      Math.abs(e[1]! * x + e[5]! * h + e[9]! * z + e[13]!) < reach + BODY * scale.y
+    );
+  };
 
   const fill = (visible: readonly VisibleSection[], time: number, zoom: number): void => {
     const [near, middle, far] = STEPS[quality];
@@ -181,6 +201,7 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
       for (let i = start; i < start + count; i++) {
         const person = people[i]!;
         const { x, y, z } = person.seat;
+        if (!inPicture(x, y, z)) continue;
         let level = coarse;
         if (coarse < 3) {
           const own = zoom / Math.max(0.5, Math.hypot(x - eye.x, y + 0.8 - eye.y, z - eye.z));
@@ -235,10 +256,13 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
       const visible = view.sections(camera);
       eye.setFromMatrixPosition(camera.matrixWorld);
       camera.getWorldDirection(ahead);
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      scale.set(camera.projectionMatrix.elements[0]!, camera.projectionMatrix.elements[5]!);
       const key = visible.map((v) => v.id).sort((a, b) => a - b).join(); // prettier-ignore
       const closest = visible[0]?.pixels ?? 0;
       const zoom = sharpness(camera);
-      if (key === drawnFrom) {
+      const turned = ahead.distanceTo(drawnAhead) * scale.y > TURNED * 2;
+      if (key === drawnFrom && !turned) {
         if (time === drawnAt) {
           // Paused: redraw only for a new camera position, or a change of settings.
           if (!changed && zoom === drawnFov && eye.distanceTo(drawnEye) < MOVED) return;
@@ -253,6 +277,7 @@ export const createCrowd = ({ library, detail, quality, teams, identity }: Crowd
       drawnAt = time;
       drawnFov = zoom;
       drawnEye.copy(eye);
+      drawnAhead.copy(ahead);
       fill(visible, time, zoom);
       walk(visible, time);
       changed = false;
