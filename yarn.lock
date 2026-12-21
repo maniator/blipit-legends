@@ -3612,6 +3612,7 @@ __metadata:
     globals: "npm:^16"
     happy-dom: "npm:^20.9.0"
     husky: "npm:^9.1.7"
+    inkjs: "npm:2.3.2"
     jsdom: "npm:26.0.0"
     lint-staged: "npm:^15.5.2"
     madge: "npm:^8.0.0"
@@ -5887,6 +5888,15 @@ __metadata:
   version: 1.3.8
   resolution: "ini@npm:1.3.8"
   checksum: 10c0/ec93838d2328b619532e4f1ff05df7909760b6f66d9c9e2ded11e5c1897d6f2f9980c54dd638f88654b00919ce31e827040631eab0a3969e4d1abefa0719516a
+  languageName: node
+  linkType: hard
+
+"inkjs@npm:2.3.2":
+  version: 2.3.2
+  resolution: "inkjs@npm:2.3.2"
+  bin:
+    inkjs-compiler: bin/inkjs-compiler.js
+  checksum: 10c0/12e8a1c56554099e03ea1e1c3160381e37e2aa39b124828a3b3188d5e9341e0760ea6f45202e68199f2b387b4007fc8bae12963225e13416633ddbc102ff38e3
   languageName: node
   linkType: hard
 

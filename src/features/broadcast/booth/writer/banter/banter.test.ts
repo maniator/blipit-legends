@@ -1,4 +1,5 @@
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
+import { Compiler, CompilerOptions, JsonFileHandler } from "inkjs/full";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
@@ -11,6 +12,8 @@ import { createDeviceHistory, createHistory } from "./history";
 import { BANTER } from "./index";
 import type { Exchange } from "./parse";
 import { parseBanter } from "./parse";
+
+const INK = import.meta.glob<string>("./*.ink", { query: "?raw", import: "default", eager: true });
 
 const BY_ID = new Map(BANTER.map((e) => [e.id, e]));
 const BY_OPENING = new Map(BANTER.map((e) => [e.lines[0].text, e.id]));
@@ -64,9 +67,48 @@ describe("the banter script", () => {
     }
   });
 
-  it("refuses a script it cannot read", () => {
-    expect(() => parseBanter("a [b] pitch sometimes | W: Hi. / J: Hi.")).toThrow(/Unreadable/);
-    expect(() => parseBanter("a [b] pitch any | X: Hi.")).toThrow(/Unreadable/);
+  it.each([
+    ["HAROLD: Hi.", /start with WALT: or JOSIE:/],
+    ["WALT: {~Hi|Hello}.", /changes as it plays/],
+    ["WALT: Hi. # furious", /not a mood/],
+    ["", /nobody says anything/],
+  ])("explains what is wrong with %j", (line, problem) => {
+    const knot = `=== a ===\n# topic:b # slot:pitch # when:any\n${line}\n-> DONE`;
+    expect(() => parseBanter(knot)).toThrow(problem);
+  });
+
+  it("explains a moment the game does not know", () => {
+    const knot = "=== a ===\n# topic:b # slot:pitch # when:sometimes\nWALT: Hi.\n-> DONE";
+    expect(() => parseBanter(knot)).toThrow(/"sometimes" is not a moment/);
+  });
+});
+
+describe("as real ink", () => {
+  const files = new JsonFileHandler(
+    Object.fromEntries(
+      Object.entries(INK).map(([path, text]) => [path.replace("./", ""), text] as const),
+    ),
+  );
+  const compile = () =>
+    new Compiler(INK["./banter.ink"], {
+      ...new CompilerOptions(),
+      fileHandler: files,
+      errorHandler: (message: string) => {
+        throw new Error(message);
+      },
+    }).Compile();
+
+  it("plays in ink exactly what the game says", () => {
+    const story = compile();
+    story.variablesState.batter = "{batter}";
+    story.variablesState.pitcher = "{pitcher}";
+    for (const { id, lines } of BANTER) {
+      story.ChoosePathString(id);
+      const heard: string[] = [];
+      while (story.canContinue) heard.push(story.Continue()!.trim());
+      const written = lines.map((l) => `${l.speaker === "color" ? "JOSIE" : "WALT"}: ${l.text}`);
+      expect(heard, id).toEqual(written);
+    }
   });
 });
 
