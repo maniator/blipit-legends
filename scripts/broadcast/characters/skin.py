@@ -59,7 +59,10 @@ def head(athlete, mark):
     data = surface(athlete, "body")
     v, uv = data[0], data[5]
     mouth_lining = (uv[:, 0] > 0.75) & (uv[:, 1] < 0.142)
-    value = np.minimum(v[:, 1] - (collar(v) - 0.055), 0.155 - np.abs(v[:, 0]))
+    # Skin under the jersey ends soon and sinks, so shrugging shoulders never push it through.
+    below = collar(v) - v[:, 1]
+    data = (v - data[2] * 0.009 * ramp(below, 0.004, 0.022)[:, None], *data[1:])
+    value = np.minimum(0.038 - below, 0.155 - np.abs(v[:, 0]))
     value = np.minimum(value, rim(mark, v) + 0.022 - v[:, 1])
     value[mouth_lining] = -1
     return cut("head", "skin", data, value)

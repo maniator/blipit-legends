@@ -2,6 +2,7 @@
 
 import numpy as np
 from garments import collar, ramp, sleeve
+from meshops import Nearest, edges
 from part import ZONES
 from raster import bleed, blur, gather, noise, rasterize, to_tangent
 
@@ -34,6 +35,23 @@ class Sheet:
         return np.array([text in label for label, _ in self.part.patches])[self.patch]
 
 
+def neck_edge(s):
+    """Distance from each texel to the neck opening as it hangs after draping."""
+    whole = np.round(s.part.v, 5)
+    _, weld = np.unique(whole, axis=0, return_inverse=True)  # patches repeat their seam vertices
+    weld = weld.reshape(-1)
+    e, uses = edges(weld[s.part.f])
+    first = np.zeros(weld.max() + 1, int)
+    first[weld] = np.arange(len(weld))
+    a, b = (s.part.v[first[e[uses == 1][:, k]]] for k in (0, 1))
+    rim = (a[:, 1] > 1.42) & (np.abs(a[:, 0]) < 0.14)
+    points = np.concatenate([a[rim] + (b[rim] - a[rim]) * t for t in (0, 0.25, 0.5, 0.75)])
+    out = np.full(len(s.p), 1.0)
+    close = (s.p[:, 1] > 1.40) & (np.abs(s.p[:, 0]) < 0.16)
+    out[close] = Nearest(points).distance(s.p[close])
+    return out
+
+
 def paint_jersey(s):
     x, y = s.p[:, 0], s.p[:, 1]
     front = s.on("-sleeve+front")
@@ -48,8 +66,7 @@ def paint_jersey(s):
         s.height += front * 0.0022 * np.clip((0.0058 - r) / 0.0012, 0, 1) - front * 0.0010 * np.clip((0.0022 - r) / 0.0006, 0, 1)
         s.shade *= 1 - 0.25 * front * line(r - 0.0060, 0.0016)
     piping = placket * np.maximum(line(x - 0.0225, 0.0052), line(x + 0.0225, 0.0052))
-    neck = ~s.on("+sleeve") * np.clip((0.013 - (top - y)) / 0.0015, 0, 1)
-    neck *= np.hypot(x, s.p[:, 2] - 0.015) < 0.105  # the shoulders also rise above the neckline
+    neck = ~s.on("+sleeve") * np.clip((0.013 - neck_edge(s)) / 0.0015, 0, 1)
     arm = np.where(s.on("+sleeve"), sleeve(s.athlete, s.p), 0)
     cuffs = np.maximum(line(arm - 0.715, 0.022), line(arm - 0.770, 0.040))
     s.trim = np.maximum.reduce([piping, neck, cuffs])

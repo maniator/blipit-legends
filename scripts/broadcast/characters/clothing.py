@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 from athlete import MORPHS
-from garments import BELT, ramp, suit
+from garments import BELT, collar, ramp, suit
 from meshops import clip, even_hems, normals, smooth, subdivide
 from part import Part, join, slab
 
@@ -17,6 +17,12 @@ def garment(work, name):
 def jersey(athlete, work):
     v, f, w, m = garment(work, "jersey")
     v, f, w, m = clip(v, f, v[:, 1] - (BELT - 0.010), w, m)  # the belt hides the join
+    # The collar rides on the chest: following the neck or one collarbone would crease it.
+    names = list(athlete.joints)
+    w[:, names.index("spine_03")] += w[:, names.index("neck_01")] + w[:, names.index("head")]
+    w[:, [names.index("neck_01"), names.index("head")]] = 0
+    near = (1 - ramp(collar(v) - v[:, 1], 0.02, 0.08)) * (np.abs(v[:, 0]) < 0.13)
+    w += (smooth(w, f, 60) - w) * smooth(near, f, 10)[:, None]
     part = Part("jersey", v, f, w, m, "jersey")
     armhole = lambda p: np.abs(p[:, 0]) - 0.205 + 0.15 * (p[:, 1] - 1.35)  # noqa: E731
     part.split("sleeve", armhole).split("front", lambda p: p[:, 2] - 0.005)
