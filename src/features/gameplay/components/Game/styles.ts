@@ -8,36 +8,51 @@ import styled, { css } from "styled-components";
  */
 const MOBILE_LOG_HEIGHT = "33dvh";
 
-/** The 3D picture runs edge to edge on phones, and fills them when they are held sideways. */
+/**
+ * With the 3D picture, the page always scrolls below desktop size: browser bars can leave very
+ * little height, and nothing may become unreachable. On phones the picture runs edge to edge.
+ */
 const broadcastFrame = css`
+  ${mq.tablet} {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
   ${mq.mobile} {
     width: 100%;
+    overflow-y: auto;
     border: 0;
-    padding: 0 0 calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
+    padding: 0 0 env(safe-area-inset-bottom);
 
     > :first-child {
       padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
     }
+    > :last-child {
+      flex: none;
+      overflow: visible;
+    }
+    [data-testid="log-panel"] {
+      position: static;
+      height: auto;
+      box-sizing: border-box;
+      box-shadow: none;
+    }
   }
+  /* The picture comes first and the page controls follow it, so that it gets all the height. */
   ${mq.phoneLandscape} {
     width: 100%;
-    height: auto;
-    overflow: visible;
     border: 0;
     padding: 0;
 
     > :first-child {
-      flex-wrap: nowrap;
-      height: 52px;
-      box-sizing: border-box;
-      padding: 0 max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right)) 0
+      order: 1;
+      padding: ${({ theme }) => theme.spacing.xs}
+        max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right))
+        ${({ theme }) => theme.spacing.xs}
         max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left));
     }
-    /* The statistics follow the picture instead of covering it. */
-    [data-testid="log-panel"] {
-      position: static;
-      height: auto;
-      width: auto;
+    > :last-child {
+      order: 2;
     }
   }
 `;

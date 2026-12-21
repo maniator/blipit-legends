@@ -14,10 +14,10 @@ export const Bug = styled.section`
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 
+  /* One line on phones, so the picture keeps the height. */
   ${cq.short} {
-    width: 264px;
+    width: 360px;
   }
-  /* One line across the top, so the picture keeps the height. */
   ${cq.narrow} {
     width: 100%;
   }
@@ -33,7 +33,7 @@ export const Teams = styled.div`
   display: grid;
   grid-auto-rows: 1fr;
 
-  ${cq.narrow} {
+  ${cq.phone} {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 `;
@@ -51,7 +51,7 @@ export const TeamRow = styled.div<{ $color: string; $ink: string }>`
   & + & {
     border-top: 1px solid ${({ theme }) => theme.colors.borderWhiteAlpha};
 
-    ${cq.narrow} {
+    ${cq.phone} {
       border-top: 0;
     }
   }
@@ -83,7 +83,7 @@ export const Cell = styled.div`
   min-width: 48px;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
 
-  ${cq.narrow} {
+  ${cq.phone} {
     min-width: 0;
     padding: 0 ${({ theme }) => theme.spacing.s6};
     gap: ${({ theme }) => theme.spacing.xxs};
@@ -159,7 +159,7 @@ export const Player = styled.span`
   min-width: 0;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
 
-  ${cq.narrow} {
+  ${cq.phone} {
     padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.sm};
   }
 `;

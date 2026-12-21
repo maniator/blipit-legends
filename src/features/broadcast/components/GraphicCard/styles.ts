@@ -38,6 +38,10 @@ export const TeamBand = styled.div<{ $color: string; $ink: string }>`
 export const Body = styled.div`
   min-width: 0;
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
+
+  ${cq.squat} {
+    padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.sm};
+  }
 `;
 
 export const Title = styled.div<{ $large: boolean }>`
