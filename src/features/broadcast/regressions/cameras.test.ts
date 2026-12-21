@@ -17,7 +17,7 @@ const FRAME = 1 / 30;
 const HURRIED = 2.6;
 /** Change of that speed within one frame: a move that starts or stops dead. */
 const ABRUPT = 0.9;
-/** Times a second the lens may halve its angle. The snap back after a foul ball reached 7.4. */
+/** Times a second the lens may halve or double its angle. The snap back after a foul ball reached 7.4. */
 const SNAP = 5.5;
 
 /**
@@ -28,14 +28,13 @@ it.each([
   ["upright", 0.46, 777],
   ["wide", 1.78, 11],
 ])(
-  "no camera whips round, or snaps in after a foul, in a complete game, %s",
+  "no camera whips round and no lens snaps in a complete game, %s",
   async (_, aspect, seed) => {
     const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
     const rig = new CameraRig(camera);
     const problems: string[] = [];
     for (const script of filmGame(seed)) {
       await takeTurn();
-      const foul = script.event.kind === "pitch" && script.event.outcome === "foul";
       script.shots.forEach((shot, i) => {
         const end = Math.min(script.shots[i + 1]?.t ?? Infinity, script.duration);
         let facing: Vector3 | null = null;
@@ -51,7 +50,7 @@ it.each([
               problems.push(`${label(script, shot.kind, time)}: ${slide.toFixed(1)}`);
             speed = slide;
             const zoom = Math.log2(lens / camera.fov) / FRAME;
-            if (foul && zoom > SNAP)
+            if (Math.abs(zoom) > SNAP)
               problems.push(`${label(script, shot.kind, time)}: lens ${zoom.toFixed(1)}`);
           }
           facing = now;
