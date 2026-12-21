@@ -20,7 +20,13 @@ const shots = [
     camera: [-0.9, 0.25, 0.55],
     zoom: 6.4,
   },
-  { title: "Swing", motions: ["bat_swing"], glove: false, camera: [0.35, 0.22, 1], zoom: 6 },
+  {
+    title: "Swing and run",
+    motions: ["bat_swing", "bat_drop_run"],
+    glove: false,
+    camera: [0.35, 0.22, 1],
+    zoom: 6.6,
+  },
   {
     title: "Ground ball and throw",
     motions: ["field_ground", "field_throw"],
