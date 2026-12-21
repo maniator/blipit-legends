@@ -1,7 +1,14 @@
 # Recorded movement
 
-`people.json` holds recorded human movement, converted by `scripts/broadcast/motion/recorded/bake.py`.
-It keeps its own licenses and is not covered by this repository's GPL-3.0 license.
+`people.json` and `swing.ts` hold recorded human movement, converted by the scripts in
+`scripts/broadcast/motion/recorded/`. The recordings keep their own licenses and are not covered by this
+repository's GPL-3.0 license.
+
+## Swinging: Carnegie Mellon motion capture
+
+"The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from
+NSF EIA-0196217." Subject 124, trial 7. Free for research and commercial projects; the data may not be resold
+directly, even in converted form. Changes: hip and chest angles of two swings were measured and re-timed.
 
 ## Walking: 100STYLE
 

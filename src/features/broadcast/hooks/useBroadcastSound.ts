@@ -70,9 +70,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     const { settings: now } = latest.current;
     for (const channel of CHANNELS)
       audioRef.current?.setVolume(channel, effectiveVolume(now, channel));
-    const booth = effectiveVolume(now, "booth");
-    // Studio voices run through the mixer; the device voice does not.
-    engineRef.current?.setVolume(engineRef.current.kind === "device" ? booth : Math.sign(booth));
+    engineRef.current?.setVolume(effectiveVolume(now, "booth"));
   }, []);
 
   React.useEffect(() => {

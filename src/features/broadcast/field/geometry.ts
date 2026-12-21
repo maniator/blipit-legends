@@ -61,6 +61,10 @@ export const UMPIRE_SPOTS: Record<"plate" | "first" | "third", GroundPoint> = {
 /** Center of the batter's box; a right-handed batter stands on the third-base side. */
 export const batterSpot = (bats: "L" | "R"): GroundPoint => [bats === "R" ? -0.95 : 0.95, -0.2];
 
+/** Middle of a base coach's box, in foul ground just short of the bag. */
+export const coachSpot = (base: "first" | "third"): GroundPoint =>
+  base === "first" ? [20.6, -13.8] : [-20.6, -13.8];
+
 /** Home team uses the first-base dugout. */
 export const dugoutSpot = (team: 0 | 1): GroundPoint => (team === 1 ? [23, 2] : [-23, 2]);
 /** A place on the dugout bench or at its rail; `seat` counts metres from the middle. */
