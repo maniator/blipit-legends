@@ -1,11 +1,11 @@
-import { distance } from "@feat/broadcast/field/geometry";
+import { coachSpot, distance } from "@feat/broadcast/field/geometry";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
-import { sampleActor } from "./sampling";
+import { sampleActor, sampleRoot } from "./sampling";
 import type { Stage } from "./stage";
 import { castFor, stageAfter } from "./stage";
 
@@ -34,6 +34,12 @@ it.each(["realistic", "brisk", "fast"] as const)(
         for (const track of script.actors) {
           if (track.team === null || track.visible[0] > t || track.visible[1] <= t) continue;
           const post = posts.get(track.role);
+          if (track.role.startsWith("coach_")) {
+            const box = coachSpot(track.role === "coach_first" ? "first" : "third");
+            if (distance(sampleRoot(track, t).at, box) > 0.6)
+              note(`${track.role} is out of the box`);
+            continue;
+          }
           // Teammates watching from the dugout are not on the field.
           if (!post) {
             if (!track.role.startsWith("bench_")) note(`${track.role} is still on the field`);

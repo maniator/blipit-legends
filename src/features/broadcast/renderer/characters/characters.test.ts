@@ -10,6 +10,7 @@ import { alongArm, DECAL_RECTS, decalAt } from "./assemble";
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
 import { chooseLevel } from "./character";
 import { DECAL_TILES } from "./decals";
+import { EXPRESSIONS } from "./expression";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
 import { contrasting, createOutfit } from "./outfit";
@@ -348,6 +349,26 @@ describe("character", () => {
       if (sphere) expect(sphere.containsPoint(new Vector3(0, 0.3, 4.4))).toBe(true);
     });
     character.dispose();
+  });
+
+  it("moves the face up close, and only there", () => {
+    const { character, meshes } = visible(library, player);
+    const face = meshes.find((m) => m.geometry.morphAttributes.position)!;
+    expect(face.geometry.morphAttributes.position).toHaveLength(EXPRESSIONS.length);
+    character.applyPose(pose());
+    const { position } = character.object;
+    const shout = { mood: "shouting", intensity: 1, time: 1 } as const;
+    character.setFace!({ ...shout, lookAt: [position.x + 3, 1.7, position.z + 3] });
+    const value = (name: (typeof EXPRESSIONS)[number]) =>
+      face.morphTargetInfluences![EXPRESSIONS.indexOf(name)];
+    expect(value("open")).toBeGreaterThan(0.6);
+    expect(value("look_left")).toBeGreaterThan(0.8);
+    character.dispose();
+
+    const distant = visible(library, player, 20);
+    for (const mesh of distant.meshes) expect(mesh.geometry.morphAttributes.position).toBeFalsy();
+    expect(() => distant.character.setFace!({ ...shout, lookAt: null })).not.toThrow();
+    distant.character.dispose();
   });
 
   it("points the bat where the pose says, whatever the hand is doing", () => {

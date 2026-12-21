@@ -161,6 +161,11 @@ export interface MotionParams {
   style?: number;
   /** Where the bat meets, or the glove receives, the ball, in the actor's frame. */
   target?: Vec3;
+  /**
+   * Where a swing sends the ball. `pull` runs from -1, the opposite field, to 1, the batter's own
+   * side; `loft` from -1, on the ground, to 1, in the air. Changes the turn, barrel and finish.
+   */
+  aim?: { pull: number; loft: number };
 }
 
 export type SampleMotion = (name: MotionName, t: number, params: MotionParams) => BodyPose;

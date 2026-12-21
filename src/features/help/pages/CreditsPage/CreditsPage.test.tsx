@@ -29,7 +29,16 @@ it("credits every outside project the asset record names", () => {
   const { container } = render(<CreditsPage />, { wrapper: MemoryRouter });
   const page = container.innerHTML;
   const record = readFileSync("docs/broadcast/assets.md", "utf8").split("## Evaluated")[0];
-  const names = ["Rocketbox", "100STYLE", "MakeHuman", "ambientCG", "Qwen", "Kokoro", "Norworth"];
+  const names = [
+    "Rocketbox",
+    "100STYLE",
+    "MakeHuman",
+    "ambientCG",
+    "Qwen",
+    "Kokoro",
+    "Norworth",
+    "Carnegie Mellon",
+  ];
   for (const name of names) {
     expect(record).toContain(name);
     expect(page).toContain(name);
