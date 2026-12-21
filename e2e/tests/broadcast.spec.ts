@@ -1,12 +1,13 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
-import { readFileSync } from "fs";
-import path from "path";
+import { expect, type Page, test } from "@playwright/test";
 
 import {
-  computeSaveSignature,
-  importTeamsFixture,
-  resetAppState,
+  enter3D,
+  loadDecision,
+  SOFTWARE_3D,
+  stage,
+  startGameIn3D,
   startGameViaPlayBall,
+  waitForPicture,
 } from "../utils/helpers";
 
 /**
@@ -14,11 +15,7 @@ import {
  * page around and over it, and Manager Mode, rather than pixels. One browser covers every
  * screen size by resizing, because loading the ballpark is by far the slowest step.
  */
-test.use({
-  launchOptions: {
-    args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
-  },
-});
+test.use({ launchOptions: SOFTWARE_3D });
 test.describe.configure({ timeout: 240_000 });
 
 const SCREENS = [
@@ -38,39 +35,6 @@ const SCREENS = [
 ] as const;
 
 const TOUCH_TARGET = 44;
-
-type Decision = { kind: string; [key: string]: unknown };
-
-const enter3D = async (page: Page, settings: object = {}): Promise<void> => {
-  await page.addInitScript((stored) => {
-    localStorage.setItem("gameView", JSON.stringify("broadcast"));
-    localStorage.setItem("alertVolume", "0");
-    localStorage.setItem("broadcastSettings", JSON.stringify({ quality: "low", ...stored }));
-  }, settings);
-};
-
-const stage = (page: Page): Locator => page.getByTestId("broadcast-stage");
-
-const waitForPicture = async (page: Page): Promise<void> => {
-  await expect(stage(page)).toHaveAttribute("data-ready", "true", { timeout: 120_000 });
-};
-
-/** Loads a save that is waiting on a manager decision, optionally a different one. */
-const loadDecision = async (page: Page, decision?: Decision): Promise<void> => {
-  const file = path.resolve(__dirname, "../fixtures/pending-decision-pinch-hitter.json");
-  const save = JSON.parse(readFileSync(file, "utf8"));
-  if (decision) save.header.stateSnapshot.state.pendingDecision = decision;
-  await resetAppState(page);
-  await importTeamsFixture(page, "pending-decision-pinch-hitter-teams.json");
-  if (decision) save.sig = await computeSaveSignature(page, save.header, save.events);
-  await page.getByTestId("home-load-saves-button").click();
-  await page.getByTestId("import-save-file-input").setInputFiles({
-    name: "save.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(save)),
-  });
-  await waitForPicture(page);
-};
 
 /** Everything a viewer must be able to press or read, checked against the visible stage. */
 const layoutProblems = (page: Page, minTarget: number): Promise<string[]> =>
@@ -270,7 +234,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
 
   test("the controls step aside and come back for touch and keyboard", async ({ page }) => {
     await enter3D(page);
-    await startGameViaPlayBallIn3D(page);
+    await startGameIn3D(page);
     const controls = page.locator("[data-idle]");
     await expect(controls).toHaveAttribute("data-idle", "true", { timeout: 30_000 });
     await page.keyboard.press("Shift");
@@ -296,15 +260,3 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       .toBe('"broadcast"');
   });
 });
-
-/** The shared helper waits for Classic's scoreboard, which 3D replaces. */
-async function startGameViaPlayBallIn3D(page: Page): Promise<void> {
-  await resetAppState(page);
-  await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
-  await page.getByTestId("home-new-game-button").click();
-  await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("", {
-    timeout: 20_000,
-  });
-  await page.getByTestId("play-ball-button").click();
-  await waitForPicture(page);
-}
