@@ -13,7 +13,7 @@ import {
  * must tell exactly the story Classic tells for the same seed, at every speed, watched or managed.
  */
 test.use({ launchOptions: SOFTWARE_3D });
-test.describe.configure({ timeout: 420_000 });
+test.describe.configure({ timeout: 1_200_000 });
 
 /** What the in-page watcher saw while the game ran. */
 interface Watched {
@@ -21,9 +21,12 @@ interface Watched {
   decisions: string[];
 }
 
+/** Game time without any news. The seventh-inning stretch is the longest real wait, under a minute. */
+const LONGEST_QUIET_MS = 180_000;
+
 /** Watches the page on every tick, and answers each decision with the next button along. */
 const watchGame = async (page: Page): Promise<void> => {
-  await page.addInitScript(() => {
+  await page.addInitScript((quiet) => {
     localStorage.setItem("_e2eNoInningPause", "1");
     const watched: Watched = { problems: [], decisions: [] };
     Object.assign(window, { watched });
@@ -32,8 +35,18 @@ const watchGame = async (page: Page): Promise<void> => {
     };
     const find = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
     let asked: Element | null = null;
+    let page = "";
+    let changed = performance.now();
     let scores = [0, 0];
     setInterval(() => {
+      // Everything that moves the story on shows in the scorebug or the play-by-play.
+      const seen = `${find("broadcast-scorebug")?.textContent}${find("play-by-play-log")?.childElementCount}`;
+      if (seen !== page || find("broadcast-final")) {
+        page = seen;
+        changed = performance.now();
+      }
+      const ready = find("broadcast-stage")?.dataset.ready === "true";
+      if (ready && performance.now() - changed > quiet) report("the game stopped moving");
       if (find("broadcast-stage")?.dataset.ready === "true") {
         const shown = [0, 1].map((team) => Number(find(`bug-score-${team}`)?.textContent ?? NaN));
         if (shown.some(Number.isNaN)) report("the scorebug disappeared");
@@ -53,7 +66,7 @@ const watchGame = async (page: Page): Promise<void> => {
         chosen.click();
       }
     }, 20);
-  });
+  }, LONGEST_QUIET_MS);
 };
 
 const readLog = (page: Page): Promise<string[]> =>
@@ -70,8 +83,15 @@ const openLog = async (page: Page): Promise<void> => {
 
 const finishGame = async (page: Page, finished: string): Promise<Watched & { log: string[] }> => {
   await openLog(page);
-  await expect(page.getByTestId(finished)).toContainText("FINAL", { timeout: 330_000 });
-  const watched = await page.evaluate(() => (window as unknown as { watched: Watched }).watched);
+  const readWatched = () =>
+    page.evaluate(() => (window as unknown as { watched: Watched }).watched);
+  const final = page.getByTestId(finished).filter({ hasText: "FINAL" });
+  await expect(async () => {
+    const stopped = (await readWatched()).problems.includes("the game stopped moving");
+    expect(stopped || (await final.isVisible())).toBe(true);
+  }).toPass({ timeout: 900_000, intervals: [1000] });
+  const watched = await readWatched();
+  expect(watched.problems).toEqual([]);
   return { ...watched, log: await readLog(page) };
 };
 
@@ -86,12 +106,10 @@ const GAMES = [
   { screen: "phone", pacing: "instant", seed: "phone2", managedTeam: "0" },
   { screen: "tablet", pacing: "brisk", seed: "tablet1", managedTeam: undefined },
   { screen: "tablet", pacing: "fast", seed: "tablet2", managedTeam: "1" },
-  { screen: "desktop", pacing: "realistic", seed: "desktop1", managedTeam: undefined },
+  // This seed froze for good on a real computer, at the start of the bottom of the 1st.
+  { screen: "desktop", pacing: "realistic", seed: "1ru62ex", managedTeam: undefined },
   { screen: "desktop", pacing: "brisk", seed: "desktop2", managedTeam: "0" },
 ] as const;
-
-/** Realistic games are the longest to watch, so they run the clock fastest. */
-const CLOCK = { realistic: 30, brisk: 25, fast: 20, instant: 10 };
 
 for (const { screen, pacing, seed, managedTeam } of GAMES) {
   const how = managedTeam ? "managed" : "watched";
@@ -105,7 +123,7 @@ for (const { screen, pacing, seed, managedTeam } of GAMES) {
       page.on("pageerror", (error) => crashes.push(error.message));
 
       await enter3D(page, { pacing });
-      await fastForward(page, CLOCK[pacing]);
+      await fastForward(page);
       await page.addInitScript(manager, Boolean(managedTeam));
       await watchGame(page);
       await startGameIn3D(page, { seed, managedTeam });
@@ -122,7 +140,6 @@ for (const { screen, pacing, seed, managedTeam } of GAMES) {
       await context.close();
 
       expect(crashes).toEqual([]);
-      expect(shown.problems).toEqual([]);
       expect(shown.log.length).toBeGreaterThan(50);
       expect(shown.log).toEqual(expected.log);
       expect(shown.decisions).toEqual(expected.decisions);

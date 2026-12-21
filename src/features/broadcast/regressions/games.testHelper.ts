@@ -42,3 +42,10 @@ export const degreesBetween = (a: number, b: number): number =>
 
 export const distance = (a: readonly number[], b: readonly number[]): number =>
   Math.hypot(...a.map((v, axis) => v - b[axis]));
+
+/**
+ * Lets the worker answer the test runner, which gives up on it after a minute of silence. Tests
+ * that film a whole game through a camera need it between plays on a slow machine.
+ */
+export const takeTurn = (): Promise<void> =>
+  new Promise((resolve) => void globalThis.setImmediate(resolve));
