@@ -1,26 +1,38 @@
 import * as React from "react";
 
 import Icon from "../Icon";
+import OfflineSection from "../OfflineSection";
+import type { AlertControls, PictureControls, VoiceControls } from "../props";
+import QualityField from "../QualityField";
 import type { BroadcastSettings } from "../settings";
 import {
   CAMERA_OPTIONS,
   CHANNELS,
   COMMENTARY_OPTIONS,
   PACING_OPTIONS,
-  QUALITY_OPTIONS,
   TIME_OPTIONS,
 } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
+import VoicePackSection from "../VoicePackSection";
 import { Channel, Check, Field, Group, GroupTitle } from "./styles";
 
 type Props = {
   settings: BroadcastSettings;
   onChange: (patch: Partial<BroadcastSettings>) => void;
+  picture: PictureControls;
+  alerts: AlertControls;
+  voice: VoiceControls;
 };
 
-type ChoiceKey = "pacing" | "camera" | "commentary" | "quality" | "timeOfDay";
+type ChoiceKey = "pacing" | "camera" | "commentary" | "timeOfDay";
 
-const SettingsPanel: React.FunctionComponent<Props> = ({ settings, onChange }) => {
+const SettingsPanel: React.FunctionComponent<Props> = ({
+  settings,
+  onChange,
+  picture,
+  alerts,
+  voice,
+}) => {
   const choice = (
     key: ChoiceKey,
     label: string,
@@ -91,11 +103,40 @@ const SettingsPanel: React.FunctionComponent<Props> = ({ settings, onChange }) =
             </Channel>
           );
         })}
+        <Channel>
+          <span>Manager alerts</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={alerts.volume}
+            onChange={alerts.onVolumeChange}
+            aria-label="Manager alerts volume"
+          />
+          <IconButton
+            type="button"
+            aria-pressed={alerts.volume === 0}
+            aria-label="Mute manager alerts"
+            onClick={alerts.onToggleMute}
+          >
+            <Icon name={alerts.volume === 0 ? "muted" : "sound"} />
+          </IconButton>
+        </Channel>
+      </Group>
+      <Group>
+        <GroupTitle>Commentary voices</GroupTitle>
+        <VoicePackSection voice={voice} />
       </Group>
       <Group>
         <GroupTitle>Picture</GroupTitle>
-        {choice("quality", "Graphics quality", QUALITY_OPTIONS)}
+        <QualityField
+          quality={settings.quality}
+          picture={picture}
+          onChange={(quality) => onChange({ quality })}
+        />
         {choice("timeOfDay", "Time of day", TIME_OPTIONS)}
+        <OfflineSection />
       </Group>
     </div>
   );

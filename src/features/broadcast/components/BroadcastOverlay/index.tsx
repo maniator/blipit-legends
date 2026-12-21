@@ -4,6 +4,7 @@ import { ANNOUNCERS } from "@feat/broadcast/booth";
 import { useGameContext } from "@feat/gameplay/context/index";
 
 import FinalCard from "../FinalCard";
+import FreeViewBar from "../FreeViewBar";
 import GraphicCard from "../GraphicCard";
 import { useGraphicQueue } from "../graphics/useGraphicQueue";
 import Icon from "../Icon";
@@ -18,7 +19,9 @@ import { IconButton } from "../shared.styles";
 import type { PanelName } from "../TransportBar";
 import TransportBar from "../TransportBar";
 import { useDocumentHidden } from "../useDocumentHidden";
+import { useIdleControls } from "../useIdleControls";
 import { useShortcuts } from "../useShortcuts";
+import ViewActions from "../ViewActions";
 import {
   BugSlot,
   Caption,
@@ -41,6 +44,10 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   playback,
   replay,
   fullscreen,
+  floating,
+  picture,
+  alerts,
+  voice,
   manager,
   caption,
   reducedMotion,
@@ -58,6 +65,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     revealed,
     pacing: settings.pacing,
     held: playback.paused || replaying,
+    unfolding: playback.unfolding,
   });
 
   const playOnAir = graphic?.kind === "play" || graphic?.kind === "homerun";
@@ -82,16 +90,21 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     escape: panel ? () => setPanel(null) : null,
   });
 
+  const controlsIdle = useIdleControls(
+    overlayRef,
+    playback.paused || replaying || deciding || panel !== null || state.gameOver,
+  );
+
   const panelTitle =
     panel === "settings" ? "Broadcast settings" : controls ? "Manager" : "Simulation";
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
-      <Frame>
+      <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
         </BugSlot>
-        <LowerSlot $covered={deciding || panel !== null}>
+        <LowerSlot $covered={deciding || panel !== null} $clear={controlsIdle}>
           {graphic && !replaying && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
@@ -126,32 +139,52 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                 </IconButton>
               </PanelHeader>
               {panel === "settings" ? (
-                <SettingsPanel settings={settings} onChange={onSettingsChange} />
+                <SettingsPanel
+                  settings={settings}
+                  onChange={onSettingsChange}
+                  picture={picture}
+                  alerts={alerts}
+                  voice={voice}
+                />
               ) : (
                 <ManagerPanel manager={manager} />
               )}
             </Panel>
           )}
         </SideSlot>
-        {settings.captions && caption && (
+        {settings.captions && caption && !floating?.failed && (
           <Caption data-testid="broadcast-caption">
             <strong>{ANNOUNCERS[caption.speaker].first}</strong>
             {caption.text}
           </Caption>
         )}
-        <TransportSlot>
+        {floating?.failed && (
+          <Caption role="alert">This browser could not open the floating window.</Caption>
+        )}
+        <TransportSlot
+          $idle={controlsIdle}
+          $deciding={deciding}
+          $still={reducedMotion}
+          data-idle={controlsIdle}
+        >
           {replay ? (
             <ReplayBar replay={replay} />
           ) : (
             <TransportBar
               playback={playback}
-              fullscreen={fullscreen}
               settings={settings}
               onSettingsChange={onSettingsChange}
               canManage={controls !== null}
               gameOver={state.gameOver}
               openPanel={panel}
               onTogglePanel={togglePanel}
+            />
+          )}
+          {!replaying && <ViewActions fullscreen={fullscreen} floating={floating} />}
+          {settings.camera === "free" && !deciding && panel === null && (
+            <FreeViewBar
+              onReset={picture.onResetView}
+              onLeave={() => onSettingsChange({ camera: "auto" })}
             />
           )}
         </TransportSlot>

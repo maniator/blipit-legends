@@ -107,6 +107,8 @@ export type MotionName =
   | "bat_rest"
   | "bat_step_out"
   | "bat_step_in"
+  | "bat_relax"
+  | "bat_leave"
   | "bat_gloves"
   | "bat_loosen"
   | "bat_twist"
@@ -119,13 +121,20 @@ export type MotionName =
   | "idle_hips"
   | "idle_stretch"
   | "idle_look"
+  | "idle_fidget"
   | "umpire_rise"
   | "umpire_crouch"
   | "umpire_dust"
   | "umpire_count"
   | "runner_settle"
   | "runner_extend"
-  | "runner_retreat";
+  | "runner_retreat"
+  // Away from the ball while it is live
+  | "field_watch"
+  | "field_drift"
+  | "field_fake"
+  | "coach_wave"
+  | "coach_stop";
 
 export type MotionMarker = "release" | "contact" | "catch" | "plant" | "touch" | "call";
 

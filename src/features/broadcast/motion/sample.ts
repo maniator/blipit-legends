@@ -6,9 +6,10 @@ import { batCarry } from "./clips/batting";
 import { RUN_CATCH } from "./clips/fieldAir";
 import type { AuthoredClip, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame } from "./frame";
-import { type Footfall, gaitFrame, planFootfalls } from "./gait";
+import { type Footfall, gaitFrame, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
 import { applyReach, ballPoint, palmPoint, solePoint } from "./reach";
+import { RECORDED_STRIDES } from "./recorded/people";
 import { CLIPS, GAITS, isLocomotion, type LocomotionName } from "./registry";
 import { BAT } from "./skeleton";
 import type {
@@ -177,7 +178,9 @@ export const getMotionInfo: GetMotionInfo = (name, params): MotionInfo => {
       return { duration: RUN_CATCH.duration, loop: false, markers: { catch: RUN_CATCH.catch } };
     }
     const { stride, speed } = GAITS[name];
-    return { duration: stride / speed, loop: true, markers: {} };
+    // A recorded walk is never the same twice in a row.
+    const strides = GAITS[name] === WALK ? RECORDED_STRIDES : 1;
+    return { duration: (strides * stride) / speed, loop: true, markers: {} };
   }
   const { duration, loop, markers } = clipFor(name, { side: "R", style: params?.style }).clip;
   return { duration, loop, markers: { ...markers } };

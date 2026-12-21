@@ -1,22 +1,17 @@
+import type { Vec3 } from "@feat/broadcast/field/geometry";
+
 import { hand } from "../arms";
 import type { ArmKey, Clip } from "../clip";
+import { REST_SKELETON } from "../skeleton";
+import { solveTorso } from "../solver";
 import type { Keys } from "../tracks";
+import { add, conjugate, DEG, multiply, rotate, sub } from "../vec";
 import { batArmL, batArmR, PITCHER, stance } from "./batting";
 import { bareSafe, CROUCH, mittOut, SLOT, slotArmL, slotArmR } from "./catching";
 import { HOME_LOOK, SET, setArmL, setArmR } from "./pitching";
 import { LEAD, leadArmL, leadArmR } from "./running";
 import type { AuthoredClip } from "./shared";
-import {
-  at,
-  idleWaves,
-  key,
-  READY,
-  readyArmL,
-  readyArmR,
-  STAND,
-  standArmL,
-  standArmR,
-} from "./shared";
+import { at, key, READY, readyArmL, readyArmR, STAND, standArmL, standArmR } from "./shared";
 
 type Row = readonly number[];
 
@@ -42,12 +37,31 @@ export const SLOTTED: Neutral = { ...SLOT, armL: slotArmL, armR: slotArmR };
 export const LEADING: Neutral = { ...LEAD, look: [3, 1.4, 14], armL: leadArmL, armR: leadArmR };
 export const COME_SET: Neutral = { ...SET, look: HOME_LOOK, armL: setArmL, armR: setArmR };
 
-/** Out of the box, the bat hanging from the bottom hand. */
+type Trunk = Pick<Neutral, "pelvis" | "hips" | "chest">;
+const trunkOf = ({ pelvis, hips, chest }: Trunk) => {
+  const turn = (row: Row): Vec3 => [row[0] * DEG, row[1] * DEG, row[2] * DEG];
+  return solveTorso(
+    { pelvis: [pelvis[0], pelvis[1], pelvis[2]], pelvisRot: turn(hips), chestRot: turn(chest) },
+    REST_SKELETON,
+  );
+};
+/** A bat lying against someone goes wherever their chest goes. */
+export const batWithChest = (bat: Row, from: Trunk, to: Trunk): number[] => {
+  const [a, b] = [trunkOf(from), trunkOf(to)];
+  const turn = multiply(b.chest, conjugate(a.chest));
+  const grip = add(b.chestOrigin, rotate(turn, sub([bat[0], bat[1], bat[2]], a.chestOrigin)));
+  return [...grip, ...rotate(turn, [bat[3], bat[4], bat[5]])];
+};
+
+/** Off duty with a bat: standing like anyone else, the bat lying on the front shoulder. */
 export const BAT_REST: Neutral = {
-  ...STAND,
-  armL: hand("l", [0.14, -0.46, 0.12], { elbow: [0.5, -0.2, -1], turn: 15 }),
-  armR: standArmR,
-  bat: [0.27, 0.86, 0.2, -0.12, -0.72, 0.68],
+  ...STANDING,
+  armL: hand("l", [-0.03, -0.27, 0.24], { elbow: [0.45, -1, -0.1] }),
+  bat: batWithChest(
+    [0.17, 1.27, 0.35, 0.1, 0.78, -0.61],
+    { pelvis: [-0.06, 0.962, 0], hips: [8, 5, -5], chest: [-5, 10, 6] },
+    STANDING,
+  ),
   onBat: [1, 0],
 };
 export const inStance = (style: number): Neutral => ({
@@ -79,6 +93,8 @@ interface Gesture {
   bat?: Keys;
   onBat?: Keys;
   reach?: AuthoredClip["reach"];
+  /** Share of the recorded sway underneath; less for someone concentrating. */
+  sway?: number;
   /** Seconds the last pose is held at the end. */
   settle?: number;
 }
@@ -129,7 +145,8 @@ export const gesture = (g: Gesture): AuthoredClip => {
           onBat: rows(g.onBat, from.onBat as Row, to.onBat as Row),
         }
       : {}),
-    waves: idleWaves(0.6),
+    // Different lengths fall on different takes, so habits do not all sway alike.
+    sway: { take: Math.round(duration * 7), size: g.sway ?? 0.7 },
   };
 };
 

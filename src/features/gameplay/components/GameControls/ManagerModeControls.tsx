@@ -4,6 +4,7 @@ import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import SubstitutionPanel from "@feat/gameplay/components/SubstitutionPanel";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { Strategy } from "@feat/gameplay/context/index";
+import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 
 import { NotifBadge, Select, SubButton, ToggleLabel } from "./styles";
@@ -42,6 +43,13 @@ const SubstitutionButton: React.FunctionComponent<{
   const teamDoc = useTeamWithRoster(teamId);
   const [showPanel, setShowPanel] = React.useState(false);
 
+  // In 3D the pitch on screen is already decided, so a change made now would come too late for
+  // the batter the viewer sees. Hold the next pitch, and wait for this one to finish.
+  const gate = usePresentationGate();
+  const hold = gate?.hold;
+  React.useLayoutEffect(() => (showPanel ? hold?.() : undefined), [showPanel, hold]);
+  const playOnScreen = gate !== null && !gate.ready;
+
   // Derive pitcher roles from the team doc fetched directly from DB by ID.
   const pitcherRoles = React.useMemo((): Record<string, PitchingRole> => {
     if (!teamDoc) return {};
@@ -69,6 +77,11 @@ const SubstitutionButton: React.FunctionComponent<{
           substitutedOut={substitutedOut[managedTeam]}
           pitcherRoles={pitcherRoles}
           pitcherBattersFaced={pitcherBattersFaced[managedTeam]}
+          waitReason={
+            playOnScreen
+              ? "You can substitute as soon as this play ends. Skip the play to end it now."
+              : null
+          }
           onSubstitute={(payload) => {
             dispatch({ type: "make_substitution", payload: { teamIdx: managedTeam, ...payload } });
             setShowPanel(false);

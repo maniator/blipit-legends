@@ -137,9 +137,20 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [storedView, setGameView] = useLocalStorage<GameView>("gameView", "classic");
   const [broadcastSettings] = useBroadcastSettings();
   // Why 3D is off for the rest of this session; the stored preference is left alone.
-  const [broadcastProblem, setBroadcastProblem] = React.useState<string | null>(broadcastSupport);
+  const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
+  // A failed start may be a lost connection, so choosing 3D again tries again.
+  const [broadcastFailure, setBroadcastFailure] = React.useState<string | null>(null);
   const gameView: GameView =
-    storedView === "broadcast" && broadcastProblem === null ? "broadcast" : "classic";
+    storedView === "broadcast" && broadcastProblem === null && broadcastFailure === null
+      ? "broadcast"
+      : "classic";
+  const handleViewChange = React.useCallback(
+    (view: GameView) => {
+      setBroadcastFailure(null);
+      setGameView(view);
+    },
+    [setGameView],
+  );
   const inBroadcast = gameView === "broadcast";
 
   // Custom team docs for resolving display names when restoring legacy saves.
@@ -527,7 +538,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           </button>
         </StealClampNotice>
       )}
-      <GameDiv>
+      <GameDiv $broadcast={inBroadcast}>
         {!inBroadcast && <LineScore />}
         <GameControls
           key={gameKey}
@@ -538,9 +549,10 @@ const GameInner: React.FunctionComponent<Props> = ({
           isCommitting={isCommitting}
           managerModeAllowed={managerModeAllowed}
           view={gameView}
-          onViewChange={setGameView}
+          onViewChange={handleViewChange}
           broadcastProblem={broadcastProblem}
-          onBroadcastUnavailable={setBroadcastProblem}
+          broadcastFailure={broadcastFailure}
+          onBroadcastUnavailable={setBroadcastFailure}
         />
         <GameBody $single={inBroadcast}>
           {!inBroadcast && (

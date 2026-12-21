@@ -1,7 +1,7 @@
 import { hand, joints } from "../arms";
 import { pin } from "../clip";
 import type { ClipBuilder } from "./shared";
-import { idleWaves, key, STAND, standArmL, standArmR, still, stillArm } from "./shared";
+import { heldReady, key, STAND, standArmL, standArmR, still, stillArm } from "./shared";
 import { throwArms, throwBody } from "./throwing";
 
 /** Catcher faces the pitcher (+z) with the mitt on the left hand. */
@@ -26,10 +26,8 @@ export const bareSafe = hand("r", [0.08, -0.44, -0.02], {
 });
 export const MITT_TARGET = [0.05, 0.72, 0.62] as const;
 
-export const catcherCrouch: ClipBuilder = () => ({
-  duration: 3,
-  loop: true,
-  markers: {},
+export const catcherCrouch: ClipBuilder = ({ style }) => ({
+  ...heldReady(style, 0.4),
   pelvis: still(CROUCH.pelvis),
   hips: still(CROUCH.hips),
   chest: still(CROUCH.chest),
@@ -38,7 +36,7 @@ export const catcherCrouch: ClipBuilder = () => ({
   armR: stillArm(bareSafe),
   footL: still(CROUCH.footL),
   footR: still(CROUCH.footR),
-  waves: idleWaves(0.7),
+  waves: [{ on: "chest", at: 1, size: 0.9, cycles: 3 }],
 });
 
 export const catcherReceive: ClipBuilder = () => {
@@ -120,10 +118,8 @@ export const slotArmR = pin("r", [-0.32, 0.68, 0.06], {
   flex: 20,
 });
 
-export const umpireReady: ClipBuilder = () => ({
-  duration: 3.4,
-  loop: true,
-  markers: {},
+export const umpireReady: ClipBuilder = ({ style }) => ({
+  ...heldReady(style, 0.3),
   pelvis: still(SLOT.pelvis),
   hips: still(SLOT.hips),
   chest: still(SLOT.chest),
@@ -132,7 +128,7 @@ export const umpireReady: ClipBuilder = () => ({
   armR: stillArm(slotArmR),
   footL: still(SLOT.footL),
   footR: still(SLOT.footR),
-  waves: idleWaves(0.4),
+  waves: [{ on: "chest", at: 1, size: 0.6, cycles: 3 }],
 });
 
 const rise = (end: number) => ({

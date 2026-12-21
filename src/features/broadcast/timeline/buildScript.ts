@@ -76,13 +76,13 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.shot({ t: 0, kind: "wide", subject: null });
     const end = awardFirst(draft, event, t);
     directResult(draft, event, pacing);
-    return draft.finish(event, pacing === "realistic" ? end : t + 2);
+    return draft.finish(event, pacing === "fast" ? t + 2 : end);
   }
 
   draft.quiet.push([0, assembly.ready]);
   const delivery = deliver(draft, event, { assembly, vary });
   directBuildUp(draft, event, { assembly, delivery, vary });
-  let over = act(draft, event, { delivery, vary });
+  let over = act(draft, event, { delivery, vary, hurried: pacing === "fast" });
   directResult(draft, event, pacing);
 
   const deadAt = over;
@@ -104,7 +104,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
 const act = (
   draft: ScriptDraft,
   event: Extract<PlayEvent, { kind: "pitch" | "steal" }>,
-  context: { delivery: Delivery; vary: ReturnType<typeof cosmeticFor> },
+  context: { delivery: Delivery; vary: ReturnType<typeof cosmeticFor>; hurried: boolean },
 ): number => {
   if (event.kind === "steal") return playSteal(draft, event, context);
   if (event.outcome === "foul") return playFoul(draft, event, context);

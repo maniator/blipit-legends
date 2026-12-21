@@ -14,7 +14,7 @@ export const Stage = styled.div`
   text-align: left;
 `;
 
-export const Frame = styled.div`
+export const Frame = styled.div<{ $busy: boolean }>`
   display: grid;
   grid-template:
     "bug side" auto
@@ -29,6 +29,24 @@ export const Frame = styled.div`
     max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-bottom))
     max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-left));
 
+  /* Too short to stack: an open panel gets the full height, and the controls make room. */
+  ${cq.short} {
+    grid-template:
+      "bug side" auto
+      "lower side" minmax(0, 1fr)
+      "caption ${({ $busy }) => ($busy ? "side" : "caption")}" auto
+      "transport ${({ $busy }) => ($busy ? "side" : "transport")}" auto / minmax(0, 1fr) auto;
+
+    [data-testid="broadcast-transport"] span,
+    [data-testid="broadcast-view-actions"] span {
+      display: ${({ $busy }) => ($busy ? "none" : "inline")};
+    }
+  }
+  ${cq.squat} {
+    gap: ${({ theme }) => theme.spacing.xs};
+    padding-top: ${({ theme }) => theme.spacing.s6};
+    padding-bottom: ${({ theme }) => theme.spacing.s6};
+  }
   ${cq.narrow} {
     grid-template:
       "bug" auto
@@ -47,7 +65,7 @@ export const BugSlot = styled.div`
   min-width: 0;
 `;
 
-export const LowerSlot = styled.div<{ $covered: boolean }>`
+export const LowerSlot = styled.div<{ $covered: boolean; $clear: boolean }>`
   grid-area: lower;
   display: flex;
   align-items: flex-end;
@@ -56,6 +74,10 @@ export const LowerSlot = styled.div<{ $covered: boolean }>`
 
   ${cq.narrow} {
     visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
+    /* The pitcher stands at the bottom of an upright picture, so cards go to the top, below
+       the view buttons while those are showing. */
+    align-items: flex-start;
+    padding-top: ${({ $clear }) => ($clear ? 0 : "52px")};
   }
 `;
 
@@ -70,7 +92,7 @@ export const FinalSlot = styled.div`
   ${cq.short} {
     grid-area: bug / bug / lower / side;
     justify-content: flex-end;
-    padding-left: 272px;
+    padding-left: 368px;
   }
   ${cq.narrow} {
     grid-area: lower;
@@ -90,6 +112,9 @@ export const SideSlot = styled.div`
 
   &:empty {
     display: none;
+  }
+  ${cq.short} {
+    max-width: 44cqw;
   }
   ${cq.narrow} {
     grid-area: lower;
@@ -151,8 +176,33 @@ export const Caption = styled.p`
   }
 `;
 
-export const TransportSlot = styled.div`
+/** Steps aside when nobody is using it, but stays reachable by touch, pointer and keyboard. */
+export const TransportSlot = styled.div<{
+  $idle: boolean;
+  $deciding: boolean;
+  $still: boolean;
+}>`
   grid-area: transport;
   display: flex;
   justify-content: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  min-width: 0;
+  opacity: ${({ $idle }) => ($idle ? 0 : 1)};
+  transition: ${({ $still }) => ($still ? "none" : "opacity 0.3s")};
+
+  && > * {
+    pointer-events: ${({ $idle }) => ($idle ? "none" : "auto")};
+  }
+  &:has(:focus-visible) {
+    opacity: 1;
+  }
+  ${cq.tiny} {
+    display: ${({ $deciding }) => ($deciding ? "none" : "flex")};
+  }
+  /* Hides only the buttons under the scorebug, where a waiting decision needs the room. */
+  ${cq.cramped} {
+    > [data-testid="broadcast-view-actions"] {
+      visibility: ${({ $deciding }) => ($deciding ? "hidden" : "visible")};
+    }
+  }
 `;

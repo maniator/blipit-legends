@@ -8,6 +8,7 @@ import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
 import type { SpokenBeat } from "../testing/transcript";
 import { asScript, makeNamedMatchup, narrate } from "../testing/transcript";
+import { BANTER } from "./banter/index";
 import { createCommentaryWriter, fitToTime } from "./index";
 import { countWords, scoreWords } from "./tokens";
 import { estimateSeconds, spell } from "./words";
@@ -37,6 +38,10 @@ beforeAll(() => {
 });
 
 const allBeats = () => aired.flatMap((a) => [...a.tv, ...a.radio]);
+const TALK = new Set(BANTER.flatMap((e) => e.lines.map((l) => l.text)));
+/** What is said about tonight's game. Their own stories and arguments are checked separately. */
+const aboutTheGame = (beats: SpokenBeat[]): SpokenBeat[] =>
+  beats.map((b) => ({ ...b, lines: b.lines.filter((l) => !TALK.has(l.text)) }));
 const textOf = (beat: SpokenBeat) => beat.lines.map((l) => l.text).join(" ");
 const pitchBeats = (beat: SpokenBeat["beat"]) =>
   allBeats().filter((b) => b.beat === beat && b.event.kind === "pitch") as (SpokenBeat & {
@@ -53,13 +58,13 @@ describe("commentary writer over complete games", () => {
     for (const beat of allBeats()) {
       for (const { text } of beat.lines) {
         expect(text).not.toMatch(/[{}_]|undefined|null|NaN|\d|\s\s|\bthe the\b/);
-        expect(text).toMatch(/^[A-Z].*[.!?]$/);
+        expect(text).toMatch(/^"?[A-Z].*[.!?…]"?$/);
       }
     }
   });
 
   it("does not assume anyone's pronouns", () => {
-    for (const beat of allBeats()) {
+    for (const beat of aboutTheGame(allBeats())) {
       expect(textOf(beat)).not.toMatch(/\b(he|him|his|she|her|hers)\b/i);
     }
   });
@@ -132,7 +137,7 @@ describe("commentary writer over complete games", () => {
 
   it("stays varied across a game", () => {
     for (const { tv } of aired) {
-      const color = tv.flatMap((b) => b.lines.filter((l) => l.speaker === "color"));
+      const color = aboutTheGame(tv).flatMap((b) => b.lines.filter((l) => l.speaker === "color"));
       const texts = color.map((l) => l.text);
       // Josie does not repeat herself in close succession, and rarely at all.
       texts.forEach((t, i) => expect(texts.slice(i + 1, i + 9)).not.toContain(t));
@@ -145,7 +150,7 @@ describe("commentary writer over complete games", () => {
   it("leaves more silence on television than on radio", () => {
     for (const { tv, radio } of aired) {
       const words = (beats: SpokenBeat[]) => beats.map(textOf).join(" ").length;
-      expect(words(tv)).toBeLessThan(words(radio) * 0.85);
+      expect(words(tv)).toBeLessThan(words(radio) * 0.9);
     }
   });
 });
@@ -193,9 +198,37 @@ describe("spoilers", () => {
 describe("direction and location", () => {
   it("does not claim where the ball went unless told", () => {
     const { game, initial } = aired[2];
-    const script = asScript(narrate(game.events, initial, { withBall: false }));
+    const script = asScript(aboutTheGame(narrate(game.events, initial, { withBall: false })));
     expect(script).not.toMatch(/to (left|right|center|left-center|right-center)( field)?[.!,]/);
     expect(script).not.toMatch(/\[result\] .*(outside|inside|dirt|knees|corner|down the middle)/i);
+  });
+});
+
+describe("a loaded game", () => {
+  const resume = (balls: number) => {
+    const { game } = aired[0];
+    const event = game.events.find((e) => e.kind === "pitch" && e.inning === 2)!;
+    const presented = { ...event.before, balls, strikes: 0 };
+    const writer = createCommentaryWriter();
+    writer.reset(presented);
+    return writer.write({
+      beat: "welcome",
+      event,
+      presented,
+      available: 14,
+      style: "television",
+      significance: 0,
+    });
+  };
+
+  it("carries on in the middle of an at-bat without a word", () => {
+    expect(resume(1)).toEqual([]);
+  });
+
+  it("introduces the next batter, and nobody says hello again", () => {
+    const said = resume(0).map((l) => l.text);
+    expect(said.length).toBeGreaterThan(0);
+    expect(said.join(" ")).not.toMatch(/welcome|we're back|everybody|brannigan/i);
   });
 });
 

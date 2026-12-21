@@ -146,7 +146,7 @@ export const useGameControls = ({
     gameOver,
     muted: !broadcasting && safeAnnouncementVolume === 0,
     speed: presentation ? (presentation.instant ? 0 : BROADCAST_PITCH_DELAY) : safeSpeed,
-    paused: paused || presentation?.ready === false,
+    paused: paused || presentation?.ready === false || presentation?.held === true,
     handlePitch,
     inning,
     atBat,

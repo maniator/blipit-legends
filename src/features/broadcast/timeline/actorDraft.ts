@@ -2,7 +2,13 @@ import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { distance, yawToward } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
 import type { IdleKind } from "@feat/broadcast/motion";
-import { getMotionExit, getMotionInfo, getMotionPoint, planIdle } from "@feat/broadcast/motion";
+import {
+  getMotionExit,
+  getMotionInfo,
+  getMotionPoint,
+  planIdle,
+  turnSeconds,
+} from "@feat/broadcast/motion";
 import type { MotionMarker, MotionName, MotionParams } from "@feat/broadcast/motion/types";
 
 import { heightScaleOf, styleOf } from "./cosmetic";
@@ -235,10 +241,14 @@ export class ActorDraft {
     return [x, groundHeight(...at) + p[1] * this.scale, z];
   }
 
-  face(t: number, toward: GroundPoint | number, seconds = 0.35): void {
+  /** Turns on the spot, in the time the steps take unless there is less. Returns when it ends. */
+  face(t: number, toward: GroundPoint | number, seconds = Infinity): number {
     const here = this.cut(t);
     const yaw = typeof toward === "number" ? toward : yawToward(here.at, toward);
-    this.track.path.push({ t: t + seconds, at: here.at, yaw });
+    const needed = turnSeconds(turnBy(0, yaw - here.yaw, 1));
+    const end = t + Math.min(seconds, needed);
+    this.track.path.push({ t: end, at: here.at, yaw });
+    return end;
   }
 
   /** Travels a route and arrives at `t1`. */
@@ -259,8 +269,11 @@ export class ActorDraft {
     this.track.path.push(...turned);
     this.push(gait ?? gaitFor(topSpeed), t0, t1, 0);
     this.loop(then, t1);
-    if (yaw !== undefined)
-      this.track.path.push({ t: t1 + 0.35, at: keys[keys.length - 1].at, yaw });
+    if (yaw !== undefined) {
+      const last = turned[turned.length - 1];
+      const seconds = turnSeconds(turnBy(0, yaw - (last.yaw ?? yaw), 1));
+      this.track.path.push({ t: t1 + seconds, at: last.at, yaw });
+    }
   }
 
   /** Blends the last strides of a run into the facing wanted on arrival. */

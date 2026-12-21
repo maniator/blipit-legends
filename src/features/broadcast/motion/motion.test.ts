@@ -173,12 +173,19 @@ describe("neighboring motions", () => {
     ["catcher_squat", "catcher_crouch"],
     ["bat_step_out", "bat_rest"],
     ["bat_step_in", "bat_stance"],
+    ["bat_stance", "bat_relax"],
+    ["bat_relax", "bat_stance"],
+    ["bat_rest", "bat_leave"],
+    ["bat_leave", "bat_rest"],
     ["field_creep", "field_ready"],
     ["umpire_rise", "stand"],
     ["umpire_crouch", "umpire_ready"],
     ["runner_settle", "runner_lead"],
     ["runner_extend", "runner_lead"],
     ["runner_retreat", "runner_lead"],
+    ["field_watch", "field_drift"],
+    ["field_drift", "field_watch"],
+    ["field_fake", "field_fake"],
   ];
   it.each(chains)("%s ends where %s begins", (from, to) => {
     const { duration, loop } = getMotionInfo(from);

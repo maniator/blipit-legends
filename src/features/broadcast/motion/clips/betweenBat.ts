@@ -1,90 +1,150 @@
 import { hand } from "../arms";
 import { pin } from "../clip";
-import { batArmL, batArmR } from "./batting";
-import { BAT_REST, gesture, inStance } from "./neutral";
+import { recordedTake } from "../recorded/people";
+import { buildTrack, sampleTrack } from "../tracks";
+import { batArmL, batArmR, PITCHER } from "./batting";
+import { BAT_REST, batWithChest, gesture, inStance } from "./neutral";
 import type { ClipBuilder } from "./shared";
-import { at, key, STAND, still, stillArm } from "./shared";
+import { at, key, stillArm } from "./shared";
 
 const OUT = 0.75;
 type Row = readonly number[];
 const REST_BAT = BAT_REST.bat as Row;
 
-/** Waiting out of the box: the bat hangs from the bottom hand, or goes up onto the shoulder. */
+/** The barrel by the ankles, the arm straight. */
+const HANGING: Row = [0.27, 0.86, 0.2, -0.12, -0.72, 0.68];
+const HALFWAY: Row = [0.24, 1.0, 0.38, 0.05, 0.3, 0.95];
+
+/** Where the bat is, before the body moves: on the shoulder, or let down for a while. */
+const batPath = (up: number, down: number): ((t: number) => Row) => {
+  const track = buildTrack([
+    key(0, REST_BAT),
+    key(up, REST_BAT),
+    [up + 0.45, ...HALFWAY],
+    [up + 0.95, ...HANGING],
+    [down, ...HANGING],
+    [down + 0.5, ...HALFWAY],
+    key(down + 1, REST_BAT),
+  ]);
+  return (t) => sampleTrack(track, t);
+};
+
+/** Waiting: a recording of someone standing about, with a bat on the shoulder or let down. */
 export const batRest: ClipBuilder = ({ style }) => {
   const nth = Math.round(style * 16);
-  const duration = 9 + ((nth * 7) % 16) * 0.3;
-  const up = 1.6 + (nth % 4) * 0.3;
+  const take = recordedTake("stand", nth);
+  const { duration } = take;
+  const lets = nth % 3 === 0;
+  const up = 1.6 + (nth % 4) * 0.2;
   const down = duration - 1.7;
-  const shoulder = nth % 3 !== 0;
-  const glance = nth % 2 ? 1 : -1;
-  const lifted = hand("l", [-0.03, -0.27, 0.24], { elbow: [0.5, -0.9, -0.2] });
-  const left: Row = [0.05, 0.982, 0.01];
-  const shift = duration * 0.45;
+  const lowered = hand("l", [0.14, -0.46, 0.12], { elbow: [0.5, -0.2, -1], turn: 15 });
+  const path = lets ? batPath(up, down) : () => REST_BAT;
   return {
-    duration,
+    ...take,
     loop: true,
     markers: {},
-    pelvis: [
-      key(0, BAT_REST.pelvis),
-      key(shift, BAT_REST.pelvis),
-      key(shift + 0.9, left),
-      key(down, left),
-      key(down + 1, BAT_REST.pelvis),
-    ],
-    hips: [
-      key(0, BAT_REST.hips),
-      key(shift, BAT_REST.hips),
-      [shift + 0.9, -3, 1, 4],
-      [down, -3, 1, 4],
-      key(down + 1, BAT_REST.hips),
-    ],
-    chest: [
-      key(0, BAT_REST.chest),
-      key(shift, BAT_REST.chest),
-      [shift + 1.1, 4, 4, -5],
-      [down, 4, 4, -5],
-      key(down + 1, BAT_REST.chest),
-    ],
-    look: [
-      key(0, BAT_REST.look),
-      [shift - 0.8, 0, 1.4, 15],
-      [shift, glance * 8, 1.4, 12],
-      [down - 0.6, glance * 8, 1.4, 12],
-      key(down + 0.3, BAT_REST.look),
-    ],
-    armL: shoulder
+    armL: lets
       ? [
           [0, BAT_REST.armL],
           [up, BAT_REST.armL],
-          [up + 0.9, lifted],
-          [down, lifted],
+          [up + 0.9, lowered],
+          [down, lowered],
           [down + 1, BAT_REST.armL],
         ]
       : stillArm(BAT_REST.armL),
-    armR: stillArm(BAT_REST.armR),
-    footL: still(BAT_REST.footL),
-    footR: still(BAT_REST.footR),
     gripL: [[0, 1]],
     gripR: [[0, 0.55]],
-    bat: shoulder
-      ? [
-          key(0, REST_BAT),
-          key(up, REST_BAT),
-          [up + 0.45, 0.2, 1.0, 0.36, 0.05, 0.35, 0.93],
-          [up + 0.95, 0.15, 1.24, 0.27, 0.1, 0.74, -0.66],
-          [down, 0.18, 1.24, 0.27, 0.1, 0.74, -0.66],
-          [down + 0.5, 0.2, 1.0, 0.36, 0.05, 0.35, 0.93],
-          key(down + 1, REST_BAT),
-        ]
-      : still(REST_BAT),
+    bat: take.pelvis.map(([t, ...pelvis], i) => {
+      const trunk = { pelvis, hips: take.hips[i].slice(1), chest: take.chest[i].slice(1) };
+      return [t, ...batWithChest(path(t), BAT_REST, trunk)];
+    }),
     onBat: [[0, 1, 0]],
-    waves: [
-      { on: "chest", at: 1, size: 1, cycles: 3, phase: style },
-      { on: "pelvis", at: 1, size: 0.003, cycles: 3, phase: style + 0.2 },
-      { on: "bat", at: 3, size: shoulder ? 0.03 : 0.12, cycles: 4, phase: style },
-      { on: "bat", at: 5, size: shoulder ? 0.02 : 0.08, cycles: 5, phase: style + 0.2 },
-    ],
   };
+};
+
+/** What a hitter's eyes do once the pitch is in the mitt: the umpire, then the pitcher. */
+const UMPIRE: Row = [-2.2, 1.6, 1.1];
+const PLATE: Row = [1.6, 1.2, 2.6];
+
+/** Lets the stance go for a moment without leaving the box, then digs back in. */
+export const batRelax: ClipBuilder = ({ style }) => {
+  const from = inStance(style);
+  const [x, y, z] = from.pelvis;
+  const bat = from.bat as Row;
+  const slow = 1 + style * 0.15;
+  const laid = [-0.1, 1.2, 0.33, -0.32, 0.74, -0.6];
+  const footR = from.footR;
+  return gesture({
+    from,
+    duration: 2.7 * slow,
+    settle: 0.1,
+    pelvis: [
+      [0.5 * slow, x - 0.02, 0.92, z + 0.1],
+      [1.35 * slow, x - 0.03, 0.915, z + 0.1],
+      [1.9 * slow, x + 0.03, y + 0.03, z],
+      [2.2 * slow, x - 0.03, y + 0.01, z],
+    ],
+    hips: [
+      [0.55 * slow, from.hips[0] + 2, 9, 2],
+      [1.35 * slow, from.hips[0], 9, 2],
+    ],
+    chest: [
+      [0.6 * slow, -10, 9, 5],
+      [1.35 * slow, -4, 9, 4],
+    ],
+    look: [
+      [0.1, ...PITCHER],
+      [0.3 * slow, ...PLATE],
+      [0.62 * slow, ...UMPIRE],
+      [1.1 * slow, ...UMPIRE],
+      [1.45 * slow, ...PLATE],
+      [1.8 * slow, ...PITCHER],
+    ],
+    // The back foot twists into its hole again.
+    footR: [
+      [1.4 * slow, ...footR],
+      [1.52 * slow, footR[0], 0, footR[2], footR[3], 22],
+      [1.64 * slow, footR[0], 0, footR[2], footR[3] - 10, 24],
+      [1.78 * slow, footR[0], 0, footR[2], footR[3], 22],
+      [1.94 * slow, ...footR],
+    ],
+    bat: [
+      [0.12, ...bat],
+      [0.6 * slow, ...laid],
+      [1.35 * slow, ...laid],
+      // A slow half swing at the pitcher on the way back up.
+      [1.7 * slow, -0.02, 1.08, 0.42, 0.55, 0.5, 0.55],
+      [2.05 * slow, -0.16, 1.18, 0.38, -0.05, 0.98, 0.1],
+    ],
+  });
+};
+
+/** Strolls out of the box after a swing, bat in hand. */
+export const batLeave: ClipBuilder = () => {
+  const [left, right] = [BAT_REST.footL, BAT_REST.footR];
+  return gesture({
+    from: BAT_REST,
+    move: [0, -OUT],
+    duration: 1.7,
+    pelvis: [
+      [0.4, 0.04, 0.95, -0.1],
+      [0.75, -0.05, 0.95, -0.36],
+      [1.05, 0.03, 0.955, -0.62],
+    ],
+    look: [
+      [0.4, ...UMPIRE],
+      [1.0, 4, 0.8, 5],
+    ],
+    footR: [
+      [0.12, ...right],
+      [0.34, -0.2, 0.07, -0.14, -18, 14],
+      at(0.56, right, 0, -0.4),
+      at(1.0, right, 0, -0.4),
+      [1.18, -0.18, 0.05, -0.54, -18, 10],
+      at(1.36, right, 0, -OUT),
+    ],
+    footL: [[0.56, ...left], [0.8, 0.22, 0.08, -0.2, 26, 14], at(1.0, left, 0, -OUT)],
+  });
 };
 
 /** Backs out of the box, away from the plate. */
@@ -100,8 +160,11 @@ export const batStepOut: ClipBuilder = ({ style }) => {
       [1.2, 0, 0.98, -0.6],
     ],
     look: [
-      [0.4, 10, 1.4, 4],
-      [1.1, 2, 0.9, 6],
+      [0.05, ...PITCHER],
+      [0.3, ...PLATE],
+      [0.65, ...UMPIRE],
+      [1.05, ...UMPIRE],
+      [1.45, 2, 0.9, 6],
     ],
     footR: [
       [0.1, ...from.footR],
@@ -109,17 +172,16 @@ export const batStepOut: ClipBuilder = ({ style }) => {
       [0.54, -0.2, 0, -0.5, -12, 0],
       [1.08, -0.2, 0, -0.5, -12, 0],
       [1.26, -0.17, 0.05, -0.6, -14, 10],
-      at(1.44, STAND.footR, 0, -OUT),
+      at(1.44, BAT_REST.footR, 0, -OUT),
     ],
     footL: [
       [0.54, ...from.footL],
       [0.8, 0.26, 0.07, -0.35, 12, 14],
-      at(1.06, STAND.footL, 0, -OUT),
+      at(1.06, BAT_REST.footL, 0, -OUT),
     ],
     bat: [
-      [0.4, -0.1, 1.18, 0.3, -0.2, 0.9, 0.2],
-      [0.85, 0.16, 1.02, 0.02, 0.0, 0.5, 0.85],
-      [1.3, 0.32, 0.9, -0.44, -0.1, -0.35, 0.92],
+      [0.4, -0.1, 1.2, 0.34, -0.15, 0.95, 0.1],
+      [0.9, 0.12, 1.18, 0.02, 0.1, 0.95, 0.15],
     ],
     onBat: [
       [0.5, 1, 1],
@@ -162,18 +224,20 @@ export const batStepIn: ClipBuilder = ({ style }) => {
       [2.6, 8, 1.4, 1.8],
     ],
     footR: [
-      [0.12, ...STAND.footR],
+      [0.12, ...BAT_REST.footR],
       [0.34, -0.26, 0.07, 0.44, -8, 12],
       [0.56, ...footR],
       // Twisting the back foot into the dirt.
-      [1.15, ...footR],
-      [1.3, footR[0], 0, footR[2], footR[3] - 14, 16],
-      [1.45, footR[0], 0, footR[2], footR[3] + 10, 14],
-      [1.6, ...footR],
+      [1.05, ...footR],
+      [1.18, footR[0], 0, footR[2], footR[3], 22],
+      [1.32, footR[0], 0, footR[2], footR[3] - 12, 24],
+      [1.48, footR[0], 0, footR[2], footR[3], 22],
+      [1.64, ...footR],
     ],
-    footL: [[0.56, ...STAND.footL], [0.82, 0.26, 0.07, 0.5, 14, 14], at(1.08, to.footL, 0, OUT)],
+    footL: [[0.56, ...BAT_REST.footL], [0.82, 0.26, 0.07, 0.5, 14, 14], at(1.08, to.footL, 0, OUT)],
     bat: [
-      [0.8, 0.3, 0.94, 0.6, -0.05, -0.3, 0.95],
+      [0.45, 0.17, 1.18, 0.62, 0.05, 0.9, 0.4],
+      [0.95, 0.16, 0.98, 0.98, 0.05, 0.1, 0.98],
       [1.7, 0.05, 0.86, 1.06, 0.1, -0.5, 0.85],
       [2.05, ...tap(0)],
       [2.2, ...tap(0.07)],

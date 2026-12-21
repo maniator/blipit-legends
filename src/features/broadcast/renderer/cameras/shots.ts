@@ -8,6 +8,8 @@ export interface Framing {
   target: Vec3;
   /** Metres that must fit at the target: width and height. */
   span: readonly [width: number, height: number];
+  /** Cutting off the sides would lose the point of the shot, even on an upright screen. */
+  whole?: boolean;
 }
 
 export interface ShotContext {
@@ -35,21 +37,25 @@ const track = (p: Vec3, floor = 1.2): Vec3 => [p[0], Math.min(26, Math.max(floor
  * Follows a batted ball the way an operator does: tilting up only part of the way on high ones
  * and opening the lens, so the field and whoever is under the ball stay in the picture.
  */
-const follow = (ball: Vec3, span: Framing["span"]): Pick<Framing, "target" | "span"> => {
+const follow = (position: Vec3, ball: Vec3, span: Framing["span"]): Framing => {
   const height = Math.max(0, ball[1] - 3);
-  const lift = 1 + Math.min(1, height / 28);
-  return {
-    target: [ball[0], Math.max(1.2, Math.min(ball[1], 3 + height * 0.42)), ball[2]],
-    span: [span[0] * lift, span[1] * lift],
-  };
+  const metres = Math.hypot(ball[0] - position[0], ball[2] - position[2]);
+  // Never so steep that only sky is left.
+  const highest = position[1] + metres * STEEPEST;
+  const y = Math.max(1.2, Math.min(ball[1], 3 + height * 0.42, highest));
+  // Only as wide as it takes to keep the ball inside the top of the picture.
+  const lift = Math.min(2.4, Math.max(1, (2 * (ball[1] - y) + 3) / span[1]));
+  return { position, target: [ball[0], y, ball[2]], span: [span[0] * lift, span[1] * lift] };
 };
+/** Rise over run of the highest a following camera looks. */
+const STEEPEST = 0.14;
 
 type Frame = (context: ShotContext) => Framing;
 
 const fixed =
   (position: Vec3, target: Vec3, span: Framing["span"]): Frame =>
   ({ ball, ballLive }) =>
-    ballLive && ball ? { position, ...follow(ball, [20, 13]) } : { position, target, span };
+    ballLive && ball ? follow(position, ball, [18, 11]) : { position, target, span };
 
 const FRAMES: Record<ShotKind, Frame> = {
   // From higher up, mound and plate stack one above the other and fill an upright screen.
@@ -78,31 +84,23 @@ const FRAMES: Record<ShotKind, Frame> = {
     };
   },
   mound_visit: () => ({ position: [7, 2.3, -9], target: [0, 1.2, -17.8], span: [6, 4] }),
-  infield_action: ({ subject }) => ({
-    position: [0, 9, 15],
-    ...follow(subject ?? MOUND, [13, 8]),
-  }),
-  outfield_track: ({ subject }) => ({
-    position: [0, 13, 16.5],
-    ...follow(subject ?? MOUND, [17, 11]),
-  }),
+  infield_action: ({ subject }) => follow([0, 9, 15], subject ?? MOUND, [11.5, 7]),
+  outfield_track: ({ subject }) => follow([0, 13, 16.5], subject ?? MOUND, [13, 8]),
   runner: ({ subject }) => ({
     position: [0, 6.5, 14.5],
     target: track(subject ?? PLATE),
     span: [6.5, 4],
   }),
-  dugout: ({ battingTeam }) => {
+  dugout: ({ battingTeam, upright }) => {
     const [x, z] = dugoutSpot(battingTeam);
-    return { position: [x * 0.35, 2.3, z - 9], target: [x, 1.2, z + 1], span: [8, 4.5] };
+    return {
+      position: [x * 0.35, 2.3, z - 9],
+      target: [x, upright ? 2.4 : 1.2, z + 1],
+      span: [8, 4.5],
+    };
   },
-  outfield_high: ({ subject }) => ({
-    position: [-17, 21, 27],
-    ...follow(subject ?? MOUND, [19, 12]),
-  }),
-  infield_high: ({ subject }) => ({
-    position: [15.5, 12, 15],
-    ...follow(subject ?? MOUND, [14, 9]),
-  }),
+  outfield_high: ({ subject }) => follow([-17, 21, 27], subject ?? MOUND, [14, 8.5]),
+  infield_high: ({ subject }) => follow([15.5, 12, 15], subject ?? MOUND, [12, 7.5]),
   first_base_side: () => ({ position: [16.5, 1.9, -6.5], target: [0, 1.15, -0.4], span: [4.6, 3] }),
   third_base_side: () => ({
     position: [-16.5, 1.9, -6.5],
@@ -122,7 +120,13 @@ const FRAMES: Record<ShotKind, Frame> = {
       span: [2.7, 2.3],
     };
   },
-  scoreboard: () => ({ position: [6, 7, -24], target: [-45, 18, -138], span: [38, 27] }),
+  // Upright screens have height to spare: fill it with stands and field instead of sky.
+  scoreboard: ({ upright }) => ({
+    position: [6, 7, -24],
+    target: upright ? [-50, 10, -138] : [-45, 18, -138],
+    span: [38, 27],
+    whole: true,
+  }),
   skyline: () => ({ position: [16, 37, 28], target: [-6, 12, -120], span: [118, 70] }),
   crowd: ({ battingTeam, focus }) => {
     if (focus) {
@@ -142,9 +146,13 @@ const FRAMES: Record<ShotKind, Frame> = {
 export const frameShot = (kind: ShotKind, context: ShotContext): Framing => FRAMES[kind](context);
 
 /** Vertical field of view that fits a span at a distance, whatever the screen's shape. */
-export const fovFor = (span: Framing["span"], metres: number, aspect: number): number => {
+export const fovFor = (
+  { span, whole }: Pick<Framing, "span" | "whole">,
+  metres: number,
+  aspect: number,
+): number => {
   // Upright screens cannot fit a wide scene and still show people: keep to the heart of it.
-  const width = span[0] * Math.min(1, 0.32 + aspect * 0.68);
+  const width = whole ? span[0] : span[0] * Math.min(1, 0.32 + aspect * 0.68);
   const height = Math.max(span[1], width / aspect);
   const fov = (2 * Math.atan(height / 2 / Math.max(1, metres)) * 180) / Math.PI;
   return Math.min(72, Math.max(2.4, fov));

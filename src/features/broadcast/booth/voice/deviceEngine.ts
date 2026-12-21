@@ -12,6 +12,14 @@ const POLISHED = /natural|neural|premium|enhanced|siri|google/i;
 const RATE: Record<Energy, number> = { calm: 1, engaged: 1.05, excited: 1.14, electric: 1.2 };
 const PITCH: Record<Energy, number> = { calm: 1, engaged: 1.02, excited: 1.08, electric: 1.12 };
 
+/** Longest a line may take to begin, on a browser known to report beginnings. */
+const START_MS = 5000;
+/** Lines lost in a row before giving up on the chosen voice and taking the browser's default. */
+const VOICE_CHANCES = 2;
+
+/** "held" means a pause cut the line off, so it is owed again. */
+type Outcome = "heard" | "lost" | "held";
+
 export const pickDeviceVoices = (
   voices: SpeechSynthesisVoice[],
 ): Record<Announcer, SpeechSynthesisVoice | null> => {
@@ -37,15 +45,19 @@ const maySpeak = (): boolean => navigator.userActivation?.hasBeenActive ?? true;
 export const createDeviceEngine = (): VoiceEngine => {
   const synth = window.speechSynthesis;
   const timers = createPausableTimers();
-  const current = new Set<() => void>();
+  const current = new Set<{ cancel: () => void; hold: () => void }>();
   let volume = 1;
+  let paused = false;
+  let reportsStart = false;
+  let lost = 0;
+  let trustVoice = true;
 
-  const utter = (line: BoothLine, signal: AbortSignal): Promise<boolean> =>
+  const utter = (line: BoothLine, signal: AbortSignal): Promise<Outcome> =>
     new Promise((resolve) => {
       const voices = pickDeviceVoices(synth.getVoices());
       const voice = voices[line.speaker];
       const utterance = new SpeechSynthesisUtterance(line.text);
-      utterance.voice = voice;
+      utterance.voice = trustVoice ? voice : null;
       utterance.lang = voice?.lang ?? "en-US";
       utterance.rate = RATE[line.energy];
       // With a single installed voice, pitch is what tells the two announcers apart.
@@ -54,30 +66,49 @@ export const createDeviceEngine = (): VoiceEngine => {
       utterance.pitch = PITCH[line.energy] * register;
       utterance.volume = volume;
       const watchdog = new AbortController();
-      const done = (heard: boolean) => {
+      let began = false;
+      const done = (outcome: Outcome) => {
+        utterance.onend = utterance.onerror = null;
         watchdog.abort();
         signal.removeEventListener("abort", cancel);
-        current.delete(cancel);
-        resolve(heard);
+        current.delete(entry);
+        if (began) lost = 0;
+        resolve(outcome);
       };
-      const cancel = () => {
+      // Settle first: some browsers report the end of the utterance from inside `cancel`.
+      const stop = (outcome: Outcome) => {
+        done(outcome);
         synth.cancel();
-        done(false);
       };
-      let began = false;
-      utterance.onstart = () => void (began = true);
-      utterance.onend = () => done(true);
-      utterance.onerror = () => done(false);
+      const cancel = () => stop("lost");
+      // Holding the utterance also keeps Chrome from collecting it before its events arrive.
+      const entry = { utterance, cancel, hold: () => stop("held") };
+      utterance.onstart = () => {
+        began = true;
+        reportsStart = true;
+      };
+      utterance.onend = () => done("heard");
+      const fail = () => {
+        if (++lost >= VOICE_CHANCES) trustVoice = false;
+        stop("lost");
+      };
+      utterance.onerror = () => fail();
       signal.addEventListener("abort", cancel, { once: true });
-      current.add(cancel);
+      current.add(entry);
       synth.speak(utterance);
+      // Clears a pause left behind by anything else; Chrome ignores `resume` until it has a line.
+      synth.resume();
       // Some browsers never report the end of an utterance.
       const limit = estimateSeconds(line.text) * 2000 + 2500;
       void timers.wait(limit, watchdog.signal).then(() => {
         if (watchdog.signal.aborted) return;
-        synth.cancel();
-        done(began);
+        if (began) stop("heard");
+        else fail();
       });
+      if (reportsStart)
+        void timers.wait(START_MS, watchdog.signal).then(() => {
+          if (!watchdog.signal.aborted && !began) fail();
+        });
     });
 
   return {
@@ -91,21 +122,28 @@ export const createDeviceEngine = (): VoiceEngine => {
         await timers.wait(estimateSeconds(line.text) * 1000, signal);
         return !signal.aborted;
       }
-      return utter(line, signal);
+      let outcome: Outcome = "held";
+      while (outcome === "held") {
+        await until(() => !paused, signal);
+        if (signal.aborted) return false;
+        outcome = await utter(line, signal);
+      }
+      return outcome === "heard";
     },
-    setPaused(paused) {
-      timers.setPaused(paused);
-      if (paused) synth.pause();
-      else synth.resume();
+    // Never `synth.pause()`: Chrome drops the matching `resume` when no line is being spoken,
+    // and every later line then waits forever. A line cut off by a pause is said again instead.
+    setPaused(next) {
+      paused = next;
+      timers.setPaused(next);
+      if (next) current.forEach(({ hold }) => hold());
     },
     setVolume(next) {
       volume = Math.max(0, Math.min(1, next));
-      if (volume === 0) current.forEach((cancel) => cancel());
+      if (volume === 0) current.forEach(({ cancel }) => cancel());
     },
     dispose() {
-      current.forEach((cancel) => cancel());
+      current.forEach(({ cancel }) => cancel());
       timers.dispose();
-      synth.resume();
     },
   };
 };

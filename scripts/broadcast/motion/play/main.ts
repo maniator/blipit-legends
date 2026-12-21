@@ -1,0 +1,76 @@
+/** Shows planned plays in the real ballpark, one requested moment at a time. Driven by `shoot.mjs`. */
+import { createBallpark } from "@feat/broadcast/renderer/ballpark";
+import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
+import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
+import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
+import type { QualityLevel } from "@feat/broadcast/renderer/types";
+import { sampleRoot } from "@feat/broadcast/timeline/sampling";
+import type { ActorRole, PlayScript } from "@feat/broadcast/timeline/types";
+import type { PerspectiveCamera } from "three";
+
+/** Stand this far from someone and look at them, instead of using the broadcast's own camera. */
+export interface Close {
+  role: ActorRole;
+  /** Degrees round from the way they face, distance, height of the lens and of its target. */
+  angle: number;
+  metres: number;
+  height: number;
+  aim: number;
+  fov: number;
+}
+
+let scene: BroadcastScene;
+let close: Close | null = null;
+
+const aimAt = (camera: PerspectiveCamera, script: PlayScript, time: number, shot: Close): void => {
+  const track = script.actors.find((actor) => actor.role === shot.role);
+  if (!track) return;
+  const { at } = sampleRoot(track, time);
+  // Fixed for the whole clip, so the player moves and the camera does not.
+  const { yaw } = sampleRoot(track, 0);
+  const angle = yaw + (shot.angle * Math.PI) / 180;
+  camera.position.set(
+    at[0] + Math.sin(angle) * shot.metres,
+    shot.height,
+    at[1] + Math.cos(angle) * shot.metres,
+  );
+  camera.lookAt(at[0], shot.aim, at[1]);
+  camera.fov = shot.fov;
+  camera.updateProjectionMatrix();
+};
+
+const api = {
+  open: async (script: PlayScript, quality: QualityLevel, w: number, h: number) => {
+    const canvas = document.querySelector("canvas")!;
+    scene = await BroadcastScene.create(
+      {
+        canvas,
+        quality,
+        timeOfDay: "day",
+        looks: teamLooks(script.event.before),
+        identity: "motion-check",
+        baseUrl: "/",
+        reducedMotion: false,
+        signal: new AbortController().signal,
+        onContextLost: () => console.error("context lost"),
+      },
+      { loadCharacterLibrary, createBallpark },
+    );
+    scene.resize(w, h);
+    const { rig } = scene as unknown as { rig: { update: (...args: never[]) => void } };
+    const usual = rig.update.bind(rig);
+    rig.update = (...args: never[]) => {
+      const [{ script: playing, time }] = args as unknown as [{ script: PlayScript; time: number }];
+      if (close) aimAt(scene.camera, playing, time, close);
+      else usual(...args);
+    };
+  },
+  frame: (script: PlayScript, time: number, dt: number, shot: Close | null): string => {
+    close = shot;
+    while (scene.prepare(script));
+    scene.render({ script, time, replaying: false }, "auto" as never, dt);
+    return document.querySelector("canvas")!.toDataURL("image/jpeg", 0.9);
+  },
+};
+export type PlayApi = typeof api;
+Object.assign(window, { plays: api });

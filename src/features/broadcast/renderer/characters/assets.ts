@@ -1,8 +1,10 @@
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
 import type { Mesh } from "three";
-import { NoColorSpace, type Texture, TextureLoader } from "three";
+import { NoColorSpace, SRGBColorSpace, type Texture, TextureLoader } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+
+import people from "./people.json";
 
 export type Level = "near" | "mid" | "far";
 
@@ -25,12 +27,22 @@ export type PartSet = ReadonlyMap<string, PartGeometry>;
 export interface CharacterTextures {
   kitNormal: Texture;
   kitMask: Texture;
-  skinNormal: Texture;
-  skinMask: Texture;
+  cloth: Texture;
+  clothNormal: Texture;
+  arm: Texture;
+  armNormal: Texture;
+}
+
+/** One photographed person: a head at every level, and its textures. */
+export interface Face {
+  heads: ReadonlyMap<Level, PartGeometry>;
+  color: Texture;
+  normal: Texture;
 }
 
 export interface CharacterAssets {
   levels: ReadonlyMap<Level, PartSet>;
+  faces: ReadonlyMap<string, Face>;
   textures: CharacterTextures;
 }
 
@@ -100,11 +112,30 @@ const loadLevel = async (url: string, signal?: AbortSignal): Promise<PartSet> =>
   return parts;
 };
 
-const loadTexture = async (url: string): Promise<Texture> => {
+const loadTexture = async (url: string, photo = false): Promise<Texture> => {
   const texture = await new TextureLoader().loadAsync(url);
-  texture.colorSpace = NoColorSpace;
-  texture.anisotropy = 4;
+  texture.colorSpace = photo ? SRGBColorSpace : NoColorSpace;
+  texture.anisotropy = photo ? 8 : 4;
   return texture;
+};
+
+const TEXTURES: Record<keyof CharacterTextures, string> = {
+  kitNormal: "kit-normal",
+  kitMask: "kit-mask",
+  cloth: "cloth",
+  clothNormal: "cloth-normal",
+  arm: "arm",
+  armNormal: "arm-normal",
+};
+/** Clothes and hats, and the shoes, gloves and protective gear, come from separate builds. */
+const MODELS = ["people", "equipment"];
+
+export const disposeAssets = ({ textures, faces }: CharacterAssets): void => {
+  Object.values(textures).forEach((texture) => texture.dispose());
+  for (const { color, normal } of faces.values()) {
+    color.dispose();
+    normal.dispose();
+  }
 };
 
 export const loadCharacterAssets = async (options: {
@@ -116,7 +147,8 @@ export const loadCharacterAssets = async (options: {
   const { quality, baseUrl, onProgress, signal } = options;
   const root = `${baseUrl.replace(/\/$/, "")}/broadcast/characters`;
   const levels = LEVELS_BY_QUALITY[quality];
-  const total = levels.length + 4;
+  const names = Object.keys(TEXTURES) as (keyof CharacterTextures)[];
+  const total = levels.length * MODELS.length + names.length + people.length * 3;
   let done = 0;
   const track = async <T>(work: Promise<T>): Promise<T> => {
     const result = await work;
@@ -124,26 +156,44 @@ export const loadCharacterAssets = async (options: {
     onProgress?.(++done / total);
     return result;
   };
-  const texture = (name: string) => track(loadTexture(`${root}/${name}.webp`));
+  const loading: Promise<Texture>[] = [];
+  const texture = (name: string, photo = false) => {
+    const work = track(loadTexture(`${root}/${name}.webp`, photo));
+    loading.push(work);
+    return work;
+  };
+  const model = (name: string) => track(loadLevel(`${root}/${name}.glb`, signal));
 
-  const loadedTextures: Promise<Texture>[] = [
-    texture("kit-normal"),
-    texture("kit-mask"),
-    texture("skin-normal"),
-    texture("skin-mask"),
-  ];
+  const loadFace = async (name: string): Promise<[string, Face]> => {
+    const [parts, color, normal] = await Promise.all([
+      model(`faces/${name}`),
+      texture(`faces/${name}`, true),
+      texture(`faces/${name}-normal`),
+    ]);
+    return [name, { heads: parts as ReadonlyMap<Level, PartGeometry>, color, normal }];
+  };
+  const loadParts = async (level: Level): Promise<[Level, PartSet]> => {
+    const sets = await Promise.all(MODELS.map((name) => model(`${name}-${level}`)));
+    return [level, new Map(sets.flatMap((set) => [...set]))];
+  };
+
   try {
-    const [sets, [kitNormal, kitMask, skinNormal, skinMask]] = await Promise.all([
-      Promise.all(levels.map((l) => track(loadLevel(`${root}/athlete-${l}.glb`, signal)))),
-      Promise.all(loadedTextures),
+    const [sets, maps, faces] = await Promise.all([
+      Promise.all(levels.map(loadParts)),
+      Promise.all(names.map((name) => texture(TEXTURES[name]))),
+      Promise.all(people.map(({ face }) => loadFace(face))),
     ]);
     return {
-      levels: new Map(levels.map((level, i) => [level, sets[i]])),
-      textures: { kitNormal, kitMask, skinNormal, skinMask },
+      levels: new Map(sets),
+      faces: new Map(faces),
+      textures: Object.fromEntries(names.map((name, i) => [name, maps[i]])) as Record<
+        keyof CharacterTextures,
+        Texture
+      >,
     };
   } catch (error) {
     // A failed or abandoned load must not strand the textures that did arrive.
-    void Promise.allSettled(loadedTextures).then((results) =>
+    void Promise.allSettled(loading).then((results) =>
       results.forEach((r) => r.status === "fulfilled" && r.value.dispose()),
     );
     throw error;

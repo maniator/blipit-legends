@@ -1,4 +1,6 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
+import type { VoicePack } from "@feat/broadcast/booth";
+import type { BoothLine, VoiceEngineKind } from "@feat/broadcast/booth/types";
+import type { QualityLevel } from "@feat/broadcast/renderer/types";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
 import type ManagerModeControls from "@feat/gameplay/components/GameControls/ManagerModeControls";
 import type { PlayEvent } from "@feat/gameplay/context/index";
@@ -14,6 +16,8 @@ export interface PlaybackControls {
   onSkip: (() => void) | null;
   /** Show the last play again. Null when there is nothing to replay. */
   onReplay: (() => void) | null;
+  /** The latest result is known but its play has not finished. */
+  unfolding: boolean;
 }
 
 export interface ReplayControls {
@@ -28,6 +32,38 @@ export interface ReplayControls {
 export interface FullscreenControls {
   active: boolean;
   onToggle: () => void;
+}
+
+/** What is being drawn, for the settings panel. */
+export interface PictureControls {
+  /** The level Automatic picked for this device. */
+  autoLevel: QualityLevel;
+  /** Pixels drawn right now; Automatic changes this while playing. Null before the first frame. */
+  size: () => { width: number; height: number } | null;
+  /** Puts the free camera back where it starts. */
+  onResetView: () => void;
+}
+
+/** The browser's Picture-in-Picture window. */
+export interface FloatingControls {
+  active: boolean;
+  failed: boolean;
+  onToggle: () => void;
+}
+
+/** Classic's alert sounds: the chime when a decision is waiting. */
+export interface AlertControls {
+  volume: number;
+  onVolumeChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  onToggleMute: () => void;
+}
+
+export interface VoiceControls {
+  kind: VoiceEngineKind;
+  /** Why the booth is not using the studio voices, when it gave them up by itself. */
+  reason: string | null;
+  /** Null until the booth has looked for the download. */
+  pack: VoicePack | null;
 }
 
 export interface ManagerControls {
@@ -47,6 +83,11 @@ export interface BroadcastOverlayProps {
   /** Set while a replay is on screen. */
   replay: ReplayControls | null;
   fullscreen: FullscreenControls;
+  /** Null where the browser cannot float the game. */
+  floating: FloatingControls | null;
+  picture: PictureControls;
+  alerts: AlertControls;
+  voice: VoiceControls;
   manager: ManagerControls;
   /** Commentary line being spoken, for captions. */
   caption: BoothLine | null;

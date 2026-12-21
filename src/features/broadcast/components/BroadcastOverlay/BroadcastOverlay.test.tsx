@@ -50,9 +50,19 @@ const setup = (
     revealed: null,
     settings: DEFAULT_BROADCAST_SETTINGS,
     onSettingsChange: vi.fn(),
-    playback: { paused: false, onPausedChange: vi.fn(), onSkip: vi.fn(), onReplay: vi.fn() },
+    playback: {
+      paused: false,
+      onPausedChange: vi.fn(),
+      onSkip: vi.fn(),
+      onReplay: vi.fn(),
+      unfolding: false,
+    },
     replay: null,
     fullscreen: { active: false, onToggle: vi.fn() },
+    floating: null,
+    picture: { autoLevel: "medium", size: () => null, onResetView: vi.fn() },
+    alerts: { volume: 0.5, onVolumeChange: vi.fn(), onToggleMute: vi.fn() },
+    voice: { kind: "device", reason: null, pack: null },
     manager: manager(),
     caption: null,
     reducedMotion: false,
@@ -147,6 +157,20 @@ describe("graphics", () => {
     expect(graphicKind()).toBe("matchup");
     act(() => vi.advanceTimersByTime(6100));
     expect(graphicKind()).toBeNull();
+  });
+
+  it("does not introduce the next hitter until the last one has reached first", () => {
+    const walk = events.find(
+      (e) => e.kind === "pitch" && e.result === "walk" && !e.endsGame,
+    ) as PlayEvent;
+    const { update, props } = setup(walk.after, { revealed: walk });
+    const walking = { revealed: walk, playback: { ...props.playback, unfolding: true } };
+    update(walk.after, walking);
+    expect(graphicKind()).toBe("play");
+    act(() => vi.advanceTimersByTime(8000));
+    expect(graphicKind()).toBeNull();
+    update(walk.after, { revealed: walk });
+    expect(graphicKind()).toBe("matchup");
   });
 
   it("holds the graphic while paused", () => {

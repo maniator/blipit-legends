@@ -9,6 +9,7 @@ import {
 import type { State } from "@feat/gameplay/context/index";
 
 import type { ActorDraft } from "./actorDraft";
+import type { Cosmetic } from "./cosmetic";
 import { cosmeticFor } from "./cosmetic";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
@@ -23,7 +24,7 @@ const LEAD_TIME: Record<Exclude<Pacing, "instant">, Record<PreKind, number>> = {
     same_batter: 6.8,
     new_batter: 11.5,
     new_half: 22,
-    stretch: 44,
+    stretch: 48,
     opening: 5,
     first_pitch: 20,
   },
@@ -89,19 +90,50 @@ const addUmpires = (draft: ScriptDraft): void => {
 const strollSeconds = (metres: number): number =>
   metres < 0.3 ? 0 : metres / (metres < 9 ? WALK : metres > 60 ? 5.4 : JOG) + 0.6;
 
+/** Room people leave each other when they pass, metres. */
+const BERTH = 1.6;
+
+/** Waypoints that lead round whoever is standing in the way. */
+const around = (from: GroundPoint, to: GroundPoint, others: readonly GroundPoint[]) => {
+  const metres = distance(from, to);
+  if (metres < BERTH * 2) return [];
+  const [dx, dz] = [(to[0] - from[0]) / metres, (to[1] - from[1]) / metres];
+  return others
+    .map((at) => {
+      const [x, z] = [at[0] - from[0], at[1] - from[1]];
+      // Along the way, and to the right of it.
+      return { at, along: x * dx + z * dz, right: z * dx - x * dz };
+    })
+    .filter(({ along, right }) => along > 1 && along < metres - 1 && Math.abs(right) < BERTH * 0.75)
+    .sort((a, b) => a.along - b.along)
+    .filter(({ along }, i, all) => i === 0 || along - all[i - 1].along > BERTH)
+    .map(({ at, right }): GroundPoint => {
+      const side = right > 0 ? -BERTH : BERTH;
+      return [at[0] - dz * side, at[1] + dx * side];
+    });
+};
+
+interface Errand {
+  start: number;
+  deadline: number;
+  /** Where others stand meanwhile. */
+  others?: readonly GroundPoint[];
+}
+
 /** Brings someone to a spot by a deadline at a believable speed, without ever jumping. */
 const bring = (
   actor: ActorDraft,
   to: { at: GroundPoint; yaw: number },
-  { start, deadline }: { start: number; deadline: number },
+  { start, deadline, others = [] }: Errand,
 ): void => {
-  const metres = distance(actor.where(start).at, to.at);
+  const from = actor.where(start).at;
+  const metres = distance(from, to.at);
   if (metres < 0.3) {
-    actor.face(start, to.yaw, 0.5);
+    actor.face(start, to.yaw);
     return;
   }
   const t1 = Math.min(deadline, start + strollSeconds(metres));
-  actor.go({ t0: start, t1, via: [to.at], yaw: to.yaw });
+  actor.go({ t0: start, t1, via: [...around(from, to.at, others), to.at], yaw: to.yaw });
 };
 
 /**
@@ -165,12 +197,32 @@ const secondsNeeded = (
   return Math.max(0, ...arriving, ...going);
 };
 
-/** Out of the box for a breath and a swing or two, then back in, if there is time for it. */
-const resetInBox = (batter: ActorDraft, { from, until }: { from: number; until: number }): void => {
+/** Lets a hitter who is staying up fill the wait, and has them dug in by the deadline. */
+const resetInBox = (
+  batter: ActorDraft,
+  post: { at: GroundPoint; yaw: number },
+  { from, until, vary }: { from: number; until: number; vary: Cosmetic },
+): void => {
   const back = until - batter.lasts("bat_step_in");
-  if (back < from + batter.lasts("bat_step_out") + 1) return;
-  batter.play("bat_step_out", from, "bat_rest");
-  batter.play("bat_step_in", back, "bat_stance");
+  const metres = distance(batter.where(0).at, post.at);
+  if (metres > 0.3) {
+    // Usually just outside the box since the last pitch.
+    if (back > 0.2 && metres < 1) batter.play("bat_step_in", back, "bat_stance");
+    else bring(batter, post, { start: 0.1, deadline: until });
+    return;
+  }
+  const spare = until - from;
+  if (vary.chance(0.65) && back > from + batter.lasts("bat_step_out") + 1) {
+    batter.play("bat_step_out", from, "bat_rest");
+    batter.play("bat_step_in", back, "bat_stance");
+  } else if (spare > batter.lasts("bat_relax"))
+    batter.play("bat_relax", from + vary.range(0, spare - batter.lasts("bat_relax")), "bat_stance");
+};
+
+/** Teammates come up the dugout steps in file, not all out of the same spot. */
+const inFile = (from: GroundPoint, to: GroundPoint, place: number): GroundPoint => {
+  const k = Math.min(0.5, (place * 1.2) / Math.max(1, distance(from, to)));
+  return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
 };
 
 /** Puts everyone the state calls for on the field, walking on from wherever they were. */
@@ -193,6 +245,10 @@ export const assemble = (
   const ready =
     pacing === "realistic" && !inPlace ? Math.max(usual, secondsNeeded(cast, matched)) : usual;
 
+  const runners = cast.filter(({ role }) => role.startsWith("runner"));
+  const others = runners.flatMap(({ role, at }) => [at, origins.get(role)?.at ?? at]);
+  const fresh = cast.filter(({ role }) => !origins.has(role)).map(({ role }) => role);
+
   for (const member of cast) {
     const origin = origins.get(member.role);
     const start = vary.range(0.05, kind === "same_batter" ? 0.4 : SET_OFF) * Math.min(1, ready / 5);
@@ -201,17 +257,21 @@ export const assemble = (
       start + 0.4,
       ready - (runner ? 0.4 : SETTLE) * Math.min(1, ready / 5),
     );
-    const source = origin?.at ?? (inPlace ? member.at : dugoutSpot(member.team!));
+    const source =
+      origin?.at ??
+      (inPlace
+        ? member.at
+        : inFile(dugoutSpot(member.team!), member.at, fresh.indexOf(member.role)));
+    const staying = member.role === "batter" && kind === "same_batter";
     const at = editedStart(source, member.at, deadline - start);
     const actor = draft.add({
       ...member,
       at,
       yaw: origin?.yaw ?? (inPlace ? member.yaw : yawToward(at, member.at)),
-      idle: "stand",
+      idle: staying && distance(at, member.at) < 0.3 ? "bat_stance" : "stand",
     });
-    if (!inPlace) bring(actor, member, { start, deadline });
-    if (member.role === "batter" && kind === "same_batter" && vary.chance(0.65))
-      resetInBox(actor, { from: start + 0.7, until: deadline });
+    if (staying) resetInBox(actor, member, { from: start + 0.5, until: deadline, vary });
+    else if (!inPlace) bring(actor, member, { start, deadline, others: runner ? [] : others });
   }
   leaving.forEach((player, index) => sendOff(draft, player, { index, gone: ready * 0.94 }));
   addUmpires(draft);
@@ -252,6 +312,7 @@ const returnBall = (
   const actor = draft.get(holder);
   const free = release + 0.9;
   const back = strollSeconds(distance(actor.where(free).at, post.at));
-  bring(actor, post, { start: free, deadline: free + back });
+  const others = cast.filter(({ role }) => role.startsWith("runner")).map(({ at }) => at);
+  bring(actor, post, { start: free, deadline: free + back, others });
   return Math.max(arrive, free + back);
 };

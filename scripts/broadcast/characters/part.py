@@ -7,7 +7,7 @@ from meshops import clip, compact, normals
 
 ZONES = (
     "skin eye hair jersey pants belt metal sock shoe sole cap bill button "
-    "glove lace helmet pad cage guard strap wood handle arm hand lining"
+    "glove lace helmet pad cage guard strap wood handle arm hand lining collar undershirt"
 ).split()
 
 

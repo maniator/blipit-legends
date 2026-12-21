@@ -21,6 +21,7 @@ import {
 import type { CameraMode } from "../cameras/CameraRig";
 import { CameraRig } from "../cameras/CameraRig";
 import { FreeCamera } from "../cameras/FreeCamera";
+import { focusFor, PictureFinish } from "../finish/PictureFinish";
 import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
 import { FrameGovernor } from "./FrameGovernor";
@@ -36,6 +37,8 @@ export interface SceneParts {
 export interface SceneOptions {
   canvas: HTMLCanvasElement;
   quality: QualityLevel;
+  /** Give up some sharpness when the device falls behind. Off when the viewer chose a level. */
+  adaptive: boolean;
   timeOfDay: TimeOfDay;
   looks: readonly [TeamLook, TeamLook];
   identity: string;
@@ -57,8 +60,10 @@ const PIXEL_RATIO: Record<QualityLevel, { min: number; max: number }> = {
   low: { min: 1.2, max: 1.5 },
   medium: { min: 1.5, max: 2.25 },
   high: { min: 1.5, max: 2.5 },
-  ultra: { min: 2, max: 3 },
+  ultra: { min: 1.5, max: 3 },
 };
+/** Ultra draws finer than an ordinary monitor shows, which steadies thin lines and faces. */
+const ULTRA_FINER_THAN_SCREEN = 1.5;
 
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
 export class BroadcastScene {
@@ -69,6 +74,7 @@ export class BroadcastScene {
   private readonly bat: LooseBat;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
+  private readonly finish: PictureFinish | null;
   private free: FreeCamera | null = null;
   private clock = 0;
   private size: readonly [number, number] | null = null;
@@ -82,6 +88,9 @@ export class BroadcastScene {
     scene: Scene,
   ) {
     this.scene = scene;
+    this.finish = PictureFinish.create(renderer, options.quality);
+    // One picture takes several passes; count them together.
+    renderer.info.autoReset = false;
     this.ball = new BallView(scene);
     this.bat = new LooseBat(scene);
     this.actors = new ActorPool(scene, library, options.looks);
@@ -99,8 +108,8 @@ export class BroadcastScene {
     const { canvas, quality, onProgress, signal } = options;
     const renderer = new WebGLRenderer({
       canvas,
-      // Phones resolve multisampling on the chip, so smooth edges are nearly free there.
-      antialias: true,
+      // Finished pictures arrive with smooth edges already; only the plain path needs its own.
+      antialias: quality === "low",
       powerPreference: "high-performance",
     });
     // Compresses bright sun the way film does; without it whites clip and shadows turn grey.
@@ -151,8 +160,10 @@ export class BroadcastScene {
   };
 
   private get pixelRatios(): { min: number; max: number } {
-    const { min, max } = PIXEL_RATIO[this.options.quality];
-    const screen = window.devicePixelRatio || 1;
+    const { quality } = this.options;
+    const { min, max } = PIXEL_RATIO[quality];
+    const own = window.devicePixelRatio || 1;
+    const screen = quality === "ultra" ? Math.max(own, ULTRA_FINER_THAN_SCREEN) : own;
     return { min: Math.min(min, screen), max: Math.min(max, screen) };
   }
 
@@ -222,17 +233,24 @@ export class BroadcastScene {
       this.ball.update(sampleBall(frame.script, frame.time), held, this.camera);
     }
     this.park.update(this.clock, dt, this.camera);
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.info.reset();
+    if (!this.finish) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+    const focus = focusFor(this.rig.metres, this.camera.fov);
+    // Whoever flies the camera decides what to look at, so nothing is left soft.
+    this.finish.render(this.scene, this.camera, this.free ? { ...focus, strength: 0 } : focus);
   }
 
   /** Real frame durations in, resolution changes out. */
   measure(seconds: number): void {
-    this.governor.sample(seconds);
+    if (this.options.adaptive) this.governor.sample(seconds);
   }
 
-  stats(): { calls: number; triangles: number; ratio: number } {
+  stats(): { quality: QualityLevel; calls: number; triangles: number; ratio: number } {
     const { calls, triangles } = this.renderer.info.render;
-    return { calls, triangles, ratio: this.governor.ratio };
+    return { quality: this.options.quality, calls, triangles, ratio: this.governor.ratio };
   }
 
   dispose(): void {
@@ -241,6 +259,7 @@ export class BroadcastScene {
     this.actors.dispose();
     this.ball.dispose();
     this.bat.dispose();
+    this.finish?.dispose();
     this.library.dispose();
     this.park.dispose();
     this.renderer.dispose();

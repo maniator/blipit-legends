@@ -1,10 +1,8 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript, Shot, ShotKind } from "@feat/broadcast/timeline/types";
 import type { PerspectiveCamera } from "three";
 
-import type { ShotContext } from "./shots";
-import { fovFor, frameShot } from "./shots";
+import { Operator } from "./operator";
+import { fovFor } from "./shots";
 
 export type CameraMode = "auto" | "free" | ShotKind;
 
@@ -15,6 +13,8 @@ interface View {
 }
 
 const REPLAY_ANGLES: ShotKind[] = ["behind_plate", "infield_action", "wide"];
+/** Seconds a camera that stays on air takes to come back to the next pitch. */
+const RETURN = 1.6;
 
 const shotAt = ({ script, time }: View): Shot => {
   let current: Shot = script.shots[0] ?? { t: 0, kind: "center_field", subject: null };
@@ -25,72 +25,56 @@ const shotAt = ({ script, time }: View): Shot => {
   return current;
 };
 
-/** Last moment the ball leaves the bat, if it does, so cameras know when to follow it. */
-const contactTime = (script: PlayScript): number => {
-  const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"));
-  return contact ? contact.t : Infinity;
-};
-
 /** Cuts between shots and follows smoothly within one. */
 export class CameraRig {
-  private key = "";
-  private target: [number, number, number] = [0, 1, 0];
-  private fov = 30;
+  private kind: ShotKind | null = null;
   private script: PlayScript | null = null;
-  private contactAt = Infinity;
+  private operator: Operator | null = null;
+  /** Aim x, y, z and lens angle on screen now. */
+  private aim = [0, 1, 0, 30];
+  /** How far the aim still is from where it should be, after a jump in what it follows. */
+  private drift = [0, 0, 0, 0];
+  private returning = 0;
+  /** Distance to what the shot is about, for focusing the lens. */
+  metres = 40;
 
   constructor(private readonly camera: PerspectiveCamera) {}
 
-  private context(view: View, shot: Shot): ShotContext {
-    const { script, time } = view;
-    if (script !== this.script) {
-      this.script = script;
-      this.contactAt = contactTime(script);
-    }
-    const ball = sampleBall(script, time);
-    const actor = script.actors.find((a) => a.role === shot.subject);
-    const root = actor && sampleRoot(actor, time);
-    const subject: Vec3 | null =
-      shot.subject === "ball" ? ball : root ? [root.at[0], 0.9, root.at[1]] : null;
-    return {
-      subject,
-      subjectYaw: root?.yaw ?? 0,
-      ball,
-      ballLive: time > this.contactAt + 0.15,
-      focus: shot.focus ?? null,
-      battingTeam: script.event.battingTeam,
-      upright: this.camera.aspect < 0.85,
-    };
-  }
-
   update(view: View, mode: CameraMode, dt: number): void {
     if (mode === "free") return;
+    const { script, time, replaying } = view;
     const directed = shotAt(view);
+    const directing = mode === "auto" && !replaying;
     let { kind } = directed;
     if (mode !== "auto") kind = mode;
-    else if (view.replaying) kind = REPLAY_ANGLES[view.script.event.seq % REPLAY_ANGLES.length];
-    const shot: Shot =
-      view.replaying || mode !== "auto" ? { ...directed, kind, subject: "ball" } : directed;
-    const { position, target, span } = frameShot(kind, this.context(view, shot));
+    else if (replaying) kind = REPLAY_ANGLES[script.event.seq % REPLAY_ANGLES.length];
+    const shot: Shot = directing ? directed : { ...directed, kind, subject: "ball" };
 
-    const key = `${view.script.event.seq}:${view.replaying}:${mode}:${directed.t}:${kind}`;
+    const upright = this.camera.aspect < 0.85;
+    const assignment = { script, shot, upright, fresh: directing };
+    if (!this.operator?.serves(assignment)) this.operator = new Operator(assignment);
+    const framing = this.operator.at(time);
+    const { position, target } = framing;
+    this.metres = Math.hypot(...target.map((v, axis) => v - position[axis]));
+    const wanted = [...target, fovFor(framing, this.metres, this.camera.aspect)];
+
     // The same camera carries on across plays instead of jumping to a new start.
-    const cut = this.key.split(":").pop() !== kind || (key !== this.key && mode === "auto");
-    this.key = key;
-    const metres = Math.hypot(
-      target[0] - position[0],
-      target[1] - position[1],
-      target[2] - position[2],
-    );
-    const fov = fovFor(span, metres, this.camera.aspect);
-    // Quick enough for a line drive, slow enough to look hand-operated.
-    const k = cut ? 1 : 1 - Math.exp(-dt * 5.5);
-    this.target = this.target.map((v, i) => v + (target[i] - v) * k) as [number, number, number];
-    this.fov += (fov - this.fov) * (cut ? 1 : 1 - Math.exp(-dt * 3));
+    if (kind !== this.kind) this.returning = 0;
+    else if (script !== this.script && this.script) {
+      this.drift = this.aim.map((v, i) => v - wanted[i]);
+      this.returning = 1;
+    }
+    this.kind = kind;
+    this.script = script;
+    this.returning = Math.max(0, this.returning - dt / RETURN);
+    const left = this.returning * this.returning * (3 - 2 * this.returning);
+    this.aim = wanted.map((v, i) => v + this.drift[i] * left);
+
+    const [x, y, z, fov] = this.aim;
     this.camera.position.set(...(position as [number, number, number]));
-    this.camera.lookAt(...this.target);
-    if (this.camera.fov !== this.fov) {
-      this.camera.fov = this.fov;
+    this.camera.lookAt(x, y, z);
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
   }

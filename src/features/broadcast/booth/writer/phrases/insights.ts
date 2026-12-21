@@ -170,28 +170,3 @@ export const INSIGHT = {
   ],
   baserunnersNone: ["Nobody on. {pitcher} can work out of the full windup, nice and easy."],
 } as const satisfies Record<string, readonly string[]>;
-
-/** Harmless ballpark talk. Opinions only, no claims about this game or these players. */
-export const CHATTER = [
-  "I could watch infielders take ground balls all day.",
-  "My first glove was two sizes too big. I never did grow into it.",
-  "There's an art to pine tar, and it's mostly laundry.",
-  "People ask me what the hardest thing in baseball is. It's the parking.",
-  "You can tell a lot about a hitter by what they do with their feet.",
-  "I've never trusted a pitcher who smiles.",
-  "Every ballpark has one fan who knows more than both of us, Walt.",
-  "A bad hop is just baseball reminding you who's in charge.",
-  "I keep score in pencil. I've been hurt before.",
-  "Catchers squat a couple hundred times a game. My knees ache just saying it.",
-  "Hitting is timing. Pitching is upsetting timing. That's the whole sport.",
-  "The best seat at a ballpark is any of them.",
-  "I like a manager who sits still. It makes the other dugout nervous.",
-  "Baseball's the only game where the defense has the ball. Think about that one, Walt.",
-];
-export const CHATTER_REPLY = [
-  "I'll take your word for it, Josie.",
-  "Duly noted.",
-  "That's why you've got the other microphone.",
-  "I've heard worse theories.",
-  "Hard to argue with that.",
-];

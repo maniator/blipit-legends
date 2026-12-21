@@ -1,5 +1,6 @@
 import { hand, joints } from "../arms";
 import { pin } from "../clip";
+import { recordedTake } from "../recorded/people";
 import { GATHERED } from "./betweenPitcher";
 import { gesture, LEADING, READIED, repeat, SLOTTED, STANDING } from "./neutral";
 import type { ClipBuilder } from "./shared";
@@ -58,13 +59,13 @@ export const fieldCreep: ClipBuilder = () =>
     ],
     footL: [
       [0.62, ...STAND.footL],
-      [0.72, 0.16, 0, 0.19, 20, 30],
+      [0.72, ...STAND.footL.slice(0, 4), 30],
       [0.95, 0.26, 0.08, 0.55, 14, 16],
       [1.25, 0.36, 0, 0.87, 16, 4],
     ],
     footR: [
       [0.12, ...STAND.footR],
-      [0.22, -0.15, 0, 0.08, -14, 28],
+      [0.22, ...STAND.footR.slice(0, 4), 28],
       [0.42, -0.18, 0.08, 0.3, -12, 14],
       [0.62, -0.2, 0, 0.5, -12, 0],
       [0.96, -0.2, 0, 0.5, -12, 10],
@@ -250,77 +251,22 @@ export const idleHips: ClipBuilder = ({ style }) => {
   });
 };
 
-/** Loosens the back: elbows up, trunk turning side to side. */
-export const idleStretch: ClipBuilder = () => {
-  const up = { raise: 72, forward: 52, external: 12, bend: 112, turn: 50 };
-  return gesture({
-    from: STANDING,
-    duration: 4,
-    hips: [
-      [1.1, 12, 2, 0],
-      [1.9, -12, 2, 0],
-      [2.7, 10, 2, 0],
-    ],
-    chest: [
-      [0.5, 0, 2, 0],
-      [1.1, 34, 2, 0],
-      [1.9, -34, 2, 0],
-      [2.7, 30, 2, 0],
-      [3.4, 0, 2, 0],
-    ],
-    look: [
-      [1.1, 6, 1.5, 9],
-      [1.9, -6, 1.5, 9],
-      [2.7, 5, 1.5, 9],
-    ],
-    armL: [
-      [0.7, joints("l", up)],
-      [3, joints("l", up)],
-    ],
-    armR: [
-      [0.7, joints("r", up)],
-      [3, joints("r", up)],
-    ],
+/** A habit as it was recorded; it leaves from the neutral pose and returns to it by itself. */
+const recordedHabit =
+  (kind: "look" | "stretch" | "fidget"): ClipBuilder =>
+  ({ style }) => ({
+    ...recordedTake(kind, Math.round(style * 16)),
+    loop: false,
+    markers: {},
+    gripL: [[0, 0.5]],
+    gripR: [[0, 0.35]],
   });
-};
-
-/** Checks both sides, shuffling a foot to get comfortable. */
-export const idleLook: ClipBuilder = ({ style }) => {
-  const s = style > 0.5 ? 1 : -1;
-  return gesture({
-    from: STANDING,
-    duration: 4.4,
-    pelvis: [
-      [1.3, 0.05, 0.98, 0],
-      [2.3, 0.05, 0.98, 0],
-      [3, -0.03, 0.98, 0],
-    ],
-    hips: [
-      [1, s * 8, 3, 2],
-      [2.8, -s * 8, 3, -2],
-    ],
-    chest: [
-      [0.9, s * 14, 4, 0],
-      [1.7, s * 14, 4, 0],
-      [2.7, -s * 14, 3, 0],
-      [3.4, -s * 12, 3, 0],
-    ],
-    look: [
-      [0.7, s * 14, 1.5, 9],
-      [1.7, s * 14, 1.5, 9],
-      [2.5, -s * 12, 1.4, 10],
-      [3.4, -s * 12, 1.4, 10],
-    ],
-    footR: [
-      [1.5, ...STAND.footR],
-      [1.68, -0.18, 0.04, 0.05, -16, 12],
-      [1.86, -0.21, 0, 0.03, -18, 0],
-      [3.3, -0.21, 0, 0.03, -18, 0],
-      [3.48, -0.18, 0.04, 0.05, -16, 12],
-      [3.66, ...STAND.footR],
-    ],
-  });
-};
+/** Arms over the head, shaking out the arms or a leg, rolling the neck. */
+export const idleStretch = recordedHabit("stretch");
+/** A look round at the others or the stands. */
+export const idleLook = recordedHabit("look");
+/** The free hand up to the cap, or brushing off a sleeve. */
+export const idleFidget = recordedHabit("fidget");
 
 export const umpireRise: ClipBuilder = () =>
   gesture({

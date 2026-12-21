@@ -14,11 +14,12 @@ export const Bug = styled.section`
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 
-  ${cq.narrow} {
-    width: 264px;
-  }
+  /* One line on phones, so the picture keeps the height. */
   ${cq.short} {
-    width: 264px;
+    width: 360px;
+  }
+  ${cq.narrow} {
+    width: 100%;
   }
 `;
 
@@ -31,6 +32,10 @@ export const Situation = styled.div`
 export const Teams = styled.div`
   display: grid;
   grid-auto-rows: 1fr;
+
+  ${cq.phone} {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
 `;
 
 export const TeamRow = styled.div<{ $color: string; $ink: string }>`
@@ -45,6 +50,10 @@ export const TeamRow = styled.div<{ $color: string; $ink: string }>`
 
   & + & {
     border-top: 1px solid ${({ theme }) => theme.colors.borderWhiteAlpha};
+
+    ${cq.phone} {
+      border-top: 0;
+    }
   }
 `;
 
@@ -73,6 +82,12 @@ export const Cell = styled.div`
   gap: ${({ theme }) => theme.spacing.xs};
   min-width: 48px;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+
+  ${cq.phone} {
+    min-width: 0;
+    padding: 0 ${({ theme }) => theme.spacing.s6};
+    gap: ${({ theme }) => theme.spacing.xxs};
+  }
 `;
 
 export const Inning = styled.span`
@@ -143,6 +158,10 @@ export const Player = styled.span`
   gap: ${({ theme }) => theme.spacing.s5};
   min-width: 0;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+
+  ${cq.phone} {
+    padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.sm};
+  }
 `;
 
 export const Role = styled.span`

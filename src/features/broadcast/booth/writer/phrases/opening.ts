@@ -10,10 +10,6 @@ export const WELCOME_REPLY = [
   "Best seat in the house, Walt. Let's see some baseball.",
   "Thanks, Walt. Fresh chalk, clean uniforms. That won't last.",
 ];
-export const WELCOME_BACK = [
-  "Welcome back, everybody. We pick it up in the {half} of the {inning}, {standing}.",
-  "And we're back at the ballpark. {half} of the {inning}, {standing}. Walt Brannigan and Josie Calder with you.",
-];
 export const STARTER = [
   "{pitcherFull} gets the ball for {field}.",
   "{pitcherFull} makes the start for {field}.",
@@ -36,7 +32,7 @@ export const LEADOFF_SCORED = [
 
 /** First trip of the day: introduce the hitter. */
 export const INTRODUCE = [
-  "Now batting, the {position}, {batterFull}.",
+  "It brings up the {position}, {batterFull}.",
   "Here's {batterFull}, the {position}.",
   "That'll bring up the {position}, {batterFull}.",
   "{batterFull} steps in for the first time today.",

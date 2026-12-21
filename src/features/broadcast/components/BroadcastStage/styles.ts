@@ -3,6 +3,7 @@ import styled from "styled-components";
 
 export const StageFrame = styled.section<{ $fills: boolean }>`
   position: relative;
+  flex-shrink: 0;
   width: 100%;
   aspect-ratio: 16 / 9;
   max-height: 78dvh;
@@ -10,16 +11,25 @@ export const StageFrame = styled.section<{ $fills: boolean }>`
   background: ${({ theme }) => theme.colors.bgVoid};
   border-radius: ${({ theme }) => theme.radii.md};
 
+  ${mq.portraitNotMobile} {
+    aspect-ratio: 1;
+    max-height: 62dvh;
+  }
+
   ${mq.mobile} {
     aspect-ratio: 4 / 5;
+    min-height: min(400px, calc(100dvh - 24px));
     max-height: 60dvh;
     border-radius: 0;
   }
 
+  /* All the height there is, less a strip of page to show that it scrolls and to scroll it by. */
   ${mq.phoneLandscape} {
     aspect-ratio: auto;
-    height: 88dvh;
+    height: calc(100dvh - 24px);
+    min-height: 0;
     max-height: none;
+    border-radius: 0;
   }
 
   &:fullscreen {

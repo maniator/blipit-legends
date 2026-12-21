@@ -42,7 +42,12 @@ export const sampleTrack = (track: Track, time: number): number[] => {
   if (last === 0 || time <= times[0]) return values[0].slice();
   if (time >= times[last]) return values[last].slice();
   let i = 0;
-  while (time > times[i + 1]) i += 1;
+  let end = last;
+  while (end - i > 1) {
+    const middle = (i + end) >> 1;
+    if (time > times[middle]) i = middle;
+    else end = middle;
+  }
   const h = times[i + 1] - times[i];
   const u = clamp((time - times[i]) / h, 0, 1);
   const u2 = u * u;

@@ -45,6 +45,7 @@ type Props = {
   onViewChange?: (view: GameView) => void;
   /** Why 3D Broadcast cannot run here; null when it can. */
   broadcastProblem?: string | null;
+  broadcastFailure?: string | null;
   onBroadcastUnavailable?: (reason: string) => void;
 };
 
@@ -60,6 +61,7 @@ const GameControls: React.FunctionComponent<Props> = ({
   view = "classic",
   onViewChange,
   broadcastProblem = null,
+  broadcastFailure = null,
   onBroadcastUnavailable = ignoreProblem,
 }) => {
   const {
@@ -202,6 +204,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             view={view}
             onViewChange={onViewChange}
             unavailableReason={broadcastProblem}
+            lastFailure={broadcastFailure}
           />
         )}
         {!inBroadcast && (
@@ -255,6 +258,11 @@ const GameControls: React.FunctionComponent<Props> = ({
         <React.Suspense fallback={null}>
           <BroadcastStage
             manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
+            alerts={{
+              volume: alertVolume,
+              onVolumeChange: handleAlertVolumeChange,
+              onToggleMute: handleToggleAlertMute,
+            }}
             paused={paused}
             onPausedChange={setPaused}
             onNewGame={onNewGame}

@@ -48,7 +48,7 @@ export const QUALITY_OPTIONS: Option<QualityChoice>[] = [
   { value: "low", label: "Low" },
   { value: "medium", label: "Medium" },
   { value: "high", label: "High" },
-  { value: "ultra", label: "Ultra" },
+  { value: "ultra", label: "Ultra (full resolution)" },
 ];
 
 export const TIME_OPTIONS: Option<TimeOfDay>[] = [

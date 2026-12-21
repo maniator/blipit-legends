@@ -24,6 +24,17 @@ export const useFullscreen = (stageRef: React.RefObject<HTMLElement | null>): Fu
     return () => document.removeEventListener("fullscreenchange", sync);
   }, [stageRef]);
 
+  // The picture runs up behind the camera cutout; the controls keep clear with safe-area insets.
+  React.useEffect(() => {
+    const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!viewport || !(native || filling)) return;
+    const { content } = viewport;
+    viewport.content = `${content}, viewport-fit=cover`;
+    return () => {
+      viewport.content = content;
+    };
+  }, [native, filling]);
+
   React.useEffect(() => {
     if (!filling) return;
     const { overflow } = document.body.style;
