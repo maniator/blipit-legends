@@ -6,6 +6,7 @@ import type {
 } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
 
+import type { ClipLibrary } from "../recorded/library";
 import * as after from "./after";
 import { createBanterDirector } from "./banter/director";
 import type { BanterHistory } from "./banter/history";
@@ -92,13 +93,27 @@ const seedOf = (state: State | null): string =>
 /** The words depend only on the game and on `history`, what this listener has heard before. */
 export const createCommentaryWriter = (
   history: BanterHistory = createHistory(),
+  recordings?: ClipLibrary,
 ): CommentaryWriter => {
+  const recorded = () =>
+    recordings && opened && recordings.covers(opened.style) ? recordings : null;
+  const repertoire = {
+    active: () => recorded() !== null,
+    has: (text: string) => recorded()?.has(text) ?? true,
+  };
+  const sayableBy = ({ speaker, text }: BoothLine) =>
+    recorded() === null || recorded()?.find(speaker, text) !== null;
+  /** Points each line at its recordings. */
+  const cast = (line: BoothLine): BoothLine => {
+    const clips = recorded()?.find(line.speaker, line.text);
+    return clips ? { ...line, clips } : line;
+  };
   const converse = (state: State | null) => {
     history.open(seedOf(state));
-    return createBanterDirector(createDeck(`${seedOf(state)}:banter`), history);
+    return createBanterDirector(createDeck(`${seedOf(state)}:banter`), history, sayableBy);
   };
   const fresh = (state: State | null): Booth => ({
-    deck: createDeck(seedOf(state)),
+    deck: createDeck(seedOf(state), repertoire),
     banter: converse(state),
     memory: createMemory(),
     style: "television" as CommentaryStyle,
@@ -119,7 +134,7 @@ export const createCommentaryWriter = (
       booth.available = request.available;
       const lines = compose(booth, request);
       if (isPublic(request)) booth.memory.watched(request.event);
-      return booth.banter.settle(fitToTime(lines, request.available));
+      return booth.banter.settle(fitToTime(lines, request.available)).map(cast);
     },
   };
 };

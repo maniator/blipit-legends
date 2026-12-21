@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-import { CODE_CACHE, MEDIA_CACHE } from "@feat/broadcast/offline/cacheNames";
+import { BOOTH_CACHE, CODE_CACHE, MEDIA_CACHE } from "@feat/broadcast/offline/cacheNames";
 import { createLogger } from "@shared/utils/logger";
 import { clientsClaim } from "workbox-core";
 import {
@@ -74,6 +74,20 @@ registerRoute(
     cacheName: MEDIA_CACHE,
     matchOptions: SAVED_BY_PAGE,
     networkTimeoutSeconds: 8,
+  }),
+);
+
+// Recorded announcers: a changed recording gets a new name, only their list keeps its own.
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && /\/broadcast\/booth\/.+\.mp3$/.test(url.pathname),
+  new CacheFirst({ cacheName: BOOTH_CACHE, matchOptions: SAVED_BY_PAGE }),
+);
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith("/broadcast/booth/manifest.json"),
+  new NetworkFirst({
+    cacheName: BOOTH_CACHE,
+    matchOptions: SAVED_BY_PAGE,
+    networkTimeoutSeconds: 4,
   }),
 );
 

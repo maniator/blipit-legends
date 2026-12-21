@@ -1,0 +1,207 @@
+import type { BoothLine } from "@feat/broadcast/booth/types";
+import { BOOTH_CACHE } from "@feat/broadcast/offline/cacheNames";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { playGame } from "@test/helpers/broadcast";
+
+import { makeNamedMatchup, narrate } from "../testing/transcript";
+import { createVoiceEngine } from "../voice/index";
+import { BANTER } from "../writer/banter/index";
+import type { RecordedManifest } from "./library";
+import { createClipLibrary, keyOf, sentencesOf } from "./library";
+
+const HERE = "/broadcast/booth/";
+const absolute = (url: string) => new URL(url, location.href).href;
+
+const CALLS = [
+  "Oh and one.",
+  "One and two.",
+  "Just misses.",
+  "Foul ball.",
+  "Swing and a miss, strike three!",
+  "Called strike.",
+  "Base hit!",
+  "One out.",
+  "Two down.",
+];
+const banter = BANTER.slice(0, 40).flatMap((exchange) => exchange.lines);
+
+const manifest = (): RecordedManifest => {
+  const clips: RecordedManifest["clips"] = { play_by_play: {}, color: {} };
+  CALLS.forEach((text, i) => (clips.play_by_play[keyOf(text)] = `w${i}`));
+  banter.forEach(({ speaker, text }, i) => (clips[speaker][keyOf(text)] = `b${i}`));
+  return { style: "television", clips };
+};
+
+/** Just enough of Cache Storage. */
+let saved: Map<string, Response>;
+let fetched: string[];
+let online: boolean;
+let missing: Set<string>;
+
+beforeEach(() => {
+  saved = new Map();
+  fetched = [];
+  online = true;
+  missing = new Set();
+  vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online);
+  vi.stubGlobal("caches", {
+    open: async (name: string) => {
+      expect(name).toBe(BOOTH_CACHE);
+      return {
+        put: async (url: string, response: Response) => void saved.set(url, response),
+        keys: async () => [...saved.keys()].map((url) => ({ url })),
+        delete: async ({ url }: { url: string }) => saved.delete(url),
+      };
+    },
+  });
+  vi.stubGlobal("fetch", async (url: string) => {
+    fetched.push(url);
+    // The list is kept by the service worker, along with whatever clips were saved.
+    if (url.endsWith("manifest.json")) return new Response(JSON.stringify(manifest()));
+    if ((!online && !saved.has(absolute(url))) || missing.has(url)) throw new TypeError("offline");
+    return new Response(new Uint8Array(8), { headers: { "content-type": "audio/mpeg" } });
+  });
+  return () => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  };
+});
+afterEach(() => vi.useRealTimers());
+
+const open = async () => {
+  const library = createClipLibrary(HERE);
+  await library.ready();
+  return library;
+};
+const said = (text: string, clips: string[] | null): BoothLine => ({
+  speaker: "play_by_play",
+  text,
+  energy: "calm",
+  priority: 10,
+  ...(clips ? { clips } : {}),
+});
+const never = () => new AbortController().signal;
+
+/** A mixer channel that plays every clip in an instant. */
+const speaker = () => {
+  const played = vi.fn();
+  const param = { value: 1, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() };
+  const context = {
+    currentTime: 0,
+    decodeAudioData: async () => ({ duration: 1 }),
+    createGain: () => ({ gain: param, connect: vi.fn(), disconnect: vi.fn() }),
+    createBufferSource: () => {
+      const source = {
+        buffer: null,
+        onended: null as (() => void) | null,
+        connect: vi.fn(),
+        stop: vi.fn(),
+        start: () => {
+          played();
+          queueMicrotask(() => source.onended?.());
+        },
+      };
+      return source;
+    },
+  };
+  return { played, output: () => ({ context }) as unknown as AudioNode };
+};
+
+describe("the list of recordings", () => {
+  it("finds a line whole, or puts it together sentence by sentence", async () => {
+    const library = await open();
+    expect(library.covers("television")).toBe(true);
+    expect(library.covers("radio")).toBe(false);
+    expect(library.find("play_by_play", "Just misses. One and two.")).toEqual([
+      `${HERE}w2.mp3`,
+      `${HERE}w1.mp3`,
+    ]);
+    const whole = banter.find(({ text }) => sentencesOf(text).length > 1);
+    expect(whole && library.find(whole.speaker, whole.text)).toHaveLength(1);
+  });
+
+  it("has nothing for a line with one sentence that was never recorded", async () => {
+    const library = await open();
+    expect(library.find("play_by_play", "Just misses. Yogi Vega steps in.")).toBeNull();
+    expect(library.find("color", "Just misses.")).toBeNull();
+  });
+});
+
+describe("a broadcast spoken from recordings", () => {
+  it("never chooses a line that was not recorded, for either announcer", async () => {
+    const library = await open();
+    const initial = makeNamedMatchup(4);
+    const beats = narrate(playGame(4, initial).events, initial, { library });
+    const lines = beats.flatMap((b) => b.lines);
+    expect(lines.length).toBeGreaterThan(100);
+    expect(lines.filter((l) => !l.clips?.length)).toEqual([]);
+    expect(new Set(lines.map((l) => l.speaker)).size).toBe(2);
+  });
+
+  it("still names the players where this style has no recordings", async () => {
+    const library = await open();
+    const initial = makeNamedMatchup(4);
+    const beats = narrate(playGame(4, initial).events, initial, { library, style: "radio" });
+    expect(beats.flatMap((b) => b.lines).every((l) => !l.clips)).toBe(true);
+  });
+
+  it("fetches nothing while the announcers are off, and starts when they are turned on", async () => {
+    const recordings = createClipLibrary(HERE);
+    const engine = createVoiceEngine({ output: speaker().output, recordings });
+    engine.setVolume(0);
+    await engine.whenReady(never());
+    await engine.prepare(said("Foul ball.", [`${HERE}w3.mp3`]), never());
+    expect(fetched).toEqual([]);
+    engine.setVolume(0.8);
+    await recordings.ready();
+    expect(fetched).toEqual([`${HERE}manifest.json`]);
+    engine.dispose();
+  });
+
+  it("works offline after one game, without the device's voice", async () => {
+    vi.useFakeTimers();
+    const recordings = await open();
+    const { played, output } = speaker();
+    const engine = createVoiceEngine({ output, recordings });
+    saved.set(absolute(`${HERE}replaced.mp3`), new Response());
+    for (let i = 0; i < 12; i++) {
+      const line = said("Foul ball.", recordings.find("play_by_play", "Foul ball."));
+      expect(await engine.speak(line, never())).toBe(true);
+    }
+    expect(played).toHaveBeenCalledTimes(12);
+    expect(saved.size).toBe(1);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect([...saved.keys()].sort()).toEqual(recordings.all().map(absolute).sort());
+
+    online = false;
+    const later = await open();
+    expect(later.covers("television")).toBe(true);
+    expect(later.has("Just misses. One and two.")).toBe(true);
+    engine.dispose();
+  });
+
+  it("skips a line that cannot be fetched and offers only what the device has", async () => {
+    const recordings = await open();
+    recordings
+      .all()
+      .filter((url) => !url.endsWith("/w0.mp3"))
+      .forEach((url) => saved.set(absolute(url), new Response()));
+    const engine = createVoiceEngine({ output: speaker().output, recordings });
+    online = false;
+    const lost = said("Oh and one.", recordings.find("play_by_play", "Oh and one."));
+    expect(await engine.speak(lost, never())).toBe(false);
+    await vi.waitFor(() => expect(recordings.has("Foul ball.")).toBe(true));
+    expect(recordings.has("Oh and one.")).toBe(false);
+    window.dispatchEvent(new Event("online"));
+    expect(recordings.has("Oh and one.")).toBe(true);
+    engine.dispose();
+  });
+
+  it("leaves the game to the other voices when hardly anything is on the device", async () => {
+    online = false;
+    const library = await open();
+    expect(library.covers("television")).toBe(false);
+    expect(library.has("Foul ball.")).toBe(false);
+  });
+});

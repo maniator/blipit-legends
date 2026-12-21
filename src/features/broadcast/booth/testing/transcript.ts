@@ -7,6 +7,7 @@ import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { TeamWithRoster } from "@storage/types";
 import { makeState } from "@test/helpers/gameplay";
 
+import type { ClipLibrary } from "../recorded/library";
 import type { BanterHistory } from "../writer/banter/history";
 import { createCommentaryWriter } from "../writer/index";
 
@@ -97,10 +98,11 @@ export const narrate = (
     pace?: number;
     withBall?: boolean;
     history?: BanterHistory;
+    library?: ClipLibrary;
   } = {},
 ): SpokenBeat[] => {
-  const { style = "television", pace = 1, withBall = true, history } = options;
-  const writer = createCommentaryWriter(history);
+  const { style = "television", pace = 1, withBall = true, history, library } = options;
+  const writer = createCommentaryWriter(history, library);
   writer.reset(initial);
   const out: SpokenBeat[] = [];
   let lastBatter = "";

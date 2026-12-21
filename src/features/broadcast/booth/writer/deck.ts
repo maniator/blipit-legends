@@ -25,7 +25,13 @@ export interface DrawOptions {
   strict?: boolean;
 }
 
-export const createDeck = (seed: string): Deck => {
+/** While the booth is recorded, the only words there are. */
+export interface Repertoire {
+  active(): boolean;
+  has(text: string): boolean;
+}
+
+export const createDeck = (seed: string, recorded?: Repertoire): Deck => {
   const lastUsed = new Map<string, number>();
   const told = new Set<string>();
   let clock = 0;
@@ -34,12 +40,16 @@ export const createDeck = (seed: string): Deck => {
   return {
     draw(bank, tokens, { maxSeconds = Infinity, strict = false } = {}) {
       clock++;
+      const limited = recorded?.active() ?? false;
+      // Calls that name nobody are for the recordings, which cannot know every player.
+      const facts = { ...tokens, ifRecorded: limited ? "" : undefined };
       const options = bank
-        .filter((template) => canFill(template, tokens))
+        .filter((template) => canFill(template, facts))
         .map((template) => {
-          const text = sentenceCase(fill(template, tokens));
+          const text = sentenceCase(fill(template, facts));
           return { template, text, seconds: estimateSeconds(text) };
-        });
+        })
+        .filter(({ text }) => !limited || recorded?.has(text));
       if (options.length === 0) return null;
       const fitting = options.filter((o) => o.seconds <= maxSeconds);
       if (fitting.length === 0 && strict) return null;

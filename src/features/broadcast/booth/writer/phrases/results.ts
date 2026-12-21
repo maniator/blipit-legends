@@ -13,6 +13,8 @@ export const RESULT: Record<BattedResult, string[]> = {
     "Clean single, {toward}.",
     "Base hit, {toward}!",
     "{batter} singles, {toward}.",
+    "{ifRecorded}That one drops for a hit.",
+    "{ifRecorded}A single.",
   ],
   double: [
     "{batter} is into second with a double!",
@@ -21,12 +23,16 @@ export const RESULT: Record<BattedResult, string[]> = {
     "Double for {batter}!",
     "{ifGap}Into the gap, and {batter} has a stand-up double!",
     "{batter} doubles, {toward}!",
+    "{ifRecorded}That'll be a double!",
+    "{ifRecorded}Extra bases! A stand-up double!",
   ],
   triple: [
     "{batter} is on the way to third, and in there with a triple!",
     "Three bases! {batter} has a triple!",
     "It's rolling, and {batter} is going to make third! A triple!",
     "{batter} turns second, slides into third! Triple!",
+    "{ifRecorded}All the way to third! A triple!",
+    "{ifRecorded}It's still rolling, and that's a triple!",
   ],
   homerun: [
     "And that ball is gone! Home run, {batter}!",
@@ -36,6 +42,9 @@ export const RESULT: Record<BattedResult, string[]> = {
     "That's over the fence! A home run for {batter}!",
     "Deep, and gone! {batter} has left the yard!",
     "That ball is not coming back! Home run, {batter}!",
+    "{ifRecorded}And that ball is gone! A home run!",
+    "{ifRecorded}It's out of here! Home run!",
+    "{ifRecorded}That ball is not coming back! Home run!",
   ],
   ground_out: [
     "Over to first, in time. {outNumber}.",
@@ -53,6 +62,7 @@ export const RESULT: Record<BattedResult, string[]> = {
     "Force play. {batter} is safe at first.",
     "{fielder} goes for the force, and gets it. {batter} is on.",
     "They'll take the out on the bases. {batter} is aboard.",
+    "{ifRecorded}They get the lead runner. Everybody else is safe.",
   ],
   double_play: [
     "To second for one, back to first, double play!",
@@ -76,6 +86,7 @@ export const RESULT: Record<BattedResult, string[]> = {
     "Deep enough! {scorer} tags and scores.",
     "The catch is made, {scorer} is coming home, and it's a sacrifice fly for {batter}.",
     "It's caught, but it brings in a run. A sacrifice fly.",
+    "{ifRecorded}Caught! And here comes the runner! It's a sacrifice fly.",
   ],
   pop_out: [
     "And it's caught. {outNumber}.",
@@ -97,11 +108,13 @@ export const RESULT: Record<BattedResult, string[]> = {
     "They take the out at first, and the bunt does its job.",
     "The sacrifice is good. {outNumber}.",
     "{batter} moves the runner along. {outNumber}.",
+    "{ifRecorded}They get the out at first. The bunt did its job.",
   ],
   bunt_out: [
     "And the bunt doesn't work. {outNumber}.",
     "They're on it, and {batter} is out.",
     "Pounced on. {batter} is retired.",
+    "{ifRecorded}And the bunt doesn't work.",
   ],
 };
 export const LAST_OUT = {
@@ -121,10 +134,13 @@ export const LAST_OUT = {
 export const GRAND_SLAM = [
   "It's a grand slam! {batter} clears the bases, and then some!",
   "Gone! Grand slam! {batter} with one swing brings home four!",
+  "{ifRecorded}It's gone! It's a grand slam! Four runs, on one swing!",
 ];
 export const WALK_OFF_HOMER = [
   "Gone! It is over! {batter} ends it with one swing! {home} win{home:s}!",
   "That ball is out of here, and so are we! A walk-off home run for {batter}! {home} win{home:s} it!",
+  "{ifRecorded}Gone! It is over! A walk-off home run! What a finish!",
+  "{ifRecorded}Here comes the winning run! They win it! They win it in the last at-bat!",
 ];
 export const WALK_OFF = [
   "Here comes the winning run! {home} win{home:s} it! A walk-off for {batter}!",
@@ -135,6 +151,7 @@ export const FINAL_OUT = [
   "And that's the ball game! {winner} win{winner:s} it!",
   "It's over! {winner} win{winner:s}!",
   "That is your final out! {winner} take{winner:s} the win.",
+  "{ifRecorded}And that's the ball game! It's all over!",
 ];
 export const SCORING = {
   one: ["{scorer} scores.", "In comes {scorer}.", "That'll bring in {scorer}.", "A run is in."],
@@ -143,6 +160,7 @@ export const SCORING = {
     "In come {scorers}.",
     "{runs} runs are in.",
     "That brings home {runs}.",
+    "{ifRecorded}And they'll all come in to score!",
   ],
 };
 export const HOMER_SIZE = {
@@ -155,8 +173,13 @@ export const SWING_OF_SCORE = {
     "{bat} {bat:have} the lead, {score}!",
     "{bat} go{bat:es} in front, {score}!",
     "And {bat} lead{bat:s} it, {score}!",
+    "{ifRecorded}And that gives them the lead!",
   ],
-  first: ["{bat} {bat:are} on the board first.", "{bat} strike{bat:s} first."],
+  first: [
+    "{bat} {bat:are} on the board first.",
+    "{bat} strike{bat:s} first.",
+    "{ifRecorded}And we have our first run of the game.",
+  ],
   plain: ["It's {score}.", "{standing}.", "That makes it {score}.", "Now it's {score}."],
 };
 export const STEAL = {
@@ -166,10 +189,12 @@ export const STEAL = {
     "Not in time! {runner} has {base}.",
     "{runner} slides in safely. A stolen base.",
     "{runner} got a great jump, and takes {base}.",
+    "{ifRecorded}Safe! That's a stolen base!",
   ],
   out: [
     "They got the runner! {runner} is out at {base}!",
     "Out! {runner} is cut down stealing.",
     "The throw is there, and {runner} is caught stealing. {outNumber}.",
+    "{ifRecorded}They got the runner! Out at the bag!",
   ],
 };

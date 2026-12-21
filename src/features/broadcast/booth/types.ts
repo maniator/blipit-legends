@@ -13,6 +13,8 @@ export interface BoothLine {
   priority: number;
   /** Answers the line before it, so it is only worth saying if that line was heard. */
   reply?: boolean;
+  /** Recordings that say exactly these words, in order. Without them the line is synthesized. */
+  clips?: string[];
 }
 
 export interface BoothRequest {

@@ -18,6 +18,7 @@ export const LINE_AT_BREAK = [
   "At the {point} of the {inning}, {standing}.",
   "That's the {point} of the {inning}. {standing}.",
   "{point} of the {inning}, {standing}.",
+  "{ifRecorded}And that's the {point} of the {inning}.",
 ];
 export const DUE_UP = [
   "Due up for {next}: {due}.",
@@ -38,6 +39,8 @@ export const PITCHING_CHANGE = [
   "And that's all for {out}. {inFull} comes on to pitch for {team}.",
   "{team} go{team:es} to the bullpen. It'll be {inFull}.",
   "Here comes the call to the pen. {inFull} replaces {out}.",
+  "{ifRecorded}There's a change on the mound. Here comes the new pitcher.",
+  "{ifRecorded}And they're going to the bullpen.",
 ];
 export const PITCHER_EXIT = [
   "{out} leaves after {thrown} pitches.",
@@ -53,6 +56,7 @@ export const PINCH_HITTER = [
   "We've got a pinch-hitter. {inFull} will bat for {out}.",
   "{team} go{team:es} to the bench. {inFull}, batting for {out}.",
   "{out} is being called back. {inFull} will hit.",
+  "{ifRecorded}We've got a pinch-hitter coming up.",
 ];
 export const PINCH_HITTER_COLOR = [
   "That's a hard job, Walt. You sit for hours, and then you get one chance.",
@@ -91,6 +95,7 @@ export const DECISION_REPLY = [
 export const FINAL = [
   "The final score: {winnerBare} {hi}, {loserBare} {lo}.",
   "Your final from the ballpark: {winnerBare} {hi}, {loserBare} {lo}.",
+  "{ifRecorded}Your final score: {hi} to {lo}.",
 ];
 export const FINAL_EXTRA = [
   "It took {innings} innings, but {winner} win{winner:s} it, {hi} to {lo}.",

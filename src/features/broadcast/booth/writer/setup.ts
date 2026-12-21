@@ -93,7 +93,8 @@ export const matchup = (booth: Booth, state: State): BoothLine[] => {
       deck.draw(OPEN.RETURNING_PLAIN, tokens, budget);
     const scene = view.runnersOn > 0 ? OPEN.TRAFFIC : radio ? OPEN.EMPTY : null;
     const setting = scene && deck.draw(scene, tokens);
-    lines.push(...pbp(setting ? `${intro} ${setting}` : intro, energy, PRIORITY.setup + 1));
+    const said = [intro, setting].filter(Boolean).join(" ");
+    lines.push(...pbp(said || null, energy, PRIORITY.setup + 1));
     if (booth.sinceReset >= (radio ? 3 : 5)) {
       booth.sinceReset = 0;
       lines.push(...pbp(deck.draw(OPEN.RESET, tokens), energy, PRIORITY.setup));
