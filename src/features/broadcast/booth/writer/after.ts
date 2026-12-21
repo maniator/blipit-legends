@@ -8,7 +8,7 @@ import type {
 } from "@feat/gameplay/context/playEvents";
 
 import type { Booth } from "./context";
-import { color, pbp, PRIORITY } from "./context";
+import { color, pbp, PRIORITY, reply } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
 import * as BREAK from "./phrases/breaks";
 import * as REACT from "./phrases/reactions";
@@ -105,7 +105,7 @@ export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[
   return [
     ...pbp(deck.draw(news, tokens), "engaged", PRIORITY.call),
     ...(pitching ? pbp(deck.draw(BREAK.PITCHER_EXIT, tokens), "calm", PRIORITY.setup) : []),
-    ...color(once(booth, deck.draw(view, tokens)), "calm", PRIORITY.insight),
+    ...reply(color(once(booth, deck.draw(view, tokens)), "calm", PRIORITY.insight)),
   ];
 };
 
@@ -115,7 +115,9 @@ const shift = (booth: Booth, event: ShiftEvent): BoothLine[] => {
   return [
     ...pbp(booth.deck.draw(bank, tokens), "calm", PRIORITY.setup),
     ...(event.on
-      ? color(once(booth, booth.deck.draw(BREAK.SHIFT_COLOR, tokens)), "calm", PRIORITY.insight)
+      ? reply(
+          color(once(booth, booth.deck.draw(BREAK.SHIFT_COLOR, tokens)), "calm", PRIORITY.insight),
+        )
       : []),
   ];
 };
@@ -127,7 +129,9 @@ export const decision = (booth: Booth, event: PlayEvent, presented: State): Boot
   const tokens = viewTokens(buildView(presented));
   return [
     ...pbp(booth.deck.draw(BREAK.DECISION[pending.kind] ?? [], tokens), "engaged", PRIORITY.setup),
-    ...color(once(booth, booth.deck.draw(BREAK.DECISION_REPLY, tokens)), "calm", PRIORITY.chatter),
+    ...reply(
+      color(once(booth, booth.deck.draw(BREAK.DECISION_REPLY, tokens)), "calm", PRIORITY.chatter),
+    ),
   ];
 };
 
@@ -172,5 +176,5 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
 
 export const stretch = (booth: Booth): BoothLine[] => [
   ...pbp(booth.deck.draw(BREAK.STRETCH, {}), "engaged", PRIORITY.setup),
-  ...color(booth.deck.draw(BREAK.STRETCH_REPLY, {}), "calm", PRIORITY.insight),
+  ...reply(color(booth.deck.draw(BREAK.STRETCH_REPLY, {}), "calm", PRIORITY.insight)),
 ];

@@ -54,7 +54,7 @@ export const playTaken = (
     callIt(draft, "ump_plate", calledAt, "strikeout");
     const end = batter.play("dejected", calledAt + 0.5);
     headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
-    draft.get("P").play("celebrate", calledAt + 0.6);
+    if (event.endsHalf || vary.chance(0.25)) draft.get("P").play("celebrate", calledAt + 0.6);
     return calledAt + 2;
   }
   if (result === "walk") {

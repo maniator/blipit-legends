@@ -28,7 +28,8 @@ export const retireSide = (
   const dugout = dugoutSpot(team);
   for (const position of DEFENSIVE_POSITIONS) {
     const actor = draft.get(position);
-    const t0 = over - 0.6 + vary.range(0, 0.9);
+    // Nobody leaves in the middle of a throw.
+    const t0 = Math.max(over - 0.6 + vary.range(0, 0.9), actor.idleFrom);
     const metres = distance(actor.where(t0).at, dugout);
     actor.go({ t0, t1: t0 + metres / vary.range(3.2, 4.4), via: [dugout] });
   }

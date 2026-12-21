@@ -2,7 +2,7 @@
 
 import numpy as np
 from garments import collar, ramp, sleeve
-from meshops import Nearest, edges
+from meshops import Nearest, edges, hollows
 from part import ZONES
 from raster import bleed, blur, gather, noise, rasterize, to_tangent
 
@@ -72,6 +72,28 @@ def paint_jersey(s):
     s.trim = np.maximum.reduce([piping, neck, cuffs])
     s.height += 0.0006 * s.trim - 0.0006 * line(arm - 0.755, 0.006)
     s.height -= 0.0007 * line(np.abs(x) - 0.205 + 0.15 * (y - 1.35), 0.0022)
+
+
+def paint_belt(s):
+    from garments import BELT
+
+    x, y, z = s.p.T
+    angle = np.arctan2(x, z + 0.01)
+    across = np.hypot(x, z + 0.01)
+    leather = np.ones(len(x))
+    for at in (0.62, 1.35, 2.15, np.pi):  # belt loops, sewn from the same cloth as the pants
+        away = (np.pi - np.abs(np.pi - np.abs(np.abs(angle) - at))) * across
+        loop = np.clip((0.0065 - away) / 0.0012, 0, 1)
+        s.trim = np.maximum(s.trim, loop)
+        s.height += 0.0022 * loop
+        s.shade *= 1 - 0.40 * line(away - 0.0085, 0.004)
+        leather *= 1 - loop
+    for edge in (BELT - 0.025, BELT + 0.003):
+        s.height -= leather * 0.0007 * line(y - edge, 0.0016)
+    for hole in (0.040, 0.062, 0.084):
+        r = np.hypot(x - hole, y - (BELT - 0.011))
+        s.shade *= 1 - 0.7 * (z > 0) * np.clip((0.0028 - r) / 0.0008, 0, 1)
+    s.height += leather * 0.0002 * s.grain[1]
 
 
 def paint_pants(s):
@@ -189,7 +211,7 @@ def paint_padding(s):
 
 
 PAINTERS = {
-    "jersey": paint_jersey, "pants": paint_pants, "pants_high": paint_pants, "cap": paint_cap, "helmet": paint_helmet,
+    "jersey": paint_jersey, "belt": paint_belt, "pants": paint_pants, "pants_high": paint_pants, "cap": paint_cap, "helmet": paint_helmet,
     "catcher_helmet": paint_helmet, "shoe": paint_shoe, "sock": paint_sock, "glove": paint_leather, "mitt": paint_leather,
     "bat": paint_wood, "chest_protector": paint_padding, "shin_guard": paint_padding,
 }  # fmt: skip
@@ -229,6 +251,13 @@ def paint(athlete, parts, near, size):
         normal[low >= 0] = tangent[low >= 0]
         ao = gather(owner, bary, part.f, part.ao[:, None])[hit][:, 0]
         shade = np.clip(0.30 + 0.75 * ao, 0, 1) * sheet.shade * (1 + cloth * 0.012 * sheet.grain[1])
+        if part.name in ("jersey", "pants", "pants_high"):  # creases gather shadow, ridges catch light
+            crease = sum(hollows(part.v, part.f, part.n, steps) / depth for steps, depth in ((8, 0.0011), (40, 0.0050)))
+            crease = gather(owner, bary, part.f, crease[:, None])[hit][:, 0]
+            shade *= 1 - 0.20 * np.clip(crease, -0.35, 1.6)
+        if part.name in ("glove", "mitt"):
+            fold = sum(hollows(part.v, part.f, part.n, steps) / depth for steps, depth in ((6, 0.0006), (30, 0.0030)))
+            shade *= 1 - 0.24 * np.clip(gather(owner, bary, part.f, fold[:, None])[hit][:, 0], -0.4, 1.8)
         rough = np.array([ROUGHNESS.get(z, 0.8) for z in ZONES])[sheet.z] + 0.03 * sheet.grain[2] * (rough_room := 1 - cloth)
         mask[hit] = np.stack([shade, sheet.trim, rough], -1)
         filled |= hit

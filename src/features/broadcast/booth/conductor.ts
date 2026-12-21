@@ -30,6 +30,11 @@ export interface BoothConductor {
    * once, before the first pitch, while the model warms up.
    */
   whenPrepared(seq: number, timeoutMs: number): Promise<void>;
+  /**
+   * Resolves when the booth can be heard, or after `timeoutMs`. Hold the opening shot for this,
+   * so the welcome is not lost while voices load or the browser is still blocking sound.
+   */
+  whenReady(timeoutMs: number): Promise<void>;
   /** The clock reached a booth cue of the play with this `event.seq`. */
   cue(seq: number, beat: BoothBeat): void;
   /** Skip, seek or view change: go quiet now and forget everything planned. */
@@ -47,6 +52,8 @@ interface Planned {
   prepared: Promise<unknown>[];
 }
 
+/** How long the first words of a broadcast wait for a voice that is still starting. */
+const OPENING_PATIENCE_MS = 8000;
 const TURN_MS = 260;
 const SAME_SPEAKER_MS = 140;
 /** How long an important line may finish before the next call cuts in. */
@@ -61,10 +68,34 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
   let last: Promise<void> = Promise.resolve();
   let lastSpeaker: Announcer | null = null;
   let generation = 0;
+  let opened = false;
+
+  const patiently = async (
+    work: (signal: AbortSignal) => Promise<unknown>,
+    ms: number,
+    stop?: AbortSignal,
+  ) => {
+    const settled = new AbortController();
+    const finish = () => settled.abort();
+    stop?.addEventListener("abort", finish, { once: true });
+    if (stop?.aborted) finish();
+    await Promise.race([work(settled.signal), timers.wait(ms, settled.signal)]);
+    stop?.removeEventListener("abort", finish);
+    finish();
+  };
 
   const perform = async (beat: Planned, after: Promise<void>, turn: AbortController) => {
     await after;
+    if (!opened) {
+      const voiced = (signal: AbortSignal) =>
+        engine.whenReady(signal).then(() => Promise.all(beat.prepared));
+      await patiently(voiced, OPENING_PATIENCE_MS, turn.signal);
+      if (!turn.signal.aborted) opened = true;
+    }
+    let heard = false;
     for (const line of beat.lines) {
+      // Nobody answers a remark the audience never heard.
+      if (line.reply && !heard) continue;
       const gap = line.speaker === lastSpeaker ? SAME_SPEAKER_MS : TURN_MS;
       if (lastSpeaker) await timers.wait(gap, turn.signal);
       if (turn.signal.aborted) break;
@@ -73,7 +104,7 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
       onAir = me;
       lastSpeaker = line.speaker;
       onLine?.(line);
-      await engine.speak(line, voice.signal);
+      heard = await engine.speak(line, voice.signal);
       if (onAir === me) onAir = null;
     }
     if (!onAir) onLine?.(null);
@@ -116,12 +147,9 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
     },
     async whenPrepared(seq, timeoutMs) {
       const pending = planned.filter((p) => p.seq === seq).flatMap((p) => p.prepared);
-      const settled = new AbortController();
-      await Promise.race([
-        Promise.all(pending).then(() => settled.abort()),
-        timers.wait(timeoutMs, settled.signal),
-      ]);
+      await patiently(() => Promise.all(pending), timeoutMs);
     },
+    whenReady: (timeoutMs) => patiently((signal) => engine.whenReady(signal), timeoutMs),
     cue(seq, beat) {
       const index = planned.findIndex((p) => p.seq === seq && p.beat === beat);
       if (index < 0) return;

@@ -59,6 +59,7 @@ export class CameraRig {
       ballLive: time > this.contactAt + 0.15,
       focus: shot.focus ?? null,
       battingTeam: script.event.battingTeam,
+      upright: this.camera.aspect < 0.85,
     };
   }
 

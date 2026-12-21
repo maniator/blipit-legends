@@ -9,6 +9,9 @@ from part import ZONES, Part, rigid, slab
 from sdf import capsule, ellipsoid, subtract, surface, union
 
 
+WRIST = (0.002, -0.014, 0.004), (0.036, 0.047, 0.026)  # hollow of a glove, in the frame of the hand
+
+
 class Hand:
     """Left-hand frame: x toward the little finger, y toward the fingertips, z out of the palm."""
 
@@ -46,10 +49,10 @@ def glove(athlete):
         # Four stalls fan out from the knuckles and curl toward the pocket.
         d = None
         for base, tip, r in (
-            ((-0.036, 0.085, 0.004), (-0.030, 0.222, 0.046), 0.0205),
-            ((-0.008, 0.090, 0.000), (0.012, 0.236, 0.044), 0.0215),
-            ((0.022, 0.085, 0.002), (0.052, 0.222, 0.050), 0.0210),
-            ((0.050, 0.070, 0.008), (0.086, 0.190, 0.062), 0.0205),
+            ((-0.036, 0.085, 0.004), (-0.030, 0.216, 0.072), 0.0205),
+            ((-0.008, 0.090, 0.000), (0.012, 0.230, 0.070), 0.0215),
+            ((0.022, 0.085, 0.002), (0.050, 0.216, 0.076), 0.0210),
+            ((0.050, 0.070, 0.008), (0.080, 0.186, 0.086), 0.0205),
         ):
             base, tip = np.array(base), np.array(tip)
             knee = (base + tip) / 2 + [0, 0.004, -0.013]
@@ -59,15 +62,18 @@ def glove(athlete):
         heel = capsule(p, (-0.030, 0.012, 0.030), (0.050, 0.018, 0.036), 0.023, 0.026)
         thumb = np.minimum(
             capsule(p, (-0.052, 0.030, 0.028), (-0.096, 0.092, 0.050), 0.0235, 0.021),
-            capsule(p, (-0.096, 0.092, 0.050), (-0.116, 0.178, 0.070), 0.022, 0.0175),
+            capsule(p, (-0.096, 0.092, 0.050), (-0.112, 0.174, 0.092), 0.022, 0.0175),
         )
         d = union(union(d, back, 0.012), union(heel, thumb, 0.014), 0.012)
         d = subtract(d, ellipsoid(p, (-0.026, 0.098, 0.070), (0.056, 0.076, 0.052)), 0.010)
         # Trapeze web between thumb and index, a thin sheet that bows away from the ball.
-        web_z = 0.034 + 0.55 * (y - 0.11) + 4.0 * (x + 0.07) ** 2 - 0.010
-        web = np.maximum.reduce([np.abs(z - web_z) - 0.0048, x + 0.034, -0.116 - x, y - 0.228 - 0.35 * (x + 0.07), 0.095 - y])
-        wrist = ellipsoid(p, (0.002, -0.012, 0.012), (0.034, 0.060, 0.022))
-        return subtract(union(d, web, 0.005), wrist, 0.005)
+        index_z, thumb_z = np.interp(y, [0.085, 0.154, 0.222], [0.006, 0.027, 0.072]), np.interp(y, [0.03, 0.092, 0.178], [0.028, 0.050, 0.092])
+        across = np.clip((x + 0.108) / 0.074, 0, 1)
+        web_z = thumb_z + (index_z - thumb_z) * across - 0.014 * np.sin(np.pi * across)
+        web = np.maximum.reduce([np.abs(z - web_z) - 0.0055, x + 0.030, -0.114 - x, y - 0.184 - 0.42 * (x + 0.114), 0.060 - y])
+        cuff = ellipsoid(p, (0.002, -0.002, 0.004), (0.050, 0.032, 0.041))
+        wrist = ellipsoid(p, *WRIST)
+        return subtract(union(union(d, cuff, 0.012), web, 0.005), wrist, 0.005)
 
     def fingers(v):
         curl = 0.5 * ramp(v[:, 1], 0.085, 0.15) * ramp(v[:, 0], -0.075, -0.035)
@@ -78,6 +84,12 @@ def glove(athlete):
     x, y = local[:, 0], local[:, 1]
     web = (x > -0.100) & (x < -0.050) & (y > 0.115) & (np.abs(part.n @ hand.axes[2]) > 0.5)
     part.z[web] = ZONES.index("lace")
+    # The hollow for the wrist is its own dark, untextured patch: flattened with the back it would overlap it.
+    part.split("lining", lambda p: ellipsoid((p - hand.origin) @ hand.axes.T, *WRIST) - 0.0025)
+    part.patches = [(f"{label}flat" if label.startswith("all-") else label, mask) for label, mask in part.patches]
+    for label, mask in part.patches:
+        if label.endswith("flat"):
+            part.z[np.unique(part.f[mask])] = ZONES.index("lining")
     return part.split("palm", lambda p: ((p - hand.origin) @ hand.axes[2]) - 0.026 - 0.24 * np.clip((p - hand.origin) @ hand.axes[1] - 0.08, 0, 1))
 
 

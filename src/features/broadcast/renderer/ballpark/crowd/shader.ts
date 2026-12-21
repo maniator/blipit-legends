@@ -18,6 +18,8 @@ uniform highp sampler2D people;
 uniform highp sampler2D matrices;
 uniform float bodyRow;
 uniform vec3 neckAt;
+uniform vec3 eyeAt;
+uniform vec3 mouthAt;
 varying vec4 vRest;
 varying vec4 vMark;
 flat varying vec3 vShirt;
@@ -25,7 +27,7 @@ flat varying vec3 vTrim;
 flat varying vec3 vLegs;
 flat varying vec3 vSkin;
 flat varying vec4 vWear;
-flat varying float vMouth;
+flat varying vec2 vMouth;
 
 vec4 personTexel(int id, int k) { return texelFetch(people, ivec2((id % 256) * 5 + k, id / 256), 0); }
 vec3 unpackColor(float c) {
@@ -62,14 +64,36 @@ bool shown = part < 3.5
   || (part < 6.5 && (part - 4.0 == worn.w || LONE_HAIR))
   || (part > 6.5 && part < 8.5 && capped)
   || (part == 9.0 && extra.y > 1.5)
-  || part == floor(gaze.z) || part == 14.0;
+  || part == floor(gaze.z) || part > 13.5;
 
 if (part < 0.5) p += n * build.w * smoothstep(0.1, 0.2, level);
 if (part > 3.5 && part < 6.5 && capped) p -= n * 0.024 * smoothstep(-0.1, 0.35, n.y);
 
+// How open and how round the mouth is. Skin's level says how far it follows the jaw.
+float spoken = fract(gaze.z) * 64.0;
+vMouth = vec2(floor(spoken) / 63.0, fract(spoken));
+#ifdef TWO_BONES
+if (part == 1.0 || part == 15.0) {
+  float size = eyeAt.x / 0.0295;
+  vec3 lips = (p - mouthAt) / size;
+  float near = exp(-dot(lips, lips) / 0.0011), purse = vMouth.y * 2.0 - 1.0;
+  float swing = vMouth.x * level * 0.24, cs = cos(swing), sn = sin(swing);
+  vec3 q = p - mouthAt - vec3(0.0, 0.045, -0.105) * size;
+  p.yz += vec2(q.y * cs - q.z * sn, q.y * sn + q.z * cs) - q.yz;
+  if (part == 1.0 && spoken >= 1.0) {
+    p.x -= p.x * near * (purse > 0.0 ? 0.36 * purse : 0.16 * purse);
+    p.z += near * size * (0.007 * max(purse, 0.0) - 0.002 * max(-purse, 0.0));
+    p.y += near * size * (0.0045 * vMouth.x * (1.0 - level) + 0.0035 * max(-purse, 0.0));
+    // Cheeks lift a little with a wide mouth and hollow with a round one.
+    float cheeks = exp(-dot(lips.xy - vec2(sign(p.x) * 0.038, 0.03), lips.xy - vec2(sign(p.x) * 0.038, 0.03)) / 0.0004);
+    p.z -= cheeks * size * 0.004 * purse * step(-0.05, lips.z);
+  }
+}
+#endif
+
 // Turn and reshape the head about the neck.
 float head = skin.x == HEAD ? skin.z / 255.0 : (skin.y == HEAD ? 1.0 - skin.z / 255.0 : 0.0);
-if (part > 3.5 && part < 9.5) head = 1.0;
+if ((part > 3.5 && part < 9.5) || part == 15.0) head = 1.0;
 if (head > 0.0) {
   vec3 q = (p - neckAt) * mix(vec3(1.0), vec3(build.y, build.z, mix(1.0, build.z, 0.5)), head);
   float cy = cos(gaze.x * head), sy = sin(gaze.x * head), cx = cos(gaze.y * head), sx = sin(gaze.y * head);
@@ -91,10 +115,16 @@ seat = spot;
 float cw = cos(seat.w), sw = sin(seat.w);
 mat3 turnBody = mat3(cw, 0.0, -sw, 0.0, 1.0, 0.0, sw, 0.0, cw);
 vec3 objectNormal = turnBody * localNormal;
-vec3 crowdPosition = shown ? turnBody * (local * build.x) + seat.xyz + vec3(0.0, gaze.w, 0.0) : seat.xyz;
+vec3 stood = local * build.x;
+#ifdef WALKING
+// Lean the stride along the stairs: feet follow the slope, everything above the hips stays level.
+stood.y += gaze.w * stood.z * (1.0 - smoothstep(0.1, 0.85, stood.y));
+#else
+stood.y += gaze.w;
+#endif
+vec3 crowdPosition = shown ? turnBody * stood + seat.xyz : seat.xyz;
 
 vRest = vec4(rest.xyz / UNITS, level);
-vMouth = fract(gaze.z);
 vMark = vec4(along, crease, part, smoothstep(-0.1, 0.75, local.y));
 vShirt = unpackColor(tone.x);
 vTrim = unpackColor(tone.y);
@@ -114,7 +144,7 @@ flat varying vec3 vTrim;
 flat varying vec3 vLegs;
 flat varying vec3 vSkin;
 flat varying vec4 vWear;
-flat varying float vMouth;
+flat varying vec2 vMouth;
 uniform sampler2D detailMap;
 uniform sampler2D letters;
 uniform vec3 eyeAt;
@@ -132,6 +162,11 @@ float lettering(vec2 p) {
 float numeral(vec2 p, float n) {
   if (max(abs(p.x), abs(p.y)) > 0.5 || vMark.x > 0.02) return 0.0;
   return texture2D(letters, vec2((n + p.x + 0.5) / 10.0, (p.y + 0.5) / 3.0)).r;
+}
+
+float folds(vec3 p) {
+  float shift = vWear.w * 3.0;
+  return texture2D(detailMap, vec2(p.x * 1.5 + p.y * 0.5, p.y * 0.8 - p.x * 0.35) + shift).b * 0.65 + texture2D(detailMap, vec2(p.z * 2.1, p.y * 1.2) + shift).b * 0.35;
 }
 
 vec3 shirtColor(float kind) {
@@ -177,6 +212,7 @@ vec3 eyeColor(vec2 e) {
 vec3 face(vec3 skin) {
   float person = fract(vWear.w * 11.3), age = fract(vWear.w * 3.1);
   float size = eyeAt.x / 0.032;
+  float lift = vMouth.x * 0.0025;
   vec2 e = vec2(abs(vRest.x) - eyeAt.x, vRest.y - eyeAt.y) / size;
   vec2 m = vec2(vRest.x, vRest.y - mouthAt.y) / size;
   // Corners of the mouth turn up, more on some people than others.
@@ -185,23 +221,25 @@ vec3 face(vec3 skin) {
   float cheek = 1.0 - smoothstep(0.008, 0.03, length(e - vec2(0.010, -0.034)));
   c *= mix(vec3(1.0), vec3(1.07, 0.87, 0.84), max(cheek, 1.0 - smoothstep(0.004, 0.02, length(vec2(m.x, m.y - 0.036)))) * 0.75);
   float arch = 0.0205 + 0.003 * person - 0.07 * e.x - 5.0 * e.x * e.x;
-  float brow = (1.0 - smoothstep(0.0018, 0.0044, abs(e.y - arch))) * (1.0 - smoothstep(0.016, 0.022, abs(e.x - 0.001)));
+  float brow = (1.0 - smoothstep(0.0018, 0.0044, abs(e.y - arch - lift))) * (1.0 - smoothstep(0.016, 0.022, abs(e.x - 0.001)));
   c = mix(c, vTrim * 0.55, brow * (0.55 + 0.35 * person));
   float opening = length(e / vec2(0.0145, 0.0058));
   c = mix(c, eyeColor(e), 1.0 - smoothstep(0.9, 1.08, opening));
   float lid = (1.0 - smoothstep(0.0012, 0.0032, abs(e.y - 0.0068 + 16.0 * e.x * e.x))) * step(abs(e.x), 0.017);
   c *= 1.0 - 0.6 * lid;
-  // An open mouth, for singing and shouting, drops the lower lip and narrows a little.
-  float open = vMouth * 0.021;
-  vec2 round_ = vec2(0.0235 - 0.35 * open, 0.0088 + 0.5 * open);
   // Hairline, a little uneven, under whatever hair or cap sits above it.
   float line_ = 0.060 + 0.006 * person - 2.6 * max(0.0, abs(vRest.x) - 0.045) + 0.004 * sin(vRest.x * 160.0 + person * 9.0);
   c = mix(c, vTrim * 0.9, vShirt.r * smoothstep(line_, line_ + 0.006, (vRest.y - eyeAt.y) / size));
-  float lips = 1.0 - smoothstep(0.7, 1.05, length((m + vec2(0.0, 0.5 * open)) / round_));
+  float lips = 1.0 - smoothstep(0.7, 1.05, length(m / vec2(0.0235, 0.0088)));
   c = mix(c, c * vec3(0.86, 0.56, 0.54), lips * 0.85);
   float parting = (1.0 - smoothstep(0.0006, 0.0022, abs(m.y))) * (1.0 - smoothstep(0.018, 0.025, abs(m.x)));
-  float gape = 1.0 - smoothstep(0.8, 1.05, length((m + vec2(0.0, 0.5 * open)) / vec2(0.0175 - 0.2 * open, max(0.0001, 0.42 * open))));
-  c = mix(c * (1.0 - 0.6 * parting), vec3(0.03, 0.006, 0.006), gape * smoothstep(0.08, 0.3, vMouth));
+#ifdef PAINTED_MOUTH
+  // Too far away for real lips: a soft shadow between them that changes with the words.
+  vec2 gape = vec2(0.021 - 0.010 * vMouth.y, 0.001 + 0.0085 * vMouth.x);
+  float inside = 1.0 - smoothstep(0.35, 1.25, length((m + vec2(0.0, 0.6 * gape.y)) / gape));
+  c = mix(c, c * vec3(0.34, 0.20, 0.19), inside * smoothstep(0.05, 0.35, vMouth.x));
+#endif
+  c *= 1.0 - 0.6 * parting;
   return c * (1.0 - 0.1 * age);
 }
 
@@ -225,14 +263,15 @@ vec3 spectatorColor(out float gloss) {
       if (vRest.w < 0.088) c = vRest.w < 0.022 ? vec3(0.75) : shoe < 0.45 ? vec3(0.72) : shoe < 0.75 ? vec3(0.04) : vec3(0.16, 0.09, 0.05);
     }
     if (c != vSkin) {
-      // Soft folds, deeper where cloth gathers.
-      float fold = texture2D(detailMap, vRest.xy * vec2(1.7, 0.9) + vWear.w).b * 0.6 + texture2D(detailMap, vRest.zy * vec2(2.3, 1.3)).b * 0.4;
-      c *= 0.72 + 0.56 * fold;
+      // Folds, lit from above and deepest where cloth gathers: elbows, waist and behind the knees.
+      float here = folds(vRest.xyz), above = folds(vRest.xyz + vec3(0.006, 0.014, 0.0));
+      float gathers = exp(-pow((along - 0.5) * 7.0, 2.0)) * step(0.05, along) + exp(-pow((vRest.w - 0.56) * 14.0, 2.0)) * step(along, 0.05);
+      c *= 0.80 + 0.40 * here + clamp((above - here) * (2.6 + 3.5 * gathers), -0.34, 0.24);
     } else gloss = 0.6;
   } else if (part == 1.0) {
     float beard = floor(vWear.w) / 100.0;
     c = mix(vSkin, vTrim * 0.7, clamp(along * beard, 0.0, 0.92));
-    if (vRest.z > mouthAt.z - 0.05) c = face(c);
+    if (vRest.z > mouthAt.z - 0.083) c = face(c);
     gloss = 0.55;
   } else if (part == 2.0) { c = vSkin; gloss = 0.6;
   } else if (part == 3.0) {
@@ -246,7 +285,8 @@ vec3 spectatorColor(out float gloss) {
   else if (part == 11.0) { c = vec3(0.02); gloss = 0.1; }
   else if (part == 12.0) c = vec3(0.55, 0.27, 0.1);
   else if (part == 13.0) c = mix(vec3(0.7, 0.55, 0.08), vShirt, 0.5);
-  else c = vec3(0.6, 0.42, 0.05);
+  else if (part == 14.0) c = vec3(0.6, 0.42, 0.05);
+  else { c = mix(vec3(0.5, 0.06, 0.05), vec3(0.78, 0.74, 0.66), step(0.2, vMark.y)); gloss = 0.3; }
   // Cloth and skin reflect well under half of the light that hits them.
   return c * 0.62 * vMark.y * (0.4 + 0.6 * vMark.w);
 }
@@ -272,8 +312,9 @@ export const createCrowdMaterial = (o: CrowdMaterialOptions): Material => {
     LONE_HAIR: String(level === 3),
   };
   if (level < 2) defines.TWO_BONES = "";
+  if (level === 1) defines.PAINTED_MOUTH = "";
   if (o.walking) defines.WALKING = "";
-  const flags = `${level < 2}${level === 3}${Boolean(o.walking)}`;
+  const flags = `${Math.min(level, 3)}${Boolean(o.walking)}`;
   material.defines = { ...material.defines, ...defines };
   material.customProgramCacheKey = () => `crowd-${flags}`;
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {

@@ -95,11 +95,17 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   // The simulator may only continue once there is a picture to show it in.
   const attach = gate?.attach;
   const ready = status.phase === "ready";
+  const { whenReady } = sound;
   React.useEffect(() => {
     if (!attach || !ready) return;
-    attach(director);
-    return () => attach(null);
-  }, [attach, director, ready]);
+    let live = true;
+    // The park is on screen meanwhile; the first pitch waits so the welcome is not cut off.
+    void whenReady().then(() => live && attach(director));
+    return () => {
+      live = false;
+      attach(null);
+    };
+  }, [attach, director, ready, whenReady]);
 
   // Lets local tooling step the clock and film chosen moments; absent from production builds.
   React.useEffect(() => {

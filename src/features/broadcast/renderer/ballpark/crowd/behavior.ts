@@ -1,7 +1,8 @@
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 
 import { chooseWeighted, pick } from "../variety";
-import { type Clip, type ClipName, CLIPS, ease, hold, type Moment, SONG_SECONDS } from "./clips";
+import { type Clip, type ClipName, CLIPS, ease, hold, type Moment } from "./clips";
+import { SONG_SECONDS } from "./lyrics";
 import type { Person } from "./people";
 
 /** What each spectator is doing at a moment in time, given the crowd reactions so far. */
@@ -29,8 +30,8 @@ const LENGTH: Record<CrowdReaction, number> = {
 };
 export const LONGEST_REACTION = SONG_SECONDS + 8;
 
-const IDLE: readonly ClipName[] = ["sit", "lap", "back", "crossed", "forward", "folded", "armOver", "drink", "snack", "phone", "photo", "talk" as ClipName, "point", "clap"]; // prettier-ignore
-const IDLE_WEIGHTS = [17, 15, 13, 7, 9, 7, 4, 7, 6, 4, 1.2, 8, 1, 0.8];
+const IDLE: readonly ClipName[] = ["sit", "lap", "back", "crossed", "forward", "folded", "armOver", "drink", "snack", "phone", "photo", "talk" as ClipName, "point", "clap", "clapLow"]; // prettier-ignore
+const IDLE_WEIGHTS = [17, 15, 13, 7, 9, 7, 4, 7, 6, 4, 1.2, 8, 1, 0.4, 0.6];
 const RISE = 0.42;
 
 interface Spell {
@@ -77,7 +78,15 @@ const idle = (m: Mind, seed: number, time: number): Moment => {
 const nearer = (m: Moment): string => (m.mix > 0.5 ? m.to : m.from);
 const isUp = (pose: string): boolean => !pose.startsWith("sit");
 /** Shouts that show on the face. */
-const LOUD = new Set<ClipName>(["jump", "armsUp", "pump", "jeer", "standClap", "clapHigh"]);
+const LOUD = new Set<ClipName>([
+  "jump",
+  "armsUp",
+  "pump",
+  "jeer",
+  "standClap",
+  "standClapLow",
+  "clapHigh",
+]);
 
 const some = (options: Partial<Record<ClipName, number>>, t: number): ClipName => {
   const names = Object.keys(options) as ClipName[];
@@ -93,9 +102,17 @@ export const respond = (m: Mind, r: Reaction, dice: number, style: number): Clip
   switch (r.kind) {
     case "roar":
       if (happy || (m.supports === null && dice < 0.6)) {
-        if (dice > keen + 0.45) return "clap";
+        if (dice > keen + 0.45) return some({ clap: 1, clapLow: 1 }, style);
         return some(
-          { jump: 24 * keen, armsUp: 26, pump: 17, clapHigh: 16, standClap: 20, wave: 4 },
+          {
+            jump: 24 * keen,
+            armsUp: 26,
+            pump: 17,
+            clapHigh: 14,
+            standClap: 16,
+            standClapLow: 6,
+            wave: 4,
+          },
           style,
         );
       }
@@ -106,17 +123,36 @@ export const respond = (m: Mind, r: Reaction, dice: number, style: number): Clip
     case "cheer":
       if (hurt)
         return dice < 0.35 ? some({ slump: 20, folded: 40, back: 30, palmsOut: 6 }, style) : null;
-      if (!joins) return dice < keen + 0.3 ? "clap" : null;
+      if (!joins) return dice < keen + 0.3 ? some({ clap: 1, clapLow: 1 }, style) : null;
       return some(
-        { standClap: 34, armsUp: 13 * keen, pump: 13, clapHigh: 9, clap: 36, wave: 3 },
+        {
+          standClap: 22,
+          standClapLow: 12,
+          armsUp: 13 * keen,
+          pump: 13,
+          clapHigh: 9,
+          clap: 21,
+          clapLow: 15,
+          wave: 3,
+        },
         style,
       );
     case "applause":
       if (hurt) return null;
-      return dice < keen + 0.15 ? some({ clap: 70, standClap: 38 * r.intensity }, style) : null;
+      return dice < keen + 0.15
+        ? some(
+            {
+              clap: 40,
+              clapLow: 30,
+              standClap: 24 * r.intensity,
+              standClapLow: 14 * r.intensity,
+            },
+            style,
+          )
+        : null;
     case "groan":
       if (r.favors !== null && !hurt)
-        return joins ? some({ clap: 60, standClap: 20, pump: 8 }, style) : null;
+        return joins ? some({ clap: 35, clapLow: 25, standClap: 20, pump: 8 }, style) : null;
       return dice < keen + 0.2
         ? some({ slump: 38, handsOnHead: 16, palmsOut: 13, back: 20, folded: 18 }, style)
         : null;
@@ -131,17 +167,28 @@ export const respond = (m: Mind, r: Reaction, dice: number, style: number): Clip
       if (dice > keen) return null;
       return r.intensity > 0.6
         ? some(
-            { stand: 24, standClap: 26, standFolded: 8, standHips: 6, forward: 26, clapHigh: 8 },
+            {
+              stand: 24,
+              standClap: 18,
+              standClapLow: 8,
+              standFolded: 8,
+              standHips: 6,
+              forward: 26,
+              clapHigh: 8,
+            },
             style,
           )
-        : some({ forward: 60, clap: 26, stand: 8 }, style);
+        : some({ forward: 60, clap: 16, clapLow: 10, stand: 8 }, style);
     case "murmur":
       if (dice > 0.4 || m.friend === 0) return null;
       return m.friend > 0 ? "talkLeft" : "talkRight";
     case "stretch": {
       if (dice > 0.93) return null;
       if (m.friend !== 0 && style < 0.24) return m.friend > 0 ? "armLeft" : "armRight";
-      return some({ sway: 32, songClap: 32, songWave: 9, stretchOut: 5 }, (style * 7.7) % 1);
+      return some(
+        { sway: 32, songClap: 20, songClapLow: 12, songWave: 9, stretchOut: 5 },
+        (style * 7.7) % 1,
+      );
     }
   }
 };
@@ -197,8 +244,17 @@ const act = (
   }
   const moment = clip.play(t - SETTLE, tempo, time - spell.news);
   if (moment.voice !== undefined || !LOUD.has(spell.name)) return moment;
-  const shout = 0.5 + 0.5 * Math.sin(time * (3 + tempo * 4) + tempo * 40);
-  return { ...moment, voice: shout * (0.35 + 0.55 * ((tempo * 9.1) % 1)) };
+  return { ...moment, ...shouting(time, tempo) };
+};
+
+/** Shouts: the mouth snaps open, holds the word and closes, with a breath before the next. */
+const shouting = (time: number, tempo: number): Pick<Moment, "voice" | "round"> => {
+  const length = 1.1 + 1.3 * ((tempo * 5.7) % 1);
+  const at = (time + tempo * 40) % length;
+  const held = ease(at / 0.12) * ease((length * 0.62 - at) / 0.25);
+  const waver = 0.88 + 0.12 * Math.sin(at * 11 + tempo * 20);
+  const loud = 0.45 + 0.5 * ((tempo * 9.1) % 1);
+  return { voice: held * waver * loud, round: 0.2 + 0.6 * ((tempo * 3.3) % 1) };
 };
 
 /** `reactions` must be in time order. `still` holds poses instead of looping them. */

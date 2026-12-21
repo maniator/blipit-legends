@@ -13,13 +13,14 @@ import {
   Vector3,
 } from "three";
 
-import { assemble } from "./assemble";
+import { assemble, liningOf } from "./assemble";
 import type { CharacterAssets, Level } from "./assets";
 import { createDecals } from "./decals";
 import { createIdentity } from "./identity";
 import { createKitMaterial, createSkinMaterial } from "./materials";
 import { createOutfit } from "./outfit";
 import { CharacterRig } from "./rig";
+import { HAT_GAP } from "./tuck";
 
 /** Metres at which each level gives way to the next, for a normal (50 degree) lens. */
 const REACH: Record<QualityLevel, Record<Level, number>> = {
@@ -36,8 +37,8 @@ const DECAL_WIDTH: Record<QualityLevel, number> = {
   high: 1024,
   ultra: 1024,
 };
-/** Wide enough for any slide, dive or leap around the figure. */
-const REACHABLE = new Sphere(new Vector3(0, 0.95, 0), 1.9);
+/** Radius around the pelvis that holds the figure in any stretch, with its bat or glove. */
+const REACHABLE = 1.9;
 const UP = new Vector3(0, 1, 0);
 
 /** Both hands on the handle are closer together than this. */
@@ -81,12 +82,13 @@ export const createCharacter = (
   const levels = new Map<Level, SkinnedMesh[]>();
   let current: Level | null = null;
   let disposed = false;
+  const bounds = new Sphere(new Vector3(0, 0.95, 0), REACHABLE);
 
   const wear = (geometry: BufferGeometry, material: MeshStandardMaterial) => {
     const mesh = new SkinnedMesh(geometry, material);
     // The skeleton's inverse matrices were taken in this same space.
     mesh.bind(rig.skeleton, new Matrix4());
-    mesh.boundingSphere = REACHABLE.clone();
+    mesh.boundingSphere = bounds;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     object.add(mesh);
@@ -97,9 +99,11 @@ export const createCharacter = (
     if (known) return known;
     const parts = assets.levels.get(level);
     if (!parts) return [];
+    const lining = liningOf(parts, outfit.kit, identity.shapes);
+    const hat = lining && { lining, gap: HAT_GAP[level] };
     const meshes = [
       wear(assemble(parts, outfit.kit, outfit, identity.shapes, true), kit),
-      wear(assemble(parts, outfit.skin, outfit, identity.shapes, false), skin),
+      wear(assemble(parts, outfit.skin, outfit, identity.shapes, false, hat), skin),
     ];
     levels.set(level, meshes);
     return meshes;
@@ -138,7 +142,11 @@ export const createCharacter = (
   return {
     object,
     scale: identity.scale,
-    applyPose: (pose: SolvedPose) => rig.apply(pose),
+    applyPose: (pose: SolvedPose) => {
+      rig.apply(pose);
+      // Slides and dives travel metres from the actor's origin.
+      bounds.center.fromArray(pose.pelvisPosition);
+    },
     setBat: (direction) => {
       if (!direction) {
         if (bat) bat.visible = false;

@@ -13,9 +13,8 @@ export interface Identity {
   hair: number;
   eyes: number;
   hairStyle: "hair_short" | "hair_full" | "none";
-  /** 0 clean shaven … 1 heavy stubble; beards go beyond so their edges fade into skin. */
+  /** 0 clean shaven … 1 heavy stubble. */
   stubble: number;
-  beard: boolean;
   highSocks: boolean;
   sleeves: "bare" | "both";
   battingGloves: boolean;
@@ -101,8 +100,7 @@ export const createIdentity = (spec: Pick<CharacterSpec, "id" | "kind">): Identi
     hair,
     eyes: pick(EYES, complexion.face[2] > 0.8 ? of("eyes") : of("eyes") * 0.5),
     hairStyle: of("style") < 0.12 ? "none" : of("style") < 0.68 ? "hair_short" : "hair_full",
-    stubble: grooming > 0.72 ? 1.5 : grooming < 0.35 ? 0.12 : 0.35 + 0.65 * of("stubble"),
-    beard: grooming > 0.72,
+    stubble: grooming < 0.45 ? 0.08 : 0.2 + 0.8 * of("stubble"),
     highSocks: kind === "player" && of("socks") < 0.36,
     sleeves: kind === "player" && of("sleeves") < 0.3 ? "both" : "bare",
     battingGloves: of("batting-gloves") < 0.85,

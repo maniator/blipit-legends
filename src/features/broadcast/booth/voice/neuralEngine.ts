@@ -2,7 +2,7 @@ import type { BoothLine, VoiceEngine } from "@feat/broadcast/booth/types";
 
 import { PRIORITY } from "../writer/context";
 import { estimateSeconds } from "../writer/words";
-import { createPausableTimers } from "./pausable";
+import { createPausableTimers, until } from "./pausable";
 import { createClipPlayer } from "./playback";
 import type { SpeechJob } from "./protocol";
 import type { SynthPool, SynthPoolOptions } from "./synthPool";
@@ -70,35 +70,46 @@ export const createNeuralEngine = (options: NeuralOptions): VoiceEngine => {
 
   return {
     kind: "neural",
+    whenReady: (signal) =>
+      until(() => volume === 0 || (pool.isReady() && output() !== null), signal),
     async prepare(line, signal) {
       if (volume > 0) await Promise.all(jobsFor(line).map((job) => pool.request(job, signal)));
     },
     async speak(line, signal) {
-      if (signal.aborted) return;
-      const node = volume > 0 ? output() : null;
-      if (!node) return timers.wait(estimateSeconds(line.text) * 1000, signal);
+      if (signal.aborted) return false;
+      const muted = volume === 0;
+      const node = muted ? null : output();
+      if (!node) {
+        await timers.wait(estimateSeconds(line.text) * 1000, signal);
+        return muted && !signal.aborted;
+      }
 
       const grace = line.priority >= PRIORITY.call ? CALL_GRACE_MS : TALK_GRACE_MS;
       const began = performance.now();
       let spoke = false;
+      let complete = true;
       for (const job of jobsFor(line)) {
         const samples = await requestInTime(pool, job, spoke ? TALK_GRACE_MS : grace, signal);
-        if (!samples || signal.aborted) break;
+        if (!samples || signal.aborted) {
+          complete = false;
+          break;
+        }
         spoke = true;
         await player.play(samples, node, signal);
       }
-      if (signal.aborted) return;
+      if (signal.aborted) return false;
       if (spoke) {
         misses = 0;
-        return;
+        return complete;
       }
       if (pool.isReady() && ++misses >= MISSES_ALLOWED) {
         onUnusable("This device is too slow for the studio voices.");
-        return;
+        return false;
       }
       // Keep the caption up for as long as the line would have taken.
       const left = estimateSeconds(line.text) * 1000 - (performance.now() - began);
       await timers.wait(left, signal);
+      return false;
     },
     setPaused(paused) {
       timers.setPaused(paused);

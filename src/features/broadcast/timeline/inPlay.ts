@@ -101,7 +101,11 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
 const runTo = (
   ctx: PlayContext,
   move: RunnerMove,
-  { bag, arrive, finish }: { bag: Bag; arrive: number; finish: "through" | "slide" | "stop" },
+  {
+    bag,
+    arrive,
+    finish,
+  }: { bag: Bag; arrive: number; finish: "through" | "slide" | "stop" | "round" },
 ): void => {
   const batter = move.from === "batter";
   runBases(ctx.draft, roleOf(move), {
@@ -112,6 +116,16 @@ const runTo = (
     finish,
     speed: batter ? 7 : undefined,
   });
+};
+
+/** Slide when it is close; run through first on an infield ball; otherwise turn and look. */
+const finishFor = (
+  { bag }: { bag: Bag },
+  { close, plan }: { close: boolean; plan: BattedPlan },
+): "through" | "slide" | "stop" | "round" => {
+  if (bag === 0) return plan.fielder.endsWith("F") ? "round" : "through";
+  if (close) return "slide";
+  return bag === 3 ? "stop" : "round";
 };
 
 /** Safe runners move up; a late throw makes the last one close when the ball is near. */
@@ -170,11 +184,10 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
         to: runner.bag,
         start,
         arrive: runner.arrive,
-        finish: runner === close ? "slide" : "stop",
+        finish: finishFor(runner, { close: runner === close, plan }),
       });
     } else {
-      const finish =
-        runner === close && runner.bag !== 0 ? "slide" : runner.bag === 0 ? "through" : "stop";
+      const finish = finishFor(runner, { close: runner === close, plan });
       runTo(ctx, runner.move, { bag: runner.bag, arrive: runner.arrive, finish });
     }
     if (
