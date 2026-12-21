@@ -112,16 +112,6 @@ export type CrowdReaction =
   | "boo"
   | "stretch";
 
-/** A tune with a part for the crowd. Times are in seconds. */
-export interface CrowdMusic {
-  /** From now until the first note; an announcement may come before it. */
-  startsIn: number;
-  seconds: number;
-  /** Seconds from the first note of each clap, in order. */
-  claps: readonly number[];
-  sung: boolean;
-}
-
 export type OrganPiece =
   | "at_bat"
   | "charge"

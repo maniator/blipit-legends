@@ -1,3 +1,4 @@
+import type { CrowdMusic } from "@feat/broadcast/audio/types";
 import type {
   Ballpark,
   CharacterLibrary,
@@ -9,7 +10,7 @@ import type {
   TimeOfDay,
 } from "@feat/broadcast/renderer/types";
 import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { CrowdMusic, CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
+import type { CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
 import {
   ACESFilmicToneMapping,
   PCFSoftShadowMap,

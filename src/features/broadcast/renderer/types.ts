@@ -1,5 +1,6 @@
+import type { CrowdMusic } from "@feat/broadcast/audio/types";
 import type { SolvedPose } from "@feat/broadcast/motion/types";
-import type { CrowdMusic, CrowdReaction } from "@feat/broadcast/timeline/types";
+import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 import type { Camera, Object3D, Scene, WebGLRenderer } from "three";
 
 /** Contracts between the scene runner, the character library and the ballpark. */

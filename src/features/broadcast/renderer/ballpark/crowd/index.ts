@@ -1,4 +1,5 @@
-import type { CrowdMusic, CrowdReaction } from "@feat/broadcast/timeline/types";
+import type { CrowdMusic } from "@feat/broadcast/audio/types";
+import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 import { type Camera, Color, type Group, Matrix4, Vector2, Vector3 } from "three";
 
 import type { QualityLevel, TeamLook } from "../../types";

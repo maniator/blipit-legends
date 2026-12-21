@@ -71,15 +71,16 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const liveRef = React.useRef(live);
   liveRef.current = live;
   const identity = live.teams[1];
+  const sceneRef = React.useRef<BroadcastScene | null>(null);
   const sound = useBroadcastSound({
     identity,
     game: live.teams.join(" at "),
     settings,
     paused,
     state: React.useCallback(() => liveRef.current, []),
+    onMusic: (music) => sceneRef.current?.keepTime(music),
   });
 
-  const sceneRef = React.useRef<BroadcastScene | null>(null);
   const soundRef = React.useRef(sound);
   soundRef.current = sound;
   const [director] = React.useState(() => {
