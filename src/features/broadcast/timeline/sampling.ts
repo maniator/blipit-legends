@@ -1,4 +1,5 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import { groundHeight } from "@feat/broadcast/field/ground";
 import { applyReach, ballPoint, sampleMotion } from "@feat/broadcast/motion";
 import type { BodyPose, MotionName, MotionParams } from "@feat/broadcast/motion/types";
 
@@ -79,7 +80,7 @@ export const sampleRoot = (track: ActorTrack, t: number): Root => {
 export const toWorld = (root: Root, scale: number, p: Vec3): Vec3 => {
   const c = Math.cos(root.yaw);
   const s = Math.sin(root.yaw);
-  const [x, y, z] = [p[0] * scale, p[1] * scale, p[2] * scale];
+  const [x, y, z] = [p[0] * scale, groundHeight(...root.at) + p[1] * scale, p[2] * scale];
   return [root.at[0] + x * c + z * s, y, root.at[1] - x * s + z * c];
 };
 
@@ -88,7 +89,11 @@ export const toLocal = (root: Root, scale: number, p: Vec3): Vec3 => {
   const s = Math.sin(root.yaw);
   const dx = p[0] - root.at[0];
   const dz = p[2] - root.at[1];
-  return [(dx * c - dz * s) / scale, p[1] / scale, (dx * s + dz * c) / scale];
+  return [
+    (dx * c - dz * s) / scale,
+    (p[1] - groundHeight(...root.at)) / scale,
+    (dx * s + dz * c) / scale,
+  ];
 };
 
 const segmentIndex = (segments: ActorSegment[], t: number): number => {
@@ -107,7 +112,7 @@ const segmentPose = (seg: ActorSegment, t: number, root: Root): BodyPose => {
 /** Re-expresses a pose from one root frame in another, so the body does not move in the world. */
 const rebasePose = (pose: BodyPose, from: Root, to: Root, scale: number): BodyPose => {
   if (from === to) return pose;
-  const origin = toLocal(to, scale, [from.at[0], 0, from.at[1]]);
+  const origin = toLocal(to, scale, [from.at[0], groundHeight(...from.at), from.at[1]]);
   return movePose(pose, origin[0], origin[2], from.yaw - to.yaw);
 };
 

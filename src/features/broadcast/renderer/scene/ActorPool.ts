@@ -1,3 +1,4 @@
+import { groundHeight } from "@feat/broadcast/field/ground";
 import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
 import type {
   Character,
@@ -102,7 +103,8 @@ export class ActorPool {
   ): void {
     const { root, scale, pose, hasBat } = sampleActor(track, time);
     const { object } = character;
-    object.position.set(root.at[0], 0, root.at[1]);
+    const ground = groundHeight(...root.at);
+    object.position.set(root.at[0], ground, root.at[1]);
     object.rotation.y = root.yaw;
     object.scale.setScalar(scale);
     this.sphere.center.set(
