@@ -299,7 +299,6 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
   });
 
   test("a dialog over the game holds the timer", async ({ page }) => {
-    test.fail(true, "Known gap: the timer runs on behind dialogs.");
     await openIn(page, "broadcast");
     await loadScenario(page, SHIFT);
     await expect(decisionPanel(page)).toBeVisible();

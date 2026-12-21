@@ -122,8 +122,10 @@ export const skipPlay = async (page: Page): Promise<void> => {
 export const playByPlay = async (page: Page): Promise<string[]> => {
   const show = page.getByRole("button", { name: "Expand play-by-play" });
   if (await show.isVisible()) await show.click();
-  const lines = await page.locator("[data-log-index]").allTextContents();
-  return lines.reverse();
+  // Read in one step: a pitch landing between finding the lines and reading them shifts the text.
+  return page.evaluate(() =>
+    [...document.querySelectorAll("[data-log-index]")].map((line) => line.textContent!).reverse(),
+  );
 };
 
 const prompt = async (page: Page): Promise<string> =>
