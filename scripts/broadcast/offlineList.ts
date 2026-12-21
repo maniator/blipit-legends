@@ -11,6 +11,9 @@ const FOLDERS = [
   "broadcast/audio",
 ];
 
+/** The voices' own threads, which the build puts beside the app's code instead. */
+const WORKER = /\.worker-[^/]*\.js$/;
+
 const filesIn = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
@@ -22,7 +25,10 @@ export const offlineList = (outDir: string): Plugin => ({
   name: "broadcast-offline-list",
   apply: "build",
   closeBundle() {
-    const files = FOLDERS.flatMap((folder) => filesIn(path.join(outDir, folder))).map((file) => {
+    const needed = FOLDERS.flatMap((folder) => filesIn(path.join(outDir, folder)));
+    const workers = readdirSync(path.join(outDir, "assets")).filter((name) => WORKER.test(name));
+    needed.push(...workers.map((name) => path.join(outDir, "assets", name)));
+    const files = needed.map((file) => {
       const content = readFileSync(file);
       return {
         path: path.relative(outDir, file).split(path.sep).join("/"),

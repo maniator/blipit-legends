@@ -1,0 +1,62 @@
+import type { GroundPoint } from "@feat/broadcast/field/geometry";
+import { DEFENSIVE_POSITIONS, distance } from "@feat/broadcast/field/geometry";
+import type { MotionName } from "@feat/broadcast/motion/types";
+
+import type { ActorDraft } from "./actorDraft";
+import type { ScriptDraft } from "./scriptDraft";
+
+/** What fielders do with a play that is somebody else's: follow it, then let go of it. */
+
+const WAITING = new Set<MotionName>(["stand", "field_ready", "catcher_crouch"]);
+const TENSE = new Set<MotionName>(["field_ready", "field_watch"]);
+/** Seconds to see where the ball is going. */
+const REACT = 0.5;
+/** Closer than this, whoever has the ball is already in view. */
+const BESIDE = 4;
+
+/** Everyone answers a little apart from the others. */
+const stagger = (i: number): number => ((i * 5) % 9) * 0.12;
+
+const lastOf = ({ track }: ActorDraft) => track.segments[track.segments.length - 1];
+
+/** Where to look for the ball: at whoever has it, or where it is coming down. */
+const ballSpot = (draft: ScriptDraft, t: number): GroundPoint | null => {
+  const now = draft.ball.find((segment) => t >= segment.t0 && t < segment.t1);
+  if (!now) return null;
+  if (now.kind === "held") return draft.get(now.by).where(t).at;
+  const [x, , z] = now.kind === "dead" ? now.at : now.to;
+  return [x, z];
+};
+
+/**
+ * Fielders with nothing left to do turn to the ball and stay on their toes. Those far from it
+ * edge toward it.
+ */
+export const watchPlay = (
+  draft: ScriptDraft,
+  { contactAt, until }: { contactAt: number; until: number },
+): void => {
+  DEFENSIVE_POSITIONS.forEach((position, i) => {
+    const actor = draft.get(position);
+    const last = lastOf(actor);
+    const t = Math.max(contactAt + REACT, actor.arrival, last.t0) + stagger(i) / 2;
+    if (!WAITING.has(last.motion) || t > until - 1) return;
+    const ball = ballSpot(draft, t);
+    if (!ball || distance(ball, actor.where(t).at) < 0.5) return;
+    const far = distance(ball, actor.where(t).at) > BESIDE;
+    const turned = far ? actor.face(t, ball) : t;
+    actor.loop("field_watch", t);
+    // Whoever guards a bag stays at it.
+    const free = last.motion === "field_ready" && position !== "P" && position !== "C";
+    if (far && free && turned + 2 < until) actor.play("field_drift", turned + 0.4, "field_watch");
+  });
+};
+
+/** They come up out of the crouch one after another once nothing is left to play for. */
+export const standDown = (draft: ScriptDraft, t: number): void => {
+  DEFENSIVE_POSITIONS.forEach((position, i) => {
+    const actor = draft.actors.get(position);
+    const at = t + stagger(i);
+    if (actor && TENSE.has(lastOf(actor).motion) && lastOf(actor).t0 < at) actor.loop("stand", at);
+  });
+};
