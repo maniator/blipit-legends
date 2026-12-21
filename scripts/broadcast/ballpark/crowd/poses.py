@@ -24,10 +24,15 @@ CUP_MOUTH = dict(to="mouth", offset=(0.13, -0.16, 0.24), pole=(0.8, -0.9, 0.1), 
 BITE = dict(to="mouth", offset=(0.05, -0.17, 0.14), pole=(0.8, -0.9, 0), fingers=(-0.35, 0.9, -0.3), palm=(-0.2, 0.2, -1))
 PHONE_LOW = dict(to="chest", offset=(0.05, -0.3, 0.42), pole=(0.8, -0.9, -0.2), fingers=(-0.35, 0.7, 0.6), palm=(-0.3, 0.7, -0.7))
 PHONE_UP = dict(to="mouth", offset=(0.05, 0.0, 0.52), pole=(0.8, -0.9, 0), fingers=(-0.2, 1, 0.1), palm=(-0.3, 0, -1))
-CLAP_OPEN = dict(to="chest", offset=(0.25, 0.02, 0.42), pole=(0.9, -0.8, -0.2), fingers=(-0.1, 0.75, 0.6), palm=(-1, 0, 0))
-CLAP_SHUT = dict(to="chest", offset=(0.045, 0.02, 0.45), pole=(0.9, -0.8, -0.2), fingers=(-0.1, 0.75, 0.6), palm=(-1, 0, 0))
-CLAP_HIGH_OPEN = dict(to="mouth", offset=(0.3, 0.35, 0.25), pole=(1, -0.4, 0.1), fingers=(-0.1, 1, 0.1), palm=(-1, 0, 0.1))
-CLAP_HIGH_SHUT = dict(to="mouth", offset=(0.045, 0.42, 0.28), pole=(1, -0.3, 0.2), fingers=(-0.1, 1, 0.1), palm=(-1, 0, 0.1))
+CLAP_OPEN = dict(to="chest", offset=(0.36, 0.0, 0.42), pole=(1, -0.55, -0.25), fingers=(0.08, 0.6, 0.75), palm=(-1, 0.05, 0.1), shrug=5)
+CLAP_SHUT = dict(to="chest", offset=(0.04, 0.03, 0.47), pole=(1, -0.8, -0.2), fingers=(-0.06, 0.72, 0.68), palm=(-1, 0, 0))
+# One hand held flat, the other coming down on it, low in front of the belly.
+CLAP_UNDER_OPEN = dict(to="chest", offset=(0.08, -0.31, 0.44), pole=(1, -0.7, -0.5), fingers=(-0.5, 0.1, 0.85), palm=(-0.15, 1, 0.05))
+CLAP_UNDER_SHUT = dict(to="chest", offset=(0.1, -0.24, 0.46), pole=(1, -0.7, -0.5), fingers=(-0.5, 0.15, 0.85), palm=(-0.25, 1, 0))
+CLAP_OVER_OPEN = dict(to="chest", offset=(0.24, 0.06, 0.4), pole=(1, -0.3, -0.4), fingers=(-0.3, 0.3, 0.85), palm=(-0.75, -0.7, 0), shrug=4)
+CLAP_OVER_SHUT = dict(to="chest", offset=(0.09, -0.155, 0.47), pole=(1, -0.5, -0.4), fingers=(-0.62, 0.1, 0.78), palm=(-0.2, -1, 0))
+CLAP_HIGH_OPEN = dict(to="mouth", offset=(0.42, 0.3, 0.22), pole=(1, -0.4, 0.1), fingers=(-0.1, 1, 0.1), palm=(-1, 0, 0.1))
+CLAP_HIGH_SHUT = dict(to="mouth", offset=(0.04, 0.45, 0.3), pole=(1, -0.3, 0.2), fingers=(-0.1, 1, 0.1), palm=(-1, 0, 0.1))
 ARM_UP = dict(to="shoulder", offset=(0.3, 0.88, 0.12), pole=(0.9, 0, 0.3), fingers=(0.1, 1, 0), palm=(-0.3, 0, 1), shrug=16)
 ARM_UP_BENT = dict(to="shoulder", offset=(0.34, 0.68, 0.22), pole=(1, -0.2, 0.2), fingers=(0, 1, 0.1), palm=(-0.4, 0, 1), shrug=12)
 PUMP_LOW = dict(to="shoulder", offset=(0.18, 0.1, 0.42), pole=(0.8, -1, -0.1), fingers=(0, 1, 0), palm=(-1, 0, -0.3))
@@ -76,19 +81,24 @@ def _stand(solver, left, right, chest=(2, 0, 0), head=(4, 0, 0), sway=0.0, bend=
                 leg_l=foot(0.14), leg_r=foot(0.1))  # fmt: skip
 
 
-def _walk(solver, phase, left, right):
-    """Four keys of a stride: left contact, left passing, right contact, right passing."""
+# Half the distance from one aisle step to the next: how far each foot is from the hips when both
+# are down. `walkers.ts` tilts these poses to the slope, which puts every foot flat on its step.
+HALF_STEP = 0.21
+
+
+def _climb(solver, phase, left, right):
+    """Four keys of a stride on stairs: left contact, left passing, right contact, right passing."""
     legs = sum(solver.leg)
-    step = legs * 0.4
     lead = "l" if phase < 2 else "r"
     trail = "r" if lead == "l" else "l"
     contact = phase % 2 == 0
-    root = (0, legs * (0.945 if contact else 0.978) + solver.ankle, 0)
-    pose = dict(root=root, pelvis=(4, 0, 0), chest=(3, 0, 0), head=(3, 0, 0), arm_l=left, arm_r=right)
-    front, back = (step, -step) if contact else (0.0, -0.06)
-    pose["leg_" + lead] = dict(foot=(0.07, solver.ankle, front), pitch=-16 if contact else 0, pole=(0.05, 0, 1))
-    lift = 0.06 if contact else 0.16
-    pose["leg_" + trail] = dict(foot=(0.07, solver.ankle + lift, back), pitch=34, pole=(0.05, 0, 1))
+    lean = 0.015 if lead == "l" else -0.015
+    root = (lean, legs * (0.915 if contact else 0.955) + solver.ankle, 0.02)
+    pose = dict(root=root, pelvis=(7, 0, lean * -60), chest=(5, 0, 0), head=(6, 0, 0), arm_l=left, arm_r=right)
+    front, back = (HALF_STEP, -HALF_STEP) if contact else (0.0, -0.04)
+    pose["leg_" + lead] = dict(foot=(0.08, solver.ankle, front), pole=(0.05, 0, 1))
+    lift, pitch = (0.02, 12) if contact else (0.24, 20)
+    pose["leg_" + trail] = dict(foot=(0.08, solver.ankle + lift, back), pitch=pitch, pole=(0.05, 0, 1))
     return pose
 
 
@@ -106,8 +116,10 @@ def key_poses(s):
         "sit_forward": sit(ELBOW_ON_KNEE, ELBOW_ON_KNEE, lean=50, chest=(24, 0, 0), head=(-22, 0, 0), splay=0.1, tuck=-0.06),
         "sit_arms_folded": sit(CROSSED_UNDER, CROSSED_OVER, lean=-8, chest=(3, 0, 0), splay=0.08),
         "sit_arm_over": sit(ON_THIGH, CHAIR_BACK, lean=-14, chest=(2, -9, 4), head=(5, 8, 0), splay=0.09, tuck=0.05),
-        "sit_clap_open": sit(CLAP_OPEN, CLAP_OPEN),
-        "sit_clap_shut": sit(CLAP_SHUT, CLAP_SHUT),
+        "sit_clap_open": sit(CLAP_OPEN, CLAP_OPEN, chest=(2, 0, 0), head=(3, 0, 0)),
+        "sit_clap_shut": sit(CLAP_SHUT, CLAP_SHUT, chest=(9, 0, 0), head=(7, 0, 0)),
+        "sit_clap_low_open": sit(CLAP_UNDER_OPEN, CLAP_OVER_OPEN, chest=(5, -5, -2), head=(4, 3, 0)),
+        "sit_clap_low_shut": sit(CLAP_UNDER_SHUT, CLAP_OVER_SHUT, chest=(10, 2, 0), head=(6, 0, 0)),
         "sit_cup": sit(ON_THIGH, CUP_LAP),
         "sit_drink": sit(ON_THIGH, CUP_MOUTH, lean=-6, chest=(0, 0, 0), head=(-12, 0, 0)),
         "sit_snack": sit(CUP_LAP, IN_LAP, chest=(10, 0, 0), head=(10, 0, 0)),
@@ -123,10 +135,12 @@ def key_poses(s):
         "stand": stand(BY_SIDE, BY_SIDE),
         "stand_folded": stand(CROSSED_UNDER, CROSSED_OVER, sway=0.03),
         "stand_hips": stand(ON_HIP, ON_HIP, sway=-0.03, stance=0.13),
-        "stand_clap_open": stand(CLAP_OPEN, CLAP_OPEN),
-        "stand_clap_shut": stand(CLAP_SHUT, CLAP_SHUT),
-        "clap_high_open": stand(CLAP_HIGH_OPEN, CLAP_HIGH_OPEN, head=(-8, 0, 0)),
-        "clap_high_shut": stand(CLAP_HIGH_SHUT, CLAP_HIGH_SHUT, head=(-8, 0, 0)),
+        "stand_clap_open": stand(CLAP_OPEN, CLAP_OPEN, chest=(-1, 0, 0), sway=0.01),
+        "stand_clap_shut": stand(CLAP_SHUT, CLAP_SHUT, chest=(7, 0, 0), head=(7, 0, 0), sway=-0.01, bend=0.025),
+        "stand_clap_low_open": stand(CLAP_UNDER_OPEN, CLAP_OVER_OPEN, chest=(2, -5, -2), sway=-0.012),
+        "stand_clap_low_shut": stand(CLAP_UNDER_SHUT, CLAP_OVER_SHUT, chest=(8, 2, 0), head=(6, 0, 0), sway=0.006, bend=0.02),
+        "clap_high_open": stand(CLAP_HIGH_OPEN, CLAP_HIGH_OPEN, chest=(-3, 0, 0), head=(-8, 0, 0), bend=0.03),
+        "clap_high_shut": stand(CLAP_HIGH_SHUT, CLAP_HIGH_SHUT, chest=(1, 0, 0), head=(-8, 0, 0)),
         "arms_up": stand(ARM_UP, ARM_UP, chest=(-8, 0, 0), head=(-10, 0, 0), up=0.03),
         "arms_up_low": stand(ARM_UP_BENT, ARM_UP_BENT, chest=(0, 0, 0), bend=0.05),
         "jump": stand(ARM_UP, ARM_UP, chest=(-6, 0, 0), head=(-8, 0, 0), up=0.17),
@@ -149,8 +163,8 @@ def key_poses(s):
     }
     for i in range(4):
         left, right = (SWING_BACK, SWING_FORE) if i < 2 else (SWING_FORE, SWING_BACK)
-        poses[f"walk_{i}"] = _walk(s, i, *((left, right) if i % 2 == 0 else (BY_SIDE, BY_SIDE)))
-        poses[f"vend_{i}"] = _walk(s, i, TRAY, TRAY)
+        poses[f"walk_{i}"] = _climb(s, i, *((left, right) if i % 2 == 0 else (BY_SIDE, BY_SIDE)))
+        poses[f"vend_{i}"] = _climb(s, i, TRAY, TRAY)
     poses["vend_call"] = stand(TRAY, CUPPED, chest=(-3, 0, 0), head=(-6, 0, 0))
     poses["vend_stand"] = stand(TRAY, TRAY)
     return poses

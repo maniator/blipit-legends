@@ -44,7 +44,7 @@ export interface Body {
 }
 
 export interface CrowdLibrary {
-  header: Pick<Header, "unitsPerMetre" | "parts" | "bones" | "headBones">;
+  header: Pick<Header, "unitsPerMetre" | "parts" | "bones" | "headBones" | "poses">;
   bodies: Body[];
   /** One row per body and pose; three texels per bone. */
   matrices: DataTexture;
@@ -62,7 +62,7 @@ export const parseCrowd = (buffer: ArrayBuffer): CrowdLibrary => {
   }
   const size = view.getUint32(4, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, size))) as Header;
-  if (header.version !== 2) throw new Error(`Unsupported crowd file version ${header.version}`);
+  if (header.version !== 3) throw new Error(`Unsupported crowd file version ${header.version}`);
   const base = 8 + size;
 
   const geometryOf = (l: LevelHeader): BufferGeometry => {

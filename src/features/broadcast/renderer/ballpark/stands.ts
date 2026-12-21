@@ -179,6 +179,28 @@ const buildSections = (): Section[] => {
 
 export const SECTIONS: readonly Section[] = buildSections();
 
+export interface AislePlace {
+  x: number;
+  z: number;
+  /** Facing the field. */
+  yaw: number;
+  halfWidth: number;
+}
+
+/**
+ * The aisle on a section's first side. It straddles the line shared with the section before, or
+ * keeps to this side of the line where a tier begins, since nothing is there to stand on.
+ */
+export const aisleAt = (section: Section, out: number): AislePlace => {
+  const [x, z] = offsetPoint(section.from, out);
+  const w = wallAt(section.from);
+  const yaw = Math.atan2(-w.nx, -w.nz);
+  if (section.from !== section.tier.from) return { x, z, yaw, halfWidth: AISLE / 2 };
+  const [ax, az] = offsetPoint(section.from + 0.5, out);
+  const by = AISLE / 4 / Math.hypot(ax - x, az - z);
+  return { x: x + (ax - x) * by, z: z + (az - z) * by, yaw, halfWidth: AISLE / 4 };
+};
+
 const seatsInRow = (section: Section, row: Row, seats: Seat[]): void => {
   const steps = stops(section.from, section.to, 0.8);
   const points = steps.map((u) => offsetPoint(u, row.out + 0.42));

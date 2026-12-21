@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import { behave, type Reaction } from "./behavior";
-import { CLIPS, SONG } from "./clips";
+import { CLIPS } from "./clips";
 import { parseCrowd } from "./library";
+import { SONG } from "./lyrics";
 import { createWalkers, stepOf } from "./walkers";
 
 const file = readFileSync("public/broadcast/ballpark/crowd.bin");

@@ -12,3 +12,5 @@
 | `poses.py`    | Key poses as goals, solved separately for each body                     |
 
 Everything personal (skin, hair colour, clothing length and pattern, accessories, face proportions) is chosen in the browser, so it costs no download.
+
+`mouth.py` decides how far each point of the face follows the jaw. The shader swings the jaw and shapes the lips from that, following the vowels in `crowd/lyrics.ts`; `joined.test.ts` checks that hands and heads stay on their bodies in every pose and that people in the aisles stand on the steps.
