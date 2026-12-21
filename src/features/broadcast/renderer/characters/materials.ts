@@ -59,14 +59,49 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
 #endif
 diffuseColor.rgb *= detail.r;
 `;
+/** Atlas coordinate of the level between nose tip and ear lobe. */
+const UPPER_FACE = 0.211;
+/** Above this the atlas holds the neck and the limbs. */
+const FACE_TOP = 0.42;
 const SKIN_COLOR = /* glsl */ `
 #include <color_fragment>
 vec3 detail = texture2D( maskMap, vNormalMapUv ).rgb;
 diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
-float browHair = smoothstep( 0.52, 0.72, detail.b );
-float hair = max( browHair * 0.9, min( detail.b, 0.5 ) * 1.3 * stubble * ( 1.0 - browHair ) );
+// The atlas runs up the face along y: below the nose hair is stubble, above it brows and lashes.
+float upper = smoothstep( ${UPPER_FACE} - 0.004, ${UPPER_FACE} + 0.004, vNormalMapUv.y ) * step( vNormalMapUv.y, ${FACE_TOP} );
+float brow = smoothstep( 0.12, 0.85, detail.b ) * 0.92;
+float grown = smoothstep( 0.50, 0.92, detail.b ) * 0.9;
+float hair = mix( max( grown, min( detail.b, 0.5 ) * 1.3 * stubble ), brow, upper );
 diffuseColor.rgb = mix( diffuseColor.rgb, hairColor, hair );
 diffuseColor.rgb *= detail.r;
+`;
+
+/**
+ * Light travels under skin and comes out redder, so the edge of a shadow glows instead of going
+ * straight to gray. Each channel wraps around the form by a different amount.
+ */
+const SKIN_LIGHT = /* glsl */ `
+#undef RE_Direct
+void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+  RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  float facing = dot( geometryNormal, directLight.direction );
+  vec3 wrap = vec3( 0.42, 0.16, 0.08 );
+  vec3 soft = saturate( ( facing + wrap ) / ( ( 1.0 + wrap ) * ( 1.0 + wrap ) ) );
+  reflectedLight.directDiffuse += max( soft - saturate( facing ), 0.0 ) * directLight.color * BRDF_Lambert( material.diffuseColor );
+}
+#define RE_Direct RE_Direct_Skin
+`;
+/** Knit fibres stand off the surface: they catch light at grazing angles and soften its edge. */
+const CLOTH_LIGHT = /* glsl */ `
+#undef RE_Direct
+void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+  RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  float woven = smoothstep( 0.80, 0.90, material.roughness );
+  float facing = saturate( dot( geometryNormal, directLight.direction ) );
+  float rim = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.0 );
+  reflectedLight.directDiffuse += woven * rim * 0.35 * ( 0.25 + 0.75 * facing ) * directLight.color * BRDF_Lambert( material.diffuseColor );
+}
+#define RE_Direct RE_Direct_Cloth
 `;
 
 const patch = (
@@ -81,10 +116,14 @@ const patch = (
       .replace("#include <begin_vertex>", VERTEX_BODY);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${FRAGMENT_HEAD}`)
+      .replace(
+        "#include <lights_physical_pars_fragment>",
+        `#include <lights_physical_pars_fragment>\n${kind === "KIT" ? CLOTH_LIGHT : SKIN_LIGHT}`,
+      )
       .replace("#include <color_fragment>", kind === "KIT" ? KIT_COLOR : SKIN_COLOR)
       .replace(
         "#include <roughnessmap_fragment>",
-        `float roughnessFactor = ${kind === "KIT" ? "detail.b" : "vTrim.a"};`,
+        `float roughnessFactor = ${kind === "KIT" ? "detail.b" : "clamp( vTrim.a + 0.10 - 0.30 * smoothstep( 0.35, 0.6, detail.g ) + 0.25 * ( 1.0 - detail.r ), 0.2, 1.0 )"};`,
       )
       .replace(
         "#include <metalnessmap_fragment>",
@@ -101,7 +140,7 @@ export const createKitMaterial = (
   const material = new MeshStandardMaterial({
     vertexColors: true,
     normalMap: textures.kitNormal,
-    normalScale: new Vector2(1, 1),
+    normalScale: new Vector2(1.25, 1.25),
   });
   material.defines = { ...material.defines, LETTERED: "" };
   patch(material, "KIT", {
@@ -121,7 +160,7 @@ export const createSkinMaterial = (
   const material = new MeshStandardMaterial({
     vertexColors: true,
     normalMap: textures.skinNormal,
-    normalScale: new Vector2(0.8, 0.8),
+    normalScale: new Vector2(1, 1),
   });
   material.defines = { ...material.defines, SKIN: "" };
   patch(material, "SKIN", {

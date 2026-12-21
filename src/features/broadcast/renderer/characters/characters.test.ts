@@ -131,9 +131,7 @@ describe("identity", () => {
     expect(new Set(many.map((m) => JSON.stringify(m))).size).toBe(200);
     expect(new Set(many.map((m) => m.skin)).size).toBeGreaterThanOrEqual(6);
     expect(new Set(many.map((m) => m.hairStyle)).size).toBe(3);
-    const bearded = many.filter((m) => m.beard).length;
-    expect(bearded).toBeGreaterThan(20);
-    expect(bearded).toBeLessThan(100);
+    expect(many.every((m) => m.stubble >= 0 && m.stubble <= 1)).toBe(true);
   });
 
   it("keeps heights believable", () => {
@@ -311,6 +309,16 @@ describe("character", () => {
     const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.4);
     character.applyPose(pose({ head: turn }));
     expect(boneAt(character.object, "head").quaternion.angleTo(turn)).toBeCloseTo(0, 5);
+  });
+
+  it("is still drawn after sliding metres away from its origin", () => {
+    const character = library.create(player);
+    character.applyPose({ ...pose(), pelvisPosition: [0, 0.2, 3.6] });
+    character.object.traverse((o) => {
+      const sphere = (o as SkinnedMesh).boundingSphere;
+      if (sphere) expect(sphere.containsPoint(new Vector3(0, 0.3, 4.4))).toBe(true);
+    });
+    character.dispose();
   });
 
   it("points the bat where the pose says, whatever the hand is doing", () => {
