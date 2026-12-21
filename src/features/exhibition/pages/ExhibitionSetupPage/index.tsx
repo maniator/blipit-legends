@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import OfflineSection from "@feat/broadcast/components/OfflineSection";
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import { broadcastSupport } from "@feat/broadcast/support";
@@ -132,6 +133,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             onViewChange={setView}
             unavailableReason={broadcastProblem}
           />
+          {!broadcastProblem && <OfflineSection />}
           <SeedHint>You can switch at any time during the game.</SeedHint>
         </FieldGroup>
 

@@ -37,9 +37,15 @@ export const Frame = styled.div<{ $busy: boolean }>`
       "caption ${({ $busy }) => ($busy ? "side" : "caption")}" auto
       "transport ${({ $busy }) => ($busy ? "side" : "transport")}" auto / minmax(0, 1fr) auto;
 
+    [data-testid="broadcast-transport"] span,
     [data-testid="broadcast-view-actions"] span {
       display: ${({ $busy }) => ($busy ? "none" : "inline")};
     }
+  }
+  ${cq.squat} {
+    gap: ${({ theme }) => theme.spacing.xs};
+    padding-top: ${({ theme }) => theme.spacing.s6};
+    padding-bottom: ${({ theme }) => theme.spacing.s6};
   }
   ${cq.narrow} {
     grid-template:
@@ -59,7 +65,7 @@ export const BugSlot = styled.div`
   min-width: 0;
 `;
 
-export const LowerSlot = styled.div<{ $covered: boolean }>`
+export const LowerSlot = styled.div<{ $covered: boolean; $clear: boolean }>`
   grid-area: lower;
   display: flex;
   align-items: flex-end;
@@ -68,6 +74,10 @@ export const LowerSlot = styled.div<{ $covered: boolean }>`
 
   ${cq.narrow} {
     visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
+    /* The pitcher stands at the bottom of an upright picture, so cards go to the top, below
+       the view buttons while those are showing. */
+    align-items: flex-start;
+    padding-top: ${({ $clear }) => ($clear ? 0 : "52px")};
   }
 `;
 
@@ -82,7 +92,7 @@ export const FinalSlot = styled.div`
   ${cq.short} {
     grid-area: bug / bug / lower / side;
     justify-content: flex-end;
-    padding-left: 272px;
+    padding-left: 368px;
   }
   ${cq.narrow} {
     grid-area: lower;
@@ -102,6 +112,9 @@ export const SideSlot = styled.div`
 
   &:empty {
     display: none;
+  }
+  ${cq.short} {
+    max-width: 44cqw;
   }
   ${cq.narrow} {
     grid-area: lower;

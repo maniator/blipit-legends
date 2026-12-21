@@ -38,7 +38,7 @@ const TOPIC_SPACING = 6;
 /** Josie's old pitcher is a treat, so she is rationed outside the longer stories. */
 const BEV_LIMIT = 2;
 
-const isStory = (e: Exchange) => e.id.startsWith("story-");
+const isStory = (e: Exchange) => e.id.startsWith("story_");
 const isReaction = (e: Exchange) => e.when.startsWith("after_");
 const mentionsBev = (e: Exchange) => !isStory(e) && e.lines.some((l) => /\bBev\b/.test(l.text));
 const BY_ID = new Map(BANTER.map((e) => [e.id, e]));

@@ -8,11 +8,13 @@ import {
   HemisphereLight,
   Matrix4,
   type Mesh,
+  type Object3D,
   PCFShadowMap,
   type PerspectiveCamera,
   PMREMGenerator,
   Raycaster,
-  Scene,
+  type Scene,
+  type ShaderMaterial,
   type Texture,
   Vector2,
   Vector3,
@@ -32,22 +34,44 @@ const SHADOW_DEPTH = 220;
 
 export interface Lighting {
   group: Group;
+  /** Takes the light from the finished park. Call once everything is in the scene. */
+  settle(park: Object3D): void;
   update(camera: Camera): void;
   dispose(): void;
 }
 
-/** Lights the scene from the sky itself, so uniforms and helmets pick up its colour. */
+/** Eye height near the middle of the infield, where the light on players is measured. */
+const MIDFIELD = new Vector3(0, 1.4, -12);
+
+/**
+ * Photographs the finished park from the infield and lights everything with it: green from the
+ * grass, shade from the stands, sky only from above. Lit by the sky alone, players glowed evenly
+ * from every side, because no ground or stand ever got in its way.
+ */
 const environmentFrom = (
   renderer: WebGLRenderer,
+  scene: Scene,
+  park: Object3D,
   sky: Mesh,
 ): { texture: Texture; free(): void } => {
   const generator = new PMREMGenerator(renderer);
-  const stage = new Scene();
-  const copy = sky.clone();
-  stage.add(copy);
-  const target = generator.fromScene(stage, 0.02, 0.1, 100);
+  // Only the park counts, not whoever happens to be standing in it, and not the sun itself, which
+  // already has a light of its own.
+  const hidden = scene.children.filter((o) => o !== park && o.visible);
+  hidden.forEach((o) => (o.visible = false));
+  const sun = (sky.material as ShaderMaterial).uniforms.disc!;
+  sun.value = 0;
+  const previous = scene.environment;
+  // Bounced once: the first picture lights the shaded stands that the second one records.
+  const first = generator.fromScene(scene, 0.02, 0.5, 600, { position: MIDFIELD });
+  scene.environment = first.texture;
+  const second = generator.fromScene(scene, 0.02, 0.5, 600, { position: MIDFIELD });
+  first.dispose();
+  scene.environment = previous;
+  sun.value = 1;
+  hidden.forEach((o) => (o.visible = true));
   generator.dispose();
-  return { texture: target.texture, free: () => target.dispose() };
+  return { texture: second.texture, free: () => second.dispose() };
 };
 
 export const createLighting = (
@@ -65,7 +89,9 @@ export const createLighting = (
   key.shadow.normalBias = 0.03;
   key.shadow.radius = a.floodlights > 0.8 ? 3.5 : 1.6;
   group.add(key, key.target);
-  group.add(new HemisphereLight(a.skyLight, a.ground, a.skyFill));
+  // Stands in for the park's own light until `settle`, and for the picture that takes it.
+  const early = new HemisphereLight(a.skyLight, a.ground, a.skyFill + 0.9);
+  group.add(early);
   if (a.floodlights > 0.8 && quality !== "low") {
     // Banks on the other side of the park fill in, as they do at a real night game.
     const fill = new DirectionalLight("#eaf0ff", 1.7);
@@ -75,7 +101,8 @@ export const createLighting = (
     group.add(fill, back);
   }
 
-  let environment = environmentFrom(renderer, sky);
+  let environment: ReturnType<typeof environmentFrom> | null = null;
+  let settled: Object3D | null = null;
   const before = {
     environment: scene.environment,
     intensity: scene.environmentIntensity,
@@ -88,16 +115,24 @@ export const createLighting = (
   renderer.shadowMap.type = PCFShadowMap;
   // Every light level here assumes a filmic curve; without it the park looks grey and flat.
   renderer.toneMapping = ACESFilmicToneMapping;
-  scene.environment = environment.texture;
   scene.environmentIntensity = a.environment;
   const fog = new FogExp2(new Color(a.fogColor), a.fogDensity);
   scene.fog = fog;
+  const settle = (park: Object3D): void => {
+    settled = park;
+    const old = environment;
+    const ours = !old || scene.environment === old.texture;
+    early.visible = true;
+    scene.environmentIntensity = 1;
+    environment = environmentFrom(renderer, scene, park, sky);
+    early.visible = false;
+    scene.environmentIntensity = a.environment;
+    if (ours) scene.environment = environment.texture;
+    old?.free();
+  };
   // The browser may drop everything on the GPU; three.js refills it all except drawn textures.
   const redraw = (): void => {
-    const ours = scene.environment === environment.texture;
-    environment.free();
-    environment = environmentFrom(renderer, sky);
-    if (ours) scene.environment = environment.texture;
+    if (settled) settle(settled);
   };
   renderer.domElement.addEventListener("webglcontextrestored", redraw);
 
@@ -153,13 +188,14 @@ export const createLighting = (
 
   return {
     group,
+    settle,
     update,
     dispose: () => {
       key.shadow.map?.dispose();
       key.dispose();
       renderer.domElement.removeEventListener("webglcontextrestored", redraw);
       // A replacement park may already be up; leave what it set alone.
-      if (scene.environment === environment.texture) {
+      if (!environment || scene.environment === environment.texture) {
         scene.environment = before.environment;
         scene.environmentIntensity = before.intensity;
         renderer.shadowMap.enabled = before.shadows;
@@ -167,7 +203,7 @@ export const createLighting = (
         renderer.toneMapping = before.curve;
       }
       if (scene.fog === fog) scene.fog = before.fog;
-      environment.free();
+      environment?.free();
     },
   };
 };

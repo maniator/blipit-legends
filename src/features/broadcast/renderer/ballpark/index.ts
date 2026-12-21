@@ -1,4 +1,4 @@
-import { Group, type Material, Mesh } from "three";
+import { Group, type Material, Mesh, OrthographicCamera } from "three";
 
 import type { Ballpark, CreateBallpark, QualityLevel } from "../types";
 import { buildBowl } from "./bowl";
@@ -12,6 +12,7 @@ import { createGround } from "./ground";
 import { createLighting } from "./lighting";
 import { createGlass, createSurfaces } from "./materials";
 import { MeshBuilder } from "./meshBuilder";
+import { loadPhotos, type Photos } from "./photos";
 import { createScoreboard } from "./scoreboard";
 import { createSeats } from "./seats";
 import { createSignSheet } from "./signs";
@@ -20,14 +21,21 @@ import { createSurroundings } from "./surroundings";
 
 const DETAIL_SIZE: Record<QualityLevel, number> = { low: 256, medium: 512, high: 512, ultra: 1024 };
 
+/** Sees every section at once, from far enough off to use the lightest seats and fans. */
+const OVERHEAD = new OrthographicCamera(-250, 250, 250, -250, 1, 900);
+OVERHEAD.position.set(0, 450, -40);
+OVERHEAD.lookAt(0, 0, -40);
+
 export const createBallpark: CreateBallpark = async (options) => {
-  const library = await loadCrowd(options.baseUrl);
+  const { baseUrl, quality, renderer } = options;
+  const sharp = quality === "low" ? 2 : Math.min(16, renderer.capabilities.getMaxAnisotropy());
+  const [library, photos] = await Promise.all([loadCrowd(baseUrl), loadPhotos(baseUrl, sharp)]);
   const undo: (() => void)[] = [];
   const dispose = (): void => {
     while (undo.length) undo.pop()!();
   };
   try {
-    return assemble(options, library, undo, dispose);
+    return assemble(options, library, photos, sharp, undo, dispose);
   } catch (error) {
     // Half a park would leak GPU memory and leave the scene lit for a stadium that is not there.
     dispose();
@@ -38,6 +46,8 @@ export const createBallpark: CreateBallpark = async (options) => {
 const assemble = (
   options: Parameters<CreateBallpark>[0],
   library: CrowdLibrary,
+  photos: Photos,
+  anisotropy: number,
   undo: (() => void)[],
   dispose: () => void,
 ): Ballpark => {
@@ -47,12 +57,12 @@ const assemble = (
     return part;
   };
   own(library);
+  own(photos);
   const { scene, renderer, quality, timeOfDay, teams, identity } = options;
   const atmosphere = ATMOSPHERES[timeOfDay];
   const design = designFor(identity, teams[1]);
   const detail = own(createDetailTexture(DETAIL_SIZE[quality]));
-  detail.anisotropy =
-    quality === "low" ? 2 : Math.min(16, renderer.capabilities.getMaxAnisotropy());
+  detail.anisotropy = anisotropy;
 
   const root = new Group();
   root.name = "ballpark";
@@ -60,7 +70,7 @@ const assemble = (
   own(sky.geometry);
   own(sky.material as Material);
   const lighting = own(createLighting(scene, renderer, quality, atmosphere, sky));
-  const ground = own(createGround(detail, design, quality !== "low"));
+  const ground = own(createGround(detail, photos, design, quality !== "low"));
   const sheet = createSignSheet(design, quality !== "low");
   own(sheet.texture);
 
@@ -83,10 +93,10 @@ const assemble = (
     ),
   );
   const around = own(
-    createSurroundings(design, atmosphere, detail, builders, quality === "low" ? 0.55 : 1),
+    createSurroundings(design, atmosphere, detail, photos, builders, quality === "low" ? 0.55 : 1),
   );
 
-  const surfaces = createSurfaces(detail);
+  const surfaces = createSurfaces(detail, photos.concrete);
   Object.values(surfaces).forEach(own);
   const glow = own(createGlass(0.1 + atmosphere.floodlights * 1.1));
   const structures = (["masonry", "painted", "metal"] as const).map((kind) => {
@@ -103,6 +113,9 @@ const assemble = (
   root.add(...structures, windows, seats.group, crowd.group);
   scene.add(root);
   undo.push(() => scene.remove(root));
+  crowd.update(0, OVERHEAD);
+  seats.update(OVERHEAD);
+  lighting.settle(root);
 
   let still = false;
   const park: Ballpark = {

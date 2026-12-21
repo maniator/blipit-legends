@@ -21,6 +21,7 @@ import type { ParkDesign } from "./design";
 import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "./groundShader";
 import { distanceToWall, WALL } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
+import type { Photos } from "./photos";
 
 const RINGS = 14;
 const SPOKES = 56;
@@ -89,6 +90,7 @@ const moundGeometry = (): BufferGeometry => {
 
 const groundMaterial = (
   detail: Texture,
+  photos: Pick<Photos, "grass" | "clay">,
   wall: ReturnType<typeof createWallMap>,
   design: ParkDesign,
   bumps: boolean,
@@ -96,6 +98,8 @@ const groundMaterial = (
   const material = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.detailMap = { value: detail };
+    shader.uniforms.grassPhoto = { value: photos.grass };
+    shader.uniforms.clayPhoto = { value: photos.clay };
     shader.uniforms.wallMap = { value: wall.texture };
     shader.uniforms.wallMapFrame = { value: wall.frame };
     shader.uniforms.mowing = { value: ["stripes", "checker", "diamond"].indexOf(design.mowing) };
@@ -159,9 +163,14 @@ export interface Ground {
   dispose(): void;
 }
 
-export const createGround = (detail: Texture, design: ParkDesign, bumps: boolean): Ground => {
+export const createGround = (
+  detail: Texture,
+  photos: Pick<Photos, "grass" | "clay">,
+  design: ParkDesign,
+  bumps: boolean,
+): Ground => {
   const wall = createWallMap();
-  const material = groundMaterial(detail, wall, design, bumps);
+  const material = groundMaterial(detail, photos, wall, design, bumps);
   const white = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const group = new Group();
   const parts = [

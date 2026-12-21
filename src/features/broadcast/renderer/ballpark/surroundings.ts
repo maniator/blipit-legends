@@ -23,6 +23,7 @@ import {
 import type { ParkDesign } from "./design";
 import { fenceAt, HOME_PLATE_U, offsetPoint, WALL_LENGTH } from "./layout";
 import type { MeshBuilder, Point } from "./meshBuilder";
+import { FACADES, type Photos } from "./photos";
 import type { Atmosphere } from "./sky";
 import { rowPath } from "./stands";
 import { between, pick } from "./variety";
@@ -151,12 +152,13 @@ const halos = (banks: { at: Point }[], power: number) => {
 /** An angle anywhere around the park, though most fall beyond the outfield. */
 const leaning = (t: number): number => Math.PI * (t * 2 - 1) * (0.45 + 0.55 * Math.abs(t * 2 - 1));
 
-/** Buildings with a grid of windows, thicker and taller to one side of center field. */
-const city = (design: ParkDesign, a: Atmosphere, count: number): Mesh => {
+/** Buildings with photographed fronts, thicker and taller to one side of center field. */
+const city = (design: ParkDesign, a: Atmosphere, facades: Texture, count: number): Mesh => {
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
   const tints: number[] = [];
+  const kinds: number[] = [];
   const index: number[] = [];
   const tint = new Color();
   for (let i = 0; i < count; i++) {
@@ -171,8 +173,9 @@ const city = (design: ParkDesign, a: Atmosphere, count: number): Mesh => {
     const x = Math.sin(angle) * r;
     const z = -Math.cos(angle) * r;
     tint
-      .set(["#8d8a84", "#a08c78", "#7d8792", "#94857c", "#b0a698"][i % 5]!)
-      .multiplyScalar(between(0.6, 1, pick(design.seed, i, 66)));
+      .set(["#fffaf2", "#fff0de", "#eef4ff", "#f6e6dc", "#fff6e6"][i % 5]!)
+      .multiplyScalar(between(0.8, 1.35, pick(design.seed, i, 66)));
+    const kind = Math.floor(pick(design.seed, i, 68) * FACADES.length);
     const sides: [number, number, number, number, number][] = [
       [-w, d, w, d, 0], [w, d, w, -d, 1], [w, -d, -w, -d, 2], [-w, -d, -w, d, 3],
     ]; // prettier-ignore
@@ -186,6 +189,7 @@ const city = (design: ParkDesign, a: Atmosphere, count: number): Mesh => {
       for (let v = 0; v < 4; v++) {
         normals.push(...n);
         tints.push(tint.r, tint.g, tint.b);
+        kinds.push(kind);
       }
       index.push(s, s + 1, s + 2, s, s + 2, s + 3);
     }
@@ -195,24 +199,52 @@ const city = (design: ParkDesign, a: Atmosphere, count: number): Mesh => {
   geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
   geometry.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
   geometry.setAttribute("color", new BufferAttribute(new Float32Array(tints), 3));
+  geometry.setAttribute("kind", new BufferAttribute(new Float32Array(kinds), 1));
   geometry.setIndex(index);
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
   material.defines = { ...material.defines, USE_UV: "" };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.lit = { value: a.floodlights };
+    shader.uniforms.facades = { value: facades };
+    shader.uniforms.grid = {
+      value: FACADES.map((f) => new Vector3(f.bays, f.floors, f.centre)),
+    };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nattribute float kind;\nvarying float vKind;",
+      )
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvKind = kind;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float lit;")
+      .replace(
+        "#include <common>",
+        `#include <common>
+        uniform float lit;
+        uniform mediump sampler2DArray facades;
+        uniform vec3 grid[${FACADES.length}];
+        varying float vKind;`,
+      )
+      .replace(
+        "#include <map_fragment>",
+        /* glsl */ `
+        int kind = int(vKind + 0.5);
+        vec3 plan = grid[kind];
+        vec3 front = texture(facades, vec3(vUv / plan.xy, float(kind))).rgb;
+        diffuseColor.rgb *= front;
+        vec2 bay = vUv + 0.5 - plan.z;
+        vec2 cell = floor(bay), at = fract(bay);
+        float soft = clamp(1.0 - max(fwidth(vUv.x), fwidth(vUv.y)) * 1.1, 0.0, 1.0);
+        float pane = step(0.17, at.x) * step(at.x, 0.83) * step(0.2, at.y) * step(at.y, 0.8);
+        float who = fract(sin(dot(cell, vec2(41.3, 289.1))) * 9173.7);
+        pane = mix(0.4, pane, soft);`,
+      )
+      // Glass mirrors the sky.
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(0.9, 0.12, pane);")
       .replace(
         "#include <emissivemap_fragment>",
         /* glsl */ `
-        vec2 cell = floor(vUv), at = fract(vUv);
-        float soft = clamp(1.0 - max(fwidth(vUv.x), fwidth(vUv.y)) * 1.1, 0.0, 1.0);
-        float pane = step(0.2, at.x) * step(at.x, 0.8) * step(0.28, at.y) * step(at.y, 0.82);
-        float who = fract(sin(dot(cell, vec2(41.3, 289.1))) * 9173.7);
-        pane = mix(0.32, pane, soft);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.14, 0.18) * (0.6 + 0.8 * who), 0.62 * pane);
         float awake = mix(0.35, step(0.62, who), soft);
-        totalEmissiveRadiance += vec3(1.0, 0.76, 0.44) * pane * awake * lit * lit * (0.35 + 0.5 * who);`,
+        totalEmissiveRadiance += vec3(1.0, 0.76, 0.44) * pane * awake * lit * lit * (0.35 + 0.5 * who) * (0.6 + 2.0 * front.g);`,
       );
   };
   return new Mesh(geometry, material);
@@ -284,13 +316,14 @@ export const createSurroundings = (
   design: ParkDesign,
   a: Atmosphere,
   detail: Texture,
+  photos: Pick<Photos, "facades">,
   builders: { masonry: MeshBuilder; painted: MeshBuilder; metal: MeshBuilder },
   amount: number,
 ): Surroundings => {
   batterEye(builders.painted, builders.masonry);
   const banks = towers(builders.metal, design);
   const lamps = lampBanks(banks, builders.metal, a.floodlights);
-  const skyline = city(design, a, Math.round(130 * amount));
+  const skyline = city(design, a, photos.facades, Math.round(130 * amount));
   const wood = trees(design, detail, Math.round(260 * amount));
   const land = new Mesh(
     new PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2).translate(0, -0.25, 0),
