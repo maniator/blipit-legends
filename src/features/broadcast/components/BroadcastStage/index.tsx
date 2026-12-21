@@ -70,13 +70,14 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   const liveRef = React.useRef(live);
   liveRef.current = live;
+  const currentState = React.useCallback(() => liveRef.current, []);
   const identity = live.teams[1];
   const sound = useBroadcastSound({
     identity,
     game: live.teams.join(" at "),
     settings,
     paused,
-    state: React.useCallback(() => liveRef.current, []),
+    state: currentState,
   });
 
   const sceneRef = React.useRef<BroadcastScene | null>(null);
@@ -109,6 +110,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     settings,
     looks,
     identity,
+    state: currentState,
     reducedMotion,
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;

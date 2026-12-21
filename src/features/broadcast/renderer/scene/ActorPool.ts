@@ -13,6 +13,8 @@ import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
 
+import { personId } from "./rosters";
+
 interface Entry {
   character: Character;
   usedAt: number;
@@ -54,7 +56,8 @@ export class ActorPool {
     const find = (state: typeof before): string | undefined =>
       team !== null && playerId ? state.playerOverrides?.[team]?.[playerId]?.nickname : undefined;
     const name = find(before) ?? find(after) ?? "";
-    const id = `${team === null ? "ump" : before.teams[team]}:${playerId ?? track.role}`;
+    const own = playerId ?? track.role;
+    const id = team === null ? `ump:${own}` : personId(before, team, own);
     return {
       id,
       kind: team === null ? "umpire" : "player",

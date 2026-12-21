@@ -1,6 +1,6 @@
 import type { FaceCue, Mood } from "@feat/broadcast/renderer/types";
 
-import { trait } from "./identity";
+import { trait } from "./traits";
 
 /** The shapes stored in every close-up head; `left` and `right` are the person's own. */
 export const EXPRESSIONS = [

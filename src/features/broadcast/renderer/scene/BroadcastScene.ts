@@ -6,6 +6,7 @@ import type {
   QualityLevel,
   ScoreboardFeed,
   TeamLook,
+  TeamRoster,
   TimeOfDay,
 } from "@feat/broadcast/renderer/types";
 import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
@@ -42,6 +43,8 @@ export interface SceneOptions {
   timeOfDay: TimeOfDay;
   looks: readonly [TeamLook, TeamLook];
   identity: string;
+  /** Who may appear for each side. */
+  rosters?: readonly TeamRoster[];
   baseUrl: string;
   reducedMotion: boolean;
   signal: AbortSignal;
@@ -121,11 +124,12 @@ export class BroadcastScene {
     let park: Ballpark | null = null;
     let library: CharacterLibrary | null = null;
     try {
-      const { looks: teams, timeOfDay, identity, baseUrl } = options;
+      const { looks: teams, timeOfDay, identity, baseUrl, rosters } = options;
       const people = parts.loadCharacterLibrary
         ? parts
             .loadCharacterLibrary({
               quality,
+              rosters,
               baseUrl,
               signal,
               onProgress: (f) => onProgress?.(f * 0.6),

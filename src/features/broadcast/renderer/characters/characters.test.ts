@@ -409,6 +409,29 @@ describe("loading", () => {
     expect(seen.at(-1)).toBe(1);
   });
 
+  it("fetches this game's faces first, the bench later, and finds stand-ins meanwhile", async () => {
+    const fetched = vi.spyOn(globalThis, "fetch");
+    const everyone = Array.from({ length: 14 }, (_, i) => `Harbor:p${i}`);
+    const onProgress = vi.fn();
+    const some = await loadCharacterLibrary({
+      quality: "high",
+      baseUrl: "/",
+      onProgress,
+      rosters: [{ everyone, playing: everyone.slice(0, 2) }],
+    });
+    const faces = () =>
+      new Set(fetched.mock.calls.map(([url]) => String(url)).filter((url) => /faces/.test(url)));
+    expect(faces().size).toBeLessThanOrEqual(8);
+    expect(onProgress).toHaveBeenLastCalledWith(1);
+    onProgress.mockClear();
+    expect(() => some.create({ ...player, id: everyone[13] }).dispose()).not.toThrow();
+    await vi.waitFor(() => expect(faces().size).toBe(14 + 5));
+    // The loading screen would come back over a running game.
+    expect(onProgress).not.toHaveBeenCalled();
+    some.dispose();
+    fetched.mockRestore();
+  });
+
   it("halves the face textures on phones, and only there", async () => {
     const context = { drawImage: vi.fn() } as unknown as CanvasRenderingContext2D;
     const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);

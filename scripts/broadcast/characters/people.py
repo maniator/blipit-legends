@@ -37,8 +37,18 @@ PLAYERS = [
     "sports-male-01", "sports-male-02", "sports-male-04", "business-male-02", "business-male-03", "business-male-05",
     "business-male-06", "construction-male-08", "male-adult-01", "male-adult-07", "male-adult-08", "male-adult-10",
     "male-adult-11", "male-adult-12", "male-adult-16", "male-adult-20", "medical-male-02", "police-male-07",
+    "police-male-01", "military-male-06",
 ]  # fmt: skip
 VETERANS = ["male-adult-03", "male-adult-05", "male-adult-13", "male-adult-14", "business-male-07"]
+
+# Faces with facial hair of their own; the others can be given some.
+BEARDED = {"police-male-01", "police-male-07", "sports-male-01", "business-male-05", "construction-male-08"}
+# Whose beards are lent out, one per color channel, with how shaded the skin around them is.
+BARBER = {"police-male-01": 0.32, "police-male-07": 0.05, "sports-male-01": 0.05}
+# Clean-shaven faces to compare them with.
+SHAVEN = ["male-adult-01", "male-adult-08", "male-adult-11", "medical-male-02"]
+# The part of the face map that a beard can cover: left, top, width, height.
+JAW = (0.25, 0.36, 0.5, 0.3)
 
 # Triangles at the near level. Paired parts count once.
 BUDGET = {
@@ -363,6 +373,39 @@ def skin_tone(image):
     return np.median(linear(cheeks.astype(float)), 0)
 
 
+def hair_tone(image):
+    """Median linear color of the hair at the side of the head."""
+    size = image.shape[0]
+    return np.median(linear(image[int(0.09 * size) : int(0.2 * size), int(0.05 * size) : int(0.2 * size)].reshape(-1, 3).astype(float)), 0)
+
+
+def beards(tailor):
+    """How much hair covers each point of the jaw, for three beards that fit every face."""
+    left, top, width, height = JAW
+    size = (640, 384)
+
+    def jaw(avatar):
+        image = tailor.person(avatar).images["head_color"]
+        s = image.shape[0]
+        crop = image[int(top * s) : int((top + height) * s), int(left * s) : int((left + width) * s)]
+        light = np.asarray(Image.fromarray(np.uint8(np.clip(crop @ [0.3, 0.55, 0.15], 0, 1) * 255)).resize(size, Image.LANCZOS), float) / 255
+        # Relative to the cheeks beside the nose, which are bare on everyone.
+        return light / np.median(light[:26, 230:270])
+
+    soft = lambda m, r: np.asarray(Image.fromarray(np.uint8(np.clip(m / 2, 0, 1) * 255)).filter(ImageFilter.GaussianBlur(r)), float) / 127.5  # noqa: E731
+    bare = soft(np.mean([jaw(a) for a in SHAVEN], 0), 5)
+    y, x = np.mgrid[0 : size[1], 0 : size[0]]
+    x, y = left + (x + 0.5) / size[0] * width, top + (y + 0.5) / size[1] * height
+    # Not on the nose or the lips, and thinning out toward the border of the patch.
+    lips = ramp(np.hypot((x - 0.5) / 0.054, (y - 0.4045) / 0.0165), 0.85, 1.2)
+    nose = ramp(y, 0.362, 0.372) + ramp(np.abs(x - 0.5), 0.05, 0.07)
+    border = ramp(np.minimum(x - left, left + width - x), 0, 0.05) * ramp(top + height - y, 0.05, 0.11)
+    sideburns = ramp(np.abs(x - 0.5), 0.15, 0.18) * (1 - ramp(y, 0.42, 0.45))
+    keep = lips * np.clip(nose, 0, 1) * border * (1 - sideburns)
+    hair = [np.clip((1 - jaw(a) / bare - shade) / (0.77 - shade), 0, 1) * keep for a, shade in BARBER.items()]
+    save(np.stack(hair, -1), OUT / "beards.webp", size, 80)
+
+
 def write(writer, name, part, faces, weights, shapes=MORPHS):
     keep, f = ordered(faces, len(part.v))
     joints, share = top_four(weights[keep])
@@ -385,13 +428,22 @@ def lit_lids(v, f, n, blink):
     return n / np.linalg.norm(n, axis=1, keepdims=True)
 
 
+def bare_head(person):
+    """Head triangles without uniform caps, helmets and scarves: the face's own piece, eyes and mouth."""
+    label, uv, at = person.islands(), person.uv[person.f], person.v[person.corner[person.f]]
+    pieces = {i: label == i for i in np.unique(label[person.is_head])}
+    face = max(pieces, key=lambda i: pieces[i].sum())
+    inner = lambda m: (uv[m].max((0, 1)) < [0.35, 0.40]).all() and at[m][..., 1].mean() < 1.73  # noqa: E731
+    return person.is_head & np.isin(label, [i for i, m in pieces.items() if i == face or inner(m)])
+
+
 def faces(tailor, bare):
     folder = OUT / "faces"
     folder.mkdir(exist_ok=True)
     people = []
     for avatar in [*PLAYERS, *VETERANS]:
         person = tailor.person(avatar)
-        v, f, n, uv, w = person.cut(person.is_head)
+        v, f, n, uv, w = person.cut(bare_head(person))
         # Collarbones stay under the jersey when the shoulders move.
         sunk = ramp(neckline(v), 0.0, 0.02) * ramp(-v[:, 1], -1.60, -1.56)
         v, f, n, uv, w = rooted(tailor, (v - n * 0.010 * sunk[:, None], f, n, uv, w), bare)
@@ -408,10 +460,11 @@ def faces(tailor, bare):
             sizes[level] = write(writer, level, part, head, part.w, list(EXPRESSIONS))
             part.n = n
         size = writer.save(folder / f"{avatar}.glb")
-        save(person.images["head_color"], folder / f"{avatar}.webp", (1024, 1024), 86)
+        save(person.images["head_color"], folder / f"{avatar}.webp", (1024, 1024), 78)
         save(person.images["head_normal"], folder / f"{avatar}-normal.webp", (512, 512), 82)
         tone = [round(float(c), 4) for c in skin_tone(person.images["head_color"])]
-        people.append({"face": avatar, "tone": tone, "veteran": avatar in VETERANS})
+        hair = [round(float(c), 4) for c in hair_tone(person.images["head_color"])]
+        people.append({"face": avatar, "tone": tone, "hair": hair, "veteran": avatar in VETERANS, "bearded": avatar in BEARDED})
         print(f"{avatar:22} {size / 1024:5.0f} KB  {sizes}  tone {tone}")
     return people
 
@@ -441,6 +494,7 @@ if __name__ == "__main__":
 
     cloth_texture(wearer.images["body_color"], wearer.images["body_normal"])
     arm_texture(body.images["body_color"], body.images["body_normal"])
+    beards(tailor)
     for level in LEVELS:
         writer = Writer("MIT, Copyright (c) 2020 Microsoft; hats GPL-3.0")
         counts = {p.name: write(writer, p.name, p, simplify(p, budget(p.name, level), p.w, names), p.w) for p in parts}

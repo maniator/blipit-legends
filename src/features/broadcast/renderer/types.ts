@@ -63,7 +63,16 @@ export interface CharacterLibrary {
   dispose(): void;
 }
 
+/** People are named by their stable `CharacterSpec` ids. */
+export interface TeamRoster {
+  everyone: readonly string[];
+  /** Needed for the first picture. */
+  playing: readonly string[];
+}
+
 export type LoadCharacterLibrary = (options: {
+  /** Lets teammates get different faces, and only the faces of this game be fetched. */
+  rosters?: readonly TeamRoster[];
   quality: QualityLevel;
   baseUrl: string;
   onProgress?: (fraction: number) => void;
