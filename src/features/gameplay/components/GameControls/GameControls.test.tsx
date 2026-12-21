@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,6 +25,16 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   setSpeechRate: vi.fn(),
   playVictoryFanfare: vi.fn(),
   play7thInningStretch: vi.fn(),
+}));
+
+vi.mock("@feat/gameplay/hooks/useGameRefs", () => ({
+  useGameRefs: vi.fn(() => ({ skipDecision: false })),
+}));
+
+vi.mock("@feat/saves/components/SavesModal", () => ({
+  default: ({ onLoadSave }: { onLoadSave?: (slot: unknown) => void }) => (
+    <button onClick={() => onLoadSave?.({ id: "save_1" })}>Load test save</button>
+  ),
 }));
 
 vi.mock("@feat/saves/hooks/useSaveStore", () => ({
@@ -70,6 +81,15 @@ describe("GameControls", () => {
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
     });
+  });
+
+  it("loading a save calls onLoadSave and tells decision tracking about the load", async () => {
+    const onLoadSave = vi.fn();
+    renderWithContext(<GameControls gameStarted onLoadSave={onLoadSave} />);
+    expect(vi.mocked(useGameRefs).mock.lastCall?.[0].loadCount).toBe(0);
+    await userEvent.click(await screen.findByText("Load test save"));
+    expect(onLoadSave).toHaveBeenCalledWith({ id: "save_1" });
+    expect(vi.mocked(useGameRefs).mock.lastCall?.[0].loadCount).toBe(1);
   });
 
   it("does NOT show Batter Up button (removed in favor of Play ball dialog)", () => {
