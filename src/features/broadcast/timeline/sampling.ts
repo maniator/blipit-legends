@@ -1,0 +1,203 @@
+import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import { applyReach, ballPoint, sampleMotion } from "@feat/broadcast/motion";
+import type { BodyPose, MotionName, MotionParams } from "@feat/broadcast/motion/types";
+
+import { flightPosition } from "./ballistics";
+import { heightScaleOf } from "./cosmetic";
+import { blendPoses, movePose } from "./poseBlend";
+import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
+
+/** Pure sampling of a play script: the same time always gives the same frame. */
+
+const BLEND_SECONDS = 0.22;
+
+/** Motions moved by the path; every other motion carries its own displacement. */
+const LOCOMOTION: ReadonlySet<MotionName> = new Set([
+  "walk",
+  "jog",
+  "run",
+  "bat_walk",
+  "field_catch_run",
+]);
+export const isLocomotion = (motion: MotionName): boolean => LOCOMOTION.has(motion);
+
+export interface Root {
+  at: GroundPoint;
+  yaw: number;
+  speed: number;
+  travelled: number;
+}
+
+export const turnBy = (from: number, to: number, k: number): number => {
+  const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return from + delta * k;
+};
+
+const travelTables = new WeakMap<ActorTrack, number[]>();
+const travelTable = (track: ActorTrack): number[] => {
+  let table = travelTables.get(track);
+  if (!table) {
+    let total = 0;
+    table = track.path.map((key, i) => {
+      if (i > 0) {
+        const prev = track.path[i - 1].at;
+        total += Math.hypot(key.at[0] - prev[0], key.at[1] - prev[1]);
+      }
+      return total;
+    });
+    travelTables.set(track, table);
+  }
+  return table;
+};
+
+export const sampleRoot = (track: ActorTrack, t: number): Root => {
+  const { path } = track;
+  const table = travelTable(track);
+  const last = path.length - 1;
+  if (t <= path[0].t) return { at: path[0].at, yaw: path[0].yaw ?? 0, speed: 0, travelled: 0 };
+  if (t >= path[last].t)
+    return { at: path[last].at, yaw: path[last].yaw ?? 0, speed: 0, travelled: table[last] };
+  let lo = 0;
+  let hi = last;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (path[mid].t <= t) lo = mid;
+    else hi = mid;
+  }
+  const a = path[lo];
+  const b = path[hi];
+  const span = Math.max(1e-6, b.t - a.t);
+  const k = (t - a.t) / span;
+  return {
+    at: [a.at[0] + (b.at[0] - a.at[0]) * k, a.at[1] + (b.at[1] - a.at[1]) * k],
+    yaw: turnBy(a.yaw ?? 0, b.yaw ?? a.yaw ?? 0, k),
+    speed: (table[hi] - table[lo]) / span,
+    travelled: table[lo] + (table[hi] - table[lo]) * k,
+  };
+};
+
+export const toWorld = (root: Root, scale: number, p: Vec3): Vec3 => {
+  const c = Math.cos(root.yaw);
+  const s = Math.sin(root.yaw);
+  const [x, y, z] = [p[0] * scale, p[1] * scale, p[2] * scale];
+  return [root.at[0] + x * c + z * s, y, root.at[1] - x * s + z * c];
+};
+
+export const toLocal = (root: Root, scale: number, p: Vec3): Vec3 => {
+  const c = Math.cos(root.yaw);
+  const s = Math.sin(root.yaw);
+  const dx = p[0] - root.at[0];
+  const dz = p[2] - root.at[1];
+  return [(dx * c - dz * s) / scale, p[1] / scale, (dx * s + dz * c) / scale];
+};
+
+const segmentIndex = (segments: ActorSegment[], t: number): number => {
+  let i = 0;
+  while (i < segments.length - 1 && segments[i + 1].t0 <= t) i++;
+  return i;
+};
+
+const segmentPose = (seg: ActorSegment, t: number, root: Root): BodyPose => {
+  const params: MotionParams = isLocomotion(seg.motion)
+    ? { ...seg.params, speed: root.speed, travelled: root.travelled }
+    : seg.params;
+  return sampleMotion(seg.motion, seg.offset + (t - seg.t0), params);
+};
+
+/** Re-expresses a pose from one root frame in another, so the body does not move in the world. */
+const rebasePose = (pose: BodyPose, from: Root, to: Root, scale: number): BodyPose => {
+  if (from === to) return pose;
+  const origin = toLocal(to, scale, [from.at[0], 0, from.at[1]]);
+  return movePose(pose, origin[0], origin[2], from.yaw - to.yaw);
+};
+
+/** The root an ended motion was played from, carried along with any travel since it ended. */
+const carriedRoot = (track: ActorTrack, endedAt: number, now: Root): Root => {
+  const old = sampleRoot(track, endedAt - 1e-4);
+  const { at } = sampleRoot(track, endedAt);
+  return { ...old, at: [old.at[0] + now.at[0] - at[0], old.at[1] + now.at[1] - at[1]] };
+};
+
+const smooth = (k: number): number => k * k * (3 - 2 * k);
+
+export type HandKind = "glove" | "throwing";
+
+/** A reach lets go in time for the same hand's neighbouring one: catch first, then tag. */
+const easeToward = (track: ActorTrack, reach: ReachConstraint, t: number): number =>
+  track.reaches.reduce((ease, other) => {
+    if (other === reach || other.hand !== reach.hand) return ease;
+    const gap = other.t - reach.t;
+    return Math.sign(gap) === Math.sign(t - reach.t) ? Math.min(ease, Math.abs(gap)) : ease;
+  }, reach.ease);
+
+export interface ActorFrame {
+  root: Root;
+  scale: number;
+  pose: BodyPose;
+  hasBat: boolean;
+}
+
+export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
+  const root = sampleRoot(track, t);
+  const scale = heightScaleOf(track.playerId);
+  const i = segmentIndex(track.segments, t);
+  const seg = track.segments[i];
+  let pose = segmentPose(seg, t, root);
+  const since = t - seg.t0;
+  if (i > 0 && since < BLEND_SECONDS) {
+    // A finished motion stays where it ended even though the path has moved on under it.
+    const previous = track.segments[i - 1];
+    const old = isLocomotion(previous.motion) ? root : carriedRoot(track, seg.t0, root);
+    const outgoing = rebasePose(segmentPose(previous, t, old), old, root, scale);
+    // Let it ride along with the new motion, so the crossfade adds no speed of its own.
+    const start = segmentPose(seg, seg.t0, root).pelvis;
+    const [dx, dz] = [pose.pelvis[0] - start[0], pose.pelvis[2] - start[2]];
+    const before = movePose(outgoing, dx, dz, 0);
+    pose = blendPoses(before, pose, smooth(Math.max(0, since / BLEND_SECONDS)));
+  }
+  for (const reach of track.reaches) {
+    const off = Math.abs(t - reach.t);
+    const ease = easeToward(track, reach, t);
+    if (off >= ease) continue;
+    const target = toLocal(root, scale, reach.target);
+    pose = applyReach(pose, reach.hand, target, smooth(1 - off / ease), track.throws);
+  }
+  const { batUntil } = track.equipment;
+  return { root, scale, pose, hasBat: batUntil !== undefined && t < batUntil };
+};
+
+/** Where a ball sits in this actor's hand or glove. */
+export const handPoint = (track: ActorTrack, t: number, hand: HandKind): Vec3 => {
+  const { pose, root, scale } = sampleActor(track, t);
+  return toWorld(root, scale, ballPoint(pose, hand, track.throws));
+};
+
+/** Seconds a ball takes to pass between a player's own hands. */
+const HAND_CHANGE = 0.16;
+
+const heldAt = (script: PlayScript, seg: BallSegment, t: number): Vec3 | null => {
+  if (seg.kind !== "held") return null;
+  const holder = script.actors.find((a) => a.role === seg.by);
+  return holder ? handPoint(holder, t, seg.hand) : null;
+};
+
+export const sampleBall = (script: PlayScript, t: number): Vec3 | null => {
+  const { ball } = script;
+  let i = 0;
+  while (i < ball.length - 1 && ball[i + 1].t0 <= t) i++;
+  const seg = ball[i];
+  if (!seg) return null;
+  if (seg.kind === "dead") return seg.at;
+  if (seg.kind === "flight") return flightPosition(seg, t);
+  if (seg.kind === "roll") {
+    const k = Math.min(1, Math.max(0, (t - seg.t0) / Math.max(1e-6, seg.t1 - seg.t0)));
+    const eased = 1 - (1 - k) ** 2;
+    return [0, 1, 2].map((n) => seg.from[n] + (seg.to[n] - seg.from[n]) * eased) as unknown as Vec3;
+  }
+  const now = heldAt(script, seg, t);
+  const before = i > 0 && t - seg.t0 < HAND_CHANGE ? ball[i - 1] : null;
+  const was = before?.kind === "held" && before.by === seg.by ? heldAt(script, before, t) : null;
+  if (!now || !was) return now;
+  const k = smooth((t - seg.t0) / HAND_CHANGE);
+  return [0, 1, 2].map((n) => was[n] + (now[n] - was[n]) * k) as unknown as Vec3;
+};

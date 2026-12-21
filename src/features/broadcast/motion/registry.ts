@@ -1,0 +1,65 @@
+import * as batting from "./clips/batting";
+import * as catching from "./clips/catching";
+import * as everyone from "./clips/everyone";
+import * as air from "./clips/fieldAir";
+import * as base from "./clips/fieldBase";
+import { fieldDive } from "./clips/fieldDive";
+import * as ground from "./clips/fieldGround";
+import * as pitching from "./clips/pitching";
+import * as running from "./clips/running";
+import type { ClipBuilder } from "./clips/shared";
+import * as sliding from "./clips/sliding";
+import { type Gait, JOG, RUN, WALK } from "./gait";
+import type { MotionName } from "./types";
+
+export type LocomotionName = "walk" | "jog" | "run" | "bat_walk" | "field_catch_run";
+
+export const GAITS: Record<LocomotionName, Gait> = {
+  walk: WALK,
+  jog: JOG,
+  run: RUN,
+  bat_walk: WALK,
+  field_catch_run: RUN,
+};
+export const isLocomotion = (name: MotionName): name is LocomotionName => name in GAITS;
+
+export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
+  pitch_set: pitching.pitchSet,
+  pitch_windup: pitching.pitchWindup,
+  pitch_stretch: pitching.pitchStretch,
+  pitch_recover: pitching.pitchRecover,
+  catcher_crouch: catching.catcherCrouch,
+  catcher_receive: catching.catcherReceive,
+  catcher_throw: catching.catcherThrow,
+  umpire_ready: catching.umpireReady,
+  umpire_strike: catching.umpireStrike,
+  umpire_strikeout: catching.umpireStrikeout,
+  umpire_out: catching.umpireOut,
+  umpire_safe: catching.umpireSafe,
+  bat_stance: batting.batStance,
+  bat_swing: batting.batSwing,
+  bat_take: batting.batTake,
+  bat_bunt: batting.batBunt,
+  bat_practice: batting.batPractice,
+  bat_drop_run: batting.batDropRun,
+  field_ready: ground.fieldReady,
+  field_ground: ground.fieldGround,
+  field_backhand: ground.fieldBackhand,
+  field_dive: fieldDive,
+  field_catch_high: air.fieldCatchHigh,
+  field_leap: air.fieldLeap,
+  field_throw: ground.fieldThrow,
+  field_stretch_first: base.fieldStretchFirst,
+  field_tag: base.fieldTag,
+  field_pivot: base.fieldPivot,
+  runner_lead: running.runnerLead,
+  runner_break: running.runnerBreak,
+  slide_feet: sliding.slideFeet,
+  slide_head: sliding.slideHead,
+  stand: everyone.stand,
+  celebrate: everyone.celebrate,
+  dejected: everyone.dejected,
+  high_five: everyone.highFive,
+  sit_bench: everyone.sitBench,
+  warmup_throw: everyone.warmupThrow,
+};

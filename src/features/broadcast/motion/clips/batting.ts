@@ -1,0 +1,335 @@
+import { hand } from "../arms";
+import { styled } from "../clip";
+import { WALK } from "../gait";
+import type { Keys } from "../tracks";
+import type { AuthoredClip, ClipBuilder } from "./shared";
+import { key, STAND, standArmL, still, stillArm } from "./shared";
+import { sprintStart } from "./sprint";
+
+/**
+ * Right-handed batter facing the plate (+z), pitcher to the left (+x). The left hand holds the
+ * bottom of the bat. Ball contact is out in front of the plate.
+ */
+const PITCHER = [18.2, 1.6, 0.95];
+export const CONTACT_POINT = [0.38, 0.8, 0.92] as const;
+
+/** Arms' own goals only shape the elbows while both hands are on the bat. */
+const batArmL = hand("l", [-0.3, -0.1, 0.36], { elbow: [0.35, -0.9, 0.35] });
+const batArmR = hand("r", [0.12, -0.12, 0.2], { elbow: [1, -0.55, -0.6] });
+
+const stance = (style: number) => {
+  const open = styled(style, -0.03, 0.12);
+  const crouch = styled((style * 7) % 1, 0, 0.05);
+  const high = styled((style * 3) % 1, -0.05, 0.07);
+  return {
+    pelvis: [-0.05, 0.9 - crouch, -0.08],
+    hips: [2 + open * 70, 18, 0],
+    chest: [-7, 13 + crouch * 60, 2],
+    footL: [0.35, 0, 0.09 - open, 12 + open * 160, 0],
+    footR: [-0.36, 0, 0.09, -4, 2],
+    bat: [-0.23, 1.31 + high, 0.39, -0.34, 0.86, -0.3 - high],
+  };
+};
+
+export const batStance: ClipBuilder = ({ style }) => {
+  const s = stance(style);
+  return {
+    duration: 3.2,
+    loop: true,
+    markers: {},
+    pelvis: still(s.pelvis),
+    hips: still(s.hips),
+    chest: still(s.chest),
+    look: still(PITCHER),
+    armL: stillArm(batArmL),
+    armR: stillArm(batArmR),
+    footL: still(s.footL),
+    footR: still(s.footR),
+    gripL: [[0, 1]],
+    gripR: [[0, 1]],
+    bat: still(s.bat),
+    waves: [
+      { on: "pelvis", at: 0, size: 0.022, cycles: 1 },
+      { on: "pelvis", at: 1, size: 0.006, cycles: 2, phase: 0.3 },
+      { on: "chest", at: 1, size: 0.8, cycles: 2, phase: 0.1 },
+      { on: "chest", at: 2, size: 1.2, cycles: 1, phase: 0.55 },
+      // Bat waggle: a small circle of the barrel, hands barely moving.
+      { on: "bat", at: 3, size: styled(style, 0.06, 0.13), cycles: 2 },
+      { on: "bat", at: 5, size: styled(style, 0.05, 0.11), cycles: 2, phase: 0.25 },
+      { on: "bat", at: 1, size: 0.009, cycles: 2, phase: 0.4 },
+      { on: "bat", at: 0, size: 0.01, cycles: 1, phase: 0.1 },
+    ],
+  };
+};
+
+const FINISH = {
+  pelvis: [0.1, 0.93, 0.02],
+  hips: [90, -4, 3],
+  chest: [34, -4, 4],
+  footL: [0.5, 0, 0.09, 48, 0],
+  footR: [-0.36, 0, 0.09, 68, 58],
+  bat: [0.08, 1.45, -0.35, -0.86, -0.04, 0.12],
+};
+
+/** Load, stride, and swing with contact at `c`; `launch` seconds before it the hands go. */
+const swing = (style: number, c: number, launch: number, end: number): AuthoredClip => {
+  const s = stance(style);
+  const go = c - launch;
+  const k = launch / 0.17;
+  const kick = styled((style * 5) % 1, 0.05, 0.24);
+  const before = (seconds: number): number => c - seconds * k;
+  const after = (seconds: number): number => c + seconds * k;
+  return {
+    duration: end,
+    loop: false,
+    markers: { plant: go - 0.02, contact: c },
+    reach: { marker: "contact", with: "bat", before: launch * 0.75, after: 0.12 * k },
+    pelvis: [
+      key(0, s.pelvis),
+      [go * 0.55, -0.12, s.pelvis[1], -0.07],
+      [go, 0.0, 0.875, -0.06],
+      [before(0.07), 0.05, 0.885, -0.02],
+      [c, 0.08, 0.9, 0.02],
+      key(after(0.22), FINISH.pelvis),
+    ],
+    hips: [
+      key(0, s.hips),
+      [go * 0.6, -12, 15, 2],
+      [go, 2, 15, 3],
+      [before(0.1), 32, 10, 5],
+      [before(0.05), 56, 5, 7],
+      [c, 74, 2, 8],
+      [after(0.08), 86, -2, 6],
+      key(after(0.25), FINISH.hips),
+    ],
+    chest: [
+      key(0, s.chest),
+      [go * 0.6, -14, 13, 3],
+      [go, -24, 12, 6],
+      [before(0.1), -26, 8, 12],
+      [before(0.05), -17, 4, 16],
+      [c, -5, 2, 17],
+      [after(0.05), 10, 0, 13],
+      [after(0.12), 25, -3, 7],
+      key(after(0.28), FINISH.chest),
+    ],
+    look: [
+      [0, ...PITCHER],
+      [go, ...PITCHER],
+      [before(0.03), 1.0, 0.8, 0.95],
+      [after(0.08), 0.6, 0.75, 0.9],
+      [after(0.4), 14, 2.5, 5],
+    ],
+    armL: [
+      [0, batArmL],
+      [go, batArmL],
+      [c, hand("l", [0, -0.3, 0.4], { elbow: [0.6, -0.7, 0.1] })],
+      [after(0.25), hand("l", [0.1, 0, 0.25], { elbow: [0.35, -1, 0.35] })],
+    ],
+    armR: [
+      [0, batArmR],
+      [go, batArmR],
+      [before(0.07), hand("r", [0, -0.3, 0.2], { elbow: [0.35, -0.95, 0.05] })],
+      [c, hand("r", [0, -0.3, 0.4], { elbow: [0.45, -0.9, -0.1] })],
+      [after(0.25), hand("r", [-0.3, 0, 0.3], { elbow: [0.3, -1, 0.2] })],
+    ],
+    footL: [
+      key(0, s.footL),
+      [go * 0.25, ...s.footL],
+      [go * 0.6, 0.27, kick, 0.1, 2, 16],
+      [go * 0.88, 0.46, 0.04, 0.1, 18, 8],
+      [go - 0.02, 0.5, 0, 0.09, 26, 0],
+      [before(0.05), 0.5, 0, 0.09, 30, 0],
+      key(after(0.12), FINISH.footL),
+    ],
+    footR: [
+      key(0, s.footR),
+      [go, ...s.footR],
+      [before(0.06), -0.36, 0, 0.09, 26, 30],
+      [c, -0.36, 0, 0.09, 50, 46],
+      key(after(0.2), FINISH.footR),
+    ],
+    gripL: [[0, 1]],
+    gripR: [[0, 1]],
+    bat: [
+      key(0, s.bat),
+      [go * 0.65, -0.38, 1.36, 0.34, -0.02, 0.9, -0.42],
+      [go, -0.36, 1.32, 0.34, -0.12, 0.86, -0.48],
+      [before(0.12), -0.29, 1.2, 0.38, -0.6, 0.6, -0.52],
+      [before(0.08), -0.16, 1.09, 0.4, -0.95, 0.12, -0.22],
+      [before(0.045), 0.0, 0.98, 0.44, -0.87, -0.17, 0.45],
+      [before(0.02), 0.13, 0.93, 0.41, -0.45, -0.2, 0.87],
+      [c, 0.24, 0.91, 0.33, 0.21, -0.17, 0.96],
+      [after(0.025), 0.3, 0.93, 0.25, 0.74, -0.11, 0.66],
+      [after(0.055), 0.33, 0.99, 0.15, 0.99, 0.02, 0.05],
+      [after(0.1), 0.34, 1.1, -0.06, 0.7, 0.24, -0.66],
+      [after(0.16), 0.3, 1.25, -0.25, 0.0, 0.32, -0.94],
+      [after(0.23), 0.19, 1.38, -0.33, -0.62, 0.16, -0.76],
+      key(after(0.33), FINISH.bat),
+    ],
+  };
+};
+
+export const batSwing: ClipBuilder = ({ style }) => swing(style, 0.62, 0.17, 1.2);
+/** On-deck swing: the same path at a loosening-up tempo. */
+export const batPractice: ClipBuilder = ({ style }) => {
+  const clip = swing(style, 0.95, 0.34, 2.9);
+  const s = stance(style);
+  const back = (keys: Keys, row: readonly number[]): Keys => [
+    ...keys,
+    [1.85, ...keys[keys.length - 1].slice(1)],
+    key(2.7, row),
+  ];
+  return {
+    ...clip,
+    reach: undefined,
+    markers: {},
+    pelvis: back(clip.pelvis, s.pelvis),
+    hips: back(clip.hips, s.hips),
+    chest: back(clip.chest, s.chest),
+    armL: [...clip.armL, [1.85, clip.armL[clip.armL.length - 1][1]], [2.7, batArmL]],
+    armR: [...clip.armR, [1.85, clip.armR[clip.armR.length - 1][1]], [2.7, batArmR]],
+    look: back(clip.look, PITCHER),
+    footL: [
+      ...clip.footL,
+      [2.05, ...FINISH.footL],
+      [2.28, 0.42, 0.06, 0.08, 30, 12],
+      key(2.5, s.footL),
+    ],
+    footR: back(clip.footR, s.footR),
+    bat: [
+      ...(clip.bat as Keys),
+      [1.85, ...FINISH.bat],
+      [2.16, 0.22, 1.16, 0.18, 0.0, 0.8, -0.6],
+      [2.42, 0.06, 1.1, 0.42, 0.1, 0.98, -0.05],
+      key(2.7, s.bat),
+    ],
+  };
+};
+
+/** Load and stride, recognize the pitch, hold up and watch it into the mitt. */
+export const batTake: ClipBuilder = ({ style }) => {
+  const s = stance(style);
+  const clip = swing(style, 0.62, 0.17, 1.6);
+  const until = <T extends readonly unknown[]>(keys: readonly T[]): T[] =>
+    keys.filter((k) => (k[0] as number) <= 0.46);
+  return {
+    ...clip,
+    markers: { plant: 0.43 },
+    reach: undefined,
+    pelvis: [...until(clip.pelvis), [0.7, 0.0, 0.88, -0.07], key(1.35, s.pelvis)],
+    hips: [...until(clip.hips), [0.7, 0, 16, 2], key(1.35, s.hips)],
+    chest: [...until(clip.chest), [0.7, -14, 14, 2], key(1.35, s.chest)],
+    look: [
+      [0, ...PITCHER],
+      [0.42, ...PITCHER],
+      [0.6, 1.4, 0.8, 1.1],
+      [0.72, -1.2, 0.6, 1.0],
+      [1.0, -1.4, 0.6, 1.0],
+      [1.5, ...PITCHER],
+    ],
+    armL: stillArm(batArmL),
+    armR: stillArm(batArmR),
+    footL: [
+      ...until(clip.footL),
+      [0.95, 0.5, 0, 0.09, 26, 0],
+      [1.12, 0.42, 0.05, 0.09, 20, 10],
+      key(1.3, s.footL),
+    ],
+    footR: still(s.footR),
+    bat: [...until(clip.bat as Keys), [0.7, -0.3, 1.31, 0.36, -0.2, 0.88, -0.4], key(1.35, s.bat)],
+  };
+};
+
+export const batBunt: ClipBuilder = ({ style }) => {
+  const s = stance(style);
+  const c = 0.75;
+  const show = [0.14, 0.84, 0.36, 0.3, 0.2, 0.9, 0.42];
+  return {
+    duration: 1.2,
+    loop: false,
+    markers: { contact: c },
+    reach: { marker: "contact", with: "bat", before: 0.28, after: 0.2 },
+    pelvis: [key(0, s.pelvis), [0.42, 0.04, 0.8, 0.0], [c, 0.05, 0.77, 0.02], [1.2, 0.05, 0.8, 0]],
+    hips: [key(0, s.hips), [0.4, 58, 18, 0], [c, 60, 20, 2], [1.2, 58, 16, 0]],
+    chest: [key(0, s.chest), [0.42, 14, 14, 4], [c, 14, 16, 6], [1.2, 12, 12, 2]],
+    look: [
+      [0, ...PITCHER],
+      [0.5, ...PITCHER],
+      [c, 1.0, 0.8, 0.95],
+      [1.2, 4, 0, 2],
+    ],
+    armL: [
+      [0, batArmL],
+      [0.4, hand("l", [0.05, -0.3, 0.3], { elbow: [0.7, -0.7, -0.2] })],
+    ],
+    armR: [
+      [0, batArmR],
+      [0.4, hand("r", [0.05, -0.2, 0.4], { elbow: [0.6, -0.8, -0.2] })],
+    ],
+    footL: [
+      key(0, s.footL),
+      [0.08, ...s.footL],
+      [0.22, 0.36, 0.05, 0.02, 40, 8],
+      [0.36, 0.36, 0, 0.0, 62, 0],
+    ],
+    footR: [key(0, s.footR), [0.1, ...s.footR], [0.4, -0.36, 0, 0.09, 52, 32]],
+    gripL: [[0, 1]],
+    gripR: [
+      [0, 1],
+      [0.4, 0.75],
+    ],
+    bat: [
+      [0, ...s.bat, 0.09],
+      [0.2, -0.04, 1.14, 0.42, 0.0, 0.85, 0.3, 0.2],
+      [0.42, ...show],
+      [c - 0.04, ...show],
+      [c + 0.08, 0.12, 0.82, 0.33, 0.28, 0.18, 0.9, 0.42],
+      [1.2, 0.12, 0.86, 0.34, 0.3, 0.3, 0.88, 0.42],
+    ],
+  };
+};
+
+/** Out of the box: the bat falls from the lead hand as the first strides come. */
+export const batDropRun: ClipBuilder = ({ side }) =>
+  sprintStart({
+    // First base is ahead-left of a right-hander but behind-left of a left-hander.
+    heading: side === "R" ? 47 : 133,
+    from: {
+      pelvis: FINISH.pelvis,
+      hips: FINISH.hips,
+      chest: FINISH.chest,
+      footL: FINISH.footL,
+      footR: FINISH.footR,
+      armL: hand("l", [0.1, 0, 0.25], { elbow: [0.35, -1, 0.35] }),
+      armR: hand("r", [-0.3, 0, 0.3], { elbow: [0.3, -1, 0.2] }),
+    },
+    delay: 0.12,
+    build: 0.7,
+    first: "R",
+    plants: [0.36, 0.65, 0.93, 1.2],
+    through: [0.38, hand("l", [0.16, -0.4, 0.1], { elbow: [0.4, -0.4, -0.8], turn: 95 })],
+    bat: {
+      until: 0.3,
+      keys: [
+        key(0, FINISH.bat),
+        [0.18, 0.4, 1.04, -0.26, -0.1, -0.1, -0.98],
+        [0.32, 0.66, 0.84, -0.02, -0.2, -0.6, -0.75],
+      ],
+      hold: [
+        [0, 1, 1],
+        [0.08, 1, 0.9],
+        [0.18, 1, 0],
+        [0.26, 1, 0],
+        [0.42, 0, 0],
+      ],
+    },
+  });
+
+/** Bat carried at its balance point beside the thigh; used on top of the walking gait. */
+export const batCarry = {
+  gait: WALK,
+  armR: hand("r", [0.1, -0.47, 0.1], { elbow: [0.5, -0.2, -1], turn: 15 }),
+  armL: standArmL,
+  stand: STAND,
+};

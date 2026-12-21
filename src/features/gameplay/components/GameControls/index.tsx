@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
+import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { Strategy } from "@feat/gameplay/context/index";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -23,6 +25,7 @@ import {
 import { useGameControls } from "./useGameControls";
 import VolumeControls from "./VolumeControls";
 
+const BroadcastStage = React.lazy(() => import("@feat/broadcast/components/BroadcastStage"));
 const DecisionPanel = React.lazy(() => import("@feat/gameplay/components/DecisionPanel"));
 const InstructionsModal = React.lazy(() => import("@feat/help/components/InstructionsModal"));
 const SavesModal = React.lazy(() => import("@feat/saves/components/SavesModal"));
@@ -37,7 +40,15 @@ type Props = {
   isCommitting?: boolean;
   /** When false, manager controls are hidden and cannot be enabled (spectator/watch sessions). */
   managerModeAllowed?: boolean;
+  view?: GameView;
+  /** When provided, the Classic / 3D Broadcast switch is shown. */
+  onViewChange?: (view: GameView) => void;
+  /** Why 3D Broadcast cannot run here; null when it can. */
+  broadcastProblem?: string | null;
+  onBroadcastUnavailable?: (reason: string) => void;
 };
+
+const ignoreProblem = (): void => {};
 
 const GameControls: React.FunctionComponent<Props> = ({
   onNewGame,
@@ -46,6 +57,10 @@ const GameControls: React.FunctionComponent<Props> = ({
   onBackToHome,
   isCommitting = false,
   managerModeAllowed = true,
+  view = "classic",
+  onViewChange,
+  broadcastProblem = null,
+  onBroadcastUnavailable = ignoreProblem,
 }) => {
   const {
     speed,
@@ -109,6 +124,28 @@ const GameControls: React.FunctionComponent<Props> = ({
     [paused, setPaused],
   );
 
+  const inBroadcast = view === "broadcast";
+  const managerControls: React.ComponentProps<typeof ManagerModeControls> = {
+    managerMode,
+    strategy,
+    managedTeam,
+    teams: resolvedTeamLabels,
+    notifPermission,
+    gameStarted,
+    gameOver,
+    onManagerModeChange: handleManagerModeChange,
+    onStrategyChange: (e) => setStrategy(e.target.value as Strategy),
+    onManagedTeamChange: (e) => setManagedTeam(Number(e.target.value) === 1 ? 1 : 0),
+    onRequestNotifPermission: handleRequestNotifPermission,
+  };
+  const tuning: React.ComponentProps<typeof ManagerDecisionValuesPanel> = {
+    spectatorMode: !managerModeAllowed,
+    values: decisionValues,
+    onChange: setDecisionValues,
+    onReset: resetDecisionValues,
+    onOpenChange: handleDecisionPanelOpenChange,
+  };
+
   return (
     <>
       <Controls>
@@ -160,74 +197,73 @@ const GameControls: React.FunctionComponent<Props> = ({
         >
           <InstructionsModal />
         </React.Suspense>
-        <AutoPlayGroup>
-          <SpeedRow>
-            {gameStarted && !gameOver && (
-              <PausePlayButton
-                onClick={() => setPaused(!paused)}
-                aria-label={paused ? "Resume game" : "Pause game"}
-                data-testid="pause-play-button"
-                title={paused ? "Resume" : "Pause"}
-              >
-                {paused ? "▶" : "⏸"}
-              </PausePlayButton>
-            )}
-            <ToggleLabel>
-              Speed
-              <SpeedSlider
-                type="range"
-                min={0}
-                max={SPEED_STEPS.length - 1}
-                step={1}
-                value={speedIndex}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  const idx = Math.min(
-                    SPEED_STEPS.length - 1,
-                    Math.max(0, parseInt(e.target.value, 10)),
-                  );
-                  setSpeed(SPEED_STEPS[idx]);
-                }}
-                aria-label="Game speed"
-                data-testid="speed-slider"
-              />
-              <SpeedLabel>{SPEED_STEP_LABELS[speedIndex]}</SpeedLabel>
-            </ToggleLabel>
-          </SpeedRow>
-          <VolumeControls
-            announcementVolume={announcementVolume}
-            alertVolume={alertVolume}
-            onAnnouncementVolumeChange={handleAnnouncementVolumeChange}
-            onAlertVolumeChange={handleAlertVolumeChange}
-            onToggleAnnouncementMute={handleToggleAnnouncementMute}
-            onToggleAlertMute={handleToggleAlertMute}
+        {onViewChange && (
+          <ViewSwitcher
+            view={view}
+            onViewChange={onViewChange}
+            unavailableReason={broadcastProblem}
           />
-          {gameStarted && managerModeAllowed && (
-            <ManagerModeControls
-              managerMode={managerMode}
-              strategy={strategy}
-              managedTeam={managedTeam}
-              teams={resolvedTeamLabels}
-              notifPermission={notifPermission}
-              gameStarted={gameStarted}
-              gameOver={gameOver}
-              onManagerModeChange={handleManagerModeChange}
-              onStrategyChange={(e) => setStrategy(e.target.value as Strategy)}
-              onManagedTeamChange={(e) => setManagedTeam(Number(e.target.value) === 1 ? 1 : 0)}
-              onRequestNotifPermission={handleRequestNotifPermission}
+        )}
+        {!inBroadcast && (
+          <AutoPlayGroup>
+            <SpeedRow>
+              {gameStarted && !gameOver && (
+                <PausePlayButton
+                  onClick={() => setPaused(!paused)}
+                  aria-label={paused ? "Resume game" : "Pause game"}
+                  data-testid="pause-play-button"
+                  title={paused ? "Resume" : "Pause"}
+                >
+                  {paused ? "▶" : "⏸"}
+                </PausePlayButton>
+              )}
+              <ToggleLabel>
+                Speed
+                <SpeedSlider
+                  type="range"
+                  min={0}
+                  max={SPEED_STEPS.length - 1}
+                  step={1}
+                  value={speedIndex}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                    const idx = Math.min(
+                      SPEED_STEPS.length - 1,
+                      Math.max(0, parseInt(e.target.value, 10)),
+                    );
+                    setSpeed(SPEED_STEPS[idx]);
+                  }}
+                  aria-label="Game speed"
+                  data-testid="speed-slider"
+                />
+                <SpeedLabel>{SPEED_STEP_LABELS[speedIndex]}</SpeedLabel>
+              </ToggleLabel>
+            </SpeedRow>
+            <VolumeControls
+              announcementVolume={announcementVolume}
+              alertVolume={alertVolume}
+              onAnnouncementVolumeChange={handleAnnouncementVolumeChange}
+              onAlertVolumeChange={handleAlertVolumeChange}
+              onToggleAnnouncementMute={handleToggleAnnouncementMute}
+              onToggleAlertMute={handleToggleAlertMute}
             />
-          )}
-          {gameStarted && (
-            <ManagerDecisionValuesPanel
-              spectatorMode={!managerModeAllowed}
-              values={decisionValues}
-              onChange={setDecisionValues}
-              onReset={resetDecisionValues}
-              onOpenChange={handleDecisionPanelOpenChange}
-            />
-          )}
-        </AutoPlayGroup>
+            {gameStarted && managerModeAllowed && <ManagerModeControls {...managerControls} />}
+            {gameStarted && <ManagerDecisionValuesPanel {...tuning} />}
+          </AutoPlayGroup>
+        )}
       </Controls>
-      {gameStarted && managerMode && (
+      {inBroadcast && (
+        <React.Suspense fallback={null}>
+          <BroadcastStage
+            manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
+            paused={paused}
+            onPausedChange={setPaused}
+            onNewGame={onNewGame}
+            isCommitting={isCommitting}
+            onUnavailable={onBroadcastUnavailable}
+          />
+        </React.Suspense>
+      )}
+      {!inBroadcast && gameStarted && managerMode && (
         <React.Suspense fallback={null}>
           <DecisionPanel strategy={strategy} />
         </React.Suspense>

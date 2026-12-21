@@ -1,0 +1,254 @@
+import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { describe, expect, it } from "vitest";
+
+import { GAITS, isLocomotion } from "./registry";
+import { getMotionExit, getMotionInfo, getMotionPoint, sampleMotion } from "./sample";
+import { REST_SKELETON } from "./skeleton";
+import { ALL_MOTIONS, angleBetween, distance, footDrift, momentOf, play } from "./testProbe";
+import type { BoneName, MotionName, MotionParams } from "./types";
+import { add, dot, normalize, reject, rotate, sub } from "./vec";
+
+const RIGHT: MotionParams = { side: "R", style: 0.5 };
+const LEFT: MotionParams = { side: "L", style: 0.5 };
+const LIMBS: [BoneName, BoneName][] = [
+  ["upperarm_l", "lowerarm_l"],
+  ["lowerarm_l", "hand_l"],
+  ["upperarm_r", "lowerarm_r"],
+  ["lowerarm_r", "hand_r"],
+  ["thigh_l", "calf_l"],
+  ["calf_l", "foot_l"],
+  ["thigh_r", "calf_r"],
+  ["calf_r", "foot_r"],
+];
+/** Sliding along the dirt is the point of these. */
+const SLIDES = new Set<MotionName>(["slide_feet", "slide_head", "field_dive"]);
+
+describe.each(ALL_MOTIONS)("%s", (name) => {
+  const moments = play(name, RIGHT);
+
+  it("keeps every joint finite and every limb its own length", () => {
+    for (const { joints, rotations } of moments) {
+      expect(Object.values(rotations).flat().every(Number.isFinite)).toBe(true);
+      for (const [from, to] of LIMBS) {
+        const rest = distance(REST_SKELETON.bones[from].position, REST_SKELETON.bones[to].position);
+        expect(Math.abs(distance(joints[from], joints[to]) - rest)).toBeLessThan(1e-6);
+      }
+    }
+  });
+
+  it("puts wrists and ankles where the motion asks", () => {
+    let worst = 0;
+    for (const { pose, joints } of moments) {
+      worst = Math.max(
+        worst,
+        distance(joints.hand_l, pose.handL),
+        distance(joints.hand_r, pose.handR),
+        distance(joints.foot_l, pose.footL),
+        distance(joints.foot_r, pose.footR),
+      );
+    }
+    expect(worst).toBeLessThan(0.03);
+  });
+
+  it("moves continuously, within what joints can do", () => {
+    let hand = 0;
+    let turn = 0;
+    for (let i = 1; i < moments.length; i += 1) {
+      const [a, b] = [moments[i - 1], moments[i]];
+      const dt = b.t - a.t;
+      for (const wrist of ["hand_l", "hand_r"] as const) {
+        hand = Math.max(hand, distance(a.joints[wrist], b.joints[wrist]) / dt);
+      }
+      for (const bone of Object.keys(a.rotations) as BoneName[]) {
+        // Toes snap flat within a frame or two of touching down.
+        if (bone.startsWith("ball")) continue;
+        turn = Math.max(turn, angleBetween(a.rotations[bone], b.rotations[bone]) / dt);
+      }
+    }
+    // A hard throw moves the wrist at about 25-30 m/s; a joint that flips turns at hundreds of rad/s.
+    expect(hand).toBeLessThan(32);
+    expect(turn).toBeLessThan(45);
+  });
+
+  it("never bends a knee backward or sinks into the ground", () => {
+    let lowest = Infinity;
+    for (const { joints, rotations } of moments) {
+      for (const side of ["l", "r"] as const) {
+        const [hip, knee, ankle] = [
+          joints[`thigh_${side}`],
+          joints[`calf_${side}`],
+          joints[`foot_${side}`],
+        ];
+        const line = normalize(sub(ankle, hip));
+        const out = reject(sub(knee, hip), line);
+        const forward = rotate(rotations.pelvis, [side === "l" ? 0.6 : -0.6, 0, 1]);
+        // Only a clear bend has a meaningful direction.
+        if (Math.hypot(...out) > 0.08) expect(dot(normalize(out), forward)).toBeGreaterThan(-0.3);
+      }
+      lowest = Math.min(lowest, ...Object.values(joints).map((p) => p[1]));
+    }
+    expect(lowest).toBeGreaterThan(-0.07);
+  });
+
+  it("does not skate on planted feet", () => {
+    if (SLIDES.has(name)) return;
+    const speed = isLocomotion(name) ? GAITS[name].speed : 0;
+    // A pitcher's back toe drags off the rubber as the hips pull it forward.
+    const drags = name === "pitch_windup" || name === "pitch_stretch";
+    expect(footDrift(moments, "l", speed)).toBeLessThan(0.02);
+    expect(footDrift(moments, "r", speed)).toBeLessThan(drags ? 0.16 : 0.02);
+  });
+
+  it("reports markers inside its duration", () => {
+    const { duration, markers } = getMotionInfo(name);
+    for (const at of Object.values(markers)) {
+      expect(at).toBeGreaterThan(0);
+      expect(at).toBeLessThan(duration);
+    }
+  });
+
+  it("closes its loop", () => {
+    const { duration, loop } = getMotionInfo(name);
+    if (!loop) return;
+    const [first, last] = [momentOf(name, 0, RIGHT), momentOf(name, duration - 1e-6, RIGHT)];
+    for (const bone of Object.keys(first.joints) as BoneName[]) {
+      expect(distance(first.joints[bone], last.joints[bone])).toBeLessThan(0.005);
+    }
+  });
+
+  it("is an exact mirror image for left-handers", () => {
+    if (name === "bat_drop_run") return; // First base is not on the mirrored side.
+    const t = getMotionInfo(name).duration * 0.4;
+    const [r, l] = [momentOf(name, t, RIGHT).joints, momentOf(name, t, LEFT).joints];
+    for (const bone of ["hand_r", "foot_r", "calf_l", "head"] as const) {
+      const other = bone.replace(/_[lr]$/, (s) => (s === "_l" ? "_r" : "_l")) as BoneName;
+      const [x, y, z] = l[other];
+      expect(distance(r[bone], [-x, y, z])).toBeLessThan(1e-6);
+    }
+  });
+
+  it("gives the same pose for the same inputs, in any order", () => {
+    const before = sampleMotion(name, 0.3, RIGHT);
+    sampleMotion(name, 0.9, LEFT);
+    expect(sampleMotion(name, 0.3, RIGHT)).toEqual(before);
+  });
+});
+
+describe("neighboring motions", () => {
+  const chains: [MotionName, MotionName][] = [
+    ["pitch_set", "pitch_windup"],
+    ["pitch_set", "pitch_stretch"],
+    ["pitch_windup", "pitch_recover"],
+    ["pitch_stretch", "pitch_recover"],
+    ["bat_stance", "bat_swing"],
+    ["bat_swing", "bat_drop_run"],
+    ["bat_drop_run", "run"],
+    ["bat_take", "bat_stance"],
+    ["bat_practice", "bat_stance"],
+    ["catcher_crouch", "catcher_receive"],
+    ["catcher_receive", "catcher_throw"],
+    ["field_ready", "field_ground"],
+    ["field_ready", "field_backhand"],
+    ["field_ready", "field_dive"],
+    ["field_ground", "field_throw"],
+    ["field_backhand", "field_throw"],
+    ["runner_lead", "runner_break"],
+    ["runner_break", "run"],
+    ["run", "slide_feet"],
+    ["run", "slide_head"],
+    ["slide_feet", "stand"],
+    ["slide_head", "stand"],
+  ];
+  it.each(chains)("%s ends where %s begins", (from, to) => {
+    const { duration, loop } = getMotionInfo(from);
+    const exit = getMotionExit(from, RIGHT);
+    const end = momentOf(from, loop ? 0 : duration, RIGHT).joints;
+    const start = momentOf(to, 0, RIGHT).joints;
+    const [c, s] = [Math.cos(exit.yaw), Math.sin(exit.yaw)];
+    for (const bone of Object.keys(end) as BoneName[]) {
+      const [x, y, z] = start[bone];
+      const placed = add([x * c + z * s, y, z * c - x * s], [exit.x, 0, exit.z]);
+      expect(distance(end[bone], placed)).toBeLessThan(0.07);
+    }
+  });
+});
+
+describe("baseball mechanics", () => {
+  it("keeps both hands on the handle from stance to follow-through", () => {
+    for (const side of ["R", "L"] as const) {
+      for (const { pose } of play("bat_swing", { side, style: 0.5 })) {
+        const grip = (hand: Vec3, dir: Vec3, palm: Vec3): Vec3 =>
+          add(hand, [0, 1, 2].map((k) => dir[k] * 0.088 + palm[k] * 0.03) as unknown as Vec3);
+        const left = grip(pose.handL, pose.handDirL, pose.palmL);
+        const right = grip(pose.handR, pose.handDirR, pose.palmR);
+        const [bottom, top] = side === "R" ? [left, right] : [right, left];
+        const between = sub(top, bottom);
+        expect(pose.batDir).not.toBeNull();
+        expect(Math.hypot(...between)).toBeCloseTo(0.09, 2);
+        expect(dot(normalize(between), pose.batDir as Vec3)).toBeGreaterThan(0.99);
+      }
+    }
+  });
+
+  it("carries the throwing hand steadily forward into the release", () => {
+    const at = getMotionInfo("pitch_windup").markers.release as number;
+    let last = -Infinity;
+    for (let t = at - 0.06; t <= at + 0.02; t += 0.005) {
+      const z = momentOf("pitch_windup", t, RIGHT).joints.hand_r[2];
+      expect(z).toBeGreaterThan(last);
+      last = z;
+    }
+  });
+
+  it("leads with the hips, then the chest, then the arm", () => {
+    const at = getMotionInfo("pitch_windup").markers.release as number;
+    const peak = (value: (t: number) => number): number => {
+      let best = { t: 0, rate: 0 };
+      for (let t = at - 0.35; t < at + 0.05; t += 0.004) {
+        const rate = Math.abs(value(t + 0.004) - value(t));
+        if (rate > best.rate) best = { t, rate };
+      }
+      return best.t;
+    };
+    const pose = (t: number) => sampleMotion("pitch_windup", t, RIGHT);
+    const hips = peak((t) => pose(t).pelvisRot[0]);
+    const hand = peak((t) => pose(t).handR[2]);
+    expect(hips).toBeLessThan(hand - 0.02);
+  });
+
+  it("leaves the box at first-base speed within 1.2 seconds", () => {
+    const { duration } = getMotionInfo("bat_drop_run");
+    const from = sampleMotion("bat_drop_run", duration - 0.05, RIGHT).pelvis;
+    const to = sampleMotion("bat_drop_run", duration, RIGHT).pelvis;
+    expect(duration).toBeLessThanOrEqual(1.2);
+    expect(Math.hypot(to[0] - from[0], to[2] - from[2]) / 0.05).toBeGreaterThan(6);
+  });
+
+  it.each([1, 2.5, 5, 7.5, 9])("runs without foot skating at %s m/s", (speed) => {
+    const moments = play("run", { ...RIGHT, speed }, 240);
+    expect(footDrift(moments, "l", speed)).toBeLessThan(0.02);
+    expect(footDrift(moments, "r", speed)).toBeLessThan(0.02);
+  });
+
+  const targets: [MotionName, "contact" | "catch", Vec3][] = [
+    ["bat_swing", "contact", [0.2, 0.5, 0.95]],
+    ["bat_swing", "contact", [0.5, 1.1, 0.75]],
+    ["bat_bunt", "contact", [0.3, 0.7, 0.9]],
+    ["field_ground", "catch", [0.15, 0.1, 0.6]],
+    ["field_catch_high", "catch", [0.2, 2.0, 0.4]],
+    ["field_dive", "catch", [1.7, 0.35, 0.4]],
+    ["field_dive", "catch", [-1.5, 0.35, 0.3]],
+    ["catcher_receive", "catch", [0.2, 0.5, 0.6]],
+  ];
+  it.each(targets)("%s meets the ball where it is (%s at %s)", (name, marker, target) => {
+    for (const side of ["R", "L"] as const) {
+      const at: Vec3 = side === "R" ? target : [-target[0], target[1], target[2]];
+      const point = getMotionPoint(name, marker, { side, style: 0.5, target: at }) as Vec3;
+      expect(distance(point, at)).toBeLessThan(0.01);
+      const t = getMotionInfo(name).markers[marker] as number;
+      const { pose, joints } = momentOf(name, t, { side, style: 0.5, target: at });
+      expect(distance(joints.hand_l, pose.handL)).toBeLessThan(0.06);
+      expect(distance(joints.hand_r, pose.handR)).toBeLessThan(0.06);
+    }
+  });
+});

@@ -1,0 +1,57 @@
+import { mq } from "@shared/utils/mediaQueries";
+import styled from "styled-components";
+
+export const StageFrame = styled.section<{ $fills: boolean }>`
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 78dvh;
+  overflow: hidden;
+  background: ${({ theme }) => theme.colors.bgVoid};
+  border-radius: ${({ theme }) => theme.radii.md};
+
+  ${mq.mobile} {
+    aspect-ratio: 4 / 5;
+    max-height: 60dvh;
+    border-radius: 0;
+  }
+
+  ${mq.phoneLandscape} {
+    aspect-ratio: auto;
+    height: 88dvh;
+    max-height: none;
+  }
+
+  &:fullscreen {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+  }
+
+  ${({ $fills }) =>
+    $fills &&
+    `
+    && {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      width: 100%;
+      height: 100dvh;
+      max-height: none;
+      aspect-ratio: auto;
+      border-radius: 0;
+    }
+  `}
+`;
+
+export const Loading = styled.div`
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: ${({ theme }) => theme.spacing.md};
+  text-align: center;
+  color: ${({ theme }) => theme.colors.textPrimary};
+  background: ${({ theme }) => theme.colors.bgVoid};
+`;

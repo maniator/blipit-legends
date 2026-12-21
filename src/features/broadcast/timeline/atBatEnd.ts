@@ -1,0 +1,96 @@
+import { batterSpot, distance } from "@feat/broadcast/field/geometry";
+import type { PitchEvent } from "@feat/gameplay/context/playEvents";
+
+import { flight } from "./ballistics";
+import { headIn, settleOnBag } from "./baserunning";
+import type { Cosmetic } from "./cosmetic";
+import type { Bag } from "./fielding";
+import { bagSpot } from "./fielding";
+import type { Delivery } from "./pitchSequence";
+import { callIt, receivePitch, swingAt } from "./pitchSequence";
+import type { ScriptDraft } from "./scriptDraft";
+
+/** Everyone who moves up on a walk strolls to the next base. */
+export const awardFirst = (draft: ScriptDraft, event: PitchEvent, t: number): number => {
+  const batter = draft.get("batter");
+  batter.track.equipment.batUntil = t + 0.5;
+  draft.sound(t + 0.8, "bat_drop", [0.8, 0, 0.3], 0.3);
+  let last = t;
+  for (const move of event.moves) {
+    if (move.to === "out" || move.to === move.from) continue;
+    const role =
+      move.from === "batter" ? "batter" : (`runner_${(move.from + 1) as 1 | 2 | 3}` as const);
+    const bag: Bag = move.to === "home" ? 3 : move.to;
+    const actor = draft.get(role);
+    const start = t + (role === "batter" ? 0.6 : 0.3);
+    const arrive = start + distance(actor.where(start).at, bagSpot(bag)) / 3.4;
+    if (role === "batter") actor.go({ t0: start, t1: arrive, via: [bagSpot(bag)], gait: "jog" });
+    else actor.go({ t0: start, t1: arrive, via: [bagSpot(bag)] });
+    if (bag === 3) headIn(draft, role, { t: arrive + 0.2, team: event.battingTeam });
+    else settleOnBag(draft, role, bag, arrive);
+    last = Math.max(last, arrive);
+  }
+  return last;
+};
+
+/** A pitch nobody puts in play. Returns when the action is over. */
+export const playTaken = (
+  draft: ScriptDraft,
+  event: PitchEvent,
+  { delivery, vary }: { delivery: Delivery; vary: Cosmetic },
+): number => {
+  const { outcome, result } = event;
+  const batter = draft.get("batter");
+  receivePitch(draft, delivery);
+  if (outcome === "swinging_strike")
+    swingAt(draft, delivery, { miss: vary.pick([-1, 1]) * vary.range(0.1, 0.2) });
+  else
+    batter.sync({ motion: "bat_take", marker: "contact", at: delivery.cross, then: "bat_stance" });
+
+  const calledAt = delivery.caught + (outcome === "swinging_strike" ? 0.35 : 0.5);
+  draft.revealAt = calledAt;
+  draft.highlight = [Math.max(0, delivery.release - 1.5), calledAt + 1];
+  if (result === "strikeout") {
+    callIt(draft, "ump_plate", calledAt, "strikeout");
+    const end = batter.play("dejected", calledAt + 0.5);
+    headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
+    draft.get("P").play("celebrate", calledAt + 0.6);
+    return calledAt + 2;
+  }
+  if (result === "walk") {
+    callIt(draft, "ump_plate", calledAt, "ball");
+    awardFirst(draft, event, calledAt + 0.5);
+    return calledAt + 3;
+  }
+  callIt(draft, "ump_plate", calledAt, outcome === "ball" ? "ball" : "strike");
+  batter.loop("stand", calledAt + 0.8);
+  return calledAt + 0.8;
+};
+
+/** Contact, but out of play. */
+export const playFoul = (
+  draft: ScriptDraft,
+  event: PitchEvent,
+  { delivery, vary }: { delivery: Delivery; vary: Cosmetic },
+): number => {
+  const { cross, crossing } = delivery;
+  swingAt(draft, delivery);
+  const late = batterSpot("R")[0] * draft.get("batter").where(cross).at[0] > 0 ? 1 : -1;
+  const kind = vary.pick(["back", "back", "stands", "chopper"] as const);
+  const hang = { back: 1.1, stands: vary.range(2.6, 3.8), chopper: 1.6 }[kind];
+  const to = {
+    back: [vary.range(-6, 6), vary.range(5, 9), 17] as const,
+    stands: [late * vary.range(38, 52), vary.range(5, 10), vary.range(-24, -4)] as const,
+    chopper: [late * vary.range(14, 24), 0.04, vary.range(-10, 2)] as const,
+  }[kind];
+  draft.fly(flight(cross, cross + hang, crossing, to));
+  draft.dead(cross + hang, to);
+  draft.sound(cross, "bat_foul", crossing, 0.9);
+  if (kind === "back") draft.sound(cross + hang, "backstop", to, 0.5);
+  callIt(draft, "ump_plate", cross + 0.75, "foul");
+  draft.revealAt = cross + Math.min(1.2, hang);
+  draft.highlight = [Math.max(0, delivery.release - 1), cross + 1.5];
+  // The umpire hands out a fresh ball.
+  draft.hold(cross + hang + 0.6, "C", "throwing");
+  return Math.max(cross + hang + 0.7, draft.revealAt + 0.6);
+};

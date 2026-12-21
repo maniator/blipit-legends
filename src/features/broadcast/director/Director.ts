@@ -1,0 +1,272 @@
+import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
+import type { Stage } from "@feat/broadcast/timeline/stage";
+import { stageAfter } from "@feat/broadcast/timeline/stage";
+import type { Cue, Pacing, PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+
+/**
+ * Owns presentation time. Events go in as the simulator produces them; scripts, cues and the
+ * moment each outcome becomes public come out, always in order and each exactly once.
+ */
+export interface DirectorListener {
+  /** A play is about to be shown; prepare commentary for it. */
+  onScript?(script: PlayScript): void;
+  /** `late` is how many seconds ago the cue should have happened. */
+  onCue?(cue: Cue, script: PlayScript, late: number): void;
+  /** Stop anything scheduled or sounding: skip, replay, seek, speed change to instant. */
+  onFlush?(): void;
+}
+
+export interface Replay {
+  from: number;
+  to: number;
+  time: number;
+  rate: number;
+}
+
+export interface DirectorSnapshot {
+  /** Sequence number of the last event the audience has seen the outcome of. */
+  revealedSeq: number;
+  /** Latest play with a public outcome. */
+  revealed: PlayEvent | null;
+  /** Nothing left to show: the simulator may continue. */
+  settled: boolean;
+  paused: boolean;
+  replaying: boolean;
+  canReplay: boolean;
+  canSkip: boolean;
+}
+
+/** Clock rate for each pace. Realistic plays at life speed. */
+export const RATE: Record<Pacing, number> = { realistic: 1, brisk: 1.1, fast: 1.9, instant: 1 };
+/** Beyond this many waiting plays the oldest are settled without being shown. */
+const MAX_QUEUE = 8;
+/** A hidden tab may wake once a second or less; never swallow more than this at once. */
+const MAX_STEP = 5;
+const REPLAY_RATE = 0.5;
+
+export class Director {
+  private queue: PlayEvent[] = [];
+  private script: PlayScript | null = null;
+  private time = 0;
+  private nextCue = 0;
+  private shownReveal = true;
+  private stage: Stage | null = null;
+  private replayState: Replay | null = null;
+  private lastPlay: PlayScript | null = null;
+  private paused = false;
+  private pacing: Pacing;
+  private subscribers = new Set<() => void>();
+  private current: DirectorSnapshot;
+
+  constructor(
+    pacing: Pacing,
+    private readonly listener: DirectorListener = {},
+    revealedSeq = 0,
+  ) {
+    this.pacing = pacing;
+    this.current = {
+      revealedSeq,
+      revealed: null,
+      settled: true,
+      paused: false,
+      replaying: false,
+      canReplay: false,
+      canSkip: false,
+    };
+  }
+
+  subscribe = (notify: () => void): (() => void) => {
+    this.subscribers.add(notify);
+    return () => this.subscribers.delete(notify);
+  };
+
+  /** Changes only when something a component would render changes. */
+  snapshot = (): DirectorSnapshot => this.current;
+
+  /** What to draw this frame. */
+  frame(): { script: PlayScript; time: number; replaying: boolean } | null {
+    if (this.replayState && this.lastPlay)
+      return { script: this.lastPlay, time: this.replayState.time, replaying: true };
+    return this.script ? { script: this.script, time: this.time, replaying: false } : null;
+  }
+
+  replay(): Replay | null {
+    return this.replayState;
+  }
+
+  private get playing(): boolean {
+    return this.script !== null && this.time < this.script.duration;
+  }
+
+  private publish(patch: Partial<DirectorSnapshot> = {}): void {
+    const next: DirectorSnapshot = {
+      ...this.current,
+      ...patch,
+      settled: this.queue.length === 0 && !this.playing,
+      paused: this.paused,
+      replaying: this.replayState !== null,
+      canReplay: this.lastPlay !== null && (this.script !== this.lastPlay || this.shownReveal),
+      canSkip: this.playing,
+    };
+    const keys = Object.keys(next) as (keyof DirectorSnapshot)[];
+    if (keys.every((key) => next[key] === this.current[key])) return;
+    this.current = next;
+    this.subscribers.forEach((notify) => notify());
+  }
+
+  enqueue(events: readonly PlayEvent[]): void {
+    for (const event of events) {
+      if (event.kind === "session") {
+        // A different game: nothing already on screen belongs to it.
+        this.reset(event);
+        continue;
+      }
+      this.queue.push(event);
+    }
+    if (this.pacing === "instant") this.settleAll();
+    while (this.queue.length > MAX_QUEUE) this.settleOne(this.queue.shift()!);
+    if (!this.playing) this.startNext();
+    this.publish();
+  }
+
+  private reset(event: PlayEvent): void {
+    this.listener.onFlush?.();
+    this.queue = [];
+    this.script = null;
+    this.stage = null;
+    this.replayState = null;
+    this.lastPlay = null;
+    this.shownReveal = true;
+    this.publish({ revealed: null, revealedSeq: event.seq });
+  }
+
+  /** Makes an outcome public without showing how it happened. */
+  private settleOne(event: PlayEvent): void {
+    this.stage = null;
+    this.publish({ revealed: event, revealedSeq: event.seq });
+  }
+
+  private settleAll(): void {
+    if (this.script && this.playing) this.skipCurrent();
+    this.queue.splice(0).forEach((event) => this.settleOne(event));
+  }
+
+  private startNext(): void {
+    const event = this.queue.shift();
+    if (!event || this.pacing === "instant") return;
+    const stage = this.script ? stageAfter(this.script, this.time) : this.stage;
+    this.script = buildPlayScript(event, { stage, pacing: this.pacing });
+    this.time = 0;
+    this.nextCue = 0;
+    this.shownReveal = false;
+    this.listener.onScript?.(this.script);
+  }
+
+  /** Moves presentation time on by `dt` real seconds. */
+  advance(dt: number): void {
+    if (this.paused || dt <= 0) return;
+    if (this.replayState) {
+      this.advanceReplay(dt);
+      return;
+    }
+    let left = Math.min(dt, MAX_STEP) * RATE[this.pacing];
+    while (this.script) {
+      const wasPlaying = this.playing;
+      const room = wasPlaying ? this.script.duration - this.time : left;
+      const step = Math.min(left, room);
+      this.time += step;
+      left -= step;
+      this.emitCues();
+      // Players keep idling on the last script while the simulator or a manager thinks.
+      if (this.playing || this.queue.length === 0) break;
+      this.startNext();
+    }
+    this.publish();
+  }
+
+  private emitCues(): void {
+    const { script } = this;
+    if (!script) return;
+    while (this.nextCue < script.cues.length && script.cues[this.nextCue].t <= this.time) {
+      const cue = script.cues[this.nextCue++];
+      if (cue.kind === "reveal") this.reveal(script);
+      this.listener.onCue?.(cue, script, this.time - cue.t);
+    }
+  }
+
+  private reveal(script: PlayScript): void {
+    if (this.shownReveal) return;
+    this.shownReveal = true;
+    const { event } = script;
+    if (event.kind === "pitch" || event.kind === "steal") this.lastPlay = script;
+    this.publish({ revealed: event, revealedSeq: event.seq });
+  }
+
+  private skipCurrent(): void {
+    const { script } = this;
+    if (!script) return;
+    this.listener.onFlush?.();
+    this.time = script.duration;
+    this.nextCue = script.cues.length;
+    this.reveal(script);
+  }
+
+  /** Ends the current play at once; its outcome becomes public. */
+  skip(): void {
+    if (this.replayState) this.endReplay();
+    if (this.playing) this.skipCurrent();
+    this.publish();
+  }
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    this.publish();
+  }
+
+  setPacing(pacing: Pacing): void {
+    if (pacing === this.pacing) return;
+    this.pacing = pacing;
+    if (pacing === "instant") {
+      this.endReplay();
+      this.settleAll();
+      this.stage = null;
+    }
+    this.publish();
+  }
+
+  startReplay(): void {
+    if (!this.lastPlay || !this.current.canReplay) return;
+    this.listener.onFlush?.();
+    const [from, to] = this.lastPlay.highlight;
+    this.replayState = { from, to, time: from, rate: REPLAY_RATE };
+    this.publish();
+  }
+
+  private advanceReplay(dt: number): void {
+    const replay = this.replayState!;
+    const time = replay.time + Math.min(dt, 0.25) * replay.rate;
+    if (time >= replay.to) {
+      this.endReplay();
+      return;
+    }
+    this.replayState = { ...replay, time };
+  }
+
+  seekReplay(position: number): void {
+    if (!this.replayState) return;
+    const { from, to } = this.replayState;
+    const time = from + (to - from) * Math.min(0.999, Math.max(0, position));
+    this.replayState = { ...this.replayState, time };
+  }
+
+  setReplayRate(rate: number): void {
+    if (this.replayState) this.replayState = { ...this.replayState, rate };
+  }
+
+  endReplay(): void {
+    if (!this.replayState) return;
+    this.replayState = null;
+    this.publish();
+  }
+}

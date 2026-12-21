@@ -1,0 +1,132 @@
+import type { Cue, Pacing } from "@feat/broadcast/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/index";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+import { playGame } from "@test/helpers/broadcast";
+
+import { Director } from "./Director";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
+let events: PlayEvent[];
+beforeAll(() => {
+  events = playGame(42).events;
+});
+
+/** Feeds the next event only when the last has settled, as the scheduler does. */
+const watch = (pacing: Pacing, frame: () => number, control?: (d: Director, n: number) => void) => {
+  const cues: { cue: Cue; seq: number }[] = [];
+  const revealed: number[] = [0];
+  const director = new Director(pacing, {
+    onCue: (cue, script) => cues.push({ cue, seq: script.event.seq }),
+  });
+  director.subscribe(() => {
+    const { revealedSeq } = director.snapshot();
+    if (revealed[revealed.length - 1] !== revealedSeq) revealed.push(revealedSeq);
+  });
+  let next = 0;
+  let steps = 0;
+  while ((next < events.length || !director.snapshot().settled) && steps < 400_000) {
+    if (director.snapshot().settled) director.enqueue([events[next++]]);
+    control?.(director, steps);
+    director.advance(frame());
+    steps++;
+  }
+  return { cues, revealed: revealed.slice(1), director };
+};
+
+describe("Director", () => {
+  it.each<Pacing>(["realistic", "brisk", "fast", "instant"])(
+    "shows a complete %s game: every outcome once, in order",
+    (pacing) => {
+      const { revealed, director } = watch(pacing, () => 0.25);
+      expect(revealed).toEqual(events.map((e) => e.seq));
+      expect(director.snapshot().revealed).toBe(events[events.length - 1]);
+    },
+  );
+
+  it("emits the same cues whatever the frame rate", () => {
+    const list = (dt: number) =>
+      watch("brisk", () => dt).cues.map(({ cue, seq }) => `${seq}:${cue.kind}:${cue.t.toFixed(3)}`);
+    const smooth = list(0.05);
+    // Hidden tabs tick about once a second.
+    const hidden = list(1);
+    expect(new Set(hidden)).toEqual(new Set(smooth));
+    expect(hidden).toHaveLength(smooth.length);
+  });
+
+  it("survives skipping, pausing, replaying and changing speed at any moment", () => {
+    const pace: Pacing[] = ["realistic", "fast", "brisk"];
+    const { revealed } = watch(
+      "realistic",
+      () => 0.3,
+      (d, n) => {
+        if (n % 37 === 0) d.skip();
+        if (n % 53 === 0) d.setPaused(true);
+        if (n % 53 === 9) d.setPaused(false);
+        if (n % 71 === 0) d.startReplay();
+        if (n % 71 === 5) d.seekReplay(0.8);
+        if (n % 97 === 0) d.setPacing(pace[(n / 97) % 3]);
+      },
+    );
+    expect(revealed).toEqual(events.map((e) => e.seq));
+  });
+
+  it("keeps an outcome private until its reveal cue", () => {
+    const director = new Director("realistic");
+    director.enqueue([events[0]]);
+    const { script } = director.frame()!;
+    director.advance(script.revealAt - 0.05 > 5 ? 5 : script.revealAt - 0.05);
+    while (director.frame()!.time < script.revealAt - 0.3) director.advance(0.1);
+    expect(director.snapshot()).toMatchObject({ revealed: null, settled: false });
+    director.advance(0.5);
+    expect(director.snapshot().revealed).toBe(events[0]);
+  });
+
+  it("holds time while paused and does not advance the live play during a replay", () => {
+    const director = new Director("realistic");
+    director.enqueue([events[0]]);
+    director.skip();
+    director.enqueue([events[1]]);
+    director.advance(1);
+    const live = director.frame()!.time;
+    director.startReplay();
+    expect(director.frame()).toMatchObject({ replaying: true });
+    expect(director.frame()!.script.event).toBe(events[0]);
+    director.advance(0.2);
+    director.endReplay();
+    expect(director.frame()!.time).toBe(live);
+    director.setPaused(true);
+    director.advance(3);
+    expect(director.frame()!.time).toBe(live);
+  });
+
+  it("replays silently and never reveals again", () => {
+    const onCue = vi.fn();
+    const director = new Director("realistic", { onCue });
+    director.enqueue([events[0]]);
+    director.skip();
+    onCue.mockClear();
+    director.startReplay();
+    for (let i = 0; i < 400 && director.snapshot().replaying; i++) director.advance(0.1);
+    expect(director.snapshot().replaying).toBe(false);
+    expect(onCue).not.toHaveBeenCalled();
+  });
+
+  it("bounds the queue by settling the oldest plays", () => {
+    const director = new Director("realistic");
+    director.enqueue(events.slice(0, 40));
+    expect(director.snapshot().revealedSeq).toBeGreaterThanOrEqual(events[30].seq);
+  });
+
+  it("drops everything when another game is loaded", () => {
+    const onFlush = vi.fn();
+    const director = new Director("realistic", { onFlush });
+    director.enqueue(events.slice(0, 3));
+    const { before, after, inning, battingTeam } = events[0];
+    director.enqueue([{ kind: "session", seq: 99, before, after, inning, battingTeam }]);
+    expect(onFlush).toHaveBeenCalled();
+    expect(director.frame()).toBeNull();
+    expect(director.snapshot()).toMatchObject({ settled: true, revealed: null, revealedSeq: 99 });
+  });
+});

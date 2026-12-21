@@ -9,6 +9,8 @@
   },
   "scripts": {
     "build": "vite build",
+    "vercel-build": "(yarn voices:build || echo 'Voice pack skipped; the booth will use device voices') && vite build",
+    "voices:build": "node scripts/broadcast/voices/build-pack.mjs",
     "dev": "vite",
     "dev:deploy": "vite build && vite preview",
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"e2e/**/*.ts\" \"playwright.config.ts\" \"**/*.md\"",
