@@ -6,6 +6,7 @@ import type { QualityLevel, TeamLook } from "../../types";
 import { buildSeats } from "../stands";
 import { seedOf } from "../variety";
 import { createCrowd } from ".";
+import { plainFaces } from "./faces";
 import { parseCrowd } from "./library";
 import { seatCrowd } from "./people";
 
@@ -21,7 +22,7 @@ const teams: readonly [TeamLook, TeamLook] = [
   { primary: "#a3262e", secondary: "#f4efe4", home: true, abbreviation: "OAK" },
 ];
 const open = (quality: QualityLevel) =>
-  createCrowd({ library: parseCrowd(bytes), detail: new Texture(), quality, teams, identity: "x" });
+  createCrowd({ library: parseCrowd(bytes, plainFaces(1)), quality, teams, identity: "x" });
 
 const cameraAt = (from: [number, number, number], to: [number, number, number], fov: number) => {
   const camera = new PerspectiveCamera(fov, 16 / 9, 0.1, 3000);

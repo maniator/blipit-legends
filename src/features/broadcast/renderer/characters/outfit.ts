@@ -28,7 +28,9 @@ export interface Outfit {
 }
 
 const HOME_WHITE = 0xdddcd6;
-const ROAD_GRAY = 0xa9adb1;
+const ROAD_GRAY = 0x9ea2a7;
+/** Team colors lighter than this would pass for the home whites on a sunny day. */
+const TOO_PALE = 0.3;
 const UMPIRE_SHIRT = 0x1c2230;
 const UMPIRE_SLACKS = 0x5c6066;
 const BLACK = 0x17181b;
@@ -85,10 +87,13 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
   const umpire = spec.kind === "umpire" || !spec.look;
   const primary = umpire ? BLACK : parseColor(spec.look!.primary, 0x1f3a68);
   const secondary = umpire ? BLACK : parseColor(spec.look!.secondary, 0xb3202c);
-  const cloth = umpire ? UMPIRE_SHIRT : spec.look!.home ? HOME_WHITE : ROAD_GRAY;
-  const slacks = umpire ? UMPIRE_SLACKS : cloth;
+  // Home wears white; the visitors wear their color over gray, so nobody has to look twice.
+  const road = luminance(primary) < TOO_PALE ? primary : ROAD_GRAY;
+  const cloth = umpire ? UMPIRE_SHIRT : spec.look!.home ? HOME_WHITE : road;
+  const slacks = umpire ? UMPIRE_SLACKS : spec.look!.home ? HOME_WHITE : ROAD_GRAY;
   const accent = contrasting(primary, secondary, 0xf5f5f2);
-  const trim = umpire ? UMPIRE_SHIRT : contrasting(cloth, primary, secondary);
+  const trim = umpire ? UMPIRE_SHIRT : contrasting(cloth, primary, secondary, 0xf5f5f2);
+  const piping = umpire ? slacks : contrasting(slacks, primary, secondary);
   const sleeve = identity.sleeves === "both" && !umpire;
   const gloves = spec.head === "helmet" && identity.battingGloves && !umpire;
   const bare: Paint = { base: identity.skin, trim: identity.skin };
@@ -104,8 +109,8 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
       jersey: { base: cloth, trim },
       collar: { base: umpire ? cloth : trim, trim, rough: 0.9 },
       undershirt: { base: primary, trim: primary, rough: 0.9 },
-      pants: { base: slacks, trim: umpire ? slacks : trim },
-      belt: { base: umpire ? BLACK : trim, trim: slacks },
+      pants: { base: slacks, trim: piping },
+      belt: { base: umpire ? BLACK : piping, trim: slacks },
       metal: { base: 0xb9bcc0, trim: 0xb9bcc0, metal: 0.9 },
       sock: { base: primary, trim: accent },
       shoe: { base: BLACK, trim: umpire ? 0x2a2b2e : 0xe8e8e8 },

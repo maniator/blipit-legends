@@ -95,7 +95,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   }
   if (event.endsGame) over = finale(draft, event, { over, pacing });
   else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
-  fillBench(draft, event);
+  fillBench(draft, event, stage);
   const duration = over + (settled ? 0.2 : 0);
   draft.quiet.push([deadAt, duration]);
   return draft.finish(event, duration);

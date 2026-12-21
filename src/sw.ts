@@ -45,7 +45,10 @@ cleanupOutdatedCaches();
 // SPA navigation fallback — serve the precached index.html for every
 // same-origin navigation request so client-side routes work while offline.
 // ---------------------------------------------------------------------------
-registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html")));
+// License texts opened from the credits page are files, not pages of the app.
+registerRoute(
+  new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: [/^\/broadcast\//] }),
+);
 
 // ---------------------------------------------------------------------------
 // 3D Broadcast — too large to install for people who never open it, so whatever

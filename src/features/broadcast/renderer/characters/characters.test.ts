@@ -58,7 +58,10 @@ const serveFiles = () => {
     const bytes = readFileSync(path.join(FOLDER, url.split("/broadcast/characters/")[1]));
     return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
   });
-  vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
+  vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => {
+    const image = Object.assign(new Image(), { width: 1024, height: 1024 });
+    return new Texture(image);
+  });
 };
 
 let assets: CharacterAssets;
@@ -383,6 +386,19 @@ describe("loading", () => {
     });
     expect([...low.levels.keys()]).toEqual(["mid", "far"]);
     expect(seen.at(-1)).toBe(1);
+  });
+
+  it("halves the face textures on phones, and only there", async () => {
+    const context = { drawImage: vi.fn() } as unknown as CanvasRenderingContext2D;
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
+    const widths = async (quality: "medium" | "high") => {
+      const { faces, textures } = await loadCharacterAssets({ quality, baseUrl: "/" });
+      const width = (t: Texture) => (t.image as { width: number }).width;
+      return [width([...faces.values()][0].color), width(textures.kitMask)];
+    };
+    expect(await widths("medium")).toEqual([512, 1024]);
+    expect(await widths("high")).toEqual([1024, 1024]);
+    canvas.mockRestore();
   });
 
   it("reports a missing file", async () => {

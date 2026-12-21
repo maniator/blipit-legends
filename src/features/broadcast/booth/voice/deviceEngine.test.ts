@@ -110,6 +110,29 @@ describe("device engine and pausing", () => {
     expect(synth.said).toHaveLength(1);
   });
 
+  it("picks the line up again after the viewer leaves for another app and returns", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const show = (visible: boolean) => {
+      hidden.mockReturnValue(!visible);
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    const engine = createDeviceEngine();
+    const spoken = engine.speak(line("Two on, two out."), never());
+    await vi.advanceTimersByTimeAsync(0);
+    show(false);
+    // The phone stopped the speech without a word to the page, and left its queue paused.
+    synth.pause();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(synth.said).toHaveLength(1);
+    show(true);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(synth.said).toHaveLength(2);
+    synth.finish();
+    expect(await spoken).toBe(true);
+    engine.dispose();
+    hidden.mockRestore();
+  });
+
   it("falls back to the browser's default voice when the chosen one keeps failing", async () => {
     const used: (SpeechSynthesisVoice | null)[] = [];
     synth.start = () => {

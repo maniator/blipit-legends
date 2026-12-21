@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { useBroadcastSettings } from "@feat/broadcast/components/settings";
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
+import VoiceQuestion from "@feat/broadcast/components/VoiceQuestion";
 import { broadcastSupport } from "@feat/broadcast/support";
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
@@ -561,6 +562,7 @@ const GameInner: React.FunctionComponent<Props> = ({
             </FieldPanel>
           )}
           <LogPanel data-testid="log-panel">
+            {inBroadcast && <VoiceQuestion />}
             <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
             <PlayerStatsPanel activeTeam={activeTeam} />
             <HitLog activeTeam={activeTeam} />

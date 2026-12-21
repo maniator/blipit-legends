@@ -1,20 +1,23 @@
 import * as React from "react";
 
+import AnnouncerField from "../AnnouncerField";
 import Icon from "../Icon";
 import OfflineSection from "../OfflineSection";
 import type { AlertControls, PictureControls, VoiceControls } from "../props";
 import QualityField from "../QualityField";
 import type { BroadcastSettings } from "../settings";
-import {
-  CAMERA_OPTIONS,
-  CHANNELS,
-  COMMENTARY_OPTIONS,
-  PACING_OPTIONS,
-  TIME_OPTIONS,
-} from "../settings";
+import { CAMERA_OPTIONS, CHANNELS, PACING_OPTIONS, TIME_OPTIONS } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
 import VoicePackSection from "../VoicePackSection";
-import { Channel, Check, Field, Group, GroupTitle } from "./styles";
+import { Channel, Check, Field, Group, GroupTitle, Keys } from "./styles";
+
+const SHORTCUT_HELP = [
+  ["K", "Pause or play"],
+  ["N", "Next play"],
+  ["R", "Replay"],
+  ["C", "Change camera"],
+  ["F", "Full screen"],
+] as const;
 
 type Props = {
   settings: BroadcastSettings;
@@ -22,9 +25,11 @@ type Props = {
   picture: PictureControls;
   alerts: AlertControls;
   voice: VoiceControls;
+  /** Shortcuts are only worth mentioning to someone who can press a key. */
+  hasKeyboard: boolean;
 };
 
-type ChoiceKey = "pacing" | "camera" | "commentary" | "timeOfDay";
+type ChoiceKey = "pacing" | "camera" | "timeOfDay";
 
 const SettingsPanel: React.FunctionComponent<Props> = ({
   settings,
@@ -32,6 +37,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   picture,
   alerts,
   voice,
+  hasKeyboard,
 }) => {
   const choice = (
     key: ChoiceKey,
@@ -63,12 +69,28 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   return (
     <div data-testid="broadcast-settings">
       <Group>
+        <GroupTitle>Commentary</GroupTitle>
+        <AnnouncerField settings={settings} onChange={onChange} />
+        {toggle("captions", "Captions")}
+        <VoicePackSection voice={voice} />
+      </Group>
+      <Group>
         <GroupTitle>Broadcast</GroupTitle>
         {choice("pacing", "Speed", PACING_OPTIONS)}
         {choice("camera", "Camera", CAMERA_OPTIONS)}
-        {choice("commentary", "Commentary", COMMENTARY_OPTIONS)}
-        {toggle("captions", "Commentary captions")}
-        {toggle("shortcuts", "Keyboard shortcuts (K, N, R, C, F)")}
+        {hasKeyboard && (
+          <>
+            {toggle("shortcuts", "Keyboard shortcuts")}
+            <Keys>
+              {SHORTCUT_HELP.map(([key, action]) => (
+                <div key={key}>
+                  <dt>{key}</dt>
+                  <dd>{action}</dd>
+                </div>
+              ))}
+            </Keys>
+          </>
+        )}
       </Group>
       <Group>
         <GroupTitle>Sound</GroupTitle>
@@ -123,10 +145,6 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
             <Icon name={alerts.volume === 0 ? "muted" : "sound"} />
           </IconButton>
         </Channel>
-      </Group>
-      <Group>
-        <GroupTitle>Commentary voices</GroupTitle>
-        <VoicePackSection voice={voice} />
       </Group>
       <Group>
         <GroupTitle>Picture</GroupTitle>
