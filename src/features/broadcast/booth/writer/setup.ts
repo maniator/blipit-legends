@@ -1,0 +1,142 @@
+import type { BoothLine } from "@feat/broadcast/booth/types";
+import type { State } from "@feat/gameplay/context/index";
+
+import type { Booth } from "./context";
+import { color, mood, pbp, PRIORITY } from "./context";
+import { findInsights } from "./insights";
+import { CHATTER, CHATTER_REPLY, INSIGHT } from "./phrases/insights";
+import * as OPEN from "./phrases/opening";
+import { FIRST_PITCH_RADIO, WINDUP_RADIO, WINDUP_TV } from "./phrases/pitches";
+import { viewTokens } from "./tokens";
+import type { BoothView } from "./view";
+import { buildView, leverage } from "./view";
+import { estimateSeconds } from "./words";
+
+/** Beats before the pitch. They are given only what the audience already knows. */
+
+/** Nobody has batted yet: every plate appearance leaves an out, a runner or a run behind. */
+const isLeadoff = (view: BoothView): boolean => {
+  const { state, batting } = view;
+  const placed = state.inning > 9 && Boolean(state.baseLayout[1]);
+  return (
+    state.outs === 0 &&
+    view.runnersOn === (placed ? 1 : 0) &&
+    !state.inningRuns[batting][state.inning - 1]
+  );
+};
+
+export const welcome = (booth: Booth, state: State): BoothLine[] => {
+  const view = buildView(state);
+  const tokens = viewTokens(view);
+  const underway = state.inning > 1 || state.outs > 0 || state.atBat === 1 || view.pitches > 0;
+  if (underway) return pbp(booth.deck.draw(OPEN.WELCOME_BACK, tokens), "engaged", PRIORITY.setup);
+  return [
+    ...pbp(booth.deck.draw(OPEN.WELCOME, tokens), "engaged", PRIORITY.setup),
+    ...color(booth.deck.draw(OPEN.WELCOME_REPLY, tokens), "engaged", PRIORITY.insight),
+  ];
+};
+
+/** Other remarks that must come between two of the same kind, unless the moment demands it. */
+const REMARK_SPACING = 9;
+
+const insightLine = (booth: Booth, view: BoothView, budget: number): BoothLine[] => {
+  const base = viewTokens(view);
+  for (const insight of findInsights(view, booth.memory)) {
+    if (booth.deck.hasTold(insight.fact)) continue;
+    const spoken = booth.lastRemark.get(insight.bank);
+    const recent = spoken !== undefined && booth.remarks - spoken < REMARK_SPACING;
+    if (recent && insight.weight < 6) continue;
+    const text = booth.deck.draw(
+      INSIGHT[insight.bank],
+      { ...base, ...insight.tokens },
+      { maxSeconds: budget, strict: true },
+    );
+    // The same sentence twice in one game is what makes a booth sound canned.
+    if (!text || booth.deck.hasTold(text)) continue;
+    booth.deck.tell(text);
+    booth.deck.tell(insight.fact);
+    booth.lastRemark.set(insight.bank, booth.remarks++);
+    return color(text, mood(leverage(view)), PRIORITY.insight);
+  }
+  return [];
+};
+
+export const matchup = (booth: Booth, state: State): BoothLine[] => {
+  const { deck, style } = booth;
+  const view = buildView(state);
+  const tokens = viewTokens(view);
+  const energy = mood(leverage(view));
+  const radio = style === "radio";
+  const budget = { maxSeconds: booth.available };
+  const lines: BoothLine[] = [];
+  booth.sinceReset++;
+
+  if (isLeadoff(view)) {
+    // The half-inning break has usually just given the score.
+    const scoreIsFresh = booth.sinceReset <= 1;
+    booth.sinceReset = 0;
+    const opening = state.inning === 1 && view.pitches === 0;
+    if (opening) lines.push(...pbp(deck.draw(OPEN.STARTER, tokens), energy, PRIORITY.setup));
+    const bank = scoreIsFresh ? OPEN.LEADOFF : OPEN.LEADOFF_SCORED;
+    lines.push(...pbp(deck.draw(bank, tokens, budget), energy, PRIORITY.setup + 1));
+  } else {
+    const appearances = view.line.atBats + view.line.walks + view.line.sacFlies;
+    const intro =
+      (appearances === 0 ? deck.draw(OPEN.INTRODUCE, tokens, budget) : null) ??
+      deck.draw(OPEN.RETURNING, tokens, budget) ??
+      deck.draw(OPEN.WALKED_EARLIER, tokens, budget) ??
+      deck.draw(OPEN.RETURNING_PLAIN, tokens, budget);
+    const scene = view.runnersOn > 0 ? OPEN.TRAFFIC : radio ? OPEN.EMPTY : null;
+    const setting = scene && deck.draw(scene, tokens);
+    lines.push(...pbp(setting ? `${intro} ${setting}` : intro, energy, PRIORITY.setup + 1));
+    if (booth.sinceReset >= (radio ? 3 : 5)) {
+      booth.sinceReset = 0;
+      lines.push(...pbp(deck.draw(OPEN.RESET, tokens), energy, PRIORITY.setup));
+    }
+  }
+  const spent = lines.reduce((sum, l) => sum + estimateSeconds(l.text), 0);
+  if (deck.roll("matchup") < (radio ? 0.75 : 0.5) + leverage(view) * 0.3) {
+    lines.push(...insightLine(booth, view, booth.available - spent));
+  }
+  return lines;
+};
+
+export const betweenPitches = (booth: Booth, state: State): BoothLine[] => {
+  const { deck, style, available } = booth;
+  const view = buildView(state);
+  const stakes = leverage(view);
+  const appetite = (style === "radio" ? 0.5 : 0.24) + stakes * 0.15;
+  if (deck.roll("between") < appetite) {
+    const lines = insightLine(booth, view, available);
+    if (lines.length) return lines;
+  }
+  if (stakes < 0.35 && deck.roll("chatter") < (style === "radio" ? 0.2 : 0.09)) {
+    const fact = `chatter:${state.inning}${state.atBat}`;
+    if (deck.hasTold(fact)) return [];
+    const quip = deck.draw(CHATTER, {}, { maxSeconds: available, strict: true });
+    if (!quip || deck.hasTold(quip)) return [];
+    deck.tell(quip);
+    deck.tell(fact);
+    const left = available - estimateSeconds(quip);
+    const reply =
+      deck.roll("reply") < 0.5
+        ? deck.draw(CHATTER_REPLY, {}, { maxSeconds: left, strict: true })
+        : null;
+    return [...color(quip, "calm", PRIORITY.chatter + 1), ...pbp(reply, "calm", PRIORITY.chatter)];
+  }
+  return [];
+};
+
+export const windup = (booth: Booth, state: State): BoothLine[] => {
+  const { deck, style, available } = booth;
+  const view = buildView(state);
+  const visit = `first:${view.batter.id}:${state.inning}:${state.atBat}`;
+  const first = state.balls === 0 && state.strikes === 0 && !deck.hasTold(visit);
+  const radio = style === "radio";
+  if (!radio && (first || deck.roll("windup") > 0.1 + leverage(view) * 0.35)) return [];
+  if (radio && deck.roll("windup") > 0.65) return [];
+  if (first) deck.tell(visit);
+  const bank = first ? FIRST_PITCH_RADIO : radio ? WINDUP_RADIO : WINDUP_TV;
+  const text = deck.draw(bank, viewTokens(view), { maxSeconds: available, strict: true });
+  return pbp(text, mood(leverage(view)), PRIORITY.setup);
+};

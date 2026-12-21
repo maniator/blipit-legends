@@ -1,0 +1,163 @@
+import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
+
+export const PITCH_WORDS: Record<PitchType, string[]> = {
+  fastball: ["fastball", "heater", "four-seamer"],
+  curveball: ["curveball", "curve", "breaking ball"],
+  slider: ["slider", "breaking ball"],
+  changeup: ["changeup", "off-speed pitch", "change"],
+};
+
+/** Television: mostly let the picture work. */
+export const WINDUP_TV = [
+  "{pitcher} is ready.",
+  "{countDash}.",
+  "{countDash} to {batter}.",
+  "The {countDash} pitch.",
+  "Here's the {countDash}.",
+];
+export const WINDUP_RADIO = [
+  "{pitcher} sets, and the {countDash} pitch.",
+  "{pitcher} looks in for the sign. Here's the {countDash}.",
+  "Now the windup, and the {countDash} pitch to {batter}.",
+  "{pitcher} deals.",
+  "{pitcher} rocks and fires.",
+  "{pitcher} nods, and here it comes.",
+  "{countDash} on {batter}. Here's the pitch.",
+  "The {countDash} delivery.",
+  "{batter} waits. {pitcher} comes home with it.",
+  "Here comes the {countDash}.",
+  "{pitcher} is set. The pitch.",
+];
+export const FIRST_PITCH_RADIO = [
+  "{pitcher} into the motion, and the first pitch to {batter}.",
+  "The first pitch to {batter}.",
+  "{pitcher} starts {batter} off.",
+];
+
+export const BALL = [
+  "Ball {ballNumber}.",
+  "Misses. {count}.",
+  "No, says the umpire. {count}.",
+  "{batter} lets it go by. {count}.",
+  "Took it for a ball. {count}.",
+  "{ifLow}Low, {count}.",
+  "{ifOutside}Misses outside. {count}.",
+  "Just misses. {count}.",
+  "{pitch} misses. {count}.",
+  "{ifInside}Inside, {count}.",
+  "Didn't get the call. {count}.",
+  "{batter} lays off. {count}.",
+  "{ifHigh}Too high with the {pitch}. {count}.",
+  "{ifLow}{pitch} in the dirt, {count}.",
+  "Good take by {batter}. {count}.",
+  "{batter} wasn't fooled by the {pitch}. {count}.",
+];
+export const BALL_RADIO = [
+  "{ifOutside}{pitch}, off the outside corner, and it's {count}.",
+  "{ifHigh}That one misses up high with the {pitch}. {count} now to {batter}.",
+  "{ifOutside}Takes the {pitch} just outside. The count goes to {count}.",
+  "{ifLow}{batter} watches a {pitch} drop below the knees. {count}.",
+];
+export const CALLED = [
+  "Strike {strikeNumber} called.",
+  "{pitch} for a strike. {count}.",
+  "{ifCorner}Got the corner. {count}.",
+  "{batter} takes a strike. {count}.",
+  "{ifMiddle}Right down the middle. {count}.",
+  "Drops the {pitch} in there. {count}.",
+  "{ifOutside}On the outside corner, {count}.",
+  "Called strike. {count}.",
+  "Watched it go by, strike. {count}.",
+  "In there. {count}.",
+  "Good {pitch}, called a strike. {count}.",
+  "{ifLow}At the knees. {count}.",
+];
+export const CALLED_RADIO = [
+  "{ifInside}{pitch} on the inside corner, strike called. {count} to {batter}.",
+  "In there with a {pitch}, and the count is {count}.",
+  "{batter} takes a {pitch} for a strike. {count}.",
+];
+export const WHIFF = [
+  "Swing and a miss. {count}.",
+  "Missed it. {count}.",
+  "Nothing but air. {count}.",
+  "{batter} swings through the {pitch}. {count}.",
+  "{batter} came up empty. {count}.",
+  "Chased the {pitch}. {count}.",
+  "Swung right through it. {count}.",
+  "Big swing, nothing there. {count}.",
+  "Fooled on the {pitch}. {count}.",
+  "Couldn't catch up to it. {count}.",
+  "{ifLow}Swings over the {pitch}. {count}.",
+];
+export const WHIFF_RADIO = [
+  "{batter} swings and misses at a {pitch}. The count is {count}.",
+  "{pitch}, and {batter} waves right through it. {count}.",
+];
+export const FOUL = [
+  "Fouled away.",
+  "Foul ball. {count}.",
+  "Fouls it away. {count}.",
+  "{batter} gets a piece, foul.",
+  "Foul. {count}.",
+  "Sent foul, {count}.",
+  "Off the bat, and foul.",
+  "{ifSame}Got a piece of it. Still {count}.",
+  "Fouled off. {count}.",
+  "{ifSame}{batter} spoils it. {count}.",
+  "{ifSame}Just stayed alive on the {pitch}.",
+  "Out of play. {count}.",
+];
+export const FOUL_RADIO = [
+  "Fouled away. {count} the count.",
+  "{ifSame}{batter} fights off the {pitch}. It's still {count}.",
+  "Foul ball, out of play. {count} on {batter}.",
+];
+export const FULL_COUNT = [
+  "And the count goes full.",
+  "Three and two.",
+  "That fills the count.",
+  "Full count to {batter}.",
+  "Now it's three and two on {batter}.",
+];
+
+export const STRIKEOUT_SWINGING = [
+  "Swing and a miss, strike three!",
+  "Struck out swinging!",
+  "Got {batter} swinging. {outNumber}.",
+  "Strike three! {batter} goes down on the {pitch}.",
+  "{pitcher} blows it by for strike three.",
+  "Down goes {batter}, on a nasty {pitch}.",
+  "Swings through the {pitch}, and {batter} is gone.",
+  "{pitcher} puts {batter} away. {outNumber}.",
+];
+export const STRIKEOUT_LOOKING = [
+  "Strike three called!",
+  "Caught looking! {outNumber}.",
+  "Rung up! {batter} just stood and watched it.",
+  "Frozen by the {pitch}. Strike three.",
+  "Called strike three, and {batter} can't believe it.",
+  "{ifCorner}{pitcher} paints the corner, and {batter} is out on strikes.",
+  "Took it for strike three. {outNumber}.",
+];
+export const STRIKEOUT_BUNT = ["Strike three, and {batter} is out of there."];
+export const WALK = [
+  "Ball four. {batter} is aboard.",
+  "Ball four, and {batter} takes first.",
+  "Lost {batter}. That's a walk.",
+  "{ifLow}Low, ball four. {batter} trots down to first.",
+  "A walk to {batter}.",
+  "{batter} works the walk.",
+  "{ifOutside}Outside, and {batter} has a free pass.",
+];
+export const WALK_FORCES_RUN = [
+  "Ball four, and that forces in a run!",
+  "{pitcher} has walked in a run!",
+  "Bases loaded walk! {scorer} comes in to score.",
+];
+export const INTENTIONAL_WALK = [
+  "They'll put {batter} on intentionally.",
+  "Four fingers from the dugout. {batter} is given first base.",
+  "{field} {field:have} seen enough of {batter}. That's an intentional walk.",
+  "No pitch to hit for {batter}. {field} will take their chances with the next one.",
+];
