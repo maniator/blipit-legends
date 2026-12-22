@@ -1,4 +1,7 @@
-import { armOutside } from "@feat/broadcast/motion/testProbe";
+import { armOutside } from "@blipit/scene3d/motion/testProbe";
+import { sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
@@ -7,10 +10,8 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
 import { battingSide } from "./cast";
-import { sampleActor, sampleRoot } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-import type { ActorTrack, PlayScript } from "./types";
 
 type Pacing = "realistic" | "brisk" | "fast";
 

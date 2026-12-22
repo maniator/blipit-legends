@@ -1,4 +1,5 @@
-import { coachSpot, distance } from "@feat/broadcast/field/geometry";
+import { coachSpot, distance } from "@blipit/scene3d/field/geometry";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { expect, it, vi } from "vitest";
 
@@ -7,7 +8,6 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
 import { behindRail } from "./dugoutWay";
-import { sampleRoot } from "./sampling";
 import type { Stage } from "./stage";
 import { castFor, stageAfter } from "./stage";
 import { CLOSE_ENOUGH } from "./warmups";

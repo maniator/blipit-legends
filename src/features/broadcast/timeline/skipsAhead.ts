@@ -1,10 +1,11 @@
-import { distance } from "@feat/broadcast/field/geometry";
-import { coachSpot } from "@feat/broadcast/field/geometry";
+import { distance } from "@blipit/scene3d/field/geometry";
+import { coachSpot } from "@blipit/scene3d/field/geometry";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 
 import { isBelow } from "./dugoutWay";
-import { sampleRoot } from "./sampling";
 import type { Stage, StagePlayer } from "./stage";
-import type { ActorTrack, PlayScript } from "./types";
 
 /** Metres from where somebody was that a viewer notices. */
 const NOTICED = 0.8;

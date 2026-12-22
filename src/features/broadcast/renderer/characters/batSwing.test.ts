@@ -1,10 +1,13 @@
-import { getMotionInfo, REST_SKELETON, sampleMotion, solvePose } from "@feat/broadcast/motion";
+import { getMotionInfo, REST_SKELETON, sampleMotion, solvePose } from "@blipit/scene3d/motion";
+import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
+import { gripOffset } from "@blipit/scene3d/renderer/characters/character";
+import { batOf } from "@blipit/scene3d/renderer/characters/hands.testHelper";
+import { bottomHand, sampleActor } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { paceOf } from "@feat/broadcast/renderer/scene/ActorPool";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { bottomHand, sampleActor } from "@feat/broadcast/timeline/sampling";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
-import type { ActorTrack } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -14,14 +17,10 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { gripOffset } from "./character";
-import { batOf } from "./hands.testHelper";
-import { loadCharacterLibrary } from "./index";
-
 // Many plays at sixty pictures a second take a while on a busy machine.
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
-const FOLDER = path.resolve("public/broadcast/characters");
+const FOLDER = path.resolve("packages/scene3d/public/broadcast/characters");
 const FRAME = 1 / 60;
 /** Radians in one picture that a correction may add to the movement's own turn. */
 const LARGEST_JUMP = 0.08;

@@ -1,16 +1,16 @@
-import { solePoint } from "@feat/broadcast/motion/reach";
-import { getMotionInfo } from "@feat/broadcast/motion/sample";
-import { legBends, momentOf } from "@feat/broadcast/motion/testProbe";
+import { solePoint } from "@blipit/scene3d/motion/reach";
+import { getMotionInfo } from "@blipit/scene3d/motion/sample";
+import { legBends, momentOf } from "@blipit/scene3d/motion/testProbe";
+import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
-import { sampleActor, toWorld } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-import type { ActorTrack } from "./types";
 
 const SIDES = ["l", "r"] as const;
 const { duration, markers } = getMotionInfo("field_dive");

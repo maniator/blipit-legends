@@ -1,11 +1,12 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { bodyAt, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { behindRail, isBelow } from "@feat/broadcast/timeline/dugoutWay";
-import { bodyAt, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import type { PitchEvent, PlayEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it, vi } from "vitest";

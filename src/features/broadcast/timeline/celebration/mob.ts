@@ -1,8 +1,8 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, yawToward } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance, yawToward } from "@blipit/scene3d/field/geometry";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 
 import type { ActorDraft } from "../actorDraft";
-import { cosmeticFor } from "../cosmetic";
 
 /** Shoulder to shoulder, metres of ring per person. */
 const ELBOW = 0.74;

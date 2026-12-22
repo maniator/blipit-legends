@@ -1,5 +1,5 @@
-import type { DefensivePosition, GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { DEFENSIVE_POSITIONS, distance, yawToward } from "@feat/broadcast/field/geometry";
+import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import { DEFENSIVE_POSITIONS, distance, yawToward } from "@blipit/scene3d/field/geometry";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "../actorDraft";

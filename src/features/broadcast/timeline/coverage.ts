@@ -1,9 +1,9 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import type { ActorRole, Shot, ShotKind } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 
-import type { Cosmetic } from "./cosmetic";
-import { cosmeticFor } from "./cosmetic";
-import type { ActorRole, Shot, ShotKind } from "./types";
 import { weariness } from "./weariness";
 
 /** One picture in a sequence, before it has a time. */

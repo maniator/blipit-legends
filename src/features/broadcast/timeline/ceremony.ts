@@ -1,6 +1,7 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
-import { getMotionInfo } from "@feat/broadcast/motion";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance, dugoutSpot, yawToward } from "@blipit/scene3d/field/geometry";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type {
   PinchRunnerEvent,
   PlayEvent,
@@ -28,7 +29,6 @@ import { routeLength, travel } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
 import { castFor, fieldSpot, leadOff, matchStage } from "./stage";
-import type { Pacing } from "./types";
 
 type Shown = Exclude<Pacing, "instant">;
 const LENGTH: Record<Shown, { change: number; pinch: number; shift: number }> = {

@@ -1,4 +1,4 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import {
   distance,
   dugoutDoor,
@@ -6,14 +6,15 @@ import {
   onDeckSpot,
   UMPIRE_SPOTS,
   yawToward,
-} from "@feat/broadcast/field/geometry";
-import { getMotionExit, getMotionInfo } from "@feat/broadcast/motion";
+} from "@blipit/scene3d/field/geometry";
+import { getMotionExit, getMotionInfo } from "@blipit/scene3d/motion";
+import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import type { ActorRole, Pacing, ShotKind } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 
 import type { ActorDraft } from "./actorDraft";
 import { coachCrosses } from "./coachWalk";
-import type { Cosmetic } from "./cosmetic";
-import { cosmeticFor } from "./cosmetic";
 import {
   behindRail,
   doorFor,
@@ -29,7 +30,6 @@ import { offsetBy, routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
 import { castFor, matchStage, nearDugout } from "./stage";
-import type { ActorRole, Pacing, ShotKind } from "./types";
 import type { WarmupMoment } from "./warmups";
 import { CLOSE_ENOUGH, roundTheHorn, warmUp } from "./warmups";
 

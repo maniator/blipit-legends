@@ -1,12 +1,13 @@
-import { BASES, distance } from "@feat/broadcast/field/geometry";
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import { BASES, distance } from "@blipit/scene3d/field/geometry";
+import { sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { describe, expect, it } from "vitest";
 
 import { playUntil } from "@test/helpers/broadcast";
 
 import { ending, filmUntil } from "../regressions/games.testHelper";
 import { buildPlayScript } from "./buildScript";
-import { sampleActor, sampleBall, sampleRoot } from "./sampling";
 
 const INFIELD = new Set(["1B", "2B", "3B", "SS"]);
 const plays = playUntil(11, {

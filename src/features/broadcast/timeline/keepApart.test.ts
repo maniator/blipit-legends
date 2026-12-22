@@ -1,4 +1,6 @@
-import { DUGOUT, dugoutCentre, offsetPoint } from "@feat/broadcast/renderer/ballpark/layout";
+import { DUGOUT, dugoutCentre, offsetPoint } from "@blipit/scene3d/renderer/ballpark/layout";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { expect, it, vi } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
@@ -6,7 +8,6 @@ import { takeTurn } from "@test/helpers/takeTurn";
 import { filmGame } from "../regressions/games.testHelper";
 import { isBelow } from "./dugoutWay";
 import { spotAt } from "./keepApart";
-import type { ActorTrack, PlayScript } from "./types";
 
 vi.setConfig({ testTimeout: 300_000 });
 

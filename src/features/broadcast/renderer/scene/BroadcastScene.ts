@@ -1,5 +1,21 @@
-import type { CrowdMusic } from "@feat/broadcast/audio/types";
-import { GraphicsLost } from "@feat/broadcast/downloadProblem";
+import type { Seat } from "@blipit/scene3d/renderer/ballpark/stands";
+import type { CameraMode } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { FreeCamera } from "@blipit/scene3d/renderer/cameras/FreeCamera";
+import { EyesView } from "@blipit/scene3d/renderer/eyes/EyesView";
+import { loadFilm } from "@blipit/scene3d/renderer/finish/filmCurve";
+import { type Focus, focusFor } from "@blipit/scene3d/renderer/finish/focus";
+import { PictureFinish } from "@blipit/scene3d/renderer/finish/PictureFinish";
+import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
+import { comingDown, outOfSight } from "@blipit/scene3d/renderer/scene/comingDown";
+import { FrameGovernor } from "@blipit/scene3d/renderer/scene/FrameGovernor";
+import { NEAR, nearPlaneOf } from "@blipit/scene3d/renderer/scene/nearPlane";
+import { PortraitCamera } from "@blipit/scene3d/renderer/scene/PortraitCamera";
+import { createSketchLibrary } from "@blipit/scene3d/renderer/scene/sketchCharacters";
+import { warmUp } from "@blipit/scene3d/renderer/scene/warmUp";
+import { Blink } from "@blipit/scene3d/renderer/seat/blink";
+import { LiveFeed } from "@blipit/scene3d/renderer/seat/LiveFeed";
+import { SeatView } from "@blipit/scene3d/renderer/seat/SeatView";
 import type {
   Ballpark,
   CharacterLibrary,
@@ -10,39 +26,24 @@ import type {
   TeamLook,
   TeamRoster,
   TimeOfDay,
-} from "@feat/broadcast/renderer/types";
-import { gateOpen } from "@feat/broadcast/timeline/bullpen";
+} from "@blipit/scene3d/renderer/types";
 import {
   gameBallShows,
   sampleBall,
   sampleRoot,
   sampleSpareBall,
-} from "@feat/broadcast/timeline/sampling";
-import type { CrowdReaction, PlayScript, Shot } from "@feat/broadcast/timeline/types";
+} from "@blipit/scene3d/timeline/sampling";
+import type { CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
+import type { CrowdMusic } from "@feat/broadcast/audio/types";
+import { GraphicsLost } from "@feat/broadcast/downloadProblem";
+import { gateOpen } from "@feat/broadcast/timeline/bullpen";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
-import type { Seat } from "../ballpark/stands";
-import type { CameraMode } from "../cameras/CameraRig";
-import { CameraRig } from "../cameras/CameraRig";
-import { FreeCamera } from "../cameras/FreeCamera";
-import { EyesView } from "../eyes/EyesView";
-import { loadFilm } from "../finish/filmCurve";
-import { type Focus, focusFor } from "../finish/focus";
-import { PictureFinish } from "../finish/PictureFinish";
-import { Blink } from "../seat/blink";
-import { LiveFeed } from "../seat/LiveFeed";
-import { SeatView } from "../seat/SeatView";
 import { ActorPool, SETTING_UP } from "./ActorPool";
-import { BallView } from "./BallView";
-import { comingDown, outOfSight } from "./comingDown";
 import type { Laundry } from "./dirt";
-import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
-import { NEAR, nearPlaneOf } from "./nearPlane";
-import { PortraitCamera } from "./PortraitCamera";
 import { type SavedNumbers, Shirts } from "./shirts";
-import { createSketchLibrary } from "./sketchCharacters";
-import { warmUp } from "./warmUp";
 
 export interface SceneParts {
   loadCharacterLibrary: LoadCharacterLibrary | null;

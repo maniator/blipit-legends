@@ -1,4 +1,4 @@
-import type { DefensivePosition, GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
   BALL_RADIUS,
   benchSpot,
@@ -6,18 +6,18 @@ import {
   distance,
   SECOND,
   yawToward,
-} from "@feat/broadcast/field/geometry";
-import { groundHeight } from "@feat/broadcast/field/ground";
-import { getMotionInfo } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
+} from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { flight } from "@blipit/scene3d/timeline/ballistics";
+import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
+import { toLocal } from "@blipit/scene3d/timeline/sampling";
+import type { ActorRole, BallSegment } from "@blipit/scene3d/timeline/types";
 
 import type { BallDraft } from "./ballDraft";
-import { flight } from "./ballistics";
-import type { Cosmetic } from "./cosmetic";
 import { spotAt } from "./keepApart";
-import { toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
-import type { ActorRole, BallSegment } from "./types";
 
 /**
  * What the side in the field does between innings: the pitcher throws to the catcher, the first

@@ -1,12 +1,12 @@
-import { DEFENSIVE_POSITIONS } from "@feat/broadcast/field/geometry";
+import { DEFENSIVE_POSITIONS } from "@blipit/scene3d/field/geometry";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
-import { cosmeticFor } from "./cosmetic";
 import { wayIn, wayOff } from "./dugoutWay";
 import { keepApart } from "./keepApart";
 import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
-import type { Pacing } from "./types";
 
 interface EndOptions {
   over: number;

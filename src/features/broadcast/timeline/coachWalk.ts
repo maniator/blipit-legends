@@ -1,5 +1,5 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { coachSpot, distance } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { coachSpot, distance } from "@blipit/scene3d/field/geometry";
 
 import { lastPart, wayOut } from "./dugoutWay";
 import { routeLength } from "./route";

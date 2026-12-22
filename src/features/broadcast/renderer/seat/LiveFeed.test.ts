@@ -1,13 +1,12 @@
+import { LiveFeed } from "@blipit/scene3d/renderer/seat/LiveFeed";
+import { DEFAULT_SEAT, eyeAt, SCREEN, seatFor } from "@blipit/scene3d/renderer/seat/seats";
+import type { Ballpark, QualityLevel } from "@blipit/scene3d/renderer/types";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { WebGLRenderer } from "three";
 import { PerspectiveCamera, Scene } from "three";
 import { describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
-
-import type { Ballpark, QualityLevel } from "../types";
-import { LiveFeed } from "./LiveFeed";
-import { DEFAULT_SEAT, eyeAt, SCREEN, seatFor } from "./seats";
 
 const script = buildPlayScript(playGame(1).events[0]!, { stage: null, pacing: "realistic" });
 

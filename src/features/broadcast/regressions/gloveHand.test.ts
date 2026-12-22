@@ -1,13 +1,14 @@
-import { ActorPool } from "@feat/broadcast/renderer/scene/ActorPool";
 import type {
   Character,
   CharacterLibrary,
   CharacterSpec,
   TeamLook,
-} from "@feat/broadcast/renderer/types";
+} from "@blipit/scene3d/renderer/types";
+import { sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import { ActorPool } from "@feat/broadcast/renderer/scene/ActorPool";
 import { pitchingHand } from "@feat/broadcast/timeline/cast";
-import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { Group, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
 

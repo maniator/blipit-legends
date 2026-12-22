@@ -1,3 +1,11 @@
+import type {
+  ActorRole,
+  BoothBeat,
+  Pacing,
+  PregameMoment,
+  Shot,
+} from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
@@ -6,7 +14,6 @@ import { fillBench } from "./bench";
 import { postCoaches } from "./coaches";
 import { ScriptDraft } from "./scriptDraft";
 import { castFor } from "./stage";
-import type { ActorRole, BoothBeat, Pacing, PlayScript, PregameMoment, Shot } from "./types";
 
 /**
  * What a broadcast shows before the first pitch: the park, the starting pitchers, both batting

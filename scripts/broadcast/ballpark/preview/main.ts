@@ -1,15 +1,15 @@
 /**
  * Renders the ballpark by itself, one requested frame at a time. Driven by `shoot.mjs`.
  */
-import { createBallpark } from "@feat/broadcast/renderer/ballpark";
-import { handsNear } from "@feat/broadcast/renderer/ballpark/stands";
+import { createBallpark } from "@blipit/scene3d/renderer/ballpark";
+import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import type {
   Ballpark,
   QualityLevel,
   ScoreboardFeed,
   TimeOfDay,
-} from "@feat/broadcast/renderer/types";
-import type { CrowdReaction } from "@feat/broadcast/timeline/types";
+} from "@blipit/scene3d/renderer/types";
+import type { CrowdReaction } from "@blipit/scene3d/timeline/types";
 import {
   ACESFilmicToneMapping,
   type BufferGeometry,
