@@ -1080,7 +1080,7 @@ The owner on 2026-12-22: "when will we have full seasons with playoffs etc?", th
 
 ### Story 19.29: Sixteen teams in two leagues
 
-The owner on 2026-12-22: "when will we have full seasons with playoffs etc?", then "Build all of it now". Part of 19.4, taken forward. Playoffs in both leagues follow there.
+The owner on 2026-12-22: "when will we have full seasons with playoffs etc?", then "Build all of it now". Part of 19.4, taken forward. Its playoffs, LG-34 and LG-35 of the league PRD, are the part of 19.4 that comes after it.
 
 - **Done when:** A new season can have 16 teams with 60 games each, 30 of them at home, in two leagues of two divisions of four. A team plays 12 games against each division rival and 6 against each team of the other division. The season page has a table for each division, and the next season keeps the divisions. Generated teams never share a city, nickname or abbreviation within a season, and seasons of eight teams come out as before.
 

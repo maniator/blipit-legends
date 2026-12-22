@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { finalGameNumber, isFinalGame } from "@blipit/league";
+import { playoffGameOf } from "@blipit/league";
 import { simulateGame } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { GameActionBtn } from "@feat/leagues/components/styles";
@@ -15,6 +15,8 @@ import {
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
+import { playoffGameName, type SeasonLeagues } from "@feat/leagues/utils/playoffNames";
+import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
@@ -47,6 +49,15 @@ import {
 
 const UNKNOWN_AWAY: SeasonTeamNames = { full: "Away", short: "AWAY" };
 const UNKNOWN_HOME: SeasonTeamNames = { full: "Home", short: "HOME" };
+
+/** What the games of a day are, whose semifinals are at the same game. */
+const headingOf = (season: SeasonLeagues, [game, ...others]: SeasonGameRecord[]): string => {
+  const playoffGame = playoffGameOf(game);
+  if (!playoffGame) return `Day ${game.gameDay + 1}`;
+  if (others.length === 0) return playoffGameName(season, playoffGame);
+  const { round, number } = playoffGame;
+  return `${round.includes("semi") ? "Semifinals" : "League finals"}, game ${number}`;
+};
 
 const dayId = (gameDay: number) => `schedule-day-${gameDay}`;
 const rowId = (gameId: string) => `schedule-game-${gameId}`;
@@ -179,6 +190,8 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     );
   }
 
+  const { playoffs } = seasonProgressOf(season);
+
   // Not left to the browser, because the link would add a page to go back through.
   const goToCurrentDay = (event: React.MouseEvent) => {
     event.preventDefault();
@@ -201,7 +214,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
       <PageTitle>Schedule</PageTitle>
       {season.status === "active" && season.currentGameDay > 0 && (
         <GoToDayLink href={`#${dayId(season.currentGameDay)}`} onClick={goToCurrentDay}>
-          Go to day {season.currentGameDay + 1}
+          Go to {playoffs ? playoffs.toLowerCase() : `day ${season.currentGameDay + 1}`}
         </GoToDayLink>
       )}
 
@@ -212,9 +225,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
           {byDay.map(([day, dayGames]) => (
             <DaySection key={day}>
               <DayHeader id={dayId(day)} tabIndex={-1}>
-                {isFinalGame(dayGames[0])
-                  ? `The final, game ${finalGameNumber(dayGames[0])}`
-                  : `Day ${day + 1}`}
+                {headingOf(season, dayGames)}
               </DayHeader>
               {dayGames.map((game) => {
                 const away = teamNamesById.get(game.awaySeasonTeamId) ?? UNKNOWN_AWAY;

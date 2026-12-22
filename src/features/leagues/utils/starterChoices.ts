@@ -1,4 +1,4 @@
-import { getPitcherFatigueConstants, isFinalGame, selectPitchers } from "@blipit/league";
+import { getPitcherFatigueConstants, isPlayoffGame, selectPitchers } from "@blipit/league";
 import type {
   SeasonGameRecord,
   SeasonPlayerStateRecord,
@@ -38,7 +38,7 @@ export const seasonPitching = async (
     seasonId,
     status: "completed",
   });
-  const gameIds = games.filter((game) => !isFinalGame(game)).map(({ id }) => id);
+  const gameIds = games.filter((game) => !isPlayoffGame(game)).map(({ id }) => id);
   const lines = await readStored<PitcherGameStatRecord>(db.pitcherGameStats, {
     gameId: { $in: gameIds },
     teamId: customTeamId,

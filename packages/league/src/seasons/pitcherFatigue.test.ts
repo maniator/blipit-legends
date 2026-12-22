@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { computePitcherFatigueUpdates } from "./pitcherFatigue";
+import { computePitcherFatigueUpdates, restAfterDaysOff } from "./pitcherFatigue";
 import type { SeasonPlayerStateRecord } from "./types";
 
 const makePlayerState = (overrides: Partial<SeasonPlayerStateRecord>): SeasonPlayerStateRecord => ({
@@ -249,5 +249,24 @@ describe("computePitcherFatigueUpdates", () => {
     expect(patch?.pitcherAvailability).toBe(0.2);
     // Starts still incremented for SPs even on back-to-back (they did start).
     expect(patch?.pitcherStartsThisSeason).toBe(2);
+  });
+});
+
+describe("restAfterDaysOff", () => {
+  const rosterSnapshot = { pitchers: [{ id: "sp", pitchingRole: "SP" }, { id: "rp" }] };
+  const after = (playerId: string, daysOff: number) =>
+    restAfterDaysOff({ pitcherDaysRest: 2, pitcherAvailability: 0.4 }, daysOff, {
+      playerId,
+      rosterSnapshot,
+      rulesetVersion: 1,
+    });
+
+  it("rests starters and relievers by their own curve", () => {
+    expect(after("sp", 1)).toEqual({ pitcherDaysRest: 3, pitcherAvailability: 0.75 });
+    expect(after("rp", 1)).toEqual({ pitcherDaysRest: 3, pitcherAvailability: 1 });
+  });
+
+  it("changes nothing without a day off", () => {
+    expect(after("sp", 0)).toEqual({ pitcherDaysRest: 2, pitcherAvailability: 0.4 });
   });
 });

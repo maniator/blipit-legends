@@ -51,6 +51,13 @@ afterEach(() => {
 });
 
 describe("SkipAhead", () => {
+  it.each(["final", "playoffs"] as const)("says that it stops before the %s", (stopsBefore) => {
+    ask.mockReturnValue(false);
+    open({ stopsBefore });
+    fireEvent.click(screen.getByRole("button", { name: `Play to the ${stopsBefore}` }));
+    expect(ask).toHaveBeenCalledWith(expect.stringContaining(`left before the ${stopsBefore}.`));
+  });
+
   it("plays a week once, shows how far it is and then says what it did", async () => {
     open();
     const button = screen.getByTestId("play-week-button");

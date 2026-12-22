@@ -76,4 +76,36 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await expect(page.getByRole("table").first()).toContainText(before[4]);
     await expect(page.getByRole("table").nth(1)).toContainText(before[0]);
   });
+
+  test("16 teams play a whole season, with playoffs in both leagues", async ({ page }) => {
+    test.setTimeout(420_000);
+    page.on("dialog", (dialog) => void dialog.accept());
+    await resetAppState(page);
+    await page.goto("/leagues/new?mode=allAutogen");
+    await page.getByRole("radio", { name: "16 teams" }).check();
+    for (let i = 0; i < 3; i++) await page.getByTestId("wizard-next-button").click();
+
+    // Divisions of the player's own must seed the playoffs as drawn ones do.
+    const teams = page.locator("button[aria-pressed]");
+    await teams.nth(0).click();
+    await teams.nth(12).click();
+    await page.getByRole("textbox", { name: "Name of league 1", exact: true }).fill("Coast League");
+    await page.getByTestId("wizard-next-button").click();
+    await expect(page.getByText("Four teams of each league")).toBeVisible();
+    await page.getByRole("radio", { name: "Nobody, just watch" }).check();
+    await page.getByTestId("create-season-button").click();
+
+    await page.getByRole("button", { name: "Play to the playoffs" }).click();
+    const bracket = page.getByTestId("playoff-bracket");
+    await expect(bracket).toBeVisible({ timeout: 200_000 });
+    await expect(bracket.getByRole("heading", { name: /^(Coast|West) League$/ })).toHaveCount(2);
+    for (const series of ["east-semi1", "east-semi2", "west-semi1", "west-semi2"]) {
+      await expect(page.getByTestId(`${series}-card`)).toBeVisible();
+    }
+
+    await page.getByTestId("simulate-rest-button").click();
+    const champion = page.getByTestId("champion-card");
+    await expect(champion).toContainText(/4–[0-3] in the final/, { timeout: 120_000 });
+    await expect(page.getByText("Series that are over (6)")).toBeVisible();
+  });
 });

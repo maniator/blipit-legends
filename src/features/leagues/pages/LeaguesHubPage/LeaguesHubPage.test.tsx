@@ -222,7 +222,7 @@ describe("LeaguesHubPage after a season", () => {
     expect(screen.queryByTestId("leader-hr")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Regular season" })).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /Reno Owls Your team 1 0/ })).toBeInTheDocument();
-    expect(screen.getByTestId("best-game-biggest-win")).toHaveTextContent(/Game \d of the final/);
+    expect(screen.getByTestId("best-game-biggest-win")).toHaveTextContent(/The final, game \d/);
 
     fireEvent.click(within(screen.getByTestId("final-card")).getAllByRole("link")[0]);
     expect(router.state.location.state).toEqual({ openedFrom: "Leagues" });

@@ -7,7 +7,13 @@
  */
 import "fake-indexeddb/auto";
 
-import { divisionsOf, seasonsOfSameLeague } from "@blipit/league";
+import {
+  divisionsOf,
+  FINAL_FORMAT,
+  FOUR_TEAM_FORMAT,
+  seasonsOfSameLeague,
+  TWO_LEAGUE_FORMAT,
+} from "@blipit/league";
 import { _resetLockCacheForTests } from "@feat/customTeams/storage/customTeamStore";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -245,8 +251,7 @@ describe("a season of two leagues with divisions", () => {
 
     expect(season.leagues.map(({ teamIds }) => teamIds.length)).toEqual([8, 8]);
     expect(divisionsOf(season).map(({ teamIds }) => teamIds.length)).toEqual([4, 4, 4, 4]);
-    // Until both leagues have playoffs, the best record wins the title.
-    expect(season.playoffFormat).toBeNull();
+    expect(season.playoffFormat).toBe(TWO_LEAGUE_FORMAT);
     const teams = await store.getSeasonTeams(season.id);
     for (const league of season.leagues) {
       const own = teams.filter(({ leagueId }) => leagueId === league.id);
@@ -390,6 +395,19 @@ describe("playNextSeason", () => {
     const teams = await store.getSeasonTeams(second.id);
     expect(teams.map(({ customTeamId }) => customTeamId).sort()).toEqual(TEAM_IDS);
     expect(await store.getSeasonGames(second.id, "scheduled")).toHaveLength(56);
+  });
+
+  it("keeps the playoffs that the player chose for the league", async () => {
+    const first = await playFirstSeason();
+    expect(first.playoffFormat).toBe(FINAL_FORMAT);
+    await db.seasons.findOne(first.id).patch({ playoffFormat: FOUR_TEAM_FORMAT });
+    expect((await store.playNextSeason(first.id)).playoffFormat).toBe(FOUR_TEAM_FORMAT);
+  });
+
+  it("gives a league from before the playoffs the final", async () => {
+    const first = await playFirstSeason();
+    await db.seasons.findOne(first.id).patch({ playoffFormat: null });
+    expect((await store.playNextSeason(first.id)).playoffFormat).toBe(FINAL_FORMAT);
   });
 
   it("leaves the finished season as it was", async () => {

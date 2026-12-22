@@ -3,11 +3,11 @@ import * as React from "react";
 import {
   type BestGame,
   type BestGameKind,
-  finalGameNumber,
+  playoffGameOf,
   type SeasonLeaderKind,
 } from "@blipit/league";
 import type { SeasonRecord } from "@feat/league/storage/types";
-import FinalCard from "@feat/leagues/components/FinalCard";
+import Playoffs from "@feat/leagues/components/Playoffs";
 import SeasonStandings from "@feat/leagues/components/SeasonStandings";
 import TeamName from "@feat/leagues/components/TeamName";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
@@ -16,6 +16,7 @@ import {
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { type SeasonPlayerLocationState, seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
+import { playoffGameName } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 
@@ -81,7 +82,7 @@ const SeasonRecap: React.FunctionComponent<Props> = ({
   children,
   takesFocus = false,
 }) => {
-  const { loading, teams, games, standings, finalSeries, leaders, bestGames, gamesWithoutStats } =
+  const { loading, teams, games, standings, series, leaders, bestGames, gamesWithoutStats } =
     useSeasonRecap(season);
   const { pageRef, rememberSpot } = useReturnToSpot(loading ? 0 : 1);
   // On phones the page around this one scrolls.
@@ -108,17 +109,17 @@ const SeasonRecap: React.FunctionComponent<Props> = ({
           champion={champion}
           teams={teams}
           standings={standings}
-          finalSeries={finalSeries}
+          series={series}
           takesFocus={takesFocus}
         />
       )}
       {children}
 
-      {finalSeries && (
-        <FinalCard
+      {series.length > 0 && (
+        <Playoffs
           season={season}
           seasonTeams={seasonTeams}
-          series={finalSeries}
+          series={series}
           openedFrom={backLabel}
         />
       )}
@@ -172,13 +173,13 @@ const SeasonRecap: React.FunctionComponent<Props> = ({
       {standings.length > 0 && (
         <section aria-labelledby="final-standings">
           <SectionHeading id="final-standings">
-            {finalSeries ? "Regular season" : "Final standings"}
+            {series.length > 0 ? "Regular season" : "Final standings"}
           </SectionHeading>
           <SeasonStandings
             season={season}
             seasonTeams={seasonTeams}
             games={games}
-            hasFinal={finalSeries !== null}
+            hasPlayoffsBegun={series.length > 0}
           />
         </section>
       )}
@@ -192,7 +193,7 @@ const SeasonRecap: React.FunctionComponent<Props> = ({
               const away = teamById.get(game.awaySeasonTeamId);
               const home = teamById.get(game.homeSeasonTeamId);
               if (!away || !home) return null;
-              const finalGame = finalGameNumber(game);
+              const playoffGame = playoffGameOf(game);
               return (
                 <li key={kind} id={`game-${kind}`}>
                   <GameLink
@@ -208,9 +209,9 @@ const SeasonRecap: React.FunctionComponent<Props> = ({
                     </GameScore>
                     <GameNote>
                       {gameNote(best)} ·{" "}
-                      {finalGame === null
-                        ? `Day ${game.gameDay + 1}`
-                        : `Game ${finalGame} of the final`}
+                      {playoffGame
+                        ? playoffGameName(season, playoffGame)
+                        : `Day ${game.gameDay + 1}`}
                     </GameNote>
                   </GameLink>
                 </li>

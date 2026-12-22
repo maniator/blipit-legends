@@ -33,6 +33,7 @@ import {
   clearWizardState,
   loadWizardState,
   makeInitialState,
+  PLAYOFFS,
   saveWizardState,
   seasonFormatOf,
   wizardReducer,
@@ -278,6 +279,12 @@ function Step6({
       <SummaryTable>
         <SummaryKey>Format</SummaryKey>
         <SummaryValue>{seasonFormatText(state)}</SummaryValue>
+        <SummaryKey>Playoffs</SummaryKey>
+        <SummaryValue>
+          {seasonFormatOf(state).hasDivisions
+            ? "Four teams of each league"
+            : PLAYOFFS[state.playoffFormat].label}
+        </SummaryValue>
         <SummaryKey>Leagues</SummaryKey>
         <SummaryValue>
           {seasonFormatOf(state).hasDivisions ? <DivisionNames state={state} /> : state.leagueCount}
@@ -423,6 +430,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
           seasonName: state.seasonName,
           autogenSeed: state.autogenSeed,
           dhEnabled: true,
+          playoffFormat: state.playoffFormat,
           format: { preset: state.preset, seasonLength: state.seasonLength },
           autogenOptions: {
             count: seasonFormatOf(state).teams,
@@ -466,6 +474,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
           })),
           divisionSetup: state.divisionSetup,
           userCustomTeamId: managedTeamId(state, allTeamIds),
+          playoffFormat: state.playoffFormat,
         });
       }
       clearWizardState();
