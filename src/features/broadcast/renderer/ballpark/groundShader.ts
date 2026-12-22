@@ -74,57 +74,72 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float wall = texture2D(wallMap, (p - wallMapFrame.xy) * wallMapFrame.zw).r;
   float track = below(wall - 4.6 + ragged * 0.7, 0.0, e + 0.03);
 
-  // Grass, brighter where the mower laid the blades away from the viewer.
-  vec2 lay = vec2(0.0, 1.0);
-  // A mower wanders a little and leaves a soft edge.
-  float soft = px + 0.1;
-  float sway = (mid.b - 0.5) * 0.7 + (near.b - 0.5) * 0.14;
-  float m = stripe(p.x + sway, 5.6, soft);
-  if (mowing > 0.5 && mowing < 1.5) { float n = stripe(p.y + sway, 5.6, soft); m = m * n; lay = vec2(0.7071); }
-  if (mowing > 1.5) { m = stripe(a + sway, 5.6, soft) * 0.6 + stripe(b + sway, 5.6, soft) * 0.4; lay = vec2(0.7071, -0.7071); }
-  float inner = step(grassIn, 0.0);
-  m = mix(m, stripe(a + b + sway * 0.6, 2.4, soft), inner);
-  float facing = dot(normalize(toEye.xz + 1e-4), mix(lay, vec2(0.0, 1.0), inner));
+  // Grass. A mower lays the blades over: those bent away from the camera catch the sky and look
+  // pale, those bent toward it look dark. So each pass shows most from the end it runs toward.
+  float soft = px + 0.05;
+  float sway = (mid.b - 0.5) * 0.14 + (near.b - 0.5) * 0.10;
+  float inner = below(grassIn, 0.0, 0.05);
+  vec2 view = normalize(toEye.xz + 1e-4);
+  float lie;
+  if (mowing > 1.5) lie = stripe(b + sway, 4.6, soft) * dot(view, vec2(0.7071, -0.7071)) + stripe(a + sway, 4.6, soft) * dot(view, vec2(-0.7071, -0.7071));
+  else {
+    lie = stripe(p.x + sway, 4.6, soft) * dot(view, vec2(0.0, 1.0));
+    if (mowing > 0.5) lie = lie * 0.8 + stripe(p.y + sway, 4.6, soft) * (0.45 + 0.55 * abs(view.x)) * 0.8;
+  }
+  lie = mix(lie, stripe(p.x + sway * 0.7, 1.9, soft) * dot(view, vec2(0.0, 1.0)), inner);
   // Photographed blades about a metre and a half across, turned so the repeat never lines up
   // with the mowing. The picture is relative to its average, hence the four.
   vec3 blades = texture2D(grassPhoto, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.62).rgb * 4.0;
   float blade = dot(blades, vec3(0.3, 0.6, 0.1)) * 0.4;
-  vec3 grass = vec3(0.047, 0.095, 0.019) * blades;
-  // Tufts and thin patches between half a metre and a few metres across. These are what a long
-  // lens still resolves from center field, where single blades have long since blurred away.
-  vec4 tuft = texture2D(detailMap, p * 0.19 + 0.53);
-  vec4 patch_ = texture2D(detailMap, p * vec2(0.034, 0.041) + 0.71);
-  float lush = (tuft.b - 0.5) * 0.75 + (near.g - 0.5) * 0.35 + (patch_.b - 0.5) * 0.85;
-  grass *= 0.94 + 0.3 * (wide.b - 0.5) + lush;
-  grass = mix(grass, grass * vec3(1.5, 1.14, 0.62), clamp(0.16 - lush * 0.9, 0.0, 0.42));
-  grass = mix(grass, grass * vec3(1.35, 1.12, 0.7), smoothstep(0.58, 0.8, mid.b * 0.6 + wide.b * 0.5) * 0.45);
-  grass *= vec3(1.0) + m * (0.08 + 0.12 * abs(facing)) * vec3(1.15, 1.0, 0.7);
+  // A second, coarser copy keeps some grain for the long lenses, which blur single blades away.
+  vec3 tufts = texture2D(grassPhoto, mat2(0.28, -0.96, 0.96, 0.28) * p * 0.115).rgb * 4.0;
+  vec3 grass = vec3(0.040, 0.084, 0.013) * mix(vec3(1.0), blades, 0.85) * mix(vec3(1.0), tufts, 0.4);
+  // Turf is tended, so its colour hardly changes over metres: only faint wear and a drier edge.
+  float lush = (near.g - 0.5) * 0.20 + (mid.g - 0.5) * 0.16 + (wide.b - 0.5) * 0.16;
+  grass *= 1.0 + lush;
+  float dry = smoothstep(0.60, 0.82, mid.b * 0.55 + near.b * 0.5) * 0.22;
+  // Thin where players stand all summer, and along the edges the rakes and feet cross.
+  float posts = min(min(length((p - vec2(0.0, -96.0)) * vec2(0.8, 1.2)), length((vec2(abs(p.x), p.y) - vec2(44.0, -73.0)) * vec2(0.8, 1.2))), 9.0);
+  dry += (1.0 - smoothstep(0.4, 3.2, posts + (mid.b - 0.5) * 3.0)) * 0.55;
+  dry += (1.0 - smoothstep(0.0, 0.7, dirtD + (near.g - 0.5) * 0.7)) * 0.4;
+  grass = mix(grass, grass * vec3(1.75, 1.28, 0.95), clamp(dry, 0.0, 0.75));
+  grass *= vec3(1.0) + lie * vec3(0.33, 0.27, 0.36);
 
-  // Infield clay: dragged smooth, damp around home, scuffed where feet dig in.
-  vec3 clay = mix(vec3(0.165, 0.083, 0.043), vec3(0.330, 0.182, 0.104), near.g);
-  vec4 clod = texture2D(detailMap, p * 0.23 + 0.37);
-  clay *= 0.8 + 0.3 * mid.b + (clod.b - 0.5) * 0.6 + (clod.g - 0.5) * 0.35;
-  // Watered before the game and drying unevenly.
-  clay *= mix(vec3(0.70, 0.66, 0.63), vec3(1.0), smoothstep(0.36, 0.58, mid.b * 0.55 + wide.b * 0.45));
+  // Infield clay: a sandy mix, dragged smooth before the game and drying from the edges.
+  vec3 clay = mix(vec3(0.128, 0.064, 0.034), vec3(0.212, 0.118, 0.067), near.g);
+  clay *= 0.93 + 0.14 * mid.g;
+  clay *= mix(vec3(0.82, 0.79, 0.77), vec3(1.0), smoothstep(0.30, 0.62, mid.b * 0.35 + wide.b * 0.65));
   // Fine grooves left by the drag mat, swept around the mound, with grit scattered over them.
   vec2 sweep = p - vec2(0.0, ${f(-RUBBER_DISTANCE)});
-  float swept = length(sweep) + (mid.b - 0.5) * 0.5;
+  float swept = length(sweep) + (mid.b - 0.5) * 0.35;
   float drag_ = texture2D(detailMap, vec2(swept * 0.9, atan(sweep.x, sweep.y) * 0.8)).g;
+  float lanes = texture2D(detailMap, vec2(swept * 0.16, atan(sweep.x, sweep.y) * 0.06)).g;
   float groove = sin(swept * 62.0 + near.b * 5.0) * clamp(1.0 - px * 14.0, 0.0, 1.0);
   vec3 grit = texture2D(clayPhoto, mat2(0.6, 0.8, -0.8, 0.6) * p * 0.55).rgb * 4.0;
-  clay *= (0.82 + 0.36 * drag_ + 0.07 * groove) * grit;
+  clay *= (0.80 + 0.26 * drag_ + 0.14 * lanes + 0.07 * groove) * grit * mix(vec3(1.0), texture2D(clayPhoto, p * 0.09).rgb * 4.0, 0.45);
+  // Cleat marks: small dark digs with a pale crumb beside them, thickest where people work.
+  vec2 cell = floor(p * 3.4);
+  vec4 dice = fract(sin(vec4(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)), dot(cell, vec2(57.3, 97.1)))) * 43758.5453);
+  vec2 dig = fract(p * 3.4) - 0.25 - dice.xy * 0.5;
+  dig = mat2(cos(dice.z * 6.3), sin(dice.z * 6.3), -sin(dice.z * 6.3), cos(dice.z * 6.3)) * dig;
+  float bags = min(length(vec2(a - BP, b)), min(length(vec2(a, b - BP)), length(vec2(a - BP, b - BP))));
+  float busy = 0.24 + 0.7 * (1.0 - smoothstep(0.8, 3.4, min(min(home, bags), mound)));
+  busy = max(busy, 0.5 * (1.0 - smoothstep(0.2, 1.1, min(abs(b), abs(a)))) );
+  float dug = step(dice.w, busy) * (1.0 - smoothstep(0.02, 0.2, px));
+  clay *= 1.0 - dug * 0.42 * (1.0 - smoothstep(0.03, 0.13, length(dig * vec2(1.0, 0.42))));
+  clay *= 1.0 + dug * 0.3 * (1.0 - smoothstep(0.02, 0.12, length((dig - vec2(0.13, 0.03)) * vec2(1.0, 0.5))));
   float worn = 1.0 - smoothstep(0.0, 0.9, length((p - vec2(sign(p.x) * 0.95, -0.2)) * vec2(1.4, 0.8)));
   worn = max(worn, 1.0 - smoothstep(0.0, 1.1, length((p - vec2(0.0, ${f(-RUBBER_DISTANCE + 0.5)})) * vec2(1.3, 0.8))));
   worn = max(worn, 0.7 - 0.7 * smoothstep(0.0, 1.0, length(p - vec2(0.0, 1.6))));
   clay *= 1.0 - 0.3 * worn * (0.6 + 0.8 * near.g);
-  vec3 cinder = mix(vec3(0.150, 0.076, 0.044), vec3(0.245, 0.132, 0.080), near.g) * (0.86 + 0.28 * mid.b) * grit;
+  vec3 cinder = mix(vec3(0.110, 0.049, 0.027), vec3(0.185, 0.086, 0.047), near.g) * (0.86 + 0.28 * mid.b) * grit;
 
   vec3 color = mix(grass, cinder, track);
   color = mix(color, clay, dirt);
   float bare = max(dirt, track);
   // The cut edge of the turf throws a thin shadow on the dirt, and walls darken the ground at their foot.
   color *= 1.0 - 0.32 * dirt * smoothstep(-0.22 - e, 0.0, dirtD);
-  color *= 0.55 + 0.45 * smoothstep(0.0, 1.4, wall);
+  color *= 0.45 + 0.55 * smoothstep(0.0, 1.6, wall);
 
   // Chalk, slightly broken up by the ground beneath it.
   float wa = pixel(a), wb = pixel(b), wx = pixel(p.x), wy = pixel(p.y);
@@ -145,7 +160,17 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float cb = band(coach.y - 4.6, 0.045, w) * step(18.6, coach.x) * step(coach.x, 24.7);
   cb = max(cb, (band(coach.x - 18.6, 0.045, w) + band(coach.x - 24.7, 0.045, w)) * step(4.6, coach.y) * step(coach.y, 6.4));
   chalk = max(chalk, cb);
-  chalk *= 0.72 + 0.4 * near.g - 0.3 * worn;
+  // Laid by hand with a cart: uneven, smudged where people walk, with dust drifted around it.
+  float thin = texture2D(detailMap, p * 0.9 + 0.11).g;
+  chalk *= clamp(0.55 + 0.75 * near.g + 0.5 * (thin - 0.5) - 0.55 * worn * near.b * 2.0 - 0.25 * dug, 0.0, 1.0);
+  // The batters' feet rub out the inside of the boxes and drag the chalk through the dirt.
+  vec2 stand_ = abs(vec2(abs(p.x) - 0.85, p.y + 0.1)) - vec2(0.55, 0.85);
+  float trodden = 1.0 - smoothstep(-0.35, 0.45, max(stand_.x, stand_.y) + (mid.b - 0.5) * 0.9);
+  chalk *= 1.0 - trodden * smoothstep(0.30, 0.62, near.b * 0.55 + thin * 0.45) * 0.95;
+  float smear = trodden * smoothstep(0.52, 0.78, texture2D(detailMap, p * vec2(0.31, 0.62) + 0.4).b * 0.6 + near.g * 0.5);
+  color = mix(color, vec3(0.50, 0.42, 0.36), smear * 0.42);
+  float dust = max(band(b - 0.05, 0.05, 0.16), band(a - 0.05, 0.05, 0.16)) * step(0.3, wall) * step(-0.1, min(a, b)) * outOfBox;
+  color = mix(color, vec3(0.62, 0.58, 0.53), dust * 0.28 * thin);
   color = mix(color, vec3(0.80, 0.79, 0.76), clamp(chalk, 0.0, 0.94));
 
   gRough = mix(0.93, 0.97, bare);

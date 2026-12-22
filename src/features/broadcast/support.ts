@@ -14,7 +14,9 @@ export const broadcastSupport = (): string | null => {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2");
   if (!context)
-    return refuse("3D Broadcast needs WebGL 2, which is turned off or unavailable here.");
+    return refuse(
+      "3D Broadcast needs WebGL 2, which is turned off or unavailable here. Turning on hardware acceleration in the browser's settings may help.",
+    );
   // Browsers allow only a few contexts at once, so give this one back.
   context.getExtension("WEBGL_lose_context")?.loseContext();
   return null;

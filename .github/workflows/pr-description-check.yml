@@ -6,7 +6,6 @@ on:
     branches:
       # Repository default branch is master.
       - master
-      - "feat/**"
 
 jobs:
   pr-description-check:

@@ -2,6 +2,11 @@ import { defineConfig, devices } from "@playwright/test";
 
 const isCI = !!process.env.CI;
 const takeScreenshots = !!process.env.PLAYWRIGHT_SCREENSHOTS;
+const recordDatabase = !!process.env.RECORD_DATABASE;
+
+// 3D Broadcast specs draw 3D without a graphics card, which is slow. They have their own
+// project and their own workflow (playwright-3d.yml), so the other tests don't wait for them.
+const BROADCAST_3D = "**/broadcast{,-*}.spec.ts";
 
 export default defineConfig({
   testDir: "./e2e/tests",
@@ -52,12 +57,35 @@ export default defineConfig({
         ]
       : []),
 
+    // ── Database recording (on-demand only) ───────────────────────────────
+    // See e2e/tests/record-database.spec.ts for when and how to run it.
+    ...(recordDatabase
+      ? [
+          {
+            name: "record-database",
+            testMatch: "**/record-database.spec.ts",
+            use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
+          },
+        ]
+      : []),
+
+    // ── 3D Broadcast ───────────────────────────────────────────────────────
+    // Chromium only: the specs set their own viewports to cover phones and tablets.
+    {
+      name: "broadcast",
+      testMatch: BROADCAST_3D,
+      grepInvert: /@flaky/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
+    },
+
     // ── All other tests ────────────────────────────────────────────────────
     {
       name: "desktop",
       testIgnore: [
+        BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/metrics-baseline.spec.ts",
+        "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
       ],
       // Static project routing for formerly runtime-skipped tests.
@@ -67,9 +95,11 @@ export default defineConfig({
     {
       name: "tablet",
       testIgnore: [
+        BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
+        "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
       ],
       // Tablet excludes desktop-, chromium-, iPhone-15-, and phone-only tests.
@@ -79,9 +109,11 @@ export default defineConfig({
     {
       name: "iphone-15-pro-max",
       testIgnore: [
+        BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
+        "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
       ],
       // Pro Max runs mobile tests, but not desktop/chromium/iPhone-15-specific ones.
@@ -91,9 +123,11 @@ export default defineConfig({
     {
       name: "iphone-15",
       testIgnore: [
+        BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
+        "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
       ],
       // iPhone 15 is the only project that runs @iphone-15-only snapshots.
@@ -103,9 +137,11 @@ export default defineConfig({
     {
       name: "pixel-7",
       testIgnore: [
+        BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
+        "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
       ],
       // Pixel runs mobile and chromium tests, but excludes desktop/iPhone-15-specific ones.
@@ -115,9 +151,11 @@ export default defineConfig({
     {
       name: "pixel-5",
       testIgnore: [
+        BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
+        "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
       ],
       // Pixel runs mobile and chromium tests, but excludes desktop/iPhone-15-specific ones.

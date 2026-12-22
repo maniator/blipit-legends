@@ -1,4 +1,5 @@
 import type {
+  Announcer,
   BoothLine,
   BoothRequest,
   CommentaryStyle,
@@ -6,6 +7,7 @@ import type {
 } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
 
+import type { ClipLibrary } from "../recorded/library";
 import * as after from "./after";
 import { createBanterDirector } from "./banter/director";
 import type { BanterHistory } from "./banter/history";
@@ -13,11 +15,12 @@ import { createHistory } from "./banter/history";
 import type { Booth, PitchSpot } from "./context";
 import { PRIORITY } from "./context";
 import { createDeck } from "./deck";
+import { decision, managerStory, substitution } from "./dugout";
 import { halfBreak, stretch } from "./halfInning";
 import { createMemory } from "./memory";
 import * as plays from "./plays";
 import * as setup from "./setup";
-import { estimateSeconds } from "./words";
+import { estimateSeconds, secondsFor } from "./words";
 import { final } from "./wrapup";
 
 /** A request may also say where the pitch crossed, once the presentation decides that. */
@@ -43,13 +46,34 @@ export const fitToTime = (lines: BoothLine[], available: number): BoothLine[] =>
   });
 };
 
+/** Seconds the next hitter's introduction needs. */
+const NEXT_SECONDS = 5;
+
+/** Finishes a thought about the last play before moving on. */
+const withStory = (booth: Booth, next: () => BoothLine[]): BoothLine[] => {
+  const story = managerStory(booth, NEXT_SECONDS);
+  booth.available -= secondsFor(story);
+  return [...story, ...next()];
+};
+
+/** A run gets the whole wait to itself, so Josie follows on directly if there is time left. */
+const withReaction = (
+  booth: Booth,
+  { event, significance }: WriterRequest,
+  call: BoothLine[],
+): BoothLine[] => {
+  if (event.kind !== "pitch" || event.runs === 0 || event.result === "homerun") return call;
+  booth.available -= secondsFor(call);
+  return [...call, ...after.aftermath(booth, event, significance)];
+};
+
 const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
   const { beat, event, presented } = request;
   switch (beat) {
     case "welcome":
       return setup.welcome(booth, presented);
     case "matchup":
-      return setup.matchup(booth, presented);
+      return withStory(booth, () => setup.matchup(booth, presented));
     case "between_pitches":
       return setup.betweenPitches(booth, presented);
     case "windup":
@@ -59,18 +83,26 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
       if (event.kind !== "pitch" || !event.contact) return [];
       return plays.contact(booth, presented, event.contact, request.ball);
     case "result":
+      // For anything but a play, the news is the move itself.
+      if (event.kind === "pitching_change" || event.kind === "pinch_hitter")
+        return substitution(booth, event);
+      if (event.kind === "defensive_shift") return decision(booth, event, presented);
       if (event.kind === "steal") return plays.stealResult(booth, event);
       if (event.kind !== "pitch") return [];
-      return plays.pitchResult(booth, event, request.ball, request.pitchSpot);
+      return withReaction(
+        booth,
+        request,
+        plays.pitchResult(booth, event, request.ball, request.pitchSpot),
+      );
     case "aftermath":
       return after.aftermath(booth, event, request.significance);
     case "substitution":
       if (event.kind !== "pitching_change" && event.kind !== "pinch_hitter") return [];
-      return after.substitution(booth, event);
+      return substitution(booth, event);
     case "decision":
-      return after.decision(booth, event, presented);
+      return decision(booth, event, presented);
     case "half_break":
-      return halfBreak(booth, presented);
+      return withStory(booth, () => halfBreak(booth, presented));
     case "stretch":
       return stretch(booth);
     case "final":
@@ -92,13 +124,32 @@ const seedOf = (state: State | null): string =>
 /** The words depend only on the game and on `history`, what this listener has heard before. */
 export const createCommentaryWriter = (
   history: BanterHistory = createHistory(),
+  recordings?: ClipLibrary,
 ): CommentaryWriter => {
+  /** The recorded two stay for the whole game: a missing line is better than another voice. */
+  let staysRecorded = false;
+  const recorded = () => {
+    if (!recordings || !opened) return null;
+    staysRecorded ||= recordings.covers(opened.style);
+    return staysRecorded ? recordings : null;
+  };
+  const repertoire = {
+    active: () => recorded() !== null,
+    has: (text: string, by: Announcer) => (recorded()?.find(by, text) ?? null) !== null,
+  };
+  const sayableBy = ({ speaker, text }: BoothLine) =>
+    recorded() === null || recorded()?.find(speaker, text) !== null;
+  /** Points each line at its recordings. */
+  const cast = (line: BoothLine): BoothLine => {
+    const clips = recorded()?.find(line.speaker, line.text);
+    return clips ? { ...line, clips } : line;
+  };
   const converse = (state: State | null) => {
     history.open(seedOf(state));
-    return createBanterDirector(createDeck(`${seedOf(state)}:banter`), history);
+    return createBanterDirector(createDeck(`${seedOf(state)}:banter`), history, sayableBy);
   };
   const fresh = (state: State | null): Booth => ({
-    deck: createDeck(seedOf(state)),
+    deck: createDeck(seedOf(state), repertoire),
     banter: converse(state),
     memory: createMemory(),
     style: "television" as CommentaryStyle,
@@ -111,6 +162,7 @@ export const createCommentaryWriter = (
 
   return {
     reset(state) {
+      staysRecorded = false;
       opened = fresh(state);
     },
     write(request) {
@@ -119,7 +171,7 @@ export const createCommentaryWriter = (
       booth.available = request.available;
       const lines = compose(booth, request);
       if (isPublic(request)) booth.memory.watched(request.event);
-      return booth.banter.settle(fitToTime(lines, request.available));
+      return booth.banter.settle(fitToTime(lines, request.available)).map(cast);
     },
   };
 };

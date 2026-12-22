@@ -24,6 +24,7 @@ export const usePitchDispatch = ({
   strategy,
   managedTeam,
   skipDecision,
+  newRunner = false,
   dispatchLog,
   allTeamPitcherRoles,
   decisionValues = DEFAULT_MANAGER_DECISION_VALUES,
@@ -34,6 +35,8 @@ export const usePitchDispatch = ({
   strategy: Strategy;
   managedTeam: 0 | 1;
   skipDecision: boolean;
+  /** A pinch runner still has to be offered a steal, even while other decisions are skipped. */
+  newRunner?: boolean;
   dispatchLog?: (action: LogAction) => void;
   allTeamPitcherRoles?: [Record<string, PitchingRole>, Record<string, PitchingRole>];
   /** Runtime manager/AI decision tuning values. Defaults to DEFAULT_MANAGER_DECISION_VALUES. */
@@ -81,7 +84,7 @@ export const usePitchDispatch = ({
     // No batting decision is worth asking about when the batter is about to be walked.
     if (
       managerMode &&
-      !skipDecision &&
+      (!skipDecision || newRunner) &&
       currentState.atBat === managedTeam &&
       aiFieldingAction?.kind !== "tactical"
     ) {
@@ -91,7 +94,8 @@ export const usePitchDispatch = ({
         dispatch({ type: "clear_suppress_decision" });
       } else {
         const decision = detectDecision(currentState as State, strategy, true, decisionValues);
-        if (decision) {
+        const aboutRunner = decision?.kind === "steal" || decision?.kind === "ibb_or_steal";
+        if (decision && (!skipDecision || aboutRunner)) {
           dispatch({ type: "set_pending_decision", payload: decision });
           return;
         }
@@ -256,6 +260,7 @@ export const usePitchDispatch = ({
     managerMode,
     allTeamPitcherRoles,
     skipDecision,
+    newRunner,
     strategy,
     decisionValues,
   ]);

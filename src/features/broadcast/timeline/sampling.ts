@@ -1,16 +1,21 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import { BASES, HOME } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
-import type { Footfall } from "@feat/broadcast/motion";
+import type { Footfall, Touch } from "@feat/broadcast/motion";
 import {
   applyFootwork,
+  applyPushOff,
   applyReach,
   ballPoint,
+  easeLegs,
   footworkSeconds,
   getMotionInfo,
   needsSteps,
   planMotionSteps,
   sampleMotion,
 } from "@feat/broadcast/motion";
+import { solePoint } from "@feat/broadcast/motion/reach";
+import type { Side } from "@feat/broadcast/motion/skeleton";
 import type { BodyPose, MotionName } from "@feat/broadcast/motion/types";
 
 import { flightPosition } from "./ballistics";
@@ -115,7 +120,7 @@ const segmentIndex = (segments: ActorSegment[], t: number): number => {
 /** Gaits that are one and the same at a given speed, so a change of name is not a change of step. */
 const RUNS = new Set<MotionName>(["jog", "run", "field_catch_run"]);
 /** Starts that end in the stride a run begins with, and what can take over from a run's last one. */
-const INTO_RUN = new Set<MotionName>([...RUNS, "bat_drop_run", "runner_break"]);
+const INTO_RUN = new Set<MotionName>([...RUNS, "bat_drop_run", "bat_bunt_run", "runner_break"]);
 const FROM_RUN = new Set<MotionName>([...RUNS, "slide_feet", "slide_head"]);
 /** Slower than this, metres a second, someone has all but stopped and steps off anew. */
 const UNDER_WAY = 2;
@@ -153,6 +158,75 @@ const journeyOf = (
   return [segments[i], segments[j]];
 };
 
+const BAG_TOP = 0.064;
+/** From a bag's middle, metres: where a foot still comes down squarely on it. */
+const ON_BAG = 0.14;
+/** Farther than this from a bag's middle, a runner is not going over it. */
+const NEAR_BAG = 0.45;
+/** Middles of the bags. First and third lie wholly inside the lines, second on its spot. */
+const BAGS: readonly GroundPoint[] = [
+  [BASES[0][0] - 0.323, BASES[0][1]],
+  BASES[1],
+  [BASES[2][0] + 0.323, BASES[2][1]],
+  HOME,
+];
+
+/** The bags a runner goes over, where a foot has to come down. */
+const touchesOf = (track: ActorTrack, seg: ActorSegment, until: number): Touch[] => {
+  if (track.role !== "batter" && !track.role.startsWith("runner")) return [];
+  const scale = heightScaleOf(track.playerId);
+  const table = travelTable(track);
+  const touches = BAGS.flatMap((bag): Touch[] => {
+    let miss = NEAR_BAG;
+    let touch: Touch | null = null;
+    track.path.forEach((b, i) => {
+      const a = track.path[i - 1];
+      if (!a || b.t <= seg.t0 || a.t >= until) return;
+      const [dx, dz] = [b.at[0] - a.at[0], b.at[1] - a.at[1]];
+      const long = Math.hypot(dx, dz);
+      if (long < 1e-3) return;
+      const [x, z] = [bag[0] - a.at[0], bag[1] - a.at[1]];
+      const k = clamp01((x * dx + z * dz) / (long * long));
+      const off = Math.hypot(dx * k - x, dz * k - z);
+      if (off >= miss) return;
+      miss = off;
+      const left = (x * dz - z * dx) / long;
+      touch = {
+        at: (table[i - 1] + long * k) / scale,
+        rise: bag === HOME ? 0 : BAG_TOP / scale,
+        // Someone who does everything the other way round has the other foot there.
+        left:
+          ((seg.params.side === "L" ? -1 : 1) * Math.sign(left) * Math.max(0, off - ON_BAG)) /
+          scale,
+      };
+    });
+    return touch ? [touch] : [];
+  });
+  return touches.sort((a, b) => a.at - b.at);
+};
+
+const SOON = 0.3;
+/** The foot someone pushes off from as a run begins: the one nearer to where they are going. */
+const standsOn = (track: ActorTrack, run: ActorSegment): Side | null => {
+  const before = track.segments[track.segments.indexOf(run) - 1];
+  if (!RUNS.has(run.motion) || !before || strideGoesOn(track, before, run)) return null;
+  // A moment's idling before the run is part of it.
+  const n = track.segments.indexOf(run);
+  const { starts } = planOf(track);
+  const own = starts.find((start) => start.segment === n);
+  // Two runs that begin within a moment share one change, which carries the later one's number.
+  const shared = starts.filter((start) => start.segment > n && start.t <= run.t0).pop();
+  const since = (own ?? shared)?.t ?? run.t0;
+  const root = sampleRoot(track, since - 1e-4);
+  const { at } = sampleRoot(track, run.t0 + SOON);
+  const [x, , z] = toLocal(root, 1, [at[0], groundHeight(...root.at), at[1]]);
+  const pose = bodyAt(track, since - 1e-4);
+  const [l, r] = [solePoint(pose, "l"), solePoint(pose, "r")];
+  // Whoever has a foot in the air already swings that one.
+  if (Math.abs(l[1] - r[1]) > 0.03) return l[1] < r[1] ? "l" : "r";
+  return (l[0] - r[0]) * x + (l[2] - r[2]) * z >= 0 ? "l" : "r";
+};
+
 const footfallPlans = new WeakMap<ActorTrack, Map<ActorSegment, Footfall[]>>();
 /** The steps of one journey. Kept per track object, because a draft's path still changes. */
 const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footfall[] => {
@@ -163,11 +237,88 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
     const [first, last] = journeyOf(track, seg);
     const end = Math.min(last.t1, track.path[track.path.length - 1].t);
     const distanceAt = (t: number) => sampleRoot(track, t).travelled / scale;
-    falls = plans.get(first) ?? planMotionSteps(first.motion, distanceAt, first.t0, end);
+    falls =
+      plans.get(first) ??
+      planMotionSteps(first.motion, distanceAt, {
+        t0: first.t0,
+        t1: end,
+        touches: touchesOf(track, first, end),
+        onRight: standsOn(track, first) === (first.params.side === "L" ? "l" : "r"),
+      });
     plans.set(first, falls);
     plans.set(seg, falls);
   }
   return falls;
+};
+
+const TURN_REACH = 0.3;
+/** Too little ground to tell a direction from, metres. */
+const HARDLY = 0.4;
+/**
+ * Radians a second the way ahead bends to the left, over a stretch wide enough to lean into and out
+ * of a turn. Someone who only turns to face another way, or starts or stops, has nothing to lean on.
+ */
+const turningAt = (track: ActorTrack, { seg, t }: { seg: ActorSegment; t: number }): number => {
+  const [first, last] = journeyOf(track, seg);
+  const [a, b, c] = [t - TURN_REACH, t, t + TURN_REACH].map(
+    (at) => sampleRoot(track, Math.min(last.t1, Math.max(first.t0, at))).at,
+  );
+  const [came, goes] = [Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1])];
+  if (Math.min(came, goes) < HARDLY) return 0;
+  const before = Math.atan2(b[0] - a[0], b[1] - a[1]);
+  const sure = smooth(clamp01(Math.min(came, goes) / HARDLY - 1));
+  return (sure * turnBy(0, Math.atan2(c[0] - b[0], c[1] - b[1]) - before, 1)) / TURN_REACH;
+};
+
+/** Where someone is, and faces, at a distance along the path. */
+const alongPath = (track: ActorTrack, distance: number): { at: GroundPoint; yaw: number } => {
+  const { path } = track;
+  const table = travelTable(track);
+  const last = path.length - 1;
+  if (distance <= 0) return { at: path[0].at, yaw: path[0].yaw ?? 0 };
+  if (distance >= table[last]) return { at: path[last].at, yaw: path[last].yaw ?? 0 };
+  let lo = 0;
+  let hi = last;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (table[mid] <= distance) lo = mid;
+    else hi = mid;
+  }
+  const [a, b] = [path[lo], path[hi]];
+  const k = (distance - table[lo]) / Math.max(1e-6, table[hi] - table[lo]);
+  return {
+    at: [a.at[0] + (b.at[0] - a.at[0]) * k, a.at[1] + (b.at[1] - a.at[1]) * k],
+    yaw: turnBy(a.yaw ?? 0, b.yaw ?? a.yaw ?? 0, k),
+  };
+};
+
+/** Metres before the end of a run over which the feet take up the facing it ends in. */
+const ARRIVING = 0.3;
+
+/** The way ahead and behind as someone running sees it, so feet stay put while they turn. */
+const wayOf = (
+  track: ActorTrack,
+  { seg, root, scale }: { seg: ActorSegment; root: Root; scale: number },
+) => {
+  const [first, last] = journeyOf(track, seg);
+  const [begin, end] = [first.t0, last.t1].map((t) => sampleRoot(track, t));
+  return (ahead: number): { x: number; z: number; yaw: number } => {
+    const goal = root.travelled + ahead * scale;
+    // Beyond either end of the run the way goes straight on.
+    const within = Math.min(end.travelled, Math.max(begin.travelled, goal));
+    // At either end someone may turn on the spot, so the distance alone would not do.
+    let { at, yaw } = begin;
+    if (within > begin.travelled + 1e-3) {
+      ({ at, yaw } = alongPath(track, within));
+      // Someone who turns on arrival puts the last foot down that way already, by degrees.
+      const near = clamp01(1 - (end.travelled - within) / ARRIVING);
+      yaw = turnBy(yaw, end.yaw, smooth(near));
+    }
+    const past = goal - within;
+    const spot: Vec3 = [at[0] + Math.sin(yaw) * past, 0, at[1] + Math.cos(yaw) * past];
+    const [x, , z] = toLocal(root, scale, spot);
+    return { x, z, yaw: turnBy(0, yaw - root.yaw, 1) };
+  };
 };
 
 const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
@@ -180,6 +331,10 @@ const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root
     speed: root.speed / scale,
     travelled: root.travelled / scale,
     footfalls: footfallsOf(track, seg, scale),
+    ...(RUNS.has(seg.motion) && {
+      turning: turningAt(track, { seg, t }),
+      way: wayOf(track, { seg, root, scale }),
+    }),
   });
 };
 
@@ -233,6 +388,16 @@ interface Change {
   blended: number;
   /** Null when both feet are fine where they are. */
   steps: { from: Root; before: BodyPose; after: BodyPose; turn: number; travel: Ground2 } | null;
+  /** The first two steps of a run, instead. */
+  off?: { from: Root; before: BodyPose; feet: Record<Side, FirstStep> };
+}
+/** How one foot gets from where it stood into the run. */
+interface FirstStep {
+  lifts: number;
+  lands: number;
+  /** Where the body is, and how, as it lands. */
+  root: Root;
+  pose: BodyPose;
 }
 type Ground2 = readonly [x: number, z: number];
 
@@ -249,6 +414,8 @@ interface Start {
 const TURNING = 7 * (Math.PI / 180);
 /** Turning faster than this on the move, radians a second, takes more than the gait's own steps. */
 const SHARP = 2;
+/** Slower than this, metres a second, a run has no steps of its own to turn with. */
+const CREEPING = 0.5;
 /** Seconds a motion that is under way at once, such as a throw or a run, gives the feet. */
 const HURRIED = 0.46;
 /** A turn that begins this soon after a new motion belongs to it. */
@@ -257,7 +424,7 @@ const TOGETHER = 0.3;
 const BRIEF = 0.2;
 
 /** Stretches of path that swing round faster than planted feet could follow. */
-const turnsOf = ({ path }: ActorTrack): [from: number, until: number][] => {
+const turnsOf = ({ path, segments }: ActorTrack): [from: number, until: number][] => {
   const turns: [number, number][] = [];
   path.forEach((b, i) => {
     const a = path[i - 1];
@@ -266,6 +433,9 @@ const turnsOf = ({ path }: ActorTrack): [from: number, until: number][] => {
     const turn = Math.abs(turnBy(0, (b.yaw ?? 0) - (a.yaw ?? 0), 1));
     const still = Math.hypot(b.at[0] - a.at[0], b.at[1] - a.at[1]) <= 0.01;
     if (still ? turn < TURNING : turn / seconds < SHARP) return;
+    // A run puts its own feet down round the bend.
+    const running = RUNS.has(segments[segmentIndex(segments, a.t)].motion);
+    if (running && Math.hypot(b.at[0] - a.at[0], b.at[1] - a.at[1]) / seconds > CREEPING) return;
     const last = turns[turns.length - 1];
     if (last && a.t - last[1] < 1e-3) last[1] = b.t;
     else turns.push([a.t, b.t]);
@@ -305,9 +475,71 @@ const changeStarts = (track: ActorTrack): Start[] => {
   return starts.sort((a, b) => a.t - b.t);
 };
 
+/** How far round someone has come, followed all the way: half a circle has two shortest ways. */
+const turnedSince = ({ path }: ActorTrack, from: number, until: number): number => {
+  let turned = 0;
+  for (let i = 1; i < path.length && path[i - 1].t < until; i++) {
+    const [a, b] = [path[i - 1], path[i]];
+    if (b.t <= from || b.t - a.t < 1e-6) continue;
+    const share = (Math.min(until, b.t) - Math.max(from, a.t)) / (b.t - a.t);
+    turned += share * turnBy(0, (b.yaw ?? 0) - (a.yaw ?? 0), 1);
+  }
+  return turned;
+};
+
 const LOOPS_ON = 1e5;
 /** No change takes longer than this once the path has stopped turning. */
 const LONGEST = 1.6;
+
+/** Sharper than this, radians, and the feet have to come round before anyone can run. */
+const ABOUT = 1.75;
+/** Shortest time, seconds, in which a heel comes off the ground. */
+const PEELS = 0.14;
+/** How far, metres, a body gets ahead of a foot before the foot has to leave the ground. */
+const LEFT_BEHIND = 0.42;
+
+/** The two steps that take someone from standing into a run, if there is time and room for them. */
+const pushOff = (
+  track: ActorTrack,
+  seg: ActorSegment,
+  { from, before, next }: { from: Root; before: BodyPose; next: number },
+): Change["off"] => {
+  if (!RUNS.has(seg.motion)) return undefined;
+  const scale = heightScaleOf(track.playerId);
+  const falls = footfallsOf(track, seg, scale);
+  const stands = standsOn(track, seg);
+  const start = falls.findIndex((fall) => fall.at >= from.travelled / scale - 1e-3);
+  if (!stands || falls.length < start + 4) return undefined;
+  /** When the body has gone this far; found on the path, which is straight between its keys. */
+  const when = (distance: number): number => {
+    const table = travelTable(track);
+    const i = table.findIndex((d, n) => d >= distance && track.path[n].t > seg.t0);
+    if (i < 1) return Infinity;
+    const [a, b] = [track.path[i - 1], track.path[i]];
+    const k = (distance - table[i - 1]) / Math.max(1e-6, table[i] - table[i - 1]);
+    return a.t + (b.t - a.t) * clamp01(k);
+  };
+  const [first, second] = [1, 2].map((n) => when(falls[start + n].at * scale) + 1e-3);
+  if (second > Math.min(next, seg.t1)) return undefined;
+  if (Math.abs(turnedSince(track, seg.t0, second)) > ABOUT) return undefined;
+  const soon = sampleRoot(track, seg.t0 + SOON);
+  const way = toLocal(from, scale, [soon.at[0], groundHeight(...from.at), soon.at[1]]);
+  const far = Math.max(1e-6, Math.hypot(way[0], way[2]));
+  const sole = solePoint(before, stands);
+  const ahead = (sole[0] * way[0] + sole[2] * way[2]) / far;
+  const left = when(from.travelled + Math.max(0.05, ahead + LEFT_BEHIND) * scale);
+  const step = (lifts: number, lands: number): FirstStep => {
+    const root = sampleRoot(track, lands);
+    return { lifts, lands, root, pose: segmentPose(track, seg, lands, root) };
+  };
+  const swings = step(seg.t0, first);
+  const pushes = step(Math.min(first, Math.max(seg.t0 + 0.08, left)), second);
+  return {
+    from,
+    before,
+    feet: stands === "l" ? { l: pushes, r: swings } : { l: swings, r: pushes },
+  };
+};
 
 const planChange = (track: ActorTrack, start: Start, next: number): Change => {
   const scale = heightScaleOf(track.playerId);
@@ -324,14 +556,19 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
     const to = sampleRoot(track, t1);
     const after = withBatOf(track, t1)(segmentPose(track, seg, Math.max(seg.t0, t1 - 1e-4), to));
     const [x, , z] = toLocal(from, scale, [to.at[0], groundHeight(...from.at), to.at[1]]);
-    return { from, before, after, turn: turnBy(0, to.yaw - from.yaw, 1), travel: [x, z] as const };
+    return { from, before, after, turn: turnedSince(track, t0, t1), travel: [x, z] as const };
   };
   const goesOn = start.segment > 0 && strideGoesOn(track, segments[start.leaving], seg);
-  let steps = reach(end(HURRIED));
   let t1 = end(HURRIED);
+  let steps = reach(t1);
   if (goesOn || !needsSteps(steps.before, steps.after, steps.turn, steps.travel)) {
     const blended = start.segment < 0 ? t0 : Math.min(next, t0 + BLEND_SECONDS);
     return { t0, t1: blended, blended, steps: null };
+  }
+  const off = start.segment > 0 ? pushOff(track, seg, { from, before, next }) : undefined;
+  if (off) {
+    const landed = Math.max(off.feet.l.lands, off.feet.r.lands);
+    return { t0, t1: landed, blended: Math.min(landed, t0 + BLEND_SECONDS), steps: null, off };
   }
   if (settles) {
     t1 = end(footworkSeconds(steps.before, steps.after, steps.turn));
@@ -341,12 +578,19 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
   return { t0, t1, blended: start.segment < 0 ? t0 : Math.min(t1, t0 + fade), steps };
 };
 
-const changePlans = new WeakMap<ActorTrack, { starts: Start[]; changes: Map<Start, Change> }>();
-/** The change under way at a moment, planned once per track object. */
-const changeAt = (track: ActorTrack, t: number): { start: Start; change: Change } | null => {
+interface ChangePlan {
+  starts: Start[];
+  changes: Map<Start, Change>;
+}
+const changePlans = new WeakMap<ActorTrack, ChangePlan>();
+const planOf = (track: ActorTrack): ChangePlan => {
   let plan = changePlans.get(track);
   if (!plan) changePlans.set(track, (plan = { starts: changeStarts(track), changes: new Map() }));
-  const { starts, changes } = plan;
+  return plan;
+};
+/** The change under way at a moment, planned once per track object. */
+const changeAt = (track: ActorTrack, t: number): { start: Start; change: Change } | null => {
+  const { starts, changes } = planOf(track);
   let i = starts.length - 1;
   while (i >= 0 && starts[i].t > t) i--;
   if (i < 0) return null;
@@ -366,8 +610,8 @@ const holdsBat = ({ equipment: { batUntil } }: ActorTrack, t: number): boolean =
 const withBatOf = (track: ActorTrack, t: number) =>
   holdsBat(track, t) ? withBat : (pose: BodyPose) => pose;
 
-/** The body with its feet, before any hand is pulled to the ball. */
-const bodyAt = (track: ActorTrack, t: number): BodyPose => {
+/** The body with its feet as the motions, and the changes between them, have it. */
+const steppingAt = (track: ActorTrack, t: number): BodyPose => {
   const root = sampleRoot(track, t);
   const scale = heightScaleOf(track.playerId);
   const equip = withBatOf(track, t);
@@ -388,20 +632,45 @@ const bodyAt = (track: ActorTrack, t: number): BodyPose => {
     const k = (t - change.t0) / Math.max(1e-6, change.blended - change.t0);
     pose = blendPoses(movePose(outgoing, dx, dz, 0), pose, smooth(clamp01(k)));
   }
+  if (change.off) {
+    const { from, before, feet } = change.off;
+    const swing = ({ lifts, lands }: FirstStep) => (t - lifts) / (lands - lifts);
+    // The foot that leaves at once still peels its heel off first.
+    const heel = ({ lifts }: FirstStep) =>
+      clamp01((t - change.t0) / Math.max(PEELS, lifts - change.t0));
+    const landing = (foot: FirstStep) => rebasePose(foot.pose, foot.root, root, scale);
+    return applyPushOff(pose, {
+      stood: rebasePose(before, from, root, scale),
+      lands: { l: landing(feet.l), r: landing(feet.r) },
+      swing: { l: swing(feet.l), r: swing(feet.r) },
+      heel: { l: heel(feet.l), r: heel(feet.r) },
+    });
+  }
   if (!change.steps) return pose;
   const { from, before, after, turn, travel } = change.steps;
   const [x, , z] = toLocal(from, scale, [root.at[0], groundHeight(...from.at), root.at[1]]);
-  const turned = turnBy(0, root.yaw - from.yaw, 1);
   return applyFootwork(pose, {
     before,
     after,
     turn,
     travel,
-    // Nearly half a circle can come out as the other way round.
-    turned: Math.abs(turned - turn) > Math.PI ? turned + 2 * Math.PI * Math.sign(turn) : turned,
+    turned: turnedSince(track, change.t0, t),
     travelled: [x, z],
     progress: (t - change.t0) / (change.t1 - change.t0),
+    seconds: change.t1 - change.t0,
   });
+};
+
+/** The body with its feet, before any hand is pulled to the ball. */
+const bodyAt = (track: ActorTrack, t: number): BodyPose => {
+  const pose = steppingAt(track, t);
+  const { segments } = track;
+  if (RUNS.has(segments[segmentIndex(segments, t)].motion)) return easeLegs(pose);
+  // The run is still in the body for as long as it blends into what comes next.
+  const now = changeAt(track, t);
+  if (!now || !RUNS.has(segments[now.start.leaving]?.motion)) return pose;
+  const { t0, t1 } = now.change;
+  return easeLegs(pose, 1 - smooth(clamp01((t - t0) / Math.max(1e-6, t1 - t0))));
 };
 
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {

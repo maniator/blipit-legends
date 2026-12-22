@@ -21,10 +21,33 @@ export type Decision = { kind: string; [key: string]: unknown };
 export type SavedState = Record<string, unknown>;
 
 /**
+ * Makes the drawing calls do nothing, so 3D keeps time on a machine without a graphics card. All
+ * of the page's own code still runs and the page around the picture is the real thing; only the
+ * picture is blank. Call it before the first page load.
+ */
+export const skipDrawing = (page: Page): Promise<void> =>
+  page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, () => void>;
+    for (const call of [
+      "drawElements",
+      "drawArrays",
+      "drawElementsInstanced",
+      "drawArraysInstanced",
+      "drawRangeElements",
+      "clear",
+      "blitFramebuffer",
+    ]) {
+      gl[call] = () => {};
+    }
+  });
+
+/**
  * Opens the app in 3D, with any broadcast settings given. Call it before the first page load.
- * The choice is stored once per tab, so changes made during the test survive a reload.
+ * The choice is stored once per tab, so changes made during the test survive a reload. The
+ * picture stays blank: see `skipDrawing`.
  */
 export const enter3D = async (page: Page, settings: object = {}): Promise<void> => {
+  await skipDrawing(page);
   await page.addInitScript((stored) => {
     if (sessionStorage.getItem("e2e3D")) return;
     sessionStorage.setItem("e2e3D", "1");
@@ -53,13 +76,13 @@ interface LoadDecisionOptions {
 
 /**
  * Loads a save that is waiting on a manager decision: a pinch hitter, or `decision` when given.
- * Needs `enter3D` first.
+ * Returns whether one is waiting, because `editState` can take it away.
  */
-export const loadDecision = async (
+export const importDecision = async (
   page: Page,
   decision?: Decision,
   { editState }: LoadDecisionOptions = {},
-): Promise<void> => {
+): Promise<boolean> => {
   const file = path.resolve(__dirname, "../fixtures/pending-decision-pinch-hitter.json");
   const save = JSON.parse(readFileSync(file, "utf8"));
   const { state } = save.header.stateSnapshot;
@@ -74,7 +97,22 @@ export const loadDecision = async (
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(save)),
   });
+  return Boolean(state.pendingDecision);
+};
+
+/**
+ * `importDecision` in 3D: also waits for the picture, and for the decision to show if one is waiting.
+ * Needs `enter3D` first.
+ */
+export const loadDecision = async (
+  page: Page,
+  decision?: Decision,
+  options?: LoadDecisionOptions,
+): Promise<void> => {
+  const waiting = await importDecision(page, decision, options);
   await waitForPicture(page);
+  if (waiting)
+    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
 };
 
 /**
@@ -85,11 +123,12 @@ export const loadDecision = async (
  * frames jump over short waits, and hid a bug that froze real games. Frames run back to back
  * instead of 60 times a second to make up for it.
  *
- * Timers under 200 ms keep their real length: they wait for the page to catch up, and shortening
+ * Timeouts under 200 ms keep their real length: they wait for the page to catch up, and shortening
  * them makes the scheduler see states no viewer could. Screenshots are blank, and a decision's
  * ten-second countdown shrinks too, so answer decisions from inside the page.
  */
 export const fastForward = async (page: Page, speed = 20): Promise<void> => {
+  await skipDrawing(page);
   await page.addInitScript((k) => {
     const LONGEST_FRAME = 100;
     const now = performance.now.bind(performance);
@@ -105,6 +144,7 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
     // Ids far above the browser's own, which short timers still use.
     let nextId = 1e9;
     let frames = new Map<number, FrameRequestCallback>();
+    let running = new Map<number, FrameRequestCallback>();
     const timers = new Map<number, { due: number; every: number | null; run: () => void }>();
     const wait = (run: TimerHandler, ms: number, rest: unknown[], repeat: boolean): number => {
       const call = () => (run as (...args: unknown[]) => void)(...rest);
@@ -123,7 +163,18 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
       frames.set(++nextId, run);
       return nextId;
     };
-    window.cancelAnimationFrame = (id) => void frames.delete(id);
+    window.cancelAnimationFrame = (id) => {
+      frames.delete(id);
+      running.delete(id);
+    };
+    /** Like the browser, one failing callback must not cost the others their turn. */
+    const safely = (run: () => void) => {
+      try {
+        run();
+      } catch (error) {
+        reportError(error);
+      }
+    };
 
     const channel = new MessageChannel();
     const again = () => channel.port2.postMessage(null);
@@ -133,29 +184,16 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
       const elapsed = now() - real;
       real += elapsed;
       clock += Math.min(elapsed * k, LONGEST_FRAME);
-      for (const [id, timer] of [...timers]) {
+      for (const [id, timer] of [...timers].sort((a, b) => a[1].due - b[1].due)) {
         if (timer.due > clock || !timers.has(id)) continue;
         if (timer.every === null) timers.delete(id);
         else timer.due = clock + timer.every;
-        timer.run();
+        safely(timer.run);
       }
-      const due = frames;
+      running = frames;
       frames = new Map();
-      due.forEach((run) => run(clock));
+      for (const [id, run] of [...running]) if (running.has(id)) safely(() => run(clock));
     };
     again();
-
-    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, () => void>;
-    for (const call of [
-      "drawElements",
-      "drawArrays",
-      "drawElementsInstanced",
-      "drawArraysInstanced",
-      "drawRangeElements",
-      "clear",
-      "blitFramebuffer",
-    ]) {
-      gl[call] = () => {};
-    }
   }, speed);
 };

@@ -133,6 +133,29 @@ describe("device engine and pausing", () => {
     hidden.mockRestore();
   });
 
+  it("speaks at the natural pitch, in English, also in the browser's own voice", async () => {
+    synth.getVoices = () =>
+      [
+        { name: "Deutsch", lang: "de-DE", default: true },
+        { name: "English United States", lang: "en_US" },
+      ] as SpeechSynthesisVoice[];
+    const sent: { pitch: number; lang: string; chosen: boolean }[] = [];
+    synth.start = () => {
+      const [utterance] = synth.queue;
+      const { pitch, lang, voice } = utterance;
+      sent.push({ pitch, lang, chosen: Boolean(voice) });
+      utterance.onerror?.({} as SpeechSynthesisErrorEvent);
+    };
+    const engine = createDeviceEngine();
+    for (const text of ["One.", "Two.", "Three."]) await engine.speak(line(text), never());
+    expect(sent).toEqual([
+      { pitch: 1, lang: "en_US", chosen: true },
+      { pitch: 1, lang: "en_US", chosen: true },
+      { pitch: 1, lang: "en-US", chosen: false },
+    ]);
+    engine.dispose();
+  });
+
   it("falls back to the browser's default voice when the chosen one keeps failing", async () => {
     const used: (SpeechSynthesisVoice | null)[] = [];
     synth.start = () => {

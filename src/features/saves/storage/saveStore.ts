@@ -16,6 +16,7 @@ import type {
 
 import { canonicalJSON } from "./canonicalJSON";
 import { saveToReplace } from "./saveLimit";
+import { forgetStartedGame } from "./startedGame";
 import type { V2BundleCollections } from "./types";
 
 // DOC_SCHEMA_VERSION is the schemaVersion field on SaveRecord/EventRecord rows —
@@ -88,6 +89,8 @@ const validateImportedEvents = (events: unknown, saveId: string): EventRecord[] 
   return eventRecords.sort((a, b) => a.idx - b.idx);
 };
 
+type NewSaveMeta = { name?: string; id?: string };
+
 function buildStore(getDbFn: GetDb) {
   // Per-save promise chain: serializes all appendEvents calls for the same save
   // so index allocation never races even under rapid fire-and-forget writes.
@@ -100,6 +103,61 @@ function buildStore(getDbFn: GetDb) {
   // save is ever reused from a different store instance (e.g. after import).
   const nextIdxMap = new Map<string, number>();
 
+  // Making, updating and deleting saves happens one at a time. Two at once would push out the same
+  // oldest save, or fail on each other's write. A failed write doesn't hold up the next one, which
+  // is why this doesn't use RxDB's incremental writes: after one failure those never run again.
+  let lastWrite: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(write: () => Promise<T>): Promise<T> => {
+    const result = lastWrite.then(write, write);
+    lastWrite = result;
+    return result;
+  };
+
+  const writeNewSave = async (
+    setup: GameSetup,
+    id: string,
+    meta?: NewSaveMeta,
+  ): Promise<string> => {
+    const db = await getDbFn();
+    const now = Date.now();
+    // A game that is started again after a reload keeps the save it may already have.
+    if (meta?.id && (await db.saves.findOne(id).exec())) return id;
+
+    // Enforce max-saves rule: evict the oldest save before inserting a new one.
+    // The UI warns about this beforehand (SaveLimitNotice, useSavesModal).
+    const oldest = saveToReplace(await db.saves.find().exec());
+    if (oldest) {
+      nextIdxMap.delete(oldest.id);
+      appendQueues.delete(oldest.id);
+      await oldest.remove();
+      const staleEvents = await db.events.find({ selector: { saveId: oldest.id } }).exec();
+      await Promise.all(staleEvents.map((d) => d.remove()));
+    }
+    const doc: SaveRecord = {
+      id,
+      name: meta?.name ?? `${setup.homeTeamId} vs ${setup.awayTeamId}`,
+      seed: setup.seed,
+      homeTeamId: setup.homeTeamId,
+      awayTeamId: setup.awayTeamId,
+      createdAt: now,
+      updatedAt: now,
+      // -1 is the sentinel for "not started" (no pitches persisted yet).
+      progressIdx: -1,
+      setup: setup.setup,
+      schemaVersion: DOC_SCHEMA_VERSION,
+    };
+    try {
+      await db.saves.insert(doc);
+    } catch (err) {
+      // Another tab made this save in the meantime.
+      if (meta?.id && (err as { code?: string } | null)?.code === "CONFLICT") return id;
+      throw err;
+    }
+    // New save has no events — seed counter at 0 to skip the DB-query path.
+    nextIdxMap.set(id, 0);
+    return id;
+  };
+
   return {
     /**
      * Creates a new save header document.
@@ -107,38 +165,8 @@ function buildStore(getDbFn: GetDb) {
      * Team IDs are stored as provided and validated on import by DB existence checks.
      * GameInner sources these from customTeamToGameId() which returns team.id directly.
      */
-    async createSave(setup: GameSetup, meta?: { name?: string }): Promise<string> {
-      const db = await getDbFn();
-      const now = Date.now();
-      const id = generateSaveId();
-
-      // Enforce max-saves rule: evict the oldest save before inserting a new one.
-      // The UI warns about this beforehand (SaveLimitNotice, useSavesModal).
-      const oldest = saveToReplace(await db.saves.find().exec());
-      if (oldest) {
-        nextIdxMap.delete(oldest.id);
-        appendQueues.delete(oldest.id);
-        await oldest.remove();
-        const staleEvents = await db.events.find({ selector: { saveId: oldest.id } }).exec();
-        await Promise.all(staleEvents.map((d) => d.remove()));
-      }
-      const doc: SaveRecord = {
-        id,
-        name: meta?.name ?? `${setup.homeTeamId} vs ${setup.awayTeamId}`,
-        seed: setup.seed,
-        homeTeamId: setup.homeTeamId,
-        awayTeamId: setup.awayTeamId,
-        createdAt: now,
-        updatedAt: now,
-        // -1 is the sentinel for "not started" (no pitches persisted yet).
-        progressIdx: -1,
-        setup: setup.setup,
-        schemaVersion: DOC_SCHEMA_VERSION,
-      };
-      await db.saves.insert(doc);
-      // New save has no events — seed counter at 0 to skip the DB-query path.
-      nextIdxMap.set(id, 0);
-      return id;
+    createSave(setup: GameSetup, meta?: NewSaveMeta): Promise<string> {
+      return inTurn(() => writeNewSave(setup, meta?.id ?? generateSaveId(), meta));
     },
 
     /**
@@ -210,16 +238,20 @@ function buildStore(getDbFn: GetDb) {
       progressIdx: number,
       summary?: ProgressSummary,
     ): Promise<void> {
-      const db = await getDbFn();
-      const doc = await db.saves.findOne(saveId).exec();
-      if (!doc) return;
-      await doc.patch({
-        progressIdx,
-        updatedAt: Date.now(),
-        ...(summary?.scoreSnapshot !== undefined && { scoreSnapshot: summary.scoreSnapshot }),
-        ...(summary?.inningSnapshot !== undefined && { inningSnapshot: summary.inningSnapshot }),
-        ...(summary?.stateSnapshot !== undefined && { stateSnapshot: summary.stateSnapshot }),
-        ...(summary?.setup !== undefined && { setup: summary.setup }),
+      return inTurn(async () => {
+        const db = await getDbFn();
+        const doc = await db.saves.findOne(saveId).exec();
+        if (!doc) return;
+        await doc.patch({
+          progressIdx,
+          updatedAt: Date.now(),
+          ...(summary?.scoreSnapshot !== undefined && { scoreSnapshot: summary.scoreSnapshot }),
+          ...(summary?.inningSnapshot !== undefined && { inningSnapshot: summary.inningSnapshot }),
+          ...(summary?.stateSnapshot !== undefined && { stateSnapshot: summary.stateSnapshot }),
+          ...(summary?.setup !== undefined && { setup: summary.setup }),
+        });
+        // From here on a reload continues the save instead of starting the game again.
+        if (summary?.stateSnapshot) forgetStartedGame(saveId);
       });
     },
 
@@ -232,11 +264,13 @@ function buildStore(getDbFn: GetDb) {
       // the deleted save.
       nextIdxMap.delete(saveId);
       appendQueues.delete(saveId);
-      const db = await getDbFn();
-      const headerDoc = await db.saves.findOne(saveId).exec();
-      if (headerDoc) await headerDoc.remove();
-      const eventDocs = await db.events.find({ selector: { saveId } }).exec();
-      await Promise.all(eventDocs.map((d) => d.remove()));
+      return inTurn(async () => {
+        const db = await getDbFn();
+        const headerDoc = await db.saves.findOne(saveId).exec();
+        if (headerDoc) await headerDoc.remove();
+        const eventDocs = await db.events.find({ selector: { saveId } }).exec();
+        await Promise.all(eventDocs.map((d) => d.remove()));
+      });
     },
 
     /** Returns all save headers ordered by most recently updated. */

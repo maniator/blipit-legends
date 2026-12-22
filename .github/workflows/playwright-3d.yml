@@ -1,0 +1,112 @@
+name: 3D Browser Tests
+
+# The 3D Broadcast specs (e2e/tests/broadcast*.spec.ts, project "broadcast"). They draw 3D
+# without a graphics card and are slow, so they run apart from playwright-e2e.yml.
+#
+# Not a required check for now. Before it can be one, it has to pass reliably, and it needs
+# a job that reports on every pull request: one skipped by the paths below stays pending
+# and would block the merge. Snapshot commits made by a workflow don't start it either.
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    # "edited" is how GitHub announces that a pull request now points at master. It also
+    # fires for title and description edits; those start nothing (see the job's "if").
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - master
+    paths:
+      - 'src/**'
+      - '!src/**/*.test.ts'
+      - '!src/**/*.test.tsx'
+      - 'public/**'
+      - 'scripts/broadcast/**'
+      - 'e2e/fixtures/**'
+      - 'e2e/utils/**'
+      - 'e2e/tests/**/broadcast*'
+      - 'playwright.config.ts'
+      - 'vite.config.ts'
+      - 'package.json'
+      - 'yarn.lock'
+      - '.github/workflows/playwright-3d.yml'
+  workflow_dispatch:
+
+# On master a running run finishes, and only the newest waiting one follows it. Several merges
+# in a row would otherwise fill the line for machines with one full run each.
+concurrency:
+  group: playwright-3d-${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+jobs:
+  broadcast:
+    name: 3D (${{ matrix.name }})
+    if: ${{ github.event.action != 'edited' || github.event.changes.base.ref.from }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    # Same container as playwright-e2e.yml.
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        # Split by file, since the tests differ too much in length for even shards.
+        # A new broadcast-*.spec.ts lands in the last group.
+        include:
+          - name: complete games
+            id: games
+            files: 'broadcast-games\.spec'
+          - name: picture and controls 1
+            id: picture-1
+            files: '/broadcast\.spec'
+            shard: --shard=1/2
+          - name: picture and controls 2
+            id: picture-2
+            files: '/broadcast\.spec'
+            shard: --shard=2/2
+          - name: manager and the rest
+            id: rest
+            files: '/broadcast-(?!games\.spec)'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Mark workspace as safe git directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install
+
+      - name: Build app
+        run: yarn build
+
+      # Two at a time: with four, each page draws so slowly that waits run out.
+      # Playwright stops itself before the job's own limit, which would skip the report.
+      - name: Run 3D tests
+        run: npx playwright test --project=broadcast --workers=2 --global-timeout=3000000 ${{ matrix.shard }} '${{ matrix.files }}'
+        env:
+          CI: true
+
+      - name: Build HTML report
+        if: ${{ !cancelled() }}
+        run: npx playwright merge-reports --reporter html ./blob-report
+
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3d-report-${{ matrix.id }}
+          path: playwright-report/
+          retention-days: 7

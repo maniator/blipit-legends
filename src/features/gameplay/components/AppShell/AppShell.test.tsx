@@ -237,6 +237,17 @@ describe("AppShell", () => {
     expect(screen.queryByTestId("home-screen-mock")).not.toBeInTheDocument();
   });
 
+  it("still offers Resume after the help, which reloads the app", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderAppShell("/game");
+    await user.click(screen.getByTestId("game-session-started-mock"));
+    await user.click(screen.getByTestId("back-to-home-mock"));
+    await user.click(screen.getByTestId("help-mock"));
+    unmount();
+    renderAppShell("/");
+    expect(screen.getByTestId("resume-current-mock")).toBeInTheDocument();
+  });
+
   it("clicking Contact navigates away from home (to /contact)", async () => {
     const user = userEvent.setup();
     renderAppShell("/");

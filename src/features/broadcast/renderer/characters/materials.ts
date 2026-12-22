@@ -10,6 +10,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 
+import { movesByItself } from "../finish/moving";
 import { DECAL_RECTS } from "./assemble";
 import type { CharacterTextures, Face } from "./assets";
 
@@ -180,6 +181,7 @@ const patch = (
   uniforms: Record<string, IUniform>,
 ) => {
   const kit = kind === "KIT";
+  movesByItself(material);
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader

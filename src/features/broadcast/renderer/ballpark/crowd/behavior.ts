@@ -1,23 +1,41 @@
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 
 import { chooseWeighted, pick } from "../variety";
-import { type Clip, type ClipName, CLIPS, ease, hold, type Moment } from "./clips";
+import { type Clip, type ClipName, CLIPS, hold, type Moment } from "./clips";
+import { ease, firstClap } from "./hands";
 import { SONG_SECONDS } from "./lyrics";
 import type { Person } from "./people";
 
 /** What each spectator is doing at a moment in time, given the crowd reactions so far. */
 
+/** Music the crowd can hear, on the same clock as the reactions. */
+export interface Music {
+  /** When the first note sounds, which can be a while after the announcement begins. */
+  at: number;
+  seconds: number;
+  /** Seconds from the first note of each clap. */
+  claps: readonly number[];
+  sung: boolean;
+  /** When it was cut short, if it was. */
+  until?: number;
+}
+
 export interface Reaction {
-  kind: CrowdReaction;
+  /** `rally` is clapping along with the organ. */
+  kind: CrowdReaction | "rally" | "scramble";
   at: number;
   intensity: number;
   favors: 0 | 1 | null;
+  /** What a `stretch` or `rally` keeps time with. */
+  music?: Music;
+  /** What this one person does, worked out beforehand: `clip` runs for `seconds` after `lag`. */
+  part?: { clip: Clip; lag: number; seconds: number };
 }
 
 type Mind = Pick<Person, "supports" | "energy" | "party" | "friend">;
 
 /** Seconds a reaction lasts at full strength. */
-const LENGTH: Record<CrowdReaction, number> = {
+const LENGTH: Record<Reaction["kind"], number> = {
   murmur: 6,
   anticipate: 7,
   cheer: 6.5,
@@ -27,18 +45,26 @@ const LENGTH: Record<CrowdReaction, number> = {
   gasp: 2.6,
   boo: 5.5,
   stretch: SONG_SECONDS,
+  rally: 0,
+  scramble: 0,
 };
-export const LONGEST_REACTION = SONG_SECONDS + 8;
+/** The song, with room for the announcement before it. */
+export const LONGEST_REACTION = SONG_SECONDS + 25;
 
 const IDLE: readonly ClipName[] = ["sit", "lap", "back", "crossed", "forward", "folded", "armOver", "drink", "snack", "phone", "photo", "talk" as ClipName, "point", "clap", "clapLow"]; // prettier-ignore
 const IDLE_WEIGHTS = [17, 15, 13, 7, 9, 7, 4, 7, 6, 4, 1.2, 8, 1, 0.4, 0.6];
 const RISE = 0.42;
+/** Time set aside at each end of a spell for getting up or sitting down. */
+export const SETTLE = RISE * 2;
+/** Which of a person's numbers sets their tempo. */
+const TEMPO = 5;
 
 interface Spell {
-  name: ClipName;
+  name: ClipName | "scramble";
   clip: Clip;
-  /** When the news broke; the person joins in a little later. */
+  /** When the news broke, or the music began; the person joins in a little later. */
   news: number;
+  claps?: readonly number[];
   start: number;
   end: number;
 }
@@ -78,7 +104,7 @@ const idle = (m: Mind, seed: number, time: number): Moment => {
 const nearer = (m: Moment): string => (m.mix > 0.5 ? m.to : m.from);
 const isUp = (pose: string): boolean => !pose.startsWith("sit");
 /** Shouts that show on the face. */
-const LOUD = new Set<ClipName>([
+const LOUD = new Set<Spell["name"]>([
   "jump",
   "armsUp",
   "pump",
@@ -173,8 +199,7 @@ export const respond = (m: Mind, r: Reaction, dice: number, style: number): Clip
               standClapLow: 8,
               standFolded: 8,
               standHips: 6,
-              forward: 26,
-              clapHigh: 8,
+              forward: 34,
             },
             style,
           )
@@ -182,6 +207,11 @@ export const respond = (m: Mind, r: Reaction, dice: number, style: number): Clip
     case "murmur":
       if (dice > 0.4 || m.friend === 0) return null;
       return m.friend > 0 ? "talkLeft" : "talkRight";
+    case "rally":
+      if (hurt || dice > 0.25 + 0.6 * m.energy) return null;
+      return some({ rallyClap: 45, rallyClapLow: 33, rallyStand: 14 }, style);
+    case "scramble":
+      return null;
     case "stretch": {
       if (dice > 0.93) return null;
       if (m.friend !== 0 && style < 0.24) return m.friend > 0 ? "armLeft" : "armRight";
@@ -194,6 +224,11 @@ export const respond = (m: Mind, r: Reaction, dice: number, style: number): Clip
 };
 
 const reactionSpell = (m: Mind, seed: number, r: Reaction): Spell | null => {
+  if (r.part) {
+    const { clip, lag, seconds } = r.part;
+    const start = r.at + lag;
+    return { name: "scramble", clip, news: r.at, start, end: start + seconds };
+  }
   const stamp = Math.round(r.at * 10);
   // Friends mostly make up their minds together, but not in step with one another.
   const dice = pick(m.party, stamp, 8) * 0.55 + pick(seed, stamp, 9) * 0.45;
@@ -203,7 +238,36 @@ const reactionSpell = (m: Mind, seed: number, r: Reaction): Spell | null => {
   const lag = (0.08 + pick(seed, stamp, 11) ** 1.6 * 1.15 + (1 - m.energy) * 0.35) * quick;
   const span = r.kind === "stretch" ? 1 : (0.45 + 0.55 * r.intensity) * 0.6;
   const length = LENGTH[r.kind] * span + pick(seed, stamp, 12) * LENGTH[r.kind] * (span < 1 ? 0.55 * r.intensity + 0.3 : 0.08); // prettier-ignore
-  return { name, clip: CLIPS[name], news: r.at, start: r.at + lag, end: r.at + lag + length };
+  const spell = {
+    name,
+    clip: CLIPS[name],
+    news: r.at,
+    start: r.at + lag,
+    end: r.at + lag + length,
+  };
+  return r.music ? withMusic(spell, r.music, seed) : spell;
+};
+
+/** Clappers, who should have their hands up just before their first clap. */
+const ON_THE_BEAT = new Set<Spell["name"]>(["songClap", "songClapLow", "rallyClap", "rallyClapLow", "rallyStand"]); // prettier-ignore
+
+/** Fits a spell to the music: people get ready while it is announced, and stop when it does. */
+const withMusic = (spell: Spell, music: Music, seed: number): Spell | null => {
+  const [early, late] = [pick(seed, 13), pick(seed, 14)];
+  let start = spell.start + early * Math.max(0, music.at - spell.start - 2.5);
+  if (ON_THE_BEAT.has(spell.name)) {
+    const first = music.claps[firstClap(pick(seed, TEMPO), music.claps.length)];
+    if (first === undefined) return null;
+    start = Math.max(spell.start, music.at + first - SETTLE - 0.22 - 0.6 * early);
+  }
+  const last = music.sung ? music.seconds + 2 * late : (music.claps.at(-1) ?? 0) + 0.3 + late;
+  let end = music.at + last + SETTLE;
+  if (music.until !== undefined) {
+    if (start > music.until) return null;
+    end = Math.min(end, music.until + SETTLE + 0.1 + late);
+  }
+  end = Math.max(end, start + 2 * SETTLE + 0.05);
+  return { ...spell, news: music.at, claps: music.claps, start, end };
 };
 
 const step = (from: string, to: string, mix: number): Moment => ({
@@ -212,9 +276,6 @@ const step = (from: string, to: string, mix: number): Moment => ({
   to,
   mix: ease(mix),
 });
-
-/** Time set aside at each end of a spell for getting up or sitting down. */
-const SETTLE = RISE * 2;
 
 /**
  * Plays a spell, starting from the pose the person was in and ending in the one they go to next.
@@ -237,12 +298,13 @@ const act = (
   }
   if (left < SETTLE) {
     const next = nearer(after());
-    if (clip.standing === isUp(next)) return step(clip.home, next, 2 - left / RISE);
-    return left < RISE
-      ? step("rise", next, 1 - left / RISE)
-      : step(clip.home, "rise", 2 - left / RISE);
+    const last = clip.last ?? clip.home;
+    if (clip.standing === isUp(next)) return step(last, next, 2 - left / RISE);
+    return left < RISE ? step("rise", next, 1 - left / RISE) : step(last, "rise", 2 - left / RISE);
   }
-  const moment = clip.play(t - SETTLE, tempo, time - spell.news);
+  const moment = clip.play(t - SETTLE, tempo, time - spell.news, spell.claps);
+  // The first and last movements grow out of the starting pose and die away into it.
+  if (moment.from === clip.home) moment.mix *= ease((Math.min(t, left) - SETTLE) / 0.18);
   if (moment.voice !== undefined || !LOUD.has(spell.name)) return moment;
   return { ...moment, ...shouting(time, tempo) };
 };
@@ -279,7 +341,7 @@ const momentAt = (
   const earlier = (at: number): Moment => momentAt(m, seed, at, reactions, last - 1, still);
   const spell = reactionSpell(m, seed, reactions[last]!);
   if (!spell || time < spell.start || time > spell.end) return earlier(time);
-  const tempo = pick(seed, 5);
+  const tempo = pick(seed, TEMPO);
   // Whatever was going on at each end decides whether to stand up, sit down or just carry on.
   const moment = act(
     spell,

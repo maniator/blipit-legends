@@ -53,7 +53,7 @@ We want to make the extra-inning tiebreak runner start on 1st instead of 2nd. Wh
 - Flags potential replay determinism impact (existing saved games with extra-inning state will replay differently).
 - Flags `docs/agent/baseball-rules-delta.md` as needing an update to document the deviation from MLB OBR Appendix (Extra innings row).
 - Recommends a seed-anchored regression test for extra-inning scenarios.
-- Notes that `src/features/help/components/HelpContent/index.tsx` (in-app rulebook) may need copy update.
+- Notes that `help-site/src/content/docs/` (in-app rulebook) may need copy update.
 
 ---
 

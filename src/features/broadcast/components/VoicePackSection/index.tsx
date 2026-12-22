@@ -8,6 +8,7 @@ import { QuietButton } from "../shared.styles";
 import { Buttons, Note, Progress, Status } from "./styles";
 
 const KIND_LABELS: Record<VoiceEngineKind, string> = {
+  recorded: "Recorded announcers",
   neural: "Studio voices",
   device: "This device's voice",
   silent: "No voice available",
@@ -28,9 +29,27 @@ type Props = {
 
 /** The studio voice download: the question, its progress and the way back to it. */
 const VoicePackSection: React.FunctionComponent<Props> = ({ voice }) => {
-  const { state, choice, canWait, connection, download, waitForWifi, decline, remove } =
-    useStudioVoices();
+  const { state, choice, recorded, canWait, connection, ...answers } = useStudioVoices();
+  const { download, waitForWifi, decline, remove } = answers;
   const waiting = choice === "wifi" && connection !== "wifi";
+
+  if (recorded)
+    return (
+      <div data-testid="broadcast-voices">
+        <Note>
+          The announcers are recorded, so there&rsquo;s nothing to download. Their voices were made
+          with AI.
+        </Note>
+        {state.status === "ready" && (
+          <QuietButton type="button" onClick={remove}>
+            Remove the old studio voices ({megabytes(state.bytes)})
+          </QuietButton>
+        )}
+      </div>
+    );
+
+  // Not a word about downloads before it is known that one is of any use.
+  if (recorded === null && state.status === "available") return null;
 
   return (
     <div data-testid="broadcast-voices">
@@ -86,6 +105,12 @@ const VoicePackSection: React.FunctionComponent<Props> = ({ voice }) => {
       {state.status === "ready" && (
         <>
           <Note role="status">Studio voices are downloaded ({megabytes(state.bytes)}).</Note>
+          {voice?.kind === "device" && !voice.reason && !voice.muted && (
+            <Note>
+              This device is trying them out. If it&rsquo;s fast enough, they take over in the first
+              few minutes.
+            </Note>
+          )}
           <QuietButton type="button" onClick={remove}>
             Remove studio voices
           </QuietButton>

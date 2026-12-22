@@ -1,8 +1,9 @@
 import { hand } from "../arms";
-import { pin } from "../clip";
+import { type ArmKey, pin } from "../clip";
 import { recordedTake } from "../recorded/people";
-import { buildTrack, sampleTrack } from "../tracks";
-import { batArmL, batArmR, PITCHER } from "./batting";
+import { buildTrack, type Keys, sampleTrack } from "../tracks";
+import { RECOVERY, recovery } from "./afterSwing";
+import { batArmL, batArmR, PITCHER, swing as practiceSwing } from "./batting";
 import { BAT_REST, batWithChest, gesture, inStance } from "./neutral";
 import type { ClipBuilder } from "./shared";
 import { at, key, stillArm } from "./shared";
@@ -307,63 +308,52 @@ export const batGloves: ClipBuilder = () => {
   });
 };
 
-/** Two easy half-swings, the barrel floating through the zone and back. */
+/** One easy practice swing with both hands, the recorded one, and the bat back to the shoulder. */
 export const batLoosen: ClipBuilder = ({ style }) => {
-  const back = [-0.12, 1.08, 0.3, -0.72, 0.6, -0.1];
-  const through = [0.16, 0.96, 0.38, 0.72, 0.05, 0.68];
-  const pace = 0.95 + style * 0.25;
-  const swing = (t: number): number[][] => [
-    [t, ...back],
-    [t + 0.28 * pace, 0.02, 0.98, 0.42, -0.3, 0.1, 0.94],
-    [t + 0.5 * pace, ...through],
-    [t + 0.8 * pace, 0.04, 1.0, 0.42, 0.1, 0.3, 0.94],
-  ];
-  const second = 0.8 + 1.15 * pace;
-  const done = second + 0.8 * pace;
+  const up = 0.75;
+  const swing = practiceSwing(style, { c: 0.72, launch: 0.27, end: 1.45 });
+  const over = up + 1.45;
+  const after = recovery(over);
+  const later = (keys: Keys | undefined): Keys =>
+    (keys ?? []).map(([t, ...row]) => [t + up, ...row]);
+  const armsLater = (keys: readonly ArmKey[]): ArmKey[] => keys.map(([t, arm]) => [t + up, arm]);
+  const { footL, footR } = BAT_REST;
+  const wide = swing.footL[0].slice(1);
+  const back = swing.footR[0].slice(1);
   return gesture({
     from: BAT_REST,
-    duration: done + 1.1,
-    pelvis: [
-      [0.8, -0.04, 0.96, -0.02],
-      [0.8 + 0.5 * pace, 0.04, 0.96, 0],
-      [second, -0.04, 0.96, -0.02],
-      [second + 0.5 * pace, 0.04, 0.96, 0],
-    ],
-    hips: [
-      [0.8, -14, 6, 0],
-      [0.8 + 0.5 * pace, 24, 5, 0],
-      [second, -14, 6, 0],
-      [second + 0.5 * pace, 24, 5, 0],
-    ],
-    chest: [
-      [0.8, -18, 6, 0],
-      [0.8 + 0.5 * pace, 14, 4, 0],
-      [second, -18, 6, 0],
-      [second + 0.5 * pace, 14, 4, 0],
-    ],
+    duration: over + RECOVERY,
+    sway: 0,
+    pelvis: [...later(swing.pelvis), ...after.pelvis],
+    hips: [...later(swing.hips), ...after.hips],
+    chest: [...later(swing.chest), ...after.chest],
     look: [
-      [0.8, 10, 1.4, 5],
-      [done, 10, 1.4, 5],
+      [0.3, 12, 1.3, 4],
+      [over - 0.4, 12, 1.3, 4],
     ],
-    armL: [
-      [0.7, hand("l", [-0.15, -0.3, 0.34], { elbow: [0.6, -0.8, 0] })],
-      [done, hand("l", [-0.15, -0.3, 0.34], { elbow: [0.6, -0.8, 0] })],
+    // A step apart to swing, and together again after it.
+    footL: [
+      [0.12, ...footL],
+      [0.36, (footL[0] + wide[0]) / 2, 0.06, (footL[2] + wide[2]) / 2, 16, 12],
+      ...later(swing.footL.slice(1)).filter(([t]) => t > 0.6),
+      ...after.footL,
     ],
+    footR: [
+      [0.4, ...footR],
+      [0.55, (footR[0] + back[0]) / 2, 0.05, (footR[2] + back[2]) / 2, -4, 12],
+      [0.7, ...back],
+      ...later(swing.footR.slice(1)),
+      ...after.footR,
+    ],
+    armL: armsLater(swing.armL),
     armR: [
-      [0.7, hand("r", [0.02, -0.28, 0.32], { elbow: [0.6, -0.8, -0.2] })],
-      [done, hand("r", [0.02, -0.28, 0.32], { elbow: [0.6, -0.8, -0.2] })],
+      [0.35, hand("r", [0.02, -0.28, 0.32], { elbow: [0.6, -0.8, -0.2] })],
+      ...armsLater(swing.armR),
+      ...after.armR,
     ],
-    bat: [...swing(0.8), ...swing(second)],
-    onBat: [
-      [0.25, 1, 0],
-      [0.65, 1, 1],
-      [done, 1, 1],
-      [done + 0.45, 1, 0],
-    ],
-    gripR: [
-      [0.6, 1],
-      [done, 1],
-    ],
+    bat: [[0.35, 0.02, 1.2, 0.36, 0.02, 0.95, -0.2], ...later(swing.bat), ...after.bat],
+    onBat: [[0.2, 1, 0], [0.5, 1, 1], ...after.onBat],
+    gripR: [[0.45, 1], ...after.gripR],
   });
 };
 

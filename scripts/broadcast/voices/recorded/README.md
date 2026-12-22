@@ -1,0 +1,27 @@
+# Recorded announcers
+
+The TV announcers in `public/broadcast/booth/` are performances made ahead of time by a voice model. Nothing here runs in the game or in a build; the MP3 files are committed.
+
+| Part                                 | What it is                                                                                                                 | License            |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `walt-tv.flac`, `josie.flac`         | The two voices, invented from written descriptions with Qwen3-TTS 1.7B VoiceDesign, reading lines written for this project | Apache-2.0 (model) |
+| VibeVoice-1.5B, Transformers version | Performs our script in those two voices                                                                                    | MIT                |
+| Parakeet, through sherpa-onnx        | Speech recognition, used only to find and check lines                                                                      | CC BY 4.0          |
+
+No recording, name or catchphrase of a real announcer was used. Microsoft describes VibeVoice as meant for research and asks that listeners are told a voice is artificial; the project's owner chose to use it, and the credits page says that the announcers' voices are made by AI.
+
+## Making recordings
+
+1. `python perform.py takes.json model_dir` performs each take. Python needs `torch` and `transformers` 5.27 or later.
+2. `python cut.py takes.json clips_dir models_dir --report report.json` cuts the takes into lines and checks them. It needs `librosa`, `praat-parselmouth`, `sherpa-onnx`, `soundfile` and `ffmpeg`, and the recognizer's files in `models_dir/pk`.
+3. Perform the lines the report marks as bad again, with other seeds, until few are left.
+4. `python publish.py report.json clips_dir public/broadcast/booth television,radio` puts the best clip of each line in the game.
+
+`takes.json` holds every script and seed behind the files now in the game.
+
+## What works
+
+- Write a take as one stretch of real play-by-play, about 12 sentences, with the big call at the end. After a shout he stays high.
+- One speaker turn for everything somebody says in a row. A turn per sentence brings in room noise.
+- Cut only between sentences. A cut inside one damages the words next to it, so names are recorded as whole sentences.
+- Josie shoots up when a line ends in "!". Her lines are written with a full stop for the performance.
