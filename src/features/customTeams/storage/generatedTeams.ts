@@ -11,12 +11,21 @@ const RECIPE_KEYS = ["baseSeed", "theme", "parity", "version"] as const;
 const isSameRecipe = (a: TeamRecord["autogen"], b: TeamRecord["autogen"]): boolean =>
   !!a && !!b && RECIPE_KEYS.every((key) => a[key] === b[key]);
 
-/** "Rockets", or "Rockets 2" when there are Rockets already. */
-function freeName(name: string, taken: Set<string>): string {
+const fullName = ({ city, name }: { city?: string; name: string }): string =>
+  `${city ?? ""} ${name}`.toLowerCase();
+
+/** "Rockets", or "Rockets 2" when that city has Rockets already. */
+function freeName({ city, name }: GeneratedLeagueTeam, taken: Set<string>): string {
   let candidate = name;
-  for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${name} ${n}`;
+  for (let n = 2; taken.has(fullName({ city, name: candidate })); n++) candidate = `${name} ${n}`;
   return candidate;
 }
+
+/** Whether `saved` is this generated team from an earlier attempt, perhaps with a number. */
+const isSavedCopy = (saved: TeamRecord, team: GeneratedLeagueTeam): boolean =>
+  isSameRecipe(saved.autogen, team.autogen) &&
+  saved.city === team.city &&
+  saved.name.replace(/ \d+$/, "") === team.name.replace(/ \d+$/, "");
 
 /** Player ids follow from the seed, so another team from the same seed may already have them. */
 async function withFreePlayerIds(
@@ -39,7 +48,7 @@ async function withFreePlayerIds(
  *
  * It never replaces a team: earlier seasons and career stats still refer to the old ones.
  * A team that was already saved from the same recipe is used again, and a different team with
- * the same name makes the new one "Rockets 2".
+ * the same city and name makes the new one "Rockets 2".
  *
  * @param chosenIds Teams that are in the season already.
  * @throws When a team that would be used again is playing in another active season.
@@ -51,20 +60,24 @@ export async function saveGeneratedTeams(
 ): Promise<string[]> {
   const store = makeCustomTeamStore(() => Promise.resolve(db));
   const existing = await store.listCustomTeams({ includeArchived: true, withRoster: false });
-  const takenNames = new Set(existing.map(({ name }) => name.toLowerCase()));
+  const takenNames = new Set(existing.map(fullName));
   const lockedIds = await getLockedTeamIds(db);
 
-  const ids: string[] = [];
-  for (const team of generated) {
-    const saved = existing.find(
-      ({ id, name, autogen }) =>
-        name === team.name && isSameRecipe(autogen, team.autogen) && !chosenIds.includes(id),
-    );
-    if (saved && lockedIds.has(saved.id)) {
+  // Look at all teams before saving any, so that an error leaves nothing behind.
+  const savedCopies = generated.map((team) => {
+    const copies = existing.filter((t) => !chosenIds.includes(t.id) && isSavedCopy(t, team));
+    const free = copies.find(({ id }) => !lockedIds.has(id));
+    if (!free && copies.length > 0) {
       throw new Error(
-        `The ${saved.name} are playing in another season. Finish or abandon it first, or pick another seed.`,
+        `The ${copies[0].city} ${copies[0].name} are playing in another season. Finish or abandon it first, or pick another seed.`,
       );
     }
+    return free;
+  });
+
+  const ids: string[] = [];
+  for (const [i, team] of generated.entries()) {
+    const saved = savedCopies[i];
     if (saved) {
       // The app may have been closed before the players were saved.
       const hasPlayers = await db.players.findOne({ selector: { teamId: saved.id } }).exec();
@@ -76,8 +89,8 @@ export async function saveGeneratedTeams(
       ids.push(saved.id);
       continue;
     }
-    const name = freeName(team.name, takenNames);
-    takenNames.add(name.toLowerCase());
+    const name = freeName(team, takenNames);
+    takenNames.add(fullName({ city: team.city, name }));
     const { id, ...input } = team;
     await store.createCustomTeam(
       { ...input, name, roster: await withFreePlayerIds(db, team.roster) },

@@ -43,7 +43,8 @@ export function useCustomTeams(): CustomTeamsHook {
     CustomTeamStore.listCustomTeams()
       .then((list) => {
         if (!cancelled) {
-          setTeams(list);
+          // Seasons add many generated teams; the user's own come first.
+          setTeams([...list.filter((t) => !t.autogen), ...list.filter((t) => t.autogen)]);
           setLoading(false);
           hasLoaded.current = true;
         }

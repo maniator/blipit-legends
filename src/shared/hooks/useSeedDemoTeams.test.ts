@@ -257,8 +257,8 @@ describe("useSeedDemoTeams", () => {
     localStorage.setItem(demoSeedDoneKey, "started");
     const [complete, withoutPlayers, ...missing] = DEMO_TEAMS;
     mockStore.listCustomTeams.mockResolvedValue([
-      { id: complete.demoId, roster: { lineup: [{ id: "p1" }] } },
-      { id: withoutPlayers.demoId, roster: { lineup: [] } },
+      { id: complete.demoId, name: complete.name, roster: { lineup: [{ id: "p1" }] } },
+      { id: withoutPlayers.demoId, name: withoutPlayers.name, roster: { lineup: [] } },
     ]);
 
     renderHook(() => useSeedDemoTeamsFn());
@@ -272,6 +272,16 @@ describe("useSeedDemoTeams", () => {
     expect(mockStore.createCustomTeam.mock.calls.map(([, meta]) => meta.id)).toEqual(
       missing.map(({ demoId }) => demoId),
     );
+  });
+
+  it("does not bring a deleted starter team back when the user has a team with another's name", async () => {
+    localStorage.setItem(demoSeedDoneKey, "started");
+    mockStore.listCustomTeams.mockResolvedValue(
+      DEMO_TEAMS.map(({ name }, i) => ({ id: `ct_own_${i}`, name: name.toUpperCase() })),
+    );
+    renderHook(() => useSeedDemoTeamsFn());
+    await waitFor(() => expect(localStorage.getItem(demoSeedDoneKey)).toBe("1"));
+    expect(mockStore.createCustomTeam).not.toHaveBeenCalled();
   });
 
   it("tells open team lists when the teams are there", async () => {

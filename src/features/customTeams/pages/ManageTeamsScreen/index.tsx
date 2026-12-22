@@ -72,7 +72,9 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const location = useLocation();
   const importFileRef = React.useRef<HTMLInputElement>(null);
   const [importSuccess, setImportSuccess] = React.useState<string | null>(null);
-  const [deleteError, setDeleteError] = React.useState<string | null>(null);
+  const [deleteError, setDeleteError] = React.useState<{ teamId: string; message: string } | null>(
+    null,
+  );
   const [exportError, setExportError] = React.useState<string | null>(null);
 
   const {
@@ -119,11 +121,13 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     try {
       await deleteTeam(id);
     } catch (err) {
-      setDeleteError(
-        err instanceof CustomTeamLockedError
-          ? err.message
-          : "Failed to delete team. Please try again.",
-      );
+      setDeleteError({
+        teamId: id,
+        message:
+          err instanceof CustomTeamLockedError
+            ? err.message
+            : "Failed to delete team. Please try again.",
+      });
     }
   };
 
@@ -229,12 +233,6 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         + Create New Team
       </CreateBtn>
 
-      {deleteError && (
-        <ErrorMessage role="alert" data-testid="delete-team-error">
-          {deleteError}
-        </ErrorMessage>
-      )}
-
       {loading ? (
         <EmptyState>Loading teams…</EmptyState>
       ) : teams.length === 0 ? (
@@ -247,6 +245,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
               team={team}
               onCareerStats={navigateToTeamCareerStats}
               onEdit={(id) => navigate(`/teams/${id}/edit`)}
+              deleteError={deleteError?.teamId === team.id ? deleteError.message : undefined}
               onDelete={handleDeleteTeam}
               onExport={handleExportTeam}
             />

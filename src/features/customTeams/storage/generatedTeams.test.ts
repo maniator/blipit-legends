@@ -28,8 +28,9 @@ const generate = (seed: string, options: Partial<Parameters<typeof generateLeagu
   });
 
 const readTeams = async () =>
-  (await store.listCustomTeams({ includeArchived: true })).map(({ id, name, roster }) => ({
+  (await store.listCustomTeams({ includeArchived: true })).map(({ id, city, name, roster }) => ({
     id,
+    city,
     name,
     playerIds: [...roster.lineup, ...(roster.bench ?? []), ...roster.pitchers].map((p) => p.id),
   }));
@@ -66,8 +67,8 @@ describe("saveGeneratedTeams", () => {
     const old = await readTeam(oldId);
 
     const [again, more] = [generate("two", { count: 1 }), generate("three", { count: 1 })];
-    again[0].name = old.name;
-    more[0].name = old.name.toUpperCase();
+    Object.assign(again[0], { city: old.city, name: old.name });
+    Object.assign(more[0], { city: old.city, name: old.name.toUpperCase() });
     const [newId] = await saveGeneratedTeams(db, again);
     const [thirdId] = await saveGeneratedTeams(db, more);
 
@@ -80,10 +81,29 @@ describe("saveGeneratedTeams", () => {
     const [team] = generate("one", { count: 1 });
     await store.createCustomTeam({
       name: team.name,
+      city: team.city,
       roster: { lineup: [makePlayer()], bench: [], pitchers: [] },
     });
     const [id] = await saveGeneratedTeams(db, [team]);
     expect((await readTeam(id)).name).toBe(`${team.name} 2`);
+  });
+
+  it("lets teams of two cities share a name, as they are shown with their city", async () => {
+    const teams = generate("one");
+    teams[1].name = teams[0].name;
+    const ids = await saveGeneratedTeams(db, teams);
+    expect((await readTeam(ids[1])).name).toBe(teams[0].name);
+  });
+
+  it("uses a numbered team again too, when creating the season is tried again", async () => {
+    const [team] = generate("one", { count: 1 });
+    await store.createCustomTeam({
+      name: team.name,
+      city: team.city,
+      roster: { lineup: [makePlayer()], bench: [], pitchers: [] },
+    });
+    const ids = await saveGeneratedTeams(db, [team]);
+    expect(await saveGeneratedTeams(db, generate("one", { count: 1 }))).toEqual(ids);
   });
 
   it("uses the teams of the same recipe again, so their career stats go on", async () => {
@@ -117,9 +137,12 @@ describe("saveGeneratedTeams", () => {
   it("says so when the team is still playing in another season", async () => {
     const [id] = await saveGeneratedTeams(db, generate("one", { count: 1 }));
     await enroll([id]);
-    await expect(saveGeneratedTeams(db, generate("one", { count: 1 }))).rejects.toThrow(
+    const [locked] = generate("one", { count: 1 });
+    const [other] = generate("two", { count: 1 });
+    await expect(saveGeneratedTeams(db, [other, locked])).rejects.toThrow(
       /are playing in another season/,
     );
+    expect(await readTeams()).toHaveLength(1);
   });
 });
 

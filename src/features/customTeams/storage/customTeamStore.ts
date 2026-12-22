@@ -148,7 +148,8 @@ function buildStore(getDbFn: GetDb) {
     /**
      * Creates a new custom team.
      * Throws if a team with the same name (case-insensitive) already exists
-     * to ensure team names remain unique within the local install.
+     * to ensure team names remain unique within the local install. A generated team
+     * may share its name with a team from another city.
      * @returns The generated team id.
      */
     async createCustomTeam(input: CreateCustomTeamInput, meta?: { id?: string }): Promise<string> {
@@ -157,12 +158,14 @@ function buildStore(getDbFn: GetDb) {
 
       // Enforce unique team names using the indexed `nameLowercase` field — O(log n)
       // instead of loading the full collection and scanning in JS.
-      const nameLower = name.toLowerCase();
-      const duplicateDoc = await db.teams
-        .findOne({ selector: { nameLowercase: nameLower } })
+      const sameName = await db.teams
+        .find({ selector: { nameLowercase: name.toLowerCase() } })
         .exec();
-      if (duplicateDoc) {
-        const dup = duplicateDoc.toJSON() as unknown as TeamRecord;
+      // Generated teams are known by city and name, so there can be Boise and Toledo Marlins.
+      const dup = sameName.find(
+        (team) => !input.autogen || (team.city ?? "") === (input.city ?? ""),
+      );
+      if (dup) {
         throw new Error(`A team named "${dup.name}" already exists. Team names must be unique.`);
       }
       const roster = buildRoster(input.roster);

@@ -5,7 +5,6 @@ import { DEFAULT_PITCHING_STAMINA } from "@feat/customTeams/storage/customTeamSa
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { appLog } from "@shared/utils/logger";
 
-import { generatePlayerId } from "@storage/generateId";
 import type { TeamPlayer } from "@storage/types";
 
 /**
@@ -37,11 +36,22 @@ const writeSeedState = (state: string): void => {
   }
 };
 
+/** Fixed player ids, so that two tabs adding the same team write the same players. */
+const makeDemoRoster = ({ demoId, lineup, bench, pitchers }: (typeof DEMO_TEAMS)[number]) => {
+  const map = (players: DemoPlayerDef[], section: string) =>
+    players.map((player, i) => mapDemoPlayer(player, `${demoId}_${section}${i}`));
+  return {
+    lineup: map(lineup, "lineup"),
+    bench: map(bench, "bench"),
+    pitchers: map(pitchers, "pitcher"),
+  };
+};
+
 /** Map a demo player definition to a TeamPlayer ready for store insertion. */
-function mapDemoPlayer(p: DemoPlayerDef): TeamPlayer {
+function mapDemoPlayer(p: DemoPlayerDef, id: string): TeamPlayer {
   if (p.role === "pitcher") {
     return {
-      id: generatePlayerId(),
+      id,
       name: p.name,
       role: "pitcher",
       pitching: p.pitching ?? {
@@ -57,7 +67,7 @@ function mapDemoPlayer(p: DemoPlayerDef): TeamPlayer {
   }
 
   return {
-    id: generatePlayerId(),
+    id,
     name: p.name,
     role: "batter",
     batting: p.batting ?? { contact: 50, power: 50, speed: 50, stamina: 50 },
@@ -66,9 +76,10 @@ function mapDemoPlayer(p: DemoPlayerDef): TeamPlayer {
   };
 }
 
-async function seedIfEmpty(): Promise<void> {
+/** @returns Whether teams may have been added, here or in another tab at the same time. */
+async function seedIfEmpty(): Promise<boolean> {
   const seedState = readSeedState();
-  if (seedState === SEEDING_DONE) return;
+  if (seedState === SEEDING_DONE) return false;
   const wasInterrupted = seedState === SEEDING_STARTED;
 
   // includeArchived: true so installs with only archived teams are not
@@ -81,7 +92,7 @@ async function seedIfEmpty(): Promise<void> {
   if (existing.length > 0 && !wasInterrupted) {
     // Teams already exist — mark as done so we never check again.
     writeSeedState(SEEDING_DONE);
-    return;
+    return false;
   }
   writeSeedState(SEEDING_STARTED);
 
@@ -91,11 +102,11 @@ async function seedIfEmpty(): Promise<void> {
   for (const def of DEMO_TEAMS) {
     const saved = existing.find(({ id }) => id === def.demoId);
     if (saved && saved.roster.lineup.length > 0) continue;
-    const roster = {
-      lineup: def.lineup.map(mapDemoPlayer),
-      bench: def.bench.map(mapDemoPlayer),
-      pitchers: def.pitchers.map(mapDemoPlayer),
-    };
+    // The user has made a team with this name in the meantime.
+    if (!saved && existing.some(({ name }) => name.toLowerCase() === def.name.toLowerCase())) {
+      continue;
+    }
+    const roster = makeDemoRoster(def);
     try {
       if (saved) {
         // The app was closed after the team was saved and before its players were.
@@ -127,6 +138,7 @@ async function seedIfEmpty(): Promise<void> {
     throw lastError;
   }
   // Otherwise the next launch checks the teams that are missing and adds them.
+  return true;
 }
 
 const seededListeners = new Set<() => void>();
@@ -151,7 +163,9 @@ function getSeedPromise(): Promise<void> {
   if (_seedPromise) return _seedPromise;
 
   _seedPromise = seedIfEmpty()
-    .then(() => seededListeners.forEach((listener) => listener()))
+    .then((mayHaveTeams) => {
+      if (mayHaveTeams) seededListeners.forEach((listener) => listener());
+    })
     .catch((err) => {
       // Clear so the next mount can attempt a retry after a transient failure.
       _seedPromise = null;

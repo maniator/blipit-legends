@@ -26,11 +26,11 @@ test.describe("Keeping teams", () => {
       await expect(teams).toHaveCount(8, { timeout: 15_000 });
 
       page.on("dialog", (dialog) => dialog.accept());
-      await teams.first().getByTestId("custom-team-delete-button").click();
+      await teams.last().getByTestId("custom-team-delete-button").click();
 
-      await expect(page.getByTestId("delete-team-error")).toContainText(
-        "playing in your active season",
-      );
+      const reason = teams.last().getByTestId("delete-team-error");
+      await expect(reason).toContainText("playing in your active season");
+      await expect(reason).toBeInViewport();
       await expect(teams).toHaveCount(8);
     },
   );

@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
 import { createSeason, quickStart } from "@feat/league/storage/leagueStore";
@@ -456,7 +457,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
       customTeamResults
         .map((d) => d.toJSON() as unknown as TeamRecord)
         .filter((team) => team.metadata?.archived !== true)
-        .map((team) => ({ id: team.id, name: team.name })),
+        .map((team) => ({ id: team.id, name: customTeamToDisplayName(team) })),
     [customTeamResults],
   );
 
