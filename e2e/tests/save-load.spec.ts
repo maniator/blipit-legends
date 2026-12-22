@@ -46,6 +46,19 @@ test.describe("Save / Load", () => {
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
   });
 
+  test("a loaded game keeps its umpires", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "saveme4" });
+    await waitForLogLines(page, 3);
+    const plateUmpire = page.getByTestId("plate-umpire");
+    const name = await plateUmpire.innerText();
+    expect(name).not.toBe("");
+    await saveCurrentGame(page);
+    await page.getByRole("button", { name: /close/i }).click();
+
+    await page.reload();
+    await expect(plateUmpire).toHaveText(name, { timeout: 15_000 });
+  });
+
   test("autoplay continues after loading a save", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "saveme3" });
     await waitForLogLines(page, 5);
