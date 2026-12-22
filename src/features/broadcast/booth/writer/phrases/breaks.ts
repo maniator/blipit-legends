@@ -95,12 +95,15 @@ export const PINCH_RUNNER = [
   "{inFull} will pinch-run at {atBase}.",
   "{inShort} will pinch-run.",
   "{ifUnnamed}{team} go{team:es} to the bench for a pinch-runner at {atBase}.",
+  "{ifRecorded}There's a pinch-runner at {atBase}.",
+  "{ifRecorded}{ifFaster}We've got a pinch-runner. They want more speed at {atBase}.",
   "We've got a pinch-runner.",
 ];
 /** Any bench player may be sent in, so only the first two speak of speed. */
 export const PINCH_RUNNER_COLOR = [
   "{ifFaster}That's speed, Walt. It can be the difference between out at the plate and a run.",
   "{ifFaster}You don't make that move to stand still. {pitcher} has to keep an eye on that runner now.",
+  "{ifRecorded}{ifFaster}You don't make that move to stand still.",
   "Once you come out, you're out. That's a move you only get to make once.",
   "That's a cold start, Walt. You sit all game, and then you have to be ready to run.",
 ];
