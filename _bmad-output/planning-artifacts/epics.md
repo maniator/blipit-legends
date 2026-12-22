@@ -330,6 +330,12 @@ The owner picked a new voice for Josie on 2026-12-22 (sample 19) and said the em
 
 - **Done when:** The owner has approved a short sample of Walt and Josie together. All 53 old Josie lines are recorded again, and the old and new voice are never mixed in a game. Both voices are free and credited as AI.
 
+### Story 14.13: Music like a real ballpark
+
+The owner asked on 2026-12-22 for more realistic music everywhere: the background music in the regular game, and the organ and stadium music in 3D. The recorded claps and cheers stay as they are.
+
+- **Done when:** The owner has approved before-and-after samples, and the approved music is in the game. Every piece is original or openly licensed, with its source and license in `docs/broadcast/assets.md`, and works offline.
+
 ## Epic 15: 3D that is fast, stable and tested
 
 3D starts quickly, never gets stuck and works on the devices people own.
@@ -843,7 +849,8 @@ These are live, and help doesn't mention them: the More button, "Watch from", "C
 
 The first request asked for organ and crowd sound in both Classic and 3D. Only 3D has it, though ORG-2 was marked done for both.
 
-- **Depends on:** 18.16
+Built together with 14.13 by the thread "Add stadium sound and organ music". The sound follows what is shown on screen, so that the new engine can feed it later (18.16).
+
 - **Done when:** In Classic you can turn on organ and crowd sound, with their own volume and mute. Nothing downloads until you do, and after that it works offline. Someone has listened to a full Classic game.
 
 ## Epic 22: Project tools and older open work

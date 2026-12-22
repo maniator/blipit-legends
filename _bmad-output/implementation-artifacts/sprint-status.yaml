@@ -332,6 +332,11 @@ development_status:
     priority: P1
     description: "Story 14.12: Josie's new voice is picked. Next, a short sample with better emotion for both"
 
+  14-13-music-like-a-real-ballpark:
+    status: in-progress
+    priority: P1
+    description: "Story 14.13: Research under way; samples for the owner come first"
+
   epic-14-retrospective:
     status: optional
     description: "Epic 14 retrospective"
@@ -720,9 +725,9 @@ development_status:
     description: "Story 21.4: Live without help; small"
 
   21-5-ballpark-sound-in-classic:
-    status: backlog
-    priority: P3
-    description: "LATER: after 18.16. Story 21.5"
+    status: in-progress
+    priority: P1
+    description: "Story 21.5: With 14.13; no pull request yet"
 
   epic-21-retrospective:
     status: optional
