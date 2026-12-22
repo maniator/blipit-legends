@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { isFinalGame } from "@blipit/league";
+import { playoffGameOf } from "@blipit/league";
 import AppLoadingFallback from "@feat/gameplay/components/AppLoadingFallback";
 import Game from "@feat/gameplay/components/Game";
 import GamePageWrapper from "@feat/gameplay/components/GamePageWrapper";
@@ -14,6 +14,7 @@ import {
   loadStarterChoices,
   setUpLeagueGame,
 } from "@feat/leagues/utils/leagueGame";
+import { isTheFinal } from "@feat/leagues/utils/playoffNames";
 import type { StarterChoice } from "@feat/leagues/utils/starterChoices";
 import { appLog } from "@shared/utils/logger";
 import { useLocation, useNavigate, useOutletContext, useParams } from "react-router";
@@ -54,7 +55,8 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       ? null
       : ((location.state as LeagueGameLocationState)?.choice ?? null),
   );
-  const isFinal = isFinalGame({ id: seasonGameId });
+  const round = playoffGameOf({ id: seasonGameId })?.round ?? null;
+  const leadsTo = round === null ? "schedule" : isTheFinal(round) ? "final" : "playoffs";
   const [starterId, setStarterId] = React.useState<string | null>(null);
   const [view, setView] = React.useState<View>({ name: "loading" });
 
@@ -69,9 +71,9 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       if (game.status !== "open") return { name: "notice", game };
       // On the new engine the database has the game that was left, also when its note is gone.
       await noteKeptEngineGames(db);
-      // In the final, the player also says who starts for their team, unless the game has begun.
+      // In the playoffs, the player also says who starts for their team, unless the game has begun.
       const mayChooseStarter =
-        game.finalGame !== null && game.playersSide !== null && !keptLeagueGame(seasonGameId);
+        game.playoff !== null && game.playersSide !== null && !keptLeagueGame(seasonGameId);
       if (mayChooseStarter && starterId === null) {
         const starters = await loadStarterChoices(db, seasonGameId);
         if (starters.length > 0) return { name: "notice", game, starters };
@@ -107,13 +109,13 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
 
   const place = React.useMemo<GamePlace>(
     () => ({
-      leadsTo: isFinal ? "final" : "schedule",
+      leadsTo,
       openSave: (save) => {
         const state: GameLocationState = { pendingLoadSave: save, pendingGameSetup: null };
         navigate("/game", { state });
       },
     }),
-    [navigate, isFinal],
+    [navigate, leadsTo],
   );
 
   if (view.name === "loading") return <AppLoadingFallback label="Loading game…" />;
@@ -135,7 +137,8 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
     );
   }
 
-  const leave = () => navigate(`/leagues/${view.seasonId}${isFinal ? "" : "/schedule"}`);
+  const leave = () =>
+    navigate(`/leagues/${view.seasonId}${leadsTo === "schedule" ? "/schedule" : ""}`);
   return (
     <GamePlaceProvider value={place}>
       <GamePageWrapper>

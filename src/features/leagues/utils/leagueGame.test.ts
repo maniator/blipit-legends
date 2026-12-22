@@ -71,8 +71,7 @@ describe("loadLeagueGame", () => {
     seasonId: "s_1",
     awayName: "away",
     homeName: "Boise home",
-    finalGame: null,
-    finalStory: "",
+    playoff: null,
   };
 
   it("doesn't know a game that is not on this device", async () => {

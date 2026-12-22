@@ -1,20 +1,28 @@
 import * as React from "react";
 
-import { deriveDivisionStandings, deriveStandings, type TieBreak } from "@blipit/league";
+import {
+  deriveDivisionStandings,
+  deriveStandings,
+  hasPlayoffs,
+  hasSemifinals,
+  playoffPlaces,
+  type TieBreak,
+} from "@blipit/league";
 import type { SeasonGameRecord, SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
+import { playoffsWord } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 
 import DivisionTables from "./DivisionTables";
-import { TieNote } from "./styles";
+import { PlayoffNote, TieNote } from "./styles";
 
 type Props = {
   season: SeasonRecord;
   seasonTeams: SeasonTeamRecord[];
   /** The finished games of the season. */
   games: SeasonGameRecord[];
-  /** Whether the top two play a final. A tie for second place then decides who gets there. */
-  hasFinal: boolean;
+  /** A tie for the last place in the playoffs then says who got there. */
+  hasPlayoffsBegun: boolean;
 };
 
 const WON_BY: Record<TieBreak, string> = {
@@ -28,9 +36,9 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
   season,
   seasonTeams,
   games,
-  hasFinal,
+  hasPlayoffsBegun,
 }) => {
-  const { standings, tables } = React.useMemo(() => {
+  const { standings, tables, seeds } = React.useMemo(() => {
     const rows = deriveStandings(
       games,
       seasonTeams.map(({ id }) => id),
@@ -44,9 +52,19 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
         rows: ofDivision,
       }),
     );
+    const hasDivisions = divisions.length > 0;
     return {
       standings: rows,
-      tables: divisions.length > 0 ? divisions : [{ id: "all", rows }],
+      // One table shows it with a line. Of several, a league's teams come from two.
+      seeds:
+        hasDivisions && hasPlayoffs(season) && games.length > 0
+          ? new Map(
+              playoffPlaces(season, games, seasonTeams).flatMap((ids) =>
+                ids.slice(0, 4).map((id, i) => [id, i + 1] as const),
+              ),
+            )
+          : undefined,
+      tables: hasDivisions ? divisions : [{ id: "all", rows }],
     };
   }, [season, seasonTeams, games]);
   const nameById = new Map(seasonTeams.map((team) => [team.id, seasonTeamName(team)]));
@@ -54,11 +72,25 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
   const managedTeam = seasonTeams.find(
     ({ customTeamId }) => customTeamId === season.userCustomTeamId,
   );
-  const second = hasFinal ? standings.at(1) : undefined;
+  const playoffTeams = hasSemifinals(season) ? 4 : 2;
+  const isOneTable = tables.length === 1;
+  const lastIn = hasPlayoffsBegun && isOneTable ? standings.at(playoffTeams - 1) : undefined;
   // Only seasons that count the games between tied teams say what settled a tie.
   const isTieShown = tables.some(({ rows }) =>
     rows.some(({ wonTieBy, winPct }) => wonTieBy !== undefined && winPct > 0),
   );
+
+  const isAhead = season.status === "active" && !hasPlayoffsBegun;
+  const goOn = "the winner of each division and the next two teams of each league";
+  let note: string | null = null;
+  if (seeds) {
+    const what = isAhead ? "are in a playoff place" : "reached the playoffs";
+    note = `Marked teams ${what}, with their seed: ${goOn}.`;
+  } else if (hasPlayoffs(season) && isAhead) {
+    if (!isOneTable) note = `T${goOn.slice(1)} reach the playoffs.`;
+    else if (playoffTeams === 4) note = "The top four reach the playoffs.";
+    else note = "The top two play the final for the title.";
+  }
 
   return (
     <>
@@ -68,11 +100,14 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
         nameById={nameById}
         logos={logos}
         managedTeamId={managedTeam?.id}
+        playoffTeams={hasPlayoffs(season) && isOneTable ? playoffTeams : undefined}
+        seeds={seeds}
       />
+      {note && <PlayoffNote>{note}</PlayoffNote>}
       {isTieShown && (
         <TieNote>
-          {second?.wonTieBy &&
-            `${nameById.get(second.seasonTeamId)} reached the final ${WON_BY[second.wonTieBy]}. `}
+          {lastIn?.wonTieBy &&
+            `${nameById.get(lastIn.seasonTeamId)} reached the ${playoffsWord(season)} ${WON_BY[lastIn.wonTieBy]}. `}
           Teams level on PCT are ordered by their games against each other, then by run differential
           (RD), then by a coin flip. Three or more level teams are compared as a group.
         </TieNote>

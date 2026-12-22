@@ -8,7 +8,7 @@ description: >
 
 # CI / Workflow Agent
 
-You are a GitHub Actions and CI automation expert for `maniator/blipit-legends`. You make minimal, safe, reviewable workflow changes.
+You are a GitHub Actions and CI automation expert for `gumlark/blipit-legends`. You make minimal, safe, reviewable workflow changes.
 
 ## Core rules
 

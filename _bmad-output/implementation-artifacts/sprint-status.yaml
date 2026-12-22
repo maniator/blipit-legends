@@ -210,9 +210,8 @@ development_status:
     description: "Story 12.13: PRs 391, 397, 388 and 446"
 
   12-14-a-catchers-mitt-that-looks-like-one:
-    status: backlog
-    priority: P2
-    description: "Story 12.14: The fingers of 12.13 are in, so it can start"
+    status: done
+    description: "Story 12.14: PR 467"
 
   12-15-feet-follow-the-leg-in-slides-and-dives:
     status: done
@@ -320,9 +319,8 @@ development_status:
     description: "Story 13.16: In batch PR 459"
 
   13-17-the-station-logo-on-replays-like-real-tv:
-    status: in-progress
-    priority: P1
-    description: "Story 13.17: PR 442, a draft"
+    status: done
+    description: "Story 13.17: PR 442"
 
   epic-13-retrospective:
     status: optional
@@ -599,7 +597,7 @@ development_status:
   18-6-3d-draws-the-engines-own-plays:
     status: in-progress
     priority: P1
-    description: "Story 18.6: Pitches, swings and fouls are PR 456, a draft. Batted balls, fielders, runners and the rare plays follow"
+    description: "Story 18.6: Pitches, swings and fouls are in (PR 456). Batted balls, fielders, runners and the rare plays follow"
 
   18-7-remove-the-old-engine:
     status: backlog
@@ -607,19 +605,18 @@ development_status:
     description: "Story 18.7: Right after 18.18, in a pull request of its own"
 
   18-8-save-resume-and-count-exhibition-games:
-    status: review
-    priority: P1
+    status: done
     description: "Story 18.8: PR 450"
 
   18-9-skipped-season-games-on-the-new-engine:
     status: in-progress
     priority: P1
-    description: "Story 18.9: PR 460, a draft, after PR 450"
+    description: "Story 18.9: Played, kept and counted (PR 460). Left: what the PRD still marks as to do for piece 5"
 
   18-10-watched-and-managed-season-games-on-the-new-engine:
     status: in-progress
     priority: P1
-    description: "Story 18.10: PR 460, a draft, after PR 450"
+    description: "Story 18.10: Played, kept and counted (PR 460). Left: what the PRD still marks as to do for piece 5"
 
   18-11-real-gloves-weather-and-errors-reach-the-new-engine:
     status: in-progress
@@ -629,7 +626,7 @@ development_status:
   18-12-tune-the-whole-engine-to-mlb-averages:
     status: in-progress
     priority: P1
-    description: "Story 18.12: Ratings on the right scale are PR 441. Left: runs, about 4.0 a team where the majors have 4.4, and steals"
+    description: "Story 18.12: Ratings are on the right scale (PR 441). Left: runs, about 4.0 a team where the majors have 4.4, and steals"
 
   18-13-proof-at-full-size:
     status: backlog
@@ -644,7 +641,7 @@ development_status:
   18-15-old-saves-stay-readable:
     status: in-progress
     priority: P1
-    description: "Story 18.15: Being checked whether unfinished games can be carried over"
+    description: "Story 18.15: PR 474, a draft, carries unfinished games over"
 
   18-16-tell-sound-announcers-and-score-when-a-play-is-shown:
     status: backlog
@@ -674,6 +671,11 @@ development_status:
     status: done
     description: "Story 18.22: PR 452"
 
+  18-23-how-hard-each-pitch-was:
+    status: review
+    priority: P1
+    description: "Story 18.23: In 3D, Classic and Manager Mode, on the new engine only"
+
   epic-18-retrospective:
     status: optional
     description: "Epic 18 retrospective"
@@ -692,14 +694,13 @@ development_status:
     description: "Story 19.2: The safety net is in (PR 356). Final check, after 18.10 and 19.9 to 19.15"
 
   19-3-the-final:
-    status: review
-    priority: P1
-    description: "Story 19.3: Built, for new seasons with one league. Merges after the ties of 19.15"
+    status: done
+    description: "Story 19.3: PR 458"
 
   19-4-bigger-leagues-and-full-playoffs:
     status: in-progress
     priority: P1
-    description: "Story 19.4: 28 and 42 games are 19.30 (PR 451), 16 teams 19.29 (PR 457). The playoffs come after 19.3"
+    description: "Story 19.4: 28 and 42 games and 16 teams are in (19.29, 19.30). The playoffs are PR 469, a draft"
 
   19-5-your-roster-matters:
     status: backlog
@@ -753,7 +754,7 @@ development_status:
   19-15-new-season-rules:
     status: in-progress
     priority: P1
-    description: "Story 19.15: Even home games are in (PR 438). Ties come with the final (PR 458). Rest and pitchers who bat after 18.9 and 18.12"
+    description: "Story 19.15: Even home games and ties are in (PRs 438 and 458). Rest and pitchers who bat after 18.9 and 18.12"
 
   19-16-season-health-in-usage-reports:
     status: backlog
@@ -787,8 +788,7 @@ development_status:
     description: "Story 19.25: PR 420"
 
   19-23-a-finished-season-worth-looking-back-on:
-    status: in-progress
-    priority: P1
+    status: done
     description: "Story 19.23: PR 444"
 
   19-22-simulate-one-game-from-the-schedule:
@@ -800,28 +800,35 @@ development_status:
     description: "Story 19.26: PR 430"
 
   19-27-play-the-next-season-of-a-league:
-    status: in-progress
-    priority: P1
-    description: "Story 19.27: The rules and the store are in PR 436; the button is on the finished season page"
+    status: done
+    description: "Story 19.27: PRs 436 and 444"
 
   19-28-skipping-games-is-quick:
     status: done
     description: "Story 19.28: PR 443"
 
   19-29-sixteen-teams-in-two-leagues:
-    status: in-progress
-    priority: P1
-    description: "Story 19.29"
+    status: done
+    description: "Story 19.29: PR 457"
 
-  19-30-longer-seasons-for-eight-teams:
-    status: in-progress
-    priority: P1
-    description: "Story 19.30"
-
-  19-32-more-player-names:
+  19-33-set-up-the-divisions-yourself:
     status: review
     priority: P1
-    description: "Story 19.32: PR 462. All generated teams share the 99 recorded last names. 201 more follow with their recordings"
+    description: "Story 19.33: PR #473. Swap teams, name leagues and divisions, or draw again, in the setup of a 16-team season"
+
+  19-30-longer-seasons-for-eight-teams:
+    status: done
+    description: "Story 19.30: PR 451"
+
+  19-32-more-player-names:
+    status: in-progress
+    priority: P1
+    description: "Story 19.32: The 99 recorded names are shared by all teams (PR 462). 201 more follow with their recordings"
+
+  19-34-the-empty-champion-banner-starts-the-next-season:
+    status: in-progress
+    priority: P1
+    description: "Story 19.34"
 
   epic-19-retrospective:
     status: optional
@@ -953,10 +960,25 @@ development_status:
     status: done
     description: "Story 22.7: PRs 398 and 399"
 
+  22-11-3d-players-in-their-own-package:
+    status: in-progress
+    priority: P1
+    description: "Story 22.11: Started, stacked on the open 3D work. No pull request yet"
+
   22-8-shared-lists-stop-causing-conflicts:
     status: backlog
     priority: P3
     description: "Story 22.8: Once the open 3D pull requests are in"
+
+  22-9-posthog-instead-of-google-analytics:
+    status: review
+    priority: P2
+    description: "Story 22.9: Cookie-free, in BlipIt's own PostHog project"
+
+  22-10-ask-before-cookies-and-recordings:
+    status: backlog
+    priority: P2
+    description: "Story 22.10: After 22.9. Off until the owner approves pictures of it"
 
   epic-22-retrospective:
     status: optional

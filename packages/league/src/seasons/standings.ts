@@ -9,8 +9,8 @@
  * Caller is responsible for loading the completed games from RxDB and passing
  * them here. This function is intentionally a pure transform.
  */
-import { isFinalGame } from "./finalGames";
 import { finalScoreOf } from "./finalScore";
+import { isPlayoffGame } from "./playoffGames";
 import { rankTiedTeams } from "./tieBreaks";
 import type { SeasonGameRecord, TeamStandingRow, TieBreak } from "./types";
 
@@ -31,7 +31,7 @@ export function deriveStandings(
   return rankTeams(countRecords(completedGames, seasonTeamIds), completedGames, rulesetVersion);
 }
 
-/** The record of each team, in the order of the ids. The games of the final don't count. */
+/** The record of each team, in the order of the ids. Playoff games don't count. */
 export function countRecords(
   completedGames: SeasonGameRecord[],
   seasonTeamIds: string[],
@@ -43,7 +43,7 @@ export function countRecords(
     rows.set(id, { seasonTeamId: id, wins: 0, losses: 0, ties: 0, winPct: 0, runDifferential: 0 });
   }
 
-  for (const game of completedGames.filter((game) => !isFinalGame(game))) {
+  for (const game of completedGames.filter((game) => !isPlayoffGame(game))) {
     const score = finalScoreOf(game);
     if (!score) continue;
     const { homeScore, awayScore } = score;
@@ -82,7 +82,7 @@ export function rankTeams(
   completedGames: SeasonGameRecord[],
   rulesetVersion: number,
 ): TeamStandingRow[] {
-  const regularGames = completedGames.filter((game) => !isFinalGame(game));
+  const regularGames = completedGames.filter((game) => !isPlayoffGame(game));
   const winPcts = [...new Set(records.map(({ winPct }) => winPct))].sort((a, b) => b - a);
   return winPcts.flatMap((winPct) =>
     rankTiedTeams(
