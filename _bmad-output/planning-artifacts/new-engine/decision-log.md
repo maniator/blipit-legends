@@ -120,7 +120,9 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 - A steal the computer or the manager wasn't asked about is looked at again when something about it changes: the runner, the people in the race, the settings or who manages. Found in the review: the question was lost for the rest of the at-bat.
 - A steal question stays open when a pinch runner comes in, at the new runner's chance, however small. That is how today's game does it.
 - Switching a tactic off doesn't close a question that is already open. That is today's behavior too.
-- One pinch hitter sent up from the prompt makes two entries in the decision log: the answer, and the change that came of it. An answer nobody gave in time is logged as `skip:timeout`.
+- One pinch hitter sent up from the prompt makes one entry in the decision log, the answer. An answer nobody gave in time is logged as `skip:timeout`.
 - An order the engine refuses is written to the developer log with its reason. The screens stay silent, as today.
 - Where the new engine is on but can't be loaded, or can't play the teams, today's engine plays and the game is saved as usual.
-- Browser tests that load a save with a waiting decision can't run on the new engine. Their twins start a new game that asks before the first pitch.
+- Browser tests that load a save with a waiting decision can't run on the new engine. In the browser, `new-engine.spec.ts` starts new games that ask before the first pitch, about the shift. The other questions, the pinch-hitter list and pinch runners are tested on the same screens in `managerModeScreens.test.tsx`.
+- Hitters tire on the new engine by today's numbers, from about the fourth turn at bat, so that the prompt's "fatigue" is what happens. Found in the review: turns were counted and had no effect.
+- The pinch-hitter list keeps today's order. The computer picks by the engine's own.
