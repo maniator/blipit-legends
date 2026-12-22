@@ -143,6 +143,9 @@ const pitching: Frame = (context) => {
   return { position, target, span: [span[0] * k, span[1] * k] };
 };
 
+/** How close a play at a base is seen while its umpire makes the call. */
+const WITH_UMPIRE = 0.88;
+
 const FRAMES: Record<ShotKind, Frame> = {
   center_field: pitching,
   behind_plate: fixed([1.6, 3.6, 13.5], [0, 1.3, -14], [13, 9]),
@@ -172,7 +175,7 @@ const FRAMES: Record<ShotKind, Frame> = {
   },
   // For a call at a base the umpire has to fit in beside the bag, on a phone too.
   infield_action: (context) =>
-    chase("high_home", context, [13, 8], context.size === "full" ? 0.88 : undefined),
+    chase("high_home", context, [13, 8], context.size === "full" ? WITH_UMPIRE : undefined),
   outfield_track: (context) => chase("high_home", context, [15, 9]),
   runner: (context) => {
     const { subject, upright, station } = context;
@@ -195,7 +198,14 @@ const FRAMES: Record<ShotKind, Frame> = {
   },
   outfield_high: (context) => chase("high_first", context, [15, 9]),
   // On a person it is the replay of a play at a base, where the tag has to be seen.
-  infield_high: (context) => chase("high_first", context, [13, 8], 0.46),
+  infield_high: (context) => {
+    const { size, upright, focus, subject } = context;
+    if (size !== "full") return chase("high_first", context, [13, 8], 0.46);
+    if (!upright || !focus) return chase("high_first", context, [13, 8], WITH_UMPIRE);
+    // A phone is too narrow for the bag in the middle and the umpire beside it.
+    const aim: Vec3 = [focus[0], subject?.[1] ?? 1, focus[1]];
+    return chase("high_first", { ...context, subject: aim }, [13, 8], 1);
+  },
   first_base_side: () => ({
     position: STATIONS.low_first,
     target: [0, 1.15, 0.5],
@@ -229,8 +239,8 @@ const FRAMES: Record<ShotKind, Frame> = {
   },
   // Upright screens have height to spare: fill it with stands and field instead of sky.
   scoreboard: ({ upright }) => ({
-    position: [6, 7, -24],
-    target: upright ? [-50, 10, -138] : [-45, 18, -138],
+    position: STATIONS.high_home,
+    target: upright ? [-47, 12, -131.5] : [-47, 18.5, -131.5],
     span: [38, 27],
     whole: true,
   }),

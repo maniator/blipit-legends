@@ -208,7 +208,7 @@ export interface Shot {
   kind: ShotKind;
   /** Role the camera follows, or the ball. */
   subject: ActorRole | "ball" | null;
-  /** Spot the shot is framed around when nothing is followed. */
+  /** Spot the shot is framed around when nothing is followed, or there is no room for more. */
   focus?: GroundPoint;
   /** For pictures of one person; each kind has its usual size. `infield_action` has `full` only. */
   size?: FigureSize;

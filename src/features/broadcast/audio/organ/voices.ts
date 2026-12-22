@@ -1,5 +1,6 @@
 import type { Registration } from "./identity";
-import type { Note, OrganPart } from "./score";
+import type { PlayedNote } from "./perform";
+import type { OrganPart } from "./score";
 import { createDrawbarWave, toneFrequency } from "./tone";
 
 const PART_LEVEL: Record<OrganPart, number> = { lead: 0.2, chord: 0.055, bass: 0.17 };
@@ -11,7 +12,7 @@ const KEY_CLICK_SECONDS = 0.012;
 
 export interface OrganVoices {
   /** Schedule one note; `origin` is the context time of the performance's start. */
-  play(note: Note, origin: number, destination: AudioNode): void;
+  play(note: PlayedNote, origin: number, destination: AudioNode): void;
 }
 
 const createClick = (ctx: BaseAudioContext): AudioBuffer => {
@@ -38,11 +39,11 @@ export const createOrganVoices = (
   };
   const click = createClick(ctx);
 
-  const percussion = (note: Note, start: number, destination: AudioNode): void => {
+  const percussion = (note: PlayedNote, start: number, destination: AudioNode): void => {
     const strike = ctx.createOscillator();
     strike.frequency.value = toneFrequency(note.midi) * 4;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(PART_LEVEL.lead * registration.percussion, start);
+    gain.gain.setValueAtTime(PART_LEVEL.lead * note.level * registration.percussion, start);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.25);
     strike.connect(gain).connect(destination);
     strike.start(start);
@@ -56,7 +57,7 @@ export const createOrganVoices = (
       const start = Math.max(origin + note.at, ctx.currentTime);
       // A sliver of air between keys keeps repeated notes distinct.
       const end = Math.max(start + 0.05, origin + note.at + note.length - 0.025);
-      const level = PART_LEVEL[note.part];
+      const level = PART_LEVEL[note.part] * note.level;
       const tone = ctx.createOscillator();
       tone.setPeriodicWave(waves[note.part]);
       tone.frequency.value = toneFrequency(note.midi);

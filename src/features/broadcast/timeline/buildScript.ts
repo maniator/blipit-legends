@@ -148,6 +148,7 @@ const act = (
     loft: LOFT[event.contact ?? "bunt"],
   });
   const over = playBall(draft, event, context);
-  directContact(draft, event, { contactAt: context.delivery.cross, vary: context.vary });
+  const { delivery, vary, pacing } = context;
+  directContact(draft, event, { contactAt: delivery.cross, vary, pacing });
   return over;
 };

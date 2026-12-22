@@ -185,6 +185,12 @@ export const dugoutCentre = (team: 0 | 1): number => {
   ).u;
 };
 
+/** The net behind the plate reaches a little past the far end of each dugout. */
+export const NET = {
+  from: dugoutCentre(1) - DUGOUT.length / 2 - 6,
+  to: dugoutCentre(0) + DUGOUT.length / 2 + 6,
+};
+
 /**
  * Bullpens sit behind the outfield wall in both power alleys. The wall at their back is low enough
  * for the seats behind it to look in over it.
