@@ -49,6 +49,12 @@ describe("StudioIntro", () => {
     window.history.replaceState(null, "", "/");
     preferReducedMotion(false);
     vi.clearAllMocks();
+    // Set here, since test files share this prototype and some leave a showModal that opens nothing.
+    vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (
+      this: HTMLDialogElement,
+    ) {
+      this.open = true;
+    });
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as never);
   });
 
