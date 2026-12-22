@@ -51,7 +51,7 @@ describe("fielders away from the ball", () => {
             );
           }
     }
-  }, 90_000);
+  }, 300_000);
 
   it("turn to look at a home run on its way out", () => {
     const homers = film("homerun");

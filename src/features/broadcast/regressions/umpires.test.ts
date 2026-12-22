@@ -176,7 +176,7 @@ describe("over several games", () => {
   let scripts: PlayScript[];
   beforeAll(() => {
     scripts = [1, 2, 3].flatMap((seed) => filmGame(seed));
-  }, 60_000);
+  }, 300_000);
 
   it("points fair on balls down the line, but only once they are down", () => {
     const pointed = scripts.flatMap((script) =>

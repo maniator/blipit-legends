@@ -47,7 +47,7 @@ let games: Shown[][];
 let all: Shown[];
 
 // Sampling every athlete through whole games takes a while on shared CI machines.
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 beforeAll(async () => {
   games = [];

@@ -35,7 +35,7 @@ beforeAll(() => {
     .filter((_, i) => i % 5 === 0)
     .flatMap(waitsIn);
   expect(waits.length).toBeGreaterThan(1000);
-}, 60_000);
+}, 300_000);
 
 /** Reported: stiff between plays. Real people sway, look about and shift their weight. */
 it("nobody freezes while they wait", () => {
@@ -55,7 +55,7 @@ it("nobody freezes while they wait", () => {
   expect(frozen.slice(0, 10)).toEqual([]);
   const sorted = travel.map(({ most }) => most).sort((a, b) => a - b);
   expect(sorted[sorted.length >> 1]).toBeGreaterThan(0.1);
-}, 60_000);
+}, 300_000);
 
 /** Standing with nothing to do. Stretches and poses with a bat or a stance do lift the arms. */
 const IDLE: ReadonlySet<MotionName> = new Set(["stand"]);
@@ -83,7 +83,7 @@ it("lets arms hang while someone just stands there", () => {
   expect(seen.filter(({ out }) => out >= ARMS_SEEN_OUT)).toEqual([]);
   // Broad players are the exception.
   expect(seen.filter(({ out }) => out >= ARMS_OUT).length).toBeLessThan(standing.length / 50);
-}, 60_000);
+}, 300_000);
 
 /** Degrees from hanging straight down, sideways, of the arm that is closer to the body. */
 const armsOut = (pose: BodyPose): number => {

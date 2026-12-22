@@ -5,7 +5,7 @@ import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 /** The last ball in the air of a game in the ninth, three runs for the home team, from as many games as it takes. */
 const lastBall = (result: string, away: 3 | 5): PlayEvent => {

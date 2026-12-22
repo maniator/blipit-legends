@@ -10,7 +10,7 @@ import { castFor } from "./stage";
 import type * as Warmups from "./warmups";
 
 /** Between innings: people throw and catch for real, stay out of the way and hold nothing up. */
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 /** Switches warm-ups off, to compare a game with and without them. */
 const still = vi.hoisted(() => ({ on: false }));
@@ -271,11 +271,13 @@ it("sends the ball round the infield after a strikeout with nobody on", () => {
   }
 });
 
-it("adds nothing to a game, and leaves the faster speeds alone", () => {
+it("adds nothing to a game, and leaves the faster speeds alone", async () => {
   for (const pacing of ["realistic", "brisk", "fast"] as const) {
     const lengths = () => filmGame(42, pacing).map(({ duration }) => duration);
+    await takeTurn();
     const lively = lengths();
     still.on = true;
+    await takeTurn();
     const quiet = lengths();
     still.on = false;
     // After a throw round the infield, fielders start the next play a step from where they would

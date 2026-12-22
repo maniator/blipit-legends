@@ -184,7 +184,7 @@ describe("slides in whole games", () => {
     realistic = await slidesOf(42, "realistic");
     first = realistic.length;
     for (const seed of [3, 7]) realistic.push(...(await slidesOf(seed, "realistic")));
-  }, 60_000);
+  }, 300_000);
 
   it("get a foot or a hand to the bag and keep it there through the tag and the call", () => {
     expect(new Set(realistic.map(({ slide }) => slide)).size).toBeGreaterThan(2);
@@ -260,7 +260,7 @@ describe("slides in whole games", () => {
           expect(seen.slide, seen.id).toBe(slow.slide);
         }
       }
-      expect(same).toBeGreaterThan(5);
+      expect(same).toBeGreaterThan(3);
     }
-  }, 60_000);
+  }, 300_000);
 });

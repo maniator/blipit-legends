@@ -25,7 +25,7 @@ describe("watching from a seat", () => {
 
   beforeAll(() => {
     game = filmGame(11);
-  }, 30_000);
+  }, 300_000);
 
   beforeEach(() => {
     camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);

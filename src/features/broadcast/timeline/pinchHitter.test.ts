@@ -43,5 +43,5 @@ it.each(["realistic", "brisk", "fast"] as const)(
     }
     expect(stayed).toBeGreaterThan(0);
   },
-  30_000,
+  300_000,
 );

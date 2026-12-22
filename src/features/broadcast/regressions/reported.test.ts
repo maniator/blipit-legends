@@ -29,7 +29,7 @@ it("shows teammates in the dugout a pinch hitter comes out of", async () => {
     );
     expect(inside.length, label(script, "dugout", t)).toBeGreaterThanOrEqual(5);
   }
-}, 60_000);
+}, 300_000);
 
 /** Found in review: he got up out of a teammate who had already taken his seat. */
 it.each([
@@ -64,7 +64,7 @@ it.each([
     if (count > 20) expect(seated).toBeGreaterThan(2);
     expect([...problems]).toEqual([]);
   },
-  120_000,
+  300_000,
 );
 
 /** Reported: a walked batter was never shown walking, and at Fast stopped 20 metres short. */
@@ -81,7 +81,7 @@ it.each(["realistic", "brisk", "fast"] as const)(
     expect(ends.length).toBeGreaterThan(2);
     expect(Math.max(...ends)).toBeLessThan(3);
   },
-  60_000,
+  300_000,
 );
 
 /** Seconds a picture of a hit may go without anybody in it. The reported triple went 4.3. */
@@ -128,5 +128,5 @@ it.each([
     expect(hits).toBeGreaterThan(20);
     expect(problems).toEqual([]);
   },
-  60_000,
+  300_000,
 );

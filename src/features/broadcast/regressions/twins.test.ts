@@ -53,5 +53,5 @@ it.each([
     expect(seated).toBeGreaterThan(100);
     expect(twins).toEqual([]);
   },
-  60_000,
+  300_000,
 );

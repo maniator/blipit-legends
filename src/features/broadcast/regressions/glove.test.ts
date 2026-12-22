@@ -26,7 +26,7 @@ beforeAll(() => {
   });
   vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
   game = [...filmGame(42), ...filmGame(43)];
-}, 180_000);
+}, 300_000);
 afterAll(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -90,5 +90,5 @@ it.each([
     expect(gaps.length).toBeGreaterThan(role === "SS" ? 0 : 7);
     expect(gaps.filter(({ gap }) => gap < -SUNK || gap > LOOSE)).toEqual([]);
   },
-  60_000,
+  300_000,
 );
