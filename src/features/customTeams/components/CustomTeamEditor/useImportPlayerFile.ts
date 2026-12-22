@@ -114,6 +114,7 @@ export function useImportPlayerFile({
                   speed: importedPlayer.batting?.speed ?? 40,
                   stamina: importedPlayer.batting?.stamina,
                   fielding: importedPlayer.batting?.fielding,
+                  givenFielding: importedPlayer.batting?.fielding,
                 };
 
           // An unset rating is estimated from the ID, so a player who gets a new ID
