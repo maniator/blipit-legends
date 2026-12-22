@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
-import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
+import { generateSeasonTeams } from "@feat/league/autogen/generateSeasonTeams";
 import { createSeason, quickStart } from "@feat/league/storage/leagueStore";
 import { storedTeamIds } from "@feat/league/storage/storedTeams";
 import { missingTeamsReason } from "@feat/league/utils/missingTeams";
@@ -22,11 +22,10 @@ import { useNavigate, useSearchParams } from "react-router";
 import { RxDatabaseProvider, useLiveRxQuery } from "rxdb/plugins/react";
 
 import { type BallgameDb, getDb } from "@storage/db";
-import { generateTeamId } from "@storage/generateId";
-import { fnv1a } from "@storage/hash";
 import type { TeamRecord } from "@storage/types";
 
 import { PARITY_LABELS, parityFromSlider } from "../../wizard/parityFromSlider";
+import { managedTeamId, seasonTeamsRecipe } from "../../wizard/seasonTeams";
 import { validateAllSteps, validateWizardStep } from "../../wizard/validateWizardState";
 import type { WizardState } from "../../wizard/wizardReducer";
 import {
@@ -36,6 +35,7 @@ import {
   saveWizardState,
   wizardReducer,
 } from "../../wizard/wizardReducer";
+import ManagedTeamPicker from "./ManagedTeamPicker";
 import {
   ActionButton,
   CheckboxRow,
@@ -45,7 +45,6 @@ import {
   FieldGroup,
   FieldHint,
   FieldLabel,
-  FieldSelect,
   FooterActions,
   RadioOption,
   RadioRow,
@@ -138,10 +137,7 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
                 : "Select teams to include (rest auto-generated)"}
             </FieldLabel>
             {state.teamMode === "mixed" && (
-              <FieldHint>
-                Handpick at least 1 team and at most 7 teams, then choose your managed team on
-                review.
-              </FieldHint>
+              <FieldHint>Handpick at least 1 team and at most 7 teams.</FieldHint>
             )}
             {customTeams.length === 0 ? (
               <p style={{ margin: 0, fontSize: "12px", opacity: 0.7 }}>
@@ -224,67 +220,6 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
   );
 }
 
-interface Step3Props {
-  state: WizardState;
-  dispatch: React.Dispatch<Parameters<typeof wizardReducer>[1]>;
-}
-
-function Step3({ state, dispatch }: Step3Props): React.ReactElement {
-  const applyDhPreset = (preset: "universal" | "classic" | "pitchers") => {
-    state.leagues.forEach((_, i) => {
-      const enabled = preset === "universal" ? true : preset === "pitchers" ? false : i === 0;
-      dispatch({ type: "SET_DH", leagueIndex: i, enabled });
-    });
-  };
-
-  return (
-    <StepContainer>
-      <StepTitle>Designated Hitter</StepTitle>
-      <FieldGroup>
-        <div>
-          <FieldLabel>Quick presets</FieldLabel>
-          <RadioRow>
-            <SecondaryButton type="button" onClick={() => applyDhPreset("universal")}>
-              Universal DH
-            </SecondaryButton>
-            <SecondaryButton type="button" onClick={() => applyDhPreset("classic")}>
-              Classic AL/NL
-            </SecondaryButton>
-            <SecondaryButton type="button" onClick={() => applyDhPreset("pitchers")}>
-              Pitchers Hit
-            </SecondaryButton>
-          </RadioRow>
-        </div>
-        {state.leagues.map((league, i) => (
-          <div key={league.id}>
-            <FieldLabel>{league.name} — DH rule</FieldLabel>
-            <RadioRow>
-              <RadioOption>
-                <input
-                  type="radio"
-                  name={`dh_${i}`}
-                  checked={league.dhEnabled}
-                  onChange={() => dispatch({ type: "SET_DH", leagueIndex: i, enabled: true })}
-                />
-                On
-              </RadioOption>
-              <RadioOption>
-                <input
-                  type="radio"
-                  name={`dh_${i}`}
-                  checked={!league.dhEnabled}
-                  onChange={() => dispatch({ type: "SET_DH", leagueIndex: i, enabled: false })}
-                />
-                Off (pitchers hit)
-              </RadioOption>
-            </RadioRow>
-          </div>
-        ))}
-      </FieldGroup>
-    </StepContainer>
-  );
-}
-
 interface Step5Props {
   state: WizardState;
   dispatch: React.Dispatch<Parameters<typeof wizardReducer>[1]>;
@@ -351,15 +286,6 @@ function Step6({
         ? `Mixed (${state.selectedTeamIds.length} handpicked)`
         : `Handpicked (${state.selectedTeamIds.length} teams)`;
 
-  // Build team name lookup for the "which team will you manage?" selector.
-  const teamNameById = React.useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const t of customTeams) {
-      map[t.id] = t.name;
-    }
-    return map;
-  }, [customTeams]);
-
   return (
     <StepContainer>
       <StepTitle>Review &amp; Create</StepTitle>
@@ -378,12 +304,6 @@ function Step6({
             </SummaryValue>
           </>
         )}
-        {state.leagues.map((league) => (
-          <React.Fragment key={league.id}>
-            <SummaryKey>{league.name} DH</SummaryKey>
-            <SummaryValue>{league.dhEnabled ? "On" : "Off"}</SummaryValue>
-          </React.Fragment>
-        ))}
         <SummaryKey>Master seed</SummaryKey>
         <SummaryValue>{state.masterSeed || <em>empty</em>}</SummaryValue>
       </SummaryTable>
@@ -405,36 +325,7 @@ function Step6({
             />
           </SeedRow>
         </div>
-        <div>
-          <FieldLabel>Which team will you manage?</FieldLabel>
-          {state.teamMode === "allAutogen" ? (
-            <RadioRow>
-              <RadioOption>
-                <input type="radio" checked readOnly />
-                I&apos;ll pick after the season starts (observer mode)
-              </RadioOption>
-            </RadioRow>
-          ) : (
-            <FieldSelect
-              value={state.userCustomTeamId ?? ""}
-              onChange={(e) =>
-                dispatch({
-                  type: "SET_USER_TEAM",
-                  customTeamId: e.target.value || null,
-                })
-              }
-              aria-label="Select your team"
-              data-testid="managed-team-select"
-            >
-              <option value="">— Select a team —</option>
-              {state.selectedTeamIds.map((id) => (
-                <option key={id} value={id}>
-                  {teamNameById[id] ?? id}
-                </option>
-              ))}
-            </FieldSelect>
-          )}
-        </div>
+        <ManagedTeamPicker state={state} dispatch={dispatch} ownTeams={customTeams} />
       </FieldGroup>
 
       {errors.length > 0 && (
@@ -467,7 +358,6 @@ function Step6({
 const STEP_LABELS: Record<number, string> = {
   1: "Format",
   2: "Teams",
-  3: "Rules",
   5: "Seed",
   6: "Review",
 };
@@ -497,18 +387,12 @@ function LeagueSetupWizardInner(): React.ReactElement {
   const [state, dispatch] = React.useReducer(wizardReducer, undefined, () => {
     const base = loadWizardState() ?? makeInitialState();
     if (requestedTeamMode !== "allAutogen") return base;
-    const initialState: WizardState = {
-      ...base,
-      teamMode: "allAutogen",
-      userCustomTeamId: null,
-    };
-    return initialState;
+    return wizardReducer(base, { type: "SET_TEAM_MODE", mode: "allAutogen" });
   });
 
   React.useEffect(() => {
     if (requestedTeamMode !== "allAutogen" || state.teamMode === "allAutogen") return;
     dispatch({ type: "SET_TEAM_MODE", mode: "allAutogen" });
-    dispatch({ type: "SET_USER_TEAM", customTeamId: null });
   }, [requestedTeamMode, state.teamMode]);
 
   // A setup is kept while the player looks elsewhere, and a chosen team may be deleted there. Asked
@@ -549,12 +433,14 @@ function LeagueSetupWizardInner(): React.ReactElement {
           masterSeed: state.masterSeed,
           seasonName: state.seasonName,
           autogenSeed: state.autogenSeed,
-          dhEnabled: state.leagues[0]?.dhEnabled ?? true,
+          dhEnabled: true,
           autogenOptions: {
             count: 8,
             theme: state.autogenTheme,
             parity: parityFromSlider(state.autogenParity),
           },
+          managedTeamIndex:
+            state.managedTeam?.kind === "generated" ? state.managedTeam.index : null,
         });
       } else {
         // Mixed or handpick: selectedTeamIds are the user's custom teams.
@@ -570,21 +456,10 @@ function LeagueSetupWizardInner(): React.ReactElement {
           throw new Error(problem);
         }
 
-        if (state.teamMode === "mixed") {
-          const slotsNeeded = 8 - allTeamIds.length;
-          if (slotsNeeded > 0) {
-            const autogenSubSeed = state.autogenSeed ?? fnv1a(`${state.masterSeed}:autogen:mixed`);
-            const generated = generateLeagueTeams({
-              count: slotsNeeded,
-              theme: state.autogenTheme,
-              parity: parityFromSlider(state.autogenParity),
-              masterSeed: state.masterSeed,
-              autogenSubSeed,
-              rosterMinimums: { lineup: 9, bench: 3, startingPitchers: 5, reliefPitchers: 3 },
-              idFactory: { teamId: () => generateTeamId() },
-            });
-            allTeamIds.push(...(await saveGeneratedTeams(db, generated, allTeamIds)));
-          }
+        const recipe = seasonTeamsRecipe(state);
+        if (recipe) {
+          const generated = generateSeasonTeams(recipe);
+          allTeamIds.push(...(await saveGeneratedTeams(db, generated, allTeamIds)));
         }
 
         season = await createSeason({
@@ -596,9 +471,9 @@ function LeagueSetupWizardInner(): React.ReactElement {
             id: l.id,
             name: l.name,
             teamIds: allTeamIds,
-            dhEnabled: l.dhEnabled,
+            dhEnabled: true,
           })),
-          userCustomTeamId: state.userCustomTeamId,
+          userCustomTeamId: managedTeamId(state, allTeamIds),
         });
       }
       clearWizardState();
@@ -681,8 +556,6 @@ function LeagueSetupWizardInner(): React.ReactElement {
             errors={currentStepErrors}
           />
         );
-      case 3:
-        return <Step3 state={state} dispatch={dispatch} />;
       case 5:
         return <Step5 state={state} dispatch={dispatch} errors={currentStepErrors} />;
       case 6:
