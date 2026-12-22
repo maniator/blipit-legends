@@ -132,7 +132,7 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
     await panel.getByTestId("manager-decision-tuning-toggle").click();
     await panel.getByTestId("defensive-shift-enabled-toggle").check();
     await playToDecision(page);
-    await expect(decisionPanel(page)).toContainText("Deploy defensive shift");
+    await expect(decisionPanel(page)).toContainText("Shift the infield?");
   });
 
   test("turning Manager Mode off lets a waiting game go on, and on again asks", async ({

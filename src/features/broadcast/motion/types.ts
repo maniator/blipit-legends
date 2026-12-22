@@ -35,6 +35,8 @@ export interface BodyPose {
   footR: Vec3;
   footRotL: readonly [yaw: number, pitch: number];
   footRotR: readonly [yaw: number, pitch: number];
+  /** How far each foot hangs from its shin, toes pointed, instead: 0 planted … 1 loose. */
+  footLoose?: readonly [left: number, right: number];
   /** 0 open hand … 1 fist. */
   gripL: number;
   gripR: number;
