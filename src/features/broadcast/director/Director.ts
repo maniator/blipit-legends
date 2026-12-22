@@ -3,6 +3,7 @@ import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { Cue, Pacing, PlayScript, Shot } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { appLog } from "@shared/utils/logger";
 
 /**
  * Owns presentation time. Events go in as the simulator produces them; scripts, cues and the
@@ -98,6 +99,19 @@ export interface DirectorFrame {
   /** The camera to use instead of any other. */
   shot?: Omit<Shot, "t">;
 }
+
+/**
+ * The game waits for this picture, so a fault in how one play is shown or sounds must cost no more
+ * than that: the play's outcome still becomes public and the next one still comes.
+ */
+const attempt = <T>(what: string, work: () => T): T | null => {
+  try {
+    return work();
+  } catch (error) {
+    appLog.error(`[broadcast] ${what} failed:`, error);
+    return null;
+  }
+};
 
 export class Director {
   private queue: PlayEvent[] = [];
@@ -236,13 +250,13 @@ export class Director {
     }
     if (this.pacing === "instant") this.settleAll();
     while (this.queue.length > MAX_QUEUE) this.settleOne(this.queue.shift()!);
-    if (!this.playing) this.startNext();
+    while (!this.playing && this.queue.length > 0) this.startNext();
     this.revealManagerMoves();
     this.publish();
   }
 
   private reset(event: PlayEvent): void {
-    this.listener.onFlush?.();
+    attempt("stopping the sound", () => this.listener.onFlush?.());
     this.queue = [];
     this.standBy(event);
     this.clearClips();
@@ -256,9 +270,11 @@ export class Director {
    */
   standBy(event: PlayEvent): void {
     const pacing = this.pacing === "instant" ? "realistic" : this.pacing;
-    this.script = buildPlayScript(event, { stage: null, pacing });
-    this.time = this.script.duration;
-    this.nextCue = this.script.cues.length;
+    this.script = attempt("setting the field", () =>
+      buildPlayScript(event, { stage: null, pacing }),
+    );
+    this.time = this.script?.duration ?? 0;
+    this.nextCue = this.script?.cues.length ?? 0;
     this.shownReveal = true;
     this.stage = null;
   }
@@ -283,13 +299,26 @@ export class Director {
   private startNext(): void {
     const event = this.queue.shift();
     if (!event || this.pacing === "instant") return;
-    const joining = !this.script || this.script.event.kind === "session";
-    const stage = joining ? this.stage : stageAfter(this.script!, this.time);
-    this.script = buildPlayScript(event, { stage, pacing: this.pacing });
+    const { script: last, time, pacing } = this;
+    const script = attempt("building a play", () => {
+      const joining = !last || last.event.kind === "session";
+      return buildPlayScript(event, {
+        stage: joining ? this.stage : stageAfter(last, time),
+        pacing,
+      });
+    });
+    if (!script) {
+      // Whoever comes next takes their places afresh, not where this play would have left them.
+      const { seq, after, inning, battingTeam } = event;
+      this.standBy({ kind: "session", seq, before: after, after, inning, battingTeam });
+      this.makePublic(event);
+      return;
+    }
+    this.script = script;
     this.time = 0;
     this.nextCue = 0;
     this.shownReveal = false;
-    this.listener.onScript?.(this.script);
+    attempt("preparing a play", () => this.listener.onScript?.(script));
   }
 
   /** Moves presentation time on by `dt` real seconds. */
@@ -306,6 +335,8 @@ export class Director {
       return;
     }
     let left = Math.min(dt, MAX_STEP) * RATE[this.pacing];
+    // Nothing to show at all, not even players in their places: go on to what is waiting.
+    while (!this.script && this.queue.length > 0) this.startNext();
     while (this.script) {
       const wasPlaying = this.playing;
       const room = wasPlaying ? this.script.duration - this.time : left;
@@ -325,7 +356,7 @@ export class Director {
   private finish(script: PlayScript): boolean {
     if (this.over === script) return false;
     this.over = script;
-    const clips = this.listener.onOver?.(script);
+    const clips = attempt("choosing a replay", () => this.listener.onOver?.(script));
     if (!clips?.length) return false;
     this.coming = { clips, left: REPLAY_COMES_IN };
     return true;
@@ -359,7 +390,8 @@ export class Director {
     while (this.nextCue < script.cues.length && script.cues[this.nextCue].t <= this.time) {
       const cue = script.cues[this.nextCue++];
       if (cue.kind === "reveal") this.reveal(script);
-      this.listener.onCue?.(cue, script, this.time - cue.t);
+      const late = this.time - cue.t;
+      attempt(`a ${cue.kind} cue`, () => this.listener.onCue?.(cue, script, late));
     }
   }
 
@@ -374,7 +406,7 @@ export class Director {
   private skipCurrent(): void {
     const { script } = this;
     if (!script) return;
-    this.listener.onFlush?.();
+    attempt("stopping the sound", () => this.listener.onFlush?.());
     this.time = script.duration;
     this.nextCue = script.cues.length;
     this.reveal(script);
@@ -420,7 +452,7 @@ export class Director {
    */
   playClips(clips: readonly Clip[], kind: ClipKind = "manual"): void {
     if (!clips.length) return;
-    if (kind !== "auto") this.listener.onFlush?.();
+    if (kind !== "auto") attempt("stopping the sound", () => this.listener.onFlush?.());
     this.coming = null;
     this.replayPaused = false;
     this.clips = clips;
@@ -443,7 +475,7 @@ export class Director {
       this.endReplay();
       return;
     }
-    if (this.clipKind !== "auto") this.listener.onFlush?.();
+    if (this.clipKind !== "auto") attempt("stopping the sound", () => this.listener.onFlush?.());
     this.showClip(index);
     this.publish();
   }
@@ -460,7 +492,7 @@ export class Director {
   private emitClipCues({ script, time: last }: Replay, now: number): void {
     for (const cue of script.cues)
       if (cue.t > last && cue.t <= now && HIGHLIGHT_SOUNDS.has(cue.kind))
-        this.listener.onCue?.(cue, script, now - cue.t);
+        attempt(`a ${cue.kind} cue`, () => this.listener.onCue?.(cue, script, now - cue.t));
   }
 
   seekReplay(position: number): void {
@@ -484,7 +516,8 @@ export class Director {
   endReplay(): void {
     if (!this.replayState) return;
     // Bat, ball and crowd of a highlight must not ring on over the live picture.
-    if (this.clipKind === "highlights") this.listener.onFlush?.();
+    if (this.clipKind === "highlights")
+      attempt("stopping the sound", () => this.listener.onFlush?.());
     this.clearClips();
     this.publish();
   }

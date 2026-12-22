@@ -30,9 +30,9 @@ let storage: ReturnType<typeof fakeCaches>;
 let site: Map<string, string>;
 let fetched: string[];
 
-const publish = (files: (typeof CODE)[]) => {
+const publish = (files: (typeof CODE)[], page?: string) => {
   site = new Map(files.map((f) => [at(f.path), f.hash]));
-  site.set(at("broadcast/offline.json"), JSON.stringify({ files }));
+  site.set(at("broadcast/offline.json"), JSON.stringify({ page, files }));
 };
 const paths = (name: string) => [...(storage.stores.get(name)?.keys() ?? [])];
 
@@ -87,6 +87,42 @@ describe("offline copy of 3D", () => {
     publish([{ ...next, path: "assets/broadcast/index-C.js", hash: "d" }, PARK]);
     await (await load()).refreshOffline();
     expect(paths(CODE_CACHE)).toEqual([at(next.path), at("assets/broadcast/index-C.js")]);
+  });
+
+  it("leaves an older tab's copy alone until it is reloaded", async () => {
+    const script = document.createElement("script");
+    script.type = "module";
+    script.src = "/assets/index-1.js";
+    document.head.append(script);
+    publish([CODE, PARK], "assets/index-1.js");
+    await (await load()).saveOffline();
+    const before = storage.stores.get(MEDIA_CACHE)?.get(at(PARK.path));
+
+    publish([CODE, { ...PARK, hash: "new layout" }], "assets/index-2.js");
+    let copy = await load();
+    await copy.refreshOffline();
+    await copy.checkOffline();
+    expect(copy.offlineState().status).toBe("saved");
+    expect(storage.stores.get(MEDIA_CACHE)?.get(at(PARK.path))).toBe(before);
+
+    script.src = "/assets/index-2.js";
+    copy = await load();
+    await copy.refreshOffline();
+    script.remove();
+    expect(storage.stores.get(MEDIA_CACHE)?.get(at(PARK.path))).toBe("new layout");
+  });
+
+  it("never saves the app's page in place of a file the server no longer has", async () => {
+    const list = JSON.stringify({ files: [CODE, PARK] });
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.endsWith(".json")
+        ? new Response(list)
+        : new Response("<html>", { headers: { "content-type": "text/html" } }),
+    );
+    const copy = await load();
+    await copy.saveOffline();
+    expect(copy.offlineState().status).toBe("failed");
+    expect(paths(CODE_CACHE)).toEqual([]);
   });
 
   it("never downloads for someone who has not used 3D", async () => {
