@@ -60,12 +60,14 @@ export const onTheBeat = (time: number, k: number, claps: readonly number[]): nu
     if (claps[middle]! < t) next = middle + 1;
     else end = middle;
   }
+  // Quick claps leave less time, so hands fly apart faster instead of hardly parting.
+  const opening = Math.min(OPENING, ((claps[next] ?? 1e9) - (claps[next - 1] ?? -1e9)) * 0.55);
   const opened = (n: number): number => {
     const at = claps[n];
     // Now and then somebody loses the beat and misses one.
     if (at === undefined || n < firstClap(k, claps.length) || (own(k, 5) + n * 0.618) % 1 < 0.08)
       return 1;
-    return ease((Math.abs(t - at) - CONTACT) / OPENING);
+    return ease((Math.abs(t - at) - CONTACT) / opening);
   };
   const apart = Math.min(opened(next - 1), opened(next));
   // Through a longer rest the hands sink back instead of staying up wide.

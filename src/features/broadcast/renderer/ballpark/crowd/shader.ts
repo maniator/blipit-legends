@@ -227,7 +227,7 @@ vec3 spectatorColor(out float gloss) {
     else if (photo.a < 0.45) discard;
 #endif
     // Cloth and skin reflect less of the light than their photographs suggest.
-    return c * 0.6 * (0.18 + 0.82 * vMark.w);
+    return c * 0.72 * (0.3 + 0.7 * vMark.w);
   }
   if (part == 7.0) { c = vShirt; if (vRest.z > 0.05 && length(vec2(vRest.x, (vMark.x - 0.34) * 0.11)) < 0.02) c = mix(c, vTrim, 0.85);
   } else if (part == 8.0) c = vShirt * (gl_FrontFacing ? 0.72 : 0.3);
@@ -237,7 +237,7 @@ vec3 spectatorColor(out float gloss) {
   else if (part == 12.0) c = vec3(0.55, 0.27, 0.1);
   else if (part == 13.0) c = mix(vec3(0.7, 0.55, 0.08), vShirt, 0.5);
   else c = vec3(0.6, 0.42, 0.05);
-  return c * 0.5 * (0.25 + 0.75 * vMark.w);
+  return c * 0.58 * (0.3 + 0.7 * vMark.w);
 }
 `;
 
