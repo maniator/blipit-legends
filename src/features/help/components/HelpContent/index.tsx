@@ -209,6 +209,11 @@ const HelpContent: React.FunctionComponent = () => (
           plays pitches with no delay between them and still pauses for Manager Mode decisions.
         </Li>
         <Li>
+          The game pauses while its tab or app is in the background, and goes on when you come back.
+          In 3D Broadcast, Picture-in-Picture keeps it playing, and so do the radio announcers once
+          their voices are downloaded.
+        </Li>
+        <Li>
           🔊 slider = play-by-play voice volume · 🎵 slider = music + in-game chimes/fanfare volume.
         </Li>
       </List>

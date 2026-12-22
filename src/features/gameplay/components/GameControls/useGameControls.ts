@@ -9,15 +9,18 @@ import {
 } from "@feat/gameplay/context/managerDecisionValues";
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler";
+import { useAway } from "@feat/gameplay/hooks/useAway";
 import { useGameAudio } from "@feat/gameplay/hooks/useGameAudio";
 import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { usePlayerControls } from "@feat/gameplay/hooks/usePlayerControls";
 import { useWakeLock } from "@feat/gameplay/hooks/useWakeLock";
 import {
+  cancelAnnouncements,
   setAlertVolume,
   setAnnouncementVolume,
   setSpeechRate,
+  stopTune,
 } from "@feat/gameplay/utils/announce";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { useLocalStorage } from "usehooks-ts";
@@ -34,10 +37,13 @@ const BROADCAST_PITCH_DELAY = 60;
 export const useGameControls = ({
   gameStarted = false,
   managerModeAllowed = true,
+  playsUnseen = false,
 }: {
   gameStarted?: boolean;
   /** False when only watching. The stored setting may belong to a game in another tab. */
   managerModeAllowed?: boolean;
+  /** There is something to listen to, so the game goes on while nobody can see it. */
+  playsUnseen?: boolean;
 } = {}) => {
   const { dispatch, dispatchLog, log: _log, ...currentState }: ContextValue = useGameContext();
   const { pendingDecision, teams, inning, atBat, batterIndex, gameOver } = currentState;
@@ -55,7 +61,10 @@ export const useGameControls = ({
   // paused is session-only — no persistence needed. useState is guaranteed
   // reactive; useLocalStorage was unreliable here due to useSyncExternalStore
   // emitter timing in usehooks-ts v3.
-  const [paused, setPaused] = React.useState(false);
+  const [pausedByUser, setPaused] = React.useState(false);
+  // Kept apart, so that coming back never undoes a pause the user chose.
+  const away = useAway() && !playsUnseen;
+  const paused = pausedByUser || away;
   const [currentSaveId, setCurrentSaveId] = React.useState<string | null>(null);
   const [loadCount, setLoadCount] = React.useState(0);
   const notifySaveLoaded = React.useCallback(() => setLoadCount((n) => n + 1), []);
@@ -131,6 +140,13 @@ export const useGameControls = ({
   // Set while 3D Broadcast is showing: pitches then wait for the picture, not for a timer.
   const presentation = usePresentationGate();
   const broadcasting = presentation !== null;
+
+  // Otherwise Classic would finish its sentence or its tune behind another app.
+  React.useEffect(() => {
+    if (!away || broadcasting) return;
+    cancelAnnouncements();
+    stopTune();
+  }, [away, broadcasting]);
 
   useGameAudio(inning, atBat, gameOver, dispatchLog, !broadcasting);
 

@@ -105,10 +105,12 @@ interface LoopOptions {
   camera: BroadcastSettings["camera"];
   /** A floating window is showing the picture, so keep drawing while the page is hidden. */
   floating?: boolean;
+  /** The game goes on for listeners while the page is hidden; nothing needs drawing then. */
+  playsUnseen?: boolean;
   onFrame?: (scene: BroadcastScene) => void;
 }
 
-/** Hidden tabs get no animation frames; a slow timer keeps the game moving instead. */
+/** Hidden tabs get no animation frames; a slow timer keeps the clock current instead. */
 const HIDDEN_TICK_MS = 500;
 /** Without a frame for this long, the page is not being shown even if it claims to be. */
 const FRAME_OVERDUE_MS = 250;
@@ -118,9 +120,9 @@ const BACKGROUND_GAP_MS = 15;
 const LONGEST_WAIT = 6;
 
 export const useBroadcastLoop = (options: LoopOptions): void => {
-  const { director, status, camera, floating = false, onFrame } = options;
-  const latest = React.useRef({ camera, onFrame });
-  latest.current = { camera, onFrame };
+  const { director, status, camera, floating = false, playsUnseen = false, onFrame } = options;
+  const latest = React.useRef({ camera, onFrame, floating });
+  latest.current = { camera, onFrame, floating };
   const overdue = React.useRef<() => void>(() => {});
 
   React.useEffect(() => {
@@ -170,26 +172,37 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     };
     frame = requestAnimationFrame(loop);
     overdue.current = () => {
+      if (document.hidden && !latest.current.floating) {
+        advance();
+        return;
+      }
       const wait = document.hidden ? BACKGROUND_GAP_MS : FRAME_OVERDUE_MS;
       if (performance.now() - drawn >= wait) draw();
     };
     const hidden = window.setInterval(() => {
       if (document.hidden) advance();
     }, HIDDEN_TICK_MS);
+    // Even that timer slows down or stops in the background. The game waited meanwhile, so the
+    // time away must not be made up for on return.
+    const onVisibility = () => {
+      if (!document.hidden) last = performance.now();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       overdue.current = () => {};
       cancelAnimationFrame(frame);
       window.clearInterval(hidden);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [director, status]);
 
   React.useEffect(() => {
-    if (!floating) return;
+    if (!floating && !playsUnseen) return;
     // Written in one expression so that the bundler recognises the worker.
     const ticker = new Worker(new URL("../floating/ticker.worker.ts", import.meta.url), {
       type: "module",
     });
     ticker.onmessage = () => overdue.current();
     return () => ticker.terminate();
-  }, [floating]);
+  }, [floating, playsUnseen]);
 };

@@ -2,9 +2,11 @@ import * as React from "react";
 
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { AWAY_AFTER_MS } from "@feat/gameplay/hooks/useAway";
 import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
+import { cancelAnnouncements, stopTune } from "@feat/gameplay/utils/announce";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,6 +27,7 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   setSpeechRate: vi.fn(),
   playVictoryFanfare: vi.fn(),
   play7thInningStretch: vi.fn(),
+  stopTune: vi.fn(),
 }));
 
 vi.mock("@feat/gameplay/hooks/useGameRefs", () => ({
@@ -310,5 +313,33 @@ describe("GameControls", () => {
     const btn = screen.getByTestId("pause-play-button");
     expect(btn).toHaveAttribute("aria-label", "Pause game");
     expect(btn).toHaveTextContent("⏸");
+  });
+
+  it("pauses while the page is hidden, and keeps a pause the user chose", () => {
+    const setHidden = (hidden: boolean) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+      act(() => void document.dispatchEvent(new Event("visibilitychange")));
+      act(() => void vi.advanceTimersByTime(AWAY_AFTER_MS));
+    };
+    vi.useFakeTimers();
+    try {
+      renderWithContext(<GameControls gameStarted />);
+      const btn = screen.getByTestId("pause-play-button");
+      vi.mocked(cancelAnnouncements).mockClear();
+      setHidden(true);
+      expect(btn).toHaveAttribute("aria-label", "Resume game");
+      expect(cancelAnnouncements).toHaveBeenCalledOnce();
+      expect(stopTune).toHaveBeenCalledOnce();
+      setHidden(false);
+      expect(btn).toHaveAttribute("aria-label", "Pause game");
+
+      fireEvent.click(btn);
+      setHidden(true);
+      setHidden(false);
+      expect(btn).toHaveAttribute("aria-label", "Resume game");
+    } finally {
+      vi.useRealTimers();
+      Reflect.deleteProperty(document, "hidden");
+    }
   });
 });
