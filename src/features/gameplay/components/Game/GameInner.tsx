@@ -15,6 +15,7 @@ import GameControls from "@feat/gameplay/components/GameControls";
 import GameNote from "@feat/gameplay/components/GameNote";
 import HitLog from "@feat/gameplay/components/HitLog";
 import LineScore from "@feat/gameplay/components/LineScore";
+import PitchNoteCard from "@feat/gameplay/components/PitchNoteCard";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
 import UmpireCrew from "@feat/gameplay/components/UmpireCrew";
@@ -33,6 +34,7 @@ import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
 import { useTellGameMoment } from "@feat/gameplay/hooks/useTellGameMoment";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
+import { canResume, findMatchedSave, type ResumableGame } from "@feat/gameplay/utils/gameToResume";
 import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import {
@@ -45,7 +47,7 @@ import { isLeagueCopy, leagueCopyId, leagueGameIdOfSave } from "@feat/leagues/ut
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
 import { type GameProgress, useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
-import { forgetLeftGame, type LeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
+import { forgetLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import {
   forgetStartedGame,
@@ -107,28 +109,6 @@ const maybeShowStealClampToast = (
   }
 };
 
-/** A save of a league game needs a look at its season first, so it opens only when it is picked. */
-const canResume = (save: SaveRecord): boolean =>
-  save.stateSnapshot != null && leagueGameIdOfSave(save) === null;
-
-/**
- * Finds the game to continue: the one this tab was playing, else a seed+snapshot match, else any
- * snapshot.
- */
-const findMatchedSave = (saves: SaveRecord[], left: LeftGame | null): ResumableGame | null => {
-  const leftSave = left && saves.find(({ id }) => id === left.id);
-  // The save is only ahead when the game went on somewhere else.
-  if (leftSave) return leftSave.progressIdx > left.progressIdx ? leftSave : left;
-  const currentSeed = getSeed()?.toString(36);
-  let anySnapshot: SaveRecord | null = null;
-  for (const s of saves) {
-    if (!canResume(s)) continue;
-    if (currentSeed != null && s.seed === currentSeed) return s; // best match
-    if (anySnapshot == null) anySnapshot = s; // first snapshot fallback
-  }
-  return anySnapshot;
-};
-
 /**
  * The id under which a restored game's career stats are stored. A save made during a season game
  * is a copy: its stats must not take the place of the season game's own.
@@ -151,15 +131,22 @@ const keepAsLeagueCopy = (save: SaveRecord) => {
   });
 };
 
-/** What it takes to continue a game: a save, or a season game with an empty id. */
-type ResumableGame = Pick<SaveRecord, "id" | "seed" | "setup" | "stateSnapshot">;
-
 /** Sits below the presentation provider, where a half-inning ends when the viewer sees it end. */
 const GameMomentTeller: React.FunctionComponent<{
   game: Parameters<typeof useTellGameMoment>[0];
 }> = ({ game }) => {
   useTellGameMoment(game);
   return null;
+};
+
+/** Asks before a reload or a closed tab loses the game. */
+const useWarnBeforeLeaving = (wouldLose: boolean): void => {
+  React.useEffect(() => {
+    if (!wouldLose) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [wouldLose]);
 };
 
 interface Props {
@@ -169,8 +156,8 @@ interface Props {
   onBackToHome?: () => void;
   /** Called when the in-game New Game button is clicked; navigates to /exhibition/new. */
   onNewGame?: () => void;
-  /** Called the first time a real game session starts or a save is loaded. */
-  onGameSessionStarted?: () => void;
+  /** Called when a game starts or a save is loaded, with false once it is known not to be saved. */
+  onGameSessionStarted?: (canResume?: boolean) => void;
   /** Setup from /exhibition/new; auto-starts a game when it arrives. */
   pendingGameSetup?: ExhibitionGameSetup | null;
   /** Called after pendingGameSetup is consumed so GamePage can clear it. */
@@ -440,6 +427,11 @@ const GameInner: React.FunctionComponent<Props> = ({
     if (!isNewEngineGame) save?.();
     // One start at a time: the key changes together with the game.
   }, [gameKey, isNewEngineGame]);
+  // Without a save there is nothing to come back to, so nothing may offer that.
+  React.useEffect(() => {
+    if (isNewEngineGame) onGameSessionStarted?.(false);
+  }, [gameKey, isNewEngineGame, onGameSessionStarted]);
+  useWarnBeforeLeaving(isNewEngineGame && !gameOver);
 
   const handleStart = (
     start: ExhibitionGameSetup,
@@ -808,6 +800,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           <LogPanel data-testid="log-panel">
             {inBroadcast && <BetaNote />}
             {inBroadcast && <VoiceQuestion />}
+            <PitchNoteCard />
             <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
             <PlayerStatsPanel activeTeam={activeTeam} />
             <HitLog activeTeam={activeTeam} />

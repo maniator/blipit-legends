@@ -8,6 +8,7 @@ import type {
   PitchPlan,
   PlayerId,
   Ruling,
+  Setup,
   SwingAnswer,
 } from "../contract";
 import { batSide, pitcherShape, playerOf } from "../people";
@@ -312,10 +313,15 @@ export const tickLive = (work: Work, phase: At<"live">): void => {
       fieldedBy: play.fielders.find((f) => f.id === play.firstUp)?.spot ?? null,
       launch: play.launch,
       landing: play.landing,
+      ...(isRobbed(play, setup) && { robbed: true as const }),
       track: play.track,
     },
   });
 };
+
+/** Would it have gone over the fence if nobody had caught it? */
+const isRobbed = ({ caught, launch }: At<"live">["play"], { weather }: Setup): boolean =>
+  caught && launch !== null && battedPath(launch, 0, weather).leaves?.how === "fence";
 
 /** A pitch that got away counts only when someone moved up on it, a stolen base aside. */
 const gotSomewhere = (play: At<"live">["play"], stealing: PlayerId | undefined): boolean =>

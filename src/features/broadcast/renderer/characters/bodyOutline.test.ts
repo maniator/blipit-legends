@@ -140,7 +140,7 @@ it("knows the outline of everyone's clothed body", async () => {
     return chosen.map((p) => p.toArray().map((v) => Math.round(v * 1000) / 1000));
   };
   const hands = {
-    bare: { solid: spread("hand", false, 8), fingers: spread("hand", true, 6) },
+    bare: { solid: spread("hand", false, 8), fingers: spread("hand", true, 10) },
     glove: { solid: spread("glove", false, 16), fingers: [] },
     mitt: { solid: spread("mitt", false, 16), fingers: [] },
   };

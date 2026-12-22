@@ -199,6 +199,7 @@ describe("LeagueSetupWizard, the team to manage", () => {
     expect(screen.getByTestId("master-seed-input")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("wizard-next-button"));
     expect(options()).toHaveLength(9);
-    expect(screen.queryByText(/DH|Designated/)).toBeNull();
+    // As a word: the random seed on this page can have the two letters in it.
+    expect(screen.queryByText(/\bDH\b|Designated/)).toBeNull();
   });
 });
