@@ -67,6 +67,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Free view leaves the park, no way back                  | `renderer/cameras/FreeCamera`                        |
 | Hats float, helmets clip                                | `renderer/characters/headgear`                       |
 | Fans' hands come off, people in the aisles split        | `renderer/ballpark/crowd/joined`                     |
+| Seats end at an open edge with no railing               | `renderer/ballpark/railings`                         |
 | Umpire heard but no signal seen                         | `regressions/umpires`                                |
 | Someone else's back in a close-up                       | `regressions/blocked`, `renderer/cameras/clearView`  |
 | Cameras perfectly still, too many cuts                  | `regressions/telecast`                               |

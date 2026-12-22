@@ -314,6 +314,11 @@ development_status:
     priority: P1
     description: "Story 13.13: Goes first. Cause found, no pull request yet"
 
+  13-15-railings-wherever-a-fan-could-fall:
+    status: review
+    priority: P1
+    description: "Story 13.15: Every open edge in the stands; PR 415"
+
   13-16-a-seat-of-your-own-and-binoculars:
     status: backlog
     priority: P1
