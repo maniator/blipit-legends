@@ -560,7 +560,10 @@ describe("a broken save", () => {
 describe("a foul pop in a game", () => {
   /** A game with a ball in the air over foul ground, on a 1-1 count. */
   const popped = (catches: boolean, strikes = 1, bunt = false): Game => {
-    const base = find((g) => g.phase.at === "live" && g.phase.play.start === "contact");
+    const base = find(
+      (g) =>
+        g.phase.at === "live" && g.phase.play.start === "contact" && !g.now.bases.some(Boolean),
+    );
     if (base.phase.at !== "live") throw new Error("Not live");
     const launch = { speed: 28, angle: 60, spray: 60 };
     const path = battedPath(launch, 0);

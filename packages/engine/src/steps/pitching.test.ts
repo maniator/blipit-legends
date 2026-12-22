@@ -63,11 +63,16 @@ describe("pitches", () => {
     const setups = Object.values(TEAM_KINDS).map((spread) => testSetup(5, { spread }));
     for (const one of [setup, ...setups]) {
       const rates = ratesOf(throwAtBats(one, 12_000));
-      // Nobody on and no strategy here, which adds a point of strikeouts to a whole game's.
-      between(rates.strikeouts, 0.21, 0.255);
-      between(rates.looking, 0.21, 0.28);
-      between(rates.walks, 0.076, 0.095);
-      between(rates.calledStrikes, 0.3, 0.35);
+      // The ranges in the requirements, with three standard errors of luck. Nobody on and no
+      // strategy here, which adds a point or two of strikeouts to a whole game's.
+      const near = (rate: number, outOf: number, low: number, high: number) => {
+        const luck = (share: number) => 3 * Math.sqrt((share * (1 - share)) / outOf);
+        between(rate, low - luck(low), high + luck(high));
+      };
+      near(rates.strikeouts, 12_000, 0.21, 0.25);
+      near(rates.looking, 12_000 * rates.strikeouts, 0.21, 0.27);
+      near(rates.walks, 12_000, 0.082, 0.095);
+      near(rates.calledStrikes, 20_000, 0.3, 0.35);
       between(rates.pitches, 3.75, 4);
     }
   });
