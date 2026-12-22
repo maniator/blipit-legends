@@ -5,8 +5,6 @@ export interface GraphicPerson {
   name: string;
   /** Game line or other fact; null when there is nothing yet to report. */
   line: string | null;
-  /** Most recent plate appearance seen in this session. */
-  last?: string;
 }
 
 /** One broadcast graphic. Every field is text the simulator's data supports. */
