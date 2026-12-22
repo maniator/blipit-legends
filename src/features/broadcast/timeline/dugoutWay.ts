@@ -1,5 +1,11 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, dugoutDoor, dugoutSpot, onDeckSpot } from "@feat/broadcast/field/geometry";
+import {
+  benchSpot,
+  distance,
+  dugoutDoor,
+  dugoutSpot,
+  onDeckSpot,
+} from "@feat/broadcast/field/geometry";
 
 import type { ActorRole } from "./types";
 
@@ -56,6 +62,15 @@ export const wayOut = (team: 0 | 1, role: ActorRole, place = 0): GroundPoint[] =
     inside[1] + along[1] * APART * place,
   ];
   return place > 0 ? [spot, inside, outside] : [inside, outside];
+};
+
+/** From a place in the dugout, between the bench and the rail, where nobody's legs are. */
+export const alongBench = (from: GroundPoint, team: 0 | 1): GroundPoint => {
+  const [bench, rail] = [false, true].map((standing) => benchSpot(team, { seat: 0, standing }).at);
+  const side = Math.sign(bench[0]);
+  const [x, z] = [(bench[0] + rail[0]) / 2, (bench[1] + rail[1]) / 2];
+  const seat = ((from[0] - x) * side - (from[1] - z)) / 2;
+  return [x + side * seat, z - seat];
 };
 
 /** The last `metres` of a route. */

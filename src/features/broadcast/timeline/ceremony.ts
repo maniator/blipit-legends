@@ -5,7 +5,7 @@ import type { PlayEvent, ShiftEvent, SubstitutionEvent } from "@feat/gameplay/co
 
 import { headIn } from "./baserunning";
 import { battingSide } from "./cast";
-import { lastPart, wayOut } from "./dugoutWay";
+import { alongBench, lastPart, wayOut } from "./dugoutWay";
 import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
@@ -83,7 +83,11 @@ export const pinchHit = (
   const deck: GroundPoint = [dugoutSpot(event.team)[0] * 0.45, 3];
   // Up from their seat, if the last picture showed them in it.
   const seat = stage?.players.find((p) => p.team === event.team && p.playerId === event.inId)?.at;
-  const way = [...(seat ? [seat] : []), ...wayOut(event.team, "relief"), deck];
+  const way = [
+    ...(seat ? [seat, alongBench(seat, event.team)] : []),
+    ...wayOut(event.team, "relief"),
+    deck,
+  ];
   const swing = getMotionInfo("bat_loosen").duration + 0.1;
   const all = routeLength(way) / STROLL + 0.7 + swing;
   // Only as much of the way as a stroll with the bat covers, and time for a swing after it.
