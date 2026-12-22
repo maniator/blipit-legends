@@ -160,6 +160,14 @@ describe("HomeScreen", () => {
     expect(onContact).toHaveBeenCalled();
   });
 
+  it("links to Verticopolis in a new tab, so the game here stays open", () => {
+    render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
+    const link = screen.getByRole("link", { name: "Verticopolis" });
+    expect(link).toHaveAttribute("href", "https://verticopolis.com/");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
   it("shows creator attribution link", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
     const creatorLink = screen.getByRole("link", { name: /naftali.dev/i });
