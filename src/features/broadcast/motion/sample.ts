@@ -31,6 +31,9 @@ interface ReadyClip extends CompiledClip {
   contact?: Vec3;
 }
 const cache = new Map<string, ReadyClip>();
+/** Plenty for everyone on screen. A whole game's worth of variety would be 150 MB on a phone. */
+const KEPT = 160;
+
 
 /** Halves, so every swing in a game comes from a small set too. */
 const stepAim = (aim: MotionParams["aim"]): MotionParams["aim"] => {
@@ -60,6 +63,11 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       const pose = finishFrame(sampleClip(ready, markers[reach.marker] ?? 0));
       ready.contact = contactPoint(pose, reach.with);
     }
+    cache.set(id, ready);
+    // Oldest first: whatever was asked for lately goes back to the end below.
+    if (cache.size > KEPT) cache.delete(cache.keys().next().value!);
+  } else {
+    cache.delete(id);
     cache.set(id, ready);
   }
   return ready;
