@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { takeTurn } from "../../takeTurn";
 import type { GameEvent, Setup } from "../contract";
+import { batSide, playerOf } from "../people";
 import { playGame, testSetup } from "./index";
 
 /** `ENGINE_GAMES=1000` measures closely. Fewer games get wider ranges, for the luck in them. */
@@ -15,7 +16,8 @@ const tally = async (games: number) => {
   const add = (what: string, by = 1) => (count[what] = (count[what] ?? 0) + by);
   for (let seed = 1; seed <= games; seed++) {
     await takeTurn();
-    const { closed, game } = playGame(testSetup(seed, { spread: 8 }));
+    const setup = testSetup(seed, { spread: 8 });
+    const { closed, game } = playGame(setup);
     add("runs", game.now.score[0] + game.now.score[1]);
     for (const e of closed.flatMap((half) => half.events)) {
       if (e.type === "stopped") add("stopped");
@@ -35,6 +37,15 @@ const tally = async (games: number) => {
       if (Math.abs(e.launch.spray) < 45) {
         add("fair");
         add("angle off center", Math.abs(e.launch.spray));
+        const kind = e.launch.angle < 10 ? "grounders" : "in the air";
+        const side = batSide(
+          playerOf(setup, e.batting, e.batter),
+          playerOf(setup, e.batting === 0 ? 1 : 0, e.pitcher),
+        );
+        const pulled = e.launch.spray * (side === "R" ? -1 : 1);
+        add(kind);
+        if (pulled > 15) add(`${kind} pulled`);
+        if (pulled < -15) add(`${kind} the other way`);
       }
       add(batter);
       if (batter === "single" && isInfield(e)) add("infield hits");
@@ -92,6 +103,14 @@ describe("whole games between average teams", () => {
     const average = count["angle off center"]! / count.fair!;
     expect(average).toBeGreaterThan(16);
     expect(average).toBeLessThan(20);
+  });
+
+  it("have grounders pulled about three times as often as hit the other way", () => {
+    const share = (what: string, of: string) => count[what]! / count[of]!;
+    expect(share("grounders pulled", "grounders")).toBeGreaterThan(0.43);
+    expect(share("grounders pulled", "grounders")).toBeLessThan(0.55);
+    expect(share("grounders the other way", "grounders")).toBeLessThan(0.22);
+    expect(share("in the air pulled", "in the air")).toBeLessThan(0.4);
   });
 
   it("have 0.7 to 1.05 steals tried by each team in a game, 74% to 80% of them safe", () => {

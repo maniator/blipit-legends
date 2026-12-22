@@ -2,8 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import type { FieldView } from "../brains";
 import { readPlay, runnerBrain } from "../brains";
-import type { GameEvent, Launch, LivePlay, Ratings, Setup } from "../contract";
-import { LEG, loosePath, readySpot } from "../physics";
+import type {
+  FieldSpot,
+  GameEvent,
+  GroundSpot,
+  Launch,
+  LivePlay,
+  Ratings,
+  Setup,
+} from "../contract";
+import { BAG_AT, LEG, loosePath, readySpot } from "../physics";
 import { diceFor } from "../random";
 import type { Hands, PlayFact } from "../referee";
 import { ruleOnPlay } from "../referee";
@@ -309,6 +317,32 @@ describe("what the reviews of piece 3 found", () => {
     const facts = until(play, () => false);
     expect(facts.some((f) => f.type === "stopped")).toBe(false);
     expect(runner.done).toBe("out");
+  });
+
+  it("nobody leaves third to join the catcher, who has the ball at the plate", () => {
+    const { play } = hitBall(setup, GROUNDER, { on: [true, false, false] });
+    const live = structuredClone(play);
+    const at = (spot: FieldSpot) => live.fielders.find((f) => f.spot === spot)!;
+    const put = (spot: FieldSpot, [x, z]: GroundSpot) =>
+      Object.assign(at(spot), { x, z, vx: 0, vz: 0, busyUntil: 0 });
+    put("C", [0, -0.5]);
+    put("P", BAG_AT[3]);
+    put("3B", BAG_AT[2]);
+    put("SS", [-10, -80]);
+    live.ball = { mode: "held", by: at("C").id, since: live.tick };
+    const { cover } = readPlay({
+      ...{ ...live, outs: 0, forced: {}, intents: {}, throws: 1 },
+      runners: live.runners,
+    } as unknown as FieldView);
+    expect(cover[4]).toBe(at("C").id);
+    expect(cover[3]).toBe(at("P").id);
+    expect(cover[2]).toBe(at("3B").id);
+  });
+
+  it("a third baseman takes a chopper toward him, not the pitcher", () => {
+    const chopper: Launch = { speed: 35.3, angle: -43, spray: -31 };
+    const first = rolls(chopper).map((h) => h.over.fieldedBy);
+    expect(first.filter((spot) => spot === "3B").length).toBeGreaterThan(first.length * 0.6);
   });
 
   it("a leap keeps the way the fielder was going", () => {

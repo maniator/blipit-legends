@@ -93,6 +93,9 @@ const CALLS: Record<FieldSpot, number> = {
   P: -2.5,
 };
 
+/** Seconds by which a pitcher or catcher must be quicker to a grounder than the infielder behind. */
+const LEAVES: Partial<Record<FieldSpot, number>> = { P: 0.25, C: 0.25 };
+
 const readyIn = (view: FieldView, f: Fielder): number =>
   Math.max(0, f.busyUntil - view.tick) / TICKS;
 const travel = (view: FieldView, f: Fielder, to: GroundSpot, reach: number): number =>
@@ -188,6 +191,7 @@ const findChaser = (view: FieldView) => {
     }
     const late = Math.max(last.in, travel(view, f, last.at, reach));
     ground ??= { f, at: last.at, in: late, rank: late - going };
+    if (batted) ground.rank += LEAVES[f.spot] ?? 0;
     if (!first || ground.rank < first.rank) first = ground;
     if (isOutfield(f.spot) && (!behind || ground.in < behind.in)) behind = ground;
     if (batted && !isOutfield(f.spot) && f.spot !== "C" && f.spot !== "P")
@@ -248,9 +252,23 @@ const findRelay = (
   return { id: man.id, at: [at[0] + (to[0] - at[0]) * part, at[1] + (to[1] - at[1]) * part] };
 };
 
-const findCover = (view: FieldView, busy: PlayerId[]): Partial<Record<Bag, PlayerId>> => {
+/** Metres from a bag at which whoever has the ball looks after that bag too. */
+const AT_HAND = 3;
+
+const findCover = (
+  view: FieldView,
+  busy: PlayerId[],
+  holder: Fielder | undefined,
+): Partial<Record<Bag, PlayerId>> => {
   const free = view.fielders.filter((f) => !isOutfield(f.spot) && !busy.includes(f.id));
+  const cover: Partial<Record<Bag, PlayerId>> = {};
   const order: Bag[] = [1, 4, 2, 3];
+  // Nobody leaves another bag to join a teammate who is already there with the ball.
+  const held = order.find((b) => holder && distance([holder.x, holder.z], BAG_AT[b]) < AT_HAND);
+  if (holder && held) {
+    cover[held] = holder.id;
+    order.splice(order.indexOf(held), 1);
+  }
   if (view.ball.mode === "thrown") {
     const { to } = view.ball;
     if (typeof to === "number") {
@@ -260,7 +278,6 @@ const findCover = (view: FieldView, busy: PlayerId[]): Partial<Record<Bag, Playe
   }
   const coming = view.ball.mode === "thrown" ? view.ball.to : null;
   const firstIsOut = !free.some((f) => f.spot === "1B");
-  const cover: Partial<Record<Bag, PlayerId>> = {};
   for (const bag of order) {
     let best = -1;
     let least = Infinity;
@@ -293,6 +310,7 @@ export const readPlay = (view: FieldView): Reading => {
   const cover = findCover(
     view,
     busy.filter((id) => id !== undefined),
+    by(holder),
   );
   const known: Partial<Record<Bag, number>> = {};
   const coverIn = (bag: Bag): number => {

@@ -109,7 +109,7 @@ describe("whole games", () => {
       expect(total.pitches / total.pa).toBeGreaterThan(3.8 - 0.4 / Math.sqrt(GAMES));
       expect(total.pitches / total.pa).toBeLessThan(4 + 0.4 / Math.sqrt(GAMES));
       expect(total.hbp / total.pa).toBeLessThan(0.014 + 0.02 / Math.sqrt(GAMES));
-      // Wide, until the fielders and the ball's flight are finished.
+      // Wide, because these four kinds of teams differ. The rates of average ones are in rates.test.ts.
       between(total.runs / GAMES / 2, 3.5, 5.5);
       between(total.hr / GAMES / 2, 0.7, 1.7);
     },

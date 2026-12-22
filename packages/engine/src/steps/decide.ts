@@ -20,8 +20,8 @@ import type {
   AskMap,
   DecidedBy,
   Game,
-  Player,
   PitchPlan,
+  Player,
   PlayerId,
   Question,
   Side,
@@ -48,7 +48,7 @@ import {
 type ManagerKind = Exclude<AskKind, "pitch" | "swing">;
 
 const lineupOf = (game: Game): Player[] =>
-  game.now.teams[batting(game)].batting.map((id) => playerOf(game.setup, batting(game), id));
+  game.now.teams[batting(game)].batting.map((id) => hitterNow(game, id));
 
 /** A kind of prompt, when it comes up, and what the computer says to it. */
 interface Prompt<K extends ManagerKind> {
@@ -123,7 +123,7 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       const least = person
         ? stealAt
         : stealNeeds(game.now, Math.min(stealAt, computerStealAt), {
-            lightBat: isLightBat(batterNow(game), lineup, pitcherNow(game)),
+            lightBat: isLightBat(hitterNow(game, batterId(game)), lineup, pitcherNow(game)),
             quickest: lineup.every((other) => other.ratings.speed <= speed),
           });
       if (least >= 1) return null;

@@ -14,7 +14,7 @@ const STYLE: Record<Strategy, { room: number; drive: number }> = {
   balanced: { room: 1, drive: 0 },
   aggressive: { room: 0.99, drive: 0.7 },
   patient: { room: 1, drive: 0 },
-  contact: { room: 1.055, drive: -0.6 },
+  contact: { room: 1.055, drive: -0.2 },
   power: { room: 0.93, drive: 0.8 },
 };
 /** Protecting the plate: a short swing that touches more and hits softer. */
@@ -28,9 +28,11 @@ const ROOM = { y: 0.525, x: 1.1, at: 0.04 };
 /** Degrees the ball turns for each second the bat is early or late. */
 const TURN = 4600;
 /** Share of its angle that a ball hit almost straight keeps; at the lines it keeps all of it. */
-const MIDDLE = 0.6;
+const MIDDLE = 0.5;
+/** Degrees toward the batter's own side: any ball, one hit on top, and one hit hard in the air. */
+const PULLED = { any: 3, onTop: 13, hard: 5 };
 /** Degrees a ball goes up or down for each full miss: a bat over the ball beats it into the ground. */
-const [UP, DOWN] = [39, 67];
+const [UP, DOWN] = [39, 80];
 
 export interface SwingBy {
   batter: Ratings;
@@ -68,11 +70,9 @@ export const swingAt = (
   const pull = side === "R" ? -1 : 1;
   // Early is pulled, late goes the other way. An inside pitch is met farther out in front.
   const turned = pull * (-late * TURN + 5 + flight.spot.x * pull * 6) + dice.normal("spray") * 8;
-  // Fair balls bunch toward the middle of the field. What is foul stays as foul as it was.
-  const spray = turned * Math.min(1, MIDDLE + ((1 - MIDDLE) * Math.abs(turned)) / 45);
   // A bat over the ball drives it down, a bat under it lifts it.
-  const angle =
-    14 + under * ((under < 0 ? DOWN : UP) + 44 * Math.abs(under)) + dice.normal("angle") * 8;
+  const turnsBy = under < 0 ? DOWN : UP + 44 * under;
+  const angle = 14 + under * turnsBy + dice.normal("angle") * 8;
   const flush = 1 - 1.05 * under * under - 0.3 * beside * beside - 0.35 * off * off;
   const speed = clamp(
     17 + 27 * flush + batter.power * 0.12 + style.drive + cut.drive + dice.normal("exit") * 4.6,
@@ -80,6 +80,14 @@ export const swingAt = (
     53,
   );
   if (angle > 72 || angle < -60) return { hit: "foul" };
+  // Fair balls bunch toward the middle of the field, and grounders and hard hit flies are pulled.
+  // What is foul stays as foul as it was.
+  const fair = Math.min(1, Math.abs(turned) / 45);
+  const onTop = clamp(-under * 3, 0, 1);
+  const hard = clamp((speed - 38) / 8, 0, 1) * (1 - onTop);
+  const spray =
+    turned * (MIDDLE + (1 - MIDDLE) * fair) +
+    pull * (PULLED.any + PULLED.onTop * onTop + PULLED.hard * hard) * (1 - fair * fair);
   // High enough and near enough to be caught, or just a foul.
   const beyond = Math.abs(spray) > 45;
   if (beyond && (angle < 25 || Math.abs(spray) > 100)) return { hit: "foul" };
