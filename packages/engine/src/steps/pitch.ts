@@ -18,7 +18,9 @@ import {
   getsAway,
   guessArrival,
   hitsBatter,
+  isFair,
   isStrike,
+  roomAt,
   swingAt,
   throwPitch,
   umpireSeesStrike,
@@ -312,10 +314,15 @@ export const tickLive = (work: Work, phase: At<"live">): void => {
       fieldedBy: play.fielders.find((f) => f.id === play.firstUp)?.spot ?? null,
       launch: play.launch,
       landing: play.landing,
+      ...(isRobbed(play) && { robbed: true as const }),
       track: play.track,
     },
   });
 };
+
+/** Would it have come down behind the fence? */
+const isRobbed = ({ caught, landing }: At<"live">["play"]): boolean =>
+  caught && landing !== null && isFair(landing) && roomAt(landing) < 0;
 
 /** A pitch that got away counts only when someone moved up on it, a stolen base aside. */
 const gotSomewhere = (play: At<"live">["play"], stealing: PlayerId | undefined): boolean =>

@@ -14,6 +14,7 @@ import {
   ballAt,
   distance,
   fielderTime,
+  isAtFence,
   LEG,
   LONG_THROW,
   REACH,
@@ -71,7 +72,7 @@ export interface Reading {
   coverIn: (bag: Bag) => number;
 }
 
-const { standing, dive, pitcher } = REACH;
+const { standing, dive, fence, pitcher } = REACH;
 const NEVER = 99;
 /** Seconds a dive can make up. */
 const DIVE_GAIN = 0.2;
@@ -114,7 +115,7 @@ interface Spot {
   landed: boolean;
   height: number;
 }
-/** Where the ball will be low enough to play, from now until it lies still. */
+/** Where the ball will be low enough to play, from now until it lies still or is over the fence. */
 const spotsOf = (view: FieldView, path: Ball): Spot[] => {
   const end = Math.max(view.tick, restTick(path));
   const spots: Spot[] = [];
@@ -122,11 +123,21 @@ const spotsOf = (view: FieldView, path: Ball): Spot[] => {
     const { x, z, height, landed } = ballAt(path, tick);
     // A fly may be low enough for only a tick or two before it hits the wall.
     step = landed ? (tick < 80 ? 2 : 5) : height < 5 ? 1 : 2;
-    if (height < standing.top || tick >= end)
+    const gone = path.leaves !== null && tick >= path.leaves.tick;
+    // Anywhere else a ball too high to catch standing up is on its way down to someone.
+    const leaps = !landed && height >= standing.top && height < fence.top;
+    if (
+      tick >= end ||
+      (height < standing.top && !(gone && !landed)) ||
+      (leaps && !gone && isAtFence([x, z]))
+    )
       spots.push({ at: [x, z], in: (tick - view.tick) / TICKS, landed, height });
     if (!(tick < end)) return spots;
   }
 };
+
+/** Seconds in hand to turn at the wall and jump. */
+const LEAPS_IN = 0.1;
 
 interface Meet {
   f: Fielder;
@@ -171,6 +182,8 @@ const findChaser = (view: FieldView) => {
     let miss = { short: NEVER, at: last.at };
     for (const s of spots) {
       const slack = s.in - travel(view, f, s.at, reach);
+      // Nobody comes near a ball they can only leap for unless they are there in time.
+      if (s.height >= standing.top && slack < LEAPS_IN) continue;
       if (!s.landed && batted && (!air || slack > air.slack)) air = { slack, at: s.at, in: s.in };
       if (slack >= 0) {
         ground = { f, at: s.at, in: s.in, rank: s.in - going };

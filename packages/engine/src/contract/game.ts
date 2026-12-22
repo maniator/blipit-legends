@@ -305,6 +305,8 @@ export interface PlaySummary {
   launch: Launch | null;
   /** Where the batted ball came down, or would have had nobody caught it. */
   landing: GroundSpot | null;
+  /** Caught at the wall, on its way out: a home run taken away. */
+  robbed?: true;
   track: Track | null;
 }
 
