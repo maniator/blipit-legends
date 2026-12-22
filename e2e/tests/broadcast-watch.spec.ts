@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { enter3D, loadDecision, SOFTWARE_3D, stage, startGameIn3D } from "../utils/helpers";
+import { installVoices } from "../utils/helpers.voices";
 
 /** Ways to follow a game: television, a seat in the stands, and radio without a picture. */
 test.use({ launchOptions: SOFTWARE_3D });
@@ -109,6 +110,29 @@ for (const { watching, goesOn } of [
       }
     },
   );
+
+test(
+  "a continued game goes on behind another app before anybody has spoken (radio)",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await installVoices(page, undefined, { recordings: true });
+    await enter3D(page, { watching: "radio", commentary: "radio", pacing: "realistic" });
+    // With a decision waiting nobody says a word, and the player has to be there all the same.
+    await loadDecision(page);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    // Longer than the page waits before it calls the viewer gone.
+    await page.waitForTimeout(3000);
+    const player = () =>
+      page.evaluate(() => [
+        navigator.mediaSession.playbackState,
+        navigator.mediaSession.metadata?.artist,
+      ]);
+    await expect.poll(player).toEqual(["playing", expect.stringContaining("Your call")]);
+  },
+);
 
 /** Names of the buttons over the picture that are cut off or too small to touch. */
 const badButtons = (page: Page) =>

@@ -370,6 +370,34 @@ describe("a broadcast spoken from recordings", () => {
     engine.dispose();
   });
 
+  it("says that recordings will speak before the first line of a continued game", async () => {
+    const recordings = forOneGame(createClipLibrary(HERE));
+    const onKindChange = vi.fn();
+    const engine = createVoiceEngine({ output: speaker().output, recordings, onKindChange });
+    engine.setVolume(0);
+    await recordings.ready();
+    expect(engine.kind).not.toBe("recorded");
+    engine.setVolume(1);
+    await vi.waitFor(() => expect(engine.kind).toBe("recorded"));
+    const line = said("Foul ball.", recordings.find("play_by_play", "Foul ball."));
+    expect(await engine.speak(line, never())).toBe(true);
+    expect(onKindChange.mock.calls).toEqual([["recorded", ""]]);
+    engine.dispose();
+  });
+
+  it("does not promise recordings to a game that has another voice", async () => {
+    const recordings = forOneGame(await open());
+    recordings.settleForAnother();
+    const onKindChange = vi.fn();
+    const engine = createVoiceEngine({ output: speaker().output, recordings, onKindChange });
+    engine.setVolume(1);
+    await recordings.ready();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(onKindChange).not.toHaveBeenCalled();
+    expect(engine.kind).not.toBe("recorded");
+    engine.dispose();
+  });
+
   it("keeps the other voice to the end of a game that began with it", async () => {
     online = false;
     const recordings = forOneGame(await open());

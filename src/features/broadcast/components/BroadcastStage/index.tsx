@@ -235,7 +235,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     floating: floating.active,
     paused,
     onPausedChange,
-    text: lockScreenText(view, shown.teamLabels ?? shown.teams, decision),
+    text: lockScreenText(view, shown.teamLabels ?? shown.teams, looks, decision),
   });
 
   // Radio has nothing to replay or float, and no camera to hear the field from.
