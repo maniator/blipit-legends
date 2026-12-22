@@ -7,7 +7,7 @@ import { playGame } from "@test/helpers/broadcast";
 
 import type { RecordedVoice } from "../recorded/engine";
 import type { ClipLibrary } from "../recorded/library";
-import { createClipLibrary } from "../recorded/library";
+import { createClipLibrary, sentencesOf } from "../recorded/library";
 import { forOneGame } from "../recorded/oneVoice";
 import { makeNamedMatchup } from "../testing/transcript";
 import { createHistory } from "../writer/banter/history";
@@ -75,6 +75,7 @@ const setUp = (seed: number) => {
     heard,
     cutOff,
     isTalking: () => talking,
+    setTalking: (now: boolean) => (talking = now),
     setAudible: (now: boolean) => (audible = now),
     events: playGame(seed, initial).events,
   };
@@ -83,7 +84,7 @@ const setUp = (seed: number) => {
 /** Everything said about each event of a game, when the next one always waits for the last word. */
 const callGame = async (seed: number, pace: ClassicPace) => {
   const it = setUp(seed);
-  it.booth.open(session(it.initial));
+  it.booth.open(session(it.initial), pace);
   await vi.advanceTimersByTimeAsync(30_000);
   const opening = it.heard.splice(0);
   const calls: { event: PlayEvent; lines: BoothLine[] }[] = [];
@@ -103,6 +104,10 @@ describe("the recorded announcer in Classic", () => {
     const { opening, calls } = await callGame(seed, "full");
     const lines = [...opening, ...calls.flatMap((call) => call.lines)];
     expect(opening.length).toBeGreaterThan(0);
+    for (const { lines } of calls) {
+      const said = lines.flatMap(({ text }) => sentencesOf(text));
+      expect(new Set(said).size, said.join(" ")).toBe(said.length);
+    }
     expect(lines.filter(({ clips }) => !clips?.length)).toEqual([]);
     expect(lines.filter(({ speaker }) => speaker !== "play_by_play")).toEqual([]);
     expect(lines.filter(({ text }) => /Josie/.test(text))).toEqual([]);
@@ -116,28 +121,58 @@ describe("the recorded announcer in Classic", () => {
     expect(Math.max(...calls.map((call) => seconds(call.lines)))).toBeLessThan(20);
   });
 
-  it("introduces the next hitter once after a break", async () => {
-    const { calls } = await callGame(4, "full");
-    const breaks = calls.filter(({ event }) => event.kind === "pitch" && event.endsHalf);
-    expect(breaks.length).toBeGreaterThan(10);
-    for (const { event, lines } of breaks) {
-      const { after } = event;
-      if (after.gameOver) continue;
-      const id = after.lineupOrder[after.atBat][after.batterIndex[after.atBat]];
-      const last = after.playerOverrides[after.atBat][id]?.nickname?.split(" ").at(-1);
-      const said = lines.map(({ text }) => text).join(" ");
-      expect(said.split(last ?? "?").length - 1, said).toBeLessThan(2);
-    }
+  const text = (lines: BoothLine[]) => lines.map((line) => line.text).join(" ");
+  const isPitch = (event: PlayEvent) => event.kind === "pitch";
+  const lastNameUp = ({ after }: PlayEvent) => {
+    const id = after.lineupOrder[after.atBat][after.batterIndex[after.atBat]];
+    return after.playerOverrides[after.atBat][id]?.nickname?.split(" ").at(-1) ?? "?";
+  };
+
+  it("ends a break with who comes to bat, and names him once", async () => {
+    const calls = [...(await callGame(4, "full")).calls, ...(await callGame(9, "full")).calls];
+    const breaks = calls.filter(
+      ({ event }) =>
+        isPitch(event) && "endsHalf" in event && event.endsHalf && !event.after.gameOver,
+    );
+    expect(breaks.length).toBeGreaterThan(25);
+    const times = breaks.map(({ event, lines }) => text(lines).split(lastNameUp(event)).length - 1);
+    expect(Math.max(...times)).toBe(1);
+    expect(times.filter(Boolean).length / times.length).toBeGreaterThan(0.7);
+    expect(breaks.filter(({ lines }) => /seventh-inning stretch/.test(text(lines)))).toHaveLength(
+      2,
+    );
   });
 
-  it("makes only short calls of plays on Fast", async () => {
-    const { calls } = await callGame(4, "quick");
+  it("names a pinch-hitter", async () => {
+    const { calls } = await callGame(4, "full");
+    const moves = calls.filter(({ event }) => event.kind === "pinch_hitter");
+    expect(moves.length).toBeGreaterThan(2);
+    const named = moves.filter(({ event, lines }) => text(lines).includes(lastNameUp(event)));
+    expect(named.length / moves.length).toBeGreaterThan(0.7);
+  });
+
+  it("tells the outs once, and a grounder never as a liner", async () => {
+    const { calls } = await callGame(4, "full");
+    const told = calls.map(({ lines }) => text(lines).match(/\b(one out|two outs|two down)\b/gi));
+    expect(told.filter((outs) => (outs?.length ?? 0) > 1)).toEqual([]);
+    const grounders = calls.filter(
+      ({ event }) => event.kind === "pitch" && event.result === "ground_out",
+    );
+    expect(grounders.filter(({ lines }) => /liner|line drive|lined/i.test(text(lines)))).toEqual(
+      [],
+    );
+  });
+
+  it("makes only short calls of plays on Fast, and tells how the game ended", async () => {
+    const { opening, calls } = await callGame(4, "quick");
+    expect(opening).toEqual([]);
     const spoken = calls.filter(({ lines }) => lines.length > 0);
     expect(spoken.filter(({ event }) => !isPlay(event))).toEqual([]);
     const plays = calls.filter(({ event }) => isPlay(event));
     expect(plays.filter(({ lines }) => lines.length === 0)).toEqual([]);
     const length = plays.reduce((sum, { lines }) => sum + seconds(lines), 0) / plays.length;
     expect(length).toBeLessThan(3);
+    expect(text(calls.at(-1)!.lines)).toMatch(/final/i);
   });
 
   it("says where the ball went as the simulator has it", async () => {
@@ -155,7 +190,7 @@ describe("the recorded announcer in Classic", () => {
 
   it("holds the next pitch until the last word, and not a moment when sound is blocked", async () => {
     const { booth, events, heard, isTalking, setAudible, initial } = setUp(4);
-    booth.open(session(initial));
+    booth.open(session(initial), "full");
     expect(isTalking()).toBe(true);
     await vi.advanceTimersByTimeAsync(heard.length * LINE_MS + 10_000);
     expect(isTalking()).toBe(false);
@@ -200,5 +235,18 @@ describe("the recorded announcer in Classic", () => {
     expect(heard).toHaveLength(1);
     expect(isTalking()).toBe(false);
     booth.dispose();
+  });
+
+  it("has nothing more to say, and no say in who waits, once it is gone", async () => {
+    const { booth, events, heard, isTalking, setTalking } = setUp(4);
+    booth.call(events.slice(0, 1), "full");
+    booth.dispose();
+    // The next booth begins.
+    setTalking(true);
+    booth.call(events.slice(1, 2), "full");
+    booth.hush();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(heard).toEqual([]);
+    expect(isTalking()).toBe(true);
   });
 });

@@ -9,7 +9,16 @@ import { battedBallOf } from "@feat/gameplay/context/playEvents";
 export type ClassicPace = "full" | "quick";
 
 /** Seconds each part of a play may take. Classic has no picture to keep up with, only a listener. */
-const SECONDS = { contact: 3, result: 5, matchup: 5, half_break: 7, final: 14 } as const;
+const SECONDS = {
+  contact: 3,
+  result: 5,
+  matchup: 5,
+  stretch: 6,
+  half_break: 10,
+  final: 14,
+} as const;
+/** Who scored, and what that does to the score. */
+const SCORING_SECONDS = 8;
 const QUICK_SECONDS = 2.6;
 
 const ballOf = (event: PitchEvent): BattedDirection | undefined => {
@@ -34,25 +43,44 @@ export const openingRequests = (event: PlayEvent): BoothRequest[] => {
   return beats.map((beat) => request(beat, event, { presented: after, available: 8 }));
 };
 
+/** A liner that ends as a ground out would sound like two different plays. */
+const isCalledOffTheBat = ({ contact, result }: PitchEvent): boolean =>
+  contact !== null && result !== null && !(result === "ground_out" && contact === "line_drive");
+
 /** What there is to say once this has happened, in order. */
 export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothRequest[] => {
   const { before, after } = event;
   const quick = pace === "quick";
   const ball = event.kind === "pitch" ? ballOf(event) : undefined;
-  const at = (beat: keyof typeof SECONDS, presented: State = after): BoothRequest => ({
-    ...request(beat, event, { presented, available: quick ? QUICK_SECONDS : SECONDS[beat] }),
-    // The play has just told how many are out, which on the radio is said again with every hitter.
+  const at = (beat: keyof typeof SECONDS, available: number = SECONDS[beat]): BoothRequest => ({
+    ...request(beat, event, { presented: beat === "contact" ? before : after, available }),
+    // On the radio the number of outs is told with every hitter, also right after the play told it.
     ...(beat === "matchup" && { style: "television" }),
     ...(ball && { ball }),
   });
+  if (event.kind === "pinch_hitter") return quick ? [] : [at("result"), at("matchup")];
   if (event.kind !== "pitch" && event.kind !== "steal") return quick ? [] : [at("result")];
 
   const isPlay = event.kind === "steal" || event.result !== null;
-  if (quick) return isPlay ? [at("result")] : [];
-  const setsUp = event.kind === "steal" || (event.contact !== null && event.result !== null);
-  const calls = setsUp ? [at("contact", before), at("result")] : [at("result")];
-  if (event.endsGame) return [...calls, at("final")];
-  if (event.endsHalf) return [...calls, at("half_break"), at("matchup")];
+  if (quick && !isPlay) return [];
+  const { endsGame, endsHalf, runs } = event;
+  // Nobody pitches any more, so there is time for the score on every speed.
+  if (quick) return [at("result", QUICK_SECONDS), ...(endsGame ? [at("final")] : [])];
+
+  const introduces = event.kind === "pitch" && isPlay && !endsHalf && !endsGame;
+  const calls = [
+    ...(event.kind === "steal" || isCalledOffTheBat(event) ? [at("contact")] : []),
+    {
+      ...at("result", runs > 0 ? SCORING_SECONDS : SECONDS.result),
+      outsFollow: introduces && after.baseLayout.some(Boolean),
+    },
+  ];
+  if (endsGame) return [...calls, at("final")];
+  // The break ends with who comes to bat.
+  if (endsHalf) {
+    const isStretch = after.inning === 7 && after.atBat === 1;
+    return [...calls, ...(isStretch ? [at("stretch")] : []), at("half_break")];
+  }
   // A runner thrown out leaves the same hitter at the plate.
-  return event.kind === "pitch" && isPlay ? [...calls, at("matchup")] : calls;
+  return introduces ? [...calls, at("matchup")] : calls;
 };

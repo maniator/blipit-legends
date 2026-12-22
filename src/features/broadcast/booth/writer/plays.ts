@@ -213,7 +213,7 @@ const pitchTokens = (
     ...ballTokens(ball),
     fielder,
     pitch: words[Math.floor(booth.deck.roll("pitch") * words.length)],
-    outNumber: OUT_NUMBER[view.state.outs] || undefined,
+    outNumber: (!booth.outsFollow && OUT_NUMBER[view.state.outs]) || undefined,
     runs: spell(event.runs),
     scorer: complete && known.length === 1 ? known[0] : undefined,
     scorers: complete && known.length > 1 ? listOf(known) : undefined,

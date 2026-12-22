@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { OpenClassicBooth } from "@feat/broadcast/booth/classic";
+import type { ClassicPace, OpenClassicBooth } from "@feat/broadcast/booth/classic";
 import type { State } from "@feat/gameplay/context/index";
 import { usePlayEvents } from "@feat/gameplay/context/index";
 import { setAnnouncementsSuppressed, setBoothTalking } from "@feat/gameplay/utils/announce";
@@ -20,7 +20,10 @@ interface Options {
 /** Longest the first pitch waits to find out who calls the game. */
 const PATIENCE_MS = 6000;
 
-const openInTime = async (): Promise<OpenClassicBooth | null> => {
+const paceOf = ({ speed, quick }: Pick<Options, "speed" | "quick">): ClassicPace =>
+  quick || speed === 0 ? "quick" : "full";
+
+const loadBooth = async (): Promise<OpenClassicBooth | null> => {
   const { openClassicBooth } = await import("@feat/broadcast/booth/classic");
   return openClassicBooth(setBoothTalking);
 };
@@ -38,26 +41,29 @@ export const useClassicBooth = (options: Options): void => {
 
   const game = state.gameInstanceId ?? null;
   const [booth, setBooth] = React.useState<OpenClassicBooth | null>(null);
-  /** The game that the browser's own voice has begun to call. */
-  const byBrowser = React.useRef<{ game: string | null } | null>(null);
+  /** Whose voice has begun to call which game. */
+  const caller = React.useRef<{ game: string | null; by: "browser" | "recordings" } | null>(null);
   /** The last event that the booth has dealt with. */
   const heardUpTo = React.useRef(-1);
 
   React.useEffect(() => {
-    if (!active || (byBrowser.current && byBrowser.current.game === game)) return;
+    const known = caller.current?.game === game ? caller.current?.by : null;
+    if (!active || known === "browser") return;
     let live = true;
     let mine: OpenClassicBooth | null = null;
     // Until it is known who calls the game, nobody does, and the first pitch waits.
     setAnnouncementsSuppressed(true);
     setBoothTalking(true);
-    const leaveItToTheBrowser = () => {
+    const goWithout = () => {
       live = false;
-      byBrowser.current = { game };
-      setAnnouncementsSuppressed(false);
       setBoothTalking(false);
+      // The recordings had begun this game, and silence is better than another voice.
+      if (known === "recordings") return;
+      caller.current = { game, by: "browser" };
+      setAnnouncementsSuppressed(false);
     };
-    const patience = window.setTimeout(leaveItToTheBrowser, PATIENCE_MS);
-    openInTime()
+    const patience = window.setTimeout(goWithout, PATIENCE_MS);
+    loadBooth()
       .catch((error: unknown) => {
         appLog.warn("[announcer] the recorded announcer is not available:", error);
         return null;
@@ -65,8 +71,9 @@ export const useClassicBooth = (options: Options): void => {
       .then((opened) => {
         window.clearTimeout(patience);
         if (!live) return opened?.dispose();
-        if (!opened) return leaveItToTheBrowser();
+        if (!opened) return goWithout();
         mine = opened;
+        caller.current = { game, by: "recordings" };
         const now = latest.current;
         const seq = now.events.at(-1)?.seq ?? -1;
         heardUpTo.current = seq;
@@ -75,19 +82,17 @@ export const useClassicBooth = (options: Options): void => {
         opened.setPaused(now.paused);
         const { state: after } = now;
         const { inning, atBat: battingTeam } = after;
-        opened.open({ kind: "session", seq, inning, battingTeam, before: after, after });
+        const start = { kind: "session", seq, inning, battingTeam, before: after, after } as const;
+        opened.open(start, paceOf(now));
         setBooth(opened);
       });
     return () => {
-      const settled = byBrowser.current?.game === game && !live;
       live = false;
       window.clearTimeout(patience);
       mine?.dispose();
       setBooth(null);
-      if (!settled) {
-        setBoothTalking(false);
-        setAnnouncementsSuppressed(false);
-      }
+      setBoothTalking(false);
+      setAnnouncementsSuppressed(false);
     };
   }, [active, game]);
 
@@ -103,11 +108,10 @@ export const useClassicBooth = (options: Options): void => {
     const fresh = events.filter(({ seq }) => seq > heardUpTo.current);
     if (fresh.length === 0) return;
     heardUpTo.current = fresh[fresh.length - 1].seq;
-    const { speed: pace, quick: hurry } = latest.current;
     const session = fresh.findLast(({ kind }) => kind === "session");
-    if (session) booth.open(session);
+    if (session) booth.open(session, paceOf(latest.current));
     const plays = fresh.filter(({ seq }) => !session || seq > session.seq);
-    if (pace === 0) booth.hush();
-    else if (plays.length > 0) booth.call(plays, hurry ? "quick" : "full");
+    if (latest.current.speed === 0) booth.hush();
+    else if (plays.length > 0) booth.call(plays, paceOf(latest.current));
   }, [booth, events]);
 };

@@ -181,6 +181,7 @@ export const createCommentaryWriter = (
     style: "television" as CommentaryStyle,
     recorded: repertoire.active,
     available: 0,
+    outsFollow: false,
     sinceReset: 0,
     remarks: 0,
     lastRemark: new Map(),
@@ -199,6 +200,7 @@ export const createCommentaryWriter = (
       const booth = (opened ??= fresh(null));
       booth.style = request.style;
       booth.available = request.available;
+      booth.outsFollow = request.outsFollow ?? false;
       const lines = compose(booth, request);
       if (isPublic(request)) booth.memory.watched(request.event);
       // A batting order has already been fitted, and must not lose anybody.

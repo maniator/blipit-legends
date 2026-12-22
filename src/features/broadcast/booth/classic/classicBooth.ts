@@ -2,14 +2,14 @@ import type { BoothLine, BoothRequest, CommentaryWriter } from "@feat/broadcast/
 import type { PlayEvent } from "@feat/gameplay/context/index";
 
 import type { RecordedVoice } from "../recorded/engine";
+import { sentencesOf } from "../recorded/library";
 import { createPausableTimers, until } from "../voice/pausable";
-import { PRIORITY } from "../writer/context";
 import type { ClassicPace } from "./requests";
 import { classicRequests, openingRequests } from "./requests";
 
 export interface ClassicBooth {
-  /** The game begins, or goes on from where it was left. */
-  open(event: PlayEvent): void;
+  /** The game begins, or goes on from where it was left. On Fast that goes without saying. */
+  open(event: PlayEvent, pace: ClassicPace): void;
   /** Calls what just happened. Whatever is still being said gives way to a pitch. */
   call(events: readonly PlayEvent[], pace: ClassicPace): void;
   /** Goes quiet, in the middle of a word if need be. */
@@ -30,6 +30,21 @@ const BREATH_MS = 180;
 /** How long a recording may take to arrive. The game waits for it, so there is time. */
 const ARRIVAL_MS = 4000;
 
+/** Leaves out a sentence that was said a moment ago, about the same play. */
+const sayOnce = (lines: BoothLine[]): BoothLine[] => {
+  const said = new Set<string>();
+  return lines.flatMap((line) => {
+    const sentences = sentencesOf(line.text);
+    const { clips = [] } = line;
+    const isNew = sentences.map((words) => !said.has(words) && said.add(words) !== null);
+    if (isNew.every(Boolean)) return [line];
+    // Performed in one breath, it can only be said whole.
+    if (clips.length !== sentences.length) return isNew.some(Boolean) ? [line] : [];
+    const text = sentences.filter((_, i) => isNew[i]).join(" ");
+    return text ? [{ ...line, text, clips: clips.filter((_, i) => isNew[i]) }] : [];
+  });
+};
+
 /**
  * The announcer of the Classic view. There is no picture to keep in step with, so everything about
  * a play is said in one go and the next pitch waits for it.
@@ -38,12 +53,14 @@ export const createClassicBooth = (options: ClassicBoothOptions): ClassicBooth =
   const { writer, voice, audible, onTalking } = options;
   const timers = createPausableTimers();
   let paused = false;
+  let gone = false;
   /** Everything now being said or waiting to be. */
   let floor: { stop: AbortController; turns: number } | null = null;
   let last: Promise<void> = Promise.resolve();
 
   const perform = async (lines: BoothLine[], after: Promise<void>, signal: AbortSignal) => {
     await after;
+    if (signal.aborted) return;
     // The rest arrives while the first is being said.
     const arrived = lines.map((line) => voice.prepare(line));
     for (const [i, line] of lines.entries()) {
@@ -55,23 +72,18 @@ export const createClassicBooth = (options: ClassicBoothOptions): ClassicBooth =
     }
   };
 
-  /** The next hitter is introduced right after the break here, so he isn't announced in it. */
-  const write = (request: BoothRequest) =>
-    writer
-      .write(request)
-      .filter(({ priority }) => request.beat !== "half_break" || priority !== PRIORITY.insight);
-
   const hush = () => {
     floor?.stop.abort();
     floor = null;
-    onTalking(false);
+    // Another booth may have the floor by now.
+    if (!gone) onTalking(false);
   };
 
   const say = (requests: BoothRequest[], { cutIn }: { cutIn: boolean }) => {
     // Written even when nobody can hear it: the writer has to know what happened.
-    const lines = requests.flatMap((request) => write(request));
+    const lines = sayOnce(requests.flatMap((request) => writer.write(request)));
     if (cutIn) hush();
-    if (lines.length === 0 || !audible()) return;
+    if (gone || lines.length === 0 || !audible()) return;
     const mine = (floor ??= { stop: new AbortController(), turns: 0 });
     mine.turns++;
     onTalking(true);
@@ -84,9 +96,9 @@ export const createClassicBooth = (options: ClassicBoothOptions): ClassicBooth =
   };
 
   return {
-    open(event) {
+    open(event, pace) {
       writer.reset(event.after);
-      say(openingRequests(event), { cutIn: true });
+      say(pace === "quick" ? [] : openingRequests(event), { cutIn: true });
     },
     call(events, pace) {
       const played = events.some(({ kind }) => kind === "pitch" || kind === "steal");
@@ -103,6 +115,7 @@ export const createClassicBooth = (options: ClassicBoothOptions): ClassicBooth =
     },
     dispose() {
       hush();
+      gone = true;
       timers.dispose();
       voice.dispose();
     },

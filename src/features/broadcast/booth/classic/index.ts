@@ -51,7 +51,16 @@ export const openClassicBooth = async (
 
   // Browsers allow sound only once the page has been touched.
   const unlock = () => void context.resume().catch(() => undefined);
+  // A phone call or another app can take the sound away in the middle of a word.
+  const noticeSilence = () => {
+    if (context.state !== "running") booth.hush();
+  };
+  const comeBack = () => {
+    if (!document.hidden) unlock();
+  };
   unlock();
+  context.addEventListener("statechange", noticeSilence);
+  document.addEventListener("visibilitychange", comeBack);
   window.addEventListener("pointerdown", unlock);
   window.addEventListener("keydown", unlock);
 
@@ -61,6 +70,8 @@ export const openClassicBooth = async (
       output.gain.setTargetAtTime(volume, context.currentTime, 0.02);
     },
     dispose() {
+      context.removeEventListener("statechange", noticeSilence);
+      document.removeEventListener("visibilitychange", comeBack);
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
       booth.dispose();

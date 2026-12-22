@@ -128,12 +128,26 @@ describe("useClassicBooth", () => {
     expect(browserSpeaks()).toBe(false);
   });
 
+  it("falls silent rather than hand a game it has begun to the browser's voice", async () => {
+    const { change } = setUp();
+    await settle();
+    change({ active: false });
+    mocks.open.mockResolvedValue(null);
+    change({ active: true });
+    await settle();
+    expect(browserSpeaks()).toBe(false);
+    expect(mocks.talking).toHaveBeenLastCalledWith(false);
+    change({ state: gameOf("two") });
+    await settle();
+    expect(browserSpeaks()).toBe(true);
+  });
+
   it("begins again with a new session of the same game", async () => {
     const { change } = setUp();
     await settle();
     mocks.events = [event(4), event(5, "session")];
     change({});
-    expect(booth.open).toHaveBeenLastCalledWith(event(5, "session"));
+    expect(booth.open).toHaveBeenLastCalledWith(event(5, "session"), "full");
     expect(booth.call).not.toHaveBeenCalled();
   });
 
