@@ -2,6 +2,7 @@ import type { PlayEvent } from "@feat/gameplay/context/index";
 import { expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
 import { sampleActor, sampleBall } from "./sampling";
@@ -10,11 +11,12 @@ import { stageAfter } from "./stage";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-it("never lets a bat or the ball appear or vanish in a complete game", () => {
+it("never lets a bat or the ball appear or vanish in a complete game", async () => {
   const problems: string[] = [];
   for (const seed of [11, 42]) {
     let stage: Stage | null = null;
     for (const event of playGame(seed).events as PlayEvent[]) {
+      await takeTurn();
       const script = buildPlayScript(event, { stage, pacing: "realistic" });
       const batter = script.actors.find((a) => a.role === "batter");
       let hadBat = true;

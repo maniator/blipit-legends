@@ -90,6 +90,9 @@ const boothOpening = (kind: Assembly["kind"]) => {
 /** Seconds after contact to look at the outfielder, and before a home run lands to look away. */
 const CHASE = { after: 1.7, leaves: 1.1 };
 
+/** Seconds after contact that a hitter going for three rounds first, and how long to stay. */
+const RUNNING = { from: 4.3, seconds: 2.4 };
+
 /** Follow the ball once it is hit. */
 export const directContact = (
   draft: ScriptDraft,
@@ -111,6 +114,11 @@ export const directContact = (
     draft.shot({ t: contactAt + CHASE.after, kind: chasing, subject: under });
     if (event.result === "homerun")
       draft.shot({ t: draft.revealAt - CHASE.leaves, kind: cover, subject: "ball" });
+  }
+  // A triple takes long enough to look in on the runner on the way.
+  if (event.result === "triple" && flight > RUNNING.from + RUNNING.seconds + 3) {
+    draft.shot({ t: contactAt + RUNNING.from, kind: "runner", subject: "batter" });
+    draft.shot({ t: contactAt + RUNNING.from + RUNNING.seconds, kind: cover, subject: "ball" });
   }
   // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing.
   if (event.result === "double" || event.result === "triple")
