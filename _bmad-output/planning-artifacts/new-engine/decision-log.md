@@ -94,3 +94,14 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 - The fixes were then reviewed again, code and game. That found 14 more, also fixed with tests: a runner who was going on a caught fly went back and then ran off again, into a double play; a bunt sign or a steal was forgotten after one foul; a wild pitch was announced when nobody moved; an unanswered shift prompt cancelled a standing order; a throw to oneself froze a play; damaged saves and orders with missing parts got through; a pitcher who is his own designated hitter lost his bat when relieved; a new pitcher could replace the pinch hitter in the box. Their fixes are tested but had no third review.
 - Settled there: a bunt stays on until two strikes, a steal is tried again after a foul, a batter told to bunt lets a pitch far outside go, and a pitching change ordered while someone bats for the pitcher waits for the next half inning.
 - Layers are enforced: each folder of the engine may import only from the ones below it.
+
+## Shapes settled for piece 3, 2026-12-21
+
+"Add real hit locations and fielding" read the interfaces before the merge and asked for five changes. All are in, with tests:
+
+- `BallPath` is a list of points (tick, x, height, z) with straight lines between them, plus when it lands. A plain arc is sampled every tenth of a second, which is never more than 2 cm off.
+- Foul pop-ups: the call waits until the ball is caught or down (`LivePlay.foul`, `over: "foul"`). Swings don't produce them yet.
+- `Effort` (routine, running, dive, leap) is on every fielded ball and mistake. Only a routine chance can be an error, by rule 9.12, so a bobble on the run is a hit.
+- `dive` and `leap` are things a fielder can do. One that comes up empty is a `missed` event, never an error.
+- `playOver` carries the launch and the landing spot.
+- FR-14: a player who does something that isn't routine gives a reason, a chance and the alternative, in a `chose` event. Runners taking an extra base do so already.

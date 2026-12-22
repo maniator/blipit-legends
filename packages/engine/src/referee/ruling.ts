@@ -31,7 +31,9 @@ const judgeBatter = (play: LivePlay, batter: PlayerId, scored: number): BatterRe
     return "fieldersChoice";
   const spotOf = (id: PlayerId | null) => play.fielders.find((f) => f.id === id)?.spot ?? "";
   // An outfielder who bobbles a ball on the grass costs extra bases, not first base.
-  const costly = play.errors.find((e) => e.inAir || !isOutfield(spotOf(e.id)));
+  const costly = play.errors.find(
+    (e) => e.effort === "routine" && (e.inAir || !isOutfield(spotOf(e.id))),
+  );
   if (costly && costly.tick <= bags[0]!.tick) return "error";
   // Nothing beyond first is a hit if an infielder had the ball, or after a mistake.
   const inside =
@@ -48,7 +50,10 @@ const judgeBatter = (play: LivePlay, batter: PlayerId, scored: number): BatterRe
 export const errorsIn = (play: LivePlay, result: BatterResult | null): LivePlay["errors"] => {
   const hit = HITS.indexOf(result as (typeof HITS)[number]);
   const natural = Math.max(1, hit);
-  return play.errors.filter((e, i) => {
+  const ordinary = play.errors.filter((e) => e.effort === "routine");
+  // A foul fly that should have been caught gave the batter another life.
+  if (play.over === "foul") return ordinary;
+  return ordinary.filter((e, i) => {
     if (result === "error" && i === 0) return true;
     return play.reached.some((r) => {
       const runner = play.runners.find((one) => one.id === r.id);
@@ -70,6 +75,8 @@ export const ruleOnPlay = (
   decided: BatterResult | null,
   pitcher: PlayerId,
 ): Ruling => {
+  // A foul that nobody caught: everyone goes back.
+  if (play.over === "foul" && count) return onlyCount(now, count.balls, count.strikes);
   const third = play.outsBefore + play.outs.length >= 3 ? play.outs[play.outs.length - 1]! : null;
   let scored = play.scored.filter(
     (s) => !third || (!cancelsRuns(play, third) && s.tick < third.tick),

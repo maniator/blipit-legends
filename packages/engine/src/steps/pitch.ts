@@ -187,15 +187,18 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
         ? buntAt(flight, ratings, d)
         : swingAt(flight, swing, ratings, side, strategy, d);
     if (result.hit === "fair") {
-      say("inPlay");
-      emit(work, { type: "contact", batter: batter.id, launch: result.launch });
       const { launch } = result;
+      // In foul ground it is a foul or an out, and nobody knows which until it comes down.
+      const foul = Math.abs(launch.spray) > 45;
+      if (foul) pitch = { flight, call: "inPlay", correct: true };
+      else say("inPlay");
+      emit(work, { type: "contact", batter: batter.id, launch });
       return live(
         work,
         { start: "contact", launch, batterRuns: true, bunt, away: null, outs: [] },
         flight,
         {
-          count: null,
+          count: foul ? { balls, strikes: Math.min(2, strikes + 1) } : null,
           decided: null,
           pitch,
         },
@@ -248,12 +251,21 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
 /** One tick of a live ball, and the ruling once it is over. */
 export const tickLive = (work: Work, phase: At<"live">): void => {
   const { game } = work;
-  const { play, count, decided, pitch } = phase;
+  const { play, decided } = phase;
   const facts: PlayFact[] = [];
   const over = stepPlay(play, handsOf(game), dice(game), facts, isRunnerHeld(game));
   for (const fact of facts) emit(work, fact);
   if (!over) return;
   const { now, setup } = game;
+  let { count, pitch } = phase;
+  if (play.foul) {
+    // Now it is known whether it was only a strike.
+    const call = play.over === "foul" ? "foul" : "inPlay";
+    pitch = { ...pitch, call };
+    if (call === "inPlay") count = null;
+    const { balls, strikes } = now;
+    emit(work, { type: "call", call, count: { balls, strikes }, correct: true });
+  }
   const ruling = ruleOnPlay(
     play,
     now,
@@ -273,6 +285,8 @@ export const tickLive = (work: Work, phase: At<"live">): void => {
       steal,
       errors: errorsIn(play, ruling.batter).map((e) => e.id),
       fieldedBy: play.fielders.find((f) => f.id === play.firstUp)?.spot ?? null,
+      launch: play.launch,
+      landing: play.landing,
       track: play.track,
     },
   });

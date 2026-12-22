@@ -138,6 +138,10 @@ export interface FielderNow {
   arm: number;
   /** Tick until which this fielder can't move or play the ball. */
   busyUntil: number;
+  /** Metres run in this play. */
+  ran: number;
+  /** In the middle of a dive or a leap, until that tick. */
+  lunge: { how: "dive" | "leap"; until: number } | null;
 }
 
 export interface RunnerNow {
@@ -156,30 +160,33 @@ export interface RunnerNow {
   done: "out" | "scored" | null;
 }
 
-/** A ball's whole path from one release, so any tick can be read without stepping there. */
+/** Where a ball is at one moment, in metres. `tick` counts from the ball's release. */
+export type BallPoint = readonly [tick: number, x: number, height: number, z: number];
+
+/**
+ * A ball's whole path from one release, so any tick can be read without stepping there. It is a
+ * list of points with straight lines between them, so it can bend, bounce and come off a wall.
+ */
 export interface BallPath {
-  from: GroundSpot;
-  /** Unit direction along the ground. */
-  dir: GroundSpot;
   startTick: number;
-  /** Seconds in the air, 0 for a ball on the ground from the start. */
-  hang: number;
-  /** Metres covered in the air. */
-  carry: number;
-  /** Metres above the hand or bat at the top. */
-  peak: number;
-  /** Metres a second when it starts to roll. */
-  roll: number;
-  /** Metres from the start at which a wall stops it. */
-  wall: number;
-  /** Leaves the field of play, and when. */
-  leaves: { tick: number; how: "fence" | "bounce" } | null;
+  /** In order of time. The ball stays at the last one. */
+  points: readonly BallPoint[];
+  /** Ticks from the release until it touches the ground or a wall: no catch is an out after that. */
+  lands: number;
+  /** Leaves play, and when: over the fence, over it on a bounce, or down in foul ground. */
+  leaves: { tick: number; how: "fence" | "bounce" | "foul" } | null;
 }
 
 export type BallNow =
   | { mode: "batted" | "loose"; path: BallPath }
   | { mode: "thrown"; path: BallPath; to: ThrowTo; wild: boolean }
   | { mode: "held"; by: PlayerId; since: number };
+
+/**
+ * How hard a chance was. A mistake on anything but a routine one is no error: the rules ask for
+ * ordinary effort only.
+ */
+export type Effort = "routine" | "running" | "dive" | "leap";
 
 export interface OutMade {
   id: PlayerId;
@@ -209,6 +216,10 @@ export interface LivePlay {
   /** Runner who left with the pitch and keeps going until the next bag. */
   going: PlayerId | null;
   launch: Launch | null;
+  /** Where the batted ball comes down, or would have had nobody caught it. */
+  landing: GroundSpot | null;
+  /** Hit into foul ground: an out if it is caught, a foul once it isn't. */
+  foul: boolean;
   bunt: boolean;
   ball: BallNow;
   fielders: FielderNow[];
@@ -224,10 +235,10 @@ export interface LivePlay {
   /** Players who handled the ball since the last out. */
   handled: PlayerId[];
   /** Mistakes. The scorer decides afterwards which of them were errors. */
-  errors: { id: PlayerId; tick: number; how: "drop" | "throw"; inAir: boolean }[];
+  errors: { id: PlayerId; tick: number; how: "drop" | "throw"; inAir: boolean; effort: Effort }[];
   caught: boolean;
   infieldFly: boolean;
-  over: "fence" | "bounce" | null;
+  over: "fence" | "bounce" | "foul" | null;
   throws: number;
   /** Ticks in a row in which nothing was left to happen. */
   quiet: number;
@@ -271,10 +282,16 @@ export interface PlaySummary {
   steal: { runner: PlayerId; to: Bag; safe: boolean } | null;
   errors: PlayerId[];
   fieldedBy: FieldSpot | null;
+  launch: Launch | null;
+  /** Where the batted ball came down, or would have had nobody caught it. */
+  landing: GroundSpot | null;
   track: Track | null;
 }
 
-/** The pitch behind a ruling, with all that a review of the call needs. */
+/**
+ * The pitch behind a ruling, with all that a review of the call needs. While a ball hit into foul
+ * ground is in the air `call` says "inPlay"; it is settled, and announced, when the play is dead.
+ */
 export interface CalledPitch {
   flight: PitchFlight;
   call: Call;

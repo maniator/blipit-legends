@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Answer, Game, GameEvent, Order, Setup } from "../contract";
 import { playerOf } from "../people";
-import { thrownPath } from "../physics";
+import { battedPath, landingOf, thrownPath } from "../physics";
 import { keepUp, openSaved, saveGame, startRunning, workloads } from "../save";
 import { playGame, problemsIn, testSetup } from "../testing";
 import { stealChance } from "./forecast";
@@ -532,7 +532,7 @@ describe("pitchers who bat", () => {
 describe("a throw to where the thrower stands", () => {
   it("still has a direction, so the play can end", () => {
     const path = thrownPath([3, -4], [3, -4], 30, 0, 0);
-    expect([...path.dir, path.carry].every(Number.isFinite)).toBe(true);
+    expect(path.points.flat().every(Number.isFinite)).toBe(true);
   });
 });
 
@@ -550,5 +550,64 @@ describe("a broken save", () => {
     expect(game.phase.at).toBe("set");
     for (const at of ["delivery", "flight", "plate", "live", "dead", "final", "odd"])
       expect(openSaved({ ...good, snapshot: { ...good.snapshot, phase: { at } } }).ok).toBe(false);
+  });
+});
+
+describe("a foul pop in a game", () => {
+  /** A game with a ball in the air over foul ground, on a 1-1 count. */
+  const popped = (catches: boolean): Game => {
+    const base = find((g) => g.phase.at === "live" && g.phase.play.start === "contact");
+    if (base.phase.at !== "live") throw new Error("Not live");
+    const launch = { speed: 28, angle: 60, spray: 60 };
+    const path = battedPath(launch, 0);
+    const [x, z] = landingOf(path);
+    const { play } = base.phase;
+    const fielders = play.fielders.map((f) =>
+      f.spot === "1B" && catches ? { ...f, x, z, busyUntil: 0 } : { ...f, busyUntil: 9999 },
+    );
+    return {
+      ...base,
+      now: { ...base.now, balls: 1, strikes: 1 },
+      phase: {
+        ...base.phase,
+        count: { balls: 1, strikes: 2 },
+        play: {
+          ...play,
+          ...{ launch, foul: true, infieldFly: false, outs: [], fielders },
+          landing: [x, z],
+          ball: { mode: "batted", path },
+        },
+      },
+    };
+  };
+
+  it("is called only once it is caught or down", () => {
+    for (const [catches, call] of [
+      [true, "inPlay"],
+      [false, "foul"],
+    ] as const) {
+      const { game, events } = advance(popped(catches), { until: "pitch" });
+      expect(events.filter((e) => e.type === "call")).toMatchObject([{ call }]);
+      const over = events.find((e) => e.type === "playOver");
+      expect(over).toMatchObject({
+        launch: { spray: 60 },
+        landing: [expect.any(Number), expect.any(Number)],
+        ruling: { batter: catches ? "out" : null },
+      });
+      if (!catches) expect([game.now.balls, game.now.strikes]).toEqual([1, 2]);
+    }
+  });
+});
+
+describe("a runner who takes an extra base", () => {
+  it("says so, with what they would have done otherwise", () => {
+    const chose = [1, 2, 3, 4, 5].flatMap((seed) =>
+      advance(createGame(testSetup(seed, { spread: 15 })), { until: "final" }).events.filter(
+        (e) => e.type === "chose",
+      ),
+    );
+    expect(chose.length).toBeGreaterThan(0);
+    for (const e of chose)
+      expect(e).toMatchObject({ what: "advance", why: { chance: null, instead: "hold" } });
   });
 });

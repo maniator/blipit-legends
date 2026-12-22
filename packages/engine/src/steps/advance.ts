@@ -137,6 +137,8 @@ const finishPlay = (work: Work): void => {
     steal: play?.steal ?? null,
     away: play?.away ?? null,
     errors: play?.errors ?? [],
+    launch: play?.launch ?? null,
+    landing: play?.landing ?? null,
     fieldedBy: play?.fieldedBy ?? null,
     track: play?.track ?? null,
     after: {

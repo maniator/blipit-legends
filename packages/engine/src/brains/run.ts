@@ -36,7 +36,8 @@ export const runnerBrain = (
   }
   if (ball.mode === "batted" && view.outs < 2 && !view.caught) {
     // Up high it may yet be caught: go part of the way and watch it come down.
-    const { hang, startTick } = ball.path;
+    const { lands, startTick } = ball.path;
+    const hang = lands / TICKS;
     const left = hang - (view.tick - startTick) / TICKS;
     if (hang > 1.6 && left > 0) return me.along - me.touched * LEG < 9 ? GO : STAY;
   }
@@ -63,7 +64,11 @@ export const runnerBrain = (
           ? 0.3
           : 0.5
         : 0.35;
-  if (home) return !careful && !blocked && spare > need ? GO : STAY;
+  if (home) {
+    if (careful || blocked || spare <= need) return STAY;
+    const reason = view.caught ? "tagUp" : "extraBase";
+    return { do: "advance", why: { reason, chance: null, instead: "hold" } };
+  }
   // Turning around twice is how runners get caught.
   if (now === "retreat" && ball.mode !== "loose") return BACK;
   const halfway = me.along - me.touched * LEG > LEG * 0.5;

@@ -177,7 +177,7 @@ export const readPlay = (view: FieldView): Reading => {
     }
     if (ball.mode === "thrown") {
       const { to } = ball;
-      const flies = Math.max(0, ball.path.hang - (view.tick - ball.path.startTick) / TICKS);
+      const flies = Math.max(0, ball.path.lands - (view.tick - ball.path.startTick)) / TICKS;
       const rest = typeof to === "number" ? Math.max(flies, coverIn(to)) : flies;
       const f = by(typeof to === "number" ? cover[to] : to);
       if (to === bag || !f) return rest;

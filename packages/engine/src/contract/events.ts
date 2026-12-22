@@ -1,6 +1,7 @@
 import type {
   BatterResult,
   Call,
+  Effort,
   Game,
   Launch,
   OutMade,
@@ -10,7 +11,17 @@ import type {
   Track,
 } from "./game";
 import type { Bag, FieldSpot, PlayerId, Side } from "./people";
-import type { AskKind, DecidedBy, Order, Question, Seat, Strategy, ThrowTo } from "./seats";
+import type {
+  AskKind,
+  DecidedBy,
+  GroundSpot,
+  Order,
+  Question,
+  Seat,
+  Strategy,
+  ThrowTo,
+  Why,
+} from "./seats";
 
 export type RefusalReason =
   | "noSuchQuestion"
@@ -74,12 +85,22 @@ export type EventBody =
   | { type: "contact"; batter: PlayerId; launch: Launch }
   | { type: "going"; runner: PlayerId; to: Bag }
   | { type: "infieldFly" }
-  | { type: "fielded"; by: PlayerId; inAir: boolean; tick: number }
-  | { type: "misplayed"; by: PlayerId; how: "drop" | "throw"; tick: number }
+  | { type: "fielded"; by: PlayerId; inAir: boolean; effort: Effort; tick: number }
+  | { type: "misplayed"; by: PlayerId; how: "drop" | "throw"; effort: Effort; tick: number }
+  /** A dive or a leap that came up empty. Never an error. */
+  | { type: "missed"; by: PlayerId; how: "dive" | "leap"; tick: number }
+  /** A runner or a fielder chose something that isn't routine. */
+  | {
+      type: "chose";
+      by: PlayerId;
+      what: "advance" | "throw" | "dive" | "leap";
+      why: Why;
+      tick: number;
+    }
   | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: OutMade }
-  | { type: "ballOver"; how: "fence" | "bounce"; tick: number }
+  | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }
   /** The last-resort stop: a play ran too long and runners were sent to their bags. */
   | { type: "stopped"; tick: number }
   | {
@@ -94,6 +115,9 @@ export type EventBody =
       /** A pitch that got away. */
       away: "wildPitch" | "passedBall" | null;
       errors: PlayerId[];
+      launch: Launch | null;
+      /** Where the batted ball came down, or would have had nobody caught it. */
+      landing: GroundSpot | null;
       track: Track | null;
       /** Score, outs, count and bases right after the play. */
       after: Pick<Situation, "score" | "outs" | "balls" | "strikes" | "bases">;

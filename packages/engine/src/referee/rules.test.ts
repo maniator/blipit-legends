@@ -30,6 +30,8 @@ const play = (change: Partial<LivePlay>): LivePlay => ({
   firstUp: null,
   handled: [],
   errors: [],
+  landing: null,
+  foul: false,
   caught: false,
   infieldFly: false,
   over: null,
@@ -134,7 +136,9 @@ describe("the scorer", () => {
   });
   it("gives a batter who reached on an error no hit, and that run isn't earned", () => {
     const reached = [{ id: "b", bag: 1 as const, tick: 210 }];
-    const errors = [{ id: "ss", tick: 100, how: "drop" as const, inAir: false }];
+    const errors = [
+      { id: "ss", tick: 100, how: "drop" as const, inAir: false, effort: "routine" as const },
+    ];
     const ruling = rule(play({ errors, reached, runners: [runner("b", 0, 1)] }), situation());
     expect(ruling.batter).toBe("error");
     expect(ruling.bases[0]).toMatchObject({ id: "b", earned: false });

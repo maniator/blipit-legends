@@ -26,6 +26,8 @@ import {
   ballAt,
   battedPath,
   distance,
+  HOME,
+  landingOf,
   LEG,
   loosePath,
   onPath,
@@ -105,6 +107,8 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
       spot,
       x,
       z,
+      ran: 0,
+      lunge: null,
       speed: fieldSpeed(player),
       arm: armSpeed(player, spot),
       busyUntil:
@@ -114,15 +118,18 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
     };
   });
   const catcher = now.teams[def].fielders.C;
+  const batted = from.launch ? battedPath(from.launch, 0) : null;
   const play: LivePlay = {
     tick: 0,
     start: from.start,
     away: from.away,
     going: from.going,
     launch: from.launch,
+    landing: batted && landingOf(batted),
+    foul: batted?.leaves?.how === "foul",
     bunt: from.bunt,
-    ball: from.launch
-      ? { mode: "batted", path: battedPath(from.launch, 0) }
+    ball: batted
+      ? { mode: "batted", path: batted }
       : from.start === "steal"
         ? { mode: "held", by: catcher, since: 0 }
         : {
@@ -151,7 +158,8 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
   };
   if (
     play.ball.mode === "batted" &&
-    isInfieldFly(now, from.launch!, play.ball.path.carry, from.bunt)
+    !play.foul &&
+    isInfieldFly(now, from.launch!, distance(HOME, play.landing!), from.bunt)
   ) {
     play.infieldFly = true;
     play.runners[play.runners.length - 1]!.done = "out";
@@ -164,7 +172,7 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
 const nearest = (play: LivePlay): PlayerId => {
   const { ball } = play;
   const landing =
-    ball.mode === "held" ? { x: 0, z: 0 } : ballAt(ball.path, Math.floor(ball.path.hang * TICKS));
+    ball.mode === "held" ? { x: 0, z: 0 } : ballAt(ball.path, Math.floor(ball.path.lands));
   const far = (f: FielderNow) => distance([f.x, f.z], [landing.x, landing.z]);
   return play.fielders
     .filter((f) => !isOutfield(f.spot))
@@ -194,7 +202,7 @@ const viewOf = (play: LivePlay): FieldView => {
   };
 };
 
-const think = (play: LivePlay, held: (id: PlayerId) => boolean): void => {
+const think = (play: LivePlay, held: (id: PlayerId) => boolean, facts: PlayFact[]): void => {
   const view = viewOf(play);
   const read = readPlay(view);
   const intents: LivePlay["intents"] = {};
@@ -202,6 +210,13 @@ const think = (play: LivePlay, held: (id: PlayerId) => boolean): void => {
     intents[f.id] = play.control[f.id]?.intent ?? fielderBrain(view, read, f.id);
   for (const r of view.runners)
     intents[r.id] = play.control[r.id]?.intent ?? runnerBrain(view, read, r.id, held(r.id));
+  for (const [by, intent] of Object.entries(intents)) {
+    // Told once, when the player makes up their mind.
+    if (play.control[by] || !("why" in intent) || !intent.why) continue;
+    const before = play.intents[by];
+    if (before && "why" in before && before.do === intent.do) continue;
+    facts.push({ type: "chose", by, what: intent.do, why: intent.why, tick: play.tick });
+  }
   play.intents = intents;
 };
 
@@ -240,8 +255,8 @@ export const stepPlay = (
   held: (id: PlayerId) => boolean = nobody,
 ): boolean => {
   if (play.tick === 0) sample(play);
-  if (play.tick % THINK === 0) think(play, held);
-  if (tickPlay(play, hands, dice, facts)) think(play, held);
+  if (play.tick % THINK === 0) think(play, held, facts);
+  if (tickPlay(play, hands, dice, facts)) think(play, held, facts);
   sample(play);
   return isPlayOver(play, facts);
 };
@@ -253,7 +268,7 @@ export const handsOf = (game: Game): Hands => {
   for (const spot of FIELD_SPOTS) {
     const id = game.now.teams[def].fielders[spot];
     const sure = 1 - playerOf(game.setup, def, id).ratings.fielding * 0.03;
-    hands.drop[id] = 0.025 * sure;
+    hands.drop[id] = 0.036 * sure;
     hands.wild[id] = 0.022 * sure;
   }
   return hands;

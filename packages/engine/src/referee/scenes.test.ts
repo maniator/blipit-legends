@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import type { FielderNow, GameEvent, LivePlay, OnBase, RunnerNow, Situation } from "../contract";
-import { BAG_AT, ballAt, battedPath, LEG } from "../physics";
+import { BAG_AT, ballAt, battedPath, landingOf, LEG, restTick } from "../physics";
 import { diceFor } from "../random";
 import { advance, createGame } from "../steps";
 import { testSetup } from "../testing";
-import { isPlayOver, type PlayFact, ruleOnPlay, tickPlay } from "./index";
+import { errorsIn, isPlayOver, type PlayFact, ruleOnPlay, tickPlay } from "./index";
 
 const RULES = { innings: 9, extraInningRunner: true };
 const nobodyErrs = { drop: {}, wild: {} };
 const dice = diceFor(1, 1);
 
 const fielder = (spot: FielderNow["spot"], x: number, z: number): FielderNow => ({
-  ...{ id: spot, spot, x, z, speed: 6.5, arm: 34, busyUntil: 0 },
+  ...{ id: spot, spot, x, z, speed: 6.5, arm: 34, busyUntil: 0, ran: 0, lunge: null },
 });
 const runner = (id: string, from: 0 | 1 | 2 | 3, along = from * LEG): RunnerNow => ({
   ...{ id, from, touched: from, along, speed: 8, starts: 0, mustReturn: false, done: null },
@@ -26,6 +26,7 @@ const situation = (change: Partial<Situation>): Situation => ({
 });
 const play = (change: Partial<LivePlay>): LivePlay => ({
   ...{ tick: 0, start: "contact", away: null, going: null, launch: null, bunt: false },
+  ...{ landing: null, foul: false },
   ball: { mode: "held", by: "SS", since: 0 },
   fielders: [fielder("SS", -10, -45)],
   ...{ runners: [], outsBefore: 0, outs: [], scored: [], reached: [], firstUp: "SS" },
@@ -42,7 +43,7 @@ const rule = (p: LivePlay, now: Situation) => ruleOnPlay(p, now, RULES, "b", nul
 
 /** A fly ball that comes down on an outfielder. */
 const fly = { speed: 38, angle: 38, spray: 0 };
-const landing = ballAt(battedPath(fly, 0), battedPath(fly, 0).hang * 50 - 1);
+const landing = ballAt(battedPath(fly, 0), battedPath(fly, 0).lands - 1);
 const flyBall = (runners: RunnerNow[], intents: LivePlay["intents"]) =>
   play({
     ball: { mode: "batted", path: battedPath(fly, 0) },
@@ -203,7 +204,7 @@ describe("the scorer", () => {
     const p = play({
       fielders: [fielder("CF", 0, -90)],
       firstUp: "CF",
-      errors: [{ id: "CF", tick: 175, how: "drop", inAir: false }],
+      errors: [{ id: "CF", tick: 175, how: "drop", inAir: false, effort: "routine" }],
       runners: [done(runner("b", 0), 1)],
       reached: [reach("b", 1, 205)],
     });
@@ -213,15 +214,114 @@ describe("the scorer", () => {
     p.runners[0]!.touched = 2;
     expect(rule(p, situation({})).batter).toBe("single");
   });
+
+  it("gives a hit, not an error, when a chance that took a dive is bobbled", () => {
+    const p = play({
+      errors: [{ id: "SS", tick: 60, how: "drop", inAir: true, effort: "dive" }],
+      runners: [done(runner("b", 0), 1)],
+      reached: [reach("b", 1, 205)],
+    });
+    expect(rule(p, situation({})).batter).toBe("single");
+    expect(errorsIn(p, "single")).toEqual([]);
+  });
+});
+
+describe("a dive", () => {
+  const liner = { speed: 30, angle: 9, spray: 0 };
+  const path = battedPath(liner, 0);
+  const at = ballAt(path, 40);
+  const dive = (away: number) =>
+    play({
+      ball: { mode: "batted", path },
+      launch: liner,
+      fielders: [fielder("SS", at.x + away, at.z)],
+      runners: [runner("b", 0)],
+      firstUp: null,
+      handled: [],
+      intents: { b: { do: "advance" } },
+    });
+  const until = (p: LivePlay, tick: number) => run(p, tick - p.tick);
+
+  it("reaches what a standing fielder can't", () => {
+    const standing = dive(1.5);
+    expect(until(standing, 45).some((f) => f.type === "fielded")).toBe(false);
+    const p = dive(1.5);
+    until(p, 32);
+    p.intents.SS = { do: "dive", to: [at.x, at.z] };
+    expect(until(p, 45)).toContainEqual(
+      expect.objectContaining({ type: "fielded", by: "SS", inAir: true, effort: "dive" }),
+    );
+    expect(p.fielders[0]!.busyUntil).toBeGreaterThan(p.tick + 20);
+  });
+
+  it("that comes up empty leaves a trace, is no error, and takes time to get up from", () => {
+    const p = dive(6);
+    until(p, 32);
+    p.control.SS = { tick: 32, intent: { do: "dive", to: [at.x, at.z] } };
+    p.intents.SS = p.control.SS.intent;
+    const facts = until(p, 60);
+    expect(facts.filter((f) => f.type === "missed")).toMatchObject([{ by: "SS", how: "dive" }]);
+    expect(p.errors).toEqual([]);
+    expect(p.control).toEqual({});
+    expect(p.fielders[0]!.busyUntil).toBeGreaterThan(80);
+  });
+});
+
+describe("a ball hit into foul ground", () => {
+  const pop = { speed: 28, angle: 60, spray: 60 };
+  const path = battedPath(pop, 0);
+  const [x, z] = landingOf(path);
+  const popUp = (fielders: FielderNow[]) =>
+    play({
+      ball: { mode: "batted", path },
+      launch: pop,
+      foul: true,
+      fielders,
+      runners: [runner("r1", 1), runner("b", 0)],
+      firstUp: null,
+      handled: [],
+      intents: { b: { do: "advance" }, r1: { do: "advance" } },
+    });
+  const now = situation({ bases: [on("r1"), null, null] });
+  const ruled = (p: LivePlay, count: { balls: number; strikes: number } | null) =>
+    ruleOnPlay(p, now, RULES, "b", count, null, "P");
+
+  it("is an out when it is caught", () => {
+    const p = popUp([fielder("1B", x, z)]);
+    run(p, 600);
+    expect(p.outs).toMatchObject([{ id: "b", how: "caught" }]);
+    expect(ruled(p, null)).toMatchObject({ batter: "out" });
+  });
+
+  it("is only a strike when nobody gets there, and everyone goes back", () => {
+    const p = popUp([fielder("SS", -10, -45)]);
+    expect(run(p, 600)).toContainEqual(expect.objectContaining({ type: "ballOver", how: "foul" }));
+    expect(ruled(p, { balls: 1, strikes: 1 })).toEqual({
+      ...{ outs: [], runs: [], batter: null },
+      ...{ bases: now.bases, count: { balls: 1, strikes: 1 } },
+    });
+    expect(errorsIn(p, null)).toEqual([]);
+  });
+
+  it("is a strike and an error when it is dropped", () => {
+    const p = popUp([fielder("1B", x, z)]);
+    const facts: PlayFact[] = [];
+    while (!isPlayOver(p, facts)) tickPlay(p, { drop: { "1B": 2 }, wild: {} }, dice, facts);
+    expect(p.over).toBe("foul");
+    expect(errorsIn(p, null)).toMatchObject([{ id: "1B", effort: "routine" }]);
+  });
 });
 
 describe("a ball off the wall", () => {
   it("can't be caught for an out", () => {
-    const path = { ...battedPath({ speed: 45, angle: 30, spray: 0 }, 0), leaves: null, wall: 60 };
-    const early = Math.floor((path.hang * 50 * 40) / path.carry);
-    const late = Math.ceil((path.hang * 50 * 61) / path.carry);
-    expect(ballAt(path, early).landed).toBe(false);
-    expect(ballAt(path, late).landed).toBe(true);
+    // Low and hard to left: it gets to the wall before the ground.
+    const path = [20, 21, 22, 23, 24, 25, 26]
+      .flatMap((angle) => [40, 41, 42, 43, 44, 45].map((speed) => ({ speed, angle, spray: -44 })))
+      .map((launch) => battedPath(launch, 0))
+      .find((p) => !p.leaves && ballAt(p, p.lands).height > 0.3)!;
+    expect(ballAt(path, Math.floor(path.lands) - 1).landed).toBe(false);
+    expect(ballAt(path, Math.ceil(path.lands)).landed).toBe(true);
+    expect(ballAt(path, restTick(path)).height).toBe(0);
   });
 });
 

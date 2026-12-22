@@ -30,9 +30,22 @@ export type FieldIntent =
   | { do: "hold" }
   | { do: "go"; to: GroundSpot }
   | { do: "cover"; bag: Bag }
-  | { do: "throw"; to: ThrowTo };
+  | { do: "throw"; to: ThrowTo; why?: Why }
+  /** Flat out toward a spot, for a ball that can't be reached standing. */
+  | { do: "dive"; to: GroundSpot; why?: Why }
+  /** Straight up, for a ball just overhead. */
+  | { do: "leap"; why?: Why };
 
-export type RunIntent = { do: "hold" } | { do: "advance" } | { do: "retreat" };
+export type RunIntent = { do: "hold" } | { do: "advance"; why?: Why } | { do: "retreat" };
+
+/** Why a player did something that isn't routine. It becomes a `chose` event. */
+export interface Why {
+  reason: "extraBase" | "tagUp" | "throwHome" | "leadRunner" | "dive" | "leap";
+  /** Chance of success as the player saw it, 0 to 1, or null when only time was compared. */
+  chance: number | null;
+  /** What the player would have done otherwise. */
+  instead: string;
+}
 
 /**
  * Everything a seat can be asked: what it is told, and the shape of its answer.
