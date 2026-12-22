@@ -226,3 +226,13 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
 - **Naftali asked that every change stays close to the majors.** `majors.ts` compares 22 numbers with the 2026 season from Retrosheet, and two tests fail when one leaves its range.
 - **Still open:** games are a little too close. In leagues 31% are won by one run (majors 27.5%), 22% by five or more (28.6%), and 12% go to extra innings (8.6%). Giving pitchers good and bad days, 8 points up or down, changed none of it.
 - **Left by the reviews of this step:** nobody steals with two outs, which real teams do often. Runners take fewer extra bases on singles than in the majors (first to third 20%, second to home 40%, over 1,596 games). Few saves, because league bullpens hardly differ and the best arm is sometimes used before the ninth. A reliever may leave before he has faced three batters. No manager knows that a no-hitter is going, because the situation doesn't count hits.
+
+## Old games move to the new engine (December 22, 2026)
+
+- 1:34 PM: Naftali wants only the new engine, with a script that carries unfinished games and old saves over, also when one is loaded, and a new save version. This replaces "view and export only" of 8:17 PM the day before.
+- `carryOver.ts` builds the engine's game from the old `State`: score, inning, count, outs, runners, batting order, substitutions, who has left the game, pitch counts, line score and everybody's numbers. The luck starts from a seed of its own, so the next pitch is not the one the old engine would have thrown.
+- **What can't be carried over**, because the old engine never wrote it down: who scored each earlier run, who made each earlier out in the field, and the text of earlier plays. The rest of the box score adds up.
+- A save that doesn't say who bats or pitches stays as it is.
+- Two saves of the same game become two games. Only the first to end counts in career stats.
+- A save that was used in the last ten minutes doesn't move by itself, because an older version of the app may be playing it in another tab. It moves when it is opened.
+- An older version of the app knows the new kind of save file by its number (3) and refuses it. In the database the games are in a collection of their own, which it doesn't touch.

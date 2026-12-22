@@ -76,8 +76,12 @@ const sheetFrom = (state: State, side: Side): TeamSheet => {
     lineup: lineup.map((id, i) => ({ id, spot: state.lineupPositions[side][i] as LineupSpot })),
     startingPitcher,
     bench,
-    bullpen: pitchers.filter(
-      (id) => id !== startingPitcher && canRelieve(state.playerOverrides[side][id]),
+    bullpen: [...new Set(pitchers)].filter(
+      (id) =>
+        id !== startingPitcher &&
+        !lineup.includes(id) &&
+        !bench.includes(id) &&
+        canRelieve(state.playerOverrides[side][id]),
     ),
   };
 };
