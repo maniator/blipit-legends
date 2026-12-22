@@ -272,7 +272,8 @@ test.describe("Custom Team Editor — team abbreviation field", () => {
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-name-input").fill("No Abbrev Team");
-    // Leave abbreviation empty and attempt to save
+    // The name suggests one, so empty it
+    await page.getByTestId("custom-team-abbreviation-input").fill("");
     await page.getByTestId("custom-team-save-button").click();
     const summary = page.getByTestId("custom-team-editor-error-summary");
     await expect(summary).toBeVisible({ timeout: 10_000 });
@@ -300,9 +301,9 @@ test.describe("Custom Team Editor — team abbreviation field", () => {
   }) => {
     // Create a team with Generate Random (abbreviation is pre-filled)
     await openCreateEditorWithDefaults(page);
-    // Record the generated abbreviation
-    const generated = await page.getByTestId("custom-team-abbreviation-input").inputValue();
     await page.getByTestId("custom-team-name-input").fill("Abbrev Load Team");
+    // Record the generated abbreviation, which follows the new name
+    const generated = await page.getByTestId("custom-team-abbreviation-input").inputValue();
     await page.getByTestId("custom-team-save-button").click();
     await expect(page.getByText("Abbrev Load Team")).toBeVisible({ timeout: 15_000 });
 

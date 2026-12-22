@@ -289,6 +289,15 @@ export const SaveBar = styled.div`
   position: sticky;
   bottom: calc(${({ theme }) => theme.sizes.volumeBar} + env(safe-area-inset-bottom, 0px));
   z-index: 10;
+
+  ${mq.mobile} {
+    /* The page scrolls inside a box there, and its bottom padding already lifts the bar. */
+    bottom: calc(
+      ${({ theme }) => theme.sizes.volumeBar} - ${({ theme }) => theme.sizes.bottomBar} +
+        env(safe-area-inset-bottom, 0px)
+    );
+  }
+
   margin-top: ${({ theme }) => theme.spacing.xl};
   padding: ${({ theme }) => theme.spacing.s10} 0;
   background: ${({ theme }) => theme.colors.bgGame};
