@@ -11,6 +11,7 @@
  * fix the code. If a change renames or replaces a field on purpose, translate the recorded rows here,
  * in the same pull request, and leave the recordings alone.
  */
+import { isShirtNumber } from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { LeagueStore } from "@feat/league/storage/leagueStore";
@@ -49,7 +50,7 @@ interface RecordedDatabase {
 }
 
 interface Recording {
-  /** A marker in localStorage that the app stopped writing on 2026-12-22. */
+  /** The marker that older versions kept beside the database. */
   epoch?: string;
   databases: RecordedDatabase[];
 }
@@ -57,8 +58,8 @@ interface Recording {
 const RECORDINGS = path.join(__dirname, "databases");
 const TIMEOUT_MS = 60_000;
 
-/** Empty in every recording so far, because no game in the app is saved there yet. */
-const NOT_USED_YET: readonly (keyof DbCollections)[] = ["engineGames", "engineEvents"];
+/** The app has a place for these, but nothing in it writes them yet. */
+const MAY_BE_EMPTY = ["engineGames", "engineEvents"];
 
 /** Deleted rows stay in the store, marked "1". */
 const STILL_THERE = "0";
@@ -134,8 +135,8 @@ export function describeOldDatabase(name: string): void {
       async () => {
         const db = await getDb();
         for (const [collection, recorded] of recordedRows(recording)) {
-          if (recorded.length === 0 && NOT_USED_YET.includes(collection)) continue;
-          expect(recorded.length, `${collection} was recorded empty`).toBeGreaterThan(0);
+          if (!MAY_BE_EMPTY.includes(collection))
+            expect(recorded.length, `${collection} was recorded empty`).toBeGreaterThan(0);
           const docs = await db[collection].find().exec();
           const rows = docs.map((doc) => doc.toJSON() as unknown as Row);
           expect(rows.length, collection).toBe(recorded.length);
@@ -202,6 +203,13 @@ export function describeOldDatabase(name: string): void {
       },
       TIMEOUT_MS,
     );
+
+    it("has a shirt number saved for every player, different within each team", async () => {
+      const players = await (await getDb()).players.find().exec();
+      const shirts = players.map(({ teamId, jerseyNumber }) => `${teamId} ${jerseyNumber}`);
+      expect(players.every(({ jerseyNumber }) => isShirtNumber(jerseyNumber))).toBe(true);
+      expect(new Set(shirts).size).toBe(players.length);
+    });
 
     // Last, because it changes the database.
     it(

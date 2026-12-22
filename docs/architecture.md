@@ -105,7 +105,8 @@ A finished game has a box score at `/leagues/:seasonId/games/:seasonGameId` (`Se
 - `onStartGame(setup: ExhibitionGameSetup)` — navigates to `/game` with `pendingGameSetup` in `location.state`
 - `onLoadSave(slot: SaveDoc)` — navigates to `/game` with `pendingLoadSave` in `location.state`
 - `onGameSessionStarted()` — called by `GamePage` once a session is active (gates "Resume Current Game" button)
-- `hasActiveSession` — `true` once a real game session has started or been loaded
+- `onSaveDeleted()` — called by `SavesPage`; takes "Resume Current Game" away when the deleted save was the game to go on with
+- `hasActiveSession` — `true` while there is a game to go back to: one that was started or loaded on this page, or, after a reload, the one `/game` would continue (`hasGameToResume` in `features/gameplay/utils/gameToResume.ts`)
 
 ---
 
@@ -143,6 +144,8 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 - `context/newEngine.ts` is where the app plugs it in. Besides that the app only asks `engineAdapter/switch.ts` whether it is on, and loads `engineAdapter/` when it is. `withNewEngine` wraps today's reducer and hands every action of such a game to the engine's side. It imports types only.
 - `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as today's `State`, play-by-play lines and play events. `Game/index.tsx` loads it when the switch is on, and the build keeps it in `assets/new-engine/`, out of the first install.
 - `useIsNewEngineGame()` tells whether such a game is on screen. Nothing of it is stored yet.
+
+To try it on a phone, open any page of the app (not the help) with `?engine=new`, and `?engine=today` to go back. That also sets `_newEngineTrial`, which shows a note on the setup page and a "Last pitch" card in the game: what the batter saw, how they swung and what came of it (`components/PitchNoteCard`).
 
 ### `managerModeAllowed` semantics
 

@@ -34,6 +34,8 @@ export interface CharacterSpec {
   jerseyName: string;
   jerseyNumber: string;
   head: "cap" | "helmet" | "mask";
+  /** The ear that a batting helmet covers; the left one if not said. */
+  earFlap?: "l" | "r";
   glove: "none" | "field" | "mitt";
   throws: "L" | "R";
   catcherGear: boolean;
@@ -80,6 +82,8 @@ export interface BatCarry {
   time: number;
   /** How fast its holder moves over the ground, in metres a second. */
   pace: number;
+  /** True in the first picture of a play that follows the last one, whose clock starts again. */
+  opens?: boolean;
 }
 
 export interface Character {
@@ -98,6 +102,8 @@ export interface Character {
     hand?: "l" | "r",
     carry?: BatCarry,
   ): void;
+  /** Lays the fingers of a hand on a ball, as far as `share` says. Call after `setBat`. */
+  setBall?(hand: "l" | "r", share: number): void;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
   /** How dirty the uniform is. */

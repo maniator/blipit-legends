@@ -40,7 +40,13 @@ export {
 export { MASCOT_ID_LENGTH, parseTeamLogo } from "./logos";
 export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
 export { BATTING_POSITIONS } from "./positions";
-export { isShirtNumber, shirtNumbers, type ShirtWearer } from "./shirtNumbers";
+export {
+  HIGHEST_SHIRT_NUMBER,
+  isShirtNumber,
+  shirtNumbers,
+  shirtNumbersAfterMoves,
+  type ShirtWearer,
+} from "./shirtNumbers";
 export {
   HITTER_BAT_BUDGET,
   HITTER_STAT_CAP,
