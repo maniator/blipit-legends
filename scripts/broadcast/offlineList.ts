@@ -36,6 +36,10 @@ export const offlineList = (outDir: string): Plugin => ({
         hash: createHash("sha256").update(content).digest("hex").slice(0, 16),
       };
     });
-    writeFileSync(path.join(outDir, "broadcast/offline.json"), JSON.stringify({ files }));
+    // Tells a tab still running an older build that these files are not for it.
+    const html = readFileSync(path.join(outDir, "index.html"), "utf8");
+    const page = /<script type="module"[^>]* src="\/([^"]+)"/.exec(html)?.[1];
+    if (!page) throw new Error("index.html has no module script to name in offline.json");
+    writeFileSync(path.join(outDir, "broadcast/offline.json"), JSON.stringify({ page, files }));
   },
 });
