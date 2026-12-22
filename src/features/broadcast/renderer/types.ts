@@ -99,6 +99,8 @@ export interface Character {
   setFace?(cue: FaceCue): void;
   /** How dirty the uniform is. */
   setDirt?(dirt: Dirt): void;
+  /** Leaves the head out of the picture, for a camera that looks out of it. Its shadow stays. */
+  setHeadless?(headless: boolean): void;
   /** Pick a level of detail for the distance from the camera in metres. */
   setDistance(metres: number): void;
   /** True once someone built with a borrowed face could be built again with their own. */

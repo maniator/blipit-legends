@@ -1,4 +1,5 @@
 import type { BoothLine, VoiceEngineKind } from "@feat/broadcast/booth/types";
+import type { EyesAttention } from "@feat/broadcast/renderer/eyes/EyesView";
 import type { Attention } from "@feat/broadcast/renderer/seat/gaze";
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
@@ -51,6 +52,16 @@ export interface SeatControls {
   onCover: (covered: boolean) => void;
   onLook: (at: "play" | "screen") => void;
   attention: () => Attention;
+  subscribe: (listener: () => void) => () => void;
+}
+
+/** Watching through the eyes of a player or an umpire. */
+export interface EyesControls {
+  /** The list of people is open, which on a narrow stage covers the lower half of the picture. */
+  onCover: (covered: boolean) => void;
+  /** Back to what they look at, after looking around. */
+  onFollow: () => void;
+  attention: () => EyesAttention;
   subscribe: (listener: () => void) => () => void;
 }
 
@@ -126,7 +137,9 @@ export interface BroadcastOverlayProps {
   picture: PictureControls | null;
   /** Set while the viewer sits in the stands. */
   seat?: SeatControls | null;
-  /** Why TV and the seat cannot be chosen on this device. Null when they can. */
+  /** Set while the viewer sees through somebody's eyes. */
+  eyes?: EyesControls | null;
+  /** Why TV and the views from inside the park cannot be chosen on this device. Null when they can. */
   pictureProblem?: string | null;
   alerts: AlertControls;
   voice: VoiceControls;

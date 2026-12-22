@@ -74,6 +74,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | "FINAL/10" touches the score on phones                  | `e2e/tests/broadcast.spec.ts`                        |
 | Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                         |
 | Changing quality during a play gives it away            | `hooks/useHeldBack`                                  |
+| View through somebody's eyes shakes or whirls round     | `renderer/eyes/eyes`                                 |
 
 ## Only a person can judge
 
@@ -84,6 +85,7 @@ right. Look at these on a real screen after every change to people or movement:
 - whether the players' movement still feels robotic
 - how fingers sit around the bat
 - whether clapping looks natural
+- whether the view through a player's eyes makes anybody queasy
 
 ## Adding one
 

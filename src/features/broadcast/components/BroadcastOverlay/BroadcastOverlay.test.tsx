@@ -600,12 +600,74 @@ describe("extras", () => {
     expect(screen.getByRole("button", { name: "Close seat map" })).toHaveFocus();
   });
 
+  it("goes on to the people when a player or umpire is chosen", () => {
+    setup();
+    press("More");
+    watchFrom("eyes");
+    expect(screen.getByTestId("eyes-picker")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close whose eyes" })).toHaveFocus();
+  });
+
   it("leaves a waiting decision answerable while the list is open", () => {
     const pendingDecision: DecisionType = { kind: "bunt" };
     setup({ pendingDecision }, { more: [action(vi.fn())] });
     press("More");
     expect(screen.getByTestId("manager-decision-panel")).toBeInTheDocument();
     expect(screen.getByTestId("broadcast-more")).toBeInTheDocument();
+  });
+});
+
+describe("through somebody's eyes", () => {
+  const settings: BroadcastOverlayProps["settings"] = {
+    ...DEFAULT_BROADCAST_SETTINGS,
+    watching: "eyes",
+    eyes: { kind: "role", role: "C" },
+  };
+  const eyes = () => ({
+    onCover: vi.fn(),
+    onFollow: vi.fn(),
+    attention: () => "play" as const,
+    subscribe: () => () => {},
+  });
+
+  it("opens the list of people, clear of the picture, and goes to the next with C", () => {
+    const view = eyes();
+    const { props } = setup({}, { settings, eyes: view });
+    press("Change person");
+    expect(screen.getByTestId("eyes-picker")).toBeInTheDocument();
+    expect(view.onCover).toHaveBeenLastCalledWith(true);
+    press("Pitcher");
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({
+      eyes: { kind: "role", role: "P" },
+    });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(view.onCover).toHaveBeenLastCalledWith(false);
+    fireEvent.keyDown(document.body, { key: "c" });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({
+      eyes: { kind: "role", role: "ump_plate" },
+    });
+  });
+
+  it("answers manager decisions, with nothing in their way", () => {
+    const { dispatch } = setup({ pendingDecision: { kind: "bunt" } }, { settings, eyes: eyes() });
+    expect(screen.queryByTestId("broadcast-eyes")).toBeNull();
+    const decision = screen.getByTestId("manager-decision-panel");
+    fireEvent.click(within(decision).getAllByRole("button").at(-1)!);
+    expect(dispatch).toHaveBeenCalled();
+  });
+
+  it("steps aside for a replay", () => {
+    const { update } = setup({}, { settings, eyes: eyes() });
+    expect(screen.getByTestId("broadcast-eyes")).toBeInTheDocument();
+    const replay = {
+      position: 0,
+      onSeek: vi.fn(),
+      rate: 1,
+      onRateChange: vi.fn(),
+      onExit: vi.fn(),
+    };
+    update({}, { settings, eyes: eyes(), replay });
+    expect(screen.queryByTestId("broadcast-eyes")).toBeNull();
   });
 });
 

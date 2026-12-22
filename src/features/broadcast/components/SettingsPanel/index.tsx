@@ -24,13 +24,15 @@ const SHORTCUT_HELP = [
   ["C", "Change camera"],
   ["F", "Full screen"],
 ] as const;
-/** In a seat, C looks from the play to the big screen and back. Radio has no picture for either. */
+/** What C does inside the park, where there are no cameras to change. */
+const C_IN_PARK: Partial<Record<Watching, string>> = {
+  seat: "Look at the big screen",
+  eyes: "Change person",
+};
+/** Radio has no picture to replay or to look around in. */
 const shortcutHelp = (watching: Watching) =>
   SHORTCUT_HELP.filter(([key]) => watching !== "radio" || !"RC".includes(key)).map(
-    ([key, action]) => [
-      key,
-      key === "C" && watching === "seat" ? "Look at the big screen" : action,
-    ],
+    ([key, action]) => [key, key === "C" ? (C_IN_PARK[watching] ?? action) : action],
   );
 
 type Props = {

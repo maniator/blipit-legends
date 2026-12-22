@@ -4,6 +4,7 @@ import { playName, track } from "@feat/broadcast/analytics/events";
 import { useBroadcastAnalytics } from "@feat/broadcast/analytics/useBroadcastAnalytics";
 import { useStuckReport } from "@feat/broadcast/analytics/useStuckReport";
 import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
+import { eyesFor } from "@feat/broadcast/components/eyesOptions";
 import MatchupStrip from "@feat/broadcast/components/MatchupStrip";
 import type {
   AlertControls,
@@ -13,7 +14,7 @@ import type {
 import RadioScreen from "@feat/broadcast/components/RadioScreen";
 import ReplayWipe from "@feat/broadcast/components/ReplayWipe";
 import { scorebugView } from "@feat/broadcast/components/scorebugView";
-import { playsAsRadio, useBroadcastSettings } from "@feat/broadcast/components/settings";
+import { isInPark, playsAsRadio, useBroadcastSettings } from "@feat/broadcast/components/settings";
 import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden";
 import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { usePlaysUnseen } from "@feat/broadcast/components/usePlaysUnseen";
@@ -28,6 +29,7 @@ import {
 } from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import { useHeldBack } from "@feat/broadcast/hooks/useHeldBack";
+import { useTakeOver } from "@feat/broadcast/hooks/useTakeOver";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { Laundry } from "@feat/broadcast/renderer/scene/dirt";
@@ -128,7 +130,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       },
       seq,
     );
-    created.setFromStands(settings.watching === "seat");
+    created.setFromStands(isInPark(settings.watching));
     const { inning, atBat: battingTeam } = live;
     created.standBy({ kind: "session", seq, before: live, after: live, inning, battingTeam });
     return created;
@@ -175,6 +177,15 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     // By value: any other setting makes a new, equal seat, and must not reset the view.
   }, [status, watching, section, row, place]);
 
+  const inside = status.phase === "ready" && watching === "eyes";
+  // By value, like the seat.
+  const eyes = JSON.stringify(eyesFor(shown, settings.eyes));
+  React.useEffect(() => {
+    if (status.phase === "ready")
+      status.scene.eyes.choose(watching === "eyes" ? JSON.parse(eyes) : null);
+  }, [status, watching, eyes]);
+  useTakeOver(show.revealed, settings.eyes, (next) => setSettings({ eyes: next }));
+
   const seen = React.useRef(events[events.length - 1]?.seq ?? 0);
   React.useEffect(() => {
     const fresh = events.filter((event) => event.seq > seen.current);
@@ -184,7 +195,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [director, events]);
 
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
-  React.useEffect(() => director.setFromStands(watching === "seat"), [director, watching]);
+  React.useEffect(() => director.setFromStands(isInPark(watching)), [director, watching]);
   React.useEffect(() => director.setPaused(paused), [director, paused]);
 
   React.useEffect(() => {
@@ -407,6 +418,16 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
                     onLook: (at) => status.scene.seat.look(at),
                     attention: status.scene.seat.attention,
                     subscribe: status.scene.seat.subscribe,
+                  }
+                : null
+            }
+            eyes={
+              inside
+                ? {
+                    onCover: (covered) => status.scene.eyes.setCovered(covered),
+                    onFollow: () => status.scene.eyes.look("play"),
+                    attention: status.scene.eyes.attention,
+                    subscribe: status.scene.eyes.subscribe,
                   }
                 : null
             }

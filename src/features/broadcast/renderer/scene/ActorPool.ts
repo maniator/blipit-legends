@@ -148,7 +148,13 @@ export class ActorPool {
     return missing !== undefined;
   }
 
-  update(script: PlayScript, time: number, camera: PerspectiveCamera): void {
+  /** `inside` is whoever the camera looks out of, whose own head would be in the way. */
+  update(
+    script: PlayScript,
+    time: number,
+    camera: PerspectiveCamera,
+    inside: ActorTrack | null = null,
+  ): void {
     this.frameNumber++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
@@ -166,9 +172,10 @@ export class ActorPool {
       if (time < SETTING_UP && !this.entries.has(keyOf(track))) continue;
       const entry = this.entryFor(track, script);
       entry.usedAt = this.frameNumber;
+      entry.character.setHeadless?.(track === inside);
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
       const distance = this.place(entry.character, track, time, camera);
-      if (distance < FACES_WITHIN)
+      if (distance < FACES_WITHIN && track !== inside)
         entry.character.setFace?.(faceFor(script, track, time, surroundings));
     }
     for (const { character, usedAt } of this.entries.values())

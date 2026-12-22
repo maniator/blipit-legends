@@ -106,6 +106,7 @@ export const createCharacter = (
   const levels = new Map<Level, SkinnedMesh[]>();
   let current: Level | null = null;
   let disposed = false;
+  let headless = false;
   const bounds = new Sphere(new Vector3(0, 0.95, 0), REACHABLE);
 
   const wear = (geometry: BufferGeometry, material: MeshStandardMaterial) => {
@@ -115,6 +116,8 @@ export const createCharacter = (
     mesh.boundingSphere = bounds;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    // Shadows are drawn before the picture, so they still have the whole person.
+    mesh.onBeforeRender = () => headless && rig.tuckHead();
     object.add(mesh);
     return mesh;
   };
@@ -262,6 +265,9 @@ export const createCharacter = (
     },
     setDirt: ({ worn, hip, chest }) => {
       dirt.value.set(worn, hip, chest);
+    },
+    setHeadless: (wanted) => {
+      headless = wanted;
     },
     setDistance: (metres) => {
       // Whoever is close enough for a face gets one right after this.

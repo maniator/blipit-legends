@@ -7,7 +7,7 @@ import { CAMERA_OPTIONS, PACING_OPTIONS } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
 import { Bar, ManagerLabel, QuickSelects } from "./styles";
 
-export type PanelName = "manager" | "settings" | "seat" | "more";
+export type PanelName = "manager" | "settings" | "seat" | "eyes" | "more";
 
 type Props = {
   playback: PlaybackControls;
