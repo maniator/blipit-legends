@@ -2,6 +2,67 @@
 
 > Part of the Ballgame reference docs. See the [docs index](README.md) or [`.github/copilot-instructions.md`](../.github/copilot-instructions.md) (Copilot-specific).
 
+## The parts and how they fit
+
+```mermaid
+flowchart TB
+  subgraph app["The app (src/)"]
+    sim["Today's engine<br/>features/gameplay/context"]
+    classic["Classic view"]
+    three["3D Broadcast (beta)<br/>features/broadcast"]
+    league["League Mode<br/>features/league, features/leagues"]
+    db[("RxDB<br/>src/storage")]
+    store["Saved games of the new engine<br/>features/engineGames"]
+  end
+  engine["@blipit/engine<br/>packages/engine"]
+  rules["@blipit/league<br/>packages/league"]
+  sim -- "state" --> classic
+  sim -- "play events" --> three
+  sim -- "saves, stats" --> db
+  league -- "plays skipped games" --> sim
+  league --> db
+  league --> rules
+  engine -. "only with the hidden switch" .-> classic
+  engine -. "only with the hidden switch" .-> three
+  engine -. "not used yet" .-> store
+  store -.-> db
+```
+
+- **Every game a player starts, watched or skipped, in Classic or 3D, runs on the engine in `src/features/gameplay/context/`.** The one exception is a [hidden switch](#the-new-engine-behind-a-hidden-switch) for tests and previews. The rest of this page describes that engine unless it says otherwise.
+- **3D Broadcast is a second view of the same game.** It never decides a result. See [3D Broadcast](#3d-broadcast-beta).
+- **`packages/engine` is the replacement engine, still being built.** See [Packages](#packages).
+
+## Packages
+
+The repository is a Yarn workspace. `packages/*` holds code that runs without the app, and [Turborepo](https://turborepo.com) runs each package's checks: `yarn packages:check` type-checks and tests them all, and CI runs it on every pull request that changes more than documents.
+
+### `@blipit/engine` (`packages/engine`)
+
+> **Status: in progress. The game uses it only when a hidden switch is on,** for tests and previews ([how](#the-new-engine-behind-a-hidden-switch)). Those games aren't saved yet. `src/features/engineGames/storage/` can store them, but nothing calls it so far ([persistence](rxdb-persistence.md)).
+
+Today's engine rolls a result, and the screen makes up a play to match. In the new one, players decide and move, and the result follows. The requirements, the reasons and what is left to build are in the [engine PRD](../_bmad-output/planning-artifacts/new-engine/prd.md).
+
+What holds for the code that is there:
+
+- **One way in.** `createGame(setup)` starts a game. `advance` moves it on, taking answers and orders, and returns the new game and an ordered list of events. The box score (`openBook`, `writeBook`) is built only from those events.
+- **It knows nothing about the app.** It imports nothing from outside its folder, and has no page, clock, network, `Math.random` or browser math whose last digit can differ. ESLint enforces this.
+- **Parts use only the parts below them,** also enforced by ESLint. From the top: `save` (stores and reopens games, the one layer ESLint doesn't check), `steps` (what happens when), then `brains` (what players and managers try) and `referee` (what the rules say happened), which never use each other, then `physics`, `people`, `random`, `math` and `contract` (the shared types). `book` uses only `contract`.
+- **Chance is looked up, not drawn in order.** Each number comes from the seed and what it is for, so a new roll doesn't disturb the others.
+- **`@blipit/engine/testing`** has ready-made teams, a runner for whole games and a check that a finished game adds up.
+
+### `@blipit/league` (`packages/league`)
+
+The rules between games, which the app uses today: making and checking teams and players, stats and career totals, and seasons (schedule, standings, rest and starters). It has no database, page or clock, and new IDs are handed in. ESLint enforces that, and the order of its folders: seasons may use stats and teams, stats may use teams, and teams use neither. Some files in `src/` only pass its names on, for old import paths. New code imports from `@blipit/league`.
+
+## 3D Broadcast (beta)
+
+3D Broadcast (`src/features/broadcast/`) shows a game like a TV broadcast. It is in beta and opt-in: the `gameView` setting starts as `"classic"`, and the player switches on the setup screen or during a game. [broadcast/architecture.md](broadcast/architecture.md) covers how it is built. Where it meets the rest of the app:
+
+- **It reads, and never decides.** `playEvents.ts` turns each change of `State` into typed facts, using no random numbers. 3D acts those out. Seeds, saves and results are the same in both views.
+- **Two states, one game.** `PresentationProvider` (`context/presentation.tsx`) holds back what the page shows until the play has been seen, so nothing gives it away. Saving, career stats and league results run in `GameInner`, above the provider, so they see the real state. Code below the provider that needs it uses `useAuthoritativeGameContext`. In Classic there is nothing to wait for.
+- **It holds the next pitch.** Auto-play waits until everything simulated has been shown (`usePresentationGate`).
+- **It loads only when asked for.** `BroadcastGate` downloads it on first use, so Classic games never fetch three.js. (The team editor's uniform preview fetches it when opened.) If it can't load or crashes, the game goes on in Classic. The service worker leaves it out of the first install and keeps it after that.
+
 ## Route Architecture (Stage 4A)
 
 The app uses **React Router v7** (`react-router` package — not `react-router-dom`) with the data router API (`createBrowserRouter` + `RouterProvider`) defined in `src/router.tsx`. `AppShell` is a **pure layout component** that renders only `<Outlet context={outletContext} />` — it does NOT mount the game persistently. `Game` lives at the `/game` route as a real route element (`GamePage`) that mounts on entry and unmounts on navigation away. League games have their own route, described below.
@@ -16,6 +77,11 @@ The app uses **React Router v7** (`react-router` package — not `react-router-d
 | `/teams/new`                 | `ManageTeamsScreen` (create view) | URL-routed editor; browser-back returns to list                                              |
 | `/teams/:id/edit`            | `ManageTeamsScreen` (edit view)   | Loader redirects to `/teams` if team ID missing; shows loading/not-found states on deep-link |
 | `/saves`                     | `SavesPage`                       | Standalone saves list; navigates to `/game` only after a save is loaded                      |
+| `/leagues`                   | `LeaguesHubPage`                  | Active and past seasons                                                                      |
+| `/leagues/new`               | `LeagueSetupWizard`               | Creates a season                                                                             |
+| `/leagues/:seasonId`         | `SeasonHomePage`                  | Standings and advancing the season; `/schedule` and `/teams/:seasonTeamId` below it          |
+| `/stats`, `/stats/:teamId`   | `CareerStatsPage`                 | Career stats; one player at `/stats/players/:playerId` or `/stats/:teamId/players/:playerId` |
+| `/credits`, `/contact`       | `CreditsPage`, `ContactPage`      | Credits for work by others; bug reports and messages                                         |
 | `/help/…`                    | static pages from `help-site/`    | How to Play. Not part of the app: see [The help site](#the-help-site)                        |
 
 ### League games
@@ -40,21 +106,23 @@ A finished game has a box score at `/leagues/:seasonId/games/:seasonGameId` (`Se
 
 ---
 
+## Auto-play
+
 Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts`:
 
-> **Note:** The game is always auto-play unless paused. There is **no step-by-step pitch mode**. The scheduler runs continuously at the selected speed and only pauses when: (a) the user presses the pause button, (b) a Manager Mode decision is pending, or (c) `GamePage` unmounts.
+> **Note:** The game is always auto-play unless paused. There is **no step-by-step pitch mode**. The scheduler runs continuously, in Classic at the selected speed and in 3D at that view's own pace. It only pauses when: (a) the user presses the pause button, (b) a Manager Mode decision is pending, (c) the tab or app is in the background (`useAway`; Picture-in-Picture and radio can keep it going), (d) 3D Broadcast is still showing the last play or holding the game, (e) the help, or Decision Tuning on a phone, is open, or (f) `GamePage` unmounts.
 
 - Speech-gated `setTimeout` scheduler (`tick`) that calls `handlePitch()`. Receives `inning` and `atBat` as direct values for proper React dependency tracking.
 - **Route-aware pause** — `GamePage` unmounts when the user navigates away from `/game`, which cancels the scheduler's cleanup function. No `isRouteActive` flag needed — the component lifecycle handles it.
 - Manager Mode pausing — when `pendingDecision` is set, the scheduler returns early and restarts once the decision resolves.
-- All settings are persisted in `localStorage` (`speed`, `announcementVolume`, `alertVolume`, `managerMode`, `strategy`, `managedTeam`) and restored on page load.
+- All settings are persisted in `localStorage` (`speed`, `announcementVolume`, `alertVolume`, `managerMode`, `strategy`, `managedTeam`, `managerDecisionValues`, `gameView`) and restored on page load.
 
 **Persistence split:**
 
 | What                                                               | Where                                                       |
 | ------------------------------------------------------------------ | ----------------------------------------------------------- |
 | Game save state + events                                           | RxDB (`saves` + `events` collections via `useRxdbGameSync`) |
-| UI preferences (speed, volume, managerMode, strategy, managedTeam) | `localStorage` (scalars only)                               |
+| UI preferences (speed, volume, managerMode, strategy, managedTeam) | `localStorage`                                              |
 
 ---
 
@@ -124,9 +192,11 @@ Rules for changing it:
 
 ## Notification System (Service Worker)
 
-`src/sw.ts` is a **module service worker** registered at `/sw.js` with `{ type: "module" }`. It uses `self.__WB_MANIFEST` (the precache list injected at build time by `vite-plugin-pwa`'s `injectManifest` strategy), implements network-first + cache fallback, and listens for `notificationclick` events, posting `{ type: 'NOTIFICATION_ACTION', action, payload }` to the page.
+`src/sw.ts` is a **module service worker** registered at `/sw.js` with `{ type: "module" }`. It uses `self.__WB_MANIFEST` (the precache list injected at build time by `vite-plugin-pwa`'s `injectManifest` strategy), serves those files from the cache, and listens for `notificationclick` events, posting `{ type: 'NOTIFICATION_ACTION', action, payload }` to the page.
 
-**Logging**: imports `createLogger` from `@shared/utils/logger` and creates its own `log` singleton tagged with a version derived from the manifest content hashes.
+**3D Broadcast** files are not in that list, because they are large and optional. The worker keeps them once 3D has been used: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
+
+**Logging**: imports `createLogger` from `@shared/utils/logger` and creates its own `log` singleton, tagged `SW`.
 
 **Service worker must NOT initialize or use RxDB** — RxDB is window-only.
 
@@ -135,7 +205,7 @@ Rules for changing it:
 ## Shared Logger (`src/shared/utils/logger.ts`)
 
 - **`appLog`** — singleton for the main-app context. Import this directly; do not call `createLogger("app")` again.
-- **SW logger** — `sw.ts` creates its own: `const log = createLogger(\`SW ${version.slice(0, 8)}\`)`where`version`is derived from`self.\_\_WB_MANIFEST` content hashes.
+- **SW logger** — `sw.ts` creates its own: `const log = createLogger("SW")`.
 
 ## The help site
 

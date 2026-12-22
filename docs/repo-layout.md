@@ -23,6 +23,7 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
 ├── playwright.config.ts            # Playwright E2E config: 9 projects (determinism + broadcast + new-engine + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
 ├── package.json                    # Scripts, dependencies, Husky/Commitizen config
 ├── yarn.lock
+├── scripts/                        # Build and check scripts; broadcast/ makes the 3D models, sounds and voices
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
 ├── packages/                       # Parts that run without the app, checked by `yarn packages:check`
 │   ├── engine/                     # @blipit/engine: one game, pitch by pitch
@@ -35,6 +36,7 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
 ├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
 │   ├── manifest.webmanifest        # PWA manifest: name "Ballgame", icons, theme_color #000000
+│   ├── broadcast/                  # 3D Broadcast models, sounds and recorded announcers; sources in docs/broadcast/assets.md
 │   ├── og-image.png                # OG / Twitter card image (stable URL: /og-image.png)
 │   └── images/
 │       ├── blipit.svg              # SVG app icon (lossless wrapper around the 512 PNG)
@@ -87,7 +89,7 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     ├── index.html                  # HTML entry point for Vite (script has type="module", image hrefs are absolute /…)
     ├── index.scss                  # Global styles + mobile media queries
     ├── index.tsx                   # React entry: initSeed, registers /sw.js, createRoot
-    ├── router.tsx                  # createBrowserRouter + RouterProvider; defines full route tree (/, /exhibition/new, /game, /game/league/:seasonGameId, /teams, /teams/:id/edit, /saves, /help)
+    ├── router.tsx                  # createBrowserRouter + RouterProvider; defines the full route tree; see docs/architecture.md
     ├── sw.ts                       # Service worker: uses self.__WB_MANIFEST (injected by vite-plugin-pwa), caches bundles, handles notificationclick
     ├── storage/                    # Shared persistence infra (DB wiring + thin re-exports; no feature logic)
     │   ├── db.ts                   # Lazy-singleton BallgameDb; adds all collections via schemas imported from features/;
@@ -100,6 +102,19 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     │                               #   storage/types.ts; all @storage/types imports remain valid through re-exports
     ├── features/                   # Feature-first domain code (preferred destination for new code)
     │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
+    │   ├── broadcast/              # 3D Broadcast (beta); every folder is described in docs/broadcast/architecture.md
+    │   ├── contact/pages/ContactPage/  # /contact route
+    │   ├── league/                 # League rules and storage, no pages
+    │   │   ├── autogen/            # Generated teams
+    │   │   ├── ruleset/            # Pitcher fatigue constants
+    │   │   ├── schedule/           # generateSchedule
+    │   │   ├── sim/                # Playing skipped games, rotation, pitcher rest
+    │   │   ├── storage/            # leagueStore and the season schemas
+    │   │   └── utils/              # Standings, settling a season, season lock and names
+    │   ├── leagues/                # /leagues routes and /game/league/:seasonGameId
+    │   │   ├── components/  context/  hooks/  storage/  utils/
+    │   │   ├── pages/              # LeaguesHubPage, LeagueSetupWizard, SeasonHomePage, SeasonSchedulePage, SeasonTeamPage, LeagueGamePage
+    │   │   └── wizard/             # State and checks of the setup wizard
     │   ├── exhibition/             # /exhibition/new route — New Game setup
     │   │   ├── pages/ExhibitionSetupPage/
     │   │   │   ├── index.tsx           # Full-page Exhibition Setup — primary New Game entry point (/exhibition/new)
@@ -136,7 +151,7 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     │   │   │   └── useSaveStore.ts     # useLiveRxQuery wrapper for reactive saves list + stable write callbacks
     │   │   └── storage/
     │   │       ├── saveStore.ts        # SaveStore singleton + makeSaveStore() factory
-    │   │       ├── schema.ts           # savesSchema (v1) + eventsSchema (v0)
+    │   │       ├── schemaV1.ts         # saves (v0) + events (v0) schemas
     │   │       └── types.ts            # SaveDoc, EventDoc, GameSaveSetup, RxdbExportedSave, GameLocationState, …
     │   ├── careerStats/            # /stats + /players/:key routes
     │   │   ├── pages/CareerStatsPage/
@@ -147,7 +162,7 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     │   │   │   └── useGameHistorySync.ts  # Writes completed game stats to RxDB on game-over
     │   │   ├── storage/
     │   │   │   ├── gameHistoryStore.ts    # GameHistoryStore singleton — career batting/pitching aggregates
-    │   │   │   ├── schema.ts             # players, games, playerGameStats, pitcherGameStats schemas (v0)
+    │   │   │   ├── schemaV1.ts           # completedGames, batterGameStats, pitcherGameStats schemas (v0)
     │   │   │   └── types.ts              # GameDoc, PlayerGameStatDoc, TeamCareerSummary, …
     │   │   ├── utils/
     │   │   │   ├── buildGameStatRows.ts        # Stat rows from a finished game
@@ -178,9 +193,9 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     │   │   │                                #   duplicate-player confirmation flow
     │   │   └── storage/
     │   │       ├── customTeamStore.ts      # CustomTeamStore singleton + makeCustomTeamStore() factory
-    │   │       ├── customTeamExportImport.ts  # buildTeamFingerprint, buildPlayerSig, exportCustomTeams, importCustomTeams
-    │   │       ├── schema.ts               # customTeamsSchema v3 (v0→v1→v2→v3 migrations)
-    │   │       └── types.ts                # CustomTeamDoc, TeamPlayer, CreateCustomTeamInput, …
+    │   │       ├── customTeamExportImport.ts  # Barrel re-export: export, import and fingerprint helpers
+    │   │       ├── schemaV1.ts             # teams (v3) + players (v0) schemas
+    │   │       └── types.ts                # TeamRecord, TeamPlayer, CreateCustomTeamInput, …
     │   └── gameplay/               # Gameplay simulation engine, shell components, hooks, and pages
     │       ├── analytics/          # Reports game starts and finishes; see docs/analytics.md
     │       ├── components/
@@ -213,7 +228,7 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     │       │   │   └── styles.ts       # Styled components for game layout
     │       │   ├── GameControls/
     │       │   │   ├── index.tsx       # GameControls component — renders controls using useGameControls hook
-    │       │   │   ├── constants.ts    # SPEED_SLOW (1200ms), SPEED_NORMAL (700ms), SPEED_FAST (350ms), SPEED_INSTANT (0)
+    │       │   │   ├── constants.ts    # SPEED_SLOW (1200ms), SPEED_NORMAL (700ms), SPEED_FAST (150ms), SPEED_INSTANT (0)
     │       │   │   ├── styles.ts       # All styled components: controls layout, HelpButton, Button, VolumeControls, ManagerMode
     │       │   │   ├── useGameControls.ts  # Hook: wires all game-controls hooks + localStorage state
     │       │   │   ├── ManagerModeControls.tsx  # Manager Mode checkbox, team/strategy selectors, notif badge
@@ -295,6 +310,8 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     │       └── stats/
     │           └── computeBattingStatsFromLogs.ts  # Batting stat aggregation (used by gameplay + careerStats)
 ```
+
+Code that runs without the app lives in `packages/`, which is described under [Packages](architecture.md#packages).
 
 Tests are **co-located** next to their source files (e.g. `src/features/gameplay/context/strategy.test.ts`, `src/features/gameplay/hooks/useGameAudio.test.ts`, `src/features/gameplay/components/Ball/Ball.test.tsx`). The only test files that do NOT live next to a source file are the shared helpers in `src/test/` and `src/test/safetyNet/`, which checks recorded leagues and old databases and must not move with the code it checks.
 
