@@ -168,7 +168,8 @@ export const batterBrain = (
   if (sign === "bunt") return far > 1.4 || seen.y > 1.1 ? { swing: false } : { swing: "bunt" };
   const temper = TEMPER[strategy];
   let goes = at(GOES, sees) * temper.goes;
-  let limit = at(LIMIT, sees) + temper.limit - contact * 0.004;
+  // A good hitter picks his pitch, but with two strikes he fights off what is close.
+  let limit = at(LIMIT, sees) + temper.limit - contact * (sees.strikes === 2 ? 0 : 0.004);
   if (sign === "swing") [goes, limit] = [0.95, 0.75];
   if (sign === "protect") [goes, limit] = [1, limit + 0.12];
   const chance = Math.min(goes, 1) / (1 + exp((far - limit) / FALLS));

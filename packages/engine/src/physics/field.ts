@@ -97,10 +97,11 @@ export const isAtFence = (spot: GroundSpot): boolean =>
 
 /** No fence is this near, so most spots need no look at the wall. */
 const SURELY_IN = 100;
+export const isSurelyIn = (x: number, z: number): boolean =>
+  -z >= Math.abs(x) && x * x + z * z < SURELY_IN * SURELY_IN;
 /** The nearest place inside the wall, with room for a person. */
 export const insidePark = (spot: GroundSpot): GroundSpot => {
-  const [x, z] = spot;
-  if (isFair(spot) && x * x + z * z < SURELY_IN * SURELY_IN) return spot;
+  if (isSurelyIn(spot[0], spot[1])) return spot;
   const over = 0.4 - roomAt(spot);
   if (over <= 0) return spot;
   const [nx, nz] = intoWall(spot);

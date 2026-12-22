@@ -244,7 +244,7 @@ const askAboutStealAgain = (work: Work): boolean => {
   if (open?.kind !== "steal") return false;
   const runner = game.now.bases[open.context.to - 2]?.id;
   if (runner === undefined) return false;
-  const context = { ...open.context, runner, chance: stealChance(game, runner, 256) };
+  const context = { ...open.context, runner, chance: stealChance(game, runner) };
   game.open = { ...open, id: `q${game.nextEvent}`, context };
   unmark(game, markOf("steal"));
   game.now.asked.push(markOf("steal"));

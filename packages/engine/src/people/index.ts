@@ -26,7 +26,8 @@ export const playerOf = (setup: Setup, side: Side, id: PlayerId): Player => {
 export const batSide = (batter: Player, pitcher: Player): Hand =>
   batter.bats === "S" ? (pitcher.throws === "R" ? "L" : "R") : batter.bats;
 
-const tired = (player: Player): number => 1 - clamp(player.condition ?? 1, 0, 1);
+/** From 0, fresh, to 1. */
+export const tired = (player: Player): number => 1 - clamp(player.condition ?? 1, 0, 1);
 
 /** Turns at bat that stamina adds or takes away, at the same points as in Manager Mode's prompt. */
 const staminaSteps = (size: number): number => (size < 1 ? 0 : size < 5 ? 1 : 2);
@@ -62,7 +63,7 @@ export const fieldSpeed = runSpeed;
 
 /** Good gloves stand out more than poor ones, who are still professionals. */
 const glove = ({ ratings: { fielding } }: Player): number =>
-  fielding > 0 ? Math.min(fielding, 20) : Math.max(fielding, -20) * 0.55;
+  fielding > 0 ? Math.min(fielding, 20) * 0.85 : Math.max(fielding, -20) * 0.62;
 
 /** Until players have an arm rating of their own, the spot sets most of it. */
 const ARM: Record<FieldSpot, number> = {

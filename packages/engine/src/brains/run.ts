@@ -115,7 +115,7 @@ export const runnerBrain = (
         };
   if (me.from === 3 && !careful && !view.caught && pairs && upMiddle)
     return go(Math.max(likely, 0.95));
-  const need = daylight(view, me, next);
+  const need = daylight(view, me, next) - view.dares;
   if (home) {
     if (careful || blocked || spare <= need) return STAY;
     return go();

@@ -109,8 +109,9 @@ describe("whole games", () => {
       expect(total.pitches / total.pa).toBeGreaterThan(3.8 - 0.4 / Math.sqrt(GAMES));
       expect(total.pitches / total.pa).toBeLessThan(4 + 0.4 / Math.sqrt(GAMES));
       within(total.hbp, total.pa, 0, 0.014);
-      // Wide, because these four kinds of teams differ. The rates of average ones are in rates.test.ts.
-      between(total.runs / GAMES / 2, 3.5, 5.5);
+      // Wide, because these four kinds of teams differ. The rates of average ones are in majors.test.ts.
+      const luck = 3 * Math.sqrt(9.5 / GAMES / 2);
+      between(total.runs / GAMES / 2, 3.8 - luck, 5.3 + luck);
       between(total.hr / GAMES / 2, 0.7, 1.7);
     },
   );

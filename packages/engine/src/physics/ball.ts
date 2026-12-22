@@ -66,11 +66,24 @@ const trace = (arc: Arc, startTick: number): BallPath => {
   return { startTick, points, lands, leaves: null };
 };
 
+interface BallSpot {
+  readonly x: number;
+  readonly z: number;
+  readonly height: number;
+  readonly landed: boolean;
+}
+/** Every fielder looks ahead along the same path again and again, so whole ticks are kept. */
+const looked = new WeakMap<BallPath, BallSpot[]>();
+
 /** Where the ball is, `tick` counted from the start of the play. */
-export const ballAt = (
-  { points, startTick, lands }: BallPath,
-  tick: number,
-): { x: number; z: number; height: number; landed: boolean } => {
+export const ballAt = (path: BallPath, tick: number): BallSpot => {
+  if (!Number.isInteger(tick) || tick < 0) return workOut(path, tick);
+  let spots = looked.get(path);
+  if (!spots) looked.set(path, (spots = []));
+  return (spots[tick] ??= workOut(path, tick));
+};
+
+const workOut = ({ points, startTick, lands }: BallPath, tick: number): BallSpot => {
   const since = Math.max(0, tick - startTick);
   const landed = since >= lands;
   // The first point after this moment.

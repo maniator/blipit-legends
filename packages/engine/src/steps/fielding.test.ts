@@ -304,6 +304,7 @@ describe("what the reviews of piece 3 found", () => {
     const [ahead, batter] = [play.runners[0]!, play.runners[1]!];
     const wants = (along: number, touched: 1 | 2) => {
       const view: FieldView = {
+        dares: 0,
         ...{ tick: 300, outs: 0, caught: false, throws: 0, going: null, forced: {}, intents: {} },
         ...{ fielders: play.fielders, bunt: false },
         // Lying in the corner, a long way from everyone.
@@ -409,6 +410,7 @@ describe("what the reviews of piece 3 found", () => {
       Object.assign(first, { x: x - away, z, vx: 0, vz: 0, busyUntil: 0 });
       const batter = { ...live.runners[0]!, along, pace: 8, starts: 0 };
       const view: FieldView = {
+        dares: 0,
         ...{ tick: 200, outs: 0, caught: false, throws: 0, going: null, bunt: false, intents: {} },
         ...{ fielders: live.fielders, runners: [batter], forced: { [batter.id]: 1 } },
         ball: { mode: "held", by: first.id, since: 150 },

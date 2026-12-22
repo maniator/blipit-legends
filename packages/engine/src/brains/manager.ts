@@ -1,5 +1,5 @@
 import type { Hand, Player, PlayerId, Side, Situation, Strategy } from "../contract";
-import { batSide } from "../people";
+import { batSide, pitcherShape, tired } from "../people";
 
 /*
  * When a manager is asked, and what the computer answers. Conditions and thresholds are the
@@ -88,14 +88,14 @@ export const stealNeeds = (
   if (now.inning >= 8 && ahead <= -2) return 1;
   const extra =
     (now.outs === 0 ? 0.15 : 0.06) +
-    (lightBat ? 0 : 0.1) +
+    (lightBat ? 0 : 0.06) +
     (Math.abs(ahead) > 1 ? 0.1 : 0) -
-    (quickest ? 0.08 : 0);
+    (quickest ? 0.1 : 0);
   return least + Math.max(0, extra);
 };
 
 /** How far above what is needed a chance must be to run on the first pitch. */
-const FIRST_PITCH = 0.07;
+const FIRST_PITCH = 0.06;
 /**
  * Is this the pitch to run on? Only a chance well above what is needed is taken on the first one,
  * when everybody looks for it. Otherwise the runner waits a pitch or more, and never goes when
@@ -150,12 +150,17 @@ const armValue = (arm: Player, batter: Player): number => {
   const { velocity, control, movement } = arm.ratings;
   return velocity + control + movement + (batSide(batter, arm) === arm.throws ? 4 : 0);
 };
+/** Points of ability that a manager gives up to spare a reliever with nothing left. */
+const SPARED = 24;
 const isSaveSpot = (now: Situation, side: Side, innings: number): boolean => {
   const ahead = lead(now, side);
   return now.inning >= innings && ahead >= 0 && ahead <= 3;
 };
 
-/** The best arm holds a lead in the ninth, the next best a close game; the others take the rest. */
+/**
+ * The best arm holds a lead in the ninth, the next best a close game; the others take the rest.
+ * Rest counts for every job, so of two equal arms the fresher one comes in.
+ */
 export const pickReliever = (
   now: Situation,
   side: Side,
@@ -163,12 +168,17 @@ export const pickReliever = (
   batter: Player,
   innings: number,
 ): PlayerId => {
-  const best = [...bullpen]
-    .map((arm, i) => ({ arm, i, value: armValue(arm, batter) }))
-    .sort((a, b) => b.value - a.value || a.i - b.i);
   const close = now.inning >= innings - 2 && Math.abs(lead(now, side)) <= 2;
-  const place = isSaveSpot(now, side, innings) ? 0 : close ? 1 : best.length - 1;
-  return best[Math.min(place, best.length - 1)]!.arm.id;
+  const matters = close || isSaveSpot(now, side, innings);
+  // The least of them takes a game that is not close, but no tired arm is spent on it.
+  const wanted = bullpen
+    .map((arm, i) => {
+      const able = armValue(arm, batter);
+      return { arm, i, value: (matters ? able : -able) - SPARED * tired(arm) };
+    })
+    .sort((a, b) => b.value - a.value || (matters ? a.i - b.i : b.i - a.i));
+  const place = !matters || isSaveSpot(now, side, innings) ? 0 : 1;
+  return wanted[Math.min(place, wanted.length - 1)]!.arm.id;
 };
 
 /** Which reliever comes in now, or null to leave the pitcher in. Asked before each new batter. */
@@ -184,13 +194,15 @@ export const hookBrain = (
   const { pitches, allowed, settings } = now.teams[side];
   const sooner = settings.quickHook - 0.5;
   // Runs shorten a pitcher's day, and a gem makes it longer.
-  const most = starter
-    ? 94 + pitcher.ratings.stamina * 0.5 - sooner * 50 + (allowed <= 1 ? 8 : (3 - allowed) * 7)
-    : 28 +
+  const planned = starter
+    ? 88 + pitcher.ratings.stamina * 0.3 - sooner * 50 + (allowed <= 1 ? 8 : (3 - allowed) * 7)
+    : 22 +
       pitcher.ratings.stamina * 0.3 -
       sooner * 20 -
       allowed * 7 +
       (bullpen.length === 1 ? 25 : 0);
+  // One who came in tired doesn't last as long.
+  const most = planned * pitcherShape(pitcher);
   const on = pickReliever(now, side, bullpen, batter, innings);
   const newInning = now.outs === 0 && !now.bases[0] && !now.bases[2];
   if (newInning) {

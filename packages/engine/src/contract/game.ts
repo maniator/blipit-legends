@@ -241,6 +241,8 @@ export interface LivePlay {
   /** Hit into foul ground: an out if it is caught, a foul once it isn't. */
   foul: boolean;
   bunt: boolean;
+  /** Seconds less that the runners want to spare for an extra base, by their team's strategy. */
+  dares?: number;
   ball: BallNow;
   fielders: FielderNow[];
   /** Lead runner first; the batter, if running, last. */
