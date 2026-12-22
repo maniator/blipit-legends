@@ -11,7 +11,6 @@ import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometr
 import { chooseLevel } from "./character";
 import { DECAL_TILES } from "./decals";
 import { EXPRESSIONS } from "./expression";
-import { ballplayerOffsets, frameOf } from "./frame";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
 import { contrasting, createOutfit } from "./outfit";
@@ -131,7 +130,7 @@ describe("identity", () => {
 
   it("never changes for one person and varies across a league", () => {
     expect(createIdentity(player)).toEqual(createIdentity({ ...player }));
-    expect(new Set(many.map((m) => JSON.stringify(m))).size).toBeGreaterThan(190);
+    expect(new Set(many.map((m) => JSON.stringify(m))).size).toBe(200);
     expect(new Set(many.map((m) => m.skin)).size).toBeGreaterThanOrEqual(6);
     expect(new Set(many.map((m) => m.face)).size).toBeGreaterThanOrEqual(18);
   });
@@ -144,12 +143,11 @@ describe("identity", () => {
     }
   });
 
-  it("takes size and build from the spec", () => {
-    const physique = { height: 1.08, heavy: 0.4, lean: 0, power: 0.3 };
-    const { scale, shapes, face } = createIdentity({ ...player, physique });
-    expect(scale).toBe(1.08);
-    expect(shapes).toEqual({ heavy: 0.4, lean: 0, power: 0.3 });
-    expect(face).toBe(createIdentity(player).face);
+  it("keeps heights believable", () => {
+    for (const { scale } of many) {
+      expect(scale * 1.83).toBeGreaterThan(1.7);
+      expect(scale * 1.83).toBeLessThan(2.0);
+    }
   });
 
   it("does not touch Math.random", () => {
@@ -284,19 +282,16 @@ describe("rig", () => {
 });
 
 describe("shapes", () => {
-  it("never writes to the stored part, which everyone shares", () => {
+  it("returns the stored part untouched when nothing is blended", () => {
     const jersey = assets.levels.get("far")!.get("jersey")!;
-    const stored = jersey.position.slice();
-    expect(applyShapes(jersey, { heavy: 1 }).position).not.toBe(jersey.position);
-    expect(jersey.position).toEqual(stored);
+    expect(applyShapes(jersey, {})).toBe(jersey);
   });
 
   it("moves vertices by the blended amount and keeps unit normals", () => {
     const jersey = assets.levels.get("mid")!.get("jersey") as PartGeometry;
     const { position, normal } = applyShapes(jersey, { heavy: 0.5 });
     const offsets = jersey.shapes.get("heavy")!;
-    const frame = ballplayerOffsets(jersey)[3] * frameOf({ heavy: 0.5 });
-    expect(position[3]).toBeCloseTo(jersey.position[3] + offsets[3] * 0.5 + frame, 5);
+    expect(position[3]).toBeCloseTo(jersey.position[3] + offsets[3] * 0.5, 5);
     expect(position).not.toEqual(jersey.position);
     for (let i = 0; i < normal.length; i += 3) {
       expect(Math.hypot(normal[i], normal[i + 1], normal[i + 2])).toBeCloseTo(1, 3);
@@ -311,9 +306,7 @@ describe("levels of detail", () => {
     expect(chooseLevel(80, "mid", "high")).toBe("far");
     expect(chooseLevel(10.5, "near", "high")).toBe("near");
     expect(chooseLevel(10.5, "mid", "high")).toBe("mid");
-    // Phones get moving faces too, in the tightest shots only.
-    expect(chooseLevel(3, null, "low")).toBe("near");
-    expect(chooseLevel(6, null, "low")).toBe("mid");
+    expect(chooseLevel(1, null, "low")).toBe("mid");
   });
 
   it("spends about 13k, 5k and 2k triangles", () => {
@@ -416,77 +409,15 @@ describe("character", () => {
 describe("loading", () => {
   afterEach(serveFiles);
 
-  it("brings the close-up models, whose faces move, to phones too and reports progress", async () => {
+  it("skips the close-up models on the low preset and reports progress", async () => {
     const seen: number[] = [];
     const low = await loadCharacterAssets({
       quality: "low",
       baseUrl: "/app/",
       onProgress: (f) => seen.push(f),
     });
-    expect([...low.levels.keys()]).toEqual(["near", "mid", "far"]);
+    expect([...low.levels.keys()]).toEqual(["mid", "far"]);
     expect(seen.at(-1)).toBe(1);
-  });
-
-  it("fetches this game's faces first, the bench later, and finds stand-ins meanwhile", async () => {
-    const fetched = vi.spyOn(globalThis, "fetch");
-    const everyone = Array.from({ length: 14 }, (_, i) => `Harbor:p${i}`);
-    const onProgress = vi.fn();
-    const some = await loadCharacterLibrary({
-      quality: "high",
-      baseUrl: "/",
-      onProgress,
-      rosters: [{ everyone, playing: everyone.slice(0, 2) }],
-    });
-    const faces = () =>
-      new Set(fetched.mock.calls.map(([url]) => String(url)).filter((url) => /faces/.test(url)));
-    expect(faces().size).toBeLessThanOrEqual(8);
-    expect(onProgress).toHaveBeenLastCalledWith(1);
-    onProgress.mockClear();
-    expect(() => some.create({ ...player, id: everyone[13] }).dispose()).not.toThrow();
-    await vi.waitFor(() => expect(faces().size).toBe(14 + 5));
-    // The loading screen would come back over a running game.
-    expect(onProgress).not.toHaveBeenCalled();
-    some.dispose();
-    fetched.mockRestore();
-  });
-
-  it("gives people who came in too early their own face once it is there", async () => {
-    const everyone = Array.from({ length: 14 }, (_, i) => `Harbor:p${i}`);
-    const some = await loadCharacterLibrary({
-      quality: "high",
-      baseUrl: "/",
-      rosters: [{ everyone, playing: everyone.slice(0, 2) }],
-    });
-    const late = some.create({ ...player, id: everyone[13] });
-    expect(late.outdated?.()).toBe(false);
-    await vi.waitFor(() => expect(late.outdated?.()).toBe(true));
-    expect(some.create({ ...player, id: everyone[13] }).outdated).toBeUndefined();
-    some.dispose();
-  });
-
-  it("carries on when one face is missing, and fetches none of them twice", async () => {
-    const serve = globalThis.fetch;
-    const asked: string[] = [];
-    let lost = "";
-    vi.stubGlobal("fetch", async (url: string) => {
-      const name = /faces\/(.+)\.glb/.exec(String(url))?.[1];
-      if (name) asked.push(name);
-      if (name) lost ||= name;
-      return name === lost && name ? { ok: false, status: 404 } : serve(url);
-    });
-    const onProgress = vi.fn();
-    const assets = await loadCharacterAssets({
-      quality: "high",
-      baseUrl: "/",
-      faces: people.slice(0, 3).map(({ face }) => face),
-      onProgress,
-    });
-    expect(onProgress).toHaveBeenLastCalledWith(1);
-    expect(assets.faces.size).toBe(2);
-    const more = people.slice(3, 6).map(({ face }) => face);
-    await Promise.all([assets.fetchFaces(more), assets.fetchFaces(more)]);
-    expect(assets.faces.size).toBe(5);
-    expect(new Set(asked).size).toBe(asked.length);
   });
 
   it("halves the face textures on phones, and only there", async () => {

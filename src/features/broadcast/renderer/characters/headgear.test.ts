@@ -1,13 +1,12 @@
-import { physiqueOf } from "@feat/broadcast/timeline/physique";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Texture, TextureLoader } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
-import { makeState } from "@test/testHelpers";
 
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
+import { createIdentity } from "./identity";
 import { applyShapes } from "./shape";
 import { ABOVE_EARS, HAT_GAP, HatLining, SKULL, tuckUnder } from "./tuck";
 
@@ -24,14 +23,7 @@ const ALLOWED: Record<Level, number> = { near: 0.0025, mid: 0.0025, far: 0.005 }
 const BUILDS = [
   {},
   ...["heavy", "lean", "power"].map((name) => ({ [name]: 1 })),
-  ...Array.from({ length: 4 }, (_, i) => {
-    const { heavy, lean, power } = physiqueOf(makeState(), {
-      team: null,
-      playerId: null,
-      role: `ump_${i}`,
-    });
-    return { heavy, lean, power };
-  }),
+  ...Array.from({ length: 4 }, (_, i) => createIdentity({ id: `ump-${i}`, kind: "umpire" }).shapes),
 ];
 
 let assets: CharacterAssets;
@@ -59,24 +51,25 @@ const silhouette = (part: PartGeometry, position: Float32Array, above = 0): Floa
     const [a, b, c] = [part.index[t] * 3, part.index[t + 1] * 3, part.index[t + 2] * 3];
     for (let i = 0; i <= density; i++) {
       for (let j = 0; j <= density - i; j++) {
-        const [u, v] = [i / density, j / density];
-        const w = 1 - u - v;
-        const y = position[a + 1] * w + position[b + 1] * u + position[c + 1] * v;
-        if (y < above) continue;
-        const x = position[a] * w + position[b] * u + position[c] * v - SKULL[0];
-        const z = position[a + 2] * w + position[b + 2] * u + position[c + 2] * v - SKULL[2];
-        const r = Math.hypot(x, y - SKULL[1], z);
-        const cell = cellOf(x, (y - SKULL[1]) / r, z);
+        const u = i / density;
+        const v = j / density;
+        const p = [0, 1, 2].map(
+          (k) =>
+            position[a + k] * (1 - u - v) + position[b + k] * u + position[c + k] * v - SKULL[k],
+        );
+        if (p[1] + SKULL[1] < above) continue;
+        const r = Math.hypot(p[0], p[1], p[2]);
+        const cell = cellOf(p, r);
         if (r > reach[cell]) reach[cell] = r;
       }
     }
   }
   return reach;
 };
-const cellOf = (x: number, up: number, z: number): number => {
-  const around = Math.floor(((Math.atan2(x, z) / Math.PI + 1) / 2) * (STEPS[0] - 1e-3));
-  const row = Math.floor(((up + 1) / 2) * (STEPS[1] - 1e-3));
-  return row * STEPS[0] + around;
+const cellOf = (p: number[], r: number): number => {
+  const around = Math.floor(((Math.atan2(p[0], p[2]) / Math.PI + 1) / 2) * (STEPS[0] - 1e-3));
+  const up = Math.floor(((p[1] / r + 1) / 2) * (STEPS[1] - 1e-3));
+  return up * STEPS[0] + around;
 };
 
 /** The jaw and neck are the business of straps and collars, not of hats. */

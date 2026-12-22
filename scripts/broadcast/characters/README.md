@@ -17,7 +17,7 @@ python -m venv /tmp/characters
 /tmp/characters/bin/pip download anny==0.6.2 --no-deps -d /tmp/anny
 unzip -q /tmp/anny/anny-*.whl -d /tmp/anny/src
 
-# The avatars named in people.py, about 28 MB each. Read as data only.
+# The 23 avatars named in people.py, about 28 MB each. Read as data only.
 mkdir -p /tmp/rocketbox
 for a in $(/tmp/characters/bin/python -c "import people; print(*people.PLAYERS, *people.VETERANS)"); do
   curl -fsSL -o /tmp/rocketbox/$a.glb \
@@ -48,7 +48,7 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 | `rocketbox.py`, `grip.py`                               | Fits an avatar to the skeleton; solves how each finger closes on a bat handle  |
 | `helmet.py`                                             | Batting helmet, as a distance field                                            |
 | `expressions.py`                                        | Which of the avatars' face shapes close-ups keep, for blinking, gaze and moods |
-| `people.py`                                             | Jersey, pants, collar, arms, hands, cap, helmet, faces, beards                 |
+| `people.py`                                             | Jersey, pants, collar, arms, hands, cap, helmet and 23 faces                   |
 | `glb.py`, `build.py`                                    | Quantized, meshopt-compressed GLB files                                        |
 
 ## Rules the assets follow

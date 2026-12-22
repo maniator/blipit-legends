@@ -29,6 +29,11 @@ interface ReadyClip extends CompiledClip<AuthoredClip> {
   /** Contact point at the marker with no target. */
   contact?: Vec3;
 }
+/** The way to first base differs by hand; everything else is mirrored after it is sampled. */
+export const ONE_SIDED: ReadonlySet<MotionName> = new Set<MotionName>([
+  "bat_drop_run",
+  "bat_bunt_run",
+]);
 const cache = new Map<string, ReadyClip>();
 
 /** Halves, so every swing in a game comes from a small set too. */
@@ -43,8 +48,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const far = target !== undefined && target[0] < 0;
   const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
   const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
-  // Only the way to first base differs by hand; everything else is mirrored afterwards.
-  const side = name === "bat_drop_run" ? params.side : "R";
+  const side = ONE_SIDED.has(name) ? params.side : "R";
   const id = `${height}|${name}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}`;
   let ready = cache.get(id);
   if (!ready) {

@@ -2,7 +2,7 @@
 
 **Sprint:** Sprint 2  
 **Epic:** F2 — SVG Logo is Raster PNG  
-**Status:** planned  
+**Status:** done ([#263](https://github.com/maniator/blipit-legends/pull/263))  
 **Owner:** Amelia  
 **Effort:** S  
 **WCAG:** N/A (quality/HiDPI fix, not a WCAG item)

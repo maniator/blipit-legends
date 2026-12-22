@@ -13,8 +13,6 @@ import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
 
-import { personId } from "./rosters";
-
 interface Entry {
   character: Character;
   usedAt: number;
@@ -34,11 +32,11 @@ const keyOf = (track: ActorTrack): string => {
   return [track.team ?? "ump", track.playerId ?? track.role, head, glove].join(":");
 };
 
-/** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 /** Left-handed hitters hold the knob end in the right hand, whichever hand they throw with. */
-const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
+export const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
   segments[0]?.params.side === "L" ? "r" : "l";
 
+/** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 export class ActorPool {
   private readonly entries = new Map<string, Entry>();
   private readonly frustum = new Frustum();
@@ -47,6 +45,8 @@ export class ActorPool {
   private frameNumber = 0;
   private current: PlayScript | null = null;
   private earlier: PlayScript | null = null;
+  /** Kept out of sight until the end: shaders go when the last person wearing them does. */
+  private extras: Character[] = [];
 
   constructor(
     private readonly root: Object3D,
@@ -60,11 +60,9 @@ export class ActorPool {
     const find = (state: typeof before): string | undefined =>
       team !== null && playerId ? state.playerOverrides?.[team]?.[playerId]?.nickname : undefined;
     const name = find(before) ?? find(after) ?? "";
-    const own = playerId ?? track.role;
-    const id = team === null ? `ump:${own}` : personId(before, team, own);
+    const id = `${team === null ? "ump" : before.teams[team]}:${playerId ?? track.role}`;
     return {
       id,
-      physique: track.physique,
       kind: team === null ? "umpire" : track.role.startsWith("coach_") ? "coach" : "player",
       look: team === null ? null : this.looks[team],
       jerseyName: name.split(/\s+/).pop()?.toUpperCase() ?? "",
@@ -92,10 +90,9 @@ export class ActorPool {
 
   /** Puts one of each kind of person in the scene while their materials are being prepared. */
   async rehearse(prepare: () => Promise<void>): Promise<void> {
-    const extras = (["cap", "helmet", "mask"] as const).map((head) =>
+    this.extras = (["cap", "helmet", "mask"] as const).map((head) =>
       this.library.create({
         id: `rehearsal:${head}`,
-        passing: true,
         kind: head === "mask" ? "umpire" : "player",
         look: head === "mask" ? null : this.looks[head === "cap" ? 0 : 1],
         jerseyName: "",
@@ -106,31 +103,20 @@ export class ActorPool {
         catcherGear: false,
       }),
     );
-    extras.forEach(({ object }) => this.root.add(object));
+    for (const extra of this.extras) {
+      // A bat in hand is drawn differently from anything people wear.
+      extra.setBat([0, 1, 0]);
+      this.root.add(extra.object);
+    }
     try {
       await prepare();
     } finally {
-      for (const extra of extras) {
-        this.root.remove(extra.object);
-        extra.dispose();
-      }
-    }
-  }
-
-  /** Takes out one person who can have their own face now, as long as nobody sees it happen. */
-  private refresh(): void {
-    for (const [key, { character }] of this.entries) {
-      if (character.object.visible || !character.outdated?.()) continue;
-      this.root.remove(character.object);
-      character.dispose();
-      this.entries.delete(key);
-      return;
+      for (const { object } of this.extras) this.root.remove(object);
     }
   }
 
   /** Builds at most one missing character, so a new cast never stalls a frame. */
   prepare(script: PlayScript): boolean {
-    this.refresh();
     const missing = script.actors.find((track) => !this.entries.has(keyOf(track)));
     if (missing) this.entryFor(missing, script).character.object.visible = false;
     return missing !== undefined;
@@ -203,6 +189,8 @@ export class ActorPool {
   }
 
   dispose(): void {
+    for (const extra of this.extras) extra.dispose();
+    this.extras = [];
     for (const { character } of this.entries.values()) {
       this.root.remove(character.object);
       character.dispose();

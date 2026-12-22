@@ -1,10 +1,10 @@
 import type { FaceCue, MouthAct, MouthHabit } from "@feat/broadcast/renderer/types";
 
-import { trait } from "../traits";
+import { trait } from "../identity";
 
 /** Lips and jaw for gum, seeds, spitting and talk. Pure: the same moment is always the same. */
 
-export type MouthShape = "open" | "chew" | "press" | "smile" | "pucker" | "puff" | "squint";
+export type MouthShape = "open" | "chew" | "press" | "smile" | "squint";
 type Mouth = Partial<Record<MouthShape, number>>;
 
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
@@ -26,17 +26,13 @@ const bubble = (act: MouthAct): Mouth => {
   const lips = smooth(0, 0.3, at) * (1 - smooth(seconds, seconds + POP, at));
   const pulledIn =
     smooth(seconds, seconds + 0.1, at) * (1 - smooth(seconds + 0.3, seconds + 0.6, at));
-  return { pucker: 0.85 * lips, puff: 0.3 * lips * wave(at * 0.9), open: 0.3 * pulledIn };
+  return { press: 0.7 * lips, open: 0.3 * pulledIn };
 };
 
 const spit = ({ at }: MouthAct, size: number): Mouth => {
   const lips = smooth(-0.45, -0.12, at) * (1 - smooth(0.06, 0.25, at));
-  const push = smooth(-0.3, -0.04, at) * (1 - smooth(-0.02, 0.06, at));
-  return {
-    pucker: size * lips,
-    puff: 0.55 * size * push,
-    press: 0.5 * smooth(0.1, 0.3, at) * (1 - smooth(0.5, 0.9, at)),
-  };
+  const after = smooth(0.1, 0.3, at) * (1 - smooth(0.5, 0.9, at));
+  return { press: Math.max(size * lips, 0.5 * after) };
 };
 
 /** Syllables of uneven weight, in phrases with a breath between them. */
@@ -48,7 +44,6 @@ const talk = (id: string, { at }: MouthAct): Mouth => {
   const syllable = Math.sin((beat % 1) * Math.PI);
   return {
     open: phrase * weight * syllable * 0.55,
-    pucker: phrase * (trait(id, `round:${Math.floor(beat)}`) > 0.7 ? 0.45 : 0) * syllable,
     smile: 0.18 * phrase,
   };
 };

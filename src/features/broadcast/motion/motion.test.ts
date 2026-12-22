@@ -2,11 +2,12 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { describe, expect, it } from "vitest";
 
 import { solePoint } from "./reach";
-import { GAITS, isLocomotion } from "./registry";
+import { CLIPS, GAITS, isLocomotion } from "./registry";
 import {
   getMotionExit,
   getMotionInfo,
   getMotionPoint,
+  ONE_SIDED,
   planMotionSteps,
   sampleMotion,
 } from "./sample";
@@ -134,7 +135,7 @@ describe.each(ALL_MOTIONS)("%s", (name) => {
   });
 
   it("is an exact mirror image for left-handers", () => {
-    if (name === "bat_drop_run") return; // First base is not on the mirrored side.
+    if (name === "bat_drop_run" || name === "bat_bunt_run") return; // First base is not on the mirrored side.
     const t = getMotionInfo(name).duration * 0.4;
     const [r, l] = [momentOf(name, t, RIGHT).joints, momentOf(name, t, LEFT).joints];
     for (const bone of ["hand_r", "foot_r", "calf_l", "head"] as const) {
@@ -151,6 +152,16 @@ describe.each(ALL_MOTIONS)("%s", (name) => {
   });
 });
 
+describe("left and right", () => {
+  // Compiled movements are shared by both hands, so whatever differs by hand has to say so.
+  it.each(Object.keys(CLIPS) as (keyof typeof CLIPS)[])("%s is told apart if need be", (name) => {
+    const built = (["R", "L"] as const).map((side) =>
+      JSON.stringify(CLIPS[name]({ side, style: 0.5 })),
+    );
+    expect(built[0] !== built[1]).toBe(ONE_SIDED.has(name));
+  });
+});
+
 describe("neighboring motions", () => {
   const chains: [MotionName, MotionName][] = [
     ["pitch_set", "pitch_windup"],
@@ -161,7 +172,10 @@ describe("neighboring motions", () => {
     ["bat_swing", "bat_drop_run"],
     ["bat_drop_run", "run"],
     ["bat_take", "bat_stance"],
-    ["bat_practice", "bat_stance"],
+    ["bat_swing", "bat_recover"],
+    ["bat_recover", "bat_rest"],
+    ["bat_bunt", "bat_bunt_run"],
+    ["bat_bunt_run", "run"],
     ["catcher_crouch", "catcher_receive"],
     ["catcher_receive", "catcher_throw"],
     ["field_ready", "field_ground"],

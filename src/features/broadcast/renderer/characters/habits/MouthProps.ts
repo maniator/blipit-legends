@@ -10,7 +10,7 @@ import {
   Vector3,
 } from "three";
 
-import { trait } from "../traits";
+import { trait } from "../identity";
 import { bubbleSize } from "./mouth";
 
 /** The gum bubble, and what gets spat out. Built the first time someone needs it. */

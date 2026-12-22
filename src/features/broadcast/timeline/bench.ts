@@ -37,8 +37,6 @@ const SEATS = PLACES.length;
 const FAVOURITES = [0, 6, 3, 5, 1, 7, 4, 2] as const;
 /** At most this many places go to people without a name. */
 const NAMELESS = 4;
-/** How many different faces there are for players. Nobody may look like a teammate. */
-export const PLAYER_FACES = 20;
 /** Metres behind the rail at which `benchSpot` puts someone standing. */
 const FROM_RAIL = 0.33;
 /** Metres anyone may be away from the exact place. */
@@ -78,17 +76,6 @@ export const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>):
   return [...new Set(known)].filter((id): id is string => id !== null && !busy.has(id));
 };
 
-/** Places that people without a name may fill: only as many as there are faces left for. */
-const namelessFrom = (state: State, team: 0 | 1): number => {
-  const named = new Set([
-    ...(state.lineupOrder?.[team] ?? []),
-    ...(state.rosterPitchers?.[team] ?? []),
-    ...(state.rosterBench?.[team] ?? []),
-    ...(state.substitutedOut?.[team] ?? []),
-  ]);
-  return SEATS - Math.max(0, Math.min(NAMELESS, PLAYER_FACES - named.size));
-};
-
 /**
  * Who sits where. Anyone seated in the last play keeps the place, and the others go to their
  * usual one if it is free. A team too small to fill the dugout gets people without a name
@@ -111,7 +98,7 @@ const seatPlan = (
   });
   const standing = waiting.filter((id) => !seated.includes(id));
   for (const place of FAVOURITES) if (free(place)) seated[place] = standing.shift();
-  const from = namelessFrom(state, team);
+  const from = SEATS - NAMELESS;
   return seated.map((id, i) => id ?? (i < from && before[i] !== null ? undefined : null));
 };
 

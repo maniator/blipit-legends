@@ -1,7 +1,7 @@
 import type { FaceCue, Mood } from "@feat/broadcast/renderer/types";
 
 import { mouthAt } from "./habits/mouth";
-import { trait } from "./traits";
+import { trait } from "./identity";
 
 /** The shapes stored in every close-up head; `left` and `right` are the person's own. */
 export const EXPRESSIONS = [
@@ -19,8 +19,6 @@ export const EXPRESSIONS = [
   "open",
   "chew",
   "wince",
-  "pucker",
-  "puff",
 ] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
 type Face = Partial<Record<Expression, number>>;
@@ -112,7 +110,7 @@ export const expressionAt = (
 };
 
 /** A mouth that eased this slowly would mumble, and a bubble would deflate instead of popping. */
-const QUICK: ReadonlySet<Expression> = new Set(["pucker", "puff", "open", "chew"]);
+const QUICK: ReadonlySet<Expression> = new Set(["press", "open", "chew"]);
 const EYES: ReadonlySet<Expression> = new Set(["look_left", "look_right", "look_up", "look_down"]);
 
 /** Eases a face from one cue to the next. A leap forward in time starts afresh. */

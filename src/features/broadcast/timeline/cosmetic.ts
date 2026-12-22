@@ -33,6 +33,10 @@ export const cosmeticFor = (key: string): Cosmetic => {
 export const styleOf = (playerId: string | null): number =>
   cosmeticFor(`style:${playerId ?? "unknown"}`).next();
 
+/** Height relative to the 1.83 m reference athlete. */
+export const heightScaleOf = (playerId: string | null): number =>
+  0.955 + 0.09 * cosmeticFor(`height:${playerId ?? "unknown"}`).next();
+
 /** Tells people apart who have no id, such as the two third-base coaches. */
 export const personOf = (someone: {
   playerId: string | null;

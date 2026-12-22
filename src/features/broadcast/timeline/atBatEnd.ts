@@ -57,7 +57,7 @@ const unwind = (
   { swung, vary }: { swung: boolean; vary: Cosmetic },
 ): number => {
   const batter = draft.get("batter");
-  if (swung) return batter.play("bat_leave", Math.max(t, batter.idleFrom + 0.5), "bat_rest");
+  if (swung) return batter.play("bat_leave", Math.max(t, batter.idleFrom + 0.15), "bat_rest");
   return vary.chance(0.5)
     ? batter.play("bat_step_out", t, "bat_rest")
     : batter.play("bat_relax", t, "bat_stance");
@@ -72,17 +72,25 @@ export const playTaken = (
   const { outcome, result } = event;
   const batter = draft.get("batter");
   receivePitch(draft, delivery);
-  if (outcome === "swinging_strike")
-    swingAt(draft, delivery, { miss: vary.pick([-1, 1]) * vary.range(0.1, 0.2) });
-  else
+  if (outcome === "swinging_strike") {
+    const miss = vary.pick([-1, 1]) * vary.range(0.1, 0.2);
+    batter.play("bat_recover", swingAt(draft, delivery, { miss }));
+  } else
     batter.sync({ motion: "bat_take", marker: "contact", at: delivery.cross, then: "bat_stance" });
 
   const calledAt = delivery.caught + (outcome === "swinging_strike" ? 0.35 : 0.5);
   draft.revealAt = calledAt;
+  const swung = outcome === "swinging_strike";
   draft.highlight = [Math.max(0, delivery.release - 1.5), calledAt + 1];
   if (result === "strikeout") {
     callIt(draft, "ump_plate", calledAt, "strikeout");
-    const end = batter.play("dejected", calledAt + 0.5);
+    // First the swing has to come round, or the hitter to step out of the box.
+    const from = swung
+      ? Math.max(calledAt + 0.5, batter.idleFrom)
+      : hurried
+        ? calledAt + 0.5
+        : batter.play("bat_step_out", calledAt + 0.3, "bat_rest");
+    const end = batter.play("dejected", from);
     headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
     if (event.endsHalf || vary.chance(0.25)) draft.get("P").play("celebrate", calledAt + 0.6);
     if (hurried) return calledAt + 2;
@@ -99,7 +107,6 @@ export const playTaken = (
   callIt(draft, "ump_plate", calledAt, outcome === "ball" ? "ball" : "strike");
   const over = calledAt + 0.8;
   if (hurried) return over;
-  const swung = outcome === "swinging_strike";
   // The ball goes back to the pitcher meanwhile.
   return Math.max(over, unwind(draft, calledAt + 0.1, { swung, vary }) - 1.3);
 };
@@ -111,8 +118,9 @@ export const playFoul = (
   { delivery, vary, hurried }: { delivery: Delivery; vary: Cosmetic; hurried: boolean },
 ): number => {
   const { cross, crossing } = delivery;
-  swingAt(draft, delivery);
-  const late = batterSpot("R")[0] * draft.get("batter").where(cross).at[0] > 0 ? 1 : -1;
+  const batter = draft.get("batter");
+  batter.play("bat_recover", swingAt(draft, delivery));
+  const late = batterSpot("R")[0] * batter.where(cross).at[0] > 0 ? 1 : -1;
   const kind = vary.pick(["back", "back", "stands", "chopper"] as const);
   const hang = { back: 1.1, stands: vary.range(2.6, 3.8), chopper: 1.6 }[kind];
   const to = {

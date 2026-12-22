@@ -19,11 +19,11 @@ describe("mouths", () => {
     expect(sizes[4]).toBe(0);
   });
 
-  it("purses the lips for a spit just before it leaves", () => {
+  it("presses the lips together for a spit just before it leaves", () => {
     const at = (moment: number) =>
       mouthAt("ann", { chewing: null, act: { kind: "spit", at: moment, seconds: 1 } }, calm(5));
-    expect(at(-0.05).shapes.pucker).toBeGreaterThan(0.8);
-    expect(at(0.5).shapes.pucker).toBeLessThan(0.05);
+    expect(at(-0.05).shapes.press).toBeGreaterThan(0.8);
+    expect(at(1).shapes.press).toBeLessThan(0.05);
     expect(at(-1).takes).toBe(0);
   });
 

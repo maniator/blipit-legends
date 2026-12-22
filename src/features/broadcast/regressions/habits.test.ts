@@ -1,6 +1,7 @@
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
 import type { MouthAct } from "@feat/broadcast/renderer/types";
+import { heightScaleOf } from "@feat/broadcast/timeline/cosmetic";
 import { deliveryOf } from "@feat/broadcast/timeline/delivery";
 import { faceFor, fortune } from "@feat/broadcast/timeline/moods";
 import { chewOf, mouthFor } from "@feat/broadcast/timeline/mouths";
@@ -197,7 +198,7 @@ it("keeps the hands of whoever leans there on the rail", () => {
     const t = (s.t0 + Math.min(s.t1, s.t0 + 8)) / 2;
     const { hand_l, hand_r } = jointsOf(sampleActor(track, t).pose);
     for (const hand of [hand_l, hand_r]) {
-      const height = hand[1] * track.physique.height;
+      const height = hand[1] * heightScaleOf(track.playerId);
       expect(height).toBeGreaterThan(1.08);
       expect(height).toBeLessThan(1.26);
     }
@@ -232,21 +233,27 @@ it("has a tired pitcher look the same as he throws, whatever comes of the pitch"
   expect(Math.max(...drops)).toBeLessThan(0.45);
 });
 
-it("shows a manager a tired pitcher when the camera is on him", () => {
-  const seen = game.flatMap((script) => {
-    if (weariness(script.event.before) < 0.3) return [];
-    const track = script.actors.find(({ role }) => role === "P");
-    const shot = script.shots.find(({ subject, t }) => subject === "P" && t < script.revealAt);
-    if (!track || !shot) return [];
-    const end = script.shots.find(({ t }) => t > shot.t)?.t ?? script.duration;
-    return [
-      track.segments.some(
-        (s) => /^pitch_(spent|wipe)$/.test(s.motion) && s.t0 < end - 0.7 && s.t1 > shot.t + 0.7,
-      ),
-    ];
-  });
+it("shows a manager a tired pitcher when the camera is on him", async () => {
+  const seen: boolean[] = [];
+  for (const seed of [3, 9, 42]) {
+    await takeTurn();
+    for (const script of filmGame(seed)) {
+      if (weariness(script.event.before) < 0.3) continue;
+      const track = script.actors.find(({ role }) => role === "P");
+      const shot = script.shots.find(({ subject, t }) => subject === "P" && t < script.revealAt);
+      if (!track || !shot) continue;
+      const end = script.shots.find(({ t }) => t > shot.t)?.t ?? script.duration;
+      seen.push(
+        track.segments.some(
+          (s) => s.motion === "pitch_spent" && s.t0 < end - 0.7 && s.t1 > shot.t + 0.7,
+        ),
+      );
+    }
+  }
+  expect(seen.length).toBeGreaterThan(40);
+  // Not every time: he also has to read the signs and come set, often in the same picture.
   expect(seen.filter(Boolean).length).toBeGreaterThanOrEqual(seen.length / 4);
-});
+}, 60_000);
 
 it("keeps everyone in the dugout where they were from one play to the next", () => {
   const seated = (actors: readonly ActorTrack[]) => actors.filter((a) => /^bench_/.test(a.role));

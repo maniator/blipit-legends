@@ -62,7 +62,8 @@ export type MotionName =
   | "bat_swing"
   | "bat_take"
   | "bat_bunt"
-  | "bat_practice"
+  | "bat_recover"
+  | "bat_bunt_run"
   | "bat_drop_run"
   | "bat_walk"
   // Fielder

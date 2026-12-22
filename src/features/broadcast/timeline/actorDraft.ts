@@ -11,8 +11,7 @@ import {
 } from "@feat/broadcast/motion";
 import type { MotionMarker, MotionName, MotionParams } from "@feat/broadcast/motion/types";
 
-import { personOf, styleOf } from "./cosmetic";
-import type { Physique } from "./physique";
+import { heightScaleOf, personOf, styleOf } from "./cosmetic";
 import { offsetBy, travel } from "./route";
 import type { ActorFrame, HandKind } from "./sampling";
 import { handPoint, isLocomotion, sampleActor, sampleRoot, turnBy } from "./sampling";
@@ -62,7 +61,7 @@ interface Move {
 }
 
 /** With time to spare, people first turn round, radians, and then set off. */
-const ABOUT = 1.7;
+const TURN_FIRST = 1.7;
 /** Metres a second and seconds: with faster or shorter than this left, there is no time for that. */
 const HURRY = 5;
 const LEISURE = 1.5;
@@ -79,13 +78,12 @@ export class ActorDraft {
   /** The displacement-carrying motion most recently planned. */
   private carrying: { t0: number; end: number; turns: number } | null = null;
 
-  constructor(options: ActorOptions, physique: Physique) {
+  constructor(options: ActorOptions) {
     this.side = options.side;
     this.track = {
       role: options.role,
       team: options.team,
       playerId: options.playerId,
-      physique,
       throws: options.throws ?? options.side,
       path: [{ t: 0, at: options.at, yaw: options.yaw }],
       segments: [],
@@ -97,7 +95,7 @@ export class ActorDraft {
   }
 
   get scale(): number {
-    return this.track.physique.height;
+    return heightScaleOf(this.track.playerId);
   }
 
   /** Travel tables are cached per track object, so sampling mid-build needs a new one. */
@@ -311,7 +309,7 @@ export class ActorDraft {
     const round = Math.abs(turnBy(0, heading - here.yaw, 1));
     const left = t1 - t0 - turnSeconds(round);
     const unhurried = left > LEISURE && (topSpeed * (t1 - t0)) / left < HURRY;
-    if (round > ABOUT && topSpeed > WALKING && unhurried && !from) {
+    if (round > TURN_FIRST && topSpeed > WALKING && unhurried && !from) {
       const set = this.face(t0, heading);
       this.loop("stand", t0);
       this.go({ t0: set, t1, via, yaw, then, carry, behind, onward, gait });
@@ -319,10 +317,13 @@ export class ActorDraft {
     }
     // Turn into the run over the first steps instead of snapping.
     const turning = 0.45 + 0.3 * Math.max(0, round / (Math.PI / 2) - 1);
-    const turned = keys.map((k) => ({
-      ...k,
-      yaw: turnBy(here.yaw, k.yaw ?? here.yaw, Math.min(1, (k.t - t0) / turning)),
-    }));
+    // Followed all the way round: past half a circle the shortest way would change sides.
+    let toward = here.yaw;
+    const turned = keys.map((k) => {
+      toward = turnBy(toward, k.yaw ?? toward, 1);
+      const share = Math.min(1, (k.t - t0) / turning);
+      return { ...k, yaw: here.yaw + (toward - here.yaw) * share };
+    });
     this.track.path.push(...turned);
     this.push(gait ?? gaitFor(topSpeed), t0, t1, 0);
     this.loop(then, t1);

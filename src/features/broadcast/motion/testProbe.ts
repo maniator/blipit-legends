@@ -4,7 +4,7 @@ import { solePoint } from "./reach";
 import { CLIPS, GAITS, isLocomotion } from "./registry";
 import { getMotionInfo, sampleMotion } from "./sample";
 import { REST_SKELETON } from "./skeleton";
-import { jointPositions, solvePose } from "./solver";
+import { jointPositions, solvePose, solveTorso } from "./solver";
 import type { BodyPose, MotionName, MotionParams, Quat } from "./types";
 import {
   alignFrame,
@@ -141,4 +141,30 @@ export const legBends = (pose: BodyPose, side: "l" | "r"): LegBends => {
     // Toes in line with the shin point no way at all.
     footTwist: Math.abs(pointed) > 65 ? 0 : -out * turnAbout(shin, front, toes),
   };
+};
+
+/** Half the width and depth of a slim chest, metres. */
+const CHEST = [0.155, 0.115] as const;
+/** Chest heights between which an arm may lie against the trunk, from the third spine bone. */
+const TRUNK = [-0.15, 0.3] as const;
+
+/**
+ * How near a forearm and hand come to the middle of the trunk: 1 touches a slim chest, 0 runs
+ * right through the spine. Infinity while the arm is above or below it.
+ */
+export const armOutside = (pose: BodyPose, side: "l" | "r"): number => {
+  const torso = solveTorso(pose, REST_SKELETON);
+  const joints = jointPositions(solvePose(pose, REST_SKELETON), REST_SKELETON);
+  const upright = conjugate(torso.chest);
+  const [elbow, wrist] = [joints[`lowerarm_${side}`], joints[`hand_${side}`]].map((joint) =>
+    rotate(upright, sub(joint, torso.chestOrigin)),
+  );
+  let nearest = Infinity;
+  // From below the elbow to the knuckles.
+  for (let k = 0.3; k <= 1.3; k += 0.1) {
+    const [x, y, z] = elbow.map((v, i) => v + (wrist[i] - v) * k);
+    if (y < TRUNK[0] || y > TRUNK[1]) continue;
+    nearest = Math.min(nearest, Math.hypot(x / CHEST[0], z / CHEST[1]));
+  }
+  return nearest;
 };

@@ -1,15 +1,14 @@
 import * as React from "react";
 
+import { visitFailed } from "@feat/broadcast/analytics/visit";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import type { Director } from "@feat/broadcast/director/Director";
-import { whyFailed } from "@feat/broadcast/downloadProblem";
+import { failureReason, GraphicsLost, whyFailed } from "@feat/broadcast/downloadProblem";
 import { createBallpark } from "@feat/broadcast/renderer/ballpark";
 import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
 import { SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
 import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
-import { rostersOf } from "@feat/broadcast/renderer/scene/rosters";
 import type { QualityLevel, TeamLook } from "@feat/broadcast/renderer/types";
-import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 
 export type SceneStatus =
@@ -32,16 +31,12 @@ interface Options {
   settings: BroadcastSettings;
   looks: readonly [TeamLook, TeamLook];
   identity: string;
-  /** Read when the scene is built. */
-  state: () => State;
   reducedMotion: boolean;
 }
 
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
 export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, looks, identity, reducedMotion } = options;
-  const state = React.useRef(options.state);
-  state.current = options.state;
   const { quality, timeOfDay } = settings;
   const [status, setStatus] = React.useState<SceneStatus>({ phase: "loading", progress: 0 });
   const looksKey = JSON.stringify(looks);
@@ -63,6 +58,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const fail = (error: unknown) => {
       if (abort.signal.aborted) return;
       appLog.error("[broadcast] 3D view unavailable:", error);
+      visitFailed(failureReason(error));
       setStatus({ phase: "failed", reason: whyFailed(error) });
     };
     BroadcastScene.create(
@@ -73,13 +69,12 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         timeOfDay,
         looks: JSON.parse(looksKey) as readonly [TeamLook, TeamLook],
         identity,
-        rosters: rostersOf(state.current()),
         baseUrl: import.meta.env.BASE_URL,
         reducedMotion: reduced.current,
         signal: abort.signal,
         onProgress: (progress) =>
           !abort.signal.aborted && setStatus({ phase: "loading", progress }),
-        onContextLost: () => fail(new Error("WebGL context lost")),
+        onContextLost: () => fail(new GraphicsLost("WebGL context lost")),
       },
       { createBallpark, loadCharacterLibrary },
     ).then((created) => {
@@ -143,7 +138,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     };
     let building = false;
     let waited = 0;
-    const draw = () => {
+    let broken = false;
+    const show = () => {
       const now = performance.now();
       const incomplete = building && (director.frame()?.time ?? 0) < SETTING_UP;
       waited = incomplete ? waited + (now - last) / 1000 : 0;
@@ -158,6 +154,15 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       scene.render(shown, latest.current.camera, still ? 0 : Math.min(seconds, 0.1));
       latest.current.onFrame?.(scene);
       drawn = performance.now();
+    };
+    const draw = () => {
+      try {
+        show();
+      } catch (error) {
+        if (!broken) visitFailed(failureReason(error));
+        broken = true;
+        throw error;
+      }
     };
     const loop = () => {
       frame = requestAnimationFrame(loop);

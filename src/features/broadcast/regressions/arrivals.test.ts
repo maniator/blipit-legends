@@ -60,8 +60,8 @@ it("runs out of the box without the legs jumping", () => {
     starts++;
     for (const foot of ["foot_l", "foot_r"] as const) {
       const at = (t: number): readonly number[] => {
-        const { root, pose, scale } = sampleActor(batter, t);
-        const [x, y, z] = jointsOf(pose)[foot].map((v) => v * scale);
+        const { root, pose } = sampleActor(batter, t);
+        const [x, y, z] = jointsOf(pose)[foot];
         const [c, s] = [Math.cos(root.yaw), Math.sin(root.yaw)];
         return [root.at[0] + x * c + z * s, y, root.at[1] - x * s + z * c];
       };

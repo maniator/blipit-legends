@@ -231,7 +231,7 @@ export const planIdle = (
 ): IdleEntry[] => {
   const { rest, habits: common, break: routine } = ROUTINES[kind];
   const tired: Routine["habits"] = [
-    ["pitch_spent", 14 * worn],
+    ["pitch_spent", 22 * worn],
     ["habit_face", 7 * worn],
   ];
   const habits = [...favourites(common, who), ...(worn > 0 ? tired : [])];
