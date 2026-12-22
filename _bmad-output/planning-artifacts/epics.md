@@ -1351,6 +1351,7 @@ The owner wanted cookies and recordings, only for players who say yes to a small
 
 - **Done when:** Players are asked once and can change their answer later. Without a yes, everything stays as in 22.9. Recordings hide what people type and name. The rules for children have been checked, and the owner has approved the question and what a recording shows.
 - **Depends on:** 22.9
+- **Pull request:** [#481](https://github.com/maniator/blipit-legends/pull/481)
 
 ### Story 22.12: See the errors players run into
 
@@ -1358,6 +1359,7 @@ The owner on 2026-12-22 wants error reporting in PostHog for all of the studio's
 
 - **Done when:** Errors that nothing catches reach PostHog by themselves, with a readable place in the code, and without names or save contents.
 - **Depends on:** 22.9
+- **Pull request:** [#481](https://github.com/maniator/blipit-legends/pull/481)
 
 ## Epic 23: Later, once the current work is in
 
@@ -1389,6 +1391,13 @@ Stored and editable, and matched by the 3D body.
 
 - **Depends on:** 18.18, because height sets the strike zone, and 19.13, because it changes saved players
 - **Done when:** A changed height shows in 3D and sets the strike zone.
+
+### Story 23.15: A screen to create a player
+
+A later idea of the owner's from 2026-12-22, "after we set up the monorepo properly": "a character creation screen to set height, weight, and all the facial and body features". Nobody builds it yet.
+
+- **Done when:** You can set a player's height, weight, face and body features and see the player in 3D while you do. The look is saved with the player and is the same in every game. The rest gets worked out with the owner first.
+- **Depends on:** saved looks for every player (12.23, which comes with its own pull request), 22.11, 23.4, 23.7
 
 ### Story 23.5: Varied stadiums and jerseys
 
