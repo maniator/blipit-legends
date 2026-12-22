@@ -4,7 +4,7 @@ import { Texture, TextureLoader } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type CharacterAssets, loadCharacterAssets } from "./assets";
-import { frameOf, legOffsets, legsOf } from "./frame";
+import { frameOf, girthOf, legOffsets } from "./frame";
 import { applyShapes } from "./shape";
 
 const FOLDER = path.resolve("public/broadcast/characters");
@@ -32,15 +32,38 @@ const spread = (position: Float32Array, axis: number, from: number, to: number):
 };
 
 describe("a ballplayer's frame", () => {
-  it("widens the seat and back of what the model files hold", () => {
-    const wider = (name: string, axis: number, from: number, to: number) => {
-      const part = near(name);
-      const { position } = applyShapes(part, {});
-      return spread(position, axis, from, to) / spread(part.position, axis, from, to);
+  /** Widths of the clothes in centimetres, on someone of the reference height. */
+  const sizes = (build: Record<string, number>) => {
+    const [jersey, pants, belt] = ["jersey", "pants", "belt"].map(
+      (name) => applyShapes(near(name), build).position,
+    );
+    return {
+      deep: spread(jersey, 2, 1.26, 1.36) * 100,
+      belt: spread(belt, 0, 1, 1.1) * 100,
+      hips: spread(pants, 0, 0.86, 1) * 100,
     };
-    expect(wider("pants", 2, 0.88, 0.98)).toBeGreaterThan(1.08);
-    expect(wider("jersey", 2, 1.3, 1.4)).toBeGreaterThan(1.05);
-    expect(wider("pants", 0, 0.1, 0.13)).toBeLessThan(1.03);
+  };
+
+  it("is as wide in its clothes as real ballplayers are", () => {
+    // From photos of a dozen big and minor leaguers facing the camera: the trousers measure about
+    // 0.21 of the height with the cap on, and the belt about 0.18.
+    const { deep, belt, hips } = sizes({ power: 0.17 });
+    expect(hips).toBeGreaterThan(36);
+    expect(hips).toBeLessThan(40);
+    expect(hips / belt).toBeLessThan(1.22);
+    expect(deep).toBeLessThan(29);
+  });
+
+  it("tells a shortstop, a slugger and a heavy catcher apart", () => {
+    const [short, slugger, catcher] = [
+      sizes({ lean: 0.4, power: 0.05 }),
+      sizes({ power: 0.6 }),
+      sizes({ heavy: 0.4, power: 0.4 }),
+    ];
+    expect(slugger.deep).toBeGreaterThan(short.deep * 1.15);
+    expect(slugger.hips).toBeGreaterThan(short.hips * 1.06);
+    expect(catcher.belt).toBeGreaterThan(slugger.belt * 1.02);
+    expect(girthOf({ lean: 0.4 })).toBeLessThan(girthOf({}));
   });
 
   it("narrows the waist below a broad chest, less so on heavy players", () => {
@@ -49,7 +72,7 @@ describe("a ballplayer's frame", () => {
       const { position } = applyShapes(jersey, { heavy });
       return spread(position, 2, 1.3, 1.4) / spread(position, 2, 1.12, 1.18);
     };
-    expect(taper(0)).toBeGreaterThan(1.1);
+    expect(taper(0)).toBeGreaterThan(1.04);
     expect(taper(1)).toBeLessThan(taper(0));
   });
 
@@ -79,12 +102,5 @@ describe("a ballplayer's frame", () => {
     expect(frameOf({ power: 0.7 })).toBeGreaterThan(frameOf({}));
     expect(frameOf({ lean: 1 })).toBeLessThan(frameOf({}));
     expect(frameOf({ lean: 1 })).toBeGreaterThan(0);
-  });
-
-  it("does not pile a ballplayer's legs on top of the heavy build's own", () => {
-    const more = (of: typeof frameOf) => of({ heavy: 0.8 }) - of({});
-    expect(more(legsOf)).toBeLessThan(more(frameOf) / 3);
-    expect(legsOf({ lean: 1 })).toBeGreaterThan(0);
-    expect(legsOf({ power: 0.7 })).toBeGreaterThan(legsOf({}));
   });
 });

@@ -90,7 +90,7 @@ export const physiqueOf = (
     1,
   );
   /** How much of the bulk is belly rather than muscle. */
-  const soft = clamp(0.35 + 0.5 * own(playerId, "soft") - 0.15 * speed - 0.15 * stamina, 0, 0.8);
+  const soft = clamp(0.12 + 0.6 * own(playerId, "soft") - 0.15 * speed - 0.15 * stamina, 0, 0.8);
   const solidity = Math.max(0, bulk);
   return {
     height: height / REFERENCE,
