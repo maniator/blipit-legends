@@ -57,7 +57,7 @@ const PA_GAP = 0.35;
 /** The broadcast's own music only opens a break that leaves the organist this much of it. */
 const MIN_MUSIC_AFTER_BREAK = 7;
 /** The organ comes in under the last chord ringing off. */
-const BREAK_OVERLAP = 0.8;
+const BREAK_OVERLAP = 1.9;
 const BREAK_LEVEL = 0.75;
 const WALK_UP_LEVEL = 0.75;
 /** Seconds between asking for a tune and its first note. */
@@ -111,6 +111,8 @@ export const createEngine = (options: EngineOptions): Engine => {
     destination: mixer.organInput,
     chunkSeconds,
   });
+  /** The broadcast's own music, which nobody in the park hears. */
+  const broadcast = createSounding(ctx);
   /** Tunes played so far, so the same one is never played twice alike. */
   let numbers = 0;
   let onAir = false;
@@ -127,6 +129,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   const fadeOrgan = (seconds: number): void => {
     organ.fade(seconds);
     ceremony.flush(seconds);
+    broadcast.flush(seconds);
     const cutShort = ctx.currentTime < tuneEnds;
     tuneEnds = 0;
     if (cutShort) onMusic?.(null);
@@ -186,6 +189,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     },
     setOnAir: (next) => {
       onAir = next;
+      if (!onAir) broadcast.flush(SKIP_FADE);
     },
     setExcitement: (level) => {
       crowd.setExcitement(level);
@@ -230,7 +234,7 @@ export const createEngine = (options: EngineOptions): Engine => {
         source.buffer = theme;
         // Straight to the viewer, not through the park's loudspeakers.
         const destination = mixer.inputs.music;
-        ceremony.start(source, { gain: BREAK_LEVEL, destination, when: start });
+        broadcast.start(source, { gain: BREAK_LEVEL, destination, when: start });
       } else if (announced) {
         opening = { seconds: spoken, gap: PA_GAP };
         announcements.announce(piece, start, ceremony);

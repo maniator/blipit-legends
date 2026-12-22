@@ -106,8 +106,8 @@ export class FakeAudioContext {
     const data = Array.from({ length: channels }, () => new Float32Array(length));
     return { duration: length / rate, getChannelData: (i: number) => data[i] };
   };
-  decodeAudioData = (bytes: { name: string }) =>
-    Promise.resolve({ duration: bytes.name.startsWith("pa_") ? 4 : 2, name: bytes.name });
+  decodeAudioData = ({ name }: { name: string }) =>
+    Promise.resolve({ duration: name === "tv_break" ? 7.4 : name.startsWith("pa_") ? 4 : 2, name });
   resume = () => {
     this.state = "running";
     return Promise.resolve();

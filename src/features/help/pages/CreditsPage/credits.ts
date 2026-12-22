@@ -127,7 +127,7 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         ...CC0,
       },
       {
-        what: "Bass, piano and organ in the walk-up songs and TV break music",
+        what: "Bass, piano, organ and a trombone in the walk-up songs and TV break music",
         by: "MuseScore General. Copyright © 2018-2021 S. Christian Collins, © 2014-2017 Michael Cowgill, © 2000-2002, 2008 Frank Wen and others.",
         license: "MIT License",
         source: "https://packages.ubuntu.com/noble/musescore-general-soundfont",

@@ -57,6 +57,12 @@ describe("how the organist plays", () => {
     });
   });
 
+  it("ends with the speaker spinning fast", () => {
+    each((performance, bright, name) => {
+      expect(interpret(performance, { seed: name, bright }).rotor.at(-1)?.fast, name).toBe(true);
+    });
+  });
+
   it("keeps the swell pedal within a gentle range", () => {
     each((performance, bright, name) => {
       for (const { gain } of interpret(performance, { seed: name, bright }).swell) {

@@ -132,12 +132,14 @@ export const interpret = (
   if (duration > body + 0.5) swell.push({ at: duration - 0.4, gain: 1.15 });
 
   const rotor: Interpretation["rotor"] = [{ at: 0, fast: bright }];
+  const finale = last ? Math.max(0, last.at - 0.6) : 0;
   lead.forEach((note) => {
     if (note.length < LONG * 1.5 || note.at < 0.3) return;
     rotor.push({ at: note.at + 0.12, fast: true });
-    if (note !== last && !bright) rotor.push({ at: note.at + note.length, fast: false });
+    const end = note.at + note.length;
+    if (!bright && end < finale) rotor.push({ at: end, fast: false });
   });
-  if (last) rotor.push({ at: Math.max(0, last.at - 0.6), fast: true });
+  if (last) rotor.push({ at: finale, fast: true });
 
   return {
     notes: played.sort((a, b) => a.at - b.at),

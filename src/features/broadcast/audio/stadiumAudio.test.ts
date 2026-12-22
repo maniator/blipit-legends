@@ -223,13 +223,17 @@ describe("createStadiumAudio", () => {
       expect(themes(ctx)).toHaveLength(0);
     });
 
-    it("cuts the theme off when the game is skipped ahead", async () => {
+    it.each([
+      ["the game is skipped ahead", () => audio.flush()],
+      ["the music is turned off", () => audio.setVolume("music", 0)],
+      ["the viewer moves to a seat in the park", () => audio.setOnAir(false)],
+    ])("cuts the theme off when %s", async (_, change) => {
       const ctx = await unlock();
       audio.setOnAir(true);
       audio.playOrgan("half_inning", { maxDuration: 18 });
       const [theme] = themes(ctx);
       const end = theme.stopAt;
-      audio.flush();
+      change();
       expect(theme.stopAt).toBeLessThan(end);
     });
   });
@@ -260,6 +264,13 @@ describe("createStadiumAudio", () => {
       const ctx = await unlock();
       audio.playOrgan("at_bat", { maxDuration: 1.9, walkUp: 3 });
       expect(songs(ctx)).toEqual([]);
+    });
+
+    it("gets the organ when the song never arrived", async () => {
+      vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+      const ctx = await unlock();
+      expect(audio.playOrgan("at_bat", { maxDuration: 18, walkUp: 3 })).toBeGreaterThan(1);
+      expect(ctx.keysBetween(0, 18)).toBeGreaterThan(0);
     });
 
     it("walks up in silence with the music off", async () => {
