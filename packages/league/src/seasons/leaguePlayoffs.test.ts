@@ -154,9 +154,7 @@ describe("playoffs of two leagues", () => {
           (row) => [row.seasonTeamId, row.winPct] as const,
         ),
       );
-      expect(winPctOf.get(final.higherSeed)).toBeGreaterThanOrEqual(
-        winPctOf.get(final.lowerSeed)!,
-      );
+      expect(winPctOf.get(final.higherSeed)).toBeGreaterThanOrEqual(winPctOf.get(final.lowerSeed)!);
 
       // No round starts before the one before it is over.
       const daysOf = (part: RegExp) =>
