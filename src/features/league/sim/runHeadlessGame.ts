@@ -45,6 +45,8 @@ export interface RunHeadlessGameInput {
    * Must be cleared (set to null) on completion.
    */
   claimToken: string;
+  /** For a caller that settles the season itself, after several games. */
+  settleLater?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -83,6 +85,7 @@ async function playAndRecord(
   game: SeasonGameRecord,
   homeTeam: SeasonTeamRecord,
   awayTeam: SeasonTeamRecord,
+  settleLater: boolean,
 ): Promise<{ homeScore: number; awayScore: number } | null> {
   const rosters = await Promise.all([
     loadSeasonTeamRoster(db, awayTeam),
@@ -90,7 +93,7 @@ async function playAndRecord(
   ]);
   if (!rosters[0] || !rosters[1]) {
     const forfeit = forfeitedBy(rosters[1] ? "away" : "home");
-    return (await applySeasonGameResult(db, game.id, forfeit)) ? forfeit : null;
+    return (await applySeasonGameResult(db, game.id, forfeit, { settleLater })) ? forfeit : null;
   }
   const setup = await buildSeasonGameSetup(db, game, homeTeam, awayTeam, null);
 
@@ -124,7 +127,9 @@ async function playAndRecord(
     }
   }
 
-  return (await applySeasonGameResult(db, game.id, summary)) ? { homeScore, awayScore } : null;
+  return (await applySeasonGameResult(db, game.id, summary, { settleLater }))
+    ? { homeScore, awayScore }
+    : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -136,7 +141,7 @@ async function playAndRecord(
  * Returns the outcome — callers should handle all variants.
  */
 export async function runHeadlessGame(input: RunHeadlessGameInput): Promise<HeadlessGameOutcome> {
-  const { seasonGameId, claimToken } = input;
+  const { seasonGameId, claimToken, settleLater = false } = input;
   const db = await getDb();
   const gameDoc = await db.seasonGames.findOne({ selector: { id: seasonGameId } }).exec();
 
@@ -163,6 +168,7 @@ export async function runHeadlessGame(input: RunHeadlessGameInput): Promise<Head
       gameDoc.toJSON() as unknown as SeasonGameRecord,
       homeTeamDoc.toJSON() as unknown as SeasonTeamRecord,
       awayTeamDoc.toJSON() as unknown as SeasonTeamRecord,
+      settleLater,
     );
     if (!score) {
       await release();

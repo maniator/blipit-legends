@@ -1,3 +1,4 @@
+import type { GameRecordings } from "@feat/broadcast/booth/recorded/oneVoice";
 import type { BoothLine, VoiceEngine } from "@feat/broadcast/booth/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -267,6 +268,32 @@ describe("studio voices on trial", () => {
     const engine = await trial(...Array<number>(5).fill(500));
     expect(engine.kind).toBe("neural");
     expect(onKindChange.mock.calls).toEqual([["neural", ""]]);
+  });
+
+  it("still counts on the recordings when the studio voices fail before anybody spoke", async () => {
+    const recordings: GameRecordings = {
+      covers: () => true,
+      find: () => null,
+      all: () => [],
+      isName: () => false,
+      list: "",
+      ready: () => Promise.resolve(),
+      lost: () => Promise.resolve(),
+      due: () => true,
+      settleForAnother: () => undefined,
+      settled: () => false,
+    };
+    const output = () => null;
+    const engine = createVoiceEngine({ output, pack: readyPack, recordings, onKindChange });
+    void engine.prepare(line("Written before the recordings came."), never());
+    engine.setVolume(1);
+    await flushPromises();
+    worker.onerror?.();
+    await flushPromises();
+    expect(engine.kind).toBe("recorded");
+    expect(onKindChange.mock.calls.length).toBeGreaterThan(1);
+    expect(onKindChange.mock.lastCall?.[0]).toBe("recorded");
+    engine.dispose();
   });
 
   it("gives a phone that is busy loading the stadium the time to catch up", async () => {

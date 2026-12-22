@@ -7,6 +7,7 @@ import type { State } from "@feat/gameplay/context/index";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import { cosmeticFor } from "./cosmetic";
+import type { ActorTrack } from "./types";
 
 const FIELD_ORDER = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const;
 
@@ -54,6 +55,15 @@ export const battingSide = (state: State, batterId: string): "L" | "R" => {
   const pitcher = state.rosterPitchers?.[defense]?.[state.activePitcherIdx?.[defense] ?? 0] ?? null;
   return pitchingHand(state, defense, pitcher) === "R" ? "L" : "R";
 };
+
+/** What a hitter wears on the head: right-handed ones stand with the left ear to the pitcher. */
+export const helmetOf = (
+  state: State,
+  playerId: string | null,
+): Pick<ActorTrack["equipment"], "head" | "earFlap"> => ({
+  head: "helmet",
+  earFlap: playerId && battingSide(state, playerId) === "L" ? "r" : "l",
+});
 
 /** Fielding arm is not recorded, so most throw right and the infield left side always does. */
 export const throwingHand = (id: string | null, position: DefensivePosition): "L" | "R" => {

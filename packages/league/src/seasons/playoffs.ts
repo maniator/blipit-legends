@@ -25,19 +25,36 @@ const SERIES: Record<string, Partial<Record<PlayoffRound, BestOf>>> = {
 
 /** With fewer teams, the season would decide next to nothing. */
 const MIN_TEAMS_FOR_FINAL = 4;
+/** With fewer, half of the teams or more would go on. */
+export const MIN_TEAMS_FOR_FOUR_TEAM_PLAYOFF = 8;
 
 /** What a season says about how it is decided. */
 export type SeasonRules = Pick<SeasonRecord, "rulesetVersion" | "playoffFormat">;
 
-/** How a new season with these leagues ends. Null means that the best record wins the title. */
-export const playoffFormatFor = (leagues: { teamIds: string[] }[]): string | null =>
-  leagues.length === 1 && leagues[0].teamIds.length >= MIN_TEAMS_FOR_FINAL ? FINAL_FORMAT : null;
+/**
+ * How a new season with these leagues ends. Null means that the best record wins the title.
+ *
+ * @param wanted What the player chose. A season too small for it gets the final.
+ */
+export const playoffFormatFor = (
+  leagues: { teamIds: string[] }[],
+  wanted: string | null = null,
+): string | null => {
+  if (leagues.length !== 1) return null;
+  const teamCount = leagues[0].teamIds.length;
+  if (wanted === FOUR_TEAM_FORMAT && teamCount >= MIN_TEAMS_FOR_FOUR_TEAM_PLAYOFF) return wanted;
+  return teamCount >= MIN_TEAMS_FOR_FINAL ? FINAL_FORMAT : null;
+};
 
 const seriesOfFormat = (playoffFormat: string | null | undefined) =>
   playoffFormat ? (SERIES[playoffFormat] ?? null) : null;
 
 export const hasPlayoffs = ({ playoffFormat }: Pick<SeasonRules, "playoffFormat">): boolean =>
   seriesOfFormat(playoffFormat) !== null;
+
+/** Whether four teams play for the title, and not two. */
+export const hasSemifinals = ({ playoffFormat }: Pick<SeasonRules, "playoffFormat">): boolean =>
+  seriesOfFormat(playoffFormat)?.semi1 !== undefined;
 
 export interface PlayoffSeries {
   round: PlayoffRound;
@@ -82,6 +99,24 @@ const seriesOf = (
   return { round, bestOf, games, higherSeed, lowerSeed, wins, winner, loser };
 };
 
+/** The games a series may still need, after the ones that are sure to be played. */
+export const gamesIfNeeded = ({
+  bestOf,
+  games,
+  higherSeed,
+  lowerSeed,
+  winner,
+}: PlayoffSeries): { number: number; home: string; away: string }[] => {
+  if (winner) return [];
+  return Array.from({ length: bestOf - games.length }, (_, i) => {
+    const number = games.length + 1 + i;
+    const [home, away] = isAtHigherSeed(number, bestOf)
+      ? [higherSeed, lowerSeed]
+      : [lowerSeed, higherSeed];
+    return { number, home, away };
+  });
+};
+
 /** Every series that has begun or is about to, in the order they are played. */
 export function playoffSeriesOf(
   seasonGames: SeasonGameRecord[],
@@ -124,7 +159,6 @@ export function playoffGamesToAdd({ season, games, teams }: PlayoffInput): Seaso
   ).map(({ seasonTeamId }) => seasonTeamId);
   const customTeamIdOf = (id: string) => teams.find((team) => team.id === id)?.customTeamId ?? id;
   const firstFreeDay = Math.max(...games.map(({ gameDay }) => gameDay)) + 1;
-  const hasSemifinals = lengths.semi1 !== undefined;
   const winnerOf = (round: "semi1" | "semi2") =>
     seriesOf(games, round, lengths[round] ?? 3)?.winner ?? null;
 
@@ -132,7 +166,7 @@ export function playoffGamesToAdd({ season, games, teams }: PlayoffInput): Seaso
   const pairingOf = (round: PlayoffRound): [string, string] | null => {
     if (round === "semi1") return [places[0], places[3]];
     if (round === "semi2") return [places[1], places[2]];
-    if (!hasSemifinals) return [places[0], places[1]];
+    if (!lengths.semi1) return [places[0], places[1]];
     const winners = [winnerOf("semi1"), winnerOf("semi2")].filter((id) => id !== null);
     if (winners.length < 2) return null;
     winners.sort((a, b) => places.indexOf(a) - places.indexOf(b));

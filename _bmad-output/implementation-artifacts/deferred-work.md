@@ -60,6 +60,8 @@ Still to be added to that list, once [#374](https://github.com/maniator/blipit-l
 
 Idea, not decided: allow another manager decision in the same at-bat after a successful steal.
 
+From the review of [#437](https://github.com/maniator/blipit-legends/pull/437): after a league game ends, `/game` opens no save in its place, on purpose. So an exhibition game that was left earlier isn't offered by "Resume Current Game" after a reload, only by "Load Saved Game". Now that league games have their own page, that rule could go.
+
 ## Usage reports
 
 - Decided: the privacy note doesn't ask for consent to analytics cookies. Look at this again before advertising in Europe; see the risks in [#314](https://github.com/maniator/blipit-legends/pull/314).
@@ -70,6 +72,12 @@ From the game review of [#400](https://github.com/maniator/blipit-legends/pull/4
 
 - Highlights can't be paused.
 - Sound and full screen can't be reached while highlights run, except by leaving them.
+
+## Leagues in two tabs
+
+From the code review of story 19.28, older than that change. Not confirmed:
+
+- In a browser without Web Locks, a tab can write older standings over those another tab has just stored. The next game of those teams, or opening the season again, puts it right, but a season that has just ended keeps them. `settleSeason` could compare with the stored team records instead of the ones the tab knows.
 
 ## Ideas not picked yet
 

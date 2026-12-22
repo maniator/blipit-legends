@@ -1,11 +1,12 @@
 import "fake-indexeddb/auto";
 
+import { FOUR_TEAM_FORMAT } from "@blipit/league";
 import {
   makeInitialState,
   saveWizardState,
   type WizardState,
 } from "@feat/leagues/wizard/wizardReducer";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -47,12 +48,12 @@ const insertTeam = (id: string, name: string) =>
     metadata: {},
   });
 
-const openWizard = (step: 2 | 6, changes: Partial<WizardState> = {}) => {
+const openWizard = (step: 1 | 2 | 6, changes: Partial<WizardState> = {}) => {
   saveWizardState({
     ...makeInitialState(),
     step,
     selectedTeamIds: ["ct_here", "ct_gone"],
-    userCustomTeamId: "ct_here",
+    managedTeam: { kind: "own", teamId: "ct_here" },
     ...changes,
   });
   const router = createMemoryRouter([
@@ -98,9 +99,9 @@ describe("LeagueSetupWizard, when a chosen team is gone", () => {
     expect(await db.seasons.find().exec()).toHaveLength(0);
     await waitFor(() => expect(chosen()).toEqual(["ct_here"]));
 
-    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole("button", { name: "← Back" }));
+    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByRole("button", { name: "← Back" }));
     expect(screen.getByRole("checkbox", { name: "Gone" })).not.toBeChecked();
-    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByTestId("wizard-next-button"));
+    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByTestId("wizard-next-button"));
     await act(async () => fireEvent.click(screen.getByTestId("create-season-button")));
 
     expect(await screen.findByTestId("season", {}, { timeout: 10_000 })).toBeInTheDocument();
@@ -124,7 +125,12 @@ describe("LeagueSetupWizard, team parity", () => {
   it.each(["allAutogen", "mixed"] as const)(
     "makes balanced teams at the Balanced end with %s",
     async (teamMode) => {
-      openWizard(6, { teamMode, autogenParity: 100, selectedTeamIds: ["ct_here"] });
+      openWizard(6, {
+        teamMode,
+        autogenParity: 100,
+        selectedTeamIds: ["ct_here"],
+        managedTeam: { kind: "nobody" },
+      });
       const create = await screen.findByTestId("create-season-button");
       await act(async () => fireEvent.click(create));
 
@@ -136,4 +142,85 @@ describe("LeagueSetupWizard, team parity", () => {
       );
     },
   );
+});
+
+describe("LeagueSetupWizard, the playoffs", () => {
+  it.each(["allAutogen", "mixed"] as const)("can be four teams with %s", async (teamMode) => {
+    const setup = {
+      teamMode,
+      selectedTeamIds: ["ct_here"],
+      managedTeam: { kind: "nobody" },
+    } as const;
+    openWizard(1, { ...setup, selectedTeamIds: [...setup.selectedTeamIds] });
+    expect(await screen.findByRole("radio", { name: "The final" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Four-team playoffs" }));
+    expect(screen.getByText(/^The top four play two semifinals/)).toBeInTheDocument();
+    for (let step = 0; step < 3; step++) fireEvent.click(screen.getByTestId("wizard-next-button"));
+    expect(screen.getByText("Four-team playoffs")).toBeInTheDocument();
+
+    await act(async () => fireEvent.click(screen.getByTestId("create-season-button")));
+    await screen.findByTestId("season", {}, { timeout: 10_000 });
+    const [season] = await db.seasons.find().exec();
+    expect(season.playoffFormat).toBe(FOUR_TEAM_FORMAT);
+  });
+});
+
+describe("LeagueSetupWizard, the team to manage", () => {
+  const options = () => within(screen.getByTestId("managed-team-options")).getAllByRole("radio");
+  const labels = () => options().map((radio) => radio.closest("label")!.textContent);
+  const createSeason = async () => {
+    await act(async () => fireEvent.click(screen.getByTestId("create-season-button")));
+    await screen.findByTestId("season", {}, { timeout: 10_000 });
+    const [season] = await db.seasons.find().exec();
+    expect(season.leagues[0].dhEnabled).toBe(true);
+    const managed = season.userCustomTeamId;
+    return managed ? db.teams.findOne(managed).exec() : null;
+  };
+
+  it.each([
+    ["allAutogen", [], 8],
+    ["mixed", ["ct_here"], 7],
+  ] as const)("can be a generated one, with %s", async (teamMode, selectedTeamIds, count) => {
+    openWizard(6, { teamMode, selectedTeamIds: [...selectedTeamIds], managedTeam: null });
+    await screen.findByRole("radio", { name: "Nobody, just watch" });
+    expect(screen.getByTestId("create-season-button")).toBeDisabled();
+    expect(options()).toHaveLength(selectedTeamIds.length + count + 1);
+
+    const last = selectedTeamIds.length + count - 1;
+    const name = labels()[last];
+    fireEvent.click(options()[last]);
+    const team = await createSeason();
+    expect(`${team!.city} ${team!.name}`).toBe(name);
+    expect(team!.autogen).toBeTruthy();
+  });
+
+  it("goes by the name it will get when an earlier season has the same team", async () => {
+    openWizard(6, { teamMode: "allAutogen", selectedTeamIds: [], managedTeam: null });
+    await screen.findByRole("radio", { name: "Nobody, just watch" });
+    const first = labels()[0]!;
+    const [city, ...name] = first.split(" ");
+    cleanup();
+    await insertTeam("ct_old", name.join(" "));
+    await (await db.teams.findOne("ct_old").exec())!.patch({ city });
+
+    const state = JSON.parse(sessionStorage.getItem("league_wizard_v1")!);
+    openWizard(6, state);
+    fireEvent.click(await screen.findByRole("radio", { name: `${first} 2` }));
+    expect((await createSeason())!.name).toBe(`${name.join(" ")} 2`);
+  });
+
+  it("can be nobody", async () => {
+    openWizard(6, { teamMode: "allAutogen", selectedTeamIds: [], managedTeam: null });
+    fireEvent.click(await screen.findByRole("radio", { name: "Nobody, just watch" }));
+    expect(await createSeason()).toBeNull();
+  });
+
+  it("is asked right after the seed, without a designated hitter step", async () => {
+    openWizard(2, { teamMode: "allAutogen", selectedTeamIds: [], managedTeam: null });
+    fireEvent.click(await screen.findByTestId("wizard-next-button"));
+    expect(screen.getByTestId("master-seed-input")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("wizard-next-button"));
+    expect(options()).toHaveLength(9);
+    expect(screen.queryByText(/DH|Designated/)).toBeNull();
+  });
 });

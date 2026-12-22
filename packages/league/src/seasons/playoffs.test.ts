@@ -7,6 +7,7 @@ import {
   FINAL_FORMAT,
   finalSeriesOf,
   FOUR_TEAM_FORMAT,
+  gamesIfNeeded,
   playoffFormatFor,
   playoffGamesToAdd,
   playoffSeriesOf,
@@ -134,6 +135,16 @@ describe("the final", () => {
     expect(playoffFormatFor([league(3)])).toBeNull();
     expect(playoffFormatFor([league(4), league(4)])).toBeNull();
   });
+
+  it("makes way for a four-team playoff when that is chosen for at least eight teams", () => {
+    const league = (count: number) => ({
+      teamIds: Array.from({ length: count }, (_, i) => `${i}`),
+    });
+    expect(playoffFormatFor([league(8)], FOUR_TEAM_FORMAT)).toBe(FOUR_TEAM_FORMAT);
+    expect(playoffFormatFor([league(7)], FOUR_TEAM_FORMAT)).toBe(FINAL_FORMAT);
+    expect(playoffFormatFor([league(8)], FINAL_FORMAT)).toBe(FINAL_FORMAT);
+    expect(playoffFormatFor([league(8)], "unheard of")).toBe(FINAL_FORMAT);
+  });
 });
 
 describe("a playoff between four teams", () => {
@@ -143,6 +154,18 @@ describe("a playoff between four teams", () => {
     ...REGULAR_SEASON,
     ...playoffGamesToAdd({ season: four, games: REGULAR_SEASON, teams }),
   ];
+  it("says where the games are that a series may still need", () => {
+    const [semi1] = playoffSeriesOf(start(), four);
+    expect(gamesIfNeeded(semi1)).toEqual([{ number: 3, home: "b", away: "d" }]);
+    const final = { ...semi1, round: "final", bestOf: 5 } as const;
+    expect(gamesIfNeeded(final).map(({ number, home }) => [number, home])).toEqual([
+      [3, "d"],
+      [4, "d"],
+      [5, "b"],
+    ]);
+    expect(gamesIfNeeded({ ...final, winner: "b" })).toEqual([]);
+  });
+
   const winGame = (games: SeasonGameRecord[], round: string, winner: string) => {
     const next = games.find(
       (game) => playoffGameOf(game)?.round === round && game.status !== "completed",

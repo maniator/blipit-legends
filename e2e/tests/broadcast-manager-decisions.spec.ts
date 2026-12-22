@@ -118,7 +118,9 @@ test.describe("3D manager decisions match Classic", { tag: "@desktop-only" }, ()
           await loadScenario(page, scenario);
           await expect(decisionPanel(page)).toBeVisible({ timeout: 30_000 });
           const asked = await decisionText(page);
-          const buttons = await decisionPanel(page).getByRole("button").allTextContents();
+          const texts = await decisionPanel(page).getByRole("button").allTextContents();
+          // An icon in front of the words leaves a space.
+          const buttons = texts.map((text) => text.trim());
           await decisionPanel(page).getByRole("button", { name: answer, exact: true }).click();
           const after = await playOn(page, LINES);
           await context.close();

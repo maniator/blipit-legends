@@ -1,9 +1,11 @@
+import { REST_HANDS } from "@feat/broadcast/motion/skeleton";
 import skeletonRest from "@feat/broadcast/motion/skeletonRest.json";
 import type { SolvedPose } from "@feat/broadcast/motion/types";
 import type { Character, CharacterSpec, QualityLevel } from "@feat/broadcast/renderer/types";
 import {
   type BufferGeometry,
   Group,
+  MathUtils,
   Matrix4,
   Mesh,
   type MeshStandardMaterial,
@@ -25,6 +27,7 @@ import {
   STROLL,
 } from "./clearance";
 import { createDecals, decalInks } from "./decals";
+import { EasedHold } from "./easedHold";
 import { EXPRESSIONS, LivingFace } from "./expression";
 import { lipsOf } from "./habits/lips";
 import { MouthProps } from "./habits/MouthProps";
@@ -32,7 +35,7 @@ import type { Identity } from "./identity";
 import { createKitMaterial } from "./kitMaterial";
 import { fitMarks } from "./leagueMark";
 import { createOutfit } from "./outfit";
-import { CharacterRig } from "./rig";
+import { CharacterRig, type Hold } from "./rig";
 import { createSkinMaterial } from "./skinMaterial";
 import { trait } from "./traits";
 import { HAT_GAP } from "./tuck";
@@ -63,12 +66,19 @@ const EYES = new Vector3(0, 1.7, 0.103).sub(new Vector3(...skeletonRest.bones.he
 /** Both hands on the handle are closer together than this. */
 const TWO_HANDED = 0.24;
 
-const gripOffset = (side: "l" | "r"): Vector3 => {
+/** Where a handle runs through a hand, from the wrist. */
+export const gripOffset = (side: "l" | "r"): Vector3 => {
   const wrist = skeletonRest.bones[`hand_${side}`].position;
   const grip = skeletonRest.hands[`hand_${side}`].grip;
   return new Vector3(grip[0] - wrist[0], grip[1] - wrist[1], grip[2] - wrist[2]);
 };
 const GRIPS = { l: gripOffset("l"), r: gripOffset("r") };
+/** Metres between a handle and the middle of a hand that has it, and of one that has let go. */
+const ON_HANDLE = [0.012, 0.045] as const;
+/** Metres from the handle at which a hand is open for it, and at which it starts to open. */
+const REACHING = [0.07, 0.16] as const;
+/** The part of the bat that a hand can hold, in metres from the bottom hand. */
+const HANDLE = [-0.1, 0.3] as const;
 
 export const chooseLevel = (
   metres: number,
@@ -106,6 +116,7 @@ export const createCharacter = (
   const levels = new Map<Level, SkinnedMesh[]>();
   let current: Level | null = null;
   let disposed = false;
+  let headless = false;
   const bounds = new Sphere(new Vector3(0, 0.95, 0), REACHABLE);
 
   const wear = (geometry: BufferGeometry, material: MeshStandardMaterial) => {
@@ -115,6 +126,8 @@ export const createCharacter = (
     mesh.boundingSphere = bounds;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    // Shadows are drawn before the picture, so they still have the whole person.
+    mesh.onBeforeRender = () => headless && rig.tuckHead();
     object.add(mesh);
     return mesh;
   };
@@ -154,18 +167,19 @@ export const createCharacter = (
   const handTurn = new Quaternion();
 
   /** Rotation and position of a bone in the actor's frame, from the bone chain alone. */
-  const trace = (from: typeof hands.l, position: Vector3, rotation: Quaternion) => {
+  const trace = (from: typeof hands.l, position: Vector3, rotation: Quaternion): Quaternion => {
     rotation.identity();
     position.set(0, 0, 0);
     for (let bone = from; ; bone = bone.parent as typeof bone) {
       position.applyQuaternion(bone.quaternion).add(bone.position);
       rotation.premultiply(bone.quaternion);
-      if (bone === rig.root) break;
+      if (bone === rig.root) return rotation;
     }
   };
   const locate = (side: "l" | "r", rotation: Quaternion) => trace(hands[side], at[side], rotation);
 
   const grip = new Vector3();
+  const middle = new Vector3();
   const asked = new Vector3();
   const aside = new EasedOffset();
   const outward = new Vector3();
@@ -188,6 +202,24 @@ export const createCharacter = (
       ...legs[name],
     }));
     clearOfLeg(along, grip, posed, outward);
+  };
+
+  const holds = { l: new EasedHold(), r: new EasedHold() };
+  /** How a hand is on the handle that runs through `grip` along `along`; null if it is not. */
+  const holdOf = (side: "l" | "r", rotation: Quaternion): Hold | null => {
+    middle.copy(GRIPS[side]).applyQuaternion(rotation).add(at[side]).sub(grip);
+    const up = middle.dot(along);
+    if (up < HANDLE[0] || up > HANDLE[1]) return null;
+    const apart = middle.addScaledVector(along, -up).length();
+    const [on, off] = ON_HANDLE;
+    const share = 1 - MathUtils.clamp((apart - on) / (off - on), 0, 1);
+    const open = 1 - MathUtils.smoothstep(apart, ...REACHING);
+    const { direction } = REST_HANDS[side];
+    const reach = middle
+      .set(...direction)
+      .applyQuaternion(rotation)
+      .dot(along);
+    return { lean: MathUtils.radToDeg(Math.asin(MathUtils.clamp(reach, -1, 1))), share, open };
   };
 
   const living = new LivingFace(spec.id);
@@ -224,6 +256,7 @@ export const createCharacter = (
       if (!direction) {
         if (bat) bat.visible = false;
         aside.reset();
+        for (const side of ["l", "r"] as const) rig.hold(side, holds[side].toward(null, carry));
         return;
       }
       if (!bat) {
@@ -251,17 +284,22 @@ export const createCharacter = (
       locate(bottom, handTurn);
       asked.copy(along);
       // Only a bat that points down can meet a leg, and at a run the leg swings past it.
-      if (along.y < 0 && (carry?.pace ?? 0) < STROLL[1]) {
-        grip.copy(GRIPS[bottom]).applyQuaternion(handTurn).add(at[bottom]);
-        keepClear(bottom);
-      }
+      grip.copy(GRIPS[bottom]).applyQuaternion(handTurn).add(at[bottom]);
+      const other = bottom === "l" ? "r" : "l";
+      if (along.y < 0 && (carry?.pace ?? 0) < STROLL[1]) keepClear(bottom);
       aside.ease(along.sub(asked), carry);
       along.add(asked).normalize();
+      rig.hold(bottom, holds[bottom].toward(holdOf(bottom, handTurn), carry));
+      rig.hold(other, holds[other].toward(holdOf(other, locate(other, turn)), carry));
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
     },
+    setBall: (hand, share) => rig.holdBall(hand, share),
     setDirt: ({ worn, hip, chest }) => {
       dirt.value.set(worn, hip, chest);
+    },
+    setHeadless: (wanted) => {
+      headless = wanted;
     },
     setDistance: (metres) => {
       // Whoever is close enough for a face gets one right after this.

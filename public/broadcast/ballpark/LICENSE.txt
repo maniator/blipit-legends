@@ -1,4 +1,4 @@
-crowd.bin, faces.webp and cloth.webp contain people from Microsoft Rocketbox
+crowd.bin, faces.webp, cloth.webp and the neighbours files contain people from Microsoft Rocketbox
 (https://github.com/microsoft/Microsoft-Rocketbox), simplified and repacked for this project.
 
 MIT License

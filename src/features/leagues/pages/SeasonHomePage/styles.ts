@@ -39,6 +39,43 @@ export const StatusChip = styled.span<{ $status: "active" | "complete" | "abando
         : theme.colors.textHint};
 `;
 
+export const ManagedTeamLine = styled.p`
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  color: ${({ theme }) => theme.colors.textBody};
+  margin: 0 0 ${({ theme }) => theme.spacing.md};
+  overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
+`;
+
+export const ManagedTeamForm = styled.form`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin-bottom: ${({ theme }) => theme.spacing.xl};
+
+  & select {
+    flex: 1;
+    min-width: 160px;
+    max-width: 320px;
+    min-height: 44px;
+  }
+
+  & button {
+    min-height: 44px;
+  }
+`;
+
+export const ManagedTeamHint = styled.p`
+  flex-basis: 100%;
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  color: ${({ theme }) => theme.colors.textHint};
+  margin: 0;
+`;
+
 export const SeasonMeta = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing.xl};
 `;
@@ -239,6 +276,12 @@ export const ChampionBanner = styled.div`
   font-size: ${({ theme }) => theme.fontSizes.h3};
   font-weight: 700;
   color: ${({ theme }) => theme.colors.textWarnBold};
+  /* Clear of the fixed bar when it is scrolled into view. */
+  scroll-margin: ${({ theme }) => theme.spacing.xl};
+
+  &:focus {
+    outline: none;
+  }
 `;
 
 export const AdvanceReadyMsg = styled.p`
@@ -252,6 +295,24 @@ export const GameActionRow = styled.div`
   gap: ${({ theme }) => theme.spacing.sm};
   flex-wrap: wrap;
   margin-top: ${({ theme }) => theme.spacing.xs};
+`;
+
+export const SkipAheadSection = styled.div`
+  margin-top: ${({ theme }) => theme.spacing.md};
+`;
+
+export const SkipAheadMsg = styled.p`
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textBody};
+  margin: ${({ theme }) => theme.spacing.xs} 0;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:empty {
+    margin: 0;
+  }
 `;
 
 export const RenameForm = styled.form`

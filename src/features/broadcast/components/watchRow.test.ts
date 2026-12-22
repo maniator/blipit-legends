@@ -6,16 +6,17 @@ import { watchRow } from "./watchRow";
 
 const setUp = (pictureProblem: string | null = null) => {
   const onSeated = vi.fn();
+  const onEyes = vi.fn();
   const { result } = renderHook(() => useBroadcastSettings());
   const row = () => {
     const [settings, onChange] = result.current;
-    return watchRow({ settings, onChange, pictureProblem, onSeated });
+    return watchRow({ settings, onChange, pictureProblem, onSeated, onEyes });
   };
   const saved = () => {
     const [settings] = result.current;
     return [settings.watching, announcerChoice(settings)];
   };
-  return { row, saved, onSeated, choose: (way: string) => act(() => row().onChange(way)) };
+  return { row, saved, onSeated, onEyes, choose: (way: string) => act(() => row().onChange(way)) };
 };
 
 describe("where to watch from", () => {
@@ -47,6 +48,14 @@ describe("where to watch from", () => {
     expect(onSeated).not.toHaveBeenCalled();
     choose("seat");
     expect(onSeated).toHaveBeenCalledOnce();
+  });
+
+  it("goes on to picking a person, with the sounds of the park alone", () => {
+    const { choose, saved, onEyes, onSeated } = setUp();
+    choose("eyes");
+    expect(onEyes).toHaveBeenCalledOnce();
+    expect(onSeated).not.toHaveBeenCalled();
+    expect(saved()).toEqual(["eyes", "off"]);
   });
 
   it("offers only radio where 3D cannot run, and says why", () => {

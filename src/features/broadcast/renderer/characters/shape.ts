@@ -1,5 +1,14 @@
 import type { PartGeometry } from "./assets";
-import { ballplayerOffsets, frameOf, legOffsets, legsOf, waistOf, waistOffsets } from "./frame";
+import {
+  ballplayerOffsets,
+  bellyOffsets,
+  frameOf,
+  girthOf,
+  girthOffsets,
+  legOffsets,
+  waistOf,
+  waistOffsets,
+} from "./frame";
 
 /** Vertices that share a position, so shading stays smooth across texture seams. */
 const welds = new WeakMap<PartGeometry, Uint32Array>();
@@ -59,8 +68,10 @@ export const applyShapes = (
     .map(([name, offsets]) => [amounts[name], offsets] as const);
   const frame = [
     [frameOf(amounts), ballplayerOffsets(part)],
-    [legsOf(amounts), legOffsets(part)],
+    [1, legOffsets(part)],
     [waistOf(amounts), waistOffsets(part)],
+    [girthOf(amounts), girthOffsets(part)],
+    [amounts.heavy ?? 0, bellyOffsets(part)],
   ] as const;
   // Bats, hats and the like are the same on everybody.
   if (!active.length && frame.every(([, offsets]) => offsets.every((v) => v === 0))) return part;

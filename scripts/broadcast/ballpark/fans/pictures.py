@@ -54,7 +54,7 @@ def shirt(surface, level):
     picture = np.asarray(surface.picture.convert("RGB").resize((WORK, WORK), Image.LANCZOS))
     tone = _tone(picture)
     bones = lambda *names: sum(surface.weights[:, INDEX[n]] for n in names)
-    hands = (bones("hand_l", "hand_r") > 0.9).astype(float)
+    hands = (bones(*(part + side for part in ("hand", "fingers", "tips", "thumb") for side in ("_l", "_r"))) > 0.9).astype(float)
     upper = bones("spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r", "neck_01",
                   "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r")  # fmt: skip
     of = lambda which: which[surface.triangles].mean(1)

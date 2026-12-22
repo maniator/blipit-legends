@@ -7,7 +7,7 @@
  */
 import "fake-indexeddb/auto";
 
-import { seasonsOfSameLeague } from "@blipit/league";
+import { FINAL_FORMAT, FOUR_TEAM_FORMAT, seasonsOfSameLeague } from "@blipit/league";
 import { _resetLockCacheForTests } from "@feat/customTeams/storage/customTeamStore";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -267,6 +267,19 @@ describe("playNextSeason", () => {
     const teams = await store.getSeasonTeams(second.id);
     expect(teams.map(({ customTeamId }) => customTeamId).sort()).toEqual(TEAM_IDS);
     expect(await store.getSeasonGames(second.id, "scheduled")).toHaveLength(56);
+  });
+
+  it("keeps the playoffs that the player chose for the league", async () => {
+    const first = await playFirstSeason();
+    expect(first.playoffFormat).toBe(FINAL_FORMAT);
+    await db.seasons.findOne(first.id).patch({ playoffFormat: FOUR_TEAM_FORMAT });
+    expect((await store.playNextSeason(first.id)).playoffFormat).toBe(FOUR_TEAM_FORMAT);
+  });
+
+  it("gives a league from before the playoffs the final", async () => {
+    const first = await playFirstSeason();
+    await db.seasons.findOne(first.id).patch({ playoffFormat: null });
+    expect((await store.playNextSeason(first.id)).playoffFormat).toBe(FINAL_FORMAT);
   });
 
   it("leaves the finished season as it was", async () => {
@@ -693,6 +706,43 @@ describe("season names", () => {
     await expect(store.renameSeason(id, " ")).rejects.toThrow("needs a name");
     await expect(store.renameSeason("s_gone", "Summer")).rejects.toThrow("not found");
     expect((await db.seasons.findOne(id).exec())!.name).toBe("Quick Start Season");
+  });
+});
+
+describe("managing a team in a generated season", () => {
+  const start = (managedTeamIndex?: number) =>
+    store.quickStart({
+      masterSeed: "managed",
+      dhEnabled: true,
+      autogenOptions: { count: MINI_TEAM_COUNT, theme: "classic", parity: "balanced" },
+      managedTeamIndex,
+    });
+  const managedTeam = async (id: string) =>
+    (await db.seasons.findOne(id).exec())!.userCustomTeamId ?? null;
+
+  it("starts with the chosen generated team", async () => {
+    const chosen = await start(3);
+    expect(chosen.userCustomTeamId).toBe(chosen.leagues[0].teamIds[3]);
+  });
+
+  it("can begin in a running season, once", async () => {
+    const { id } = await start();
+    expect(await managedTeam(id)).toBeNull();
+    const [first, second] = await store.getSeasonTeams(id);
+
+    await store.manageTeam(id, first.id);
+    expect(await managedTeam(id)).toBe(first.customTeamId);
+    await expect(store.manageTeam(id, second.id)).rejects.toThrow("has a managed team");
+    expect(await managedTeam(id)).toBe(first.customTeamId);
+  });
+
+  it("is refused in a season that is over and for a team that is not in it", async () => {
+    const { id } = await start();
+    const [team] = await store.getSeasonTeams(id);
+    await expect(store.manageTeam(id, "st_other")).rejects.toThrow("not in season");
+    await (await db.seasons.findOne(id).exec())!.patch({ status: "abandoned" });
+    await expect(store.manageTeam(id, team.id)).rejects.toThrow("is over");
+    expect(await managedTeam(id)).toBeNull();
   });
 });
 

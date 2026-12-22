@@ -24,12 +24,12 @@ test("a season ends in a final that crowns its champion", { tag: "@league" }, as
 
   const champion = page.getByRole("status", { name: "Season champion" });
   for (let game = 1; game <= 3 && !(await champion.isVisible()); game++) {
-    await final.getByTestId("simulate-final-game").click();
+    await final.getByTestId("simulate-playoff-game").click();
     await expect(final.getByRole("link", { name: new RegExp(`^Game ${game}:`) })).toBeVisible({
       timeout: 30_000,
     });
     // Either the next game can be simulated, or the season is over.
-    await expect(final.getByTestId("simulate-final-game").or(champion).first()).toBeEnabled();
+    await expect(final.getByTestId("simulate-playoff-game").or(champion).first()).toBeEnabled();
   }
   await expect(champion).toBeVisible();
   await expect(final.getByRole("status")).toHaveText(/won it 2–[01]\./);

@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { finalGameNumber, isPlayoffGame } from "@blipit/league";
+import { playoffGameOf } from "@blipit/league";
 import { simulateGame } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { GameActionBtn } from "@feat/leagues/components/styles";
@@ -14,6 +14,7 @@ import {
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
+import { playoffGameName } from "@feat/leagues/utils/playoffNames";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import EmptyState from "@shared/components/EmptyState";
@@ -44,6 +45,13 @@ import {
 
 const UNKNOWN_AWAY: SeasonTeamNames = { full: "Away", short: "AWAY" };
 const UNKNOWN_HOME: SeasonTeamNames = { full: "Home", short: "HOME" };
+
+/** Both semifinals are at the same game on a day. */
+const headingOf = (game: SeasonGameRecord): string => {
+  const playoffGame = playoffGameOf(game);
+  if (!playoffGame) return `Day ${game.gameDay + 1}`;
+  return playoffGameName(playoffGame).replace("Semifinal", "Semifinals");
+};
 
 const rowId = (gameId: string) => `schedule-game-${gameId}`;
 
@@ -192,18 +200,14 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
         <ScheduleList>
           {byDay.map(([day, dayGames]) => (
             <DaySection key={day}>
-              <DayHeader>
-                {isPlayoffGame(dayGames[0])
-                  ? `The final, game ${finalGameNumber(dayGames[0])}`
-                  : `Day ${day + 1}`}
-              </DayHeader>
+              <DayHeader>{headingOf(dayGames[0])}</DayHeader>
               {dayGames.map((game) => {
                 const away = teamNamesById.get(game.awaySeasonTeamId) ?? UNKNOWN_AWAY;
                 const home = teamNamesById.get(game.homeSeasonTeamId) ?? UNKNOWN_HOME;
                 const finalScore = finalScoreOf(game);
                 if (finalScore) {
                   const { awayScore, homeScore } = finalScore;
-                  const state: GameBreakdownLocationState = { fromSchedule: true };
+                  const state: GameBreakdownLocationState = { openedFrom: "Schedule" };
                   return (
                     <FinishedGameRow
                       key={game.id}
