@@ -1,12 +1,24 @@
 import type { Bag, PlayerId, RunIntent } from "../contract";
 import { hypot } from "../math";
 import { isOnBag, LEG, TICKS } from "../physics";
-import type { FieldView, Reading } from "./view";
+import type { FieldView, Reading, Runner } from "./view";
 import { runnerTo } from "./view";
 
 const GO: RunIntent = { do: "advance" };
 const BACK: RunIntent = { do: "retreat" };
 const STAY: RunIntent = { do: "hold" };
+
+/** Seconds to spare a runner wants before trying for a bag nobody makes them take. */
+const daylight = (view: FieldView, me: Runner, next: Bag): number => {
+  const grounder = view.ball.mode === "batted" && !view.caught && me.from !== 0;
+  if (next === 4) return view.outs === 2 ? -0.05 : 0.12;
+  if (next === 2) return me.from === 0 ? -0.08 : 0;
+  // A triple has to be a sure thing.
+  if (me.from === 0) return view.outs === 1 ? 0.5 : 0.65;
+  // The first or the third out is never worth it at third.
+  if (grounder && me.from === 2 && me.touched === 2) return 0.1;
+  return view.outs === 1 ? 0.1 : 0.22;
+};
 
 /**
  * One runner's choice. `careful` leaves out anything daring; it stands in for a person who has
@@ -26,20 +38,22 @@ export const runnerBrain = (
   const { ball } = view;
   const batted = ball.mode === "batted";
   if (batted && view.outs === 2 && me.touched === me.from) return GO;
-  if (batted && read.inAir && !view.caught) {
-    // It should be caught: tag up when it is deep enough, otherwise wait a few steps off.
-    const deep = hypot(read.meetAt[0], read.meetAt[1]);
-    const tag = (me.from === 3 && deep > 60) || (me.from === 2 && deep > 95) || deep < 45;
-    if (tag) return home ? STAY : BACK;
+  if (batted && !view.caught && view.outs < 2 && me.touched === me.from) {
     const off = me.along - me.touched * LEG;
-    return off > 7 ? BACK : off < 5 ? GO : STAY;
-  }
-  if (ball.mode === "batted" && view.outs < 2 && !view.caught) {
-    // Up high it may yet be caught: go part of the way and watch it come down.
-    const { lands, startTick } = ball.path;
-    const hang = lands / TICKS;
-    const left = hang - (view.tick - startTick) / TICKS;
-    if (hang > 1.6 && left > 0) return me.along - me.touched * LEG < 9 ? GO : STAY;
+    const since = (view.tick - ball.path.startTick) / TICKS;
+    const hang = ball.path.lands / TICKS;
+    if (read.inAir) {
+      // It should be caught: tag up when it is deep enough, otherwise wait a few steps off.
+      const deep = hypot(read.meetAt[0], read.meetAt[1]);
+      const tag = (me.from === 3 && deep > 60) || (me.from === 2 && deep > 88) || deep < 45;
+      if (tag) return home ? STAY : BACK;
+      return off > 8 ? BACK : off < 6 ? GO : STAY;
+    }
+    if (hang > 0.5 && since < hang) {
+      // Nobody is camped under it. Freeze for a moment, and longer if someone may yet get there.
+      if (read.shortBy < 0.3) return off < 9 ? GO : STAY;
+      if (hang > 1.2 && since < 0.6) return STAY;
+    }
   }
   if (view.forced[id]) return GO;
   // The runner behind has this bag now.
@@ -53,17 +67,7 @@ export const runnerBrain = (
       r.touched === next && r.along < (next + 0.2) * LEG && view.intents[r.id]?.do !== "advance",
   );
   const spare = read.ballTo(next) - runnerTo(view, me, next);
-  // The third out at third is never worth it; with two out, a run is worth a risk.
-  const need =
-    next === 4
-      ? view.outs === 2
-        ? -0.1
-        : 0.25
-      : next === 3
-        ? view.outs === 1
-          ? 0.3
-          : 0.5
-        : 0.35;
+  const need = daylight(view, me, next);
   if (home) {
     if (careful || blocked || spare <= need) return STAY;
     const reason = view.caught ? "tagUp" : "extraBase";

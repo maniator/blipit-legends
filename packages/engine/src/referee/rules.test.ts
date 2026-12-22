@@ -47,7 +47,7 @@ const runner = (
   from: 0 | 1 | 2 | 3,
   touched: 0 | 1 | 2 | 3 | 4,
   done: "out" | "scored" | null = null,
-) => ({ id, from, touched, along: 0, speed: 8, starts: 0, mustReturn: false, done });
+) => ({ id, from, touched, along: 0, pace: 0, speed: 8, starts: 0, mustReturn: false, done });
 const rule = (p: LivePlay, now: Situation) => ruleOnPlay(p, now, rules, "b", null, null, "p");
 
 describe("the count", () => {

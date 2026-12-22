@@ -86,7 +86,7 @@ export const ruleOnPlay = (
   if (cut) scored = scored.slice(0, needed);
 
   const was = (id: PlayerId): OnBase =>
-    now.bases.find((r) => r?.id === id) ?? { id, pitcher, earned: true };
+    now.bases.find((r) => r?.id === id) ?? { id, pitcher, earned: !now.spared };
   const batterRan = play.start === "contact";
   let result = decided ?? (batterRan ? judgeBatter(play, batter, scored.length) : null);
   if (cut && batterRan) {
@@ -99,6 +99,9 @@ export const ruleOnPlay = (
   }
 
   const reachedOnError = result === "error";
+  // A foul fly that was dropped before should have been an out by now.
+  const batterSafe = batterRan && !play.outs.some((o) => o.id === batter);
+  const letOff = reachedOnError || (now.spared && batterSafe);
   // No run is batted in on a grounder into a double play.
   const doublePlay = !play.caught && play.outs.length > 1;
   /** Outs there should have been by then, had every play been made. */
@@ -106,7 +109,7 @@ export const ruleOnPlay = (
     play.outsBefore +
     now.missedOuts +
     play.outs.filter((o) => o.tick <= tick).length +
-    (reachedOnError ? 1 : 0);
+    (letOff ? 1 : 0);
   const firstError = play.away === "passedBall" ? 0 : (errorsIn(play, result)[0]?.tick ?? Infinity);
   const gift = reachedOnError || play.away === "passedBall";
   const bases: Situation["bases"] = [null, null, null];
@@ -154,7 +157,7 @@ export const awardFirst = (
 ): Ruling => {
   const [first, second, third] = now.bases;
   const runs: Ruling["runs"] = [];
-  const mine: OnBase = { id: batter, pitcher, earned: true };
+  const mine: OnBase = { id: batter, pitcher, earned: !now.spared };
   const bases: Situation["bases"] = [mine, second, third];
   if (first) {
     bases[1] = first;
@@ -164,7 +167,7 @@ export const awardFirst = (
         runs.push({
           id: third.id,
           pitcher: third.pitcher,
-          earned: third.earned && now.outs + now.missedOuts < 3,
+          earned: third.earned && now.outs + now.missedOuts + (now.spared ? 1 : 0) < 3,
           battedIn: true,
         });
     }

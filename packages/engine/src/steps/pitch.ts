@@ -12,6 +12,7 @@ import type {
 } from "../contract";
 import { batSide, battingRatings, pitcherShape, playerOf } from "../people";
 import {
+  battedPath,
   buntAt,
   freshness,
   getsAway,
@@ -189,7 +190,7 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
     if (result.hit === "fair") {
       const { launch } = result;
       // In foul ground it is a foul or an out, and nobody knows which until it comes down.
-      const foul = Math.abs(launch.spray) > 45;
+      const foul = battedPath(launch, 0, game.setup.weather).leaves?.how === "foul";
       if (foul) pitch = { flight, call: "inPlay", correct: true };
       else say("inPlay");
       emit(work, { type: "contact", batter: batter.id, launch });

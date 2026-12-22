@@ -623,12 +623,11 @@ describe("a runner who takes an extra base", () => {
   it("says so, with what they would have done otherwise", () => {
     const chose = [1, 2, 3, 4, 5].flatMap((seed) =>
       advance(createGame(testSetup(seed, { spread: 15 })), { until: "final" }).events.filter(
-        (e) => e.type === "chose",
+        (e) => e.type === "chose" && e.what === "advance",
       ),
     );
     expect(chose.length).toBeGreaterThan(0);
-    for (const e of chose)
-      expect(e).toMatchObject({ what: "advance", why: { chance: null, instead: "hold" } });
+    for (const e of chose) expect(e).toMatchObject({ why: { chance: null, instead: "hold" } });
   });
 });
 

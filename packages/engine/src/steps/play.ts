@@ -17,21 +17,26 @@ import {
   batSide,
   FIELD_SPOTS,
   fieldSpeed,
+  firstStep,
+  hardMisses,
   isOutfield,
+  mistakes,
   playerOf,
   runSpeed,
 } from "../people";
+import type { Alignment } from "../physics";
 import {
   BAG_AT,
   ballAt,
   battedPath,
   distance,
   HOME,
+  jumpOff,
   landingOf,
   LEG,
   loosePath,
   onPath,
-  READY,
+  readySpot,
   TICKS,
   WINDUP,
 } from "../physics";
@@ -39,26 +44,47 @@ import type { Dice } from "../random";
 import type { Hands, PlayFact } from "../referee";
 import { endPlay, forcedTo, isInfieldFly, isPlayOver, running, tickPlay } from "../referee";
 import { isHeld, playerSeat } from "./seats";
-import { batterId, batting, fielding, pitcherNow } from "./work";
+import { batterId, batterNow, batting, fielding, pitcherNow } from "./work";
 
 /** Ticks between two looks at the field. */
 const THINK = 5;
 const TRACK = 5;
-/** Metres a runner stands off each base before the pitch. */
-const LEAD: Record<1 | 2 | 3, number> = { 1: 3.6, 2: 5.9, 3: 3 };
+/** Seconds after the pitcher's first move at which a runner takes off. */
+const JUMP = 0;
+/** Metres a runner stands off each base before the pitch, and by the time the ball is hit. */
+const LEAD: Record<1 | 2 | 3, number> = { 1: 4.1, 2: 5.9, 3: 3 };
+const SECOND_LEAD: Record<1 | 2 | 3, number> = { 1: 5.2, 2: 6.4, 3: 4.2 };
 
-const spotAt = (game: Game, spot: FieldSpot, going: Bag | null): readonly [number, number] => {
-  const [x, z] = READY[spot];
-  const pulls = batSide(playerOf(game.setup, batting(game), batterId(game)), pitcherNow(game));
-  const toward = pulls === "R" ? -1 : 1;
-  if (going === 2 && spot === (toward < 0 ? "2B" : "SS")) {
+const alignment = (game: Game, from: PlayStart): Alignment => {
+  const { now, setup } = game;
+  const batter = playerOf(setup, batting(game), batterId(game));
+  const [mine, theirs] = [now.score[batting(game)], now.score[fielding(game)]];
+  const [first, second, third] = now.bases;
+  // A race to a bag has to look the same in the forecast, whatever the score.
+  const race = from.start !== "contact";
+  return {
+    bats: batSide(batter, pitcherNow(game)),
+    power: batter.ratings.power,
+    shift: now.teams[fielding(game)].shift,
+    outs: race ? 1 : now.outs,
+    onFirst: first !== null,
+    onSecond: second !== null,
+    onThird: third !== null,
+    runMatters:
+      !race && now.inning >= setup.rules.innings - 2 && (mine === theirs || mine === theirs - 1),
+    bunt: from.bunt,
+  };
+};
+
+const spotAt = (spot: FieldSpot, by: Alignment, going: Bag | null): readonly [number, number] => {
+  const [x, z] = readySpot(spot, by);
+  if (going === 2 && spot === (by.bats === "R" ? "2B" : "SS")) {
     // On his way since the pitcher moved.
     const [bx, bz] = BAG_AT[2];
     return [bx + (x - bx) * 0.25, bz + (z - bz) * 0.25];
   }
   if (going === 3 && spot === "3B") return BAG_AT[3];
-  if (going === 4 || !game.now.teams[fielding(game)].shift || isOutfield(spot)) return [x, z];
-  return spot === "P" || spot === "C" ? [x, z] : [x + toward * 6, z];
+  return [x, z];
 };
 
 export interface PlayStart {
@@ -78,16 +104,28 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
   const [off, def] = [batting(game), fielding(game)];
   const runner = (id: PlayerId, base: 0 | 1 | 2 | 3): RunnerNow => {
     const speed = runSpeed(playerOf(setup, off, id)) * (1 + dice.normal("legs", id) * 0.02);
-    let along = base === 0 ? 0 : base * LEG + LEAD[base];
-    if (id === from.going) {
+    const goes = id === from.going;
+    let along = base === 0 ? 0 : base * LEG + (goes ? LEAD : SECOND_LEAD)[base];
+    let pace = 0;
+    if (goes) {
       // Left on the pitcher's first move, after a jump.
-      const ran = WINDUP + from.flight - 0.41 - dice.normal("jump", id) * 0.15;
-      along += speed * clamp(ran, 0, 3);
+      const jump = JUMP + clamp(dice.normal("jump", id), -2.5, 2.5) * 0.15;
+      const start = jumpOff(WINDUP + from.flight - jump, speed);
+      along += start.ran;
+      pace = start.pace;
     }
+    const left = base === 0 && batSide(batterNow(game), pitcherNow(game)) === "L" ? 0.1 : 0;
     const waits =
-      base === 0 ? 0.72 + dice.normal("box", id) * 0.06 : from.start === "loose" ? 0.35 : 0.2;
-    const starts = id === from.going ? 0 : Math.max(1, Math.round(waits * TICKS));
-    return { id, from: base, touched: base, along, speed, starts, mustReturn: false, done: null };
+      base === 0
+        ? 0.36 - left + clamp(dice.normal("box", id), -2, 2) * 0.05
+        : from.start === "loose"
+          ? 0.35
+          : 0.15;
+    const starts = goes ? 0 : Math.max(1, Math.round(waits * TICKS));
+    return {
+      ...{ id, from: base, touched: base, along, pace, speed, starts },
+      ...{ mustReturn: false, done: null },
+    };
   };
   const runners: RunnerNow[] = [];
   for (const base of [3, 2, 1] as const) {
@@ -97,16 +135,18 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
   const batter = batterId(game);
   if (from.batterRuns) runners.push(runner(batter, 0));
   const goingTo = from.going ? ((runners.find((r) => r.id === from.going)!.from + 1) as Bag) : null;
+  const by = alignment(game, from);
   const fielders = FIELD_SPOTS.map((spot): FielderNow => {
     const id = now.teams[def].fielders[spot];
     const player = playerOf(setup, def, id);
-    const [x, z] = spotAt(game, spot, from.start === "steal" ? goingTo : null);
-    const react = (isOutfield(spot) ? 0.85 : 0.55) - player.ratings.fielding * 0.004;
+    const [x, z] = spotAt(spot, by, from.start === "steal" ? goingTo : null);
     return {
       id,
       spot,
       x,
       z,
+      vx: 0,
+      vz: 0,
       ran: 0,
       lunge: null,
       speed: fieldSpeed(player),
@@ -114,11 +154,14 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
       busyUntil:
         from.start === "steal"
           ? 0
-          : Math.max(2, Math.round((react + dice.normal("react", spot) * 0.04) * TICKS)),
+          : Math.max(
+              2,
+              Math.round((firstStep(player, spot) + dice.normal("react", spot) * 0.03) * TICKS),
+            ),
     };
   });
   const catcher = now.teams[def].fielders.C;
-  const batted = from.launch ? battedPath(from.launch, 0) : null;
+  const batted = from.launch ? battedPath(from.launch, 0, setup.weather) : null;
   const play: LivePlay = {
     tick: 0,
     start: from.start,
@@ -264,15 +307,16 @@ export const stepPlay = (
   return over;
 };
 
-/** Chance of a dropped ball and a wild throw, by fielder. */
+/** Chance of a mistake with the glove or the arm, by fielder. */
 export const handsOf = (game: Game): Hands => {
   const def = fielding(game);
-  const hands: Hands = { drop: {}, wild: {} };
+  const hands: Hands = { drop: {}, wild: {}, hard: {} };
   for (const spot of FIELD_SPOTS) {
-    const id = game.now.teams[def].fielders[spot];
-    const sure = 1 - playerOf(game.setup, def, id).ratings.fielding * 0.03;
-    hands.drop[id] = 0.03 * sure;
-    hands.wild[id] = 0.022 * sure;
+    const player = playerOf(game.setup, def, game.now.teams[def].fielders[spot]);
+    const { drop, wild } = mistakes(player, spot);
+    hands.drop[player.id] = drop;
+    hands.wild[player.id] = wild;
+    hands.hard[player.id] = hardMisses(player);
   }
   return hands;
 };

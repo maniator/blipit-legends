@@ -1,4 +1,5 @@
 import type {
+  FieldSpot,
   Hand,
   ManagerSettings,
   Player,
@@ -37,16 +38,71 @@ export const battingRatings = (player: Player): Ratings => {
 /** What a pitcher starts the day with, 1 when rested. At worst 12% is missing. */
 export const pitcherShape = (player: Player): number => 1 - 0.12 * tired(player);
 
-/** Metres a second at full speed. A rating of 20 is about 0.3 seconds quicker to first. */
+/** Metres a second at full speed. A rating of 20 is about 0.35 seconds quicker to first. */
 export const runSpeed = (player: Player): number =>
-  8.2 * (1 + clamp(player.ratings.speed, -20, 20) * 0.004);
-export const fieldSpeed = (player: Player): number =>
-  6.5 * (1 + clamp(player.ratings.speed, -20, 20) * 0.004);
-export const armSpeed = (player: Player, spot: string): number =>
-  (isOutfield(spot) ? 36 : 34) * (1 + clamp(player.ratings.fielding, -20, 20) * 0.003);
+  8.3 * (1 + clamp(player.ratings.speed, -20, 20) * 0.005);
+export const fieldSpeed = runSpeed;
 
-/** Seconds a fielder needs to get the ball out of the glove and away. */
-export const releaseTime = (spot: string): number => (isOutfield(spot) ? 0.95 : 0.76);
+/** Good gloves stand out more than poor ones, who are still professionals. */
+const glove = ({ ratings: { fielding } }: Player): number =>
+  fielding > 0 ? Math.min(fielding, 20) : Math.max(fielding, -20) * 0.55;
+
+/** Until players have an arm rating of their own, the spot sets most of it. */
+const ARM: Record<FieldSpot, number> = {
+  P: 32.9,
+  C: 35,
+  "1B": 32.3,
+  "2B": 32.9,
+  "3B": 35,
+  SS: 35.4,
+  LF: 32.5,
+  CF: 33.5,
+  RF: 34.5,
+};
+export const armSpeed = (player: Player, spot: FieldSpot): number =>
+  ARM[spot] * (1 + glove(player) * 0.003);
+
+/**
+ * Seconds a fielder needs to get the ball out of the glove and away. `quick` is for a ball that
+ * was thrown to them, such as the pivot of a double play.
+ */
+export const releaseTime = (spot: FieldSpot, quick = false): number =>
+  quick ? 0.76 : isOutfield(spot) ? 0.9 : spot === "C" ? 0.85 : 0.8;
+
+/**
+ * Seconds a fielder needs to stop and turn before throwing, after a run of so many metres.
+ * Someone who has settled under a fly is already coming forward for the throw.
+ */
+export const turnTime = (spot: FieldSpot, ran: number, settled = false): number =>
+  (settled ? 0.25 : 1) *
+  (isOutfield(spot) ? clamp(ran / 18, 0, 1) * 1.45 : clamp(ran / 30, 0, 0.4));
+
+/** Seconds before a fielder is moving the right way. */
+export const firstStep = (player: Player, spot: FieldSpot): number => {
+  // A pitcher has to finish the delivery first.
+  const base = spot === "P" ? 0.8 : spot === "C" ? 0.6 : isOutfield(spot) ? 0.4 : 0.16;
+  return Math.max(0.05, base - glove(player) * 0.003);
+};
+
+/** How often each spot makes a mistake, against the average one. */
+const RISK: Record<FieldSpot, number> = {
+  P: 1.5,
+  C: 1.5,
+  "1B": 0.8,
+  "2B": 0.85,
+  "3B": 1.4,
+  SS: 1.1,
+  LF: 1.6,
+  CF: 1.2,
+  RF: 1.6,
+};
+/** Chance of a mistake with the glove and with the arm on an ordinary play. */
+export const mistakes = (player: Player, spot: FieldSpot): { drop: number; wild: number } => {
+  const share = RISK[spot] * Math.max(0.3, 1 - glove(player) * 0.0525);
+  return { drop: 0.028 * share, wild: 0.026 * share };
+};
+/** How often a hard chance gets away, against an average fielder. */
+export const hardMisses = (player: Player): number => clamp(1 - glove(player) * 0.014, 0.6, 1.4);
 
 const RATINGS = [
   "contact",
