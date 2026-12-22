@@ -241,3 +241,13 @@ Asked for by Naftali, together with staying close to the majors.
 - **Test teams get other players for every seed**, because who a pitcher is now decides what he throws.
 - **Saves are layout 2**, so that an app from before says "saved by a newer version" and not "damaged".
 - **Left by the reviews:** starters and relievers have equally many pitches (in the majors relievers have fewer). A pitcher with only one slower pitch throws it to everybody. The teams that ship with the app hit a bit better than the majors (4.8 runs, 1.3 home runs before the last fixes), so the season check leaves them out. The recorded announcers don't say the three new names yet. A hard thrower's fastball isn't hit harder on average, because batters are late on it more often.
+
+## Old games move to the new engine (December 22, 2026)
+
+- 1:34 PM: Naftali wants only the new engine, with a script that carries unfinished games and old saves over, also when one is loaded, and a new save version. This replaces "view and export only" of 8:17 PM the day before.
+- `carryOver.ts` builds the engine's game from the old `State`: score, inning, count, outs, runners, batting order, substitutions, who has left the game, pitch counts, line score and everybody's numbers. The luck starts from a seed of its own, so the next pitch is not the one the old engine would have thrown.
+- **What can't be carried over**, because the old engine never wrote it down: who scored each earlier run, who made each earlier out in the field, and the text of earlier plays. The rest of the box score adds up.
+- A save that doesn't say who bats or pitches stays as it is.
+- Two saves of the same game become two games. Only the first to end counts in career stats.
+- A save that was used in the last ten minutes doesn't move by itself, because an older version of the app may be playing it in another tab. It moves when it is opened.
+- An older version of the app knows the new kind of save file by its number (3) and refuses it. In the database the games are in a collection of their own, which it doesn't touch.

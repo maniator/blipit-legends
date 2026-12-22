@@ -1,3 +1,4 @@
+import "./watchErrors";
 import "@fontsource-variable/inter";
 import "./index.scss";
 
@@ -5,7 +6,11 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 
 import { followEngineLink } from "@feat/gameplay/engineAdapter/switch";
+import { moveOldGames } from "@feat/gameplay/utils/moveOldGames";
+import { startRecordingIfAllowed } from "@feat/recording/recording";
+import StudioIntro from "@shared/components/StudioIntro";
 import { theme } from "@shared/theme";
+import { appLog } from "@shared/utils/logger";
 import { reportPages } from "@shared/utils/reportPages";
 import { initSeed } from "@shared/utils/rng";
 import { Analytics } from "@vercel/analytics/react";
@@ -17,6 +22,7 @@ import { router } from "./router";
 followEngineLink();
 initSeed();
 reportPages(router);
+startRecordingIfAllowed();
 
 /** Whoever saved 3D for offline gets its newer files too, once the page has settled. */
 const UPDATE_DELAY_MS = 15_000;
@@ -26,8 +32,15 @@ window.setTimeout(() => {
     .catch(() => undefined);
 }, UPDATE_DELAY_MS);
 
+/** Unfinished games of the old engine go on on the new one. */
+const MOVE_GAMES_DELAY_MS = 3_000;
+window.setTimeout(() => {
+  void moveOldGames().catch((err: unknown) => appLog.error("Could not move old games:", err));
+}, MOVE_GAMES_DELAY_MS);
+
 createRoot(document.getElementById("game")!).render(
   <ThemeProvider theme={theme}>
+    <StudioIntro />
     <RouterProvider router={router} />
     {__IS_VERCEL_BUILD__ && <Analytics />}
   </ThemeProvider>,

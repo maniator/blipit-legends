@@ -11,6 +11,7 @@ import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
 import { forgetLeftGame, keepLeftGame, type LeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { readStartedGame } from "@feat/saves/storage/startedGame";
+import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
@@ -284,17 +285,21 @@ describe("GameInner — auto-save resume", () => {
       labels: { name: "A vs B", seed: SEED_STR, createdAt: 1, setup: slot.setup },
       settled: false,
     });
-    const resume = async (saves: SaveRecord[], open: NewEngine["open"]) => {
+    const resume = async (
+      saves: SaveRecord[],
+      open: NewEngine["open"],
+      more: Partial<NewEngine> = {},
+    ) => {
       const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
       vi.mocked(useSaveStore).mockReturnValue({ ...vi.mocked(useSaveStore)(), saves });
-      await act(async () => {
+      return act(async () =>
         render(
-          <GameProviderWrapper newEngine={makeIdleEngine({ open })}>
+          <GameProviderWrapper newEngine={makeIdleEngine({ open, ...more })}>
             <PitchShown />
             <GameInner />
           </GameProviderWrapper>,
-        );
-      });
+        ),
+      );
     };
     const onNew: SaveRecord = { ...slot, id: "game_new", onNewEngine: true };
 
@@ -302,6 +307,55 @@ describe("GameInner — auto-save resume", () => {
       await resume([onNew], async ({ id }) => gameAt(id, 33));
       expect(await screen.findByText("pitch 33")).toBeInTheDocument();
       expect(rngModule.restoreRng).not.toHaveBeenCalled();
+    });
+
+    describe("and a save of the old engine", () => {
+      beforeEach(() => localStorage.setItem("_newEngine", "1"));
+      afterEach(() => localStorage.removeItem("_newEngine"));
+      const shownBefore = `pitch ${slot.stateSnapshot!.state.pitchKey ?? 0}`;
+      const open: NewEngine["open"] = async ({ id }) => gameAt(id, 33);
+
+      it("moves it and goes on with it", async () => {
+        const carryOver = vi.fn(async () => onNew);
+        await resume([slot], open, { carryOver });
+        expect(await screen.findByText("pitch 33")).toBeInTheDocument();
+        expect(carryOver).toHaveBeenCalledExactlyOnceWith(slot);
+        expect(rngModule.restoreRng).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ["is too old to move", async () => null],
+        ["can't be moved now", () => Promise.reject(new Error("disk full"))],
+      ])("goes on as before when it %s", async (_, carryOver) => {
+        await resume([slot], open, { carryOver });
+        expect(await screen.findByText(shownBefore)).toBeInTheDocument();
+        expect(rngModule.restoreRng).toHaveBeenCalled();
+      });
+
+      it("says that it is gone when it was deleted", async () => {
+        const carryOver = () => Promise.reject(new SaveIsGone(slot.id));
+        await resume([slot], open, { carryOver });
+        expect(await screen.findByText("This game isn't there any more")).toBeInTheDocument();
+        expect(rngModule.restoreRng).not.toHaveBeenCalled();
+      });
+
+      it("opens nothing when the page was left while it moved", async () => {
+        let moved = (_: SaveRecord) => {};
+        const carryOver = () => new Promise<SaveRecord>((resolve) => (moved = resolve));
+        const opened = vi.fn(open);
+        const { unmount } = await resume([slot], opened, { carryOver });
+        unmount();
+        await act(async () => moved(onNew));
+        expect(opened).not.toHaveBeenCalled();
+      });
+
+      it("leaves it alone while the new engine is off", async () => {
+        localStorage.removeItem("_newEngine");
+        const carryOver = vi.fn(async () => onNew);
+        await resume([slot], open, { carryOver });
+        expect(carryOver).not.toHaveBeenCalled();
+        expect(rngModule.restoreRng).toHaveBeenCalled();
+      });
     });
 
     it.each([
@@ -1078,6 +1132,27 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       const [lastId, , last] = updateProgress.mock.lastCall!;
       expect(lastId).toBe("save_loaded");
       expect(last?.stateSnapshot?.state.inning).toBe(6);
+    });
+
+    it("opens a loaded save once, when the teams are there", async () => {
+      const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
+      const before = vi.mocked(useCustomTeams).getMockImplementation()!;
+      const teams = (loading: boolean) => ({ ...before(), teams: [], loading });
+      const open = vi.fn<NewEngine["open"]>(async () => ({ ok: false, why: "damaged" }));
+      const save: SaveRecord = { ...loadedSave, id: "game_new", onNewEngine: true };
+      // As on the game page, the save is still handed down after it was opened.
+      const game = () => (
+        <GameProviderWrapper newEngine={makeIdleEngine({ open })}>
+          <GameInner pendingLoadSave={save} />
+        </GameProviderWrapper>
+      );
+      vi.mocked(useCustomTeams).mockImplementation(() => teams(true));
+      const view = await act(async () => render(game()));
+      vi.mocked(useCustomTeams).mockImplementation(() => teams(false));
+      await act(async () => view.rerender(game()));
+      await act(async () => view.rerender(game()));
+      vi.mocked(useCustomTeams).mockImplementation(before);
+      expect(open).toHaveBeenCalledOnce();
     });
 
     it("doesn't put a game on the new engine into the save of the one before", async () => {

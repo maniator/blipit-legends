@@ -15,7 +15,7 @@ _Also a [page with drawn diagrams](https://claude.ai/artifact/E1S2tfgn9vGnHsvwAc
 
 - **Your game screens stay as they are.** Classic and 3D keep their look, and Manager Mode keeps every button. A few small things are added elsewhere: a backup button, a viewer for old saves, and a line for a title won by coin flip. Only what runs underneath changes.
 - **It is built beside today's engine.** Regular games and the 3D Beta carry on until the new engine passes every check in [Switching over](#switching-over).
-- **Finished games, career stats and seasons stay.** Unfinished games can be finished on the engine that started them until the old engine is removed. That happens as soon as the new one passes every check.
+- **Finished games, career stats and seasons stay.** Unfinished games and saves move to the new engine and go on where they were.
 - **Leagues become real.** Skipped games are played, not made up, and closing the app never loses a result. See [Data](#data) and [Leagues](#leagues).
 - **Playing it yourself is not in version 1,** but every player has a seat that a person could take later. A scripted stand-in person proves that in tests.
 - **Six pieces of work,** listed at the [end](#who-builds-what). The first one goes alone, because the others build on it.
@@ -96,7 +96,7 @@ flowchart TB
     records["Records:<br/>saves, stats, season"]:::new
   end
   engine["The new engine<br/>no screens, no clock, no network"]:::core
-  olds[("Old saves, untouched")]
+  olds[("Old saves, until carried over")]
   news[("New saves")]:::new
   clock -- "move on, answers, orders" --> engine
   day -- "whole games" --> engine
@@ -445,12 +445,12 @@ If the device is full, the game goes on, the last good save is kept, and one mes
 
 ### Export and import
 
-|                          | Today                                                                                         | After                                                                                                                              |
-| ------------------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| One saved game           | Yes. Won't open unless both teams are on the device                                           | Carries its own teams, so it opens anywhere. Old files can be continued while today's engine exists; after that they are view only |
-| Teams and players        | Yes                                                                                           | Same                                                                                                                               |
-| Finished games and stats | Only from the Saves window during a game, and the teams must be there first                   | Same, with the new game records                                                                                                    |
-| Everything in one file   | Half built and not reachable from any screen. It leaves out players, finished games and stats | **New: one backup file** with every collection. The whole file is checked before anything is written                               |
+|                          | Today                                                                                         | After                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| One saved game           | Yes. Won't open unless both teams are on the device                                           | Carries its own teams, so it opens anywhere. A game from an old file goes on on the new engine       |
+| Teams and players        | Yes                                                                                           | Same                                                                                                 |
+| Finished games and stats | Only from the Saves window during a game, and the teams must be there first                   | Same, with the new game records                                                                      |
+| Everything in one file   | Half built and not reachable from any screen. It leaves out players, finished games and stats | **New: one backup file** with every collection. The whole file is checked before anything is written |
 
 ## Leagues
 
@@ -532,7 +532,7 @@ Today that third moment does harm. Pitcher rest and career history for the game 
 - **FR-32.** A failed upgrade deletes nothing. _Check: break each collection's upgrade in turn. Every record is still there, the app opens, names the problem and offers an export._
 - **FR-33.** A full device never stops a game or harms the last good save. _Check: refuse writes at every save point. The game finishes, one message appears, and the earlier save opens._
 - **FR-34.** One backup file restores everything. _Check: export, clear the device, import. Every collection matches and a live game continues identically. A damaged or newer file changes nothing. An import cut short leaves the old data or the new, never a mix._
-- **FR-35.** Old saves stay readable after the old engine is gone. _Check: with its code removed, real old saves all list, show teams, score, inning and play list, and export. None is changed or deleted._
+- **FR-35.** Old saves go on on the new engine, by themselves after an update and when one is loaded or imported. _Check: real old saves of several ages go on at the same score, inning, count and runners, with the same lineups and stats. An old save is deleted only once its new copy is stored. One that can't be carried over stays untouched._
 
 - **FR-36.** Leaving a league game and coming back continues it exactly where it was. _Check: leave by the back button, by another page, by closing the tab and by a crash, each in the middle of a play, with a prompt open, between innings and in extra innings. Come back from the season page, the schedule and the home page. The same score, count, runners, pitcher, prompt and play list are there, and the finished game matches one never left._
 
@@ -721,14 +721,14 @@ Not kept: locking the managed team and hiding Saves in league games, because bot
 
 ### What happens to what you have
 
-|                           |                                                                                                                                                                                                                                     |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Finished games            | Unchanged                                                                                                                                                                                                                           |
-| Unfinished games          | Finish on the engine that started them until the old engine is removed. After that you can view and export them, but not continue. The app says so beforehand. Today it keeps three saved games, or a few more if you imported some |
-| An unfinished league game | Played again from the first pitch on the new engine, so the season never gets stuck                                                                                                                                                 |
-| A season in progress      | Played results stand. Games not yet played use the new engine, under the rules the season started with                                                                                                                              |
-| Seeds                     | The same seed plays a different game on the new engine, as the decision card said                                                                                                                                                   |
-| Career stats              | Stay together. Each new record notes its engine                                                                                                                                                                                     |
+|                           |                                                                                                                                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Finished games            | Unchanged                                                                                                                                                                           |
+| Unfinished games          | Go on on the new engine from the pitch where they were. Only saves so old that they don't say who plays can't. Today it keeps three saved games, or a few more if you imported some |
+| An unfinished league game | Goes on on the new engine from the pitch where it was left                                                                                                                          |
+| A season in progress      | Played results stand. Games not yet played use the new engine, under the rules the season started with                                                                              |
+| Seeds                     | The same seed plays a different game on the new engine, as the decision card said                                                                                                   |
+| Career stats              | Stay together. Each new record notes its engine                                                                                                                                     |
 
 ## Risks
 
@@ -765,7 +765,7 @@ flowchart LR
 | **2. Pitch, swing and call**                                                            | "Simulate real pitch locations"             | Strikeouts, walks and called strikes are in range                                                              |
 | **3. Ball, fielders and runners**                                                       | "Add real hit locations and fielding"       | Hits, errors, double plays and steals are in range, and every play ends                                        |
 | **4. Manager Mode and screens**                                                         | New                                         | Every item on the list passes, with no visible screen change. The steal chance is rechecked once piece 3 is in |
-| **5. Records and league games**                                                         | "Fix intentional walks and other game bugs" | Resuming is exact, old saves are untouched, skipped and watched games match, FR-29 to FR-36 pass               |
+| **5. Records and league games**                                                         | "Fix intentional walks and other game bugs" | Resuming is exact, old saves go on on the new engine, skipped and watched games match, FR-29 to FR-36 pass     |
 | **6. 3D and Classic playback**                                                          | The 3D lead's thread                        | Catches and tags land on the recorded moment                                                                   |
 
 Piece 1 goes alone until its interfaces are merged. Then 2, 3 and 4 run together, 5 starts on saves, and 6 starts on sample plays. Pieces 2, 3 and 5 belong to threads that finish their current work first. Every piece is its own pull request to the main branch, with a full code review and a game review. The saved-game layout is settled in piece 1, so piece 5 builds on a fixed one. The last pull request deletes the old engine.

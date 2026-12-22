@@ -21,7 +21,7 @@ export const engineGameAsSave = (record: EngineGameRecord): SaveRecord | null =>
   if (record.seasonGameId !== "" || !setup || !view || seed === undefined) return null;
   return {
     id: record.id,
-    name: `${name ?? ""} · Inning ${view.inning}`,
+    name: `${name ?? ""} · ${view.gameOver ? "Final" : `Inning ${view.inning}`}`,
     seed,
     homeTeamId: setup.homeTeam,
     awayTeamId: setup.awayTeam,
@@ -45,21 +45,42 @@ export const engineGamesAsSaves = (records: EngineGameRecord[]): SaveRecord[] =>
 export const listEngineSaves = async (db: BallgameDb): Promise<SaveRecord[]> =>
   engineGamesAsSaves(await findStoredDocs(db.engineGames, { seasonGameId: "" }));
 
+/** The games that go on from this save of the old engine, last played first. */
+export const findCarriedFrom = async (
+  db: BallgameDb,
+  saveId: string,
+): Promise<EngineGameRecord[]> =>
+  (await findStoredDocs(db.engineGames, { seasonGameId: "" }))
+    .filter(({ body }) => body.app?.carriedFrom === saveId)
+    .sort((a, b) => b.updated - a.updated);
+
+/** Tells a save that comes back from a file from one that was moved and not deleted yet. */
+export const forgetCarriedAt = async (db: BallgameDb, saveId: string): Promise<void> => {
+  for (const { id } of await findCarriedFrom(db, saveId))
+    await writeStoredDoc(db.engineGames, id, (game) => {
+      if (game?.body.app?.carriedAt === undefined) return null;
+      const { carriedAt: _, ...app } = game.body.app;
+      return { ...game, body: { ...game.body, app } };
+    });
+};
+
 /** Whether any game on the new engine is stored. */
 export const hasEngineGames = async (db: BallgameDb): Promise<boolean> =>
   (await db.engineGames.findOne().exec()) !== null;
 
+/** Deletes the events of a game. */
+export const removeHalves = async (db: BallgameDb, id: string): Promise<void> => {
+  for (const half of await findStoredDocs(db.engineEvents, { gameId: id }))
+    await removeStoredDoc(db.engineEvents, half.id, { events: [] });
+};
+
 /** Deletes a game and its events, if it is there. */
 export const removeEngineGame = async (db: BallgameDb, id: string): Promise<void> => {
-  const removeHalves = async () => {
-    for (const half of await findStoredDocs(db.engineEvents, { gameId: id }))
-      await removeStoredDoc(db.engineEvents, half.id, { events: [] });
-  };
-  await removeHalves();
+  await removeHalves(db, id);
   const emptied = { body: {} } as Partial<EngineGameRecord>;
   await removeStoredDoc(db.engineGames, id, emptied);
   // A save may have added one just before the game went.
-  await removeHalves();
+  await removeHalves(db, id);
 };
 
 const EXPORT_KEY = "ballgame:engine-game:v3";
@@ -130,7 +151,10 @@ export const storeEngineGameFile = async (
   db: BallgameDb,
   { game, events }: EngineGameFile,
 ): Promise<void> => {
-  await writeStoredDoc(db.engineGames, game.id, () => ({ ...game, updated: Date.now() }));
+  // An old save that is still here has other plays than the file, so it may not go as moved.
+  const { carriedAt: _, ...app } = game.body.app ?? {};
+  const stored = { ...game, updated: Date.now(), body: { ...game.body, app } };
+  await writeStoredDoc(db.engineGames, game.id, () => stored);
   const inFile = new Set(events.map(({ id }) => id));
   const before = await findStoredDocs(db.engineEvents, { gameId: game.id });
   for (const { id } of before)
