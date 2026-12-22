@@ -38,12 +38,14 @@ import {
   SimulateButton,
   SimulateError,
   SimulateSection,
+  StandingsHeading,
   StandingsRow,
   StandingsTable,
   StandingsTd,
   StandingsTeamName,
   StandingsTh,
   TieNote,
+  YourTeam,
 } from "./styles";
 
 const WON_BY: Record<TieBreak, string> = {
@@ -66,6 +68,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   const [simError, setSimError] = React.useState<string | null>(null);
   const [nextGameReady, setNextGameReady] = React.useState(false);
   const [nextGameId, setNextGameId] = React.useState<string | null>(null);
+  const [hasAdvanced, setHasAdvanced] = React.useState(false);
   const [launchingGame, setLaunchingGame] = React.useState(false);
 
   // Find the user's season team if one is configured.
@@ -78,6 +81,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     if (!seasonId) return;
     // Before anything is awaited, so that a second click can't play another day.
     setSimulating(true);
+    setHasAdvanced(true);
     if (!(await mayReplayLeftGames({ seasonId, userSeasonTeamId }))) {
       setSimulating(false);
       return;
@@ -116,6 +120,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   const handleAutoSimNextGame = React.useCallback(async () => {
     if (!nextGameId || !seasonId || launchingGame) return;
     setLaunchingGame(true);
+    setHasAdvanced(true);
     if (!(await mayReplayLeftGames({ seasonId, userSeasonTeamId, ownGameId: nextGameId }))) {
       setLaunchingGame(false);
       return;
@@ -254,10 +259,18 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         />
       </SeasonMeta>
 
-      {finalSeries && <FinalCard season={season} seasonTeams={seasonTeams} series={finalSeries} />}
+      {finalSeries && (
+        <FinalCard
+          season={season}
+          seasonTeams={seasonTeams}
+          series={finalSeries}
+          takesFocus={hasAdvanced}
+        />
+      )}
 
       {standings.length > 0 ? (
         <>
+          {finalSeries && <StandingsHeading>Regular season</StandingsHeading>}
           <StandingsTable aria-label="Standings">
             <thead>
               <tr>
@@ -295,6 +308,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   >
                     <StandingsTd>
                       <StandingsTeamName>{teamNameById[row.seasonTeamId] ?? "—"}</StandingsTeamName>
+                      {row.seasonTeamId === userSeasonTeamId && <YourTeam> Your team</YourTeam>}
                     </StandingsTd>
                     <StandingsTd>{row.wins}</StandingsTd>
                     <StandingsTd>{row.losses}</StandingsTd>

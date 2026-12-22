@@ -213,6 +213,35 @@ describe("the final of a season", () => {
     const next = await store.advanceSeason({ seasonId: SEASON, userSeasonTeamId: "Larks" });
     expect(next).toEqual({ nextGameId: null, gamesSimulated: 0, seasonComplete: false });
     expect(await statusOf(FINAL[0])).toBe("scheduled");
+
+    openPage();
+    expect(await screen.findByText(/Your Larks missed the final/)).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Larks Your team/ })).toBeInTheDocument();
+  });
+
+  it("is only simulated for the player's team after asking, and focus goes to the result", async () => {
+    await startSeason("Foxes");
+    await playRegularSeason();
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    openPage();
+    fireEvent.click(await screen.findByTestId("simulate-final-game"));
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Simulate game 1 of the final/));
+    expect(await statusOf(FINAL[0])).toBe("scheduled");
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByTestId("simulate-final-game"));
+    const result = await screen.findByRole("link", { name: /^Game 1:/ });
+    await waitFor(() => expect(result).toHaveFocus());
+    vi.unstubAllGlobals();
+  });
+
+  it("is added by Advance Season when the app was closed before that happened", async () => {
+    await startSeason("Foxes");
+    await playRegularSeason();
+    await db.seasonGames.find({ selector: { gameDay: { $gt: LAST_DAY } } }).remove();
+    const next = await store.advanceSeason({ seasonId: SEASON, userSeasonTeamId: "Foxes" });
+    expect(next.nextGameId).toBe(FINAL[0]);
   });
 
   it("starts the pitcher the player chose, unless that one is tired", async () => {
@@ -220,13 +249,21 @@ describe("the final of a season", () => {
     await playRegularSeason();
     await db.seasonPlayerState
       .findOne(`${SEASON}:Foxes:Foxes_sp1`)
-      .patch({ pitcherAvailability: 0.2, pitcherStartsThisSeason: 1 });
+      .patch({ pitcherAvailability: 0.2, pitcherDaysRest: 1, pitcherStartsThisSeason: 1 });
     await db.seasonPlayerState.findOne(`${SEASON}:Foxes:Foxes_sp2`).patch({
       pitcherAvailability: 1,
     });
     expect(await loadStarterChoices(db, FINAL[0])).toEqual([
-      { id: "Foxes_sp1", name: "Foxes sp1", availability: 0.2, isRested: false, isNext: false },
-      { id: "Foxes_sp2", name: "Foxes sp2", availability: 1, isRested: true, isNext: true },
+      {
+        id: "Foxes_sp1",
+        name: "Foxes sp1",
+        daysSincePitching: 2,
+        readyIn: 2,
+        season: null,
+        isRested: false,
+        isNext: false,
+      },
+      expect.objectContaining({ id: "Foxes_sp2", readyIn: 0, isRested: true, isNext: true }),
     ]);
     const startersWith = async (starterId: string | null) =>
       (await setUpLeagueGame(db, FINAL[0], { managedTeam: 0, starterId })).playerOverrides
@@ -281,6 +318,21 @@ describe("the final of a season", () => {
     await endTooEarly();
     await settleActiveSeasons(db);
     expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: "Foxes" });
+  });
+
+  it("doesn't reopen a season while another is played, or one without its games", async () => {
+    await startSeason(null);
+    await playRegularSeason();
+    const season = await readSeason();
+    await db.seasons.findOne(SEASON).patch({ status: "complete", championTeamId: "Owls" });
+    await db.seasons.insert({ ...season, id: "s_0", createdAt: 0, status: "active" });
+    await settleActiveSeasons(db);
+    expect(await readSeason()).toMatchObject({ status: "complete" });
+
+    await db.seasons.findOne("s_0").patch({ status: "abandoned" });
+    await db.seasonGames.find({ selector: { seasonId: SEASON } }).remove();
+    await settleActiveSeasons(db);
+    expect(await readSeason()).toMatchObject({ status: "complete" });
   });
 
   it("gets no extra games from settling twice", async () => {

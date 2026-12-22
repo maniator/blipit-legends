@@ -12,6 +12,8 @@ import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { patchStored, withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
+import { loadSeasonTeamRoster } from "@feat/leagues/utils/loadSeasonTeamRoster";
+import { starterChoices } from "@feat/leagues/utils/starterChoices";
 import {
   createRxDatabase,
   overwritable,
@@ -29,6 +31,7 @@ import { createTestDb } from "@test/helpers/db";
 import { makeGameSummary } from "@test/helpers/league";
 
 import { makeLeagueStore } from "./leagueStore";
+import type { SeasonTeamRecord } from "./types";
 
 vi.mock("@storage/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@storage/db")>()),
@@ -436,6 +439,24 @@ describe("a tab that is behind another one", () => {
     });
     switchTo(reloaded);
     expect((await store.simulateNextDay(id)).gamesSimulated).toBe(4);
+  }, 30_000);
+
+  it("knows which starters pitched in the other tab", async () => {
+    const source = await memoryDb();
+    const { id } = await startSeason();
+    const { front, behind } = await openInTwoTabs(source);
+    const [team] = await behind.seasonTeams.find().exec();
+    const seasonTeam = team.toJSON() as unknown as SeasonTeamRecord;
+    const tiredStarters = async () => {
+      const roster = (await loadSeasonTeamRoster(behind, seasonTeam))!;
+      const starters = await starterChoices(behind, seasonTeam.id, roster, 1);
+      return starters.filter(({ isRested }) => !isRested).length;
+    };
+    expect(await tiredStarters()).toBe(0);
+
+    switchTo(front);
+    await store.simulateNextDay(id);
+    expect(await tiredStarters()).toBe(1);
   }, 30_000);
 
   it("doesn't start a season with a team another tab has deleted", async () => {

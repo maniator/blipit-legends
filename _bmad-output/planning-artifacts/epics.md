@@ -816,7 +816,8 @@ Release 2 of the PRD: LG-22 to LG-25, and the playoff part of LG-7.
 The owner on 2026-12-22: "Build all of it now", in parallel with the new engine, because leagues are a module of their own. So it starts from `master` and goes live with today's engine, for new seasons only. League code never knows which engine played a game. Until tired pitchers pitch worse (18.11), only rested starters can be chosen.
 
 - **Depends on:** the tie-breaks and the ruleset version of 19.15, which come before it
-- **Done when:** 200 seasons each end with one champion who won exactly two games of the final. Playoff games stay out of the standings, and older seasons keep their champion. You can choose your starter and see their rest, a final game can be left and resumed, and a finished season's page shows champion, standings and leaders.
+- **Done when:** 200 seasons each end with one champion who won exactly two games of the final. Playoff games stay out of the standings, and older seasons keep their champion. You can choose your starter and see their rest, a final game can be left and resumed, and a finished season's page shows champion, standings and leaders. The leaders come with the redrawn finished season page (pull request 444); the story stays open until both are in.
+- **Left for later:** the game itself doesn't say yet that it is the final (a line in the play-by-play, the 3D title card).
 
 ### Story 19.4: Bigger leagues and full playoffs
 

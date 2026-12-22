@@ -5,6 +5,7 @@
  */
 import * as React from "react";
 
+import { isFinalGame } from "@blipit/league";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
 import type {
   GameBreakdown,
@@ -142,17 +143,23 @@ const SeasonGamePage: React.FunctionComponent = () => {
     navigate(path);
   };
 
+  const { fromSchedule } = (state ?? {}) as GameBreakdownLocationState;
+  // The final is on the season's own page.
+  const leadsToFinal = !fromSchedule && isFinalGame({ id: seasonGameId });
   const goBack = () => {
-    const { fromSchedule } = (state ?? {}) as GameBreakdownLocationState;
     if (fromSchedule) navigate(-1);
-    else navigate(`/leagues/${encodeURIComponent(seasonId)}/schedule`);
+    else navigate(`/leagues/${encodeURIComponent(seasonId)}${leadsToFinal ? "" : "/schedule"}`);
   };
 
   return (
     <PageContainer ref={pageRef} data-testid="season-game">
       <PageHeader>
-        <BackBtn type="button" onClick={goBack} aria-label="Back to schedule">
-          ← Schedule
+        <BackBtn
+          type="button"
+          onClick={goBack}
+          aria-label={leadsToFinal ? "Back to the final" : "Back to schedule"}
+        >
+          {leadsToFinal ? "← The final" : "← Schedule"}
         </BackBtn>
       </PageHeader>
       <Content loaded={loaded} onOpenPlayer={openPlayer} />

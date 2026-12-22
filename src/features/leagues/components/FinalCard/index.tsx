@@ -7,10 +7,10 @@ import * as React from "react";
 import { finalGameNumber, type FinalSeries } from "@blipit/league";
 import { simulateGame } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
-import { GameActionBtn } from "@feat/leagues/components/styles";
 import TeamName from "@feat/leagues/components/TeamName";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import { finalStanding } from "@feat/leagues/utils/finalStanding";
 import { gameBreakdownPath } from "@feat/leagues/utils/gameBreakdownPath";
 import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
@@ -24,6 +24,7 @@ import type { LeagueGameLocationState } from "@storage/types";
 
 import FinalMvp from "./FinalMvp";
 import {
+  ActionButton,
   Actions,
   Arrow,
   Card,
@@ -33,6 +34,7 @@ import {
   GameName,
   GameResultLink,
   Games,
+  LeftGame,
   Problem,
   Standing,
 } from "./styles";
@@ -41,27 +43,34 @@ type Props = {
   season: SeasonRecord;
   seasonTeams: SeasonTeamRecord[];
   series: FinalSeries;
+  /** Whether the card takes the place of the button that the player just pressed. */
+  takesFocus?: boolean;
 };
 
 const UNKNOWN: SeasonTeamNames = { full: "Unknown team", short: "?" };
 
-const standingOf = (
-  { firstPlace, secondPlace, wins, winner, loser }: FinalSeries,
-  nameOf: (id: string) => string,
-): string => {
-  if (winner && loser) return `${nameOf(winner)} won it ${wins[winner]}–${wins[loser]}.`;
-  const [first, second] = [wins[firstPlace], wins[secondPlace]];
-  if (first + second === 0) {
-    return `${nameOf(firstPlace)} against ${nameOf(secondPlace)}. The first to win two games takes the title.`;
-  }
-  if (first === second) return `Tied ${first}–${second}. The next game decides the title.`;
-  const leader = first > second ? firstPlace : secondPlace;
-  return `${nameOf(leader)} lead 1–0.`;
+const resultId = (gameId: string) => `result-${gameId}`;
+
+const focusIfLost = (element: HTMLElement | null) => {
+  const { activeElement, body } = document;
+  if (!activeElement || activeElement === body) element?.focus({ preventScroll: true });
 };
 
-const NextGame: React.FunctionComponent<{ game: SeasonGameRecord; isPlayers: boolean }> = ({
+type NextGameProps = {
+  game: SeasonGameRecord;
+  away: SeasonTeamNames;
+  home: SeasonTeamNames;
+  /** Whether the player's own team is in it. */
+  isPlayers: boolean;
+  onSimulate: (gameId: string) => void;
+};
+
+const NextGame: React.FunctionComponent<NextGameProps> = ({
   game,
+  away,
+  home,
   isPlayers,
+  onSimulate,
 }) => {
   const navigate = useNavigate();
   const [isSimulating, setIsSimulating] = React.useState(false);
@@ -73,8 +82,16 @@ const NextGame: React.FunctionComponent<{ game: SeasonGameRecord; isPlayers: boo
     navigate(leagueGamePath(game.id), { state });
   };
 
+  const maySimulate = () =>
+    isPlayers && !kept
+      ? window.confirm(
+          `Simulate game ${finalGameNumber(game)} of the final? You won't manage your team, and it can't be played again.`,
+        )
+      : mayReplayLeftGame(game.id);
+
   const simulate = async () => {
-    if (!mayReplayLeftGame(game.id)) return;
+    if (!maySimulate()) return;
+    onSimulate(game.id);
     setIsSimulating(true);
     setProblem(null);
     try {
@@ -91,45 +108,56 @@ const NextGame: React.FunctionComponent<{ game: SeasonGameRecord; isPlayers: boo
 
   return (
     <>
+      {kept && (
+        <LeftGame>
+          Left in inning {kept.inning}, <TeamName names={away} /> {kept.score[0]},{" "}
+          <TeamName names={home} /> {kept.score[1]}
+        </LeftGame>
+      )}
       <Actions>
         {isPlayers && (
-          <GameActionBtn
+          <ActionButton
             type="button"
-            $variant="primary"
+            $primary
             onClick={() => open("manage")}
             disabled={isSimulating}
             data-testid="play-final-game"
           >
             <Icon name="play" />{" "}
             {kept?.choice === "manage" ? "Continue in Manager Mode" : "Play in Manager Mode"}
-          </GameActionBtn>
+          </ActionButton>
         )}
-        <GameActionBtn
+        <ActionButton
           type="button"
-          $variant={isPlayers ? "secondary" : "primary"}
+          $primary={!isPlayers}
           onClick={() => open("watch")}
           disabled={isSimulating}
           data-testid="watch-final-game"
         >
           <Icon name="watch" /> {kept?.choice === "watch" ? "Continue watching" : "Watch"}
-        </GameActionBtn>
-        <GameActionBtn
+        </ActionButton>
+        <ActionButton
           type="button"
-          $variant="secondary"
+          $primary={false}
           onClick={() => void simulate()}
           disabled={isSimulating}
           aria-busy={isSimulating}
           data-testid="simulate-final-game"
         >
           {!isSimulating && <Icon name="skip" />} {isSimulating ? "Simulating…" : "Simulate"}
-        </GameActionBtn>
+        </ActionButton>
       </Actions>
       {problem && <Problem role="alert">{problem}</Problem>}
     </>
   );
 };
 
-const FinalCard: React.FunctionComponent<Props> = ({ season, seasonTeams, series }) => {
+const FinalCard: React.FunctionComponent<Props> = ({
+  season,
+  seasonTeams,
+  series,
+  takesFocus = false,
+}) => {
   const teamById = new Map(seasonTeams.map((team) => [team.id, team]));
   const namesOf = (id: string) => {
     const team = teamById.get(id);
@@ -140,12 +168,39 @@ const FinalCard: React.FunctionComponent<Props> = ({ season, seasonTeams, series
 
   const nextGame =
     season.status === "active" ? series.games.find((game) => finalScoreOf(game) === null) : null;
+  const isUndecided = season.status === "active" && series.winner === null;
+  const playersTeam = seasonTeams.find(({ id }) => isPlayers(id));
+  const hasMissedOut =
+    playersTeam !== undefined && ![series.firstPlace, series.secondPlace].includes(playersTeam.id);
+
+  const titleRef = React.useRef<HTMLHeadingElement>(null);
+  React.useEffect(() => {
+    if (takesFocus) focusIfLost(titleRef.current);
+  }, [takesFocus]);
+
+  // The buttons of a simulated game make way for its result.
+  const simulatedId = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const game = series.games.find(({ id }) => id === simulatedId.current);
+    if (!game || finalScoreOf(game) === null) return;
+    simulatedId.current = null;
+    focusIfLost(document.getElementById(resultId(game.id)));
+  }, [series.games]);
+
   const winner = series.winner && teamById.get(series.winner);
 
   return (
     <Card aria-labelledby="final-title" data-testid="final-card">
-      <CardTitle id="final-title">The final</CardTitle>
-      <Standing role="status">{standingOf(series, (id) => namesOf(id).full)}</Standing>
+      <CardTitle id="final-title" ref={titleRef} tabIndex={-1}>
+        The final
+      </CardTitle>
+      <Standing role="status">{finalStanding(series, (id) => namesOf(id).full)}</Standing>
+      {isUndecided && hasMissedOut && (
+        <Standing>
+          Your {namesOf(playersTeam.id).full} missed the final. Watch or simulate it to finish the
+          season.
+        </Standing>
+      )}
       <Games>
         {series.games.map((game) => {
           const away = namesOf(game.awaySeasonTeamId);
@@ -156,6 +211,7 @@ const FinalCard: React.FunctionComponent<Props> = ({ season, seasonTeams, series
             <Game key={game.id}>
               {score ? (
                 <GameResultLink
+                  id={resultId(game.id)}
                   to={gameBreakdownPath(season.id, game.id)}
                   aria-label={`${name}: ${away.full} ${score.awayScore}, ${home.full} ${score.homeScore}. Open the box score`}
                 >
@@ -177,12 +233,28 @@ const FinalCard: React.FunctionComponent<Props> = ({ season, seasonTeams, series
               {game === nextGame && (
                 <NextGame
                   game={game}
+                  away={away}
+                  home={home}
+                  onSimulate={(id) => {
+                    simulatedId.current = id;
+                  }}
                   isPlayers={isPlayers(game.homeSeasonTeamId) || isPlayers(game.awaySeasonTeamId)}
                 />
               )}
             </Game>
           );
         })}
+        {isUndecided && series.games.length === 2 && (
+          <Game>
+            <GameLine>
+              <GameName>Game 3</GameName>
+              <span>
+                <TeamName names={namesOf(series.secondPlace)} /> @{" "}
+                <TeamName names={namesOf(series.firstPlace)} />, if needed
+              </span>
+            </GameLine>
+          </Game>
+        )}
       </Games>
       {winner && <FinalMvp gameIds={series.games.map(({ id }) => id)} winner={winner} />}
     </Card>

@@ -1,22 +1,41 @@
 import * as React from "react";
 
+import { computeERA, formatIP } from "@blipit/league";
 import type { StarterChoice } from "@feat/leagues/utils/starterChoices";
 
-import { StarterList, StarterName, StarterOption, StarterRest } from "./styles";
+import { StarterList, StarterName, StarterOption, StarterRest, StarterStats } from "./styles";
 
 type Props = {
   starters: StarterChoice[];
+  /** Which game of the final this is. */
+  game: number;
   chosenId: string | null;
   onChange: (id: string) => void;
 };
 
-const restOf = ({ isRested, isNext, availability }: StarterChoice): string => {
-  const rest = isRested ? "Rested" : `Tired, ${Math.round(availability * 100)}% ready`;
-  return isNext ? `${rest}. Next in turn` : rest;
+const LAST_GAME = 3;
+
+const restOf = ({ isRested, isNext, daysSincePitching, readyIn }: StarterChoice, game: number) => {
+  if (isRested) return isNext ? "Rested. Next in turn" : "Rested";
+  const pitched = daysSincePitching === 1 ? "yesterday" : `${daysSincePitching} days ago`;
+  const readyFor = game + readyIn;
+  return [
+    `Pitched ${pitched}`,
+    readyFor <= LAST_GAME && `ready for game ${readyFor}`,
+    isNext && "next in turn",
+  ]
+    .filter(Boolean)
+    .join(", ");
+};
+
+const statsOf = ({ season }: StarterChoice): string => {
+  const era = season && computeERA(season.earnedRuns, season.outsPitched);
+  if (!season || era === null) return "Hasn't pitched this season";
+  return `${era.toFixed(2)} ERA, ${formatIP(season.outsPitched)} IP, ${season.strikeouts} K`;
 };
 
 /** Who starts for the player's team. A tired pitcher is listed, but only starts when all are. */
-const StarterPicker: React.FunctionComponent<Props> = ({ starters, chosenId, onChange }) => (
+const StarterPicker: React.FunctionComponent<Props> = ({ starters, game, chosenId, onChange }) => (
   <StarterList data-testid="starter-picker">
     <legend>Your starting pitcher</legend>
     {starters.map((starter) => {
@@ -30,8 +49,11 @@ const StarterPicker: React.FunctionComponent<Props> = ({ starters, chosenId, onC
             disabled={isDisabled}
             onChange={() => onChange(starter.id)}
           />
-          <StarterName>{starter.name}</StarterName>
-          <StarterRest>{restOf(starter)}</StarterRest>
+          <StarterName>
+            {starter.name}
+            <StarterStats>{statsOf(starter)}</StarterStats>
+          </StarterName>
+          <StarterRest>{restOf(starter, game)}</StarterRest>
         </StarterOption>
       );
     })}

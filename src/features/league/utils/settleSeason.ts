@@ -93,10 +93,14 @@ async function repairLastFinal(db: BallgameDb): Promise<void> {
   const seasons = await readStored<SeasonRecord>(db.seasons, {});
   const last = seasons.sort((a, b) => b.createdAt - a.createdAt).at(0);
   if (last?.status !== "complete" || last.playoffFormat !== FINAL_FORMAT) return;
+  // Only one season is played at a time.
+  if (seasons.some(({ status }) => status === "active")) return;
   const doc = await db.seasons.findOne(last.id).exec();
   if (!doc) return;
 
   const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId: last.id });
+  // An import that was cut short can leave a season without its games.
+  if (games.length === 0) return;
   const championTeamId = pickChampion(games, [], last);
   if (!isSeasonOver(games, last)) {
     await patchStored(doc, { status: "active", completedAt: null, championTeamId: null });

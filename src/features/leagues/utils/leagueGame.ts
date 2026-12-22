@@ -1,4 +1,4 @@
-import { finalGameNumber } from "@blipit/league";
+import { finalGameNumber, finalSeriesOf } from "@blipit/league";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { readStored } from "@feat/league/utils/seasonLock";
 
@@ -6,9 +6,10 @@ import type { BallgameDb } from "@storage/db";
 import type { ExhibitionGameSetup, SeasonRecord } from "@storage/types";
 
 import { buildSeasonGameSetup } from "./buildSeasonGameSetup";
+import { finalStanding } from "./finalStanding";
 import { loadSeasonTeamRoster } from "./loadSeasonTeamRoster";
 import { seasonTeamName } from "./seasonTeam";
-import { type StarterChoice, starterChoices } from "./starterChoices";
+import { seasonPitching, type StarterChoice, starterChoices } from "./starterChoices";
 
 interface Matchup {
   seasonId: string;
@@ -16,6 +17,8 @@ interface Matchup {
   homeName: string;
   /** Which game of the final this is, or null for a game of the regular season. */
   finalGame: number | null;
+  /** How the final stands. Empty for a game of the regular season. */
+  finalStory: string;
 }
 
 /** What can be done with a league game right now. Only an open one may be played. */
@@ -55,6 +58,13 @@ const playersSideOf = ({ season, away, home }: Records): 0 | 1 | null => {
   return away.customTeamId === userCustomTeamId ? 0 : null;
 };
 
+const finalStoryOf = async (db: BallgameDb, { game, away, home }: Records): Promise<string> => {
+  if (finalGameNumber(game) === null) return "";
+  const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId: game.seasonId });
+  const series = finalSeriesOf(games);
+  return series ? finalStanding(series, (id) => seasonTeamName(id === home.id ? home : away)) : "";
+};
+
 export const loadLeagueGame = async (db: BallgameDb, seasonGameId: string): Promise<LeagueGame> => {
   const records = await loadRecords(db, seasonGameId);
   if (!records) return { status: "unknown" };
@@ -64,6 +74,7 @@ export const loadLeagueGame = async (db: BallgameDb, seasonGameId: string): Prom
     awayName: seasonTeamName(away),
     homeName: seasonTeamName(home),
     finalGame: finalGameNumber(game),
+    finalStory: await finalStoryOf(db, records),
   };
 
   if (game.status === "completed") {
@@ -90,7 +101,12 @@ export const loadStarterChoices = async (
   if (!records || side === null) return [];
   const seasonTeam = side === 1 ? records.home : records.away;
   const team = await loadSeasonTeamRoster(db, seasonTeam);
-  return team ? starterChoices(db, seasonTeam.id, team, records.season.rulesetVersion) : [];
+  if (!team) return [];
+  const [starters, seasons] = await Promise.all([
+    starterChoices(db, seasonTeam.id, team, records.season.rulesetVersion),
+    seasonPitching(db, seasonTeam),
+  ]);
+  return starters.map((starter) => ({ ...starter, season: seasons.get(starter.id) ?? null }));
 };
 
 interface SetUpOptions {

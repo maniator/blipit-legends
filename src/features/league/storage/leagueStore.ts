@@ -479,6 +479,8 @@ function buildStore(getDbFn: GetDb) {
       const { seasonId, userSeasonTeamId } = input;
 
       return playInTurn(seasonId, async (db) => {
+        // The app can have been closed after the last regular game, before the final was added.
+        await settleSeason(db, seasonId);
         const { nextGameId, gamesSimulated } = await advanceToUserGame({
           seasonId,
           userSeasonTeamId,

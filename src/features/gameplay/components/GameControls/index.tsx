@@ -5,7 +5,7 @@ import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import { useBestPlays } from "@feat/broadcast/highlights/useBestPlays";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
-import { useGamePlace } from "@feat/gameplay/context/gamePlace";
+import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { Strategy } from "@feat/gameplay/context/index";
 import { decisionHelp } from "@feat/help/helpAddress";
 import Icon from "@shared/components/Icon";
@@ -183,8 +183,8 @@ const GameControls: React.FunctionComponent<Props> = ({
     onOpenChange: handleDecisionPanelOpenChange,
   };
 
-  // After a league game both buttons would lead to the schedule.
-  const showBack = onBackToHome && !(leadsTo === "schedule" && gameOver && onNewGame);
+  // After a league game both buttons would lead to the same page.
+  const showBack = onBackToHome && !(leadsTo !== "home" && gameOver && onNewGame);
 
   return (
     <>
@@ -196,7 +196,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             disabled={isCommitting}
             data-testid="back-to-home-button"
           >
-            {leadsTo === "schedule" ? "← Schedule" : "← Home"}
+            {LEAVING[leadsTo].leave}
           </Button>
         )}
         {gameOver &&
@@ -207,7 +207,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             </Button>
           ) : (
             <Button $variant="new" onClick={onNewGame} data-testid="new-game-button">
-              {leadsTo === "schedule" ? "Back to schedule" : "New Game"}
+              {LEAVING[leadsTo].afterGame}
             </Button>
           ))}
         <React.Suspense

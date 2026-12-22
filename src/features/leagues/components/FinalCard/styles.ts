@@ -13,6 +13,11 @@ export const CardTitle = styled.h2`
   font-size: ${({ theme }) => theme.fontSizes.h2};
   color: ${({ theme }) => theme.colors.textPrimary};
   margin: 0 0 ${({ theme }) => theme.spacing.xs};
+
+  /* Focused by the page, not by the player. */
+  &:focus {
+    outline: none;
+  }
 `;
 
 export const Standing = styled.p`
@@ -74,6 +79,42 @@ export const Actions = styled.div`
   flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.md};
   padding-bottom: ${({ theme }) => theme.spacing.md};
+`;
+
+export const LeftGame = styled.p`
+  color: ${({ theme }) => theme.colors.textHint};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  margin: 0 0 ${({ theme }) => theme.spacing.sm};
+`;
+
+export const ActionButton = styled.button<{ $primary: boolean }>`
+  ${({ $primary }) => $primary && "--icon-accent: currentColor;"}
+  min-height: 44px;
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.lg};
+  border-radius: ${({ theme }) => theme.radii.pill};
+  border: 1px solid
+    ${({ theme, $primary }) => ($primary ? theme.colors.accentPrimary : theme.colors.borderForm)};
+  background: ${({ theme, $primary }) => ($primary ? theme.colors.accentPrimary : "transparent")};
+  color: ${({ theme, $primary }) =>
+    $primary ? theme.colors.btnPrimaryText : theme.colors.textSecondaryLink};
+  font-family: inherit;
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    opacity: 0.85;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+  }
 `;
 
 export const Problem = styled.p`

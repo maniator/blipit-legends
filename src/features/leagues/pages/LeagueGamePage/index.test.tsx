@@ -53,6 +53,7 @@ const openGame = {
   awayName: "Owls",
   homeName: "Foxes",
   finalGame: null,
+  finalStory: "",
   status: "open",
 } as const;
 
@@ -199,28 +200,40 @@ describe("LeagueGamePage", () => {
   });
 
   describe("a game of the final", () => {
-    const starter = (id: string, availability: number, isNext = false) => ({
+    const starter = (id: string, readyIn: number, isNext = false) => ({
       id,
       name: `Pitcher ${id}`,
-      availability,
-      isRested: availability === 1,
+      daysSincePitching: 3 - readyIn,
+      readyIn,
+      season: { outsPitched: 27, earnedRuns: 3, strikeouts: 11 },
+      isRested: readyIn === 0,
       isNext,
     });
 
     beforeEach(() => {
-      vi.mocked(loadLeagueGame).mockResolvedValue({ ...openGame, finalGame: 2, playersSide: 1 });
+      vi.mocked(loadLeagueGame).mockResolvedValue({
+        ...openGame,
+        finalGame: 2,
+        finalStory: "Owls lead 1–0.",
+        playersSide: 1,
+      });
       vi.mocked(loadStarterChoices).mockResolvedValue([
-        starter("a", 0.4),
-        starter("b", 1, true),
-        starter("c", 1),
+        starter("a", 1),
+        starter("b", 0, true),
+        starter("c", 0),
       ]);
     });
 
     it("lets the player choose a rested starter first", async () => {
       openPage({ choice: "manage" });
       expect(await screen.findByRole("radio", { name: /Pitcher b/ })).toBeChecked();
-      expect(screen.getByRole("radio", { name: /Pitcher a.*40% ready/ })).toBeDisabled();
-      expect(screen.getByText(/Game 2 of the final/)).toBeInTheDocument();
+      const tired = screen.getByRole("radio", { name: /Pitcher a/ });
+      expect(tired).toBeDisabled();
+      expect(tired.closest("label")).toHaveTextContent("3.00 ERA, 9.0 IP, 11 K");
+      expect(tired.closest("label")).toHaveTextContent("Pitched 2 days ago, ready for game 3");
+      expect(screen.getByText("The final, game 2. Owls lead 1–0.")).toBeInTheDocument();
+      // Managing was chosen already, on the page before.
+      expect(screen.queryByRole("button", { name: /Watch/ })).not.toBeInTheDocument();
       expect(setUpLeagueGame).not.toHaveBeenCalled();
 
       fireEvent.click(screen.getByRole("radio", { name: /Pitcher c/ }));

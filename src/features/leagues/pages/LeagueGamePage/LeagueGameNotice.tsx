@@ -20,6 +20,8 @@ interface Props {
   seasonId: string | null;
   /** Who can start for the player's team. Empty when there is nothing to choose. */
   starters?: StarterChoice[];
+  /** What the player pressed to get here. Only the starter is still open then. */
+  choice?: Choice | null;
   onChoose?: (choice: Choice, starterId: string | null) => void;
 }
 
@@ -36,14 +38,14 @@ const describe = (game: LeagueGame | null): { title: string; text: string } => {
       text: "Seasons are stored on the device they were started on, so a link to a league game only works there.",
     };
   }
-  const { awayName, homeName, finalGame } = game;
-  const inFinal = finalGame === null ? "" : ` Game ${finalGame} of the final.`;
+  const { awayName, homeName, finalGame, finalStory } = game;
+  const inFinal = `The final, game ${finalGame}. ${finalStory}`;
   switch (game.status) {
     case "finished":
       return {
         title: `${awayName} ${game.awayScore}, ${homeName} ${game.homeScore}`,
         text: finalGame
-          ? `Final score.${inFinal}`
+          ? inFinal
           : "Final score. This game has been played and counts in the standings.",
       };
     case "season_over":
@@ -61,7 +63,7 @@ const describe = (game: LeagueGame | null): { title: string; text: string } => {
     case "open":
       return {
         title: `${awayName} @ ${homeName}`,
-        text: `This game hasn't been played yet.${inFinal}`,
+        text: finalGame ? inFinal : "This game hasn't been played yet.",
       };
   }
 };
@@ -73,13 +75,21 @@ const LeagueGameNotice: React.FunctionComponent<Props> = ({
   game,
   seasonId,
   starters = NO_STARTERS,
+  choice = null,
   onChoose,
 }) => {
   const navigate = useNavigate();
   useTellNoGame();
   const { title, text } = describe(game);
-  const goBack = () => navigate(seasonId ? `/leagues/${seasonId}/schedule` : "/leagues");
+  const isFinal = game !== null && game.status !== "unknown" && game.finalGame !== null;
+  const back = !seasonId
+    ? { to: "/leagues", label: "← Leagues", action: "Go to Leagues" }
+    : isFinal
+      ? { to: `/leagues/${seasonId}`, label: "← The final", action: "Go to the final" }
+      : { to: `/leagues/${seasonId}/schedule`, label: "← Schedule", action: "Go to the schedule" };
+  const goBack = () => navigate(back.to);
   const isOpen = game?.status === "open";
+  const mayManage = isOpen && game.playersSide !== null;
   const [starterId, setStarterId] = React.useState(
     () => starters.find(({ isNext }) => isNext)?.id ?? null,
   );
@@ -92,26 +102,31 @@ const LeagueGameNotice: React.FunctionComponent<Props> = ({
     <PageContainer data-testid="league-game-notice">
       <PageHeader>
         <BackBtn type="button" onClick={goBack}>
-          {seasonId ? "← Schedule" : "← Leagues"}
+          {back.label}
         </BackBtn>
       </PageHeader>
       <NoticeTitle ref={titleRef} tabIndex={-1}>
         {title}
       </NoticeTitle>
       <NoticeText>{text}</NoticeText>
-      {isOpen && starters.length > 0 && (
-        <StarterPicker starters={starters} chosenId={starterId} onChange={setStarterId} />
+      {isOpen && game.finalGame !== null && starters.length > 0 && (
+        <StarterPicker
+          starters={starters}
+          game={game.finalGame}
+          chosenId={starterId}
+          onChange={setStarterId}
+        />
       )}
       <ChoiceRow>
-        {isOpen && game.playersSide !== null && (
+        {mayManage && choice !== "watch" && (
           <NoticeButton type="button" $primary onClick={() => onChoose?.("manage", starterId)}>
             <Icon name="play" /> Play in Manager Mode
           </NoticeButton>
         )}
-        {isOpen && (
+        {isOpen && !(mayManage && choice === "manage") && (
           <NoticeButton
             type="button"
-            $primary={game.playersSide === null}
+            $primary={!mayManage || choice === "watch"}
             onClick={() => onChoose?.("watch", starterId)}
           >
             <Icon name="watch" /> Watch
@@ -119,7 +134,7 @@ const LeagueGameNotice: React.FunctionComponent<Props> = ({
         )}
         {!isOpen && (
           <NoticeButton type="button" $primary onClick={goBack}>
-            {seasonId ? "Go to the schedule" : "Go to Leagues"}
+            {back.action}
           </NoticeButton>
         )}
       </ChoiceRow>

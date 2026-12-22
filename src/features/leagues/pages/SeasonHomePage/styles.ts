@@ -135,6 +135,17 @@ export const StandingsTeamName = styled.span`
   color: ${({ theme }) => theme.colors.textPrimary};
 `;
 
+export const YourTeam = styled.span`
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.accentPrimary};
+`;
+
+export const StandingsHeading = styled.h2`
+  font-size: ${({ theme }) => theme.fontSizes.h3};
+  color: ${({ theme }) => theme.colors.textPrimary};
+  margin: 0 0 ${({ theme }) => theme.spacing.sm};
+`;
+
 export const SimulateSection = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing.xl};
 `;

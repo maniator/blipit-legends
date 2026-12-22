@@ -73,6 +73,8 @@ export const StarterOption = styled.label<{ $isDisabled: boolean }>`
   cursor: ${({ $isDisabled }) => ($isDisabled ? "not-allowed" : "pointer")};
 
   input {
+    flex-shrink: 0;
+    color-scheme: dark;
     accent-color: ${({ theme }) => theme.colors.accentPrimary};
     width: 18px;
     height: 18px;
@@ -82,6 +84,14 @@ export const StarterOption = styled.label<{ $isDisabled: boolean }>`
 
 export const StarterName = styled.span`
   font-weight: 600;
+`;
+
+export const StarterStats = styled.span`
+  display: block;
+  white-space: nowrap;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  font-weight: 400;
+  color: ${({ theme }) => theme.colors.textHint};
 `;
 
 export const StarterRest = styled.span`

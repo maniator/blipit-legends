@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { isFinalGame } from "@blipit/league";
 import AppLoadingFallback from "@feat/gameplay/components/AppLoadingFallback";
 import Game from "@feat/gameplay/components/Game";
 import GamePageWrapper from "@feat/gameplay/components/GamePageWrapper";
@@ -52,6 +53,7 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       ? null
       : ((location.state as LeagueGameLocationState)?.choice ?? null),
   );
+  const isFinal = isFinalGame({ id: seasonGameId });
   const [starterId, setStarterId] = React.useState<string | null>(null);
   const [view, setView] = React.useState<View>({ name: "loading" });
 
@@ -102,13 +104,13 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
 
   const place = React.useMemo<GamePlace>(
     () => ({
-      leadsTo: "schedule",
+      leadsTo: isFinal ? "final" : "schedule",
       openSave: (save) => {
         const state: GameLocationState = { pendingLoadSave: save, pendingGameSetup: null };
         navigate("/game", { state });
       },
     }),
-    [navigate],
+    [navigate, isFinal],
   );
 
   if (view.name === "loading") return <AppLoadingFallback label="Loading game…" />;
@@ -120,6 +122,7 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
         game={game}
         seasonId={game.status === "unknown" ? null : game.seasonId}
         starters={view.starters}
+        choice={choice}
         onChoose={(chosen, chosenStarterId) => {
           setView({ name: "loading" });
           setStarterId(chosenStarterId);
@@ -129,14 +132,14 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
     );
   }
 
-  const goToSchedule = () => navigate(`/leagues/${view.seasonId}/schedule`);
+  const leave = () => navigate(`/leagues/${view.seasonId}${isFinal ? "" : "/schedule"}`);
   return (
     <GamePlaceProvider value={place}>
       <GamePageWrapper>
         {(onSavingStateChange) => (
           <Game
-            onBackToHome={goToSchedule}
-            onNewGame={goToSchedule}
+            onBackToHome={leave}
+            onNewGame={leave}
             onGameSessionStarted={ctx.onGameSessionStarted}
             pendingGameSetup={view.setup}
             onConsumeGameSetup={handleConsumeSetup}

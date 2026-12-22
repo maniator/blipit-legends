@@ -67,7 +67,13 @@ afterEach(async () => {
 });
 
 describe("loadLeagueGame", () => {
-  const matchup = { seasonId: "s_1", awayName: "away", homeName: "Boise home", finalGame: null };
+  const matchup = {
+    seasonId: "s_1",
+    awayName: "away",
+    homeName: "Boise home",
+    finalGame: null,
+    finalStory: "",
+  };
 
   it("doesn't know a game that is not on this device", async () => {
     await addSeason();
