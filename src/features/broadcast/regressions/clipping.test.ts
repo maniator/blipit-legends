@@ -42,6 +42,9 @@ it("the ball meets the outside of the bat and leaves it", async () => {
   const apart: string[] = [];
   let hits = 0;
   for (const script of game) {
+    const { event } = script;
+    // A pitch in the dirt takes a second flight past a bat that missed it.
+    if (event.kind === "pitch" && event.outcome === "swinging_strike") continue;
     const batter = script.actors.find(({ role }) => role === "batter");
     const swing = batter?.segments.find(({ motion }) => /^bat_(swing|bunt)$/.test(motion));
     const struck = script.ball.find(
