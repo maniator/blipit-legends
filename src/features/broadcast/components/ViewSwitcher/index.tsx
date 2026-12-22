@@ -44,8 +44,7 @@ export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
   const possible = onRadio || unavailableReason === null;
   const chosen: Choosable = view === "classic" || !possible ? "classic" : onRadio ? "radio" : view;
   const spare = onRadio ? "broadcast" : "radio";
-  const views =
-    compact && unavailableReason === null ? VIEWS.filter(({ value }) => value !== spare) : VIEWS;
+  const views = compact && note === null ? VIEWS.filter(({ value }) => value !== spare) : VIEWS;
   const choose = (value: Choosable) => {
     if (value === "radio") setSettings(chooseWatching(settings, "radio"));
     else if (value === "broadcast" && onRadio) setSettings(chooseWatching(settings, "tv"));

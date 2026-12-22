@@ -77,6 +77,15 @@ export const rowNumber = (choice: SeatChoice): number => {
   return row - SECTIONS[section]!.rows[0]!.index + 1;
 };
 
+/** How finely the row and place sliders move: one step is one row, or one seat. */
+export const stepsFor = (choice: SeatChoice): { rows: number; places: number } => {
+  const { row, section } = seatFor(choice);
+  return {
+    rows: SECTIONS[section]!.rows.length - 1,
+    places: seatsIn(section).filter((seat) => seat.row === row).length - 1,
+  };
+};
+
 export const eyeAt = ({ x, y, z, yaw }: Seat): Vec3 => [
   x + Math.sin(yaw) * 0.08,
   y + EYE,
@@ -100,22 +109,22 @@ const beside = (x: number, z: number): number =>
     { u: HOME_PLATE_U, metres: Infinity },
   ).u;
 
-/** Good seats for someone who does not want to study a map. */
+/** Good seats for someone who does not want to study a map: front rows, with nobody in the way. */
 export const FAVORITE_SEATS: readonly { label: string; seat: SeatChoice }[] = [
-  { label: "Behind home plate", seat: { section: sectionAt("lower", HOME_PLATE_U), row: 0.45, place: 0.25 } }, // prettier-ignore
-  { label: "First-base line", seat: { section: sectionAt("lower", beside(34, -16)), row: 0.2, place: 0.5 } }, // prettier-ignore
-  { label: "Third-base line", seat: { section: sectionAt("lower", beside(-34, -16)), row: 0.2, place: 0.5 } }, // prettier-ignore
-  { label: "Upper deck", seat: { section: sectionAt("upper", HOME_PLATE_U + 14), row: 0.1, place: 0.5 } }, // prettier-ignore
-  { label: "Right-field bleachers", seat: { section: sectionAt("bleacher", fenceAt(0.36)), row: 0.1, place: 0.5 } }, // prettier-ignore
+  { label: "Behind home plate", seat: { section: sectionAt("lower", HOME_PLATE_U), row: 0, place: 0.25 } }, // prettier-ignore
+  { label: "First-base line", seat: { section: sectionAt("lower", beside(34, -16)), row: 0, place: 0.3 } }, // prettier-ignore
+  { label: "Third-base line", seat: { section: sectionAt("lower", beside(-34, -16)), row: 0, place: 0.7 } }, // prettier-ignore
+  { label: "Upper deck", seat: { section: sectionAt("upper", HOME_PLATE_U + 14), row: 0, place: 0.8 } }, // prettier-ignore
+  { label: "Right-field bleachers", seat: { section: sectionAt("bleacher", fenceAt(0.36)), row: 0, place: 0.5 } }, // prettier-ignore
 ];
 
 export const DEFAULT_SEAT: SeatChoice = FAVORITE_SEATS[1]!.seat;
 
 /** Middle of the stadium's big screen, and the way it faces. */
-export const SCREEN: { centre: Vec3; facing: GroundPoint } = (() => {
+export const SCREEN: { centre: Vec3; width: number; facing: GroundPoint } = (() => {
   const [x, z] = offsetPoint(fenceAt(-0.315), 21.5);
   const metres = Math.hypot(x, z);
-  return { centre: [x, 19.8, z], facing: [-x / metres, -z / metres] };
+  return { centre: [x, 19.8, z], width: 26, facing: [-x / metres, -z / metres] };
 })();
 /** Past this angle from straight on, a screen is a sliver. */
 const WIDEST = (72 * Math.PI) / 180;

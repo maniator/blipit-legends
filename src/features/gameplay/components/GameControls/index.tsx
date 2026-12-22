@@ -274,6 +274,7 @@ const GameControls: React.FunctionComponent<Props> = ({
           onNewGame={onNewGame}
           isCommitting={isCommitting}
           onUnavailable={onBroadcastUnavailable}
+          pictureProblem={broadcastProblem}
         />
       )}
       {!inBroadcast && gameStarted && managerMode && (

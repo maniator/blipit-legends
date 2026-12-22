@@ -33,7 +33,8 @@ const setUp = (quality: QualityLevel, looking: readonly [number, number, number]
     park: park as unknown as Ballpark,
     quality,
   });
-  const update = (dt = 1) => feed.update({ script, time: 1 }, viewer, 0, dt, pose);
+  const update = (dt = 1) =>
+    feed.update({ frame: { script, time: 1 }, viewer, clock: 0, dt, pose });
   return { feed, order, park, pose, renderer, update, viewer };
 };
 

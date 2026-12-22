@@ -2,7 +2,17 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type { PerspectiveCamera } from "three";
 
 import type { Seat } from "../ballpark/stands";
-import { type Attention, drift, type Gaze, gazeAt, lensFor, spotToWatch } from "./gaze";
+import type { Attention, Gaze } from "./gaze";
+import {
+  drift,
+  ease,
+  followBall,
+  gazeAt,
+  lensFor,
+  lensForScreen,
+  spotToWatch,
+  zoomed,
+} from "./gaze";
 import { eyeAt, SCREEN } from "./seats";
 
 const MAX_ZOOM = 7;
@@ -12,6 +22,10 @@ const PITCH = { down: -1.1, up: 0.9 };
 const WHEEL = 0.0012;
 const STEP = 1.25;
 const TURN = 0.06;
+/** Pixels a finger may wander and still be a tap, which must not stop the view from following. */
+const TAP = 8;
+const KEYS_HELP =
+  "Your view of the ballpark. Arrow keys look around, plus and minus zoom, Home goes back to the play.";
 
 const clamp = (v: number, low: number, high: number): number => Math.min(high, Math.max(low, v));
 
@@ -20,10 +34,14 @@ export class SeatCamera {
   private eye: Vec3 = [0, 0, 0];
   private gaze: Gaze = { yaw: 0, pitch: 0 };
   private zoom = 1;
+  /** Vertical lens angle before the viewer's own zoom. Glides like the head does. */
+  private lens = 0;
   /** Turn at once instead of gliding: a new seat, or motion that would bother the viewer. */
   private jump = true;
-  private readonly pointers = new Map<number, { x: number; y: number }>();
-  private readonly before: { tabIndex: number; touch: string };
+  private readonly pointers = new Map<number, { x: number; y: number; dragging: boolean }>();
+  private readonly before: { tabIndex: number; touch: string; hidden: string | null };
+  /** False while the television cameras have the picture, as in a replay. */
+  private active = true;
   attention: Attention = "play";
 
   constructor(
@@ -32,13 +50,21 @@ export class SeatCamera {
     private readonly onAttention: (attention: Attention) => void,
     public still: boolean,
   ) {
-    this.before = { tabIndex: canvas.tabIndex, touch: canvas.style.touchAction };
+    this.before = {
+      tabIndex: canvas.tabIndex,
+      touch: canvas.style.touchAction,
+      hidden: canvas.getAttribute("aria-hidden"),
+    };
     canvas.tabIndex = 0;
     canvas.style.touchAction = "none";
+    canvas.removeAttribute("aria-hidden");
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", KEYS_HELP);
     canvas.addEventListener("pointerdown", this.handleDown);
     canvas.addEventListener("pointermove", this.handleMove);
     canvas.addEventListener("pointerup", this.handleUp);
     canvas.addEventListener("pointercancel", this.handleUp);
+    canvas.addEventListener("lostpointercapture", this.handleUp);
     canvas.addEventListener("wheel", this.handleWheel, { passive: false });
     canvas.addEventListener("keydown", this.handleKey);
   }
@@ -50,6 +76,11 @@ export class SeatCamera {
     this.look("play");
   }
 
+  setActive(active: boolean): void {
+    if (!active) this.pointers.clear();
+    this.active = active;
+  }
+
   look(attention: Attention): void {
     if (attention === this.attention) return;
     this.attention = attention;
@@ -58,19 +89,31 @@ export class SeatCamera {
 
   /** `ball` is where a batted ball is, or null while there is none to follow. */
   update(ball: Vec3 | null, dt: number): void {
-    if (this.attention !== "own") {
-      const spot =
-        this.attention === "screen" ? SCREEN.centre : spotToWatch(this.still ? null : ball);
-      const wanted = gazeAt(this.eye, spot);
-      this.gaze = this.jump || this.still ? wanted : drift(this.gaze, wanted, dt);
-    }
+    const { aspect } = this.camera;
+    const usual = lensFor(this.eye, aspect, 1);
+    let wanted = { gaze: this.gaze, fov: usual };
+    if (this.attention === "screen") {
+      const metres = Math.hypot(...SCREEN.centre.map((v, i) => v - this.eye[i]));
+      wanted = {
+        gaze: gazeAt(this.eye, SCREEN.centre),
+        fov: Math.min(usual, lensForScreen(metres, SCREEN.width, aspect)),
+      };
+    } else if (this.attention === "play")
+      wanted =
+        ball && !this.still
+          ? followBall(this.eye, ball, { fov: usual, aspect })
+          : { gaze: gazeAt(this.eye, spotToWatch(null)), fov: usual };
+    const atOnce = this.jump || this.still;
+    if (this.attention !== "own")
+      this.gaze = atOnce ? wanted.gaze : drift(this.gaze, wanted.gaze, dt);
+    this.lens = atOnce ? wanted.fov : ease(this.lens, wanted.fov, dt);
     this.jump = false;
     const { yaw, pitch } = this.gaze;
     const [x, y, z] = this.eye;
     const flat = Math.cos(pitch);
     this.camera.position.set(x, y, z);
     this.camera.lookAt(x + Math.sin(yaw) * flat, y + Math.sin(pitch), z + Math.cos(yaw) * flat);
-    const fov = lensFor(this.eye, this.camera.aspect, this.zoom);
+    const fov = zoomed(this.lens, this.zoom);
     if (this.camera.fov === fov) return;
     this.camera.fov = fov;
     this.camera.updateProjectionMatrix();
@@ -95,20 +138,23 @@ export class SeatCamera {
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
 
-  private handleDown = ({ pointerId, clientX: x, clientY: y }: PointerEvent): void => {
+  private handleDown = ({ pointerId, button, clientX: x, clientY: y }: PointerEvent): void => {
+    if (!this.active || button > 0) return;
     this.canvas.setPointerCapture?.(pointerId);
-    this.pointers.set(pointerId, { x, y });
+    this.pointers.set(pointerId, { x, y, dragging: false });
   };
 
   private handleMove = ({ pointerId, clientX: x, clientY: y }: PointerEvent): void => {
     const was = this.pointers.get(pointerId);
     if (!was) return;
+    if (!was.dragging && this.pointers.size === 1 && Math.hypot(x - was.x, y - was.y) < TAP) return;
     const spread = this.spread;
-    this.pointers.set(pointerId, { x, y });
+    this.pointers.set(pointerId, { x, y, dragging: true });
     if (spread !== null) {
       this.zoomBy(this.spread! / Math.max(1, spread));
       return;
     }
+    if (this.pointers.size > 1) return;
     // The scene stays under the finger: a picture's height is as many radians as the lens sees.
     const perPixel = (this.camera.fov * Math.PI) / 180 / Math.max(1, this.canvas.clientHeight);
     if (x !== was.x || y !== was.y) this.turn((x - was.x) * perPixel, (y - was.y) * perPixel);
@@ -119,12 +165,13 @@ export class SeatCamera {
   };
 
   private handleWheel = (event: WheelEvent): void => {
+    if (!this.active) return;
     event.preventDefault();
     this.zoomBy(Math.exp(-clamp(event.deltaY, -240, 240) * WHEEL));
   };
 
   private handleKey = (event: KeyboardEvent): void => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!this.active || event.ctrlKey || event.metaKey || event.altKey) return;
     const step = TURN / this.zoom;
     const actions: Record<string, () => void> = {
       ArrowLeft: () => this.turn(step, 0),
@@ -146,10 +193,14 @@ export class SeatCamera {
     const { canvas, before } = this;
     canvas.tabIndex = before.tabIndex;
     canvas.style.touchAction = before.touch;
+    canvas.removeAttribute("role");
+    canvas.removeAttribute("aria-label");
+    if (before.hidden !== null) canvas.setAttribute("aria-hidden", before.hidden);
     canvas.removeEventListener("pointerdown", this.handleDown);
     canvas.removeEventListener("pointermove", this.handleMove);
     canvas.removeEventListener("pointerup", this.handleUp);
     canvas.removeEventListener("pointercancel", this.handleUp);
+    canvas.removeEventListener("lostpointercapture", this.handleUp);
     canvas.removeEventListener("wheel", this.handleWheel);
     canvas.removeEventListener("keydown", this.handleKey);
   }

@@ -29,6 +29,14 @@ interface Options {
   quality: QualityLevel;
 }
 
+interface Moment {
+  frame: { script: PlayScript; time: number };
+  viewer: Camera;
+  clock: number;
+  dt: number;
+  pose: (camera: PerspectiveCamera) => void;
+}
+
 export class LiveFeed {
   private readonly camera = new PerspectiveCamera(30, WIDTH / HEIGHT, 0.3, 900);
   private readonly rig = new CameraRig(this.camera);
@@ -50,13 +58,7 @@ export class LiveFeed {
    * Call before the players are posed for the viewer: `pose` shows only those a camera can see.
    * `clock` is the ballpark's own time.
    */
-  update(
-    frame: { script: PlayScript; time: number },
-    viewer: Camera,
-    clock: number,
-    dt: number,
-    pose: (camera: PerspectiveCamera) => void,
-  ): void {
+  update({ frame, viewer, clock, dt, pose }: Moment): void {
     const { renderer, scene, park, quality } = this.options;
     const rate = RATE[quality];
     if (!rate || !park.setLivePicture) return;

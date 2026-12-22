@@ -14,6 +14,7 @@ import ReplayBar from "../ReplayBar";
 import Scorebug from "../Scorebug";
 import { scorebugView, thirdOutView } from "../scorebugView";
 import SeatBar from "../SeatBar";
+import SeatCall from "../SeatCall";
 import { nextCamera } from "../settings";
 import SettingsPanel from "../SettingsPanel";
 import { IconButton } from "../shared.styles";
@@ -50,6 +51,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   floating,
   picture,
   seat = null,
+  pictureProblem = null,
   alerts,
   voice,
   manager,
@@ -152,6 +154,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           $covered={deciding || panel !== null}
           $clear={controlsIdle && !settings.captions}
         >
+          {seat && graphic && !replaying && <SeatCall graphic={graphic} />}
           {/* Television puts cards on the picture; in the stands there is only the park. */}
           {graphic && !replaying && !seat && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
@@ -188,7 +191,13 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   <Icon name="close" />
                 </IconButton>
               </PanelHeader>
-              {panel === "watch" && <WatchPanel settings={settings} onChange={onSettingsChange} />}
+              {panel === "watch" && (
+                <WatchPanel
+                  settings={settings}
+                  onChange={onSettingsChange}
+                  pictureProblem={pictureProblem}
+                />
+              )}
               {panel === "settings" && (
                 <SettingsPanel
                   settings={settings}
@@ -238,7 +247,6 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             />
           )}
           {!replaying && <ViewActions fullscreen={fullscreen} floating={floating} />}
-          {seat && !replaying && !deciding && panel === null && <SeatBar seat={seat} />}
           {settings.watching === "tv" &&
             picture &&
             settings.camera === "free" &&
@@ -250,6 +258,9 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               />
             )}
         </TransportSlot>
+        {seat && !replaying && !deciding && panel === null && (
+          <SeatBar seat={seat} idle={controlsIdle} />
+        )}
       </Frame>
     </Stage>
   );

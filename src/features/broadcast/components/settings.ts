@@ -18,6 +18,8 @@ export type Watching = "tv" | "radio" | "seat";
 /** Viewer preferences for 3D Broadcast. Independent of Classic's speed and volumes. */
 export interface BroadcastSettings {
   watching: Watching;
+  /** The announcers last used with each way of watching, once it has been left. */
+  announcers: Partial<Record<Watching, AnnouncerChoice>>;
   /** Where the viewer sits. Null until they have chosen. */
   seat: SeatChoice | null;
   pacing: Pacing;
@@ -95,6 +97,7 @@ export const CHANNELS: Option<AudioChannel>[] = [
 
 export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   watching: "tv",
+  announcers: {},
   seat: null,
   pacing: "realistic",
   camera: "auto",
@@ -134,6 +137,7 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
   const defaults = DEFAULT_BROADCAST_SETTINGS;
   const result: BroadcastSettings = {
     watching: pick(WATCH_OPTIONS, source.watching, defaults.watching),
+    announcers: {},
     seat: seatOf(source.seat),
     pacing: pick(PACING_OPTIONS, source.pacing, defaults.pacing),
     camera: pick(CAMERA_OPTIONS, source.camera, defaults.camera),
@@ -151,6 +155,11 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     const volume = volumes[channel];
     if (typeof volume === "number" && volume >= 0 && volume <= 1) result.volumes[channel] = volume;
     result.muted[channel] = flag(muted[channel], defaults.muted[channel]);
+  }
+  const announcers = isRecord(source.announcers) ? source.announcers : {};
+  for (const { value: way } of WATCH_OPTIONS) {
+    const known = ANNOUNCER_OPTIONS.find(({ value }) => value === announcers[way]);
+    if (known) result.announcers[way] = known.value;
   }
   return result;
 };
@@ -176,15 +185,20 @@ export const chooseAnnouncers = (
 
 /**
  * Another way to follow the game, with the sound that belongs to it. The announcers are only the
- * starting point: somebody may well bring a radio to the ballpark.
+ * starting point: somebody may well bring a radio to the ballpark, and finds it again next time.
  */
 export const chooseWatching = (
   settings: BroadcastSettings,
   watching: Watching,
 ): Partial<BroadcastSettings> => {
   if (watching === settings.watching) return {};
-  const announcers = { tv: "television", radio: "radio", seat: "off" } as const;
-  return { watching, ...chooseAnnouncers(settings, announcers[watching]) };
+  const usual = { tv: "television", radio: "radio", seat: "off" } as const;
+  const announcers = { ...settings.announcers, [settings.watching]: announcerChoice(settings) };
+  return {
+    watching,
+    announcers,
+    ...chooseAnnouncers(settings, announcers[watching] ?? usual[watching]),
+  };
 };
 
 export const nextCamera = (camera: CameraChoice): CameraChoice => {

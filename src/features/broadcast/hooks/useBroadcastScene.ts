@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
+import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden";
 import type { Director } from "@feat/broadcast/director/Director";
 import { whyFailed } from "@feat/broadcast/downloadProblem";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
@@ -137,12 +138,17 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
   React.useEffect(() => {
     if (status.phase !== "sound") return;
     let last = performance.now();
-    const ticker = window.setInterval(() => {
+    const tick = () => {
       const now = performance.now();
       director.advance((now - last) / 1000);
       last = now;
-    }, SOUND_TICK_MS);
-    return () => window.clearInterval(ticker);
+    };
+    overdue.current = tick;
+    const ticker = window.setInterval(tick, SOUND_TICK_MS);
+    return () => {
+      overdue.current = () => {};
+      window.clearInterval(ticker);
+    };
   }, [director, status.phase]);
 
   React.useEffect(() => {
@@ -195,13 +201,15 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     };
   }, [director, status]);
 
+  const hidden = useDocumentHidden();
+  const inBackground = floating || (status.phase === "sound" && hidden);
   React.useEffect(() => {
-    if (!floating) return;
+    if (!inBackground) return;
     // Written in one expression so that the bundler recognises the worker.
     const ticker = new Worker(new URL("../floating/ticker.worker.ts", import.meta.url), {
       type: "module",
     });
     ticker.onmessage = () => overdue.current();
     return () => ticker.terminate();
-  }, [floating]);
+  }, [inBackground]);
 };

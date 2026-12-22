@@ -34,6 +34,10 @@ export const Way = styled.label`
     background: ${({ theme }) => theme.colors.accentPrimary};
     color: ${({ theme }) => theme.colors.btnPrimaryText};
   }
+  &:has(input:disabled) {
+    opacity: 0.5;
+    cursor: default;
+  }
   &:has(input:focus-visible) {
     outline: 3px solid ${({ theme }) => theme.colors.accentBright};
     outline-offset: 2px;
@@ -83,6 +87,11 @@ export const Here = styled.circle`
   pointer-events: none;
 `;
 
+/** The names are long, so the list gets a line to itself. */
+export const Sections = styled.div`
+  display: grid;
+`;
+
 export const Slider = styled.div`
   display: grid;
   grid-template-columns: 5em minmax(0, 1fr);
@@ -100,7 +109,11 @@ export const Slider = styled.div`
 
 export const Favorites = styled.div`
   display: flex;
-  flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.sm};
-  padding: ${({ theme }) => theme.spacing.sm} 0;
+  padding: ${({ theme }) => theme.spacing.xs} 0 ${({ theme }) => theme.spacing.sm};
+  overflow-x: auto;
+
+  button {
+    flex-shrink: 0;
+  }
 `;

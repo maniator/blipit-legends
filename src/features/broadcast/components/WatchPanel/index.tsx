@@ -8,6 +8,8 @@ import { Hint, Way, Ways } from "./styles";
 type Props = {
   settings: BroadcastSettings;
   onChange: (patch: Partial<BroadcastSettings>) => void;
+  /** Why only radio works here. Null when all three do. */
+  pictureProblem?: string | null;
 };
 
 const HINTS: Record<Watching, string> = {
@@ -17,7 +19,11 @@ const HINTS: Record<Watching, string> = {
 };
 
 /** How to follow the game: on television, on the radio, or from a seat in the ballpark. */
-const WatchPanel: React.FunctionComponent<Props> = ({ settings, onChange }) => {
+const WatchPanel: React.FunctionComponent<Props> = ({
+  settings,
+  onChange,
+  pictureProblem = null,
+}) => {
   const { watching } = settings;
   const name = React.useId();
   return (
@@ -30,6 +36,7 @@ const WatchPanel: React.FunctionComponent<Props> = ({ settings, onChange }) => {
               name={name}
               value={value}
               checked={watching === value}
+              disabled={value !== "radio" && pictureProblem !== null}
               onChange={() => onChange(chooseWatching(settings, value))}
             />
             {label}
@@ -37,6 +44,7 @@ const WatchPanel: React.FunctionComponent<Props> = ({ settings, onChange }) => {
         ))}
       </Ways>
       <Hint>{HINTS[watching]}</Hint>
+      {pictureProblem && <Hint>{pictureProblem}</Hint>}
       {watching === "seat" && (
         <SeatPicker seat={settings.seat} onChoose={(seat) => onChange({ seat })} />
       )}

@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled, { css, keyframes } from "styled-components";
 
 /** Sits behind the ordinary overlay, clear of the scorebug above and the controls below. */
@@ -9,6 +10,7 @@ export const Set = styled.div`
   align-items: center;
   justify-content: center;
   gap: ${({ theme }) => theme.spacing.md};
+  /* The scorebug's height above and the controls' below. */
   padding: 96px ${({ theme }) => theme.spacing.xl} 84px;
   box-sizing: border-box;
   overflow: hidden;
@@ -19,6 +21,12 @@ export const Set = styled.div`
     ${({ theme }) => theme.colors.bgInputSm},
     ${({ theme }) => theme.colors.bgVoid} 75%
   );
+
+  /* Sideways phones: the scorebug sits beside the words, and the bars make room for them. */
+  ${mq.phoneLandscape} {
+    padding: ${({ theme }) => theme.spacing.md} 200px 64px;
+    gap: ${({ theme }) => theme.spacing.xs};
+  }
 `;
 
 export const OnAir = styled.span<{ $lit: boolean }>`
@@ -45,8 +53,12 @@ export const Bars = styled.div<{ $moving: boolean }>`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.xs};
-  height: 44px;
+  height: ${({ theme }) => theme.sizes.btnLg};
   flex-shrink: 0;
+
+  ${mq.phoneLandscape} {
+    display: none;
+  }
 
   i {
     width: 5px;
@@ -66,8 +78,12 @@ export const Speaker = styled.strong`
 `;
 
 export const Line = styled.p`
-  max-width: 34em;
+  max-width: 30em;
   margin: 0;
   font-size: ${({ theme }) => theme.fontSizes.display};
   line-height: 1.45;
+
+  ${mq.desktop} {
+    font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
+  }
 `;

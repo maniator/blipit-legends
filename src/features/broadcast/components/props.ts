@@ -94,6 +94,8 @@ export interface BroadcastOverlayProps {
   picture: PictureControls | null;
   /** Set while the viewer sits in the stands. */
   seat?: SeatControls | null;
+  /** Why TV and the seat cannot be chosen on this device. Null when they can. */
+  pictureProblem?: string | null;
   alerts: AlertControls;
   voice: VoiceControls;
   manager: ManagerControls;

@@ -13,11 +13,22 @@ import {
   seatFor,
   sectionName,
   seesScreen,
+  stepsFor,
 } from "@feat/broadcast/renderer/seat/seats";
 
-import { Field } from "../SettingsPanel/styles";
-import { QuietButton, SelectBox } from "../shared.styles";
-import { Favorites, Grass, Here, Hint, Infield, Map, SectionShape, Slider, Video } from "./styles";
+import { QuietButton, SelectBox, TextButton } from "../shared.styles";
+import {
+  Favorites,
+  Grass,
+  Here,
+  Hint,
+  Infield,
+  Map,
+  Sections,
+  SectionShape,
+  Slider,
+  Video,
+} from "./styles";
 
 type Props = {
   seat: SeatChoice | null;
@@ -44,21 +55,27 @@ const VIEW = (() => {
 const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
   const choice = seat ?? DEFAULT_SEAT;
   const here = seatFor(choice);
+  const steps = stepsFor(choice);
+  const place = Math.round(choice.place * steps.places);
   const pick = (patch: Partial<SeatChoice>) => onChoose({ ...choice, ...patch });
   const [screenX, , screenZ] = SCREEN.centre;
   return (
     <div data-testid="seat-picker">
       <Favorites aria-label="Good seats" role="group">
-        {FAVORITE_SEATS.map(({ label, seat: favorite }) => (
-          <QuietButton
-            key={label}
-            type="button"
-            aria-pressed={favorite.section === here.section && favorite.row === choice.row}
-            onClick={() => onChoose(favorite)}
-          >
-            {label}
-          </QuietButton>
-        ))}
+        {FAVORITE_SEATS.map(({ label, seat: favorite }) => {
+          const chosen = favorite.section === here.section && favorite.row === choice.row;
+          const Favorite = chosen ? TextButton : QuietButton;
+          return (
+            <Favorite
+              key={label}
+              type="button"
+              aria-pressed={chosen}
+              onClick={() => onChoose(favorite)}
+            >
+              {label}
+            </Favorite>
+          );
+        })}
       </Favorites>
       <Map viewBox={VIEW} aria-hidden="true">
         <Grass d={FIELD} />
@@ -75,27 +92,39 @@ const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
         ))}
         <Here cx={here.x} cy={here.z} r={4} />
       </Map>
-      <Field>
-        Section
-        <SelectBox value={here.section} onChange={(e) => pick({ section: Number(e.target.value) })}>
+      <Sections>
+        <SelectBox
+          value={here.section}
+          onChange={(e) => pick({ section: Number(e.target.value) })}
+          aria-label="Section"
+        >
           {NAMES.map(({ id, name }) => (
             <option key={id} value={id}>
               {name}
             </option>
           ))}
         </SelectBox>
-      </Field>
+      </Sections>
       <Slider>
         <span>Row {rowNumber(choice)}</span>
         <input
           type="range"
           min={0}
-          max={1}
-          step={0.05}
-          value={choice.row}
-          onChange={(e) => pick({ row: Number(e.target.value) })}
+          max={steps.rows}
+          value={Math.round(choice.row * steps.rows)}
+          onChange={(e) => pick({ row: Number(e.target.value) / Math.max(1, steps.rows) })}
           aria-label="Row, front to back"
           aria-valuetext={`Row ${rowNumber(choice)}`}
+        />
+        <span>Seat {place + 1}</span>
+        <input
+          type="range"
+          min={0}
+          max={steps.places}
+          value={place}
+          onChange={(e) => pick({ place: Number(e.target.value) / Math.max(1, steps.places) })}
+          aria-label="Seat along the row"
+          aria-valuetext={`Seat ${place + 1}`}
         />
       </Slider>
       {!seesScreen(here) && <Hint>The big screen is out of sight from here.</Hint>}

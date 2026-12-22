@@ -1,16 +1,28 @@
 import * as React from "react";
 
-import { Bar } from "../FreeViewBar/styles";
 import type { SeatControls } from "../props";
 import { QuietButton, TextButton } from "../shared.styles";
+import { Bar } from "./styles";
+
+type Props = {
+  seat: SeatControls;
+  /** The other controls have stepped out of the picture. */
+  idle: boolean;
+};
 
 /** Where to look from a seat. Dragging looks anywhere else, and these lead back. */
-const SeatBar: React.FunctionComponent<{ seat: SeatControls }> = ({ seat }) => {
+const SeatBar: React.FunctionComponent<Props> = ({ seat, idle }) => {
   const attention = React.useSyncExternalStore(seat.subscribe, seat.attention);
   const Play = attention === "play" ? TextButton : QuietButton;
   const Screen = attention === "screen" ? TextButton : QuietButton;
   return (
-    <Bar role="group" aria-label="Your seat" data-testid="broadcast-seat">
+    <Bar
+      role="group"
+      aria-label="Your seat"
+      data-testid="broadcast-seat"
+      // Whoever looks away keeps the way back in sight.
+      $hidden={idle && attention === "play"}
+    >
       <Play type="button" aria-pressed={attention === "play"} onClick={() => seat.onLook("play")}>
         Watch the play
       </Play>

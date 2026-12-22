@@ -44,6 +44,8 @@ export interface BroadcastStageProps {
   isCommitting: boolean;
   /** 3D cannot run here; the host goes back to Classic and says why. */
   onUnavailable: (reason: string) => void;
+  /** Why only radio works on this device, in words for the viewer. Null when 3D does too. */
+  pictureProblem?: string | null;
 }
 
 const REPLAY_REFRESH_MS = 100;
@@ -60,6 +62,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   onNewGame,
   isCommitting,
   onUnavailable,
+  pictureProblem = null,
 }) => {
   const live = useAuthoritativeGameContext();
   const shown = useGameContext();
@@ -145,12 +148,14 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     Object.assign(window, { broadcastDebug: { director, scene: status.scene } });
   }, [director, status]);
 
-  const { watching, seat } = settings;
+  const { watching } = settings;
+  const { section, row, place } = settings.seat ?? DEFAULT_SEAT;
   const seated = status.phase === "ready" && watching === "seat";
   React.useEffect(() => {
     if (status.phase === "ready")
-      status.scene.seat.sit(watching === "seat" ? (seat ?? DEFAULT_SEAT) : null);
-  }, [status, watching, seat]);
+      status.scene.seat.sit(watching === "seat" ? { section, row, place } : null);
+    // By value: any other setting makes a new, equal seat, and must not reset the view.
+  }, [status, watching, section, row, place]);
 
   const seen = React.useRef(events[events.length - 1]?.seq ?? 0);
   React.useEffect(() => {
@@ -178,6 +183,18 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     },
     onPausedChange,
   });
+
+  // Radio has nothing to replay or float, and no camera to hear the field from.
+  const { active: isFloating, toggle: toggleFloating } = floating;
+  const { audio } = sound;
+  React.useEffect(() => {
+    if (!onRadio) return;
+    director.endReplay();
+    audio()?.setListener(null);
+  }, [onRadio, director, audio]);
+  React.useEffect(() => {
+    if (onRadio && isFloating) toggleFloating();
+  }, [onRadio, isFloating, toggleFloating]);
 
   // While only the floating window can be seen, draw no more than it shows.
   const { size: floatingSize } = floating;
@@ -269,7 +286,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         {onRadio && (
           <RadioScreen
             caption={sound.caption}
-            onAir={!paused}
+            state={shown.gameOver ? "over" : paused ? "paused" : "live"}
+            tooFast={settings.pacing === "instant"}
             reducedMotion={reducedMotion}
             game={shown.teamLabels ?? shown.teams}
           />
@@ -312,6 +330,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
                   }
                 : null
             }
+            pictureProblem={pictureProblem}
             alerts={alerts}
             voice={{ kind: sound.voice, reason: sound.voiceReason }}
             manager={manager}

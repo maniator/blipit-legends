@@ -219,6 +219,7 @@ export class BroadcastScene {
   }
 
   private takeSeat(seat: Seat | null): void {
+    if (seat) this.setFree(false);
     this.park.keepClear?.(seat && [seat.x, seat.y, seat.z]);
     const { renderer, scene, park } = this;
     if (seat) this.feed ??= new LiveFeed({ renderer, scene, park, quality: this.options.quality });
@@ -239,10 +240,12 @@ export class BroadcastScene {
     this.clock += dt;
     // Replays are for the television cameras, wherever the viewer sits.
     const seated = this.seat.taken && !frame?.replaying;
-    this.setFree(mode === "free" && !seated);
+    const shot = this.seat.taken && mode === "free" ? "auto" : mode;
+    this.setFree(shot === "free");
+    this.seat.setActive(seated);
     if (seated) this.seat.update(frame, dt);
     if (frame) {
-      if (!seated) this.rig.update(frame, mode, Math.max(dt, 1 / 120));
+      if (!seated) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
       this.free?.update(
         frame.script.actors
           .filter(({ visible }) => frame.time >= visible[0] && frame.time <= visible[1])
@@ -250,7 +253,13 @@ export class BroadcastScene {
       );
       this.camera.updateMatrixWorld();
       if (seated)
-        this.feed?.update(frame, this.camera, this.clock, dt, (to) => this.pose(frame, to));
+        this.feed?.update({
+          frame,
+          viewer: this.camera,
+          clock: this.clock,
+          dt,
+          pose: (camera) => this.pose(frame, camera),
+        });
       this.pose(frame, this.camera);
     }
     this.park.update(this.clock, dt, this.camera);

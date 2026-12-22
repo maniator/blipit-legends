@@ -5,7 +5,7 @@ import Icon from "../Icon";
 import OfflineSection from "../OfflineSection";
 import type { AlertControls, PictureControls, VoiceControls } from "../props";
 import QualityField from "../QualityField";
-import type { BroadcastSettings } from "../settings";
+import type { BroadcastSettings, Watching } from "../settings";
 import { CAMERA_OPTIONS, CHANNELS, PACING_OPTIONS, TIME_OPTIONS } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
 import VoicePackSection from "../VoicePackSection";
@@ -18,6 +18,14 @@ const SHORTCUT_HELP = [
   ["C", "Change camera"],
   ["F", "Full screen"],
 ] as const;
+/** In a seat, C looks from the play to the big screen and back. Radio has no picture for either. */
+const shortcutHelp = (watching: Watching) =>
+  SHORTCUT_HELP.filter(([key]) => watching !== "radio" || !"RC".includes(key)).map(
+    ([key, action]) => [
+      key,
+      key === "C" && watching === "seat" ? "Look at the big screen" : action,
+    ],
+  );
 
 type Props = {
   settings: BroadcastSettings;
@@ -83,7 +91,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
           <>
             {toggle("shortcuts", "Keyboard shortcuts")}
             <Keys>
-              {SHORTCUT_HELP.map(([key, action]) => (
+              {shortcutHelp(settings.watching).map(([key, action]) => (
                 <div key={key}>
                   <dt>{key}</dt>
                   <dd>{action}</dd>

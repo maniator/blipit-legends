@@ -53,15 +53,17 @@ const TransportBar: React.FunctionComponent<Props> = ({
       >
         <Icon name="skip" />
       </IconButton>
-      <IconButton
-        type="button"
-        onClick={onReplay ?? undefined}
-        disabled={!onReplay}
-        aria-label="Replay the last play"
-        title="Replay"
-      >
-        <Icon name="replay" />
-      </IconButton>
+      {settings.watching !== "radio" && (
+        <IconButton
+          type="button"
+          onClick={onReplay ?? undefined}
+          disabled={!onReplay}
+          aria-label="Replay the last play"
+          title="Replay"
+        >
+          <Icon name="replay" />
+        </IconButton>
+      )}
       <QuickSelects>
         <SelectBox
           value={settings.pacing}

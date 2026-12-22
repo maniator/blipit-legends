@@ -39,7 +39,7 @@ export const Frame = styled.div<{ $busy: boolean }>`
 
     [data-testid="broadcast-transport"] span,
     [data-testid="broadcast-view-actions"] span {
-      display: ${({ $busy }) => ($busy ? "none" : "inline")};
+      ${({ $busy }) => $busy && "display: none;"}
     }
   }
   ${cq.squat} {

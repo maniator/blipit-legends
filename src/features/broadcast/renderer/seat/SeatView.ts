@@ -26,6 +26,7 @@ export class SeatView {
   private view: SeatCamera | null = null;
   private listeners = new Set<() => void>();
   private still = false;
+  private disposed = false;
   private last = 0;
   private readonly usualNear: number;
 
@@ -43,6 +44,7 @@ export class SeatView {
 
   /** Null leaves the stands. */
   sit(choice: SeatChoice | null): void {
+    if (this.disposed) return;
     if (!choice) {
       if (!this.view) return;
       this.onSeat(null);
@@ -52,18 +54,24 @@ export class SeatView {
       this.camera.updateProjectionMatrix();
       return;
     }
+    const seat = seatFor(choice);
+    // First, so that whoever had the canvas gives it back before the seat takes it.
+    this.onSeat(seat);
     const notify = () => this.listeners.forEach((listener) => listener());
     this.view ??= new SeatCamera(this.camera, this.canvas, notify, this.still);
-    const seat = seatFor(choice);
     this.view.sit(seat);
     this.camera.near = OWN_BODY;
-    this.onSeat(seat);
   }
 
   /** Motion that would bother this viewer: the head no longer turns by itself. */
   setStill(still: boolean): void {
     this.still = still;
     if (this.view) this.view.still = still;
+  }
+
+  /** False while a replay has the picture, so that input meant for it does not turn the head. */
+  setActive(active: boolean): void {
+    this.view?.setActive(active);
   }
 
   look(attention: Exclude<Attention, "own">): void {
@@ -86,6 +94,7 @@ export class SeatView {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.view?.dispose();
     this.view = null;
     this.listeners.clear();
