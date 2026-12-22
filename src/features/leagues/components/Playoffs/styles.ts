@@ -151,6 +151,7 @@ export const BracketGrid = styled.div`
   grid-template-columns: 1fr 1fr;
   gap: ${({ theme }) => theme.spacing.lg} var(--bracket-gap);
   max-width: 640px;
+  margin-top: ${({ theme }) => theme.spacing.md};
 
   ${mq.mobile} {
     --bracket-gap: ${({ theme }) => theme.spacing.lg};
