@@ -44,6 +44,15 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - What the bench says before a pitch depends only on what everybody can see by then; the review found that it could rule out some results. Tested by swapping the result.
 - Umpires' calls are unchanged.
 
+## 2026-12-22 — Nobody in the dugout in replays
+
+- The owner: "In the instant replays the dugout is empty!!" People were only seated for the live cameras known to show them, and a replay looks from somewhere else. Bullpens had the same fault. Both now have their people from the start of a play to its end, whichever camera is on.
+- Base coaches were missing during intentional walks, and the designated hitter vanished from the bench while the team was in the field. Both stay now.
+- With the bench always there, fielders brushed past teammates at the start of a half inning. They now leave one after the other, whoever is nearest to the opening first.
+- Whoever is never seen in a play no longer gets a body, so fewer are built in a game. The most people in one picture went from 22 to 36, measured on whole games; no real phone tried.
+- After a win in the field, fewer teammates come out to shake hands, since relievers are in the bullpen and not in the dugout as well.
+- Held by `regressions/fullDugouts.test.ts`, which looks through every automatic replay and every angle of the Replay button in a complete game.
+
 ## 2026-12-22 — A left-handed reliever's glove
 
 - A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.
