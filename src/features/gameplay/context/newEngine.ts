@@ -12,8 +12,8 @@ import type { PlayEvent, SimulationState } from "./playEvents";
 import { PLAY_EVENT_BUFFER } from "./playEvents";
 
 /*
- * Where the new engine plugs in. The engine itself is loaded only when it is switched on, so
- * nothing here may import it. See engineAdapter/ for the part that does.
+ * Where the new engine plugs in. The engine is a chunk of its own, loaded when a game page opens,
+ * so nothing here may import it. See engineAdapter/ for the part that does.
  */
 
 /** What the person in charge has set in the controls. Part of every pitch. */

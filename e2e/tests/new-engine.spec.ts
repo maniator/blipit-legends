@@ -1,9 +1,9 @@
 /**
  * Manager Mode in a game that the new engine plays, from the first pitch.
  *
- * The other specs of the "new-engine" project start their games the same way. Those that load a
- * save with a waiting decision run on today's engine, whatever the switch says, so their twins are
- * here. Only that project runs this file (playwright.config.ts). In a game with the shift allowed the fielding manager is asked before the first pitch.
+ * Specs that load a save with a waiting decision run on the earlier engine, so their twins are here.
+ * Runs on desktop only (playwright.config.ts). In a game with the shift allowed, the fielding
+ * manager is asked before the first pitch.
  */
 import { expect, type Page, test } from "@playwright/test";
 

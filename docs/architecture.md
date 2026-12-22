@@ -7,7 +7,7 @@
 ```mermaid
 flowchart TB
   subgraph app["The app (src/)"]
-    sim["Today's engine<br/>features/gameplay/context"]
+    sim["The earlier engine<br/>features/gameplay/context"]
     classic["Classic view"]
     three["3D Broadcast (beta)<br/>features/broadcast"]
     league["League Mode<br/>features/league, features/leagues"]
@@ -16,21 +16,21 @@ flowchart TB
   end
   engine["@blipit/engine<br/>packages/engine"]
   rules["@blipit/league<br/>packages/league"]
-  sim -- "state" --> classic
+  sim -- "games saved on it" --> classic
   sim -- "play events" --> three
   sim -- "saves, stats" --> db
-  league -- "plays skipped games" --> sim
+  league -- "plays skipped games" --> engine
   league --> db
   league --> rules
-  engine -. "only with the hidden switch" .-> classic
-  engine -. "only with the hidden switch" .-> three
-  engine -. "not used yet" .-> store
+  engine -- "every new game" --> classic
+  engine -- "every new game" --> three
+  engine -- "saves" --> store
   store -.-> db
 ```
 
-- **Every game a player starts, watched or skipped, in Classic or 3D, runs on the engine in `src/features/gameplay/context/`.** The one exception is a [hidden switch](#the-new-engine-behind-a-hidden-switch) for tests and previews. The rest of this page describes that engine unless it says otherwise.
+- **Every new game, watched or skipped, in Classic or 3D, runs on [`packages/engine`](#the-engine-plugged-in).** The engine in `src/features/gameplay/context/` finishes games saved on it and is about to be removed. Parts of this page that name files in that folder describe the earlier engine.
 - **3D Broadcast is a second view of the same game.** It never decides a result. See [3D Broadcast](#3d-broadcast-beta).
-- **`packages/engine` is the replacement engine, still being built.** See [Packages](#packages).
+- **`packages/engine` holds the rules and the players' decisions,** and knows nothing of the app. See [Packages](#packages).
 
 ## Packages
 
@@ -38,9 +38,9 @@ The repository is a Yarn workspace. `packages/*` holds code that runs without th
 
 ### `@blipit/engine` (`packages/engine`)
 
-> **Status: in progress. The game uses it only when a hidden switch is on,** for tests and previews ([how](#the-new-engine-behind-a-hidden-switch)). Those games are stored on their own ([persistence](rxdb-persistence.md#games-on-the-new-engine)).
+> **Status: plays every new game** ([how](#the-engine-plugged-in)). Its games are stored on their own ([persistence](rxdb-persistence.md#games-on-the-new-engine)).
 
-Today's engine rolls a result, and the screen makes up a play to match. In the new one, players decide and move, and the result follows. The requirements, the reasons and what is left to build are in the [engine PRD](../_bmad-output/planning-artifacts/new-engine/prd.md).
+The earlier engine rolled a result, and the screen made up a play to match. In this one, players decide and move, and the result follows. The requirements, the reasons and what is left to build are in the [engine PRD](../_bmad-output/planning-artifacts/new-engine/prd.md).
 
 What holds for the code that is there:
 
@@ -137,13 +137,15 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 - `ibb_or_steal` is never offered (the two choices belong to opposing managers). The kind remains for saves that may hold it.
 - `DecisionPanel/index.tsx` renders the panel, plays a chime, shows a browser notification via service worker, and runs a 10-second countdown bar.
 
-### The new engine, behind a hidden switch
+### The engine plugged in
 
-`packages/engine` is the engine that will replace today's. With `_newEngine` set to `1` in localStorage, new games are played by it, on the same screens. So are skipped league games (`engineAdapter/headless.ts`):
+`packages/engine` plays every new game, on the same screens. Skipped league games too (`engineAdapter/headless.ts`):
 
-- `context/newEngine.ts` is where the app plugs it in. Besides that the app only asks `engineAdapter/switch.ts` whether it is on, and loads `engineAdapter/` when it is. `withNewEngine` wraps today's reducer and hands every action of such a game to the engine's side. It imports types only.
-- `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as today's `State`, play-by-play lines and play events. `Game/index.tsx` loads it when the switch is on, and the build keeps it in `assets/new-engine/`, out of the first install.
+- `context/newEngine.ts` is where the app plugs it in. `withNewEngine` wraps the earlier engine's reducer and hands every action of a game on the new engine to the engine's side. It imports types only.
+- `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. `Game/index.tsx` loads it as a chunk of its own, which the service worker keeps for offline play.
+- `engineAdapter/lineups.ts` gives the engine the nine fielders it needs when a roster has gaps or two players at one position.
 - `useIsNewEngineGame()` tells whether such a game is on screen. It is stored in its own collections; see [Games on the new engine](rxdb-persistence.md#games-on-the-new-engine).
+- The earlier engine still finishes games saved on it, and steps in when the new one can't be loaded or can't play the teams.
 
 ### `managerModeAllowed` semantics
 

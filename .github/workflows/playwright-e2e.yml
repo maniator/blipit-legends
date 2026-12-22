@@ -40,7 +40,6 @@ jobs:
             shardTotal: 3
             projects: >-
               --project=determinism
-              --project=new-engine
               --project=desktop
               --project=pixel-7
               --project=pixel-5
@@ -51,7 +50,6 @@ jobs:
             shardTotal: 3
             projects: >-
               --project=determinism
-              --project=new-engine
               --project=desktop
               --project=pixel-7
               --project=pixel-5
@@ -62,7 +60,6 @@ jobs:
             shardTotal: 3
             projects: >-
               --project=determinism
-              --project=new-engine
               --project=desktop
               --project=pixel-7
               --project=pixel-5

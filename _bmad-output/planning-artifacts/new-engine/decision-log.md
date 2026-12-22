@@ -209,3 +209,10 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
 - **After the third reviews:** infielders take the choppers that a pitcher or catcher can only hold, since those were hits 97% of the time. A catcher with the ball at the plate counts as covering it. Before, the pitcher left third to join him and the batter walked there for a triple, in 1 of 40 games.
 - **Not changed after them:** a watcher who knows the rules can tell when the computer will run, because it rolls no dice. That was Naftali's wish for the computer manager.
 - **Measured over 1,000 games that weren't used for tuning**, for each team in a game: 4.43 runs, 5.23 singles, 1.80 doubles, 0.11 triples, 1.18 home runs, .289 on balls in play, 0.50 errors, 0.72 double plays, 0.82 steals tried with 79% safe, 22.3% strikeouts and 8.5% walks. Against Balanced, 2,000 games each: Aggressive wins 52.4%, Power 51.9%, Contact 49.6% and Patient 49.1%.
+
+## The switch (2026-12-22)
+
+- **Naftali: "Shouldn't we just use the new engine? Don't offer the old one".** Every new game runs on it. The opt-in step and the rule that Naftali watches three games first are dropped.
+- **Two pull requests:** one makes it the default, one removes the old engine. The second waits until unfinished old games are carried over.
+- **Rosters the old engine took are played:** gaps are filled from the bench and extra batters move to it (`engineAdapter/lineups.ts`). A team with fewer than nine hitters can't be played.
+- **A steal, bunt or pinch hitter question that runs out** is skipped as before, without an error in the log. With nobody left on the bench, the pinch hitter question asks for a batting style.
