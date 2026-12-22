@@ -12,6 +12,14 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Pants get 200 more triangles nearby (150 for the high ones) and more where knees and hips bend. Shirts get 30% more in the far model, or the league's mark lost its shape there. All files together shrink by about 34 KB.
 - `renderer/characters/gear.test.ts` measures the knot, the tab and the heels, and fails on the old files. Real phones not tried.
 
+## 2026-12-22 — A real baseball
+
+- The ball was a plain white sphere that glowed. It now has off-white leather, one raised seam in the shape and length of a real one, and 108 red stitches on each side. The shader sews them (`packages/scene3d/src/renderer/scene/baseball.ts`), so they stay sharp in a close-up. Nothing is downloaded. Size and place are as before.
+- It turns with the hand that holds it, gripped across the seams, and spins in flight. The bend of the pitch gives the direction (backspin on a fastball, topspin on a curve) and its speed the rate: about 2,300 turns a minute at 95 mph. Grounders roll (`timeline/ballTurn.ts`). At full speed the stitches run together ; a slow replay shows them turning.
+- It still glows a little from far away, so that it can be followed on a phone.
+- Reviewed with the BMAD code review and a game review. From them came a seam that shows from the television cameras too (the leather was overexposed), four seams a turn on fastballs, and blur only across the way the ball spins. Not there: a printed stamp.
+- Tests: `renderer/scene/baseball.test.ts` and `regressions/ballSpin.test.ts`. Real phones not tried.
+
 ## 2026-12-22 — A left-handed reliever's glove
 
 - A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.

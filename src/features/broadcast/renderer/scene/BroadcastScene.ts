@@ -1,3 +1,4 @@
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import type { Seat } from "@blipit/scene3d/renderer/ballpark/stands";
 import type { CameraMode } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
@@ -26,13 +27,14 @@ import type {
   TeamRoster,
   TimeOfDay,
 } from "@blipit/scene3d/renderer/types";
+import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import {
   gameBallShows,
   sampleBall,
   sampleRoot,
   sampleSpareBall,
 } from "@blipit/scene3d/timeline/sampling";
-import type { CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
+import type { BallSegment, CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
 import type { CrowdMusic } from "@feat/broadcast/audio/types";
 import { GraphicsLost } from "@feat/broadcast/downloadProblem";
 import { gateOpen } from "@feat/broadcast/timeline/bullpen";
@@ -403,18 +405,18 @@ export class BroadcastScene {
   }
 
   /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */
-  private pose({ script, time }: SceneFrame, camera: PerspectiveCamera, smaller = 1): void {
+  private pose({ script, time, rate }: SceneFrame, camera: PerspectiveCamera, smaller = 1): void {
     const own = camera === this.camera ? this.eyes.own : null;
     this.actors.update(script, time, camera, { own, smaller });
     this.bat.update(script, time);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
-    this.ball.update(shows ? sampleBall(script, time) : null, { ball: script.ball, time }, camera);
+    const show = (view: BallView, at: Vec3 | null, ball: BallSegment[]): void => {
+      const turned = () => sampleBallTurn(script, ball, time);
+      view.update(at, { ball, time, turned, rate }, camera);
+    };
+    show(this.ball, shows ? sampleBall(script, time) : null, script.ball);
     this.spares.forEach((view, n) =>
-      view.update(
-        sampleSpareBall(script, n, time),
-        { ball: script.spareBalls[n] ?? [], time },
-        camera,
-      ),
+      show(view, sampleSpareBall(script, n, time), script.spareBalls[n] ?? []),
     );
   }
 
