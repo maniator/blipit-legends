@@ -614,7 +614,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
 
   if (!loading && activeSeason !== null) {
     const continueAction = (
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
         <ActionButton type="button" onClick={() => navigate(`/leagues/${activeSeason.id}`)}>
           Continue current season
         </ActionButton>

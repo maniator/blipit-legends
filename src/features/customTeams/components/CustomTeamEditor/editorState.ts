@@ -95,6 +95,10 @@ export type EditorAction =
   | { type: "APPLY_DRAFT"; draft: CustomTeamDraft }
   | { type: "SET_ERROR"; error: string };
 
+/** Generated pitchers are stored with the generic position "P", so their role says which they are. */
+const pitcherPosition = (position: string, role: EditorPitcherPlayer["pitchingRole"]): string =>
+  position === "P" ? (role === "RP" ? "RP" : "SP") : position;
+
 let playerIdCounter = 0;
 export const makePlayerId = (): string => `ep_${Date.now()}_${++playerIdCounter}`;
 
@@ -209,7 +213,7 @@ const draftPitcherToEditor = (p: GeneratedPlayer): EditorPitcherPlayer => {
     id: p.id,
     name: p.name,
     role: "pitcher",
-    position: p.position ?? "",
+    position: pitcherPosition(p.position ?? "", p.pitchingRole),
     handedness: p.handedness ?? "R",
     velocity: pitching.velocity,
     control: pitching.control,
@@ -242,7 +246,7 @@ const docPitcherToEditor = (p: TeamPitcherPlayer): EditorPitcherPlayer => {
     id: p.id,
     name: p.name,
     role: "pitcher",
-    position: p.position ?? "",
+    position: pitcherPosition(p.position ?? "", p.pitchingRole),
     handedness: p.handedness ?? "R",
     velocity: pitching.velocity,
     control: pitching.control,
@@ -365,28 +369,21 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
   const trimmedPosition = p.position.trim();
 
   if (p.role === "pitcher") {
-    const pitcherRoleFromPosition =
-      trimmedPosition === "SP" || trimmedPosition === "RP" || trimmedPosition === "SP/RP"
-        ? trimmedPosition
-        : undefined;
-    // Teams saved before the role followed the position can hold an outright contradiction
-    // (a reliever with the starter role). The position is what the user chose, so it wins.
-    const contradictsPosition =
-      pitcherRoleFromPosition !== undefined &&
-      p.pitchingRole !== "SP/RP" &&
-      p.pitchingRole !== pitcherRoleFromPosition;
-    const normalizedPitchingRole = contradictsPosition
-      ? pitcherRoleFromPosition
-      : (p.pitchingRole ?? "SP/RP");
+    // `position` must be "SP" or "RP" (the only values in PITCHER_POSITION_OPTIONS).
+    // `pitchingRole` is the eligibility field and may additionally be "SP/RP".
+    const knownPosition = pitcherPosition(trimmedPosition, p.pitchingRole);
+    const normalizedPosition = knownPosition === "RP" ? "RP" : "SP";
+    // A reliever holding the starter role was moved before the role followed the position.
+    // The reverse is left alone: generated relievers were stored as "P" and once saved as SP.
+    const normalizedPitchingRole =
+      normalizedPosition === "RP" && p.pitchingRole === "SP"
+        ? "RP"
+        : (p.pitchingRole ??
+          (trimmedPosition === "SP" || trimmedPosition === "RP" ? trimmedPosition : "SP/RP"));
 
     if (p.velocity === undefined || p.control === undefined || p.movement === undefined) {
       throw new Error("Pitcher is missing pitching stats.");
     }
-
-    // `position` must be "SP" or "RP" (the only values in PITCHER_POSITION_OPTIONS).
-    // `pitchingRole` is the eligibility field and may additionally be "SP/RP".
-    const normalizedPosition =
-      trimmedPosition === "SP" || trimmedPosition === "RP" ? trimmedPosition : "SP";
 
     return {
       id: p.id,

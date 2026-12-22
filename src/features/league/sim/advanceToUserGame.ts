@@ -104,6 +104,10 @@ export async function advanceToUserGame(
     // Simulate one game at a time — must be sequential (global PRNG).
     let madeProgress = false;
     for (const game of headlessBefore) {
+      // The season can be abandoned from another page while this is still running.
+      const season = await db.seasons.findOne(seasonId).exec();
+      if (season?.status === "abandoned") return { nextGameId: null, gamesSimulated };
+
       const outcome = await runHeadlessGame({
         seasonGameId: game.id,
         claimToken,

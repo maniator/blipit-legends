@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import * as React from "react";
 
 import { makeSaveStore } from "@feat/saves/storage/saveStore";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -44,7 +44,11 @@ describe("SaveLimitNotice", () => {
     await addSave("Middle", 2);
     const onOpenSaves = vi.fn();
     render(<SaveLimitNotice onOpenSaves={onOpenSaves} />);
-    await waitFor(() => expect(getDb).toHaveBeenCalled());
+    // Wait for the saves to have been read, so that "no notice" means something.
+    await db.saves.find().exec();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
     expect(screen.queryByTestId("save-limit-notice")).not.toBeInTheDocument();
 
     await addSave("Newest", 3);

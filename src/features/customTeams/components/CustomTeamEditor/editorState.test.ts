@@ -732,7 +732,8 @@ describe("editorReducer — additional cases", () => {
 
   it.each([
     { position: "RP", saved: "SP", expected: "RP" },
-    { position: "SP", saved: "RP", expected: "SP" },
+    { position: "SP", saved: "RP", expected: "RP" },
+    { position: "P", saved: "RP", expected: "RP" },
     { position: "RP", saved: "SP/RP", expected: "SP/RP" },
   ])(
     "saves a $position holding the old role $saved as $expected",
@@ -754,6 +755,28 @@ describe("editorReducer — additional cases", () => {
       expect(input.roster.pitchers?.[0].pitchingRole).toBe(expected);
     },
   );
+
+  it("shows and saves a generated reliever as a reliever", () => {
+    const pitcher = {
+      id: "p1",
+      name: "Pat",
+      role: "pitcher",
+      position: "P",
+      pitchingRole: "RP",
+      pitching: { velocity: 50, control: 50, movement: 50, stamina: 50 },
+    };
+    const team = {
+      name: "T",
+      city: "",
+      roster: { lineup: [], bench: [], pitchers: [pitcher] },
+    } as unknown as Parameters<typeof initEditorState>[0];
+    const state = initEditorState(team);
+    expect(state.pitchers[0].position).toBe("RP");
+    expect(editorStateToCreateInput(state).roster.pitchers?.[0]).toMatchObject({
+      position: "RP",
+      pitchingRole: "RP",
+    });
+  });
 
   it("MOVE_DOWN at last index is a no-op", () => {
     const p1 = makePlayer("A");

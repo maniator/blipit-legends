@@ -472,6 +472,8 @@ const GameInner: React.FunctionComponent<Props> = ({
       });
 
       const { setup } = slot;
+      // The league game being watched, if any, ends here: its result must not come from this save.
+      seasonGameIdRef.current = setup.seasonGameId;
       setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
       setManagerMode(setup.managerMode && setup.managedTeam !== null);
       setManagedTeam(setup.managedTeam ?? 0);

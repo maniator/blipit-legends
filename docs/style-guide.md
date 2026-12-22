@@ -95,6 +95,13 @@ Use tokens by semantic role, not by hex.
 | `theme.colors.textDanger`     | `#ff7070` |
 | `theme.colors.bgDanger`       | `#b30000` |
 
+### Field
+
+| Token                       | Value     | Usage                |
+| --------------------------- | --------- | -------------------- |
+| `theme.colors.baseOccupied` | `#ff21b1` | A base with a runner |
+| `theme.colors.baseAway`     | `#ffffff` | An empty base        |
+
 ## Typography tokens
 
 ### Fonts

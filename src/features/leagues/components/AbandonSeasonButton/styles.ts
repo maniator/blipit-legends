@@ -17,7 +17,12 @@ export const DangerButton = styled.button`
     inset: -6px;
   }
 
-  &:hover {
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  &:hover:not(:disabled) {
     background: ${({ theme }) => theme.colors.dangerHoverBg};
     border-color: ${({ theme }) => theme.colors.dangerHoverBorder};
   }
