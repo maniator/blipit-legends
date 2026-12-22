@@ -1,5 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
-import type { Physique } from "@feat/broadcast/timeline/physique";
+import type { Physique } from "@feat/broadcast/motion/physique";
 
 import OUTLINE from "./bodyOutline.json";
 import { boneOffset, REST_SKELETON, SIDES } from "./skeleton";

@@ -5,6 +5,7 @@
  *
  * Runs on software rendering when no GPU is present, so its timings say nothing about real devices.
  */
+import { publicFiles } from "@blipit/scene3d/publicFiles";
 import { chromium } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -58,6 +59,7 @@ const server = await createServer({
   configFile: false,
   root: here,
   publicDir: path.join(repo, "public"),
+  plugins: [publicFiles()],
   logLevel: "warn",
   cacheDir: path.join(repo, "node_modules/.vite-ballpark"),
   resolve: {

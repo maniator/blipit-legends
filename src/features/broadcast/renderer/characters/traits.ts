@@ -1,4 +1,4 @@
-import { fnv1a } from "@storage/hash";
+import { fnv1a } from "@blipit/league";
 
 /** A repeatable 0–1 value for one trait of one person. Never touches the game PRNG. */
 export const trait = (id: string, name: string): number => {

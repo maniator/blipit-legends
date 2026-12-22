@@ -1,5 +1,4 @@
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
-import { appLog } from "@shared/utils/logger";
 import type { Mesh } from "three";
 import { NoColorSpace, SRGBColorSpace, type Texture, TextureLoader } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -218,7 +217,8 @@ export const loadCharacterAssets = async (options: {
   };
   const missed = (name: string) => (error: unknown) => {
     signal?.throwIfAborted();
-    appLog.warn(`[broadcast] the face ${name} did not load:`, error);
+    // eslint-disable-next-line no-console
+    console.warn(`[broadcast] the face ${name} did not load:`, error);
   };
   /** One that fails must not keep the others away. */
   const fetchFaces = async (names: readonly string[]): Promise<void> => {

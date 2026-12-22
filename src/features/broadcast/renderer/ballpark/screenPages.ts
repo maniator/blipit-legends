@@ -1,5 +1,5 @@
 import { drawShow } from "@feat/broadcast/bigscreen";
-import { inkOn } from "@feat/broadcast/components/teamInk";
+import { inkOn } from "@feat/broadcast/renderer/ink";
 
 import type { ScoreboardFeed, TeamLook } from "../types";
 import { shade } from "./bowl";

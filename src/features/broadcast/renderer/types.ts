@@ -1,9 +1,8 @@
-import type { CrowdMusic } from "@feat/broadcast/audio/types";
+import type { TeamRecord } from "@blipit/league";
 import type { Vec3 } from "@feat/broadcast/field/geometry";
+import type { Physique } from "@feat/broadcast/motion/physique";
 import type { SolvedPose } from "@feat/broadcast/motion/types";
-import type { Physique } from "@feat/broadcast/timeline/physique";
 import type { CrowdReaction, Pacing } from "@feat/broadcast/timeline/types";
-import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
@@ -19,7 +18,7 @@ export interface TeamLook {
   /** Short text for the cap and chest. */
   abbreviation: string;
   /** What the logo is drawn from. */
-  logo?: TeamWithLogo;
+  logo?: Pick<TeamRecord, "id" | "name" | "city" | "colors" | "logo">;
 }
 
 export interface CharacterSpec {
@@ -142,6 +141,18 @@ export type LoadCharacterLibrary = (options: {
   onProgress?: (fraction: number) => void;
   signal?: AbortSignal;
 }) => Promise<CharacterLibrary>;
+
+/** What the stands need to clap and sing along. Its clock stops while the broadcast is paused. */
+export interface CrowdMusic {
+  /** Seconds from now until the music starts, after any announcement. */
+  startsIn: number;
+  /** When hands come together, in seconds from the start of the music. */
+  claps: readonly number[];
+  /** How long the music lasts. */
+  seconds: number;
+  /** The crowd sings this one. */
+  sung: boolean;
+}
 
 export interface ScoreboardFeed {
   away: string;
