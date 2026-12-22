@@ -15,6 +15,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Reported                                                | Test                                                 |
 | ------------------------------------------------------- | ---------------------------------------------------- |
 | Pitch and mitt not where the game says it went          | `regressions/pitchLocation`                          |
+| Ear guard of a left-handed hitter on the wrong ear      | `regressions/helmets`                                |
 | Pitcher throws toward second                            | `regressions/pitching`, `timeline/facing`            |
 | Pitches, throws and the crouch look keyed by hand       | `regressions/throwing`                               |
 | Backhand drops to a knee; side steps cross the feet     | `regressions/sidesteps`                              |
@@ -60,6 +61,9 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Substitute walks on like a robot                        | `timeline/arms`, `timeline/afterSwing`               |
 | Arms glitch round the body in a swing                   | `timeline/arms`, `timeline/poseBlend`                |
 | Choppy movement, arms in odd directions                 | `timeline/smoothness`, `timeline/poseBlend`          |
+| Fingers all over the place on the bat                   | `renderer/characters/hands`                          |
+| Bat goes through hips and legs                          | `regressions/ownBat`, `motion/closeOnBat`            |
+| Black specks on helmets                                 | `renderer/scene/nearPlane`                           |
 | Dropped bat changes hands                               | `renderer/scene/LooseBat`                            |
 | Pixelated picture                                       | `regressions/picture`                                |
 | Blank frame when the picture changes size               | `regressions/picture`                                |

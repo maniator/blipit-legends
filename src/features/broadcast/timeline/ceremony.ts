@@ -10,7 +10,7 @@ import type {
 
 import { sendOff } from "./assemble";
 import { besideBag, headIn } from "./baserunning";
-import { battingSide } from "./cast";
+import { battingSide, helmetOf } from "./cast";
 import { alongBench, behindRail, lastPart, wayHome, wayIn, wayOut } from "./dugoutWay";
 import { spotAt } from "./keepApart";
 import { routeLength, travel } from "./route";
@@ -253,7 +253,7 @@ export const pinchHit = (
     yaw: yawToward(start, via[0]),
     side: battingSide(event.after, event.inId),
     throws: "R",
-    equipment: { glove: "none", head: "helmet", batUntil: Infinity },
+    equipment: { glove: "none", ...helmetOf(event.after, event.inId), batUntil: Infinity },
     idle: "bat_walk",
   });
   // Nobody stands in the door while somebody comes in by it: they are farther back, out of sight.
@@ -337,7 +337,7 @@ export const pinchRun = (
     yaw: yawToward(start, via[0]),
     side: "R",
     throws: "R",
-    equipment: { glove: "none", head: "helmet" },
+    equipment: { glove: "none", ...helmetOf(event.after, inId) },
     idle: "stand",
   });
   runner.go({ t0: 0, t1: arrive, via, yaw: yawToward(spot, [0, -14]) });

@@ -12,7 +12,7 @@ import { seatFor } from "./seats";
 /** Seconds to look up and find the ball after hearing the bat. */
 const NOTICE = 0.1;
 /** Metres in front of the eyes where the picture starts: past the viewer's own body in the crowd. */
-const OWN_BODY = 0.7;
+export const OWN_BODY = 0.7;
 
 /** The ball once it is hit, for as long as the play has one. Never anything about the outcome. */
 export const ballToFollow = (script: PlayScript, time: number): Vec3 | null => {
