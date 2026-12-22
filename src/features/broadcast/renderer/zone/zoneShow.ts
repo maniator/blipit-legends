@@ -1,11 +1,10 @@
-import { closeLookOf } from "@feat/broadcast/closePitch/closeLook";
-import type { ThrownPitch } from "@feat/broadcast/closePitch/thrownPitch";
-import { thrownPitch } from "@feat/broadcast/closePitch/thrownPitch";
 import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
 
 import type { CameraMode } from "../cameras/CameraRig";
 import { onAir } from "../cameras/CameraRig";
+import type { ThrownPitch } from "./thrownPitch";
+import { thrownPitch } from "./thrownPitch";
 
 /** What the scene is about to show. */
 export interface ZoneFrame {
@@ -21,6 +20,8 @@ export interface ZoneFrame {
   shownAgain?: boolean;
   /** Seconds of play in each second of the viewer's. */
   rate?: number;
+  /** For a close pitch: whether there was a call to argue about, and what the pitch was. */
+  look?: { about: "call" | "chase"; truth: "strike" | "ball" } | null;
 }
 
 /** What to draw of the strike zone in one picture. */
@@ -59,14 +60,12 @@ export const touchesZone = ({ at, cross, zone }: ThrownPitch): boolean => {
 };
 
 /** The picture rounds a pitch off by a millimetre at most, so what the engine recorded goes first. */
-const verdictOf = ({ event }: PlayScript, pitch: ThrownPitch): "strike" | "ball" =>
-  closeLookOf(event)?.truth ?? (touchesZone(pitch) ? "strike" : "ball");
+const verdictOf = ({ look }: ZoneFrame, pitch: ThrownPitch): "strike" | "ball" =>
+  look?.truth ?? (touchesZone(pitch) ? "strike" : "ball");
 
 /** In a replay the ball draws its own way, and the verdict waits until it is there. */
-const inReplay = (
-  { script, time, elapsed = 0, rate = 1 }: ZoneFrame,
-  calm: boolean,
-): ZoneShow | null => {
+const inReplay = (frame: ZoneFrame, calm: boolean): ZoneShow | null => {
+  const { script, time, elapsed = 0, rate = 1 } = frame;
   const pitch = thrownPitch(script);
   if (!pitch) return null;
   const there = time >= pitch.cross - SAME;
@@ -75,7 +74,7 @@ const inReplay = (
     pitch,
     opacity: calm ? 1 : Math.min(1, elapsed / rate / FADE.in),
     head: thrown ? Math.min(time, pitch.cross) : null,
-    verdict: there ? verdictOf(script, pitch) : null,
+    verdict: there ? verdictOf(frame, pitch) : null,
   };
 };
 
@@ -83,13 +82,10 @@ const inReplay = (
  * Over the live picture, after the call and before the cut. Not for a pitch that is about to be
  * shown again: the zone would answer the question before the announcers have asked it.
  */
-const glance = (
-  { script, time, rate = 1, shownAgain }: ZoneFrame,
-  calm: boolean,
-): ZoneShow | null => {
+const glance = (frame: ZoneFrame, calm: boolean): ZoneShow | null => {
+  const { script, time, rate = 1, shownAgain, look } = frame;
   // Any sooner and it would give the call away.
-  if (shownAgain || time < script.revealAt || closeLookOf(script.event)?.about !== "call")
-    return null;
+  if (shownAgain || time < script.revealAt || look?.about !== "call") return null;
   const pitch = thrownPitch(script);
   const { shot, until } = onAir(script, time);
   if (!pitch || shot.kind !== "center_field") return null;
@@ -102,7 +98,7 @@ const glance = (
     pitch,
     opacity: calm ? 1 : Math.min(1, come, go),
     head: pitch.cross,
-    verdict: verdictOf(script, pitch),
+    verdict: verdictOf(frame, pitch),
   };
 };
 

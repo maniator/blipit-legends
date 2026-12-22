@@ -1,9 +1,9 @@
-import { thrownPitch } from "@feat/broadcast/closePitch/thrownPitch";
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript, Shot, ShotKind } from "@feat/broadcast/timeline/types";
 import type { PerspectiveCamera } from "three";
 
+import { thrownPitch } from "../zone/thrownPitch";
 import { Operator } from "./operator";
 import { fovFor } from "./shots";
 

@@ -1,6 +1,4 @@
-import type { ThrownPitch } from "@feat/broadcast/closePitch/thrownPitch";
 import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
-import { theme } from "@shared/theme";
 import type { PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import {
   BufferAttribute,
@@ -18,6 +16,7 @@ import {
 } from "three";
 
 import { BOX_FRAGMENT, BOX_VERTEX, TRAIL_FRAGMENT, TRAIL_VERTEX } from "./shaders";
+import type { ThrownPitch } from "./thrownPitch";
 import type { ZoneShow } from "./zoneShow";
 
 /** Points along the way of a pitch. Between two of them it bends by less than a pixel. */
@@ -89,8 +88,8 @@ export class ZoneView {
     metre: { value: 1 },
     line: { value: 1 },
     verdict: { value: 0 },
-    strike: { value: ink(theme.colors.bsoStrike) },
-    miss: { value: ink(theme.colors.bsoBall) },
+    strike: { value: new Color() },
+    miss: { value: new Color() },
   };
   private readonly trail = {
     screen: { value: new Vector2() },
@@ -103,7 +102,13 @@ export class ZoneView {
   private readonly spot = new Vector3();
   private pitch: ThrownPitch | null = null;
 
-  constructor(private readonly scene: Scene) {
+  /** `colors` mark what the pitch was. */
+  constructor(
+    private readonly scene: Scene,
+    colors: { strike: string; ball: string },
+  ) {
+    this.box.strike.value = ink(colors.strike);
+    this.box.miss.value = ink(colors.ball);
     this.boxMesh = new Mesh(
       sheet(),
       graphic(

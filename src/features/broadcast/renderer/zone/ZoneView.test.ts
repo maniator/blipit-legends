@@ -16,7 +16,7 @@ const pitch = {
 
 const setUp = () => {
   const scene = new Scene();
-  const view = new ZoneView(scene);
+  const view = new ZoneView(scene, { strike: "#ffcb66", ball: "#44cc88" });
   const camera = new PerspectiveCamera(1, 16 / 9, 0.3, 900);
   camera.position.set(-11, 8, -113);
   camera.lookAt(0, 0.9, -0.5);

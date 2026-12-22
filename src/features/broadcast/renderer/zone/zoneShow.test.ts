@@ -23,13 +23,15 @@ const live = (script: PlayScript, time: number): ZoneFrame => ({
   elapsed: time,
   replaying: false,
   rate: 1,
+  look: closeLookOf(script.event),
 });
 const close = () => filmed.filter((one) => one.close);
 
 /** The replay of a close pitch at `time`, as the director hands it to the scene. */
 const replay = (script: PlayScript, time: number): ZoneFrame => {
   const { from, to, rate, zone } = breakdownClip(script, "realistic")!;
-  return { script, time, elapsed: time - from, until: to, replaying: true, rate, zone };
+  const look = closeLookOf(script.event);
+  return { script, time, elapsed: time - from, until: to, replaying: true, rate, zone, look };
 };
 const replayed = () => filmed.filter(({ script }) => breakdownClip(script, "realistic"));
 

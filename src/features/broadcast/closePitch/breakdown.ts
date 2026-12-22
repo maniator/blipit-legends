@@ -1,8 +1,8 @@
 import type { Clip } from "@feat/broadcast/director/Director";
+import { thrownPitch } from "@feat/broadcast/renderer/zone/thrownPitch";
 import type { Pacing, PlayScript } from "@feat/broadcast/timeline/types";
 
 import { closeLookOf } from "./closeLook";
-import { thrownPitch } from "./thrownPitch";
 
 /** Seconds of the pitch before it leaves the hand, how slowly it comes, and how long it stands. */
 const PITCH = { before: 0.55, rate: 0.24 };

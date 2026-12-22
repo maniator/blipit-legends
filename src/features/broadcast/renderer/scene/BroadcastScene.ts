@@ -1,4 +1,5 @@
 import type { CrowdMusic } from "@feat/broadcast/audio/types";
+import { closeLookOf } from "@feat/broadcast/closePitch/closeLook";
 import { GraphicsLost } from "@feat/broadcast/downloadProblem";
 import type {
   Ballpark,
@@ -19,6 +20,7 @@ import {
   sampleSpareBall,
 } from "@feat/broadcast/timeline/sampling";
 import type { CrowdReaction, PlayScript, Shot } from "@feat/broadcast/timeline/types";
+import { theme } from "@shared/theme";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
 import type { Seat } from "../ballpark/stands";
@@ -142,7 +144,10 @@ export class BroadcastScene {
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene);
-    this.zone = new ZoneView(scene);
+    this.zone = new ZoneView(scene, {
+      strike: theme.colors.bsoStrike,
+      ball: theme.colors.bsoBall,
+    });
     this.actors = new ActorPool(
       scene,
       library,
@@ -399,8 +404,8 @@ export class BroadcastScene {
     this.renderer.shadowMap.autoUpdate = !filmed;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     this.renderer.shadowMap.autoUpdate = true;
-    const show =
-      frame && zoneShow(frame, { mode: seated || inside ? null : shot, calm: this.calm });
+    const watching = { mode: seated || inside ? null : shot, calm: this.calm };
+    const show = frame && zoneShow({ ...frame, look: closeLookOf(frame.script.event) }, watching);
     if (show) this.zone.draw(this.renderer, this.camera, show);
     // A batter who is looked out of has no head to take a picture of.
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
