@@ -55,12 +55,16 @@ export const ManagerScope = styled.div`
   }
 `;
 
-export const DecisionRegion = styled.div`
+export const DecisionRegion = styled.div<{ $yields: boolean }>`
   pointer-events: auto;
   flex-shrink: 0;
   max-height: 100%;
   overflow-y: auto;
   border-radius: ${({ theme }) => theme.radii.xl};
+
+  ${cq.phone} {
+    display: ${({ $yields }) => ($yields ? "none" : "block")};
+  }
 
   &:focus {
     outline: none;
