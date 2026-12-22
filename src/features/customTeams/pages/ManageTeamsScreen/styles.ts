@@ -99,11 +99,20 @@ export const TeamListItemCard = styled.li`
   align-items: center;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing.md};
+
+  ${mq.mobile} {
+    flex-wrap: wrap;
+  }
 `;
 
 export const TeamInfo = styled.div`
   flex: 1;
   min-width: 0;
+
+  /* The buttons need a phone's full width, so the name gets a line of its own. */
+  ${mq.mobile} {
+    flex-basis: 100%;
+  }
 `;
 
 export const TeamName = styled.div`

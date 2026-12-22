@@ -14,7 +14,7 @@ import type { PlayerRecord, TeamRecord } from "./types";
 export const FREE_AGENT_TEAM_ID = "team_free_agents";
 
 const teamsSchemaV1: RxJsonSchema<TeamRecord> = {
-  version: 2,
+  version: 3,
   primaryKey: "id",
   type: "object",
   properties: {
@@ -29,6 +29,14 @@ const teamsSchemaV1: RxJsonSchema<TeamRecord> = {
     nickname: { type: "string", maxLength: 256 },
     city: { type: "string", maxLength: 256 },
     slug: { type: "string", maxLength: 256 },
+    /** Chosen team colors. Absent on teams that still wear their automatic ones. */
+    colors: {
+      type: "object",
+      properties: {
+        primary: { type: "string", maxLength: 7 },
+        secondary: { type: "string", maxLength: 7 },
+      },
+    },
     metadata: { type: "object", additionalProperties: true },
     statsProfile: { type: "string", maxLength: 64 },
     /**
@@ -59,7 +67,7 @@ const teamsSchemaV1: RxJsonSchema<TeamRecord> = {
   indexes: ["updatedAt", "nameLowercase"],
 };
 
-/** Collection config for the `teams` collection. Includes v0 → v2 migrations. */
+/** Collection config for the `teams` collection. Includes v0 → v3 migrations. */
 export const teamsV1CollectionConfig = {
   schema: teamsSchemaV1,
   migrationStrategies: {
@@ -81,6 +89,8 @@ export const teamsV1CollectionConfig = {
       }
       return oldDoc;
     },
+    // v2 → v3: adds optional colors. Older teams keep their automatic ones, so nothing to fill in.
+    3: (oldDoc: Record<string, unknown>) => oldDoc,
   },
 };
 
