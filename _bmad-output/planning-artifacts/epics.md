@@ -808,6 +808,13 @@ The two channels "happened" and "shown" from the PRD, "Passing events around the
 - **Done when:** On new-engine games, sound, announcers, score and the next prompt follow "shown" and never come before the picture; analytics follow "happened"; a listener that throws is logged and the rest go on; a screen opened mid-game gets no old events.
 - **Depends on:** 18.4
 
+### Story 18.20: Try the new engine by link
+
+A link turns the hidden switch on for one browser, and another turns it off, so that the owner can watch full games on a phone. While it is on, a card shows for each pitch what the batter saw, where and when they swung, and what came of it. Today's engine stays the default.
+
+- **Done when:** `?engine=new` and `?engine=today` switch and leave a clean address; complete games finish in 3D with the same play-by-play as in Classic; the card never tells more than the 3D picture has shown.
+- **Depends on:** 18.3, 18.4
+
 ### Story 18.6: 3D draws the engine's own plays
 
 Includes a track for the pitch before contact and for the home run trot, and the plays today's play events can't say: runners out between bases, dropped third strikes, wild pitches, hit batters.

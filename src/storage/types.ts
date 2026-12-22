@@ -122,7 +122,7 @@ export type AppShellOutletContext = {
   /** Called from the saves page once a save is deleted, to update hasActiveSession. */
   onSaveDeleted: () => void;
   /** Called by GamePage when a game session starts, to update hasActiveSession. */
-  onGameSessionStarted: () => void;
+  onGameSessionStarted: (canResume?: boolean) => void;
   // Navigation callbacks consumed by route-level page components
   onNewGame: () => void;
   onLoadSaves: () => void;

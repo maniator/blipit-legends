@@ -83,9 +83,9 @@ const AppShell: React.FunctionComponent = () => {
     });
   }, []);
 
-  const handleGameSessionStarted = React.useCallback(() => {
+  const handleGameSessionStarted = React.useCallback((canResume = true) => {
     hasPlayedRef.current = true;
-    setHasActiveSession(true);
+    setHasActiveSession(canResume);
   }, []);
 
   const handleGameOver = React.useCallback(() => {
