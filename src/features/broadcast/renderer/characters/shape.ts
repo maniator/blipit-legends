@@ -1,5 +1,5 @@
 import type { PartGeometry } from "./assets";
-import { ballplayerOffsets, frameOf, waistOf, waistOffsets } from "./frame";
+import { ballplayerOffsets, frameOf, legOffsets, legsOf, waistOf, waistOffsets } from "./frame";
 
 /** Vertices that share a position, so shading stays smooth across texture seams. */
 const welds = new WeakMap<PartGeometry, Uint32Array>();
@@ -57,16 +57,15 @@ export const applyShapes = (
   const active = [...part.shapes]
     .filter(([name]) => (amounts[name] ?? 0) !== 0)
     .map(([name, offsets]) => [amounts[name], offsets] as const);
-  const wider = ballplayerOffsets(part);
+  const frame = [
+    [frameOf(amounts), ballplayerOffsets(part)],
+    [legsOf(amounts), legOffsets(part)],
+    [waistOf(amounts), waistOffsets(part)],
+  ] as const;
   // Bats, hats and the like are the same on everybody.
-  const waist = waistOffsets(part);
-  if (!active.length && wider.every((v) => v === 0) && waist.every((v) => v === 0)) return part;
+  if (!active.length && frame.every(([, offsets]) => offsets.every((v) => v === 0))) return part;
   const position = part.position.slice();
-  for (const [amount, offsets] of [
-    ...active,
-    [frameOf(amounts), wider] as const,
-    [waistOf(amounts), waist] as const,
-  ]) {
+  for (const [amount, offsets] of [...active, ...frame]) {
     for (let i = 0; i < position.length; i++) position[i] += offsets[i] * amount;
   }
   // The stored normals come from the full-resolution model, so only add what the shape changed.
