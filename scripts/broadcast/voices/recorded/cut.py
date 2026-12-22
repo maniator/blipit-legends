@@ -25,7 +25,8 @@ SAME = {"homerun": "home run", "ok": "okay", "0h": "oh", "whoo": "woo", "o": "oh
 ALIKE = {"owen won": "oh and one", "owing to": "oh and two", "send foul": "sent foul",
          "scent foul": "sent foul", "outta": "out of", "missus": "misses",
          "o1": "oh one", "o2": "oh two",
-         "comes wynn": "comes nguyen", "right is next": "wright is next", "here's zealus": "here's ellis"}
+         "comes wynn": "comes nguyen", "right is next": "wright is next", "here's zealus": "here's ellis",
+         "it's baseball and ": "it's baseball in ", "in surrey's": "in ceres", "the goals ": "the gulls "}
 
 
 def words_of(text):
@@ -46,7 +47,7 @@ def facts_of(words):
 
 
 def agrees(text, heard):
-    return facts_of(words_of(text)) == facts_of(heard.split())
+    return facts_of(words_of(text)) == facts_of(words_of(heard))
 
 
 def same_count(text, heard):
