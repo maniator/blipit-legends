@@ -80,7 +80,7 @@ const playGraphic = (event: PitchEvent): BroadcastGraphic => {
 const stealGraphic = (event: StealEvent): BroadcastGraphic => {
   const runner = event.moves.find((move) => move.to !== move.from);
   const base = runner?.to === "out" ? runner.outAt : runner?.to;
-  const where = typeof base === "number" ? ` ${BASE_NAMES[base]}` : "";
+  const where = typeof base === "number" && base !== 3 ? ` ${BASE_NAMES[base]}` : "";
   return {
     id: `${event.seq}-steal`,
     kind: "play",

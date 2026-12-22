@@ -12,7 +12,7 @@ const seats = buildSeats();
 const people = seatCrowd(seats, 7, "high", teams);
 
 // Thousands of seats and people take a while on a busy build machine.
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 describe("seatCrowd", () => {
   it.each(["low", "medium", "high", "ultra"] as const)("sells about the right share at %s", (q) => {

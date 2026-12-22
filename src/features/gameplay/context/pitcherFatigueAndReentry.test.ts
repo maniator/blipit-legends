@@ -130,6 +130,29 @@ describe("no-reentry enforcement in make_substitution", () => {
     expect(result).toBe(state);
   });
 
+  it("a reliever starts with no missed outs, but runners from after them stay unearned", () => {
+    const { log } = makeLogs();
+    const state = makeState({
+      atBat: 1,
+      outs: 2,
+      missedOuts: 1,
+      missedOutRunnerIds: ["h1"],
+      baseLayout: [1, 0, 0],
+      baseRunnerIds: ["h1", null, null],
+      rosterPitchers: [["sp1", "rp1"], []],
+    });
+    const result = handleDecisionsAction(
+      state,
+      { type: "make_substitution", payload: { teamIdx: 0, kind: "pitcher", pitcherIdx: 1 } },
+      { log },
+    );
+    expect(result).toMatchObject({
+      missedOuts: 0,
+      missedOutRunnerIds: [],
+      unearnedRunnerIds: ["h1"],
+    });
+  });
+
   it("refuses pitcher no-reentry — subbed-out pitcher cannot come back", () => {
     const { log } = makeLogs();
     const state = makeState({

@@ -5,6 +5,8 @@ import type { Quat } from "./types";
 /** Small vector and quaternion helpers so motion stays free of three.js. */
 
 export const DEG = Math.PI / 180;
+/** Taken out once: these run millions of times, and looking up `Math` each time is slow in tests. */
+const { abs, asin, atan2, cos, hypot, sin, sqrt } = Math;
 
 export const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -20,7 +22,7 @@ export const cross = (a: Vec3, b: Vec3): Vec3 => [
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ];
-export const length = (a: Vec3): number => Math.hypot(a[0], a[1], a[2]);
+export const length = (a: Vec3): number => sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
 export const normalize = (a: Vec3, fallback: Vec3 = [0, 1, 0]): Vec3 => {
   const len = length(a);
   return len < 1e-9 ? fallback : [a[0] / len, a[1] / len, a[2] / len];
@@ -30,7 +32,7 @@ export const mix = (a: Vec3, b: Vec3, w: number): Vec3 => [
   a[1] + (b[1] - a[1]) * w,
   a[2] + (b[2] - a[2]) * w,
 ];
-export const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
+export const clamp = (x: number, lo: number, hi: number): number => (x < lo ? lo : x > hi ? hi : x);
 export const lerp = (a: number, b: number, w: number): number => a + (b - a) * w;
 export const smooth = (x: number): number => {
   const k = clamp(x, 0, 1);
@@ -41,7 +43,7 @@ export const smooth = (x: number): number => {
 export const reject = (a: Vec3, axis: Vec3): Vec3 => addScaled(a, axis, -dot(a, axis));
 /** Any unit vector at right angles to the unit vector `axis`. */
 export const perpendicular = (axis: Vec3): Vec3 =>
-  normalize(reject(Math.abs(axis[1]) < 0.9 ? [0, 1, 0] : [0, 0, 1], axis));
+  normalize(reject(abs(axis[1]) < 0.9 ? [0, 1, 0] : [0, 0, 1], axis));
 
 export const IDENTITY: Quat = [0, 0, 0, 1];
 
@@ -58,8 +60,8 @@ export const rotate = (q: Quat, v: Vec3): Vec3 => {
   return add(addScaled(v, t, q[3]), cross(u, t));
 };
 export const axisAngle = (axis: Vec3, angle: number): Quat => {
-  const s = Math.sin(angle / 2);
-  return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 2)];
+  const s = sin(angle / 2);
+  return [axis[0] * s, axis[1] * s, axis[2] * s, cos(angle / 2)];
 };
 
 /** Yaw about y, then pitch about x, then roll about z (R = Ry · Rx · Rz). */
@@ -72,21 +74,17 @@ export const toYawPitchRoll = (q: Quat): Vec3 => {
   const forward = rotate(q, [0, 0, 1]);
   const right = rotate(q, [1, 0, 0]);
   const up = rotate(q, [0, 1, 0]);
-  return [
-    Math.atan2(forward[0], forward[2]),
-    Math.asin(clamp(-forward[1], -1, 1)),
-    Math.atan2(right[1], up[1]),
-  ];
+  return [atan2(forward[0], forward[2]), asin(clamp(-forward[1], -1, 1)), atan2(right[1], up[1])];
 };
 
 /** Fraction `w` of the rotation `q`, about the same axis. */
 export const fraction = (q: Quat, w: number): Quat => {
   const s = q[3] < 0 ? -1 : 1;
-  const sinHalf = Math.hypot(q[0], q[1], q[2]);
+  const sinHalf = hypot(q[0], q[1], q[2]);
   if (sinHalf < 1e-9) return IDENTITY;
-  const half = Math.atan2(sinHalf, q[3] * s) * w;
-  const k = (s * Math.sin(half)) / sinHalf;
-  return [q[0] * k, q[1] * k, q[2] * k, Math.cos(half)];
+  const half = atan2(sinHalf, q[3] * s) * w;
+  const k = (s * sin(half)) / sinHalf;
+  return [q[0] * k, q[1] * k, q[2] * k, cos(half)];
 };
 export const slerp = (a: Quat, b: Quat, w: number): Quat =>
   multiply(a, fraction(multiply(conjugate(a), b), w));
@@ -95,18 +93,18 @@ export const slerp = (a: Quat, b: Quat, w: number): Quat =>
 export const fromBasis = (x: Vec3, y: Vec3, z: Vec3): Quat => {
   const trace = x[0] + y[1] + z[2];
   if (trace > 0) {
-    const s = Math.sqrt(trace + 1) * 2;
+    const s = sqrt(trace + 1) * 2;
     return [(y[2] - z[1]) / s, (z[0] - x[2]) / s, (x[1] - y[0]) / s, s / 4];
   }
   if (x[0] > y[1] && x[0] > z[2]) {
-    const s = Math.sqrt(1 + x[0] - y[1] - z[2]) * 2;
+    const s = sqrt(1 + x[0] - y[1] - z[2]) * 2;
     return [s / 4, (y[0] + x[1]) / s, (z[0] + x[2]) / s, (y[2] - z[1]) / s];
   }
   if (y[1] > z[2]) {
-    const s = Math.sqrt(1 + y[1] - x[0] - z[2]) * 2;
+    const s = sqrt(1 + y[1] - x[0] - z[2]) * 2;
     return [(y[0] + x[1]) / s, s / 4, (z[1] + y[2]) / s, (z[0] - x[2]) / s];
   }
-  const s = Math.sqrt(1 + z[2] - x[0] - y[1]) * 2;
+  const s = sqrt(1 + z[2] - x[0] - y[1]) * 2;
   return [(z[0] + x[2]) / s, (z[1] + y[2]) / s, s / 4, (x[1] - y[0]) / s];
 };
 

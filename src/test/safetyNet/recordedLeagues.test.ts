@@ -83,18 +83,13 @@ function playSeason(teams: GeneratedLeagueTeam[], games: ScheduledGame[], dice: 
     const home = pick(game.homeSeasonTeamId);
     const away = pick(game.awaySeasonTeamId);
     const boxscore = { homeScore: dice(9), awayScore: dice(9) };
-    // Like the app: in a tie, the away team counts as the winner here.
-    const homeWon = boxscore.homeScore > boxscore.awayScore;
-    const [winner, loser] = homeWon ? [home, away] : [away, home];
+    const ids = (pitchers: (string | null | undefined)[]) =>
+      pitchers.filter((pitcherId) => pitcherId != null);
     const patches = computePitcherFatigueUpdates({
       seasonId: game.seasonId,
       rulesetVersion: RULESET_VERSION,
-      winnerSeasonTeamId: homeWon ? game.homeSeasonTeamId : game.awaySeasonTeamId,
-      loserSeasonTeamId: homeWon ? game.awaySeasonTeamId : game.homeSeasonTeamId,
-      winnerStartingPitcherId: winner.startingPitcherId ?? "",
-      loserStartingPitcherId: loser.startingPitcherId ?? "",
-      winnerRelieverId: winner.relieverId ?? "",
-      loserRelieverId: loser.relieverId ?? "",
+      startingPitcherIds: ids([home.startingPitcherId, away.startingPitcherId]),
+      reliefPitcherIds: ids([home.relieverId, away.relieverId]),
       allPlayerStates: [game.homeSeasonTeamId, game.awaySeasonTeamId].flatMap(
         (id) => states.get(id)!,
       ),

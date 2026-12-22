@@ -5,7 +5,7 @@ from athlete import MORPHS
 from clothing import garment, left_leg
 from garments import ramp
 from meshops import clip, normals, smooth
-from part import ZONES, Part, rigid, slab
+from part import ZONES, Part, join, rigid, slab
 from sdf import capsule, ellipsoid, subtract, surface, union
 
 
@@ -117,10 +117,25 @@ def mitt(athlete):
     return part.split("palm", lambda p: ((p - hand.origin) @ hand.axes[2]) - 0.034)
 
 
+def webbing(v, f, n, w, m, width, behind, lines):
+    """Flat straps over a surface, along lines in (x, y) on whichever side `behind` is positive."""
+    q, near = np.stack([np.abs(v[:, 0]), v[:, 1]], 1), np.full(len(v), np.inf)
+    for a, b in lines:
+        a, along = np.array(a), np.subtract(b, a)
+        t = np.clip((q - a) @ along / (along @ along), 0, 1)
+        near = np.minimum(near, np.linalg.norm(q - a - t[:, None] * along, axis=1))
+    v, f, n, w, m = clip(v, f, np.minimum(width / 2 - near, behind * 0.1), n, w, m)
+    part = slab("strap", v + n * 0.007, f, w, m, 0.004, "strap")
+    part.patches = [("flat", np.ones(len(part.f), bool))]
+    return part
+
+
 def chest_protector(athlete, work):
     v, f, w, m = garment(work, "jersey")
     v = smooth(v, f, 40)
     n = smooth(normals(v, f), f, 20)
+    harness = [((0.135, 1.56), (0.022, 1.36)), ((0.022, 1.38), (0.022, 1.30)), ((0.022, 1.32), (0.165, 1.13))]
+    straps = webbing(v, f, n, w, m, 0.030, 0.12 - n[:, 2], harness)
     x, y = np.abs(v[:, 0]), v[:, 1]
     half = np.interp(y, [1.06, 1.12, 1.25, 1.38, 1.46, 1.54], [0.075, 0.125, 0.150, 0.150, 0.175, 0.165])
     neck = np.linalg.norm(np.stack([v[:, 0], (y - 1.545) * 0.9], 1), axis=1) - 0.092
@@ -129,7 +144,7 @@ def chest_protector(athlete, work):
     ribs = 0.0045 * np.abs(np.cos((v[:, 1] - 1.08) / 0.052 * np.pi)) ** 0.4
     ribs = np.where(np.abs(v[:, 0]) < 0.045, ribs, 0.0045 * np.abs(np.cos((v[:, 1] - 1.08 + 0.35 * (np.abs(v[:, 0]) - 0.045)) / 0.052 * np.pi)) ** 0.4)
     v = v + n * (0.020 + ribs)[:, None]
-    return slab("chest_protector", v, f, w, m, 0.018, "pad", density=0.7)
+    return join("chest_protector", slab("chest_protector", v, f, w, m, 0.018, "pad", density=0.7), straps)
 
 
 def shin_guard(athlete):
@@ -138,6 +153,8 @@ def shin_guard(athlete):
     n = smooth(normals(v, f), f, 8)
     v = smooth(v, f, 8)
     y = v[:, 1]
+    calf = [((0, level), (0.4, level)) for level in (0.20, 0.31, 0.41)]
+    straps = webbing(v, f, n, w, m, 0.022, 0.25 - n[:, 2], calf)
     facing = n[:, 2] - np.interp(y, [0.10, 0.2, 0.45, 0.66], [0.35, 0.0, 0.0, 0.25])
     v, f, n, w, m = clip(v, f, np.minimum.reduce([facing * 0.1, y - 0.125, knee[1] + 0.085 - y]), n, w, m)
     y = v[:, 1]
@@ -150,7 +167,7 @@ def shin_guard(athlete):
     follow = ramp(y, knee[1] - 0.02, knee[1] + 0.06)
     w = np.zeros_like(w)
     w[:, names.index("calf_l")], w[:, names.index("thigh_l")] = 1 - 0.6 * follow, 0.6 * follow
-    return slab("shin_guard", v, f, w, m, 0.014, "guard", density=0.6)
+    return join("shin_guard", slab("shin_guard", v, f, w, m, 0.014, "guard", density=0.6), straps)
 
 
 BAT_PROFILE = [

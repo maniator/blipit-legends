@@ -160,6 +160,7 @@ function runGame(seed: number): SimStats {
         pitcherMovementMod: pitcherMods.movementMod,
         batterContactMod: batterMods.contactMod,
         fatigueFactor,
+        onePitchMod,
       });
 
       if (swingOutcome === "whiff") {

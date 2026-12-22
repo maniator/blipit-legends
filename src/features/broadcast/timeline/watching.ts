@@ -4,6 +4,7 @@ import type { MotionName } from "@feat/broadcast/motion/types";
 
 import type { ActorDraft } from "./actorDraft";
 import { spotAt } from "./keepApart";
+import { offsetBy } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** What fielders do with a play that is somebody else's: follow it, then let go of it. */
@@ -28,6 +29,27 @@ const inTheWay = (draft: ScriptDraft, spot: GroundPoint, from: number): boolean 
       /^(batter|runner_)/.test(track.role) &&
       track.path.some(({ t, at }) => t >= from && distance(at, spot) < RUNNERS_ROOM),
   );
+
+/** A step or two back, to a side or forward, for whoever stands where a runner comes through. */
+const STEPS_ASIDE: readonly GroundPoint[] = [1, 1.6, 2.2].flatMap((r): GroundPoint[] => [
+  [0, -r],
+  [r, 0],
+  [-r, 0],
+  [0, r],
+]);
+
+/** Once the ball is gone, nobody stays in the way of the trot. Says whether they had to move. */
+const letThrough = (draft: ScriptDraft, actor: ActorDraft, t: number): boolean => {
+  const { at, yaw } = actor.where(t);
+  if (!inTheWay(draft, at, t)) return false;
+  const spot = STEPS_ASIDE.map(([x, z]) => offsetBy(at, yaw, x, z)).find(
+    (aside) => !inTheWay(draft, aside, t),
+  );
+  if (!spot) return false;
+  const t1 = t + 0.4 + distance(at, spot) / 1.6;
+  actor.go({ t0: t, t1, via: [spot], yaw, then: "stand" });
+  return true;
+};
 
 /** Everyone answers a little apart from the others. */
 const stagger = (i: number): number => ((i * 5) % 9) * 0.12;
@@ -67,6 +89,7 @@ export const watchPlay = (
     const guards = BASES.some((bag) => distance(bag, at) < AT_BAG);
     const free = last.motion === "field_ready" && !guards && position !== "P" && position !== "C";
     if (!far || !free || turned + 2 >= until) return;
+    if (letThrough(draft, actor, Math.max(turned, draft.revealAt))) return;
     const [x, z] = [0, 1].map((k) => at[k] + ((ball[k] - at[k]) * DRIFT) / away);
     if (!inTheWay(draft, [x, z], turned)) actor.play("field_drift", turned + 0.4, "field_watch");
   });

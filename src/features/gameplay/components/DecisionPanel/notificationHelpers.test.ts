@@ -172,7 +172,7 @@ describe("getNotificationBody – new decision types", () => {
 
   it("returns defensive_shift message", () => {
     expect(getNotificationBody({ kind: "defensive_shift" })).toBe(
-      "Deploy defensive shift? (pop-outs ↑)",
+      "Shift the infield? Helps against left-handed batters.",
     );
   });
 });
