@@ -14,7 +14,7 @@ from parselmouth.praat import call
 RATE = 24000
 SPEAKERS = {"0": "play_by_play", "1": "color"}
 # Median and top pitch in Hz, for calm lines and for big calls. Above these they are somebody else.
-CEILING = {"play_by_play": ((212, 268), (250, 315)), "color": ((235, 330), (260, 360))}
+CEILING = {"play_by_play": ((212, 268), (275, 345)), "color": ((290, 400), (300, 420))}
 DIGITS = "oh one two three four five six seven eight nine ten eleven twelve".split()
 ORDINALS = "- first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split()
 FACTS = {*DIGITS, *ORDINALS, "top", "bottom", "middle", "end", "left", "right", "center", "corners", "loaded",
@@ -28,7 +28,7 @@ ALIKE = {"owen won": "oh and one", "owing to": "oh and two", "send foul": "sent 
          "comes wynn": "comes nguyen", "right is ": "wright is ", "here's zealus": "here's ellis",
          "it's baseball and ": "it's baseball in ", "in series": "in ceres", "alan is": "allen is",
          "a board": "aboard", "bass hit": "base hit", "cruises aboard": "cruz is aboard",
-         "for cruise": "for cruz", "belle is": "bell is", "alan strikes": "allen strikes"}
+         "for cruise": "for cruz", "home run call": "home run cole", "hit for right": "hit for wright", "belle is": "bell is", "alan strikes": "allen strikes"}
 
 
 def words_of(text):

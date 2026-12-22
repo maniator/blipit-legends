@@ -2,11 +2,12 @@
 
 The TV announcers in `public/broadcast/booth/` are performances made ahead of time by a voice model. Nothing here runs in the game or in a build; the MP3 files are committed.
 
-| Part                                 | What it is                                                                                                                 | License            |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `walt-tv.flac`, `josie.flac`         | The two voices, invented from written descriptions with Qwen3-TTS 1.7B VoiceDesign, reading lines written for this project | Apache-2.0 (model) |
-| VibeVoice-1.5B, Transformers version | Performs our script in those two voices                                                                                    | MIT                |
-| Parakeet, through sherpa-onnx        | Speech recognition, used only to find and check lines                                                                      | CC BY 4.0          |
+| Part                                 | What it is                                                                                                                        | License                  |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `walt-tv.flac`, `josie.flac`         | The two voices, calm, invented from written descriptions with Qwen3-TTS 1.7B VoiceDesign, reading lines written for this project  | Apache-2.0 (model)       |
+| `walt-tv-big.flac`, `josie-big.flac` | The same two when something happens: Walt's from his own liveliest calls below, Josie's from the livelier part of her design clip | MIT, Apache-2.0 (models) |
+| VibeVoice-1.5B, Transformers version | Performs our script in those two voices                                                                                           | MIT                      |
+| Parakeet, through sherpa-onnx        | Speech recognition, used only to find and check lines                                                                             | CC BY 4.0                |
 
 No recording, name or catchphrase of a real announcer was used. Microsoft describes VibeVoice as meant for research and asks that listeners are told a voice is artificial; the project's owner chose to use it, and the credits page says that the announcers' voices are made by AI.
 
@@ -21,7 +22,8 @@ No recording, name or catchphrase of a real announcer was used. Microsoft descri
 
 ## What works
 
+- The feeling comes from the voice clip and the words before it, more than from the "!". Use the calm clips for routine plays and talk, the `-big` clips for hits, homers and close plays, and write each take as one scene that builds.
 - Write a take as one stretch of real play-by-play, about 12 sentences, with the big call at the end. After a shout he stays high.
 - One speaker turn for everything somebody says in a row. A turn per sentence brings in room noise.
 - Cut only between sentences. A cut inside one damages the words next to it, so names are recorded as whole sentences.
-- Josie shoots up when a line ends in "!". Her lines are written with a full stop for the performance.
+- Josie shoots up when a line ends in "!". Her lines are written with a full stop for the performance. Record all of her lines with one voice: a game must never have two Josies.
