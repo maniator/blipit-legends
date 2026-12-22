@@ -133,6 +133,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   ├── components/CustomTeamMatchup/
     │   │   │   └── index.tsx       # Custom team matchup selector (home/away + managed-team tabs)
     │   │   └── styles.ts           # Shared styled components for exhibition (CustomTeamMatchup tab styles)
+    │   ├── recording/              # Asks to record the screen, and records; see docs/analytics.md
     │   ├── help/                   # In-game help window (the help itself is in help-site/)
     │   │   ├── helpAddress.ts          # Addresses and the close message shared with help-site/
     │   │   ├── pages/HelpFallbackPage/ # /help addresses that are not a help page
