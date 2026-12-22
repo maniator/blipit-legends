@@ -38,7 +38,7 @@ const NOTHING = settings({
 /** Away batting, one pitch thrown long ago, so that only what a test sets up matters. */
 const midGame = (change: (now: Situation) => void = () => {}, fast = false): NewEngineGame => {
   const teams = makeNewEngineTeams();
-  if (fast) for (const id of ["A1", "A2"]) teams.playerOverrides[0][id].speedMod = 20;
+  if (fast) for (const id of ["A1", "A2"]) teams.playerOverrides[0][id].stats = { speed: 100 };
   const game = startNewEngineGame(5, { playerOverrides: teams.playerOverrides });
   game.pitch();
   game.arrange((now) => {
@@ -72,6 +72,11 @@ const lateAndClose = (now: Situation) => {
 };
 const stealSpot = (now: Situation) => {
   now.bases[0] = runner("A1");
+};
+/** With an out on the board and a strike on the batter, the computer is readier to send a runner. */
+const computerStealSpot = (now: Situation) => {
+  stealSpot(now);
+  Object.assign(now, { outs: 1, strikes: 1 });
 };
 const pinchSpot = (now: Situation) => {
   lateAndClose(now);
@@ -474,7 +479,7 @@ describe("settings", () => {
 
   it("24, same: the computer has a steal threshold of its own", () => {
     const attempts = (stealMinOfferPct: number, aiStealThreshold: number) => {
-      const game = midGame(stealSpot, true);
+      const game = midGame(computerStealSpot, true);
       game.pitch({ decisionValues: settings({ stealMinOfferPct, aiStealThreshold }) });
       return game.log.filter((line) => line.startsWith("Steal attempt")).length;
     };
@@ -669,7 +674,7 @@ describe("computer manager", () => {
   it("35, fixed on purpose: the same situation always brings the same decision", () => {
     const play = (seed: number) => {
       const game = midGame((now) => {
-        stealSpot(now);
+        computerStealSpot(now);
         now.pitchNo = seed * 100;
       }, true);
       game.pitch({ decisionValues: settings({ aiStealThreshold: 65 }) });
@@ -820,7 +825,7 @@ describe("computer manager", () => {
 
 describe("records", () => {
   it("38, fixed on purpose: the log has the computer's moves and unprompted changes too", () => {
-    const game = midGame(stealSpot, true);
+    const game = midGame(computerStealSpot, true);
     game.pitch({ decisionValues: settings({ aiStealThreshold: 65 }) });
     expect(game.view().decisionLog[0]).toMatch(/^1:steal:0:\d+:computer$/);
     game.send(swap(7, "A-bench1"));
@@ -841,7 +846,7 @@ describe("records", () => {
   });
 
   it("39, same: a computer's steal is told, then explained", () => {
-    const game = midGame(stealSpot, true);
+    const game = midGame(computerStealSpot, true);
     game.pitch({ decisionValues: settings({ aiStealThreshold: 65 }) });
     const lines = game.log.slice(game.log.indexOf("Steal attempt from 1st..."));
     expect(lines.length).toBeGreaterThan(1);

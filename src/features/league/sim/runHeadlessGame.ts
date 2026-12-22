@@ -2,7 +2,7 @@
  * Plays one scheduled season game without a screen, for the games a player skips:
  *   1. Claim it: scheduled → in_progress with a claimedBy token.
  *   2. Build the same setup a watched game gets: locked rosters and rotation starters.
- *   3. Play it from its derivedSeed with the real engine (synchronous, restores the PRNG).
+ *   3. Play it from its derivedSeed with the real engine, the new one where it is switched on.
  *   4. Store the players' career stats.
  *   5. Record the result; standings, pitcher rest and the current day follow from it.
  *
@@ -11,9 +11,13 @@
  * rows, which are written only once. That is why stats go first: once a game is 'completed'
  * nobody comes back for them.
  */
-import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
+import {
+  GameHistoryStore,
+  NEW_ENGINE_HISTORY_VERSION,
+} from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
-import type { GameSummary } from "@feat/gameplay/sim/headless";
+import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
+import type { GameSummary, HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { isSeasonActive, patchStored } from "@feat/league/utils/seasonLock";
@@ -73,6 +77,26 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
+/**
+ * The new engine is downloaded only where it is switched on. Where it can't be loaded, or can't
+ * play a game, today's engine does, as it does on screen.
+ */
+const playToTheEnd = async (
+  options: HeadlessGameOptions,
+): Promise<HeadlessGame & { onNewEngine: boolean }> => {
+  if (isNewEngineOn()) {
+    try {
+      const { runNewEngineGameSim } = await import("@feat/gameplay/engineAdapter");
+      const game = await runNewEngineGameSim(options);
+      if (game) return { ...game, onNewEngine: true };
+    } catch (err) {
+      // The seed would fail the same way every time, and the season could never go on.
+      appLog.error("[runHeadlessGame] today's engine plays, because the new one failed:", err);
+    }
+  }
+  return { ...runHeadlessGameSim(options), onNewEngine: false };
+};
+
 /** Nobody comes back for the stats once the game counts, so a failed write is tried again. */
 const MAX_STATS_ATTEMPTS = 3;
 
@@ -97,7 +121,7 @@ async function playAndRecord(
   }
   const setup = await buildSeasonGameSetup(db, game, homeTeam, awayTeam, null);
 
-  const { finalState, rngState } = runHeadlessGameSim({
+  const { finalState, rngState, onNewEngine } = await playToTheEnd({
     setup: { ...setup, seed: game.derivedSeed },
     pitcherRoles: [pitcherRolesOf(rosters[0]), pitcherRolesOf(rosters[1])],
   });
@@ -116,6 +140,7 @@ async function playAndRecord(
     homeScore,
     awayScore,
     innings,
+    ...(onNewEngine && { schemaVersion: NEW_ENGINE_HISTORY_VERSION }),
   };
   for (let attempt = 1; attempt <= MAX_STATS_ATTEMPTS; attempt++) {
     try {

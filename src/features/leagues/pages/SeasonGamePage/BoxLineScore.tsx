@@ -16,6 +16,7 @@ const BoxLineScore: React.FunctionComponent<Props> = ({ teams, lineScore }) => {
   const innings = lineScore[AWAY].length;
   const homeRunsBeforeLast = lineScore[HOME].slice(0, -1).reduce((sum, runs) => sum + runs, 0);
   const isLastHalfUnplayed = homeRunsBeforeLast > teams[AWAY].runs;
+  const hasErrors = teams.every(({ errors }) => errors !== null);
   const cellOf = (side: 0 | 1, index: number) =>
     side === HOME && index === innings - 1 && isLastHalfUnplayed ? "x" : lineScore[side][index];
 
@@ -37,6 +38,11 @@ const BoxLineScore: React.FunctionComponent<Props> = ({ teams, lineScore }) => {
             <Th scope="col" $accent aria-label="Hits">
               H
             </Th>
+            {hasErrors && (
+              <Th scope="col" $accent aria-label="Errors">
+                E
+              </Th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -51,6 +57,7 @@ const BoxLineScore: React.FunctionComponent<Props> = ({ teams, lineScore }) => {
               <DividerTd aria-hidden="true" />
               <Td $accent>{teams[side].runs}</Td>
               <Td $accent>{teams[side].hits ?? "—"}</Td>
+              {hasErrors && <Td $accent>{teams[side].errors}</Td>}
             </tr>
           ))}
         </tbody>
