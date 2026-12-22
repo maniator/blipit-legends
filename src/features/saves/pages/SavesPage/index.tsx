@@ -127,7 +127,7 @@ const SavesPage: React.FunctionComponent = () => {
           <ImportSectionTitle>Import from file</ImportSectionTitle>
           <FileInput
             type="file"
-            aria-label="Import from file"
+            aria-label="Import save from file"
             accept=".json,application/json"
             onChange={handleFileImport}
             disabled={importing}

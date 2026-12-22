@@ -24,7 +24,7 @@ const variantStyles: Record<ButtonVariant, ReturnType<typeof css>> = {
   `,
   new: css`
     background: ${({ theme }) => theme.colors.btnActionBg};
-    color: ${({ theme }) => theme.colors.textPrimary};
+    color: ${({ theme }) => theme.colors.bgVoid};
     border: none;
     font-weight: bold;
   `,

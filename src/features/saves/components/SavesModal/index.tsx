@@ -126,7 +126,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
         <Row>
           <FileInput
             type="file"
-            aria-label="Import from file"
+            aria-label="Import save from file"
             accept=".json,application/json"
             onChange={handleFileImport}
             disabled={importing}
@@ -165,7 +165,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
         <Row>
           <FileInput
             type="file"
-            aria-label="Import from file"
+            aria-label="Import game history from file"
             accept=".json,application/json"
             onChange={handleImportHistoryFile}
             data-testid="import-history-file-input"
