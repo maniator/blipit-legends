@@ -1,5 +1,8 @@
-/** Long enough for this tab to let go of a game that it has just left. */
-export const CLAIM_WAIT_MS = 500;
+/**
+ * Long enough for a game to be let go that was just left here. After a reload the browser frees it
+ * only once the old page is gone, which can take a slow phone more than a second.
+ */
+export const CLAIM_WAIT_MS = 5_000;
 
 export interface GameClaim {
   /** Resolves once the game can be claimed again. */
