@@ -9,7 +9,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.resetModules();
   vi.stubGlobal("requestIdleCallback", undefined);
-  window.blipitReport = report;
+  window.blipitReport = report as unknown as Window["blipitReport"];
   analytics = await import("./analytics");
 });
 afterEach(() => {
