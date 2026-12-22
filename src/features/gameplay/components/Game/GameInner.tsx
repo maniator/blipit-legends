@@ -838,7 +838,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
 
   const noGame = nothingToContinue && !gameActive;
-  const gameUnsaved = unsaved.includes("game");
+  const gameUnsaved = unsaved.includes("game") && !unsaved.includes("erased");
 
   return (
     <PresentationProvider active={inBroadcast} instant={broadcastSettings.pacing === "instant"}>

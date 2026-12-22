@@ -7,6 +7,8 @@ import { useGameContext } from "@feat/gameplay/context/index";
 import { setFreeSpaceOpen } from "@feat/space/freeSpace";
 import { useUnsaved } from "@feat/space/useUnsaved";
 
+import type { Unsaved } from "@storage/deviceSpace";
+
 import EyesBar from "../EyesBar";
 import { eyesName, nextEyes } from "../eyesOptions";
 import EyesPicker from "../EyesPicker";
@@ -54,6 +56,11 @@ import {
 } from "./styles";
 
 const NO_EXTRAS: readonly MoreItem[] = [];
+
+const spaceTagText = (unsaved: readonly Unsaved[]): string => {
+  if (unsaved.includes("erased")) return "Saves erased";
+  return unsaved.includes("game") ? "Game not saved" : "Not saved";
+};
 
 /** Everything drawn over the 3D view. All essential information is ordinary, readable DOM. */
 const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
@@ -258,8 +265,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           {/* The note about it is above the picture, out of sight in full screen. */}
           {fullscreen.active && unsaved.length > 0 && (
             <SpaceTag type="button" onClick={() => setFreeSpaceOpen(true)}>
-              <Icon name="warning" /> {unsaved.includes("game") ? "Game not saved" : "Not saved"}:
-              device full
+              <Icon name="warning" /> {spaceTagText(unsaved)}: device full
             </SpaceTag>
           )}
         </BugSlot>

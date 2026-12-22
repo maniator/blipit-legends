@@ -6,12 +6,16 @@ import type { RxStorage } from "rxdb";
  * there is no telling before a write fails.
  */
 
-/** What wasn't saved. `open`: the database itself could not be opened. */
-export type Unsaved = "open" | "game" | "team" | "season" | "stats";
+/**
+ * What wasn't saved. `open`: the database itself could not be opened. `erased`: the browser threw
+ * away everything that was saved, which Chrome does when a disk has nothing left at all.
+ */
+export type Unsaved = "erased" | "open" | "game" | "team" | "season" | "stats";
 /** Files that are nice to have. The game goes on without them, and says so where they are chosen. */
 export type Download = "voices" | "offline_3d" | "announcers";
 
 const KIND_OF: Record<string, Unsaved> = {
+  erased: "erased",
   saves: "game",
   events: "game",
   engineGames: "game",
@@ -95,11 +99,54 @@ export const dismissUnsaved = (): void => {
   update();
 };
 
+/** RxDB's own database. The app never makes it again by itself, so it stays away once erased. */
+const RXDB_OWN = /_rxdb_internal$/;
+const LOOK_EVERY_MS = 2_000;
+/** Chrome 159 erased everything within 20 seconds of the first write that failed. */
+const LOOK_FOR_MS = 60_000;
+
+/** The database that must be there, once we have seen it. */
+let ownDatabase: string | undefined;
+let lookUntil = 0;
+let looking: ReturnType<typeof setInterval> | undefined;
+
+const findOwnDatabase = async (): Promise<string | undefined> => {
+  const all = (await globalThis.indexedDB?.databases?.()) ?? [];
+  return all.find(({ name }) => RXDB_OWN.test(name ?? ""))?.name;
+};
+
+const stopLooking = (): void => {
+  clearInterval(looking);
+  looking = undefined;
+};
+
+/**
+ * Writes work again after the browser has erased everything, so nothing else would tell. The
+ * first failed write often doesn't say that the disk is full, so any failure is a reason to look.
+ */
+const lookForErasure = (): void => {
+  if (ownDatabase === undefined) return;
+  lookUntil = Date.now() + LOOK_FOR_MS;
+  looking ??= setInterval(() => {
+    if (Date.now() > lookUntil) stopLooking();
+    findOwnDatabase().then(
+      (found) => {
+        if (found !== undefined || ownDatabase === undefined) return;
+        ownDatabase = undefined;
+        stopLooking();
+        noteFull("erased");
+      },
+      () => undefined, // The browser can't say right now. The next look may tell.
+    );
+  }, LOOK_EVERY_MS);
+};
+
 /** Runs `open`, and notes whether there was space to do it. */
 export const watchOpening = async <T>(open: () => Promise<T>): Promise<T> => {
   try {
     const opened = await open();
     noteKept("open");
+    ownDatabase = await findOwnDatabase().catch(() => undefined);
     return opened;
   } catch (error) {
     if (isOutOfSpace(error)) noteFull("open");
@@ -126,6 +173,7 @@ export const watchWrites = <Internals, Options>(
         return result;
       } catch (error) {
         if (isOutOfSpace(error)) noteFull(name);
+        lookForErasure();
         throw error;
       }
     };

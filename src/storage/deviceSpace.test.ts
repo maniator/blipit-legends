@@ -131,6 +131,53 @@ describe("opening the database", () => {
   });
 });
 
+describe("a browser that erases everything", () => {
+  const stubDatabases = (names: string[]) =>
+    vi.stubGlobal("indexedDB", { databases: async () => names.map((name) => ({ name })) });
+  /** A write that fails without naming the reason, as Chrome's last one before it erases. */
+  const failWrite = async () => {
+    const bulkWrite = () => Promise.reject(new Error("The transaction was aborted"));
+    const storage = watchWrites({
+      createStorageInstance: async () => ({ bulkWrite }),
+    } as never);
+    const instance = await storage.createStorageInstance({ collectionName: "saves" } as never);
+    await expect(instance.bulkWrite([], "test")).rejects.toThrow("aborted");
+  };
+  const afterAMinute = () => vi.advanceTimersByTimeAsync(65_000);
+
+  afterEach(() => vi.useRealTimers());
+
+  it("is noticed after a failed write, although later writes work", async () => {
+    vi.useFakeTimers();
+    stubDatabases(["game--saves", "game--_rxdb_internal"]);
+    await watchOpening(async () => "db");
+    const heard = vi.fn();
+    const stop = onOutOfSpace(heard);
+
+    await failWrite();
+    await afterAMinute();
+    expect(getUnsaved()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+
+    await failWrite();
+    stubDatabases(["game--saves"]);
+    await afterAMinute();
+    expect(getUnsaved()).toEqual(["erased"]);
+    expect(heard.mock.calls).toEqual([["erased"]]);
+    expect(vi.getTimerCount()).toBe(0);
+    stop();
+  });
+
+  it("is not suspected in a browser that doesn't list its databases", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("indexedDB", {});
+    await watchOpening(async () => "db");
+    await failWrite();
+    await afterAMinute();
+    expect(getUnsaved()).toEqual([]);
+  });
+});
+
 describe("caches", () => {
   const cacheThat = (put: () => Promise<void>) => ({ put }) as unknown as Cache;
   const file = () => new Response("file");
