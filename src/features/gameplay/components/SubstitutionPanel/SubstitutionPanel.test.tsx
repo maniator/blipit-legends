@@ -46,7 +46,7 @@ describe("SubstitutionPanel", () => {
     [11, /11 BF$/],
     [12, /12 BF ~$/],
     [17, /17 BF ~$/],
-    [18, /18 BF ⚠ tired$/],
+    [18, /18 BF tired$/],
   ])("marks a pitcher who has faced %i batters", (pitcherBattersFaced, label) => {
     render(<SubstitutionPanel {...defaultProps} pitcherBattersFaced={pitcherBattersFaced} />);
     expect(screen.getByTestId("fatigue-label").textContent?.trim()).toMatch(label);
