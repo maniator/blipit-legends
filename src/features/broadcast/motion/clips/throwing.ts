@@ -16,7 +16,18 @@ import {
 import type { Keys } from "../tracks";
 import { lerp, scale } from "../vec";
 import type { AuthoredClip } from "./shared";
-import { at, GATHER, gatherL, gatherR, READY, STAND, standArmL, standArmR } from "./shared";
+import {
+  at,
+  GATHER,
+  gatherL,
+  gatherR,
+  READY,
+  readyArmL,
+  readyArmR,
+  STAND,
+  standArmL,
+  standArmR,
+} from "./shared";
 
 /**
  * Overhand throw shared by infielders, outfielders, the catcher and the pivot: the recorded
@@ -45,6 +56,8 @@ const placed = (row: readonly number[], height = 1): number[] => [
 const OVER = 34;
 /** Degrees the hips and the chest go on down after the ball is gone. */
 const FOLLOW = [8, 14] as const;
+
+const armsFolded = (moment: Moment): Moment => ({ ...moment, armL: readyArmL, armR: readyArmR });
 
 const events = recordedEvents(TAKE);
 const exitOf = () => {
@@ -118,7 +131,13 @@ const playThrow = (t0: number, r: number, end: number): PlayedKeys => {
     }).footL;
     const stepped = { ...moment, footL: [x, moment.footL[1], z, yaw, lift] };
     const joinedUp = mixMoment(stepped, gathered, { body: joined, footL: 0, footR: 0 });
-    const { footL, ...rest } = mixMoment(joinedUp, finish, {
+    // The arms fold in front of the belt first. Straight down from the follow-through they swing wide.
+    const folding = rise(t, r + 0.14, r + 0.42);
+    const folded = mixMoment(joinedUp, armsFolded(joinedUp), { armL: folding, armR: folding });
+    const lowered = rise(t, r + 0.4, end - 0.05);
+    const { footL, ...rest } = mixMoment(folded, finish, {
+      armL: lowered,
+      armR: lowered,
       body: rise(t, r + 0.16, end - 0.05),
       footL: rise(t, land - 0.05, end - 0.02),
       footR: rise(t, r + 0.12, land - 0.04),
