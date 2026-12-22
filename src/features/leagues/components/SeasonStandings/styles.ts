@@ -54,7 +54,7 @@ export const StandingsTd = styled.td`
   }
 `;
 
-export const StandingsRow = styled.tr<{ $rank: number }>`
+export const StandingsRow = styled.tr<{ $rank: number; $isLastIn: boolean }>`
   cursor: pointer;
   background: ${({ $rank, theme }) => ($rank === 0 ? theme.colors.bgFormAlpha15 : "transparent")};
   transition: background 0.1s ease;
@@ -67,6 +67,9 @@ export const StandingsRow = styled.tr<{ $rank: number }>`
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
     outline-offset: -2px;
   }
+
+  ${({ $isLastIn, theme }) =>
+    $isLastIn && `td { border-bottom: 2px dashed ${theme.colors.accentPrimary}; }`}
 
   &:last-child td {
     border-bottom: none;
@@ -81,6 +84,13 @@ export const StandingsTeamName = styled.span`
 export const YourTeam = styled.span`
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme }) => theme.colors.accentPrimary};
+`;
+
+/** Close under its table. */
+export const PlayoffNote = styled.p`
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  color: ${({ theme }) => theme.colors.textBody};
+  margin: calc(-1 * ${({ theme }) => theme.spacing.md}) 0 ${({ theme }) => theme.spacing.md};
 `;
 
 export const TieNote = styled.p`

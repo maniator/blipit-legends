@@ -24,7 +24,7 @@ const restOf = (
   const readyFor = game + readyIn;
   return [
     `Pitched ${pitched}`,
-    readyFor <= bestOf && `ready for game ${readyFor}`,
+    readyFor <= bestOf ? `ready for game ${readyFor}` : "not ready in this series",
     isNext && "next in turn",
   ]
     .filter(Boolean)

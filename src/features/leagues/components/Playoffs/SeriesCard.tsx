@@ -51,6 +51,10 @@ type Props = {
   namesOf: (seasonTeamId: string) => SeasonTeamNames;
   isPlayers: (seasonTeamId: string) => boolean;
   winningTeam: SeasonTeamRecord | null;
+  /** Whether its next game waits for one of the other semifinal. */
+  isWaiting: boolean;
+  /** Whether all of the games that are left are being simulated. */
+  isBusy: boolean;
   /** What the player should know about their own team. */
   news: string | null;
   /** Whether the card takes the place of the button that the player just pressed. */
@@ -68,6 +72,7 @@ type NextGameProps = {
   /** Whether the player's own team is in it. */
   isPlayers: boolean;
   isSemi: boolean;
+  isBusy: boolean;
   onSimulate: (gameId: string) => void;
 };
 
@@ -77,12 +82,21 @@ const NextGame: React.FunctionComponent<NextGameProps> = ({
   home,
   isPlayers,
   isSemi,
+  isBusy,
   onSimulate,
 }) => {
   const navigate = useNavigate();
   const [isSimulating, setIsSimulating] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
   const kept = keptLeagueGame(game.id);
+  const isDisabled = isSimulating || isBusy;
+  // Two semifinals have the same buttons. A label has to begin with the words on its button.
+  const about = `: ${SERIES_TITLE[playoffGameOf(game)?.round ?? "final"]}, game ${playoffGameOf(game)?.number}, ${away.full} at ${home.full}`;
+
+  const manageText =
+    kept?.choice === "manage" ? "Continue in Manager Mode" : "Play in Manager Mode";
+  const watchText = kept?.choice === "watch" ? "Continue watching" : "Watch";
+  const simulateText = isSimulating ? "Simulating…" : "Simulate";
 
   const open = (choice: "manage" | "watch") => {
     const state: LeagueGameLocationState = { choice };
@@ -127,31 +141,33 @@ const NextGame: React.FunctionComponent<NextGameProps> = ({
             type="button"
             $primary
             onClick={() => open("manage")}
-            disabled={isSimulating}
+            disabled={isDisabled}
+            aria-label={manageText + about}
             data-testid="play-playoff-game"
           >
-            <Icon name="play" />{" "}
-            {kept?.choice === "manage" ? "Continue in Manager Mode" : "Play in Manager Mode"}
+            <Icon name="play" /> {manageText}
           </ActionButton>
         )}
         <ActionButton
           type="button"
           $primary={!isPlayers}
           onClick={() => open("watch")}
-          disabled={isSimulating}
+          disabled={isDisabled}
+          aria-label={watchText + about}
           data-testid="watch-playoff-game"
         >
-          <Icon name="watch" /> {kept?.choice === "watch" ? "Continue watching" : "Watch"}
+          <Icon name="watch" /> {watchText}
         </ActionButton>
         <ActionButton
           type="button"
           $primary={false}
           onClick={() => void simulate()}
-          disabled={isSimulating}
+          disabled={isDisabled}
           aria-busy={isSimulating}
+          aria-label={simulateText + about}
           data-testid="simulate-playoff-game"
         >
-          {!isSimulating && <Icon name="skip" />} {isSimulating ? "Simulating…" : "Simulate"}
+          {!isSimulating && <Icon name="skip" />} {simulateText}
         </ActionButton>
       </Actions>
       {problem && <Problem role="alert">{problem}</Problem>}
@@ -165,6 +181,8 @@ const SeriesCard: React.FunctionComponent<Props> = ({
   namesOf,
   isPlayers,
   winningTeam,
+  isWaiting,
+  isBusy,
   news,
   takesFocus,
   openedFrom,
@@ -227,15 +245,16 @@ const SeriesCard: React.FunctionComponent<Props> = ({
                   </span>
                 </GameLine>
               )}
-              {game === nextGame && game.gameDay > season.currentGameDay && (
+              {game === nextGame && isWaiting && (
                 <Waiting>Comes after today&rsquo;s game of the other semifinal.</Waiting>
               )}
-              {game === nextGame && game.gameDay <= season.currentGameDay && (
+              {game === nextGame && !isWaiting && (
                 <NextGame
                   game={game}
                   away={away}
                   home={home}
                   isSemi={isSemi}
+                  isBusy={isBusy}
                   onSimulate={(id) => {
                     simulatedId.current = id;
                   }}

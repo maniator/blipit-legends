@@ -28,6 +28,8 @@ interface TableProps {
   seasonId: string;
   nameById: ReadonlyMap<string, string>;
   managedTeamId?: string;
+  /** How many teams of a table reach the playoffs. */
+  playoffTeams?: number;
 }
 
 const TeamTable: React.FunctionComponent<TableProps> = ({
@@ -35,6 +37,7 @@ const TeamTable: React.FunctionComponent<TableProps> = ({
   seasonId,
   nameById,
   managedTeamId,
+  playoffTeams,
 }) => {
   const navigate = useNavigate();
   const { league, title, rows } = table;
@@ -65,6 +68,7 @@ const TeamTable: React.FunctionComponent<TableProps> = ({
             <StandingsRow
               key={row.seasonTeamId}
               $rank={i}
+              $isLastIn={i + 1 === playoffTeams}
               onClick={() => navigate(teamPath)}
               onKeyDown={(e: React.KeyboardEvent) => {
                 if (e.key === "Enter" || e.key === " ") {

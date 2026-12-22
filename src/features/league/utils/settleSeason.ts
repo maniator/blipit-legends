@@ -4,6 +4,7 @@ import {
   isSeasonOver,
   pickChampion,
   playoffGamesToAdd,
+  restAfterDaysOff,
 } from "@blipit/league";
 import type {
   SeasonGameRecord,
@@ -62,7 +63,7 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<bo
 
   const games = [...storedGames, ...addedGames];
 
-  const { standings, pitcherRest, nextGameDay } = deriveSeasonValues(
+  const { standings, pitcherRest, daysOff, nextGameDay } = deriveSeasonValues(
     games,
     teamDocs.map((doc) => doc.id),
     seasonDoc.rulesetVersion,
@@ -81,9 +82,23 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<bo
     })),
   );
 
-  // ── Pitcher rest, as the last game of each team left it ───────────────────
+  // ── Pitcher rest: as the last game of each team left it, and the days off since ──
   const stateDocs = await db.seasonPlayerState.findByIds(pitcherRest.map(({ id }) => id)).exec();
-  await patchChanged<SeasonPlayerStateRecord>(db.seasonPlayerState, stateDocs, pitcherRest);
+  const teamById = new Map(teamDocs.map((doc) => [doc.id, doc]));
+  await patchChanged<SeasonPlayerStateRecord>(
+    db.seasonPlayerState,
+    stateDocs,
+    pitcherRest.map((rest) => {
+      const { playerId, seasonTeamId = "" } = stateDocs.get(rest.id) ?? {};
+      const team = teamById.get(seasonTeamId);
+      if (!playerId || !team) return rest;
+      return restAfterDaysOff(rest, daysOff[seasonTeamId], {
+        playerId,
+        rosterSnapshot: team.rosterSnapshot,
+        rulesetVersion: seasonDoc.rulesetVersion,
+      });
+    }),
+  );
 
   // ── Current day: the first one with a game left ───────────────────────────
   if (nextGameDay > seasonDoc.currentGameDay) {

@@ -107,7 +107,8 @@ export const ActionButton = styled.button<{ $primary: boolean }>`
     opacity: 0.85;
   }
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled="true"] {
     opacity: 0.5;
     cursor: not-allowed;
   }
@@ -116,6 +117,11 @@ export const ActionButton = styled.button<{ $primary: boolean }>`
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
     outline-offset: 2px;
   }
+`;
+
+/** Between two cards. */
+export const Rest = styled.div`
+  margin-bottom: ${({ theme }) => theme.spacing.xl};
 `;
 
 export const Waiting = styled.p`

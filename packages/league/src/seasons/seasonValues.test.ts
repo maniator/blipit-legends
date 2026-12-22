@@ -59,6 +59,12 @@ describe("deriveSeasonValues", () => {
     expect(deriveSeasonValues([], ["a"], 1)).toMatchObject({ pitcherRest: [], nextGameDay: 0 });
   });
 
+  it("counts the days a team has off before its next game", () => {
+    const games = [game(3, ["a", "b"], won), game(5, ["c", "d"], won), game(6, ["a", "c"])];
+    const { daysOff } = deriveSeasonValues(games, ["a", "b", "c", "d"], 1);
+    expect(daysOff).toEqual({ a: 2, b: 0, c: 0, d: 0 });
+  });
+
   it("knows no rest from a game finished before rest was kept with it", () => {
     expect(deriveSeasonValues([game(0, ["a", "b"], won)], ["a", "b"], 1).pitcherRest).toEqual([]);
   });

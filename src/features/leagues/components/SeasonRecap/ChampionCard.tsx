@@ -8,6 +8,7 @@ import {
 } from "@blipit/league";
 import UniformDrawing from "@feat/customTeams/components/UniformDrawing";
 import type { SeasonRecord } from "@feat/league/storage/types";
+import { isSemifinal } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import Icon from "@shared/components/Icon";
 import { textOn } from "@shared/utils/teamColors";
@@ -33,7 +34,7 @@ type Props = {
   champion: RecapTeam;
   teams: RecapTeam[];
   standings: TeamStandingRow[];
-  finalSeries: PlayoffSeries | null;
+  series: PlayoffSeries[];
   /** Whether it takes the place of the button that ended the season. */
   takesFocus: boolean;
 };
@@ -73,7 +74,7 @@ const ChampionCard: React.FunctionComponent<Props> = ({
   champion,
   teams,
   standings,
-  finalSeries,
+  series,
   takesFocus,
 }) => {
   const [withConfetti] = React.useState(() => !celebrated.has(season.id));
@@ -82,6 +83,7 @@ const ChampionCard: React.FunctionComponent<Props> = ({
   }, [season.id]);
 
   const { record, colors } = champion;
+  const finalSeries = series.at(-1) ?? null;
   const names = seasonTeamNames(record);
   const nameOf = (id: string) => {
     const team = teams.find((each) => each.record.id === id);
@@ -101,11 +103,18 @@ const ChampionCard: React.FunctionComponent<Props> = ({
   const managedPlace = standings.findIndex(
     ({ seasonTeamId }) => seasonTeamId === managed?.record.id,
   );
+  const lostSemifinal = series.find(
+    ({ round, loser }) => isSemifinal(round) && loser === managed?.record.id,
+  );
+  const semifinalStory =
+    lostSemifinal?.winner && lostSemifinal.loser
+      ? ` and lost ${lostSemifinal.wins[lostSemifinal.loser]}–${lostSemifinal.wins[lostSemifinal.winner]} to ${nameOf(lostSemifinal.winner)} in the semifinals`
+      : "";
   const managedStory =
     managed?.record.id === record.id
       ? "You managed them all the way."
       : managed && managedPlace >= 0 && managed.record.id !== beaten
-        ? `Your team, ${nameOf(managed.record.id)}, came ${ordinal(managedPlace + 1)}${finalSeries ? " in the regular season" : ""} at ${formatRecord(standings[managedPlace])}.`
+        ? `Your team, ${nameOf(managed.record.id)}, came ${ordinal(managedPlace + 1)}${finalSeries ? " in the regular season" : ""} at ${formatRecord(standings[managedPlace])}${semifinalStory}.`
         : null;
 
   return (

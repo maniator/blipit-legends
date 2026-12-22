@@ -3,6 +3,7 @@ import * as React from "react";
 import {
   deriveDivisionStandings,
   deriveStandings,
+  hasPlayoffs,
   hasSemifinals,
   type TieBreak,
 } from "@blipit/league";
@@ -11,7 +12,7 @@ import { playoffsWord } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 
 import DivisionTables from "./DivisionTables";
-import { TieNote } from "./styles";
+import { PlayoffNote, TieNote } from "./styles";
 
 type Props = {
   season: SeasonRecord;
@@ -58,7 +59,8 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
   const managedTeam = seasonTeams.find(
     ({ customTeamId }) => customTeamId === season.userCustomTeamId,
   );
-  const lastIn = hasPlayoffsBegun ? standings.at(hasSemifinals(season) ? 3 : 1) : undefined;
+  const playoffTeams = hasSemifinals(season) ? 4 : 2;
+  const lastIn = hasPlayoffsBegun ? standings.at(playoffTeams - 1) : undefined;
   // Only seasons that count the games between tied teams say what settled a tie.
   const isTieShown = tables.some(({ rows }) =>
     rows.some(({ wonTieBy, winPct }) => wonTieBy !== undefined && winPct > 0),
@@ -71,7 +73,15 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
         seasonId={season.id}
         nameById={nameById}
         managedTeamId={managedTeam?.id}
+        playoffTeams={hasPlayoffs(season) ? playoffTeams : undefined}
       />
+      {hasPlayoffs(season) && season.status === "active" && !hasPlayoffsBegun && (
+        <PlayoffNote>
+          {playoffTeams === 4
+            ? "The top four reach the playoffs."
+            : "The top two play the final for the title."}
+        </PlayoffNote>
+      )}
       {isTieShown && (
         <TieNote>
           {lastIn?.wonTieBy &&

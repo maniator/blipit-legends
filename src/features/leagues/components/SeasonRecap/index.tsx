@@ -109,7 +109,7 @@ const SeasonRecap: React.FunctionComponent<Props> = ({
           champion={champion}
           teams={teams}
           standings={standings}
-          finalSeries={series.at(-1) ?? null}
+          series={series}
           takesFocus={takesFocus}
         />
       )}

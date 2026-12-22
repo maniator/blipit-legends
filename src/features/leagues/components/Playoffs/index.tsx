@@ -3,11 +3,14 @@ import * as React from "react";
 
 import { hasSemifinals, type PlayoffSeries } from "@blipit/league";
 import type { SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
+import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import { isSemifinal, playoffsWord } from "@feat/leagues/utils/playoffNames";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 
 import Bracket from "./Bracket";
+import { focusIfLost } from "./focusIfLost";
 import SeriesCard from "./SeriesCard";
+import SimulateRest from "./SimulateRest";
 import { Card, CardTitle, Standing } from "./styles";
 
 type Props = {
@@ -36,7 +39,7 @@ const newsOf = (
   if (!last) return `Your ${name} missed the ${playoffsName}. ${theRest}`;
   if (!isSemifinal(last.round) || last.winner === null) return null;
   if (last.loser === teamId) return `Your ${name} lost their semifinal. ${theRest}`;
-  return `Your ${name} are in the final. It starts once the other semifinal is over.`;
+  return `Your ${name} are in the final. It starts once the other semifinal is over: watch or simulate its games.`;
 };
 
 const Playoffs: React.FunctionComponent<Props> = ({
@@ -68,22 +71,43 @@ const Playoffs: React.FunctionComponent<Props> = ({
   // A series that begins while the player is here may take the place of what they just pressed.
   const [firstRounds] = React.useState(() => series.map(({ round }) => round));
 
-  // What can be played comes first, the player's own series before the other.
+  // The games of a day have to be over before those of the next one. The stored day says the same,
+  // but it moves on a moment after the last result.
+  const nextDayOf = (one: PlayoffSeries): number =>
+    one.games.find((game) => finalScoreOf(game) === null)?.gameDay ?? Infinity;
+  const today = Math.min(...series.map(nextDayOf));
+
+  // The player's own series comes first, and then what can be played now.
   const rankOf = (one: PlayoffSeries): number => {
     if (!isSemifinal(one.round)) return 0;
-    if (one.winner !== null) return 3;
-    return playersTeam && isIn(one, playersTeam.id) ? 1 : 2;
+    if (one.winner !== null) return 4;
+    if (playersTeam && isIn(one, playersTeam.id)) return 1;
+    return nextDayOf(one) === today ? 2 : 3;
   };
   const inOrder = [...series].sort((a, b) => rankOf(a) - rankOf(b));
+
+  const last = playersTeam && series.findLast((one) => isIn(one, playersTeam.id));
+  const mayStillPlay = last !== undefined && last.loser !== playersTeam?.id;
+  const [isBusy, setIsBusy] = React.useState(false);
+
+  const titleRef = React.useRef<HTMLHeadingElement>(null);
+  React.useEffect(() => {
+    if (takesFocus) focusIfLost(titleRef.current);
+  }, [takesFocus]);
 
   return (
     <>
       {isFourTeams && (
         <Card aria-labelledby="playoffs-title" data-testid="playoffs-card">
-          <CardTitle id="playoffs-title">The playoffs</CardTitle>
-          {news && <Standing>{news}</Standing>}
+          <CardTitle id="playoffs-title" ref={titleRef} tabIndex={-1}>
+            The playoffs
+          </CardTitle>
+          {news && <Standing role="status">{news}</Standing>}
           <Bracket series={series} namesOf={namesOf} isPlayers={isPlayers} />
         </Card>
+      )}
+      {season.status === "active" && !mayStillPlay && (
+        <SimulateRest seasonId={season.id} onBusy={setIsBusy} />
       )}
       {inOrder.map((one, i) => (
         <SeriesCard
@@ -93,9 +117,11 @@ const Playoffs: React.FunctionComponent<Props> = ({
           isPlayers={isPlayers}
           winningTeam={(one.winner && teamById.get(one.winner)) || null}
           series={one}
+          isWaiting={nextDayOf(one) > today}
+          isBusy={isBusy}
           openedFrom={openedFrom}
           news={isFourTeams ? null : news}
-          takesFocus={i === 0 && (takesFocus || !firstRounds.includes(one.round))}
+          takesFocus={i === 0 && ((takesFocus && !isFourTeams) || !firstRounds.includes(one.round))}
         />
       ))}
     </>

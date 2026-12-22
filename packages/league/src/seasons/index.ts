@@ -14,6 +14,7 @@ export {
   computePitcherFatigueUpdates,
   type PitcherFatiguePatches,
   type PitcherFatigueUpdateInput,
+  restAfterDaysOff,
 } from "./pitcherFatigue";
 export {
   getPitcherFatigueConstants,

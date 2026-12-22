@@ -138,6 +138,8 @@ export interface PlayAheadInput {
   seasonId: string;
   /** How many game days to play. Left out, the season is played to the end. */
   days?: number;
+  /** Whether to play the playoffs too, up to the title. */
+  withPlayoffs?: boolean;
   /** Aborting it stops after the game that is being played. */
   signal?: AbortSignal;
   onProgress?: (progress: PlayAheadProgress) => void;
@@ -671,6 +673,13 @@ function buildStore(getDbFn: GetDb) {
           return { gamesSimulated: 0, seasonComplete: season.status === "complete" };
         }
 
+        // Another tab may just have played the last regular day.
+        const today = await readStored<SeasonGameRecord>(db.seasonGames, {
+          seasonId,
+          gameDay: season.currentGameDay,
+        });
+        if (today.some(isPlayoffGame)) return { gamesSimulated: 0, seasonComplete: false };
+
         return playDay(db, { seasonId, gameDay: season.currentGameDay });
       });
     },
@@ -682,7 +691,7 @@ function buildStore(getDbFn: GetDb) {
      * Every game counts as soon as it is played, so stopping it, or closing the app, loses none.
      */
     async playAhead(input: PlayAheadInput): Promise<{ gamesSimulated: number }> {
-      const { seasonId, days = Infinity, signal, onProgress } = input;
+      const { seasonId, days = Infinity, withPlayoffs = false, signal, onProgress } = input;
       let played = 0;
       let lastDay: number | null = null;
 
@@ -690,7 +699,9 @@ function buildStore(getDbFn: GetDb) {
         if (!(await isSeasonActive(db, seasonId))) return "done";
         const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId });
         // Nobody skips the final by accident: it is played from the season page, game by game.
-        const left = games.filter((game) => game.status !== "completed" && !isPlayoffGame(game));
+        const left = games.filter(
+          (game) => game.status !== "completed" && (withPlayoffs || !isPlayoffGame(game)),
+        );
         const gameDay = Math.min(...left.map((game) => game.gameDay));
         lastDay ??= gameDay + days - 1;
         const end = lastDay;
@@ -702,7 +713,10 @@ function buildStore(getDbFn: GetDb) {
           seasonId,
           gameDay,
           signal,
-          onGamePlayed: () => onProgress?.({ played: ++played, total }),
+          onGamePlayed: () => {
+            played++;
+            onProgress?.({ played, total });
+          },
         });
         if (seasonComplete || signal?.aborted) return "done";
         if (gamesSimulated === 0 && (await isSeasonActive(db, seasonId))) {
