@@ -281,7 +281,8 @@ export const tickLive = (work: Work, phase: At<"live">): void => {
     play: {
       away: gotSomewhere(play, steal?.runner) ? play.away : null,
       steal,
-      errors: errorsIn(play, ruling.batter).map((e) => e.id),
+      // A third strike takes away the life that a drop would have given.
+      errors: buntedOut ? [] : errorsIn(play, ruling.batter).map((e) => e.id),
       fieldedBy: play.fielders.find((f) => f.id === play.firstUp)?.spot ?? null,
       launch: play.launch,
       landing: play.landing,

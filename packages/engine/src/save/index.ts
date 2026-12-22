@@ -135,7 +135,8 @@ const isWholePhase = (phase: Phase): boolean => {
       return (
         [ball, control, intents, phase.pitch].every(isObject) &&
         fielders.length === 9 &&
-        Array.isArray(runners) &&
+        fielders.every((f) => [f.x, f.z, f.vx, f.vz].every(Number.isFinite)) &&
+        runners.every((r) => [r.along, r.pace].every(Number.isFinite)) &&
         Number.isFinite(tick)
       );
     }

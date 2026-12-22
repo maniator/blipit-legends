@@ -1,6 +1,6 @@
 import type { Bag, PlayerId, RunIntent } from "../contract";
 import { clamp, hypot } from "../math";
-import { isOnBag, LEG, TICKS } from "../physics";
+import { ballAt, isOnBag, LEG, TICKS } from "../physics";
 import type { FieldView, Reading, Runner } from "./view";
 import { runnerTo } from "./view";
 
@@ -11,16 +11,20 @@ const STAY: RunIntent = { do: "hold" };
 /** Seconds in the air below which a ball is a line drive to a runner. */
 const LINER = 1.9;
 
+/** Metres from the plate inside which the middle infielders are up close. */
+const PLAYED_IN = 34;
+
 /** Seconds to spare a runner wants before trying for a bag nobody makes them take. */
 const daylight = (view: FieldView, me: Runner, next: Bag): number => {
   const grounder = view.ball.mode === "batted" && !view.caught && me.from !== 0;
-  if (next === 4) return view.outs === 2 ? -0.15 : 0.02;
+  if (next === 4 && me.from === 3 && grounder) return -0.25;
+  if (next === 4) return view.outs === 2 ? -0.2 : -0.08;
   if (next === 2) return me.from === 0 ? -0.2 : 0;
   // A triple has to be a sure thing.
   if (me.from === 0) return view.outs === 1 ? 0.5 : 0.65;
-  // The first or the third out is never worth it at third.
   if (grounder && me.from === 2 && me.touched === 2) return 0.1;
-  return view.outs === 1 ? -0.1 : 0;
+  // With one out, third base is worth the most: a fly or a grounder scores a run from there.
+  return view.outs === 1 ? -0.2 : -0.1;
 };
 
 /**
@@ -40,14 +44,19 @@ export const runnerBrain = (
   const home = isOnBag(me.along);
   const { ball } = view;
   const batted = ball.mode === "batted";
-  if (batted && view.outs === 2 && me.touched === me.from) return GO;
-  if (batted && !view.caught && view.outs < 2 && me.touched === me.from) {
+  // After an infield fly the batter is out already, and a catch no longer ends the inning.
+  const onContact = view.outs === 2 && view.runners.some((r) => r.from === 0);
+  if (batted && onContact && me.touched === me.from) return GO;
+  if (batted && !view.caught && !onContact && me.touched === me.from) {
     const off = me.along - me.touched * LEG;
     const since = (view.tick - ball.path.startTick) / TICKS;
     const hang = ball.path.lands / TICKS;
     // A line drive leaves no time to get back, once it is clear that someone has it.
     if (hang > 0.5 && hang < LINER && since < hang && read.shortBy < 0.3)
       return since < 0.6 || home ? STAY : BACK;
+    // A high one that comes down near the infield is as good as caught, whoever takes it.
+    const down = ballAt(ball.path, ball.path.startTick + ball.path.lands);
+    if (hang > 2.4 && since < hang && hypot(down.x, down.z) < 62) return home ? STAY : BACK;
     if (read.inAir) {
       // It should be caught: tag up when it is deep enough, otherwise wait a few steps off.
       const deep = hypot(read.meetAt[0], read.meetAt[1]);
@@ -62,11 +71,12 @@ export const runnerBrain = (
     }
   }
   if (view.forced[id]) return GO;
-  // The defense wants two up the middle, so the plate is free.
+  // The defense wants two up the middle, so the plate is free unless they are playing in.
   const has = ball.mode === "held" ? ball.by : read.chaser;
-  const upMiddle = ["SS", "2B"].includes(view.fielders.find((f) => f.id === has)?.spot ?? "");
+  const upMiddle = view.fielders.some(
+    (f) => f.id === has && (f.spot === "SS" || f.spot === "2B") && hypot(f.x, f.z) > PLAYED_IN,
+  );
   const pairs = view.runners.some((r) => r.from === 1 && view.forced[r.id]);
-  if (me.from === 3 && !careful && !view.caught && pairs && upMiddle) return GO;
   // The runner behind has this bag now.
   if (view.runners.some((r) => r.along < me.along && r.touched === me.touched)) return GO;
   if (view.going === id && me.touched === me.from && !view.caught) return GO;
@@ -78,17 +88,22 @@ export const runnerBrain = (
       r.touched === next && r.along < (next + 0.2) * LEG && view.intents[r.id]?.do !== "advance",
   );
   const spare = read.ballTo(next) - runnerTo(view, me, next);
+  // Even up when both would get there together, sure with a few steps to spare.
+  const chance = clamp(0.5 + spare * 1.5, 0.05, 0.98);
+  const go = (reason: "tagUp" | "extraBase"): RunIntent => ({
+    do: "advance",
+    why: { reason, chance, instead: "hold" },
+  });
+  if (me.from === 3 && !careful && !view.caught && pairs && upMiddle) return go("extraBase");
   const need = daylight(view, me, next);
   if (home) {
     if (careful || blocked || spare <= need) return STAY;
-    const reason = view.caught ? "tagUp" : "extraBase";
-    // Even up when both would get there together, sure with a few steps to spare.
-    const chance = clamp(0.5 + spare * 1.5, 0.05, 0.98);
-    return { do: "advance", why: { reason, chance, instead: "hold" } };
+    return go(view.caught ? "tagUp" : "extraBase");
   }
   // Turning around twice is how runners get caught.
   if (now === "retreat" && ball.mode !== "loose") return BACK;
   const halfway = me.along - me.touched * LEG > LEG * 0.5;
-  if (!blocked && spare > (now === "advance" ? (halfway ? -0.4 : 0) : need)) return GO;
+  if (!blocked && spare > need - (now === "advance" ? (halfway ? 0.4 : 0.15) : 0))
+    return go("extraBase");
   return BACK;
 };

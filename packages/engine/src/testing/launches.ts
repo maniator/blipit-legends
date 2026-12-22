@@ -19,7 +19,7 @@ interface Shape {
   pull: readonly [number, number];
 }
 
-/** Balls in play shaped like the majors': 43% grounders, 24% liners, 26% flies and 7% pop-ups. */
+/** Balls in play shaped like the majors': 44% grounders, 24.5% liners, 24.5% flies and 7% pop-ups. */
 const MIX: readonly Shape[] = [
   { share: 0.26, speed: [32, 6], angle: [-15, 11, -55, 5], pull: [12, 24] },
   { share: 0.18, speed: [43.4, 2.7], angle: [-3, 5, -18, 7], pull: [12, 22] },

@@ -18,6 +18,7 @@ import {
   BAG_AT,
   ballAt,
   distance,
+  drift,
   fromRest,
   HOME,
   insidePark,
@@ -133,7 +134,9 @@ const moveFielder = (play: LivePlay, f: FielderNow) => {
         ? BAG_AT[intent.bag as Bag]
         : null;
   if (!to && f.vx === 0 && f.vz === 0) return;
-  moveToward(f, to);
+  // Off the ground, nobody stops or turns.
+  if (f.lunge && !to) drift(f);
+  else moveToward(f, to);
   [f.x, f.z] = insidePark([f.x, f.z]);
 };
 
@@ -157,7 +160,11 @@ const moveRunner = (
     // Nobody may pass the runner in front.
     if (ahead) to = Math.max(r.along, Math.min(to, ahead.along - 0.5));
     const next = (r.touched + 1) as Bag;
-    if (to < next * LEG) r.along = to;
+    if (to < next * LEG) {
+      // Held up behind someone, there is no running start to keep.
+      r.pace = Math.min(r.pace, (to - r.along) * TICKS);
+      r.along = to;
+    }
     // Someone who has to go back can't get anywhere by coming to a stop.
     else if (r.mustReturn) r.pace = 0;
     else touch(play, r, next, facts);
@@ -167,6 +174,7 @@ const moveRunner = (
     const bag = r.mustReturn ? r.from : r.touched;
     // Nor may anyone go back to a bag, or past a runner, that is behind them.
     const free = behind ? Math.max(bag * LEG, behind.along + 0.5) : bag * LEG;
+    if (to < free) r.pace = 0;
     r.along = Math.min(r.along, Math.max(free, to));
     if (r.along === bag * LEG) {
       r.touched = bag;
@@ -373,7 +381,9 @@ export const tickPlay = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFa
     lunge(play, f, facts);
     moveFielder(play, f);
     const intent = play.intents[f.id];
-    const wait = releaseTime(f.spot, play.throws > 0) * TICKS;
+    // No two throws leave the hand after quite the same time.
+    const some = held?.by === f.id ? dice.normal("release", f.spot, play.throws) : 0;
+    const wait = releaseTime(f.spot, play.throws > 0) * (1 + clamp(some, -2, 2) * 0.1) * TICKS;
     const ready = held?.by === f.id && play.tick - held.since >= wait && play.tick >= f.busyUntil;
     if (ready && intent?.do === "throw") throwBall(play, f, intent.to, hands, dice, facts);
   }

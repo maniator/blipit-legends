@@ -15,7 +15,8 @@ const tally = (games: number) => {
   const count: Record<string, number> = {};
   const add = (what: string, by = 1) => (count[what] = (count[what] ?? 0) + by);
   for (let seed = 1; seed <= games; seed++) {
-    const { closed } = playTypical(testSetup(seed, { spread: 8 }));
+    const { closed, game } = playTypical(testSetup(seed, { spread: 8 }));
+    add("runs", game.now.score[0] + game.now.score[1]);
     for (const e of closed.flatMap((half) => half.events)) {
       if (e.type === "stopped") add("stopped");
       if (
@@ -57,6 +58,14 @@ describe("balls hit like those of the majors", () => {
     const rate = (count[what] ?? 0) / teams;
     expect(rate).toBeGreaterThan(low - luck);
     expect(rate).toBeLessThan(high + luck);
+  });
+
+  it("bring in 4.2 to 4.8 runs", () => {
+    const luck = GAMES >= 1000 ? 0 : 2.5 * Math.sqrt(9.5 / teams);
+    // Runs grow faster than balls in play, so scaling them down like this is on the high side.
+    const runs = count.runs! / teams;
+    expect(runs).toBeGreaterThan(4.2 - luck);
+    expect(runs).toBeLessThan(4.8 + luck);
   });
 
   it("fall in for a hit .282 to .300 of the time", () => {

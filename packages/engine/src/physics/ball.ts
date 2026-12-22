@@ -1,4 +1,4 @@
-import type { BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
+import type { Bag, BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
 import { clamp, cos, hypot, radians, sin } from "../math";
 import { intoWall, isFair, roomAt, wallHeight } from "./field";
 
@@ -228,6 +228,8 @@ export const battedPath = (launch: Launch, startTick: number, weather?: Weather)
 
 /** Metres beyond which an outfielder throws to a relay man. */
 export const LONG_THROW = 72;
+/** With a play at the plate they let it fly from farther out. */
+export const relayFrom = (bag: Bag): number => (bag === 4 ? 92 : LONG_THROW);
 /** Seconds a throw is in the air. A long one loses speed. */
 export const throwTime = (far: number, arm: number): number =>
   (far / arm) * (1 + Math.max(0, far - 55) * 0.004);

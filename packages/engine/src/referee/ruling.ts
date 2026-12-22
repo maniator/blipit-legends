@@ -26,18 +26,24 @@ const judgeBatter = (play: LivePlay, batter: PlayerId, scored: number): BatterRe
     const helped = play.runners.some((r) => r.from !== 0 && r.done !== "out" && r.touched > r.from);
     return play.bunt && helped && play.outsBefore + play.outs.length < 3 ? "sacrificeBunt" : "out";
   }
-  // They went for someone else while the batter was still on the way to first.
-  if (play.outs.some((o) => o.how === "force" || (o.id !== batter && o.tick < bags[0]!.tick)))
-    return "fieldersChoice";
   const spotOf = (id: PlayerId | null) => play.fielders.find((f) => f.id === id)?.spot ?? "";
+  const inside =
+    play.firstUp !== null && spotOf(play.firstUp) !== "" && !isOutfield(spotOf(play.firstUp));
+  // They went for someone else: on the way to first, or an infielder's play on a runner who
+  // tried for the next bag (rule 9.05).
+  const wentElsewhere = (o: LivePlay["outs"][number]) =>
+    o.how === "force" ||
+    (o.id !== batter &&
+      (o.tick < bags[0]!.tick ||
+        (inside && play.runners.some((r) => r.id === o.id && r.touched === r.from))));
+  if (play.outs.some(wentElsewhere)) return "fieldersChoice";
   // An outfielder who bobbles a ball on the grass costs extra bases, not first base.
   const costly = play.errors.find(
     (e) => e.effort === "routine" && (e.inAir || !isOutfield(spotOf(e.id))),
   );
-  if (costly && costly.tick <= bags[0]!.tick) return "error";
+  // A fly comes down after the batter gets to first, but it should have been an out.
+  if (costly && (costly.inAir || costly.tick <= bags[0]!.tick)) return "error";
   // Nothing beyond first is a hit if an infielder had the ball, or after a mistake.
-  const inside =
-    play.firstUp !== null && spotOf(play.firstUp) !== "" && !isOutfield(spotOf(play.firstUp));
   const until = play.errors.find((e) => e.effort === "routine")?.tick ?? Infinity;
   const earned = inside ? 1 : Math.max(1, bags.filter((r) => r.tick < until).length);
   return HITS[earned] ?? "single";
@@ -100,8 +106,8 @@ export const ruleOnPlay = (
 
   const reachedOnError = result === "error";
   // A foul fly that was dropped before should have been an out by now.
-  const batterSafe = batterRan && !play.outs.some((o) => o.id === batter);
-  const letOff = reachedOnError || (now.spared && batterSafe);
+  const batterOut = play.outs.some((o) => o.id === batter);
+  const letOff = reachedOnError || (now.spared && !batterOut);
   // No run is batted in on a grounder into a double play.
   const doublePlay = !play.caught && play.outs.length > 1;
   /** Outs there should have been by then, had every play been made. */

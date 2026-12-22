@@ -17,6 +17,7 @@ import {
   LEG,
   LONG_THROW,
   REACH,
+  relayFrom,
   restTick,
   runnerTime,
   throwTime,
@@ -75,6 +76,8 @@ const NEVER = 99;
 const DIVE_GAIN = 0.2;
 /** A fly in the air this long lets the defense sort out who takes it. */
 const CAMPED = 2.4;
+/** Seconds before a throw arrives at which it is clear that it is off line. */
+const NEAR = 0.3;
 /** Seconds under a fly that let a fielder get set for the throw. */
 const SETTLED = 0.3;
 /** Seconds of preference for a fly that several can reach: outfielders call off infielders. */
@@ -123,6 +126,8 @@ interface Meet {
   f: Fielder;
   at: GroundSpot;
   in: number;
+  /** Seconds, less a little for whoever has already gone for it. */
+  rank: number;
 }
 
 const findChaser = (view: FieldView) => {
@@ -152,6 +157,8 @@ const findChaser = (view: FieldView) => {
   let diver: { id: PlayerId; at: GroundSpot } | null = null;
 
   for (const f of view.fielders) {
+    // Whoever has gone for the ball stays with it unless someone else is clearly nearer.
+    const going = view.intents[f.id]?.do === "go" ? 0.12 : 0;
     const reach = f.spot === "P" && batted ? pitcher.reach : standing.reach;
     let air: { slack: number; at: GroundSpot; in: number } | null = null;
     let ground: Meet | null = null;
@@ -160,14 +167,12 @@ const findChaser = (view: FieldView) => {
       const slack = s.in - travel(view, f, s.at, reach);
       if (!s.landed && batted && (!air || slack > air.slack)) air = { slack, at: s.at, in: s.in };
       if (slack >= 0) {
-        ground = { f, at: s.at, in: s.in };
+        ground = { f, at: s.at, in: s.in, rank: s.in - going };
         // Anything later is only of use for a fly that lets you settle under it.
         if (s.landed || !batted) break;
       } else if (s.landed && s.height < dive.top && -slack < miss.short)
         miss = { short: -slack, at: s.at };
     }
-    // Whoever has gone for the ball stays with it unless someone else is clearly nearer.
-    const going = view.intents[f.id]?.do === "go" ? 0.12 : 0;
     if (air) {
       if (air.slack < 0 && -air.slack < shortBy) {
         shortBy = -air.slack;
@@ -176,17 +181,19 @@ const findChaser = (view: FieldView) => {
       if (air.slack >= 0) {
         const score =
           going + (hang >= CAMPED ? Math.min(air.slack, 3) + CALLS[f.spot] : 9 - air.in);
-        if (!fly || score > fly.score) fly = { f, at: air.at, in: air.in, score };
+        if (!fly || score > fly.score) fly = { f, at: air.at, in: air.in, rank: air.in, score };
       }
     }
-    ground ??= { f, at: last.at, in: Math.max(last.in, travel(view, f, last.at, reach)) };
-    if (!first || ground.in - going < first.in) first = { ...ground, in: ground.in - going };
+    const late = Math.max(last.in, travel(view, f, last.at, reach));
+    ground ??= { f, at: last.at, in: late, rank: late - going };
+    if (!first || ground.rank < first.rank) first = ground;
     if (isOutfield(f.spot) && (!behind || ground.in < behind.in)) behind = ground;
     if (batted && !isOutfield(f.spot) && f.spot !== "C" && f.spot !== "P")
       if (miss.short < DIVE_GAIN + 0.1) stretch[f.id] = miss.at;
   }
   const best = fly ?? first;
-  if (!best || !behind) return best ? { ...none, chaser: best.f.id, meetAt: best.at } : none;
+  if (!best || !behind)
+    return best ? { ...none, chaser: best.f.id, meetAt: best.at, meetIn: best.in } : none;
   // Nobody dives for what a teammate has standing up, or an infielder will pick up.
   if (fly || !isOutfield(best.f.spot)) for (const id of Object.keys(stretch)) delete stretch[id];
   if (diver && !fly) stretch[diver.id] = diver.at;
@@ -221,7 +228,10 @@ const findRelay = (
 ): Reading["relay"] => {
   const { ball } = view;
   if (ball.mode === "thrown" && typeof ball.to !== "number") {
-    const { x, z } = ballAt(ball.path, ball.path.startTick + ball.path.lands);
+    // He gives a target, and only sees where it is really going once it is near.
+    const down = ball.path.startTick + ball.path.lands;
+    const man = view.fielders.find((f) => f.id === ball.to)!;
+    const { x, z } = down - view.tick < NEAR * TICKS ? ballAt(ball.path, down) : man;
     return { id: ball.to, at: [x, z] };
   }
   if (!from || !isOutfield(from.spot) || ball.mode === "thrown") return null;
@@ -246,6 +256,7 @@ const findCover = (view: FieldView, busy: PlayerId[]): Partial<Record<Bag, Playe
       order.unshift(to);
     }
   }
+  const coming = view.ball.mode === "thrown" ? view.ball.to : null;
   const firstIsOut = !free.some((f) => f.spot === "1B");
   const cover: Partial<Record<Bag, PlayerId>> = {};
   for (const bag of order) {
@@ -257,8 +268,8 @@ const findCover = (view: FieldView, busy: PlayerId[]): Partial<Record<Bag, Playe
         readyIn(view, f) * f.speed +
         // The pitcher covers first when the first baseman has gone for the ball.
         (f.spot === "P" ? (bag === 1 && firstIsOut ? -9 : 4) : 0) -
-        // Whoever is on his way to a bag stays with it.
-        (isCovering(view, f.id, bag) ? 6 : 0) +
+        // Whoever is on his way to a bag stays with it, above all when the ball is too.
+        (isCovering(view, f.id, bag) ? (bag === coming ? 60 : 6) : 0) +
         (f.spot === "C" && bag !== 4 ? 40 : 0);
       if (far < least) {
         least = far;
@@ -289,7 +300,7 @@ export const readPlay = (view: FieldView): Reading => {
   /** Seconds until the ball is at a bag, for someone who can let go of it after `ready`. */
   const send = (f: Fielder, at: GroundSpot, ready: number, bag: Bag): number => {
     const far = distance(at, BAG_AT[bag]);
-    const passes = isOutfield(f.spot) && far > LONG_THROW;
+    const passes = isOutfield(f.spot) && far > relayFrom(bag);
     const flies = passes
       ? throwTime(42, f.arm) + releaseTime("SS", true) + throwTime(far - 42, 34)
       : throwTime(far, f.arm);
@@ -299,8 +310,10 @@ export const readPlay = (view: FieldView): Reading => {
     const settled = chase.inAir && wait - travel(view, f, at, standing.reach) > SETTLED;
     const turn = quick ? 0 : turnTime(f.spot, f.ran + distance([f.x, f.z], at), settled);
     return Math.min(
-      wait + fielderTime({ ...f, x: at[0], z: at[1], vx: 0, vz: 0 }, BAG_AT[bag], standing.reach),
-      send(f, at, wait + turn + releaseTime(f.spot, quick), bag),
+      wait +
+        turn +
+        fielderTime({ ...f, x: at[0], z: at[1], vx: 0, vz: 0 }, BAG_AT[bag], standing.reach),
+      send(f, at, wait + Math.max(turn, releaseTime(f.spot, quick)), bag),
     );
   };
   const ballTo = (bag: Bag): number => {

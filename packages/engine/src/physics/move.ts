@@ -7,12 +7,19 @@ const FIELDER_PICKUP = 4.6;
 const RUNNER_PICKUP = 7;
 /** Metres a second lost every second when stopping or turning back. */
 const BRAKE = 12;
+const FIELDER_BRAKE = 24;
 
 /** Seconds to cover a distance, starting at `pace` toward it (below zero is away from it). */
-const timeFor = (distance: number, pace: number, top: number, pickup: number): number => {
+const timeFor = (
+  distance: number,
+  pace: number,
+  top: number,
+  pickup: number,
+  brake = BRAKE,
+): number => {
   if (distance <= 0) return 0;
   if (pace < 0)
-    return -pace / BRAKE + timeFor(distance + (pace * pace) / (2 * BRAKE), 0, top, pickup);
+    return -pace / brake + timeFor(distance + (pace * pace) / (2 * brake), 0, top, pickup);
   const from = Math.min(pace, top);
   const build = (top * top - from * from) / (2 * pickup);
   if (distance < build) return (Math.sqrt(from * from + 2 * pickup * distance) - from) / pickup;
@@ -26,7 +33,8 @@ export const fielderTime = (f: Mover, to: GroundSpot, reach: number): number => 
   const [dx, dz] = [to[0] - f.x, to[1] - f.z];
   const far = hypot(dx, dz);
   if (far <= reach) return 0;
-  return timeFor(far - reach, (f.vx * dx + f.vz * dz) / far, f.speed, FIELDER_PICKUP);
+  const pace = (f.vx * dx + f.vz * dz) / far;
+  return timeFor(far - reach, pace, f.speed, FIELDER_PICKUP, FIELDER_BRAKE);
 };
 /** Metres a fielder covers in the first seconds from a standing start. */
 export const fromRest = (seconds: number, top: number): number => {
@@ -51,10 +59,17 @@ export const moveToward = (f: FielderNow, to: GroundSpot | null): void => {
   const [ax, az] = far > 0 ? [(dx / far) * want - f.vx, (dz / far) * want - f.vz] : [-f.vx, -f.vz];
   const change = hypot(ax, az);
   const slows = ax * f.vx + az * f.vz < 0;
-  const most = (slows ? BRAKE * 2 : FIELDER_PICKUP) / TICKS;
+  const most = (slows ? FIELDER_BRAKE : FIELDER_PICKUP) / TICKS;
   const share = change > most ? most / change : 1;
   f.vx += ax * share;
   f.vz += az * share;
+  f.x += f.vx / TICKS;
+  f.z += f.vz / TICKS;
+  f.ran += hypot(f.vx, f.vz) / TICKS;
+};
+
+/** One tick of a leap: nothing to push off from, so the way they were going is the way they go. */
+export const drift = (f: FielderNow): void => {
   f.x += f.vx / TICKS;
   f.z += f.vz / TICKS;
   f.ran += hypot(f.vx, f.vz) / TICKS;
