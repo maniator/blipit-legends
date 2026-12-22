@@ -13,14 +13,73 @@ const AVERAGE: Ratings = {
   fielding: 0,
 };
 
+/** Ratings for one player. `roll` gives a number from 0 up to 1 for each name it is asked. */
+type Rate = (roll: (name: string) => number) => Ratings;
+
+const spreadBy =
+  (spread: number): Rate =>
+  (roll) => {
+    const ratings = { ...AVERAGE };
+    for (const name of Object.keys(ratings) as (keyof Ratings)[])
+      ratings[name] = Math.round(roll(name) * 2 * spread) - spread;
+    return ratings;
+  };
+
+/** The team editor's numbers, 0 to 100, as the engine's: 60 is average. */
+const fromEditor = (stat: number): number => (stat - 60) / 3;
+
+/** Three stats that share a budget above a floor, as the app's team generator makes them. */
+const shareOut = (floor: number, budget: number, roll: (name: string) => number): number[] => {
+  const weights = [0, 1, 2].map((i) => roll(`a${i}`) + roll(`b${i}`));
+  const all = weights.reduce((sum, weight) => sum + weight, 0);
+  return weights.map((weight) => fromEditor(floor + (budget * weight) / all));
+};
+const near = (middle: number, roll: number): number => fromEditor(middle + (roll - 0.5) * 16);
+
+/**
+ * The kinds of teams the app has. Starter teams come with it, generated ones share a budget of
+ * 150 points a hitter and 160 a pitcher, and strong ones are what an older or edited team can be.
+ */
+export const TEAM_KINDS: Record<"starter" | "generated" | "strong", Rate> = {
+  starter: (roll) => ({
+    contact: near(53, roll("contact")),
+    power: near(57, roll("power")),
+    speed: near(41, roll("speed")),
+    stamina: 0,
+    velocity: near(57, roll("velocity")),
+    control: near(55, roll("control")),
+    movement: near(48, roll("movement")),
+    fielding: 0,
+  }),
+  generated: (roll) => {
+    const [contact, power, speed] = shareOut(20, 90, (name) => roll(`hit${name}`));
+    const [velocity, control, movement] = shareOut(25, 85, (name) => roll(`pitch${name}`));
+    return {
+      ...{ contact: contact!, power: power!, speed: speed! },
+      ...{ velocity: velocity!, control: control!, movement: movement! },
+      stamina: 0,
+      fielding: 0,
+    };
+  },
+  strong: (roll) => ({
+    contact: near(75, roll("contact")),
+    power: near(75, roll("power")),
+    speed: near(70, roll("speed")),
+    stamina: 5,
+    velocity: near(75, roll("velocity")),
+    control: near(75, roll("control")),
+    movement: near(75, roll("movement")),
+    fielding: 5,
+  }),
+};
+
 /** A made-up team. Everyone is average unless `spread` gives them ratings of their own. */
-export const testTeam = (id: string, spread = 0, seed = 1): TeamSheet => {
+export const testTeam = (id: string, spread: number | Rate = 0, seed = 1): TeamSheet => {
+  const rate = typeof spread === "number" ? spreadBy(spread) : spread;
   const players: Record<string, Player> = {};
   const add = (name: string, bats: Hand | "S", throws: Hand): string => {
     const key = `${id}-${name}`;
-    const ratings = { ...AVERAGE };
-    for (const rating of Object.keys(ratings) as (keyof Ratings)[])
-      ratings[rating] = Math.round(draw(seed, [key, rating]) * 2 * spread) - spread;
+    const ratings = rate((part) => draw(seed, [key, part]));
     players[key] = { id: key, name, bats, throws, ratings };
     return key;
   };
@@ -35,7 +94,7 @@ export const testTeam = (id: string, spread = 0, seed = 1): TeamSheet => {
 
 export const testSetup = (
   seed: number,
-  options: { spread?: number; tracks?: boolean } = {},
+  options: { spread?: number | Rate; tracks?: boolean } = {},
 ): Setup => ({
   gameId: `test-${seed}`,
   seed,

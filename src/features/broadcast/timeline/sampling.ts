@@ -859,6 +859,25 @@ const pullsOn = (track: ActorTrack, hand: HandKind, t: number): { target: Vec3; 
     return [{ target: reach.target, share: smooth(1 - off / ease) }];
   });
 
+/** How far the fingers close on a ball; most clips describe an empty hand. */
+const BALL_GRIP = 0.7;
+/** Seconds the fingers take to close on a ball that comes, and to open once it is gone. */
+const CLOSING = 0.15;
+const OPENING = 0.05;
+const graspAt = ({ ballInHand = [] }: ActorTrack, t: number): number =>
+  Math.max(
+    0,
+    ...ballInHand.map(([from, to]) =>
+      smooth(clamp01(Math.min(1 - (from - t) / CLOSING, 1 - (t - to) / OPENING))),
+    ),
+  );
+const graspBall = (pose: BodyPose, track: ActorTrack, t: number): BodyPose => {
+  const share = graspAt(track, t);
+  if (share <= 0) return pose;
+  const grip = track.throws === "R" ? "gripR" : "gripL";
+  return { ...pose, [grip]: pose[grip] + (BALL_GRIP - pose[grip]) * share };
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
@@ -889,7 +908,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const target = toLocal(root, scale, reach.target);
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
-  return { root, scale, pose, hasBat: holdsBat(track, t) };
+  return { root, scale, pose: graspBall(pose, track, t), hasBat: holdsBat(track, t) };
 };
 
 /** Where a ball sits in this actor's hand or glove. */
@@ -915,7 +934,7 @@ export const sampleSpareBall = (script: PlayScript, n: number, t: number): Vec3 
 };
 
 /** The game ball stays in the pitcher's glove, out of sight, while they warm up with another. */
-export const gameBallShows = ({ spareBalls }: PlayScript, t: number): boolean =>
+export const gameBallShows = ({ spareBalls }: Pick<PlayScript, "spareBalls">, t: number): boolean =>
   !spareBalls.some((ball) => {
     const first = ball[0];
     if (first?.kind !== "held" || first.by !== "P") return false;
