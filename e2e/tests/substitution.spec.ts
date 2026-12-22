@@ -105,6 +105,7 @@ test.describe("Manager Substitution Panel", () => {
     await page.getByRole("button", { name: /^substitution$/i }).click();
     const panel = page.getByTestId("substitution-panel");
     const stats = page.getByTestId("log-panel");
+    const scoreboard = page.getByTestId("scoreboard");
 
     // Playwright's own scrolling also moves containers that a finger can't, so scroll only the
     // page, and check that nothing covers the control then.
@@ -136,6 +137,8 @@ test.describe("Manager Substitution Panel", () => {
       [820, 1180],
     ]) {
       await page.setViewportSize({ width, height });
+      const cut = await scoreboard.evaluate((el) => el.scrollHeight - el.clientHeight);
+      expect(cut, `scoreboard at ${width}x${height}`).toBeLessThanOrEqual(1);
       if (width > 768) {
         const shown = await stats.evaluate((el) => el.clientHeight);
         expect(shown, `height of the stats at ${width}x${height}`).toBeGreaterThan(200);
