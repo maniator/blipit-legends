@@ -279,7 +279,7 @@ Recorded voices from the first 3D game, a starter set up to 5 MB (VOICE-4).
 
 Television knows the names: players, teams, cities, scores, hits, strikeouts and men on base. Still to record: home runs, doubles, triples and outs by name, then the radio announcer's own set. Until then, radio plays the television recordings.
 
-- **Depends on:** 14.12 for every line Josie speaks
+- **Depends on:** 14.12
 - **Done when:** Home runs, doubles, triples and outs use the name for every last name the game makes up (`coverage.test.ts`). Radio plays its own announcer for a whole game. Unknown names use a description such as "the shortstop". The owner has the promised clip of recorded names and teams in real calls, and a radio sample.
 - **Pull requests:** [#357](https://github.com/maniator/blipit-legends/pull/357), [#362](https://github.com/maniator/blipit-legends/pull/362), [#364](https://github.com/maniator/blipit-legends/pull/364), [#375](https://github.com/maniator/blipit-legends/pull/375)
 
@@ -324,11 +324,11 @@ A small box with a dot for each pitch of the at-bat.
 
 - **Done when:** Every dot matches the engine's place and call, and appears only after the call. The box never covers the batter, a manager decision or the score box at 360x640, and it can be turned off. The code reads typed play events only, so that the new engine can feed it.
 
-### Story 14.12: Josie sounds like a person
+### Story 14.12: Announcers who sound like people
 
-The owner on 2026-12-22: "The woman still sounds robotic. The man sounds fine for the most part". Raised four times. Hold all other new Josie recordings until a voice is picked, or they get made twice.
+The owner picked a new voice for Josie on 2026-12-22 (sample 19) and said the emotion of both announcers still needs work. No bulk recording until they say yes to a short sample with the emotion right.
 
-- **Done when:** The owner has heard at least three samples in real calls and picked one, and every Josie line uses it. The voice is free and credited, with no pitch change, and Walt is untouched.
+- **Done when:** The owner has approved a short sample of Walt and Josie together. All 53 old Josie lines are recorded again, and the old and new voice are never mixed in a game. Both voices are free and credited as AI.
 
 ## Epic 15: 3D that is fast, stable and tested
 

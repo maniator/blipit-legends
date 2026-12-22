@@ -299,7 +299,7 @@ development_status:
   14-5-radio-announcer-and-name-recordings:
     status: in-progress
     priority: P2
-    description: "Story 14.5: Television names are in (PRs 357, 362, 364, 375). Josie's lines wait for 14.12"
+    description: "Story 14.5: Television names are in (PRs 357, 362, 364, 375). More recordings wait for 14.12"
 
   14-6-announcers-mention-every-substitution-shift-and-run:
     status: done
@@ -327,10 +327,10 @@ development_status:
     priority: P2
     description: "Story 14.11: Pitch locations are in, so it can start"
 
-  14-12-josie-sounds-like-a-person:
+  14-12-announcers-who-sound-like-people:
     status: in-progress
     priority: P1
-    description: "Story 14.12: Samples are being made; the owner picks"
+    description: "Story 14.12: Josie's new voice is picked. Next, a short sample with better emotion for both"
 
   epic-14-retrospective:
     status: optional
