@@ -23,6 +23,8 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 
 The device projects also leave out the 3D specs, which set their own viewports.
 
+Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. Each spec's header says how to run it.
+
 The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on all 6 device projects would multiply CI time by 6× for no additional coverage value (PRNG determinism is not viewport-dependent).
 
 ### Static project routing tags (avoid runtime `test.skip`)
