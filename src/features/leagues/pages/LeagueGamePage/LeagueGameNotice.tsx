@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { useTellNoGame } from "@feat/gameplay/hooks/useTellGameMoment";
 import type { LeagueGame } from "@feat/leagues/utils/leagueGame";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { useNavigate } from "react-router";
@@ -55,6 +56,7 @@ const describe = (game: LeagueGame | null): { title: string; text: string } => {
 /** Shown at a league game's address when there is no game to continue there. */
 const LeagueGameNotice: React.FunctionComponent<Props> = ({ game, seasonId, onChoose }) => {
   const navigate = useNavigate();
+  useTellNoGame();
   const { title, text } = describe(game);
   const goBack = () => navigate(seasonId ? `/leagues/${seasonId}/schedule` : "/leagues");
   const isOpen = game?.status === "open";

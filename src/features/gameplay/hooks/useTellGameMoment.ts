@@ -11,10 +11,12 @@ export const useTellGameMoment = (game: "opening" | "playing" | "none"): void =>
   const { inning, atBat, pitchKey, gameOver, pendingDecision, gameInstanceId } = useGameContext();
   const half = `${inning}:${atBat}`;
   const session = `${game}:${gameInstanceId}`;
-  const [seen, setSeen] = React.useState({ half, session, breakAt: -1 });
+  const [seen, setSeen] = React.useState({ half, session, start: pitchKey, breakAt: -1 });
   if (seen.half !== half || seen.session !== session) {
-    // A game that is opened or loaded in the middle of a half-inning is not at a break.
-    setSeen({ half, session, breakAt: seen.session === session ? pitchKey : -1 });
+    // A game that is opened in the middle of a half-inning is not at a break, and neither is one
+    // that went back to an earlier save of its own.
+    const played = seen.session === session && pitchKey > seen.start;
+    setSeen({ half, session, start: pitchKey, breakAt: played ? pitchKey : -1 });
   }
 
   let moment: GameMoment = pitchKey === seen.breakAt ? "break" : "play";
@@ -25,4 +27,13 @@ export const useTellGameMoment = (game: "opening" | "playing" | "none"): void =>
   // Layout effects, so that nothing shows for a moment as the game opens.
   React.useLayoutEffect(() => setGameMoment(moment), [moment]);
   React.useLayoutEffect(() => () => setGameMoment(null), []);
+};
+
+/** For a game page that has no game to show, so that nothing waits for one. */
+export const useTellNoGame = (noGame = true): void => {
+  React.useLayoutEffect(() => {
+    if (!noGame) return;
+    setGameMoment("none");
+    return () => setGameMoment(null);
+  }, [noGame]);
 };

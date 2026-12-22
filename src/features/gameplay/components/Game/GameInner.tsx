@@ -263,7 +263,10 @@ const GameInner: React.FunctionComponent<Props> = ({
   };
   const { captureProgress } = useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
     gameShown: gameActive,
-    setup: { ...management, seasonGameId: seasonGameIdRef.current },
+    setup: {
+      ...management,
+      ...(seasonGameIdRef.current && { seasonGameId: seasonGameIdRef.current }),
+    },
     wasAlreadyFinalOnLoad,
   });
   // The started game whose save is still being made. If another game takes its place first,
