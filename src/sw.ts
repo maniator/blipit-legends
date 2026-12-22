@@ -4,6 +4,7 @@ import { BOOTH_CACHE, CODE_CACHE, MEDIA_CACHE } from "@feat/broadcast/offline/ca
 import { neverAPage } from "@feat/broadcast/offline/isPage";
 import { isGamePath } from "@shared/utils/gamePath";
 import { createLogger } from "@shared/utils/logger";
+import { NOT_PAGES } from "@shared/utils/notPages";
 import { clientsClaim } from "workbox-core";
 import {
   cleanupOutdatedCaches,
@@ -63,13 +64,7 @@ cleanupOutdatedCaches();
 // SPA navigation fallback — serve the precached index.html for every
 // same-origin navigation request so client-side routes work while offline.
 // ---------------------------------------------------------------------------
-// License texts opened from the credits page are files, not pages of the app.
-registerRoute(
-  new NavigationRoute(createHandlerBoundToURL("/index.html"), {
-    // Nor is a site map or a missing file, as in vercel.json.
-    denylist: [/^\/broadcast\//, /\.(?:ico|json|txt|xml)$/],
-  }),
-);
+registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: NOT_PAGES }));
 
 // ---------------------------------------------------------------------------
 // 3D Broadcast — too large to install for people who never open it, so whatever

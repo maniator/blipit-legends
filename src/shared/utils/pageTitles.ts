@@ -22,7 +22,7 @@ export const PAGE_TITLES: Record<string, string> = {
   "/stats/:teamId": "Career Stats",
   "/stats/:teamId/players/:playerId": "Player Stats",
   "/stats/players/:playerId": "Player Stats",
-  "/help/*": "Help Page Not Found",
+  "/help/*": "How to Play",
   "/leagues": "Leagues",
   "/leagues/new": "New Season",
   "/leagues/:seasonId": "Season",
