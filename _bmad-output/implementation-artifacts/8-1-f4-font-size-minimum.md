@@ -2,7 +2,7 @@
 
 **Sprint:** Sprint 2  
 **Epic:** F4 — Small Font Sizes  
-**Status:** planned  
+**Status:** done ([#263](https://github.com/maniator/blipit-legends/pull/263))  
 **Owner:** Amelia (impl) → Sally (sign-off)  
 **Effort:** M (depends on snapshot count)  
 **WCAG:** Best practice for readability; no specific WCAG SC but aligns with 1.4.4 (Resize Text)
