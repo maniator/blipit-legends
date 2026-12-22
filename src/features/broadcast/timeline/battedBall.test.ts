@@ -1,14 +1,14 @@
-import type { DefensivePosition } from "@feat/broadcast/field/geometry";
-import { DEFENSIVE_POSITIONS, FIELDER_SPOTS } from "@feat/broadcast/field/geometry";
+import type { DefensivePosition } from "@blipit/scene3d/field/geometry";
+import { DEFENSIVE_POSITIONS, FIELDER_SPOTS } from "@blipit/scene3d/field/geometry";
+import { flightPosition } from "@blipit/scene3d/timeline/ballistics";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
-import { flightPosition } from "./ballistics";
 import type { BattedPlan } from "./battedBall";
 import { planBattedBall } from "./battedBall";
-import { cosmeticFor } from "./cosmetic";
 
 type RecordedBall = NonNullable<PitchEvent["after"]["lastBattedBall"]>;
 

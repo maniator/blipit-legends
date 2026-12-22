@@ -1,13 +1,12 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import {
   benchSpot,
   distance,
   dugoutDoor,
   dugoutSpot,
   onDeckSpot,
-} from "@feat/broadcast/field/geometry";
-
-import type { ActorRole } from "./types";
+} from "@blipit/scene3d/field/geometry";
+import type { ActorRole } from "@blipit/scene3d/timeline/types";
 
 /**
  * How people get between the dugout and the field: through the openings at either end of the

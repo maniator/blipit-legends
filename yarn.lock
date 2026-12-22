@@ -1604,6 +1604,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@blipit/scene3d@workspace:*, @blipit/scene3d@workspace:packages/scene3d":
+  version: 0.0.0-use.local
+  resolution: "@blipit/scene3d@workspace:packages/scene3d"
+  dependencies:
+    "@blipit/league": "workspace:*"
+    "@types/three": "npm:0.188.0"
+    three: "npm:0.188.0"
+  languageName: unknown
+  linkType: soft
+
 "@bruits/satteri-android-arm64@npm:0.11.7":
   version: 0.11.7
   resolution: "@bruits/satteri-android-arm64@npm:0.11.7"
@@ -5362,6 +5372,7 @@ __metadata:
     "@astrojs/starlight": "npm:^0.43.4"
     "@blipit/engine": "workspace:*"
     "@blipit/league": "workspace:*"
+    "@blipit/scene3d": "workspace:*"
     "@dnd-kit/core": "npm:^6.3.1"
     "@dnd-kit/sortable": "npm:^10.0.0"
     "@dnd-kit/utilities": "npm:^3.2.2"

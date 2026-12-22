@@ -1,11 +1,12 @@
 /** Shows planned plays in the real ballpark, one requested moment at a time. Driven by `shoot.mjs`. */
-import { createBallpark } from "@feat/broadcast/renderer/ballpark";
-import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
+import { createBallpark } from "@blipit/scene3d/renderer/ballpark";
+import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
+import type { QualityLevel } from "@blipit/scene3d/renderer/types";
+import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorRole } from "@blipit/scene3d/timeline/types";
 import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
-import type { QualityLevel } from "@feat/broadcast/renderer/types";
-import { sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
-import type { ActorRole, PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PerspectiveCamera } from "three";
 
 import { recordSound } from "./sound";

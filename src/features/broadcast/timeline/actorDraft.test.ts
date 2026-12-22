@@ -1,4 +1,4 @@
-import { distance } from "@feat/broadcast/field/geometry";
+import { distance } from "@blipit/scene3d/field/geometry";
 import { describe, expect, it } from "vitest";
 
 import { ActorDraft, FOREVER } from "./actorDraft";

@@ -1,9 +1,9 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { flightPosition } from "@blipit/scene3d/timeline/ballistics";
+import type { HandKind } from "@blipit/scene3d/timeline/sampling";
+import type { ActorRole, BallSegment } from "@blipit/scene3d/timeline/types";
 
 import { FOREVER } from "./actorDraft";
-import { flightPosition } from "./ballistics";
-import type { HandKind } from "./sampling";
-import type { ActorRole, BallSegment } from "./types";
 
 /** Where one ball is, written from first to last. Later calls end whatever was going on. */
 export class BallDraft {

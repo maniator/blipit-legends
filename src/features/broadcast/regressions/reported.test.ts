@@ -1,7 +1,7 @@
-import { FIRST } from "@feat/broadcast/field/geometry";
-import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
-import { sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import { FIRST } from "@blipit/scene3d/field/geometry";
+import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";

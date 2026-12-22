@@ -1,4 +1,4 @@
-import type { EyesChoice } from "@feat/broadcast/renderer/eyes/roles";
+import type { EyesChoice } from "@blipit/scene3d/renderer/eyes/roles";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { renderHook } from "@testing-library/react";

@@ -1,4 +1,4 @@
-import type { DefensivePosition, GroundPoint } from "@feat/broadcast/field/geometry";
+import type { DefensivePosition, GroundPoint } from "@blipit/scene3d/field/geometry";
 import {
   BASES,
   batterSpot,
@@ -10,14 +10,15 @@ import {
   HOME,
   onDeckSpot,
   yawToward,
-} from "@feat/broadcast/field/geometry";
+} from "@blipit/scene3d/field/geometry";
+import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorRole, ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { State } from "@feat/gameplay/context/index";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { ActorOptions } from "./actorDraft";
 import { battingSide, defenseOf, helmetOf, pitchingHand, throwingHand } from "./cast";
-import { sampleActor, sampleRoot, toWorld } from "./sampling";
-import type { ActorRole, ActorTrack, PlayScript } from "./types";
 
 /** Who was where when the previous script ended, so the next one starts from there. */
 export interface StagePlayer {

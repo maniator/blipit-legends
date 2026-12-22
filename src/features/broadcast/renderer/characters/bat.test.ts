@@ -1,5 +1,5 @@
+import { sampleActor } from "@blipit/scene3d/timeline/sampling";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { sampleActor } from "@feat/broadcast/timeline/sampling";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { PlayEvent } from "@feat/gameplay/context/index";
