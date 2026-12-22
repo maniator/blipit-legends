@@ -62,7 +62,7 @@ Routes are defined in `src/router.tsx` using `createBrowserRouter`. `AppShell` i
 | `/game`                                      | `GamePage` — mounts on entry, unmounts on navigate-away |
 | `/saves`                                     | `SavesPage`                                             |
 | `/teams`, `/teams/new`, `/teams/:id/edit`    | `ManageTeamsScreen`                                     |
-| `/help`                                      | `HelpPage`                                              |
+| `/help/…`                                    | Static Starlight site in `help-site/` (not React)       |
 | `/stats/:teamId`, `/stats/players/:playerId` | Career stats pages                                      |
 
 `InstructionsModal`, `SavesModal`, and `DecisionPanel` are lazy-loaded via `React.lazy()` in `GameControls/index.tsx`.

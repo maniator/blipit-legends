@@ -1,51 +1,43 @@
 import * as React from "react";
 
-import { HelpNavigateContext } from "@feat/help/components/HelpAnchor";
-import HelpBrowser from "@feat/help/components/HelpBrowser";
-import type { HelpLocation } from "@feat/help/content/types";
+import { HELP_CLOSE_MESSAGE, HELP_HOME } from "@feat/help/helpAddress";
 
-import {
-  BackButton,
-  CloseButton,
-  CloseXButton,
-  Dialog,
-  DialogHeader,
-  DialogTitle,
-  HelpButton,
-  ScrollBody,
-} from "./styles";
+import { CloseXButton, Dialog, DialogHeader, DialogTitle, HelpButton, HelpFrame } from "./styles";
 
 type Props = {
-  /** Where to open, when something on screen needs explaining. Otherwise the last page read. */
-  openAt?: HelpLocation;
+  /** Help address to open on, when something on screen needs explaining. Otherwise the last page read. */
+  openAt?: string;
   onOpenChange?: (open: boolean) => void;
 };
 
+/**
+ * The "?" button and its window, which frames the help site. Going to `/help/` instead would
+ * unmount the game. The page's side of this is `help-site/src/scripts/inGame.ts`.
+ */
 const InstructionsModal: React.FunctionComponent<Props> = ({ openAt, onOpenChange }) => {
   const ref = React.useRef<HTMLDialogElement>(null);
-  const [isOpen, setIsOpen] = React.useState(false);
-  const [location, setLocation] = React.useState<HelpLocation>({});
-  const [visit, setVisit] = React.useState(0);
-  const [query, setQuery] = React.useState("");
-
-  const goTo = React.useCallback((next: HelpLocation) => {
-    setLocation(next);
-    setVisit((count) => count + 1);
-  }, []);
+  const frameRef = React.useRef<HTMLIFrameElement>(null);
+  // The frame is made on the first open and kept, so the help reopens where it was left.
+  // A new `visit` makes a new frame, because changing `src` would add to the game's history.
+  const [frame, setFrame] = React.useState<{ src: string; visit: number } | null>(null);
 
   const open = () => {
-    if (openAt) goTo(openAt);
+    if (openAt || !frame) {
+      setFrame({ src: openAt ?? HELP_HOME, visit: (frame?.visit ?? 0) + 1 });
+    }
     ref.current?.showModal();
-    setIsOpen(true);
     onOpenChange?.(true);
   };
   const close = () => ref.current?.close();
 
-  /** Runs however the dialog was closed: a button, the backdrop, Escape or the phone's Back. */
-  const handleClosed = () => {
-    setIsOpen(false);
-    onOpenChange?.(false);
-  };
+  React.useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      const fromHelp = event.source !== null && event.source === frameRef.current?.contentWindow;
+      if (fromHelp && event.data === HELP_CLOSE_MESSAGE) ref.current?.close();
+    };
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, []);
 
   // Only a press on the backdrop has the dialog itself as its target. The position check then
   // leaves out the dialog's own edges.
@@ -69,37 +61,26 @@ const InstructionsModal: React.FunctionComponent<Props> = ({ openAt, onOpenChang
       <Dialog
         ref={ref}
         onClick={handleClick}
-        onClose={handleClosed}
+        // Runs however the dialog was closed: a button, the backdrop, Escape or the phone's Back.
+        onClose={() => onOpenChange?.(false)}
         aria-label="How to Play"
         data-testid="instructions-modal"
       >
         <DialogHeader>
-          {location.topicId ? (
-            <BackButton onClick={() => goTo({})} data-testid="instructions-back-button">
-              ← All help topics
-            </BackButton>
-          ) : (
-            <DialogTitle>⚾ How to Play</DialogTitle>
-          )}
+          <DialogTitle>⚾ Help</DialogTitle>
           <CloseXButton onClick={close} aria-label="Close" data-testid="instructions-close-button">
             ✕
           </CloseXButton>
         </DialogHeader>
-
-        <ScrollBody>
-          {isOpen && (
-            <HelpNavigateContext.Provider value={goTo}>
-              <HelpBrowser
-                inDialog
-                location={location}
-                visitKey={visit}
-                query={query}
-                onQueryChange={setQuery}
-              />
-            </HelpNavigateContext.Provider>
-          )}
-          <CloseButton onClick={close}>Got it!</CloseButton>
-        </ScrollBody>
+        {frame && (
+          <HelpFrame
+            key={frame.visit}
+            ref={frameRef}
+            src={frame.src}
+            title="How to Play"
+            data-testid="instructions-frame"
+          />
+        )}
       </Dialog>
     </>
   );

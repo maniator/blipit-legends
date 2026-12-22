@@ -1,5 +1,4 @@
-import * as React from "react";
-
+import { HELP_CLOSE_MESSAGE } from "@feat/help/helpAddress";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,10 +7,11 @@ import { expectPseudoInset } from "@test/testHelpers";
 import InstructionsModal from ".";
 
 const openHelp = () => fireEvent.click(screen.getByTestId("instructions-help-button"));
+const closeHelp = () => fireEvent.click(screen.getByTestId("instructions-close-button"));
+const getFrame = () => screen.getByTestId<HTMLIFrameElement>("instructions-frame");
 
 describe("InstructionsModal", () => {
   beforeEach(() => {
-    Element.prototype.scrollIntoView = vi.fn();
     HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
       this.open = true;
     });
@@ -21,62 +21,62 @@ describe("InstructionsModal", () => {
     });
   });
 
-  it("opens on the topic list and says so to the game", () => {
+  it("loads the help only when it is opened, and says so to the game", () => {
     const onOpenChange = vi.fn();
     render(<InstructionsModal onOpenChange={onOpenChange} />);
-    expect(screen.queryByTestId("help-home")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("instructions-frame")).not.toBeInTheDocument();
     openHelp();
     expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled();
-    expect(screen.getByTestId("help-home")).toBeInTheDocument();
+    expect(getFrame()).toHaveAttribute("src", "/help/");
     expect(onOpenChange).toHaveBeenLastCalledWith(true);
   });
 
-  // No router here: a real link would throw, and in the app it would leave the game.
-  it("moves between pages without leaving the game", () => {
+  it("keeps the last page read for the next time", () => {
     render(<InstructionsModal />);
     openHelp();
-    fireEvent.click(screen.getByTestId("help-card-stats"));
-    expect(screen.getByTestId("help-topic-stats")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("instructions-back-button"));
-    expect(screen.getByTestId("help-home")).toBeInTheDocument();
+    const frame = getFrame();
+    closeHelp();
+    openHelp();
+    expect(getFrame()).toBe(frame);
   });
 
-  it("reopens on the last page read", () => {
-    render(<InstructionsModal />);
+  it("opens on the address it is given, even after reading something else", () => {
+    const { rerender } = render(<InstructionsModal />);
     openHelp();
-    fireEvent.click(screen.getByTestId("help-card-stats"));
-    fireEvent.click(screen.getByTestId("instructions-close-button"));
+    const frame = getFrame();
+    closeHelp();
+    rerender(<InstructionsModal openAt="/help/saves/#where" />);
     openHelp();
-    expect(screen.getByTestId("help-topic-stats")).toBeInTheDocument();
+    expect(getFrame()).not.toBe(frame);
+    expect(getFrame()).toHaveAttribute("src", "/help/saves/#where");
   });
 
-  it("opens on the section it is given", () => {
-    render(<InstructionsModal openAt={{ topicId: "manager-mode", sectionId: "questions" }} />);
-    openHelp();
-    expect(screen.getByRole("heading", { name: "What each question means" })).toHaveFocus();
-  });
-
-  it.each([
-    ["Got it!", () => fireEvent.click(screen.getByRole("button", { name: /got it/i }))],
-    ["Escape", () => screen.getByTestId<HTMLDialogElement>("instructions-modal").close()],
-  ])("tells the game when it closes with %s", (_, closeIt) => {
+  it("tells the game when it closes", () => {
     const onOpenChange = vi.fn();
     render(<InstructionsModal onOpenChange={onOpenChange} />);
     openHelp();
-    React.act(closeIt);
+    closeHelp();
     expect(onOpenChange).toHaveBeenLastCalledWith(false);
   });
 
-  it("closes on a press outside, but not on a key press inside", () => {
+  it("closes when the help page asks, and for nobody else", () => {
+    render(<InstructionsModal />);
+    openHelp();
+    const source = getFrame().contentWindow;
+    fireEvent(window, new MessageEvent("message", { data: HELP_CLOSE_MESSAGE, source: window }));
+    fireEvent(window, new MessageEvent("message", { data: "something else", source }));
+    expect(HTMLDialogElement.prototype.close).not.toHaveBeenCalled();
+    fireEvent(window, new MessageEvent("message", { data: HELP_CLOSE_MESSAGE, source }));
+    expect(HTMLDialogElement.prototype.close).toHaveBeenCalledOnce();
+  });
+
+  it("closes on a press outside, but not inside", () => {
     render(<InstructionsModal />);
     openHelp();
     const dialog = screen.getByTestId("instructions-modal");
     dialog.getBoundingClientRect = () => new DOMRect(100, 100, 300, 300);
-
-    // Enter on a button reports a click at 0,0, which is "outside" by position alone.
-    fireEvent.click(screen.getByTestId("help-card-stats"), { clientX: 0, clientY: 0 });
+    fireEvent.click(dialog, { clientX: 200, clientY: 200 });
     expect(HTMLDialogElement.prototype.close).not.toHaveBeenCalled();
-
     fireEvent.click(dialog, { clientX: 0, clientY: 0 });
     expect(HTMLDialogElement.prototype.close).toHaveBeenCalled();
   });

@@ -1,0 +1,58 @@
+---
+title: "Saves and backups"
+description: "Where games are kept, and how not to lose one."
+---
+
+import StackedTable from "../../components/StackedTable.astro";
+import { MAX_SAVES } from "@feat/saves/storage/saveLimits";
+
+Exhibition games save themselves, but only {MAX_SAVES} are kept. Export any game you want to keep for good.
+
+## Where did my save go?
+
+:::caution[Watch out]
+Only {MAX_SAVES} saves are kept. Starting another exhibition game, or pressing **Save current game**, removes the one you haven't played for longest, without asking.
+:::
+
+Other reasons a save might not be there:
+
+- You are in a different browser, on another device, or in a private window. Saves don't travel between them.
+- The browser's site data was cleared.
+- It was a league game. Those don't save themselves partway.
+
+A removed save can only come back from a file you exported.
+
+## When games are saved
+
+- An exhibition game is saved when it starts, after each half-inning, when it ends and when you go to another screen in the app.
+- If you close the tab, you could lose the current half-inning.
+- In a game, **💾 Saves** then **Save current game** makes a separate copy. It counts toward the {MAX_SAVES}, so it can push out an older one.
+
+## Back up, or move to another device
+
+<StackedTable>
+
+| To keep      | Where                                  | Press              |
+| ------------ | -------------------------------------- | ------------------ |
+| Your teams   | Manage Teams                           | ↓ Export All Teams |
+| A game       | Load Saved Game, or 💾 Saves in a game | Export             |
+| Career stats | 💾 Saves in a game                     | Export history     |
+
+</StackedTable>
+
+To bring everything back:
+
+1. **Import your teams first.** Saves and career stats don't include them.
+2. Then import the saved game, or the career history.
+
+Seasons can't be exported.
+
+## Where everything is stored
+
+Teams, saves, seasons and stats live only in this browser, on this device. There is no account to sign in to and nothing to sync. Clearing the site's data erases all of it.
+
+## Read next
+
+- [Fix a problem](/help/troubleshooting/)
+- [Teams and players](/help/teams/)
+- [League Mode](/help/leagues/)

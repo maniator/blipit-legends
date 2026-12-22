@@ -1,0 +1,79 @@
+---
+title: "Manager Mode"
+description: "What each question means and when to say yes."
+---
+
+import StackedTable from "../../components/StackedTable.astro";
+import { DECISION_TIMEOUT_SEC } from "@feat/gameplay/components/DecisionPanel/constants";
+
+Pick a team and the game asks you at key moments. You have {DECISION_TIMEOUT_SEC} seconds to answer. If you don't, the game carries on with a normal pitch.
+
+## What each question means
+
+<StackedTable>
+
+| Question                               | When it comes up                                                                                                          | What a yes does                                                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Steal attempt?                         | Fewer than two outs, the next base is open and the odds are good enough.                                                  | The runner goes for it. The odds are shown. If caught, you lose the runner and gain an out.                                    |
+| Sacrifice bunt?                        | Sixth inning on, fewer than two outs, early in the count, tied or behind by one or two, with a runner on first or second. | You usually give up an out to move runners up. It can also go wrong.                                                           |
+| Count is 3-0. Take or swing?           | Three balls and no strikes.                                                                                               | Take lets the next pitch go by. Swing away always swings.                                                                      |
+| Count is 0-2. Protect or normal swing? | Two strikes and no balls.                                                                                                 | Protect makes the batter swing more often, so fewer strikeouts come from watching strike three.                                |
+| Pinch hitter?                          | Seventh inning on, fewer than two outs, a runner on second or third, before the first pitch.                              | A bench player bats instead, and the player who leaves can't come back. With an empty bench, you pick a batting style instead. |
+| Intentional walk?                      | Seventh inning on, two outs, first base open, a runner on second or third, in a close game.                               | The batter goes to first base for free.                                                                                        |
+| Deploy defensive shift?                | Once per half-inning while your team is in the field. Off unless you turn it on in Decision Tuning.                       | More ground balls become outs for the rest of the half-inning.                                                                 |
+
+</StackedTable>
+
+:::tip
+Batting questions come at most once per batter. After you answer or skip, that batter finishes without another one.
+:::
+
+## Turn it on
+
+1. Pick a side under **Manage a team?** before the game, or tick **Manager Mode** during it.
+2. Check that **Team** shows the side you want.
+3. Choose a **Strategy**, or leave it on Balanced.
+
+## Pick a strategy
+
+Your strategy shapes how your hitters and runners play. Change it at any time.
+
+<StackedTable>
+
+| Strategy   | Good for                                                          | The catch                                                         |
+| ---------- | ----------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Balanced   | A sensible default for any situation.                             | No special strengths.                                             |
+| Aggressive | More swings, steals and extra bases, and slightly more home runs. | Fewer walks.                                                      |
+| Patient    | Fewer swings and more walks.                                      | Slightly less power, slower on the bases, and no steal questions. |
+| Contact    | Better odds of bunting for a hit, and a little more running.      | Fewer home runs.                                                  |
+| Power      | The most home runs.                                               | Less running, and no steal questions.                             |
+
+</StackedTable>
+
+## Change pitchers and hitters
+
+- Press **🔄 Substitution** at any time to swap in a bench player or a new pitcher.
+- A player who comes out can't go back in.
+- Only relief pitchers can come in during a game.
+- **BF** is how many batters your pitcher has faced. A **⚠ tired** mark is a good time to think about a change.
+- Tired pitchers throw more balls and give up harder hits. Pitchers with high Stamina last longer.
+
+:::tip
+Lefties hit better against right-handed pitchers, and righties against left-handed ones. Use that when you pick a pinch hitter.
+:::
+
+## Get a nudge when you look away
+
+- A chime plays for each decision. Its volume follows the 🎵 slider.
+- If you allow notifications, you also get one when the game is in a background tab. Some browsers let you answer from the notification.
+- The badge shows **🔔 on**, **🔔 click to enable** or **🔕 blocked**. If it is blocked, see [how to unblock it](/help/troubleshooting/#notifications-dont-arrive).
+
+## Too many questions, or too few?
+
+[Decision Tuning](/help/decision-tuning/) turns most kinds of question on or off. The 3-0 and 0-2 questions always come up. Pausing the game or opening this help stops the clock, so you can take your time.
+
+## Read next
+
+- [Decision Tuning](/help/decision-tuning/)
+- [Teams and players](/help/teams/)
+- [Glossary](/help/glossary/)

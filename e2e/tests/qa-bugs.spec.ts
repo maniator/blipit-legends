@@ -204,8 +204,7 @@ test.describe("Help page — Protect swing documented (Bug 6)", () => {
   });
 
   test("Manager Mode help mentions Protect swing on 0-2 count", async ({ page }) => {
-    await page.goto("/help/manager-mode");
-    await expect(page.getByTestId("help-topic-manager-mode")).toBeVisible({ timeout: 15_000 });
+    await page.goto("/help/manager-mode/");
     await expect(page.getByText(/Count is 0-2\. Protect/)).toBeVisible();
   });
 });

@@ -1,0 +1,69 @@
+---
+import Default from "@astrojs/starlight/components/Head.astro";
+import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+import { theme } from "@shared/theme";
+import Analytics from "@vercel/analytics/astro";
+
+const { colors } = theme;
+
+/** The app's colors, under Starlight's names. */
+const cssVars = {
+  "--sl-color-white": colors.textPrimary,
+  "--sl-color-gray-1": colors.textDialog,
+  "--sl-color-gray-2": colors.textBody,
+  "--sl-color-gray-3": colors.textFaint,
+  "--sl-color-gray-4": colors.textHint,
+  "--sl-color-gray-5": colors.borderCard,
+  "--sl-color-gray-6": colors.bgInput,
+  "--sl-color-gray-7": colors.bgSurface,
+  "--sl-color-black": colors.bgGame,
+  "--sl-color-bg-nav": colors.bgSurface,
+  "--sl-color-bg-sidebar": colors.bgSurface,
+  "--sl-color-accent-low": colors.bgInput,
+  "--sl-color-accent": colors.accentPrimary,
+  "--sl-color-accent-high": colors.accentBright,
+  "--sl-color-text-accent": colors.textLink,
+  "--sl-color-text-invert": colors.btnPrimaryText,
+  "--help-title": colors.accentPrimary,
+  "--help-grass": colors.fieldGrass,
+  "--help-dirt": colors.fieldDirt,
+  "--help-ball": colors.bsoBall,
+  "--help-strike": colors.bsoStrike,
+  "--help-out": colors.bsoOut,
+  "--help-score": colors.textScore,
+  "--help-score-header": colors.textScoreHeader,
+};
+const css = `
+@font-face { font-family: "Inter Variable"; font-weight: 100 900; font-display: swap; src: url(${interFont}) format("woff2-variations"); }
+:root { ${Object.entries(cssVars)
+  .map(([name, value]) => `${name}: ${value};`)
+  .join(" ")} }`;
+const isVercelBuild = process.env.VERCEL === "1";
+---
+
+<Default />
+<meta name="theme-color" content={colors.bgSurface} />
+<link rel="apple-touch-icon" href="/images/blipit-180.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<style is:inline set:html={css}></style>
+<script is:inline>
+  // Before the page is drawn: only the game puts the help in a frame.
+  if (window.self !== window.top) document.documentElement.dataset.inGame = "";
+
+  if (window.location.hostname === "blipit.net" && window.self === window.top) {
+    const s = document.createElement("script");
+    s.async = true;
+    s.src = "https://www.googletagmanager.com/gtag/js?id=G-EBR970J2BS";
+    document.head.appendChild(s);
+    window.dataLayer = window.dataLayer || [];
+    function gtag() {
+      window.dataLayer.push(arguments);
+    }
+    gtag("js", new Date());
+    gtag("config", "G-EBR970J2BS");
+  }
+</script>
+<script>
+  import "../scripts/inGame";
+</script>
+{isVercelBuild && <Analytics />}

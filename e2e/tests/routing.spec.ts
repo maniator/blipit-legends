@@ -234,12 +234,16 @@ test.describe("Routing — help page", () => {
   test("Home → Help navigates to /help", async ({ page }) => {
     await page.getByTestId("home-help-button").click();
     await expect(page).toHaveURL(/\/help/);
-    await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible({
+      timeout: 10_000,
+    });
   });
 
   test("browser Back from /help returns to Home", async ({ page }) => {
     await page.getByTestId("home-help-button").click();
-    await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible({
+      timeout: 10_000,
+    });
     await page.goBack();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
     await expect(page).toHaveURL(/\//);
@@ -247,8 +251,10 @@ test.describe("Routing — help page", () => {
 
   test("help back button navigates back to Home", async ({ page }) => {
     await page.getByTestId("home-help-button").click();
-    await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("help-page-back-button").click();
+    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible({
+      timeout: 10_000,
+    });
+    await page.getByRole("link", { name: "← Home" }).click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
   });
 });
@@ -303,7 +309,9 @@ test.describe("Routing — direct-navigation smoke tests", { tag: "@desktop-only
 
   test("direct visit to /help shows Help page", async ({ page }) => {
     await page.goto("/help");
-    await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test("direct visit to /game shows scoreboard", async ({ page }) => {

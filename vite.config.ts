@@ -1,7 +1,28 @@
 import react from "@vitejs/plugin-react";
+import { existsSync } from "fs";
 import path from "path";
+import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
+
+/** Serves the built help pages in `vite dev`, which otherwise ignores folders in `public/`. */
+const helpPagesInDev = (): Plugin => ({
+  name: "help-pages-in-dev",
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      const [pathname] = (req.url ?? "").split("?");
+      const page = `${pathname}index.html`;
+      if (
+        pathname.startsWith("/help/") &&
+        pathname.endsWith("/") &&
+        existsSync(path.join(server.config.publicDir, page))
+      ) {
+        req.url = page;
+      }
+      next();
+    });
+  },
+});
 
 export default defineConfig(({ mode }) => ({
   root: "src",
@@ -53,6 +74,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    helpPagesInDev(),
     VitePWA({
       strategies: "injectManifest",
       srcDir: ".",
@@ -61,7 +83,14 @@ export default defineConfig(({ mode }) => ({
       manifest: false,
       injectManifest: {
         rollupFormat: "es",
-        globPatterns: ["**/*.{js,css,html,woff2}", "images/**", "manifest.webmanifest"],
+        globPatterns: [
+          "**/*.{js,css,html,woff2}",
+          "images/**",
+          "manifest.webmanifest",
+          "help/pagefind/**",
+        ],
+        // Pagefind also writes ready-made search boxes, which the help does not use.
+        globIgnores: ["help/pagefind/*{ui,highlight}.*", "help/pagefind/wasm.unknown.*"],
       },
     }),
   ] as ViteUserConfig["plugins"],

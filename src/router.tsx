@@ -23,7 +23,7 @@ const CareerStatsPage = React.lazy(() => import("@feat/careerStats/pages/CareerS
 const ContactPage = React.lazy(() => import("@feat/contact/pages/ContactPage"));
 const ExhibitionSetupPage = React.lazy(() => import("@feat/exhibition/pages/ExhibitionSetupPage"));
 const GamePage = React.lazy(() => import("@feat/gameplay/pages/GamePage"));
-const HelpPage = React.lazy(() => import("@feat/help/pages/HelpPage"));
+const HelpFallbackPage = React.lazy(() => import("@feat/help/pages/HelpFallbackPage"));
 const LeagueSetupWizard = React.lazy(() => import("@feat/leagues/pages/LeagueSetupWizard"));
 const LeaguesHubPage = React.lazy(() => import("@feat/leagues/pages/LeaguesHubPage"));
 const PlayerCareerPage = React.lazy(() => import("@feat/careerStats/pages/PlayerCareerPage"));
@@ -121,8 +121,7 @@ function GameRoute() {
  *       /stats/:teamId            → CareerStatsPage
  *       /stats/:teamId/players/:playerId → PlayerCareerPage
  *       /stats/players/:playerId  → PlayerCareerPage (no team context)
- *       /help                     → HelpPage         (topic list and search)
- *       /help/:topicId            → HelpPage         (one help topic)
+ *       /help/*                   → HelpFallbackPage (hands over to the static help site)
  *       /career-stats             → redirect to /stats
  */
 export const router = createBrowserRouter([
@@ -156,10 +155,10 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: "help/:topicId?",
+            path: "help/*",
             element: (
               <LazyRoute>
-                <HelpPage />
+                <HelpFallbackPage />
               </LazyRoute>
             ),
           },

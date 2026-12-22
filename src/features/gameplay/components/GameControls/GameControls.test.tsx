@@ -3,6 +3,7 @@ import * as React from "react";
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
+import { DECISION_HELP } from "@feat/help/helpAddress";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -320,9 +321,7 @@ describe("GameControls", () => {
     );
     await screen.findByTestId("manager-decision-panel");
     fireEvent.click(await screen.findByTestId("instructions-help-button"));
-    expect(
-      screen.getByRole("heading", { name: "What each question means", hidden: true }),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("instructions-frame")).toHaveAttribute("src", DECISION_HELP);
     expect(screen.getByText("timer paused")).toBeInTheDocument();
   });
 

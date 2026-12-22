@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { Strategy } from "@feat/gameplay/context/index";
-import type { HelpLocation } from "@feat/help/content/types";
+import { DECISION_HELP } from "@feat/help/helpAddress";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
@@ -27,9 +27,6 @@ import VolumeControls from "./VolumeControls";
 const DecisionPanel = React.lazy(() => import("@feat/gameplay/components/DecisionPanel"));
 const InstructionsModal = React.lazy(() => import("@feat/help/components/InstructionsModal"));
 const SavesModal = React.lazy(() => import("@feat/saves/components/SavesModal"));
-
-/** The help section that explains the question on screen. */
-const DECISION_HELP: HelpLocation = { topicId: "manager-mode", sectionId: "questions" };
 
 type Props = {
   onNewGame?: () => void;

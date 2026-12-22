@@ -32,7 +32,10 @@ self.addEventListener("message", (event) => {
 // Precache all build output entries injected by vite-plugin-pwa and wire up
 // cache-first routing for those entries.
 // ---------------------------------------------------------------------------
-precacheAndRoute(self.__WB_MANIFEST);
+precacheAndRoute(self.__WB_MANIFEST, {
+  // The defaults, plus the timestamp that the help's search adds to its index address.
+  ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^ts$/],
+});
 
 // Remove outdated Workbox precache entries (e.g., stale revision hashes from
 // previous builds). This only cleans up Workbox-managed caches; legacy

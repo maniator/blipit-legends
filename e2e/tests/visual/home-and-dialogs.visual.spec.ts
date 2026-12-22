@@ -47,7 +47,8 @@ test.describe("Visual", () => {
     // Start a game so we're on /game where the How to Play button is available.
     await startGameViaPlayBall(page, { seed: "howtoplay1" });
     await page.getByRole("button", { name: /how to play/i }).click();
-    await expect(page.getByTestId("instructions-modal")).toBeVisible();
+    const help = page.frameLocator('[data-testid="instructions-frame"]');
+    await expect(help.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByTestId("instructions-modal")).toHaveScreenshot(
       "instructions-modal-default.png",
       { maxDiffPixelRatio: 0.05 },
@@ -68,42 +69,43 @@ test.describe("Visual — Help page", () => {
 
   test("help page screenshot (desktop)", { tag: "@desktop-only" }, async ({ page }) => {
     await page.getByTestId("home-help-button").click();
-    await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 10_000 });
+    await expect(page).toHaveURL(/\/help\/$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-    await expect(page.getByTestId("help-page")).toHaveScreenshot("help-page.png", {
+    await expect(page).toHaveScreenshot("help-page.png", {
       maxDiffPixelRatio: 0.05,
     });
   });
 
   /**
    * iphone-15 representative: confirms the help page is readable and
-   * the Back button is not obscured on narrow viewports.
+   * the Home link is not obscured on narrow viewports.
    */
   test("help page screenshot (iphone-15)", { tag: "@iphone-15-only" }, async ({ page }) => {
     await page.getByTestId("home-help-button").click();
-    await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 10_000 });
+    await expect(page).toHaveURL(/\/help\/$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-    await expect(page.getByTestId("help-page")).toHaveScreenshot("help-page-mobile.png", {
+    await expect(page).toHaveScreenshot("help-page-mobile.png", {
       maxDiffPixelRatio: 0.05,
     });
   });
 
   /** A topic page with the topic list beside it, a drawing and a table. */
   test("help topic screenshot (desktop)", { tag: "@desktop-only" }, async ({ page }) => {
-    await page.goto("/help/game-screen");
-    await expect(page.getByTestId("help-topic-game-screen")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("help-page")).toHaveScreenshot("help-topic.png", {
+    await page.goto("/help/game-screen/");
+    await expect(page).toHaveScreenshot("help-topic.png", {
       maxDiffPixelRatio: 0.05,
     });
   });
 
   /** On a phone, three-column tables turn into one block per row. */
   test("help topic screenshot (iphone-15)", { tag: "@iphone-15-only" }, async ({ page }) => {
-    await page.goto("/help/manager-mode#questions");
+    await page.goto("/help/manager-mode/#what-each-question-means");
     await expect(page.getByRole("heading", { name: "What each question means" })).toBeInViewport({
       timeout: 10_000,
     });
-    await expect(page.getByTestId("help-page")).toHaveScreenshot("help-topic-mobile.png", {
+    await expect(page).toHaveScreenshot("help-topic-mobile.png", {
       maxDiffPixelRatio: 0.05,
     });
   });

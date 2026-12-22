@@ -1,71 +1,61 @@
 /**
- * Help at /help, its topic pages at /help/:topicId, and the same pages in the in-game dialog.
- *
- * The mobile tests also guard an old regression: body has overflow:hidden at ≤768 px, so the
- * page container must scroll by itself instead of squeezing its content into the screen.
+ * The help: a static site at /help/ (help-site/), also shown in a frame during a game.
+ * Links between its pages are checked by `yarn build:help`.
  */
 
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-import { disableAnimations, resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import { startGameViaPlayBall } from "../utils/helpers";
 
 const TOPIC_COUNT = 12;
 
-async function openHelpFromHome(page: Page): Promise<void> {
-  await resetAppState(page);
-  await disableAnimations(page);
-  await page.getByTestId("home-help-button").click();
-  await expect(page.getByTestId("help-home")).toBeVisible({ timeout: 10_000 });
-}
+const topicPaths = (page: Page): Promise<string[]> =>
+  page
+    .locator("main .sl-link-card a")
+    .evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
 
 test.describe("Help pages", () => {
-  test("every topic opens at its own address and fits the screen", async ({ page }) => {
-    await openHelpFromHome(page);
-    const cards = page.locator('[data-testid^="help-card-"]');
-    await expect(cards).toHaveCount(TOPIC_COUNT);
-    const paths = await cards.evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
+  test("every topic has its own page, which fits the screen", async ({ page }) => {
+    await page.goto("/help/");
+    const paths = await topicPaths(page);
+    expect(new Set(paths).size).toBe(TOPIC_COUNT);
 
     for (const path of paths) {
-      await page.locator(`[data-testid^="help-card-"][href="${path}"]`).click();
-      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      const response = await page.goto(path);
+      // The words are in the HTML itself, not drawn by a script.
+      expect(await response!.text(), path).toContain("Read next");
       await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
-      const overflow = await page
-        .getByTestId("help-page")
-        .evaluate((el) => el.scrollWidth - el.clientWidth);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
       expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(1);
-      await page.getByTestId("help-page-back-button").click();
-      await expect(page.getByTestId("help-home")).toBeVisible();
     }
   });
 
-  test("a link to a section opens on that section", async ({ page }) => {
-    await page.goto("/help/saves#where");
+  test("an address without the final slash still reaches its section", async ({ page }) => {
+    await page.goto("/help/saves#where-everything-is-stored");
+    await expect(page).toHaveURL(/\/help\/saves\/#where-everything-is-stored$/);
     await expect(page.getByRole("heading", { name: "Where everything is stored" })).toBeInViewport({
       timeout: 15_000,
     });
   });
 
-  test("search finds an answer, and Back returns to the results", async ({ page }) => {
-    await openHelpFromHome(page);
-    // Real key presses, the last ones mid-word: these used to be lost or put in the wrong place.
-    const search = page.getByTestId("help-search");
-    await search.pressSequentially("lost sve");
-    await search.press("ArrowLeft");
-    await search.press("ArrowLeft");
-    await search.pressSequentially("a");
-    await expect(search).toHaveValue("lost save");
-    await page.getByTestId("help-result").first().click();
-    await expect(page).toHaveURL(/\/help\/saves#limit$/);
+  test("search finds the answer", async ({ page }) => {
+    await page.goto("/help/");
+    await page.getByRole("button", { name: "Search" }).click();
+    const search = page.getByRole("dialog", { name: "Search" });
+    await search.getByRole("textbox").pressSequentially("lost save");
+    await search.getByRole("link", { name: "Where did my save go?" }).click();
+    await expect(page).toHaveURL(/\/help\/saves\/.*#where-did-my-save-go$/);
     await expect(page.getByRole("heading", { name: "Where did my save go?" })).toBeInViewport();
-    await page.goBack();
-    await expect(page.getByTestId("help-search")).toHaveValue("lost save");
   });
 
-  test("an unknown topic shows the topic list", async ({ page }) => {
-    await page.goto("/help/no-such-page");
+  test("an unknown topic says so and leads to the topic list", async ({ page }) => {
+    await page.goto("/help/no-such-page/");
     await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('[data-testid^="help-card-"]')).toHaveCount(TOPIC_COUNT);
+    await page.getByRole("link", { name: "See all help topics" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible();
   });
 });
 
@@ -74,32 +64,42 @@ test.describe("Help during a game", () => {
     await startGameViaPlayBall(page, { seed: "helpwaits" });
     const pauseButton = page.getByTestId("pause-play-button");
     const modal = page.getByTestId("instructions-modal");
+    const help = page.frameLocator('[data-testid="instructions-frame"]');
 
     await page.getByTestId("instructions-help-button").click();
-    await modal.getByTestId("help-card-manager-mode").click();
-    await expect(modal.getByTestId("help-topic-manager-mode")).toBeVisible();
-    await expect(page).toHaveURL(/\/game$/);
     await expect(pauseButton).toHaveAttribute("aria-label", "Resume game");
+    // This would leave the game.
+    await expect(help.getByRole("link", { name: "← Home" })).toBeHidden();
 
+    const historyLength = await page.evaluate(() => window.history.length);
+    await help.getByRole("main").getByRole("link", { name: "Manager Mode" }).click();
+    await expect(help.getByRole("heading", { level: 1 })).toHaveText("Manager Mode");
+    await expect(page).toHaveURL(/\/game$/);
+    expect(await page.evaluate(() => window.history.length)).toBe(historyLength);
+
+    // Escape closes the search first, then the help.
+    await help.getByRole("button", { name: "Search" }).click();
+    await expect(help.getByRole("textbox")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(help.getByRole("textbox")).toBeHidden();
+    await expect(modal).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(modal).toBeHidden();
     await expect(pauseButton).toHaveAttribute("aria-label", "Pause game");
   });
 });
 
-test.describe("Help page — mobile scrolling", { tag: "@mobile-only" }, () => {
-  test("the page scrolls to its end and the body does not grow", async ({ page }) => {
-    await page.goto("/help/manager-mode");
-    const helpPage = page.getByTestId("help-page");
-    await expect(helpPage).toBeVisible({ timeout: 15_000 });
-    await helpPage.evaluate((el) => el.scrollTo(0, el.scrollHeight));
-    await expect(page.getByRole("heading", { name: "Read next" })).toBeInViewport();
+test.describe("Help on a phone", { tag: "@mobile-only" }, () => {
+  test("the page scrolls to its end, and long tables turn into blocks", async ({ page }) => {
+    await page.goto("/help/manager-mode/");
+    const question = page.getByRole("rowheader", { name: "Steal attempt?" });
+    const [cell, table] = await Promise.all([
+      question.boundingBox(),
+      page.getByRole("table").first().boundingBox(),
+    ]);
+    expect(cell!.width).toBeGreaterThan(table!.width * 0.9);
 
-    const { bodyHeight, viewportHeight } = await page.evaluate(() => ({
-      bodyHeight: document.body.scrollHeight,
-      viewportHeight: window.innerHeight,
-    }));
-    // 2px tolerance for sub-pixel rounding.
-    expect(bodyHeight).toBeLessThanOrEqual(viewportHeight + 2);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByRole("heading", { name: "Read next" })).toBeInViewport();
   });
 });
