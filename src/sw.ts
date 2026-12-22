@@ -18,6 +18,16 @@ declare const self: ServiceWorkerGlobalScope & {
 
 const log = createLogger("SW");
 
+const THEME_CACHE = "ballgame-main-theme";
+/** Workbox plugin: saving a file drops every other file in its cache. */
+const onlyNewest = {
+  cacheDidUpdate: async ({ cacheName, request }: { cacheName: string; request: Request }) => {
+    const cache = await caches.open(cacheName);
+    const old = (await cache.keys()).filter((kept) => kept.url !== request.url);
+    await Promise.all(old.map((kept) => cache.delete(kept)));
+  },
+};
+
 // ---------------------------------------------------------------------------
 // SKIP_WAITING prompt — the client sends this when the user clicks "Reload" in
 // the update banner.  The new SW waits until then so it does not disrupt an
@@ -103,6 +113,15 @@ registerRoute(
     networkTimeoutSeconds: 4,
     plugins: [neverAPage],
   }),
+);
+
+// ---------------------------------------------------------------------------
+// Main theme — kept once it has played, so it also plays offline. Its name changes with its
+// content, and only the newest one stays. Muted visitors never download it.
+// ---------------------------------------------------------------------------
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && /\/assets\/main-theme-[^/]+\.mp3$/.test(url.pathname),
+  new CacheFirst({ cacheName: THEME_CACHE, plugins: [neverAPage, onlyNewest] }),
 );
 
 // Take immediate control of all open tabs on first install.

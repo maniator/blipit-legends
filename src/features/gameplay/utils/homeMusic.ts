@@ -1,5 +1,6 @@
 import { _alertVolume, _setHomeMasterGain } from "./audio";
 import { HOME_BEAT, scheduleHomePass } from "./homeMusicNotes";
+import { loadHomeTheme, playHomeTheme } from "./homeTheme";
 
 // ---------------------------------------------------------------------------
 // Home screen looping background music
@@ -7,7 +8,9 @@ import { HOME_BEAT, scheduleHomePass } from "./homeMusicNotes";
 
 /** Total loop length in seconds (16 beats × 0.5 s/beat = 8 s). */
 export const HOME_LOOP_DURATION = 16 * HOME_BEAT;
-/** Seconds to ramp the master gain from 0 → target on start. */
+/** The recording opens with a drum roll, so it only needs a fade short enough to avoid a click. */
+export const HOME_THEME_FADE_IN_SEC = 0.05;
+/** Seconds to ramp the master gain from 0 → target when the simple version starts. */
 export const HOME_FADE_IN_SEC = 1.5;
 /** Seconds to ramp the master gain from current → 0 on stop. */
 export const HOME_FADE_OUT_SEC = 0.8;
@@ -20,7 +23,17 @@ let _homeLoopId: ReturnType<typeof setTimeout> | null = null;
 /** Removes document interaction listeners added for autoplay-policy recovery. */
 let _homeCleanup: (() => void) | null = null;
 
-/** Start looping home-screen music. Volume is controlled by alert volume via master gain. */
+/** Quiet while the app is out of sight: nobody expects a home screen to play in their pocket. */
+const onVisibilityChange = (): void => {
+  if (!_homeCtx) return;
+  const change = document.hidden ? _homeCtx.suspend() : _homeCtx.resume();
+  change.catch(() => {});
+};
+
+/**
+ * Start looping home-screen music: the recorded theme, or its simple built-in version when the
+ * recording can't be loaded. Volume is controlled by alert volume via master gain.
+ */
 export const startHomeScreenMusic = (): void => {
   stopHomeScreenMusic();
   if (_alertVolume === 0) return;
@@ -58,19 +71,40 @@ export const startHomeScreenMusic = (): void => {
       );
     };
 
-    // Single entry point for starting the loop — called when the context reaches "running".
-    // Guards against duplicate starts via _homeLoopId.
-    const onContextRunning = (): void => {
-      if (!_homeCtx || _homeCtx.state !== "running" || _homeLoopId !== null || !_localMasterGain) {
-        return;
+    const fadeIn = (seconds: number): number => {
+      const now = _homeCtx?.currentTime ?? 0;
+      _localMasterGain?.gain.setValueAtTime(0, now);
+      _localMasterGain?.gain.linearRampToValueAtTime(_alertVolume, now + seconds);
+      return now;
+    };
+
+    const ctx = _homeCtx;
+    const out = _localMasterGain;
+    const startPlaying = async (): Promise<void> => {
+      const theme = await loadHomeTheme(ctx).catch(() => null);
+      // Muted, or gone to a game, while it was loading.
+      if (_homeCtx !== ctx) return;
+      if (theme) {
+        fadeIn(HOME_THEME_FADE_IN_SEC);
+        playHomeTheme(ctx, out, theme);
+      } else {
+        loopFrom(fadeIn(HOME_FADE_IN_SEC));
       }
+    };
+
+    // Single entry point for starting the music — called when the context reaches "running",
+    // which also happens each time the app comes back into view.
+    let started = false;
+    const onContextRunning = (): void => {
+      if (_homeCtx !== ctx || ctx.state !== "running" || started) return;
+      started = true;
       _homeCleanup?.();
       _homeCleanup = null;
-      const now = _homeCtx.currentTime;
-      _localMasterGain.gain.setValueAtTime(0, now);
-      _localMasterGain.gain.linearRampToValueAtTime(_alertVolume, now + HOME_FADE_IN_SEC);
-      loopFrom(now);
+      startPlaying().catch(() => {
+        // Playing failed (e.g. context closed mid-start) — silently ignore.
+      });
     };
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     // onstatechange fires on every state transition (suspended → running, running → closed, …).
     // We explicitly filter for "running" inside onContextRunning, so non-running transitions
@@ -114,6 +148,7 @@ export const startHomeScreenMusic = (): void => {
 
 /** Stop and tear down the home-screen music with a short fade-out. */
 export const stopHomeScreenMusic = (): void => {
+  document.removeEventListener("visibilitychange", onVisibilityChange);
   _homeCleanup?.();
   _homeCleanup = null;
   _setHomeMasterGain(null);

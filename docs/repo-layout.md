@@ -262,7 +262,8 @@
     │           ├── audio.ts            # Web Audio API: playDecisionChime, playVictoryFanfare, play7thInningStretch
     │           ├── getRandomInt.ts     # Random number helper — delegates to rng.ts random()
     │           ├── homeMusic.ts        # Home screen looping background music
-    │           ├── homeMusicNotes.ts   # Musical note sequences for home screen
+    │           ├── homeMusicNotes.ts   # The theme's notes, and its simple built-in version
+    │           ├── homeTheme.ts        # Loads and plays the recorded theme (assets/main-theme.mp3, built by scripts/music/)
     │           └── tts.ts              # Web Speech API: announce, cancelAnnouncements, setSpeechRate, isSpeechPending
     ├── shared/                     # Genuinely cross-feature utilities (2+ unrelated features)
     │   ├── components/PageLayout/
