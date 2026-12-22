@@ -432,7 +432,10 @@ describe("one old game that is opened", () => {
     });
 
     it("and keeps a result that waits to be counted", async () => {
-      await writeStoredDoc(db.engineGames, "sg_1", (game) => ({ ...game!, status: "final" as const }));
+      await writeStoredDoc(db.engineGames, "sg_1", (game) => ({
+        ...game!,
+        status: "final" as const,
+      }));
       const chosen = noteOf(stateAt(0.3), true);
       writeSeasonGameProgress(chosen);
       await newEngine.carryOver({ ...chosen, id: "" });
