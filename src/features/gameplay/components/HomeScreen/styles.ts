@@ -1,4 +1,5 @@
 import { mq } from "@shared/utils/mediaQueries";
+import type * as React from "react";
 import styled from "styled-components";
 
 export const HomeContainer = styled.div`
@@ -11,8 +12,8 @@ export const HomeContainer = styled.div`
     calc(${({ theme }) => theme.spacing.xxxl} + ${({ theme }) => theme.sizes.bottomBar});
   gap: ${({ theme }) => theme.spacing.lg};
 
-  /* Compact layout for short non-mobile viewports (e.g. 1280×720) so the
-     Contact button clears the fixed audio bar at the bottom of the fold. */
+  /* Compact layout for short non-mobile viewports (e.g. 1280×720) so more
+     of the menu shows above the fixed audio bar. */
   ${mq.shortNotMobile} {
     padding-top: ${({ theme }) => theme.spacing.xs};
     padding-bottom: calc(
@@ -36,18 +37,21 @@ export const HomeContainer = styled.div`
 
 export const HomeLogo = styled.h1`
   width: ${({ theme }) => theme.sizes.logoMd};
-  height: ${({ theme }) => theme.sizes.logoMd};
   margin: 0;
 
   img {
     width: 100%;
-    height: 100%;
+    height: auto;
     display: block;
   }
 
+  ${mq.shortNotMobile} {
+    width: ${({ theme }) => theme.sizes.logoSm};
+  }
+
   ${mq.mobile} {
-    width: ${({ theme }) => theme.sizes.logoXs};
-    height: ${({ theme }) => theme.sizes.logoXs};
+    /* Smaller on a short phone, so the whole menu still fits. */
+    width: min(${({ theme }) => theme.sizes.logoXs}, 21dvh);
   }
 `;
 
@@ -146,33 +150,14 @@ export const SecondaryQuietBtn = styled(SecondaryBtn)`
   }
 `;
 
-/** Muted ghost button — used for low-priority utility actions like Contact / Report Bug. */
-export const GhostBtn = styled.button`
-  background: transparent;
-  color: ${({ theme }) => theme.colors.textHint};
-  border: 1px solid ${({ theme }) => theme.colors.borderSubtle};
-  border-radius: ${({ theme }) => theme.radii.md};
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.xl};
-  font-size: ${({ theme }) => theme.fontSizes.sub};
-  font-family: inherit;
-  cursor: pointer;
-  min-height: ${({ theme }) => theme.sizes.btnLg};
-  text-align: center;
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.textFaint};
-    border-color: ${({ theme }) => theme.colors.borderPanel};
-    background: ${({ theme }) => theme.colors.bgSubtle};
-  }
-
-  &:active {
-    background: ${({ theme }) => theme.colors.bgGameDeep};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-  }
+/** A link that looks like the quiet menu button. */
+export const QuietLinkBtn = styled(SecondaryQuietBtn).attrs({ as: "a" })<
+  React.AnchorHTMLAttributes<HTMLAnchorElement>
+>`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 `;
 
 /** Thin rule that visually separates utility actions from main nav buttons. */

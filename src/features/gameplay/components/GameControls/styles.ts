@@ -24,7 +24,7 @@ const variantStyles: Record<ButtonVariant, ReturnType<typeof css>> = {
   `,
   new: css`
     background: ${({ theme }) => theme.colors.btnActionBg};
-    color: ${({ theme }) => theme.colors.textPrimary};
+    color: ${({ theme }) => theme.colors.bgVoid};
     border: none;
     font-weight: bold;
   `,
@@ -112,6 +112,9 @@ export const BatterUpButton = styled(Button)`
 `;
 
 export const HelpButton = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: ${({ theme }) => theme.colors.helpButtonBg};
   color: ${({ theme }) => theme.colors.textLink};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
@@ -197,6 +200,11 @@ export const VolumeRow = styled.label`
 `;
 
 export const VolumeIcon = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   background: none;
   border: none;
   padding: 0;
@@ -331,6 +339,7 @@ export const DecisionTuningPanel = styled.div`
     left: 0;
     right: 0;
     z-index: 201;
+    background: ${({ theme }) => theme.colors.bgSurface};
     min-width: 0;
     max-width: 100%;
     max-height: 75dvh;

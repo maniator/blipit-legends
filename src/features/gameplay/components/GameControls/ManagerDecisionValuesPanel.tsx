@@ -7,6 +7,7 @@ import {
   STEAL_PCT_MAX,
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
+import Icon from "@shared/components/Icon";
 import TouchTooltip from "@shared/components/TouchTooltip";
 
 import {
@@ -94,7 +95,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
   React.useEffect(() => () => goneRef.current?.(), []);
 
   // Move focus into the dialog when it opens (WCAG 2.1 APG dialog pattern).
-  // Focus the ✕ close button so keyboard users can dismiss immediately or Tab
+  // Focus the close button so keyboard users can dismiss immediately or Tab
   // into the controls. Focus is restored to the toggle on close (see closePanel).
   React.useEffect(() => {
     if (open) closeBtnRef.current?.focus();
@@ -142,7 +143,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
 
   const atDefaults = isAtDefaults(values);
   const stealDisabled = !values.stealEnabled;
-  const toggleLabel = spectatorMode ? "⚙️ Simulation Style" : "⚙️ Decision Tuning";
+  const toggleLabel = spectatorMode ? "Simulation Style" : "Decision Tuning";
   const panelTitle = spectatorMode ? "AI Simulation Style" : "Manager & AI Decision Values";
 
   return (
@@ -154,7 +155,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
         aria-expanded={open}
         data-testid="manager-decision-tuning-toggle"
       >
-        {toggleLabel}
+        <Icon name="settings" /> {toggleLabel}
         {atDefaults ? " · defaults" : ""} {open ? "▲" : "▼"}
       </DecisionTuningToggle>
 
@@ -188,7 +189,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                 onClick={closePanel}
                 data-testid="manager-decision-tuning-close"
               >
-                ✕
+                <Icon name="close" />
               </DecisionPanelClose>
             </DecisionPanelTitleRow>
 

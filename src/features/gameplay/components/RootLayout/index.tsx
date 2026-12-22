@@ -5,6 +5,8 @@ import { ErrorBoundary } from "@feat/gameplay/components/Game/ErrorBoundary";
 import UpdateBanner from "@shared/components/UpdateBanner";
 import { useSeedDemoTeams } from "@shared/hooks/useSeedDemoTeams";
 import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
+import { getGameMoment, subscribeToGameMoment } from "@shared/utils/gameMoment";
+import { isGamePath } from "@shared/utils/gamePath";
 import { Outlet, useLocation } from "react-router";
 
 import { getDbUpgradeError, subscribeToDbUpgradeError } from "@storage/db";
@@ -17,7 +19,8 @@ import { getDbUpgradeError, subscribeToDbUpgradeError } from "@storage/db";
  * `useServiceWorkerUpdate` (backed by vite-plugin-pwa's `useRegisterSW`) sets
  * `updateAvailable`, and the banner prompts the user to reload.  The reload
  * sends SKIP_WAITING to the SW before refreshing so the updated assets are
- * guaranteed to be served.
+ * guaranteed to be served.  During a game the banner waits for a break
+ * (`useTellGameMoment`), and once shown it only steps aside for a manager decision.
  *
  * When the stored data can't be upgraded, `DataUpgradeFailed` replaces every route but the
  * contact page. (Help and Credits don't open the database, so the failure isn't known there.)
@@ -27,7 +30,18 @@ const RootLayout: React.FunctionComponent = () => {
   useSeedDemoTeams();
   const upgradeError = React.useSyncExternalStore(subscribeToDbUpgradeError, getDbUpgradeError);
   // The contact page needs no data, and it is where the problem gets reported.
-  const isContactRoute = useLocation().pathname === "/contact";
+  const { pathname } = useLocation();
+  const isContactRoute = pathname === "/contact";
+  const moment = React.useSyncExternalStore(subscribeToGameMoment, getGameMoment);
+  // Until the game says what is going on, it may be in the middle of a half-inning.
+  const noticeHeld =
+    moment === null
+      ? isGamePath(pathname)
+      : moment === "opening" || moment === "play" || moment === "decision";
+  const [noticeShown, setNoticeShown] = React.useState(false);
+  if (noticeShown !== updateAvailable && !(updateAvailable && noticeHeld)) {
+    setNoticeShown(updateAvailable);
+  }
 
   return (
     <ErrorBoundary>
@@ -36,7 +50,10 @@ const RootLayout: React.FunctionComponent = () => {
       ) : (
         <Outlet />
       )}
-      {updateAvailable && <UpdateBanner onDismiss={dismiss} onReload={reload} />}
+      {/* On a phone it would cover the decision, which doesn't wait for long. */}
+      {noticeShown && moment !== "decision" && (
+        <UpdateBanner moment={moment} onDismiss={dismiss} onReload={reload} />
+      )}
     </ErrorBoundary>
   );
 };
