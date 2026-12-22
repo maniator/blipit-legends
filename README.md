@@ -22,12 +22,6 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 | ---------------------------------------------------------------- | -------------------------------------------------------------- |
 | ![League hub — desktop](docs/screenshots/league-hub-desktop.png) | ![League hub — mobile](docs/screenshots/league-hub-mobile.png) |
 
-### League Mode — schedule
-
-| Desktop                                                                    | Mobile                                                                   |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| ![League schedule — desktop](docs/screenshots/league-schedule-desktop.png) | ![League schedule — mobile](docs/screenshots/league-schedule-mobile.png) |
-
 ### New Exhibition Game setup
 
 | Desktop                                                            | Mobile                                                           |
