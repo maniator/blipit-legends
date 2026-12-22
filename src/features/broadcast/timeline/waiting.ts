@@ -1,9 +1,8 @@
-import type { IdleKind } from "@feat/broadcast/motion";
-import { planIdle } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
-
-import { personOf } from "./cosmetic";
-import type { ActorRole, ActorSegment, ActorTrack, Shot } from "./types";
+import type { IdleKind } from "@blipit/scene3d/motion";
+import { planIdle } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { personOf } from "@blipit/scene3d/timeline/cosmetic";
+import type { ActorRole, ActorSegment, ActorTrack, Shot } from "@blipit/scene3d/timeline/types";
 
 /** Turns standing around into what ballplayers do while they stand around. */
 

@@ -1,9 +1,9 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance } from "@blipit/scene3d/field/geometry";
+import type { GreatPlay } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import type { BattedPlan } from "./battedBall";
-import type { GreatPlay } from "./types";
 
 /** Metres to the ball that make a catch on the run, or a stop, worth raising a voice for. */
 const LONG_RUN = 14;

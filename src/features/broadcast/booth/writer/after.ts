@@ -1,5 +1,5 @@
+import type { GreatPlay } from "@blipit/scene3d/timeline/types";
 import type { BoothLine } from "@feat/broadcast/booth/types";
-import type { GreatPlay } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 

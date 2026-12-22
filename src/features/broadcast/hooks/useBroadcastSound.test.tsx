@@ -1,4 +1,5 @@
-import type { Cue, PlayScript } from "@feat/broadcast/timeline/types";
+import type { Cue } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 

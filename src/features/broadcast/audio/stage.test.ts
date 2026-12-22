@@ -1,5 +1,5 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { eyeAt, FAVORITE_SEATS, seatFor } from "@feat/broadcast/renderer/seat/seats";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { eyeAt, FAVORITE_SEATS, seatFor } from "@blipit/scene3d/renderer/seat/seats";
 import { describe, expect, it } from "vitest";
 
 import { FakeAudioContext, type FakeNode } from "./fakeAudio.testHelper";

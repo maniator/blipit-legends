@@ -1,5 +1,5 @@
 import type { BoothRequest, CommentaryStyle } from "@feat/broadcast/booth/types";
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 
 /** The booth's run-down for one play: what to talk about, when, and how long there is. */
 export const boothRequests = (

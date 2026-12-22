@@ -1,12 +1,18 @@
-import type { PenSpot } from "@feat/broadcast/field/bullpen";
-import { gateSteps, PEN, penPoint, penSpotAt, penYaw } from "@feat/broadcast/field/bullpen";
-import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { bullpenSpot, distance } from "@feat/broadcast/field/geometry";
-import { groundHeight } from "@feat/broadcast/field/ground";
-import { getMotionInfo } from "@feat/broadcast/motion";
-import { BEHIND_RAIL } from "@feat/broadcast/motion/clips/railSpot";
-import type { MotionName } from "@feat/broadcast/motion/types";
-import { BULLPEN } from "@feat/broadcast/renderer/ballpark/layout";
+import type { PenSpot } from "@blipit/scene3d/field/bullpen";
+import { gateSteps, PEN, penPoint, penSpotAt, penYaw } from "@blipit/scene3d/field/bullpen";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import { bullpenSpot, distance } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import { BEHIND_RAIL } from "@blipit/scene3d/motion/clips/railSpot";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { BULLPEN } from "@blipit/scene3d/renderer/ballpark/layout";
+import { flight } from "@blipit/scene3d/timeline/ballistics";
+import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import { sampleRoot, toLocal } from "@blipit/scene3d/timeline/sampling";
+import type { ActorRole, Shot, ShotKind } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import {
   derivePitchCountThresholds,
   isPitcherEligibleForChange,
@@ -17,16 +23,11 @@ import type { PlayEvent, SubstitutionEvent } from "@feat/gameplay/context/playEv
 
 import type { ActorDraft, Placement } from "./actorDraft";
 import type { BallDraft } from "./ballDraft";
-import { flight } from "./ballistics";
 import { pitchingHand } from "./cast";
-import type { Cosmetic } from "./cosmetic";
-import { cosmeticFor } from "./cosmetic";
 import { keepApart } from "./keepApart";
 import { routeLength } from "./route";
-import { sampleRoot, toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
-import type { ActorRole, PlayScript, Shot, ShotKind } from "./types";
 
 /**
  * Life in the bullpens: relievers wait on the bench and at the rail, and whoever the manager is

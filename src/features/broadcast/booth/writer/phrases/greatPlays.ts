@@ -1,4 +1,4 @@
-import type { GreatPlay } from "@feat/broadcast/timeline/types";
+import type { GreatPlay } from "@blipit/scene3d/timeline/types";
 
 /** While somebody runs after it. Just as true when it falls in as when it is caught. */
 export const CHASE = [

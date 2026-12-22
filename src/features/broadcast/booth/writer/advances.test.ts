@@ -1,4 +1,4 @@
-import type { GreatPlay } from "@feat/broadcast/timeline/types";
+import type { GreatPlay } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 

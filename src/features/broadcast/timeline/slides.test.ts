@@ -1,7 +1,11 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { getMotionExit, getMotionInfo } from "@feat/broadcast/motion";
-import { solePoint } from "@feat/broadcast/motion/reach";
-import { legBends, momentOf } from "@feat/broadcast/motion/testProbe";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { getMotionExit, getMotionInfo } from "@blipit/scene3d/motion";
+import { solePoint } from "@blipit/scene3d/motion/reach";
+import { legBends, momentOf } from "@blipit/scene3d/motion/testProbe";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -17,14 +21,11 @@ import {
   slideVariety,
 } from "./baserunning";
 import { buildPlayScript } from "./buildScript";
-import { cosmeticFor } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
-import { sampleActor, toWorld } from "./sampling";
 import { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-import type { ActorTrack, PlayScript } from "./types";
 
 type Pacing = "realistic" | "brisk" | "fast";
 type SlideName = (typeof SLIDES)[number];
