@@ -9,7 +9,7 @@ import { makeContextValue } from "@test/testHelpers";
 
 import { useSeasonGameProgress } from "./useSeasonGameProgress";
 
-const play = (seasonGameId: string | undefined) =>
+const play = (seasonGameId: string | undefined, gameInstanceId = seasonGameId) =>
   renderHook(
     ({ session }) =>
       useSeasonGameProgress(
@@ -20,7 +20,7 @@ const play = (seasonGameId: string | undefined) =>
     {
       initialProps: { session: 1 },
       wrapper: ({ children }: React.PropsWithChildren) => (
-        <GameContext.Provider value={makeContextValue({ inning: 2 })}>
+        <GameContext.Provider value={makeContextValue({ inning: 2, gameInstanceId })}>
           {children}
         </GameContext.Provider>
       ),
@@ -38,6 +38,15 @@ describe("useSeasonGameProgress", () => {
     play("sg_1");
     expect(progress.readSeasonGameProgress("sg_1")?.stateSnapshot.state.inning).toBe(2);
     expect(dropClosed).toHaveBeenCalledOnce();
+  });
+
+  it("doesn't write the empty state over a kept game that is still opening", () => {
+    play("sg_1").unmount();
+    const kept = progress.readSeasonGameProgress("sg_1");
+    const opening = play("sg_1", "");
+    window.dispatchEvent(new Event("pagehide"));
+    opening.unmount();
+    expect(progress.readSeasonGameProgress("sg_1")).toEqual(kept);
   });
 
   it("does neither for other games", () => {

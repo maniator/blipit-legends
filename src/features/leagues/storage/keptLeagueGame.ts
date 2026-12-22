@@ -20,6 +20,8 @@ import {
 
 export interface KeptLeagueGame {
   inning: number;
+  /** Runs of the visitors and of the home team. */
+  score: [number, number];
   /** Whether it was managed or watched. */
   choice: "manage" | "watch";
 }
@@ -30,6 +32,7 @@ export const keptLeagueGame = (seasonGameId: string): KeptLeagueGame | null => {
   if (!kept) return null;
   return {
     inning: kept.stateSnapshot.state.inning,
+    score: kept.stateSnapshot.state.score,
     choice: kept.setup.managedTeam === null ? "watch" : "manage",
   };
 };

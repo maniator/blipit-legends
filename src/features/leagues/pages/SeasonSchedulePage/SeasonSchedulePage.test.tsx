@@ -75,10 +75,10 @@ describe("SeasonSchedulePage", () => {
         awayTeam: "ct_away",
         seasonGameId: "sg_1",
       },
-      stateSnapshot: { state: makeState({ inning: 6 }), rngState: 1 },
+      stateSnapshot: { state: makeState({ inning: 6, score: [3, 2] }), rngState: 1 },
     });
     openSchedule("active", "ct_home");
-    expect(screen.getByText("Inning 6")).toBeInTheDocument();
+    expect(screen.getByText("3–2, inning 6")).toBeInTheDocument();
     expect(screen.getByTestId("play-game-sg_1")).toHaveAccessibleName(new RegExp(play, "i"));
     expect(screen.getByTestId("watch-game-sg_1")).toHaveTextContent(watch);
     localStorage.clear();

@@ -23,7 +23,9 @@ describe("mayReplayLeftGames", () => {
   const left = (...ids: string[]) =>
     vi
       .mocked(keptLeagueGame)
-      .mockImplementation((id) => (ids.includes(id) ? { inning: 3, choice: "watch" } : null));
+      .mockImplementation((id) =>
+        ids.includes(id) ? { score: [0, 0], inning: 3, choice: "watch" } : null,
+      );
 
   beforeEach(() => {
     confirm.mockReset().mockReturnValue(false);

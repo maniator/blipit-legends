@@ -89,7 +89,7 @@ describe("SeasonHomePage", () => {
     ["manage", "play-next-game-button"],
     ["watch", "watch-next-game-button"],
   ] as const)("continues a next game that was left (%s)", async (choice, button) => {
-    vi.mocked(keptLeagueGame).mockReturnValue({ inning: 5, choice });
+    vi.mocked(keptLeagueGame).mockReturnValue({ inning: 5, score: [2, 1], choice });
     openSeason("ct_mine");
     await click("simulate-day-button");
     expect(screen.getByTestId("next-game-ready-msg")).toHaveTextContent("waits in inning 5");

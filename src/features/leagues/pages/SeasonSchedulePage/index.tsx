@@ -168,7 +168,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                           {game.status === "in_progress"
                             ? "Live"
                             : kept
-                              ? `Inning ${kept.inning}`
+                              ? `${kept.score.join("–")}, inning ${kept.inning}`
                               : "—"}
                         </GameRowStatus>
                         <GameRowActions>

@@ -72,16 +72,18 @@ test.describe("League game page", { tag: "@league" }, () => {
             .find((id) => id !== own)!,
         managed,
       );
-    const playUntilLeft = async (button: string, id: string) => {
+    const playUntilLeft = async (button: string, id: string, leave: () => Promise<unknown>) => {
       await page.getByTestId(`${button}-game-${id}`).click();
       await expect.poll(() => pitchesKept(page, id), { timeout: 30_000 }).toBeGreaterThan(5);
-      await page.getByTestId("back-to-home-button").click();
+      await leave();
       await expect(page.getByTestId(`${button}-game-${id}`)).toContainText("Continue");
       return pitchesKept(page, id);
     };
 
-    const managedAt = await playUntilLeft("play", managed);
-    const watchedAt = await playUntilLeft("watch", watched);
+    const backButton = () => page.goBack();
+    const scheduleButton = () => page.getByTestId("back-to-home-button").click();
+    const managedAt = await playUntilLeft("play", managed, backButton);
+    const watchedAt = await playUntilLeft("watch", watched, scheduleButton);
     await page.reload();
     await expect(page.getByTestId(`play-game-${managed}`)).toHaveText("▶ Continue");
     expect(await pitchesKept(page, managed)).toBe(managedAt);

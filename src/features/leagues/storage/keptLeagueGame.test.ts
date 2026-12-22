@@ -31,7 +31,7 @@ const leaveLeagueGame = () =>
       awayTeam: "ct_a",
       seasonGameId: "sg_1",
     },
-    stateSnapshot: { state: makeState({ inning: 4 }), rngState: 42 },
+    stateSnapshot: { state: makeState({ inning: 4, score: [2, 1] }), rngState: 42 },
   });
 
 describe("kept league game", () => {
@@ -73,7 +73,7 @@ describe("kept league game", () => {
 
   it("says how each game was left", () => {
     leaveLeagueGame();
-    expect(keptLeagueGame("sg_1")).toEqual({ inning: 4, choice: "manage" });
+    expect(keptLeagueGame("sg_1")).toEqual({ inning: 4, score: [2, 1], choice: "manage" });
     expect(keptLeagueGame("sg_2")).toBeNull();
   });
 });
@@ -176,7 +176,7 @@ describe("continuing a league game from a save", () => {
   it("keeps a game without the player's team watched, whatever an older save says", async () => {
     found({ status: "open", playersSide: null });
     await open(leagueSave);
-    expect(keptLeagueGame("sg_1")).toEqual({ inning: 3, choice: "watch" });
+    expect(keptLeagueGame("sg_1")).toMatchObject({ inning: 3, choice: "watch" });
   });
 
   it.each(["finished", "season_over", "not_yet", "unknown"] as const)(
