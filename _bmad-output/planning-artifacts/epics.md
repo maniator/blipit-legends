@@ -1063,6 +1063,13 @@ The owner on 2026-12-22: "when will we have full seasons with playoffs etc?", th
 
 - **Done when:** A new season can have 14, 28 or 42 games for each team. With 28 and 42, every team hosts exactly half and meets every other team equally often. All pages count the days of the season's own length, and the schedule has a link to the current day.
 
+### Story 19.32: More player names
+
+A player's feedback, passed on by the owner on 2026-12-22: "widen the naming pool a bit, at least with the last names of players". League teams drew from 23 last names, so one league had about 12 players with the same one.
+
+- **Done when:** New teams never have the same last name twice, and teams made together use every last name once before one comes back. Nobody is called Adam Adams or like a famous player. League and single teams share one list, of names that the recorded announcers know. First names go from 68 to 245. Saved teams keep their names.
+- **Then:** 201 more last names, for 300 in all. Each comes in with its recordings, in batches, with the announcers' work (Epic 14).
+
 ## Epic 20: Extra 3D features
 
 Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.
