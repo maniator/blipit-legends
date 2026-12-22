@@ -156,6 +156,32 @@ describe("StudioIntro", () => {
     expect(later).toHaveBeenCalledOnce();
   });
 
+  it("doesn't run out of time while another tab is in front", () => {
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn(() => 1),
+    );
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const { unmount } = showIntro();
+    pass(1000);
+    setHidden(true);
+    pass(20_000);
+    expect(intro()).toBeInTheDocument();
+    unmount();
+    sound.pause.mockClear();
+    setHidden(true);
+    expect(sound.pause).not.toHaveBeenCalled();
+  });
+
+  it("goes away at once when a picture can't be drawn", () => {
+    draw.mockImplementationOnce(() => {
+      throw new Error("out of memory");
+    });
+    showIntro();
+    pass(500);
+    expect(intro()).toBeNull();
+  });
+
   it("never takes the game down with it", () => {
     vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(() => {
       throw new Error("no dialogs here");
@@ -191,9 +217,8 @@ describe("StudioIntro", () => {
       };
       vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn(), [method]: blocked });
       showIntro();
-      pass(500);
-      expect(draw).not.toHaveBeenCalled();
       expect(intro()).toBeNull();
+      expect(draw).not.toHaveBeenCalled();
     },
   );
 });

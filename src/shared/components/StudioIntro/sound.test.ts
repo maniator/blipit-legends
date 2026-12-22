@@ -70,6 +70,35 @@ describe("the intro's sound", () => {
     expect(sources[1]!.start).toHaveBeenCalledWith(0, 0.6);
   });
 
+  it("stops for a tab in the background, and goes on afterwards", async () => {
+    const { sources } = makeContext("running");
+    const sound = createIntroSound();
+    sound.follow(0);
+    await loaded();
+    sound.follow(0);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    sound.pause();
+    expect(sources[0]!.stop).toHaveBeenCalled();
+    sound.follow(0.1);
+    expect(sources).toHaveLength(1);
+    hidden.mockRestore();
+    sound.follow(0.1);
+    expect(sources[1]!.start).toHaveBeenCalledWith(0, 0.1);
+  });
+
+  it("falls silent on a device that can't keep in step", async () => {
+    const { context, sources, level } = makeContext("running");
+    const sound = createIntroSound();
+    sound.follow(0);
+    await loaded();
+    for (let i = 0; i < 10; i++) {
+      sound.follow(i / 10);
+      context.currentTime += 0.5;
+    }
+    expect(sources).toHaveLength(4);
+    expect(level.gain.linearRampToValueAtTime).toHaveBeenCalledOnce();
+  });
+
   it("downloads and plays nothing where the browser wants a tap first", async () => {
     const { sources } = makeContext("suspended");
     const sound = createIntroSound();

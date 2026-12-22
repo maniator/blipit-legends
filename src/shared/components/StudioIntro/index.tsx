@@ -39,7 +39,12 @@ const play = (dialog: HTMLDialogElement, canvas: HTMLCanvasElement, onOver: () =
     }
     if (last !== null) shown += Math.min((now - last) / 1000, LONGEST_STEP);
     last = now;
-    draw(Math.min(shown, BIG_CHEW_SECONDS));
+    try {
+      draw(Math.min(shown, BIG_CHEW_SECONDS));
+    } catch {
+      onOver();
+      return;
+    }
     sound.follow(shown);
     if (shown < BIG_CHEW_SECONDS + HOLD) request = requestAnimationFrame(step);
     else onOver();
