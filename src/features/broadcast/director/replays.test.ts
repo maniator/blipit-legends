@@ -61,6 +61,25 @@ describe("Plays shown again by themselves", () => {
     }
   });
 
+  it("go to the base only when there was a slide", () => {
+    const clips = (result: string, sliding: boolean) =>
+      big
+        .filter(({ event }) => event.kind === "pitch" && event.result === result)
+        .filter(
+          ({ actors }) =>
+            sliding ===
+            actors
+              .find(({ role }) => role === "batter")!
+              .segments.some(({ motion }) => motion.startsWith("slide")),
+        )
+        .map((script) => replaysFor(script, LIKE_TV)!.length);
+    for (const result of ["double", "triple"]) {
+      expect(clips(result, true).every((count) => count === 2)).toBe(true);
+      expect(clips(result, false).every((count) => count === 1)).toBe(true);
+    }
+    expect(clips("double", false).length).toBeGreaterThan(0);
+  });
+
   it("are the same every time a game is watched", () => {
     const again = game.filter((script) => replaysFor(script, LIKE_TV));
     expect(again).toEqual(big);
@@ -99,6 +118,15 @@ describe("The director's automatic replays", () => {
     expect(seconds).toBeLessThan(17);
     expect(director.frame()?.script.event).toBe(next);
     expect(director.frame()?.time).toBeLessThan(0.1);
+  });
+
+  it("keeps the last picture up until the wipe has covered it", () => {
+    const { director, next } = afterBigPlay();
+    director.enqueue([next]);
+    expect(director.frame()?.script.event).toBe(big[0].event);
+    director.dropAutoReplay();
+    director.advance(0.05);
+    expect(director.frame()?.script.event).toBe(next);
   });
 
   it("never comes back for the same play, nor in a queue", () => {

@@ -51,6 +51,13 @@ const atTheBag = (script: PlayScript, subject: ActorRole): Clip =>
     shot: { kind: "infield_high", subject },
   });
 
+const slides = ({ actors }: PlayScript, who: ActorRole): boolean =>
+  actors.some(
+    ({ role, segments }) =>
+      role === who &&
+      segments.some(({ motion }) => motion === "slide_feet" || motion === "slide_head"),
+  );
+
 const clipsOf = (script: PlayScript): Clip[] => {
   const { event, revealAt } = script;
   if (event.kind === "steal") {
@@ -78,7 +85,10 @@ const clipsOf = (script: PlayScript): Clip[] => {
       }),
     ];
   if (event.result === "double" || event.result === "triple")
-    return [swing(script, contact), atTheBag(script, "batter")];
+    // Strolling into the base is nothing to see twice.
+    return slides(script, "batter")
+      ? [swing(script, contact), atTheBag(script, "batter")]
+      : [swing(script, contact)];
   if (event.outs > 0)
     return [
       clip(script, [revealAt - 2.6, revealAt + 0.4], {

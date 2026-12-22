@@ -250,7 +250,8 @@ export class Director {
     }
     if (this.pacing === "instant") this.settleAll();
     while (this.queue.length > MAX_QUEUE) this.settleOne(this.queue.shift()!);
-    while (!this.playing && this.queue.length > 0) this.startNext();
+    // With a replay on its way the last picture stays up, or the next would flash past.
+    while (!this.playing && !this.coming && this.queue.length > 0) this.startNext();
     this.revealManagerMoves();
     this.publish();
   }
