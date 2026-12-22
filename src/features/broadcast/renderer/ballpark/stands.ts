@@ -235,18 +235,39 @@ const seatsInRow = (section: Section, row: Row, seats: Seat[]): void => {
 
 /** Height of a seated fan's outstretched hands above their row. */
 const HANDS = 1.5;
-let everySeat: Seat[] | null = null;
+/** Seats by the square of ground they stand over, since plays look for one again and again. */
+let nearby: Map<string, Seat[]> | null = null;
+const SQUARE = 3;
+const squareOf = (x: number, z: number): [number, number] => [
+  Math.floor(x / SQUARE),
+  Math.floor(z / SQUARE),
+];
+
+const seatsAround = (x: number, z: number): Seat[] => {
+  if (!nearby) {
+    nearby = new Map();
+    for (const seat of buildSeats()) {
+      const key = squareOf(seat.x, seat.z).join();
+      const square = nearby.get(key);
+      if (square) square.push(seat);
+      else nearby.set(key, [seat]);
+    }
+  }
+  const [i, k] = squareOf(x, z);
+  const seats: Seat[] = [];
+  for (let a = i - 1; a <= i + 1; a++)
+    for (let b = k - 1; b <= k + 1; b++) seats.push(...(nearby.get(`${a},${b}`) ?? []));
+  return seats;
+};
+
+/** Metres to the side that a ball may be moved to end at a seat; no more than a square. */
+const ARM = 2.5;
 
 /** The hands of whoever sits nearest to a spot, or null where there are no seats within reach. */
-export const handsNear = (
-  x: number,
-  z: number,
-  within = 2.5,
-): readonly [number, number, number] | null => {
-  everySeat ??= buildSeats();
+export const handsNear = (x: number, z: number): readonly [number, number, number] | null => {
   let best: Seat | null = null;
-  let closest = within;
-  for (const seat of everySeat) {
+  let closest = ARM;
+  for (const seat of seatsAround(x, z)) {
     const metres = Math.hypot(seat.x - x, seat.z - z);
     if (metres >= closest) continue;
     closest = metres;

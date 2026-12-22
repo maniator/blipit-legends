@@ -89,7 +89,7 @@ const api = {
   },
   /** Drops a ball into the seats nearest to a spot, so many seconds from now. */
   drop(x: number, z: number, seconds: number): readonly [number, number, number] | null {
-    const at = handsNear(x, z, 6);
+    const at = handsNear(x, z);
     if (at) park?.watchBall(at, { at, seconds });
     return at;
   },
