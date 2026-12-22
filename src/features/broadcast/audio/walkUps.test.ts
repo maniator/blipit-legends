@@ -46,5 +46,6 @@ describe("walk-up songs", () => {
       last = batterOf(script);
     }
     expect(visits).toBeGreaterThan(15);
-  });
+    // Planning a whole game takes 13 seconds on a quiet machine, and twice that on a busy one.
+  }, 120_000);
 });
