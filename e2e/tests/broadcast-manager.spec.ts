@@ -148,10 +148,6 @@ for (const [screen, use] of Object.entries(SCREENS)) {
     });
 
     test("a substitution can be made while a decision waits", async ({ page }) => {
-      test.fail(
-        screen.startsWith("phone"),
-        "Known bug: on phones the Manager panel stays hidden while a decision waits.",
-      );
       await openIn(page, "broadcast");
       await loadScenario(page, SHIFT);
       await expect(decisionPanel(page)).toBeVisible();

@@ -3,7 +3,9 @@ import { sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampl
 import { PerspectiveCamera } from "three";
 import { expect, it } from "vitest";
 
-import { filmGame, isShown, label, takeTurn } from "./games.testHelper";
+import { takeTurn } from "@test/helpers/takeTurn";
+
+import { filmGame, isShown, label } from "./games.testHelper";
 
 const CLOSE = new Set(["player_close", "face_close", "batter_close", "pitcher_close"]);
 /** Half the width of a body, in metres. */

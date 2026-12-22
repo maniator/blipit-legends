@@ -239,7 +239,6 @@ test.describe("3D substitutions", { tag: "@desktop-only" }, () => {
 
   // Classic takes any number of changes while paused.
   test("several changes can be made while paused", async ({ page }) => {
-    test.fail(true, "Known bug: after one change, 3D asks to resume or skip before the next.");
     await openIn(page, "broadcast");
     await loadScenario(page, STEAL);
     await expect(decisionPanel(page)).toBeVisible();

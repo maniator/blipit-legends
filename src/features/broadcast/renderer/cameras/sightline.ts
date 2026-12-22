@@ -13,7 +13,7 @@ const CLOSE: ReadonlySet<ShotKind> = new Set([
   "pitcher_profile",
 ]);
 /** Other places to stand, in radians round the subject, nearest first. */
-const SIDES = [0, -0.5, 0.5, -0.9, 0.9, -1.4, 1.4];
+const SIDES = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.4, -1.4];
 /** Metres the line of sight must clear anybody else by. */
 const CLEAR = 0.75;
 
