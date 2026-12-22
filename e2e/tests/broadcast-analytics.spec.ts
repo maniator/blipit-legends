@@ -4,7 +4,7 @@ import { enter3D, SOFTWARE_3D, stage, startGameIn3D } from "../utils/helpers.bro
 import { resetAppState } from "../utils/helpers.core";
 
 /** The live site tells PostHog; here a stand-in writes down what it would be sent. */
-type Sent = [name: string, params: Record<string, unknown>];
+type Sent = [name: string, params: Record<string, unknown>, page: string];
 type Recorder = { sent: Sent[]; blipitReport: (...event: Sent) => void };
 
 const recordEvents = (page: Page): Promise<void> =>
@@ -42,8 +42,7 @@ test.describe("3D Broadcast usage reports", { tag: "@desktop-only" }, () => {
     expect(find("game_view_chosen")).toEqual({ view: "classic", place: "game" });
     expect(find("broadcast_closed")).toMatchObject({ finished: "no" });
     expect(visit).not.toContain("broadcast_failed");
-    for (const [name, params] of events) {
-      if (name === "$pageview") continue; // Routes, checked in reportPages.test.ts.
+    for (const [, params] of events) {
       for (const value of Object.values(params))
         if (typeof value === "string") expect(value).toMatch(/^[a-z0-9_]+$/);
     }

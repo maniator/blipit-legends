@@ -8,6 +8,7 @@
   const PROJECT = "phc_pC9XQ76zTjScuCgCTkqQwDXkstPrCjUSwqikErRgNnn9";
   const SERVER = "https://us.i.posthog.com/i/v0/e/";
   const HOST = "blipit.net";
+  const DAY_MS = 24 * 60 * 60 * 1000;
   const TAGS = ["utm_source", "utm_medium", "utm_campaign"];
   // A tag is kept only when it is a short plain word, so a link can't carry something personal.
   const PLAIN_WORD = /^(?=.*[a-z])[\w.+-]{1,64}$/i;
@@ -19,7 +20,9 @@
     document.cookie = `${name}=; Max-Age=0; path=/; domain=${HOST}`;
 
   const asksForPrivacy = navigator.globalPrivacyControl === true || navigator.doNotTrack === "1";
-  if (asksForPrivacy || navigator.webdriver) return;
+  const agent = navigator.userAgent;
+  const isRobot = navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(agent);
+  if (asksForPrivacy || isRobot) return;
 
   // PostHog groups a visit's events by a UUID version 7: the time, then random digits.
   const newVisit = () => {
@@ -42,16 +45,16 @@
     }
   };
 
-  // Only the site someone came from, never the page on it.
+  // Only the other site someone came from, never the page on it.
   const cameFrom = () => {
     try {
-      return new URL(document.referrer).hostname || "$direct";
+      const site = new URL(document.referrer).hostname;
+      return site && site !== HOST ? site : "$direct";
     } catch {
       return "$direct";
     }
   };
 
-  const agent = navigator.userAgent;
   const firstMatch = (names) => names.find(([, sign]) => sign.test(agent))?.[0] ?? "Other";
   // Newer iPads say they are Macs, but no Mac has a touch screen.
   const isIPad = /iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
@@ -62,7 +65,8 @@
     ["Samsung Internet", /SamsungBrowser\//],
     ["Firefox", /Firefox\/|FxiOS\//],
     ["Chrome", /Chrome\/|CriOS\//],
-    ["Safari", /Safari\//],
+    // Installed on an iPhone's home screen, it leaves its own name out.
+    ["Safari", /Safari\/|AppleWebKit\//],
   ]);
   const system = isIPad
     ? "iOS"
@@ -79,9 +83,7 @@
     return system === "iOS" || system === "Android" ? "Mobile" : "Desktop";
   };
 
-  const visit = visitAround() ?? newVisit();
   const about = {
-    $session_id: visit,
     $process_person_profile: false,
     $geoip_disable: true,
     $host: HOST,
@@ -96,26 +98,37 @@
     if (value && PLAIN_WORD.test(value)) about[tag] = value;
   }
 
-  let page = "/";
-  const report = (event, details) => {
-    if (event === "$pageview") page = details.$pathname;
+  let began = Date.now();
+  const report = (event, details, page) => {
+    // PostHog keeps no visit longer than a day, and an installed game can stay open for weeks.
+    if (Date.now() - began > DAY_MS) {
+      report.visit = newVisit();
+      began = Date.now();
+    }
+    const properties = {
+      ...details,
+      ...about,
+      $session_id: report.visit,
+      $pathname: page,
+      $current_url: `https://${HOST}${page}`,
+    };
     const body = JSON.stringify({
       api_key: PROJECT,
       event,
-      distinct_id: visit,
-      properties: { ...details, ...about, $pathname: page, $current_url: `https://${HOST}${page}` },
-      timestamp: new Date().toISOString(),
+      distinct_id: report.visit,
+      properties,
     });
     // Beacons still arrive when the page is being closed.
     navigator.sendBeacon(SERVER, body);
   };
-  report.visit = visit;
+  report.visit = visitAround() ?? newVisit();
   window.blipitReport = report;
 
-  // Help pages have fixed addresses. The game reports its own pages, without the ids in them.
-  if (location.pathname.startsWith("/help/")) {
+  // Help pages say so on this script's tag, and have fixed addresses. The game reports its own
+  // pages, without the ids in them; it also answers for help addresses that don't exist.
+  if (document.currentScript.dataset.page === "help") {
     try {
-      report("$pageview", { $pathname: location.pathname });
+      report("$pageview", {}, location.pathname.replace(/\/?$/, "/"));
     } catch {
       // Counting is never worth an error on the page.
     }

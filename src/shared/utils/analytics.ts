@@ -10,7 +10,7 @@ export type EventParams = Record<string, EventValue>;
 
 declare global {
   interface Window {
-    blipitReport?: (name: string, params: EventParams) => void;
+    blipitReport?: (name: string, params: EventParams, page: string) => void;
   }
 }
 
@@ -23,16 +23,18 @@ export const MOST_PER_NAME = 1000;
 const CODE = /^[a-z0-9_]{1,40}$/;
 const LATEST_MS = 2000;
 
-let waiting: [string, EventParams][] = [];
+let waiting: [name: string, params: EventParams, page: string][] = [];
+/** The route that is open. Kept up to date even when nothing can be sent. */
+let page = "/";
 let listening = false;
 const sent = new Map<string, number>();
 
 const flush = (): void => {
   const batch = waiting;
   waiting = [];
-  for (const [name, params] of batch) {
+  for (const event of batch) {
     try {
-      window.blipitReport?.(name, params);
+      window.blipitReport?.(...event);
     } catch {
       // Statistics are never worth an error in the game.
     }
@@ -61,7 +63,7 @@ const send = (name: string, params: EventParams): void => {
     listening = true;
     document.addEventListener("visibilitychange", () => document.hidden && flush());
   }
-  waiting.push([name, params]);
+  waiting.push([name, params, page]);
   if (waiting.length === 1 || document.hidden) schedule();
 };
 
@@ -69,4 +71,7 @@ export const sendEvent = (name: string, params: EventParams = {}): void =>
   send(name, Object.fromEntries(Object.entries(params).filter(allowed)));
 
 /** A page was opened. Pass the route as it is written, `/teams/:teamId/edit`, never a real id. */
-export const sendPageView = (route: string): void => send("$pageview", { $pathname: route });
+export const sendPageView = (route: string): void => {
+  page = route;
+  send("$pageview", {});
+};

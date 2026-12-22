@@ -26,8 +26,8 @@ it("sends after the current work is done, not during it", () => {
   expect(report).not.toHaveBeenCalled();
   vi.runAllTimers();
   expect(report.mock.calls).toEqual([
-    ["one", { count: 1, on: true }],
-    ["two", {}],
+    ["one", { count: 1, on: true }, "/"],
+    ["two", {}, "/"],
   ]);
 });
 
@@ -57,7 +57,7 @@ it("never lets names, sentences or broken numbers through", () => {
     view: "classic",
   });
   vi.runAllTimers();
-  expect(report).toHaveBeenCalledWith("one", { view: "classic" });
+  expect(report).toHaveBeenCalledWith("one", { view: "classic" }, "/");
 });
 
 it("stops an event that repeats without end, and leaves the others alone", () => {
@@ -67,10 +67,19 @@ it("stops an event that repeats without end, and leaves the others alone", () =>
   expect(report).toHaveBeenCalledTimes(analytics.MOST_PER_NAME + 1);
 });
 
-it("reports pages by their route", () => {
+it("says which page is open, also when that page opened offline", () => {
   analytics.sendPageView("/teams/:teamId/edit");
+  analytics.sendEvent("one");
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  analytics.sendPageView("/game");
+  online.mockReturnValue(true);
+  analytics.sendEvent("two");
   vi.runAllTimers();
-  expect(report).toHaveBeenCalledWith("$pageview", { $pathname: "/teams/:teamId/edit" });
+  expect(report.mock.calls).toEqual([
+    ["$pageview", {}, "/teams/:teamId/edit"],
+    ["one", {}, "/teams/:teamId/edit"],
+    ["two", {}, "/game"],
+  ]);
 });
 
 it("sends at once when the page is being hidden", () => {

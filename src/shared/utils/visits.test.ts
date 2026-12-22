@@ -10,7 +10,7 @@ const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/1
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15";
 const EDGE = "Mozilla/5.0 (Windows NT 10.0) Chrome/143.0 Safari/537.36 Edg/143.0";
 
-type Report = ((name: string, params: object) => void) & { visit: string };
+type Report = ((name: string, params: object, page: string) => void) & { visit: string };
 interface Sent {
   api_key: string;
   event: string;
@@ -20,11 +20,13 @@ interface Sent {
 
 /** Runs the file as a page of `url` would. */
 const visit = (url: string, navigator: object = {}, referrer = "", parent: object = {}) => {
+  const isHelp = new URL(url).pathname.startsWith("/help");
   const sendBeacon = vi.fn((_server: string, _body: string) => true);
   const page = { parent } as { parent: object; blipitReport?: Report };
   const cookies: string[] = [];
   const document = {
     referrer,
+    currentScript: { dataset: isHelp ? { page: "help" } : {} },
     set cookie(cookie: string) {
       cookies.push(cookie);
     },
@@ -44,6 +46,7 @@ it.each([
   ["Global Privacy Control", "https://blipit.net/help/", { globalPrivacyControl: true }],
   ["Do Not Track", "https://blipit.net/help/", { doNotTrack: "1" }],
   ["an automated browser", "https://blipit.net/help/", { webdriver: true }],
+  ["a search engine", "https://blipit.net/help/", { userAgent: "Googlebot/2.1 Chrome/143.0" }],
 ])("reports nothing for %s", (_why, url, navigator) => {
   const { page, sendBeacon } = visit(url, navigator);
   expect(page.blipitReport).toBeUndefined();
@@ -57,8 +60,8 @@ it("sends what happened with the page, the kind of device and a random visit", (
     "https://www.example.com/private?name=x",
   );
   expect(sent()).toEqual([]);
-  page.blipitReport!("$pageview", { $pathname: "/teams/:teamId/edit" });
-  page.blipitReport!("game_started", { view: "classic" });
+  page.blipitReport!("$pageview", {}, "/teams/:teamId/edit");
+  page.blipitReport!("game_started", { view: "classic" }, "/teams/:teamId/edit");
   expect(sendBeacon.mock.calls[0][0]).toBe("https://us.i.posthog.com/i/v0/e/");
   const [, started] = sent();
   expect(started).toMatchObject({ api_key: "phc_test", event: "game_started" });
@@ -83,10 +86,15 @@ it.each([
   [IPHONE, 5, "Mobile", "Safari", "iOS"],
   [MAC, 0, "Desktop", "Safari", "Mac OS X"],
   [MAC, 5, "Tablet", "Safari", "iOS"],
+  ["Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148", 5, "Mobile", "Safari", "iOS"],
   [EDGE, 0, "Desktop", "Microsoft Edge", "Windows"],
   ["Mozilla/5.0 (Linux; Android 16) Chrome/143.0 Safari/537.36", 5, "Tablet", "Chrome", "Android"],
 ])("tells the device from %s with %i touches", (userAgent, maxTouchPoints, type, browser, os) => {
-  const { sent } = visit("https://blipit.net/help/", { userAgent, maxTouchPoints });
+  const { sent } = visit(
+    "https://blipit.net/help/",
+    { userAgent, maxTouchPoints },
+    "https://blipit.net/teams",
+  );
   expect(sent()[0].properties).toMatchObject({
     $device_type: type,
     $browser: browser,
@@ -104,8 +112,21 @@ it("counts a help page by itself, in the visit of the game around it", () => {
     distinct_id: page.blipitReport!.visit,
     properties: { $pathname: "/help/saves/" },
   });
-  const [alone] = visit("https://blipit.net/help/saves/").sent();
+  const [alone] = visit("https://blipit.net/help/saves").sent();
+  expect(alone.properties.$pathname).toBe("/help/saves/");
   expect(alone.distinct_id).not.toBe(page.blipitReport!.visit);
+});
+
+it("starts another visit after a day", () => {
+  const { page, sent } = visit("https://blipit.net/");
+  page.blipitReport!("one", {}, "/");
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 25 * 60 * 60 * 1000);
+  page.blipitReport!("two", {}, "/");
+  page.blipitReport!("three", {}, "/");
+  now.mockRestore();
+  const [one, two, three] = sent().map(({ distinct_id }) => distinct_id);
+  expect(two).not.toBe(one);
+  expect(three).toBe(two);
 });
 
 it("sets no cookie and removes those Google Analytics left", () => {
