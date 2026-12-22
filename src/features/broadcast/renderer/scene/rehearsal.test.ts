@@ -10,6 +10,8 @@ const log: string[] = [];
 const exposure = new WebGLRenderTarget(1, 1);
 let finished = true;
 let drawing: () => void = () => {};
+let building: () => void = () => {};
+const contextLost = vi.fn();
 
 vi.mock("three", async (original) => {
   class Recorder {
@@ -18,7 +20,10 @@ vi.mock("three", async (original) => {
     target: unknown = null;
     getRenderTarget = () => this.target;
     setRenderTarget = (target: unknown) => (this.target = target);
-    compileAsync = async () => log.push(this.target === exposure ? "build offscreen" : "build");
+    compileAsync = async () => {
+      log.push(this.target === exposure ? "build offscreen" : "build");
+      building();
+    };
     initTexture = () => {};
     setPixelRatio = () => {};
     setSize = (width: number, height: number) => log.push(`size ${width}x${height}`);
@@ -52,8 +57,10 @@ const park = {
 } as unknown as Ballpark;
 const look = { primary: "#123456", secondary: "#ffffff", home: true, abbreviation: "HOM" };
 
-const open = (signal = new AbortController().signal): Promise<BroadcastScene> => {
-  const canvas = document.createElement("canvas");
+const open = (
+  signal = new AbortController().signal,
+  canvas = document.createElement("canvas"),
+): Promise<BroadcastScene> => {
   Object.defineProperties(canvas, { clientWidth: { value: 800 }, clientHeight: { value: 450 } });
   return BroadcastScene.create(
     {
@@ -67,7 +74,7 @@ const open = (signal = new AbortController().signal): Promise<BroadcastScene> =>
       reducedMotion: false,
       signal,
       onProgress: (fraction) => log.push(`${fraction * 100}%`),
-      onContextLost: () => {},
+      onContextLost: contextLost,
     },
     { loadCharacterLibrary: null, createBallpark: async () => park },
   );
@@ -77,6 +84,8 @@ beforeEach(() => {
   log.length = 0;
   finished = true;
   drawing = () => {};
+  building = () => {};
+  contextLost.mockClear();
 });
 
 /** Reported: the picture froze for seconds right after the loading bar went away. */
@@ -95,19 +104,23 @@ it("frees everything when the rehearsal fails", async () => {
   drawing = () => {
     throw new Error("out of memory");
   };
-  await expect(open()).rejects.toThrow("out of memory");
+  const canvas = document.createElement("canvas");
+  await expect(open(undefined, canvas)).rejects.toThrow("out of memory");
   expect(log.filter((entry) => entry.startsWith("free")).sort()).toEqual([
     "free finish",
     "free park",
     "free renderer",
   ]);
+  canvas.dispatchEvent(new Event("webglcontextlost"));
+  expect(contextLost).not.toHaveBeenCalled();
 });
 
 it("does not draw for a viewer who left while shaders were being built", async () => {
   const abort = new AbortController();
-  const opening = open(abort.signal);
-  abort.abort();
-  await expect(opening).rejects.toThrow();
+  building = () => abort.abort();
+  await expect(open(abort.signal)).rejects.toThrow();
+  expect(log).toContain("build offscreen");
+  expect(log).toContain("free finish");
   expect(log.some((entry) => entry.startsWith("draw"))).toBe(false);
 });
 
