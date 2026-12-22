@@ -17,7 +17,12 @@ import { deriveSeasonValues, isSeasonOver, pickChampion } from "./seasonValues";
 import { deriveStandings } from "./standings";
 import type { SeasonGameRecord } from "./types";
 
-const season = { id: "s", rulesetVersion: CURRENT_RULESET_VERSION, playoffFormat: FINAL_FORMAT };
+const season = {
+  id: "s",
+  leagues: [],
+  rulesetVersion: CURRENT_RULESET_VERSION,
+  playoffFormat: FINAL_FORMAT,
+};
 const teams = ["a", "b", "c", "d"].map((id) => ({ id, customTeamId: `ct_${id}` }));
 const teamIds = teams.map(({ id }) => id);
 
