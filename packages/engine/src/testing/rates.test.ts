@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
+import { takeTurn } from "../../takeTurn";
 import type { GameEvent, Setup } from "../contract";
 import { playTypical, testSetup } from "./index";
 
@@ -11,10 +12,11 @@ const IN_PLAY = 25.4;
 type PlayOver = Extract<GameEvent, { type: "playOver" }>;
 const isInfield = ({ fieldedBy }: PlayOver) => fieldedBy !== null && !fieldedBy.endsWith("F");
 
-const tally = (games: number) => {
+const tally = async (games: number) => {
   const count: Record<string, number> = {};
   const add = (what: string, by = 1) => (count[what] = (count[what] ?? 0) + by);
   for (let seed = 1; seed <= games; seed++) {
+    await takeTurn();
     const { closed, game } = playTypical(testSetup(seed, { spread: 8 }));
     add("runs", game.now.score[0] + game.now.score[1]);
     for (const e of closed.flatMap((half) => half.events)) {
@@ -40,9 +42,17 @@ const tally = (games: number) => {
 };
 
 describe("balls hit like those of the majors", () => {
-  const count = tally(GAMES);
-  const inPlay = count["in play"]!;
-  const teams = inPlay / IN_PLAY;
+  let count: Record<string, number> = {};
+  let inPlay = 0;
+  let teams = 0;
+  beforeAll(
+    async () => {
+      count = await tally(GAMES);
+      inPlay = count["in play"]!;
+      teams = inPlay / IN_PLAY;
+    },
+    600_000 + GAMES * 3000,
+  );
 
   it.each([
     ["single", 5.0, 5.9],
@@ -95,9 +105,10 @@ describe("balls hit like those of the majors", () => {
 
 describe("a team's gloves", () => {
   /** The same average teams, but one of them fields better or worse. */
-  const wins = (fielding: number, games: number): number => {
+  const wins = async (fielding: number, games: number): Promise<number> => {
     let won = 0;
     for (let seed = 1; seed <= games; seed++) {
+      await takeTurn();
       const setup = structuredClone(testSetup(seed, { spread: 5 })) as Setup;
       const side = (seed % 2) as 0 | 1;
       for (const team of [0, 1] as const)
@@ -115,8 +126,8 @@ describe("a team's gloves", () => {
     [-20, 0.41],
   ])(
     "rated %d win about %d of their games",
-    (fielding, share) => {
-      expect(Math.abs(wins(fielding, GAMES) - share)).toBeLessThan(0.03);
+    async (fielding, share) => {
+      expect(Math.abs((await wins(fielding, GAMES)) - share)).toBeLessThan(0.03);
     },
     GAMES * 3000,
   );

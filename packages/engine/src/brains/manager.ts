@@ -88,7 +88,7 @@ export const stealNeeds = (
   if (now.inning >= 8 && ahead <= -2) return 1;
   return (
     least +
-    (now.outs === 0 ? 0.15 : 0.06) +
+    (now.outs === 0 ? 0.16 : 0.07) +
     (lightBat ? 0 : 0.12) +
     (Math.abs(ahead) > 1 ? 0.12 : 0) -
     (quickest ? 0.08 : 0)

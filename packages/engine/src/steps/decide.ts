@@ -114,8 +114,8 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
           });
       if (least >= 1) return null;
       // A quick look first; only a race that could be worth it is run in full.
-      if (!person && stealChance(game, runner, 32) < least - 0.1) return null;
-      const chance = stealChance(game, runner, 256);
+      if (!person && stealChance(game, runner, 32) < least - 0.06) return null;
+      const chance = stealChance(game, runner, person ? 256 : 96);
       return chance >= least ? { runner, to: from === 1 ? 2 : 3, chance } : null;
     },
     ifSilent: "hold",
