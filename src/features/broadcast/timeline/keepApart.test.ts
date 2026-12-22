@@ -1,0 +1,76 @@
+import { DUGOUT, dugoutCentre, offsetPoint } from "@feat/broadcast/renderer/ballpark/layout";
+import { expect, it, vi } from "vitest";
+
+import { filmGame } from "../regressions/games.testHelper";
+import { spotAt } from "./keepApart";
+import type { PlayScript } from "./types";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const SEEDS = [42, 7];
+const BREAKS = ["half_break", "stretch", "welcome"];
+/** People closer than this, middle to middle, are inside each other. */
+const INSIDE = 0.6;
+
+const isBreak = (script: PlayScript): boolean =>
+  script.cues.some((cue) => cue.kind === "booth" && BREAKS.includes(cue.beat));
+/** When the pitcher starts the first delivery that counts. */
+const pitchAt = ({ actors, duration }: PlayScript): number =>
+  actors
+    .find(({ role }) => role === "P")
+    ?.segments.filter(({ motion }) => /^pitch_(windup|stretch)/.test(motion))
+    .pop()?.t0 ?? duration;
+
+it.each(SEEDS)("lets nobody walk or stand inside anybody else between innings, seed %i", (seed) => {
+  const wrong: string[] = [];
+  let breaks = 0;
+  for (const script of filmGame(seed).filter(isBreak)) {
+    breaks += 1;
+    const until = pitchAt(script);
+    script.actors.forEach((a, i) =>
+      script.actors.slice(i + 1).forEach((b) => {
+        for (let t = 0; t < until; t += 0.1) {
+          if ([a, b].some(({ visible }) => t < visible[0] || t >= visible[1])) continue;
+          const [p, q] = [spotAt(a.path, t), spotAt(b.path, t)];
+          const metres = Math.hypot(p[0] - q[0], p[1] - q[1]);
+          if (metres >= INSIDE) continue;
+          wrong.push(
+            `#${script.event.seq} ${a.role} ${b.role} ${t.toFixed(1)}: ${metres.toFixed(2)}`,
+          );
+          break;
+        }
+      }),
+    );
+  }
+  expect(breaks).toBeGreaterThan(15);
+  expect(wrong).toEqual([]);
+});
+
+it("sends nobody through the dugout rail", () => {
+  const rails = ([0, 1] as const).map((team) => {
+    const middle = dugoutCentre(team);
+    const half = DUGOUT.length / 2 - 2.6;
+    return Array.from({ length: 13 }, (_, i) =>
+      offsetPoint(middle - half + (i / 12) * 2 * half, DUGOUT.front),
+    );
+  });
+  const side = (a: readonly number[], b: readonly number[], p: readonly number[]): number =>
+    Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+  const wrong = new Set<string>();
+  // The last play of the game ends in the handshakes and the walk home, which go their own way.
+  const plays = filmGame(42).filter(({ event }) => event.kind === "pitch");
+  for (const script of plays.slice(0, -1))
+    for (const { role, path, visible } of script.actors)
+      for (let i = 1; i < path.length; i += 1) {
+        const [p, q] = [path[i - 1].at, path[i].at];
+        if (path[i].t > visible[1] || Math.abs(p[0]) < 15) continue;
+        for (const rail of rails)
+          for (let k = 1; k < rail.length; k += 1)
+            if (
+              side(rail[k - 1], rail[k], p) !== side(rail[k - 1], rail[k], q) &&
+              side(p, q, rail[k - 1]) !== side(p, q, rail[k])
+            )
+              wrong.add(`#${script.event.seq} ${role} at ${path[i].t.toFixed(1)}`);
+      }
+  expect([...wrong]).toEqual([]);
+});

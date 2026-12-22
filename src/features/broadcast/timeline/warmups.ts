@@ -14,9 +14,10 @@ import type { MotionName } from "@feat/broadcast/motion/types";
 import type { BallDraft } from "./ballDraft";
 import { flight } from "./ballistics";
 import type { Cosmetic } from "./cosmetic";
+import { spotAt } from "./keepApart";
 import { toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
-import type { ActorRole, BallSegment, PathKey } from "./types";
+import type { ActorRole, BallSegment } from "./types";
 
 /**
  * What the side in the field does between innings: the pitcher throws to the catcher, the first
@@ -65,6 +66,8 @@ const CLEARED_BEFORE = 0.3;
 const WALK = 1.7;
 /** Nobody whirls round to walk half a step: a throw or two from their spot, fielders stay there. */
 export const CLOSE_ENOUGH = 1.1;
+/** How far off a fielder stops who does walk back to it. */
+const NEARBY = 0.6;
 
 /** Farther than a few steps they jog. */
 const walkBack = (metres: number): number => metres / (metres < 4 ? WALK : 3.3) + 0.6;
@@ -96,7 +99,14 @@ const settle = (draft: ScriptDraft, role: ActorRole, post: Post, from: number): 
   }
   // Round first and then off, on the feet and not on the spot.
   const off = marked ? t0 : actor.face(t0, post.at);
-  actor.go({ t0: off, t1: off + walkBack(metres), via: [post.at], yaw: post.yaw });
+  // Near their spot is near enough for a fielder, and leaves time to be still for the pitch.
+  const start = actor.where(t0).at;
+  const k = marked ? 1 : 1 - NEARBY / metres;
+  const to: GroundPoint = [
+    start[0] + (post.at[0] - start[0]) * k,
+    start[1] + (post.at[1] - start[1]) * k,
+  ];
+  actor.go({ t0: off, t1: off + walkBack(metres * k), via: [to], yaw: post.yaw });
 };
 
 /** A turn right round takes this long, and whoever catches or throws has to have made it. */
@@ -302,23 +312,6 @@ const alongTheGround =
 const CLEARANCE = 1.2;
 /** And more where it leaves the hand, which can be an arm and a stride away from the thrower. */
 const ARMS_LENGTH = 0.8;
-
-/** Where someone is, straight from the path: cheap enough to ask hundreds of times. */
-const spotAt = (path: readonly PathKey[], t: number): GroundPoint => {
-  const last = path[path.length - 1];
-  if (t <= path[0].t) return path[0].at;
-  if (t >= last.t) return last.at;
-  let lo = 0;
-  let hi = path.length - 1;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (path[mid].t <= t) lo = mid;
-    else hi = mid;
-  }
-  const [a, b] = [path[lo], path[hi]];
-  const k = (t - a.t) / Math.max(1e-6, b.t - a.t);
-  return [a.at[0] + (b.at[0] - a.at[0]) * k, a.at[1] + (b.at[1] - a.at[1]) * k];
-};
 
 /** Is nobody in the way of a low ball between two people? */
 const isClear = (
