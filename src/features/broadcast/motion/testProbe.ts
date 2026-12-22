@@ -97,9 +97,18 @@ const turnAbout = (axis: Vec3, from: Vec3, to: Vec3): number => {
   return Math.atan2(dot(cross(a, b), axis), dot(a, b)) * DEGREES;
 };
 
+/** Both legs of a pose are measured one after the other, and solving it is most of the work. */
+let latest: { pose: BodyPose; solved: ReturnType<typeof solvePose>; joints: Moment["joints"] };
+const solvedOnce = (pose: BodyPose): typeof latest => {
+  if (latest?.pose !== pose) {
+    const solved = solvePose(pose, REST_SKELETON);
+    latest = { pose, solved, joints: jointPositions(solved, REST_SKELETON) };
+  }
+  return latest;
+};
+
 export const legBends = (pose: BodyPose, side: "l" | "r"): LegBends => {
-  const solved = solvePose(pose, REST_SKELETON);
-  const joints = jointPositions(solved, REST_SKELETON);
+  const { solved, joints } = solvedOnce(pose);
   const out = side === "l" ? 1 : -1;
   const pelvis = solved.rotations.pelvis;
   const [hip, knee, ankle] = [

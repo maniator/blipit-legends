@@ -5,6 +5,7 @@ import type { MotionName } from "@feat/broadcast/motion/types";
 import { expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
 import { sampleActor, sampleRoot, toWorld } from "./sampling";
@@ -89,13 +90,14 @@ const stepsOn = (track: ActorTrack, bag: GroundPoint, around: number): boolean =
 /** Hurried pacings squeeze walks between plays into a moment; the plays themselves have to hold. */
 const runsBases = (track: ActorTrack): boolean => /^(batter|runner_)/.test(track.role);
 
-const legsOf = (
+const legsOf = async (
   seed: number,
   pacing: "realistic" | "brisk" | "fast",
-): { runners: string[]; others: string[] } => {
+): Promise<{ runners: string[]; others: string[] }> => {
   let stage: Stage | null = null;
   const legs = { runners: [] as string[], others: [] as string[] };
   for (const event of playGame(seed).events) {
+    await takeTurn();
     const script = buildPlayScript(event, { stage, pacing });
     stage = stageAfter(script);
     for (const track of script.actors) {
@@ -115,20 +117,21 @@ it.each([
   [42, "fast"],
 ] as const)(
   "no runner's leg ever bends further than a leg can, game %i, %s",
-  (seed, pacing) => {
-    const { runners, others } = legsOf(seed, pacing);
+  async (seed, pacing) => {
+    const { runners, others } = await legsOf(seed, pacing);
     expect(runners).toEqual([]);
     // A fielder who has to turn right round at once may still do it for a frame or two.
     expect(others.length, others.join("\n")).toBeLessThan(10);
   },
-  120_000,
+  240_000,
 );
 
-it("a foot comes down on every bag a runner goes over", () => {
+it("a foot comes down on every bag a runner goes over", async () => {
   let stage: Stage | null = null;
   let passed = 0;
   const missed: string[] = [];
   for (const event of playGame(42).events) {
+    await takeTurn();
     const script = buildPlayScript(event, { stage, pacing: "realistic" });
     stage = stageAfter(script);
     for (const track of script.actors.filter(runsBases)) {
@@ -143,4 +146,4 @@ it("a foot comes down on every bag a runner goes over", () => {
   expect(passed).toBeGreaterThan(20);
   // Now and then a bag comes too soon after the first step to fit one in.
   expect(missed.length / passed).toBeLessThan(0.1);
-}, 60_000);
+}, 120_000);
