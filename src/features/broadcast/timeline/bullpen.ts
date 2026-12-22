@@ -86,7 +86,7 @@ const placeOf = (team: 0 | 1, place: number): Post => {
 
 /** Whoever has no place yet comes into the pen by the door behind the bench. */
 const byTheDoor = (team: 0 | 1): Placement => ({
-  at: penPoint(team, { along: PEN.door, out: BULLPEN.depth - 0.5 }),
+  at: penPoint(team, { along: PEN.door, out: BULLPEN.depth - 0.9 }),
   yaw: penYaw(team, "field"),
 });
 

@@ -238,10 +238,11 @@ const bullpen = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign):
   }
   drinks(to + 0.95, out + 0.1, { spot, yaw, parts });
 
-  // The door to the clubhouse, in its frame.
-  painted.box(spot(PEN.door, depth - 0.02, 0), [0.56, 1.06, 0.03], yaw, design.concrete);
-  painted.box(spot(PEN.door, depth - 0.05, 0), [0.47, 1.01, 0.03], yaw, design.steel);
-  metal.box(spot(PEN.door + 0.36, depth - 0.11, 1), [0.05, 0.02, 0.03], yaw, "#b9bcbc");
+  // The door to the clubhouse, in its frame. The wall it is in curves, unlike the bench.
+  const door = (a + b) / 2 + (team === 1 ? PEN.door : -PEN.door);
+  painted.box(at(door, depth - 0.02, 0), [0.56, 1.06, 0.03], facing(door), design.concrete);
+  painted.box(at(door, depth - 0.05, 0), [0.47, 1.01, 0.03], facing(door), design.steel);
+  metal.box(at(door + 0.36, depth - 0.11, 1), [0.05, 0.02, 0.03], facing(door), "#b9bcbc");
 
   // A padded rail to lean on, like the one in front of the dugout.
   const rail = PEN.rail;
