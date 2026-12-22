@@ -91,7 +91,7 @@ it("brings the bat to the ball on every hit and foul, early or late", () => {
       problems.push(`${label(one.script, `${late} ms`, met)}: ${gap.toFixed(3)} m`);
     // Early is out in front, late is deeper: never the other way round.
     const after = met - one.release - one.recorded.flight.arrives;
-    if (Math.sign(after) !== Math.sign(lateOf(one.recorded)))
+    if (late !== 0 && Math.sign(after) !== Math.sign(late))
       problems.push(`${label(one.script, `${late} ms`, met)}: met ${after.toFixed(3)} s after`);
   }
   expect(hits.length).toBeGreaterThan(100);

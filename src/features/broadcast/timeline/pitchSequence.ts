@@ -1,14 +1,23 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
 import { pitchPoint } from "@feat/broadcast/field/strikeZone";
-import { getMotionInfo } from "@feat/broadcast/motion";
+import { batSweetSpot, getMotionInfo } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
 import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/context/playEvents";
 
+import type { ActorDraft } from "./actorDraft";
 import type { Assembly } from "./assemble";
 import { flight, flightPosition, flightReaches, flightThrough } from "./ballistics";
 import type { Cosmetic } from "./cosmetic";
-import { clearOf, meetsAfter, pulled, recordedPitchOf, underneath, wasHit } from "./recordedPitch";
+import {
+  DAYLIGHT,
+  LOWEST_BAT,
+  meetsAfter,
+  pulled,
+  recordedPitchOf,
+  underneath,
+  wasHit,
+} from "./recordedPitch";
 import { toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
 import { castFor } from "./stage";
@@ -227,6 +236,65 @@ export const swingAt = (
   return bringBat(draft, { motion, at: cross, point });
 };
 
+/** Metres from the sweet spot to the handle and to the end of the barrel, as far as a ball could touch. */
+const BAT = { handle: -0.45, end: 0.15 };
+/** Seconds before and after the ball gets to the plate to look at, then closer around the nearest. */
+const LOOKS = { before: 0.05, after: 0.035, every: 0.004, closer: 0.0005 };
+
+/** Metres from the middle of the ball to the middle of the bat when they are closest. */
+const closestCall = (
+  batter: ActorDraft,
+  { passes, ballAt }: { passes: number; ballAt: (t: number) => Vec3 },
+): number => {
+  const gapAt = (t: number): number => {
+    const { pose, root } = batter.frame(t);
+    const { batDir } = pose;
+    const middle = batSweetSpot(pose, batter.side);
+    if (!middle || !batDir) return Infinity;
+    const away = toLocal(root, batter.scale, ballAt(t)).map((v, i) => v - middle[i]);
+    const along = batDir.reduce((sum, v, i) => sum + v * away[i], 0);
+    const nearest = Math.max(BAT.handle, Math.min(BAT.end, along));
+    return Math.hypot(...away.map((v, i) => v - batDir[i] * nearest)) * batter.scale;
+  };
+  let closest = { t: passes, gap: Infinity };
+  const look = (from: number, to: number, every: number): void => {
+    for (let t = from; t <= to; t += every) {
+      const gap = gapAt(t);
+      if (gap < closest.gap) closest = { t, gap };
+    }
+  };
+  look(passes - LOOKS.before, passes + LOOKS.after, LOOKS.every);
+  look(closest.t - LOOKS.every, closest.t + LOOKS.every, LOOKS.closer);
+  return closest.gap;
+};
+
+/** A swing that comes up empty: where it was aimed, or as far over or under as it takes to miss. */
+const missWith = (
+  draft: ScriptDraft,
+  {
+    at,
+    aimed,
+    passes,
+    ballAt,
+  }: { at: number; aimed: Vec3; passes: number; ballAt: (t: number) => Vec3 },
+): number => {
+  let up = aimed[1] < ballAt(passes)[1] ? -1 : 1;
+  let height = aimed[1];
+  let end = 0;
+  for (let tries = 0; tries < 8; tries++) {
+    end = bringBat(draft, { motion: "bat_swing", at, point: [aimed[0], height, aimed[2]] });
+    const gap = closestCall(draft.get("batter"), { passes, ballAt });
+    if (gap >= DAYLIGHT) break;
+    height += up * (DAYLIGHT - gap + 0.02);
+    if (up < 0 && height < LOWEST_BAT) {
+      // No room under a ball in the dirt.
+      up = 1;
+      height = ballAt(passes)[1] + DAYLIGHT;
+    }
+  }
+  return end;
+};
+
 /** The swing the engine recorded: a hit where it met the ball, a miss where and when it went by. */
 export const swingAsRecorded = (
   draft: ScriptDraft,
@@ -254,11 +322,7 @@ export const swingAsRecorded = (
     });
   }
   const aimed = pitchPoint(swing.aim, batter.scale, CONTACT_Z);
-  return bringBat(draft, {
-    motion,
-    at: release + swing.at,
-    point: clearOf(aimed, ballAt(cross + meetsAfter(recorded)), hands),
-  });
+  return missWith(draft, { at: release + swing.at, aimed, passes: cross, ballAt });
 };
 
 /** Catcher stands and lobs it back. */

@@ -1,4 +1,3 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type { PlayEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
 
 /** Metres a second of the barrel on its way through the hitting area. */
@@ -62,22 +61,6 @@ export const pulled = (recorded: RecordedPitch, hands: number): number => {
 };
 
 /** Metres between the middles of a bat and a ball that anybody can see is a miss. */
-const DAYLIGHT = 0.13;
+export const DAYLIGHT = 0.1;
 /** Metres above the ground that a swung barrel still clears it. */
-const LOWEST_BAT = 0.12;
-/** How much a swung bat drops from the hands to the barrel, for each metre along it. */
-const DROP = 0.5;
-/**
- * How a bat that is going to miss clears the ball: over or under it, by at least a little. The bat
- * slopes up to the hands, so a ball inside the barrel meets a higher part of it. `hands` is the
- * side of the plate the batter stands on, -1 or 1.
- */
-export const clearOf = (aim: Vec3, ball: Vec3, hands: number): Vec3 => {
-  const rise = DROP * Math.max(0, (ball[0] - aim[0]) * hands);
-  const up = aim[1] + rise - ball[1];
-  if (Math.abs(up) >= DAYLIGHT) return aim;
-  const below = ball[1] - rise - DAYLIGHT;
-  // No room under a ball in the dirt.
-  const height = up < 0 && below > LOWEST_BAT ? below : ball[1] - rise + DAYLIGHT;
-  return [aim[0], height, aim[2]];
-};
+export const LOWEST_BAT = 0.12;
