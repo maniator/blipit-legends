@@ -138,7 +138,7 @@ def outward(p, t):
     return t if (n * (p[t].mean(1) - p.mean(0))).sum() > 0 else t[:, ::-1]
 
 
-def hand_props(joints, s):
+def hand_props(joints, s, fine):
     """Props sit in the right palm in the rest pose and follow that hand."""
     wrist, knuckle = joints["hand_r"], joints["middle_01_r"]
     along = knuckle - wrist
@@ -154,19 +154,28 @@ def hand_props(joints, s):
     basis = np.stack([along, thumbward, np.cross(along, thumbward)], axis=1)
     yield "phone", (p @ basis.T + grip - palm * 0.012, outward(p, t)), "hand_r"
     yield "snack", _cylinder(knuckle + along * 0.04 + palm * 0.02, 0.016, 0.016, 0.14, thumbward + along * 0.2, 7), "hand_r"
-    yield "finger", _foam_finger(knuckle - along * 0.06, thumbward, along, np.cross(thumbward, along)), "hand_r"
+    yield "finger", _foam_finger(knuckle - along * 0.06, thumbward, along, np.cross(thumbward, along), fine), "hand_r"
 
 
 # Half a metre of foam: a cuff, curled fingers, a thumb and the one that says who is number one.
 FOAM = np.array([
-    [-0.075, 0], [-0.085, 0.1], [-0.11, 0.16], [-0.115, 0.23], [-0.1, 0.265], [-0.075, 0.27], [-0.04, 0.285],
-    [-0.012, 0.28], [0.0, 0.3], [0.0, 0.47], [0.015, 0.51], [0.05, 0.51], [0.066, 0.47], [0.072, 0.25],
-    [0.085, 0.225], [0.125, 0.25], [0.147, 0.23], [0.135, 0.19], [0.09, 0.13], [0.075, 0],
+    [-0.075, 0], [-0.085, 0.1], [-0.12, 0.15], [-0.128, 0.21], [-0.115, 0.24], [-0.085, 0.245], [-0.05, 0.262],
+    [-0.01, 0.268], [0.022, 0.265], [0.034, 0.29], [0.034, 0.46], [0.047, 0.5], [0.08, 0.5], [0.095, 0.46],
+    [0.1, 0.235], [0.112, 0.205], [0.152, 0.215], [0.17, 0.19], [0.155, 0.155], [0.1, 0.1], [0.08, 0],
 ])  # fmt: skip
 
 
-def _foam_finger(root, across, along, out):
-    """A flat outline with a rounded edge, front and back."""
+# The corners that still show from further away.
+FOAM_CORNERS = [0, 2, 4, 8, 11, 12, 14, 16, 17, 20]
+
+
+def _foam_finger(root, across, along, out, fine):
+    """A flat outline, front and back, with a rounded edge up close."""
+    if not fine:
+        outline = FOAM[FOAM_CORNERS]
+        p = np.concatenate([root + np.outer(outline[:, 0], across) + np.outer(outline[:, 1], along) + out * z for z in (-0.03, 0.03)])
+        face = np.array(_ears(outline))
+        return p, np.vstack([face[:, ::-1], _grid(2, len(outline)), face + len(outline)])
     n = len(FOAM)
     turn = np.roll(FOAM, -1, 0) - np.roll(FOAM, 1, 0)
     inner = FOAM + np.stack([turn[:, 1], -turn[:, 0]], 1) / np.linalg.norm(turn, axis=1)[:, None] * 0.012

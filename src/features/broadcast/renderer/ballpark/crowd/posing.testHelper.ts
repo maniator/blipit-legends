@@ -1,3 +1,5 @@
+import "./inflate.testHelper";
+
 import { readFileSync } from "node:fs";
 import { DataUtils } from "three";
 
@@ -10,7 +12,7 @@ export type Point = readonly [number, number, number];
 
 export const PART = { head: 16, body: 17 } as const;
 
-export const readLibrary = (): CrowdLibrary => {
+export const readLibrary = (): Promise<CrowdLibrary> => {
   const file = readFileSync("public/broadcast/ballpark/crowd.bin");
   return parseCrowd(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, plainFaces(1)); // prettier-ignore
 };

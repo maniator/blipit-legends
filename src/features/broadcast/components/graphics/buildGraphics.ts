@@ -7,7 +7,6 @@ import {
   battingStat,
   currentBatterId,
   currentPitcher,
-  fieldingTeam,
   ordinal,
   pitcherEntry,
   pitchingLine,
@@ -123,7 +122,7 @@ const inningGraphic = (event: PitchEvent | StealEvent): BroadcastGraphic => {
     kind: "inning",
     team,
     title: `${team === 0 ? "Middle" : "End"} of the ${ordinal(inning)}`,
-    detail: `${after.teamLabels[team]}: ${runs} R, ${hits} H, ${left} left on base`,
+    detail: `${runs} R, ${hits} H, ${left} left on base`,
     people: [],
     hold: 7,
     weight: 1,
@@ -137,16 +136,14 @@ const matchupGraphic = (
 ): BroadcastGraphic => {
   const batterId = currentBatterId(state);
   const batter = batterPerson(state, state.atBat, batterId);
+  const last = lastResult(history, batterId, seq);
   return {
     id: `${seq}-matchup`,
     kind: "matchup",
     team: state.atBat,
-    title: "At bat",
-    detail: null,
-    people: [
-      { ...batter, last: lastResult(history, batterId, seq) },
-      pitcherPerson(state, fieldingTeam(state), currentPitcher(state).id),
-    ],
+    title: batter.name,
+    detail: [batter.role, batter.line].filter(Boolean).join(" · "),
+    people: last ? [{ role: "Last time up", name: last, line: null }] : [],
     hold: 6,
     weight: 0,
   };

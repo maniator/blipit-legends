@@ -192,6 +192,140 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await expect(panel.getByText(/auto-skip/)).toBeInViewport();
   });
 
+  // Two tests, because one would need most of its time limit even on an idle machine.
+  for (const [half, screens] of [
+    ["smaller", SCREENS.slice(0, 7)],
+    ["larger", SCREENS.slice(7)],
+  ] as const) {
+    test(`the manager panel opens over a waiting decision on the ${half} screens`, async ({
+      page,
+    }) => {
+      await enter3D(page);
+      await loadDecision(page);
+      const decision = page.getByTestId("manager-decision-panel");
+      await expect(decision).toBeVisible({ timeout: 30_000 });
+      await page.getByRole("button", { name: "Pause", exact: true }).click();
+      const open = page.getByRole("button", { name: "Manager", exact: true });
+      for (const [name, width, height] of screens) {
+        await test.step(name, async () => {
+          await page.setViewportSize({ width, height });
+          await open.click();
+          await expect(page.getByTestId("manager-mode-toggle")).toBeInViewport();
+          // The smallest screens have to scroll the panel to reach this one.
+          const substitution = page.getByRole("button", { name: "Substitution" });
+          await substitution.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
+          await expect(substitution).toBeInViewport({ ratio: 1 });
+          await page.getByRole("button", { name: "Close manager" }).click();
+          await expect(decision).toBeInViewport({ ratio: 0.5 });
+        });
+      }
+    });
+  }
+
+  test("the scorebug keeps to a corner and cards to a slim strip on every screen", async ({
+    page,
+  }) => {
+    await enter3D(page);
+    await loadDecision(page);
+    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await page.getByRole("button", { name: "Send up pinch hitter" }).click();
+    const card = page.getByTestId("broadcast-graphic");
+    await expect(card).toBeVisible();
+    // The most that any card says: an inning summary, then a strikeout with both players.
+    const wordings = [
+      ["Middle of the 10th", "10 R, 11 H, 3 left on base", ""],
+      ["Double play", "", "C. Montgomery-Jones 5.2 IP, 7 H, 3 R, 9 K"],
+    ];
+    for (const [name, width, height] of SCREENS) {
+      await test.step(name, async () => {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        for (const [title, detail, person] of wordings) {
+          const size = await card.evaluate(
+            (element, words) => {
+              const [headline, people] = element.lastElementChild!.children;
+              headline.children[0].textContent = words[0];
+              headline.children[1].textContent = words[1];
+              (people as HTMLElement).style.display = words[2] ? "" : "none";
+              const [role, player] = people.firstElementChild!.children;
+              role.textContent = words[2] && "Pitching";
+              player.textContent = words[2];
+              const picture = element.closest('[data-testid="broadcast-stage"]')!;
+              const bug = picture.querySelector('[data-testid="broadcast-scorebug"]')!;
+              const [box, frame, corner] = [element, picture, bug].map((e) =>
+                e.getBoundingClientRect(),
+              );
+              return {
+                height: box.height,
+                clearance: frame.bottom - box.top,
+                width: box.width / frame.width,
+                bugWidth: corner.width / frame.width,
+                collides: corner.bottom > box.top && corner.right > box.left,
+              };
+            },
+            [title, detail, person],
+          );
+          const label = JSON.stringify(size);
+          expect(size.height, label).toBeLessThanOrEqual(64);
+          // The controls are up as well, because the game is paused.
+          expect(size.clearance, label).toBeLessThanOrEqual(width > 640 ? 150 : 138);
+          if (width > 640) expect(size.width, label).toBeLessThanOrEqual(0.36);
+          expect(size.bugWidth, label).toBeLessThan(0.6);
+          expect(size.collides, label).toBe(false);
+        }
+      });
+    }
+  });
+
+  test("a decision behind the manager panel is not timed", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await enter3D(page);
+    await loadDecision(page);
+    const decision = page.getByTestId("manager-decision-panel");
+    await expect(decision).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Manager", exact: true }).click();
+    await expect(decision).toBeHidden();
+    // Longer than a decision lasts when it can be seen.
+    await page.waitForTimeout(12_000);
+    await expect(decision).toBeAttached();
+    await page.getByRole("button", { name: "Close manager" }).click();
+    await expect(decision.getByText(/auto-skip/)).toBeVisible();
+    await page.getByRole("button", { name: "Manager", exact: true }).click();
+    await page.getByTestId("manager-mode-toggle").uncheck();
+    await expect(decision).toHaveCount(0);
+  });
+
+  test("a paused game takes several changes in a row", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await enter3D(page);
+    await loadDecision(page);
+    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await page.getByRole("button", { name: "Manager", exact: true }).click();
+    const panel = page.getByTestId("substitution-panel");
+    const substitute = async (row: number): Promise<string> => {
+      await page.getByRole("button", { name: "Substitution" }).click();
+      await expect(panel.getByTestId("substitution-wait")).toHaveCount(0);
+      await panel.getByLabel("Player to replace").selectOption({ index: row });
+      const bench = panel.getByLabel("Bench player to bring in").locator("option:checked");
+      const name = (await bench.textContent())!.replace(/ \(.*/, "");
+      await panel.getByRole("button", { name: "Sub In" }).click();
+      return name;
+    };
+    const leadoff = await substitute(0);
+    await page.getByRole("button", { name: "Substitution" }).click();
+    const order = panel.getByLabel("Player to replace").locator("option");
+    await expect(order.first()).toContainText(leadoff);
+    await panel.getByRole("button", { name: "Close substitution panel" }).click();
+
+    // The third hitter is at the plate, so the scorebug shows this one at once.
+    const batter = await substitute(2);
+    await expect(page.getByTestId("bug-batter")).toHaveText(batter.split(" ").pop()!);
+    await page.getByRole("button", { name: "Close manager" }).click();
+    await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+  });
+
   for (const full of [false, true]) {
     test(`a pinch hitter chosen during a pitch bats next${full ? ", in full screen" : ""}`, async ({
       page,

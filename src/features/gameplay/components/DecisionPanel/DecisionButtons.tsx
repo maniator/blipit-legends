@@ -109,6 +109,7 @@ const DecisionButtons: React.FunctionComponent<Props> = ({
     case "pinch_hitter":
       return (
         <PinchHitterDecisionButtons
+          key={`${pendingDecision.teamIdx}-${pendingDecision.lineupIdx}`}
           candidates={pendingDecision.candidates}
           teamIdx={pendingDecision.teamIdx}
           lineupIdx={pendingDecision.lineupIdx}

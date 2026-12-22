@@ -7,6 +7,8 @@ export interface Credit {
   licenseUrl: string;
 }
 
+/** Full license texts of the software 3D Broadcast is built with, eSpeak NG's source included. */
+const THIRD_PARTY = "/broadcast/third-party-licenses.txt";
 const CC0 = {
   license: "CC0 1.0 (public domain)",
   licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
@@ -79,6 +81,12 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         source: "https://ambientcg.com",
         ...CC0,
       },
+      {
+        what: "Photos of the sky",
+        by: "“Kloofendal 48d Partly Cloudy” and “Belfast Sunset” by Poly Haven. Cropped, resized and turned.",
+        source: "https://polyhaven.com",
+        ...CC0,
+      },
     ],
   },
   {
@@ -115,12 +123,14 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         by: "eSpeak NG and its contributors, through phonemizer.js.",
         license: "GPL 3.0 or later",
         source: "https://github.com/espeak-ng/espeak-ng",
-        licenseUrl: "https://www.gnu.org/licenses/gpl-3.0.html",
+        licenseUrl: THIRD_PARTY,
       },
       {
         what: "Running the studio voices in your browser",
         by: "ONNX Runtime. Copyright © Microsoft Corporation.",
-        ...mit("https://github.com/microsoft/onnxruntime"),
+        license: "MIT License",
+        source: "https://github.com/microsoft/onnxruntime",
+        licenseUrl: THIRD_PARTY,
       },
     ],
   },
@@ -130,7 +140,9 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
       {
         what: "3D graphics",
         by: "three.js authors.",
-        ...mit("https://github.com/mrdoob/three.js", "blob/dev/LICENSE"),
+        license: "MIT License",
+        source: "https://github.com/mrdoob/three.js",
+        licenseUrl: THIRD_PARTY,
       },
       {
         what: "App framework",

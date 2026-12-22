@@ -3,6 +3,7 @@ import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
 import { sampleActor, sampleBall, toWorld } from "./sampling";
@@ -48,8 +49,12 @@ let all: Shown[];
 // Sampling every athlete through whole games takes a while on shared CI machines.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-beforeAll(() => {
-  games = SEEDS.map((seed) => broadcast(playGame(seed).events, "realistic"));
+beforeAll(async () => {
+  games = [];
+  for (const seed of SEEDS) {
+    await takeTurn();
+    games.push(broadcast(playGame(seed).events, "realistic"));
+  }
   all = games.flat();
 });
 
@@ -84,7 +89,7 @@ describe("buildPlayScript over complete games", () => {
     }
   });
 
-  it("never moves anyone faster than a person can move", () => {
+  it("never moves anyone faster than a person can move", async () => {
     const problems: string[] = [];
     // Every steal and ball in play; a few routine pitches stand for the rest.
     const picked = all.filter(({ script }, n) => {
@@ -92,6 +97,7 @@ describe("buildPlayScript over complete games", () => {
       return event.kind === "steal" || ("contact" in event && event.contact) || n % 40 === 0;
     });
     for (const { script } of picked.filter((_, n) => n % 3 === 0 || STRESS)) {
+      await takeTurn();
       const from = Math.max(0, script.highlight[0]);
       script.actors.forEach((track, i) => {
         if (track.path.length < 3) return;

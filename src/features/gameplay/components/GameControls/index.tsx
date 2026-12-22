@@ -90,7 +90,13 @@ const GameControls: React.FunctionComponent<Props> = ({
     handleToggleAlertMute,
     currentSaveId,
     setCurrentSaveId,
-  } = useGameControls({ gameStarted });
+    notifySaveLoaded,
+  } = useGameControls({ gameStarted, managerModeAllowed });
+
+  const handleLoadSave = (slot: SaveRecord) => {
+    onLoadSave?.(slot);
+    notifySaveLoaded();
+  };
 
   const { teams: customTeamDocs } = useCustomTeams();
   // Resolve display labels for raw game-state team IDs (e.g. `ct_...` -> team name)
@@ -186,7 +192,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             decisionValues={decisionValues}
             currentSaveId={currentSaveId}
             onSaveIdChange={setCurrentSaveId}
-            onLoadSave={onLoadSave}
+            onLoadSave={onLoadSave && handleLoadSave}
             gameStarted={gameStarted}
           />
         </React.Suspense>

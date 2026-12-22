@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,6 +25,16 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   setSpeechRate: vi.fn(),
   playVictoryFanfare: vi.fn(),
   play7thInningStretch: vi.fn(),
+}));
+
+vi.mock("@feat/gameplay/hooks/useGameRefs", () => ({
+  useGameRefs: vi.fn(() => ({ skipDecision: false })),
+}));
+
+vi.mock("@feat/saves/components/SavesModal", () => ({
+  default: ({ onLoadSave }: { onLoadSave?: (slot: unknown) => void }) => (
+    <button onClick={() => onLoadSave?.({ id: "save_1" })}>Load test save</button>
+  ),
 }));
 
 vi.mock("@feat/saves/hooks/useSaveStore", () => ({
@@ -72,6 +83,15 @@ describe("GameControls", () => {
     });
   });
 
+  it("loading a save calls onLoadSave and tells decision tracking about the load", async () => {
+    const onLoadSave = vi.fn();
+    renderWithContext(<GameControls gameStarted onLoadSave={onLoadSave} />);
+    expect(vi.mocked(useGameRefs).mock.lastCall?.[0].loadCount).toBe(0);
+    await userEvent.click(await screen.findByText("Load test save"));
+    expect(onLoadSave).toHaveBeenCalledWith({ id: "save_1" });
+    expect(vi.mocked(useGameRefs).mock.lastCall?.[0].loadCount).toBe(1);
+  });
+
   it("does NOT show Batter Up button (removed in favor of Play ball dialog)", () => {
     renderWithContext(<GameControls />, makeContextValue({ gameOver: false }));
     expect(screen.queryByRole("button", { name: /batter up/i })).not.toBeInTheDocument();
@@ -90,6 +110,17 @@ describe("GameControls", () => {
   it("does NOT show Manager Mode checkbox when managerModeAllowed=false", () => {
     renderWithContext(<GameControls gameStarted managerModeAllowed={false} />);
     expect(screen.queryByRole("checkbox", { name: /manager mode/i })).not.toBeInTheDocument();
+  });
+
+  it("asks a spectator for no decision, whatever another tab has set", async () => {
+    localStorage.setItem("managerMode", "true");
+    const ctx = makeContextValue({ pendingDecision: { kind: "bunt" } });
+    const { unmount } = renderWithContext(<GameControls gameStarted />, ctx);
+    expect(await screen.findByTestId("manager-decision-panel")).toBeInTheDocument();
+    unmount();
+    renderWithContext(<GameControls gameStarted managerModeAllowed={false} />, ctx);
+    expect(screen.queryByTestId("manager-decision-panel")).not.toBeInTheDocument();
+    expect(localStorage.getItem("managerMode")).toBe("true");
   });
 
   it("shows Decision Tuning toggle in spectator mode (managerModeAllowed=false, gameStarted=true)", () => {

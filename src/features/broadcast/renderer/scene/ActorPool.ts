@@ -8,7 +8,7 @@ import type {
 } from "@feat/broadcast/renderer/types";
 import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
 import { faceFor } from "@feat/broadcast/timeline/moods";
-import { sampleActor, sampleBall } from "@feat/broadcast/timeline/sampling";
+import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
@@ -72,7 +72,9 @@ export class ActorPool {
     const key = keyOf(track);
     let entry = this.entries.get(key);
     if (!entry) {
-      entry = { character: this.library.create(this.specFor(track, script)), usedAt: 0 };
+      // New people count as just used: otherwise the first to go would be whoever was built last.
+      const character = this.library.create(this.specFor(track, script));
+      entry = { character, usedAt: this.frameNumber };
       entry.character.object.name = `actor:${key}`;
       this.root.add(entry.character.object);
       this.entries.set(key, entry);
@@ -136,7 +138,7 @@ export class ActorPool {
     }
     for (const { character, usedAt } of this.entries.values())
       if (usedAt !== this.frameNumber) character.object.visible = false;
-    if (this.entries.size > KEEP) this.evict();
+    if (this.entries.size > KEEP) this.evict(script);
   }
 
   /** Returns how far away the person appears to be; infinitely far when out of the picture. */
@@ -152,11 +154,9 @@ export class ActorPool {
     object.position.set(root.at[0], ground, root.at[1]);
     object.rotation.y = root.yaw;
     object.scale.setScalar(scale);
-    this.sphere.center.set(
-      root.at[0] + pose.pelvis[0] * scale,
-      1,
-      root.at[1] + pose.pelvis[2] * scale,
-    );
+    // A slide carries the body metres from its root, in the direction the player faces.
+    const [x, , z] = toWorld(root, scale, pose.pelvis);
+    this.sphere.center.set(x, ground + 1, z);
     object.visible = this.frustum.intersectsSphere(this.sphere);
     if (!object.visible) return Infinity;
     // A long lens brings people close: what matters is how large they are in the picture.
@@ -168,10 +168,13 @@ export class ActorPool {
     return distance;
   }
 
-  private evict(): void {
-    const old = [...this.entries].sort((a, b) => a[1].usedAt - b[1].usedAt);
+  /** Lets the longest unused go, but never anyone in this play: the clock waits for its cast. */
+  private evict(script: PlayScript): void {
+    const cast = new Set(script.actors.map(keyOf));
+    const old = [...this.entries]
+      .filter(([key]) => !cast.has(key))
+      .sort((a, b) => a[1].usedAt - b[1].usedAt);
     for (const [key, entry] of old.slice(0, this.entries.size - KEEP)) {
-      if (entry.usedAt === this.frameNumber) return;
       this.root.remove(entry.character.object);
       entry.character.dispose();
       this.entries.delete(key);

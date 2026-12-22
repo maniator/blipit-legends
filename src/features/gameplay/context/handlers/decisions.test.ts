@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeLogs, makeState } from "@test/testHelpers";
 
+import type { DecisionType } from "../decisionTypes";
 import { handleDecisionsAction } from "./decisions";
 
 // ---------------------------------------------------------------------------
@@ -271,6 +272,58 @@ describe("handleDecisionsAction — make_substitution (batter)", () => {
     expect(next?.lineupOrder[0][0]).toBe("bench1");
     expect(next?.rosterBench[0]).toContain("batter1");
     expect(next?.rosterBench[0]).not.toContain("bench1");
+  });
+
+  describe("while a decision is waiting", () => {
+    const substitute = (pendingDecision: DecisionType, lineupIdx: number) => {
+      const { log } = makeLogs();
+      const state = makeState({
+        lineupOrder: [["batter1", "batter2"], []],
+        rosterBench: [["bench1", "bench2"], []],
+        batterIndex: [0, 0],
+        pendingDecision,
+      });
+      return handleDecisionsAction(
+        state,
+        {
+          type: "make_substitution",
+          payload: { teamIdx: 0, kind: "batter", lineupIdx, benchPlayerId: "bench1" },
+        },
+        { log },
+      );
+    };
+    const pinchHitter: DecisionType = {
+      kind: "pinch_hitter",
+      candidates: [
+        { id: "bench1", name: "Bench One", contactMod: 0, powerMod: 0 },
+        { id: "bench2", name: "Bench Two", contactMod: 0, powerMod: 0 },
+      ],
+      teamIdx: 0,
+      lineupIdx: 0,
+    };
+
+    it.each<DecisionType>([
+      { kind: "steal", base: 0, successPct: 80 },
+      { kind: "bunt" },
+      { kind: "count30" },
+      { kind: "defensive_shift" },
+    ])("keeps a waiting $kind decision", (decision) => {
+      const next = substitute(decision, 0);
+      expect(next?.lineupOrder[0][0]).toBe("bench1");
+      expect(next?.pendingDecision).toBe(decision);
+    });
+
+    it("clears a pinch_hitter decision when its batter is replaced", () => {
+      expect(substitute(pinchHitter, 0)?.pendingDecision).toBeNull();
+    });
+
+    it("keeps a pinch_hitter decision when another slot is replaced, minus the used player", () => {
+      const pending = substitute(pinchHitter, 1)?.pendingDecision;
+      expect(pending).toMatchObject({ kind: "pinch_hitter", lineupIdx: 0 });
+      expect(pending?.kind === "pinch_hitter" && pending.candidates.map((c) => c.id)).toEqual([
+        "bench2",
+      ]);
+    });
   });
 
   it("logs the substitution with player names", () => {
