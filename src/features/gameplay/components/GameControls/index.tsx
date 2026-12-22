@@ -9,6 +9,7 @@ import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
 
+import ClassicDecision from "./ClassicDecision";
 import { SPEED_STEP_LABELS, SPEED_STEPS } from "./constants";
 import ManagerDecisionValuesPanel from "./ManagerDecisionValuesPanel";
 import ManagerModeControls from "./ManagerModeControls";
@@ -26,7 +27,6 @@ import {
 import { useGameControls } from "./useGameControls";
 import VolumeControls from "./VolumeControls";
 
-const DecisionPanel = React.lazy(() => import("@feat/gameplay/components/DecisionPanel"));
 const InstructionsModal = React.lazy(() => import("@feat/help/components/InstructionsModal"));
 const SavesModal = React.lazy(() => import("@feat/saves/components/SavesModal"));
 
@@ -117,13 +117,13 @@ const GameControls: React.FunctionComponent<Props> = ({
         typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
         window.matchMedia("(max-width: 768px)").matches;
-      if (!isMobile) return;
       if (open) {
-        if (pausedBeforePanelRef.current === null) {
+        if (isMobile && pausedBeforePanelRef.current === null) {
           pausedBeforePanelRef.current = paused;
           if (!paused) setPaused(true);
         }
       } else if (pausedBeforePanelRef.current !== null) {
+        // Whatever the width is by now: the phone may have been turned while the panel was open.
         const prior = pausedBeforePanelRef.current;
         pausedBeforePanelRef.current = null;
         if (paused !== prior) setPaused(prior);
@@ -276,9 +276,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         />
       )}
       {!inBroadcast && gameStarted && managerMode && (
-        <React.Suspense fallback={null}>
-          <DecisionPanel strategy={strategy} countdownPaused={paused} />
-        </React.Suspense>
+        <ClassicDecision strategy={strategy} paused={paused} />
       )}
     </>
   );
