@@ -8,6 +8,7 @@ import { getDb } from "@storage/db";
 import type { SeasonRecord } from "@storage/types";
 
 import {
+  AbandonButton,
   AbandonDialog,
   AbandonDialogActions,
   AbandonError,
@@ -16,10 +17,14 @@ import {
   DangerButton,
 } from "./styles";
 
-type Props = { season: Pick<SeasonRecord, "id" | "name"> };
+type Props = {
+  season: Pick<SeasonRecord, "id" | "name">;
+  /** The button is about to leave the page, so the focus needs another place. */
+  onAbandoned?: () => void;
+};
 
-/** Ends the active season after a confirmation, which frees the user to start a new one. */
-const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season }) => {
+/** Ends the active season after a confirmation, which frees its teams for another league. */
+const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season, onAbandoned }) => {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
   const titleId = React.useId();
   const descriptionId = React.useId();
@@ -60,14 +65,20 @@ const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season }) => {
       setSaving(false);
     }
     dialogRef.current?.close();
+    onAbandoned?.();
   };
 
   return (
     <>
-      <DangerButton type="button" onClick={open} data-testid="abandon-season-button">
+      <AbandonButton
+        type="button"
+        onClick={open}
+        aria-label={`Abandon season: ${season.name}`}
+        data-testid="abandon-season-button"
+      >
         Abandon season
-      </DangerButton>
-      {/* In the body, so a page can put the button inside a live region such as a banner. */}
+      </AbandonButton>
+      {/* In the body, out of reach of the styles of the card that holds the button. */}
       {createPortal(
         <AbandonDialog
           ref={dialogRef}
@@ -80,8 +91,9 @@ const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season }) => {
         >
           <AbandonTitle id={titleId}>Abandon &apos;{season.name}&apos;?</AbandonTitle>
           <p id={descriptionId} style={{ margin: 0 }}>
-            In-flight games are kept for reference but the season won&apos;t continue. This cannot
-            be undone.
+            This season ends now, without a champion. You can still look at its results, but its
+            games can&apos;t be played any more. Its teams are free to join another league. This
+            can&apos;t be undone.
           </p>
           {problem && <AbandonError role="alert">{problem}</AbandonError>}
           <AbandonDialogActions>
@@ -90,7 +102,7 @@ const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season }) => {
               onClick={() => dialogRef.current?.close()}
               disabled={saving}
             >
-              Cancel
+              Keep playing
             </CancelButton>
             <DangerButton
               type="button"
@@ -98,7 +110,7 @@ const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season }) => {
               disabled={saving}
               data-testid="confirm-abandon-season"
             >
-              Abandon
+              Abandon season
             </DangerButton>
           </AbandonDialogActions>
         </AbandonDialog>,

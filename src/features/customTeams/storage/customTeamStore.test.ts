@@ -70,7 +70,7 @@ describe("customTeamStore lock — active season guard", () => {
 
     await expect(store.updateCustomTeam(teamId, { name: "Changed" })).rejects.toMatchObject({
       teamId,
-      message: "This team is playing in your active season. Finish or abandon the season first.",
+      message: "This team is playing in a league right now. Finish or abandon that season first.",
     });
   });
 

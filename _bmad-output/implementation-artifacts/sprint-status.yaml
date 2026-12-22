@@ -822,6 +822,11 @@ development_status:
     status: done
     description: "Story 19.33: PR 473"
 
+  19-35-several-leagues-at-once:
+    status: in-progress
+    priority: P1
+    description: "Story 19.35: Each team in one league at a time, and a card for every league in play"
+
   19-30-longer-seasons-for-eight-teams:
     status: done
     description: "Story 19.30: PR 451"

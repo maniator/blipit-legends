@@ -192,7 +192,7 @@ describe("HomeScreen", () => {
     expect(screen.getByText(/league mode/i)).toBeInTheDocument();
   });
 
-  it("shows idle league CTA with Start a Season button", () => {
+  it("shows idle league CTA with a button to start a league", () => {
     const onStartLeague = vi.fn();
     render(
       <HomeScreen
@@ -204,7 +204,7 @@ describe("HomeScreen", () => {
     );
 
     expect(screen.getByTestId("home-browse-leagues-button")).toBeInTheDocument();
-    expect(screen.getByText("Start a Season")).toBeInTheDocument();
+    expect(screen.getByText("Start a League")).toBeInTheDocument();
     expect(screen.queryByTestId("home-continue-season-button")).not.toBeInTheDocument();
   });
 
@@ -215,8 +215,7 @@ describe("HomeScreen", () => {
         onNewGame={noop}
         onLoadSaves={noop}
         onManageTeams={noop}
-        activeSeasonId="season_1"
-        activeSeasonLabel="Spring 2026 · day 3 / 14"
+        leaguesInPlay={[{ id: "season_1", label: "Spring 2026 · day 3 / 14" }]}
         onContinueSeason={onContinueSeason}
       />,
     );
@@ -224,8 +223,31 @@ describe("HomeScreen", () => {
     expect(screen.getByText(/continue season/i)).toBeInTheDocument();
     expect(screen.getByText("Spring 2026 · day 3 / 14")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("home-continue-season-button"));
-    expect(onContinueSeason).toHaveBeenCalled();
+    expect(onContinueSeason).toHaveBeenCalledExactlyOnceWith("season_1");
     expect(screen.queryByTestId("home-browse-leagues-button")).not.toBeInTheDocument();
+  });
+
+  it("lists several leagues in play, and leads to the page that shows them", () => {
+    const onStartLeague = vi.fn();
+    render(
+      <HomeScreen
+        onNewGame={noop}
+        onLoadSaves={noop}
+        onManageTeams={noop}
+        leaguesInPlay={[
+          { id: "a", label: "Coast League · day 3 / 14" },
+          { id: "b", label: "Hill League · the final" },
+        ]}
+        onContinueSeason={noop}
+        onStartLeague={onStartLeague}
+      />,
+    );
+    const teaser = screen.getByTestId("league-play-teaser");
+    expect(teaser).toHaveTextContent("2 Leagues in Play");
+    expect(teaser).toHaveTextContent("Coast League · day 3 / 14");
+    expect(teaser).toHaveTextContent("Hill League · the final");
+    fireEvent.click(screen.getByRole("button", { name: "See your leagues" }));
+    expect(onStartLeague).toHaveBeenCalledOnce();
   });
 });
 
