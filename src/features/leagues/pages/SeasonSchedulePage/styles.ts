@@ -1,4 +1,6 @@
-import styled from "styled-components";
+import { mq } from "@shared/utils/mediaQueries";
+import { Link } from "react-router";
+import styled, { css } from "styled-components";
 
 export const PageTitle = styled.h1`
   font-size: ${({ theme }) => theme.fontSizes.h1};
@@ -23,7 +25,7 @@ export const DayHeader = styled.h2`
   letter-spacing: 0.06em;
 `;
 
-export const GameRow = styled.div`
+const gameRow = css`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
@@ -37,17 +39,76 @@ export const GameRow = styled.div`
   }
 `;
 
-export const GameRowAway = styled.span`
+export const GameRow = styled.div`
+  ${gameRow}
+`;
+
+/** A finished game. The whole row opens its breakdown. */
+export const FinishedGameRow = styled(Link)`
+  ${gameRow}
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  text-decoration: none;
+
+  &:hover {
+    background: ${({ theme }) => theme.colors.bgSurface};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+  }
+`;
+
+const teamColumn = css`
   font-weight: 600;
   color: ${({ theme }) => theme.colors.textPrimary};
   min-width: 48px;
+`;
+
+export const GameRowAway = styled.span`
+  ${teamColumn}
+  /* Three-letter names line up at the @. Full names differ too much in length for that. */
   text-align: right;
+
+  ${mq.notMobile} {
+    text-align: left;
+  }
+
+  ${mq.phoneLandscape} {
+    text-align: left;
+  }
 `;
 
 export const GameRowHome = styled.span`
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.textPrimary};
-  min-width: 48px;
+  ${teamColumn}
+`;
+
+/** For upright phones, which have no room for two full names. */
+export const ShortTeamName = styled.span`
+  ${mq.notMobile} {
+    display: none;
+  }
+
+  ${mq.phoneLandscape} {
+    display: none;
+  }
+`;
+
+export const FullTeamName = styled.span`
+  display: none;
+
+  ${mq.notMobile} {
+    display: inline;
+  }
+
+  ${mq.phoneLandscape} {
+    display: inline;
+  }
+`;
+
+/** Shows that a finished game can be opened. */
+export const GameRowArrow = styled.span`
+  color: ${({ theme }) => theme.colors.textHint};
 `;
 
 export const GameRowResult = styled.span`

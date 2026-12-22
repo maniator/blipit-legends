@@ -1,0 +1,204 @@
+import * as React from "react";
+
+import type { GameBreakdown, TeamBreakdown } from "@feat/leagues/storage/gameBreakdown";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { BatterGameStatRecord, PitcherGameStatRecord } from "@storage/types";
+
+import SeasonGamePage from "./index";
+import { type LoadedBreakdown, useGameBreakdown } from "./useGameBreakdown";
+
+vi.mock("./useGameBreakdown", () => ({ useGameBreakdown: vi.fn() }));
+
+const batter = (
+  playerId: string,
+  batting: Partial<BatterGameStatRecord["batting"]> = {},
+): BatterGameStatRecord =>
+  ({
+    playerId,
+    nameAtGameTime: `Name ${playerId}`,
+    batting: {
+      atBats: 4,
+      hits: 0,
+      walks: 0,
+      strikeouts: 0,
+      rbi: 0,
+      singles: 0,
+      doubles: 0,
+      triples: 0,
+      homers: 0,
+      sacFlies: 0,
+      ...batting,
+    },
+  }) as BatterGameStatRecord;
+
+const pitcher = (
+  playerId: string,
+  stats: Partial<PitcherGameStatRecord> = {},
+): PitcherGameStatRecord =>
+  ({
+    playerId,
+    nameAtGameTime: `Name ${playerId}`,
+    outsPitched: 27,
+    hitsAllowed: 0,
+    walksAllowed: 0,
+    strikeoutsRecorded: 0,
+    runsAllowed: 0,
+    earnedRuns: 0,
+    saves: 0,
+    holds: 0,
+    blownSaves: 0,
+    ...stats,
+  }) as PitcherGameStatRecord;
+
+const team = (key: string, overrides: Partial<TeamBreakdown>): TeamBreakdown => ({
+  names: { full: `${key} Club`, short: key },
+  customTeamId: `ct_${key}`,
+  runs: 0,
+  hits: 0,
+  batters: [],
+  pitchers: [],
+  ...overrides,
+});
+
+const playedGame: GameBreakdown = {
+  seasonId: "s_1",
+  gameDay: 2,
+  innings: 9,
+  lineScore: [
+    [0, 0, 0, 1, 0, 0, 0, 0, 0],
+    [3, 0, 0, 0, 0, 0, 0, 0, 0],
+  ],
+  teams: [
+    team("AWY", {
+      runs: 1,
+      hits: 5,
+      batters: [batter("a1", { hits: 2, doubles: 2 })],
+      pitchers: [pitcher("ap", { outsPitched: 24, runsAllowed: 3 })],
+    }),
+    team("HOM", {
+      runs: 3,
+      hits: 7,
+      batters: [batter("h1", { hits: 1, homers: 1, rbi: 3 }), batter("h2", { hits: 1 })],
+      pitchers: [
+        pitcher("hp", { outsPitched: 19, runsAllowed: 1 }),
+        pitcher("hc", { outsPitched: 8, saves: 1 }),
+      ],
+    }),
+  ],
+  pitchersOfRecord: { winnerId: "hp", loserId: "ap" },
+  missing: [],
+};
+
+const Address = () => <output>{useLocation().pathname}</output>;
+
+const open = (loaded: LoadedBreakdown | GameBreakdown, state?: object) => {
+  vi.mocked(useGameBreakdown).mockReturnValue(
+    "status" in loaded ? loaded : { status: "ready", breakdown: loaded },
+  );
+  render(
+    <MemoryRouter
+      initialEntries={["/before", { pathname: "/leagues/s_1/games/sg_1", state }]}
+      initialIndex={1}
+    >
+      <Routes>
+        <Route path="/leagues/:seasonId/games/:seasonGameId" element={<SeasonGamePage />} />
+        <Route path="*" element={null} />
+      </Routes>
+      <Address />
+    </MemoryRouter>,
+  );
+};
+
+const cellsOf = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole("cell")
+    .map((cell) => cell.textContent);
+
+describe("SeasonGamePage", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("shows the runs by inning, with an x for the half that wasn't needed", () => {
+    open(playedGame);
+    expect(useGameBreakdown).toHaveBeenCalledWith("sg_1");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("AWY Club @ HOM Club");
+    expect(screen.getByText("Day 3 · Final")).toBeInTheDocument();
+    const [, away, home] = within(
+      screen.getByRole("table", { name: "Runs by inning" }),
+    ).getAllByRole("row");
+    expect(cellsOf(away).slice(-3)).toEqual(["0", "1", "5"]);
+    expect(cellsOf(home).slice(-3)).toEqual(["x", "3", "7"]);
+  });
+
+  it("names the winning, losing and saving pitcher", () => {
+    open(playedGame);
+    expect(screen.getByTestId("pitcher-results")).toHaveTextContent(
+      "Win:Name hpLoss:Name apSave:Name hc",
+    );
+    const pitching = within(screen.getByRole("table", { name: "HOM Club pitching" }));
+    expect(pitching.getByRole("row", { name: /Name hp \(W\) 6\.1 0 1/ })).toBeInTheDocument();
+    expect(pitching.getByRole("row", { name: /Name hc \(SV\) 2\.2/ })).toBeInTheDocument();
+    expect(pitching.getByRole("row", { name: /Total 9\.0/ })).toBeInTheDocument();
+  });
+
+  it("shows each team's batting, with extra-base hits below it", () => {
+    open(playedGame);
+    const batting = within(screen.getByRole("table", { name: "HOM Club batting" }));
+    expect(cellsOf(batting.getByRole("row", { name: /Total/ }))).toEqual([
+      "Total",
+      "8",
+      "2",
+      "3",
+      "0",
+      "0",
+    ]);
+    expect(screen.getByText("Name h1", { selector: "p" })).toHaveTextContent("HR: Name h1");
+    expect(screen.getByText("Name a1 2", { selector: "p" })).toHaveTextContent("2B: Name a1 2");
+  });
+
+  it("opens a player's stats from their name", () => {
+    open(playedGame);
+    fireEvent.click(screen.getByRole("button", { name: "Name h1" }));
+    expect(screen.getByRole("status")).toHaveTextContent("/stats/ct_HOM/players/h1");
+  });
+
+  it("says how many innings an extra-inning game took", () => {
+    open({ ...playedGame, innings: 11 });
+    expect(screen.getByText("Day 3 · Final (11)")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["never-played", /skipped games were really played/],
+    ["forfeit", /9–0 forfeit/],
+  ] as const)("explains a game that was %s and shows only its score", (part, note) => {
+    const teams: GameBreakdown["teams"] = [team("AWY", { runs: 2 }), team("HOM", { runs: 6 })];
+    open({ ...playedGame, teams, lineScore: null, pitchersOfRecord: null, missing: [part] });
+    expect(screen.getByTestId(`missing-${part}`)).toHaveTextContent(note);
+    expect(screen.getByTestId("final-score")).toHaveTextContent("AWY 2, HOM 6");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("pitcher-results")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["loading", "Loading the game."],
+    ["failed", "Go back and try again."],
+    ["not-found", /isn't finished/],
+  ] as const)("has a message when the game is %s", (status, text) => {
+    open({ status });
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it("goes back to the schedule it was opened from", () => {
+    open(playedGame, { fromSchedule: true });
+    fireEvent.click(screen.getByRole("button", { name: "Back to schedule" }));
+    expect(screen.getByRole("status")).toHaveTextContent("/before");
+  });
+
+  it("goes to the season's schedule when it was opened from a link", () => {
+    open(playedGame);
+    fireEvent.click(screen.getByRole("button", { name: "Back to schedule" }));
+    expect(screen.getByRole("status")).toHaveTextContent("/leagues/s_1/schedule");
+  });
+});

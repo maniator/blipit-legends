@@ -1,0 +1,210 @@
+import "fake-indexeddb/auto";
+
+import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
+import type { SeasonGameRecord } from "@feat/league/storage/types";
+import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { type BallgameDb, getDb } from "@storage/db";
+import type { BatterGameStatRecord, CompletedGameRecord } from "@storage/types";
+import { createTestDb } from "@test/helpers/db";
+import { makeRosterSnapshot } from "@test/helpers/league";
+
+import { loadGameBreakdown } from "./gameBreakdown";
+
+vi.mock("@storage/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@storage/db")>()),
+  getDb: vi.fn(),
+}));
+
+const SEASON_ID = "s_1";
+let db: BallgameDb;
+
+const addTeam = (key: "home" | "away") =>
+  db.seasonTeams.insert({
+    id: `st_${key}`,
+    seasonId: SEASON_ID,
+    customTeamId: `ct_${key}`,
+    leagueId: "lg",
+    rosterSnapshot: { ...makeRosterSnapshot(key), city: "Port", abbreviation: key.slice(0, 3) },
+    wins: 0,
+    losses: 0,
+    ties: 0,
+    runDifferential: 0,
+  });
+
+const addGame = (id: string, overrides: Partial<SeasonGameRecord> = {}) =>
+  db.seasonGames.insert({
+    id,
+    seasonId: SEASON_ID,
+    gameDay: 4,
+    homeSeasonTeamId: "st_home",
+    awaySeasonTeamId: "st_away",
+    seriesId: "ser",
+    status: "scheduled",
+    boxscore: null,
+    derivedSeed: id,
+    completedAt: null,
+    claimedBy: null,
+    ...overrides,
+  });
+
+/** A game finished before 2026-12-22, when only the score was kept with the season. */
+const addOldGame = (id: string) =>
+  addGame(id, { status: "completed", boxscore: { homeScore: 3, awayScore: 5 } });
+
+const addRun = (id: string, overrides: Partial<CompletedGameRecord>) =>
+  db.completedGames.insert({
+    id,
+    playedAt: 1,
+    seed: "old",
+    rngState: 1,
+    homeTeamId: "ct_home",
+    awayTeamId: "ct_away",
+    homeScore: 3,
+    awayScore: 5,
+    innings: 10,
+    schemaVersion: 1,
+    ...overrides,
+  });
+
+const addBatter = (gameId: string, playerId: string) => {
+  const row: BatterGameStatRecord = {
+    id: `${gameId}:ct_away:${playerId}`,
+    gameId,
+    teamId: "ct_away",
+    opponentTeamId: "ct_home",
+    playerId,
+    nameAtGameTime: playerId,
+    role: "batter",
+    batting: {
+      atBats: 4,
+      hits: 1,
+      walks: 0,
+      strikeouts: 0,
+      rbi: 0,
+      singles: 1,
+      doubles: 0,
+      triples: 0,
+      homers: 0,
+      sacFlies: 0,
+    },
+    createdAt: 1,
+    schemaVersion: 1,
+  };
+  return db.batterGameStats.insert(row);
+};
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+beforeEach(async () => {
+  db = await createTestDb(getRxStorageMemory());
+  vi.mocked(getDb).mockResolvedValue(db);
+  await db.seasons.insert({
+    id: SEASON_ID,
+    name: "Spring",
+    status: "active",
+    createdAt: 1,
+    preset: "mini",
+    seasonLength: "sprint",
+    masterSeed: "m",
+    leagues: [],
+    currentGameDay: 0,
+    rulesetVersion: 1,
+  });
+  await addTeam("home");
+  await addTeam("away");
+});
+
+afterEach(async () => {
+  await db.close();
+});
+
+describe("loadGameBreakdown", () => {
+  it("adds up for games played by the real engine, and always finds a winner and a loser", async () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `sg${i}`);
+    for (const id of ids) await addGame(id);
+    for (const id of ids) {
+      await runHeadlessGame({ seasonGameId: id, claimToken: "t" });
+      const breakdown = (await loadGameBreakdown(db, id))!;
+
+      expect(breakdown.missing).toEqual([]);
+      const [away, home] = breakdown.teams;
+      for (const [side, team, opponent] of [
+        [0, away, home],
+        [1, home, away],
+      ] as const) {
+        expect(sum(breakdown.lineScore![side])).toBe(team.runs);
+        expect(sum(team.batters.map(({ batting }) => batting.hits))).toBe(team.hits);
+        expect(sum(opponent.pitchers.map((row) => row.runsAllowed))).toBe(team.runs);
+      }
+      const [winner, loser] = away.runs > home.runs ? [away, home] : [home, away];
+      const { winnerId, loserId } = breakdown.pitchersOfRecord!;
+      expect(winner.pitchers.map(({ playerId }) => playerId)).toContain(winnerId);
+      expect(loser.pitchers.map(({ playerId }) => playerId)).toContain(loserId);
+    }
+  }, 60_000);
+
+  it("lists batters in lineup order and names the teams", async () => {
+    await addGame("sg");
+    await runHeadlessGame({ seasonGameId: "sg", claimToken: "t" });
+    const { teams, gameDay } = (await loadGameBreakdown(db, "sg"))!;
+    expect(gameDay).toBe(4);
+    expect(teams[0].names).toEqual({ full: "Port away", short: "awa" });
+    expect(teams[0].batters.slice(0, 3).map(({ playerId }) => playerId)).toEqual([
+      "away_b1",
+      "away_b2",
+      "away_b3",
+    ]);
+  });
+
+  it("says that an old skipped game was never played", async () => {
+    await addOldGame("old");
+    await addRun("old", { rngState: null, innings: 9 });
+    const breakdown = (await loadGameBreakdown(db, "old"))!;
+    expect(breakdown).toMatchObject({
+      missing: ["never-played"],
+      lineScore: null,
+      innings: null,
+      pitchersOfRecord: null,
+    });
+    expect(breakdown.teams.map(({ runs, hits }) => ({ runs, hits }))).toEqual([
+      { runs: 5, hits: null },
+      { runs: 3, hits: null },
+    ]);
+  });
+
+  it("finds the players of an old watched game, saved under another id", async () => {
+    await addOldGame("old");
+    await addRun("another_season", { seed: "different" });
+    await addBatter("another_season", "away_b9");
+    await addRun("game_x", {});
+    await addBatter("game_x", "away_bench");
+    await addBatter("game_x", "away_b2");
+    const { teams, innings, missing } = (await loadGameBreakdown(db, "old"))!;
+    expect(teams[0].batters.map(({ playerId }) => playerId)).toEqual(["away_b2", "away_bench"]);
+    expect(innings).toBe(10);
+    expect(missing).toContain("line-score");
+  });
+
+  it("shows only the score when nothing else was saved", async () => {
+    await addOldGame("old");
+    expect((await loadGameBreakdown(db, "old"))!.missing).toEqual(["line-score", "player-stats"]);
+  });
+
+  it("recognizes a forfeit", async () => {
+    await addGame("ff", {
+      status: "completed",
+      boxscore: { homeScore: 9, awayScore: 0, innings: 9, lineScore: [[], []], hits: [0, 0] },
+    });
+    const { missing, lineScore } = (await loadGameBreakdown(db, "ff"))!;
+    expect(missing).toEqual(["forfeit"]);
+    expect(lineScore).toBeNull();
+  });
+
+  it("has nothing for a game that isn't finished or doesn't exist", async () => {
+    await addGame("sg");
+    expect(await loadGameBreakdown(db, "sg")).toBeNull();
+    expect(await loadGameBreakdown(db, "nope")).toBeNull();
+  });
+});
