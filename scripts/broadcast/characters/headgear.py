@@ -82,7 +82,7 @@ def bill(edge, length, droop, curve, spread, thickness=0.0032):
     """Curved visor grown out of the crown's front edge (ordered left to right)."""
     rows, n = 9, len(edge)
     s = np.linspace(-1, 1, n)
-    out = length * np.sqrt(np.clip(1 - (np.abs(s) * 0.93) ** 2.6, 0, 1))
+    out = length * np.sqrt(np.clip(1 - (np.abs(s) * 0.992) ** 2.6, 0, 1))
     v = []
     for r in range(rows):
         t = r / (rows - 1)

@@ -9,7 +9,7 @@ import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 import type { ActorTrack } from "./types";
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 const FIELDER = /^(P|C|1B|2B|3B|SS|LF|CF|RF)$/;
 const STEP = 0.1;

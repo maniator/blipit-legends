@@ -27,6 +27,14 @@ export function buildTeamFingerprint(
   return fnv1a(team.id + key);
 }
 
+const withoutFielding = <T extends { fielding?: number }>(
+  stats: T | undefined,
+): Omit<T, "fielding"> | undefined => {
+  if (!stats) return undefined;
+  const { fielding: _, ...rest } = stats;
+  return rest;
+};
+
 /**
  * Computes a content-based signature for a single player.
  * Covers only name, role, and stats (batting for hitters; pitching for pitchers).
@@ -36,6 +44,8 @@ export function buildTeamFingerprint(
  * Design notes:
  *   - `position`, `handedness`, `jerseyNumber`, `pitchingRole` are intentionally excluded:
  *     these are editable after creation and must not invalidate a previously issued sig.
+ *   - The `fielding` rating is excluded for the same reason, and because it is filled in
+ *     when a player gets a new ID.
  *   - For pure hitters `pitching` is `undefined`. `JSON.stringify` omits `undefined` values
  *     consistently on both the export side and the re-import side, so the sig is
  *     deterministic across round-trips with no special normalisation needed.
@@ -49,7 +59,9 @@ export function buildTeamFingerprint(
 export function buildPlayerSig(
   player: Pick<TeamPlayer, "name" | "role" | "batting" | "pitching">,
 ): string {
-  const { name, role, batting, pitching } = player;
+  const { name, role } = player;
+  const batting = withoutFielding(player.batting);
+  const pitching = withoutFielding(player.pitching);
   return fnv1a(JSON.stringify({ name, role, batting, pitching }));
 }
 

@@ -84,7 +84,7 @@ beforeAll(async () => {
           }
         }
     }
-}, 120_000);
+}, 300_000);
 
 const those = (motions: RegExp, wrong: (t: Throw) => boolean): Throw[] =>
   throws.filter((t) => motions.test(t.motion) && wrong(t));

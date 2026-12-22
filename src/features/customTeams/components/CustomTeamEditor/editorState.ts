@@ -6,6 +6,7 @@ import {
   DEFAULT_BATTING_STAMINA,
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
+import { estimatedFielding } from "@shared/utils/fielding";
 
 import type {
   CreateCustomTeamInput,
@@ -17,7 +18,13 @@ import type {
 } from "@storage/types";
 
 import { DEFAULT_LINEUP_POSITIONS, REQUIRED_FIELD_POSITIONS } from "./playerConstants";
-import { HITTER_STAT_CAP, hitterStatTotal, PITCHER_STAT_CAP, pitcherStatTotal } from "./statBudget";
+import {
+  HITTER_STAT_CAP,
+  hitterStatTotal,
+  isHitterOverCap,
+  PITCHER_STAT_CAP,
+  pitcherStatTotal,
+} from "./statBudget";
 
 /** A batter row as edited in the form. */
 export interface EditorBatterPlayer {
@@ -32,6 +39,10 @@ export interface EditorBatterPlayer {
   speed: number;
   /** Batting stamina (0–100). Shown in the editor UI. Defaults to DEFAULT_BATTING_STAMINA when absent. */
   stamina?: number;
+  /** Fielding (0–100). Absent while the player is on their estimated rating. */
+  fielding?: number;
+  /** The fielding they came with, which the stat cap allows. Absent when it is the estimate. */
+  givenFielding?: number;
 }
 
 /** A pitcher row as edited in the form. */
@@ -48,6 +59,8 @@ export interface EditorPitcherPlayer {
   pitchingRole?: "SP" | "RP" | "SP/RP";
   /** Pitching stamina (0–100). Shown in the editor UI. Defaults to DEFAULT_PITCHING_STAMINA when absent. */
   stamina?: number;
+  /** Fielding (0–100). Absent while the player is on their estimated rating. */
+  fielding?: number;
 }
 
 export type EditorPlayer = EditorBatterPlayer | EditorPitcherPlayer;
@@ -58,6 +71,14 @@ export type EditorPlayer = EditorBatterPlayer | EditorPitcherPlayer;
  * the player's role.
  */
 export type EditorPlayerPatch = Partial<EditorBatterPlayer> | Partial<EditorPitcherPlayer>;
+
+/** A hitter's stats as the cap sees them, with the estimated glove filled in. */
+export const hitterBudgetOf = (player: EditorBatterPlayer) => {
+  const { contact, power, speed } = player;
+  const given = player.givenFielding ?? estimatedFielding(player.id);
+  const stats = { contact, power, speed, fielding: player.fielding ?? given };
+  return { stats, given, overCap: isHitterOverCap(stats, given) };
+};
 
 export interface EditorState {
   name: string;
@@ -246,6 +267,10 @@ const docBatterToEditor = (p: TeamBatterPlayer): EditorBatterPlayer => ({
   power: p.batting.power,
   speed: p.batting.speed,
   stamina: p.batting.stamina ?? DEFAULT_BATTING_STAMINA,
+  ...(p.batting.fielding !== undefined && {
+    fielding: p.batting.fielding,
+    givenFielding: p.batting.fielding,
+  }),
 });
 
 const docPitcherToEditor = (p: TeamPitcherPlayer): EditorPitcherPlayer => {
@@ -265,6 +290,7 @@ const docPitcherToEditor = (p: TeamPitcherPlayer): EditorPitcherPlayer => {
     control: pitching.control,
     movement: pitching.movement,
     stamina: pitching.stamina ?? DEFAULT_PITCHING_STAMINA,
+    ...(p.pitching?.fielding !== undefined && { fielding: p.pitching.fielding }),
     ...(p.pitchingRole !== undefined && { pitchingRole: p.pitchingRole }),
   };
 };
@@ -338,11 +364,11 @@ export function validateEditorState(state: EditorState): string {
     return `Roster must include at least one player at each of: ${missingPositions.join(", ")}.`;
   }
 
-  // Check hitter stat cap (contact + power + speed ≤ HITTER_STAT_CAP).
+  // Check hitter stat cap (contact + power + speed + half of fielding ≤ HITTER_STAT_CAP).
   for (const player of [...state.lineup, ...state.bench]) {
-    const total = hitterStatTotal(player.contact, player.power, player.speed);
-    if (total > HITTER_STAT_CAP) {
-      return `${player.name || "A hitter"} is over the stat cap (${total} / ${HITTER_STAT_CAP}).`;
+    const { stats, overCap } = hitterBudgetOf(player);
+    if (overCap) {
+      return `${player.name || "A hitter"} is over the stat cap (${hitterStatTotal(stats)} / ${HITTER_STAT_CAP}).`;
     }
   }
 
@@ -411,6 +437,7 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
         control: p.control,
         movement: p.movement,
         stamina: p.stamina ?? DEFAULT_PITCHING_STAMINA,
+        ...(p.fielding !== undefined && { fielding: p.fielding }),
       },
       pitchingRole: normalizedPitchingRole,
     };
@@ -427,6 +454,7 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
       power: p.power,
       speed: p.speed,
       stamina: p.stamina ?? DEFAULT_BATTING_STAMINA,
+      ...(p.fielding !== undefined && { fielding: p.fielding }),
     },
   };
 };

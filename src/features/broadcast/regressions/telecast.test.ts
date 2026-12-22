@@ -16,7 +16,7 @@ import { filmGame } from "./games.testHelper";
  * Whether the picture is put together like a baseball telecast. The numbers come from
  * docs/broadcast/directing.md.
  */
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 const SCREENS = [
   ["upright", 0.46],

@@ -101,7 +101,7 @@ test.describe("Stat Budget — over-cap save blocking", () => {
   }) => {
     await openCreateEditorWithDefaults(page);
     await page.getByTestId("custom-team-name-input").fill("Over Cap Team");
-    // Rename the first lineup player and max their stats (contact + power + speed = 300 >> 150 cap)
+    // Rename the first lineup player and max their stats (contact + power + speed = 300, over the 180 cap before any fielding)
     const lineupSection = page.getByTestId("custom-team-lineup-section");
     await lineupSection.locator('[aria-label="Player name"]').first().fill("Maxed Player");
     for (let i = 0; i < 3; i++) {
@@ -112,7 +112,7 @@ test.describe("Stat Budget — over-cap save blocking", () => {
     await expect(errorSummary).toBeVisible({ timeout: 3_000 });
     const text = await errorSummary.textContent();
     expect(text).toMatch(/over the stat cap/i);
-    expect(text).toMatch(/\d+ \/ 150/);
+    expect(text).toMatch(/\d+ \/ 180/);
   });
 
   test("over-cap error identifies the player by name", async ({ page }) => {

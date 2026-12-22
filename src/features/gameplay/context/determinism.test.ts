@@ -140,33 +140,26 @@ describe("game determinism with player customizations", () => {
     expect(result.lineupOrder).toEqual(customOrder);
   });
 
-  it("two games that share a seed but differ in lineup order produce the same score (v1 — order not yet used in simulation)", () => {
+  it("moving players in the lineup changes the game, because each has their own bat, legs and glove", () => {
     const defaultOrder: [string[], string[]] = [
       metsRoster.batters.map((b) => b.id),
       yankeesRoster.batters.map((b) => b.id),
     ];
+    const play = (lineupOrder: [string[], string[]]): State =>
+      runGame(
+        FIXED_SEED,
+        makeState({
+          teams: ["New York Mets", "New York Yankees"],
+          playerOverrides: customOverrides,
+          lineupOrder,
+        }),
+      );
 
-    const initial1 = makeState({
-      teams: ["New York Mets", "New York Yankees"],
-      playerOverrides: customOverrides,
-      lineupOrder: defaultOrder,
-    });
-    const initial2 = makeState({
-      teams: ["New York Mets", "New York Yankees"],
-      playerOverrides: customOverrides,
-      lineupOrder: customOrder,
-    });
+    const inOrder = play(defaultOrder);
+    const reordered = play(customOrder);
 
-    const result1 = runGame(FIXED_SEED, initial1);
-    const result2 = runGame(FIXED_SEED, initial2);
-
-    // Scores are identical because lineupOrder is stored but not yet read by
-    // the simulation engine (v1). Once the sim consumes lineupOrder this test
-    // should be updated to assert divergence.
-    expect(result1.score).toEqual(result2.score);
-
-    // Each result still carries its own distinct lineup order.
-    expect(result1.lineupOrder).toEqual(defaultOrder);
-    expect(result2.lineupOrder).toEqual(customOrder);
+    expect(inOrder.lineupOrder).toEqual(defaultOrder);
+    expect(reordered.lineupOrder).toEqual(customOrder);
+    expect(reordered.playLog).not.toEqual(inOrder.playLog);
   });
 });

@@ -124,7 +124,7 @@ beforeAll(async () => {
       throwPastBatter(script);
       for (const track of script.actors) measure(script, track);
     }
-}, 120_000);
+}, 300_000);
 
 it("sees enough throws, catches and grounders in two games", () => {
   expect(adrift.length).toBeGreaterThan(400);

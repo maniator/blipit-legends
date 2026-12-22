@@ -1,12 +1,15 @@
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { battingSide } from "@feat/broadcast/timeline/cast";
 import { handPoint } from "@feat/broadcast/timeline/sampling";
+import type { Mesh, MeshStandardMaterial } from "three";
 import { Scene } from "three";
 import { expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
+import { createIdentity } from "../characters/identity";
 import { LooseBat } from "./LooseBat";
+import { personId } from "./rosters";
 
 it.each(["L", "R"] as const)(
   "a dropped bat falls from the hand that had the knob, batting %s",
@@ -37,3 +40,22 @@ it.each(["L", "R"] as const)(
     }
   },
 );
+
+it("a dropped bat keeps the color it had in the hitter's hands", () => {
+  const scene = new Scene();
+  const bat = new LooseBat(scene);
+  const colors = new Set<number>();
+  for (const event of playGame(42).events.filter((e) => e.kind === "pitch")) {
+    const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+    const batter = script.actors.find((a) => a.role === "batter")!;
+    const dropped = batter.equipment.batUntil;
+    if (dropped === undefined || dropped >= script.duration) continue;
+    bat.update(script, dropped);
+    const id = personId(event.before, batter.team!, batter.playerId!);
+    const { material } = scene.children[0] as Mesh<never, MeshStandardMaterial>;
+    expect(material.color.getHex()).toBe(createIdentity({ id, kind: "player" }).bat);
+    colors.add(material.color.getHex());
+  }
+  expect(colors.size).toBeGreaterThan(2);
+  bat.dispose();
+});
