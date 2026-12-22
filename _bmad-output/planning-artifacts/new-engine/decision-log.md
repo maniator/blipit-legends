@@ -107,3 +107,41 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 - FR-14: a player who does something that isn't routine gives a reason, a chance and the alternative, in a `chose` event. Runners taking an extra base do so already.
 - This change was reviewed, code and game. It found no blocker and nine smaller things: eight are fixed with tests, such as a throw ordered during a dive being lost and a bunt sign that could carry over to the other team. The ninth, unearned runs after a dropped foul fly, is on piece 3's list.
 - After it, 1,000 games are clean, and errors are 0.49 a team per game.
+
+## Piece 2: pitch, swing and call, 2026-12-22
+
+- The pitcher picks a pitch and a target by the count, the batter's side and what this batter has already seen. The ball then misses the target by an amount that depends on control and tiredness. The batter judges where it will cross and when, from a look that a good breaking ball spoils, and swings at what he thinks he sees. Contact, a foul, a miss and how the ball leaves the bat all come from how far off the bat was.
+- `Situation.thrown` is new, agreed with "Replace the game engine": the pitches this batter has seen from this pitcher. It is empty again for a pinch hitter or a new pitcher in the middle of a count.
+- A foul 25 degrees up or more, and no more than 100 degrees from center, is a `Launch` past the foul line, so that a fielder can catch it. Asked for by "Build fielding in new engine".
+- Umpires: each misses at their own rate and has a tight, average or wide zone. Misses happen at the edges.
+- Protect gives up power for contact. So does everyone with two strikes, but much less.
+- The computer runs on the first pitch only with a chance well above what it needs, and otherwise waits for a count that suits it. The rule uses the count and how far above its threshold the chance is, and no dice.
+- Numbers of a pitch and a hit are rounded where they are made (4 decimals or fewer). It saves about 3 KB in the middle of a long inning.
+- The limit on the live game record went from 80 to 100 KB. One game in 120 reached 84 KB, in an inning of 245 events.
+
+Measured over 1,000 games each, after the reviews below. Runs and averages wait for piece 3.
+
+| Teams     | Strikeouts | Looking | Walks | Home runs | Called strikes | Umpire misses | Pitches per batter |
+| --------- | ---------- | ------- | ----- | --------- | -------------- | ------------- | ------------------ |
+| Average   | 21.9%      | 24.7%   | 8.6%  | 1.17      | 31.0%          | 7.1%          | 3.83               |
+| Starter   | 22.0%      | 24.0%   | 8.7%  | 1.14      | 30.7%          | 7.1%          | 3.83               |
+| Generated | 22.5%      | 23.5%   | 8.8%  | 1.00      | 30.7%          | 7.1%          | 3.83               |
+| Strong    | 21.7%      | 26.8%   | 8.3%  | 1.42      | 31.8%          | 7.4%          | 3.83               |
+
+Home runs of average teams are in range. Generated teams hit fewer and strong teams more, as their hitters are weaker and stronger. The ball's real flight in piece 3 settles them.
+
+Games won against the same team playing Balanced, 2,400 each: Patient 53.1%, Power 52.5%, Aggressive 51.5%, Contact 49.3%.
+
+### Reviews of piece 2
+
+One code review and one game review, each by a reviewer who had not written it.
+
+- A pitch is harder to read from the side the batter stands on, a slider most and a changeup hardly. Before, sides made no difference, though both managers acted on them. A batter from the other side now strikes out about 4 points less.
+- Velocity counts for more and movement for less. Before, a hard thrower was no better than a soft one.
+- A tired pitcher loses stuff first and only some aim. Before, he hit far too many batters.
+- Protect costs more power. It cuts strikeouts by 5 points, and is about even in value, so it is a real choice.
+- The sign to swing on 3-0 means a pitch that is good to hit, not anything near the zone.
+- The computer doesn't send a runner while its own bunt sign is on, and may run on the first pitch with 8 points to spare instead of 10.
+- A bench player who has to pitch counts as a new pitcher. Broken counts, pitches and umpires in a save or a setup are refused.
+- **Left as it is:** changing strategy during an at-bat. Aggressive first and contact with two strikes won 52% of 3,000 games against Balanced, about the same as always Aggressive.
+- A second reviewer checked the fixes. They found that a save with an impossible pitch, swing, count or strategy could still open and then hang, and that a bench player who pitches in extra innings wasn't charged with the runner on second. Both are fixed with tests.
