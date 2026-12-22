@@ -26,7 +26,7 @@ The device projects also leave out the 3D specs, which set their own viewports.
 
 Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. Each spec's header says how to run it.
 
-The `new-engine` project turns on the hidden switch for the new game engine (`_newEngine` in localStorage) and plays the same specs on it. Its list of specs, and the test left out because a game has only one save there, are in `playwright.config.ts`. `startGameViaPlayBall` checks that the engine that was asked for plays the game. Screenshot comparisons are left out, because the same seed is another game there.
+The `new-engine` project turns on the hidden switch for the new game engine (`_newEngine` in localStorage) and plays the same specs on it. Its list of specs, and the tests left out because a game has only one save there and a league game none, are in `playwright.config.ts`. `startGameViaPlayBall` checks that the engine that was asked for plays the game. Screenshot comparisons are left out, because the same seed is another game there.
 
 The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on all 6 device projects would multiply CI time by 6× for no additional coverage value (PRNG determinism is not viewport-dependent).
 

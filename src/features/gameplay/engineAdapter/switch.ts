@@ -1,6 +1,6 @@
 import { fnv1a } from "@storage/hash";
 
-/** Set to "1" in this browser to play exhibition games on the new engine. For tests and previews. */
+/** Set to "1" in this browser to play new games on the new engine. For tests and previews. */
 export const NEW_ENGINE_KEY = "_newEngine";
 
 export const isNewEngineOn = (): boolean => {

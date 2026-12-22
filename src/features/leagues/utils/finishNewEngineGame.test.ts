@@ -124,6 +124,17 @@ describe("league games on the new engine, when the league pages open", () => {
     expect(teams.map(({ wins }) => wins).sort()).toEqual([0, 1]);
   }, 30_000);
 
+  it("names a champion when the last game of a season was watched", async () => {
+    await addGame("sg_last");
+    const { score, teams } = await keepGame("sg_last", Infinity);
+    await countFinishedLeagueGames(db);
+    const winner = teams[score[1] > score[0] ? 1 : 0].replace("ct_", "st_");
+    expect((await readStoredDocs(db.seasons, ["s_1"]))[0]).toMatchObject({
+      status: "complete",
+      championTeamId: winner,
+    });
+  }, 30_000);
+
   it("finds a game that was left when only the database still has it", async () => {
     await addGame("sg_1");
     const { pitchKey } = await keepGame("sg_1", 20);
