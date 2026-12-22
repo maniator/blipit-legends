@@ -4,7 +4,7 @@ import { solePoint } from "./reach";
 import { CLIPS, GAITS, isLocomotion } from "./registry";
 import { getMotionInfo, sampleMotion } from "./sample";
 import { REST_SKELETON } from "./skeleton";
-import { jointPositions, solvePose, solveTorso } from "./solver";
+import { footTurn, jointPositions, solvePose, solveTorso } from "./solver";
 import type { BodyPose, MotionName, MotionParams, Quat } from "./types";
 import {
   alignFrame,
@@ -12,8 +12,8 @@ import {
   conjugate,
   cross,
   dot,
-  fromYawPitchRoll,
   length,
+  multiply,
   normalize,
   reject,
   rotate,
@@ -89,6 +89,8 @@ export interface LegBends {
   ankle: number;
   /** Foot turned outward from the way the knee points. */
   footTwist: number;
+  /** Sole turned toward the other foot; negative away from it. */
+  footTilt: number;
 }
 
 const DEGREES = 180 / Math.PI;
@@ -118,8 +120,8 @@ export const legBends = (pose: BodyPose, side: "l" | "r"): LegBends => {
   ];
   const thigh = rotate(conjugate(pelvis), normalize(sub(knee, hip)));
   const shin = rotate(conjugate(pelvis), normalize(sub(ankle, knee)));
-  const [yaw, pitch] = side === "l" ? pose.footRotL : pose.footRotR;
-  const toes = rotate(conjugate(pelvis), rotate(fromYawPitchRoll([yaw, pitch, 0]), [0, 0, 1]));
+  const foot = multiply(conjugate(pelvis), footTurn(pose, side, REST_SKELETON));
+  const toes = rotate(foot, [0, 0, 1]);
   // The way the kneecap would face had the hip only swung there, without twisting. Measured from a
   // thigh halfway up, so that neither a crouch nor a long stride is far from it.
   const half = 60 / DEGREES;
@@ -140,6 +142,7 @@ export const legBends = (pose: BodyPose, side: "l" | "r"): LegBends => {
     ankle: -pointed,
     // Toes in line with the shin point no way at all.
     footTwist: Math.abs(pointed) > 65 ? 0 : -out * turnAbout(shin, front, toes),
+    footTilt: Math.asin(clamp(dot(rotate(foot, [1, 0, 0]), shin), -1, 1)) * out * DEGREES,
   };
 };
 

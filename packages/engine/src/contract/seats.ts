@@ -60,7 +60,8 @@ export interface AskMap {
   intentionalWalk: { context: { batter: PlayerId }; answer: "walk" | "pitch" };
   pinchHitter: {
     context: { batter: PlayerId; bench: PlayerId[] };
-    answer: { send: PlayerId } | { style: Strategy } | "stay";
+    /** `style` alone is how the batter who is up should hit; with `send`, how the new one should. */
+    answer: { send: PlayerId; style?: Strategy } | { style: Strategy } | "stay";
   };
   shift: { context: { batter: PlayerId }; answer: "shift" | "normal" };
   // One player, asked once at a moment of the pitch

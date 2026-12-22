@@ -4,6 +4,8 @@ import type { ContextValue, GameAction, State } from "./gameStateTypes";
 import { createFreshGameState } from "./initialState";
 import type { LogAction } from "./logReducer";
 import { logReducer } from "./logReducer";
+import type { NewEngine } from "./newEngine";
+import { NewEngineGameContext, withNewEngine } from "./newEngine";
 import type { PlayEvent } from "./playEvents";
 import { withPlayEvents } from "./playEvents";
 import reducer from "./reducer";
@@ -54,7 +56,9 @@ export const GameProviderWrapper: React.FunctionComponent<{
   children?: React.ReactNode;
   onDispatch?: (action: GameAction) => void;
   announcePreprocessor?: (text: string) => string;
-}> = ({ children, onDispatch, announcePreprocessor }) => {
+  /** The new engine, once loaded. Without it every game is played by today's engine. */
+  newEngine?: NewEngine | null;
+}> = ({ children, onDispatch, announcePreprocessor, newEngine = null }) => {
   const [logState, dispatchLogger] = React.useReducer(logReducer, { announcements: [] });
 
   // Use a ref so the wrapped dispatch is stable even if onDispatch identity changes.
@@ -85,9 +89,14 @@ export const GameProviderWrapper: React.FunctionComponent<{
     dispatchLogger({ ...action, preprocessor: combined });
   }).current;
 
-  const [{ game: state, events }, rawDispatch] = React.useReducer(
-    withPlayEvents(reducer(injectingDispatch)),
-    { game: initialState, events: [], nextSeq: 1 },
+  const newEngineRef = React.useRef(newEngine);
+  newEngineRef.current = newEngine;
+
+  const [{ game: state, events, newGame }, rawDispatch] = React.useReducer(
+    withNewEngine(withPlayEvents(reducer(injectingDispatch)), newEngineRef, (line) =>
+      injectingDispatch({ type: "log", payload: line }),
+    ),
+    { game: initialState, events: [], nextSeq: 1, newGame: null },
   );
 
   const dispatch: React.Dispatch<GameAction> = React.useCallback((action) => {
@@ -105,7 +114,11 @@ export const GameProviderWrapper: React.FunctionComponent<{
   return (
     <AuthoritativeGameContext.Provider value={value}>
       <GameContext.Provider value={value}>
-        <PlayEventsContext.Provider value={events}>{children}</PlayEventsContext.Provider>
+        <PlayEventsContext.Provider value={events}>
+          <NewEngineGameContext.Provider value={newGame !== null}>
+            {children}
+          </NewEngineGameContext.Provider>
+        </PlayEventsContext.Provider>
       </GameContext.Provider>
     </AuthoritativeGameContext.Provider>
   );
