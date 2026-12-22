@@ -22,7 +22,7 @@ export type { GameSummary } from "./summarizeGame";
 export { countInnings, summarizeGame } from "./summarizeGame";
 
 /** Far more pitches than any real game needs; a normal game takes about 300. */
-const MAX_PITCHES = 5000;
+export const MAX_PITCHES = 5000;
 
 export interface HeadlessGameOptions {
   setup: ExhibitionGameSetup & { seed: string };
@@ -32,16 +32,21 @@ export interface HeadlessGameOptions {
 
 export interface HeadlessGame {
   finalState: State;
-  /** PRNG position after the last pitch. */
+  /** PRNG position after the last pitch. Null on the new engine, which has its own. */
   rngState: number | null;
 }
 
-const playToTheEnd = ({ setup, pitcherRoles }: HeadlessGameOptions): State => {
-  const reduce = reducer(() => {});
-  let state = reduce(createFreshGameState([setup.awayTeam, setup.homeTeam]), {
+const reduce = reducer(() => {});
+
+/** The state of the game before its first pitch. */
+export const setUpGame = (setup: HeadlessGameOptions["setup"]): State =>
+  reduce(createFreshGameState([setup.awayTeam, setup.homeTeam]), {
     type: "setTeams",
     payload: buildSetTeamsPayload(setup),
   });
+
+const playToTheEnd = ({ setup, pitcherRoles }: HeadlessGameOptions): State => {
+  let state = setUpGame(setup);
   const decisionValues = getDefaultDecisionValues();
 
   for (let pitch = 0; !state.gameOver; pitch++) {
@@ -66,20 +71,22 @@ const playToTheEnd = ({ setup, pitcherRoles }: HeadlessGameOptions): State => {
   return state;
 };
 
-/**
- * Plays the game described by `setup` from its seed to the last out.
- *
- * Runs synchronously and puts the shared PRNG back as it was, so it can't disturb a game that
- * is being played on screen.
- */
-export function runHeadlessGameSim(options: HeadlessGameOptions): HeadlessGame {
+/** Plays with the seed and puts the shared PRNG back, so that a game on screen isn't disturbed. */
+export const withOwnRandomness = <T>(seed: string, play: () => T): T => {
   const seedBefore = getSeed();
   const rngBefore = getRngState();
-  reinitSeed(options.setup.seed);
+  reinitSeed(seed);
   try {
-    return { finalState: playToTheEnd(options), rngState: getRngState() };
+    return play();
   } finally {
     if (seedBefore !== null) restoreSeed(seedBefore.toString(36));
     if (rngBefore !== null) restoreRng(rngBefore);
   }
-}
+};
+
+/** Plays the game described by `setup` from its seed to the last out. Synchronous. */
+export const runHeadlessGameSim = (options: HeadlessGameOptions): HeadlessGame =>
+  withOwnRandomness(options.setup.seed, () => ({
+    finalState: playToTheEnd(options),
+    rngState: getRngState(),
+  }));

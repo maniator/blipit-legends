@@ -8,6 +8,7 @@ import { finalGameNumber, type FinalSeries } from "@blipit/league";
 import { simulateGame } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import TeamName from "@feat/leagues/components/TeamName";
+import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { finalStanding } from "@feat/leagues/utils/finalStanding";
@@ -18,6 +19,7 @@ import {
 import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import Icon from "@shared/components/Icon";
 import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
@@ -31,6 +33,7 @@ import {
   Actions,
   Arrow,
   Card,
+  CardHeader,
   CardTitle,
   Game,
   GameLine,
@@ -38,6 +41,7 @@ import {
   GameResultLink,
   Games,
   LeftGame,
+  Opponents,
   Problem,
   Standing,
 } from "./styles";
@@ -165,6 +169,7 @@ const FinalCard: React.FunctionComponent<Props> = ({
   openedFrom,
 }) => {
   const teamById = new Map(seasonTeams.map((team) => [team.id, team]));
+  const logos = useSeasonLogos(seasonTeams);
   const namesOf = (id: string) => {
     const team = teamById.get(id);
     return team ? seasonTeamNames(team) : UNKNOWN;
@@ -199,9 +204,15 @@ const FinalCard: React.FunctionComponent<Props> = ({
 
   return (
     <Card aria-labelledby="final-title" data-testid="final-card">
-      <CardTitle id="final-title" ref={titleRef} tabIndex={-1}>
-        The final
-      </CardTitle>
+      <CardHeader>
+        <CardTitle id="final-title" ref={titleRef} tabIndex={-1}>
+          The final
+        </CardTitle>
+        <Opponents aria-hidden="true">
+          <TeamLogo team={logos.get(series.firstPlace)} size={40} /> vs{" "}
+          <TeamLogo team={logos.get(series.secondPlace)} size={40} />
+        </Opponents>
+      </CardHeader>
       <Standing role="status">{finalStanding(series, (id) => namesOf(id).full)}</Standing>
       {isUndecided && hasMissedOut && (
         <Standing>
