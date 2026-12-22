@@ -110,6 +110,8 @@ const withBall = (view: FieldView, read: Reading, me: Me): FieldIntent => {
   // With time to spare, a toss to first is only a risk.
   if (bag === 1 && best.arrives - walk - Math.max(0, me.busyUntil - view.tick) / TICKS > 0.4)
     return { do: "cover", bag };
+  // Nobody else is on the way to the bag he is standing next to.
+  if (read.cover[bag] === me.id) return { do: "cover", bag };
   // Go yourself when it is as quick, or after a few throws already.
   if (walk < Math.max(ready + flies, there) || view.throws >= 4) return { do: "cover", bag };
   // Nobody is there to take it yet: wait for them.

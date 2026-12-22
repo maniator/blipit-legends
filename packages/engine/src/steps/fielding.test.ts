@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FieldView } from "../brains";
-import { readPlay, runnerBrain } from "../brains";
+import { fielderBrain, readPlay, runnerBrain } from "../brains";
 import type {
   FieldSpot,
   GameEvent,
@@ -244,7 +244,7 @@ describe("what the reviews of piece 3 found", () => {
     const wants = (along: number, touched: 1 | 2) => {
       const view: FieldView = {
         ...{ tick: 300, outs: 0, caught: false, throws: 0, going: null, forced: {}, intents: {} },
-        ...{ fielders: play.fielders, inning: 3 },
+        ...{ fielders: play.fielders, bunt: false },
         // Lying in the corner, a long way from everyone.
         ball: { mode: "loose", path: loosePath(0, 0.1, 300, [55, -75]) },
         runners: [
@@ -337,6 +337,26 @@ describe("what the reviews of piece 3 found", () => {
     expect(cover[4]).toBe(at("C").id);
     expect(cover[3]).toBe(at("P").id);
     expect(cover[2]).toBe(at("3B").id);
+  });
+
+  it("a first baseman with the ball beside first steps on it, and never throws to himself", () => {
+    const { play } = hitBall(setup, GROUNDER);
+    const wants = (away: number, along: number) => {
+      const live = structuredClone(play);
+      const first = live.fielders.find((f) => f.spot === "1B")!;
+      const [x, z] = BAG_AT[1];
+      Object.assign(first, { x: x - away, z, vx: 0, vz: 0, busyUntil: 0 });
+      const batter = { ...live.runners[0]!, along, pace: 8, starts: 0 };
+      const view: FieldView = {
+        ...{ tick: 200, outs: 0, caught: false, throws: 0, going: null, bunt: false, intents: {} },
+        ...{ fielders: live.fielders, runners: [batter], forced: { [batter.id]: 1 } },
+        ball: { mode: "held", by: first.id, since: 150 },
+      };
+      return fielderBrain(view, readPlay(view), first.id);
+    };
+    // Eight metres from first the batter is about a second away.
+    for (const away of [1.5, 2, 2.5, 2.9])
+      expect(wants(away, LEG - 8)).toEqual({ do: "cover", bag: 1 });
   });
 
   it("an infielder takes a slow chopper that the pitcher can't throw anyone out on", () => {

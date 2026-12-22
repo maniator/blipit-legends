@@ -32,6 +32,7 @@ export interface FieldView {
   caught: boolean;
   throws: number;
   going: PlayerId | null;
+  bunt: boolean;
   ball:
     | { mode: "batted" | "loose"; path: Ball }
     | { mode: "thrown"; path: Ball; to: ThrowTo }
@@ -93,7 +94,7 @@ const CALLS: Record<FieldSpot, number> = {
   P: -2.5,
 };
 
-/** Seconds by which a pitcher or catcher must be quicker to a grounder than the infielder behind. */
+/** Seconds by which a pitcher or catcher must be quicker to a hit ball than the infielder behind. */
 const LEAVES: Partial<Record<FieldSpot, number>> = { P: 0.25, C: 0.25 };
 
 const readyIn = (view: FieldView, f: Fielder): number =>
@@ -191,7 +192,7 @@ const findChaser = (view: FieldView) => {
     }
     const late = Math.max(last.in, travel(view, f, last.at, reach));
     ground ??= { f, at: last.at, in: late, rank: late - going };
-    if (batted) ground.rank += LEAVES[f.spot] ?? 0;
+    if (batted && !view.bunt) ground.rank += LEAVES[f.spot] ?? 0;
     if (!first || ground.rank < first.rank) first = ground;
     if (isOutfield(f.spot) && (!behind || ground.in < behind.in)) behind = ground;
     if (batted && !isOutfield(f.spot) && f.spot !== "C" && f.spot !== "P")

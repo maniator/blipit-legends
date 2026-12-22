@@ -238,6 +238,7 @@ const viewOf = (play: LivePlay): FieldView => {
     caught: play.caught,
     throws: play.throws,
     going: play.going,
+    bunt: play.bunt,
     // Whether a throw is off line is not something anyone can see yet.
     ball: ball.mode === "thrown" ? { mode: "thrown", path: ball.path, to: ball.to } : ball,
     fielders: play.fielders,
