@@ -96,6 +96,10 @@ const DOOR_ROOM = 0.8;
 const PATIENCE = 4;
 /** Seconds between two people going in by the same door. */
 const NEXT_IN = 1.6;
+/** Metres two people keep between them as one takes the other's place. */
+const ELBOW_ROOM = 1.3;
+/** Metres from the usual way out on which a hitter passes the one they replace. */
+const STEP_OUT = 0.8;
 
 /**
  * Whoever is still on the way off from the last play goes in by the door that the new hitter comes
@@ -181,7 +185,14 @@ export const pinchHit = (
   const moving = seat && pacing === "realistic" ? Math.max(usual, all) : usual;
   const swings = moving > swing + 3;
   const walk = swings ? moving - swing : moving * 0.8;
-  const [start, ...via] = lastPart(way, (walk - 0.6) * STROLL);
+  const leaving = [...draft.actors.values()].find((a) => a.track.playerId === event.outId);
+  const straight = lastPart(way, (walk - 0.6) * STROLL);
+  // At Fast there is no time to wait for each other: they pass on the side of the plate.
+  const old = pacing === "fast" && leaving?.where(0).at;
+  const near = old && straight.some((spot) => distance(spot, old) < ELBOW_ROOM);
+  const [start, ...via] = near
+    ? straight.map(([x, z]): GroundPoint => [x, z - STEP_OUT])
+    : straight;
   // Both use the same door: the one coming out is through it first, and they pass on the grass.
   const by: GroundPoint = [Math.sign(deck[0]) * PASSING[0], PASSING[1]];
   const waits = behindRail(start, event.team) && pacing === "realistic";
@@ -202,7 +213,6 @@ export const pinchHit = (
   if (wait && !seat) hitter.track.visible = [wait, hitter.track.visible[1]];
   hitter.go({ t0: wait, t1: wait + walk, via, gait: "bat_walk", then: "bat_rest" });
   if (swings) hitter.play("bat_loosen", wait + walk, "bat_rest");
-  const leaving = [...draft.actors.values()].find((a) => a.track.playerId === event.outId);
   const until =
     wait + (routeLength([start, ...via.slice(0, -1)]) * walk) / routeLength([start, ...via]);
   // At Fast it is over before they get that far, and before a half inning they are still inside.
@@ -228,9 +238,6 @@ const JOG_OUT: Record<Shown, { longest: number; speed: number; after: number }> 
   brisk: { longest: 4.6, speed: 4.8, after: 0.7 },
   fast: { longest: 2.6, speed: 4.4, after: 1 },
 };
-/** Metres two people keep between them as one takes the other's place. */
-const ELBOW_ROOM = 1.3;
-
 const between = (from: GroundPoint, to: GroundPoint, share: number): GroundPoint => [
   from[0] + (to[0] - from[0]) * share,
   from[1] + (to[1] - from[1]) * share,
