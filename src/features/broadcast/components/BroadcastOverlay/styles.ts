@@ -199,6 +199,7 @@ export const TransportSlot = styled.div<{
     opacity: 1;
   }
   ${cq.narrow} {
+    flex-wrap: wrap;
     visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
   }
   ${cq.tiny} {

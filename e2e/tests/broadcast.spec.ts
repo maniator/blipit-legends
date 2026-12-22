@@ -165,6 +165,43 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     expect((await share(1024, 1366)).height).toBeGreaterThan(0.5);
   });
 
+  test("the free camera's buttons stay clear of the score and the controls on every screen", async ({
+    page,
+  }) => {
+    await enter3D(page, { camera: "free" });
+    // The score box grows when the bases are pressed to see who is on.
+    await loadDecision(page, { kind: "steal", base: 1, successPct: 74 });
+    await page.keyboard.press("k");
+    await page.getByTestId("manager-decision-panel").getByRole("button", { name: "Skip" }).click();
+    await page.getByTestId("broadcast-scorebug").getByRole("button").click();
+    await expect(page.getByTestId("bug-runners")).toBeVisible();
+    await expect(page.getByTestId("broadcast-free-view")).toBeVisible();
+    for (const [name, width, height] of SCREENS) {
+      await test.step(name, async () => {
+        await page.setViewportSize({ width, height });
+        const overlaps = () =>
+          page.evaluate(() => {
+            const box = (id: string) =>
+              document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+            const bar = box("broadcast-free-view");
+            const others = ["broadcast-scorebug", "broadcast-view-actions", "broadcast-transport"];
+            const touching = others.filter((id) => {
+              const other = box(id);
+              return (
+                bar.left < other.right &&
+                other.left < bar.right &&
+                bar.top < other.bottom &&
+                other.top < bar.bottom
+              );
+            });
+            const inside = bar.left >= 0 && bar.right <= box("broadcast-stage").right;
+            return inside ? touching : [...touching, "edge"];
+          });
+        await expect.poll(overlaps).toEqual([]);
+      });
+    }
+  });
+
   test("the page scrolls to everything outside the picture", async ({ page }) => {
     await enter3D(page);
     await loadDecision(page);
