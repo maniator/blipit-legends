@@ -202,12 +202,12 @@ export const createCharacter = (
   };
 
   const holds = { l: new EasedHold(), r: new EasedHold() };
-  /** How a hand is on the handle that runs through `grip` along `handle`; null if it is not. */
-  const holdOf = (side: "l" | "r", rotation: Quaternion, handle = along): Hold | null => {
+  /** How a hand is on the handle that runs through `grip` along `along`; null if it is not. */
+  const holdOf = (side: "l" | "r", rotation: Quaternion): Hold | null => {
     middle.copy(GRIPS[side]).applyQuaternion(rotation).add(at[side]).sub(grip);
-    const up = middle.dot(handle);
+    const up = middle.dot(along);
     if (up < HANDLE[0] || up > HANDLE[1]) return null;
-    const apart = middle.addScaledVector(handle, -up).length();
+    const apart = middle.addScaledVector(along, -up).length();
     const [on, off] = ON_HANDLE;
     const share = 1 - MathUtils.clamp((apart - on) / (off - on), 0, 1);
     const open = 1 - MathUtils.smoothstep(apart, ...REACHING);
@@ -215,7 +215,7 @@ export const createCharacter = (
     const reach = middle
       .set(...direction)
       .applyQuaternion(rotation)
-      .dot(handle);
+      .dot(along);
     return { lean: MathUtils.radToDeg(Math.asin(MathUtils.clamp(reach, -1, 1))), share, open };
   };
 
@@ -285,12 +285,7 @@ export const createCharacter = (
       const other = bottom === "l" ? "r" : "l";
       if (along.y < 0 && (carry?.pace ?? 0) < STROLL[1]) keepClear(bottom);
       aside.ease(along.sub(asked), carry);
-      // With both hands on it a bat goes where they do: turned away, it would leave the top one.
-      const both = holdOf(other, locate(other, turn), asked)?.share ?? 0;
-      along
-        .multiplyScalar(1 - both)
-        .add(asked)
-        .normalize();
+      along.add(asked).normalize();
       rig.hold(bottom, holds[bottom].toward(holdOf(bottom, handTurn), carry));
       rig.hold(other, holds[other].toward(holdOf(other, locate(other, turn)), carry));
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));

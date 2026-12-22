@@ -203,3 +203,15 @@ describe("the cuff of a batting glove", () => {
     expect(inward).toBeLessThan(40);
   });
 });
+
+it("opens the fingers of a hand that is about to take a bat", () => {
+  const curl = (open: number): number => {
+    const rig = rigWith(0.5);
+    rig.hold("r", { lean: 0, share: 0, open });
+    const bent = bends(rig, "middle", "r").reduce((sum, bend) => sum + bend, 0);
+    rig.dispose();
+    return bent;
+  };
+  expect(curl(0)).toBeGreaterThan(50);
+  expect(curl(1)).toBeLessThan(curl(0) * 0.35);
+});

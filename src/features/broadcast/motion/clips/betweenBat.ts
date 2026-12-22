@@ -253,8 +253,9 @@ export const batStepIn: ClipBuilder = ({ style }) => {
       [2.75, 1, 1],
     ],
     gripR: [
-      [2.35, 0.6],
-      [2.75, 1],
+      [2.4, 0.48],
+      [2.62, 0.35],
+      [2.78, 1],
       [3.3, 1],
     ],
     armL: [[1.8, batArmL]],
