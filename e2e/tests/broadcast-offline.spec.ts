@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Locator, type Page } from "@playwright/test";
 import path from "path";
 
 import {
@@ -11,6 +11,7 @@ import {
   waitForLogLines,
   waitForPicture as picture,
 } from "../utils/helpers";
+import { type Cable, test } from "../utils/helpers.network";
 import {
   installVoices,
   serveStudioVoices,
@@ -96,7 +97,9 @@ const openSettings = async (page: Page): Promise<Locator> => {
   return page.getByTestId("broadcast-settings");
 };
 
-const goOffline = async (page: Page, context: BrowserContext): Promise<void> => {
+/** Cuts the connection. `setOffline` is what tells the page about it, as a real browser would. */
+const goOffline = async (page: Page, context: BrowserContext, cable: Cable): Promise<void> => {
+  await cable.unplug();
   await context.setOffline(true);
   const reachable = await page.evaluate(() =>
     Promise.all(
@@ -112,9 +115,12 @@ const goOffline = async (page: Page, context: BrowserContext): Promise<void> => 
   expect(reachable, "the network should be gone").toEqual([false, false]);
 };
 
-test.describe("3D offline", { tag: "@desktop-only" }, () => {
-  test.afterEach(({ context }) => context.setOffline(false));
+const goOnline = async (context: BrowserContext, cable: Cable): Promise<void> => {
+  await cable.plugIn();
+  await context.setOffline(false);
+};
 
+test.describe("3D offline", { tag: "@desktop-only" }, () => {
   test("a visitor who stays in Classic downloads nothing for 3D", async ({ page, context }) => {
     const requests = watch3DRequests(context);
     await prepare(page);
@@ -139,7 +145,11 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     expect(requests).not.toEqual([]);
   });
 
-  test("after one visit, a game opens and plays in 3D offline", async ({ page, context }) => {
+  test("after one visit, a game opens and plays in 3D offline", async ({
+    page,
+    context,
+    cable,
+  }) => {
     // Any route turns off the browser's own cache, which could hide a file that was not saved.
     await context.route("**/no-such-file", (route) => route.continue());
     await prepare(page, "broadcast");
@@ -148,7 +158,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     const settings = await openSettings(page);
     await expect(settings).toContainText(SAVED, { timeout: 60_000 });
 
-    await goOffline(page, context);
+    await goOffline(page, context, cable);
     await page.goto("/");
     const missing = watchMissing(page);
     await startGame(page);
@@ -158,12 +168,12 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     expect(missing).toEqual([]);
   });
 
-  test("a saved game opens in 3D offline", async ({ page, context }) => {
+  test("a saved game opens in 3D offline", async ({ page, context, cable }) => {
     await prepare(page, "broadcast");
     await startGame(page);
     await picture(page);
     await expect(await openSettings(page)).toContainText(SAVED, { timeout: 60_000 });
-    await goOffline(page, context);
+    await goOffline(page, context, cable);
     await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
     const missing = watchMissing(page);
     await page.getByTestId("home-load-saves-button").click();
@@ -176,7 +186,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     expect(missing).toEqual([]);
   });
 
-  test("a download that is cut off can be finished later", async ({ page, context }) => {
+  test("a download that is cut off can be finished later", async ({ page, context, cable }) => {
     let cut = true;
     await context.route("**/broadcast/audio/**", (route) =>
       cut ? route.abort("connectionreset") : route.continue(),
@@ -192,7 +202,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     cut = false;
     await settings.getByRole("button", { name: "Try again" }).click();
     await expect(settings).toContainText(SAVED, { timeout: 60_000 });
-    await goOffline(page, context);
+    await goOffline(page, context, cable);
     await page.goto("/");
     await startGame(page);
     await picture(page);
@@ -225,7 +235,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     });
   }
 
-  test("downloaded studio voices speak offline too", async ({ page, context }) => {
+  test("downloaded studio voices speak offline too", async ({ page, context, cable }) => {
     const download = await serveStudioVoices(context);
     await installVoices(page);
     await prepare(page, "broadcast");
@@ -236,7 +246,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await expect(settings).toContainText("Studio voices are downloaded");
     await expect(settings).toContainText(SAVED, { timeout: 60_000 });
     download.disconnect();
-    await goOffline(page, context);
+    await goOffline(page, context, cable);
     await page.goto("/");
     await startGame(page);
     await picture(page);
@@ -262,12 +272,13 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
   test("opened offline for the first time, the game plays in Classic and says why", async ({
     page,
     context,
+    cable,
   }) => {
     await prepare(page, "broadcast");
-    await goOffline(page, context);
+    await goOffline(page, context, cable);
     await startGame(page);
     await expectClassicWithMessage(page);
-    await context.setOffline(false);
+    await goOnline(context, cable);
     await choose3D(page);
     await picture(page);
   });
@@ -275,6 +286,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
   test("choosing 3D offline for the first time during a game keeps the game", async ({
     page,
     context,
+    cable,
   }) => {
     await prepare(page);
     await startGame(page);
@@ -284,12 +296,12 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     const firstLine = page.getByTestId("play-by-play-log").locator('[data-log-index="0"]');
     const opening = await firstLine.textContent();
     const lines = await log.count();
-    await goOffline(page, context);
+    await goOffline(page, context, cable);
     await choose3D(page);
     await expectClassicWithMessage(page);
     await waitForLogLines(page, lines + 3);
     await expect(firstLine).toHaveText(opening!);
-    await context.setOffline(false);
+    await goOnline(context, cable);
     await choose3D(page);
     await picture(page);
   });

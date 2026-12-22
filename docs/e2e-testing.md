@@ -60,6 +60,8 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 | `computeTeamsSignature(page, payload)`               | Evaluate `fnv1a(TEAMS_EXPORT_KEY + JSON.stringify(payload))` in the browser page context                                             |
 | `importTeamsFixture(page, fixtureName)`              | Navigate to `/teams`, set `import-teams-file-input` to fixture path, wait for `import-teams-success`                                 |
 
+`e2e/utils/helpers.network.ts` exports a `test` whose `cable` fixture cuts the connection to the site (`unplug`, `plugIn`). Use it with `context.setOffline(true)`, which tells the page but, in Chrome 145, soon stops applying to the service worker.
+
 `e2e/utils/helpers.voices.ts` holds what the announcer tests need, and is imported directly:
 
 | Helper                                                  | Purpose                                                                                      |
