@@ -252,7 +252,7 @@ const roundTheBases = (ctx: PlayContext): number => {
     if (batter) hitterHome = arrive;
     else runners.push({ actor, home: arrive });
   });
-  if (pacing === "fast") {
+  if (pacing === "fast" && !event.endsGame) {
     for (const move of event.moves)
       headIn(draft, roleOf(move), { t: last + 1, team: event.battingTeam, jog: true });
     return last;

@@ -67,7 +67,10 @@ const winded = (track: ActorTrack, time: number): number => {
 
 /** Seconds a feeling stays at its strongest: right through a home run trot or a won game. */
 const lastingOf = (event: PlayEvent): number =>
-  event.kind === "pitch" && (event.endsGame || event.result === "homerun") ? 28 : 8;
+  (event.kind === "pitch" && (event.endsGame || event.result === "homerun")) ||
+  (event.kind === "steal" && event.endsGame)
+    ? 28
+    : 8;
 
 /** 0 before the news arrives, 1 while it is fresh, gone once the next pitch is near. */
 const freshness = (since: number, lasting: number): number => {

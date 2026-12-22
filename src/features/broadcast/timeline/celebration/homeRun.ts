@@ -63,7 +63,11 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
   const greeters = [...(deck ? [deck] : []), ...runners.map(({ actor }) => actor)];
   const line = plateLine(side);
   const posts = greeters.map((_, n) => lineSpot(line, n, SPACING));
-  if (deck) comeOver(deck, draft.revealAt + 2.5, posts[0]);
+  if (deck) {
+    // He leaves his bat in the circle: he needs the hand.
+    deck.track.equipment.batUntil = draft.revealAt + 2.4;
+    comeOver(deck, draft.revealAt + 2.5, posts[0]);
+  }
   runners.forEach(({ actor, home: scored }, i) => {
     const post = posts[i + greeters.length - runners.length];
     const metres = distance(actor.where(scored).at, post.at);

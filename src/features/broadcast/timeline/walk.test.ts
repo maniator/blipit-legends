@@ -1,5 +1,5 @@
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
@@ -7,6 +7,9 @@ import { buildPlayScript } from "./buildScript";
 import { sampleRoot } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
+
+// Whole games, which take a while with coverage on.
+vi.setConfig({ testTimeout: 30_000 });
 
 const walks = [1, 2, 3]
   .flatMap((seed) => playGame(seed).events)

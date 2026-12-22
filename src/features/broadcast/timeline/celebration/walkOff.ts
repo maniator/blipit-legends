@@ -1,8 +1,9 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, yawToward } from "@feat/broadcast/field/geometry";
+import { distance, FIRST, yawToward } from "@feat/broadcast/field/geometry";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "../actorDraft";
+import { sampleRoot } from "../sampling";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
 import type { Shot } from "../types";
@@ -16,6 +17,11 @@ const TEAM_SIZE = 11;
 const PILE = 14;
 /** As fast as people come out of a dugout when the game is won. */
 const FLOOD = 6;
+/** Seconds after the news that the picture goes to the dugout. */
+const CUT = 1.2;
+/** Close enough to a base to have touched it, metres. */
+const ON_BASE = 0.9;
+const HOME_PLATE: GroundPoint = [0, 0];
 
 /** They wait in a half ring that leaves the line from third base open. */
 const waitingSpot = (n: number, count: number, middle: GroundPoint): GroundPoint => {
@@ -28,6 +34,15 @@ const waitingSpot = (n: number, count: number, middle: GroundPoint): GroundPoint
 /** Nobody goes on celebrating for ever: arms round shoulders and in, a few at a time. */
 const breakUp = (people: readonly ActorDraft[], t: number): void =>
   people.forEach((actor, i) => goIn(actor, t + 1 + ((i * 5) % 7) * 0.9, 1.5));
+
+/** When somebody first gets to a base after `from`, or null if they don't go there. */
+const touches = (actor: ActorDraft, base: GroundPoint, from: number): number | null => {
+  // One copy for the whole search: the sampler remembers each track it has seen.
+  const track = { ...actor.track };
+  for (let t = from; t <= actor.arrival; t += 0.1)
+    if (distance(sampleRoot(track, t).at, base) < ON_BASE) return t;
+  return null;
+};
 
 /** Umpires get out of the way of a crowd at the plate. */
 const clearPlate = (draft: ScriptDraft, side: 1 | -1): void => {
@@ -63,7 +78,7 @@ export const pileAtPlate = (
   const middle: GroundPoint = [side * 0.5, -0.9];
   const deck = draft.actors.get("on_deck");
   // Whoever was up next throws his bat aside while everybody watches the ball.
-  if (deck) deck.track.equipment.batUntil = draft.revealAt - 0.5;
+  if (deck) deck.track.equipment.batUntil = draft.revealAt + CUT;
   const mates = callOut(draft, event, { team, stage, count: TEAM_SIZE });
   const first = [...(deck ? [{ actor: deck, home: draft.revealAt + 1 }] : []), ...runners];
   const count = first.length + mates.length;
@@ -93,13 +108,21 @@ export const pileAtPlate = (
   return home;
 };
 
-/** The pictures of it. Asked for once everything else about the play is planned. */
-export const showPile = (draft: ScriptDraft, side: 1 | -1): void => {
+/**
+ * The pictures of it. Asked for once everything else about the play is planned. Without the trot,
+ * only the team on its way to the plate.
+ */
+export const showPile = (draft: ScriptDraft, side: 1 | -1, trotting: boolean): void => {
   const home = draft.plateAt;
   const from = draft.revealAt;
   const focus: GroundPoint = [side * 0.5, -0.5];
-  recut(draft, from + 1.2, [
-    { t: from + 1.2, kind: "gathering", subject: null, focus: [side * 13, 2] },
+  const out: Shot = { t: from + CUT, kind: "gathering", subject: null, focus: [side * 13, 2] };
+  if (!trotting) {
+    recut(draft, out.t, [out, { t: from + 4.4, kind: "gathering", subject: null, focus }]);
+    return;
+  }
+  recut(draft, out.t, [
+    out,
     { t: from + 4.4, kind: "runner", subject: "batter" },
     { t: from + 8, kind: "player_close", subject: "P" },
     { t: from + 11, kind: "crowd", subject: null },
@@ -125,7 +148,9 @@ export const chaseHero = (
   const chased = event.kind === "steal" && typeof scorer === "number" ? scorer + 1 : null;
   const hero = chased ? draft.get(`runner_${chased as 1 | 2 | 3}`) : batter;
 
-  const turns = start + 2.4;
+  // Nobody turns off before the base he has to touch for the run to count.
+  const first = hero === batter ? touches(hero, FIRST, start) : null;
+  const turns = Math.max(start + 2.4, (first ?? 0) + 0.2);
   const from = hero.where(turns).at;
   const infield: GroundPoint = [side * 4, -13];
   const k = Math.min(1, 6 / Math.max(1, distance(from, infield)));
@@ -153,7 +178,8 @@ export const chaseHero = (
     runOut(mate, { t, to: near(i), yaw: yawToward(near(i), middle), pace: FLOOD });
   });
   others.forEach((actor, i) => {
-    const t0 = Math.max(start + 0.6, Math.min(actor.arrival, start + 2));
+    const scored = touches(actor, HOME_PLATE, start);
+    const t0 = Math.max(start + 0.6, scored ?? Math.min(actor.arrival, start + 2));
     actor.track.visible = [actor.track.visible[0], 1e6];
     const to = near(mates.length + i);
     actor.go({
@@ -177,6 +203,9 @@ export const chaseHero = (
 
   recut(draft, start + 0.8, [
     { t: start + 0.8, kind: "gathering", subject: null, focus: [side * 14, 1] },
+    ...(turns > start + 5
+      ? [{ t: start + 4.2, kind: "runner", subject: hero.track.role } as const]
+      : []),
     { t: turns + 0.6, kind: "gathering", subject: hero.track.role, focus: middle },
     ...(joined > turns + 5
       ? [

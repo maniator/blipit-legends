@@ -12,8 +12,8 @@ import { chaseHero, pileAtPlate, recut, showPile } from "./walkOff";
 import { winningLine } from "./win";
 
 /**
- * What players do about the big moments. Everything here starts after `revealAt`, and only
- * realistic and brisk broadcasts stay long enough to show it.
+ * What players do about the big moments. Everything here starts after `revealAt`. A brisk broadcast
+ * leaves sooner; a fast one shows only how a game is won.
  */
 
 type FieldEvent = Extract<PlayEvent, { kind: "pitch" | "steal" }>;
@@ -38,11 +38,10 @@ export const celebrateHomeRun = (
   return end;
 };
 
-/** Seconds we stay with a team that has just won it at bat. */
-const PARTY = 10;
-
-/** Seconds of celebration that a shorter broadcast keeps, from the last out or the winning run. */
-const KEEPS = { realistic: Infinity, brisk: 11, fast: 3 } as const;
+/** Seconds we stay with a team that has just won it at bat, once everybody has reached the hero. */
+const PARTY = { realistic: 10, brisk: 5, fast: 2 } as const;
+/** No picture is shorter than this just because the broadcast is about to end. */
+const GLANCE = 1.2;
 
 /** The game is over. Returns when the script may end. */
 export const celebrateWin = (
@@ -59,15 +58,17 @@ export const celebrateWin = (
   const walkOff = winner === event.battingTeam;
   const homer = walkOff && event.kind === "pitch" && event.result === "homerun";
   const from = draft.revealAt;
+  // A fast broadcast doesn't wait for the trot: it leaves the team waiting at the plate.
+  const trotting = homer && pacing !== "fast";
   let end: number;
   if (homer) {
-    showPile(draft, sideOf(winner));
-    end = draft.plateAt + PARTY;
-  } else if (walkOff) end = chaseHero(draft, event, stage) + PARTY;
+    showPile(draft, sideOf(winner), trotting);
+    end = trotting ? draft.plateAt + PARTY[pacing] : over + 1;
+  } else if (walkOff) end = chaseHero(draft, event, stage) + PARTY[pacing];
   else {
     standUp(draft);
     const { shaken, meet, through } = winningLine(draft, event, stage);
-    end = through + 1;
+    end = { realistic: through + 1, brisk: meet + 4, fast: shaken + 0.5 }[pacing];
     const side = sideOf(winner);
     const mound: GroundPoint = [side * 0.5, -16];
     const line: GroundPoint = [side * 9.5, -7.6];
@@ -81,11 +82,11 @@ export const celebrateWin = (
     ]);
   }
   makeRoom(draft, from);
-  end = Math.min(end, Math.max(over, from + KEEPS[pacing]));
-  if (pacing === "fast") end = over + 3;
-  draft.shot({ t: end - 0.1, kind: "overview", subject: null });
+  recut(draft, end - GLANCE, [{ t: end - 0.1, kind: "overview", subject: null }]);
   const music = winner === 1 ? "victory" : "postgame";
-  draft.cue({ t: from + 4, kind: "organ", piece: music, maxDuration: 30 });
-  draft.cue({ t: from + 6, kind: "booth", beat: "final" });
+  // After a home run it is not over until he has touched the plate.
+  const won = trotting ? draft.plateAt - 2 : from;
+  draft.cue({ t: Math.min(won + 4, end - 0.5), kind: "organ", piece: music, maxDuration: 30 });
+  draft.cue({ t: Math.min(won + 6, end), kind: "booth", beat: "final" });
   return end + (pacing === "realistic" ? 3 : 1);
 };

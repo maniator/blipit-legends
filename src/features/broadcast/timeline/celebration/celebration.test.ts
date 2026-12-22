@@ -1,4 +1,4 @@
-import { distance, dugoutSpot } from "@feat/broadcast/field/geometry";
+import { distance, dugoutSpot, FIRST } from "@feat/broadcast/field/geometry";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -116,6 +116,10 @@ describe("celebrations", () => {
         const { at: seat } = sampleRoot(mate, script.revealAt);
         expect(distance(seat, dugoutSpot(mate.team!)), label(script)).toBeLessThan(7);
       }
+    const dropped = all.flatMap(({ actors, revealAt }) =>
+      actors.filter((a) => a.role === "on_deck" && a.equipment.batUntil! < revealAt),
+    );
+    expect(dropped).toEqual([]);
     const gathered = all.flatMap(({ shots, revealAt }) =>
       shots.filter(({ kind, t }) => /gathering|greeting/.test(kind) && t < revealAt),
     );
@@ -218,8 +222,63 @@ describe("celebrations", () => {
     }
     const fast = await film(9, (e) => homer(e) || over(e), { pacing: "fast" });
     for (const script of fast.filter(({ event }) => over(event)))
-      expect(script.duration - script.revealAt).toBeLessThan(9);
+      expect(script.duration - script.revealAt).toBeLessThan(13);
     expect(fast.flatMap((s) => (homer(s.event) ? mates(s) : []))).toEqual([]);
+  });
+
+  it("lets everyone touch the base he has to before the party starts", () => {
+    let scored = 0;
+    for (const { event, actors, duration, ...script } of walkOffs) {
+      if (event.kind !== "pitch") continue;
+      const reaches = (role: string, base: readonly [number, number]) => {
+        const track = actors.find((a) => a.role === role)!;
+        for (let t = 0; t < duration; t += 0.05)
+          if (distance(at(track, t), [base[0], base[1]]) < 1.2) return true;
+        return false;
+      };
+      for (const { from, to } of event.moves) {
+        if (to !== "home") continue;
+        scored += 1;
+        const role = from === "batter" ? "batter" : `runner_${from + 1}`;
+        expect(reaches(role, [0, 0]), `#${event.seq} ${role} ${script.revealAt}`).toBe(true);
+      }
+      if (event.result === "walk" || event.result === "single")
+        expect(reaches("batter", FIRST), `#${event.seq} batter`).toBe(true);
+    }
+    expect(scored).toBeGreaterThan(3);
+  });
+
+  it.each(["brisk", "fast"] as const)("shows how a game is won at %s pace", async (pacing) => {
+    const ends = (
+      await Promise.all([
+        ...[9, 10, 5].map((seed) => film(seed, over, { pacing })),
+        ...[3, 5, 26, 35].map((seed) => film(seed, over, { pacing, late: true })),
+      ])
+    ).flat();
+    expect(ends.length).toBe(7);
+    for (const script of ends) {
+      const { event, revealAt, shots, cues, duration } = script;
+      const name = `${pacing} ${label(script)}`;
+      const own = shots.filter(({ kind }) => /gathering|greeting/.test(kind));
+      expect(own.length, name).toBeGreaterThan(0);
+      for (const { t } of own) expect(t, name).toBeGreaterThan(revealAt);
+      // Nothing is planned for after the end, and no picture flashes by.
+      const times = [...shots.map(({ t }) => t), duration];
+      times.slice(1).forEach((t, i) => {
+        if (times[i] > revealAt + 1) expect(t - times[i], name).toBeGreaterThan(0.95);
+      });
+      expect(cues.some((c) => c.kind === "booth" && c.beat === "final" && c.t < duration)).toBe(
+        true,
+      );
+      const { score } = event.after;
+      const winner = score[0] > score[1] ? 0 : 1;
+      const walkOff = "battingTeam" in event && event.battingTeam === winner;
+      const joy = script.actors.filter((track) =>
+        track.segments.some((s) => CELEBRATING.has(s.motion) && s.t0 < duration - 1),
+      );
+      expect(joy.length, name).toBeGreaterThan(walkOff ? 4 : 1);
+      expect(joy.every((track) => track.team === winner)).toBe(true);
+    }
   });
 
   it("fits in the pool of drawn people", () => {

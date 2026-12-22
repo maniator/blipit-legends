@@ -28,8 +28,9 @@ const batteryMeets = (draft: ScriptDraft, from: number): number => {
   const arrives = up + distance(catcher.where(up).at, there) / 3.6 + 0.6;
   catcher.go({ t0: up, t1: arrives, via: [there], yaw: yawToward(there, at) });
   const leaves = Math.max(free + 1.4, arrives - 1.5);
-  pitcher.go({ t0: leaves, t1: leaves + 1.4, via: [at], yaw: yawToward(at, there) });
-  const touch = Math.max(arrives, leaves + 1.4) + 0.75;
+  const meets = leaves + Math.max(1.4, distance(pitcher.where(leaves).at, at) / 3.6 + 0.6);
+  pitcher.go({ t0: leaves, t1: meets, via: [at], yaw: yawToward(at, there) });
+  const touch = Math.max(arrives, meets) + 0.75;
   const ends = [pitcher, catcher].map((actor) =>
     actor.sync({ motion: "handshake", marker: "touch", at: touch }),
   );
@@ -78,7 +79,7 @@ const march = (
   actor: ActorDraft,
   file: File,
   n: number,
-  { joined, until, greets }: { joined: number; until: number; greets: boolean },
+  { joined, until }: { joined: number; until: number },
 ): void => {
   const t0 = Math.max(joined, file.begins);
   if (until - t0 < 0.3) return;
@@ -88,7 +89,7 @@ const march = (
     via: [placeIn(file, n, until)],
     from: FILE.speed,
     carry: true,
-    gait: greets ? "walk_greet" : "walk",
+    gait: "walk_greet",
   });
 };
 
@@ -145,14 +146,13 @@ export const winningLine = (
   const last = meets(order.length - 1, mates.length - 1) + 0.6;
   inFile.forEach(({ actor, joined }, i) => {
     const done = meets(i, mates.length - 1) + 0.5;
-    const greets = actor.track.throws === "R";
-    march(actor, fielders, i, { joined, until: done, greets });
+    march(actor, fielders, i, { joined, until: done });
     goIn(actor, Math.max(done, joined), 1.35);
   });
   cameOut.forEach(({ actor, joined }, j) => {
     const settled = Math.max(joined, bench.begins);
     const done = Math.max(settled + 0.5, meets(order.length - 1, j) + 0.5);
-    march(actor, bench, j, { joined: settled, until: done, greets: true });
+    march(actor, bench, j, { joined: settled, until: done });
     // Round the outside and back in behind the others.
     const here = actor.where(done).at;
     const back = offsetBy(here, bench.heading, 1.7, 0.4);

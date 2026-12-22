@@ -80,7 +80,7 @@ export const slap = (
   side: "left" | "right",
   { heading, from, until, then }: Passing,
 ): number => {
-  const place = greeter.where(from);
+  const place = greeter.where(Math.max(from, greeter.arrival));
   const touch = greeter.markerPoint("high_five", "touch", place);
   const t = levelAt(walker, [touch[0], touch[2]], { from, until, heading });
   greeter.sync({ motion: "high_five", marker: "touch", at: t, then });
