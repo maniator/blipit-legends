@@ -9,6 +9,12 @@ on:
       - master
       - 'feat/**'
 
+# A newer commit on a pull request replaces the run for its older one. Every push to
+# master keeps its own run.
+concurrency:
+  group: lint-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest

@@ -121,7 +121,7 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 - **Auto-trigger:** every push to any non-master branch.
 - **Manual trigger:** Actions → "Update Visual Snapshots" → Run workflow → select branch.
 - Commits updated PNGs back to the branch; the commit triggers `playwright-e2e` to validate them.
-- Concurrency group: cancels stale queued runs when a newer push arrives.
+- Concurrency group: cancels stale queued runs when a newer push arrives. `playwright-e2e`, `ci` and `lint` do the same per pull request; every push to `master` keeps its own `ci` and `lint` run.
 
 ---
 
