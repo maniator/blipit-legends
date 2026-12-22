@@ -2,6 +2,14 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Catchers who give signs
+
+- The owner: "the catcher is giving no hand signals". He now gives them from the crouch before a pitch: one finger for a fastball, two for a curve, three for a slider, four for a changeup, wiggled so that nobody takes them for three.
+- The sign is the pitch that comes, as the simulator recorded it. The pitcher nods right after the last one. When he shakes off, a wrong sign comes first. With a runner on second the real one is hidden in a row of three or four, and the pitcher reads longer.
+- Nothing waits for it: without the time there is no sign, which is most of the time at faster speeds. `timeline/catcherSigns.test.ts` checks whole games.
+- The hand stays high between the thighs with the glove outside the left knee, or the glove hides the fingers from the pitcher. Fingers are bent one by one (`BodyPose.fingers`).
+- Left: the picture is on the pitcher or the batter at that moment, so the cameras need a shot of the catcher. Real catchers sit lower for the signs, with their knees closer together, than ours do.
+
 ## 2026-12-22 — A run that looks like a sprint
 
 - Compared with the raw recording, joint by joint, and by two reviewers who had not seen the notes. The recorded cycle did not close, so shoulders and trunk jolted on every left step; `scripts/broadcast/motion/recorded/running.py` now spreads the difference over the stride.
