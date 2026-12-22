@@ -11,17 +11,11 @@ import {
   LeagueBlock,
   LeagueNameInput,
   NameInput,
+  SwapError,
   SwapStatus,
   SwapTeamButton,
 } from "./divisionStyles";
-import {
-  ErrorList,
-  ErrorText,
-  FieldHint,
-  SecondaryButton,
-  StepContainer,
-  StepTitle,
-} from "./styles";
+import { ErrorText, FieldHint, SecondaryButton, StepContainer, StepTitle } from "./styles";
 import { useSeasonTeamNames } from "./useSeasonTeamNames";
 
 const HOW_TO_SWAP = "Pick a team, then the team it trades places with.";
@@ -39,6 +33,7 @@ const DivisionsStep: React.FunctionComponent<Props> = ({ state, dispatch, ownTea
   const { leagues, divisions } = plannedDivisions(state);
   const [picked, setPicked] = React.useState<{ place: number; divisionId: string } | null>(null);
   const [status, setStatus] = React.useState(HOW_TO_SWAP);
+  const [draws, setDraws] = React.useState(0);
 
   const pressTeam = (place: number, divisionId: string) => {
     if (picked?.place === place) {
@@ -60,8 +55,22 @@ const DivisionsStep: React.FunctionComponent<Props> = ({ state, dispatch, ownTea
   const drawAgain = () => {
     dispatch({ type: "REDRAW_DIVISIONS" });
     setPicked(null);
-    setStatus("All teams were drawn again.");
+    setDraws(draws + 1);
+    // With a number, because a screen reader stays silent when the same words come again.
+    setStatus(`All teams were drawn again${draws > 0 ? ` (${draws + 1} times)` : ""}.`);
   };
+
+  // One of the player's teams was deleted since, and only the Teams step can put that right.
+  if (teamNames.length !== divisions.flatMap(({ teamIds }) => teamIds).length) {
+    return (
+      <StepContainer>
+        <StepTitle>Divisions</StepTitle>
+        <ErrorText role="status">
+          <Icon name="warning" /> {errors.join(" ")} Go back to Teams to choose again.
+        </ErrorText>
+      </StepContainer>
+    );
+  }
 
   const nameInput = (id: string, usualName: string, label: string) => ({
     value: state.divisionSetup.names[id] ?? usualName,
@@ -80,7 +89,13 @@ const DivisionsStep: React.FunctionComponent<Props> = ({ state, dispatch, ownTea
         meet more often. Once you create the season, its divisions are fixed.
       </FieldHint>
       <SwapStatus role="status" data-testid="division-swap-status">
-        {status}
+        {errors.length > 0 ? (
+          <SwapError>
+            <Icon name="warning" /> {errors.join(" ")}
+          </SwapError>
+        ) : (
+          status
+        )}
       </SwapStatus>
 
       {leagues.map((league, leagueIndex) => (
@@ -120,16 +135,6 @@ const DivisionsStep: React.FunctionComponent<Props> = ({ state, dispatch, ownTea
       <SecondaryButton type="button" onClick={drawAgain} data-testid="redraw-divisions-button">
         Draw again
       </SecondaryButton>
-
-      {errors.length > 0 && (
-        <ErrorList role="status" aria-live="polite">
-          {errors.map((err) => (
-            <ErrorText key={err}>
-              <Icon name="warning" /> {err}
-            </ErrorText>
-          ))}
-        </ErrorList>
-      )}
     </StepContainer>
   );
 };

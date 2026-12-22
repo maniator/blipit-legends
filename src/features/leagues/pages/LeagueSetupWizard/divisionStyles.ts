@@ -6,7 +6,8 @@ import { SeedInput } from "./styles";
 /** Stays in view while the player scrolls from one team to the other. */
 export const SwapStatus = styled.p`
   position: sticky;
-  top: 0;
+  /* Over the padding of the dialog too, or teams show above this line. */
+  top: -${({ theme }) => theme.spacing.xl};
   z-index: 1;
   margin: 0;
   padding: ${({ theme }) => theme.spacing.md} 0;
@@ -16,11 +17,21 @@ export const SwapStatus = styled.p`
   overflow-wrap: anywhere;
 `;
 
+export const SwapError = styled.span`
+  color: ${({ theme }) => theme.colors.textDanger};
+`;
+
 export const LeagueBlock = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.sm};
   margin-bottom: ${({ theme }) => theme.spacing.xl};
+
+  /* Going back with the keyboard must not end behind the line that stays in view. */
+  & button,
+  & input {
+    scroll-margin-top: calc(2 * ${({ theme }) => theme.spacing.s40});
+  }
 `;
 
 export const NameInput = styled(SeedInput)`

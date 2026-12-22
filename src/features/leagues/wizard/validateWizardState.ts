@@ -80,7 +80,8 @@ export function validateWizardStep(state: WizardState): string[] {
       return error.startsWith(ERR_PREFIX_HANDPICK) || error.startsWith(ERR_PREFIX_MIXED);
     }
     if (state.step === 3) {
-      return !error.startsWith(ERR_PREFIX_HANDPICK) && !error.startsWith(ERR_PREFIX_MIXED);
+      // The number of teams too: one may have been deleted since the player chose them.
+      return true;
     }
     if (state.step === 5) {
       return error.startsWith(ERR_PREFIX_SEED);

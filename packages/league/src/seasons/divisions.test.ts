@@ -57,12 +57,12 @@ describe("drawDivisions, set up by the player", () => {
 
   it("takes the names, but not the ids, and fills in what is empty", () => {
     const { leagues, divisions } = build(null, {
-      league_east: " Coast ",
+      league_east: " Blue  Coast ",
       league_west_south: "Desert",
       league_west_north: "  ",
     });
     expect(leagues.map(({ id, name }) => [id, name])).toEqual([
-      ["league_east", "Coast"],
+      ["league_east", "Blue Coast"],
       ["league_west", "West League"],
     ]);
     expect(divisions.map(({ name }) => name)).toEqual([
@@ -88,7 +88,7 @@ describe("drawDivisions, set up by the player", () => {
       `Two leagues can't both be called "West League".`,
     );
     expect(sharedNameReason(build(null, { league_west_south: "north division" }))).toBe(
-      `Two divisions of "West League" can't both be called "North Division".`,
+      `Two divisions of "West League" can't both be called "north division".`,
     );
   });
 });

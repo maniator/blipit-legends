@@ -343,11 +343,25 @@ describe("LeagueSetupWizard, divisions", () => {
     expect(namesIn("East League", "North Division")).toEqual(before);
   });
 
+  it("sends the player back when one of the teams is gone", async () => {
+    openDivisions({ teamMode: "handpick" });
+    await screen.findByRole("button", { name: "← Back" });
+    expect(screen.getByText(/exactly 16 teams \(1 selected\)/)).toHaveTextContent(
+      "Go back to Teams",
+    );
+    expect(screen.queryByTestId("redraw-divisions-button")).toBeNull();
+    expect(screen.getByTestId("wizard-next-button")).toBeDisabled();
+    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByRole("button", { name: "← Back" }));
+    expect(await screen.findByRole("checkbox", { name: "Here" })).toBeChecked();
+  });
+
   it("draws all teams again", async () => {
     openDivisions({ masterSeed: "draw", divisionSetup: { order: null, names: {} } });
     await screen.findByRole("button", { name: "Here" });
     fireEvent.click(screen.getByTestId("redraw-divisions-button"));
     expect(status()).toBe("All teams were drawn again.");
+    fireEvent.click(screen.getByTestId("redraw-divisions-button"));
+    expect(status()).toBe("All teams were drawn again (2 times).");
     const { divisionSetup } = JSON.parse(sessionStorage.getItem("league_wizard_v1")!);
     expect(divisionSetup.order).toHaveLength(16);
   });
@@ -356,7 +370,7 @@ describe("LeagueSetupWizard, divisions", () => {
     openDivisions();
     await screen.findByRole("button", { name: "Here" });
     rename("Name of league 2", "east league");
-    expect(screen.getByText(/Two leagues can't both be called/)).toBeVisible();
+    expect(status()).toMatch(/Two leagues can't both be called/);
     expect(screen.getByTestId("wizard-next-button")).toBeDisabled();
     rename("Name of league 2", "");
     expect(screen.getByTestId("wizard-next-button")).toBeEnabled();

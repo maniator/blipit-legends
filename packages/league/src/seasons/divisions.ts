@@ -67,7 +67,9 @@ export function drawDivisions(
     throw new Error("Every team must be in exactly one division.");
   }
   const drawn = order.map((place) => teamIds[place]);
-  const nameOf = (id: string, usual: string) => setup?.names[id]?.trim() || usual;
+  // Spaces that a page doesn't show would let two names look the same.
+  const nameOf = (id: string, usual: string) =>
+    setup?.names[id]?.trim().replace(/\s+/g, " ") || usual;
   const size = teamIds.length / (LEAGUES.length * DIVISIONS.length);
   if (!Number.isInteger(size)) {
     throw new Error(`${teamIds.length} teams can't be split into four equal divisions.`);
