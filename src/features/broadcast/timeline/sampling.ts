@@ -792,15 +792,12 @@ const remember = (known: Looks, look: number, shift: ArmShift): ArmShift => {
   return shift;
 };
 const clearances = new WeakMap<ActorTrack, Looks>();
-const wornBy = ({ physique: build, throws, equipment: { glove } }: ActorTrack) => ({
-  build,
-  throws,
-  glove,
-});
 const askedAt = (track: ActorTrack, asked: Looks, look: number): ArmShift => {
   const known = asked.get(look);
   if (known) return known;
-  return remember(asked, look, armShift(bodyAt(track, look * LOOKS), wornBy(track)));
+  const { physique: build, throws, equipment } = track;
+  const pose = bodyAt(track, look * LOOKS);
+  return remember(asked, look, armShift(pose, { build, throws, glove: equipment.glove }));
 };
 /** Seconds around contact in which a swing goes exactly where the ball is. */
 const CONTACT = 0.08;
