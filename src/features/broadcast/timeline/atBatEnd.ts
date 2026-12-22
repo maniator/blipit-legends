@@ -169,10 +169,10 @@ export const playTaken = (
       : hurried
         ? calledAt + 0.5
         : batter.play("bat_step_out", calledAt + 0.3, "bat_rest");
-    const end = batter.play("dejected", from, "stand", 3.2);
+    const end = batter.play("dejected", from, "stand", { longest: 3.2 });
     headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
     if (event.endsHalf || vary.chance(0.25))
-      draft.get("P").play("celebrate", calledAt + 0.6, "stand", 2.4);
+      draft.get("P").play("celebrate", calledAt + 0.6, "stand", { longest: 2.4 });
     if (hurried) return calledAt + 2;
     // Stay with the hitter for the walk back, then the next one comes up.
     // Head down first; the face shows once they look up and leave.

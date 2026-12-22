@@ -90,6 +90,7 @@ interface Gesture {
   armR?: readonly ArmKey[];
   gripL?: Keys;
   gripR?: Keys;
+  fingersR?: Keys;
   bat?: Keys;
   onBat?: Keys;
   reach?: AuthoredClip["reach"];
@@ -119,6 +120,7 @@ export const gesture = (g: Gesture): AuthoredClip => {
   return {
     duration,
     loop: false,
+    ...(g.fingersR && { fingersR: g.fingersR }),
     markers: g.markers ?? {},
     reach: g.reach,
     exit: { x: move[0], z: move[1], yaw: 0 },

@@ -128,11 +128,14 @@ export const pitchRosin: ClipBuilder = () => {
   });
 };
 
+/** Seconds from one shake of the head to the next, in which he is given another sign. */
+export const SHAKES_EVERY = 1.05;
+
 /** Bent at the waist for the sign: glove with the ball on the knee, bare hand behind the back. */
-const signs = (shakes: number, side: number): ReturnType<ClipBuilder> => {
-  const read = 1.0;
+const signs = (shakes: number, side: number, longer = 0): ReturnType<ClipBuilder> => {
+  const read = 1.0 + longer;
   const shake = 0.24;
-  const agreed = read + shakes * 1.05 + 0.35;
+  const agreed = read + shakes * SHAKES_EVERY + 0.35;
   const go = agreed + 0.75;
   const lean = { pelvis: [0, 0.93, -0.13], hips: [-6, 36, 0], chest: [0, 10, 0] };
   const glove = pin("l", [0.2, 0.68, 0.2], { elbow: [0.9, 0, -0.5], turn: 50, flex: 10 });
@@ -141,6 +144,7 @@ const signs = (shakes: number, side: number): ReturnType<ClipBuilder> => {
     from: STANDING,
     to: COME_SET,
     duration: go + 1.45,
+    markers: { call: agreed },
     pelvis: [
       [0.7, ...lean.pelvis],
       [go, ...lean.pelvis],
@@ -161,10 +165,10 @@ const signs = (shakes: number, side: number): ReturnType<ClipBuilder> => {
       [0.6, 0, 0.7, 14],
       [read, 0, 0.7, 14],
       ...repeat(shakes, (i) => [
-        [read + 0.25 + i * 1.05, side * 4, 0.7, 13],
-        [read + 0.25 + shake + i * 1.05, -side * 4, 0.7, 13],
-        [read + 0.25 + shake * 2 + i * 1.05, side * 1.5, 0.7, 14],
-        [read + 0.25 + shake * 3 + i * 1.05, 0, 0.7, 14],
+        [read + 0.25 + i * SHAKES_EVERY, side * 4, 0.7, 13],
+        [read + 0.25 + shake + i * SHAKES_EVERY, -side * 4, 0.7, 13],
+        [read + 0.25 + shake * 2 + i * SHAKES_EVERY, side * 1.5, 0.7, 14],
+        [read + 0.25 + shake * 3 + i * SHAKES_EVERY, 0, 0.7, 14],
       ]),
       [agreed + 0.1, 0, 0.7, 14],
       [agreed + 0.28, 0, -2.2, 12],
@@ -195,24 +199,35 @@ const signs = (shakes: number, side: number): ReturnType<ClipBuilder> => {
     ],
   });
 };
-export const pitchSignNod: ClipBuilder = () => signs(0, 1);
+export const pitchSignNod: ClipBuilder = ({ reads }) => signs(0, 1, reads);
 export const pitchSignShake: ClipBuilder = ({ style }) =>
   signs(style > 0.6 ? 2 : 1, style > 0.3 ? 1 : -1);
 
+/** Seconds from the start of the catcher's signs until the hand is where the first can be given. */
+export const SIGNS_FROM = 0.65;
+/** Seconds that fingers are out. */
+export const SIGN_SHOWN = 0.42;
+/** Seconds from the end of the last sign until the hand is out of the way again. */
+export const SIGNS_AWAY = 0.95;
+
 /** One to four fingers down between the thighs, the mitt screening them from the bases. */
-export const catcherSigns: ClipBuilder = ({ style }) => {
-  const shown = 2 + Math.round(style * 2);
-  const beat = 0.42;
+export const catcherSigns: ClipBuilder = ({ style, signs: given }) => {
+  const shown = given ?? [
+    { at: SIGNS_FROM, fingers: 1 + Math.round(style * 2) },
+    { at: SIGNS_FROM + 0.55, fingers: 2 },
+  ];
   const between = (dy: number) =>
-    pin("r", [-0.05, 0.37 + dy, 0.13], { elbow: [0.9, 0.35, 0.15], turn: 60, flex: 5 });
+    pin("r", [-0.07, 0.46 + dy, 0.17], { elbow: [0.8, 0.8, 0.1], turn: 5, flex: 5 });
   // From beside the shin the hand goes round the knee and over the thigh, not through them.
   const round = pin("r", [-0.56, 0.52, 0], { elbow: [0.9, 0, -0.5], turn: 25, flex: 8 });
   const over = pin("r", [-0.36, 0.7, 0.18], { elbow: [0.9, 0.1, -0.4], turn: 40, flex: 5 });
-  const screen = pin("l", [0.24, 0.46, 0.3], { elbow: [0.9, 0.1, 0], turn: 10, flex: 5 });
-  const last = 0.6 + shown * beat;
+  const screen = pin("l", [0.36, 0.52, 0.42], { elbow: [0.9, 0.1, 0], turn: 10, flex: 5 });
+  const last = shown[shown.length - 1].at + SIGN_SHOWN;
+  const out = (count: number, tips = 0): number[] =>
+    [1, 2, 3, 4].map((finger) => (finger <= count ? 1 - (finger > 2 ? tips : 0) : 0));
   return gesture({
     from: CROUCHED,
-    duration: last + 1,
+    duration: last + SIGNS_AWAY,
     chest: [
       [0.5, 0, 14, 0],
       [last, 0, 14, 0],
@@ -228,26 +243,35 @@ export const catcherSigns: ClipBuilder = ({ style }) => {
     armR: [
       [0.18, round],
       [0.36, over],
-      ...repeat(
-        shown,
-        (i) =>
-          [
-            [0.6 + i * beat, between(0)],
-            [0.6 + (i + 0.5) * beat, between(0.03)],
-          ] as [number, ReturnType<typeof between>][],
-      ),
-      [last + 0.1, between(0)],
-      [last + 0.36, over],
-      [last + 0.6, round],
+      ...shown.flatMap(({ at }): [number, ReturnType<typeof between>][] => [
+        [at - 0.05, between(0.02)],
+        [at + 0.1, between(0)],
+        [at + SIGN_SHOWN, between(0)],
+      ]),
+      [last + 0.3, over],
+      [last + 0.55, round],
     ],
     gripR: [
       [0.5, 1],
-      ...repeat(shown, (i) => [
-        [0.62 + i * beat, 0.05],
-        [0.62 + (i + 0.45) * beat, 0.05],
-        [0.62 + (i + 0.7) * beat, 1],
-      ]),
+      [last + 0.1, 1],
       [last + 0.3, 0.8],
+    ],
+    fingersR: [
+      [0, 0, 0, 0, 0],
+      // A fist between two signs, so that the same one twice counts as two.
+      ...shown.flatMap(({ at, fingers }) => [
+        [at - 0.06, 0, 0, 0, 0],
+        [at + 0.06, ...out(fingers)],
+        // Four fingers wiggle, to be told from three.
+        ...(fingers === 4
+          ? [
+              [at + 0.15, ...out(4, 0.45)],
+              [at + 0.24, ...out(4)],
+            ]
+          : []),
+        [at + SIGN_SHOWN - 0.09, ...out(fingers)],
+        [at + SIGN_SHOWN, 0, 0, 0, 0],
+      ]),
     ],
   });
 };

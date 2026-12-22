@@ -22,6 +22,8 @@ export interface ClipContext {
   target?: Vec3;
   aim?: SwingAim;
   slide?: MotionParams["slide"];
+  signs?: MotionParams["signs"];
+  reads?: number;
   running?: boolean;
   clear?: boolean;
   turn?: number;

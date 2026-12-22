@@ -65,6 +65,8 @@ interface Helper {
 /** How one finger joint is turned when the hand hangs loose, makes a fist, or holds a bat or a ball. */
 interface FingerJoint {
   side: "l" | "r";
+  /** Which finger, as `Fingers` counts them; -1 for the thumb. */
+  nth: number;
   loose: Quaternion;
   fist: Quaternion;
   /** Around a handle, for each of the angles in `LEANS`. */
@@ -92,10 +94,15 @@ const LEANS: readonly number[] = rig.leans;
 
 const quaternion = (values: readonly number[]): Quaternion => new Quaternion().fromArray(values);
 
+const FINGERS = ["index", "middle", "ring", "pinky"];
+/** How far a finger held out goes from loose to flat. */
+const STRAIGHT = 0.9;
+
 const fingerJoint = (helper: (typeof rig.helpers)[number]): FingerJoint | null =>
   "held" in helper
     ? {
         side: helper.name.endsWith("_l") ? "l" : "r",
+        nth: FINGERS.indexOf(helper.name.split("_")[0]),
         loose: quaternion(helper.loose!),
         fist: quaternion(helper.fist!),
         held: helper.held!.map(quaternion),
@@ -188,6 +195,8 @@ export class CharacterRig {
         if (grip < LOOSE) bone.quaternion.identity().slerp(finger.loose, grip / LOOSE);
         else
           bone.quaternion.slerpQuaternions(finger.loose, finger.fist, (grip - LOOSE) / (1 - LOOSE));
+        const out = pose.fingers?.[finger.side === "l" ? 0 : 1][finger.nth] ?? 0;
+        if (out > 0) bone.quaternion.slerp(IDENTITY, out * STRAIGHT);
       } else if (mode === "swing") {
         // Leave the limb's own roll out, or hips and shoulders wring like a towel.
         twistAbout(q, axis, twist).invert();

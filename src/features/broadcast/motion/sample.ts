@@ -38,9 +38,13 @@ export const ONE_SIDED: ReadonlySet<MotionName> = new Set<MotionName>([
   "bat_bunt_run",
 ]);
 const cache = new Map<string, ReadyClip>();
-/** Hardly two slides are alike, so only the latest are kept. */
+/** Hardly two slides or rows of signs are alike, so only the latest are kept. */
 const SLIDES_KEPT = 32;
 const slideCache = new Map<string, ReadyClip>();
+
+/** To the next twentieth of a second, so that like signs share a clip. */
+const stepSigns = (signs: MotionParams["signs"]): MotionParams["signs"] =>
+  signs?.map(({ at, fingers }) => ({ at: Math.round(at * 20) / 20, fingers }));
 
 /** Halves, so every swing in a game comes from a small set too. */
 const stepAim = (aim: MotionParams["aim"]): MotionParams["aim"] => {
@@ -83,10 +87,13 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const level = name === "catcher_receive" && target ? heightOf(target) : undefined;
   const running = params.running && name === "field_backhand";
   const clear = params.clear && name === "catcher_throw";
+  const signs = name === "catcher_signs" ? stepSigns(params.signs) : undefined;
+  const given = signs?.map(({ at, fingers }) => `${fingers}@${at.toFixed(2)}`);
+  const reads = name === "pitch_sign_nod" ? Math.round((params.reads ?? 0) * 20) / 20 : undefined;
   const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
   const side = ONE_SIDED.has(name) ? params.side : "R";
-  const id = `${name}|${running}|${clear}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${way}|${turn}|${level}|${height}`;
-  const kept = slides ? slideCache : cache;
+  const id = `${name}|${running}|${clear}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${way}|${turn}|${level}|${height}|${given}|${reads}`;
+  const kept = slides || signs ? slideCache : cache;
   let ready = kept.get(id);
   if (!ready) {
     const context: ClipContext = {
@@ -100,6 +107,8 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       turn,
       level,
       height,
+      signs,
+      reads,
     };
     ready = compileClip(CLIPS[name](context));
     const { reach, markers } = ready.clip;
@@ -108,7 +117,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       ready.contact = contactPoint(pose, reach.with);
     }
     kept.set(id, ready);
-    if (slides && kept.size > SLIDES_KEPT) kept.delete([...kept.keys()][0]);
+    if (kept === slideCache && kept.size > SLIDES_KEPT) kept.delete([...kept.keys()][0]);
   }
   return ready;
 };
