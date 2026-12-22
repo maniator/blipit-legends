@@ -56,6 +56,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Legs jump when leaving the box                          | `regressions/arrivals`                               |
 | Home run replay shows the sky or an empty field         | `regressions/cameras`                                |
 | Empty dugouts                                           | `regressions/cameras`, `regressions/reported`        |
+| Empty dugouts and bullpens in replays                   | `regressions/fullDugouts`                            |
 | Scoreboard cut off on an upright phone                  | `regressions/cameras`                                |
 | Runs with the knees up at the hands                     | `motion/motion`, `timeline/limbs`                    |
 | Leg breaks at a bag                                     | `timeline/limbs`                                     |
