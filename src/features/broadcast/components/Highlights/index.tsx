@@ -54,8 +54,7 @@ export const HighlightCaption: React.FunctionComponent<{
       <Situation>
         {text.inning}, {score}
       </Situation>
-      <strong>{text.title}</strong>
-      {text.detail}
+      <strong>{text.title}</strong> {text.detail}
     </Words>
   </Strip>
 );

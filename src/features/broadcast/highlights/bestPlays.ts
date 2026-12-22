@@ -14,12 +14,18 @@ const WORTH_KEEPING = 0.2;
 /** No more than this many of one kind, so a pitchers' duel is not eight strikeouts. */
 const MOST_ALIKE = 2;
 const PLENTIFUL = new Set(["strikeout", "steal", "walk"]);
+/** They can matter a lot and are still nothing to look at, unless somebody scores. */
+const PLAIN = new Set(["reached_on_error", "walk", "ground_out", "fielders_choice"]);
 
 const kindOf = (play: Highlight): string => (play.kind === "steal" ? "steal" : (play.result ?? ""));
 
+const isPlain = (play: Highlight): boolean =>
+  PLAIN.has(kindOf(play)) && play.runs === 0 && !play.endsGame;
+
 const isCandidate = (event: PlayEvent): event is Highlight =>
   (event.kind === "steal" || (event.kind === "pitch" && event.result !== null)) &&
-  significanceOf(event) >= WORTH_KEEPING;
+  significanceOf(event) >= WORTH_KEEPING &&
+  !isPlain(event);
 
 const byWorth = (a: Highlight, b: Highlight): number =>
   significanceOf(b) - significanceOf(a) || a.seq - b.seq;

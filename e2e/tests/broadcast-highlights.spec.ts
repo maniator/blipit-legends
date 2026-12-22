@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { enter3D, fastForward, SOFTWARE_3D, startGameIn3D } from "../utils/helpers";
+import { enter3D, fastForward, setClockSpeed, SOFTWARE_3D, startGameIn3D } from "../utils/helpers";
 
 /** The best plays of a finished game, watched from the final card. */
 test.use({ launchOptions: SOFTWARE_3D });
@@ -20,6 +20,7 @@ test.describe("3D Broadcast highlights", { tag: "@desktop-only" }, () => {
     await enter3D(page, { pacing: "instant" });
     await page.addInitScript(() => {
       localStorage.setItem("_e2eNoInningPause", "1");
+      localStorage.setItem("speed", "150");
       // Manager Mode asks along the way; the last button always lets the game go on.
       setInterval(() => {
         const panel = document.querySelector('[data-testid="manager-decision-panel"]');
@@ -34,6 +35,7 @@ test.describe("3D Broadcast highlights", { tag: "@desktop-only" }, () => {
       Promise.all([0, 1].map((team) => page.getByTestId(`bug-score-${team}`).innerText()));
     const final = await score();
 
+    await setClockSpeed(page, 1);
     await page.getByTestId("watch-highlights").click();
     const bar = page.getByTestId("highlights-bar");
     const caption = page.getByTestId("highlight-caption");
@@ -44,6 +46,9 @@ test.describe("3D Broadcast highlights", { tag: "@desktop-only" }, () => {
     for (const [width, height] of SCREENS) {
       await test.step(`${width} by ${height}`, async () => {
         await page.setViewportSize({ width, height });
+        // The controls go away when nothing moves, and come back with the pointer.
+        await page.mouse.move(width / 3, height / 3);
+        await page.mouse.move(width / 3 + 5, height / 3 + 5);
         await page.getByRole("button", { name: /this highlight again|Previous/ }).click();
         for (const part of [bar, caption]) {
           await part.scrollIntoViewIfNeeded();
@@ -59,10 +64,12 @@ test.describe("3D Broadcast highlights", { tag: "@desktop-only" }, () => {
       });
     }
 
+    await setClockSpeed(page, 20);
     // Left alone, they run to the end and hand back the final card with the real result.
     await expect(finalCard).toBeVisible({ timeout: 120_000 });
     expect(await score()).toEqual(final);
 
+    await setClockSpeed(page, 1);
     await page.getByTestId("watch-highlights").click();
     await page.getByRole("button", { name: "Done" }).click();
     await expect(finalCard).toBeVisible();

@@ -55,6 +55,13 @@ describe("choosing highlights", () => {
     }
   });
 
+  it("leaves out errors, walks and grounders that brought nobody home", () => {
+    const plain = ["reached_on_error", "walk", "ground_out", "fielders_choice"];
+    for (const play of games.flatMap((events) => pickHighlights(remembered(events))))
+      if (play.kind === "pitch" && !play.endsGame && plain.includes(play.result ?? ""))
+        expect(play.runs).toBeGreaterThan(0);
+  });
+
   it("starts over with a new or restored game and never keeps too many", () => {
     const known = remembered(games[0]);
     expect(known.length).toBeLessThanOrEqual(40);
