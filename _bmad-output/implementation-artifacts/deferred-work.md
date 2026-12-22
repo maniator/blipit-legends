@@ -60,6 +60,8 @@ Still to be added to that list, once [#374](https://github.com/maniator/blipit-l
 
 Idea, not decided: allow another manager decision in the same at-bat after a successful steal.
 
+From the review of [#437](https://github.com/maniator/blipit-legends/pull/437): after a league game ends, `/game` opens no save in its place, on purpose. So an exhibition game that was left earlier isn't offered by "Resume Current Game" after a reload, only by "Load Saved Game". Now that league games have their own page, that rule could go.
+
 ## Usage reports
 
 - Decided: the privacy note doesn't ask for consent to analytics cookies. Look at this again before advertising in Europe; see the risks in [#314](https://github.com/maniator/blipit-legends/pull/314).
