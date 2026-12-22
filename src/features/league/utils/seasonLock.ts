@@ -113,7 +113,7 @@ export async function isSeasonActive(db: BallgameDb, seasonId: string): Promise<
 }
 
 /**
- * @throws When another tab has played on in the season since this tab read it. Continuing from
+ * @throws When another tab has played on in the season, or picked a team to manage, since this tab read it. Continuing from
  * old data would replace results that are already final.
  */
 export async function assertSeasonUpToDate(db: BallgameDb, seasonId: string): Promise<void> {
@@ -129,10 +129,13 @@ export async function assertSeasonUpToDate(db: BallgameDb, seasonId: string): Pr
   const isUpToDate =
     storedGames.every(({ id, status }) => knownGames.get(id)?.status === status) &&
     storedSeasons.every(
-      ({ currentGameDay, status }) =>
-        knownSeason?.currentGameDay === currentGameDay && knownSeason.status === status,
+      ({ currentGameDay, status, userCustomTeamId }) =>
+        knownSeason?.currentGameDay === currentGameDay &&
+        knownSeason.status === status &&
+        // Otherwise this tab would play the games of a team that is now managed in the other one.
+        (knownSeason.userCustomTeamId ?? null) === (userCustomTeamId ?? null),
     );
   if (!isUpToDate) {
-    throw new Error("This season was played in another tab. Reload the page to continue here.");
+    throw new Error("This season changed in another tab. Reload the page to continue here.");
   }
 }
