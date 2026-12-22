@@ -1,67 +1,44 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
+import { dugoutSpot } from "@feat/broadcast/field/geometry";
+import type { BenchLine } from "@feat/broadcast/timeline/types";
 
 import type { ClipLibrary } from "../clips";
+import { createRest } from "../rest";
+import type { Sounding } from "../sounding";
+import type { Stage } from "../stage";
 
-/** Bench chatter, heard only when the 3D camera is close enough to eavesdrop. */
-export interface Dugout {
-  setPresent(present: boolean): void;
-  setAudible(audible: boolean): void;
-  refresh(): void;
+export interface DugoutOptions {
+  ctx: BaseAudioContext;
+  clips: ClipLibrary;
+  stage: Stage;
+  sounding: Sounding;
 }
 
-/** Matches dugoutClip in scripts/broadcast/audio/crowd.mjs. */
-const LOOP = { start: 0.5, end: 19.5 };
+/**
+ * All lines are in one recording, in this order. The times match dugoutClip in
+ * scripts/broadcast/audio/crowd.mjs, plus the half second of margin before it.
+ */
+const LINES: readonly BenchLine[] = ["eye", "go", "battle", "runner", "stay", "hands"];
+const FIRST = 1.28;
+const APART = 3.1;
+const LONGEST = 2.95;
+const LEVEL = 0.6;
+const [X, Z] = dugoutSpot(1);
 
-export const createDugout = (
-  ctx: BaseAudioContext,
-  clips: ClipLibrary,
-  output: AudioNode,
-  [x, z]: GroundPoint,
-): Dugout => {
-  let present = false;
-  let audible = true;
-  let stop: (() => void) | null = null;
-
-  const update = (): void => {
+/** The home bench, one line at a time. Returns whether it was said. */
+export const createDugout = ({ ctx, clips, stage, sounding }: DugoutOptions) => {
+  const rest = createRest<BenchLine>();
+  return (line: BenchLine): boolean => {
     const buffer = clips.get("dugout");
-    if (!present || !audible) {
-      stop?.();
-      stop = null;
-      return;
-    }
-    if (stop || !buffer) return;
+    if (!buffer || !rest.take([line], ctx.currentTime)) return false;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.loop = true;
-    source.loopStart = LOOP.start;
-    source.loopEnd = LOOP.end;
-    const panner = ctx.createPanner();
-    panner.panningModel = "equalpower";
-    panner.refDistance = 8;
-    panner.rolloffFactor = 1.4;
-    panner.positionX.value = x;
-    panner.positionY.value = 1.2;
-    panner.positionZ.value = z;
-    const level = ctx.createGain();
-    level.gain.value = 0.35;
-    source.connect(level).connect(panner).connect(output);
-    source.start(ctx.currentTime, LOOP.start);
-    stop = () => {
-      source.stop();
-      panner.disconnect();
-    };
-  };
-
-  return {
-    setPresent: (next) => {
-      if (next === present) return;
-      present = next;
-      update();
-    },
-    setAudible: (next) => {
-      audible = next;
-      update();
-    },
-    refresh: update,
+    const { node, seconds } = stage.placeVoice([X, 1.4, Z]);
+    sounding.start(source, {
+      gain: LEVEL,
+      destination: node,
+      when: ctx.currentTime + seconds,
+      part: { from: FIRST + LINES.indexOf(line) * APART, seconds: LONGEST },
+    });
+    return true;
   };
 };

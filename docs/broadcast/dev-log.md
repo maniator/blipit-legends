@@ -2,6 +2,14 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Voices from the field stay on the field
+
+- Reported by the owner on the live TV broadcast: "two hands, two hands" at random, over and over, and an "I got it" that sounded far too close.
+- The first was the home bench: six lines in one 19-second recording that looped for the whole game. Each line now plays by itself, from the same recording, when the play calls for it (`timeline/benchCalls.ts`): "Good eye!" after a ball, "Two hands!" under a high fly, "Watch the runner!" with one on first.
+- No player, bench, fan or vendor line comes back within four minutes (`audio/rest.ts`). Fans and vendors are heard about every 20 seconds instead of every 6, because there are 12 of them.
+- On TV and radio, every shout now sounds as if picked up from behind home plate, wherever the camera is. In a test scene, the center fielder's went from 22 to 36 dB below full scale, with the crowd at 30. From a seat, or through a player's eyes, distance works as before.
+- Umpires' calls are unchanged.
+
 ## 2026-12-22 — A left-handed reliever's glove
 
 - A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.

@@ -1,4 +1,4 @@
-import { dugoutSpot, UMPIRE_SPOTS } from "@feat/broadcast/field/geometry";
+import { UMPIRE_SPOTS } from "@feat/broadcast/field/geometry";
 import type { PlayerVoice } from "@feat/broadcast/timeline/fieldCalls";
 import { voiceOf } from "@feat/broadcast/timeline/fieldCalls";
 import type { OrganPiece, UmpireCall } from "@feat/broadcast/timeline/types";
@@ -16,6 +16,7 @@ import { createOrganist } from "./organ/organist";
 import { createOrganPlayer } from "./organ/player";
 import { REPERTOIRE } from "./organ/repertoire";
 import { takesOf } from "./players";
+import { createRest } from "./rest";
 import type { Sounding } from "./sounding";
 import { createGate, createSounding } from "./sounding";
 import { createStage } from "./stage";
@@ -107,7 +108,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     sounding: murmurs,
     chunkSeconds,
   });
-  const dugout = createDugout(ctx, clips, mixer.inputs.effects, dugoutSpot(1));
+  const dugout = createDugout({ ctx, clips, stage, sounding: effects });
   const announcements = createAnnouncements(ctx, clips, mixer.inputs.pa);
   const organist = createOrganist(`${identity}|${game}`, house);
   const organ = createOrganPlayer({
@@ -123,7 +124,8 @@ export const createEngine = (options: EngineOptions): Engine => {
   let onAir = true;
   let loaded = false;
   let disposed = false;
-  const calls = new Map<UmpireCall | ClipName, number>();
+  const calls = new Map<UmpireCall, number>();
+  const shouted = createRest();
   /** One umpire has one voice, so a new call replaces the last. */
   const umpire = createSounding(ctx);
   /** So does every player. */
@@ -173,7 +175,6 @@ export const createEngine = (options: EngineOptions): Engine => {
       crowd.refresh();
       await clips.load(CLIP_NAMES);
       loaded = true;
-      dugout.refresh();
       if (!disposed) life.setRunning(volumes.crowd > 0);
     },
     setVolume: (channel, volume) => {
@@ -184,7 +185,6 @@ export const createEngine = (options: EngineOptions): Engine => {
         if (loaded) life.setRunning(volume > 0);
         if (volume === 0) reactions.flush(SKIP_FADE);
       }
-      if (channel === "effects") dugout.setAudible(volume > 0);
       if (channel === "music" && volume === 0) fadeOrgan(SKIP_FADE);
     },
     flush: () => {
@@ -196,10 +196,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       reactions.flush(SKIP_FADE * 3);
       fadeOrgan(SKIP_FADE);
     },
-    setListener: (pose) => {
-      stage.setListener(pose);
-      dugout.setPresent(pose !== null);
-    },
+    setListener: stage.setListener,
     setOnAir: (next) => {
       onAir = next;
       stage.setSeated(!onAir);
@@ -229,22 +226,22 @@ export const createEngine = (options: EngineOptions): Engine => {
     },
     playPlayer: (call, by, at) => {
       const voice = voiceOf(by);
-      const takes = takesOf(call, by);
-      if (!voice || !takes.length || volumes.effects === 0) return;
-      // Counted by the first take, which only this voice and call have.
-      const count = calls.get(takes[0]) ?? 0;
-      calls.set(takes[0], count + 1);
-      const buffer = clips.get(takes[count % takes.length]);
+      if (!voice || volumes.effects === 0) return;
+      const take = shouted.take(takesOf(call, by), ctx.currentTime);
+      const buffer = take && clips.get(take);
       if (!buffer) return;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       players[voice].flush(VOICE_HANDOVER);
-      const { node, seconds } = stage.place(at);
+      const { node, seconds } = stage.placeVoice(at);
       players[voice].start(source, {
         gain: PLAYER_LEVEL,
         destination: node,
         when: ctx.currentTime + seconds,
       });
+    },
+    playBench: (line) => {
+      if (volumes.effects > 0) dugout(line);
     },
     playCrowd: (reaction, intensity, favors) => {
       if (volumes.crowd === 0 || !repeats.pass(`crowd|${reaction}`, SAME_REACTION_GAP)) return;
@@ -309,7 +306,6 @@ export const createEngine = (options: EngineOptions): Engine => {
       disposed = true;
       crowd.dispose();
       life.setRunning(false);
-      dugout.setAudible(false);
       organ.dispose();
       mixer.dispose();
     },

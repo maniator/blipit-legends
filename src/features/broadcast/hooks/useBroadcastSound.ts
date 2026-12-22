@@ -29,7 +29,15 @@ const CHANNELS: AudioChannel[] = ["booth", "crowd", "effects", "music", "pa"];
 /** Longest the first play waits for the announcers to find their voices. */
 const BOOTH_PATIENCE_MS = 6000;
 /** Seconds after which a cue is history and would only confuse. */
-const STALE = { sound: 0.4, umpire: 0.8, player: 0.4, crowd: 1.5, organ: 2, booth: 1.5 } as const;
+const STALE = {
+  sound: 0.4,
+  umpire: 0.8,
+  player: 0.4,
+  bench: 0.6,
+  crowd: 1.5,
+  organ: 2,
+  booth: 1.5,
+} as const;
 
 export interface BroadcastSound {
   onScript: (script: PlayScript) => void;
@@ -233,6 +241,9 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
         break;
       case "player":
         audio.playPlayer(cue.call, cue.by, cue.at);
+        break;
+      case "bench":
+        audio.playBench(cue.line);
         break;
       case "crowd":
         audio.playCrowd(cue.reaction, cue.intensity, cue.favors);
