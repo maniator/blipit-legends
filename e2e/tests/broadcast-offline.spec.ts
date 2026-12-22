@@ -34,7 +34,7 @@ const SAVED = "3D is saved on this device and works offline.";
 
 /** Anything only 3D needs. */
 const FOR_3D = /^\/(assets\/)?broadcast\/|\.worker-/;
-/** The list of what a download would hold. New Game reads it to say how large that is. */
+/** The list of what a download holds. */
 const LIST = "/broadcast/offline.json";
 
 /** Asked for in case there is something newer. Offline, the saved copy answers instead. */
@@ -45,7 +45,7 @@ const watch3DRequests = (context: BrowserContext): string[] => {
   const seen: string[] = [];
   context.on("request", (request) => {
     const { pathname } = new URL(request.url());
-    if (FOR_3D.test(pathname) && pathname !== LIST) seen.push(pathname);
+    if (FOR_3D.test(pathname)) seen.push(pathname);
   });
   return seen;
 };

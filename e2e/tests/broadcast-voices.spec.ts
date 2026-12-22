@@ -129,10 +129,17 @@ const expectSilence = async (page: Page): Promise<void> => {
   expect(await lineCount(page)).toBe(before);
 };
 
-const voiceInUse = (panel: Locator, name: string): Promise<void> =>
-  expect(panel.getByTestId("broadcast-voices").locator("strong")).toHaveText(name, {
-    timeout: 60_000,
-  });
+/** Allows for a quiet stretch: the studio voices take over after a few lines, not seconds. */
+const voiceInUse = async (panel: Locator, name: string): Promise<void> => {
+  const voice = panel.getByTestId("broadcast-voices").locator("strong");
+  await expect(async () => {
+    // Without this, a stopped game and a slow voice look the same when this fails.
+    const heard = (await spokenLines(panel.page())).map(
+      (line) => `${line.by} at ${Math.round(line.at / 1000)} s`,
+    );
+    expect(await voice.textContent(), `heard: ${heard.join(", ")}`).toBe(name);
+  }).toPass({ timeout: 150_000 });
+};
 
 const pressIn = (panel: Locator, name: string | RegExp): Promise<void> =>
   panel.getByRole("button", { name }).click();
@@ -235,8 +242,11 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     const panel = await openSettings(page);
     await expect(panel.getByRole("progressbar", { name: "Studio voices download" })).toBeVisible();
     await voiceInUse(panel, "This device's voice");
+    const before = await lineCount(page);
     download.release();
     await voiceInUse(panel, "Studio voices");
+    // Five lines prove the voice, but how long five lines take depends on the game.
+    expect((await lineCount(page)) - before).toBeLessThanOrEqual(12);
     await hearMore(page, 2, "studio");
     expect(download.requested).toEqual([...STUDIO_FILES]);
   });
