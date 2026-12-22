@@ -39,6 +39,14 @@ const pack = vi.hoisted(() => {
 vi.mock("@feat/broadcast/booth/voice/pack", () => ({
   createVoicePack: () => ({ ...pack.api, download: pack.download }) as unknown as VoicePack,
 }));
+const booth = vi.hoisted(() => ({ recorded: false }));
+vi.mock("@feat/broadcast/booth/recorded/index", () => ({
+  recordings: () => ({
+    ready: async () => undefined,
+    all: () => ["a.mp3"],
+    covers: () => booth.recorded,
+  }),
+}));
 
 import { stopStudioVoices } from "@feat/broadcast/voices/studioVoices";
 
@@ -75,6 +83,13 @@ describe("asking about the studio voices", () => {
   afterEach(async () => {
     stopStudioVoices();
     await Promise.resolve();
+  });
+
+  it("does not ask where the announcers are recorded", async () => {
+    booth.recorded = true;
+    await show();
+    expect(screen.queryByTestId("voice-question")).toBeNull();
+    booth.recorded = false;
   });
 
   it("downloads nothing before an answer, even on Wi-Fi", async () => {
