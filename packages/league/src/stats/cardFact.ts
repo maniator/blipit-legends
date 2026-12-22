@@ -34,7 +34,7 @@ const innings = (outs: number): string => formatIP(outs).replace(/\.0$/, "");
 export function cardFact(input: CardFactInput): string | null {
   const { batting, pitching, seasons, careerGameIds, teamName } = input;
   const against = ({ opponentTeamId }: { opponentTeamId: string }) =>
-    `in one game against ${teamName(opponentTeamId)}`;
+    `in one game against the ${teamName(opponentTeamId)}`;
 
   const hitless = pitching.findLast((l) => l.outsPitched >= GAME_OUTS && l.hitsAllowed === 0);
   if (hitless) {

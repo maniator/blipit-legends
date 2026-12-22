@@ -52,7 +52,7 @@ describe("cardFact", () => {
     [{ strikeoutsRecorded: 11 }, "Struck out 11 batters"],
   ])("tells of a great game on the mound", (line, start) => {
     expect(fact({ pitching: [pitch("g1", line)] })).toBe(
-      `${start} in one game against Harbor Gulls.`,
+      `${start} in one game against the Harbor Gulls.`,
     );
   });
 
@@ -60,7 +60,9 @@ describe("cardFact", () => {
     [{ homers: 3, hits: 4 }, "Hit 3 home runs"],
     [{ hits: 5 }, "Had 5 hits"],
   ])("tells of a great game at the plate", (line, start) => {
-    expect(fact({ batting: [bat("g1", line)] })).toBe(`${start} in one game against Harbor Gulls.`);
+    expect(fact({ batting: [bat("g1", line)] })).toBe(
+      `${start} in one game against the Harbor Gulls.`,
+    );
   });
 
   it("tells of a season with enough playing time", () => {

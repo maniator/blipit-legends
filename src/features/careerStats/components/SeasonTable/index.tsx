@@ -20,7 +20,8 @@ import {
   Table,
 } from "./styles";
 
-/** Seasons of the latest league that show before "Show all seasons". */
+/** Up to this many seasons all show. Of more, only the latest of the latest league do. */
+const MOST_SEASONS = 8;
 const FIRST_SEASONS = 5;
 
 type RowProps = {
@@ -81,8 +82,11 @@ const SeasonTable: React.FunctionComponent<Props> = ({ parts, chosen, onChoose }
   );
 
   const newestFirst = ({ seasons }: LeaguePart) => [...seasons].reverse();
-  const firstOnes = (league: LeaguePart, i: number) =>
-    i === 0 ? newestFirst(league).slice(0, FIRST_SEASONS) : [];
+  const isShort = seasonCount <= MOST_SEASONS;
+  const firstOnes = (league: LeaguePart, i: number) => {
+    if (isShort) return newestFirst(league);
+    return i === 0 ? newestFirst(league).slice(0, FIRST_SEASONS) : [];
+  };
   const isChosenHidden = leagues.some((league, i) =>
     newestFirst(league)
       .filter((season) => !firstOnes(league, i).includes(season))

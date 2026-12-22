@@ -5,6 +5,7 @@ import {
   loadCareerGames,
   type StatLines,
 } from "@feat/careerStats/storage/careerGames";
+import { withDecisions } from "@feat/careerStats/storage/decisions";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { type CareerParts, careerParts } from "@feat/careerStats/utils/gameChoices";
 import { appLog } from "@shared/utils/logger";
@@ -39,9 +40,10 @@ async function loadPlayerRecord(playerId: string): Promise<PlayerRecord> {
     ...new Set(teamOfGame.values()),
   ]);
   // Only the games the player was in, each on the side the player was on.
-  const games = [...gamesOf]
-    .flatMap(([teamId, own]) => own.filter(({ id }) => teamOfGame.get(id) === teamId))
+  const own = [...gamesOf]
+    .flatMap(([teamId, all]) => all.filter(({ id }) => teamOfGame.get(id) === teamId))
     .sort((a, b) => a.playedAt - b.playedAt);
+  const games = await withDecisions(own, new Set(pitching.map(({ gameId }) => gameId)));
   const teamGameCounts = new Map<string, number>();
   for (const { kind, seasonId } of [...gamesOf.values()].flat()) {
     if (kind !== "season" || !seasonId) continue;

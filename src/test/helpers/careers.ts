@@ -87,6 +87,8 @@ export interface GameOptions {
   /** Pitchers who won and lost it. */
   decision?: { winnerId: string; loserId: string };
   isForfeit?: boolean;
+  /** What else the schedule has about it, such as the line score. */
+  boxscore?: Record<string, unknown>;
   /** The id it has in the career history, when that isn't the one in the schedule. */
   runId?: string;
   /** Left out of the schedule, as when the season was deleted. */
@@ -107,6 +109,7 @@ export async function addGame(
     pitching = {},
     decision,
     isForfeit = false,
+    boxscore = {},
     runId = id,
     isUnscheduled = false,
   }: GameOptions,
@@ -124,6 +127,7 @@ export async function addGame(
         homeScore,
         awayScore,
         innings: 9,
+        ...boxscore,
         ...(isForfeit && { lineScore: [[], []] }),
         ...(decision && { officialScore: decision }),
       },

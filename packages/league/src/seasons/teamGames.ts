@@ -24,6 +24,8 @@ export interface TeamGame {
   isForfeit: boolean;
   /** Pitchers who got the win and the loss. Null when that wasn't saved with the game. */
   decision: { winnerId: string; loserId: string } | null;
+  /** As the schedule has it. Null when it isn't a game of a stored season. */
+  boxscore: SeasonGameRecord["boxscore"] | null;
 }
 
 export interface StoredGames {
@@ -111,6 +113,7 @@ export function teamGames(teamId: string, stored: StoredGames): TeamGame[] {
         runsAgainst: isHome ? score.awayScore : score.homeScore,
         isForfeit: lineScore?.[0]?.length === 0,
         decision: decisionOf(game),
+        boxscore: game.boxscore ?? null,
       },
     ];
   });
@@ -130,6 +133,7 @@ export function teamGames(teamId: string, stored: StoredGames): TeamGame[] {
         runsAgainst: isHome ? run.awayScore : run.homeScore,
         isForfeit: false,
         decision: null,
+        boxscore: null,
       };
     });
 

@@ -98,7 +98,7 @@ const PlayerRecordView: React.FunctionComponent<Props> = ({
     ...(pitchingRows.older ? [pitchingRows.older] : []),
     ...pitchingRows.others,
   ];
-  // Only league games since 2026-12-22 say who won them.
+  // Exhibitions and older league games don't say who won and lost them.
   const hasDecisions = allPitchingRows.some(({ totals }) => totals.decisions !== undefined);
   const pitchingColumns = PITCHING_COLUMNS.filter(({ short }) => short !== "W-L" || hasDecisions);
   const hasStats = batting.length > 0 || pitching.length > 0;

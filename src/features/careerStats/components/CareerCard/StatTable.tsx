@@ -8,6 +8,7 @@ import {
   CardTable,
   CareerRow,
   Extras,
+  ExtrasTitle,
   ExtraTd,
   ExtraTh,
   LeagueBand,
@@ -113,16 +114,21 @@ const StatTable = <Totals,>({
         </CardTable>
       </TableScroll>
       {main && (
-        <Extras aria-label={`More numbers: ${main.part.label}`}>
-          {columns
-            .filter(({ isExtra }) => isExtra)
-            .map(({ short, name, value }) => (
-              <div key={short}>
-                <dt aria-label={name}>{short}</dt>
-                <dd>{value(main.totals)}</dd>
-              </div>
-            ))}
-        </Extras>
+        <>
+          <ExtrasTitle>
+            Also in {main.part.label === "Career" ? "the career" : main.part.label}
+          </ExtrasTitle>
+          <Extras>
+            {columns
+              .filter(({ isExtra }) => isExtra)
+              .map(({ short, name, value }) => (
+                <div key={short}>
+                  <dt aria-label={name}>{short}</dt>
+                  <dd>{value(main.totals)}</dd>
+                </div>
+              ))}
+          </Extras>
+        </>
       )}
     </>
   );

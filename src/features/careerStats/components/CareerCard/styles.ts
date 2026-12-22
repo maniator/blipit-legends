@@ -15,6 +15,11 @@ export const Card = styled.article<{ $color: string }>`
     padding: ${({ theme }) => theme.spacing.md};
   }
 
+  /* The app paints every element white by itself. */
+  * {
+    color: inherit;
+  }
+
   button:focus-visible,
   [tabindex]:focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.cardInk};
@@ -158,6 +163,18 @@ export const RowNote = styled.span`
   font-weight: 600;
 `;
 
+/** Says which line of the table the numbers below it go with. */
+export const ExtrasTitle = styled.p`
+  display: none;
+
+  ${mq.mobile} {
+    display: block;
+    margin: ${({ theme }) => theme.spacing.md} 0 0;
+    font-size: ${({ theme }) => theme.fontSizes.md};
+    font-weight: 700;
+  }
+`;
+
 /** The columns that don't fit beside the others on a phone. */
 export const Extras = styled.dl`
   display: none;
@@ -166,7 +183,7 @@ export const Extras = styled.dl`
     display: flex;
     flex-wrap: wrap;
     gap: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.md};
-    margin: ${({ theme }) => theme.spacing.md} 0 0;
+    margin: ${({ theme }) => theme.spacing.xs} 0 0;
     font-size: ${({ theme }) => theme.fontSizes.md};
     font-variant-numeric: tabular-nums;
   }

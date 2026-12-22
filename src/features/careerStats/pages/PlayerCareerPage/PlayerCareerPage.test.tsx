@@ -204,4 +204,25 @@ describe("PlayerCareerPage", () => {
     expect(rows.find(([name]) => name === "Career")![2]).toBe("1-0");
     expect(rows.find(([name]) => name === "Exhibitions")![2]).toBe("—");
   });
+
+  it("works out wins and losses from the line score, as the box score does", async () => {
+    await addSeason(db, { id: "s_1", name: "Alpha", teamIds: ["us", "them"] });
+    const boxscore = {
+      lineScore: [
+        [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0],
+      ],
+      pitchers: [["foe"], ["arm"]],
+    };
+    await addGame(db, {
+      id: "sg_1",
+      seasonId: "s_1",
+      score: [1, 0],
+      pitching: { arm: { outsPitched: 27 }, foe: { outsPitched: 24, runsAllowed: 1 } },
+      boxscore,
+    });
+    open("/stats/us/players/arm");
+    await screen.findByRole("table", { name: "Pitching by season" });
+    expect(rowsOf("Pitching by season").find(([name]) => name === "Career")![2]).toBe("1-0");
+  });
 });
