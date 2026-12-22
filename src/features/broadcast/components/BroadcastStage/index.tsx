@@ -10,6 +10,7 @@ import type {
   ManagerControls,
   ReplayControls,
 } from "@feat/broadcast/components/props";
+import RadioScreen from "@feat/broadcast/components/RadioScreen";
 import ReplayWipe from "@feat/broadcast/components/ReplayWipe";
 import { scorebugView } from "@feat/broadcast/components/scorebugView";
 import { playsAsRadio, useBroadcastSettings } from "@feat/broadcast/components/settings";
@@ -30,6 +31,7 @@ import { useHeldBack } from "@feat/broadcast/hooks/useHeldBack";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
+import { DEFAULT_SEAT } from "@feat/broadcast/renderer/seat/seats";
 import {
   useAuthoritativeGameContext,
   useGameContext,
@@ -54,6 +56,8 @@ export interface BroadcastStageProps {
   isCommitting: boolean;
   /** 3D cannot run here; the host goes back to Classic and says why. */
   onUnavailable: (reason: string) => void;
+  /** Why only radio works on this device, in words for the viewer. Null when 3D does too. */
+  pictureProblem?: string | null;
 }
 
 const REPLAY_REFRESH_MS = 100;
@@ -71,6 +75,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   onNewGame,
   isCommitting,
   onUnavailable,
+  pictureProblem = null,
 }) => {
   const live = useAuthoritativeGameContext();
   const shown = useGameContext();
@@ -115,6 +120,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       },
       seq,
     );
+    created.setFromStands(settings.watching === "seat");
     const { inning, atBat: battingTeam } = live;
     created.standBy({ kind: "session", seq, before: live, after: live, inning, battingTeam });
     return created;
@@ -131,22 +137,33 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
 
-  const ready = status.phase === "ready";
+  // The simulator may only continue once there is a picture to show it in, or the radio is on.
+  const onRadio = status.phase === "sound";
+  const ready = status.phase === "ready" || onRadio;
   const park = JSON.stringify([identity, looks]);
   useHeldBack({ gate, source: director, park, ready, whenReady: sound.whenReady });
 
   // From now on 3D should work without a connection too. The game's own loading comes first.
   React.useEffect(() => {
-    if (!ready || saverMode()) return;
+    if (!ready || onRadio || saverMode()) return;
     const timer = window.setTimeout(() => void saveOffline(), SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [ready]);
+  }, [ready, onRadio]);
 
   // Lets local tooling step the clock and film chosen moments; absent from production builds.
   React.useEffect(() => {
     if (!import.meta.env.DEV || status.phase !== "ready") return;
     Object.assign(window, { broadcastDebug: { director, scene: status.scene } });
   }, [director, status]);
+
+  const { watching } = settings;
+  const { section, row, place } = settings.seat ?? DEFAULT_SEAT;
+  const seated = status.phase === "ready" && watching === "seat";
+  React.useEffect(() => {
+    if (status.phase === "ready")
+      status.scene.seat.sit(watching === "seat" ? { section, row, place } : null);
+    // By value: any other setting makes a new, equal seat, and must not reset the view.
+  }, [status, watching, section, row, place]);
 
   const seen = React.useRef(events[events.length - 1]?.seq ?? 0);
   React.useEffect(() => {
@@ -157,6 +174,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [director, events]);
 
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
+  React.useEffect(() => director.setFromStands(watching === "seat"), [director, watching]);
   React.useEffect(() => director.setPaused(paused), [director, paused]);
 
   React.useEffect(() => {
@@ -182,9 +200,20 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       replaying: show.replaying,
     },
     onPausedChange,
-    opensItself: !asRadio && !shown.gameOver,
+    opensItself: !asRadio && !onRadio && !shown.gameOver,
   });
 
+  // Radio has nothing to replay or float, and no camera to hear the field from.
+  const { active: isFloating, toggle: toggleFloating } = floating;
+  const { audio } = sound;
+  React.useEffect(() => {
+    if (!onRadio) return;
+    director.endReplay();
+    audio()?.setListener(null);
+  }, [onRadio, director, audio]);
+  React.useEffect(() => {
+    if (onRadio && isFloating) toggleFloating();
+  }, [onRadio, isFloating, toggleFloating]);
   const last = events[events.length - 1];
   const countFrame = useBroadcastAnalytics({
     settings,
@@ -219,8 +248,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const unseen = hidden && !floating.active;
   replayOptions.current = {
     pacing: settings.pacing,
-    // Someone who picked their own camera keeps it, and a page nobody sees must not wait for one.
-    enabled: settings.replays && settings.camera === "auto" && !unseen,
+    // Someone who picked their own camera or seat keeps it, and a page nobody sees must not wait for one.
+    enabled: watching === "tv" && settings.replays && settings.camera === "auto" && !unseen,
     deciding,
   };
   const { autoReplay, skip } = useAutoReplay({
@@ -250,11 +279,11 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [status, onlyFloating, floatingSize]);
 
   React.useEffect(() => {
+    sound.audio()?.setExcitement(excitementOf(shown));
     if (status.phase !== "ready") return;
     const { scene } = status;
     const about = { game: currentSeedStr(), pacing: settings.pacing };
     const wantsNoise = scene.setScoreboard(scoreboardFeed(shown, looks, about));
-    sound.audio()?.setExcitement(excitementOf(shown));
     if (!wantsNoise) return;
     scene.react("applause", 0.9, 1);
     sound.audio()?.playCrowd("applause", 0.9, 1);
@@ -303,7 +332,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       <StageFrame
         ref={stageRef}
         $fills={fullscreen.fillsViewport}
-        aria-label="3D broadcast"
+        $radio={onRadio}
+        aria-label={onRadio ? "Radio broadcast" : "3D broadcast"}
         data-testid="broadcast-stage"
         data-ready={ready}
       >
@@ -314,8 +344,17 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             <progress max={1} value={status.progress || undefined} />
           </Loading>
         )}
+        {onRadio && (
+          <RadioScreen
+            caption={sound.caption}
+            state={shown.gameOver ? "over" : paused ? "paused" : "live"}
+            tooFast={settings.pacing === "instant"}
+            reducedMotion={reducedMotion}
+            game={shown.teamLabels ?? shown.teams}
+          />
+        )}
         {status.phase === "ready" && !reducedMotion && <ReplayWipe show={show} home={looks[1]} />}
-        {status.phase === "ready" && (
+        {ready && (
           <BroadcastOverlay
             teams={looks}
             revealed={show.revealed}
@@ -325,27 +364,43 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               paused,
               onPausedChange,
               onSkip: show.canSkip || autoReplay ? skip : null,
-              onReplay: show.canReplay
-                ? () => {
-                    director.startReplay();
-                    reportMoment("replay");
-                  }
-                : null,
+              onReplay:
+                show.canReplay && !onRadio
+                  ? () => {
+                      director.startReplay();
+                      reportMoment("replay");
+                    }
+                  : null,
               unfolding: show.unfolding,
             }}
             replay={replay}
             autoReplay={autoReplay}
             fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
             floating={
-              floating.supported
+              floating.supported && !onRadio
                 ? { active: floating.active, failed: floating.failed, onToggle: floating.toggle }
                 : null
             }
-            picture={{
-              autoLevel: autoQuality(),
-              size: () => ({ width: status.canvas.width, height: status.canvas.height }),
-              onResetView: () => status.scene.resetFreeView(),
-            }}
+            picture={
+              status.phase === "ready"
+                ? {
+                    autoLevel: autoQuality(),
+                    size: () => ({ width: status.canvas.width, height: status.canvas.height }),
+                    onResetView: () => status.scene.resetFreeView(),
+                  }
+                : null
+            }
+            seat={
+              seated
+                ? {
+                    onCover: (covered) => status.scene.seat.setCovered(covered),
+                    onLook: (at) => status.scene.seat.look(at),
+                    attention: status.scene.seat.attention,
+                    subscribe: status.scene.seat.subscribe,
+                  }
+                : null
+            }
+            pictureProblem={pictureProblem}
             alerts={alerts}
             voice={{ kind: sound.voice, reason: sound.voiceReason }}
             manager={manager}

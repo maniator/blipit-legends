@@ -7,11 +7,13 @@ import {
   applyPushOff,
   applyReach,
   ballPoint,
+  borrowArm,
   easeLegs,
   footworkSeconds,
   getMotionInfo,
   needsSteps,
   planMotionSteps,
+  reachWithArm,
   sampleMotion,
 } from "@feat/broadcast/motion";
 import { solePoint } from "@feat/broadcast/motion/reach";
@@ -33,6 +35,7 @@ const LOCOMOTION: ReadonlySet<MotionName> = new Set([
   "jog",
   "run",
   "bat_walk",
+  "walk_greet",
   "field_catch_run",
 ]);
 export const isLocomotion = (motion: MotionName): boolean => LOCOMOTION.has(motion);
@@ -408,7 +411,14 @@ interface Change {
   /** End of the crossfade from the motion before; `t0` when the motion stays the same. */
   blended: number;
   /** Null when both feet are fine where they are. */
-  steps: { from: Root; before: BodyPose; after: BodyPose; turn: number; travel: Ground2 } | null;
+  steps: {
+    from: Root;
+    before: BodyPose;
+    after: BodyPose;
+    turn: number;
+    travel: Ground2;
+    stopping: boolean;
+  } | null;
   /** The first two steps of a run, instead. */
   off?: { from: Root; before: BodyPose; feet: Record<Side, FirstStep> };
 }
@@ -539,6 +549,8 @@ const turnedSince = ({ path }: ActorTrack, from: number, until: number): number 
 };
 
 const LOOPS_ON = 1e5;
+/** Hips lower than this, metres, are in a crouch. */
+const UPRIGHT = 0.75;
 /** No change takes longer than this once the path has stopped turning. */
 const LONGEST = 1.6;
 
@@ -601,6 +613,7 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
   const { segments } = track;
   const seg = segments[start.segment < 0 ? segmentIndex(segments, t0) : start.segment];
   const settles = !isLocomotion(seg.motion) && seg.t1 > LOOPS_ON;
+  const stops = start.segment > 0 && RUNS.has(segments[start.leaving].motion);
   const end = (seconds: number) =>
     Math.min(next, Math.max(start.turnsUntil, t0 + Math.min(seconds, LONGEST)));
   const reach = (t1: number) => {
@@ -609,7 +622,10 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
     const to = sampleRoot(track, t1 === next ? last : t1);
     const after = withBatOf(track, t1)(segmentPose(track, seg, last, to));
     const [x, , z] = toLocal(from, scale, [to.at[0], groundHeight(...from.at), to.at[1]]);
-    return { from, before, after, turn: turnedSince(track, t0, t1), travel: [x, z] as const };
+    const turn = turnedSince(track, t0, t1);
+    // Into a crouch the heel stays up, and into another run the foot swings on.
+    const stopping = stops && !isLocomotion(seg.motion) && after.pelvis[1] > UPRIGHT;
+    return { from, before, after, turn, travel: [x, z] as const, stopping };
   };
   const goesOn =
     start.segment > 0 &&
@@ -704,7 +720,7 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     });
   }
   if (!change.steps) return pose;
-  const { from, before, after, turn, travel } = change.steps;
+  const { from, before, after, turn, travel, stopping } = change.steps;
   const [x, , z] = toLocal(from, scale, [root.at[0], groundHeight(...from.at), root.at[1]]);
   return applyFootwork(pose, {
     before,
@@ -714,10 +730,14 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     turned: turnedSince(track, change.t0, t),
     travelled: [x, z],
     watching: seg.watch !== undefined,
+    stopping,
     progress: (t - change.t0) / (change.t1 - change.t0),
     seconds: change.t1 - change.t0,
   });
 };
+
+/** Seconds before and after a greeting that a hand is led to the other one. */
+const AIMED = 0.26;
 
 /** The body with its feet, before any hand is pulled to the ball. */
 const bodyAt = (track: ActorTrack, t: number): BodyPose => {
@@ -756,24 +776,44 @@ const onSlope = (pose: BodyPose, root: Root, scale: number): BodyPose => {
   };
 };
 
+/** The points a hand is on its way to or from, and how much each has of it. */
+const pullsOn = (track: ActorTrack, hand: HandKind, t: number): { target: Vec3; share: number }[] =>
+  track.reaches.flatMap((reach) => {
+    const off = Math.abs(t - reach.t);
+    const ease = easeToward(track, reach, t);
+    if (reach.hand !== hand || reach.like || !reach.target || off >= ease) return [];
+    return [{ target: reach.target, share: smooth(1 - off / ease) }];
+  });
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = heightScaleOf(track.playerId);
+  const { throws } = track;
   let pose = onSlope(bodyAt(track, t), root, scale);
   for (const hand of ["glove", "throwing"] as const) {
     // From one point to the next in one go: pulled to both in turn, an arm ties itself in knots.
     let [pull, goal]: [number, Vec3] = [0, [0, 0, 0]];
-    for (const reach of track.reaches) {
-      const off = Math.abs(t - reach.t);
-      const ease = easeToward(track, reach, t);
-      if (reach.hand !== hand || off >= ease) continue;
-      const share = smooth(1 - off / ease);
+    for (const { target, share } of pullsOn(track, hand, t)) {
       pull += share;
-      goal = goal.map((v, n) => v + reach.target[n] * share) as unknown as Vec3;
+      goal = goal.map((v, n) => v + target[n] * share) as unknown as Vec3;
     }
     if (pull <= 0) continue;
     const target = toLocal(root, scale, goal.map((v) => v / pull) as unknown as Vec3);
-    pose = applyReach(pose, hand, target, Math.min(1, pull), track.throws);
+    pose = applyReach(pose, hand, target, Math.min(1, pull), throws);
+  }
+  for (const reach of track.reaches) {
+    if (!reach.like) continue;
+    const off = Math.abs(t - reach.t);
+    const ease = easeToward(track, reach, t);
+    if (off >= ease) continue;
+    const side = (reach.hand === "glove") === (throws === "R") ? "l" : "r";
+    const model = { motion: reach.like, marker: "touch", after: t - reach.t } as const;
+    pose = borrowArm(pose, model, side, Math.min(1, smooth(1 - off / ease) * 1.4));
+    if (!reach.target) continue;
+    // The arm comes up by itself; only the last bit is aimed, and nothing drags it back after.
+    const aim = smooth(clamp01(1 - off / Math.min(ease, AIMED)));
+    const target = toLocal(root, scale, reach.target);
+    pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
   return { root, scale, pose, hasBat: holdsBat(track, t) };
 };

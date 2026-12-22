@@ -33,6 +33,8 @@ export interface StagePlayer {
 
 export interface Stage {
   players: StagePlayer[];
+  /** Umpires who have left their posts for a play. */
+  umpires?: { role: ActorRole; at: GroundPoint; yaw: number }[];
   /** Who has the ball, if anyone does. */
   holder: ActorRole | null;
   /** The play ended with the umpire ringing someone up. */
@@ -48,9 +50,15 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     const { at, yaw } = root;
     return [{ role, team, playerId, throws, equipment, at, yaw, hasBat }];
   });
+  const umpires = script.actors
+    .filter(({ role }) => role.startsWith("ump_"))
+    .map((track) => {
+      const { at, yaw } = sampleActor(track, t).root;
+      return { role: track.role, at, yaw };
+    });
   const last = script.ball[script.ball.length - 1];
   const strikeout = script.cues.some((cue) => cue.kind === "umpire" && cue.call === "strikeout");
-  return { players, holder: last?.kind === "held" ? last.by : null, strikeout };
+  return { players, umpires, holder: last?.kind === "held" ? last.by : null, strikeout };
 };
 
 const LEAD: readonly number[] = [3.4, 4.2, 3];
@@ -201,7 +209,8 @@ export const matchStage = (
       .sort((a, b) => distance(a.at, member.at) - distance(b.at, member.at));
     take(member.role, near[0]);
   }
-  return { origins, leaving: [...free] };
+  // Whoever sits in the dugout stays there.
+  return { origins, leaving: [...free].filter(({ role }) => !role.startsWith("bench_")) };
 };
 
 export const nearDugout = (player: StagePlayer): boolean =>

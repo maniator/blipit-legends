@@ -74,7 +74,7 @@ describe("buildPlayScript over complete games", () => {
       expect(reveals[0].t).toBe(script.revealAt);
       expect(script.revealAt).toBeGreaterThan(0);
       expect(script.revealAt).toBeLessThanOrEqual(script.duration);
-      expect(script.duration).toBeLessThan(75);
+      expect(script.duration).toBeLessThan(85);
     }
   });
 
@@ -207,6 +207,7 @@ describe("pacing", () => {
     const [realistic, brisk, fast] = [total("realistic"), total("brisk"), total("fast")];
     expect(realistic).toBeGreaterThan(brisk);
     expect(brisk).toBeGreaterThan(fast);
-    expect(realistic).toBeLessThan(80);
+    // 80 once; plays now last until the last throw is caught, about a minute over a game.
+    expect(realistic).toBeLessThan(81);
   });
 });

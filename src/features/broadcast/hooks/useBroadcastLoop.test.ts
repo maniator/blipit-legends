@@ -75,6 +75,28 @@ it("keeps radio going while hidden, without drawing", () => {
   expect(Ticker.running[0].terminate).toHaveBeenCalled();
 });
 
+it("keeps the radio screen going while hidden, and makes up for nothing on return", () => {
+  const { unmount } = renderHook(() =>
+    useBroadcastLoop({
+      director: director as unknown as Director,
+      status: { phase: "sound" },
+      camera: "auto",
+      playsUnseen: true,
+    }),
+  );
+  setHidden(true);
+  now += 40;
+  Ticker.running[0].onmessage!();
+  expect(advance).toHaveBeenLastCalledWith(0.04);
+  now += 60_000;
+  setHidden(false);
+  now += 40;
+  Ticker.running[0].onmessage!();
+  expect(advance).toHaveBeenLastCalledWith(0.04);
+  unmount();
+  expect(Ticker.running[0].terminate).toHaveBeenCalled();
+});
+
 it("keeps drawing for the floating window while hidden", () => {
   const { unmount } = start({ floating: true });
   setHidden(true);

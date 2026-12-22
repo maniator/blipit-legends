@@ -11,7 +11,6 @@ import type { Cosmetic } from "./cosmetic";
 import { toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
 import { castFor } from "./stage";
-import type { UmpireCall } from "./types";
 
 /** Seconds from hand to plate and extra acceleration that bends the path (arm side = +x here). */
 const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
@@ -202,25 +201,6 @@ export const swingAt = (
     then: "stand",
     target: toLocal(root, batter.scale, point),
   });
-};
-
-const CALL_MOTION = {
-  strike: "umpire_strike",
-  strikeout: "umpire_strikeout",
-  out: "umpire_out",
-  safe: "umpire_safe",
-} as const;
-
-/** Voice and signal together. */
-export const callIt = (
-  draft: ScriptDraft,
-  umpire: "ump_plate" | "ump_first" | "ump_third",
-  t: number,
-  call: UmpireCall,
-): void => {
-  draft.cue({ t, kind: "umpire", call });
-  const motion = CALL_MOTION[call as keyof typeof CALL_MOTION];
-  if (motion) draft.get(umpire).sync({ motion, marker: "call", at: t });
 };
 
 /** Catcher stands and lobs it back. */

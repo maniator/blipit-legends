@@ -16,9 +16,11 @@ import { heightScaleOf, personOf, styleOf } from "./cosmetic";
 import { offsetBy, travel } from "./route";
 import type { ActorFrame, HandKind } from "./sampling";
 import { handPoint, isLocomotion, sampleActor, sampleRoot, turnBy } from "./sampling";
-import type { ActorRole, ActorSegment, ActorTrack } from "./types";
+import type { ActorRole, ActorSegment, ActorTrack, ReachConstraint } from "./types";
 
 export const FOREVER = 1e6;
+/** Everybody shakes with the right hand, whichever one he throws with. */
+const RIGHT_HANDED: ReadonlySet<MotionName> = new Set(["handshake", "walk_greet"]);
 const ORIGIN: Vec3 = [0, 0, 0];
 
 export interface Placement {
@@ -124,6 +126,11 @@ export class ActorDraft {
     return { at, yaw };
   }
 
+  /** Metres a second. */
+  speedAt(t: number): number {
+    return sampleRoot(this.fresh(), t).speed;
+  }
+
   /** When the journey planned so far ends. */
   get arrival(): number {
     return this.track.path[this.track.path.length - 1].t;
@@ -169,8 +176,9 @@ export class ActorDraft {
     return here;
   }
 
-  private params(target?: Vec3): MotionParams {
-    const params: MotionParams = { side: this.side, style: styleOf(personOf(this.track)) };
+  private params(motion: MotionName, target?: Vec3): MotionParams {
+    const side = RIGHT_HANDED.has(motion) ? "R" : this.side;
+    const params: MotionParams = { side, style: styleOf(personOf(this.track)) };
     return target ? { ...params, target } : params;
   }
 
@@ -178,8 +186,8 @@ export class ActorDraft {
     const kept = this.track.segments.filter((s) => s.t0 < t0);
     if (kept.length) kept[kept.length - 1] = { ...kept[kept.length - 1], t1: t0 };
     const params = motion.startsWith("rail_")
-      ? { ...this.params(target), height: this.scale }
-      : this.params(target);
+      ? { ...this.params(motion, target), height: this.scale }
+      : this.params(motion, target);
     this.track.segments = [...kept, { t0, t1, motion, offset, params }];
   }
 
@@ -230,7 +238,7 @@ export class ActorDraft {
 
   /** Plays a motion so that its marker falls exactly at `at`. Returns when it ends. */
   sync({ motion, marker, at, then = "stand", target, running, clear, turn }: MarkedMotion): number {
-    const info = getMotionInfo(motion, this.params());
+    const info = getMotionInfo(motion, this.params(motion));
     const lead = info.markers[marker] ?? info.duration / 2;
     const t0 = Math.max(0, at - lead);
     const end = at - lead + info.duration;
@@ -242,7 +250,7 @@ export class ActorDraft {
   }
 
   lasts(motion: MotionName): number {
-    return getMotionInfo(motion, this.params()).duration;
+    return getMotionInfo(motion, this.params(motion)).duration;
   }
 
   /** Small things people do while they wait, from `from` until `until`, then the resting pose. */
@@ -281,8 +289,9 @@ export class ActorDraft {
     if (last.t1 < FOREVER) this.loop(then, last.t1);
   }
 
-  play(motion: MotionName, t: number, then: MotionName = "stand"): number {
-    const end = t + this.lasts(motion);
+  /** Plays a motion once, or its first `longest` seconds. Returns when it ends. */
+  play(motion: MotionName, t: number, then: MotionName = "stand", longest = Infinity): number {
+    const end = t + Math.min(longest, this.lasts(motion));
     this.interrupt(t);
     this.push(motion, t, end, 0);
     this.finish(motion, { t0: t, end }, then);
@@ -291,7 +300,7 @@ export class ActorDraft {
 
   /** Where to stand, facing `yaw`, so that this motion's marker lands on a world point. */
   spotFor(motion: MotionName, marker: MotionMarker, point: Vec3, yaw: number): GroundPoint {
-    const p = getMotionPoint(motion, marker, this.params()) ?? ORIGIN;
+    const p = getMotionPoint(motion, marker, this.params(motion)) ?? ORIGIN;
     return offsetBy([point[0], point[2]], yaw, -p[0] * this.scale, -p[2] * this.scale);
   }
 
@@ -302,7 +311,7 @@ export class ActorDraft {
     { at, yaw }: Placement,
     target?: Vec3,
   ): Vec3 {
-    const p = getMotionPoint(motion, marker, this.params(target)) ?? ORIGIN;
+    const p = getMotionPoint(motion, marker, this.params(motion, target)) ?? ORIGIN;
     const [x, z] = offsetBy(at, yaw, p[0] * this.scale, p[2] * this.scale);
     return [x, groundHeight(...at) + p[1] * this.scale, z];
   }
@@ -423,7 +432,7 @@ export class ActorDraft {
       yaw: turnBy(0, yaw - here.yaw, 1),
       seconds: t1 - t0,
     };
-    const params = { ...this.params(), slide };
+    const params = { ...this.params("field_shuffle"), slide };
     const end = t0 + getMotionInfo("field_shuffle", params).duration;
     this.push("field_shuffle", t0, end, 0);
     this.adjust({ slide });
@@ -447,8 +456,14 @@ export class ActorDraft {
     );
   }
 
-  reach(hand: HandKind, t: number, target: Vec3, ease = 0.3): void {
-    this.track.reaches.push({ t, hand, target, ease });
+  reach(
+    hand: HandKind,
+    t: number,
+    target: Vec3 | null,
+    ease = 0.3,
+    like?: ReachConstraint["like"],
+  ): void {
+    this.track.reaches.push({ t, hand, target, ease, ...(like && { like }) });
   }
 
   hand(hand: HandKind, t: number): Vec3 {

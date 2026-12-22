@@ -17,7 +17,7 @@ export interface PackedTake {
   width: number;
   rows: string;
 }
-interface Take {
+export interface Take {
   seconds: number;
   rows: Row[];
 }
@@ -141,12 +141,18 @@ export interface TakeKeys {
 }
 
 /** A whole take as a clip's channels, leaving from the `neutral` pose and returning to it. */
-export const takeKeys = (packed: PackedTake, neutral: Row = people.neutral): TakeKeys => {
-  const { seconds, rows } = open(packed);
+export const takeKeys = (packed: PackedTake, neutral?: Row): TakeKeys =>
+  keysOf(open(packed), { neutral });
+
+/** The same for any rows; without `settle` seconds the take starts and ends as it was recorded. */
+export const keysOf = (
+  { seconds, rows }: Take,
+  { settle = EASE, neutral = people.neutral }: { settle?: number; neutral?: Row } = {},
+): TakeKeys => {
   const last = rows.length - 1;
   const keyed = rows.map((row, i) => {
     const t = (seconds * i) / last;
-    const w = ease(t / EASE) * ease((seconds - t) / EASE);
+    const w = settle > 0 ? ease(t / settle) * ease((seconds - t) / settle) : 1;
     const eased = neutral.map((rest, c) => rest + ((row[c] ?? rest) - rest) * w);
     // Feet are never eased: a planted foot would slide.
     for (let c = FEET; c < neutral.length; c += 1) eased[c] = row[c] ?? neutral[c];

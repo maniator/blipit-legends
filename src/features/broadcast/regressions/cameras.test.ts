@@ -1,10 +1,11 @@
+import { distance, dugoutSpot } from "@feat/broadcast/field/geometry";
 import { designFor } from "@feat/broadcast/renderer/ballpark/design";
 import { MeshBuilder } from "@feat/broadcast/renderer/ballpark/meshBuilder";
 import { createScoreboard } from "@feat/broadcast/renderer/ballpark/scoreboard";
 import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
 import { fovFor, frameShot } from "@feat/broadcast/renderer/cameras/shots";
 import type { TeamLook } from "@feat/broadcast/renderer/types";
-import { sampleBall } from "@feat/broadcast/timeline/sampling";
+import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { Mesh } from "three";
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
@@ -165,11 +166,13 @@ it("shows teammates in every dugout the camera looks into", () => {
     for (const shot of script.shots.filter(({ kind }) => kind === "dugout")) {
       visits++;
       const inside = script.actors.filter(
-        ({ role, team, visible }) =>
-          role.startsWith("bench_") &&
-          team === script.event.battingTeam &&
-          visible[0] <= shot.t &&
-          visible[1] > shot.t + 0.5,
+        (track) =>
+          // Those who run out to celebrate sit there until they go.
+          /^(bench|mate)_/.test(track.role) &&
+          track.team === script.event.battingTeam &&
+          distance(sampleRoot(track, shot.t).at, dugoutSpot(track.team)) < 8 &&
+          track.visible[0] <= shot.t &&
+          track.visible[1] > shot.t + 0.5,
       );
       expect(inside.length, label(script, "dugout", shot.t)).toBeGreaterThanOrEqual(6);
     }

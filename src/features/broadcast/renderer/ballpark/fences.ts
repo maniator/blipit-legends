@@ -125,6 +125,12 @@ export interface Fences {
 }
 
 export const NET_HEIGHT = 9;
+/**
+ * Metres to either side of the plate where the net hangs without posts, as in real parks. The
+ * cable is left out too: the high camera looks right over it, and a lens focused on the plate
+ * from there would blur it away.
+ */
+const OPEN_VIEW = 9;
 
 /** Outfield wall, side walls, backstop, foul poles, netting and advertising. */
 export const createFences = (
@@ -229,10 +235,15 @@ export const createFences = (
     link.strip(span(a, b, 0, 1.25), span(a, b, 0, FENCE_HEIGHT), "#ffffff", [4, 5.4]);
   }
   const fence = new Mesh(link.build(), sheer(texture, "#4c5a52", 0.85));
-  for (const u of stops(from, to, 9))
-    metal.beam(at(u, 0.2, 0), at(u, 0.2, NET_HEIGHT), 0.07, "#24292b");
-  const rope = span(from, to, 0.2, NET_HEIGHT, 3);
-  rope.slice(1).forEach((p, i) => metal.beam(rope[i]!, p, 0.012, "#24292b"));
+  for (const [a, b] of [
+    [from, HOME_PLATE_U - OPEN_VIEW],
+    [HOME_PLATE_U + OPEN_VIEW, to],
+  ] as const) {
+    for (const u of stops(a, b, 9))
+      metal.beam(at(u, 0.2, 0), at(u, 0.2, NET_HEIGHT), 0.07, "#24292b");
+    const rope = span(a, b, 0.2, NET_HEIGHT, 3);
+    rope.slice(1).forEach((p, i) => metal.beam(rope[i]!, p, 0.012, "#24292b"));
+  }
   for (const [a, b] of pens) {
     const top = span(a, b, 0, FENCE_HEIGHT);
     top.slice(1).forEach((p, i) => metal.beam(top[i]!, p, 0.07, "#e8c22e"));

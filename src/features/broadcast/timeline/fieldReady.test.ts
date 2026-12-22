@@ -1,4 +1,4 @@
-import { coachSpot, distance } from "@feat/broadcast/field/geometry";
+import { coachSpot, distance, dugoutSpot } from "@feat/broadcast/field/geometry";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { expect, it, vi } from "vitest";
 
@@ -46,7 +46,9 @@ it.each(["realistic", "brisk", "fast"] as const)(
           }
           // Teammates watching from the dugout are not on the field.
           if (!post) {
-            if (!track.role.startsWith("bench_")) note(`${track.role} is still on the field`);
+            const seated = distance(sampleRoot(track, t).at, dugoutSpot(track.team)) < 7;
+            if (!/^(bench|mate)_/.test(track.role) || !seated)
+              note(`${track.role} is still on the field`);
             continue;
           }
           const metres = distance(sampleActor(track, t).root.at, post.at);

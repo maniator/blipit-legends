@@ -8,6 +8,8 @@ import { sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampl
 import type { ActorRole, PlayScript } from "@feat/broadcast/timeline/types";
 import type { PerspectiveCamera } from "three";
 
+import { recordSound } from "./sound";
+
 /** Stand this far from someone and look at them, instead of using the broadcast's own camera. */
 export interface Close {
   role: ActorRole;
@@ -68,8 +70,22 @@ const api = {
       else usual(...args);
     };
   },
+  /** Tells the ballpark what the broadcast would have told it since the last picture. */
+  hear: (script: PlayScript, from: number, to: number): void => {
+    const { event, revealAt, cues } = script;
+    const { teams, score, inning, balls, strikes, outs } =
+      to >= revealAt ? event.after : event.before;
+    const half = event.before.atBat;
+    const [away, home] = teams;
+    scene.setScoreboard({ away, home, score, inning, half, balls, strikes, outs });
+    for (const cue of cues)
+      if (cue.kind === "crowd" && cue.t > from && cue.t <= to)
+        scene.react(cue.reaction, cue.intensity, cue.favors);
+  },
+  sound: recordSound,
   frame: (script: PlayScript, time: number, dt: number, shot: Close | null): string => {
     close = shot;
+    api.hear(script, time - dt, time);
     while (scene.prepare(script));
     scene.render({ script, time, replaying: false }, "auto" as never, dt);
     return document.querySelector("canvas")!.toDataURL("image/jpeg", 0.9);

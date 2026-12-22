@@ -44,6 +44,8 @@ export interface Footwork {
   progress: number;
   /** The eyes are on something already, so they stay there instead of leading the turn. */
   watching?: boolean;
+  /** Someone comes to a stop standing up, so a foot in the air comes down at once. */
+  stopping?: boolean;
   /** How long all of it takes; unhurried when left out. */
   seconds?: number;
 }
@@ -219,7 +221,7 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
   const local = clamp(progress, 0, 1) * pairs;
   const done = Math.min(pairs - 1, Math.floor(local));
   const { opened, closing, closed } = rhythmOf(work);
-  const airborne = first && done === 0 && a.ball[1] > AIRBORNE;
+  const airborne = work.stopping && first && done === 0 && a.ball[1] > AIRBORNE;
   const soon = (LANDS_WITHIN * pairs) / (work.seconds ?? Infinity);
   const lands = airborne && soon > 0 ? Math.min(opened, soon) : opened;
   const [up, down] = first ? [0, lands] : [closing, closed];
@@ -230,7 +232,10 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
     spot(shareAfter(done + 1, pairs, uneven)),
   ];
   if (swing <= 0) return from;
-  if (swing >= 1) return to;
+  // The ball of a foot that lands early is down first; its heel follows with the weight.
+  const weight = airborne ? clamp((local - up) / opened, 0, 1) : swing;
+  const heel = smooth((weight - 0.08) / 0.84);
+  if (swing >= 1) return { ...to, pitch: lerp(from.pitch, to.pitch, heel) };
   // Up before it goes anywhere, and there before it comes down.
   const k = smooth((swing - 0.08) / 0.84);
   const far = Math.hypot(...sub(to.ball, from.ball));
@@ -241,7 +246,7 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
     yaw: lerp(from.yaw, to.yaw, k),
     // The heel peels off first; how much depends on how far the foot is going.
     pitch:
-      lerp(from.pitch, to.pitch, k) +
+      lerp(from.pitch, to.pitch, heel) +
       (6 + 26 * Math.min(1, far)) * DEG * Math.sin(Math.PI * Math.min(1, swing * 1.25)),
   };
 };

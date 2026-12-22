@@ -51,6 +51,8 @@ export const outerEdge = beside([
 ]);
 
 const REACT = 0.28;
+/** Seconds after contact at which whoever covers a bag sets off for it. */
+export const COVERS_AFTER = REACT + 0.1;
 
 /** Who takes throws at a bag while `busy` is fielding the ball. */
 export const coverFor = (bag: Bag, busy: DefensivePosition): DefensivePosition => {
@@ -191,7 +193,7 @@ export const supportPlay = (
     if (busy.has(who)) continue;
     busy.add(who);
     const actor = draft.get(who);
-    const t0 = contactAt + REACT + 0.1;
+    const t0 = contactAt + COVERS_AFTER;
     const spot = offBag(bag);
     const metres = distance(actor.where(t0).at, spot);
     if (metres < 0.4) continue;
