@@ -15,6 +15,7 @@ import {
   planMotionSteps,
   sampleMotion,
   shiftArms,
+  UNMOVED,
 } from "@feat/broadcast/motion";
 import { solePoint } from "@feat/broadcast/motion/reach";
 import type { Side } from "@feat/broadcast/motion/skeleton";
@@ -653,52 +654,49 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
   });
 };
 
-/** The body with its feet, before any hand is pulled to the ball. */
-const bodyAt = (track: ActorTrack, t: number): BodyPose => {
+/** The body with its feet, before the arms are moved clear of it and any hand is pulled to the ball. */
+export const bodyAt = (track: ActorTrack, t: number): BodyPose => {
   const pose = steppingAt(track, t);
   const { segments } = track;
   return RUNS.has(segments[segmentIndex(segments, t)].motion) ? easeLegs(pose) : pose;
 };
 
 /** Seconds between the moments at which the way out of someone's own body is worked out. */
-const LOOKS = 1 / 16;
+const LOOKS = 1 / 12;
 interface Looks {
   asked: Map<number, ArmShift>;
   kept: Map<number, ArmShift>;
 }
+/** Enough for somebody who is seen moving; anything older is worked out again if it is needed. */
+const REMEMBERED = 48;
+const remember = (known: Map<number, ArmShift>, look: number, shift: ArmShift): ArmShift => {
+  if (known.size >= REMEMBERED) known.clear();
+  known.set(look, shift);
+  return shift;
+};
 const clearances = new WeakMap<ActorTrack, Looks>();
 const askedAt = (track: ActorTrack, { asked }: Looks, look: number): ArmShift => {
-  let shift = asked.get(look);
-  if (!shift) {
-    const { physique: build, throws, equipment } = track;
-    const pose = bodyAt(track, look * LOOKS);
-    shift = armShift(pose, { build, throws, glove: equipment.glove });
-    asked.set(look, shift);
-  }
-  return shift;
+  const known = asked.get(look);
+  if (known) return known;
+  const { physique: build, throws, equipment } = track;
+  const pose = bodyAt(track, look * LOOKS);
+  return remember(asked, look, armShift(pose, { build, throws, glove: equipment.glove }));
 };
 /** The largest of three looks in a row counts most, so that a passing arm is out of the way in time. */
 const keptAt = (track: ActorTrack, looks: Looks, look: number): ArmShift => {
-  let shift = looks.kept.get(look);
-  if (!shift) {
-    const three = [-1, 0, 1].map((n) => askedAt(track, looks, look + n));
-    const kept = (goal: keyof ArmShift): Vec3 => {
-      const sizes = three.map((each) => Math.hypot(...each[goal]));
-      const total = sizes[0] + sizes[1] + sizes[2];
-      if (total < 1e-6) return [0, 0, 0];
-      return [0, 1, 2].map(
-        (i) => three.reduce((sum, each, n) => sum + each[goal][i] * sizes[n], 0) / total,
-      ) as unknown as Vec3;
-    };
-    shift = {
-      handL: kept("handL"),
-      handR: kept("handR"),
-      elbowL: kept("elbowL"),
-      elbowR: kept("elbowR"),
-    };
-    looks.kept.set(look, shift);
+  const known = looks.kept.get(look);
+  if (known) return known;
+  const three = [-1, 0, 1].map((n) => askedAt(track, looks, look + n));
+  if (three.every((each) => each === UNMOVED)) return remember(looks.kept, look, UNMOVED);
+  const kept = new Float64Array(12);
+  for (let goal = 0; goal < 12; goal += 3) {
+    const sizes = three.map((each) => Math.hypot(each[goal], each[goal + 1], each[goal + 2]));
+    const total = sizes[0] + sizes[1] + sizes[2];
+    if (total < 1e-6) continue;
+    for (let i = goal; i < goal + 3; i++)
+      kept[i] = (three[0][i] * sizes[0] + three[1][i] * sizes[1] + three[2][i] * sizes[2]) / total;
   }
-  return shift;
+  return remember(looks.kept, look, kept);
 };
 /**
  * What keeps the arms out of the body, eased between one look and the next by a cubic B-spline. An
@@ -709,23 +707,16 @@ export const clearanceAt = (track: ActorTrack, t: number): ArmShift => {
   if (!looks) clearances.set(track, (looks = { asked: new Map(), kept: new Map() }));
   const first = Math.floor(t / LOOKS);
   const k = t / LOOKS - first;
-  const weights = [
-    (1 - k) ** 3 / 6,
-    (3 * k ** 3 - 6 * k ** 2 + 4) / 6,
-    (-3 * k ** 3 + 3 * k ** 2 + 3 * k + 1) / 6,
-    k ** 3 / 6,
-  ];
-  const near = weights.map((_, n) => keptAt(track, looks, first - 1 + n));
-  const eased = (goal: keyof ArmShift): Vec3 =>
-    [0, 1, 2].map((i) =>
-      weights.reduce((sum, weight, n) => sum + near[n][goal][i] * weight, 0),
-    ) as unknown as Vec3;
-  return {
-    handL: eased("handL"),
-    handR: eased("handR"),
-    elbowL: eased("elbowL"),
-    elbowR: eased("elbowR"),
-  };
+  const a = keptAt(track, looks, first - 1);
+  const b = keptAt(track, looks, first);
+  const c = keptAt(track, looks, first + 1);
+  const d = keptAt(track, looks, first + 2);
+  if (a === UNMOVED && b === UNMOVED && c === UNMOVED && d === UNMOVED) return UNMOVED;
+  const [wa, wb] = [(1 - k) ** 3 / 6, (3 * k ** 3 - 6 * k ** 2 + 4) / 6];
+  const [wc, wd] = [(-3 * k ** 3 + 3 * k ** 2 + 3 * k + 1) / 6, k ** 3 / 6];
+  const eased = new Float64Array(12);
+  for (let i = 0; i < 12; i++) eased[i] = a[i] * wa + b[i] * wb + c[i] * wc + d[i] * wd;
+  return eased;
 };
 
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {

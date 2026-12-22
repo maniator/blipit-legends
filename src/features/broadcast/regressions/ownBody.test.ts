@@ -1,4 +1,3 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type { PartSet } from "@feat/broadcast/renderer/characters/assets";
 import { BodyCheck, loadParts } from "@feat/broadcast/renderer/characters/bodyCheck.testHelper";
 import { clearanceAt, sampleActor } from "@feat/broadcast/timeline/sampling";
@@ -111,12 +110,13 @@ it("moves the arms aside without a jump", async () => {
   for (const script of filmGame(42).filter((_, i) => i % 40 === 0)) {
     for (const track of script.actors) {
       await takeTurn();
-      const past = { handL: [] as Vec3[], handR: [] as Vec3[] };
+      const past = { handL: [] as number[][], handR: [] as number[][] };
       const until = Math.min(script.duration, track.visible[1]);
       for (let t = track.visible[0]; t < until; t += FRAME) {
         const shift = clearanceAt(track, t);
         for (const hand of ["handL", "handR"] as const) {
-          const now = shift[hand];
+          const from = hand === "handL" ? 0 : 3;
+          const now = [shift[from], shift[from + 1], shift[from + 2]];
           if (Math.hypot(...now) > 0.02) corrected++;
           const [a, b] = past[hand];
           const leap = b ? Math.hypot(...now.map((v, k) => v - 2 * b[k] + a[k])) : 0;

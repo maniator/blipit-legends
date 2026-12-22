@@ -98,14 +98,30 @@ interface Placed {
   mirrored: boolean;
   /** Protective gear worn on top, metres. */
   extra: number;
-  /** A ball around all of it: its middle, and its radius squared. */
-  middle: Vec3;
-  within: number;
+  /** Its axis here, and the farthest its outside is from it, gear included. */
+  start: Vec3;
+  axis: Vec3;
+  widest: number;
 }
 
+/** Taken out once: these run for every point of every arm. */
+const { atan2, floor, max, min, sqrt } = Math;
+const TURN = 2 * Math.PI;
 /** Metres over which a part starts to count, from its ends. */
 const END = 0.04;
 const ramp = (value: number, from: number, to: number) => clamp((value - from) / (to - from), 0, 1);
+
+/** Whether anything inside a ball can touch a part at all. */
+const isNear = ({ part, start, axis, widest }: Placed, point: Vec3, radius: number): boolean => {
+  const px = point[0] - start[0];
+  const py = point[1] - start[1];
+  const pz = point[2] - start[2];
+  const t = clamp((px * axis[0] + py * axis[1] + pz * axis[2]) * part.inverse, ABOVE, BELOW);
+  const dx = px - axis[0] * t;
+  const dy = py - axis[1] * t;
+  const dz = pz - axis[2] * t;
+  return dx * dx + dy * dy + dz * dz < (widest + radius) ** 2;
+};
 
 const found = { depth: 0, x: 0, y: 0, z: 0 };
 /**
@@ -114,25 +130,28 @@ const found = { depth: 0, x: 0, y: 0, z: 0 };
  */
 const isInside = (placed: Placed, point: Vec3, thick: number, from: Vec3): boolean => {
   const { part, reach, at, turn, back, mirrored, extra } = placed;
-  const [far0, far1, far2] = [
-    point[0] - placed.middle[0],
-    point[1] - placed.middle[1],
-    point[2] - placed.middle[2],
-  ];
-  if (far0 * far0 + far1 * far1 + far2 * far2 > placed.within) return false;
+  const { start, axis: runs, widest } = placed;
+  const px = point[0] - start[0];
+  const py = point[1] - start[1];
+  const pz = point[2] - start[2];
+  const t = (px * runs[0] + py * runs[1] + pz * runs[2]) * part.inverse;
+  if (t <= ABOVE || t >= BELOW) return false;
+  const fromAxis = px * px + py * py + pz * pz - (t * t) / part.inverse;
+  if (fromAxis > (widest + max(thick, 0)) ** 2) return false;
   let [x, y, z] = rotate(back, sub(point, at));
   if (mirrored) x = -x;
   const { along } = part;
   x += part.bone[0] - part.start[0];
   y += part.bone[1] - part.start[1];
   z += part.bone[2] - part.start[2];
-  const t = (x * along[0] + y * along[1] + z * along[2]) * part.inverse;
-  if (t <= ABOVE || t >= BELOW) return false;
-  const [dx, dy, dz] = [x - along[0] * t, y - along[1] * t, z - along[2] * t];
-  const away = Math.hypot(dx, dy, dz);
+  const dx = x - along[0] * t;
+  const dy = y - along[1] * t;
+  const dz = z - along[2] * t;
+  const away = sqrt(dx * dx + dy * dy + dz * dz);
   const row = ((t - ABOVE) / (BELOW - ABOVE)) * (ROWS - 1);
-  const turned = ((Math.atan2(dz, dx) / (2 * Math.PI) + 1) % 1) * SECTORS;
-  const [r, s] = [Math.min(ROWS - 2, Math.floor(row)), Math.floor(turned)];
+  const turned = ((atan2(dz, dx) / TURN + 1) % 1) * SECTORS;
+  const r = min(ROWS - 2, floor(row));
+  const s = floor(turned);
   const [s0, s1] = [r * SECTORS + (s % SECTORS), r * SECTORS + ((s + 1) % SECTORS)];
   const above = lerp(reach[s0], reach[s1], turned - s);
   const below = lerp(reach[s0 + SECTORS], reach[s1 + SECTORS], turned - s);
@@ -147,28 +166,27 @@ const isInside = (placed: Placed, point: Vec3, thick: number, from: Vec3): boole
     out = normalize(addScaled(out, normalize(guide, out), 2 * middle), out);
   }
   out = rotate(turn, out);
-  found.depth = depth * ramp(Math.min(t - ABOVE, BELOW - t) * part.long, 0, END);
+  found.depth = depth * ramp(min(t - ABOVE, BELOW - t) * part.long, 0, END);
   [found.x, found.y, found.z] = out;
   return true;
 };
 
 /** Protector and shin guards. */
 const GEAR = 0.018;
-/** More than any forearm adds to it, metres. */
-const THICKEST = 0.07;
 
-const placeBody = (pose: BodyPose, build: Build, geared: boolean): Placed[] => {
-  const torso = solveTorso(pose, REST_SKELETON);
+type Torso = ReturnType<typeof solveTorso>;
+const placeBody = (pose: BodyPose, torso: Torso, build: Build, geared: boolean): Placed[] => {
   const [low, middle, chest] = torso.spine;
   const { reach, widest } = outlineOf(build);
   const place = (name: PartName, at: Vec3, turn: Quat, mirrored = false): Placed => {
     const part = PARTS[name];
     const extra = geared && (name === "chest" || name === "calf") ? GEAR : 0;
-    const half = addScaled(sub(part.start, part.bone), part.along, 0.5);
+    const here = ([x, y, z]: Vec3) => rotate(turn, [mirrored ? -x : x, y, z]);
     return {
       part,
-      middle: add(at, rotate(turn, mirrored ? [-half[0], half[1], half[2]] : half)),
-      within: (part.long * 0.62) ** 2 + (widest[name] + extra + THICKEST) ** 2,
+      start: add(at, here(sub(part.start, part.bone))),
+      axis: here(part.along),
+      widest: widest[name] + extra,
       reach: reach[name],
       at,
       turn,
@@ -227,8 +245,7 @@ const ROUNDS = 8;
 /** Farther than this no arm is moved, metres: past that a movement needs its own correction. */
 const MOST = 0.35;
 
-const KNUCKLES = REST_SKELETON.bones.fingers_l.position;
-const WRIST = REST_SKELETON.bones.hand_l.position;
+const FINGERS = sub(REST_SKELETON.bones.fingers_l.position, REST_SKELETON.bones.hand_l.position);
 const CURL_AXIS = normalize(cross(REST_HANDS.l.direction, REST_HANDS.l.palm));
 
 /** Points on the outside of a hand or glove from its wrist, turned as the hand is. */
@@ -243,24 +260,44 @@ const handPoints = (pose: BodyPose, side: Side, wear: HandWear): Vec3[] => {
   );
   const curl = axisAngle(CURL_AXIS, clamp(left ? pose.gripL : pose.gripR, 0, 1) * 80 * DEG);
   const { solid, fingers } = OUTLINE.hands[wear];
-  const knuckles = sub(KNUCKLES, WRIST);
   const all = [
     ...(solid as unknown as Vec3[]),
-    ...(fingers as unknown as Vec3[]).map((p) => add(knuckles, rotate(curl, sub(p, knuckles)))),
+    ...(fingers as unknown as Vec3[]).map((p) => add(FINGERS, rotate(curl, sub(p, FINGERS)))),
   ];
   return all.map(([x, y, z]) => rotate(turn, [left ? x : -x, y, z]));
 };
 
+/** A hand's own ball: its middle, out from the wrist, and its reach however the fingers curl. */
+const HAND_MIDDLE = 0.09;
+const HAND_RADIUS = Object.fromEntries(
+  Object.entries(OUTLINE.hands).map(([wear, { solid, fingers }]) => {
+    const middle = scale(REST_HANDS.l.direction, HAND_MIDDLE);
+    const far = (points: number[][], from: Vec3) =>
+      max(0, ...points.map((p) => length(sub(p as unknown as Vec3, from))));
+    const curled = length(sub(FINGERS, middle)) + far(fingers, FINGERS);
+    return [wear, max(far(solid, middle), curled)];
+  }),
+) as Record<HandWear, number>;
+const HAND_MARGIN = 0.012;
+const THICKEST = max(...FOREARM_AT.map(([, thick]) => thick));
+
+const ORIGIN: Vec3 = [0, 0, 0];
 interface Arm {
   wrist: Vec3;
   pole: Vec3;
 }
 
-/** The nearest place for one arm where neither forearm nor hand is inside the body. */
-const freeArm = (pose: BodyPose, side: Side, wear: HandWear, body: readonly Placed[]): Arm => {
+/** The nearest place for one arm where neither forearm nor hand is inside; null if it is fine. */
+const freeArm = (
+  pose: BodyPose,
+  side: Side,
+  wear: HandWear,
+  torso: Torso,
+  body: readonly Placed[],
+): Arm | null => {
   const left = side === "l";
-  const torso = solveTorso(pose, REST_SKELETON);
-  const points = handPoints(pose, side, wear);
+  const handDirection = normalize(left ? pose.handDirL : pose.handDirR);
+  let points: Vec3[] | null = null;
   let wrist = left ? pose.handL : pose.handR;
   let pole = left ? pose.elbowL : pose.elbowR;
   for (let round = 0; round < ROUNDS; round++) {
@@ -270,8 +307,8 @@ const freeArm = (pose: BodyPose, side: Side, wear: HandWear, body: readonly Plac
     const hand = [0, 0, 0];
     const elbow = [0, 0, 0];
     let [total, onArms] = [0, 0];
-    const look = (point: Vec3, thick: number, share: number, onArm = false) => {
-      for (const placed of body) {
+    const look = (point: Vec3, thick: number, share: number, near: Placed[], onArm = false) => {
+      for (const placed of near) {
         if (!isInside(placed, point, thick, onArm ? joint : end)) continue;
         const weight = found.depth ** 2;
         const push = found.depth * weight;
@@ -288,19 +325,31 @@ const freeArm = (pose: BodyPose, side: Side, wear: HandWear, body: readonly Plac
     };
     // An elbow swings out on its own while the arm is bent; a straight arm has to go as a whole.
     const straight = ramp(length(sub(end, shoulder)) / (UPPER_ARM + FOREARM), 0.7, 0.95);
+    const middleOfArm = addScaled(end, sub(joint, end), 0.5);
+    const besideArm = body.filter((part) => isNear(part, middleOfArm, FOREARM / 2 + THICKEST));
     for (const [k, thick] of FOREARM_AT)
       look(
         addScaled(joint, sub(end, joint), k),
         thick - PRESS,
-        lerp(Math.min(1, 0.4 + k), 1.4 - 0.4 * k, straight),
+        lerp(min(1, 0.4 + k), 1.4 - 0.4 * k, straight),
+        besideArm,
         true,
       );
-    for (const point of points) look(add(end, point), wear === "bare" ? -PRESS : 0.012, 1);
-    if (total < 1e-5) break;
+    const middleOfHand = addScaled(end, handDirection, HAND_MIDDLE);
+    const near = body.filter((part) => isNear(part, middleOfHand, HAND_RADIUS[wear] + HAND_MARGIN));
+    if (near.length) {
+      points ??= handPoints(pose, side, wear);
+      for (const point of points)
+        look(add(end, point), wear === "bare" ? -PRESS : HAND_MARGIN, 1, near);
+    }
+    if (total < 1e-5) {
+      if (!round) return null;
+      break;
+    }
     wrist = addScaled(wrist, hand as unknown as Vec3, 1 / total);
     // The elbow swings out about the line from shoulder to wrist.
     const middle = scale(add(shoulder, end), 0.5);
-    pole = sub(addScaled(joint, elbow as unknown as Vec3, 1 / Math.max(onArms, 1e-9)), middle);
+    pole = sub(addScaled(joint, elbow as unknown as Vec3, 1 / max(onArms, 1e-9)), middle);
   }
   return { wrist, pole };
 };
@@ -308,43 +357,50 @@ const freeArm = (pose: BodyPose, side: Side, wear: HandWear, body: readonly Plac
 /** Wrists nearer than this belong together, on a bat or around a ball; from `APART` on, not. */
 const [TOGETHER, APART] = [0.2, 0.32];
 
-/** How far a pose's arms have to go to be out of the body. */
-export interface ArmShift {
-  handL: Vec3;
-  handR: Vec3;
-  elbowL: Vec3;
-  elbowR: Vec3;
-}
+/**
+ * How far a pose's arms have to go to be out of the body: twelve numbers, for the left and right
+ * wrist and then the direction of the left and right elbow.
+ */
+export type ArmShift = Float64Array;
+export const UNMOVED: ArmShift = new Float64Array(12);
 
 export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
-  const body = placeBody(pose, wearer.build, wearer.glove === "mitt");
-  const arms = {
-    l: freeArm(pose, "l", wearOn(wearer, "l"), body),
-    r: freeArm(pose, "r", wearOn(wearer, "r"), body),
-  };
-  const shift = { l: sub(arms.l.wrist, pose.handL), r: sub(arms.r.wrist, pose.handR) };
-  const moved = length(shift.l) + length(shift.r);
+  const torso = solveTorso(pose, REST_SKELETON);
+  const body = placeBody(pose, torso, wearer.build, wearer.glove === "mitt");
+  const left = freeArm(pose, "l", wearOn(wearer, "l"), torso, body);
+  const right = freeArm(pose, "r", wearOn(wearer, "r"), torso, body);
+  if (!left && !right) return UNMOVED;
+  const goL = left ? sub(left.wrist, pose.handL) : ORIGIN;
+  const goR = right ? sub(right.wrist, pose.handR) : ORIGIN;
+  const [farL, farR] = [length(goL), length(goR)];
   const pair = 1 - smooth(ramp(length(sub(pose.handL, pose.handR)), TOGETHER, APART));
-  const both: Vec3 =
-    moved > 1e-9
-      ? scale(add(scale(shift.l, length(shift.l)), scale(shift.r, length(shift.r))), 1 / moved)
-      : [0, 0, 0];
-  const hand = (side: Side): Vec3 => {
-    const own = addScaled(scale(shift[side], 1 - pair), both, pair);
+  const both =
+    farL + farR > 1e-9 ? scale(add(scale(goL, farL), scale(goR, farR)), 1 / (farL + farR)) : ORIGIN;
+  const hand = (go: Vec3): Vec3 => {
+    const own = addScaled(scale(go, 1 - pair), both, pair);
     const far = length(own);
     return far > MOST ? scale(own, MOST / far) : own;
   };
-  const elbow = (side: Side): Vec3 => {
-    const was = normalize(side === "l" ? pose.elbowL : pose.elbowR);
-    return sub(normalize(arms[side].pole, was), was);
+  const elbow = (arm: Arm | null, pole: Vec3): Vec3 => {
+    const was = normalize(pole);
+    return arm ? sub(normalize(arm.pole, was), was) : ORIGIN;
   };
-  return { handL: hand("l"), handR: hand("r"), elbowL: elbow("l"), elbowR: elbow("r") };
+  const shift = new Float64Array(12);
+  shift.set(hand(goL), 0);
+  shift.set(hand(goR), 3);
+  shift.set(elbow(left, pose.elbowL), 6);
+  shift.set(elbow(right, pose.elbowR), 9);
+  return shift;
 };
 
-export const shiftArms = (pose: BodyPose, by: ArmShift): BodyPose => ({
-  ...pose,
-  handL: add(pose.handL, by.handL),
-  handR: add(pose.handR, by.handR),
-  elbowL: add(normalize(pose.elbowL), by.elbowL),
-  elbowR: add(normalize(pose.elbowR), by.elbowR),
-});
+export const shiftArms = (pose: BodyPose, by: ArmShift): BodyPose => {
+  if (by === UNMOVED) return pose;
+  const at = (i: number): Vec3 => [by[i], by[i + 1], by[i + 2]];
+  return {
+    ...pose,
+    handL: add(pose.handL, at(0)),
+    handR: add(pose.handR, at(3)),
+    elbowL: add(normalize(pose.elbowL), at(6)),
+    elbowR: add(normalize(pose.elbowR), at(9)),
+  };
+};
