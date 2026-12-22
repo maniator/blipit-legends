@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { startNewEngineGame } from "@test/helpers/newEngine";
 
-import { changeLine } from "./lines";
+import { changeLine, playLines } from "./lines";
 import { contactOf, type Play } from "./play";
 
 /** The last line of a game that is played on from this situation in the ninth. */
@@ -104,6 +104,28 @@ describe("how an out is told", () => {
     }
     expect(told.size).toBe(2);
   }, 90_000);
+});
+
+describe("a home run taken away", () => {
+  it("is told as one, and any other catch is not", () => {
+    const before = startNewEngineGame(1).view();
+    const outs = [{ id: "A1", how: "caught", credit: ["H8"], at: null, tick: 280 }];
+    const ruling = { batter: "out", outs, runs: [], bases: [null, null, null] };
+    const told = (robbed?: true) =>
+      playLines(
+        {
+          ...{ pitch: {}, call: "inPlay", goingFrom: null, squared: false, misplayed: [] },
+          bunt: false,
+          over: {
+            ...{ ruling, batting: 0, batter: "A1", errors: [], robbed },
+            ...{ launch: { angle: 35, speed: 46, spray: 0 }, landing: [0, -125] },
+          },
+        } as unknown as Play,
+        before,
+      )[0];
+    expect(told(true)).toBe("Up over the wall, and a home run is taken away!");
+    expect(told()).toBe("Long fly ball — hauled in at the warning track.");
+  });
 });
 
 describe("how the end of a game is told", () => {

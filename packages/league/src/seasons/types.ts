@@ -101,3 +101,12 @@ export interface SeasonPlayerStateRecord {
   /** Total starts accumulated this season. */
   pitcherStartsThisSeason: number;
 }
+
+/** One series between two teams, by custom team ID. */
+export interface ScheduleSeries {
+  home: string;
+  away: string;
+}
+
+/** The series played side by side. No team is in two of them. */
+export type ScheduleRound = ScheduleSeries[];

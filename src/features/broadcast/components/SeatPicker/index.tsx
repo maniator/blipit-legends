@@ -136,8 +136,8 @@ const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
         <Here cx={here.x} cy={here.z} r={4} />
       </Map>
       <Hint>
-        You hear the crowd, the organ and the stadium announcer. Drag the picture to look around,
-        and pinch or scroll to zoom in.
+        You hear the crowd, the organ and the stadium announcer. Drag the picture to look around.
+        Pinch or scroll to lean in, and further to raise your binoculars.
       </Hint>
     </div>
   );

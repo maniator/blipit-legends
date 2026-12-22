@@ -3,10 +3,12 @@ import * as React from "react";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { GameContext } from "@feat/gameplay/context/index";
 import { Hit } from "@shared/constants/hitTypes";
+import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import * as loggerModule from "@shared/utils/logger";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { makePlayer, makeTeam } from "@test/helpers/customTeams";
 import { makeContextValue } from "@test/testHelpers";
 
 import PlayerStatsPanel from "./index";
@@ -184,6 +186,21 @@ describe("PlayerStatsPanel", () => {
     const playerOverrides = [{ p_c1: { nickname: "Catcher" } }, {}] as never;
     renderWithContext({ lineupOrder, playerOverrides });
     expect(screen.getByText("Catcher")).toBeInTheDocument();
+  });
+
+  it("shows each hitter's shirt number, also in the details", () => {
+    const lineup = [makePlayer({ id: "p_c1", jerseyNumber: 24 })];
+    vi.mocked(useTeamWithRoster).mockReturnValue(
+      makeTeam({ roster: { schemaVersion: 1, lineup, bench: [], pitchers: [] } }),
+    );
+    const lineupOrder: [string[], string[]] = [["p_c1"], []];
+    const playerOverrides = [{ p_c1: { nickname: "Catcher" } }, {}] as never;
+    renderWithContext({ lineupOrder, playerOverrides });
+    expect(screen.getByTestId("batter-row-1").textContent).toContain("24 Catcher");
+
+    fireEvent.click(screen.getByTestId("batter-row-1"));
+    expect(screen.getAllByText("24")).toHaveLength(2);
+    vi.mocked(useTeamWithRoster).mockReturnValue(null);
   });
 
   it("shows nickname from playerOverrides when set", () => {

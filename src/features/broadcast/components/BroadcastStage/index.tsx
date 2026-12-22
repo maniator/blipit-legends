@@ -3,6 +3,7 @@ import * as React from "react";
 import { playName, track } from "@feat/broadcast/analytics/events";
 import { useBroadcastAnalytics } from "@feat/broadcast/analytics/useBroadcastAnalytics";
 import { useStuckReport } from "@feat/broadcast/analytics/useStuckReport";
+import Binoculars from "@feat/broadcast/components/Binoculars";
 import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
 import { highlightsRow } from "@feat/broadcast/components/highlightsRow";
 import MatchupStrip from "@feat/broadcast/components/MatchupStrip";
@@ -245,7 +246,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     floating: floating.active,
     paused,
     onPausedChange,
-    text: lockScreenText(view, shown.teamLabels ?? shown.teams, decision),
+    text: lockScreenText(view, shown.teamLabels ?? shown.teams, looks, decision),
   });
 
   // Radio has nothing to replay or float, and no camera to hear the field from.
@@ -417,6 +418,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           />
         )}
         {status.phase === "ready" && !reducedMotion && <ReplayWipe show={show} />}
+        {status.phase === "ready" && seated && <Binoculars view={status.scene.seat} />}
         {ready && (
           <BroadcastOverlay
             teams={looks}

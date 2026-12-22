@@ -43,6 +43,7 @@ import { makeSaveDoc } from "@test/helpers/saves";
 import SavesPage from "./index";
 
 const mockOnLoadSave = vi.fn();
+const mockOnSaveDeleted = vi.fn();
 
 /** Wraps SavesPage inside a MemoryRouter with outlet context. */
 function renderSavesPage(initialPath = "/saves") {
@@ -51,7 +52,15 @@ function renderSavesPage(initialPath = "/saves") {
       <Routes>
         <Route
           path="/"
-          element={<Outlet context={{ onLoadSave: mockOnLoadSave, onStartGame: vi.fn() }} />}
+          element={
+            <Outlet
+              context={{
+                onLoadSave: mockOnLoadSave,
+                onSaveDeleted: mockOnSaveDeleted,
+                onStartGame: vi.fn(),
+              }}
+            />
+          }
         >
           <Route path="saves" element={<SavesPage />} />
           <Route index element={<div data-testid="home-screen" />} />
@@ -117,6 +126,7 @@ describe("SavesPage", () => {
     await waitFor(() => expect(screen.getByTestId("delete-save-button")).toBeInTheDocument());
     await user.click(screen.getByTestId("delete-save-button"));
     expect(SaveStore.deleteSave).toHaveBeenCalledWith("save_1");
+    await waitFor(() => expect(mockOnSaveDeleted).toHaveBeenCalledTimes(1));
   });
 
   it("shows import file input", async () => {

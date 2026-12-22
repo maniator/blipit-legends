@@ -13,7 +13,7 @@ import {
   type Torso,
 } from "./bodyShape";
 import { shoulderOf } from "./frame";
-import { REST_HANDS, REST_SKELETON, type Side } from "./skeleton";
+import { LOOSE_GRIP, REST_HANDS, REST_SKELETON, type Side } from "./skeleton";
 import { solveJoint, solveTorso } from "./solver";
 import type { BodyPose, Quat } from "./types";
 import {
@@ -21,7 +21,6 @@ import {
   addScaled,
   alignFrame,
   axisAngle,
-  clamp,
   cross,
   DEG,
   length,
@@ -64,12 +63,24 @@ const FOREARM_AT = [
 ] as const;
 /** A hand may press this far into cloth and flesh, metres. */
 const PRESS = 0.006;
+/** Fingers bend at three joints and the outline only at one, so they are kept a little farther off. */
+const FINGER_MARGIN = 0.004;
 const ROUNDS = 8;
 /** Farther than this no arm is moved, metres: past that a movement needs its own correction. */
 const MOST = 0.35;
 
 const FINGERS = sub(REST_SKELETON.bones.fingers_l.position, REST_SKELETON.bones.hand_l.position);
 const CURL_AXIS = normalize(cross(REST_HANDS.l.direction, REST_HANDS.l.palm));
+
+/**
+ * How far around the knuckles fingertips are, for the fingers `scripts/broadcast/characters/grip.py`
+ * makes: seen from there, hanging loose and in a fist.
+ */
+const [LOOSE_CURL, FIST_CURL] = [54 * DEG, 125 * DEG];
+const curlOf = (grip: number): number =>
+  grip < LOOSE_GRIP
+    ? (max(0, grip) / LOOSE_GRIP) * LOOSE_CURL
+    : lerp(LOOSE_CURL, FIST_CURL, (min(1, grip) - LOOSE_GRIP) / (1 - LOOSE_GRIP));
 
 /** Points on the outside of a hand or glove from its wrist, turned as the hand is. */
 const handPoints = (pose: BodyPose, side: Side, wear: HandWear): Vec3[] => {
@@ -81,8 +92,9 @@ const handPoints = (pose: BodyPose, side: Side, wear: HandWear): Vec3[] => {
     left ? pose.handDirL : pose.handDirR,
     left ? pose.palmL : pose.palmR,
   );
-  const curl = axisAngle(CURL_AXIS, clamp(left ? pose.gripL : pose.gripR, 0, 1) * 80 * DEG);
+  const curl = axisAngle(CURL_AXIS, curlOf(left ? pose.gripL : pose.gripR));
   const { solid, fingers } = OUTLINE.hands[wear];
+  // The fingers come last: `freeArm` counts on it.
   const all = [
     ...(solid as unknown as Vec3[]),
     ...(fingers as unknown as Vec3[]).map((p) => add(FINGERS, rotate(curl, sub(p, FINGERS)))),
@@ -162,8 +174,12 @@ const freeArm = (
     const near = body.filter((part) => isNear(part, middleOfHand, HAND_RADIUS[wear] + HAND_MARGIN));
     if (near.length) {
       points ??= handPoints(pose, side, wear);
-      for (const point of points)
-        look(add(end, point), wear === "bare" ? -PRESS : HAND_MARGIN, 1, near);
+      const palm = OUTLINE.hands[wear].solid.length;
+      points.forEach((point, i) => {
+        const finger = i >= palm;
+        const thick = wear !== "bare" ? HAND_MARGIN : finger ? FINGER_MARGIN : -PRESS;
+        look(add(end, point), thick, 1, near);
+      });
     }
     if (total < 1e-5) {
       if (!round) return null;
