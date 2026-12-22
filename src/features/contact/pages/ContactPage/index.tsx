@@ -125,7 +125,8 @@ const ContactPage: React.FunctionComponent = () => {
           </FormList>
         ) : (
           <OfflineNote data-testid="contact-page-offline-note">
-            <Icon name="offline" /> You appear to be offline. Connect to the internet to report it on GitHub.
+            <Icon name="offline" /> You appear to be offline. Connect to the internet to report it
+            on GitHub.
           </OfflineNote>
         )}
       </Card>
