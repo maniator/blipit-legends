@@ -11,6 +11,7 @@ import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometr
 import { chooseLevel } from "./character";
 import { DECAL_TILES } from "./decals";
 import { EXPRESSIONS } from "./expression";
+import { ballplayerOffsets, frameOf } from "./frame";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
 import { contrasting, createOutfit } from "./outfit";
@@ -283,16 +284,19 @@ describe("rig", () => {
 });
 
 describe("shapes", () => {
-  it("returns the stored part untouched when nothing is blended", () => {
+  it("never writes to the stored part, which everyone shares", () => {
     const jersey = assets.levels.get("far")!.get("jersey")!;
-    expect(applyShapes(jersey, {})).toBe(jersey);
+    const stored = jersey.position.slice();
+    expect(applyShapes(jersey, { heavy: 1 }).position).not.toBe(jersey.position);
+    expect(jersey.position).toEqual(stored);
   });
 
   it("moves vertices by the blended amount and keeps unit normals", () => {
     const jersey = assets.levels.get("mid")!.get("jersey") as PartGeometry;
     const { position, normal } = applyShapes(jersey, { heavy: 0.5 });
     const offsets = jersey.shapes.get("heavy")!;
-    expect(position[3]).toBeCloseTo(jersey.position[3] + offsets[3] * 0.5, 5);
+    const frame = ballplayerOffsets(jersey)[3] * frameOf({ heavy: 0.5 });
+    expect(position[3]).toBeCloseTo(jersey.position[3] + offsets[3] * 0.5 + frame, 5);
     expect(position).not.toEqual(jersey.position);
     for (let i = 0; i < normal.length; i += 3) {
       expect(Math.hypot(normal[i], normal[i + 1], normal[i + 2])).toBeCloseTo(1, 3);
