@@ -14,6 +14,8 @@ export const other = (side: Side): Side => (side === 0 ? 1 : 0);
 /** A person has answered one of the batting team's prompts; one a batter is enough. */
 export const ONCE_A_BATTER = "person";
 export const AFTER_WALK = "afterWalk";
+/** The steal was looked at and not worth asking about. Holds until something about it changes. */
+export const NO_STEAL = "noSteal";
 /** No pitch yet in this half inning. */
 export const FRESH_HALF = "half:fresh";
 export const markOf = (kind: AskKind): string => (kind === "shift" ? "half:shift" : kind);
