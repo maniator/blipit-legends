@@ -14,6 +14,12 @@ import type { BroadcastOverlayProps } from "../props";
 import { DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastOverlay from ".";
 
+const store = vi.hoisted(() => ({ getCareerStats: vi.fn(), getPlayerCareerPitching: vi.fn() }));
+vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
+  GameHistoryStore: store,
+  MIN_AB_FOR_AVG_LEADER: 20,
+  MIN_OUTS_FOR_ERA_LEADER: 30,
+}));
 vi.mock("@shared/hooks/useTeamWithRoster", () => ({ useTeamWithRoster: () => null }));
 vi.mock("@feat/gameplay/utils/announce", () => ({ playDecisionChime: vi.fn() }));
 
@@ -89,7 +95,12 @@ const setup = (
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const graphicKind = () => screen.queryByTestId("broadcast-graphic")?.dataset.kind ?? null;
 
-beforeEach(() => void vi.useFakeTimers());
+beforeEach(() => {
+  vi.useFakeTimers();
+  // Still reading, unless a test says otherwise.
+  store.getCareerStats.mockReturnValue(new Promise(() => {}));
+  store.getPlayerCareerPitching.mockResolvedValue([]);
+});
 afterEach(() => {
   Object.defineProperty(document, "hidden", { value: false, configurable: true });
   vi.useRealTimers();
@@ -146,7 +157,7 @@ describe("graphics", () => {
     (e) => e.kind === "pitch" && e.endsHalf && !e.endsGame && e.result !== null,
   ) as PlayEvent;
 
-  it("runs the play, the inning break and the next matchup in order", () => {
+  it("runs the play, the line score and who is due up in order", () => {
     setup(ender.after, { revealed: ender });
     expect(graphicKind()).toBe("play");
     expect(screen.getByTestId("bug-outs")).toHaveAttribute("data-outs", "3");
@@ -154,7 +165,7 @@ describe("graphics", () => {
     expect(graphicKind()).toBe("inning");
     expect(screen.getByTestId("bug-outs")).toHaveAttribute("data-outs", "0");
     act(() => vi.advanceTimersByTime(7100));
-    expect(graphicKind()).toBe("matchup");
+    expect(graphicKind()).toBe("due");
     act(() => vi.advanceTimersByTime(6100));
     expect(graphicKind()).toBeNull();
   });
@@ -194,6 +205,82 @@ describe("graphics", () => {
     expect(graphicKind()).toBeNull();
     update(pitch.after, { revealed: pitch, settings: { ...settings, pacing: "realistic" } });
     expect(graphicKind()).toBe("pitch");
+  });
+});
+
+describe("opening", () => {
+  const card = () => screen.getByTestId("broadcast-graphic");
+  const batting = { atBats: 200, hits: 57, homers: 12, rbi: 31 };
+
+  it("presents the teams, both lineups and the first hitter, then clears the picture", async () => {
+    const start = makeMatchupState();
+    const leadoff = start.lineupOrder[0][0];
+    store.getCareerStats.mockResolvedValue({ [leadoff]: batting });
+    store.getPlayerCareerPitching.mockImplementation((id: string) =>
+      Promise.resolve([
+        { gameId: "earlier", outsPitched: 54, earnedRuns: 6 },
+        { gameId: "this", outsPitched: 27, earnedRuns: 90, id },
+      ]),
+    );
+    setup({ ...start, gameInstanceId: "this" });
+    await act(async () => {});
+    expect(store.getCareerStats).toHaveBeenCalledWith(expect.arrayContaining([leadoff]), {
+      excludeGameId: "this",
+    });
+    expect(graphicKind()).toBe("title");
+    expect(card()).toHaveTextContent("Harbor Kites");
+    expect(card()).toHaveTextContent("Mesa Foxes");
+    expect(card()).toHaveTextContent("Career 3.00 ERA");
+    act(() => vi.advanceTimersByTime(6100));
+    for (const team of ["HBK", "MSA"]) {
+      expect(graphicKind()).toBe("lineup");
+      expect(card()).toHaveTextContent(team);
+      expect(within(card()).getAllByRole("listitem")).toHaveLength(9);
+      act(() => vi.advanceTimersByTime(5600));
+    }
+    expect(graphicKind()).toBe("career");
+    expect(card()).toHaveTextContent("Career .285, 12 HR, 31 RBI");
+    act(() => vi.advanceTimersByTime(6100));
+    expect(graphicKind()).toBeNull();
+  });
+
+  it("leaves out averages over a handful of at-bats", async () => {
+    const start = makeMatchupState();
+    store.getCareerStats.mockResolvedValue({
+      [start.lineupOrder[0][0]]: { ...batting, atBats: 19 },
+    });
+    setup(start);
+    await act(async () => {});
+    act(() => vi.advanceTimersByTime(6100));
+    act(() => vi.advanceTimersByTime(5600));
+    act(() => vi.advanceTimersByTime(5600));
+    expect(graphicKind()).toBeNull();
+  });
+
+  it("does not open a game that is already under way, or repeat itself", () => {
+    const { update } = setup({ pitcherPitchCount: [0, 1], strikes: 1 });
+    expect(graphicKind()).toBeNull();
+    update({ inning: 4 });
+    expect(graphicKind()).toBeNull();
+  });
+
+  it("makes way for a manager decision and carries on afterwards", () => {
+    const { update } = setup();
+    act(() => vi.advanceTimersByTime(4000));
+    update({ pendingDecision: { kind: "defensive_shift" } });
+    expect(graphicKind()).toBeNull();
+    act(() => vi.advanceTimersByTime(5000));
+    update({ pendingDecision: null });
+    expect(graphicKind()).toBe("title");
+    act(() => vi.advanceTimersByTime(2100));
+    expect(graphicKind()).toBe("lineup");
+  });
+
+  it("goes on without career numbers when they cannot be read", async () => {
+    store.getCareerStats.mockRejectedValue(new Error("no database"));
+    setup();
+    await act(async () => {});
+    expect(graphicKind()).toBe("title");
   });
 });
 

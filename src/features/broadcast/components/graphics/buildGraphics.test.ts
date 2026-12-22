@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
+import { currentBatterId, playerName, shortName } from "../gameFacts";
 import { EMPTY_HISTORY, extendHistory, lastResult } from "./atBatHistory";
 import { buildGraphics } from "./buildGraphics";
 
@@ -23,6 +24,7 @@ describe("buildGraphics", () => {
       const graphics = build(event);
       expect(graphics.length).toBeGreaterThan(0);
       expect(graphics.length).toBeLessThanOrEqual(3);
+      expect(graphics.filter((g) => g.detail === "" || g.title === "")).toEqual([]);
       expect(new Set(graphics.map((g) => g.id)).size).toBe(graphics.length);
       expect(JSON.stringify(graphics)).not.toMatch(/undefined|NaN|null at|\bmph\b/i);
     }
@@ -45,26 +47,107 @@ describe("buildGraphics", () => {
     expect(graphic.people[0].line).toMatch(/[1-9]\d* K/);
   });
 
-  it("summarizes each finished half from the play log", () => {
-    const enders = all.filter(
-      (e) => (e.kind === "pitch" || e.kind === "steal") && e.endsHalf,
-    ) as PitchEvent[];
+  const enders = all.filter(
+    (e) => (e.kind === "pitch" || e.kind === "steal") && e.endsHalf && !e.after.gameOver,
+  ) as PitchEvent[];
+
+  it("shows the line score of the finished half, and nothing not yet played", () => {
+    expect(enders.length).toBeGreaterThan(40);
     for (const event of enders) {
       const graphic = build(event).find((g) => g.kind === "inning")!;
       const { after, battingTeam: team, inning } = event;
-      const hits = after.playLog.filter(
-        (p) => p.inning === inning && p.team === team && p.event !== Hit.Walk,
-      ).length;
+      const hits = after.playLog.filter((p) => p.team === team && p.event !== Hit.Walk);
+      const during = hits.filter((p) => p.inning === inning).length;
       expect(graphic.title.startsWith(team === 0 ? "Middle" : "End")).toBe(true);
-      expect(graphic.detail).toContain(`${after.inningRuns[team][inning - 1] ?? 0} R, ${hits} H`);
+      expect(graphic.detail).toContain(`${after.inningRuns[team][inning - 1] ?? 0} R, ${during} H`);
       expect(Number(/(\d) left/.exec(graphic.detail!)?.[1])).toBeLessThanOrEqual(3);
+
+      const { board } = graphic;
+      if (board?.type !== "innings") throw new Error("no line score");
+      expect(board.totals[team]).toEqual({ runs: after.score[team], hits: hits.length });
+      for (const side of [0, 1] as const) {
+        const played = side <= team ? inning : inning - 1;
+        board.innings.forEach((n, i) =>
+          expect(board.runs[side][i], `${side} in ${n}`).toBe(
+            n <= played ? (after.inningRuns[side][n - 1] ?? 0) : null,
+          ),
+        );
+        if (inning <= 9)
+          expect(board.runs[side].reduce<number>((sum, runs) => sum + (runs ?? 0), 0)).toBe(
+            after.score[side],
+          );
+      }
     }
   });
 
-  it("introduces the next batter after each plate appearance, except when the game is over", () => {
+  it("keeps the latest nine innings of a long game", () => {
+    const event = enders.find((e) => e.inning === 2 && e.battingTeam === 0)!;
+    const late = {
+      ...event,
+      inning: 12,
+      after: { ...event.after, inning: 12, inningRuns: [[], []] as [number[], number[]] },
+    };
+    const board = build(late).find((g) => g.kind === "inning")!.board;
+    expect(board).toMatchObject({ innings: [4, 5, 6, 7, 8, 9, 10, 11, 12] });
+    expect(board?.type === "innings" && board.runs[1][8]).toBeNull();
+  });
+
+  it("names the three hitters who really come up next", () => {
+    for (const event of enders) {
+      const { after } = event;
+      const board = build(event).find((g) => g.kind === "due")!.board;
+      if (board?.type !== "due") throw new Error("no hitters");
+      const order = after.lineupOrder[after.atBat];
+      const first = after.batterIndex[after.atBat];
+      expect(board.players.map((p) => p.name)).toEqual(
+        [0, 1, 2].map((i) =>
+          expect.stringContaining(
+            shortName(playerName(after, after.atBat, order[(first + i) % order.length])),
+          ),
+        ),
+      );
+    }
+  });
+
+  it("leaves a finished game to the final card", () => {
+    const enders = all.filter((event) => event.after.gameOver);
+    expect(enders).toHaveLength(games.length);
+    for (const event of enders) {
+      expect(build(event).map((g) => g.kind)).not.toContain("inning");
+      expect(build(event).some((g) => g.board)).toBe(false);
+    }
+  });
+
+  it("shows career numbers on a hitter's first trip only", () => {
+    const { events } = games[0];
+    const everyone = Object.fromEntries(
+      start.lineupOrder.flat().map((id) => [id, "Career .284, 12 HR, 31 RBI"]),
+    );
+    const book = { batters: everyone, pitchers: {} };
+    const shown = events.flatMap((event) =>
+      buildGraphics(event, EMPTY_HISTORY, book)
+        .filter((g) => g.kind === "career")
+        .map(() => currentBatterId(event.after)),
+    );
+    // A pitching change introduces the hitter again, so look at who, not how often.
+    const leadoff = start.lineupOrder[0][0];
+    expect(new Set(shown)).toEqual(
+      new Set(start.lineupOrder.flat().filter((id) => id !== leadoff)),
+    );
+    const again = events.filter(
+      (e) => (e.after.batterPlateAppearances[e.after.atBat][currentBatterId(e.after)] ?? 0) > 0,
+    );
+    expect(again.length).toBeGreaterThan(20);
+    for (const event of again)
+      expect(buildGraphics(event, EMPTY_HISTORY, book).some((g) => g.kind === "career")).toBe(
+        false,
+      );
+  });
+
+  it("introduces the next batter after each plate appearance within a half", () => {
     for (const event of pitches) {
       const introduces = build(event).some((g) => g.kind === "matchup");
-      expect(introduces).toBe((event.result !== null || event.endsHalf) && !event.endsGame);
+      expect(introduces).toBe(event.result !== null && !event.endsHalf && !event.endsGame);
     }
   });
 

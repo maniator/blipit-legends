@@ -1,4 +1,38 @@
-export type GraphicKind = "pitch" | "play" | "homerun" | "roster" | "inning" | "matchup";
+export type GraphicKind =
+  | "pitch"
+  | "play"
+  | "homerun"
+  | "roster"
+  | "inning"
+  | "due"
+  | "matchup"
+  | "career"
+  | "title"
+  | "lineup";
+
+export interface BoardPlayer {
+  /** Position, or place in the batting order. */
+  lead: string;
+  name: string;
+  note: string | null;
+}
+
+/** Three short rows in place of text, for graphics that are really small tables. */
+export type GraphicBoard =
+  | { type: "teams"; teams: readonly [BoardPlayer, BoardPlayer] }
+  | { type: "due" | "lineup"; players: BoardPlayer[] }
+  | {
+      type: "innings";
+      innings: number[];
+      /** Null where that half has not been played. */
+      runs: readonly [(number | null)[], (number | null)[]];
+      totals: readonly [LineTotals, LineTotals];
+    };
+
+export interface LineTotals {
+  runs: number;
+  hits: number;
+}
 
 export interface GraphicPerson {
   role: string;
@@ -16,6 +50,7 @@ export interface BroadcastGraphic {
   title: string;
   detail: string | null;
   people: GraphicPerson[];
+  board?: GraphicBoard;
   /** Seconds on screen at realistic pacing. */
   hold: number;
   /** 0 filler, 1 useful, 2 must be seen. Faster pacing drops the low ones. */

@@ -270,6 +270,46 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     }
   });
 
+  test("the opening title and lineups are slim and readable on every screen", async ({ page }) => {
+    await enter3D(page);
+    await startGameIn3D(page);
+    const card = page.getByTestId("broadcast-graphic");
+    for (const kind of ["title", "lineup"]) {
+      await expect(card).toHaveAttribute("data-kind", kind, { timeout: 60_000 });
+      await page.getByRole("button", { name: "Pause", exact: true }).click();
+      for (const [name, width, height] of SCREENS) {
+        await test.step(`${kind}, ${name}`, async () => {
+          await page.setViewportSize({ width, height });
+          await page.waitForTimeout(300);
+          const size = await card.evaluate((element) => {
+            const picture = element.closest('[data-testid="broadcast-stage"]')!;
+            const bug = picture.querySelector('[data-testid="broadcast-scorebug"]')!;
+            const [box, frame, corner] = [element, picture, bug].map((e) =>
+              e.getBoundingClientRect(),
+            );
+            return {
+              height: box.height,
+              inside: box.left >= frame.left && box.right <= frame.right,
+              width: box.width / frame.width,
+              collides: corner.bottom > box.top && corner.right > box.left,
+              cutOff: [...element.querySelectorAll("strong")]
+                .filter((player) => player.scrollWidth > player.clientWidth + 1)
+                .map((player) => player.textContent),
+            };
+          });
+          const label = JSON.stringify(size);
+          expect(size.height, label).toBeLessThanOrEqual(66);
+          expect(size.inside, label).toBe(true);
+          expect(size.collides, label).toBe(false);
+          expect(size.cutOff, label).toEqual([]);
+          if (width > 640) expect(size.width, label).toBeLessThanOrEqual(0.5);
+        });
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.getByRole("button", { name: "Resume", exact: true }).click();
+    }
+  });
+
   test("a decision behind the manager panel is not timed", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await enter3D(page);

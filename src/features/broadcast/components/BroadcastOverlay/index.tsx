@@ -6,6 +6,7 @@ import { useGameContext } from "@feat/gameplay/context/index";
 import FinalCard from "../FinalCard";
 import FreeViewBar from "../FreeViewBar";
 import GraphicCard from "../GraphicCard";
+import { useCareerBook } from "../graphics/useCareerBook";
 import { useGraphicQueue } from "../graphics/useGraphicQueue";
 import Icon from "../Icon";
 import { DecisionDock, ManagerPanel } from "../ManagerDock";
@@ -62,19 +63,21 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const pageHidden = useDocumentHidden();
 
   const replaying = replay !== null;
+  const { controls } = manager;
+  const managing = controls !== null && controls.managerMode && !state.gameOver;
+  const deciding = managing && state.pendingDecision !== null;
   const graphic = useGraphicQueue({
+    state,
+    careers: useCareerBook(state),
     revealed,
     pacing: settings.pacing,
     held: playback.paused || replaying,
     unfolding: playback.unfolding,
+    deciding,
   });
 
   const playOnAir = graphic?.kind === "play" || graphic?.kind === "homerun";
   const view = (playOnAir && revealed ? thirdOutView(revealed) : null) ?? scorebugView(state);
-
-  const { controls } = manager;
-  const managing = controls !== null && controls.managerMode && !state.gameOver;
-  const deciding = managing && state.pendingDecision !== null;
 
   // A game restarted from the final card gets its own final card.
   const gameKey = `${state.gameInstanceId ?? ""}-${revealed?.seq ?? 0}`;
