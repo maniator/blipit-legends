@@ -1,6 +1,6 @@
 import type { PlayEvent } from "@feat/gameplay/context/index";
 
-import { RESULT_TEXT } from "./playText";
+import { resultText } from "./playText";
 
 interface AtBat {
   seq: number;
@@ -28,7 +28,7 @@ export const extendHistory = (history: AtBatHistory, events: PlayEvent[]): AtBat
   for (const event of fresh) {
     if (event.kind === "session") atBats = [];
     if (event.kind === "pitch" && event.result) {
-      atBats.push({ seq: event.seq, batterId: event.batterId, text: RESULT_TEXT[event.result] });
+      atBats.push({ seq: event.seq, batterId: event.batterId, text: resultText(event) });
     }
   }
   return { lastSeq: fresh[fresh.length - 1].seq, atBats };

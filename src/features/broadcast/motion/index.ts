@@ -23,4 +23,5 @@ export {
   sampleMotion,
 } from "./sample";
 export { REST_SKELETON } from "./skeleton";
+export { jointsOf } from "./solver";
 export { solvePose } from "./solver";

@@ -1,11 +1,14 @@
 import "fake-indexeddb/auto";
 
+import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
+import { NEW_ENGINE_KEY } from "@feat/gameplay/engineAdapter/switch";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
+import { readStoredDocs } from "@storage/storedDocs";
 import type { BatterGameStatRecord, CompletedGameRecord } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
 import { makeRosterSnapshot } from "@test/helpers/league";
@@ -117,6 +120,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  localStorage.clear();
   await db.close();
 });
 
@@ -147,6 +151,51 @@ describe("loadGameBreakdown", () => {
     }
   }, 60_000);
 
+  it("adds up for skipped games on the new engine, with errors and its own winner and loser", async () => {
+    localStorage.setItem(NEW_ENGINE_KEY, "1");
+    const ids = ["sgA", "sgB", "sgC", "sgD"];
+    for (const id of ids) await addGame(id);
+    for (const id of ids) {
+      expect(await runHeadlessGame({ seasonGameId: id, claimToken: "t" })).toMatchObject({
+        status: "completed",
+      });
+      const { teams, lineScore, missing, pitchersOfRecord } = (await loadGameBreakdown(db, id))!;
+      expect(missing).toEqual([]);
+      const [away, home] = teams;
+      for (const [side, team, opponent] of [
+        [0, away, home],
+        [1, home, away],
+      ] as const) {
+        expect(sum(lineScore![side])).toBe(team.runs);
+        expect(sum(team.batters.map(({ batting }) => batting.hits))).toBe(team.hits);
+        expect(sum(opponent.pitchers.map((row) => row.runsAllowed))).toBe(team.runs);
+        expect(team.errors).toBeGreaterThanOrEqual(0);
+      }
+      const [winner, loser] = away.runs > home.runs ? [away, home] : [home, away];
+      expect(winner.pitchers.map(({ playerId }) => playerId)).toContain(pitchersOfRecord?.winnerId);
+      expect(loser.pitchers.map(({ playerId }) => playerId)).toContain(pitchersOfRecord?.loserId);
+      const [run] = await readStoredDocs(db.completedGames, [id]);
+      expect(run).toMatchObject({ schemaVersion: NEW_ENGINE_HISTORY_VERSION, rngState: null });
+    }
+  }, 60_000);
+
+  it("puts a substitute behind the player they came in for", async () => {
+    const officialScore = { errors: [2, 0], winnerId: "home_sp1", loserId: "away_sp1" };
+    const battingOrder = [[["away_b1", "away_bench"], ["away_b2"]], []];
+    const boxscore = { homeScore: 3, awayScore: 0, officialScore, battingOrder };
+    await addGame("sg", { status: "completed", boxscore });
+    await addRun("sg", {});
+    for (const id of ["away_b2", "away_bench", "away_b1"]) await addBatter("sg", id);
+    const { teams } = (await loadGameBreakdown(db, "sg"))!;
+    expect(teams[0].batters.map(({ playerId }) => playerId)).toEqual([
+      "away_b1",
+      "away_bench",
+      "away_b2",
+    ]);
+    expect(teams.map(({ errors }) => errors)).toEqual([2, 0]);
+    expect([...teams[0].substitutes]).toEqual(["away_bench"]);
+  });
+
   it("lists batters in lineup order and names the teams", async () => {
     await addGame("sg");
     await runHeadlessGame({ seasonGameId: "sg", claimToken: "t" });
@@ -158,6 +207,23 @@ describe("loadGameBreakdown", () => {
       "away_b2",
       "away_b3",
     ]);
+  });
+
+  it("draws a saved team's own mascot, and a deleted team's from its name in the season", async () => {
+    const now = "2026-12-22T00:00:00.000Z";
+    await db.teams.insert({
+      id: "ct_away",
+      schemaVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+      name: "Foxes",
+      logo: { mascot: "bear" },
+    } as Parameters<typeof db.teams.insert>[0]);
+    await addGame("sg");
+    await runHeadlessGame({ seasonGameId: "sg", claimToken: "t" });
+    const { teams } = (await loadGameBreakdown(db, "sg"))!;
+    expect(teams[0].logo).toMatchObject({ id: "ct_away", name: "Foxes", logo: { mascot: "bear" } });
+    expect(teams[1].logo).toMatchObject({ id: "ct_home", name: "home", city: "Port" });
   });
 
   it("says that an old skipped game was never played", async () => {

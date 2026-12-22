@@ -50,6 +50,7 @@ export const TeamRow = styled.div`
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
   padding-right: ${({ theme }) => theme.spacing.md};
+  padding-left: ${({ theme }) => theme.spacing.s6};
   font-size: ${({ theme }) => theme.fontSizes.display};
   line-height: 30px;
 

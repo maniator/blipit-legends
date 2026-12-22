@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { SavedGame } from "@blipit/engine";
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import type { NewEngine, OpenedGame } from "@feat/gameplay/context/newEngine";
@@ -310,6 +311,38 @@ describe("GameInner — auto-save resume", () => {
     ] as const)("says why it can't be opened (%s)", async (why, title) => {
       await resume([onNew], async () => ({ ok: false, why }));
       expect(await screen.findByText(title)).toBeInTheDocument();
+    });
+
+    it("points to the schedule when a league game can't be opened", async () => {
+      const { state } = slot.stateSnapshot!;
+      progressModule.writeSeasonGameProgress({
+        seed: SEED_STR,
+        setup: { ...slot.setup, seasonGameId: "sg_1" },
+        stateSnapshot: { state, rngState: null },
+        engineGame: { game: {} as SavedGame, stored: true, name: "A vs B", createdAt: 1 },
+      });
+      const open: NewEngine["open"] = async () => ({ ok: false, why: "damaged" });
+      await act(async () => {
+        render(
+          <GameProviderWrapper newEngine={makeIdleEngine({ open })}>
+            <GameInner
+              pendingGameSetup={{
+                homeTeam: "Yankees",
+                awayTeam: "Mets",
+                homeTeamLabel: "Yankees",
+                awayTeamLabel: "Mets",
+                managedTeam: null,
+                playerOverrides: { away: {}, home: {}, awayOrder: [], homeOrder: [] },
+                seasonGameId: "sg_1",
+              }}
+            />
+          </GameProviderWrapper>,
+        );
+      });
+      expect(await screen.findByText(/choose Simulate for this game/)).toBeInTheDocument();
+      expect(screen.queryByText(/list of saves/)).not.toBeInTheDocument();
+      progressModule.clearSeasonGameProgress("sg_1");
+      progressModule.markOtherGameStarted();
     });
 
     it("names a save that can't be opened while another game is played", async () => {
@@ -796,7 +829,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
 
   it.each([
     { game: "an exhibition game", seasonGameId: undefined, onNew: true },
-    { game: "a league game", seasonGameId: "sg_new", onNew: false },
+    { game: "a league game", seasonGameId: "sg_new", onNew: true },
   ])("with the new engine switched on, $game is played by it: $onNew", async (start) => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const createSave = vi.fn().mockResolvedValue("save_1");

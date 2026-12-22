@@ -23,6 +23,8 @@ File names are relative to `src/features/broadcast/`.
 - On a walk-off home run, infielders stay 0.5 to 0.6 m from the batter's way ([#392](https://github.com/maniator/blipit-legends/pull/392)). Check after story 12.16.
 - A pitcher who breaks for first out of the delivery twists the feet for a few frames (`BROADCAST_SEED=3000`). Not confirmed.
 - A left-handed hitter's wrist turns too fast as the bat drops. Not confirmed.
+- A left-handed batter's own body is cut too deeply at three moments. `ownBody.test.ts` only tries 60 moments and misses them, found while testing [#449](https://github.com/maniator/blipit-legends/pull/449).
+- Shirt numbers aren't shown on the 3D lineup card (after story 19.21).
 - Heavy builds have hips and thighs that are too wide and swollen bent arms. Check after story 12.3. Not confirmed.
 - Two opponents can share a face, and teams of more than 20 can have twins. Not confirmed.
 - White flecks on the catcher's leg guards, a gray road uniform that is too light by day, and "Jr." and very long names on backs. Not confirmed.
@@ -59,6 +61,13 @@ From the review of [#437](https://github.com/maniator/blipit-legends/pull/437): 
 
 In a Mixed season, a generated team can get the same nickname or abbreviation as one of the player's own teams, which look alike on a phone's schedule. Let the next version of the team generator (19.15) skip the words those teams use.
 
+From the review of [#448](https://github.com/maniator/blipit-legends/pull/448):
+
+- The choices of a substitute, a pinch hitter and a starting pitcher don't show shirt numbers yet.
+- A second tab that still has an old roster can leave two teammates in the same number until the app loads again.
+
+From the review of [#441](https://github.com/maniator/blipit-legends/pull/441), for the new engine: nobody leaps in vain for a ball out of reach, and the play-by-play doesn't tell about a leap that misses.
+
 ## Usage reports
 
 - Decided: the privacy note doesn't ask for consent to analytics cookies. Look at this again before advertising in Europe; see the risks in [#314](https://github.com/maniator/blipit-legends/pull/314).
@@ -69,6 +78,13 @@ From the game review of [#400](https://github.com/maniator/blipit-legends/pull/4
 
 - Highlights can't be paused.
 - Sound and full screen can't be reached while highlights run, except by leaving them.
+
+## Team logos
+
+From the code review of story 21.10:
+
+- Once a team is deleted, its finished seasons draw it in automatic colors with the mascot from its name, and career stats and saved games show no logo for it. Saving the colors and mascot when a season ends would fix the seasons.
+- The letters for caps (`art/capLetters`) are drawn but not loaded by the app until 3D caps use them.
 
 ## Leagues in two tabs
 

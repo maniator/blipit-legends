@@ -2,6 +2,13 @@ import { mq } from "@shared/utils/mediaQueries";
 import { Link } from "react-router";
 import styled, { css } from "styled-components";
 
+export const TeamHeader = styled.header`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.lg};
+  margin-bottom: ${({ theme }) => theme.spacing.xl};
+`;
+
 export const PageTitle = styled.h1`
   font-size: ${({ theme }) => theme.fontSizes.h1};
   color: ${({ theme }) => theme.colors.textPrimary};
@@ -11,7 +18,7 @@ export const PageTitle = styled.h1`
 export const RecordLine = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.body};
   color: ${({ theme }) => theme.colors.textHint};
-  margin: 0 0 ${({ theme }) => theme.spacing.xl};
+  margin: 0;
 `;
 
 export const SectionHeading = styled.h2`

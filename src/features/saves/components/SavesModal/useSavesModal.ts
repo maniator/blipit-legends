@@ -5,6 +5,7 @@ import {
   resolveCustomIdsInString,
   resolveTeamLabel,
 } from "@feat/customTeams/adapters/customTeamAdapter";
+import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State, Strategy } from "@feat/gameplay/context/index";
 import { useAuthoritativeGameContext } from "@feat/gameplay/context/index";
 import {
@@ -52,6 +53,8 @@ export interface SavesModalState {
   handleSave: () => void;
   /** Set when the last try to save the game on screen failed. */
   saveError: string | null;
+  /** True for a league game that is kept without being on the list. */
+  isKeptLeagueGame: boolean;
   handleLoad: (slot: SaveRecord) => void;
   handleDelete: (id: string) => void;
   handleExport: (slot: SaveRecord) => void;
@@ -91,6 +94,9 @@ export const useSavesModal = ({
     ...gameStateRest
   } = useAuthoritativeGameContext();
   const isNewEngineGame = useIsNewEngineGame();
+  const { leadsTo } = useGamePlace();
+  /** It belongs to its schedule: it is on no list of saves and takes the place of none. */
+  const isKeptLeagueGame = isNewEngineGame && leadsTo === "schedule";
   const saveNewGame = React.useContext(SaveNewGameContext);
   // Reactive saves list — auto-updates when any save is mutated in RxDB.
   const { saves, createSave, updateProgress, deleteSave, exportRxdbSave, importRxdbSave } =
@@ -126,7 +132,8 @@ export const useSavesModal = ({
     setSaveError(null);
     if (isNewEngineGame) {
       // It has one save, which is kept up to date. This stores it now, or again if it was deleted.
-      if (!saves.some(({ id }) => id === gameStateRest.gameInstanceId) && !mayAddSave()) return;
+      const isListed = saves.some(({ id }) => id === gameStateRest.gameInstanceId);
+      if (!isListed && !mayAddSave()) return;
       void saveNewGame().then((id) => {
         if (id !== null) onSaveIdChange(id);
         // The play-by-play is behind this window.
@@ -311,6 +318,7 @@ export const useSavesModal = ({
     close,
     handleSave,
     saveError,
+    isKeptLeagueGame,
     handleLoad,
     handleDelete,
     handleExport,
