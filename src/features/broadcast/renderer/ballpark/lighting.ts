@@ -1,5 +1,4 @@
 import {
-  ACESFilmicToneMapping,
   type Camera,
   Color,
   DirectionalLight,
@@ -21,6 +20,7 @@ import {
   type WebGLRenderer,
 } from "three";
 
+import { loadFilm } from "../finish/filmCurve";
 import type { QualityLevel } from "../types";
 import type { Atmosphere } from "./sky";
 
@@ -94,7 +94,7 @@ export const createLighting = (
   group.add(early);
   if (a.floodlights > 0.8 && quality !== "low") {
     // Banks on the other side of the park fill in, as they do at a real night game.
-    const fill = new DirectionalLight("#eaf0ff", 1.7);
+    const fill = new DirectionalLight("#eaf0ff", 1.9);
     fill.position.set(0.4, 0.6, 0.75);
     const back = new DirectionalLight("#eaf0ff", 0.55);
     back.position.set(0.1, 0.7, -0.8);
@@ -113,8 +113,8 @@ export const createLighting = (
   };
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
-  // Every light level here assumes a filmic curve; without it the park looks grey and flat.
-  renderer.toneMapping = ACESFilmicToneMapping;
+  // Every light level here assumes this curve; without it the park looks grey and flat.
+  loadFilm(renderer);
   scene.environmentIntensity = a.environment;
   const fog = new FogExp2(new Color(a.fogColor), a.fogDensity);
   scene.fog = fog;

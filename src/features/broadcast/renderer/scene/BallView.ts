@@ -4,6 +4,8 @@ import { groundHeight } from "@feat/broadcast/field/ground";
 import type { PerspectiveCamera, Scene } from "three";
 import { Mesh, MeshStandardMaterial, SphereGeometry } from "three";
 
+import { movesByItself } from "../finish/moving";
+
 /** Smallest share of the picture's height the ball may shrink to, so a phone can follow it. */
 const MIN_SCREEN = 0.0052;
 const MAX_GROWTH = 7;
@@ -18,7 +20,7 @@ export class BallView {
       emissiveIntensity: 0.25,
       roughness: 0.6,
     });
-    this.mesh = new Mesh(new SphereGeometry(BALL_RADIUS, 20, 14), material);
+    this.mesh = new Mesh(new SphereGeometry(BALL_RADIUS, 20, 14), movesByItself(material));
     this.mesh.castShadow = true;
     scene.add(this.mesh);
   }

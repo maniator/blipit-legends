@@ -10,17 +10,12 @@ import type {
 } from "@feat/broadcast/renderer/types";
 import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
-import {
-  ACESFilmicToneMapping,
-  PCFSoftShadowMap,
-  PerspectiveCamera,
-  Scene,
-  WebGLRenderer,
-} from "three";
+import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
 import type { CameraMode } from "../cameras/CameraRig";
 import { CameraRig } from "../cameras/CameraRig";
 import { FreeCamera } from "../cameras/FreeCamera";
+import { loadFilm } from "../finish/filmCurve";
 import { focusFor, PictureFinish } from "../finish/PictureFinish";
 import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
@@ -112,9 +107,7 @@ export class BroadcastScene {
       antialias: quality === "low",
       powerPreference: "high-performance",
     });
-    // Compresses bright sun the way film does; without it whites clip and shadows turn grey.
-    renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1;
+    loadFilm(renderer);
     renderer.shadowMap.enabled = quality !== "low";
     renderer.shadowMap.type = PCFSoftShadowMap;
     const scene = new Scene();
@@ -245,7 +238,7 @@ export class BroadcastScene {
     }
     const focus = focusFor(this.rig.metres, this.camera.fov);
     // Whoever flies the camera decides what to look at, so nothing is left soft.
-    this.finish.render(this.scene, this.camera, this.free ? { ...focus, strength: 0 } : focus);
+    this.finish.render(this.scene, this.camera, this.free ? { ...focus, blur: 0 } : focus, dt);
   }
 
   /** Real frame durations in, resolution changes out. */
