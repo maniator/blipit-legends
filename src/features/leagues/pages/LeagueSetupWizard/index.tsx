@@ -1,29 +1,30 @@
 import * as React from "react";
 
+import { seasonByPlayingTeam } from "@blipit/league";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import { generateSeasonTeams } from "@feat/league/autogen/generateSeasonTeams";
 import { createSeason, quickStart } from "@feat/league/storage/leagueStore";
+import { findPlayingTeams } from "@feat/league/storage/playingTeams";
 import { storedTeamIds } from "@feat/league/storage/storedTeams";
 import { missingTeamsReason } from "@feat/league/utils/missingTeams";
 import {
   DEFAULT_SEASON_NAME,
+  freeSeasonName,
   QUICK_START_SEASON_NAME,
   SEASON_NAME_MAX_LENGTH,
   seasonNameOr,
 } from "@feat/league/utils/seasonName";
-import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
-import { useActiveSeason } from "@feat/leagues/hooks/useActiveSeason";
+import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { seasonFormatText } from "@feat/leagues/utils/seasonPresets";
 import Icon from "@shared/components/Icon";
 import ModalShell from "@shared/components/ModalShell";
-import StatusBanner from "@shared/components/StatusBanner";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate, useSearchParams } from "react-router";
 import { RxDatabaseProvider, useLiveRxQuery } from "rxdb/plugins/react";
 
 import { type BallgameDb, getDb } from "@storage/db";
-import type { TeamRecord } from "@storage/types";
+import type { SeasonRecord, TeamRecord } from "@storage/types";
 
 import { PARITY_LABELS, parityFromSlider } from "../../wizard/parityFromSlider";
 import { managedTeamId, plannedDivisions, seasonTeamsRecipe } from "../../wizard/seasonTeams";
@@ -50,6 +51,7 @@ import {
   FieldHint,
   FieldLabel,
   FooterActions,
+  PlayingIn,
   RadioOption,
   RadioRow,
   RangeInput,
@@ -67,10 +69,19 @@ import {
 // Step renderers
 // ---------------------------------------------------------------------------
 
+const ALL_SEASONS = { selector: {} };
+
+interface OwnTeam {
+  id: string;
+  name: string;
+  /** The league it is playing in, which keeps it out of this one until that season is over. */
+  playingIn: string | null;
+}
+
 interface Step2Props {
   state: WizardState;
   dispatch: React.Dispatch<Parameters<typeof wizardReducer>[1]>;
-  customTeams: Array<{ id: string; name: string }>;
+  customTeams: OwnTeam[];
   errors: string[];
 }
 
@@ -118,9 +129,17 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
                   <input
                     type="checkbox"
                     checked={state.selectedTeamIds.includes(team.id)}
+                    disabled={team.playingIn !== null}
                     onChange={() => dispatch({ type: "TOGGLE_TEAM_SELECT", teamId: team.id })}
                   />
-                  {team.name}
+                  <span>
+                    {team.name}
+                    {team.playingIn !== null && (
+                      <PlayingIn>
+                        <Icon name="lock" /> Playing in {team.playingIn}
+                      </PlayingIn>
+                    )}
+                  </span>
                 </CheckboxRow>
               ))
             )}
@@ -255,7 +274,9 @@ interface Step6Props {
   onCreateSeason: () => void;
   creating: boolean;
   errors: string[];
-  customTeams: Array<{ id: string; name: string }>;
+  customTeams: OwnTeam[];
+  /** What the league is called when the player leaves the name to us. */
+  defaultName: string;
 }
 
 function Step6({
@@ -265,6 +286,7 @@ function Step6({
   creating,
   errors,
   customTeams,
+  defaultName,
 }: Step6Props): React.ReactElement {
   const teamModeLabel =
     state.teamMode === "allAutogen"
@@ -285,10 +307,14 @@ function Step6({
             ? "Four teams of each league"
             : PLAYOFFS[state.playoffFormat].label}
         </SummaryValue>
-        <SummaryKey>Leagues</SummaryKey>
-        <SummaryValue>
-          {seasonFormatOf(state).hasDivisions ? <DivisionNames state={state} /> : state.leagueCount}
-        </SummaryValue>
+        {seasonFormatOf(state).hasDivisions && (
+          <>
+            <SummaryKey>Divisions</SummaryKey>
+            <SummaryValue>
+              <DivisionNames state={state} />
+            </SummaryValue>
+          </>
+        )}
         <SummaryKey>Teams</SummaryKey>
         <SummaryValue>{teamModeLabel}</SummaryValue>
         {state.teamMode !== "handpick" && (
@@ -305,16 +331,14 @@ function Step6({
 
       <FieldGroup>
         <div>
-          <FieldLabel htmlFor="season-name">Season name (optional)</FieldLabel>
+          <FieldLabel htmlFor="season-name">League name (optional)</FieldLabel>
           <SeedRow>
             <SeedInput
               id="season-name"
               type="text"
               value={state.seasonName}
               maxLength={SEASON_NAME_MAX_LENGTH}
-              placeholder={
-                state.teamMode === "allAutogen" ? QUICK_START_SEASON_NAME : DEFAULT_SEASON_NAME
-              }
+              placeholder={defaultName}
               onChange={(e) => dispatch({ type: "SET_SEASON_NAME", name: e.target.value })}
               data-testid="season-name-field"
             />
@@ -339,7 +363,7 @@ function Step6({
           disabled={creating || errors.length > 0}
           data-testid="create-season-button"
         >
-          {creating ? "Creating…" : "Create Season"}
+          {creating ? "Creating…" : "Create League"}
         </ActionButton>
       </div>
     </StepContainer>
@@ -361,7 +385,7 @@ const STEP_LABELS: Record<number, string> = {
 function LeagueSetupWizardInner(): React.ReactElement {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { activeSeason, loading } = useActiveSeason();
+  const { records: seasons } = useStoredRecords<SeasonRecord>("seasons", ALL_SEASONS);
   const modeParam = searchParams.get("mode");
   const requestedTeamMode: WizardState["teamMode"] | null =
     modeParam === "allAutogen" ? "allAutogen" : null;
@@ -371,14 +395,18 @@ function LeagueSetupWizardInner(): React.ReactElement {
     collection: "teams",
     query: customTeamsQuery,
   });
-  const customTeams = React.useMemo(
-    () =>
-      customTeamResults
-        .map((d) => d.toJSON() as unknown as TeamRecord)
-        .filter((team) => team.metadata?.archived !== true)
-        .map((team) => ({ id: team.id, name: customTeamToDisplayName(team) })),
-    [customTeamResults],
-  );
+  const customTeams = React.useMemo((): OwnTeam[] => {
+    const seasonOf = seasonByPlayingTeam(seasons);
+    return customTeamResults
+      .map((d) => d.toJSON() as unknown as TeamRecord)
+      .filter((team) => team.metadata?.archived !== true)
+      .map((team) => ({
+        id: team.id,
+        name: customTeamToDisplayName(team),
+        playingIn: seasonOf.get(team.id)?.name ?? null,
+      }))
+      .sort((a, b) => Number(a.playingIn !== null) - Number(b.playingIn !== null));
+  }, [customTeamResults, seasons]);
 
   const [state, dispatch] = React.useReducer(wizardReducer, undefined, () => {
     const base = loadWizardState() ?? makeInitialState();
@@ -386,20 +414,29 @@ function LeagueSetupWizardInner(): React.ReactElement {
     return wizardReducer(base, { type: "SET_TEAM_MODE", mode: "allAutogen" });
   });
 
+  const defaultName = freeSeasonName(
+    state.teamMode === "allAutogen" ? QUICK_START_SEASON_NAME : DEFAULT_SEASON_NAME,
+    seasons.map(({ name }) => name),
+  );
+
   React.useEffect(() => {
     if (requestedTeamMode !== "allAutogen" || state.teamMode === "allAutogen") return;
     dispatch({ type: "SET_TEAM_MODE", mode: "allAutogen" });
   }, [requestedTeamMode, state.teamMode]);
 
-  // A setup is kept while the player looks elsewhere, and a chosen team may be deleted there. Asked
-  // directly, because the live query has no teams yet when it first says that it is done loading.
+  // A setup is kept while the player looks elsewhere, and a chosen team may be deleted there or
+  // start to play in another league. Asked directly, because the live query has no teams yet when it first says that it is done loading.
   React.useEffect(() => {
     let cancelled = false;
     getDb()
-      .then((db) => db.teams.find().exec())
-      .then((teams) => {
+      .then(async (db) => {
+        const teams = await db.teams.find().exec();
+        const active = await db.seasons.find({ selector: { status: "active" } }).exec();
+        const seasonOf = seasonByPlayingTeam(active.map((doc) => doc.toJSON() as SeasonRecord));
         if (cancelled) return;
-        const onOffer = teams.filter((team) => team.metadata?.archived !== true);
+        const onOffer = teams.filter(
+          ({ id, metadata }) => metadata?.archived !== true && !seasonOf.has(id),
+        );
         dispatch({ type: "KEEP_TEAMS", teamIds: onOffer.map(({ id }) => id) });
       })
       .catch((err: unknown) => appLog.error("[LeagueSetupWizard] could not check teams:", err));
@@ -427,7 +464,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
       if (state.teamMode === "allAutogen") {
         season = await quickStart({
           masterSeed: state.masterSeed,
-          seasonName: state.seasonName,
+          seasonName: seasonNameOr(state.seasonName, defaultName),
           autogenSeed: state.autogenSeed,
           dhEnabled: true,
           playoffFormat: state.playoffFormat,
@@ -454,6 +491,12 @@ function LeagueSetupWizardInner(): React.ReactElement {
           dispatch({ type: "KEEP_TEAMS", teamIds: [...storedIds] });
           throw new Error(problem);
         }
+        const { playingIds, problem: playingProblem } = await findPlayingTeams(db, allTeamIds);
+        if (playingProblem) {
+          const free = allTeamIds.filter((id) => !playingIds.includes(id));
+          dispatch({ type: "KEEP_TEAMS", teamIds: free });
+          throw new Error(playingProblem);
+        }
 
         const recipe = seasonTeamsRecipe(state);
         if (recipe) {
@@ -462,7 +505,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
         }
 
         season = await createSeason({
-          name: seasonNameOr(state.seasonName, DEFAULT_SEASON_NAME),
+          name: seasonNameOr(state.seasonName, defaultName),
           masterSeed: state.masterSeed,
           preset: state.preset,
           seasonLength: state.seasonLength,
@@ -480,10 +523,10 @@ function LeagueSetupWizardInner(): React.ReactElement {
       clearWizardState();
       navigate(`/leagues/${season.id}`);
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to create season.");
+      setCreateError(err instanceof Error ? err.message : "Failed to create the league.");
       setCreating(false);
     }
-  }, [state, navigate]);
+  }, [state, defaultName, navigate]);
 
   const step6Errors = React.useMemo(
     () => (state.step === 6 ? validateAllSteps(state) : []),
@@ -523,26 +566,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
   );
 
   const stepLabel = STEP_LABELS[state.step] ?? `Step ${state.step}`;
-  const title = `New Season — ${stepLabel}`;
-
-  if (!loading && activeSeason !== null) {
-    const continueAction = (
-      <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-        <ActionButton type="button" onClick={() => navigate(`/leagues/${activeSeason.id}`)}>
-          Continue current season
-        </ActionButton>
-        <AbandonSeasonButton season={activeSeason} />
-      </div>
-    );
-
-    return (
-      <div data-testid="league-setup-wizard" style={{ padding: "24px" }}>
-        <StatusBanner variant="warn" title="Active season in progress" action={continueAction}>
-          You already have an active season. Finish or abandon it before creating a new one.
-        </StatusBanner>
-      </div>
-    );
-  }
+  const title = `New League — ${stepLabel}`;
 
   const stepContent = (() => {
     switch (state.step) {
@@ -577,6 +601,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
             creating={creating}
             errors={[...(createError !== null ? [createError] : []), ...step6Errors]}
             customTeams={customTeams}
+            defaultName={defaultName}
           />
         );
       default:

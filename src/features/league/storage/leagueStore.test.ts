@@ -333,23 +333,69 @@ describe("a season of two leagues with divisions", () => {
   });
 });
 
-describe("one active season at a time", () => {
-  const quickStartInput = {
-    masterSeed: "second",
-    dhEnabled: true,
-    autogenOptions: { count: MINI_TEAM_COUNT, theme: "mix", parity: "mixed" },
-  } as const;
+describe("several leagues at once", () => {
+  const insertTeams = async (prefix: string) => {
+    const teamIds = Array.from({ length: 8 }, (_, i) => `ct_${prefix}${i}`);
+    for (const id of teamIds) await insertTeam(db, id, `Team ${id}`);
+    return teamIds;
+  };
 
-  it("refuses another one, and leaves no generated teams behind", async () => {
-    const teamIds = Array.from({ length: 8 }, (_, i) => `ct_one${i}`);
-    for (const id of teamIds) await insertTeam(db, id, id);
-    await store.createSeason(makeSeasonInput(teamIds));
+  it("runs them side by side, each with its own teams and games", async () => {
+    const first = await store.createSeason(makeSeasonInput(await insertTeams("one")));
+    const second = await store.createSeason(makeSeasonInput(await insertTeams("two")));
+    await store.quickStart({
+      masterSeed: "third",
+      dhEnabled: true,
+      autogenOptions: { count: MINI_TEAM_COUNT, theme: "mix", parity: "mixed" },
+    });
 
-    await expect(store.createSeason(makeSeasonInput(teamIds))).rejects.toThrow("active season");
-    await expect(store.quickStart(quickStartInput)).rejects.toThrow("active season");
+    expect(await db.seasons.find({ selector: { status: "active" } }).exec()).toHaveLength(3);
+
+    const { runHeadlessGame } = await import("@feat/league/sim/runHeadlessGame");
+    vi.mocked(runHeadlessGame)
+      .mockClear()
+      .mockResolvedValue({ status: "completed", homeScore: 5, awayScore: 3 });
+    await store.simulateNextDay(second.id);
+    const played = vi.mocked(runHeadlessGame).mock.calls.map(([{ seasonGameId }]) => seasonGameId);
+    const ownGames = await store.getSeasonGames(second.id);
+    expect(played).toHaveLength(4);
+    expect(ownGames.map(({ id }) => id)).toEqual(expect.arrayContaining(played));
+    expect((await db.seasons.findOne(first.id).exec())!.currentGameDay).toBe(0);
+  }, 30_000);
+
+  it("keeps a team out of a second league, names it, and starts nothing", async () => {
+    const one = await insertTeams("one");
+    const two = await insertTeams("two");
+    await store.createSeason({ ...makeSeasonInput(one), name: "Coast League" });
+
+    await expect(store.createSeason(makeSeasonInput([...two.slice(1), one[3]]))).rejects.toThrow(
+      /Team ct_one3 \(Coast League\)/,
+    );
 
     expect(await db.seasons.find().exec()).toHaveLength(1);
-    expect(await db.teams.find().exec()).toHaveLength(8);
+    expect(await db.seasonTeams.find().exec()).toHaveLength(8);
+    expect((await db.teams.findOne(two[1]).exec())!.activeLeagueIds ?? []).toEqual([]);
+  });
+
+  it("starts only one of two leagues that want the same team at the same moment", async () => {
+    const one = await insertTeams("one");
+    const two = await insertTeams("two");
+
+    const results = await Promise.allSettled([
+      store.createSeason(makeSeasonInput(one)),
+      store.createSeason(makeSeasonInput([one[0], ...two.slice(1)])),
+    ]);
+
+    expect(results.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
+    expect(await db.seasons.find().exec()).toHaveLength(1);
+  });
+
+  it("lets a team go once its season is over", async () => {
+    const one = await insertTeams("one");
+    const first = await store.createSeason(makeSeasonInput(one));
+    await (await db.seasons.findOne(first.id).exec())!.patch({ status: "abandoned" });
+
+    expect((await store.createSeason(makeSeasonInput(one))).status).toBe("active");
   });
 });
 
@@ -472,8 +518,30 @@ describe("playNextSeason", () => {
     ]);
 
     expect(results.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
-    expect((results[1] as PromiseRejectedResult).reason.message).toContain("active season");
+    expect((results[1] as PromiseRejectedResult).reason.message).toContain("is playing already");
     expect(await db.seasons.find({ selector: { status: "active" } }).exec()).toHaveLength(1);
+  });
+
+  it("goes on while another league plays", async () => {
+    const first = await playFirstSeason();
+    const others = Array.from({ length: 8 }, (_, i) => `ct_other${i}`);
+    for (const id of others) await insertTeam(db, id, id);
+    await store.createSeason(makeSeasonInput(others));
+
+    expect((await store.playNextSeason(first.id)).status).toBe("active");
+  });
+
+  it("names a team that has joined another league since, and starts nothing", async () => {
+    const first = await playFirstSeason();
+    const others = Array.from({ length: 7 }, (_, i) => `ct_other${i}`);
+    for (const id of others) await insertTeam(db, id, id);
+    await store.createSeason({ ...makeSeasonInput([TEAM_IDS[4], ...others]), name: "Hill League" });
+
+    await expect(store.playNextSeason(first.id)).rejects.toThrow(
+      new RegExp(`Team ${TEAM_IDS[4]} \\(Hill League\\)`),
+    );
+
+    expect(await db.seasons.find().exec()).toHaveLength(2);
   });
 
   it("names the deleted teams and starts nothing", async () => {
@@ -499,7 +567,7 @@ describe("playNextSeason", () => {
     const first = await playFirstSeason();
     const second = await store.playNextSeason(first.id);
 
-    await expect(store.playNextSeason(second.id)).rejects.toThrow("active season");
+    await expect(store.playNextSeason(second.id)).rejects.toThrow("is playing already");
     await expect(store.playNextSeason("s_gone")).rejects.toThrow("no longer exists");
   });
 
@@ -816,8 +884,8 @@ describe("season names", () => {
       return name;
     };
     expect(await nameOf("  Spring  ")).toBe("Spring");
-    expect(await nameOf("  ")).toBe("Quick Start Season");
-    expect(await nameOf()).toBe("Quick Start Season");
+    expect(await nameOf("  ")).toBe("Quick Start League");
+    expect(await nameOf()).toBe("Quick Start League");
   });
 
   it("renames a season, also after it has ended", async () => {
@@ -833,7 +901,7 @@ describe("season names", () => {
     const { id } = await start();
     await expect(store.renameSeason(id, " ")).rejects.toThrow("needs a name");
     await expect(store.renameSeason("s_gone", "Summer")).rejects.toThrow("not found");
-    expect((await db.seasons.findOne(id).exec())!.name).toBe("Quick Start Season");
+    expect((await db.seasons.findOne(id).exec())!.name).toBe("Quick Start League");
   });
 });
 

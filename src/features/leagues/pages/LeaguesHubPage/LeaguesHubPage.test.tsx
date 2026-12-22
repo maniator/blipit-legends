@@ -284,7 +284,7 @@ describe("LeaguesHubPage after a season", () => {
     await addSeason("b", { createdAt: 2, status: "abandoned", championTeamId: null });
     open();
     expect(await screen.findByTestId("hub-view-champion")).toHaveTextContent(
-      "View last season: Season b",
+      "View the abandoned season",
     );
     expect(screen.queryByTestId("season-recap")).not.toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Season a: Reno Owls" })).toBeInTheDocument();
@@ -360,9 +360,37 @@ describe("LeaguesHubPage after a season", () => {
     expect(screen.getByRole("button", { name: "Play season 2" })).toBeEnabled();
   });
 
-  it("offers no next season on an old season's page while one is being played", async () => {
+  it.each(["/leagues", "/leagues/b"])(
+    "says on %s that an abandoned season is over, and that its number starts over",
+    async (path) => {
+      await addSeason("a", { createdAt: 1 });
+      await addSeason("b", {
+        createdAt: 2,
+        status: "abandoned",
+        championTeamId: null,
+        currentGameDay: 3,
+        featureFlags: { line: { firstSeasonId: "a", number: 2 } },
+      });
+      open(path);
+      const note = await screen.findByTestId("abandoned-season");
+      expect(note).toHaveTextContent(/You abandoned (this season|Season b) on day 4 of 14\./);
+      await waitFor(() =>
+        expect(note).toHaveTextContent("“Start season 2 over” begins a new season 2 on day 1"),
+      );
+      expect(screen.getByTestId("play-next-season")).toHaveTextContent("Start season 2 over");
+      expect(screen.queryByText(/Play season/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    },
+  );
+
+  it("offers no next season on an old season's page while its league plays the next", async () => {
     await addSeason("a", { createdAt: 1 });
-    await addSeason("b", { createdAt: 2, status: "active", championTeamId: null });
+    await addSeason("b", {
+      createdAt: 2,
+      status: "active",
+      championTeamId: null,
+      featureFlags: { line: { firstSeasonId: "a", number: 2 } },
+    });
     open("/leagues/a");
     await screen.findByTestId("champion-card");
     expect(screen.queryByTestId("play-next-season")).not.toBeInTheDocument();
@@ -393,5 +421,125 @@ describe("LeaguesHubPage after a season", () => {
       "/leagues/two",
       "/leagues/one",
     ]);
+  });
+});
+
+describe("LeaguesHubPage while leagues play", () => {
+  beforeEach(async () => {
+    db = await createTestDb(getRxStorageMemory());
+    vi.mocked(getDb).mockResolvedValue(db);
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await db.close();
+  });
+
+  const RUNNING = {
+    status: "active",
+    championTeamId: null,
+    completedAt: null,
+    currentGameDay: 2,
+  } as const;
+
+  const addScheduled = (season: string, gameDay: number, away: TeamKey, home: TeamKey) =>
+    db.seasonGames.insert({
+      id: `${season}_s${gameDay}_${away}`,
+      seasonId: season,
+      gameDay,
+      homeSeasonTeamId: `${season}_${home}`,
+      awaySeasonTeamId: `${season}_${away}`,
+      seriesId: "ser",
+      status: "scheduled",
+      derivedSeed: "x",
+    });
+
+  const cardOf = (name: string) => screen.findByRole("region", { name });
+
+  it("shows every league in play, each with its own standings, next games and way in", async () => {
+    await addSeason("a", { ...RUNNING, name: "Coast League", createdAt: 1 });
+    await addGame("a", 0, ["suns", 0], ["owls", 6]);
+    await addScheduled("a", 2, "kings", "suns");
+    await addScheduled("a", 3, "owls", "suns");
+    await addSeason("b", { ...RUNNING, name: "Hill League", createdAt: 2, currentGameDay: 0 });
+    await addScheduled("b", 0, "owls", "kings");
+    open();
+
+    expect(await screen.findByRole("heading", { name: "In play now (2)" })).toBeInTheDocument();
+    const cards = await screen.findAllByTestId("hub-continue-card");
+    expect(cards.map((card) => within(card).getAllByRole("heading")[0].textContent)).toEqual([
+      "Hill League",
+      "Coast League",
+    ]);
+
+    const coast = await cardOf("Coast League");
+    await waitFor(() => expect(coast).toHaveTextContent("Reno Owls lead at 1–0"));
+    expect(coast).toHaveTextContent("Day 3 / 14");
+    expect(within(coast).getByText("Up next").nextSibling?.childNodes).toHaveLength(1);
+    expect(within(coast).getByRole("link", { name: "Continue Coast League" })).toHaveAttribute(
+      "href",
+      "/leagues/a",
+    );
+    const hill = await cardOf("Hill League");
+    expect(hill).not.toHaveTextContent("Standings");
+    expect(hill).toHaveTextContent("Day 1 / 14");
+    expect(screen.getByTestId("hub-start-new-season")).toHaveTextContent("Start a new league");
+  });
+
+  it("puts the managed team first: its place, its next game and its row", async () => {
+    await addSeason("a", { ...RUNNING, userCustomTeamId: "ct_suns" });
+    await addGame("a", 0, ["suns", 0], ["owls", 6]);
+    await addScheduled("a", 2, "kings", "owls");
+    await addScheduled("a", 3, "owls", "suns");
+    open();
+    const card = await cardOf("Season a");
+    await waitFor(() => expect(card).toHaveTextContent("Reno Suns: 3rd, 0–1"));
+    expect(within(card).getByText("Your next game").nextSibling).toHaveTextContent(/OWL.*at.*SUN/);
+  });
+
+  it("lists leagues between seasons, but not one that is playing, and can go on with one", async () => {
+    await addSeason("a", { name: "Coast League" });
+    await addSeason("b", { name: "Hill League", createdAt: 2 });
+    await addSeason("b2", {
+      ...RUNNING,
+      name: "Hill League 2",
+      createdAt: 3,
+      featureFlags: { line: { firstSeasonId: "b", number: 2 } },
+    });
+    vi.mocked(playNextSeason).mockResolvedValue({ id: "a2" } as SeasonRecord);
+    const router = open();
+    const idle = await screen.findByRole("region", { name: "Between seasons" });
+    expect(within(idle).getAllByRole("listitem")).toHaveLength(1);
+    await waitFor(() => expect(idle).toHaveTextContent("Coast LeagueWon by Reno Owls"));
+    fireEvent.click(await within(idle).findByRole("button", { name: /Play season 2/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/leagues/a2"));
+    expect(playNextSeason).toHaveBeenCalledWith("a");
+  });
+
+  it("shows three leagues between seasons, and the others when asked", async () => {
+    for (const [i, id] of ["a", "b", "c", "d"].entries()) await addSeason(id, { createdAt: i });
+    await addSeason("e", { ...RUNNING, createdAt: 9 });
+    open();
+    const idle = await screen.findByRole("region", { name: "Between seasons" });
+    expect(within(idle).getAllByRole("listitem")).toHaveLength(3);
+    fireEvent.click(within(idle).getByRole("button", { name: "Show all 4 leagues" }));
+    expect(within(idle).getAllByRole("listitem")).toHaveLength(4);
+  });
+
+  it("shows how the open playoff series stand", async () => {
+    await addSeason("a", {
+      ...RUNNING,
+      currentGameDay: 15,
+      playoffFormat: FINAL_FORMAT,
+      rulesetVersion: HEAD_TO_HEAD_RULESET,
+    });
+    await addGame("a", 0, ["suns", 0], ["owls", 6]);
+    await addGame("a", 14, ["suns", 1], ["owls", 0], { id: "a:final:1" });
+    open();
+    const card = await cardOf("Season a");
+    await waitFor(() => expect(card).toHaveTextContent("The final"));
+    const playoffs = await within(card).findByText("Playoffs");
+    expect(playoffs.nextSibling).toHaveTextContent("OWL0–SUN1");
+    expect(card).not.toHaveTextContent("Up next");
   });
 });

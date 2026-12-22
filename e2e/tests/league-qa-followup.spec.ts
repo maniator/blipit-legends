@@ -205,10 +205,51 @@ test.describe("League QA — abandon season", () => {
     await page.getByTestId("confirm-abandon-season").click();
 
     await expect(page.getByTestId("hub-start-new-season")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("hub-view-champion")).toContainText("View last season");
+    await expect(page.getByTestId("hub-view-champion")).toContainText("View the abandoned season");
     await page.getByTestId("hub-start-new-season").click();
     await expect(page.getByRole("button", { name: /next →/i })).toBeVisible({ timeout: 15_000 });
   });
+
+  test(
+    "two leagues run at once, and the leagues page shows both",
+    { tag: "@league" },
+    async ({ page }) => {
+      await createMixedManagedSeason(page, { name: "Coast League" });
+      await page.goto("/leagues");
+      await page.getByTestId("hub-start-new-season").click();
+      await page.getByTestId("wizard-next-button").click();
+
+      // The team that plays in the first league can't be chosen for the second.
+      await page.locator('input[type="radio"][name="teamMode"][value="mixed"]').check();
+      const taken = page.getByRole("checkbox", { name: /Playing in Coast League/ });
+      await expect(taken.first()).toBeDisabled();
+      await page.locator('input[type="radio"][name="teamMode"][value="allAutogen"]').check();
+      for (let step = 2; step <= 3; step++) await page.getByTestId("wizard-next-button").click();
+      await page.getByTestId("managed-team-options").getByRole("radio").last().check();
+      await page.getByTestId("season-name-field").fill("Hill League");
+      await page.getByTestId("create-season-button").click();
+      await expect(page.getByTestId("season-home")).toBeVisible({ timeout: 20_000 });
+
+      await page.getByTestId("simulate-day-button").click();
+      await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 60_000 });
+
+      await page.goto("/leagues");
+      const cards = page.getByTestId("hub-continue-card");
+      await expect(cards).toHaveCount(2);
+      await expect(cards.filter({ hasText: "Hill League" })).toContainText("Day 2 / 14");
+      await expect(cards.filter({ hasText: "Coast League" })).toContainText("Day 1 / 14");
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      await page.goto("/");
+      await expect(page.getByTestId("league-play-teaser")).toContainText("2 Leagues in Play");
+      await page.getByTestId("home-leagues-in-play-button").click();
+      await page.getByRole("link", { name: "Continue Coast League" }).click();
+      await expect(page.getByTestId("season-home")).toContainText("Coast League");
+    },
+  );
 
   test(
     "a season can be abandoned after it was played on in another tab",

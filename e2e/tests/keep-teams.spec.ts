@@ -29,7 +29,7 @@ test.describe("Keeping teams", () => {
       await teams.last().getByTestId("custom-team-delete-button").click();
 
       const reason = teams.last().getByTestId("delete-team-error");
-      await expect(reason).toContainText("playing in your active season");
+      await expect(reason).toContainText("playing in a league right now");
       await expect(reason).toBeInViewport();
       await expect(teams).toHaveCount(8);
     },

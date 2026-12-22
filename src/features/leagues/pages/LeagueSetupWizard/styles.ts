@@ -142,6 +142,17 @@ export const CheckboxRow = styled.label`
     accent-color: ${({ theme }) => theme.colors.accentPrimary};
     cursor: pointer;
   }
+
+  &:has(input:disabled) {
+    cursor: not-allowed;
+  }
+`;
+
+/** Why a team can't be chosen. */
+export const PlayingIn = styled.span`
+  display: block;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textMuted};
 `;
 
 export const ActionButton = styled.button`

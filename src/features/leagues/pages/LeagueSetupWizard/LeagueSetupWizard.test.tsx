@@ -85,6 +85,72 @@ afterEach(async () => {
 
 const options = () => within(screen.getByTestId("managed-team-options")).getAllByRole("radio");
 
+const insertRunningSeason = (name: string, teamIds: string[]) =>
+  db.seasons.insert({
+    id: `s_${name}`,
+    name,
+    status: "active",
+    createdAt: 1,
+    preset: "mini",
+    seasonLength: "sprint",
+    masterSeed: "seed",
+    leagues: [{ id: "lg", name: "League", teamIds, dhEnabled: true }],
+    currentGameDay: 0,
+    rulesetVersion: 1,
+  });
+
+describe("LeagueSetupWizard, while another league plays", () => {
+  it("shows which team is taken and by which league, and can't choose it", async () => {
+    await insertTeam("ct_free", "Free");
+    await insertRunningSeason("Coast League", ["ct_here"]);
+    openWizard(2, { selectedTeamIds: ["ct_free", "ct_here"] });
+
+    const taken = await screen.findByRole("checkbox", { name: "Here Playing in Coast League" });
+    expect(taken).toBeDisabled();
+    const all = screen.getAllByRole("checkbox");
+    expect(all.map((box) => box.closest("label")?.textContent?.trim())).toEqual([
+      "Free",
+      expect.stringMatching(/^Here/),
+    ]);
+    expect(all[0]).toBeEnabled();
+    await waitFor(() => expect(chosen()).toEqual(["ct_free"]));
+    expect(taken).not.toBeChecked();
+  });
+
+  it("starts a second league, with a name that isn't taken", async () => {
+    await insertRunningSeason("New League", ["ct_elsewhere"]);
+    openWizard(6, { selectedTeamIds: ["ct_here"] });
+    await waitFor(() =>
+      expect(screen.getByTestId("season-name-field")).toHaveAttribute(
+        "placeholder",
+        "New League 2",
+      ),
+    );
+    await act(async () => fireEvent.click(screen.getByTestId("create-season-button")));
+
+    expect(await screen.findByTestId("season", {}, { timeout: 10_000 })).toBeInTheDocument();
+    const names = (await db.seasons.find({ selector: { status: "active" } }).exec()).map(
+      ({ name }) => name,
+    );
+    expect(names.sort()).toEqual(["New League", "New League 2"]);
+  });
+
+  it("generates no teams for a league that a team has just been taken from", async () => {
+    openWizard(6, { selectedTeamIds: ["ct_here"] });
+    await screen.findByTestId("create-season-button");
+    // Let the first look at the stored teams pass, then take the team as another tab would.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await insertRunningSeason("Coast League", ["ct_here"]);
+      fireEvent.click(screen.getByTestId("create-season-button"));
+    });
+
+    expect(await screen.findByText(/Here \(Coast League\)/)).toBeVisible();
+    expect(await db.teams.find().exec()).toHaveLength(1);
+    expect(await db.seasons.find().exec()).toHaveLength(1);
+  });
+});
+
 describe("LeagueSetupWizard, when a chosen team is gone", () => {
   it("drops a team that was deleted before the setup was opened again", async () => {
     openWizard(2);

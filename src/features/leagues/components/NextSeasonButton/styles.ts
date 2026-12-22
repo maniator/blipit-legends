@@ -32,7 +32,7 @@ const button = css`
   }
 `;
 
-export const PlayButton = styled.button`
+const playButton = css`
   ${button}
   gap: ${({ theme }) => theme.spacing.sm};
   border: none;
@@ -58,7 +58,15 @@ export const PlayButton = styled.button`
   }
 `;
 
-export const StepLink = styled(Link)`
+export const PlayButton = styled.button`
+  ${playButton}
+`;
+
+export const PlayLink = styled(Link)`
+  ${playButton}
+`;
+
+const outline = css`
   ${button}
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   color: ${({ theme }) => theme.colors.textLink};
@@ -66,6 +74,25 @@ export const StepLink = styled(Link)`
   &:hover {
     border-color: ${({ theme }) => theme.colors.textLink};
   }
+`;
+
+/** For a list of leagues, where one bright button each would shout. */
+export const QuietPlayButton = styled.button`
+  ${outline}
+  gap: ${({ theme }) => theme.spacing.sm};
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+  --icon-accent: currentColor;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+`;
+
+export const StepLink = styled(Link)`
+  ${outline}
 `;
 
 export const Problem = styled.p.attrs({ role: "alert" })`

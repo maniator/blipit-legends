@@ -1,4 +1,4 @@
-import { type SeasonRecord, withRemappedLine } from "@blipit/league";
+import { seasonByPlayingTeam, type SeasonRecord, withRemappedLine } from "@blipit/league";
 import { withNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
 import {
   ENGINE_EXPORT_VERSION,
@@ -557,14 +557,12 @@ function buildStore(getDbFn: GetDb) {
         const { collections } = rawHeader;
 
         // ── 1. seasons — collision check FIRST (before any writes) ─────────
-        // The app assumes at most one active season exists at a time.
-        // Reject the import as soon as we detect that it would create a second
-        // active season, regardless of whether the IDs match.
-        const localActiveSeasonsResult = await db.seasons
-          .find({ selector: { status: "active" } })
-          .exec();
-        const localActiveSeasonIds = new Set(localActiveSeasonsResult.map((d) => d.id));
-        const localHasActiveSeason = localActiveSeasonIds.size > 0;
+        // No team can play in two seasons at once, so an active season is refused when one of its
+        // teams is playing here already.
+        const localActiveSeasons = await db.seasons.find({ selector: { status: "active" } }).exec();
+        const playing = seasonByPlayingTeam(
+          localActiveSeasons.map((d) => d.toJSON() as SeasonRecord),
+        );
 
         const incomingSeasons: Array<Record<string, unknown>> = Array.isArray(collections.seasons)
           ? (collections.seasons as unknown as Array<Record<string, unknown>>)
@@ -575,14 +573,18 @@ function buildStore(getDbFn: GetDb) {
           const seasonId = season["id"] as string;
           const isActive = season["status"] === "active";
 
-          if (isActive && localHasActiveSeason) {
-            // Any incoming active season is rejected when one already exists locally —
-            // regardless of whether the IDs match. The app treats "first active season"
-            // as the current one; importing a second would make selection non-deterministic.
-            throw new Error(
-              "You already have an active season. Complete or abandon it before importing a bundle " +
-                "that contains an active season.",
-            );
+          if (isActive) {
+            const { leagues } = season as unknown as SeasonRecord;
+            const busyIn = leagues
+              .flatMap(({ teamIds }) => teamIds)
+              .map((id) => playing.get(id))
+              .find((local) => local !== undefined);
+            if (busyIn) {
+              throw new Error(
+                `Teams of the season you are importing are playing in "${busyIn.name}". Finish or ` +
+                  "abandon that season first.",
+              );
+            }
           }
 
           // Any season (active or completed) whose ID already exists locally gets

@@ -8,6 +8,7 @@ import { getDb } from "@storage/db";
 import type { SeasonRecord } from "@storage/types";
 
 import {
+  AbandonButton,
   AbandonDialog,
   AbandonDialogActions,
   AbandonError,
@@ -18,7 +19,7 @@ import {
 
 type Props = { season: Pick<SeasonRecord, "id" | "name"> };
 
-/** Ends the active season after a confirmation, which frees the user to start a new one. */
+/** Ends the active season after a confirmation, which frees its teams for another league. */
 const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season }) => {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
   const titleId = React.useId();
@@ -64,10 +65,15 @@ const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season }) => {
 
   return (
     <>
-      <DangerButton type="button" onClick={open} data-testid="abandon-season-button">
+      <AbandonButton
+        type="button"
+        onClick={open}
+        aria-label={`Abandon season: ${season.name}`}
+        data-testid="abandon-season-button"
+      >
         Abandon season
-      </DangerButton>
-      {/* In the body, so a page can put the button inside a live region such as a banner. */}
+      </AbandonButton>
+      {/* In the body, out of reach of the styles of the card that holds the button. */}
       {createPortal(
         <AbandonDialog
           ref={dialogRef}

@@ -239,7 +239,7 @@ test.describe("Home page League teaser", () => {
     await expect(page.getByTestId("league-play-teaser")).toContainText(/league mode/i);
   });
 
-  test("League teaser contains a Start a Season button that navigates to /leagues", async ({
+  test("League teaser contains a Start a League button that navigates to /leagues", async ({
     page,
   }) => {
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });

@@ -1,5 +1,27 @@
 import styled from "styled-components";
 
+/** Quiet, because it stands next to the buttons that go on with the season. */
+export const AbandonButton = styled.button`
+  min-height: ${({ theme }) => theme.sizes.btnXl};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.lg};
+  border: none;
+  border-radius: ${({ theme }) => theme.radii.lg};
+  background: none;
+  color: ${({ theme }) => theme.colors.dangerText};
+  font-family: inherit;
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  cursor: pointer;
+
+  &:hover {
+    background: ${({ theme }) => theme.colors.dangerHoverBg};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+  }
+`;
+
 export const DangerButton = styled.button`
   background: none;
   border: 1px solid ${({ theme }) => theme.colors.borderDanger};

@@ -24,6 +24,7 @@ export {
   getPitcherFatigueConstants,
   type PitcherFatigueConstants,
 } from "./pitcherFatigueConstants";
+export { seasonByPlayingTeam } from "./playingTeams";
 export {
   finalGameNumber,
   isPlayoffGame,
