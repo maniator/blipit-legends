@@ -67,9 +67,12 @@ describe("playerOfTheGame", () => {
     for (const seed of [3, 11, 29]) {
       const { final } = playGame(seed);
       const winner = final.score[0] > final.score[1] ? 0 : 1;
-      const names = [...final.lineupOrder[winner], ...final.rosterPitchers[winner]].map((id) =>
-        playerName(final, winner, id),
-      );
+      const names = [
+        ...final.lineupOrder[winner],
+        ...final.rosterPitchers[winner],
+        // Someone may win it and then come out of the game.
+        ...final.substitutedOut[winner],
+      ].map((id) => playerName(final, winner, id));
       const star = playerOfTheGame(final);
       expect(names).toContain(star?.name);
       expect(star?.line).toMatch(/-for-|IP/);
