@@ -16,6 +16,8 @@ const bunted: RecordedPitch = {
   call: "foul",
   swing: { swing: "bunt" },
   launch: null,
+  path: null,
+  track: null,
 };
 const swung = (at: number, height = 0): RecordedPitch => ({
   ...bunted,

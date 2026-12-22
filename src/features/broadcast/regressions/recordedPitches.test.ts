@@ -1,7 +1,7 @@
 import { narrate } from "@feat/broadcast/booth/testing/transcript";
 import { resultText } from "@feat/broadcast/components/graphics/playText";
 import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { batSweetSpot } from "@feat/broadcast/motion";
+import { batSweetSpot, jointsOf } from "@feat/broadcast/motion";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { Stage } from "@feat/broadcast/timeline/stage";
@@ -129,6 +129,18 @@ it("nobody swings at a pitch they took, and nobody takes one they swung at", () 
   }
 });
 
+const LIMBS = [
+  ["thigh_l", "calf_l"],
+  ["thigh_r", "calf_r"],
+  ["calf_l", "foot_l"],
+  ["calf_r", "foot_r"],
+  ["upperarm_l", "lowerarm_l"],
+  ["upperarm_r", "lowerarm_r"],
+  ["lowerarm_l", "hand_l"],
+  ["lowerarm_r", "hand_r"],
+  ["pelvis", "neck_01"],
+] as const;
+
 it("a hit batter is hit: the ball stops at the body and never gets to the catcher", async () => {
   const hit = shown.filter(({ recorded }) => recorded.call === "hitBatter");
   expect(hit.length).toBeGreaterThan(0);
@@ -140,28 +152,65 @@ it("a hit batter is hit: the ball stops at the body and never gets to the catche
     ).toBe(false);
     const turns = script.ball.filter((s) => s.kind === "flight" && s.t0 > release)[0].t0;
     const { pose, root, scale } = sampleActor(batter, turns);
-    const [x, , z] = toWorld(root, scale, pose.pelvis);
     const [before, ball] = [turns - 1e-4, turns].map((t) => sampleBall(script, t)!);
-    // An arm, a hand or a hip, all within reach of the middle of the body.
-    expect(Math.hypot(ball[0] - x, ball[2] - z), label(script, "body", turns)).toBeLessThan(0.6);
+    const joints = jointsOf(pose);
+    // From the ball to the middle of the nearest arm, leg or side.
+    const off = Math.min(
+      ...LIMBS.flatMap(([a, b]) =>
+        [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((k) =>
+          distance(
+            ball,
+            toWorld(
+              root,
+              scale,
+              joints[a].map((v, i) => v + (joints[b][i] - v) * k) as unknown as Vec3,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(off, label(script, "body", turns)).toBeLessThan(0.21);
     expect(distance(before, ball), label(script, "jump", turns)).toBeLessThan(0.02);
-    expect(Math.abs(turns - release - recorded.flight.arrives)).toBeLessThan(0.012);
+    expect(Math.abs(turns - release - recorded.flight.arrives)).toBeLessThan(0.025);
   }
 });
 
-it("tells a foul only once it is down, and sends it to the side the bat did", () => {
+/** Beyond the lines from home plate. */
+const isFoul = ([x, , z]: Vec3) => Math.abs(x) > -z;
+
+it("tells a foul only once it is down, and never lets one end in fair ground", () => {
   const fouls = shown.filter(({ recorded }) => recorded.call === "foul");
   expect(fouls.length).toBeGreaterThan(50);
-  for (const one of fouls) {
-    const { script, recorded, release } = one;
-    const down = script.ball.find(
-      (s): s is Flight => s.kind === "flight" && s.t0 >= metAt(one) - 1e-6,
-    )!;
-    expect(script.revealAt, label(script, "told", release)).toBeGreaterThanOrEqual(down.t1 - 1e-6);
-    if (recorded.launch)
-      expect(Math.sign(down.to[0]), label(script, "side", release)).toBe(
-        Math.sign(recorded.launch.spray),
-      );
+  for (const { script, release } of fouls) {
+    const dead = script.ball.find((s) => s.kind === "dead" && s.t0 > release);
+    const at = sampleBall(script, script.revealAt + 1e-3)!;
+    const stopped = dead !== undefined && dead.t0 <= script.revealAt + 1e-3;
+    // Down once already, though it may be on the hop again.
+    const landed = script.ball.some(
+      (s) =>
+        s.kind === "flight" && s.t0 > release && s.t1 <= script.revealAt + 1e-3 && s.to[1] < 0.15,
+    );
+    expect(stopped || landed, label(script, "told", script.revealAt)).toBe(true);
+    expect(isFoul(at), label(script, "fair", script.revealAt)).toBe(true);
+  }
+});
+
+it("sends fielders after a foul that stays up over the field", () => {
+  const pops = shown.filter(
+    ({ recorded, script, release }) =>
+      recorded.call === "foul" &&
+      recorded.track &&
+      recorded.path!.lands > 90 &&
+      sampleBall(script, script.revealAt)![1] < 0.6 &&
+      script.revealAt > release,
+  );
+  expect(pops.length).toBeGreaterThan(0);
+  for (const { script } of pops) {
+    const ran = script.actors.filter(({ path, team }) => {
+      const until = path.filter(({ t }) => t <= script.revealAt);
+      return team !== script.event.battingTeam && until.length > 4;
+    });
+    expect(ran.length, label(script, "nobody ran", script.revealAt)).toBeGreaterThan(0);
   }
 });
 

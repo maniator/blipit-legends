@@ -1,4 +1,4 @@
-import type { Call, Launch, PitchFlight, SwingAnswer } from "@blipit/engine";
+import type { BallPath, Call, Launch, PitchFlight, SwingAnswer, Track } from "@blipit/engine";
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import { Hit } from "@shared/constants/hitTypes";
 import { appLog } from "@shared/utils/logger";
@@ -73,6 +73,10 @@ export interface RecordedPitch {
   swing: SwingAnswer;
   /** How the ball left the bat; null for a miss, and for a foul the engine says no more about. */
   launch: Launch | null;
+  /** The way it went from there, in ticks of a fiftieth of a second; null without a launch. */
+  path: BallPath | null;
+  /** Where everybody was while the ball was in play; null when it never was. */
+  track: Track | null;
 }
 
 export interface PitchEvent extends PlayEventBase {

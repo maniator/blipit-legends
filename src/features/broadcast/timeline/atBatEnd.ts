@@ -5,14 +5,16 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { flight, hops } from "./ballistics";
 import { headIn, PAST_HOME, settleOnBag } from "./baserunning";
 import { callIt } from "./calls";
+import { chaseFoul } from "./chase";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
 import type { FoulPlan } from "./foulBall";
-import { foulLaunch, planFoul } from "./foulBall";
+import { followFoul, foulLaunch, planFoul } from "./foulBall";
 import { intoTheSeats } from "./intoTheSeats";
 import type { Delivery } from "./pitchSequence";
 import { receivePitch, swingAsRecorded, swingAt } from "./pitchSequence";
+import { nearestPart } from "./plunk";
 import { recordedPitchOf } from "./recordedPitch";
 import type { ScriptDraft } from "./scriptDraft";
 
@@ -75,10 +77,13 @@ const unwind = (
     : batter.play("bat_relax", t, "bat_stance");
 };
 
-/** Metres in front of the middle of the plate that the hitter stands. */
-const HITTER_Z = -0.3;
+/** Seconds before and after a pitch crosses the plate in which it can get a hitter. */
+const GETS_HIM = 0.02;
 
-/** The pitch gets the hitter: off the body and into the dirt, and first base is theirs. */
+/**
+ * The pitch gets the hitter: off the body and into the dirt, and first base is theirs. The engine
+ * knows only that it was too far inside, so the picture lets it end on the nearest arm, leg or side.
+ */
 const hitByPitch = (
   draft: ScriptDraft,
   event: PitchEvent,
@@ -86,18 +91,20 @@ const hitByPitch = (
 ): number => {
   const { release, cross, ballAt } = delivery;
   const batter = draft.get("batter");
-  // It crosses the whole plate at one speed, and stops at the hitter.
-  const perSecond = (ballAt(cross)[2] - ballAt(release)[2]) / (cross - release);
-  const t = cross + (HITTER_Z - ballAt(cross)[2]) / perSecond;
-  const body = ballAt(t);
+  batter.sync({ motion: "bat_take", marker: "contact", at: cross, then: "bat_stance" });
+  const { t, at: body } = nearestPart(batter, ballAt, {
+    from: cross - GETS_HIM,
+    to: cross + GETS_HIM,
+  });
+  const pitch = draft.ball.find((s) => s.kind === "flight" && Math.abs(s.t0 - release) < 1e-6);
+  if (pitch?.kind === "flight") draft.fly({ ...pitch, t1: t, to: body });
   const side = Math.sign(batter.where(cross).at[0]);
   const down: Vec3 = [body[0] - side * 0.5, BALL_RADIUS, body[2] - 0.9];
   const lands = t + 0.45;
   draft.fly(flight(t, lands, body, down));
   draft.dead(lands, down);
   draft.sound(t, "glove_catch", body, 0.6);
-  batter.sync({ motion: "bat_take", marker: "contact", at: cross, then: "bat_stance" });
-  const out = batter.play("bat_step_out", t + 0.12, "bat_rest");
+  const out = batter.play("bat_step_out", t + 0.04, "bat_rest");
   // Both arms go up: the ball is dead. Nobody calls the pitch.
   callIt(draft, "ump_plate", { t: t + 0.6, call: "foul", silent: true });
   draft.revealAt = t + 0.6;
@@ -172,6 +179,9 @@ const inventFoul = (late: 1 | -1, vary: Cosmetic): FoulPlan => {
   return { kind, hang, to };
 };
 
+/** Seconds from the start of the signal for a foul until its arms are up. */
+const ARMS_UP = 0.5;
+
 /** Contact, but out of play. */
 export const playFoul = (
   draft: ScriptDraft,
@@ -182,15 +192,19 @@ export const playFoul = (
   const batter = draft.get("batter");
   const bats = batterSpot("R")[0] * batter.where(cross).at[0] > 0 ? "R" : "L";
   const recorded = recordedPitchOf(event);
-  const { kind, hang, to, rolls } = recorded
-    ? planFoul(foulLaunch(recorded, bats))
+  const { kind, hang, to, rolls, flies } = recorded
+    ? recorded.path
+      ? followFoul(recorded.path, { t0: cross, from: crossing })
+      : planFoul(foulLaunch(recorded, bats))
     : inventFoul(bats === "R" ? 1 : -1, vary);
   const swung = recorded
     ? swingAsRecorded(draft, delivery, recorded)
     : swingAt(draft, delivery, { loft: kind === "chopper" ? -1 : 1 });
   batter.play("bat_recover", swung);
-  draft.fly(flight(cross, cross + hang, crossing, to));
-  if (rolls) {
+  draft.fly(...(flies ?? [flight(cross, cross + hang, crossing, to)]));
+  if (recorded?.track) chaseFoul(draft, { track: recorded.track, contactAt: cross });
+  if (flies) draft.dead(flies[flies.length - 1].t1, to);
+  else if (rolls) {
     const stops = cross + hang + rolls.seconds;
     draft.fly(...hops(cross + hang, stops, to, rolls.to, 4));
     draft.dead(stops, rolls.to);
@@ -201,7 +215,7 @@ export const playFoul = (
   if (kind === "back") draft.shot({ t: cross + 0.4, kind: "batter_close", subject: "ump_plate" });
   // One that the engine follows might still be caught: nobody says anything until it is down.
   const known = recorded ? cross + Math.max(hang, rolls ? 0.7 : 0) : cross + Math.min(1.2, hang);
-  const calledAt = recorded ? Math.max(cross + 0.75, known) : cross + 0.75;
+  const calledAt = recorded ? Math.max(cross + 0.75, known + ARMS_UP) : cross + 0.75;
   callIt(draft, "ump_plate", { t: calledAt, call: "foul", silent: kind !== "back" });
   draft.revealAt = known;
   draft.highlight = [Math.max(0, delivery.release - 1), Math.max(cross + 1.5, known + 0.3)];

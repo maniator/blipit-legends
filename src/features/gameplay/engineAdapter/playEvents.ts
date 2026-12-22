@@ -68,13 +68,15 @@ const movesIn = (play: Play, before: State): RunnerMove[] => {
   return ruling.batter === null ? runners : [...runners, move(batter, "batter")];
 };
 
-const recordedPitch = ({ pitch, call, swing, over }: Play): RecordedPitch | undefined =>
+const recordedPitch = ({ pitch, call, swing, over, path }: Play): RecordedPitch | undefined =>
   pitch && call && swing
     ? {
         flight: pitch.flight,
         call,
         swing: swing.answer,
         launch: over.launch,
+        path,
+        track: over.track,
       }
     : undefined;
 

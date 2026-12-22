@@ -2,6 +2,7 @@ import {
   type Advance,
   advance,
   type Answer,
+  battedPath,
   createGame,
   type EventOf,
   type Game,
@@ -151,7 +152,7 @@ class Teller {
     this.told = true;
     const shown = this.view.pendingDecision;
     const signs = this.signs();
-    const play: Omit<Play, "over" | "bunt"> = {
+    const play: Omit<Play, "over" | "bunt" | "path"> = {
       ...{ pitch: null, call: null, swing: null, misplayed: [] },
       ...signs,
     };
@@ -175,7 +176,8 @@ class Teller {
       return;
     }
     const pulledBack = ["ball", "calledStrike", "hitBatter"].includes(play.call ?? "");
-    const whole: Play = { ...play, bunt: play.squared && !pulledBack, over };
+    const path = over.launch && battedPath(over.launch, 0, this.game.setup.weather);
+    const whole: Play = { ...play, bunt: play.squared && !pulledBack, over, path };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
     this.lines.push(...playLines(whole, before), ...this.reasons, ...ending);
     this.reasons = [];
