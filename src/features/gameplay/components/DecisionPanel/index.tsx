@@ -6,6 +6,7 @@ import { appLog } from "@shared/utils/logger";
 
 import { DECISION_TIMEOUT_SEC } from "./constants";
 import DecisionButtons from "./DecisionButtons";
+import { describeDueUpSides } from "./dueUpSides";
 import {
   closeManagerNotification,
   type ManagerNotificationData,
@@ -20,7 +21,8 @@ type Props = {
 };
 
 const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaused = false }) => {
-  const { dispatch, gameInstanceId, pendingDecision, pitchKey } = useGameContext();
+  const game = useGameContext();
+  const { dispatch, gameInstanceId, pendingDecision, pitchKey } = game;
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
 
   // Read by the interval so that pausing does not restart the decision effect (and its chime).
@@ -69,7 +71,8 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
         return;
       switch (action) {
         case "steal":
-          dispatch({ type: "steal_attempt", payload });
+          // The runner, and so the odds, may have changed since the notification was sent.
+          dispatch({ type: "steal_attempt", payload: currentPendingDecision });
           break;
         case "bunt":
           dispatch({ type: "bunt_attempt", payload });
@@ -170,6 +173,8 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
   if (!pendingDecision) return null;
 
   const skip = () => dispatch({ type: "skip_decision" });
+  const dueUpSides =
+    pendingDecision.kind === "defensive_shift" ? describeDueUpSides(game) : undefined;
   const pct = (secondsLeft / DECISION_TIMEOUT_SEC) * 100;
 
   return (
@@ -177,6 +182,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
       <DecisionButtons
         pendingDecision={pendingDecision}
         strategy={strategy}
+        dueUpSides={dueUpSides}
         onSkip={skip}
         onDispatch={dispatch}
       />
@@ -187,7 +193,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
           aria-valuemin={0}
           aria-valuemax={DECISION_TIMEOUT_SEC}
           aria-valuenow={secondsLeft}
-          aria-valuetext={`${secondsLeft} seconds remaining`}
+          aria-valuetext={`${secondsLeft} seconds remaining${countdownPaused ? ", paused" : ""}`}
         >
           <CountdownFill $pct={pct} />
         </CountdownTrack>

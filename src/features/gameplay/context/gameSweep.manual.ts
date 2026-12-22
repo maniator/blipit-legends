@@ -21,6 +21,7 @@
 
 import { selectPitchType } from "@feat/gameplay/constants/pitchTypes";
 import { makeAiStrategyDecision, makeAiTacticalDecision } from "@feat/gameplay/context/aiManager";
+import { detectFieldingDecision } from "@feat/gameplay/context/fieldingDecision";
 import type { GameAction, State } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
@@ -65,7 +66,10 @@ const nextPitchAction = (state: State, strategy = "balanced" as string): GameAct
 
   if (swingRoll < swingRate) {
     const outcomeRoll = getRandomInt(100);
-    const outcome = resolveSwingOutcome(outcomeRoll);
+    const outcome = resolveSwingOutcome(outcomeRoll, {
+      onePitchMod: state.onePitchModifier,
+      strategy: strategy as import("@feat/gameplay/context/index").Strategy,
+    });
     if (outcome === "whiff") return { type: "strike", payload: { swung: true, pitchType } };
     if (outcome === "foul") return { type: "foul", payload: { pitchType } };
     const contactRoll = getRandomInt(100);
@@ -129,7 +133,9 @@ const runGameWithAI = (seed: number, decisionValues: ManagerDecisionValues): Gam
         ...decisionValues,
         stealMinOfferPct: decisionValues.aiStealThreshold,
       };
-      const decision = detectDecision(state, aiStrategy, true, aiDecisionValues);
+      const decision =
+        detectFieldingDecision(state, decisionValues) ??
+        detectDecision(state, aiStrategy, true, aiDecisionValues);
 
       if (decision) {
         const aiAction = makeAiTacticalDecision(state, decision, decisionValues);

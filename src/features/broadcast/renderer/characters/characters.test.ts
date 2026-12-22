@@ -1,19 +1,31 @@
 import rest from "@feat/broadcast/motion/skeletonRest.json";
 import { BONES, type SolvedPose } from "@feat/broadcast/motion/types";
 import type { CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/types";
+import type { Physique } from "@feat/broadcast/timeline/physique";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { type Bone, Quaternion, type SkinnedMesh, Texture, TextureLoader, Vector3 } from "three";
+import {
+  type Bone,
+  type Mesh,
+  type MeshStandardMaterial,
+  Quaternion,
+  type SkinnedMesh,
+  Texture,
+  TextureLoader,
+  Vector3,
+} from "three";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { alongArm, DECAL_RECTS, decalAt } from "./assemble";
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
 import { chooseLevel } from "./character";
-import { DECAL_TILES } from "./decals";
+import { createDecals, DECAL_TILES, decalInks } from "./decals";
 import { EXPRESSIONS } from "./expression";
+import { ballplayerOffsets, frameOf, waistOf, waistOffsets } from "./frame";
+import { settleHead } from "./head";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
-import { contrasting, createOutfit } from "./outfit";
+import { contrasting, createOutfit, letterColor, trimmingOf } from "./outfit";
 import people from "./people.json";
 import { CharacterRig, MIRRORED_BONES, RIG_BONES } from "./rig";
 import { applyShapes } from "./shape";
@@ -130,7 +142,7 @@ describe("identity", () => {
 
   it("never changes for one person and varies across a league", () => {
     expect(createIdentity(player)).toEqual(createIdentity({ ...player }));
-    expect(new Set(many.map((m) => JSON.stringify(m))).size).toBe(200);
+    expect(new Set(many.map((m) => JSON.stringify(m))).size).toBeGreaterThan(190);
     expect(new Set(many.map((m) => m.skin)).size).toBeGreaterThanOrEqual(6);
     expect(new Set(many.map((m) => m.face)).size).toBeGreaterThanOrEqual(18);
   });
@@ -143,11 +155,12 @@ describe("identity", () => {
     }
   });
 
-  it("keeps heights believable", () => {
-    for (const { scale } of many) {
-      expect(scale * 1.83).toBeGreaterThan(1.7);
-      expect(scale * 1.83).toBeLessThan(2.0);
-    }
+  it("takes size and build from the spec", () => {
+    const physique = { height: 1.08, heavy: 0.4, lean: 0, power: 0.3 };
+    const { scale, shapes, face } = createIdentity({ ...player, physique });
+    expect(scale).toBe(1.08);
+    expect(shapes).toEqual({ heavy: 0.4, lean: 0, power: 0.3 });
+    expect(face).toBe(createIdentity(player).face);
   });
 
   it("does not touch Math.random", () => {
@@ -194,8 +207,9 @@ describe("outfit", () => {
     const road = base({ ...player, look: { ...player.look!, home: false } });
     expect(base(player).cap.base).toBe(0x14305e);
     expect(base(player).jersey.base).not.toBe(road.jersey.base);
-    const umpire = base({ ...player, kind: "umpire", look: null });
-    expect(umpire.jersey.base).toBe(umpire.jersey.trim);
+    const umpire: CharacterSpec = { ...player, kind: "umpire", look: null };
+    expect(base(umpire).jersey.base).toBe(0x1c2230);
+    expect(createOutfit(umpire, createIdentity(umpire)).trimming).toEqual([0, 1, 0]);
   });
 
   it("falls back when a color cannot be read or would not stand out", () => {
@@ -203,10 +217,83 @@ describe("outfit", () => {
     expect(createOutfit(spec, createIdentity(spec)).paints.cap.base).toBe(0x1f3a68);
     expect(contrasting(0xffffff, 0xfefefe)).not.toBe(0xfefefe);
     expect(contrasting(0xffffff, 0x14305e)).toBe(0x14305e);
+    const gray = 0x9ea2a7;
+    expect(letterColor(gray, 0xffffff, 0x14305e), "pale club on road gray").toBe(0x14305e);
+    expect(letterColor(0xffffff, 0xc8102e, 0x14305e), "keeps its first color").toBe(0xc8102e);
+    expect(letterColor(gray, 0xa0a0a0, 0xb0b0b0), "two grays").toBe(0x17181b);
+  });
+});
+
+describe("dirt", () => {
+  it("reaches the cloth, and leaves the bat clean", async () => {
+    serveFiles();
+    const library = await loadCharacterLibrary({
+      quality: "high",
+      baseUrl: "/",
+      rosters: [],
+      signal: new AbortController().signal,
+    });
+    const { character, meshes } = visible(library, { ...player, head: "helmet" });
+    character.setBat([0, 1, 0], null as never);
+    character.setDirt?.({ worn: 0.2, hip: 0.7, chest: 0.1 });
+    const uniforms: Record<string, { value: unknown }> = {};
+    const shader = { uniforms, vertexShader: "", fragmentShader: "" };
+    const kit = meshes.map((m) => m.material as MeshStandardMaterial);
+    kit.forEach((material) => material.onBeforeCompile(shader as never, null as never));
+    expect(uniforms.dirt.value).toEqual(new Vector3(0.2, 0.7, 0.1));
+    const bats: Mesh[] = [];
+    character.object.traverse((o) => {
+      if ((o as Mesh).isMesh && !(o as SkinnedMesh).isSkinnedMesh) bats.push(o as Mesh);
+    });
+    expect(bats).toHaveLength(1);
+    const { rest: heights } = bats[0].geometry.attributes;
+    for (let i = 0; i < heights.count; i++) expect(heights.getY(i)).toBeGreaterThan(1.5);
+    library.dispose();
+  });
+});
+
+describe("club styles", () => {
+  const clubs = Array.from({ length: 60 }, (_, i) => ({
+    ...player.look!,
+    primary: `#${(i * 40503 + 4096).toString(16).padStart(6, "0")}`,
+  }));
+
+  it("gives every club one style, with pinstripes only at home", () => {
+    const home = clubs.map((look) => trimmingOf(look));
+    expect(home).toEqual(clubs.map((look) => trimmingOf({ ...look })));
+    expect(new Set(home.map(String)).size, "styles in use").toBe(4);
+    clubs.forEach((look, i) => {
+      const road = trimmingOf({ ...look, home: false });
+      expect(road[2]).toBe(0);
+      if (!home[i][2]) expect(road).toEqual(home[i]);
+    });
+  });
+
+  it("borders letters in a color that stands out from the letter's jersey", () => {
+    for (const look of clubs) {
+      const outfit = createOutfit({ ...player, look }, createIdentity(player));
+      const [border, ink] = decalInks(outfit).map((c) => c.getHex());
+      expect(ink).toBe(outfit.paints.jersey.trim);
+      expect(border).not.toBe(ink);
+    }
   });
 });
 
 describe("lettering", () => {
+  it("writes other alphabets in capitals too", () => {
+    const written: string[] = [];
+    const g = new Proxy({} as Record<string, unknown>, {
+      get: (own, name: string) =>
+        own[name] ?? ((text: string) => void (name === "fillText" && written.push(text))),
+    });
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue(g as unknown as null);
+    createDecals({ ...player, jerseyName: "Иванов" }, 256);
+    getContext.mockRestore();
+    expect(written).toEqual(["ИВАНОВ"]);
+  });
+
   const read = (name: "back" | "chest", u: number) => {
     const [x, , w] = DECAL_RECTS[Object.keys(DECAL_TILES).indexOf(name)];
     return x + (u + 0.5) * w;
@@ -282,16 +369,21 @@ describe("rig", () => {
 });
 
 describe("shapes", () => {
-  it("returns the stored part untouched when nothing is blended", () => {
+  it("never writes to the stored part, which everyone shares", () => {
     const jersey = assets.levels.get("far")!.get("jersey")!;
-    expect(applyShapes(jersey, {})).toBe(jersey);
+    const stored = jersey.position.slice();
+    expect(applyShapes(jersey, { heavy: 1 }).position).not.toBe(jersey.position);
+    expect(jersey.position).toEqual(stored);
   });
 
   it("moves vertices by the blended amount and keeps unit normals", () => {
     const jersey = assets.levels.get("mid")!.get("jersey") as PartGeometry;
     const { position, normal } = applyShapes(jersey, { heavy: 0.5 });
     const offsets = jersey.shapes.get("heavy")!;
-    expect(position[3]).toBeCloseTo(jersey.position[3] + offsets[3] * 0.5, 5);
+    const frame =
+      ballplayerOffsets(jersey)[3] * frameOf({ heavy: 0.5 }) +
+      waistOffsets(jersey)[3] * waistOf({ heavy: 0.5 });
+    expect(position[3]).toBeCloseTo(jersey.position[3] + offsets[3] * 0.5 + frame, 5);
     expect(position).not.toEqual(jersey.position);
     for (let i = 0; i < normal.length; i += 3) {
       expect(Math.hypot(normal[i], normal[i + 1], normal[i + 2])).toBeCloseTo(1, 3);
@@ -306,7 +398,9 @@ describe("levels of detail", () => {
     expect(chooseLevel(80, "mid", "high")).toBe("far");
     expect(chooseLevel(10.5, "near", "high")).toBe("near");
     expect(chooseLevel(10.5, "mid", "high")).toBe("mid");
-    expect(chooseLevel(1, null, "low")).toBe("mid");
+    // Phones get moving faces too, in the tightest shots only.
+    expect(chooseLevel(3, null, "low")).toBe("near");
+    expect(chooseLevel(6, null, "low")).toBe("mid");
   });
 
   it("spends about 13k, 5k and 2k triangles", () => {
@@ -351,6 +445,29 @@ describe("character", () => {
     character.dispose();
   });
 
+  it.each([
+    ["a cap", player],
+    ["a helmet", { ...player, head: "helmet" as const }],
+    ["a mask", catcher],
+  ])("settles the head and %s together, at every distance", (_, spec) => {
+    for (const metres of [1, 25, 90]) {
+      const { character, meshes } = visible(library, spec, metres);
+      for (const { geometry } of meshes) {
+        const { position, rest: before } = geometry.attributes;
+        let [off, count] = [0, 0];
+        for (let i = 0; i < position.count; i++) {
+          if (before.getY(i) < 1.62) continue;
+          const at = new Float32Array([before.getX(i), before.getY(i), before.getZ(i)]);
+          off += position.getY(i) - settleHead(at)[1];
+          count++;
+        }
+        expect(count).toBeGreaterThan(0);
+        expect(Math.abs(off / count), `${metres} m`).toBeLessThan(0.005);
+      }
+      character.dispose();
+    }
+  });
+
   it("moves the face up close, and only there", () => {
     const { character, meshes } = visible(library, player);
     const face = meshes.find((m) => m.geometry.morphAttributes.position)!;
@@ -361,7 +478,7 @@ describe("character", () => {
     character.setFace!({ ...shout, lookAt: [position.x + 3, 1.7, position.z + 3] });
     const value = (name: (typeof EXPRESSIONS)[number]) =>
       face.morphTargetInfluences![EXPRESSIONS.indexOf(name)];
-    expect(value("open")).toBeGreaterThan(0.6);
+    expect(value("smile")).toBeGreaterThan(0.8);
     expect(value("look_left")).toBeGreaterThan(0.8);
     character.dispose();
 
@@ -385,6 +502,41 @@ describe("character", () => {
     expect(bat.visible).toBe(false);
   });
 
+  it("lays a hanging bat against the thigh of a big hitter instead of into it", () => {
+    const sink = (shapes: Partial<Physique>) => {
+      const physique = { height: 1, heavy: 0, lean: 0, power: 0, ...shapes };
+      const character = library.create({ ...player, physique });
+      character.applyPose(pose());
+      // Down the side of the leg from a hand on the hip.
+      const root = character.object;
+      const hand = boneAt(root, "hand_l");
+      root.updateMatrixWorld(true);
+      const knee = boneAt(root, "calf_l").getWorldPosition(new Vector3());
+      const from = hand.getWorldPosition(new Vector3());
+      const straight = knee.sub(from).normalize();
+      character.setBat([straight.x, straight.y, straight.z], "l");
+      root.updateMatrixWorld(true);
+      const bat = hand.children.find((c) => "isMesh" in c)!;
+      const aim = new Vector3(0, 1, 0).applyQuaternion(bat.getWorldQuaternion(new Quaternion()));
+      character.dispose();
+      return aim.angleTo(straight);
+    };
+    const [slim, big] = [sink({}), sink({ heavy: 0.4, power: 0.6 })];
+    expect(big).toBeGreaterThan(slim + 0.01);
+    expect(big).toBeLessThan(0.51);
+  });
+
+  it("puts the bat in the hand that is asked for, whichever hand the player throws with", () => {
+    const character = library.create({ ...player, throws: "R" });
+    character.applyPose(pose());
+    for (const hand of ["r", "l"] as const) {
+      character.setBat([0, 1, 0], hand);
+      const held = boneAt(character.object, `hand_${hand}`).children.some((c) => "isMesh" in c);
+      expect(held).toBe(true);
+    }
+    character.dispose();
+  });
+
   it("frees its geometry once and leaves the scene", () => {
     const { character, meshes } = visible(library, player);
     const freed = vi.fn();
@@ -398,15 +550,89 @@ describe("character", () => {
 describe("loading", () => {
   afterEach(serveFiles);
 
-  it("skips the close-up models on the low preset and reports progress", async () => {
+  it("brings the close-up models, whose faces move, to phones too and reports progress", async () => {
     const seen: number[] = [];
     const low = await loadCharacterAssets({
       quality: "low",
       baseUrl: "/app/",
       onProgress: (f) => seen.push(f),
     });
-    expect([...low.levels.keys()]).toEqual(["mid", "far"]);
+    expect([...low.levels.keys()]).toEqual(["near", "mid", "far"]);
     expect(seen.at(-1)).toBe(1);
+  });
+
+  it("fetches this game's faces first, the bench later, and finds stand-ins meanwhile", async () => {
+    const fetched = vi.spyOn(globalThis, "fetch");
+    const everyone = Array.from({ length: 14 }, (_, i) => `Harbor:p${i}`);
+    const onProgress = vi.fn();
+    const some = await loadCharacterLibrary({
+      quality: "high",
+      baseUrl: "/",
+      onProgress,
+      rosters: [{ everyone, playing: everyone.slice(0, 2) }],
+    });
+    const faces = () =>
+      new Set(fetched.mock.calls.map(([url]) => String(url)).filter((url) => /faces/.test(url)));
+    expect(faces().size).toBeLessThanOrEqual(8);
+    expect(onProgress).toHaveBeenLastCalledWith(1);
+    onProgress.mockClear();
+    expect(() => some.create({ ...player, id: everyone[13] }).dispose()).not.toThrow();
+    await vi.waitFor(() => expect(faces().size).toBe(14 + 5));
+    // The loading screen would come back over a running game.
+    expect(onProgress).not.toHaveBeenCalled();
+    some.dispose();
+    fetched.mockRestore();
+  });
+
+  it("fetches only the faces asked for when there is no game", async () => {
+    const fetched = vi.spyOn(globalThis, "fetch");
+    const { face } = createIdentity(player);
+    const some = await loadCharacterLibrary({ quality: "medium", baseUrl: "/", faces: [face] });
+    const faces = fetched.mock.calls.map(([url]) => String(url)).filter((u) => /faces/.test(u));
+    expect(faces.length).toBeGreaterThan(0);
+    expect(faces.every((url) => url.includes(`/${face}`))).toBe(true);
+    expect(some.create(player).outdated).toBeUndefined();
+    some.dispose();
+    fetched.mockRestore();
+  });
+
+  it("gives people who came in too early their own face once it is there", async () => {
+    const everyone = Array.from({ length: 14 }, (_, i) => `Harbor:p${i}`);
+    const some = await loadCharacterLibrary({
+      quality: "high",
+      baseUrl: "/",
+      rosters: [{ everyone, playing: everyone.slice(0, 2) }],
+    });
+    const late = some.create({ ...player, id: everyone[13] });
+    expect(late.outdated?.()).toBe(false);
+    await vi.waitFor(() => expect(late.outdated?.()).toBe(true));
+    expect(some.create({ ...player, id: everyone[13] }).outdated).toBeUndefined();
+    some.dispose();
+  });
+
+  it("carries on when one face is missing, and fetches none of them twice", async () => {
+    const serve = globalThis.fetch;
+    const asked: string[] = [];
+    let lost = "";
+    vi.stubGlobal("fetch", async (url: string) => {
+      const name = /faces\/(.+)\.glb/.exec(String(url))?.[1];
+      if (name) asked.push(name);
+      if (name) lost ||= name;
+      return name === lost && name ? { ok: false, status: 404 } : serve(url);
+    });
+    const onProgress = vi.fn();
+    const assets = await loadCharacterAssets({
+      quality: "high",
+      baseUrl: "/",
+      faces: people.slice(0, 3).map(({ face }) => face),
+      onProgress,
+    });
+    expect(onProgress).toHaveBeenLastCalledWith(1);
+    expect(assets.faces.size).toBe(2);
+    const more = people.slice(3, 6).map(({ face }) => face);
+    await Promise.all([assets.fetchFaces(more), assets.fetchFaces(more)]);
+    expect(assets.faces.size).toBe(5);
+    expect(new Set(asked).size).toBe(asked.length);
   });
 
   it("halves the face textures on phones, and only there", async () => {

@@ -5,11 +5,11 @@ import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
-import { behave, type Reaction } from "./behavior";
+import { behave, type Music, type Reaction } from "./behavior";
 import { CLIPS } from "./clips";
 import { plainFaces } from "./faces";
 import { parseCrowd } from "./library";
-import { SONG } from "./lyrics";
+import { SONG, SONG_CLAPS, SONG_SECONDS } from "./lyrics";
 import { createWalkers, stepOf } from "./walkers";
 
 const file = readFileSync("public/broadcast/ballpark/crowd.bin");
@@ -35,7 +35,7 @@ const standing = (supports: 0 | 1, time: number, reactions: Reaction[]): number 
 };
 
 // Thousands of seats and people take a while on a busy build machine.
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 describe("the crowd file", () => {
   it("has every pose the clips use, for bodies of falling detail", () => {
@@ -156,6 +156,77 @@ describe("behave", () => {
     expect(shut(25)).toBeGreaterThan(shut(24) + 0.5);
     expect(shut(26)).toBeGreaterThan(shut(24) + 0.5);
     expect(at(30).filter((m) => onFeet(m.to)).length / fans.length).toBeGreaterThan(0.85);
+  });
+
+  describe("with music to follow", () => {
+    const beat = 60 / 104;
+    const claps = Array.from({ length: 12 }, (_, i) => i * beat);
+    const rally = (music: Partial<Music> = {}): Reaction => ({
+      kind: "rally",
+      at: 10,
+      intensity: 1,
+      favors: 1,
+      music: { at: 11, seconds: 8, claps, sung: false, ...music },
+    });
+    const song: Music = { at: 20, seconds: SONG_SECONDS, claps: SONG_CLAPS, sung: true };
+    const stretch: Reaction = { kind: "stretch", at: 10, intensity: 1, favors: null, music: song };
+    /** Fans with their hands together at a moment, out of those with their hands up to clap. */
+    const together = (time: number, reactions: Reaction[]) => {
+      const all = fans.map((f) => behave(f.mind, f.seed, time, reactions));
+      const up = all.filter((m) => /clap(_low)?_open$/.test(m.from) && m.to.endsWith("_shut"));
+      return { up: up.length, shut: up.filter((m) => m.mix > 0.85).length };
+    };
+
+    it("waits for the first note of the song, however long the announcement takes", () => {
+      const singing = (time: number) =>
+        fans.filter((f) => (behave(f.mind, f.seed, time, [stretch]).voice ?? 0) > 0.1).length;
+      expect(singing(18)).toBe(0);
+      expect(singing(20 + (30 * 60) / SONG.bpm)).toBeGreaterThan(100);
+      const onBeat = together(20 + SONG_CLAPS[20]!, [stretch]);
+      const offBeat = together(20 + SONG_CLAPS[20]! - 60 / SONG.bpm, [stretch]);
+      expect(onBeat.shut / onBeat.up).toBeGreaterThan(0.75);
+      expect(offBeat.shut / offBeat.up).toBeLessThan(0.1);
+    });
+
+    it("claps on the organ's beats, home fans only", () => {
+      const on = together(11 + claps[8]!, [rally()]);
+      const off = together(11 + claps[8]! + beat / 2, [rally()]);
+      expect(on.up).toBeGreaterThan(60);
+      expect(on.shut / on.up).toBeGreaterThan(0.75);
+      expect(off.shut / off.up).toBeLessThan(0.1);
+      const guests = fans.filter((f) => f.mind.supports === 0);
+      for (const f of guests.slice(0, 50))
+        expect(behave(f.mind, f.seed, 15, [rally()])).toEqual(behave(f.mind, f.seed, 15, []));
+    });
+
+    it("grows over the first six claps", () => {
+      const counts = [0, 3, 6].map((n) => together(11 + claps[n]!, [rally()]).shut);
+      expect(counts[1]).toBeGreaterThan(counts[0]! * 1.2);
+      expect(counts[2]).toBeGreaterThan(counts[1]! * 1.1);
+    });
+
+    it("stops soon after the organ does", () => {
+      const cut = rally({ until: 13 });
+      expect(together(13, [cut]).up).toBeGreaterThan(30);
+      expect(together(16, [cut]).shut).toBeLessThan(12);
+      const after = { ...stretch, music: { ...song, until: 25 } };
+      const standing = fans.filter((f) => onFeet(behave(f.mind, f.seed, 29, [after]).to));
+      expect(standing).toHaveLength(0);
+    });
+
+    it("moves smoothly throughout", () => {
+      for (const reactions of [[rally()], [rally({ until: 13 })], [stretch]]) {
+        for (const f of fans.slice(0, 80)) {
+          let last = behave(f.mind, f.seed, 10, reactions);
+          for (let t = 10; t < 34; t += 1 / 60) {
+            const next = behave(f.mind, f.seed, t, reactions);
+            const same = next.from === last.from && next.to === last.to && next.from !== next.to;
+            if (same && Math.abs(next.mix - last.mix) > 0.35) expect.fail(`jumped at ${t}`);
+            last = next;
+          }
+        }
+      }
+    });
   });
 
   it("lifts nobody and loops nothing when motion is reduced", () => {

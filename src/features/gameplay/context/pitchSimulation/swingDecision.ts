@@ -45,9 +45,9 @@ export interface ComputeSwingRateOptions {
  *   "take"  → 0   (batter takes the pitch no matter what)
  *
  * Swing rates by strikes (base):
- *   0 strikes → 360 (36%)  — selective early
- *   1 strike  → 450 (45%)  — start protecting
- *   2 strikes → 580 (58%)  — must protect the plate
+ *   0 strikes → 390 (39%)  — selective early
+ *   1 strike  → 520 (52%)  — start protecting
+ *   2 strikes → 700 (70%)  — must protect the plate
  */
 export const computeSwingRate = (
   strikes: number,
@@ -62,7 +62,7 @@ export const computeSwingRate = (
   if (onePitchMod === "swing") return 1000;
   if (onePitchMod === "take") return 0;
 
-  const baseRates = [360, 450, 580];
+  const baseRates = [390, 520, 700];
   const base = baseRates[Math.min(strikes, 2)];
 
   const protectBonus = onePitchMod === "protect" ? 1.2 : 1.0;

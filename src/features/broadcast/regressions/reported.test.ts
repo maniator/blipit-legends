@@ -2,20 +2,17 @@ import { FIRST } from "@feat/broadcast/field/geometry";
 import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
 import { sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { distance, filmGame, isShown, label } from "./games.testHelper";
+import { distance, ending, filmGame, filmUntil, isShown, label } from "./games.testHelper";
 
 /** Reported: empty dugouts, also behind a pinch hitter walking out. */
 it("shows teammates in the dugout a pinch hitter comes out of", async () => {
-  const scripts: PlayScript[] = [];
-  for (const seed of [11, 42, 777]) {
-    await takeTurn();
-    scripts.push(...filmGame(seed));
-  }
+  const scripts = await filmUntil(42, { wanted: ({ kind }) => kind === "pinch_hitter", count: 6 });
   const visits = scripts
     .filter(({ event }) => event.kind === "pinch_hitter")
     .flatMap((script) =>
@@ -32,22 +29,60 @@ it("shows teammates in the dugout a pinch hitter comes out of", async () => {
     );
     expect(inside.length, label(script, "dugout", t)).toBeGreaterThanOrEqual(5);
   }
-}, 60_000);
+}, 300_000);
+
+/** Found in review: he got up out of a teammate who had already taken his seat. */
+it.each([
+  [42, "realistic", 24],
+  [1, "realistic", 9],
+  [1, "brisk", 9],
+] as const)(
+  "lets a pinch hitter out past everybody, games from %i, %s",
+  async (seed, pacing, count) => {
+    const wanted = ({ kind }: PlayEvent) => kind === "pinch_hitter";
+    const scripts = await filmUntil(seed, { wanted, count }, pacing);
+    const problems = new Set<string>();
+    let seated = 0;
+    for (const [i, script] of scripts.entries()) {
+      const { event } = script;
+      if (event.kind !== "pinch_hitter") continue;
+      await takeTurn();
+      const sat = scripts[i - 1]?.actors.some(
+        ({ role, playerId }) => role.startsWith("bench_") && playerId === event.inId,
+      );
+      if (sat) seated++;
+      const hitter = script.actors.find(({ playerId }) => playerId === event.inId)!;
+      const others = script.actors.filter((track) => track !== hitter);
+      for (let t = 0; t < script.duration; t += 0.1)
+        for (const other of others)
+          if (
+            isShown(hitter, t) &&
+            isShown(other, t) &&
+            distance(sampleRoot(other, t).at, sampleRoot(hitter, t).at) < 0.45
+          )
+            problems.add(label(script, other.role, t));
+    }
+    if (count > 20) expect(seated).toBeGreaterThan(2);
+    expect([...problems]).toEqual([]);
+  },
+  300_000,
+);
 
 /** Reported: a walked batter was never shown walking, and at Fast stopped 20 metres short. */
 it.each(["realistic", "brisk", "fast"] as const)(
   "walks end at first base, %s",
-  (pacing) => {
-    const ends = filmGame(42, pacing).flatMap((script) => {
+  async (pacing) => {
+    const walks = { wanted: ending("walk"), count: 3 };
+    const ends = (await filmUntil(42, walks, pacing)).flatMap((script) => {
       const { event } = script;
       if (event.kind !== "pitch" || event.result !== "walk") return [];
       const batter = script.actors.find(({ role }) => role === "batter")!;
       return [distance(sampleRoot(batter, script.duration).at, FIRST)];
     });
-    expect(ends.length).toBeGreaterThan(0);
+    expect(ends.length).toBeGreaterThan(2);
     expect(Math.max(...ends)).toBeLessThan(3);
   },
-  60_000,
+  300_000,
 );
 
 /** Seconds a picture of a hit may go without anybody in it. The reported triple went 4.3. */
@@ -94,5 +129,5 @@ it.each([
     expect(hits).toBeGreaterThan(20);
     expect(problems).toEqual([]);
   },
-  60_000,
+  300_000,
 );

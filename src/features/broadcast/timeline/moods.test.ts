@@ -10,7 +10,7 @@ import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 import type { ActorTrack, PlayScript } from "./types";
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 const REACTIONS = ["happy", "annoyed", "shouting"];
 const face = (script: PlayScript, track: ActorTrack, t: number) =>
@@ -19,14 +19,17 @@ const actor = (script: PlayScript, role: string) => script.actors.find((a) => a.
 const resultOf = ({ event }: PlayScript) => (event.kind === "pitch" ? event.result : null);
 
 describe("moods", () => {
-  let scripts: PlayScript[] = [];
-  beforeAll(() => {
+  const scriptsOf = (seed: number): PlayScript[] => {
     let stage: Stage | null = null;
-    scripts = (playGame(42).events as PlayEvent[]).map((event) => {
+    return (playGame(seed).events as PlayEvent[]).map((event) => {
       const script = buildPlayScript(event, { stage, pacing: "realistic" });
       stage = stageAfter(script);
       return script;
     });
+  };
+  let scripts: PlayScript[] = [];
+  beforeAll(() => {
+    scripts = scriptsOf(42);
   });
 
   it("never gives a result away before it is public", () => {
@@ -58,6 +61,19 @@ describe("moods", () => {
       const t = script.revealAt + 1.5;
       expect(["happy", "shouting"]).toContain(face(script, actor(script, "batter"), t).mood);
       expect(face(script, actor(script, "P"), t).mood).toBe("annoyed");
+    }
+  });
+
+  it("keeps a home run hitter smiling all the way around and into the dugout", () => {
+    const homers = scriptsOf(7).filter((s) => resultOf(s) === "homerun");
+    expect(homers.length).toBeGreaterThan(0);
+    for (const script of homers) {
+      const batter = actor(script, "batter");
+      for (let t = script.revealAt + 1.5; t < script.duration; t += 1) {
+        const { mood, intensity } = face(script, batter, t);
+        expect(["happy", "shouting"], `${t}`).toContain(mood);
+        expect(intensity, `${t}`).toBeGreaterThan(0.4);
+      }
     }
   });
 

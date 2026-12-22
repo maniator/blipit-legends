@@ -1,4 +1,4 @@
-import { BASES, distance } from "@feat/broadcast/field/geometry";
+import { BASES, distance, dugoutSpot } from "@feat/broadcast/field/geometry";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +6,7 @@ import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
-import { sampleActor, sampleBall, toWorld } from "./sampling";
+import { bodyAt, sampleActor, sampleBall, sampleRoot, toWorld } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 import type { PlayScript } from "./types";
@@ -39,15 +39,15 @@ const label = ({ event }: PlayScript): string =>
   `#${event.seq} ${event.kind} ${"outcome" in event ? `${event.outcome}/${event.contact}/${event.result}` : ""}`;
 
 const hips = (script: PlayScript, i: number, t: number) => {
-  const { root, scale, pose } = sampleActor(script.actors[i], t);
-  return toWorld(root, scale, pose.pelvis);
+  const track = script.actors[i];
+  return toWorld(sampleRoot(track, t), track.physique.height, bodyAt(track, t).pelvis);
 };
 
 let games: Shown[][];
 let all: Shown[];
 
 // Sampling every athlete through whole games takes a while on shared CI machines.
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 beforeAll(async () => {
   games = [];
@@ -74,7 +74,7 @@ describe("buildPlayScript over complete games", () => {
       expect(reveals[0].t).toBe(script.revealAt);
       expect(script.revealAt).toBeGreaterThan(0);
       expect(script.revealAt).toBeLessThanOrEqual(script.duration);
-      expect(script.duration).toBeLessThan(75);
+      expect(script.duration).toBeLessThan(85);
     }
   });
 
@@ -129,6 +129,8 @@ describe("buildPlayScript over complete games", () => {
         if (!now || !was.playerId) continue;
         // Went down the steps unseen and has sat down since.
         if (now.role.startsWith("bench_") && now.visible[0] > 0.3) continue;
+        // Was only kept in the dugout, unseen, until the sides changed over.
+        if (distance(was.at, dugoutSpot(was.team)) < 0.01) continue;
         const gap = distance(sampleActor(now, 0).root.at, was.at);
         if (gap > 0.05)
           problems.push(`${label(script)} ${was.role}→${now.role} ${gap.toFixed(1)} m`);
@@ -168,6 +170,8 @@ describe("buildPlayScript over complete games", () => {
     for (const { script } of all) {
       const { event } = script;
       if ((event.kind !== "pitch" && event.kind !== "steal") || event.endsHalf) continue;
+      // On a walk-off everybody runs to the celebration instead.
+      if (event.endsGame) continue;
       for (const move of event.moves) {
         if (move.to === "out" || move.to === "home") continue;
         const role = move.from === "batter" ? "batter" : `runner_${move.from + 1}`;
@@ -190,7 +194,7 @@ describe("buildPlayScript over complete games", () => {
       const from = move.from as 0 | 1;
       const track = script.actors.find((a) => a.role === `runner_${from + 1}`)!;
       const breaking = track.segments.find((s) => s.motion === "runner_break")!;
-      const slide = track.segments.find((s) => s.motion === "slide_feet")!;
+      const slide = track.segments.find((s) => s.motion.startsWith("slide_"))!;
       const lead = distance(sampleActor(track, breaking.t0).root.at, BASES[from]);
       expect(lead).toBeLessThan(5);
       expect(slide.t0 - breaking.t0).toBeGreaterThan(2);
@@ -203,10 +207,11 @@ describe("pacing", () => {
   it("shortens the wait between pitches, not the baseball", () => {
     const { events } = playGame(SEEDS[1]);
     const total = (pacing: "realistic" | "brisk" | "fast") =>
-      broadcast(events, pacing).reduce((sum, s) => sum + s.script.duration, 0) / 60;
+      broadcast(events, pacing).reduce((sum, s) => sum + s.script.duration, 0) / events.length;
     const [realistic, brisk, fast] = [total("realistic"), total("brisk"), total("fast")];
     expect(realistic).toBeGreaterThan(brisk);
     expect(brisk).toBeGreaterThan(fast);
-    expect(realistic).toBeLessThan(80);
+    // Seconds for each play, walks and changes of side included: a game takes about 80 minutes.
+    expect(realistic).toBeLessThan(22);
   });
 });

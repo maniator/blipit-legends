@@ -509,3 +509,15 @@ describe("computePitcherGameStats — SV/HLD/BS rules", () => {
     expect(fireman?.result.holds).toBe(0); // HLD cleared — SV takes precedence
   });
 });
+
+describe("earned runs", () => {
+  it("leave out the runs that errors let in, across two stints", () => {
+    const log = [
+      makePitcherEntry({ runsAllowed: 3, unearnedRuns: 2, outsPitched: 9 }),
+      // From a save made before errors were tracked.
+      makePitcherEntry({ runsAllowed: 1, outsPitched: 3 }),
+    ];
+    const [{ result }] = computePitcherGameStats([log, []], [4, 2]);
+    expect(result).toMatchObject({ runsAllowed: 4, earnedRuns: 2 });
+  });
+});

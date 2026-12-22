@@ -1,5 +1,5 @@
 import { useBroadcastLoop } from "@feat/broadcast/hooks/useBroadcastScene";
-import { ActorPool } from "@feat/broadcast/renderer/scene/ActorPool";
+import { ActorPool, SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
 import type { Character, CharacterLibrary, TeamLook } from "@feat/broadcast/renderer/types";
 import { renderHook } from "@testing-library/react";
 import { Group, PerspectiveCamera } from "three";
@@ -39,6 +39,7 @@ it.each([11, 42, 777])(
     const pool = new ActorPool(new Group(), library, [look, look]);
     const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
     const stuck: string[] = [];
+    let stage = 0;
     for (const script of filmGame(seed)) {
       await takeTurn();
       let frames = 0;
@@ -47,11 +48,13 @@ it.each([11, 42, 777])(
         frames++;
       }
       if (frames > script.actors.length) stuck.push(label(script, "cast", 0));
-      for (let t = 0; t < script.duration; t += 3) pool.update(script, t, camera);
+      // Two moments of each play, another two every time; each poses everybody from scratch.
+      const at = (stage++ % 5) / 10;
+      for (const k of [at, at + 0.5]) pool.update(script, k * script.duration, camera);
     }
     expect(stuck).toEqual([]);
   },
-  60_000,
+  300_000,
 );
 
 /** Whatever else goes wrong while people are being built, the game goes on. */
@@ -66,7 +69,12 @@ it("moves on when the cast is never complete", () => {
     frame: () => ({ script, time, replaying: false }),
     snapshot: () => ({ paused: false }),
   };
-  const scene = { prepare: () => true, measure: () => {}, render: () => {} };
+  const scene = {
+    settingUp: SETTING_UP,
+    prepare: () => true,
+    measure: () => {},
+    render: () => {},
+  };
   const { unmount } = renderHook(() =>
     useBroadcastLoop({ director, status: { phase: "ready", scene }, camera: "auto" } as never),
   );
@@ -75,4 +83,20 @@ it("moves on when the cast is never complete", () => {
   vi.advanceTimersByTime(8000);
   expect(time).toBeGreaterThan(1);
   unmount();
-}, 30_000);
+}, 300_000);
+
+/** Radio has no frames to draw, and phones stop frames as soon as they show something else. */
+it("keeps a radio game going without animation frames", () => {
+  vi.useFakeTimers({ toFake: ["performance", "setInterval", "clearInterval"] });
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+  let time = 0;
+  const director = { advance: (seconds: number) => (time += seconds) };
+  const { unmount } = renderHook(() =>
+    useBroadcastLoop({ director, status: { phase: "sound" }, camera: "auto" } as never),
+  );
+  vi.advanceTimersByTime(3000);
+  expect(time).toBeCloseTo(3, 1);
+  unmount();
+  vi.advanceTimersByTime(3000);
+  expect(time).toBeCloseTo(3, 1);
+});

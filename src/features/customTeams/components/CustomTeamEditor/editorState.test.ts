@@ -1,6 +1,9 @@
+import { readFileSync } from "fs";
+import { join } from "path";
 import { describe, expect, it } from "vitest";
 
 import {
+  type EditorPitcherPlayer,
   editorReducer,
   editorStateToCreateInput,
   initEditorState,
@@ -427,8 +430,7 @@ describe("validateEditorState", () => {
     };
     const err = validateEditorState(state);
     expect(err).toContain("Big Hitter");
-    expect(err).toContain("180");
-    expect(err).toContain("150");
+    expect(err).toContain("/ 180");
   });
 
   it("pitcher within pitcher cap passes validation", () => {
@@ -695,6 +697,88 @@ describe("editorReducer — additional cases", () => {
     expect(next.error).toBe("");
   });
 
+  it.each(["SP", "RP"] as const)("gives a pitcher moved to %s that role when saved", (position) => {
+    const from = position === "SP" ? "RP" : "SP";
+    const pitcher: EditorPitcherPlayer = {
+      id: "p1",
+      name: "Pat",
+      role: "pitcher",
+      position: from,
+      pitchingRole: from,
+      handedness: "R",
+      velocity: 50,
+      control: 50,
+      movement: 50,
+    };
+    const moved = editorReducer(
+      { ...initEditorState(), pitchers: [pitcher] },
+      { type: "UPDATE_PLAYER", section: "pitchers", index: 0, player: { position } },
+    );
+    expect(editorStateToCreateInput(moved).roster.pitchers?.[0]).toMatchObject({
+      position,
+      pitchingRole: position,
+    });
+  });
+
+  it("keeps a swingman's role when something other than the position changes", () => {
+    const pitchers = [
+      { id: "p1", name: "Pat", role: "pitcher", position: "SP", pitchingRole: "SP/RP" },
+    ] as EditorPitcherPlayer[];
+    const next = editorReducer(
+      { ...initEditorState(), pitchers },
+      { type: "UPDATE_PLAYER", section: "pitchers", index: 0, player: { name: "Sam" } },
+    );
+    expect(next.pitchers[0].pitchingRole).toBe("SP/RP");
+  });
+
+  it.each([
+    { position: "RP", saved: "SP", expected: "RP" },
+    { position: "SP", saved: "RP", expected: "RP" },
+    { position: "P", saved: "RP", expected: "RP" },
+    { position: "RP", saved: "SP/RP", expected: "SP/RP" },
+  ])(
+    "saves a $position holding the old role $saved as $expected",
+    ({ position, saved, expected }) => {
+      const pitchers = [
+        {
+          id: "p1",
+          name: "Pat",
+          role: "pitcher",
+          position,
+          pitchingRole: saved,
+          handedness: "R",
+          velocity: 50,
+          control: 50,
+          movement: 50,
+        },
+      ] as EditorPitcherPlayer[];
+      const input = editorStateToCreateInput({ ...initEditorState(), pitchers });
+      expect(input.roster.pitchers?.[0].pitchingRole).toBe(expected);
+    },
+  );
+
+  it("shows and saves a generated reliever as a reliever", () => {
+    const pitcher = {
+      id: "p1",
+      name: "Pat",
+      role: "pitcher",
+      position: "P",
+      pitchingRole: "RP",
+      pitching: { velocity: 50, control: 50, movement: 50, stamina: 50 },
+    };
+    const team = {
+      name: "T",
+      city: "",
+      roster: { lineup: [], bench: [], pitchers: [pitcher] },
+    } as unknown as Parameters<typeof initEditorState>[0];
+    const state = initEditorState(team);
+    expect(state.pitchers[0].position).toBe("RP");
+    expect(editorStateToCreateInput(state).roster.pitchers?.[0]).toMatchObject({
+      position: "RP",
+      pitchingRole: "RP",
+    });
+  });
+
   it("MOVE_DOWN at last index is a no-op", () => {
     const p1 = makePlayer("A");
     const state = { ...initEditorState(), lineup: [p1] };
@@ -879,5 +963,45 @@ describe("validateEditorState — player name uniqueness", () => {
       bench: [makePlayer("Bench Player", "1B")],
     };
     expect(validateEditorState(state)).toBe("");
+  });
+});
+
+describe("fielding ratings", () => {
+  const teams = JSON.parse(
+    readFileSync(join(process.cwd(), "e2e/fixtures/metrics-teams.json"), "utf-8"),
+  ).payload.teams as Parameters<typeof initEditorState>[0][];
+
+  it("opening and saving a team without touching it adds no rating", () => {
+    const { roster } = editorStateToCreateInput(initEditorState(teams[0]));
+    for (const player of [...roster.lineup, ...(roster.bench ?? []), ...(roster.pitchers ?? [])]) {
+      expect(player.batting ?? player.pitching).not.toHaveProperty("fielding");
+    }
+  });
+
+  it("a rating someone set survives a round trip", () => {
+    const state = initEditorState(teams[0]);
+    const edited = {
+      ...state,
+      lineup: state.lineup.map((p, i) => (i === 0 ? { ...p, fielding: 77 } : p)),
+      pitchers: state.pitchers.map((p, i) => (i === 0 ? { ...p, fielding: 44 } : p)),
+    };
+    const { roster } = editorStateToCreateInput(edited);
+    expect(roster.lineup[0].batting?.fielding).toBe(77);
+    expect(roster.pitchers?.[0].pitching?.fielding).toBe(44);
+  });
+
+  it("counts a raised glove toward the cap, but never the one a player came with", () => {
+    const state = initEditorState(teams[0]);
+    const withGlove = (glove: Partial<(typeof state.lineup)[number]>) =>
+      validateEditorState({
+        ...state,
+        lineup: state.lineup.map((p, i) =>
+          i === 0 ? { ...p, contact: 50, power: 50, speed: 50, ...glove } : p,
+        ),
+      });
+    expect(withGlove({})).toBe("");
+    expect(withGlove({ fielding: 95 })).toMatch(/over the stat cap \(198 \/ 180\)/);
+    expect(withGlove({ fielding: 95, givenFielding: 95 })).toBe("");
+    expect(withGlove({ fielding: 95, contact: 32 })).toBe("");
   });
 });

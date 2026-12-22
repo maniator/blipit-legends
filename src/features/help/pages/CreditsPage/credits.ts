@@ -7,9 +7,15 @@ export interface Credit {
   licenseUrl: string;
 }
 
+/** Full license texts of the software 3D Broadcast is built with, eSpeak NG's source included. */
+const THIRD_PARTY = "/broadcast/third-party-licenses.txt";
 const CC0 = {
   license: "CC0 1.0 (public domain)",
   licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+};
+const CC_BY = {
+  license: "CC BY 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
 };
 const APACHE = {
   license: "Apache License 2.0",
@@ -42,6 +48,18 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         source: "http://www.makehumancommunity.org",
         ...CC0,
       },
+      {
+        what: "Fielders’ gloves",
+        by: "“glove_6-6-20_deci600k”, a 3D scan by lamont-media. Simplified, recolored and fitted to our players.",
+        source: "https://sketchfab.com/3d-models/521804314ee74a3e976c84e235757ea0",
+        ...CC_BY,
+      },
+      {
+        what: "Baseball shoes",
+        by: "“Used Cleat 3D Scan - UltraHD Sample”, a 3D scan by 3dscanx. Simplified, recolored and fitted to our players.",
+        source: "https://sketchfab.com/3d-models/bea4014ee75241d98b0053641d15f91e",
+        ...CC_BY,
+      },
     ],
   },
   {
@@ -55,14 +73,14 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
       },
       {
-        what: "Swinging",
+        what: "Running, swinging, jumping for joy, high fives and handshakes",
         by: "Carnegie Mellon University motion capture database, mocap.cs.cmu.edu, created with funding from NSF EIA-0196217. Shortened and fitted to our players.",
         license: "Free to use, not to be resold as recordings",
         source: "http://mocap.cs.cmu.edu",
         licenseUrl: "http://mocap.cs.cmu.edu/faqs.php",
       },
       {
-        what: "Standing, stretching and looking around",
+        what: "Standing, stretching, looking around, cheering, clapping and sulking",
         by: "Microsoft Rocketbox motion recordings. Copyright © 2020 Microsoft. Shortened and fitted to our players.",
         license: "MIT License",
         source: "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -104,6 +122,19 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         ...APACHE,
       },
       {
+        what: "Announcers Walt Brannigan and Josie Calder",
+        by: "The announcers' voices are made by AI. Performed with the VibeVoice model, copyright © Microsoft Corporation, in voices invented with Qwen3-TTS by the Qwen team. No real person's voice is copied.",
+        source: "https://huggingface.co/microsoft/VibeVoice-1.5B",
+        license: "MIT License",
+        licenseUrl: "https://huggingface.co/microsoft/VibeVoice-1.5B",
+      },
+      {
+        what: "Real applause, cheers, crowds and clapping hands",
+        by: "Freesound recordings by eeease, FoolBoyMedia, cognito perceptu, phillyfan972, AlaskaRobotics, jayfrosting, jentlemen, HowardV, phmiller42, meisterleise and lafashion, from the FSD50K collection. Cut and mixed.",
+        source: "https://freesound.org",
+        ...CC0,
+      },
+      {
         what: "Studio announcer voices and the crowd singing",
         by: "Kokoro-82M voice model by hexgrad, with kokoro-js.",
         source: "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -114,12 +145,14 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         by: "eSpeak NG and its contributors, through phonemizer.js.",
         license: "GPL 3.0 or later",
         source: "https://github.com/espeak-ng/espeak-ng",
-        licenseUrl: "https://www.gnu.org/licenses/gpl-3.0.html",
+        licenseUrl: THIRD_PARTY,
       },
       {
         what: "Running the studio voices in your browser",
         by: "ONNX Runtime. Copyright © Microsoft Corporation.",
-        ...mit("https://github.com/microsoft/onnxruntime"),
+        license: "MIT License",
+        source: "https://github.com/microsoft/onnxruntime",
+        licenseUrl: THIRD_PARTY,
       },
     ],
   },
@@ -129,7 +162,9 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
       {
         what: "3D graphics",
         by: "three.js authors.",
-        ...mit("https://github.com/mrdoob/three.js", "blob/dev/LICENSE"),
+        license: "MIT License",
+        source: "https://github.com/mrdoob/three.js",
+        licenseUrl: THIRD_PARTY,
       },
       {
         what: "App framework",

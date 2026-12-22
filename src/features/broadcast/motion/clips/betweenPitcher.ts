@@ -48,30 +48,6 @@ export const pitchRub: ClipBuilder = ({ style }) => {
   });
 };
 
-/** Sleeve across the brow, then the hand dries on the trouser leg. */
-export const pitchWipe: ClipBuilder = () =>
-  gesture({
-    from: STANDING,
-    duration: 3,
-    chest: [
-      [0.55, 4, 8, 0],
-      [1.25, -4, 7, 0],
-      [2.1, 0, 4, 0],
-    ],
-    look: [
-      [0.5, 0, 0.7, 4],
-      [1.3, 0, 0.8, 5],
-      [2.1, -0.5, 0.6, 5],
-    ],
-    armR: [
-      [0.55, pin("r", [0.0, 1.64, 0.24], { elbow: [0.95, 0.1, 0.4], turn: 50, flex: 10 })],
-      [1.15, pin("r", [0.15, 1.65, 0.2], { elbow: [0.95, 0.1, 0.5], turn: 50, flex: 10 })],
-      [1.65, hand("r", [0.12, -0.42, 0.14], { elbow: [0.7, -0.2, -0.8], turn: 45, flex: 10 })],
-      [1.95, hand("r", [0.1, -0.48, 0.08], { elbow: [0.6, -0.2, -0.9], turn: 45, flex: 10 })],
-      [2.25, hand("r", [0.12, -0.43, 0.13], { elbow: [0.7, -0.2, -0.8], turn: 45, flex: 10 })],
-    ],
-  });
-
 /** Where the rosin bag lies, right of the pitcher's feet. */
 export const ROSIN_SPOT = [-0.3, 0, 0.42] as const;
 
@@ -160,7 +136,7 @@ const signs = (shakes: number, side: number): ReturnType<ClipBuilder> => {
   const go = agreed + 0.75;
   const lean = { pelvis: [0, 0.93, -0.13], hips: [-6, 36, 0], chest: [0, 10, 0] };
   const glove = pin("l", [0.2, 0.68, 0.2], { elbow: [0.9, 0, -0.5], turn: 50, flex: 10 });
-  const hidden = hand("r", [-0.02, -0.42, -0.14], { elbow: [0.9, -0.2, -0.5], turn: 60 });
+  const hidden = hand("r", [-0.08, -0.46, -0.05], { elbow: [1, -0.5, 0.3], turn: 100 });
   return gesture({
     from: STANDING,
     to: COME_SET,
@@ -232,7 +208,10 @@ export const catcherSigns: ClipBuilder = ({ style }) => {
   const shown = 2 + Math.round(style * 2);
   const beat = 0.42;
   const between = (dy: number) =>
-    pin("r", [-0.05, 0.36 + dy, 0.08], { elbow: [0.9, 0.2, -0.3], turn: 60, flex: 5 });
+    pin("r", [-0.05, 0.37 + dy, 0.13], { elbow: [0.9, 0.35, 0.15], turn: 60, flex: 5 });
+  // From beside the shin the hand goes round the knee and over the thigh, not through them.
+  const round = pin("r", [-0.56, 0.52, 0], { elbow: [0.9, 0, -0.5], turn: 25, flex: 8 });
+  const over = pin("r", [-0.36, 0.7, 0.18], { elbow: [0.9, 0.1, -0.4], turn: 40, flex: 5 });
   const screen = pin("l", [0.24, 0.46, 0.3], { elbow: [0.9, 0.1, 0], turn: 10, flex: 5 });
   const last = 0.6 + shown * beat;
   return gesture({
@@ -251,7 +230,8 @@ export const catcherSigns: ClipBuilder = ({ style }) => {
       [last + 0.1, screen],
     ],
     armR: [
-      [0.5, between(0)],
+      [0.18, round],
+      [0.36, over],
       ...repeat(
         shown,
         (i) =>
@@ -261,6 +241,8 @@ export const catcherSigns: ClipBuilder = ({ style }) => {
           ] as [number, ReturnType<typeof between>][],
       ),
       [last + 0.1, between(0)],
+      [last + 0.36, over],
+      [last + 0.6, round],
     ],
     gripR: [
       [0.5, 1],
@@ -280,7 +262,7 @@ export const catcherRise: ClipBuilder = () =>
     to: STANDING,
     duration: 1.3,
     pelvis: [
-      [0.15, 0, 0.41, -0.1],
+      [0.15, 0, 0.5, -0.27],
       [0.75, 0.02, 0.94, -0.04],
     ],
     hips: [
@@ -289,14 +271,14 @@ export const catcherRise: ClipBuilder = () =>
     ],
     chest: [[0.3, 0, 14, 0]],
     footL: [
-      [0.5, 0.31, 0, 0.13, 30, 6],
-      [0.68, 0.22, 0.05, 0.13, 18, 10],
+      [0.5, ...CROUCHED.footL],
+      [0.68, 0.28, 0.05, 0.12, 20, 10],
       [0.84, ...STAND.footL],
     ],
     footR: [
-      [0.5, -0.31, 0, 0.1, -32, 4],
-      [0.82, -0.31, 0, 0.1, -30, 6],
-      [1.0, -0.22, 0.05, 0.09, -20, 10],
+      [0.5, ...CROUCHED.footR],
+      [0.82, -0.42, 0, 0.02, -34, 14],
+      [1.0, -0.28, 0.05, 0.04, -22, 10],
       [1.16, ...STAND.footR],
     ],
   });
@@ -308,21 +290,21 @@ export const catcherSquat: ClipBuilder = () =>
     duration: 1.5,
     pelvis: [
       [0.4, 0, 0.95, -0.03],
-      [1.2, 0, 0.43, -0.14],
+      [1.2, 0, 0.47, -0.29],
     ],
-    hips: [[0.75, 0, 26, 0]],
-    chest: [[0.75, 0, 16, 0]],
+    hips: [[0.75, 0, 34, 0]],
+    chest: [[0.75, 0, 14, 0]],
     footL: [
       [0.1, ...STAND.footL],
-      [0.25, 0.24, 0.05, 0.13, 22, 8],
-      [0.4, 0.31, 0, 0.13, 32, 0],
-      [0.75, 0.31, 0, 0.13, 32, 4],
+      [0.25, 0.3, 0.05, 0.12, 24, 8],
+      [0.42, 0.42, 0, 0.1, 34, 0],
+      [0.75, 0.42, 0, 0.1, 34, 4],
     ],
     footR: [
       [0.4, ...STAND.footR],
-      [0.55, -0.24, 0.05, 0.09, -24, 8],
-      [0.7, -0.31, 0, 0.1, -32, 0],
-      [0.85, -0.31, 0, 0.1, -32, 4],
+      [0.57, -0.3, 0.05, 0.06, -26, 8],
+      [0.74, -0.42, 0, 0.02, -36, 0],
+      [0.9, -0.42, 0, 0.02, -36, 4],
     ],
   });
 

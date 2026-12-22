@@ -6,17 +6,25 @@ import {
   DEFAULT_BATTING_STAMINA,
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
+import { estimatedFielding } from "@shared/utils/fielding";
 
 import type {
   CreateCustomTeamInput,
   TeamBatterPlayer,
+  TeamColors,
   TeamPitcherPlayer,
   TeamPlayer,
   TeamWithRoster,
 } from "@storage/types";
 
 import { DEFAULT_LINEUP_POSITIONS, REQUIRED_FIELD_POSITIONS } from "./playerConstants";
-import { HITTER_STAT_CAP, hitterStatTotal, PITCHER_STAT_CAP, pitcherStatTotal } from "./statBudget";
+import {
+  HITTER_STAT_CAP,
+  hitterStatTotal,
+  isHitterOverCap,
+  PITCHER_STAT_CAP,
+  pitcherStatTotal,
+} from "./statBudget";
 
 /** A batter row as edited in the form. */
 export interface EditorBatterPlayer {
@@ -31,6 +39,10 @@ export interface EditorBatterPlayer {
   speed: number;
   /** Batting stamina (0–100). Shown in the editor UI. Defaults to DEFAULT_BATTING_STAMINA when absent. */
   stamina?: number;
+  /** Fielding (0–100). Absent while the player is on their estimated rating. */
+  fielding?: number;
+  /** The fielding they came with, which the stat cap allows. Absent when it is the estimate. */
+  givenFielding?: number;
 }
 
 /** A pitcher row as edited in the form. */
@@ -47,6 +59,8 @@ export interface EditorPitcherPlayer {
   pitchingRole?: "SP" | "RP" | "SP/RP";
   /** Pitching stamina (0–100). Shown in the editor UI. Defaults to DEFAULT_PITCHING_STAMINA when absent. */
   stamina?: number;
+  /** Fielding (0–100). Absent while the player is on their estimated rating. */
+  fielding?: number;
 }
 
 export type EditorPlayer = EditorBatterPlayer | EditorPitcherPlayer;
@@ -58,15 +72,27 @@ export type EditorPlayer = EditorBatterPlayer | EditorPitcherPlayer;
  */
 export type EditorPlayerPatch = Partial<EditorBatterPlayer> | Partial<EditorPitcherPlayer>;
 
+/** A hitter's stats as the cap sees them, with the estimated glove filled in. */
+export const hitterBudgetOf = (player: EditorBatterPlayer) => {
+  const { contact, power, speed } = player;
+  const given = player.givenFielding ?? estimatedFielding(player.id);
+  const stats = { contact, power, speed, fielding: player.fielding ?? given };
+  return { stats, given, overCap: isHitterOverCap(stats, given) };
+};
+
 export interface EditorState {
   name: string;
   /** 2–3 char compact team label. Empty string while unset. */
   abbreviation: string;
   city: string;
   nickname: string;
+  /** Undefined until the user picks colors; the team then wears its automatic ones. */
+  colors?: TeamColors;
   lineup: EditorBatterPlayer[];
   bench: EditorBatterPlayer[];
   pitchers: EditorPitcherPlayer[];
+  /** Set once any player was added. An imported one is in the database before the user saves. */
+  playerAdded?: boolean;
   error: string;
 }
 
@@ -93,7 +119,12 @@ export type EditorAction =
       toIndex: number;
     }
   | { type: "APPLY_DRAFT"; draft: CustomTeamDraft }
+  | { type: "SET_COLORS"; colors: TeamColors }
   | { type: "SET_ERROR"; error: string };
+
+/** Generated pitchers are stored with the generic position "P", so their role says which they are. */
+const pitcherPosition = (position: string, role: EditorPitcherPlayer["pitchingRole"]): string =>
+  position === "P" ? (role === "RP" ? "RP" : "SP") : position;
 
 let playerIdCounter = 0;
 export const makePlayerId = (): string => `ep_${Date.now()}_${++playerIdCounter}`;
@@ -113,11 +144,26 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "UPDATE_PLAYER": {
       // Use EditorPlayer[] cast so the spread works uniformly across all sections.
       const list = [...(state[action.section] as EditorPlayer[])];
-      list[action.index] = { ...list[action.index], ...action.player } as EditorPlayer;
+      const current = list[action.index];
+      const updated = { ...current, ...action.player } as EditorPlayer;
+      // The role decides who can start or relieve, so it follows a newly chosen position.
+      if (
+        updated.role === "pitcher" &&
+        updated.position !== current.position &&
+        (updated.position === "SP" || updated.position === "RP")
+      ) {
+        updated.pitchingRole = updated.position;
+      }
+      list[action.index] = updated;
       return { ...state, [action.section]: list, error: "" };
     }
     case "ADD_PLAYER":
-      return { ...state, [action.section]: [...state[action.section], action.player], error: "" };
+      return {
+        ...state,
+        [action.section]: [...state[action.section], action.player],
+        playerAdded: true,
+        error: "",
+      };
     case "REMOVE_PLAYER": {
       const list = (state[action.section] as EditorPlayer[]).filter((_, i) => i !== action.index);
       return { ...state, [action.section]: list, error: "" };
@@ -169,6 +215,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         pitchers: action.draft.roster.pitchers.map(draftPitcherToEditor),
         error: "",
       };
+    case "SET_COLORS":
+      return { ...state, colors: action.colors, error: "" };
     case "SET_ERROR":
       return { ...state, error: action.error };
     default:
@@ -199,7 +247,7 @@ const draftPitcherToEditor = (p: GeneratedPlayer): EditorPitcherPlayer => {
     id: p.id,
     name: p.name,
     role: "pitcher",
-    position: p.position ?? "",
+    position: pitcherPosition(p.position ?? "", p.pitchingRole),
     handedness: p.handedness ?? "R",
     velocity: pitching.velocity,
     control: pitching.control,
@@ -219,6 +267,10 @@ const docBatterToEditor = (p: TeamBatterPlayer): EditorBatterPlayer => ({
   power: p.batting.power,
   speed: p.batting.speed,
   stamina: p.batting.stamina ?? DEFAULT_BATTING_STAMINA,
+  ...(p.batting.fielding !== undefined && {
+    fielding: p.batting.fielding,
+    givenFielding: p.batting.fielding,
+  }),
 });
 
 const docPitcherToEditor = (p: TeamPitcherPlayer): EditorPitcherPlayer => {
@@ -232,12 +284,13 @@ const docPitcherToEditor = (p: TeamPitcherPlayer): EditorPitcherPlayer => {
     id: p.id,
     name: p.name,
     role: "pitcher",
-    position: p.position ?? "",
+    position: pitcherPosition(p.position ?? "", p.pitchingRole),
     handedness: p.handedness ?? "R",
     velocity: pitching.velocity,
     control: pitching.control,
     movement: pitching.movement,
     stamina: pitching.stamina ?? DEFAULT_PITCHING_STAMINA,
+    ...(p.pitching?.fielding !== undefined && { fielding: p.pitching.fielding }),
     ...(p.pitchingRole !== undefined && { pitchingRole: p.pitchingRole }),
   };
 };
@@ -250,6 +303,7 @@ export const initEditorState = (team?: TeamWithRoster): EditorState => ({
   abbreviation: team?.abbreviation ?? "",
   city: team?.city ?? "",
   nickname: team?.nickname ?? "",
+  colors: team?.colors,
   lineup: (team?.roster.lineup ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   bench: (team?.roster.bench ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   pitchers: (team?.roster.pitchers ?? []).map(docPlayerToEditor) as EditorPitcherPlayer[],
@@ -310,11 +364,11 @@ export function validateEditorState(state: EditorState): string {
     return `Roster must include at least one player at each of: ${missingPositions.join(", ")}.`;
   }
 
-  // Check hitter stat cap (contact + power + speed ≤ HITTER_STAT_CAP).
+  // Check hitter stat cap (contact + power + speed + half of fielding ≤ HITTER_STAT_CAP).
   for (const player of [...state.lineup, ...state.bench]) {
-    const total = hitterStatTotal(player.contact, player.power, player.speed);
-    if (total > HITTER_STAT_CAP) {
-      return `${player.name || "A hitter"} is over the stat cap (${total} / ${HITTER_STAT_CAP}).`;
+    const { stats, overCap } = hitterBudgetOf(player);
+    if (overCap) {
+      return `${player.name || "A hitter"} is over the stat cap (${hitterStatTotal(stats)} / ${HITTER_STAT_CAP}).`;
     }
   }
 
@@ -343,6 +397,7 @@ export function editorStateToCreateInput(state: EditorState): CreateCustomTeamIn
     abbreviation: state.abbreviation.trim().toUpperCase(),
     city: state.city.trim() || undefined,
     nickname: state.nickname.trim() || undefined,
+    ...(state.colors && { colors: state.colors }),
     roster: {
       lineup: state.lineup.map(editorToTeamPlayer),
       bench: state.bench.map(editorToTeamPlayer),
@@ -355,20 +410,21 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
   const trimmedPosition = p.position.trim();
 
   if (p.role === "pitcher") {
-    const pitcherRoleFromPosition =
-      trimmedPosition === "SP" || trimmedPosition === "RP" || trimmedPosition === "SP/RP"
-        ? trimmedPosition
-        : undefined;
-    const normalizedPitchingRole = p.pitchingRole ?? pitcherRoleFromPosition ?? "SP/RP";
+    // `position` must be "SP" or "RP" (the only values in PITCHER_POSITION_OPTIONS).
+    // `pitchingRole` is the eligibility field and may additionally be "SP/RP".
+    const knownPosition = pitcherPosition(trimmedPosition, p.pitchingRole);
+    const normalizedPosition = knownPosition === "RP" ? "RP" : "SP";
+    // A reliever holding the starter role was moved before the role followed the position.
+    // The reverse is left alone: generated relievers were stored as "P" and once saved as SP.
+    const normalizedPitchingRole =
+      normalizedPosition === "RP" && p.pitchingRole === "SP"
+        ? "RP"
+        : (p.pitchingRole ??
+          (trimmedPosition === "SP" || trimmedPosition === "RP" ? trimmedPosition : "SP/RP"));
 
     if (p.velocity === undefined || p.control === undefined || p.movement === undefined) {
       throw new Error("Pitcher is missing pitching stats.");
     }
-
-    // `position` must be "SP" or "RP" (the only values in PITCHER_POSITION_OPTIONS).
-    // `pitchingRole` is the eligibility field and may additionally be "SP/RP".
-    const normalizedPosition =
-      trimmedPosition === "SP" || trimmedPosition === "RP" ? trimmedPosition : "SP";
 
     return {
       id: p.id,
@@ -381,6 +437,7 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
         control: p.control,
         movement: p.movement,
         stamina: p.stamina ?? DEFAULT_PITCHING_STAMINA,
+        ...(p.fielding !== undefined && { fielding: p.fielding }),
       },
       pitchingRole: normalizedPitchingRole,
     };
@@ -397,6 +454,7 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
       power: p.power,
       speed: p.speed,
       stamina: p.stamina ?? DEFAULT_BATTING_STAMINA,
+      ...(p.fielding !== undefined && { fielding: p.fielding }),
     },
   };
 };

@@ -1,4 +1,5 @@
 import { appLog } from "@shared/utils/logger";
+import { parseTeamColors } from "@shared/utils/teamColors";
 
 import type { BallgameDb } from "@storage/db";
 import { generatePlayerId } from "@storage/generateId";
@@ -11,6 +12,7 @@ import { removeTeamPlayerRecords, writePlayerRecords } from "./customTeamPlayerD
 import {
   DEFAULT_BATTING_STAMINA,
   DEFAULT_PITCHING_STAMINA,
+  pinFielding,
   sanitizePlayer,
 } from "./customTeamSanitizers";
 
@@ -110,9 +112,13 @@ export async function orchestrateTeamImport(
   team: TeamWithRoster,
   rosterSchemaVersion: number,
 ): Promise<void> {
+  const { colors: importedColors, ...withoutColors } = team;
+  const colors = parseTeamColors(importedColors);
   const teamDoc: TeamWithRoster = {
     // Older export files have no `nameLowercase`; without it the team is hidden from lists.
-    ...withNameLowercase(team),
+    ...withNameLowercase(withoutColors),
+    // Colors that can't be read are left out, so the team wears its automatic ones.
+    ...(colors && { colors }),
     roster: { schemaVersion: rosterSchemaVersion, lineup: [], bench: [], pitchers: [] },
   };
   await db.teams.upsert(teamDoc);
@@ -219,7 +225,7 @@ export async function importPlayerIntoTeam(
     ...targetTeam.roster.pitchers.map((p) => p.id),
   ]);
   const playerToInsert: TeamPlayer = allTargetIds.has(player.id)
-    ? { ...player, id: generatePlayerId() }
+    ? { ...pinFielding(player), id: generatePlayerId() }
     : player;
   const currentSection =
     section === "lineup"

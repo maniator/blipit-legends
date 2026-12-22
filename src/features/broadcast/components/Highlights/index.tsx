@@ -1,12 +1,11 @@
 import * as React from "react";
 
-import type { ClipView } from "@feat/broadcast/director/Director";
 import type { HighlightText } from "@feat/broadcast/highlights/describe";
 
 import Icon from "../Icon";
 import type { HighlightControls } from "../props";
 import { IconButton, QuietButton } from "../shared.styles";
-import { Bar, Count, Panel, Situation, Strip, WipeFrame, Words } from "./styles";
+import { Bar, Count, Situation, Strip, Words } from "./styles";
 
 export const HighlightsBar: React.FunctionComponent<{ highlights: HighlightControls }> = ({
   highlights,
@@ -59,16 +58,4 @@ export const HighlightCaption: React.FunctionComponent<{
       {text.detail}
     </Words>
   </Strip>
-);
-
-/** Sweeps across the picture to hide the cut from one play to the next. */
-export const HighlightWipe: React.FunctionComponent<{ clip: ClipView; still: boolean }> = ({
-  clip,
-  still,
-}) => (
-  <WipeFrame aria-hidden="true" data-testid="highlight-wipe" data-cover={clip.cover}>
-    <Panel $cover={clip.cover} $still={still}>
-      Highlights
-    </Panel>
-  </WipeFrame>
 );

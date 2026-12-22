@@ -1,0 +1,500 @@
+/**
+ * A season gives the same games however it is played: one advance at a time, two at once, after
+ * leaving the page and coming back, or with a second tab open.
+ */
+import "fake-indexeddb/auto";
+
+import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
+import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
+import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
+import { patchStored, withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
+import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
+import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
+import { createRxDatabase, overwritable, type RxDatabase } from "rxdb";
+import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
+import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
+import { filter, firstValueFrom } from "rxjs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { type BallgameDb, getDb } from "@storage/db";
+import { createTestDb } from "@test/helpers/db";
+import { makeGameSummary } from "@test/helpers/league";
+
+import { makeLeagueStore } from "./leagueStore";
+
+vi.mock("@storage/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@storage/db")>()),
+  getDb: vi.fn(),
+}));
+
+type PitcherRow = NonNullable<Parameters<typeof commitSeasonGameStats>[3]>[number];
+
+const COLLECTIONS = ["seasons", "seasonTeams", "seasonGames", "seasonPlayerState"] as const;
+
+type Copy = Record<(typeof COLLECTIONS)[number], unknown[]>;
+
+const store = makeLeagueStore(() => getDb());
+let open: BallgameDb[] = [];
+
+const switchTo = (db: BallgameDb) => vi.mocked(getDb).mockResolvedValue(db);
+
+/** RxDB allows few collections at a time, so close the databases that are no longer needed. */
+const closeAll = async () => {
+  await Promise.all(open.map((db) => db.close()));
+  open = [];
+};
+
+const memoryDb = async (): Promise<BallgameDb> => {
+  const db = await createTestDb(getRxStorageMemory());
+  open.push(db);
+  switchTo(db);
+  return db;
+};
+
+const copySeason = async (db: BallgameDb): Promise<Copy> => {
+  const docs = await Promise.all(COLLECTIONS.map((name) => db[name].find().exec()));
+  return Object.fromEntries(
+    COLLECTIONS.map((name, i) => [name, docs[i].map((doc) => doc.toJSON())]),
+  ) as Copy;
+};
+
+const pasteSeason = async (db: BallgameDb, copy: Copy) => {
+  for (const name of COLLECTIONS) await db[name].bulkInsert(copy[name] as never[]);
+};
+
+const startSeason = () =>
+  store.quickStart({
+    masterSeed: "overlap",
+    dhEnabled: true,
+    autogenOptions: { count: 8, theme: "classic", parity: "balanced" },
+  });
+
+const readScores = async (db: BallgameDb) =>
+  Object.fromEntries(
+    (await db.seasonGames.find({ selector: { status: "completed" } }).exec()).map((game) => [
+      game.id,
+      [game.boxscore?.awayScore, game.boxscore?.homeScore],
+    ]),
+  );
+
+const meta = (homeScore: number, awayScore: number) => ({
+  playedAt: 1,
+  seed: "x",
+  rngState: homeScore,
+  homeTeamId: "h",
+  awayTeamId: "a",
+  homeScore,
+  awayScore,
+  innings: 9,
+});
+const pitcher = (gameId: string, playerId: string) =>
+  ({
+    gameId,
+    teamId: "h",
+    opponentTeamId: "a",
+    playerId,
+  }) as unknown as PitcherRow;
+
+afterEach(closeAll);
+
+describe("overlapping advances in one tab", () => {
+  it("play every game once, with the results of a season played one step at a time", async () => {
+    const calm = await memoryDb();
+    const { id } = await startSeason();
+    const start = await copySeason(calm);
+    for (let day = 0; day < 4; day++) await store.simulateNextDay(id);
+    const expected = await readScores(calm);
+    await closeAll();
+
+    const busy = await memoryDb();
+    await pasteSeason(busy, start);
+    const days = await Promise.all([1, 2, 3, 4].map(() => store.simulateNextDay(id)));
+
+    expect(days.map((day) => day.gamesSimulated)).toEqual([4, 4, 4, 4]);
+    expect(await readScores(busy)).toEqual(expected);
+    const wins = (await busy.seasonTeams.find().exec()).reduce((sum, team) => sum + team.wins, 0);
+    expect(wins).toBeLessThanOrEqual(16);
+  }, 30_000);
+
+  it("stops simulating a day once the season is abandoned", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const season = await db.seasons.findOne(id).exec();
+    const firstResult = firstValueFrom(
+      db.seasonGames.$.pipe(filter(({ documentData }) => documentData.status === "completed")),
+    );
+    const running = store.simulateNextDay(id);
+    await firstResult;
+    await patchStored(season!, { status: "abandoned" });
+
+    expect((await running).gamesSimulated).toBeLessThan(4);
+    expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
+  }, 30_000);
+});
+
+describe("a season that is abandoned while one of its games is watched", () => {
+  it("does not get the result of that game, nor do the career stats", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    await patchStored((await db.seasons.findOne(id).exec())!, { status: "abandoned" });
+
+    await applySeasonGameResult(db, gameId, makeGameSummary({ awayScore: 7, homeScore: 0 }));
+
+    await commitSeasonGameStats(gameId, meta(0, 7), [], [pitcher(gameId, "late")]);
+
+    expect(await readScores(db)).toEqual({});
+    expect(await db.completedGames.find().exec()).toEqual([]);
+    expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
+  }, 30_000);
+
+  it("loses the career stats that were stored just before", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    await commitSeasonGameStats(gameId, meta(0, 7), [], [pitcher(gameId, "late")]);
+    await patchStored((await db.seasons.findOne(id).exec())!, { status: "abandoned" });
+
+    await applySeasonGameResult(db, gameId, makeGameSummary({ awayScore: 7, homeScore: 0 }));
+
+    expect(await db.completedGames.find().exec()).toEqual([]);
+    expect(await db.pitcherGameStats.find().exec()).toEqual([]);
+  }, 30_000);
+});
+
+describe("a season that an older version ended with games still unplayed", () => {
+  it("doesn't take away the career stats of a game that is watched there", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    await patchStored((await db.seasons.findOne(id).exec())!, { status: "complete" });
+    await commitSeasonGameStats(gameId, meta(0, 7), [], [pitcher(gameId, "late")]);
+
+    await applySeasonGameResult(db, gameId, makeGameSummary({ awayScore: 7, homeScore: 0 }));
+
+    expect(await db.completedGames.find().exec()).toHaveLength(1);
+    expect(await db.pitcherGameStats.find().exec()).toHaveLength(1);
+  }, 30_000);
+});
+
+describe("a game that another tab finishes at the same moment", () => {
+  it("keeps the first final result", async () => {
+    const db = await memoryDb();
+    await startSeason();
+    const game = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    const storage = db.seasonGames.storageInstance;
+    const write = storage.bulkWrite.bind(storage);
+    vi.spyOn(storage, "bulkWrite").mockImplementationOnce(async (...args) => {
+      await patchStored(game, { status: "completed", boxscore: { homeScore: 9, awayScore: 0 } });
+      return write(...args);
+    });
+
+    await applySeasonGameResult(db, game.id, makeGameSummary({ homeScore: 0, awayScore: 5 }));
+
+    expect(await readScores(db)).toEqual({ [game.id]: [0, 9] });
+  }, 30_000);
+});
+
+describe("a season that is abandoned while one of its games is skipped", () => {
+  it("leaves neither a result nor career stats, and the game unplayed", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const season = (await db.seasons.findOne(id).exec())!;
+    const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    const running = runHeadlessGame({ seasonGameId: gameId, claimToken: "t" });
+    await patchStored(season, { status: "abandoned" });
+
+    expect(await running).toEqual({ status: "season_over" });
+    expect(await db.completedGames.find().exec()).toEqual([]);
+    expect((await db.seasonGames.findOne(gameId).exec())!.status).toBe("scheduled");
+  }, 30_000);
+});
+
+describe("a season that is abandoned while the stats of a skipped game are stored", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("keeps none of them", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const season = (await db.seasons.findOne(id).exec())!;
+    const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    const store = GameHistoryStore.replaceCompletedGame;
+    vi.spyOn(GameHistoryStore, "replaceCompletedGame").mockImplementation(async (...args) => {
+      await store(...args);
+      await patchStored(season, { status: "abandoned" });
+    });
+
+    const outcome = await runHeadlessGame({ seasonGameId: gameId, claimToken: "t" });
+
+    expect(outcome).toEqual({ status: "season_over" });
+    expect(await db.completedGames.find().exec()).toEqual([]);
+    expect(await db.batterGameStats.find().exec()).toEqual([]);
+    expect(await db.pitcherGameStats.find().exec()).toEqual([]);
+    expect(await db.seasonGames.findOne(gameId).exec()).toMatchObject({
+      status: "scheduled",
+      claimedBy: null,
+    });
+  }, 30_000);
+});
+
+describe("writing to a season", () => {
+  const failOnce = (db: BallgameDb, error: Error) =>
+    vi.spyOn(db.seasonGames.storageInstance, "bulkWrite").mockRejectedValueOnce(error);
+
+  it("works again after one write failed", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    failOnce(db, new Error("disk full"));
+    await expect(store.simulateNextDay(id)).rejects.toThrow("disk full");
+    expect((await store.simulateNextDay(id)).gamesSimulated).toBe(4);
+  }, 30_000);
+
+  it("keeps the stats of a skipped game when one write failed", async () => {
+    const db = await memoryDb();
+    await startSeason();
+    const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    vi.spyOn(db.batterGameStats.storageInstance, "bulkWrite").mockRejectedValueOnce(
+      new Error("disk full"),
+    );
+    await runHeadlessGame({ seasonGameId: gameId, claimToken: "t" });
+    expect(await db.batterGameStats.find({ selector: { gameId } }).exec()).not.toHaveLength(0);
+    expect(await db.pitcherGameStats.find({ selector: { gameId } }).exec()).not.toHaveLength(0);
+  }, 30_000);
+});
+
+describe("the season lock", () => {
+  it("runs one task at a time, also after one that failed", async () => {
+    const events: string[] = [];
+    const task = (name: string) => async () => {
+      events.push(`${name} starts`);
+      await Promise.resolve();
+      events.push(`${name} ends`);
+      if (name === "a") throw new Error("a failed");
+    };
+    const results = await Promise.allSettled([
+      withSeasonLock(task("a")),
+      withSeasonLock(task("b")),
+    ]);
+    expect(results.map(({ status }) => status)).toEqual(["rejected", "fulfilled"]);
+    expect(events).toEqual(["a starts", "a ends", "b starts", "b ends"]);
+  });
+
+  it("lets a page load go on without waiting for games that are being played", async () => {
+    let finish = () => {};
+    const playing = withSeasonLock(() => new Promise<void>((resolve) => (finish = resolve)));
+    const cleanUp = vi.fn(async () => {});
+    await withSeasonLockIfFree(cleanUp);
+    expect(cleanUp).not.toHaveBeenCalled();
+
+    finish();
+    await playing;
+    await withSeasonLockIfFree(cleanUp);
+    expect(cleanUp).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the season lock with other tabs", () => {
+  const stubLocks = (request: (...args: unknown[]) => unknown) =>
+    vi.stubGlobal("navigator", { ...navigator, locks: { request } });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("waits for the browser's lock before it plays", async () => {
+    const request = vi.fn((_name, task) => (task as () => unknown)());
+    stubLocks(request);
+    expect(await withSeasonLock(async () => "played")).toBe("played");
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  it("lets a page load go on while another tab plays", async () => {
+    stubLocks((_name, options, task) => {
+      expect(options).toEqual({ ifAvailable: true });
+      return (task as (lock: null) => unknown)(null);
+    });
+    const cleanUp = vi.fn(async () => {});
+    await withSeasonLockIfFree(cleanUp);
+    expect(cleanUp).not.toHaveBeenCalled();
+  });
+});
+
+describe("career stats of a season game that was played twice", () => {
+  it("come from the run that counts for the season, and only from it", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const game = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    const savedStats = async () => ({
+      header: (await db.completedGames.findOne(game.id).exec())!,
+      pitchers: await db.pitcherGameStats.find({ selector: { gameId: game.id } }).exec(),
+    });
+
+    // Watched to the end, but the app closed before the season got the result.
+    await commitSeasonGameStats(game.id, meta(50, 60), [], [pitcher(game.id, "ghost")]);
+    expect((await savedStats()).header.homeScore).toBe(50);
+    // Watched again, it went differently.
+    await commitSeasonGameStats(game.id, meta(51, 60), [], [pitcher(game.id, "again")]);
+    expect((await savedStats()).header.homeScore).toBe(51);
+    expect((await savedStats()).pitchers.map((row) => row.playerId)).toEqual(["again"]);
+
+    const outcome = await store.simulateGame(id, game.id);
+    const { header, pitchers } = await savedStats();
+    expect(outcome).toMatchObject({ homeScore: header.homeScore, awayScore: header.awayScore });
+    expect(pitchers.length).toBeGreaterThan(1);
+    expect(pitchers.map((row) => row.playerId)).not.toContain("again");
+
+    // Another tab was still showing the game.
+    await commitSeasonGameStats(game.id, meta(70, 80), [], [pitcher(game.id, "ghost")]);
+    expect((await savedStats()).header.homeScore).toBe(header.homeScore);
+    expect((await savedStats()).pitchers).toHaveLength(pitchers.length);
+  }, 30_000);
+});
+
+describe("a tab that is behind another one", () => {
+  /** Two databases on the same IndexedDB, as two tabs have: neither hears of the other's writes. */
+  const openTab = async (schemas: Parameters<RxDatabase["addCollections"]>[0]) => {
+    const isDevMode = overwritable.isDevMode;
+    // RxDB only allows a second instance in one page in dev mode.
+    overwritable.isDevMode = () => true;
+    try {
+      const db = await createRxDatabase({
+        name: "overlap-tabs",
+        storage: getRxStorageDexie(),
+        multiInstance: false,
+        ignoreDuplicate: true,
+      });
+      await db.addCollections(schemas);
+      open.push(db as unknown as BallgameDb);
+      return db as unknown as BallgameDb;
+    } finally {
+      overwritable.isDevMode = isDevMode;
+    }
+  };
+
+  /** Closes the season's database and opens it in two tabs, which both have the season on screen. */
+  const openInTwoTabs = async (source: BallgameDb) => {
+    const start = await copySeason(source);
+    const schemas = Object.fromEntries(
+      COLLECTIONS.map((name) => {
+        const { schema, migrationStrategies } = source[name];
+        return [name, { schema: schema.jsonSchema, migrationStrategies }];
+      }),
+    );
+    await closeAll();
+    const front = await openTab(schemas);
+    const behind = await openTab(schemas);
+    // The tests share one database.
+    for (const name of COLLECTIONS) await front[name].find().remove();
+    await pasteSeason(front, start);
+    await copySeason(behind);
+    return { front, behind, schemas };
+  };
+
+  it("doesn't replace results that are already final", async () => {
+    const source = await memoryDb();
+    const { id } = await startSeason();
+    const { front, behind, schemas } = await openInTwoTabs(source);
+    const [{ id: gameId }] = await behind.seasonGames
+      .find({ selector: { gameDay: 0 }, sort: [{ id: "asc" }] })
+      .exec();
+
+    switchTo(front);
+    await store.simulateNextDay(id);
+    const before = await readScores(front);
+    expect(Object.keys(before)).toHaveLength(4);
+
+    switchTo(behind);
+    await expect(store.simulateNextDay(id)).rejects.toThrow(/another tab/);
+    await expect(store.simulateGame(id, gameId)).rejects.toThrow(/another tab/);
+    // A game that was being watched there ends later than the same game in the other tab.
+    await applySeasonGameResult(behind, gameId, makeGameSummary({ awayScore: 77, homeScore: 0 }));
+
+    // The season can still be abandoned there, although that tab has never seen the other's writes.
+    await patchStored((await behind.seasons.findOne(id).exec())!, { name: "Renamed there" });
+
+    await closeAll();
+    const reloaded = await openTab(schemas);
+    expect(await readScores(reloaded)).toEqual(before);
+    expect(await reloaded.seasons.findOne(id).exec()).toMatchObject({
+      name: "Renamed there",
+      currentGameDay: 1,
+    });
+    switchTo(reloaded);
+    expect((await store.simulateNextDay(id)).gamesSimulated).toBe(4);
+  }, 30_000);
+
+  it("crowns the right team when each tab plays one of the last two games", async () => {
+    const source = await memoryDb();
+    const { id } = await startSeason();
+    const games = await source.seasonGames.find({ sort: [{ gameDay: "asc" }] }).exec();
+    const [first, second] = games.slice(-2).sort((a, b) => b.id.localeCompare(a.id));
+    for (const game of games.slice(0, -2)) {
+      await game.patch({ status: "completed", boxscore: { homeScore: 1, awayScore: 1 } });
+    }
+    const { front, behind, schemas } = await openInTwoTabs(source);
+    // What starting a game reads.
+    await behind.seasonGames.find({ selector: { seasonId: id } }).exec();
+
+    await applySeasonGameResult(front, first.id, makeGameSummary({ homeScore: 9, awayScore: 0 }));
+    await applySeasonGameResult(behind, second.id, makeGameSummary({ homeScore: 1, awayScore: 0 }));
+
+    await closeAll();
+    const reloaded = await openTab(schemas);
+    expect(await reloaded.seasons.findOne(id).exec()).toMatchObject({
+      status: "complete",
+      championTeamId: first.homeSeasonTeamId,
+    });
+  }, 30_000);
+});
+
+describe("a season that is abandoned at the moment it finishes", () => {
+  it("stays abandoned and gets no champion", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    for (const game of await db.seasonGames.find().exec()) {
+      await game.patch({ status: "completed", boxscore: { homeScore: 1, awayScore: 0 } });
+    }
+    const season = (await db.seasons.findOne(id).exec())!;
+    // The other tab writes after the season was read and before the champion is written.
+    const storage = db.seasons.storageInstance;
+    const write = storage.bulkWrite.bind(storage);
+    vi.spyOn(storage, "bulkWrite").mockImplementationOnce(async (...args) => {
+      await patchStored(season, { status: "abandoned" });
+      return write(...args);
+    });
+
+    await completeSeasonIfFinished(db, id);
+
+    const { status, championTeamId } = (await db.seasons.findOne(id).exec())!;
+    expect(status).toBe("abandoned");
+    expect(championTeamId ?? null).toBeNull();
+  }, 30_000);
+});
+
+describe("a season from before rosters were locked", () => {
+  it("goes on when one of its teams was deleted: that team loses 9-0", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const game = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    const team = (await db.seasonTeams.findOne(game.homeSeasonTeamId).exec())!;
+    await team.patch({ rosterSnapshot: { name: "Old" } });
+    await db.teams.find({ selector: { id: team.customTeamId } }).remove();
+
+    expect(await runHeadlessGame({ seasonGameId: game.id, claimToken: "t" })).toMatchObject({
+      status: "completed",
+      homeScore: 0,
+      awayScore: 9,
+    });
+    expect((await store.simulateNextDay(id)).gamesSimulated).toBe(3);
+    expect((await db.seasons.findOne(id).exec())!.currentGameDay).toBe(1);
+
+    // A forfeit doesn't count either once the season was abandoned.
+    const selector = {
+      status: "scheduled" as const,
+      $or: [{ homeSeasonTeamId: team.id }, { awaySeasonTeamId: team.id }],
+    };
+    const next = (await db.seasonGames.findOne({ selector }).exec())!;
+    await patchStored((await db.seasons.findOne(id).exec())!, { status: "abandoned" });
+    expect(await runHeadlessGame({ seasonGameId: next.id, claimToken: "t" })).toEqual({
+      status: "season_over",
+    });
+  }, 30_000);
+});

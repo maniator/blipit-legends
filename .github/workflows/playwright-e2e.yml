@@ -5,9 +5,10 @@ on:
     branches:
       - master
   pull_request:
+    # No "edited" here: a title or description edit would add an empty run for the same commit,
+    # and GitHub then blocks the merge although every required check has passed.
     branches:
       - master
-      - 'feat/**'
   workflow_dispatch:
 
 # Cancel any in-progress or queued run for the same ref when a new push lands,
@@ -160,7 +161,9 @@ jobs:
   merge-reports:
     name: Merge Playwright reports
     needs: [e2e]
-    if: always()
+    # Also runs when a shard fails, but not after a cancellation: with always(), a replaced
+    # run held up its replacement until this job got a machine.
+    if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

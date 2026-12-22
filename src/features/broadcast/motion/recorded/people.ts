@@ -12,12 +12,17 @@ import people from "./people.json";
 type Row = readonly number[];
 type Kind = keyof typeof people.clips;
 
-interface Take {
+export interface PackedTake {
+  seconds: number;
+  width: number;
+  rows: string;
+}
+export interface Take {
   seconds: number;
   rows: Row[];
 }
 
-const unpack = (packed: string, width: number): Row[] => {
+export const unpack = (packed: string, width: number): Row[] => {
   const bytes = atob(packed);
   const steps: number[] = [];
   let value = 0;
@@ -44,17 +49,18 @@ const unpack = (packed: string, width: number): Row[] => {
   return rows;
 };
 
-const takes = new Map<string, Take>();
-const takeOf = (kind: Kind, nth: number): Take => {
-  const all = people.clips[kind];
-  const n = nth % all.length;
-  const id = `${kind}${n}`;
-  let take = takes.get(id);
+const takes = new WeakMap<PackedTake, Take>();
+const open = (packed: PackedTake): Take => {
+  let take = takes.get(packed);
   if (!take) {
-    const { seconds, rows, width } = all[n];
-    takes.set(id, (take = { seconds, rows: unpack(rows, width) }));
+    const { seconds, rows, width } = packed;
+    takes.set(packed, (take = { seconds, rows: unpack(rows, width) }));
   }
   return take;
+};
+const takeOf = (kind: Kind, nth: number): Take => {
+  const all = people.clips[kind];
+  return open(all[nth % all.length]);
 };
 
 const pelvisOf = (r: Row): number[] => [r[0] / 1000, r[1] / 1000 - SOFT_KNEES, r[2] / 1000];
@@ -75,13 +81,15 @@ const lookOf = (r: Row): number[] => {
     FAR * Math.cos(yaw) * Math.cos(pitch),
   ];
 };
-const armOf = (r: Row, from: number): ArmGoal => {
+export const armOf = (r: Row, from: number): ArmGoal => {
   const at = r.slice(from, from + 3).map((v) => v / 1000);
   const reach = Math.hypot(...at);
   const elbow = r.slice(from + 3, from + 6).map((v) => v / 100);
   return unpackArm([...at.map((v) => v / reach), reach, ...elbow, r[from + 6], r[from + 7]]);
 };
-const [LEFT_ARM, RIGHT_ARM, FEET] = [11, 19, 27];
+export const LEFT_ARM = 11;
+export const RIGHT_ARM = 19;
+const FEET = 27;
 const footOf = (r: Row, from: number): number[] => [
   r[from] / 1000,
   r[from + 1] / 1000,
@@ -102,7 +110,7 @@ export interface Stance {
   armL: ArmGoal;
   armR: ArmGoal;
 }
-const stanceOf = (r: Row): Stance => ({
+export const stanceOf = (r: Row): Stance => ({
   pelvis: pelvisOf(r),
   hips: tenths(r, 3),
   chest: tenths(r, 6),
@@ -132,14 +140,19 @@ export interface TakeKeys {
   armR: readonly ArmKey[];
 }
 
-/** A whole take as a clip's channels, leaving from the neutral pose and returning to it. */
-export const recordedTake = (kind: Kind, nth: number): TakeKeys => {
-  const { seconds, rows } = takeOf(kind, nth);
-  const { neutral } = people;
+/** A whole take as a clip's channels, leaving from the `neutral` pose and returning to it. */
+export const takeKeys = (packed: PackedTake, neutral?: Row): TakeKeys =>
+  keysOf(open(packed), { neutral });
+
+/** The same for any rows; without `settle` seconds the take starts and ends as it was recorded. */
+export const keysOf = (
+  { seconds, rows }: Take,
+  { settle = EASE, neutral = people.neutral }: { settle?: number; neutral?: Row } = {},
+): TakeKeys => {
   const last = rows.length - 1;
   const keyed = rows.map((row, i) => {
     const t = (seconds * i) / last;
-    const w = ease(t / EASE) * ease((seconds - t) / EASE);
+    const w = settle > 0 ? ease(t / settle) * ease((seconds - t) / settle) : 1;
     const eased = neutral.map((rest, c) => rest + ((row[c] ?? rest) - rest) * w);
     // Feet are never eased: a planted foot would slide.
     for (let c = FEET; c < neutral.length; c += 1) eased[c] = row[c] ?? neutral[c];
@@ -148,17 +161,43 @@ export const recordedTake = (kind: Kind, nth: number): TakeKeys => {
   const rowsFor = (name: Exclude<keyof Stance, "armL" | "armR">): Keys =>
     keyed.map(({ t, pose }) => [t, ...pose[name]]);
   const steps = rows[0].length > FEET;
+  const rest = stanceOf(neutral);
   return {
     duration: seconds,
     pelvis: rowsFor("pelvis"),
     hips: rowsFor("hips"),
     chest: rowsFor("chest"),
     look: rowsFor("look"),
-    footL: steps ? rowsFor("footL") : [[0, ...RECORDED_STAND.footL]],
-    footR: steps ? rowsFor("footR") : [[0, ...RECORDED_STAND.footR]],
+    footL: steps ? rowsFor("footL") : [[0, ...rest.footL]],
+    footR: steps ? rowsFor("footR") : [[0, ...rest.footR]],
     armL: keyed.map(({ t, pose }) => [t, pose.armL]),
     armR: keyed.map(({ t, pose }) => [t, pose.armR]),
   };
+};
+
+/** The same take, slower or quicker, so that people sharing one don't start over together. */
+export const paced = (take: TakeKeys, by: number): TakeKeys => {
+  const later = <Key extends readonly [t: number, ...rest: unknown[]]>([t, ...row]: Key): Key =>
+    [t * by, ...row] as unknown as Key;
+  const keys = (rows: Keys): Keys => rows.map(([t, ...row]) => [t * by, ...row]);
+  return {
+    duration: take.duration * by,
+    pelvis: keys(take.pelvis),
+    hips: keys(take.hips),
+    chest: keys(take.chest),
+    look: keys(take.look),
+    footL: keys(take.footL),
+    footR: keys(take.footR),
+    armL: take.armL.map(later),
+    armR: take.armR.map(later),
+  };
+};
+/** Everyone's own pace, a little either side of the recorded one. */
+export const paceOf = (style: number): number => 0.88 + 0.27 * ((style * 7.3) % 1);
+
+export const recordedTake = (kind: Kind, nth: number): TakeKeys => {
+  const all = people.clips[kind];
+  return takeKeys(all[nth % all.length]);
 };
 
 /** Strides before the recorded walk comes round again. */

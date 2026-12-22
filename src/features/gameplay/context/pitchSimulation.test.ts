@@ -9,6 +9,7 @@
  *   - Integration: identical inputs always produce identical outputs (determinism)
  */
 
+import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -18,7 +19,10 @@ import {
   resolveBattedBallType,
   resolveContactQuality,
   resolveSwingOutcome,
+  type ResolveSwingOutcomeOptions,
+  type SwingOutcome,
 } from "./pitchSimulation";
+import type { Strategy } from "./playerTypes";
 
 describe("computeBatterFatigueFactor", () => {
   it("returns no penalties for fresh batters", () => {
@@ -128,6 +132,11 @@ describe("computeFatigueFactor", () => {
 // ---------------------------------------------------------------------------
 
 describe("computeSwingRate", () => {
+  it("starts from a base for each count of strikes", () => {
+    // Tuned together with the called-strike and whiff rates: see Pass 12 in the QA baseline.
+    expect([0, 1, 2].map((strikes) => computeSwingRate(strikes))).toEqual([390, 520, 700]);
+  });
+
   it("increases with more strikes (0→1→2)", () => {
     const rate0 = computeSwingRate(0);
     const rate1 = computeSwingRate(1);
@@ -216,18 +225,34 @@ describe("computeSwingRate", () => {
 // ---------------------------------------------------------------------------
 
 describe("resolveSwingOutcome", () => {
+  it("scales whiffs by the strategy's strikeout modifier, trading them for contact", () => {
+    const count = (strategy: Strategy, outcome: SwingOutcome) =>
+      Array.from({ length: 100 }, (_, roll) => resolveSwingOutcome(roll, { strategy })).filter(
+        (o) => o === outcome,
+      ).length;
+    const whiffs = (strategy: Strategy) => count(strategy, "whiff");
+
+    expect(whiffs("balanced")).toBe(27);
+    expect(whiffs("contact")).toBe(19);
+    expect(whiffs("patient")).toBe(22);
+    expect(whiffs("aggressive")).toBe(30);
+    expect(whiffs("power")).toBe(35);
+    expect(count("contact", "contact")).toBeGreaterThan(count("balanced", "contact"));
+    expect(count("power", "contact")).toBeLessThan(count("balanced", "contact"));
+  });
+
   it("low roll → whiff", () => {
     // Roll 0 is always below the whiff threshold (minimum whiff threshold is 8).
     expect(resolveSwingOutcome(0)).toBe("whiff");
   });
 
   it("mid roll → foul", () => {
-    // Roll 30: above whiff threshold (22) but below foul threshold (22+33=55).
+    // Roll 30: above whiff threshold (27) but below foul threshold (27+37=64).
     expect(resolveSwingOutcome(30)).toBe("foul");
   });
 
   it("high roll → contact", () => {
-    // Roll 80: above foul threshold (55) → contact.
+    // Roll 80: above foul threshold (64) → contact.
     expect(resolveSwingOutcome(80)).toBe("contact");
   });
 
@@ -251,10 +276,10 @@ describe("resolveSwingOutcome", () => {
     expect(["whiff", "foul", "contact"]).toContain(whiffNoMod);
     expect(["whiff", "foul", "contact"]).toContain(whiffHighContact);
     // High contact should never *increase* whiff chance:
-    // whiff threshold with contactMod=+20 is max(8, 22-2) = 20, so roll=10 is still whiff
-    // but roll=21 would switch from whiff to foul.
-    expect(resolveSwingOutcome(21)).toBe("whiff");
-    expect(resolveSwingOutcome(21, { batterContactMod: 20 })).toBe("foul"); // no longer a whiff
+    // whiff threshold with contactMod=+20 is max(8, 27-2) = 25, so roll=10 is still whiff
+    // but roll=26 would switch from whiff to foul.
+    expect(resolveSwingOutcome(26)).toBe("whiff");
+    expect(resolveSwingOutcome(26, { batterContactMod: 20 })).toBe("foul"); // no longer a whiff
   });
 
   it("fatigue reduces pitcher effectiveness (fewer whiffs)", () => {
@@ -288,11 +313,29 @@ describe("resolveSwingOutcome", () => {
   });
 
   it("applies whiffRateMultiplier directionally", () => {
-    const roll = 15;
+    const roll = 20;
     const lowerWhiff = resolveSwingOutcome(roll, { whiffRateMultiplier: 0.7 });
     const higherWhiff = resolveSwingOutcome(roll, { whiffRateMultiplier: 1.3 });
     expect(lowerWhiff).toBe("foul");
     expect(higherWhiff).toBe("whiff");
+  });
+
+  it("'protect' whiffs less and puts more balls in play than a normal swing", () => {
+    const count = (outcome: string, options: ResolveSwingOutcomeOptions) =>
+      Array.from({ length: 100 }, (_, roll) => resolveSwingOutcome(roll, options)).filter(
+        (result) => result === outcome,
+      ).length;
+
+    expect(count("whiff", { onePitchMod: "protect" })).toBeLessThan(count("whiff", {}));
+    expect(count("contact", { onePitchMod: "protect" })).toBeGreaterThan(count("contact", {}));
+  });
+
+  it("other one-pitch decisions leave the swing outcome alone", () => {
+    for (const onePitchMod of ["swing", "normal", null] as const) {
+      for (let roll = 0; roll < 100; roll++) {
+        expect(resolveSwingOutcome(roll, { onePitchMod })).toBe(resolveSwingOutcome(roll));
+      }
+    }
   });
 
   it("clamps whiff threshold to [8, 40] even with extreme multipliers", () => {
@@ -321,42 +364,40 @@ describe("resolveBattedBallType", () => {
   // Medium contact: 20 ≤ contactRoll < 55
   // Weak contact: contactRoll ≥ 55
 
-  describe("hard contact (contactRoll < 20)", () => {
-    it("typeRoll < 40 → deep_fly", () => {
-      expect(resolveBattedBallType(0, 10)).toBe("deep_fly");
+  describe("batted ball types by contact quality", () => {
+    it.each([
+      // Hard contact
+      [0, 0, "deep_fly"],
+      [0, 41, "deep_fly"],
+      [0, 42, "line_drive"],
+      [0, 74, "line_drive"],
+      [0, 75, "hard_grounder"],
+      // Medium contact
+      [40, 0, "medium_fly"],
+      [40, 24, "medium_fly"],
+      [40, 25, "line_drive"],
+      [40, 52, "line_drive"],
+      [40, 53, "hard_grounder"],
+      [40, 73, "hard_grounder"],
+      [40, 74, "weak_grounder"],
+      // Weak contact
+      [80, 0, "pop_up"],
+      [80, 23, "pop_up"],
+      [80, 24, "medium_fly"],
+      [80, 33, "medium_fly"],
+      [80, 34, "line_drive"],
+      [80, 45, "line_drive"],
+      [80, 46, "weak_grounder"],
+    ] as const)("contactRoll %i, typeRoll %i → %s", (contactRoll, typeRoll, expected) => {
+      expect(resolveBattedBallType(contactRoll, typeRoll)).toBe(expected);
     });
-    it("typeRoll 40–74 → line_drive", () => {
-      expect(resolveBattedBallType(0, 50)).toBe("line_drive");
-    });
-    it("typeRoll ≥ 75 → hard_grounder", () => {
-      expect(resolveBattedBallType(0, 80)).toBe("hard_grounder");
-    });
-  });
 
-  describe("medium contact (20 ≤ contactRoll < 55)", () => {
-    it("typeRoll < 35 → medium_fly", () => {
-      expect(resolveBattedBallType(40, 10)).toBe("medium_fly");
-    });
-    it("typeRoll 35–54 → hard_grounder", () => {
-      expect(resolveBattedBallType(40, 40)).toBe("hard_grounder");
-    });
-    it("typeRoll 55–74 → line_drive", () => {
-      expect(resolveBattedBallType(40, 60)).toBe("line_drive");
-    });
-    it("typeRoll ≥ 75 → weak_grounder", () => {
-      expect(resolveBattedBallType(40, 80)).toBe("weak_grounder");
-    });
-  });
-
-  describe("weak contact (contactRoll ≥ 55)", () => {
-    it("typeRoll < 35 → pop_up", () => {
-      expect(resolveBattedBallType(80, 10)).toBe("pop_up");
-    });
-    it("typeRoll 35–79 → weak_grounder", () => {
-      expect(resolveBattedBallType(80, 50)).toBe("weak_grounder");
-    });
-    it("typeRoll ≥ 80 → medium_fly", () => {
-      expect(resolveBattedBallType(80, 85)).toBe("medium_fly");
+    it("low pitches bring more grounders than high ones", () => {
+      const grounders = (pitchType: PitchType): number =>
+        Array.from({ length: 100 }, (_, roll) =>
+          resolveBattedBallType(40, roll, { pitchType }),
+        ).filter((type) => type.endsWith("grounder")).length;
+      expect(grounders("curveball")).toBeGreaterThan(grounders("fastball"));
     });
   });
 
@@ -385,16 +426,16 @@ describe("resolveBattedBallType", () => {
     });
 
     it("power + medium contact + typeRoll ≥ 15 → no boost (normal medium outcome)", () => {
-      // typeRoll=20 ≥ 15 → powerBoost is false → medium → typeRoll=20 < 35 → medium_fly
+      // typeRoll=20 ≥ 15 → powerBoost is false → medium → typeRoll=20 < 25 → medium_fly
       expect(resolveBattedBallType(40, 20, { strategy: "power" })).toBe("medium_fly");
     });
   });
 
   describe("pitcher stats affect contact quality", () => {
     it("high pitcher velocity reduces hard contact threshold (contact quality suppressed)", () => {
-      // No mods: hardThreshold=20; contactRoll=17 < 20 → hard → typeRoll=10 < 40 → deep_fly
+      // No mods: hardThreshold=20; contactRoll=17 < 20 → hard → typeRoll=10 < 42 → deep_fly
       // velocityMod=20, movementMod=20: hardThreshold = max(10, 20 - round(40/10)) = 16
-      //   contactRoll=17 ≥ 16 → medium → typeRoll=10 < 35 → medium_fly
+      //   contactRoll=17 ≥ 16 → medium → typeRoll=10 < 25 → medium_fly
       expect(resolveBattedBallType(17, 10)).toBe("deep_fly");
       expect(
         resolveBattedBallType(17, 10, { pitcherVelocityMod: 20, pitcherMovementMod: 20 }),
@@ -404,8 +445,8 @@ describe("resolveBattedBallType", () => {
 
   describe("pitcher fatigue increases hard contact (batted ball quality rises)", () => {
     it("tired pitcher: contactRoll=21 becomes hard (was medium with fresh pitcher)", () => {
-      // fatigueFactor=1.0: hardThreshold=20; 21 ≥ 20 → medium → typeRoll=10 < 35 → medium_fly
-      // fatigueFactor=1.4: hardThreshold=20+round(0.4*10)=24; 21 < 24 → hard → typeRoll=10 < 40 → deep_fly
+      // fatigueFactor=1.0: hardThreshold=20; 21 ≥ 20 → medium → typeRoll=10 < 25 → medium_fly
+      // fatigueFactor=1.4: hardThreshold=20+round(0.4*10)=24; 21 < 24 → hard → typeRoll=10 < 42 → deep_fly
       const freshResult = resolveBattedBallType(21, 10, { fatigueFactor: 1.0 });
       const tiredResult = resolveBattedBallType(21, 10, { fatigueFactor: 1.4 });
       expect(freshResult).toBe("medium_fly");

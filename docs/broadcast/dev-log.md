@@ -2,6 +2,62 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Swings that match measured hitters
+
+- The swing was compared with twelve adult hitters measured by Escamilla and others ("A comparison of age level on baseball hitting kinematics", Journal of Applied Biomechanics, 2009). Ours had a soft front leg, a back leg that hardly drove, bent arms at contact, a slow bat and a stop at the end.
+- Now, in every stance and for a ball hit up the middle, knees, elbows, hips and shoulders at landing and at contact are within two standard deviations of theirs. Pulled, low and high balls move the trunk and hands away from that on purpose. The front foot lands 0.07 s before the hands go, contact comes 0.14 s after that, and the bat meets the ball at 24 to 34 m/s. `motion/batting.test.ts` holds it there.
+- The bat slows down gradually and ends over the front shoulder, behind the back. A third of hitters let the top hand go while the bat is still moving, and run or recover from there.
+- After a miss the body starts to unwind as the bat comes to rest. It used to hold the finish for about half a second.
+- A hitter who takes the pitch strides the same way as one who swings, to within 3 cm, so the stride doesn't give the decision away.
+- The hands sit closer together on the handle.
+- Found by tests over whole games on the way: a pitcher who covered first started again from the rubber and twisted, and a hitter on a home run trotted through the edge of the first baseman. The pitcher now sets off once, and infielders step back for a trot.
+- The practice swing beside the box no longer lengthens breaks between innings: 29.0 s to 26.9 s on average over a simulated game. It shows only when there is time for it.
+- The paper's numbers are used as limits in a test; none of its text, pictures or data files are included. No download added.
+
+## 2026-12-22 — Slides and dives that fit the play
+
+- Runners now have four ways into a bag: feet first and staying down until the call, a pop-up slide, a hook slide away from the tag, and a headfirst dive with a hand kept on the bag. Before this every slide was the same feet-first one.
+- What is known as the ball is hit decides which are possible (`slidesAgainst` and `chooseSlide` in `timeline/baserunning.ts`): feet first on a force, a dive, a hook or feet first against a steal's tag, anything on other throws, and no pop-up at home. Safe or out plays no part, because the slide comes before the call. Stable text about the play picks one, never the game's random numbers. The runner reaches the bag at the same moment as before.
+- On a steal the tag goes on whatever reaches for the bag, a hand or a foot.
+- The hook is only used by those who move right-handed. Only a left-handed batter stretching a hit slides mirrored, and the hook would take them into the tag.
+- Fixed with it: both legs up in a V on the feet-first slide, knees up to 6 cm under the dirt in the dive, slides that stopped just outside third base and beside home plate, and, at the quicker speeds, a runner who jumped back almost 4 m when the next play began during the slide.
+- The game has no pickoff throws, so there is no dive back to the bag.
+- Reviewed with the BMAD code review and a game review, which found the slide giving away the call, a diver tagged after letting go of the bag, and a hook that began with a hop. A second round found a catcher who glided after a pitch, a diver who got up on hands in the air, and slides on steals that changed with the speed.
+- No download added.
+
+## 2026-12-22 — Celebrations
+
+- Home runs: a short greeting at the plate, a few seconds of jumping about for four runs, then everybody goes in and the high fives are in the dugout. Nobody comes out on the field. Walk-offs: the whole team piles on. Wins in the field: pitcher and catcher shake hands, then two files pass with a slap for everybody. The losing side hangs its heads and walks in.
+- All of it is recorded human movement (67 KB); the hand-keyed cheer, high five and sulk are gone.
+- Everyone leaves and enters the dugout through the gaps in its rail, and people on the move walk round each other.
+- `scripts/broadcast/motion/play/shoot.mjs --sound` films a planned play with its stadium sound.
+- After the owner's first look: everyone who scores treads on the plate in stride instead of stopping short and turning; high fives on the move use the recorded arm, elbow and hand (`motion/borrowArm.ts`); routes round corners that sit close together no longer go back for one frame.
+- Reviewed with the BMAD code review (three reviewers) and a game review; findings and what was left are in PR 323.
+- Tested over whole games in `timeline/celebration/celebration.test.ts`. Real phones not tried.
+
+## 2026-12-22 — Smoother running, arms and substitutes
+
+- Jog and run come from recorded people. Runs push off from where the feet stand, and a foot comes down on every bag.
+- Arms swing from the shoulder between movements instead of moving in a straight line through the chest.
+- Hips come down for a push-off gradually. They used to drop for a single frame at each stride, which looked choppy.
+- People lean by the way they travel, never by the way they face.
+- Pinch hitters stroll out of the dugout on their own side of the bat and take a practice swing.
+
+## 2026-12-22 — More TV graphics
+
+- Opening title with the starting pitchers, both lineups, the line score at every break, "Due up", and career numbers on a hitter's first trip (and beside a new pitcher on wide screens).
+- They run through the existing queue (`components/graphics/`), in the same corner, 66 px tall at most. The opening shows only before the first pitch. At a break "Due up" stands in for the matchup card.
+- Boards and career numbers make way for a manager decision and carry on after it. A shift or substitution during the opening or a break is shown first, then the boards it interrupted, with the new player in them. Brisk drops the first hitter's career card from the opening, because the first pitch comes sooner; Fast keeps only the title and the line score.
+- Career numbers come from finished games on this device, without the current one. Averages need the career page's minimums, 20 at-bats or 10 innings.
+- No download added. Nothing animates opacity or transform.
+- Reviewed with the BMAD code review (three independent reviewers) and a game review as designer, player and QA. The points above about manager moves came from it, as did "Mid 3" in the line score, wider columns for extra innings and as much of the first name as tells two namesakes apart. A second game review, by the game review skill, found lineups cut off on upright tablets; positions now show on wide screens only, so names fit. Left for later: starters' ERA on phones, the dugout shot matching the lineup shown, and Skip clearing the opening without the first pitch.
+
+## 2026-12-22 — Pinch runners
+
+- Replacing the player on a base is now its own play event, `pinch_runner`, with the base. It was reported as a pinch hitter, so the card said "Now batting" and someone walked out with a bat.
+- The new runner jogs from the dugout to the bag, the old one makes room and jogs off, and the card names both and the base. Brisk and Fast pick the runner up part of the way out.
+- The booth has its own words for it. They are not recorded yet, so with the recorded announcers the change is shown without a call.
+
 ## 2026-12-21 — Review findings and lighter ballpark
 
 - Long hits cut to the outfielder; the lens no longer snaps; walks reach first at Fast; fielders follow the ball and stand down.

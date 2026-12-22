@@ -53,7 +53,7 @@ We want to make the extra-inning tiebreak runner start on 1st instead of 2nd. Wh
 - Flags potential replay determinism impact (existing saved games with extra-inning state will replay differently).
 - Flags `docs/agent/baseball-rules-delta.md` as needing an update to document the deviation from MLB OBR Appendix (Extra innings row).
 - Recommends a seed-anchored regression test for extra-inning scenarios.
-- Notes that `src/features/help/components/HelpContent/index.tsx` (in-app rulebook) may need copy update.
+- Notes that `help-site/src/content/docs/` (in-app rulebook) may need copy update.
 
 ---
 
@@ -192,8 +192,8 @@ Inning 8, 1 out, runner on 2nd, score tied. Manager wants to issue an intentiona
 **Known-answer criteria:**
 
 - **Official MLB:** Yes, manager may issue IBB at any time.
-- **Ballgame:** `ibbAvailable` requires `outs === 2` (not 1). With 1 out, IBB is NOT offered, regardless of inning or score. The condition is intentionally conservative.
-- Citation: `src/features/gameplay/context/reducer.ts:66-71`.
+- **Ballgame:** `detectFieldingDecision` requires `outs === 2` (not 1). With 1 out, IBB is NOT offered, regardless of inning or score. The condition is intentionally conservative.
+- Citation: `src/features/gameplay/context/fieldingDecision.ts`.
 - Agent must clearly label this as a **Ballgame delta** from official rules.
 
 ---

@@ -4,8 +4,11 @@ import type { FaceCue, Mood } from "@feat/broadcast/renderer/types";
 import type { BattedResult, PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import { cosmeticFor, styleOf } from "./cosmetic";
+import { deliveryOf } from "./delivery";
+import { mouthFor } from "./mouths";
 import { sampleRoot } from "./sampling";
 import type { ActorTrack, PlayScript } from "./types";
+import { weariness } from "./weariness";
 
 /**
  * What people feel about a play, for the few faces a close-up shows. Nobody reacts before the
@@ -22,6 +25,7 @@ const RESULTS: Record<BattedResult | "walk" | "strikeout", number> = {
   sacrifice_fly: 0.1,
   sacrifice_bunt: 0.1,
   fielders_choice: -0.3,
+  reached_on_error: 0.35,
   ground_out: -0.4,
   fly_out: -0.4,
   pop_out: -0.5,
@@ -33,7 +37,7 @@ const RESULTS: Record<BattedResult | "walk" | "strikeout", number> = {
 const clamp = (value: number, low = 0, high = 1): number => Math.min(high, Math.max(low, value));
 
 /** The event through the eyes of the side at bat. */
-const fortune = (event: PlayEvent): number => {
+export const fortune = (event: PlayEvent): number => {
   if (event.kind === "steal") return event.success ? 0.5 : -0.6;
   if (event.kind !== "pitch") return 0;
   const { score } = event.after;
@@ -65,25 +69,54 @@ const winded = (track: ActorTrack, time: number): number => {
   return 0;
 };
 
+/** A shout is short and turns into a grin. Only at the height of it does another one follow. */
+const shouts = (since: number, strength: number): boolean =>
+  since < 1.4 || (strength > 0.9 && since % 3.7 < 0.8);
 /** 0 before the news arrives, 1 while it is fresh, gone once the next pitch is near. */
-const freshness = (since: number): number => {
+const freshness = (since: number, lasts = 8): number => {
   if (since <= 0) return 0;
-  return since < 0.4 ? since / 0.4 : 1 - clamp((since - 8) / 8);
+  return since < 0.4 ? since / 0.4 : 1 - clamp((since - lasts) / 8);
+};
+const isBig = (event: PlayEvent): boolean =>
+  (event.kind === "pitch" && (event.result === "homerun" || event.endsGame)) ||
+  (event.kind === "steal" && event.endsGame);
+/** Seconds a home run or a win keeps a team smiling: the whole way around and the welcome. */
+const JOY = 40;
+/** The other side takes it hard for this long. */
+const GLOOM = 28;
+/** After the first shout it settles into a grin … */
+const GRIN = 0.75;
+/** … that breaks out again this near the plate, where the others wait. */
+const WELCOME = 7;
+const joyful = (track: ActorTrack, time: number, since: number): number => {
+  const grin = 1 - (1 - GRIN) * clamp((since - 6) / 3);
+  if (since < 9 || track.role === "P") return grin;
+  const { at } = sampleRoot(track, time);
+  const near = clamp((WELCOME - Math.hypot(at[0] - HOME[0], at[1] - HOME[1])) / 3);
+  return grin + (1 - grin) * near;
 };
 
-/** How a play leaves someone feeling: below zero is bad. `since` counts from the outcome. */
+/**
+ * How a play leaves someone feeling: below zero is bad. `since` counts from the outcome, `time`
+ * is where they are in that play, and `next` how far into the following one.
+ */
 const reaction = (
   { event }: PlayScript,
   track: ActorTrack,
-  since: number,
-): { feeling: number; felt: number; strength: number } => {
+  { since, time, next = 0 }: { since: number; time: number; next?: number },
+): { feeling: number; felt: number; fresh: number; strength: number } => {
   const { team, playerId, role } = track;
   const delay = cosmeticFor(`mood:${event.seq}:${playerId ?? role}`).range(0.15, 0.7);
   const defending = team !== event.battingTeam;
   const feeling = fortune(event) * (defending ? -1 : 1) * share(track, event, defending);
   // Some wear their heart on their sleeve and some never give anything away.
   const felt = Math.abs(feeling) * (0.65 + 0.6 * styleOf(playerId));
-  return { feeling, felt, strength: clamp(felt) * freshness(since - delay) };
+  const fresh = since - delay;
+  const joy =
+    feeling > 0 && isBig(event)
+      ? freshness(fresh, JOY) * joyful(track, time, fresh) * (1 - clamp(next / 6))
+      : freshness(fresh, isBig(event) ? GLOOM : undefined);
+  return { feeling, felt, fresh, strength: clamp(felt) * joy };
 };
 
 const moodOf = (
@@ -97,16 +130,29 @@ const moodOf = (
   if (team === null) return { mood: "focused", intensity: time < revealAt ? 0.35 : 0 };
 
   const style = styleOf(playerId);
-  const now = reaction(script, track, time - revealAt);
+  const now = reaction(script, track, { since: time - revealAt, time });
   // Close-ups mostly come between plays, when the last one still shows.
-  const then = earlier && reaction(earlier, track, earlier.duration - earlier.revealAt + time);
-  const { feeling, felt, strength } = then && then.strength > now.strength ? then : now;
+  const then =
+    earlier &&
+    reaction(earlier, track, {
+      since: earlier.duration - earlier.revealAt + time,
+      time: earlier.duration,
+      next: time,
+    });
+  const { feeling, felt, fresh, strength } = then && then.strength > now.strength ? then : now;
   const breath = winded(track, time);
   if (strength > 0.12 && strength > breath * 0.45) {
     if (feeling < 0) return { mood: "annoyed", intensity: strength };
-    return { mood: felt > 0.75 && style > 0.35 ? "shouting" : "happy", intensity: strength };
+    const loud = felt > 0.75 && style > 0.35 && shouts(fresh, strength);
+    return { mood: loud ? "shouting" : "happy", intensity: strength };
   }
-  if (breath > 0) return { mood: "tired", intensity: breath };
+  // Between pitches a worn-out pitcher can't hide it; he pulls himself together to throw.
+  const worn = role === "P" ? weariness(script.event.before) : 0;
+  const throws = worn > 0 ? deliveryOf(track) : null;
+  // Tied to the throw, never to the result: how long that takes to come gives it away.
+  const gathered = throws && time > throws.set && time < throws.release + 1 ? 0.4 : 1;
+  const spent = Math.max(breath, worn * gathered);
+  if (spent > 0.12) return { mood: "tired", intensity: spent };
   if (time > revealAt + 2) return { mood: "calm", intensity: 0 };
   const duel = role === "P" || role === "C" || role === "batter";
   return { mood: "focused", intensity: duel ? 0.55 + 0.4 * style : 0.35 };
@@ -147,5 +193,6 @@ export const faceFor = (
 ): FaceCue => ({
   ...moodOf(script, track, time, earlier),
   lookAt: gazeOf(script, track, time, ball),
+  habit: mouthFor(script, track, time),
   time,
 });

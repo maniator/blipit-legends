@@ -1,7 +1,14 @@
-import { HITTER_STAT_CAP, PITCHER_STAT_CAP } from "@feat/customTeams/statBudget";
+import {
+  HITTER_STAT_CAP,
+  hitterStatTotal,
+  isHitterOverCap,
+  PITCHER_STAT_CAP,
+} from "@feat/customTeams/statBudget";
+import { estimatedFielding } from "@shared/utils/fielding";
+import { parseTeamColors } from "@shared/utils/teamColors";
 
 import { generatePlayerId } from "@storage/generateId";
-import type { TeamPlayer, TeamRoster } from "@storage/types";
+import type { TeamColors, TeamPlayer, TeamRoster } from "@storage/types";
 
 import { buildPlayerSig } from "./customTeamSignatures";
 
@@ -67,6 +74,12 @@ export function sanitizeAbbreviation(value: string): string {
   return abbr;
 }
 
+export function requireTeamColors(value: unknown): TeamColors {
+  const colors = parseTeamColors(value);
+  if (!colors) throw new Error("Team colors must be two #rrggbb values");
+  return colors;
+}
+
 /**
  * Clamps a stat value to [STAT_MIN, STAT_MAX].
  * Non-finite inputs (NaN, Infinity, null, undefined coerced via Number) default
@@ -79,6 +92,32 @@ export function clampStat(value: number): number {
 }
 
 /**
+ * Keeps a fielding rating only when there is one. Writing a default would change the
+ * fingerprint of every player saved before the rating existed.
+ */
+const optionalFielding = (fielding: unknown): { fielding?: number } =>
+  typeof fielding === "number" && Number.isFinite(fielding)
+    ? { fielding: clampStat(fielding) }
+    : {};
+
+/**
+ * Returns a player whose fielding rating no longer depends on their ID. Call it before
+ * giving a player a new ID, because an unset rating is estimated from the ID.
+ */
+export function pinFielding(player: TeamPlayer): TeamPlayer {
+  if (player.role === "pitcher") {
+    const { pitching } = player;
+    const fielding = pitching?.fielding ?? estimatedFielding(player.id);
+    return { ...player, pitching: { ...pitching, fielding } };
+  }
+  const { batting } = player;
+  return {
+    ...player,
+    batting: { ...batting, fielding: batting?.fielding ?? estimatedFielding(player.id) },
+  };
+}
+
+/**
  * Returns a new player object with all individual stats clamped to [STAT_MIN, STAT_MAX].
  * Does not validate totals — call `validatePlayerStatCaps` after this if needed.
  */
@@ -88,6 +127,7 @@ export function clampPlayerStats(player: TeamPlayer): TeamPlayer {
     power: clampStat(batting.power),
     speed: clampStat(batting.speed),
     stamina: clampStat(batting.stamina ?? DEFAULT_BATTING_STAMINA),
+    ...optionalFielding(batting.fielding),
   });
 
   const clampedPitching = (pitching: NonNullable<TeamPlayer["pitching"]>) => ({
@@ -95,6 +135,7 @@ export function clampPlayerStats(player: TeamPlayer): TeamPlayer {
     control: clampStat(pitching.control),
     movement: clampStat(pitching.movement),
     stamina: clampStat(pitching.stamina ?? DEFAULT_PITCHING_STAMINA),
+    ...optionalFielding(pitching.fielding),
   });
 
   if (player.role === "pitcher") {
@@ -112,7 +153,8 @@ export function clampPlayerStats(player: TeamPlayer): TeamPlayer {
 
 /**
  * Validates that a player's stat totals do not exceed the enforced caps:
- * - Hitter cap (HITTER_STAT_CAP): contact + power + speed ≤ 150 (non-pitchers)
+ * - Hitter cap (HITTER_STAT_CAP): contact + power + speed + half of fielding ≤ 180. A bat
+ *   within 150 is fine with any glove, since the player may have come with it (non-pitchers)
  * - Pitcher cap (PITCHER_STAT_CAP): velocity + control + movement ≤ 160 (non-batters)
  *
  * Called after individual stats are clamped to 0–100 so that clamping always
@@ -134,11 +176,13 @@ export function validatePlayerStatCaps(
 ): void {
   if (player.role !== "pitcher") {
     const { contact, power, speed } = player.batting;
-    const total = contact + power + speed;
-    if (total > HITTER_STAT_CAP) {
+    const fielding = player.batting.fielding ?? estimatedFielding(player.id);
+    const stats = { contact, power, speed, fielding };
+    if (isHitterOverCap(stats, fielding)) {
       throw new Error(
         `roster ${section}[${index}] batting stat cap exceeded: ` +
-          `contact(${contact}) + power(${power}) + speed(${speed}) = ${total} > ${HITTER_STAT_CAP}`,
+          `contact(${contact}) + power(${power}) + speed(${speed}) + half of fielding(${fielding}) = ` +
+          `${hitterStatTotal(stats)} > ${HITTER_STAT_CAP}`,
       );
     }
   }
@@ -209,6 +253,7 @@ export function sanitizePlayer(
     stamina: clampStat(
       requireFiniteNumber(batting.stamina, `roster ${section}[${index}].batting.stamina`),
     ),
+    ...optionalFielding(batting.fielding),
   });
 
   const sanitizePitching = (pitching: NonNullable<TeamPlayer["pitching"]>) => ({
@@ -224,6 +269,7 @@ export function sanitizePlayer(
     stamina: clampStat(
       requireFiniteNumber(pitching.stamina, `roster ${section}[${index}].pitching.stamina`),
     ),
+    ...optionalFielding(pitching.fielding),
   });
 
   const pitchingRole = player.role === "pitcher" ? player.pitchingRole : undefined;
@@ -257,10 +303,11 @@ export function sanitizePlayer(
   // Preserve stable imported IDs to keep long-term player identity intact.
   // Only editor-temporary IDs (ep_*) or empty IDs are remapped to a fresh DB ID.
   const incomingId = typeof player.id === "string" ? player.id.trim() : "";
-  const resolvedId =
-    incomingId.length > 0 && !incomingId.startsWith("ep_") ? incomingId : generatePlayerId();
-  const fingerprint = buildPlayerSig(sanitized);
-  return { ...sanitized, id: resolvedId, fingerprint };
+  const keepsId = incomingId.length > 0 && !incomingId.startsWith("ep_");
+  const resolvedId = keepsId ? incomingId : generatePlayerId();
+  // The editor showed an estimate based on the temporary ID, so keep that number.
+  const saved = keepsId || incomingId === "" ? sanitized : pinFielding(sanitized);
+  return { ...saved, id: resolvedId, fingerprint: buildPlayerSig(saved) };
 }
 
 export function buildRoster(input: {

@@ -15,10 +15,11 @@
 ├── eslint.config.mjs               # ESLint flat config (TS + React + import-sort + Prettier + e2e overrides)
 ├── tsconfig.json                   # TypeScript config with path aliases (jsx: react-jsx)
 ├── vite.config.ts                  # Vite + Vitest config: React plugin, path aliases, vite-plugin-pwa, test section
-├── playwright.config.ts            # Playwright E2E config: 7 projects (determinism + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
+├── playwright.config.ts            # Playwright E2E config: 8 projects (determinism + broadcast + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
 ├── package.json                    # Scripts, dependencies, Husky/Commitizen config
 ├── yarn.lock
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
+├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
 │   ├── manifest.webmanifest        # PWA manifest: name "Ballgame", icons, theme_color #000000
 │   ├── og-image.png                # OG / Twitter card image (stable URL: /og-image.png)
@@ -85,6 +86,7 @@
     │   └── types.ts                # Central re-export hub — feature-owned types live in their feature's
     │                               #   storage/types.ts; all @storage/types imports remain valid through re-exports
     ├── features/                   # Feature-first domain code (preferred destination for new code)
+    │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
     │   ├── exhibition/             # /exhibition/new route — New Game setup
     │   │   ├── pages/ExhibitionSetupPage/
     │   │   │   ├── index.tsx           # Full-page Exhibition Setup — primary New Game entry point (/exhibition/new)
@@ -96,15 +98,11 @@
     │   │   ├── components/CustomTeamMatchup/
     │   │   │   └── index.tsx       # Custom team matchup selector (home/away + managed-team tabs)
     │   │   └── styles.ts           # Shared styled components for exhibition (CustomTeamMatchup tab styles)
-    │   ├── help/                   # /help route + in-game modal
-    │   │   ├── pages/HelpPage/
-    │   │   │   ├── index.tsx           # Standalone How to Play page at /help
-    │   │   │   └── styles.ts           # Styled components for help page
-    │   │   ├── components/HelpContent/
-    │   │   │   ├── index.tsx           # All help sections JSX (reused by HelpPage + InstructionsModal)
-    │   │   │   └── styles.ts           # Section + list styled components for help content
+    │   ├── help/                   # In-game help window (the help itself is in help-site/)
+    │   │   ├── helpAddress.ts          # Addresses and the close message shared with help-site/
+    │   │   ├── pages/HelpFallbackPage/ # /help addresses that are not a help page
     │   │   └── components/InstructionsModal/
-    │   │       ├── index.tsx           # Full-screen scrollable <dialog>; collapsible <details> sections; ✕ close button
+    │   │       ├── index.tsx           # "?" button and the window that frames /help/
     │   │       └── styles.ts           # Styled components for modal; HelpButton re-exported from GameControls/styles
     │   ├── saves/                  # /saves route + save persistence
     │   │   ├── pages/SavesPage/
@@ -114,6 +112,7 @@
     │   │   │   ├── index.tsx           # Save management overlay: list, create, load, delete, export, import
     │   │   │   ├── styles.ts           # Styled components for saves modal
     │   │   │   └── useSavesModal.ts    # Hook: calls useSaveStore for all save CRUD operations
+    │   │   ├── components/SaveLimitNotice/  # Warns before a new game replaces the oldest save
     │   │   ├── components/SaveSlotList/
     │   │   │   ├── index.tsx           # Save row list UI + Load/Export/Delete buttons
     │   │   │   └── styles.ts           # Styled components for save slot list
@@ -154,7 +153,7 @@
     │   │   │   ├── editorState.ts      # EditorState, EditorAction, editorReducer, validateEditorState
     │   │   │   │                       #   TRANSFER_PLAYER: { fromSection, toSection, playerId, toIndex }
     │   │   │   ├── playerConstants.ts  # DEFAULT_LINEUP_POSITIONS, BATTER_POSITION_OPTIONS, PITCHER_POSITION_OPTIONS
-    │   │   │   ├── statBudget.ts       # HITTER_STAT_CAP (150), PITCHER_STAT_CAP (160), hitterStatTotal, pitcherStatTotal
+    │   │   │   ├── statBudget.ts       # HITTER_STAT_CAP (180, fielding at half price), PITCHER_STAT_CAP (160), hitterStatTotal, pitcherStatTotal
     │   │   │   └── styles.ts           # Styled components; includes ImportPlayerBtn, PlayerDuplicateBanner
     │   │   ├── adapters/
     │   │   │   └── customTeamAdapter.ts  # customTeamToDisplayName, customTeamToGameId,
@@ -170,6 +169,7 @@
     │   │       ├── schema.ts               # customTeamsSchema v3 (v0→v1→v2→v3 migrations)
     │   │       └── types.ts                # CustomTeamDoc, TeamPlayer, CreateCustomTeamInput, …
     │   └── gameplay/               # Gameplay simulation engine, shell components, hooks, and pages
+    │       ├── analytics/          # Reports game starts and finishes; see docs/analytics.md
     │       ├── components/
     │       │   ├── AppShell/
     │       │   │   └── index.tsx       # Pure layout component: renders <Outlet context={outletContext} />; provides AppShellOutletContext
@@ -217,11 +217,18 @@
     │       │   │   └── index.tsx       # Live batting stats table
     │       │   ├── RootLayout/index.tsx  # Top-level layout wrapper with ErrorBoundary
     │       │   ├── SubstitutionPanel/index.tsx  # Pinch hitter substitution UI
-    │       │   └── TeamTabBar/
-    │       │       ├── styles.ts       # Styled components for team tab bar
-    │       │       └── index.tsx       # Tab bar for switching between home/away team stats
+    │       │   ├── TeamTabBar/
+    │       │   │   ├── styles.ts       # Styled components for team tab bar
+    │       │   │   └── index.tsx       # Tab bar for switching between home/away team stats
+    │       │   └── UmpireCrew/
+    │       │       ├── styles.ts       # Styled components for the umpire list
+    │       │       └── index.tsx       # Names the four umpires working the game
     │       ├── constants/
     │       │   └── pitchTypes.ts       # PitchType enum + selectPitchType, pitchName helpers
+    │       ├── umpires/                # Who umpires each game (never touches the shared PRNG)
+    │       │   ├── types.ts            # Umpire, GameUmpires
+    │       │   ├── pool.ts             # 40 invented umpires in 10 crews; list order is part of the seed contract
+    │       │   └── assignUmpires.ts    # umpiresForSeed (exhibition), umpiresForSeasonGame (series crews, daily rotation)
     │       ├── context/                # Simulation engine — strict cycle-free dependency order
     │       │   ├── index.tsx           # GameContext, useGameContext(), State, ContextValue, GameProviderWrapper
     │       │   │                       #   Exports: LogAction, GameAction, Strategy, DecisionType, OnePitchModifier
@@ -229,11 +236,16 @@
     │       │   ├── advanceRunners.ts   # advanceRunners(type, baseLayout) — pure base-advancement logic
     │       │   ├── gameOver.ts         # checkGameOver, checkWalkoff, nextHalfInning
     │       │   ├── playerOut.ts        # playerOut — handles out count, 3-out half-inning transitions
-    │       │   ├── hitBall.ts          # hitBall — pop-out check, callout log, run scoring
+    │       │   ├── ballInPlay/         # Pure model of a batted ball: launch → flight → pursuit → throws and runners
+    │       │   │                       #   policy.ts holds the players' choices; playInput.ts is the only file that reads State
+    │       │   ├── earnedRuns.ts       # Which runs are unearned
+    │       │   ├── hitBall.ts          # handleBallInPlay + applyPlay (writes a play into State); hitBall for walks and bunts
     │       │   ├── buntAttempt.ts      # buntAttempt — fielder's choice, sacrifice bunt, bunt single, pop-out
     │       │   ├── playerActions.ts    # playerStrike, playerBall, playerWait, stealAttempt
     │       │   ├── reducer.ts          # Reducer factory; exports detectDecision(), re-exports stratMod
+    │       │   ├── fieldingDecision.ts # detectFieldingDecision(): intentional walk for the team in the field
     │       │   ├── handlers/           # Action-specific reducer handlers (decisions, lifecycle, setup, sim)
+    │       │   ├── pitchLocation/      # Where each pitch crossed the plate (State.atBatPitches); never affects results
     │       │   └── pitchSimulation/    # Pitch simulation modules (battedBall, fatigue, swingDecision, swingOutcome)
     │       ├── hooks/
     │       │   ├── useAutoPlayScheduler.ts  # Speech-gated setTimeout scheduler; pauses on manager decisions
@@ -260,6 +272,7 @@
     │   ├── hooks/
     │   │   └── useCustomTeams.ts   # useLiveRxQuery wrapper for the customTeams RxDB collection
     │   └── utils/
+    │       ├── analytics.ts        # sendEvent: fixed codes to Google Analytics, live site only
     │       ├── logger.ts           # Shared colored console logger; exports createLogger(tag) + appLog singleton
     │       ├── mediaQueries.ts     # Breakpoints + mq helpers: mq.mobile, mq.desktop, mq.tablet, mq.notMobile
     │       ├── rng.ts              # Seeded PRNG (mulberry32): initSeed, reinitSeed, random, getSeed, getRngState, restoreRng, restoreSeed, generateFreshSeed
@@ -269,7 +282,7 @@
     │           └── computeBattingStatsFromLogs.ts  # Batting stat aggregation (used by gameplay + careerStats)
 ```
 
-Tests are **co-located** next to their source files (e.g. `src/features/gameplay/context/strategy.test.ts`, `src/features/gameplay/hooks/useGameAudio.test.ts`, `src/features/gameplay/components/Ball/Ball.test.tsx`). The only test files that do NOT live next to a source file are the shared helpers in `src/test/`.
+Tests are **co-located** next to their source files (e.g. `src/features/gameplay/context/strategy.test.ts`, `src/features/gameplay/hooks/useGameAudio.test.ts`, `src/features/gameplay/components/Ball/Ball.test.tsx`). The only test files that do NOT live next to a source file are the shared helpers in `src/test/` and `src/test/safetyNet/`, which checks recorded leagues and old databases and must not move with the code it checks.
 
 ---
 

@@ -1,3 +1,4 @@
+import type { State } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import * as rngModule from "@shared/utils/rng";
 import { act, renderHook } from "@testing-library/react";
@@ -65,15 +66,15 @@ describe("usePitchDispatch", () => {
   });
 
   it("dispatches hit when swing produces contact", () => {
-    // Mock sequence: pitch type (0→fastball), swing (0.001→1<360→swing),
-    // swing outcome (0.9→90≥55→contact), contact roll (0.0→0<25→hard),
+    // Mock sequence: pitch type (0→fastball), swing (0.001→1<390→swing),
+    // swing outcome (0.9→90≥64→contact), contact roll (0.0→0<25→hard),
     // hit type roll (0.5→50 ≥ 40 and < 75 → line_drive).
     const dispatch = vi.fn();
     const state = makeState({ defensiveShiftOffered: true });
     vi.spyOn(rngModule, "random")
       .mockReturnValueOnce(0.0) // pitch type → fastball
-      .mockReturnValueOnce(0.001) // swing roll: 1 < 360 → swing
-      .mockReturnValueOnce(0.9) // swing outcome: 90 ≥ 55 → contact
+      .mockReturnValueOnce(0.001) // swing roll: 1 < 390 → swing
+      .mockReturnValueOnce(0.9) // swing outcome: 90 ≥ 64 → contact
       .mockReturnValueOnce(0.0) // contact quality: 0 < 25 → hard
       .mockReturnValueOnce(0.5); // hit type: 50 → line_drive
 
@@ -254,14 +255,14 @@ describe("usePitchDispatch", () => {
 });
 
 describe("usePitchDispatch — power strategy hits", () => {
-  // power swing rate: computeSwingRate(0, { strategy: "power", pitchType: "fastball" }) = floor(360 * 0.95) = 342
-  // Contact path: swing roll 0.001 (1<342), swing outcome 0.9 (90≥55→contact)
+  // power swing rate: computeSwingRate(0, { strategy: "power", pitchType: "fastball" }) = round(390 * 0.95) = 371
+  // Contact path: swing roll 0.001 (1<371), swing outcome 0.9 (90≥64→contact)
   const makeHitState = (contactRoll: number, typeRoll: number) => {
     const state = makeState({ defensiveShiftOffered: true });
     vi.spyOn(rngModule, "random")
       .mockReturnValueOnce(0.0) // pitch type → fastball
-      .mockReturnValueOnce(0.001) // swing roll: 1 < 342 → swing
-      .mockReturnValueOnce(0.9) // swing outcome: 90 ≥ 55 → contact
+      .mockReturnValueOnce(0.001) // swing roll: 1 < 371 → swing
+      .mockReturnValueOnce(0.9) // swing outcome: 90 ≥ 64 → contact
       .mockReturnValueOnce(contactRoll / 100) // contact quality roll
       .mockReturnValueOnce(typeRoll / 100); // hit type roll
     return state;
@@ -451,6 +452,68 @@ describe("usePitchDispatch — AI intentional walk (pitch-replacing)", () => {
     // Must NOT also dispatch a normal pitch action in the same tick.
     expect(dispatch).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: expect.stringMatching(/^(strike|foul|hit|wait)$/) }),
+    );
+  });
+});
+
+describe("usePitchDispatch — intentional walk belongs to the fielding team", () => {
+  const PITCH = { type: expect.stringMatching(/^(strike|foul|hit|wait)$/) };
+
+  /** Runs one tick with the walk available: runner on 2nd, 2 outs, 8th inning, tied. */
+  const tick = (
+    managedTeam: 0 | 1,
+    { skipDecision = false, ...overrides }: Partial<State> & { skipDecision?: boolean } = {},
+  ) => {
+    const dispatch = vi.fn();
+    vi.spyOn(rngModule, "random").mockReturnValue(0.5);
+    const { result } = renderHook(() =>
+      usePitchDispatch({
+        dispatch,
+        currentState: makeState({
+          atBat: 0,
+          baseLayout: [0, 1, 0],
+          outs: 2,
+          inning: 8,
+          score: [2, 2],
+          ...overrides,
+        }),
+        managerMode: true,
+        strategy: "balanced",
+        managedTeam,
+        skipDecision,
+        allTeamPitcherRoles: [{}, {}],
+      }),
+    );
+    act(() => result.current());
+    return dispatch;
+  };
+
+  it("asks the human while their team is in the field, and holds the pitch", () => {
+    const dispatch = tick(1);
+    expect(dispatch.mock.calls).toEqual([
+      [{ type: "set_pending_decision", payload: { kind: "ibb" } }],
+    ]);
+  });
+
+  it("never asks the human to walk their own batter: the AI in the field decides", () => {
+    const dispatch = tick(0);
+    expect(dispatch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "set_pending_decision" }),
+    );
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "intentional_walk" }));
+    expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining(PITCH));
+  });
+
+  it("does not ask for a batting decision when the AI is about to walk the batter", () => {
+    const dispatch = tick(0, { balls: 0, strikes: 2 });
+    expect(dispatch.mock.calls.map(([action]) => action.type)).toEqual(["intentional_walk"]);
+  });
+
+  it("pitches to the batter after the human declines, without the AI batting side walking itself", () => {
+    const dispatch = tick(1, { skipDecision: true });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining(PITCH));
+    expect(dispatch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "intentional_walk" }),
     );
   });
 });

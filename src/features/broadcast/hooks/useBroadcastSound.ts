@@ -1,12 +1,13 @@
 import * as React from "react";
 
 import { createStadiumAudio } from "@feat/broadcast/audio";
-import type { AudioChannel, StadiumAudio } from "@feat/broadcast/audio/types";
+import type { AudioChannel, CrowdMusic, StadiumAudio } from "@feat/broadcast/audio/types";
 import type { BoothConductor } from "@feat/broadcast/booth";
 import {
   createBoothConductor,
   createCommentaryWriter,
   createVoiceEngine,
+  gameRecordings,
 } from "@feat/broadcast/booth";
 import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
@@ -47,11 +48,13 @@ interface Options {
   paused: boolean;
   /** Reads the game as the simulator knows it, for resetting the booth's memory. */
   state: () => State;
+  /** Tells the stands what the organ is playing, and null when it stops. */
+  onMusic: (music: CrowdMusic | null) => void;
 }
 
 /** Stadium sound and the booth, for as long as the broadcast is on screen. */
 export const useBroadcastSound = (options: Options): BroadcastSound => {
-  const { identity, game, settings, paused, state } = options;
+  const { identity, game, settings, paused, state, onMusic } = options;
   const audioRef = React.useRef<StadiumAudio | null>(null);
   const boothRef = React.useRef<BoothConductor | null>(null);
   const engineRef = React.useRef<SwitchingEngine | null>(null);
@@ -61,8 +64,8 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const [caption, setCaption] = React.useState<BoothLine | null>(null);
   const [voice, setVoice] = React.useState<VoiceEngineKind>("silent");
   const [voiceReason, setVoiceReason] = React.useState<string | null>(null);
-  const latest = React.useRef({ settings, state, paused });
-  latest.current = { settings, state, paused };
+  const latest = React.useRef({ settings, state, paused, onMusic });
+  latest.current = { settings, state, paused, onMusic };
 
   const checked = React.useRef<Promise<unknown>>(Promise.resolve());
 
@@ -76,6 +79,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   React.useEffect(() => {
     const audio = createStadiumAudio({ identity, game });
     audioRef.current = audio;
+    const stopListening = audio.onMusic((music) => latest.current.onMusic(music));
     setAnnouncementsSuppressed(true);
     applyVolumes();
     const unlock = () => void audio.unlock();
@@ -84,16 +88,26 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     window.addEventListener("keydown", unlock);
 
     const voices = studioVoicePack();
+    const recordings = gameRecordings();
     let live = true;
     started.current = false;
     const createVoice = () => {
       const engine: VoiceEngine = createVoiceEngine({
         output: () => audio.boothInput(),
         pack: voices,
+        recordings,
         onKindChange: (kind, reason) => {
           if (!live) return;
           if (inUse === engine) setVoice(kind);
           setVoiceReason(reason);
+        },
+        betweenPlays: (takeOver) => {
+          if (inUse !== engine || !started.current) takeOver();
+          else
+            nextVoice.current = () => {
+              nextVoice.current = null;
+              takeOver();
+            };
         },
       });
       return engine;
@@ -101,7 +115,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     let inUse: VoiceEngine | null = null;
     inUse = createVoice();
     const engine = createSwitchingEngine(inUse);
-    const writer = createCommentaryWriter();
+    const writer = createCommentaryWriter(recordings);
     writer.reset(latest.current.state());
     engineRef.current = engine;
     boothRef.current = createBoothConductor({ writer, engine, onLine: setCaption });
@@ -158,6 +172,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
       engineRef.current = null;
       audioRef.current = null;
       audio.dispose();
+      stopListening();
       setAnnouncementsSuppressed(false);
     };
   }, [identity, game, applyVolumes]);

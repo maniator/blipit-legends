@@ -25,8 +25,8 @@ beforeAll(() => {
     return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
   });
   vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
-  game = filmGame(42);
-}, 60_000);
+  game = [...filmGame(42), ...filmGame(43)];
+}, 300_000);
 afterAll(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -48,7 +48,9 @@ it.each([
         (s) => s.kind === "held" && s.by === role && s.hand === "glove",
       );
       const track = script.actors.find((a) => a.role === role);
-      if (!held || !track || held.t1 - held.t0 < 0.3 || gaps.length === 8) continue;
+      if (!held || !track || gaps.length === 8) continue;
+      // Some plays end with the ball just arriving.
+      if (Math.min(held.t1, script.duration) - held.t0 < 0.3) continue;
       const character = library.create({
         id: role,
         kind: "player",
@@ -88,5 +90,5 @@ it.each([
     expect(gaps.length).toBeGreaterThan(role === "SS" ? 0 : 7);
     expect(gaps.filter(({ gap }) => gap < -SUNK || gap > LOOSE)).toEqual([]);
   },
-  60_000,
+  300_000,
 );

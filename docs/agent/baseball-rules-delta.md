@@ -36,64 +36,79 @@ The PM Agent must consult this document for every baseball-rule question. Respon
 
 ### Walk (base on balls)
 
-| Rule area                               | Official MLB                                                           | Ballgame implementation                                                                                                                                                                                               | Status                              | Source                                                                    |
-| --------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------- |
-| Walk advancement                        | Force advancement only — non-forced runners do not move                | Walk handled via `advanceRunners(Hit.Walk, …)`: runners advance only if forced by the batter taking 1st                                                                                                               | ✅ Matches MLB                      | `advanceRunners.ts:69-104`                                                |
-| Intentional walk (IBB) — pitch sequence | 4 intentional pitches thrown; manager signals umpire (rule 5.05(b)(2)) | Single pitch event: in the `case "intentional_walk"` branch, `incrementPitchCount` fires once, then `hitBall(Hit.Walk, …)` — no 4-pitch sequence                                                                      | ⚠️ Delta                            | `playerOut.ts:14`; `src/features/gameplay/context/handlers/sim.ts:94-103` |
-| IBB availability                        | Manager may issue IBB at any time                                      | Only offered in Manager Mode when: inning ≥ 7, 2 outs, score diff ≤ 2, 1st base empty, runner on 2nd or 3rd, AND defense is not trailing by 2+ (issuing a free baserunner while already trailing stacks bad outcomes) | ⚠️ Delta (constrained availability) | `reducer.ts` `detectDecision`                                             |
+| Rule area                               | Official MLB                                                           | Ballgame implementation                                                                                                                                                                                                                              | Status                              | Source                                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------- |
+| Walk advancement                        | Force advancement only — non-forced runners do not move                | Walk handled via `advanceRunners(Hit.Walk, …)`: runners advance only if forced by the batter taking 1st                                                                                                                                              | ✅ Matches MLB                      | `advanceRunners.ts:69-104`                                                |
+| Intentional walk (IBB) — pitch sequence | 4 intentional pitches thrown; manager signals umpire (rule 5.05(b)(2)) | Single pitch event: in the `case "intentional_walk"` branch, `incrementPitchCount` fires once, then `hitBall(Hit.Walk, …)` — no 4-pitch sequence                                                                                                     | ⚠️ Delta                            | `playerOut.ts:14`; `src/features/gameplay/context/handlers/sim.ts:94-103` |
+| IBB availability                        | Manager may issue IBB at any time                                      | Fielding team only (prompt when managed, automatic when AI) when: inning ≥ 7, 2 outs, score diff ≤ 2, 1st base empty, runner on 2nd or 3rd, AND defense is not trailing by 2+ (issuing a free baserunner while already trailing stacks bad outcomes) | ⚠️ Delta (constrained availability) | `fieldingDecision.ts` `detectFieldingDecision`                            |
 
 ---
 
-## Runner advancement
+## Umpires
 
-### Hit-type outcomes (deterministic base rules)
+| Rule area   | Official MLB                                                | Ballgame implementation                                                                                                             | Status         | Source                                           |
+| ----------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------ |
+| Crew        | Four umpires; the plate umpire calls balls and strikes      | Four named umpires per game, stored in `State.umpires`. Simulated season games get none until the headless sim runs the real engine | ⚠️ Delta       | `src/features/gameplay/umpires/`                 |
+| Rotation    | A crew stays for a series; first base takes the plate next  | Same in seasons. Exhibition games pick a crew from the seed                                                                         | ✅ Matches MLB | `src/features/gameplay/umpires/assignUmpires.ts` |
+| Zone habits | Umpires with wide or tight zones shift strikeouts and walks | Every call is correct for now. `missRate` and `zone` are stored for umpire challenges and affect nothing yet                        | ⚠️ Delta       | `src/features/gameplay/umpires/types.ts`         |
 
-| Hit type                      | Official MLB                               | Ballgame implementation                                                                                                      | Status                           | Source                                          |
-| ----------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------- |
-| Home run                      | All runners score; batter scores           | `runsScored = oldBase.filter(Boolean).length + 1`; all runner IDs cleared                                                    | ✅ Matches MLB                   | `advanceRunners.ts:33-36`                       |
-| Triple                        | All runners score; batter to 3rd           | All runner IDs cleared; `newBase[2] = 1`; batter placed by caller                                                            | ✅ Matches MLB                   | `advanceRunners.ts:38-42`                       |
-| Double (runner on 2nd or 3rd) | Runner on 2nd and 3rd score; batter to 2nd | Both score (`runsScored++` for each); `newBase[1] = 1`                                                                       | ✅ Matches MLB                   | `advanceRunners.ts:44-53`                       |
-| Double (runner on 1st)        | Runner on 1st typically advances to 3rd    | Deterministically placed on 3rd (`newBase[2] = 1`) **plus** a ~30% probabilistic scoring chance before `advanceRunners` runs | ⚠️ Delta (probabilistic scoring) | `advanceRunners.ts:47-51`; `hitBall.ts:259-274` |
-| Single (runner on 3rd)        | Runner on 3rd scores                       | `runsScored++`                                                                                                               | ✅ Matches MLB                   | `advanceRunners.ts:56`                          |
-| Single (runner on 2nd)        | Runner on 2nd advances to 3rd              | Placed on 3rd deterministically **plus** a ~60% probabilistic scoring chance resolved before `advanceRunners`                | ⚠️ Delta (probabilistic scoring) | `advanceRunners.ts:57-60`; `hitBall.ts:244-258` |
-| Single (runner on 1st)        | Runner on 1st advances to 2nd              | Placed on 2nd; additional ~28% chance to stretch to 3rd (speed/strategy adjusted)                                            | ⚠️ Delta (probabilistic stretch) | `advanceRunners.ts:61-65`; `hitBall.ts:299-317` |
+---
 
-### Batted-ball type resolution
+## Balls in play
 
-Real baseball resolves each batted ball with full fielder positioning, reaction time, and scorekeeping judgment. The simulator abstracts this into a single random roll per batted-ball type.
+`handleBallInPlay` takes one number from the game's random sequence. The model in `src/features/gameplay/context/ballInPlay/` turns it into a launch, a flight, a fielder's chase, throws and runners, and `applyPlay` in `hitBall.ts` writes the result into the game. Nothing picks "single" or "out" in advance.
 
-| Batted-ball type | Ballgame probabilities                                                                                 | Source               |
-| ---------------- | ------------------------------------------------------------------------------------------------------ | -------------------- |
-| `pop_up`         | 100% out; runners hold (infield fly rule applied)                                                      | `hitBall.ts:427-430` |
-| `weak_grounder`  | 65% ground out (may be DP/FC if runner on 1st); 35% infield single                                     | `hitBall.ts:449-453` |
-| `hard_grounder`  | 50% ground out; 50% single                                                                             | `hitBall.ts:455-459` |
-| `line_drive`     | 20% liner caught (sac fly eligible); 45% single; 20% double; 8% triple; 7% HR                          | `hitBall.ts:461-480` |
-| `medium_fly`     | 70% fly out (sac fly eligible); 18% single; 12% double                                                 | `hitBall.ts:482-493` |
-| `deep_fly`       | 35% warning-track out (sac fly eligible); 65% hit spread (double → HR); HR threshold strategy-adjusted | `hitBall.ts:495-510` |
+### Where the ball goes
+
+| Rule area          | Official MLB / real baseball                  | Ballgame implementation                                                                                                                                               | Status                          | Source                 |
+| ------------------ | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------- |
+| Launch             | Every ball has its own speed, angle and spray | Drawn from the contact type, then moved by power, velocity, side, strategy, and pitch type. The model also takes a pitch location, but the game does not pass one yet | ✅ Modeled                      | `ballInPlay/launch.ts` |
+| Flight             | Gravity, drag, lift, wind, air density        | Simulated in 0.01 s steps. The wind and temperature come from the game's seed                                                                                         | ✅ Modeled                      | `ballInPlay/flight.ts` |
+| Park               | Parks differ                                  | One park: 330 ft at the lines, 400 ft to center, 8.5 ft wall                                                                                                          | ⚠️ Delta (one park)             | `ballInPlay/field.ts`  |
+| Ground-rule double | Ball bounces over the fence                   | 8% of balls nobody picks up before the warning track. Every runner gets two bases                                                                                     | ⚠️ Delta (chance, not a bounce) | `resolveBallInPlay.ts` |
+| Foul pop-ups       | Can be caught for an out                      | A ball in play is always fair. Fouls are only strikes                                                                                                                 | ⚠️ Delta                        | `ballInPlay/launch.ts` |
+
+### Fielding and errors
+
+| Rule area          | Official MLB                                         | Ballgame implementation                                                                                                                                                                                                                                   | Status                       | Source                     |
+| ------------------ | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | -------------------------- |
+| Who fields it      | Whoever gets there                                   | Nine fielders start from real spots. First step (glove) and running speed decide who arrives, and when                                                                                                                                                    | ✅ Modeled                   | `defense.ts`, `pursuit.ts` |
+| Dives and leaps    | Player's choice                                      | Tried when a standing catch is out of reach. Outfielders are careful with runners on. A missed dive lets the ball roll                                                                                                                                    | ✅ Modeled                   | `policy.ts`, `pursuit.ts`  |
+| Errors (Rule 9.12) | Charged when ordinary effort would have made the out | Bobbles, wild throws, drops and outfield misplays. A bobble needs a routine play; a missed dive is a hit                                                                                                                                                  | ✅ Matches MLB               | `resolveBallInPlay.ts`     |
+| Error stats        | At-bat, no hit                                       | `outLog` entry with `reachedOnError`; `errorLog` feeds the scoreboard's E column                                                                                                                                                                          | ✅ Matches MLB               | `playerOut.ts`             |
+| Earned runs (9.16) | Replay the inning without its errors                 | A batter who reached on an error never scores an earned run, and nothing is earned from the out that should have ended the inning. The extra-inning runner is unearned. Runs count against the pitcher on the mound, also for runners a reliever inherits | ⚠️ Delta (simplified replay) | `earnedRuns.ts`            |
+| Fielding rating    | None in the rules                                    | 0 to 100, set in the team editor. Until then it is estimated from the player's ID. For hitters, 2 points use 1 of the 180-point cap                                                                                                                       | Sim-only                     | `shared/utils/fielding.ts` |
+
+### Runners
+
+| Rule area        | Official MLB                        | Ballgame implementation                                                                            | Status                         | Source                         |
+| ---------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------ |
+| Extra bases      | Runners and coaches judge the throw | Each runner takes a base when their own speed beats the throw by a margin that depends on strategy | ✅ Modeled                     | `runners.ts`, `policy.ts`      |
+| Out on the bases | Runners are thrown out advancing    | Runners never try a base they would not reach                                                      | ⚠️ Delta (not modeled on hits) | `runners.ts`                   |
+| Walks and bunts  |                                     | Still use the older dice rules. A bunt has no location, no fielder and no errors                   | See `advanceRunners.ts`        | `hitBall.ts`, `buntAttempt.ts` |
 
 ### Double play
 
-| Rule area        | Official MLB                                                          | Ballgame implementation                                                                                     | Status                                      | Source              |
-| ---------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------- |
-| DP conditions    | Runner on 1st, <2 outs, ground ball to infield                        | Same conditions; DP not attempted with 2 outs                                                               | ✅ Matches MLB                              | `hitBall.ts:58`     |
-| DP probability   | Depends on fielder positioning, runner/batter speed, batted-ball type | Context-aware: 55% base, ±adjusted by batter speed mod and runner speed mod; clamped 20%–80%                | ⚠️ Delta (probabilistic, not deterministic) | `hitBall.ts:59-85`  |
-| DP execution     | Runner from 1st out at 2nd, batter out at 1st                         | Two sequential `playerOut` calls: first for runner (no batter rotation), second for batter (advance lineup) | ✅ Matches MLB                              | `hitBall.ts:79-85`  |
-| Fielder's choice | Lead runner thrown out; batter safe at 1st                            | FC fires when grounder roll does not hit DP threshold; batter ID placed on 1st                              | ✅ Matches MLB                              | `hitBall.ts:86-101` |
+| Rule area        | Official MLB                       | Ballgame implementation                                                                         | Status         | Source                 |
+| ---------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- | -------------- | ---------------------- |
+| When it is tried | Force at a base, fewer than 2 outs | Same. The throw, the pivot and the relay race the batter                                        | ✅ Modeled     | `groundPlay.ts`        |
+| Fielder's choice | Lead runner out, batter safe       | When the force is there and the relay is not. The batter takes over an unearned runner's status | ✅ Matches MLB | `groundPlay.ts`        |
+| RBI (Rule 9.04)  | None on a ground-ball double play  | Same                                                                                            | ✅ Matches MLB | `resolveBallInPlay.ts` |
+| Third out        | No run on a force or the batter    | Same                                                                                            | ✅ Matches MLB | `groundPlay.ts`        |
 
 ### Sacrifice fly
 
-| Rule area             | Official MLB                                     | Ballgame implementation                                                                                                                            | Status                                         | Source                         |
-| --------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------ |
-| Sac fly conditions    | Fly ball, <2 outs, runner on 3rd tags and scores | Same conditions; probabilistic per ball type and runner speed                                                                                      | ✅ Matches MLB                                 | `hitBall.ts:146-180`           |
-| Sac fly probabilities | Varies by hit location / distance                | `line_drive`: 40%; `medium_fly`: 65%; `deep_fly`: 80%; all adjusted ±by runner `speedMod`, clamped 20%–95%                                         | ⚠️ Delta (probabilistic)                       | `hitBall.ts:464`, `487`, `498` |
-| Sac fly stats         | PA not AB; batter earns RBI                      | `isSacFly: true, rbi: 1` passed to `playerOut`; logged in `outLog`                                                                                 | ✅ Matches MLB                                 | `playerOut.ts:50-58`, `83`     |
-| Tag-up from 2nd       | Runner on 2nd may tag up to 3rd on fly out       | Probabilistic; only fires when 3rd is empty after any sac fly: `line_drive` 10%, `medium_fly` 20%, `deep_fly` 35%; speed-adjusted, clamped 10%–70% | ⚠️ Delta (probabilistic; MLB is judgment call) | `hitBall.ts:182-201`           |
+| Rule area       | Official MLB                              | Ballgame implementation                                   | Status         | Source                 |
+| --------------- | ----------------------------------------- | --------------------------------------------------------- | -------------- | ---------------------- |
+| Conditions      | Outfield fly, <2 outs, runner on 3rd tags | Same. The runner goes only if their speed beats the throw | ✅ Matches MLB | `resolveBallInPlay.ts` |
+| Tag-up from 2nd | Allowed                                   | Same rule, toward third. Nobody tags up from first        | ⚠️ Delta       | `resolveBallInPlay.ts` |
+| Stats           | PA, not an AB; RBI                        | `isSacFly: true` in `outLog`                              | ✅ Matches MLB | `playerOut.ts`         |
 
 ### Infield fly rule
 
-| Rule area           | Official MLB                                            | Ballgame implementation                                           | Status         | Source               |
-| ------------------- | ------------------------------------------------------- | ----------------------------------------------------------------- | -------------- | -------------------- |
-| Pop-up with runners | Batter automatically out; runners not forced to advance | `pop_up` → always `playerOut`; no sac-fly or tag-up check applied | ✅ Matches MLB | `hitBall.ts:427-430` |
+| Rule area           | Official MLB                                                     | Ballgame implementation                                                                      | Status         | Source                 |
+| ------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------- | ---------------------- |
+| Pop-up with runners | Force at 3rd, <2 outs, ordinary effort: batter out, runners stay | Called with runners on 1st and 2nd (or loaded), <2 outs, and a routine play for an infielder | ✅ Matches MLB | `resolveBallInPlay.ts` |
 
 ---
 
@@ -144,24 +159,25 @@ Real baseball resolves each batted ball with full fielder positioning, reaction 
 
 ### Pinch hitter
 
-| Rule area                 | Official MLB                                                       | Ballgame implementation                                                                                                 | Status                              | Source               |
-| ------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | -------------------- |
-| Pinch-hitter substitution | Manager may substitute any bench player for any batter at any time | Only offered in Manager Mode: inning ≥ 7, <2 outs, runner on 2nd or 3rd, 0-0 count; bench player not already subbed out | ⚠️ Delta (constrained availability) | `reducer.ts:91-100`  |
-| Substitution permanence   | Substituted player may not re-enter                                | Subbed player tracked in `substitutedOut`; excluded from future pinch-hitter candidate lists                            | ✅ Matches MLB                      | `reducer.ts:102-103` |
-| Candidate ranking         | Manager's choice                                                   | Candidates sorted by `contactMod * 0.6 + powerMod * 0.4 + matchupDeltaPct` (handedness-aware)                           | ⚠️ Delta (automated ranking)        | `reducer.ts:146-153` |
+| Rule area                 | Official MLB                                                                                  | Ballgame implementation                                                                                                                                                                                                                                                                                                                                        | Status                              | Source                  |
+| ------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------- |
+| Pinch-hitter substitution | Manager may substitute any bench player for any batter at any time                            | Only offered in Manager Mode: inning ≥ 7, <2 outs, runner on 2nd or 3rd, 0-0 count; bench player not already subbed out                                                                                                                                                                                                                                        | ⚠️ Delta (constrained availability) | `reducer.ts:91-100`     |
+| Pinch runner              | Manager may replace any runner at any time; the substitute takes the base and the lineup slot | A lineup substitution for a player on base, through the 🔄 Substitution panel. The substitute takes the base in `baseRunnerIds` and a waiting steal gets their odds. The AI never pinch-runs. Exceptions: a batter who reached on a bunt fielder's choice has no identity on base and cannot be replaced, and a pinch runner who never bats gets no stats line | ⚠️ Delta (human manager only)       | `handlers/decisions.ts` |
+| Substitution permanence   | Substituted player may not re-enter                                                           | Subbed player tracked in `substitutedOut`; excluded from future pinch-hitter candidate lists                                                                                                                                                                                                                                                                   | ✅ Matches MLB                      | `reducer.ts:102-103`    |
+| Candidate ranking         | Manager's choice                                                                              | Candidates sorted by `contactMod * 0.6 + powerMod * 0.4 + matchupDeltaPct` (handedness-aware)                                                                                                                                                                                                                                                                  | ⚠️ Delta (automated ranking)        | `reducer.ts:146-153`    |
 
 ### Defensive shift
 
-| Rule area          | Official MLB                                                                    | Ballgame implementation                                                           | Status                           | Source                                                                                                          |
-| ------------------ | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Shift rule         | Since 2023: two infielders required on each side of 2nd base; no extreme shifts | Ballgame predates the ban; shift raises ground-out probability by +10% (100/1000) | ⚠️ Delta (shift ban not modeled) | `hitBall.ts:437`                                                                                                |
-| Shift availability | N/A (constrained by 2023 rule)                                                  | Manager Mode only; `defensiveShift` flag persists for the half-inning             | ⚠️ Delta                         | `gameOver.ts:17-32`; `src/features/gameplay/context/handlers/decisions.ts:49-65` (`case "set_defensive_shift"`) |
+| Rule area          | Official MLB                                                                    | Ballgame implementation                                                                                                                                  | Status                           | Source                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Shift rule         | Since 2023: two infielders required on each side of 2nd base; no extreme shifts | Ballgame predates the ban; the infielders move toward the batter's pull side. It takes hits away from left-handed batters and not from right-handed ones | ⚠️ Delta (shift ban not modeled) | `ballInPlay/field.ts`                                                                                           |
+| Shift availability | N/A (constrained by 2023 rule)                                                  | Manager Mode only; `defensiveShift` flag persists for the half-inning                                                                                    | ⚠️ Delta                         | `gameOver.ts:17-32`; `src/features/gameplay/context/handlers/decisions.ts:49-65` (`case "set_defensive_shift"`) |
 
 ### IBB + steal combined decision
 
-| Rule area          | Official MLB                            | Ballgame implementation                                                                        | Status                      | Source                  |
-| ------------------ | --------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------- | ----------------------- |
-| IBB or steal combo | Not a formal real-world decision prompt | `ibb_or_steal` decision type offered when both IBB and steal conditions are met simultaneously | ⚠️ Delta (sim-only feature) | `decisionTypes.ts:9-12` |
+| Rule area          | Official MLB                            | Ballgame implementation                                                                                                                     | Status         | Source                  |
+| ------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ----------------------- |
+| IBB or steal combo | Not a formal real-world decision prompt | Never offered: the walk belongs to the fielding manager and the steal to the batting manager. The `ibb_or_steal` type remains for old saves | ✅ Matches MLB | `decisionTypes.ts:9-12` |
 
 ---
 
@@ -181,17 +197,36 @@ Real baseball resolves each batted ball with full fielder positioning, reaction 
 
 These MLB rules have no equivalent in Ballgame. The PM Agent must flag them as out-of-scope unless a task explicitly implements them.
 
-| Rule / Feature              | MLB rule reference | Notes                                           |
-| --------------------------- | ------------------ | ----------------------------------------------- |
-| Balk                        | Rule 5.07(c)       | Not modeled                                     |
-| Obstruction / interference  | Rule 6.01          | Not modeled                                     |
-| Designated hitter           | Rule 5.11          | Not modeled; all players bat                    |
-| Replay / challenge system   | Rule 8.02          | Not modeled                                     |
-| Pitch clock                 | Rule 5.07(b)       | Not modeled                                     |
-| Hit by pitch                | Rule 5.05(b)(1)    | Not modeled                                     |
-| Dropped third strike        | Rule 5.05(a)(2)    | Not modeled                                     |
-| Wild pitch / passed ball    | Rule 9.13 / 9.14   | Not modeled as distinct events                  |
-| Pickoff                     | Rule 5.07          | Not modeled                                     |
-| Steal of home               | Rule 5.05(b)       | Not offered; only 1st→2nd and 2nd→3rd steals    |
-| Shift ban (2023)            | Rule 5.02(c)       | Shift still raises grounder chance in simulator |
-| Extra-inning overtime limit | No MLB limit       | No limit in Ballgame either                     |
+| Rule / Feature              | MLB rule reference | Notes                                        |
+| --------------------------- | ------------------ | -------------------------------------------- |
+| Balk                        | Rule 5.07(c)       | Not modeled                                  |
+| Obstruction / interference  | Rule 6.01          | Not modeled                                  |
+| Designated hitter           | Rule 5.11          | Not modeled; all players bat                 |
+| Replay / challenge system   | Rule 8.02          | Not modeled                                  |
+| Pitch clock                 | Rule 5.07(b)       | Not modeled                                  |
+| Hit by pitch                | Rule 5.05(b)(1)    | Not modeled                                  |
+| Dropped third strike        | Rule 5.05(a)(2)    | Not modeled                                  |
+| Wild pitch / passed ball    | Rule 9.13 / 9.14   | Not modeled as distinct events               |
+| Pickoff                     | Rule 5.07          | Not modeled                                  |
+| Steal of home               | Rule 5.05(b)       | Not offered; only 1st→2nd and 2nd→3rd steals |
+| Shift ban (2023)            | Rule 5.02(c)       | Shift moves three infielders to one side     |
+| Extra-inning overtime limit | No MLB limit       | No limit in Ballgame either                  |
+
+---
+
+## The new engine (`packages/engine`), not used by the app yet
+
+Everything above describes today's simulator. The replacement plays the rules below already; when the app switches over, this section replaces the matching rows. Paths are under `packages/engine/src`.
+
+| Rule area                                 | New engine                                                                           | Status                | Source                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------ | --------------------- | -------------------------------------- |
+| Forces, tags, time plays                  | Decided from where the ball and the runners are                                      | ✅ Matches MLB        | `referee/play.ts`, `referee/ruling.ts` |
+| Tag-ups                                   | A runner who left early must go back, and a run scored before the catch is taken off | ✅ Matches MLB        | `referee/play.ts`                      |
+| Infield fly                               | Called at contact, batter out                                                        | ✅ Matches MLB        | `steps/play.ts`                        |
+| Dropped third strike                      | The batter may run when first is empty or there are two outs                         | ✅ Matches MLB        | `steps/pitch.ts`                       |
+| Wild pitch, passed ball, hit by pitch     | Each is its own event and its own line in the record                                 | ✅ Matches MLB        | `steps/pitch.ts`, `referee/ruling.ts`  |
+| Extra innings                             | Runner on second from the 10th, unearned; can be switched off                        | ✅ Matches MLB        | `steps/advance.ts`                     |
+| Designated hitter                         | On or off, by the team sheet                                                         | ✅ Matches MLB        | `people/index.ts`                      |
+| Rundowns                                  | One simple chase                                                                     | ⚠️ Delta (simplified) | `brains/run.ts`, `brains/field.ts`     |
+| Pitchers coming in                        | Only from the bullpen; a position player can't pitch                                 | ⚠️ Delta              | `steps/orders.ts`                      |
+| Balk, obstruction, interference, pickoffs | Not modeled                                                                          | 🚫 Not implemented    | n/a                                    |

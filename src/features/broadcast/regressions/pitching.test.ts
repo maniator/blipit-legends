@@ -1,4 +1,7 @@
-import { handPoint, sampleActor } from "@feat/broadcast/timeline/sampling";
+import { groundHeight } from "@feat/broadcast/field/ground";
+import { getMotionInfo } from "@feat/broadcast/motion";
+import { solePoint } from "@feat/broadcast/motion/reach";
+import { handPoint, sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { BallSegment } from "@feat/broadcast/timeline/types";
 import { expect, it } from "vitest";
 
@@ -36,4 +39,42 @@ it("throws every pitch of a game with the chest to the plate, out of the hand", 
   }
   expect(pitches).toBeGreaterThan(150);
   expect(problems.slice(0, 10)).toEqual([]);
-}, 60_000);
+}, 300_000);
+
+/** The mound falls away in front of the rubber, and the delivery ends on that slope. */
+it("a pitcher lands on the dirt, not above it", () => {
+  const above: string[] = [];
+  let landings = 0;
+  for (const script of filmGame(42)) {
+    const track = script.actors.find(({ role }) => role === "P")!;
+    for (const { motion, offset, t0, t1 } of track.segments) {
+      if (!/^pitch_(windup|stretch)$/.test(motion) || t1 > script.duration) continue;
+      // Some break off the follow-through to run after a batted ball, before that foot is down.
+      if (offset + t1 - t0 < getMotionInfo(motion).duration - 0.05) continue;
+      landings++;
+      const { root, scale, pose } = sampleActor(track, t1 - 0.02);
+      const soles = (["l", "r"] as const).map((s) => toWorld(root, scale, solePoint(pose, s)));
+      const gaps = soles.map(([x, y, z]) => y - groundHeight(x, z));
+      if (Math.max(...gaps.map(Math.abs)) > 0.045) above.push(label(script, motion, t1));
+    }
+  }
+  expect(landings).toBeGreaterThan(100);
+  expect(above).toEqual([]);
+}, 300_000);
+
+it("a catcher finishes the signs before the mitt goes up", () => {
+  const cut: string[] = [];
+  let signs = 0;
+  for (const seed of [42, 7])
+    for (const script of filmGame(seed)) {
+      const { segments } = script.actors.find(({ role }) => role === "C")!;
+      for (const { motion, params, t0, t1 } of segments) {
+        if (motion !== "catcher_signs") continue;
+        signs++;
+        if (t1 - t0 < getMotionInfo(motion, params).duration - 0.01)
+          cut.push(label(script, "C", t0));
+      }
+    }
+  expect(signs).toBeGreaterThan(20);
+  expect(cut).toEqual([]);
+}, 300_000);

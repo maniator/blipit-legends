@@ -6,6 +6,8 @@ import AppShell from "@feat/gameplay/components/AppShell";
 import HomeScreen from "@feat/gameplay/components/HomeScreen";
 import RootLayout from "@feat/gameplay/components/RootLayout";
 import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
+import { withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
+import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
 import { appLog } from "@shared/utils/logger";
 import {
@@ -24,7 +26,7 @@ const ContactPage = React.lazy(() => import("@feat/contact/pages/ContactPage"));
 const ExhibitionSetupPage = React.lazy(() => import("@feat/exhibition/pages/ExhibitionSetupPage"));
 const GamePage = React.lazy(() => import("@feat/gameplay/pages/GamePage"));
 const CreditsPage = React.lazy(() => import("@feat/help/pages/CreditsPage"));
-const HelpPage = React.lazy(() => import("@feat/help/pages/HelpPage"));
+const HelpFallbackPage = React.lazy(() => import("@feat/help/pages/HelpFallbackPage"));
 const LeagueSetupWizard = React.lazy(() => import("@feat/leagues/pages/LeagueSetupWizard"));
 const LeaguesHubPage = React.lazy(() => import("@feat/leagues/pages/LeaguesHubPage"));
 const PlayerCareerPage = React.lazy(() => import("@feat/careerStats/pages/PlayerCareerPage"));
@@ -108,6 +110,23 @@ function GameRoute() {
 }
 
 /**
+ * Resets league games left in progress by an interrupted simulation, so the advance
+ * button never sees a stuck one. A failure must not take the page down.
+ */
+const resetStaleGamesLoader = async (): Promise<null> => {
+  try {
+    // When games are being played nothing is stale, and the page should not wait for them.
+    await withSeasonLockIfFree(async () => {
+      await resetStaleInProgressGames();
+      await settleActiveSeasons(await getDb());
+    });
+  } catch (err) {
+    appLog.warn("[leagues loader] could not recover interrupted season games:", err);
+  }
+  return null;
+};
+
+/**
  * Application data router.
  *
  * Route tree:
@@ -122,6 +141,7 @@ function GameRoute() {
  *       /stats/:teamId            → CareerStatsPage
  *       /stats/:teamId/players/:playerId → PlayerCareerPage
  *       /stats/players/:playerId  → PlayerCareerPage (no team context)
+ *       /help/*                   → HelpFallbackPage (hands over to the static help site)
  *       /career-stats             → redirect to /stats
  */
 export const router = createBrowserRouter([
@@ -155,10 +175,10 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: "help",
+            path: "help/*",
             element: (
               <LazyRoute>
-                <HelpPage />
+                <HelpFallbackPage />
               </LazyRoute>
             ),
           },
@@ -221,17 +241,7 @@ export const router = createBrowserRouter([
           },
           {
             path: "leagues",
-            loader: async () => {
-              // Reset any stale in_progress games before the hub renders its
-              // "Continue" CTA — ensures the advance button never sees a stuck row.
-              // Swallow errors so a DB-init failure doesn't crash the /leagues route.
-              try {
-                await resetStaleInProgressGames();
-              } catch (err) {
-                appLog.warn("[leagues loader] resetStaleInProgressGames failed:", err);
-              }
-              return null;
-            },
+            loader: resetStaleGamesLoader,
             element: (
               <React.Suspense fallback={null}>
                 <LeaguesHubPage />
@@ -248,6 +258,7 @@ export const router = createBrowserRouter([
           },
           {
             path: "leagues/:seasonId",
+            loader: resetStaleGamesLoader,
             element: (
               <React.Suspense fallback={null}>
                 <SeasonHomePage />

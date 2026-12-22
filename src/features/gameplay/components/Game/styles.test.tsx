@@ -4,7 +4,7 @@ import { theme } from "@shared/theme";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { DbResetNotice, StealClampNotice } from "./styles";
+import { StealClampNotice } from "./styles";
 
 /**
  * Smoke tests for styled components that consume theme tokens.  These guard
@@ -28,14 +28,7 @@ describe("Game/styles — theme-coupled styled components", () => {
     expect(el.className).toMatch(/sc-/);
   });
 
-  it("DbResetNotice renders with the bgWarn background color", () => {
-    const { container } = render(<DbResetNotice>reset</DbResetNotice>);
-    const el = container.firstElementChild as HTMLElement;
-    expect(el).toBeTruthy();
-    expect(el.className).toMatch(/sc-/);
-  });
-
-  it("theme palette exposes bgWarn used by Game notice components", () => {
+  it("theme palette exposes bgWarn used by the Game notice component", () => {
     expect(theme.colors.bgWarn).toBeDefined();
     expect(typeof theme.colors.bgWarn).toBe("string");
   });

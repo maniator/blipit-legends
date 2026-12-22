@@ -3,8 +3,11 @@ import * as React from "react";
 import type { GameAction } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import { forgetStartedGame } from "@feat/saves/storage/startedGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
+
+import type { ProgressSummary } from "@storage/types";
 
 /** Action types that represent meaningful game events (stored in the event log). */
 const GAME_EVENT_TYPES = new Set([
@@ -21,6 +24,9 @@ const GAME_EVENT_TYPES = new Set([
   "skip_decision",
   "set_pending_decision",
 ]);
+
+/** Where a game stands, as `SaveStore.updateProgress` stores it. */
+export type GameProgress = { pitchKey: number; summary: ProgressSummary };
 
 type UseRxdbGameSyncOptions = {
   /** When true, skips the game-over updateProgress write (save is already FINAL). */
@@ -40,7 +46,7 @@ export const useRxdbGameSync = (
   rxSaveIdRef: React.MutableRefObject<string | null>,
   actionBufferRef: React.MutableRefObject<GameAction[]>,
   { wasAlreadyFinalOnLoad = false }: UseRxdbGameSyncOptions = {},
-): void => {
+): { captureProgress: () => GameProgress } => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver } = gameState;
 
@@ -54,6 +60,25 @@ export const useRxdbGameSync = (
   // (e.g. FINAL → in-progress), so we keep the ref up-to-date on every render.
   const wasAlreadyFinalOnLoadRef = React.useRef(wasAlreadyFinalOnLoad);
   wasAlreadyFinalOnLoadRef.current = wasAlreadyFinalOnLoad;
+
+  // The random position that belongs to the last rendered state. Another game may already be
+  // using the generator when a slow save arrives after this one was left.
+  const rngStateRef = React.useRef(getRngState());
+  React.useEffect(() => {
+    rngStateRef.current = getRngState();
+  });
+
+  const captureProgress = React.useCallback((): GameProgress => {
+    const state = gameStateRef.current;
+    return {
+      pitchKey: state.pitchKey,
+      summary: {
+        scoreSnapshot: { away: state.score[0], home: state.score[1] },
+        inningSnapshot: { inning: state.inning, atBat: state.atBat },
+        stateSnapshot: { state, rngState: rngStateRef.current },
+      },
+    };
+  }, []);
 
   const prevPitchKeyRef = React.useRef<number | null>(null);
 
@@ -138,6 +163,8 @@ export const useRxdbGameSync = (
   // Update progress when the game ends.
   React.useEffect(() => {
     if (!gameOver) return;
+    // Its stats count now, so it must not start again, even if it could never be saved.
+    forgetStartedGame();
     // Skip if the save was already in FINAL state when loaded — re-marking it
     // is redundant and triggers a console error from updateProgress.
     if (wasAlreadyFinalOnLoadRef.current) return;
@@ -178,4 +205,6 @@ export const useRxdbGameSync = (
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: cleanup-only effect; refs always have latest values
   }, []);
+
+  return { captureProgress };
 };

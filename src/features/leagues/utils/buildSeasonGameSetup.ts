@@ -1,8 +1,8 @@
 /**
  * Builds an ExhibitionGameSetup from a season game and its two season teams.
  *
- * Loads the live custom team docs from the DB and populates rosters so the
- * game engine receives the full player data it needs for a live game session.
+ * Used for games on screen and for skipped ones alike, so both have the same players and
+ * the same starting pitchers.
  *
  * NOTE: This function does NOT call reinitSeed. The returned `seed` field is
  * set to `game.derivedSeed` so that GameInner can reinitSeed at the correct
@@ -16,11 +16,41 @@ import {
   customTeamToPitcherRoster,
   customTeamToPlayerOverrides,
 } from "@feat/customTeams/adapters/customTeamAdapter";
-import { populateRoster } from "@feat/customTeams/storage/customTeamRosterPersistence";
-import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
+import { umpiresForSeasonGame } from "@feat/gameplay/umpires/assignUmpires";
+import { selectPitchers } from "@feat/league/sim/aiRotationPolicy";
+import type {
+  SeasonGameRecord,
+  SeasonPlayerStateRecord,
+  SeasonTeamRecord,
+} from "@feat/league/storage/types";
 
 import type { BallgameDb } from "@storage/db";
-import type { ExhibitionGameSetup, TeamRecord } from "@storage/types";
+import type { ExhibitionGameSetup, TeamWithRoster } from "@storage/types";
+
+import { loadSeasonTeamRoster } from "./loadSeasonTeamRoster";
+
+/**
+ * Index of the pitcher whose turn it is to start, or null (the first one listed) for a team
+ * without starters or without rest records.
+ */
+async function pickStarterIdx(
+  db: BallgameDb,
+  seasonTeam: SeasonTeamRecord,
+  team: TeamWithRoster,
+  rulesetVersion: number,
+): Promise<number | null> {
+  const states = await db.seasonPlayerState
+    .find({ selector: { seasonTeamId: seasonTeam.id } })
+    .exec();
+  const { startingPitcherId } = selectPitchers({
+    seasonTeamId: seasonTeam.id,
+    rosterSnapshot: { pitchers: team.roster.pitchers },
+    playerStates: states.map((doc) => doc.toJSON() as unknown as SeasonPlayerStateRecord),
+    rulesetVersion,
+  });
+  const idx = team.roster.pitchers.findIndex((pitcher) => pitcher.id === startingPitcherId);
+  return idx >= 0 ? idx : null;
+}
 
 export async function buildSeasonGameSetup(
   db: BallgameDb,
@@ -29,22 +59,26 @@ export async function buildSeasonGameSetup(
   awaySeasonTeam: SeasonTeamRecord,
   managedTeam: 0 | 1 | null,
 ): Promise<ExhibitionGameSetup> {
-  const [homeDoc, awayDoc] = await Promise.all([
-    db.teams.findOne(homeSeasonTeam.customTeamId).exec(),
-    db.teams.findOne(awaySeasonTeam.customTeamId).exec(),
+  const [homeTeam, awayTeam, seasonDoc] = await Promise.all([
+    loadSeasonTeamRoster(db, homeSeasonTeam),
+    loadSeasonTeamRoster(db, awaySeasonTeam),
+    db.seasons.findOne(game.seasonId).exec(),
   ]);
 
-  if (!homeDoc || !awayDoc) {
+  if (!homeTeam || !awayTeam) {
     throw new Error(
       `Could not load team docs for game ${game.id}. ` +
         `home=${homeSeasonTeam.customTeamId} away=${awaySeasonTeam.customTeamId}`,
     );
   }
 
-  const [homeTeam, awayTeam] = await Promise.all([
-    populateRoster(db, homeDoc.toJSON() as unknown as TeamRecord),
-    populateRoster(db, awayDoc.toJSON() as unknown as TeamRecord),
+  const rulesetVersion = seasonDoc?.rulesetVersion ?? 1;
+  const [awayStarterIdx, homeStarterIdx] = await Promise.all([
+    pickStarterIdx(db, awaySeasonTeam, awayTeam, rulesetVersion),
+    pickStarterIdx(db, homeSeasonTeam, homeTeam, rulesetVersion),
   ]);
+
+  const schedule = await db.seasonGames.find({ selector: { seasonId: game.seasonId } }).exec();
 
   return {
     homeTeam: homeSeasonTeam.customTeamId,
@@ -60,6 +94,7 @@ export async function buildSeasonGameSetup(
     // Pass the season game ID so GameInner can mark the game completed in the
     // seasonGames collection and advance currentGameDay when the game ends.
     seasonGameId: game.id,
+    umpires: umpiresForSeasonGame({ seasonId: game.seasonId, game, schedule }),
     playerOverrides: {
       away: customTeamToPlayerOverrides(awayTeam),
       home: customTeamToPlayerOverrides(homeTeam),
@@ -71,6 +106,7 @@ export async function buildSeasonGameSetup(
       homePitchers: customTeamToPitcherRoster(homeTeam),
       awayHandedness: customTeamToHandednessMap(awayTeam),
       homeHandedness: customTeamToHandednessMap(homeTeam),
+      startingPitcherIdx: [awayStarterIdx, homeStarterIdx],
     },
   };
 }

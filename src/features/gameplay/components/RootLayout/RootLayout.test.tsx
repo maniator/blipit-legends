@@ -18,7 +18,14 @@ vi.mock("@shared/hooks/useSeedDemoTeams", () => ({
   useSeedDemoTeams: vi.fn(),
 }));
 
+vi.mock("@storage/db", () => ({
+  getDbUpgradeError: vi.fn(() => null),
+  subscribeToDbUpgradeError: () => () => undefined,
+}));
+
 import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
+
+import { getDbUpgradeError } from "@storage/db";
 
 import RootLayout from "./index";
 
@@ -26,12 +33,13 @@ const mockUseUpdate = vi.mocked(useServiceWorkerUpdate);
 const mockDismiss = vi.fn();
 const mockReload = vi.fn();
 
-function renderLayout() {
+function renderLayout(path = "/") {
   return render(
-    <MemoryRouter initialEntries={["/"]}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<RootLayout />}>
           <Route path="/" element={<div data-testid="child">child</div>} />
+          <Route path="/contact" element={<div data-testid="contact">contact</div>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -52,6 +60,18 @@ describe("RootLayout", () => {
     renderLayout();
     expect(screen.getByTestId("error-boundary")).toBeInTheDocument();
     expect(screen.getByTestId("child")).toBeInTheDocument();
+  });
+
+  it("replaces every page but the contact page when the data can't be upgraded", () => {
+    vi.mocked(getDbUpgradeError).mockReturnValue({ code: "DM4" });
+    const { unmount } = renderLayout();
+    expect(screen.getByTestId("data-upgrade-failed")).toBeInTheDocument();
+    expect(screen.queryByTestId("child")).not.toBeInTheDocument();
+    unmount();
+
+    renderLayout("/contact");
+    expect(screen.getByTestId("contact")).toBeInTheDocument();
+    vi.mocked(getDbUpgradeError).mockReturnValue(null);
   });
 
   it("does not render the update banner when no update is available", () => {

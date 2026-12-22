@@ -7,7 +7,7 @@ import { playGame } from "@test/helpers/broadcast";
 import type { Clip } from "./Director";
 import { Director } from "./Director";
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 let events: PlayEvent[];
 beforeAll(() => {
@@ -311,4 +311,23 @@ describe("Director clips", () => {
     director.enqueue([{ kind: "session", seq: 99, before, after, inning, battingTeam }]);
     expect(director.snapshot().clip).toBeNull();
   });
+});
+
+it("offers no replay of an older play once later ones went by at Instant", () => {
+  const plays = events.filter(({ kind }) => kind === "pitch");
+  const director = new Director("fast", {});
+  director.enqueue([plays[0]]);
+  while (!director.snapshot().settled) director.advance(0.1);
+  expect(director.snapshot().canReplay).toBe(true);
+  director.setPacing("instant");
+  expect(director.snapshot().canReplay).toBe(true);
+  director.enqueue([plays[1]]);
+  expect(director.snapshot()).toMatchObject({ canReplay: false, revealedSeq: plays[1].seq });
+  director.startReplay();
+  expect(director.snapshot().replaying).toBe(false);
+  // Back at a speed that shows plays, the next one can be seen again.
+  director.setPacing("fast");
+  director.enqueue([plays[2]]);
+  while (!director.snapshot().settled) director.advance(0.1);
+  expect(director.snapshot().canReplay).toBe(true);
 });

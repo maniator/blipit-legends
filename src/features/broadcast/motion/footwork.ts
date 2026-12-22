@@ -42,6 +42,12 @@ export interface Footwork {
   travelled?: Ground;
   /** 0…1 through the footwork. */
   progress: number;
+  /** The eyes are on something already, so they stay there instead of leading the turn. */
+  watching?: boolean;
+  /** Someone comes to a stop standing up, so a foot in the air comes down at once. */
+  stopping?: boolean;
+  /** How long all of it takes; unhurried when left out. */
+  seconds?: number;
 }
 
 type Ground = readonly [x: number, z: number];
@@ -62,8 +68,19 @@ const HIP_SHARE = 0.76;
 const STEP_LENGTH = 1.1;
 /** Soles higher than this are in the air. */
 const AIRBORNE = 0.012;
+/** Seconds a foot that is in the air as someone comes to a stop takes to its first spot. */
+const LANDS_WITHIN = 0.26;
+/** Highest such a foot's heel is as the ball of it touches down, and the seconds it then needs. */
+const HEEL_AT_TOUCH = 52 * DEG;
+const HEEL_SETTLES = 0.24;
 /** A foot closer to its new spot than this simply settles there. */
 const NEAR = 0.05;
+/** Seconds a pair of steps needs for a full shift of weight; quicker ones hardly shift it. */
+const UNHURRIED = 0.8;
+/** Shortest time, seconds, for a pair: with less, people swing round in one step. */
+const QUICKEST = 0.36;
+/** How far the hips stay with the feet while the way ahead has already swung round. */
+const HIPS_BEHIND = 80 * DEG;
 const ALIGNED = 9 * DEG;
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -75,12 +92,12 @@ const pairsFor = (turn: number): number => Math.max(1, Math.ceil(Math.abs(turn) 
 export const turnSeconds = (turn: number): number =>
   Math.abs(turn) < ALIGNED ? 0.25 : 0.16 + pairsFor(turn) * 0.4 + Math.abs(turn) * 0.13;
 
-interface Placed {
+export interface Placed {
   ball: Vec3;
   yaw: number;
   pitch: number;
 }
-const placedFoot = (pose: BodyPose, side: Side): Placed => {
+export const placedFoot = (pose: BodyPose, side: Side): Placed => {
   const [yaw, pitch] = side === "l" ? pose.footRotL : pose.footRotR;
   return { ball: solePoint(pose, side), yaw, pitch };
 };
@@ -117,19 +134,21 @@ export const footworkSeconds = (before: BodyPose, after: BodyPose, turn = 0): nu
     ? Math.max(0.44, turnSeconds(widestTurn(before, after, turn)))
     : 0.25;
 
-const farthestStep = ({ before, after, turn, travel = STILL }: Footwork): number =>
-  Math.max(
-    ...(["l", "r"] as const).map((side) => {
-      const [a, b] = [placedFoot(before, side).ball, spin(placedFoot(after, side).ball, turn)];
-      return Math.hypot(b[0] + travel[0] - a[0], b[2] + travel[1] - a[2]);
-    }),
-  );
+const stepLength = ({ before, after, turn, travel = STILL }: Footwork, side: Side): number => {
+  const [a, b] = [placedFoot(before, side).ball, spin(placedFoot(after, side).ball, turn)];
+  return Math.hypot(b[0] + travel[0] - a[0], b[2] + travel[1] - a[2]);
+};
+const farthestStep = (work: Footwork): number =>
+  Math.max(stepLength(work, "l"), stepLength(work, "r"));
 
 /** Left-right pairs of steps, the same for both feet so they keep taking turns. */
 const pairsOf = (work: Footwork): number =>
-  Math.max(
-    pairsFor(widestTurn(work.before, work.after, work.turn)),
-    Math.ceil(farthestStep(work) / STEP_LENGTH),
+  Math.min(
+    Math.max(
+      pairsFor(widestTurn(work.before, work.after, work.turn)),
+      Math.ceil(farthestStep(work) / STEP_LENGTH),
+    ),
+    Math.max(1, Math.floor((work.seconds ?? Infinity) / QUICKEST)),
   );
 
 /** A foot already in the air lands first; one that ends in the air leaves last; else the inside. */
@@ -139,6 +158,20 @@ const leftGoesFirst = ({ before, after, turn }: Footwork): boolean => {
   if (Math.abs(was) > AIRBORNE) return was > 0;
   if (Math.abs(will) > AIRBORNE) return will < 0;
   return turn + wrap(after.pelvisRot[0] - before.pelvisRot[0]) >= 0;
+};
+
+interface Rhythm {
+  opened: number;
+  closing: number;
+  closed: number;
+}
+const EVEN: Rhythm = { opened: OPENED, closing: CLOSING, closed: CLOSED };
+/** In a hurry the foot that has farther to go gets more of the time, or it would flick across. */
+const rhythmOf = (work: Footwork): Rhythm => {
+  if ((work.seconds ?? Infinity) >= UNHURRIED) return EVEN;
+  const [left, right] = [stepLength(work, "l") + 0.2, stepLength(work, "r") + 0.2];
+  const opened = clamp((leftGoesFirst(work) ? left : right) / (left + right), 0.3, 0.66);
+  return { opened, closing: opened, closed: 0.97 };
 };
 
 /** 0…1 between two moments, both ends soft. */
@@ -174,14 +207,27 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
   const [a, b] = [placedFoot(before, side), placedFoot(after, side)];
   const bend = wrap(b.yaw - a.yaw);
   const pairs = pairsOf(work);
-  const spot = (k: number): Placed => ({
-    ball: add(spin(mix(a.ball, b.ball, k), turn * k), [travel[0] * k, 0, travel[1] * k]),
-    yaw: a.yaw + (bend + turn) * k,
-    pitch: lerp(a.pitch, b.pitch, k),
-  });
+  const spot = (k: number): Placed => {
+    const [x, y, z] = add(spin(mix(a.ball, b.ball, k), turn * k), [
+      travel[0] * k,
+      0,
+      travel[1] * k,
+    ]);
+    // Between two steps a foot stands on the ground, wherever it came from or is going.
+    const stands = k > 0 && k < 1;
+    return {
+      ball: [x, stands ? Math.min(a.ball[1], b.ball[1]) : y, z],
+      yaw: a.yaw + (bend + turn) * k,
+      pitch: stands ? Math.min(a.pitch, b.pitch) : lerp(a.pitch, b.pitch, k),
+    };
+  };
   const local = clamp(progress, 0, 1) * pairs;
   const done = Math.min(pairs - 1, Math.floor(local));
-  const [up, down] = first ? [0, OPENED] : [CLOSING, CLOSED];
+  const { opened, closing, closed } = rhythmOf(work);
+  const airborne = work.stopping && first && done === 0 && a.ball[1] > AIRBORNE;
+  const soon = (LANDS_WITHIN * pairs) / (work.seconds ?? Infinity);
+  const lands = airborne && soon > 0 ? Math.min(opened, soon) : opened;
+  const [up, down] = first ? [0, lands] : [closing, closed];
   const swing = clamp((local - done - up) / (down - up), 0, 1);
   const uneven = unevenness(work);
   const [from, to] = [
@@ -189,23 +235,34 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
     spot(shareAfter(done + 1, pairs, uneven)),
   ];
   if (swing <= 0) return from;
-  if (swing >= 1) return to;
+  // The ball of a foot that lands early is down first; its heel follows with the weight.
+  // With no time left for that, both are down together.
+  const spare = airborne ? ((opened - down) * (work.seconds ?? Infinity)) / pairs : 0;
+  const stays = clamp(spare / HEEL_SETTLES, 0, 1);
+  const touch = lerp(to.pitch, Math.min(from.pitch, HEEL_AT_TOUCH), stays);
+  const heel = smooth((swing - 0.08) / 0.84);
+  if (swing >= 1) {
+    const weight = stays > 0 ? smooth((local - down) / (opened - down)) : 1;
+    return { ...to, pitch: lerp(touch, to.pitch, weight) };
+  }
   // Up before it goes anywhere, and there before it comes down.
   const k = smooth((swing - 0.08) / 0.84);
   const far = Math.hypot(...sub(to.ball, from.ball));
   const air = Math.sin(Math.PI * swing);
   const ball = mix(from.ball, to.ball, k);
+  // The heel of a foot that comes out of a run is up already.
+  const peels = 1 - stays * clamp(from.pitch / HEEL_AT_TOUCH, 0, 1);
   return {
     ball: [ball[0], ball[1] + (LIFT + LIFT_PER_METRE * far) * air ** 0.8, ball[2]],
     yaw: lerp(from.yaw, to.yaw, k),
     // The heel peels off first; how much depends on how far the foot is going.
     pitch:
-      lerp(from.pitch, to.pitch, k) +
-      (6 + 26 * Math.min(1, far)) * DEG * Math.sin(Math.PI * Math.min(1, swing * 1.25)),
+      lerp(from.pitch, touch, heel) +
+      peels * (6 + 26 * Math.min(1, far)) * DEG * Math.sin(Math.PI * Math.min(1, swing * 1.25)),
   };
 };
 
-const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
+export const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
   const body = fromYawPitchRoll(pose.pelvisRot);
   const out = side === "l" ? 1 : -1;
   const outward = rotate(body, [out, 0, 0]);
@@ -215,7 +272,7 @@ const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
 };
 
 /** Hips, and the shoulders a little further, turned with arms and bat over the feet. */
-const turnTrunk = (pose: BodyPose, hips: number, shoulders: number): BodyPose => {
+export const turnTrunk = (pose: BodyPose, hips: number, shoulders: number): BodyPose => {
   const yaw = hips + shoulders;
   const about = (v: Vec3): Vec3 => add(pose.pelvis, spin(sub(v, pose.pelvis), yaw));
   const aim = (v: Vec3): Vec3 => spin(v, yaw);
@@ -240,17 +297,19 @@ const turnTrunk = (pose: BodyPose, hips: number, shoulders: number): BodyPose =>
  * from where they were to where they are going.
  */
 export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
-  const { turn, turned, progress, travelled = STILL } = work;
+  const { turn, turned, progress, travelled = STILL, watching } = work;
   if (progress <= 0 && turned === 0) return { ...pose, ...feetOf(work.before) };
   if (progress >= 1) return pose;
   const leftFirst = leftGoesFirst(work);
   const p = clamp(progress, 0, 1);
   // Eyes first, then the hips with the opening foot, the shoulders just behind them.
   const round = hipsRound(work);
-  const late = hipsRound({ ...work, progress: Math.max(0, p - 0.05) });
-  const hips = clamp(turn * round - turned, -34 * DEG, 34 * DEG);
+  const behind = 0.05 * (1 - smooth((p - 0.8) / 0.2));
+  const late = hipsRound({ ...work, progress: Math.max(0, p - behind) });
+  const hips = clamp(turn * round - turned, -HIPS_BEHIND, HIPS_BEHIND);
   const shoulders = clamp(turn * (late - round), -12 * DEG, 12 * DEG);
-  const gaze = clamp(turn * (smooth(p + 0.28) - round), -40 * DEG, 40 * DEG);
+  const leads = clamp(turn * (smooth(p + 0.28) - round), -40 * DEG, 40 * DEG);
+  const gaze = watching ? -hips : leads;
   const body = turnTrunk(pose, hips, shoulders);
   const place = (side: Side): Placed => {
     const world = stepping(side, work, (side === "l") === leftFirst);
@@ -261,16 +320,17 @@ export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
   // Weight has to be over the foot that stays before the other can leave the ground.
   const pairs = pairsOf(work);
   const beat = p * pairs - Math.min(pairs - 1, Math.floor(p * pairs));
-  const opening = Math.sin(Math.PI * clamp(beat / (OPENED + 0.04), 0, 1));
-  const closing = Math.sin(Math.PI * clamp((beat - OPENED + 0.04) / (1.04 - OPENED), 0, 1));
+  // Eased at both ends, or the hips would set off and stop with a jolt.
+  const rise = (k: number): number => Math.sin(Math.PI * clamp(k, 0, 1)) ** 2;
+  const { opened } = rhythmOf(work);
+  const opening = rise(beat / (opened + 0.04));
+  const closing = rise((beat - opened + 0.04) / (1 - opened + 0.04));
   const [stays, moves] = leftFirst ? [right, left] : [left, right];
-  const over = 0.32 * (opening - 0.8 * closing);
-  const lean = (k: 0 | 2) => ((stays.ball[k] - moves.ball[k]) / 2) * over;
-  const pelvis = add(body.pelvis, [
-    clamp(lean(0), -0.07, 0.07),
-    -0.014 * Math.sin(Math.PI * p),
-    clamp(lean(2), -0.07, 0.07),
-  ]);
+  const calm = Math.min(1, (work.seconds ?? Infinity) / pairs / UNHURRIED) ** 2;
+  // The limit is on how far, not on when: feet far apart would turn a shift of weight into a jerk.
+  const lean = (k: 0 | 2) =>
+    clamp((stays.ball[k] - moves.ball[k]) * 0.16, -0.07, 0.07) * (opening - 0.8 * closing) * calm;
+  const pelvis = add(body.pelvis, [lean(0), -0.014 * Math.sin(Math.PI * p), lean(2)]);
   // The hip over the free leg sinks a little.
   const sink = (leftFirst ? -1 : 1) * 3 * DEG * (opening - closing);
   const [yaw, pitch, roll] = body.pelvisRot;

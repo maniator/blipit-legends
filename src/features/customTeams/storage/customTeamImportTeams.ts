@@ -1,3 +1,5 @@
+import { teamColorsOf } from "@shared/utils/teamColors";
+
 import { generatePlayerId, generateTeamId } from "@storage/generateId";
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 
@@ -7,7 +9,7 @@ import {
   type ImportIdFactories,
   preScanForDuplicatePlayers,
 } from "./customTeamImportPrescan";
-import { clampPlayerStats } from "./customTeamSanitizers";
+import { clampPlayerStats, pinFielding } from "./customTeamSanitizers";
 import { buildPlayerSig, buildTeamFingerprint, stripTeamPlayerSigs } from "./customTeamSignatures";
 import { parseExportedCustomTeams } from "./customTeamTeamBundle";
 
@@ -25,7 +27,7 @@ function remapPlayerIds(
       hadCollision = true;
       const newId = makeId();
       existingPlayerIds.add(newId);
-      return { ...p, id: newId };
+      return { ...pinFielding(p), id: newId };
     }
     // Mark as in-use so later slots in the same team cannot reuse this ID,
     // preventing intra-team cross-slot duplicate player IDs after import.
@@ -162,7 +164,8 @@ export function importCustomTeams(
 
     // ── Team ID collision ──────────────────────────────────────────────────────
     if (existingTeamIds.has(finalTeam.id)) {
-      finalTeam = { ...finalTeam, id: makeTeamId() };
+      // Automatic colors come from the id, so keep the ones the team already wore.
+      finalTeam = { ...finalTeam, id: makeTeamId(), colors: teamColorsOf(finalTeam) };
       anyIdCollision = true;
     }
     // Register the (possibly-remapped) team ID so later teams in the same bundle

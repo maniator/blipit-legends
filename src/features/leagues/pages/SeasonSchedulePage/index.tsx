@@ -201,7 +201,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                       <GameRowResult>
                         {awayScore}–{homeScore}
                       </GameRowResult>
-                    ) : game.gameDay === season.currentGameDay ? (
+                    ) : season.status === "active" && game.gameDay === season.currentGameDay ? (
                       <>
                         <GameRowStatus $status={game.status}>
                           {game.status === "in_progress" ? "Live" : "—"}

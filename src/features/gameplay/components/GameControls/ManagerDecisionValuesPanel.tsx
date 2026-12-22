@@ -88,6 +88,10 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
   React.useEffect(() => {
     onOpenChange?.(open);
   }, [open, onOpenChange]);
+  // The panel can also go away while open, with the side panel it sits in.
+  const goneRef = React.useRef<(() => void) | null>(null);
+  goneRef.current = open ? () => onOpenChange?.(false) : null;
+  React.useEffect(() => () => goneRef.current?.(), []);
 
   // Move focus into the dialog when it opens (WCAG 2.1 APG dialog pattern).
   // Focus the ✕ close button so keyboard users can dismiss immediately or Tab
@@ -302,7 +306,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                   <DecisionToggleRow>
                     <label htmlFor="ibb-enabled">
                       Intentional walk (IBB)
-                      <TouchTooltip label="Offer / attempt intentional walk: 1st base open, 2 outs, late inning, close game." />
+                      <TouchTooltip label="Offer / attempt intentional walk while fielding: 1st base open, 2 outs, late inning, close game." />
                     </label>
                     <input
                       id="ibb-enabled"

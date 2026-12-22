@@ -1,8 +1,9 @@
 import * as React from "react";
 
+import { useRecordedBooth } from "@feat/broadcast/booth/recorded/useRecordedBooth";
 import type { PackState } from "@feat/broadcast/booth/voice/pack";
 import type { VoiceChoice } from "@feat/broadcast/components/settings";
-import { useBroadcastSettings } from "@feat/broadcast/components/settings";
+import { announcerChoice, useBroadcastSettings } from "@feat/broadcast/components/settings";
 
 import type { ConnectionKind } from "./connection";
 import { canTellWifi, connectionKind, watchConnection } from "./connection";
@@ -18,6 +19,8 @@ export interface StudioVoices {
   /** What the player answered; nothing is ever downloaded while it is "ask" or "no". */
   choice: VoiceChoice;
   connection: ConnectionKind;
+  /** The announcers are recorded and need none of this. Null while unknown, or with them off. */
+  recorded: boolean | null;
   /** The browser can tell Wi-Fi from mobile data, so waiting for it can be offered. */
   canWait: boolean;
   download: () => void;
@@ -32,7 +35,10 @@ const packState = () => studioVoicePack().getState();
 
 /** The player's answer about the studio voices, and the download that follows from it. */
 export const useStudioVoices = (): StudioVoices => {
-  const [{ studioVoices: choice }, update] = useBroadcastSettings();
+  const [settings, update] = useBroadcastSettings();
+  const { studioVoices: choice } = settings;
+  const announcers = announcerChoice(settings);
+  const recorded = useRecordedBooth(announcers === "off" ? null : announcers);
   const state = React.useSyncExternalStore(subscribe, packState);
   const connection = React.useSyncExternalStore(watchConnection, connectionKind);
   const { status } = state;
@@ -41,18 +47,20 @@ export const useStudioVoices = (): StudioVoices => {
 
   React.useEffect(() => {
     // An unfinished download carries on by itself only where it surely costs nothing.
-    const wanted = choice === "wifi" || choice === "yes";
+    const wanted = recorded === false && (choice === "wifi" || choice === "yes");
     if (wanted && connection === "wifi" && status === "available") void downloadStudioVoices();
     if (choice === "wifi" && connection === "metered") {
       if (status === "downloading") stopStudioVoices();
       if (status === "failed") void checkStudioVoices();
     }
-  }, [choice, connection, status]);
+    if (recorded && status === "downloading") stopStudioVoices();
+  }, [choice, connection, recorded, status]);
 
   return {
     state,
     choice,
     connection,
+    recorded,
     canWait: canTellWifi(),
     download: () => {
       update({ studioVoices: "yes" });

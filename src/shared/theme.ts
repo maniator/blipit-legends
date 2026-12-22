@@ -97,8 +97,8 @@ export const theme = {
     countdownDanger: "#ff4444",
 
     // Diamond / field indicators
-    baseOccupied: "#3f4f7e",
-    baseAway: "#ff21b1",
+    baseOccupied: "#ff21b1",
+    baseAway: "#ffffff",
     fieldGrass: "#6CBF4A",
     fieldDirt: "#B06A2E",
 

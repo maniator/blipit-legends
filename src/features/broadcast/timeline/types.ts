@@ -2,6 +2,8 @@ import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import type { MotionName, MotionParams } from "@feat/broadcast/motion/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
+import type { Physique } from "./physique";
+
 /**
  * A play script is the single timeline that every presentation system reads: actors, ball,
  * cameras, sound, booth and scorebug. It is built once, purely, from a typed play event, and
@@ -29,11 +31,14 @@ export type ActorRole =
   | `exit_${number}`
   /** Teammates in the dugout, present only while a camera is on them. */
   | `bench_${number}`
+  /** Teammates who come out of the dugout to celebrate. */
+  | `mate_${number}`
   /** Base coaches of the side at bat. */
   | "coach_first"
   | "coach_third"
   | "ump_plate"
   | "ump_first"
+  | "ump_second"
   | "ump_third";
 
 export interface PathKey {
@@ -50,21 +55,28 @@ export interface ActorSegment {
   /** Motion-local time at `t0`. */
   offset: number;
   params: MotionParams;
+  /** Where the eyes stay on the way, for someone running after a ball. */
+  watch?: readonly [x: number, z: number];
 }
 
 /** Pulls a hand to a world-space point around `t`, so catches and tags truly touch. */
 export interface ReachConstraint {
   t: number;
   hand: "glove" | "throwing";
-  target: Vec3;
+  /** Null for a gesture that touches nothing. */
+  target: Vec3 | null;
   /** Seconds of ease on either side. */
   ease: number;
+  /** A greeting whose arm movement goes with it, for somebody who is walking meanwhile. */
+  like?: "high_five" | "handshake";
 }
 
 export interface ActorTrack {
   role: ActorRole;
   team: 0 | 1 | null;
   playerId: string | null;
+  /** Size and build, the same for a player all game. */
+  physique: Physique;
   throws: "L" | "R";
   path: PathKey[];
   segments: ActorSegment[];
@@ -175,7 +187,15 @@ export type ShotKind =
   | "face_close"
   | "scoreboard"
   | "skyline"
-  | "mound_visit";
+  | "mound_visit"
+  /** Low, from the infield side of `focus`: people celebrating, or `subject` among them. */
+  | "gathering"
+  | "greeting"
+  /** Pitcher and the runner on first in one picture. */
+  | "holding_runner";
+
+/** How much of a person fills the picture: head to toe, from the waist up, or the face. */
+export type FigureSize = "full" | "waist" | "face";
 
 export interface Shot {
   t: number;
@@ -184,6 +204,10 @@ export interface Shot {
   subject: ActorRole | "ball" | null;
   /** Spot the shot is framed around when nothing is followed. */
   focus?: GroundPoint;
+  /** For pictures of one person; each kind has its usual size. `infield_action` has `full` only. */
+  size?: FigureSize;
+  /** Starts wider than `size` and closes in gently. On the pitching shot, starts on the infield. */
+  opens?: boolean;
 }
 
 export interface BattedDirection {
@@ -203,6 +227,8 @@ export interface PlayScript {
   highlight: readonly [from: number, to: number];
   actors: ActorTrack[];
   ball: BallSegment[];
+  /** Balls people warm up with between innings. Each is in the picture only while it has a segment. */
+  spareBalls: BallSegment[][];
   cues: Cue[];
   shots: Shot[];
   /** Where a batted ball goes; null when nothing was put in play. */

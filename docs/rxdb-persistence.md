@@ -33,7 +33,8 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 2. **Add a migration strategy** for the new version in the `migrationStrategies` object passed to `addCollections`. The strategy must be a pure function that accepts an old document and returns a valid new document — it must **never throw**.
 3. **Write defensive strategies** — always handle missing or `undefined` fields with a fallback value (`?? default`). Never assume the old document is complete.
 4. **Test the upgrade path** — add a unit test that creates a real DB at the old schema version, inserts a legacy document, closes the DB, reopens it with the new code, and asserts all fields survive migration intact. See `src/storage/db.test.ts` `schema migration: v0 → v1` for the pattern.
-5. **Never change a schema's `properties` or `required` at the same version** — doing so changes the schema hash and causes RxDB to throw DB6 for every existing user. If the change is purely descriptive (adding `title`/`description` annotations) and `additionalProperties: true` is set, it is still a hash change.
+5. **Record the database as it is today**, before the change, so the new version is tested against it from then on: its steps are at the top of `e2e/tests/record-database.spec.ts`, which also writes the recording's test. The tests in `src/test/safetyNet/` open each recording and check that each row, team, save, standing and career stat reads the same. Never replace an old recording.
+6. **Never change a schema's `properties` or `required` at the same version** — doing so changes the schema hash and causes RxDB to throw DB6 for every existing user. If the change is purely descriptive (adding `title`/`description` annotations) and `additionalProperties: true` is set, it is still a hash change.
 
 ```ts
 // ✅ Correct: bump version + safe identity strategy
@@ -47,7 +48,9 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 { version: 1, /* properties added/changed */ }
 ```
 
-**Last-resort fallback** (`getDb()` in `src/storage/db.ts`): if `initDb()` throws with RxError code `DB6` (hash mismatch at same version) or `DM4` (migration strategy execution failed), the entire database is wiped and recreated, and a user-facing reset notice is shown. This fallback exists only as a safety net — it must never be the primary recovery path. Every schema change must have a proper migration strategy so the fallback never fires. Lazy-opened collections (e.g. league-mode's `seasonArchives`, see `_bmad-output/planning-artifacts/league-mode-distillate/04-advanced-features-trades-playoffs-awards.md` §Lazy-open operational contract) MUST reset their in-memory refcount and handle to zero/null on a wipe-and-recreate — **without** calling `close()` on the now-dead collection. The next `acquireXxx()` call will re-`addCollections` against the fresh DB. **Note (current implementation):** today both wipe paths (`resetIfEpochChanged` and the schema-failure recovery in `src/storage/db.ts:60-185`) execute inside the initial `getDb()` resolution before any consumer can call `acquireXxx()`, so the refcount-reset invariant is currently a forward guard with no observable trigger. If a future runtime-reset path is added (e.g. a "reset all data" user action), it MUST invoke registered reset callbacks via an `onDbReset(cb)` registry exported from `src/storage/db.ts` BEFORE clearing `dbPromise`, so lazy helpers can drop their handle and refcount.
+**When an upgrade fails** (`getDb()` in `src/storage/db.ts`): nothing is deleted. If `initDb()` throws `DB6` (hash mismatch at same version), `COL12` (missing strategy), `DM*` (migration failed), `UPGRADE_STOPPED` (the migration broke off, for example on a full disk) or `NEWER_DATA` (saved by a newer app version, so this one would show nothing), `getDb()` keeps rejecting until the page is reloaded and `getDbUpgradeError()` holds the reason. `RootLayout` then shows `DataUpgradeFailed` instead of the app: try again, download a copy of all records (`src/storage/rawIndexedDb.ts`), or, after a confirmation, erase everything. **No code may delete the database unless the player asks for it.** Every schema change still needs a migration strategy that never throws, because until a fixed version ships the player can't play.
+
+`restartUnfinishedUpgrades` (`src/storage/unfinishedUpgrades.ts`) runs before `addCollections` and makes RxDB start a failed or interrupted upgrade over, whether the fix ships at the same version or a later one. Don't remove it: RxDB would otherwise repeat the old failure forever, or skip the batch that failed and then delete the only complete copy. It empties an unfinished copy only if the version it was copied from still has every record in it, so a corrected strategy runs on all records. Tabs open the database one at a time (`navigator.locks`), so two of them don't upgrade the same data at once. Browsers without that API (Safari before 15.4) have no such protection.
 
 ### Upgrade checklist
 
@@ -59,20 +62,22 @@ Before bumping the `rxdb` version in `package.json`:
 
 ### Collections
 
-| Collection         | Purpose                                                                                                                                                                                                                                                                                       |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `saves`            | One header doc per save game (`SaveDoc`). Stores setup, progressIdx, stateSnapshot (full game `State` + `rngState`). **Current schema version: 1.**                                                                                                                                           |
-| `events`           | Append-only event log (`EventDoc`). One doc per dispatched action, keyed `${saveId}:${idx}`.                                                                                                                                                                                                  |
-| `customTeams`      | Custom team docs (`CustomTeamDoc`). Stores full roster (lineup/bench/pitchers) + metadata. **Current schema version: 3** (v0→v1: abbreviation + team fingerprint; v1→v2: per-player fingerprint backfill; v2→v3: `teamSeed`/`playerSeed` backfill with seed-based fingerprint recomputation). |
-| `players`          | Global player identity docs (`PlayerDoc`). Keyed by `globalPlayerId`. Stores player metadata independent of team. **Current schema version: 0.**                                                                                                                                              |
-| `games`            | Completed game docs (`GameDoc`). Keyed by `gameInstanceId` (idempotent — multiple saves of the same run share one row). **Current schema version: 0.**                                                                                                                                        |
-| `playerGameStats`  | Batting stats per player per game (`PlayerGameStatDoc`). Keyed `${gameId}:${teamId}:${playerKey}`. **Current schema version: 0.**                                                                                                                                                             |
-| `pitcherGameStats` | Pitching stats per pitcher per game (`PitcherGameStatDoc`). Keyed `${gameId}:${teamId}:${pitcherKey}`. Includes IP, H, BB, K, HR, R, ER, ERA, WHIP, SV, HLD, BS. **Current schema version: 0.**                                                                                               |
+| Collection         | Purpose                                                                                                                                                                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `saves`            | One header doc per save game (`SaveDoc`). Stores setup, progressIdx, stateSnapshot (full game `State` + `rngState`). **Current schema version: 1.**                                                                                                                   |
+| `events`           | Append-only event log (`EventDoc`). One doc per dispatched action, keyed `${saveId}:${idx}`.                                                                                                                                                                          |
+| `customTeams`      | Custom team docs (`CustomTeamDoc`). Stores full roster (lineup/bench/pitchers) + metadata. **Current schema version: 3** (v0→v1: optional `activeLeagueIds` and `autogen`; v1→v2: new `autogen` marker shape; v2→v3: optional `colors`, read through `teamColorsOf`). |
+| `players`          | Global player identity docs (`PlayerDoc`). Keyed by `globalPlayerId`. Stores player metadata independent of team. **Current schema version: 0.**                                                                                                                      |
+| `games`            | Completed game docs (`GameDoc`). Keyed by `gameInstanceId` (idempotent — multiple saves of the same run share one row). **Current schema version: 0.**                                                                                                                |
+| `playerGameStats`  | Batting stats per player per game (`PlayerGameStatDoc`). Keyed `${gameId}:${teamId}:${playerKey}`. **Current schema version: 0.**                                                                                                                                     |
+| `pitcherGameStats` | Pitching stats per pitcher per game (`PitcherGameStatDoc`). Keyed `${gameId}:${teamId}:${pitcherKey}`. Includes IP, H, BB, K, HR, R, ER, ERA, WHIP, SV, HLD, BS. **Current schema version: 0.**                                                                       |
+| `engineGames`      | One game on the new engine (`EngineGameRecord`), from the first pitch to the final result. **Current schema version: 0.**                                                                                                                                             |
+| `engineEvents`     | The events of one finished half inning of such a game (`EngineEventsRecord`), keyed `${gameId}:${inning}:${batting}`. **Current schema version: 0.**                                                                                                                  |
 
 ### SaveStore API
 
 ```ts
-SaveStore.createSave(setup: GameSaveSetup, meta?: { name?: string }): Promise<string>
+SaveStore.createSave(setup: GameSaveSetup, meta?: { name?: string; id?: string }): Promise<string>
 SaveStore.appendEvents(saveId: string, events: GameEvent[]): Promise<void>
 SaveStore.updateProgress(saveId: string, progressIdx: number, summary?: ProgressSummary): Promise<void>
 SaveStore.deleteSave(saveId: string): Promise<void>
@@ -81,6 +86,18 @@ SaveStore.importRxdbSave(json: string): Promise<string>     // verifies signatur
 ```
 
 Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
+
+### Games on the new engine
+
+`src/features/engineGames/storage/` stores them. No screen uses it yet: the new engine is behind a hidden switch.
+
+- `EngineGameStore` creates, keeps, opens, settles and deletes games. `body.game` is what the engine's `saveGame` returned. **Only `openSaved` may look inside its `snapshot`.** Lists and counts use the record's own fields or `body.game.book`.
+- A change to the layout of `body` needs no schema version here. It raises `SAVE_FORMAT` in the engine, with an upgrade step in `openSaved`. While the engine is behind its switch the number stays 1, so a test game from an older build may open as "damaged". **From the first game that a player can save, every change of meaning needs a new number and an upgrade step.**
+- Games with a higher `format` than this app knows are never written to.
+- `createGameSaver` stores a game while it is played, at most once a second, and tries again by itself after a failed write. Give it `begin` for a new game. Await its `flush` after an answer and before the result shows. Hand it every `keepUp` result: the half innings it closed are in that one only. On leaving, await `stop` and then release the claim.
+- `claimGame` keeps a game to one tab.
+- `storedDocs.ts` (`src/storage/`) reads and writes by what is on the disk instead of what this tab last saw. Don't use RxDB's incremental writes or `upsert`: after one failed write that collection's later ones wait forever.
+- RxDB keeps deleted documents on the disk with everything in them, and the app doesn't run its cleanup. That is why `removeStoredDoc` empties the big fields.
 
 ### CustomTeamStore API
 
@@ -141,3 +158,7 @@ useRxdbGameSync (runs when pitchKey changes, lives in GameInner.tsx)
 half-inning / gameOver
   └─→ SaveStore.updateProgress(saveId, pitchKey, { stateSnapshot: { state, rngState } })
 ```
+
+**Writes to saves take turns** (`inTurn` in `saveStore.ts`), and what plays or settles season games writes through `patchStored` (`seasonLock.ts`). Don't use RxDB's incremental writes (`incrementalPatch`, `incrementalRemove`): after one failed write, that collection's incremental queue never runs again.
+
+**Until the first save is written**, a started game is kept in `sessionStorage` under `gameBeingSaved` (`startedGame.ts`): its save id, `gameInstanceId`, setup and seed. A reload in that moment starts the same game again, with the same save and the same career stats id. `updateProgress` clears it with the first `stateSnapshot`; the end of the game, New Game and loading another save clear it too. A game that is left while its save is still being made is saved as it stood when it was left.

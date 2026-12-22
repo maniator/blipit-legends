@@ -2,7 +2,7 @@
 
 **Sprint:** Sprint 2  
 **Epic:** F5 — BSO Color-Only Information  
-**Status:** planned  
+**Status:** done ([#263](https://github.com/maniator/blipit-legends/pull/263))  
 **Owner:** Amelia (impl) → Sally (WCAG sign-off) → Buck (stadium-authenticity sign-off, see A5)  
 **Effort:** M  
 **WCAG:** 1.4.1 "Use of Color" Level A; 1.4.6 "Contrast (Enhanced)" Level AAA

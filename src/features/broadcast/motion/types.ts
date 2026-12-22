@@ -57,23 +57,28 @@ export type MotionName =
   | "umpire_strikeout"
   | "umpire_out"
   | "umpire_safe"
+  | "umpire_foul"
+  | "umpire_fair"
   // Batter
   | "bat_stance"
   | "bat_swing"
   | "bat_take"
   | "bat_bunt"
-  | "bat_practice"
+  | "bat_recover"
+  | "bat_bunt_run"
   | "bat_drop_run"
   | "bat_walk"
   // Fielder
   | "field_ready"
   | "field_ground"
   | "field_backhand"
+  | "field_shuffle"
   | "field_dive"
   | "field_catch_high"
   | "field_catch_run"
   | "field_leap"
   | "field_throw"
+  | "field_toss"
   | "field_stretch_first"
   | "field_tag"
   | "field_pivot"
@@ -81,21 +86,26 @@ export type MotionName =
   | "runner_lead"
   | "runner_break"
   | "slide_feet"
+  | "slide_popup"
+  | "slide_hook"
   | "slide_head"
   // Locomotion (gait phase follows distance travelled, so planted feet stay planted)
   | "walk"
   | "jog"
   | "run"
+  | "walk_greet"
   // Everyone
   | "stand"
   | "celebrate"
   | "dejected"
   | "high_five"
+  | "clap"
+  | "hop"
+  | "handshake"
   | "sit_bench"
   | "warmup_throw"
   // Between plays: one-shots that start and end in a neutral pose (see clips/neutral.ts)
   | "pitch_rub"
-  | "pitch_wipe"
   | "pitch_rosin"
   | "pitch_sign_nod"
   | "pitch_sign_shake"
@@ -122,6 +132,24 @@ export type MotionName =
   | "idle_stretch"
   | "idle_look"
   | "idle_fidget"
+  | "pitch_spent"
+  | "habit_face"
+  | "habit_cap"
+  | "habit_think"
+  | "habit_spit"
+  // On the bench: from the seated pose and back to it
+  | "sit_habit"
+  | "sit_laugh"
+  | "sit_talk_left"
+  | "sit_talk_right"
+  | "sit_listen_left"
+  | "sit_listen_right"
+  // Forearms on the dugout rail
+  | "rail_lean"
+  | "rail_talk_left"
+  | "rail_talk_right"
+  | "rail_listen_left"
+  | "rail_listen_right"
   | "umpire_rise"
   | "umpire_crouch"
   | "umpire_dust"
@@ -156,16 +184,36 @@ export interface MotionParams {
    * The journey's steps, from `planMotionSteps`. With them, step length and time on the ground fit
    * the speed at every moment; without them every step has the gait's own length.
    */
-  footfalls?: readonly { at: number; speed: number; push: number }[];
+  footfalls?: readonly { at: number; speed: number; push: number; rise?: number; aside?: number }[];
+  /** How fast the way ahead turns to the left, radians a second; runners lean into it. */
+  turning?: number;
+  /**
+   * The bend of the way: where someone faces and stands so many metres ahead, or behind when
+   * negative, in the actor's frame. Feet are put down along it; straight on when left out.
+   */
+  way?: (ahead: number) => { x: number; z: number; yaw: number };
   /** Stable 0–1 values from the player's identity, for personal style. */
   style?: number;
-  /** Where the bat meets, or the glove receives, the ball, in the actor's frame. */
+  /** Height relative to the reference athlete, for leaning on a rail that is as high for everyone. */
+  height?: number;
+  /**
+   * Where the bat meets, or the glove receives, the ball, in the actor's frame. What a jog or run
+   * keeps its eyes on.
+   */
   target?: Vec3;
   /**
    * Where a swing sends the ball. `pull` runs from -1, the opposite field, to 1, the batter's own
    * side; `loft` from -1, on the ground, to 1, in the air. Changes the turn, barrel and finish.
    */
   aim?: { pull: number; loft: number };
+  /** Follows straight on from a run, so the body arrives with its speed. */
+  running?: boolean;
+  /** `catcher_throw`: steps clear of a batter who stands on the throwing side. */
+  clear?: boolean;
+  /** `field_pivot`: radians to the left from where the ball comes from to where it goes. */
+  turn?: number;
+  /** `field_shuffle`: metres to cover, radians to turn on the way, and how long it may take. */
+  slide?: { x: number; z: number; yaw: number; seconds: number };
 }
 
 export type SampleMotion = (name: MotionName, t: number, params: MotionParams) => BodyPose;

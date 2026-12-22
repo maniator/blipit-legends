@@ -2,13 +2,19 @@ import * as React from "react";
 
 import { useLocalStorage } from "usehooks-ts";
 
+import { useBroadcastSettings } from "../settings";
 import { QuietButton } from "../shared.styles";
 import { Note } from "./styles";
 
-/** Says once, in the page and never over the picture, that 3D is still being built. */
+/**
+ * Says once that 3D is still being built. Belongs below the picture: above it, on phones, it
+ * pushes the controls off the screen.
+ */
 const BetaNote: React.FunctionComponent = () => {
   const [seen, setSeen] = useLocalStorage("broadcastBetaNoteSeen", false);
-  if (seen) return null;
+  const [{ watching }] = useBroadcastSettings();
+  // Radio has no field to make errors on.
+  if (seen || watching === "radio") return null;
   return (
     <Note aria-label="About 3D Broadcast" data-testid="beta-note">
       <p>

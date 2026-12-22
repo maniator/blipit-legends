@@ -1,7 +1,10 @@
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import { Hit } from "@shared/constants/hitTypes";
+import { appLog } from "@shared/utils/logger";
 
+import type { BattedBallRecord } from "./ballInPlay";
 import type { GameAction, State } from "./gameStateTypes";
+import type { PitchLocation } from "./pitchLocation";
 import type { BattedBallType } from "./pitchSimulation";
 import { resolveBatterPlayerId } from "./resolveBatterPlayerId";
 
@@ -23,8 +26,8 @@ export interface RunnerMove {
   playerId: string | null;
   from: MoveOrigin;
   to: MoveDestination;
-  /** Base where the out was made (0–2 = first–third). Only set when `to` is "out" on the bases. */
-  outAt?: BaseIndex;
+  /** Where the out was made (0–2 = first–third, 3 = home). Only set for an out on the bases. */
+  outAt?: BaseIndex | 3;
 }
 
 export type PitchOutcome =
@@ -42,6 +45,7 @@ export type BattedResult =
   | "homerun"
   | "ground_out"
   | "fielders_choice"
+  | "reached_on_error"
   | "double_play"
   | "fly_out"
   | "sacrifice_fly"
@@ -65,6 +69,11 @@ export interface PitchEvent extends PlayEventBase {
   batterId: string;
   pitcherId: string | null;
   pitchType: PitchType | null;
+  /**
+   * Where it crossed the plate; null when the simulator recorded none. An intentional walk has a
+   * fixed spot far outside, which was never thrown: do not draw it.
+   */
+  location: PitchLocation | null;
   outcome: PitchOutcome;
   swung: boolean;
   /** How the ball came off the bat; null when it was not put in play. */
@@ -89,12 +98,21 @@ export interface StealEvent extends PlayEventBase {
   endsGame: boolean;
 }
 
-export interface SubstitutionEvent extends PlayEventBase {
-  kind: "pitching_change" | "pinch_hitter";
+interface Replacement extends PlayEventBase {
   team: 0 | 1;
   inId: string;
   outId: string;
 }
+
+/** Someone off the bench takes over for a player who is on base. */
+export interface PinchRunnerEvent extends Replacement {
+  kind: "pinch_runner";
+  base: BaseIndex;
+}
+
+export type SubstitutionEvent =
+  | (Replacement & { kind: "pitching_change" | "pinch_hitter" })
+  | PinchRunnerEvent;
 
 export interface ShiftEvent extends PlayEventBase {
   kind: "defensive_shift";
@@ -108,6 +126,11 @@ export interface SessionEvent extends PlayEventBase {
 }
 
 export type PlayEvent = PitchEvent | StealEvent | SubstitutionEvent | ShiftEvent | SessionEvent;
+
+export const isSubstitution = (event: PlayEvent): event is SubstitutionEvent =>
+  event.kind === "pitching_change" ||
+  event.kind === "pinch_hitter" ||
+  event.kind === "pinch_runner";
 
 const SESSION_ACTIONS = new Set(["reset", "setTeams", "restore_game", "nextInning"]);
 const PITCH_ACTIONS = new Set([
@@ -163,6 +186,50 @@ interface Resolved {
   moves: RunnerMove[];
   outs: number;
 }
+
+/** The simulator's own account of a ball in play, or null for a bunt or an older save. */
+export const battedBallOf = ({
+  before,
+  after,
+}: Pick<PlayEventBase, "before" | "after">): BattedBallRecord | null =>
+  after.lastBattedBall && after.lastBattedBall !== before.lastBattedBall
+    ? after.lastBattedBall
+    : null;
+
+const toEventMove = ({ id, from, to, outAt }: BattedBallRecord["moves"][number]): RunnerMove => ({
+  playerId: id,
+  from: from === 0 ? "batter" : ((from - 1) as BaseIndex),
+  to: to === "out" ? "out" : to === 4 ? "home" : ((to - 1) as BaseIndex),
+  ...(outAt && { outAt: (outAt - 1) as BaseIndex | 3 }),
+});
+
+const GROUNDERS: BattedBallType[] = ["weak_grounder", "hard_grounder"];
+
+/** A low ball caught before it bounced was a low liner to anyone watching. */
+const shownContact = ({ contact, caught }: BattedBallRecord): BattedBallType =>
+  caught && GROUNDERS.includes(contact) ? "line_drive" : contact;
+
+const caughtResult = (ball: BattedBallRecord, runs: number): BattedResult => {
+  if (runs > 0) return "sacrifice_fly";
+  if (ball.contact === "pop_up") return "pop_out";
+  return shownContact(ball) === "line_drive" ? "line_out" : "fly_out";
+};
+
+const resolveFromRecord = (
+  ball: BattedBallRecord,
+  { hit, runs }: { hit: Hit | null; runs: number },
+): Resolved => {
+  const moves = ball.moves.map(toEventMove);
+  const outs = moves.filter((move) => move.to === "out").length;
+  if (ball.outcome === "home_run" || ball.outcome === "hit") {
+    return { result: HIT_RESULTS[(hit ?? Hit.Single) as Exclude<Hit, Hit.Walk>], moves, outs };
+  }
+  return {
+    result: ball.outcome === "fly_out" ? caughtResult(ball, runs) : ball.outcome,
+    moves,
+    outs,
+  };
+};
 
 const batterReached = (before: State, after: State): boolean => {
   if (!after.baseLayout[0]) return false;
@@ -263,6 +330,7 @@ const derivePitch = (base: PlayEventBase, action: GameAction): PitchEvent => {
     batterId,
     pitcherId: activePitcherId(before),
     pitchType: payload.pitchType ?? null,
+    location: after.atBatPitches?.at(-1)?.location ?? null,
     runs,
     endsHalf,
     endsGame: after.gameOver,
@@ -273,15 +341,23 @@ const derivePitch = (base: PlayEventBase, action: GameAction): PitchEvent => {
   const isBunt = action.type === "bunt_attempt";
   if (action.type === "hit" || isBunt) {
     const contact = isBunt ? "bunt" : (payload.battedBallType ?? "line_drive");
-    const resolved: Resolved =
-      reached && reached.event !== Hit.Walk
+    const ball = isBunt ? null : battedBallOf(base);
+    const resolved: Resolved = ball
+      ? resolveFromRecord(ball, { hit: reached?.event ?? null, runs })
+      : reached && reached.event !== Hit.Walk
         ? {
             result: HIT_RESULTS[reached.event as Exclude<Hit, Hit.Walk>],
             outs: 0,
             moves: assignInOrder([...runners, batter], runs, after),
           }
         : resolveOutInPlay(before, after, contact, runs);
-    return { ...common, ...resolved, outcome: "in_play", swung: !isBunt, contact };
+    return {
+      ...common,
+      ...resolved,
+      outcome: "in_play",
+      swung: !isBunt,
+      contact: ball ? shownContact(ball) : contact,
+    };
   }
 
   if (reached) {
@@ -343,6 +419,8 @@ const deriveSteal = (base: PlayEventBase, action: GameAction): StealEvent => {
   };
 };
 
+const NOT_ON_BASE = -1;
+
 const deriveSubstitution = (base: PlayEventBase, action: GameAction): SubstitutionEvent | null => {
   const { before, after } = base;
   const {
@@ -364,13 +442,17 @@ const deriveSubstitution = (base: PlayEventBase, action: GameAction): Substituti
     };
   }
   if (lineupIdx === undefined) return null;
-  return {
+  const change = {
     ...base,
-    kind: "pinch_hitter",
     team,
     outId: before.lineupOrder[team][lineupIdx],
     inId: after.lineupOrder[team][lineupIdx],
   };
+  const from =
+    team === before.atBat ? (before.baseRunnerIds ?? []).indexOf(change.outId) : NOT_ON_BASE;
+  return from !== NOT_ON_BASE && before.baseLayout[from]
+    ? { ...change, kind: "pinch_runner", base: from as BaseIndex }
+    : { ...change, kind: "pinch_hitter" };
 };
 
 /**
@@ -411,13 +493,30 @@ export interface SimulationState {
   nextSeq: number;
 }
 
+/** Events only describe the game, so failing to describe a move must never stop it. */
+const describe: typeof derivePlayEvent = (before, action, after, seq) => {
+  try {
+    return derivePlayEvent(before, action, after, seq);
+  } catch (error) {
+    appLog.error(`[play events] could not describe "${action.type}":`, error);
+    return {
+      seq,
+      before,
+      after,
+      inning: before.inning,
+      battingTeam: before.atBat,
+      kind: "session",
+    };
+  }
+};
+
 /** Lifts a pure game reducer so each transition also records its typed play event. */
 export const withPlayEvents =
   (gameReducer: (state: State, action: GameAction) => State) =>
   (sim: SimulationState, action: GameAction): SimulationState => {
     const game = gameReducer(sim.game, action);
     if (game === sim.game) return sim;
-    const event = derivePlayEvent(sim.game, action, game, sim.nextSeq);
+    const event = describe(sim.game, action, game, sim.nextSeq);
     if (!event) return { ...sim, game };
     return {
       game,

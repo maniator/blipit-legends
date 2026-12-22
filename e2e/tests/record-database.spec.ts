@@ -1,0 +1,126 @@
+/**
+ * Records the browser database of the real app, for src/test/safetyNet/describeOldDatabase.ts.
+ *
+ * Plays the built app in Chromium: imports teams, finishes one game, leaves a second one unfinished
+ * with a save, and plays a league into its fifth game day. Then it copies every IndexedDB store, row for row.
+ *
+ * Record a new file just before a change to what is saved (a schema version, a new collection).
+ * Never record over an old one: each file stands for players who last opened the app back then.
+ *
+ *   yarn build
+ *   RECORD_DATABASE=2026-12-22 npx playwright test --project=record-database --trace off
+ *   yarn vitest run src/test/safetyNet
+ *
+ * It writes the recording and a test file for it. The first run of that test fails on purpose, after
+ * writing what the app shows for the recording; check that file, then commit all three.
+ */
+import { expect, type Page, test } from "@playwright/test";
+import { existsSync, writeFileSync } from "fs";
+import path from "path";
+
+import {
+  createMixedManagedSeason,
+  openSavesModal,
+  pauseGame,
+  saveCurrentGame,
+  startGameViaPlayBall,
+  waitForLogLines,
+} from "../utils/helpers";
+
+const LEAGUE_GAMES = 4;
+
+/** Copies every IndexedDB database of the page: its stores, their indexes and all rows. */
+async function dumpDatabases(page: Page): Promise<unknown[]> {
+  return page.evaluate(async () => {
+    const done = <T>(request: IDBRequest<T>): Promise<T> =>
+      new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+
+    const infos = await indexedDB.databases();
+    return Promise.all(
+      infos.map(async ({ name, version }) => {
+        const db = await done(indexedDB.open(name!));
+        const stores = await Promise.all(
+          [...db.objectStoreNames].map(async (storeName) => {
+            const store = db.transaction(storeName).objectStore(storeName);
+            const indexes = [...store.indexNames].map((indexName) => {
+              const { keyPath, unique, multiEntry } = store.index(indexName);
+              return { name: indexName, keyPath, unique, multiEntry };
+            });
+            const { keyPath, autoIncrement } = store;
+            return {
+              name: storeName,
+              keyPath,
+              autoIncrement,
+              indexes,
+              rows: await done(store.getAll()),
+            };
+          }),
+        );
+        db.close();
+        return { name: name!, version: version!, stores };
+      }),
+    );
+  });
+}
+
+/** Saves the game and gives the save time to get its progress, which is written after the row appears. */
+async function saveAndSettle(page: Page): Promise<void> {
+  await saveCurrentGame(page);
+  await page.waitForTimeout(1_000);
+}
+
+test("record the app's database", async ({ page }) => {
+  test.setTimeout(10 * 60 * 1000);
+  const name = process.env.RECORD_DATABASE!;
+  expect(name, "RECORD_DATABASE must be a date").toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  const safetyNet = path.resolve(__dirname, "../../src/test/safetyNet");
+  const output = path.join(safetyNet, "databases", `${name}.json`);
+  expect(existsSync(output), `${output} exists; old recordings are never replaced`).toBe(false);
+
+  await page.addInitScript(() => {
+    localStorage.setItem("speed", localStorage.getItem("speed") ?? "0"); // Instant
+    localStorage.setItem("_e2eNoInningPause", "1");
+  });
+
+  // A finished game, with its batting and pitching lines.
+  await startGameViaPlayBall(page, { seed: "safety-net-finished" });
+  await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 90_000 });
+  await openSavesModal(page);
+
+  // An unfinished game with a save. Not instant, so it's still going when it's saved.
+  await page.evaluate(() => localStorage.setItem("speed", "150"));
+  await startGameViaPlayBall(page, { seed: "safety-net-unfinished" });
+  await waitForLogLines(page, 40);
+  await pauseGame(page);
+  await expect(page.getByTestId("game-over-banner")).not.toBeVisible();
+  await saveAndSettle(page);
+
+  // A league with one of the player's own teams, a few of its games in.
+  await createMixedManagedSeason(page);
+  const advanceSeason = page.getByTestId("simulate-day-button");
+  const autoSimulate = page.getByTestId("auto-sim-next-game-button");
+  await advanceSeason.click();
+  for (let game = 0; game < LEAGUE_GAMES; game++) {
+    await autoSimulate.click({ timeout: 30_000 });
+    await expect(autoSimulate).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
+  }
+
+  // The next league game has begun and has a save of its own.
+  await page.getByTestId("watch-next-game-button").click();
+  await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+  await waitForLogLines(page, 10);
+  await pauseGame(page);
+  await saveAndSettle(page);
+
+  const databases = await dumpDatabases(page);
+  const epoch = await page.evaluate(() => localStorage.getItem("ballgame:schemaEpoch"));
+  expect(epoch).toBeTruthy();
+  writeFileSync(output, `${JSON.stringify({ epoch, databases })}\n`);
+  writeFileSync(
+    path.join(safetyNet, `oldDatabase.${name}.test.ts`),
+    `import { describeOldDatabase } from "./describeOldDatabase";\n\ndescribeOldDatabase("${name}");\n`,
+  );
+});

@@ -1,9 +1,13 @@
 import type { Hit } from "@shared/constants/hitTypes";
 import type * as React from "react";
 
+import type { GameUmpires } from "../umpires/types";
+import type { BattedBallRecord } from "./ballInPlay/record";
+import type { Weather } from "./ballInPlay/weather";
 import type { DecisionType, OnePitchModifier } from "./decisionTypes";
-import type { PitcherLogEntry, PlayLogEntry, StrikeoutEntry } from "./gameLogTypes";
+import type { ErrorEntry, PitcherLogEntry, PlayLogEntry, StrikeoutEntry } from "./gameLogTypes";
 import type { LogAction } from "./logReducer";
+import type { PitchRecord } from "./pitchLocation/types";
 import type {
   Handedness,
   ResolvedPlayerMods,
@@ -41,13 +45,13 @@ export interface State {
   decisionLog: string[];
   suppressNextDecision: boolean; // true after an intentional walk; clears on next pitch
   pinchHitterStrategy: Strategy | null; // overrides manager strategy for one batter
-  defensiveShift: boolean; // pop-out threshold multiplied by 0.85 when true
+  defensiveShift: boolean; // moves the infielders toward the batter's pull side
   defensiveShiftOffered: boolean; // prevents re-offering shift during the same half-inning
   batterIndex: [number, number]; // 0–8 position in the 9-batter lineup per team
   inningRuns: [number[], number[]]; // runs scored per inning index per team (sparse)
   playLog: PlayLogEntry[]; // record of every hit/walk with batter attribution
   strikeoutLog: StrikeoutEntry[]; // record of every strikeout with batter attribution
-  outLog: StrikeoutEntry[]; // record of every batter-completed out (K + pop-out + groundout + FC + sac-bunt)
+  outLog: StrikeoutEntry[]; // record of every at-bat without a hit (K + pop-out + groundout + FC + sac-bunt + reached on error)
   playerOverrides: [TeamCustomPlayerOverrides, TeamCustomPlayerOverrides]; // [away, home]
   lineupOrder: [string[], string[]]; // [away, home] batter IDs in batting order (empty = default)
   /** Bench player IDs available for substitution per team. [away, home] */
@@ -116,6 +120,40 @@ export interface State {
    * Falls back to [[],[]] for older saves (backfilled by backfillRestoredState).
    */
   pitcherGameLog: [PitcherLogEntry[], PitcherLogEntry[]];
+  /**
+   * Which hitting and fielding rules the game started under. Saves from before balls had a
+   * location carry 1. They finish under the current rules.
+   */
+  rulesVersion: number;
+  /**
+   * Temperature and wind for this game, worked out from its seed when the teams are set.
+   * Null in saves from before games had weather, which play on in neutral conditions.
+   */
+  weather: Weather | null;
+  /** The most recent ball in play, or null before the first one. */
+  lastBattedBall: BattedBallRecord | null;
+  /** Every fielding error in the game. The scoreboard's E column counts these. */
+  errorLog: ErrorEntry[];
+  /** Runners this half-inning who reached on an error, so their runs are unearned. */
+  unearnedRunnerIds: string[];
+  /** Those of them whose missed out still counts in `missedOuts`. */
+  missedOutRunnerIds: string[];
+  /** Outs that errors have cost the current pitcher this half-inning. */
+  missedOuts: number;
+  /**
+   * The umpires working this game, set once by `setTeams` and saved with the game.
+   * Absent on saves that predate umpires; readers must treat that as an average umpire.
+   */
+  umpires?: GameUmpires;
+  /**
+   * Pitches of the current at-bat, oldest first, each with where it crossed the plate.
+   * A finished at-bat stays readable until the next one's first pitch replaces it.
+   * A substitute who comes in mid-count joins the same list, so read who batted, who threw
+   * and from which side on each pitch. Empty before the first pitch. A save from before this field that resumes mid-count
+   * lists only the pitches thrown since: the first entry's count is then not 0-0.
+   * Absent only on states built without it, such as older saves before backfill.
+   */
+  atBatPitches?: PitchRecord[];
 }
 
 export interface ContextValue extends State {

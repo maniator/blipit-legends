@@ -11,6 +11,7 @@ import { Hit } from "@shared/constants/hitTypes";
 import * as rngModule from "@shared/utils/rng";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { mockPlay } from "@test/helpers/ballInPlay";
 import { makeLogs, makeState, mockRandom } from "@test/testHelpers";
 
 import { handleSimAction } from "./sim";
@@ -54,10 +55,9 @@ describe("handleSimAction — non-sim actions return undefined", () => {
 
 describe("handleSimAction — hit", () => {
   it("homerun scores runner on 1st", () => {
-    // deep_fly + roll 0.77 → 770 >= 770 → HR
-    vi.spyOn(rngModule, "random").mockReturnValue(0.77);
     const { log } = makeLogs();
     const state = makeState({ baseLayout: [1, 0, 0], score: [0, 0] });
+    mockPlay(state, { contact: "deep_fly", matches: (play) => play.hit === Hit.Homerun });
     const next = handleSimAction(
       state,
       { type: "hit", payload: { battedBallType: "deep_fly" } },
@@ -67,11 +67,23 @@ describe("handleSimAction — hit", () => {
     expect(next?.baseLayout).toEqual([0, 0, 0]);
   });
 
+  it("does not call a walk-off when the last out of the top of the 9th ends the game", () => {
+    mockRandom(0);
+    const { logs, log } = makeLogs();
+    const next = handleSimAction(
+      makeState({ inning: 9, atBat: 0, outs: 2, score: [2, 3] }),
+      { type: "hit", payload: { battedBallType: "pop_up" } },
+      { log },
+    );
+    expect(next?.gameOver).toBe(true);
+    expect(logs).toContainEqual(expect.stringContaining("No need to play the bottom"));
+    expect(logs).not.toContainEqual(expect.stringContaining("Walk-off"));
+  });
+
   it("walkoff hit in bottom 9th ends game", () => {
-    // line_drive + roll 0.3 → 300 → 150 ≤ 300 < 650 → single; runner on 3rd scores
-    vi.spyOn(rngModule, "random").mockReturnValueOnce(0.3).mockReturnValue(0.0);
     const { log } = makeLogs();
     const state = makeState({ atBat: 1, inning: 9, score: [2, 2], baseLayout: [0, 0, 1] });
+    mockPlay(state, { contact: "line_drive", matches: (play) => play.hit === Hit.Single });
     const next = handleSimAction(
       state,
       { type: "hit", payload: { battedBallType: "line_drive" } },
@@ -81,11 +93,32 @@ describe("handleSimAction — hit", () => {
     expect(next?.gameOver).toBe(true);
   });
 
+  it.each([
+    ["a sacrifice fly", "deep_fly", "fly_out"],
+    ["an error", "weak_grounder", "reached_on_error"],
+  ] as const)("%s in the bottom of the 9th wins the game", (_name, contact, outcome) => {
+    const { log } = makeLogs();
+    const state = makeState({ atBat: 1, inning: 9, score: [2, 2], baseLayout: [0, 0, 1] });
+    mockPlay(state, {
+      contact,
+      matches: (play) => play.outcome === outcome && play.moves.some((m) => m.to === 4),
+    });
+    const next = handleSimAction(
+      state,
+      { type: "hit", payload: { battedBallType: contact } },
+      { log },
+    );
+    expect(next?.score[1]).toBe(3);
+    expect(next?.gameOver).toBe(true);
+  });
+
   it("defaults to balanced strategy when not provided", () => {
-    // line_drive + roll 0.3 → single; batter reaches 1st
-    vi.spyOn(rngModule, "random").mockReturnValueOnce(0.3).mockReturnValue(0.9);
     const { log } = makeLogs();
     const state = makeState({ baseLayout: [0, 0, 0] });
+    mockPlay(state, {
+      contact: "line_drive",
+      matches: (play) => play.hit === Hit.Single && !play.error,
+    });
     // Should not throw; result should be a valid state
     const next = handleSimAction(
       state,

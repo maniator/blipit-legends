@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { track } from "@feat/broadcast/analytics/events";
 import AnnouncerField from "@feat/broadcast/components/AnnouncerField";
 import OfflineSection from "@feat/broadcast/components/OfflineSection";
 import { announcerChoice, useBroadcastSettings } from "@feat/broadcast/components/settings";
@@ -8,6 +9,7 @@ import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import VoicePackSection from "@feat/broadcast/components/VoicePackSection";
 import { broadcastSupport } from "@feat/broadcast/support";
 import StarterPitcherSelector from "@feat/exhibition/components/StarterPitcherSelector";
+import SaveLimitNotice from "@feat/saves/components/SaveLimitNotice";
 import { useNavigate, useOutletContext } from "react-router";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -61,8 +63,14 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
   const [view, setView] = useLocalStorage<GameView>("gameView", "classic");
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
 
+  const handleViewChange = (chosen: GameView) => {
+    setView(chosen);
+    track("game_view_chosen", { view: chosen, place: "setup" });
+  };
+
   const [broadcastSettings, setBroadcastSettings] = useBroadcastSettings();
-  const in3D = view === "broadcast" && !broadcastProblem;
+  const onRadio = broadcastSettings.watching === "radio";
+  const inBroadcast = view === "broadcast" && (onRadio || !broadcastProblem);
 
   // Derive starting-pitcher selector values once (avoids IIFE in JSX).
   const isAwayManaged = managed === "0";
@@ -135,18 +143,18 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
         <FieldGroup>
           <SectionLabel>How do you want to watch?</SectionLabel>
           <ViewSwitcher
-            view={broadcastProblem ? "classic" : view}
-            onViewChange={setView}
+            view={view}
+            onViewChange={handleViewChange}
             unavailableReason={broadcastProblem}
           />
           <SeedHint>You can switch at any time during the game.</SeedHint>
-          {in3D && (
+          {inBroadcast && (
             <>
               <AnnouncerField settings={broadcastSettings} onChange={setBroadcastSettings} />
               {announcerChoice(broadcastSettings) !== "off" && <VoicePackSection />}
             </>
           )}
-          {!broadcastProblem && <OfflineSection />}
+          {inBroadcast && !onRadio && <OfflineSection />}
         </FieldGroup>
 
         <FieldGroup>
@@ -163,6 +171,8 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
           />
           <SeedHint>Leave blank for a random game.</SeedHint>
         </FieldGroup>
+
+        <SaveLimitNotice onOpenSaves={() => navigate("/saves")} />
 
         <PlayBallButton type="submit" disabled={isSameTeam} data-testid="play-ball-button">
           Play Ball!

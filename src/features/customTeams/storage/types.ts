@@ -5,6 +5,8 @@ export interface TeamPlayerBatting {
   speed: number;
   /** Stamina (0–100). Drives per-game batter fatigue: higher values reduce contact/power penalties as plate appearances accumulate. */
   stamina: number;
+  /** Fielding (0–100): range, catching, dives and errors. Absent until someone sets it. */
+  fielding?: number;
 }
 
 /** Pitching statistics for a custom team pitcher. */
@@ -14,6 +16,8 @@ export interface TeamPlayerPitching {
   movement: number;
   /** Stamina (0–100). Higher values keep pitchers effective for longer before fatigue sets in. */
   stamina: number;
+  /** Fielding (0–100): range, catching, dives and errors. Absent until someone sets it. */
+  fielding?: number;
 }
 
 /** A single player on a custom team roster. */
@@ -80,6 +84,14 @@ export interface TeamRoster {
   pitchers: TeamPlayer[];
 }
 
+/** The two colors a team wears, as lowercase "#rrggbb". */
+export interface TeamColors {
+  /** Cap and road jersey. */
+  primary: string;
+  /** Lettering and trim. */
+  secondary: string;
+}
+
 /** Freeform metadata on a custom team document. */
 export interface CustomTeamMetadata {
   notes?: string;
@@ -105,6 +117,8 @@ export interface TeamRecord {
   nickname?: string;
   city?: string;
   slug?: string;
+  /** Chosen colors. Absent until somebody picks some: read them through `teamColorsOf`. */
+  colors?: TeamColors;
   metadata: CustomTeamMetadata;
   /** Optional future hint for stat generation (e.g. "balanced", "power"). */
   statsProfile?: string;
@@ -182,6 +196,7 @@ export interface CreateCustomTeamInput {
   nickname?: string;
   city?: string;
   slug?: string;
+  colors?: TeamColors;
   roster: {
     lineup: TeamPlayer[];
     bench?: TeamPlayer[];
@@ -204,6 +219,7 @@ export interface UpdateCustomTeamInput {
   nickname?: string;
   city?: string;
   slug?: string;
+  colors?: TeamColors;
   roster?: {
     lineup?: TeamPlayer[];
     bench?: TeamPlayer[];
