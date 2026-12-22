@@ -96,7 +96,7 @@ async function playAndRecord(
 
   try {
     const { statRows, pitcherRows } = buildGameStatRows(finalState, game.id);
-    await GameHistoryStore.commitCompletedGame(
+    await GameHistoryStore.replaceCompletedGame(
       game.id,
       {
         playedAt: Date.now(),

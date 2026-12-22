@@ -23,7 +23,7 @@ vi.mock("@storage/db", () => ({ getDb: vi.fn() }));
 // attempt to open the completedGames collection (not present in makeTestDb).
 vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
   GameHistoryStore: {
-    commitCompletedGame: vi.fn().mockResolvedValue(undefined),
+    replaceCompletedGame: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -407,9 +407,9 @@ describe("runHeadlessGame — full flow", () => {
     const updatedGame = await testDb.seasonGames.findOne(gameId).exec();
     expect(updatedGame?.status).toBe("completed");
 
-    // GameHistoryStore.commitCompletedGame called with customTeamIds.
+    // GameHistoryStore.replaceCompletedGame called with customTeamIds.
     const { GameHistoryStore } = await import("@feat/careerStats/storage/gameHistoryStore");
-    expect(GameHistoryStore.commitCompletedGame).toHaveBeenCalledWith(
+    expect(GameHistoryStore.replaceCompletedGame).toHaveBeenCalledWith(
       gameId,
       expect.objectContaining({
         homeTeamId: "ct_home",

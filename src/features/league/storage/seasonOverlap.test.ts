@@ -7,6 +7,7 @@ import "fake-indexeddb/auto";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import { withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
+import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
 import { createRxDatabase, overwritable, type RxDatabase } from "rxdb";
 import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -23,6 +24,8 @@ vi.mock("@storage/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@storage/db")>()),
   getDb: vi.fn(),
 }));
+
+type PitcherRow = NonNullable<Parameters<typeof commitSeasonGameStats>[3]>[number];
 
 const COLLECTIONS = ["seasons", "seasonTeams", "seasonGames", "seasonPlayerState"] as const;
 
@@ -138,6 +141,75 @@ describe("the season lock", () => {
     await withSeasonLockIfFree(cleanUp);
     expect(cleanUp).toHaveBeenCalledOnce();
   });
+});
+
+describe("the season lock with other tabs", () => {
+  const stubLocks = (request: (...args: unknown[]) => unknown) =>
+    vi.stubGlobal("navigator", { ...navigator, locks: { request } });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("waits for the browser's lock before it plays", async () => {
+    const request = vi.fn((_name, task) => (task as () => unknown)());
+    stubLocks(request);
+    expect(await withSeasonLock(async () => "played")).toBe("played");
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  it("lets a page load go on while another tab plays", async () => {
+    stubLocks((_name, options, task) => {
+      expect(options).toEqual({ ifAvailable: true });
+      return (task as (lock: null) => unknown)(null);
+    });
+    const cleanUp = vi.fn(async () => {});
+    await withSeasonLockIfFree(cleanUp);
+    expect(cleanUp).not.toHaveBeenCalled();
+  });
+});
+
+describe("career stats of a season game that was played twice", () => {
+  const meta = (homeScore: number, awayScore: number) => ({
+    playedAt: 1,
+    seed: "x",
+    rngState: homeScore,
+    homeTeamId: "h",
+    awayTeamId: "a",
+    homeScore,
+    awayScore,
+    innings: 9,
+  });
+  const pitcher = (gameId: string, playerId: string) =>
+    ({
+      gameId,
+      teamId: "h",
+      opponentTeamId: "a",
+      playerId,
+    }) as unknown as PitcherRow;
+
+  it("come from the run that counts for the season, and only from it", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const game = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    const savedStats = async () => ({
+      header: (await db.completedGames.findOne(game.id).exec())!,
+      pitchers: await db.pitcherGameStats.find({ selector: { gameId: game.id } }).exec(),
+    });
+
+    // Watched to the end, but the app closed before the season got the result.
+    await commitSeasonGameStats(game.id, meta(50, 60), [], [pitcher(game.id, "ghost")]);
+    expect((await savedStats()).header.homeScore).toBe(50);
+
+    const outcome = await store.simulateGame(id, game.id);
+    const { header, pitchers } = await savedStats();
+    expect(outcome).toMatchObject({ homeScore: header.homeScore, awayScore: header.awayScore });
+    expect(pitchers.length).toBeGreaterThan(1);
+    expect(pitchers.map((row) => row.playerId)).not.toContain("ghost");
+
+    // Another tab was still showing the game.
+    await commitSeasonGameStats(game.id, meta(70, 80), [], [pitcher(game.id, "ghost")]);
+    expect((await savedStats()).header.homeScore).toBe(header.homeScore);
+    expect((await savedStats()).pitchers).toHaveLength(pitchers.length);
+  }, 30_000);
 });
 
 describe("a tab that is behind another one", () => {

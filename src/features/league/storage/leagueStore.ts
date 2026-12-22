@@ -25,7 +25,11 @@ import type {
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
-import { assertSeasonUpToDate, withSeasonLock } from "@feat/league/utils/seasonLock";
+import {
+  assertSeasonUpToDate,
+  isSeasonActive,
+  withSeasonLock,
+} from "@feat/league/utils/seasonLock";
 import { settleSeason } from "@feat/league/utils/settleSeason";
 import { nanoid } from "nanoid";
 
@@ -415,7 +419,11 @@ function buildStore(getDbFn: GetDb) {
 
     /** Plays one game of the user's team without a screen. */
     async simulateGame(seasonId: string, seasonGameId: string): Promise<HeadlessGameOutcome> {
-      return playInTurn(seasonId, () => runHeadlessGame({ seasonGameId, claimToken: nanoid(12) }));
+      return playInTurn(seasonId, async (db) =>
+        (await isSeasonActive(db, seasonId))
+          ? runHeadlessGame({ seasonGameId, claimToken: nanoid(12) })
+          : { status: "not_found" },
+      );
     },
 
     /**
@@ -567,8 +575,8 @@ function buildStore(getDbFn: GetDb) {
 
         for (const game of sorted) {
           // The season can be abandoned from another page while this is still running.
-          const now = await db.seasons.findOne(seasonId).exec();
-          if (now?.status !== "active") return { gamesSimulated, seasonComplete: false };
+          if (!(await isSeasonActive(db, seasonId)))
+            return { gamesSimulated, seasonComplete: false };
 
           const outcome = await runHeadlessGame({ seasonGameId: game.id, claimToken });
           if (outcome.status === "completed") {

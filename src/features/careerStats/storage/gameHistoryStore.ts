@@ -112,6 +112,30 @@ function buildStore(getDbFn: GetDb) {
   }
 
   /**
+   * Stores a completed game in place of an earlier run of the same game, so that the stats never
+   * mix two runs. Used for season games, which can be started again until one result counts.
+   */
+  async function replaceCompletedGame(
+    ...args: Parameters<typeof commitCompletedGame>
+  ): Promise<void> {
+    const [gameId, gameMeta] = args;
+    const db = await getDbFn();
+    const earlier = await db.completedGames.findOne(gameId).exec();
+    const isSameRun =
+      earlier?.homeScore === gameMeta.homeScore &&
+      earlier.awayScore === gameMeta.awayScore &&
+      earlier.rngState === gameMeta.rngState;
+    if (earlier && !isSameRun) {
+      // The game itself goes last, so that an interrupted cleanup is noticed and done again.
+      const query = { selector: { gameId } };
+      await db.batterGameStats.find(query).incrementalRemove();
+      await db.pitcherGameStats.find(query).incrementalRemove();
+      await earlier.incrementalRemove();
+    }
+    await commitCompletedGame(...args);
+  }
+
+  /**
    * Returns cumulative career batting totals for a set of player IDs.
    * Performs a single bulk query and aggregates in memory.
    */
@@ -707,6 +731,7 @@ function buildStore(getDbFn: GetDb) {
 
   return {
     commitCompletedGame,
+    replaceCompletedGame,
     getCareerStats,
     getPlayerCareerBatting,
     getPlayerCareerPitching,

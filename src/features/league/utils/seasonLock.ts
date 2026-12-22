@@ -16,20 +16,28 @@ let waiting = 0;
  */
 export function withSeasonLock<T>(task: () => Promise<T>): Promise<T> {
   // Browsers without the Web Locks API still get turns within the tab.
-  const run = async (): Promise<T> =>
-    globalThis.navigator?.locks ? await navigator.locks.request(LOCK_NAME, task) : await task();
-  waiting++;
-  const result = lastTask.then(run).finally(() => waiting--);
-  lastTask = result.catch(() => undefined);
-  return result;
+  return takeTurn(async () =>
+    globalThis.navigator?.locks ? await navigator.locks.request(LOCK_NAME, task) : await task(),
+  );
 }
 
 /** Like `withSeasonLock`, but skips the task when it would have to wait. */
 export async function withSeasonLockIfFree(task: () => Promise<void>): Promise<void> {
   if (waiting > 0) return;
-  const locks = globalThis.navigator?.locks;
-  const heldByAnotherTab = (await locks?.query())?.held?.some(({ name }) => name === LOCK_NAME);
-  if (!heldByAnotherTab) await withSeasonLock(task);
+  await takeTurn(async () => {
+    const locks = globalThis.navigator?.locks;
+    if (!locks) return task();
+    await locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
+      if (lock) await task();
+    });
+  });
+}
+
+function takeTurn<T>(run: () => Promise<T>): Promise<T> {
+  waiting++;
+  const result = lastTask.then(run).finally(() => waiting--);
+  lastTask = result.catch(() => undefined);
+  return result;
 }
 
 /**
@@ -44,6 +52,12 @@ export async function readStored<T>(
   const query = prepareQuery(schema, normalizeMangoQuery(schema, { selector }));
   const { documents } = await collection.storageInstance.query(query);
   return documents as T[];
+}
+
+/** Whether the season can still be played, also when another tab has just abandoned it. */
+export async function isSeasonActive(db: BallgameDb, seasonId: string): Promise<boolean> {
+  const [season] = await readStored<SeasonRecord>(db.seasons, { id: seasonId });
+  return season?.status === "active";
 }
 
 /**

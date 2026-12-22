@@ -4,6 +4,7 @@ import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { countInnings } from "@feat/gameplay/sim/summarizeGame";
+import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
 import { appLog } from "@shared/utils/logger";
 import { getRngState, getSeed } from "@shared/utils/rng";
 
@@ -32,6 +33,8 @@ export const useGameHistorySync = (
   rxSaveIdRef: React.MutableRefObject<string | null>,
   /** Pass true when the save being loaded was already in FINAL state. */
   wasAlreadyFinalOnLoad: boolean,
+  /** Set while a league season game is played. */
+  seasonGameIdRef?: React.MutableRefObject<string | undefined>,
 ): { isCommitting: boolean } => {
   const gameContext = useGameContext();
   const { gameOver } = gameContext;
@@ -61,7 +64,7 @@ export const useGameHistorySync = (
 
     // gameInstanceId is always present (set in createFreshGameState via generateGameInstanceId).
     // Fall back to saveId as a safeguard. If both are absent bail out.
-    const gameId = state.gameInstanceId ?? saveId;
+    const gameId = seasonGameIdRef?.current ?? state.gameInstanceId ?? saveId;
     if (!gameId) return;
 
     inFlightRef.current = true;
@@ -81,7 +84,10 @@ export const useGameHistorySync = (
       ...(saveId ? { committedBySaveId: saveId } : {}),
     };
 
-    GameHistoryStore.commitCompletedGame(gameId, gameMeta, statRows, pitcherRows)
+    const commit = seasonGameIdRef?.current
+      ? commitSeasonGameStats
+      : GameHistoryStore.commitCompletedGame;
+    commit(gameId, gameMeta, statRows, pitcherRows)
       .then(() => {
         committedRef.current = true;
         inFlightRef.current = false;
@@ -95,7 +101,7 @@ export const useGameHistorySync = (
         // Capped at 3 to prevent an infinite loop on persistent DB errors.
         setRetryCount((c) => (c < MAX_COMMIT_RETRIES ? c + 1 : c));
       });
-  }, [gameOver, rxSaveIdRef, retryCount]);
+  }, [gameOver, rxSaveIdRef, seasonGameIdRef, retryCount]);
 
   // Reset the committed flag when a new save is loaded (rxSaveIdRef changes).
   // This ensures a new game session can be committed even within the same

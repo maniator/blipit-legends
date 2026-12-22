@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { isSeasonActive } from "@feat/league/utils/seasonLock";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,14 +9,17 @@ import { getDb } from "@storage/db";
 
 import AbandonSeasonButton from "./index";
 
+vi.mock("@feat/league/utils/seasonLock", () => ({ isSeasonActive: vi.fn() }));
 vi.mock("@storage/db", () => ({ getDb: vi.fn() }));
 
 const patch = vi.fn();
 
-const mockSeason = (status: string) =>
+const mockSeason = (status: string) => {
+  vi.mocked(isSeasonActive).mockResolvedValue(status === "active");
   vi.mocked(getDb).mockResolvedValue({
-    seasons: { findOne: () => ({ exec: async () => ({ status, patch }) }) },
+    seasons: { findOne: () => ({ exec: async () => ({ status, incrementalPatch: patch }) }) },
   } as unknown as Awaited<ReturnType<typeof getDb>>);
+};
 
 const openDialog = async () => {
   render(<AbandonSeasonButton season={{ id: "s_1", name: "Spring" }} />);
