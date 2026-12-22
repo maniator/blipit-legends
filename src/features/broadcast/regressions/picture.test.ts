@@ -15,6 +15,8 @@ vi.mock("three", async (original) => {
     info = { autoReset: true, reset: () => {}, render: { calls: 0, triangles: 0 } };
     compileAsync = async () => {};
     initTexture = () => {};
+    getRenderTarget = () => null;
+    setRenderTarget = () => {};
     dispose = () => {};
     setPixelRatio = (value: number) => {
       ratio = value;
