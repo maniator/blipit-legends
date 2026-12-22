@@ -1,0 +1,60 @@
+name: Temporary graphics probe
+# Removed before merge. Can Chrome use the graphics of GitHub's free Mac machine?
+on:
+  pull_request:
+    branches: [master]
+jobs:
+  probe:
+    name: Probe ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable && yarn install && npx playwright install --with-deps chromium && yarn build
+      - name: Renderers
+        run: |
+          cat > probe.mjs <<'JS'
+          import { chromium } from "@playwright/test";
+          for (const channel of [undefined, "chromium"])
+            for (const args of [[], ["--use-angle=metal"], ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]]) {
+              const name = `${channel ?? "headless shell"} ${args.join(" ")}`;
+              try {
+                const browser = await chromium.launch({ channel, args });
+                const page = await browser.newPage();
+                const renderer = await page.evaluate(() => {
+                  const gl = document.createElement("canvas").getContext("webgl2");
+                  if (!gl) return "no WebGL2";
+                  const info = gl.getExtension("WEBGL_debug_renderer_info");
+                  return gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+                });
+                console.log(`RENDERER [${name}] ${renderer}`);
+                await browser.close();
+              } catch (error) {
+                console.log(`RENDERER [${name}] failed: ${String(error).split("\n")[0]}`);
+              }
+            }
+          JS
+          node probe.mjs
+      - name: One 3D test, drawn in software
+        continue-on-error: true
+        run: npx playwright test --project=broadcast --workers=1 --retries=0 --reporter=list -g "steal decision fits every screen"
+        env:
+          CI: true
+      - name: The same test with the machine's graphics
+        if: matrix.os == 'macos-latest'
+        continue-on-error: true
+        run: |
+          sed -i '' 's/args: \["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"\]/channel: "chromium", args: ["--use-angle=metal"]/' e2e/utils/helpers.broadcast.ts
+          git diff --stat
+          npx playwright test --project=broadcast --workers=1 --retries=0 --reporter=list -g "steal decision fits every screen"
+        env:
+          CI: true
