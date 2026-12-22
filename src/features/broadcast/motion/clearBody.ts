@@ -359,10 +359,13 @@ const [TOGETHER, APART] = [0.2, 0.32];
 
 /**
  * How far a pose's arms have to go to be out of the body: twelve numbers, for the left and right
- * wrist and then the direction of the left and right elbow.
+ * wrist and then the direction of the left and right elbow. They are seen from the hips, so that
+ * they stay the same when one movement hands over to the next and the body's own frame turns.
  */
 export type ArmShift = Float64Array;
 export const UNMOVED: ArmShift = new Float64Array(12);
+
+const aboutUp = (yaw: number): Quat => axisAngle([0, 1, 0], yaw);
 
 export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
   const torso = solveTorso(pose, REST_SKELETON);
@@ -386,16 +389,16 @@ export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
     return arm ? sub(normalize(arm.pole, was), was) : ORIGIN;
   };
   const shift = new Float64Array(12);
-  shift.set(hand(goL), 0);
-  shift.set(hand(goR), 3);
-  shift.set(elbow(left, pose.elbowL), 6);
-  shift.set(elbow(right, pose.elbowR), 9);
+  const toHips = aboutUp(-pose.pelvisRot[0]);
+  const ways = [hand(goL), hand(goR), elbow(left, pose.elbowL), elbow(right, pose.elbowR)];
+  ways.forEach((way, i) => shift.set(rotate(toHips, way), 3 * i));
   return shift;
 };
 
 export const shiftArms = (pose: BodyPose, by: ArmShift): BodyPose => {
   if (by === UNMOVED) return pose;
-  const at = (i: number): Vec3 => [by[i], by[i + 1], by[i + 2]];
+  const fromHips = aboutUp(pose.pelvisRot[0]);
+  const at = (i: number): Vec3 => rotate(fromHips, [by[i], by[i + 1], by[i + 2]]);
   return {
     ...pose,
     handL: add(pose.handL, at(0)),

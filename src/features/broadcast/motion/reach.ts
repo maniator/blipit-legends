@@ -20,6 +20,7 @@ import {
   clamp,
   fromYawPitchRoll,
   length,
+  lerp,
   normalize,
   rotate,
   scale,
@@ -88,12 +89,16 @@ export const applyReach = (
   if (weight <= 0) return pose;
   const side: Side = (held === "glove") === (throws === "R") ? "l" : "r";
   const delta = scale(sub(target, ballPoint(pose, held, throws)), clamp(weight, 0, 1));
-  const wrist = add(side === "l" ? pose.handL : pose.handR, delta);
+  const own = side === "l" ? pose.handL : pose.handR;
+  const wrist = add(own, delta);
+  // A hand that was already held out farther than the arm goes comes in with the reach, not at once.
+  const out = length(sub(own, shoulderOf(solveTorso(pose, REST_SKELETON), side, own)));
+  const limit = lerp(Math.max(ARM_LIMIT, out), ARM_LIMIT, clamp(weight, 0, 1));
   let next: BodyPose = side === "l" ? { ...pose, handL: wrist } : { ...pose, handR: wrist };
   for (let i = 0; i < 4; i += 1) {
     const shoulder = shoulderOf(solveTorso(next, REST_SKELETON), side, wrist);
     const line = sub(wrist, shoulder);
-    const short = length(line) - ARM_LIMIT;
+    const short = length(line) - limit;
     if (short <= 0.001) break;
     const pull = scale(normalize(line), short);
     const shift = legsAllow(next, [pull[0], clamp(pull[1], -0.25, 0.12), pull[2]]);
