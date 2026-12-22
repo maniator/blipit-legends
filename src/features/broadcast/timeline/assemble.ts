@@ -219,7 +219,8 @@ export const sendOff = (
   if (isInDugout(player)) return;
   const [outside, inside] = wayIn(player.team, player.role);
   const t0 = Math.min(0.1 * (index % 4), gone / 4);
-  const near = distance(player.at, inside) <= distance(outside, inside);
+  const near =
+    distance(player.at, inside) <= distance(outside, inside) || behindRail(player.at, player.team);
   const [at, ...via] = lastPart(
     [player.at, ...around(player.at, outside, others), ...(near ? [] : [outside]), inside],
     (gone - t0) * HUSTLE,

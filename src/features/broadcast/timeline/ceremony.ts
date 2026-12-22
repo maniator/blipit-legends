@@ -182,7 +182,11 @@ export const pinchRun = (
   const held = old.where(0).at;
   // Whoever still has a foot on the bag keeps it until the new runner is there.
   const bag = besideBag(base);
-  const spot = distance(held, bag) < ELBOW_ROOM + 0.3 ? between(bag, leadOff(base).at, 0.6) : bag;
+  const lead = leadOff(base).at;
+  const beside = between(bag, lead, 0.6);
+  let spot = bag;
+  if (distance(held, bag) < ELBOW_ROOM + 0.3)
+    spot = distance(held, beside) < ELBOW_ROOM ? lead : beside;
   // Up from their seat, if the last picture showed them in it.
   const seat = stage?.players.find((p) => p.team === team && p.playerId === inId)?.at;
   const out = wayHome(spot, team, "relief").reverse();

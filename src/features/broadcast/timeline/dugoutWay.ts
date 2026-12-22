@@ -18,7 +18,7 @@ import type { ActorRole } from "./types";
 type Door = "plate" | "outfield";
 
 export const doorFor = (role: ActorRole): Door =>
-  /^(batter|on_deck|runner|relief|coach)/.test(role) ? "plate" : "outfield";
+  /^(batter|on_deck|runner|relief|coach|mate)/.test(role) ? "plate" : "outfield";
 
 /** Metres between people waiting inside a door. */
 const APART = 1;
@@ -29,12 +29,12 @@ export const wayIn = (team: 0 | 1, role: ActorRole): [GroundPoint, GroundPoint] 
   return [outside, inside];
 };
 
-/** On the bench side of the rail, or in one of its openings. */
+/** On the bench side of the rail, at it, or in one of its openings. */
 export const behindRail = (at: GroundPoint, team: 0 | 1): boolean => {
   const { outside, inside } = dugoutDoor(team, "plate");
   const [x, z] = [inside[0] - outside[0], inside[1] - outside[1]];
   const [front, back] = [(inside[0] + outside[0]) / 2, (inside[1] + outside[1]) / 2];
-  return distance(at, dugoutSpot(team)) < 7 && (at[0] - front) * x + (at[1] - back) * z > 0;
+  return distance(at, dugoutSpot(team)) < 7 && (at[0] - front) * x + (at[1] - back) * z > -0.3;
 };
 
 /** Metres somebody walking by leaves the hitter in the on-deck circle. */

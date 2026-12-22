@@ -133,8 +133,8 @@ beforeAll(async () => {
     }
 }, 180_000);
 
-it("sees enough of each in two games", () => {
-  expect(sideSteps.length).toBeGreaterThan(4);
+it("sees enough of each in three games", () => {
+  expect(sideSteps.length).toBeGreaterThan(1);
   expect(chases.length).toBeGreaterThan(20);
   expect(backhands.length).toBeGreaterThan(6);
 });

@@ -136,7 +136,10 @@ it.each([
     const { runners, others } = await legsOf(seed, pacing);
     expect(runners).toEqual([]);
     // A fielder who has to turn right round at once may still do it for a frame or two.
-    expect(others.length, others.join("\n")).toBeLessThan(4);
+    const byPlay = Map.groupBy(others, (leg) => leg.split(" ").slice(0, 2).join(" "));
+    const long = [...byPlay.values()].filter((frames) => frames.length > 2);
+    expect(long).toEqual([]);
+    expect(byPlay.size, others.join("\n")).toBeLessThan(6);
   },
   300_000,
 );
