@@ -11,6 +11,7 @@ import type { Occasion } from "./coverage";
 import { coverContact, coverTrot, coverWait } from "./coverage";
 import type { Bag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
+import { isUntouched } from "./pregame";
 import type { ScriptDraft } from "./scriptDraft";
 import type { ActorRole, CrowdReaction, OrganPiece, Pacing } from "./types";
 
@@ -64,7 +65,8 @@ export const directBuildUp = (
   draft.cue({
     t: wait || Math.min(0.4, ready / 4),
     kind: "booth",
-    beat: boothOpening(kind),
+    // Straight from the introductions to the first hitter.
+    beat: kind === "same_batter" && isUntouched(before) ? "matchup" : boothOpening(kind),
   });
   draft.cue({ t: delivery.release - 1.2, kind: "booth", beat: "windup" });
   if (pressure)

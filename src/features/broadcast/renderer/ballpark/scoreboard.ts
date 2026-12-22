@@ -1,4 +1,4 @@
-import { inkOn } from "@feat/broadcast/components/teamInk";
+import { inkOn } from "@feat/broadcast/renderer/ink";
 import {
   type Camera,
   CanvasTexture,

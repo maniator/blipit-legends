@@ -12,14 +12,13 @@ on:
     branches:
       - master
     paths:
-      - "src/features/broadcast/components/teamInk.ts"
       - "src/features/broadcast/field/**"
       - "src/features/broadcast/motion/**"
       - "src/features/broadcast/renderer/**"
       - "src/features/broadcast/timeline/**"
-      - "src/shared/theme*"
-      - "src/storage/hash.ts"
       - "packages/league/src/base/**"
+      - "packages/scene3d/**"
+      - "!packages/scene3d/**/*.test.ts"
       - "!src/**/*.test.ts"
       - "!src/**/*.test.tsx"
       - "public/broadcast/ballpark/**"

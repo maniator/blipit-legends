@@ -1,4 +1,4 @@
-import { cos, log, PI } from "../math";
+import { cos, exp, log, PI } from "../math";
 
 /** Mixes one 32-bit number into another so that neighbors end up far apart. */
 const mix = (hash: number, value: number): number => {
@@ -32,6 +32,17 @@ export const draw = (seed: number, key: DrawKey): number => {
 
 /** Turns two even draws from 0 up to 1 into one from the bell curve with mean 0 and spread 1. */
 export const bell = (u: number, v: number): number => Math.sqrt(-2 * log(1 - u)) * cos(2 * PI * v);
+
+/** Share of the bell curve below `x`, to the fourth decimal (Abramowitz and Stegun 26.2.17). */
+export const under = (x: number): number => {
+  const t = 1 / (1 + 0.2316419 * Math.abs(x));
+  const tail =
+    0.3989422804 *
+    exp((-x * x) / 2) *
+    t *
+    (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return x > 0 ? 1 - tail : tail;
+};
 
 /** A draw from the bell curve with mean 0 and spread 1. */
 export const drawNormal = (seed: number, key: DrawKey): number =>

@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import type { PitchRecord } from "@feat/gameplay/context/pitchLocation";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -278,5 +279,34 @@ describe("LineScore — errors and weather", () => {
     expect(screen.getByTestId("weather")).toHaveTextContent(
       "Warm, 82 degrees, wind blowing out to center.",
     );
+  });
+});
+
+describe("LineScore - the last pitch", () => {
+  const pitch: PitchRecord = {
+    pitchKey: 3,
+    batterId: "b",
+    pitcherId: "p",
+    batterSide: "R",
+    pitcherHand: "R",
+    pitchType: "slider",
+    outcome: "ball",
+    bunt: false,
+    balls: 0,
+    strikes: 0,
+    location: { x: 0, y: 0 },
+  };
+
+  it("shows its speed and kind next to the count", () => {
+    const reading = { pitch: "slider" as const, milesPerHour: 86 };
+    renderWithContext(<LineScore />, makeContextValue({ atBatPitches: [{ ...pitch, reading }] }));
+    expect(screen.getByTestId("last-pitch")).toHaveTextContent("86 mph Slider");
+    expect(screen.getByText(/^Count: .*Last pitch: 86 mph Slider$/)).toBeInTheDocument();
+  });
+
+  it("makes no speed up for a pitch that has none", () => {
+    renderWithContext(<LineScore />, makeContextValue({ atBatPitches: [pitch] }));
+    expect(screen.queryByTestId("last-pitch")).not.toBeInTheDocument();
+    expect(screen.queryByText(/mph/)).not.toBeInTheDocument();
   });
 });

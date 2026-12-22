@@ -1,4 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
+import type { CrowdMusic } from "@feat/broadcast/renderer/types";
 import type {
   ActorRole,
   CrowdReaction,
@@ -8,19 +9,9 @@ import type {
   UmpireCall,
 } from "@feat/broadcast/timeline/types";
 
-export type AudioChannel = "booth" | "crowd" | "effects" | "music" | "pa";
+export type { CrowdMusic };
 
-/** What the stands need to clap and sing along. Its clock stops while the broadcast is paused. */
-export interface CrowdMusic {
-  /** Seconds from now until the music starts, after any announcement. */
-  startsIn: number;
-  /** When hands come together, in seconds from the start of the music. */
-  claps: readonly number[];
-  /** How long the music lasts. */
-  seconds: number;
-  /** The crowd sings this one. */
-  sung: boolean;
-}
+export type AudioChannel = "booth" | "crowd" | "effects" | "music" | "pa";
 
 /** Shared by Classic and 3D. Every method is safe to call before audio is unlocked. */
 export interface StadiumAudio {
