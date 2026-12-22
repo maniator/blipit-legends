@@ -8,6 +8,7 @@ import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { Strategy } from "@feat/gameplay/context/index";
 import { decisionHelp } from "@feat/help/helpAddress";
+import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
@@ -197,6 +198,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             onClick={onBackToHome}
             disabled={isCommitting}
             data-testid="back-to-home-button"
+            {...SHOWN_IN_RECORDINGS}
           >
             {LEAVING[leadsTo].leave}
           </Button>
@@ -208,7 +210,12 @@ const GameControls: React.FunctionComponent<Props> = ({
               Saving…
             </Button>
           ) : (
-            <Button $variant="new" onClick={onNewGame} data-testid="new-game-button">
+            <Button
+              $variant="new"
+              onClick={onNewGame}
+              data-testid="new-game-button"
+              {...SHOWN_IN_RECORDINGS}
+            >
               {LEAVING[leadsTo].afterGame}
             </Button>
           ))}
@@ -264,7 +271,7 @@ const GameControls: React.FunctionComponent<Props> = ({
                   <Icon name={paused ? "play" : "pause"} />
                 </PausePlayButton>
               )}
-              <ToggleLabel>
+              <ToggleLabel {...SHOWN_IN_RECORDINGS}>
                 Speed
                 <SpeedSlider
                   type="range"
