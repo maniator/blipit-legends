@@ -92,7 +92,7 @@ export const Innings = styled.table`
   }
   th,
   td {
-    min-width: 20px;
+    min-width: clamp(14px, 2.3cqw, 20px);
     padding: 1px 0;
     font-weight: 600;
   }
@@ -100,11 +100,8 @@ export const Innings = styled.table`
     color: ${({ theme }) => theme.colors.textScoreHeader};
     font-size: ${({ theme }) => theme.fontSizes.xs};
   }
-  ${cq.short} {
-    th,
-    td {
-      min-width: 14px;
-    }
+  th[data-long] {
+    min-width: clamp(18px, 2.3cqw, 20px);
   }
   ${cq.narrow} {
     th,
@@ -114,15 +111,17 @@ export const Innings = styled.table`
   }
 `;
 
+/** Which break this is, in the corner over the teams. */
+export const When = styled.td`
+  color: ${({ theme }) => theme.colors.textScoreHeader};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  white-space: nowrap;
+`;
+
 export const Total = styled.td`
   && {
-    min-width: 24px;
+    min-width: clamp(18px, 2.8cqw, 24px);
     font-weight: 800;
-  }
-  ${cq.short} {
-    && {
-      min-width: 18px;
-    }
   }
   ${cq.narrow} {
     && {

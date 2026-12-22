@@ -16,6 +16,7 @@ import {
   TeamRow,
   TeamRows,
   Total,
+  When,
 } from "./board.styles";
 
 type Props = {
@@ -66,9 +67,9 @@ const Board: React.FunctionComponent<Props> = ({ board, teams, summary }) => {
         <caption>{summary}</caption>
         <thead>
           <tr>
-            <td />
+            <When aria-hidden>{board.when}</When>
             {board.innings.map((inning) => (
-              <th key={inning} scope="col">
+              <th key={inning} scope="col" data-long={inning > 9 || undefined}>
                 {inning}
               </th>
             ))}
@@ -98,7 +99,7 @@ const Board: React.FunctionComponent<Props> = ({ board, teams, summary }) => {
     );
 
   return (
-    <Players $grid={board.type === "lineup"}>
+    <Players $grid={board.type === "lineup"} aria-label={summary}>
       {board.players.map((player, i) => (
         <PlayerRow key={i} player={player} />
       ))}

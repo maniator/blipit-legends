@@ -1,5 +1,5 @@
 import { createPitcherLogEntry } from "@feat/gameplay/context/pitcherLog";
-import type { PitchEvent } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
 import { Hit } from "@shared/constants/hitTypes";
 import { describe, expect, it } from "vitest";
 
@@ -7,7 +7,9 @@ import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
 import { currentBatterId, playerName, shortName } from "../gameFacts";
 import { EMPTY_HISTORY, extendHistory, lastResult } from "./atBatHistory";
-import { buildGraphics } from "./buildGraphics";
+import { lineupNames } from "./breakGraphics";
+import { buildGraphics, careerGraphic } from "./buildGraphics";
+import { nextProgram, programGraphics } from "./program";
 
 const start = makeMatchupState();
 const starters = ([0, 1] as const).map((team) => [
@@ -88,7 +90,7 @@ describe("buildGraphics", () => {
       after: { ...event.after, inning: 12, inningRuns: [[], []] as [number[], number[]] },
     };
     const board = build(late).find((g) => g.kind === "inning")!.board;
-    expect(board).toMatchObject({ innings: [4, 5, 6, 7, 8, 9, 10, 11, 12] });
+    expect(board).toMatchObject({ when: "Mid 12", innings: [4, 5, 6, 7, 8, 9, 10, 11, 12] });
     expect(board?.type === "innings" && board.runs[1][8]).toBeNull();
   });
 
@@ -157,6 +159,72 @@ describe("buildGraphics", () => {
     expect(graphic).toMatchObject({ kind: "roster", title: "Pitching change" });
     expect(graphic.detail).toMatch(/^Replaces .+/);
     expect(graphic.people[0].role).toBe("Now pitching");
+  });
+
+  it("gives a new pitcher career numbers until there is a line from today", () => {
+    const change = all.find(
+      (event): event is SubstitutionEvent => event.kind === "pitching_change",
+    )!;
+    const book = { batters: {}, pitchers: { [change.inId]: "Career 3.21 ERA" } };
+    expect(buildGraphics(change, EMPTY_HISTORY, book)[0].people[0].line).toBe("Career 3.21 ERA");
+  });
+
+  it("knows who has batted in saves from before plate appearances were counted", () => {
+    const { after } = pitches.find((e) => e.inning === 6 && e.result && !e.endsHalf)!;
+    const id = currentBatterId(after);
+    const careers = { batters: { [id]: "Career .284, 12 HR, 31 RBI" }, pitchers: {} };
+    expect(careerGraphic({ ...after, batterPlateAppearances: [{}, {}] }, careers)).toBeNull();
+  });
+
+  it("tells apart hitters who share a surname, and even an initial", () => {
+    const ids = start.lineupOrder[0];
+    const names = ["Rafael Young", "Roberto Young", "Ana Reyes", "Luis Reyes", "Gus Hale"];
+    const overrides = Object.fromEntries(names.map((nickname, i) => [ids[i], { nickname }]));
+    const state = { ...start, playerOverrides: [overrides, {}] as typeof start.playerOverrides };
+    expect(lineupNames(state, 0).slice(0, 5)).toEqual([
+      "Rafael Young",
+      "Roberto Young",
+      "A. Reyes",
+      "L. Reyes",
+      "Hale",
+    ]);
+  });
+
+  it("goes back to the break after a manager's move, with the new player due up", () => {
+    const ender = enders[0];
+    const { after } = ender;
+    const team = after.atBat;
+    const slot = after.batterIndex[team];
+    const outId = after.lineupOrder[team][slot];
+    const inId = after.rosterBench[team][0];
+    const order = after.lineupOrder.map((ids) => ids.map((id) => (id === outId ? inId : id)));
+    const move: SubstitutionEvent = {
+      kind: "pinch_hitter",
+      seq: ender.seq + 1,
+      inning: after.inning,
+      battingTeam: team,
+      team,
+      inId,
+      outId,
+      before: after,
+      after: { ...after, lineupOrder: order as [string[], string[]] },
+    };
+    const atBreak = nextProgram({ revealed: null, play: null }, ender);
+    const program = nextProgram(atBreak, move);
+    expect(program).toEqual({ revealed: move, play: ender });
+    const careers = { batters: { [inId]: "Career .284, 12 HR, 31 RBI" }, pitchers: {} };
+    const graphics = programGraphics(program, { state: after, history: EMPTY_HISTORY, careers });
+    expect(graphics.map((g) => g.kind)).toEqual(["roster", "inning", "due", "career"]);
+    // Same ids, so what was already seen before the move is not shown again.
+    expect(graphics.slice(1, 3).map((g) => g.id)).toEqual(
+      build(ender)
+        .filter((g) => g.board)
+        .map((g) => g.id),
+    );
+    const due = graphics[2].board;
+    expect(due?.type === "due" && due.players[0].name).toContain(
+      shortName(playerName(move.after, team, inId)),
+    );
   });
 });
 

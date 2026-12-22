@@ -276,6 +276,60 @@ describe("opening", () => {
     expect(graphicKind()).toBe("lineup");
   });
 
+  it("finishes the opening after a manager's move", () => {
+    const start = makeMatchupState();
+    const { update } = setup(start);
+    act(() => vi.advanceTimersByTime(6100));
+    expect(card()).toHaveTextContent("HBK");
+    const shift = { kind: "defensive_shift", seq: 1, team: 1, on: true } as const;
+    update(start, { revealed: { ...shift, before: start, after: start } as PlayEvent });
+    expect(card()).toHaveTextContent("Defensive shift on");
+    act(() => vi.advanceTimersByTime(3600));
+    expect(card()).toHaveTextContent("HBK");
+    act(() => vi.advanceTimersByTime(5600));
+    expect(card()).toHaveTextContent("MSA");
+    act(() => vi.advanceTimersByTime(5600));
+    expect(graphicKind()).toBeNull();
+  });
+
+  it("keeps career numbers for after a decision, and changes a matchup in place", async () => {
+    const { events } = playGame(2);
+    const play = events.find(
+      (e) =>
+        e.kind === "pitch" &&
+        e.result !== null &&
+        !e.endsHalf &&
+        e.inning === 1 &&
+        e.after.atBat === 0,
+    ) as PlayEvent;
+    let read = (_: unknown) => {};
+    store.getCareerStats.mockReturnValue(new Promise((resolve) => (read = resolve)));
+    const { update } = setup(play.after, { revealed: play });
+    act(() => vi.advanceTimersByTime(7100));
+    expect(graphicKind()).toBe("matchup");
+    act(() => vi.advanceTimersByTime(3000));
+    const { lineupOrder, batterIndex } = play.after;
+    await act(async () => read({ [lineupOrder[0][batterIndex[0]]]: batting }));
+    expect(graphicKind()).toBe("career");
+    update({ ...play.after, pendingDecision: { kind: "bunt" } }, { revealed: play });
+    expect(graphicKind()).toBeNull();
+    act(() => vi.advanceTimersByTime(9000));
+    update(play.after, { revealed: play });
+    expect(graphicKind()).toBe("career");
+    act(() => vi.advanceTimersByTime(3100));
+    expect(graphicKind()).toBeNull();
+  });
+
+  it("reads careers once, whoever is on the mound", async () => {
+    const start = makeMatchupState();
+    const { update } = setup(start);
+    const reads = store.getCareerStats.mock.calls.length;
+    const [starter] = start.rosterPitchers[1];
+    update({ ...start, activePitcherIdx: [0, 1], substitutedOut: [[], [starter]] });
+    await act(async () => {});
+    expect(store.getCareerStats).toHaveBeenCalledTimes(reads);
+  });
+
   it("goes on without career numbers when they cannot be read", async () => {
     store.getCareerStats.mockRejectedValue(new Error("no database"));
     setup();

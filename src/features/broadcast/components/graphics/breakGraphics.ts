@@ -15,18 +15,20 @@ export const positionOf = (state: State, team: 0 | 1, slot: number): string => {
   return state.lineupPositions[team]?.[slot] ?? state.playerOverrides[team]?.[id]?.position ?? "";
 };
 
-/** Surnames, with an initial where two in the lineup share one. */
+/** Surnames; where two in the lineup share one, with an initial or, if need be, in full. */
 export const lineupNames = (state: State, team: 0 | 1): string[] => {
   const size = state.lineupOrder[team].length || LINEUP_SIZE;
   const full = Array.from({ length: size }, (_, slot) =>
     playerName(state, team, resolveBatterPlayerId(state, team, slot)),
   );
-  const short = full.map(shortName);
-  return short.map((name, i) =>
-    name !== full[i] && short.indexOf(name) !== short.lastIndexOf(name)
-      ? `${full[i][0]}. ${name}`
-      : name,
-  );
+  const initialed = (name: string) =>
+    shortName(name) === name ? name : `${name[0]}. ${shortName(name)}`;
+  const shared = (name: string, as: (full: string) => string) =>
+    full.filter((one) => as(one) === as(name)).length > 1;
+  return full.map((name) => {
+    if (!shared(name, shortName)) return shortName(name);
+    return shared(name, initialed) ? name : initialed(name);
+  });
 };
 
 /** Runs by inning and totals, going to a break between halves. */
@@ -61,6 +63,7 @@ export const inningGraphic = (event: PitchEvent | StealEvent): BroadcastGraphic 
     people: [],
     board: {
       type: "innings",
+      when: `${team === 0 ? "Mid" : "End"} ${inning}`,
       innings,
       runs: [runsBy(0), runsBy(1)],
       totals: [totals(0), totals(1)],

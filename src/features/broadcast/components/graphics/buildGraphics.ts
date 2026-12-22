@@ -116,6 +116,9 @@ const rosterGraphic = (event: SubstitutionEvent, careers: CareerBook): Broadcast
   };
 };
 
+/** Shared by both ways to introduce a hitter, so one that is on air or done is not repeated. */
+const introId = (batterId: string): string => `${batterId}-intro`;
+
 const matchupGraphic = (
   state: State,
   { seq }: PlayEvent,
@@ -125,7 +128,7 @@ const matchupGraphic = (
   const batter = batterPerson(state, state.atBat, batterId);
   const last = lastResult(history, batterId, seq);
   return {
-    id: `${seq}-matchup`,
+    id: introId(batterId),
     kind: "matchup",
     team: state.atBat,
     title: batter.name,
@@ -137,16 +140,17 @@ const matchupGraphic = (
 };
 
 /** Career numbers on a hitter's first trip to the plate; null when there are none worth showing. */
-export const careerGraphic = (
-  state: State,
-  { id, careers }: { id: string; careers: CareerBook },
-): BroadcastGraphic | null => {
+export const careerGraphic = (state: State, careers: CareerBook): BroadcastGraphic | null => {
   const batterId = currentBatterId(state);
   const team = state.atBat;
   const career = careers.batters[batterId];
-  if (!career || (state.batterPlateAppearances[team][batterId] ?? 0) > 0) return null;
+  // Saves from before plate appearances were counted still have the at-bats themselves.
+  const hasBatted =
+    (state.batterPlateAppearances[team][batterId] ?? 0) > 0 ||
+    battingLine(battingStat(state, team, batterId)) !== null;
+  if (!career || hasBatted) return null;
   return {
-    id: `${id}-career`,
+    id: introId(batterId),
     kind: "career",
     team,
     title: playerName(state, team, batterId),
@@ -186,7 +190,7 @@ export const buildGraphics = (
   }
   // The final card carries the line score of a finished game.
   if (event.after.gameOver) return graphics;
-  const career = careerGraphic(event.after, { id: `${event.seq}`, careers });
+  const career = careerGraphic(event.after, careers);
   if (ended) {
     graphics.push(inningGraphic(event), dueUpGraphic(event.after, event.seq));
     if (career) graphics.push(career);

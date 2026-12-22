@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   enter3D,
+  fastForward,
   loadDecision,
   SOFTWARE_3D,
   stage,
@@ -76,6 +77,58 @@ const expectGoodLayouts = async (page: Page): Promise<void> => {
       await expect.poll(() => layoutProblems(page, TOUCH_TARGET)).toEqual([]);
       await expect(page.getByTestId("manager-decision-panel")).toBeInViewport({ ratio: 0.5 });
     });
+  }
+};
+
+/** Each kind is only up for a few seconds, so the page itself pauses the moment it appears. */
+const pauseOn = (page: Page, kinds: string[]): Promise<unknown> =>
+  page.addInitScript((waiting) => {
+    new MutationObserver(() => {
+      const card = document.querySelector<HTMLElement>('[data-testid="broadcast-graphic"]');
+      const pause = document.querySelector<HTMLElement>('[aria-label="Pause"]');
+      if (!pause || card?.dataset.kind !== waiting[0]) return;
+      waiting.shift();
+      pause.click();
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  }, kinds);
+
+/** Looks at each kind of card `pauseOn` stops at, on every screen, and plays on. */
+const expectSlimCards = async (page: Page, kinds: string[]): Promise<void> => {
+  const card = page.getByTestId("broadcast-graphic");
+  for (const kind of kinds) {
+    await expect(card).toHaveAttribute("data-kind", kind, { timeout: 60_000 });
+    await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+    for (const [name, width, height] of SCREENS) {
+      await test.step(`${kind}, ${name}`, async () => {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        const size = await card.evaluate((element) => {
+          const picture = element.closest('[data-testid="broadcast-stage"]')!;
+          const bug = picture.querySelector('[data-testid="broadcast-scorebug"]')!;
+          const [box, frame, corner] = [element, picture, bug].map((e) =>
+            e.getBoundingClientRect(),
+          );
+          return {
+            height: box.height,
+            inside: box.left >= frame.left && box.right <= frame.right,
+            width: box.width / frame.width,
+            collides: corner.bottom > box.top && corner.right > box.left,
+            // The card hides what does not fit in it, and its texts end in dots.
+            cutOff: [element, ...element.querySelectorAll("strong, span")]
+              .filter((e) => e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1)
+              .map((e) => e.textContent),
+          };
+        });
+        const label = JSON.stringify(size);
+        expect(size.height, label).toBeLessThanOrEqual(66);
+        expect(size.inside, label).toBe(true);
+        expect(size.collides, label).toBe(false);
+        expect(size.cutOff, label).toEqual([]);
+        if (width > 640) expect(size.width, label).toBeLessThanOrEqual(0.5);
+      });
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.getByRole("button", { name: "Resume", exact: true }).click();
   }
 };
 
@@ -280,53 +333,23 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
 
   test("the opening title and lineups are slim and readable on every screen", async ({ page }) => {
     await enter3D(page);
-    // Each kind is only up for a few seconds, so the page itself pauses the moment it appears.
-    await page.addInitScript(() => {
-      const waiting = ["title", "lineup"];
-      new MutationObserver(() => {
-        const card = document.querySelector<HTMLElement>('[data-testid="broadcast-graphic"]');
-        const pause = document.querySelector<HTMLElement>('[aria-label="Pause"]');
-        if (!pause || card?.dataset.kind !== waiting[0]) return;
-        waiting.shift();
-        pause.click();
-      }).observe(document, { subtree: true, childList: true, attributes: true });
-    });
+    await pauseOn(page, ["title", "lineup"]);
     await startGameIn3D(page);
-    const card = page.getByTestId("broadcast-graphic");
-    for (const kind of ["title", "lineup"]) {
-      await expect(card).toHaveAttribute("data-kind", kind, { timeout: 60_000 });
-      await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
-      for (const [name, width, height] of SCREENS) {
-        await test.step(`${kind}, ${name}`, async () => {
-          await page.setViewportSize({ width, height });
-          await page.waitForTimeout(300);
-          const size = await card.evaluate((element) => {
-            const picture = element.closest('[data-testid="broadcast-stage"]')!;
-            const bug = picture.querySelector('[data-testid="broadcast-scorebug"]')!;
-            const [box, frame, corner] = [element, picture, bug].map((e) =>
-              e.getBoundingClientRect(),
-            );
-            return {
-              height: box.height,
-              inside: box.left >= frame.left && box.right <= frame.right,
-              width: box.width / frame.width,
-              collides: corner.bottom > box.top && corner.right > box.left,
-              cutOff: [...element.querySelectorAll("strong")]
-                .filter((player) => player.scrollWidth > player.clientWidth + 1)
-                .map((player) => player.textContent),
-            };
-          });
-          const label = JSON.stringify(size);
-          expect(size.height, label).toBeLessThanOrEqual(66);
-          expect(size.inside, label).toBe(true);
-          expect(size.collides, label).toBe(false);
-          expect(size.cutOff, label).toEqual([]);
-          if (width > 640) expect(size.width, label).toBeLessThanOrEqual(0.5);
-        });
-      }
-      await page.setViewportSize({ width: 1280, height: 720 });
-      await page.getByRole("button", { name: "Resume", exact: true }).click();
-    }
+    await expectSlimCards(page, ["title", "lineup"]);
+  });
+
+  test("the line score and due up are slim and readable in extra innings", async ({ page }) => {
+    await enter3D(page);
+    await fastForward(page);
+    await pauseOn(page, ["inning", "due"]);
+    await loadDecision(page, undefined, {
+      editState: (state) => {
+        const innings = Array.from({ length: 11 }, () => 1);
+        Object.assign(state, { pendingDecision: null, inning: 12, outs: 2, strikes: 2 });
+        Object.assign(state, { inningRuns: [innings, innings], score: [11, 11] });
+      },
+    });
+    await expectSlimCards(page, ["inning", "due"]);
   });
 
   test("a decision behind the manager panel is not timed", async ({ page }) => {

@@ -23,6 +23,8 @@ export type GraphicBoard =
   | { type: "due" | "lineup"; players: BoardPlayer[] }
   | {
       type: "innings";
+      /** Which break this is, short: "Mid 3". */
+      when: string;
       innings: number[];
       /** Null where that half has not been played. */
       runs: readonly [(number | null)[], (number | null)[]];

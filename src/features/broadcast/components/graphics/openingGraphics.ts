@@ -50,7 +50,7 @@ const lineupGraphic = (state: State, team: 0 | 1): BroadcastGraphic => ({
 export const openingGraphics = (state: State, careers: CareerBook): BroadcastGraphic[] => {
   if (!untouched(state)) return [];
   const id = state.gameInstanceId ?? "";
-  const career = careerGraphic(state, { id, careers });
+  const career = careerGraphic(state, careers);
   return [
     {
       id: `${id}-title`,
