@@ -17,6 +17,10 @@ export interface DirectorListener {
   onCue?(cue: Cue, script: PlayScript, late: number): void;
   /** A play has been shown to its end. Clips handed back are shown before the next one. */
   onOver?(script: PlayScript): readonly Clip[] | null;
+  /** A play that is cut away from before it is over, and when. Asked as the play begins. */
+  cutAway?(script: PlayScript): number | null;
+  /** That moment has come. Clips handed back are shown now, while the play goes on unseen. */
+  onCutAway?(script: PlayScript): readonly Clip[] | null;
   /** A clip has reached a moment the announcers talk over. */
   onTalk?(beat: BoothBeat, script: PlayScript): void;
   /** Stop anything scheduled or sounding: skip, replay, seek, speed change to instant. */
@@ -135,6 +139,8 @@ export class Director {
   private script: PlayScript | null = null;
   private time = 0;
   private nextCue = 0;
+  /** When to leave the play on the air for a replay. */
+  private cutAt = Infinity;
   private shownReveal = true;
   private stage: Stage | null = null;
   private clips: readonly Clip[] = [];
@@ -142,6 +148,8 @@ export class Director {
   private clipIndex = 0;
   private replayState: Replay | null = null;
   private coming: { clips: readonly Clip[]; left: number } | null = null;
+  /** The play goes on behind the replay, as it does behind one on television. */
+  private goesOn = false;
   /** The last play whose end has been announced. */
   private over: PlayScript | null = null;
   private lastPlay: PlayScript | null = null;
@@ -295,6 +303,7 @@ export class Director {
       buildPlayScript(event, { stage: null, pacing, fromStands: this.fromStands }),
     );
     this.time = this.script?.duration ?? 0;
+    this.cutAt = Infinity;
     this.nextCue = this.script?.cues.length ?? 0;
     this.shownReveal = true;
     this.stage = null;
@@ -342,6 +351,8 @@ export class Director {
     this.time = 0;
     this.nextCue = 0;
     this.shownReveal = false;
+    this.goesOn = false;
+    this.cutAt = attempt("planning a cut", () => this.listener.cutAway?.(script)) ?? Infinity;
     attempt("preparing a play", () => this.listener.onScript?.(script));
   }
 
@@ -349,12 +360,16 @@ export class Director {
   advance(dt: number): void {
     if (dt <= 0) return;
     if (this.replayState) {
-      if (!this.replayPaused) this.advanceReplay(dt);
+      if (!this.replayPaused) {
+        this.advanceReplay(dt);
+        this.advanceUnseen(dt);
+      }
       this.publish();
       return;
     }
     if (this.paused) return;
     if (this.coming) {
+      this.advanceUnseen(dt);
       this.bringReplay(dt);
       return;
     }
@@ -368,12 +383,34 @@ export class Director {
       this.time += step;
       left -= step;
       this.emitCues();
+      if (this.leave(this.script)) break;
       if (wasPlaying && !this.playing && this.finish(this.script)) break;
       // Players keep idling on the last script while the simulator or a manager thinks.
       if (this.playing || this.queue.length === 0) break;
       this.startNext();
     }
     this.publish();
+  }
+
+  /** Cuts away from a play that is still going on. Returns whether a replay comes next. */
+  private leave(script: PlayScript): boolean {
+    if (this.time < this.cutAt || !this.shownReveal) return false;
+    this.cutAt = Infinity;
+    const clips = attempt("choosing a replay", () => this.listener.onCutAway?.(script));
+    if (!clips?.length) return false;
+    // Once is enough: nothing more is shown of it when it ends.
+    this.over = script;
+    this.goesOn = true;
+    this.coming = { clips, left: REPLAY_COMES_IN };
+    return true;
+  }
+
+  /** What was on the air goes on behind the replay, up to its own end. */
+  private advanceUnseen(dt: number): void {
+    const { script } = this;
+    if (!this.goesOn || !script || script !== this.over || !this.playing) return;
+    this.time = Math.min(script.duration, this.time + Math.min(dt, 0.25) * RATE[this.pacing]);
+    this.emitCues();
   }
 
   /** Tells the listener a play is over, once. Returns whether a replay of it comes next. */
@@ -433,6 +470,7 @@ export class Director {
     attempt("stopping the sound", () => this.listener.onFlush?.());
     this.time = script.duration;
     this.nextCue = script.cues.length;
+    this.cutAt = Infinity;
     this.reveal(script);
   }
 

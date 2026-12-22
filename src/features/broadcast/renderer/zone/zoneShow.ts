@@ -77,10 +77,13 @@ const inReplay = (
   };
 };
 
-/** Over the live picture, after the call and before the cut. */
+/**
+ * Over the live picture, after the call and before the cut. Not for a pitch with a replay of its
+ * own: the zone would answer the question before the announcers have asked it.
+ */
 const glance = ({ script, time, rate = 1 }: ZoneFrame, calm: boolean): ZoneShow | null => {
   // Any sooner and it would give the call away.
-  if (time < script.revealAt || !closeLookOf(script.event)) return null;
+  if (time < script.revealAt || closeLookOf(script.event)?.level !== "glance") return null;
   const pitch = thrownPitch(script);
   const { shot, until } = onAir(script, time);
   if (!pitch || shot.kind !== "center_field") return null;

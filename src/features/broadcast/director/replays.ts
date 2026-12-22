@@ -133,6 +133,12 @@ export const breakdownFor = (
   { pacing, enabled }: Pick<ReplayOptions, "pacing" | "enabled">,
 ): Clip | null => (enabled ? breakdownClip(script, pacing) : null);
 
+/** The same, now that it is time to cut to it. A manager's decision comes first. */
+export const breakdownNow = (script: PlayScript, options: ReplayOptions): Clip[] | null => {
+  const breakdown = options.deciding ? null : breakdownFor(script, options);
+  return breakdown && [breakdown];
+};
+
 /** The clips to show now that a play is over, or null to go straight on. */
 export const replaysFor = (
   script: PlayScript,
@@ -141,8 +147,6 @@ export const replaysFor = (
   const { event, significance } = script;
   const least = WORTH_IT[pacing];
   if (!enabled || deciding || least === undefined) return null;
-  const breakdown = breakdownFor(script, { pacing, enabled });
-  if (breakdown) return [breakdown];
   // The end of the game has its own ceremony.
   if (event.kind !== "steal" && (event.kind !== "pitch" || !event.result)) return null;
   if (event.endsGame) return null;
