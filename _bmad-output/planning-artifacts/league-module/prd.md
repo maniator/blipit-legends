@@ -2,7 +2,7 @@
 title: Teams, saves, leagues and stats
 created: 2026-12-21
 updated: 2026-12-22
-status: approved by Naftali on 2026-12-21; step 1, the safety net, is being built
+status: approved by Naftali on 2026-12-21; steps 1 and 2 are done, step 3 is in review
 ---
 
 # Teams, saves, leagues and stats
@@ -442,7 +442,7 @@ flowchart LR
 | --------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | 1. Safety net         | This plan's thread (`src/test/safetyNet/`)                   | Nothing                                                                                                             |
 | 2. Today's bugs       | "Fix intentional walks and other game bugs"                  | Under way                                                                                                           |
-| 3. League module      | The thread from step 1                                       | Step 2, so that nobody's open work is moved under them                                                              |
+| 3. League module      | The thread from step 1 (`packages/league/`)                  | Step 2, so that nobody's open work is moved under them                                                              |
 | 4. Settling           | "Fix intentional walks and other game bugs" (engine piece 5) | Step 3, the failed-upgrade fix (pull request 340) and engine piece 1. It is finished once piece 3 gives real scores |
 | 5. Storage module     | The thread from step 1                                       | Step 4. The old saves code is not moved; it is deleted later                                                        |
 | 6. Backup and restore | The thread from step 1                                       | Step 5                                                                                                              |

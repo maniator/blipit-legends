@@ -4,6 +4,11 @@
 
 ## Repository Layout
 
+A file in `src/` that only passes on names from `@blipit/league` is an old import path, kept while
+open pull requests still use it. Change the rule in the package, and import from `@blipit/league` in
+new code. ESLint stops the package from using the app, the database or the clock, and keeps its
+folders in order: seasons may use stats and teams, stats may use teams, and teams use neither.
+
 ```
 /
 ├── .github/                        # GitHub config (copilot-instructions.md, workflows/)
@@ -19,6 +24,14 @@
 ├── package.json                    # Scripts, dependencies, Husky/Commitizen config
 ├── yarn.lock
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
+├── packages/                       # Parts that run without the app, checked by `yarn packages:check`
+│   ├── engine/                     # @blipit/engine: one game, pitch by pitch
+│   └── league/                     # @blipit/league: the rules between games. No database, page, clock or made-up IDs
+│       └── src/
+│           ├── teams/              # Making and checking teams and players, stat caps, fingerprints
+│           ├── stats/              # Pitching lines, saves and holds, career totals, leaders
+│           ├── seasons/            # Schedule, standings, rest, starters, what a season is worth so far
+│           └── base/               # Hash and seeded numbers
 ├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
 │   ├── manifest.webmanifest        # PWA manifest: name "Ballgame", icons, theme_color #000000
@@ -79,7 +92,7 @@
     ├── storage/                    # Shared persistence infra (DB wiring + thin re-exports; no feature logic)
     │   ├── db.ts                   # Lazy-singleton BallgameDb; adds all collections via schemas imported from features/;
     │   │                           #   exports getDb(), _createTestDb()
-    │   ├── hash.ts                 # fnv1a(str): string — FNV-1a 32-bit hash, 8 hex chars
+    │   ├── hash.ts                 # fnv1a(str): string — FNV-1a 32-bit hash, 8 hex chars (lives in @blipit/league)
     │   ├── generateId.ts           # nanoid-based ID generators: generateTeamId(), generatePlayerId(), generateSaveId(), generateSeed()
     │   ├── saveIO.ts               # formatSaveDate, downloadJson, readFileAsText, saveFilename,
     │   │                           #   teamsFilename, playerFilename, slugify (internal)
@@ -137,8 +150,8 @@
     │   │   │   ├── schema.ts             # players, games, playerGameStats, pitcherGameStats schemas (v0)
     │   │   │   └── types.ts              # GameDoc, PlayerGameStatDoc, TeamCareerSummary, …
     │   │   ├── utils/
-    │   │   │   ├── computePitcherGameStats.ts  # Per-pitcher stats (IP, ERA, WHIP, SV/HLD/BS)
-    │   │   │   └── computeSaveHoldBS.ts        # SV/HLD/BS determination logic
+    │   │   │   ├── buildGameStatRows.ts        # Stat rows from a finished game
+    │   │   │   └── computePitcherGameStats.ts  # Old import path for @blipit/league
     │   │   └── styles.ts               # Shared styled components for career stats pages
     │   ├── customTeams/            # /teams + /teams/:id/edit routes — team builder
     │   │   ├── pages/ManageTeamsScreen/

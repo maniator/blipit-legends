@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { getTotalGameDays, SPRINT_TOTAL_GAME_DAYS } from "./seasonPresets";
+import { getTotalGameDays, SPRINT_TOTAL_GAME_DAYS } from "./presets";
 
 describe("seasonPresets", () => {
   it("SPRINT_TOTAL_GAME_DAYS is 14", () => {

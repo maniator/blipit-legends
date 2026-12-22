@@ -10,7 +10,14 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { generateSchedule } from "./generateSchedule";
+import {
+  generateSchedule as generateScheduleWith,
+  type GenerateScheduleInput,
+} from "./generateSchedule";
+
+let made = 0;
+const generateSchedule = (input: Omit<GenerateScheduleInput, "newGameId">) =>
+  generateScheduleWith({ ...input, newGameId: () => `sg_${++made}` });
 
 const BASE_INPUT = {
   masterSeed: "testseed_abc123",

@@ -219,6 +219,66 @@ export default tseslint.config(
     },
   },
 
+  // The league package: teams, stats and seasons. It runs with no database, page or clock, and
+  // IDs are handed in, so that the same season always gives the same answer.
+  {
+    files: ["packages/league/src/**/*.ts"],
+    languageOptions: { globals: {} },
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        "window",
+        "document",
+        "navigator",
+        "localStorage",
+        "indexedDB",
+        "fetch",
+        "setTimeout",
+        "setInterval",
+        "requestAnimationFrame",
+        "performance",
+        "crypto",
+        "Date",
+      ],
+      "no-restricted-properties": [
+        "error",
+        { object: "Math", property: "random", message: "Use seededRandom() from ../base." },
+      ],
+      "no-console": "error",
+    },
+  },
+  // Seasons may use stats and teams, stats may use teams, and teams use neither.
+  ...Object.entries({
+    ".": ["base", "teams", "stats", "seasons"],
+    base: [],
+    teams: ["base"],
+    stats: ["base", "teams"],
+    seasons: ["base", "teams", "stats"],
+  }).map(([part, below]) => ({
+    files: [`packages/league/src/${part === "." ? "" : `${part}/`}*.ts`],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: `^(?!\\./|\\.\\./(${below.join("|") || "-"})$)`,
+              message: `In the league package, ${part} may import only: ${below.join(", ") || "nothing"}.`,
+            },
+          ],
+        },
+      ],
+    },
+  })),
+  {
+    files: ["packages/league/**/*.test.ts", "packages/league/vitest.config.ts"],
+    rules: {
+      "no-restricted-imports": "off",
+      "no-restricted-properties": "off",
+      "no-restricted-globals": "off",
+    },
+  },
+
   // Prettier (must be last – disables all conflicting formatting rules)
   prettierRecommended,
 );

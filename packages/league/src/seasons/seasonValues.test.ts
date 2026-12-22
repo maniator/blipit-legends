@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+
+import { deriveSeasonValues, type PitcherRest } from "./seasonValues";
+import type { SeasonGameRecord } from "./types";
+
+const rest = (id: string, pitcherDaysRest: number): PitcherRest => ({
+  id,
+  pitcherDaysRest,
+  pitcherAvailability: 1,
+  pitcherStartsThisSeason: 1,
+});
+
+const game = (
+  gameDay: number,
+  [home, away]: [string, string],
+  boxscore?: Record<string, unknown>,
+): SeasonGameRecord => ({
+  id: `${gameDay}${home}`,
+  seasonId: "s",
+  gameDay,
+  homeSeasonTeamId: home,
+  awaySeasonTeamId: away,
+  seriesId: "series",
+  status: boxscore ? "completed" : "scheduled",
+  boxscore: boxscore ?? null,
+  derivedSeed: "seed",
+});
+
+const won = { homeScore: 3, awayScore: 1 };
+
+describe("deriveSeasonValues", () => {
+  it("works everything out from the games, in whatever order they come", () => {
+    const games = [
+      game(2, ["a", "b"]),
+      game(1, ["b", "a"], { ...won, pitcherRest: { a: [rest("a1", 0)], b: [rest("b1", 1)] } }),
+      game(0, ["a", "b"], { ...won, pitcherRest: { a: [rest("a1", 9)], b: [rest("b1", 9)] } }),
+    ];
+    const before = structuredClone(games);
+    const { standings, pitcherRest, nextGameDay } = deriveSeasonValues(games, ["a", "b"]);
+
+    expect(standings.map(({ seasonTeamId, wins, losses }) => [seasonTeamId, wins, losses])).toEqual(
+      [
+        ["a", 1, 1],
+        ["b", 1, 1],
+      ],
+    );
+    expect(pitcherRest).toEqual([rest("a1", 0), rest("b1", 1)]);
+    expect(nextGameDay).toBe(2);
+    expect(games).toEqual(before);
+  });
+
+  it("stays on a day until all of its games are over", () => {
+    const games = [game(0, ["a", "b"], won), game(0, ["c", "d"]), game(1, ["a", "c"], won)];
+    expect(deriveSeasonValues(games, ["a", "b", "c", "d"]).nextGameDay).toBe(0);
+  });
+
+  it("moves past the last day once everything is played, and starts at 0 with no games", () => {
+    expect(deriveSeasonValues([game(13, ["a", "b"], won)], ["a", "b"]).nextGameDay).toBe(14);
+    expect(deriveSeasonValues([], ["a"])).toMatchObject({ pitcherRest: [], nextGameDay: 0 });
+  });
+
+  it("knows no rest from a game finished before rest was kept with it", () => {
+    expect(deriveSeasonValues([game(0, ["a", "b"], won)], ["a", "b"]).pitcherRest).toEqual([]);
+  });
+});
