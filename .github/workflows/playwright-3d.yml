@@ -33,9 +33,11 @@ on:
       - '.github/workflows/playwright-3d.yml'
   workflow_dispatch:
 
+# On master a running run finishes, and only the newest waiting one follows it. Several merges
+# in a row would otherwise fill the line for machines with one full run each.
 concurrency:
-  group: playwright-3d-${{ (github.event_name == 'push' || (github.event.action == 'edited' && !github.event.changes.base.ref.from)) && github.run_id || github.ref }}
-  cancel-in-progress: true
+  group: playwright-3d-${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   broadcast:
