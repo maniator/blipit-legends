@@ -162,16 +162,22 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │       └── types.ts            # SaveDoc, EventDoc, GameSaveSetup, RxdbExportedSave, GameLocationState, …
     │   ├── careerStats/            # /stats + /players/:key routes
     │   │   ├── pages/CareerStatsPage/
-    │   │   │   └── index.tsx           # Career batting/pitching leaderboards
+    │   │   │   └── index.tsx           # A team's record by league and season, leaders, tables
     │   │   ├── pages/PlayerCareerPage/
-    │   │   │   └── index.tsx           # Per-player career stats (batting + pitching tabs)
+    │   │   │   └── index.tsx           # A player's card and game log (PlayerRecordView, shared with the league's player page)
+    │   │   ├── components/
+    │   │   │   ├── CareerCard/            # The back of a player's baseball card
+    │   │   │   ├── SeasonTable/           # A team's record in every season
+    │   │   │   └── GamesPicker.tsx        # Picks the games that the numbers are of (?games=)
     │   │   ├── hooks/
     │   │   │   └── useGameHistorySync.ts  # Writes completed game stats to RxDB on game-over
     │   │   ├── storage/
+    │   │   │   ├── careerGames.ts         # Which games a team played, and what each was for
     │   │   │   ├── gameHistoryStore.ts    # GameHistoryStore singleton — career batting/pitching aggregates
     │   │   │   ├── schemaV1.ts           # completedGames, batterGameStats, pitcherGameStats schemas (v0)
     │   │   │   └── types.ts              # GameDoc, PlayerGameStatDoc, TeamCareerSummary, …
     │   │   ├── utils/
+    │   │   │   ├── gameChoices.ts              # Splits a career by league, season, playoffs, exhibitions
     │   │   │   ├── buildGameStatRows.ts        # Stat rows from a finished game
     │   │   │   └── computePitcherGameStats.ts  # Old import path for @blipit/league
     │   │   └── styles.ts               # Shared styled components for career stats pages

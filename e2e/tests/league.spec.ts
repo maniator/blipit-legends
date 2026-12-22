@@ -244,9 +244,13 @@ test.describe("League Mode", () => {
       const playerPage = page.getByTestId("season-player");
       // The first hitter played on the first day; a team's last reliever may not have.
       await page.getByRole("list", { name: "Starting lineup" }).getByRole("link").first().click();
-      await expect(playerPage.getByText("Season Totals")).toBeVisible();
-      await playerPage.getByRole("button", { name: "Career" }).click();
-      await expect(playerPage.getByText("Career Totals")).toBeVisible();
+      const card = playerPage.getByRole("table", { name: "Batting by season" });
+      await expect(card.getByRole("button", { name: /Season 1/ })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await card.getByRole("button", { name: "Career" }).click();
+      await expect(playerPage.getByRole("status")).toContainText("League games: 1 game");
       await playerPage.getByRole("button", { name: "Next player" }).click();
       await page.goBack();
       await expect(page).toHaveURL(teamAddress);

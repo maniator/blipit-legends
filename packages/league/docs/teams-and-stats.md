@@ -48,7 +48,8 @@ They detect damage and duplicates. They are no protection against someone who ch
 ## Totals and leaders
 
 - `totalBattingByPlayer` and `totalPitchingByPlayer` add up stat lines, one row for each player.
-- `summarizeCareer` gives a team's record, streak, and last ten games.
+- `summarizeCareer` gives a team's record, streak, and last ten games. `summarizeGames` does the same for any list of scores.
 - `rowsOfSeason` keeps only the lines of a season's finished games, in the order they were scheduled.
-- `battingLeaders` and `pitchingLeaders` lead a team's career page. The caller says how much a player must have played to lead in average or ERA.
-- `seasonLeaders` leads a season, by the major leagues' own minimums: 3.1 trips to the plate, or one inning, for each team game.
+- `battingLeaders` and `pitchingLeaders` find the best of a list of totals. The caller says how much a player must have played to lead in average or ERA.
+- `seasonLeaders` leads a season, by the major leagues' own minimums: 3.1 trips to the plate, or one inning, for each team game. For lines of several seasons, pass `LONGEST_SEASON`, so that a newcomer can lead too. The team's career page does.
+- `cardFact` picks the one sentence on the back of a player's card, or none. The rarest feat comes first, and rates need a finished season with a leader's playing time.

@@ -1148,6 +1148,14 @@ The second later idea from the owner's message quoted in 19.36: two leagues beco
 - **To work out:** league sizes, since a season takes only certain numbers of teams, new divisions, two teams with the same name, and keeping both leagues' champions and stats.
 - **Depends on:** several leagues at once (19.35, which comes with its own pull request), 19.7, 19.29
 
+### Story 19.38: Career stats by league and season, and player cards
+
+The owner on 2026-12-22, about the career stats page: "it should be broken down a little more by season, league etc etc, no?", "Same for player stats pages", and "Maybe player stats pages can look more like the back of a baseball card maybe?"
+
+- **Done when:** A team's page has its record in every season of every league, with playoffs and exhibitions apart, and one pick changes every number on the page. A player's page is the back of a baseball card with a line for each season, also when opened from a league. The lines add up, forfeits and old games included. What was never saved is said, not guessed. Nothing changes in what is saved.
+- **The card's career line** counts regular seasons only, as on real cards. Playoffs and exhibitions have lines of their own.
+- **Later:** a portrait on the card, once players have a permanent look (12.23), and "led the league in" on it.
+
 ## Epic 20: Extra 3D features
 
 Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.

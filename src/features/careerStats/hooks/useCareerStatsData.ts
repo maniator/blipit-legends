@@ -1,14 +1,35 @@
 import * as React from "react";
 
-import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
+import {
+  loadCareerGames,
+  loadTeamLines,
+  type StatLines,
+} from "@feat/careerStats/storage/careerGames";
+import { type CareerParts, careerParts } from "@feat/careerStats/utils/gameChoices";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate, useParams } from "react-router";
 
 import { getDb } from "@storage/db";
-import type { TeamCareerSummary } from "@storage/types";
+/** Everything of one team, before any games are picked out of it. */
+interface TeamCareer extends StatLines {
+  teamId: string;
+  parts: CareerParts;
+}
 
-import type { BattingRow, PitchingRow } from "./careerStatsShared";
+const NO_CAREER: Omit<TeamCareer, "teamId"> = {
+  batting: [],
+  pitching: [],
+  parts: careerParts([], [], []),
+};
+
+async function loadTeamCareer(teamId: string): Promise<TeamCareer> {
+  const [lines, { gamesOf, seasons, seasonTeams }] = await Promise.all([
+    loadTeamLines(teamId),
+    loadCareerGames([teamId]),
+  ]);
+  return { teamId, ...lines, parts: careerParts(gamesOf.get(teamId)!, seasons, seasonTeams) };
+}
 
 export function useCareerStatsData() {
   const { teamId: routeTeamId } = useParams<{ teamId?: string }>();
@@ -18,34 +39,7 @@ export function useCareerStatsData() {
   const selectedTeamId = routeTeamId ?? "";
 
   const [teamsWithHistory, setTeamsWithHistory] = React.useState<string[]>([]);
-  const [battingRows, setBattingRows] = React.useState<BattingRow[]>([]);
-  const [pitchingRows, setPitchingRows] = React.useState<PitchingRow[]>([]);
-  const [dataLoading, setDataLoading] = React.useState(false);
-  const [teamSummary, setTeamSummary] = React.useState<TeamCareerSummary | null>(null);
-  const [hrLeader, setHrLeader] =
-    React.useState<Awaited<ReturnType<typeof GameHistoryStore.getTeamBattingLeaders>>["hrLeader"]>(
-      null,
-    );
-  const [avgLeader, setAvgLeader] =
-    React.useState<Awaited<ReturnType<typeof GameHistoryStore.getTeamBattingLeaders>>["avgLeader"]>(
-      null,
-    );
-  const [rbiLeader, setRbiLeader] =
-    React.useState<Awaited<ReturnType<typeof GameHistoryStore.getTeamBattingLeaders>>["rbiLeader"]>(
-      null,
-    );
-  const [eraLeader, setEraLeader] =
-    React.useState<
-      Awaited<ReturnType<typeof GameHistoryStore.getTeamPitchingLeaders>>["eraLeader"]
-    >(null);
-  const [savesLeader, setSavesLeader] =
-    React.useState<
-      Awaited<ReturnType<typeof GameHistoryStore.getTeamPitchingLeaders>>["savesLeader"]
-    >(null);
-  const [strikeoutsLeader, setStrikeoutsLeader] =
-    React.useState<
-      Awaited<ReturnType<typeof GameHistoryStore.getTeamPitchingLeaders>>["strikeoutsLeader"]
-    >(null);
+  const [answer, setAnswer] = React.useState<TeamCareer | null>(null);
 
   const selectableTeamIds = React.useMemo<string[]>(() => {
     const customIds = customTeams.map((team) => team.id).sort((a, b) => a.localeCompare(b));
@@ -99,84 +93,24 @@ export function useCareerStatsData() {
     navigate(`/stats/${selectableTeamIds[0]}`, { replace: true });
   }, [teamsLoading, selectableTeamIds, selectedTeamId, navigate]);
 
+  // Loaded again when a game ends or arrives by import. The old numbers stay until then.
   React.useEffect(() => {
-    if (!selectedTeamId) {
-      setBattingRows([]);
-      setPitchingRows([]);
-      setTeamSummary(null);
-      setHrLeader(null);
-      setAvgLeader(null);
-      setRbiLeader(null);
-      setEraLeader(null);
-      setSavesLeader(null);
-      setStrikeoutsLeader(null);
-      setDataLoading(false);
-      return;
-    }
-
+    if (!selectedTeamId) return;
     let cancelled = false;
-    setDataLoading(true);
-
-    async function loadStats() {
-      try {
-        const [batting, pitching, summary] = await Promise.all([
-          GameHistoryStore.getTeamCareerBattingStats(selectedTeamId),
-          GameHistoryStore.getTeamCareerPitchingStats(selectedTeamId),
-          GameHistoryStore.getTeamCareerSummary(selectedTeamId),
-        ]);
-        const [battingLeaders, pitchingLeaders] = await Promise.all([
-          GameHistoryStore.getTeamBattingLeaders(selectedTeamId, { rows: batting }),
-          GameHistoryStore.getTeamPitchingLeaders(selectedTeamId, { rows: pitching }),
-        ]);
-        if (cancelled) return;
-
-        setBattingRows(batting);
-        setPitchingRows(pitching);
-        setTeamSummary(summary);
-        setHrLeader(battingLeaders.hrLeader);
-        setAvgLeader(battingLeaders.avgLeader);
-        setRbiLeader(battingLeaders.rbiLeader);
-        setEraLeader(pitchingLeaders.eraLeader);
-        setSavesLeader(pitchingLeaders.savesLeader);
-        setStrikeoutsLeader(pitchingLeaders.strikeoutsLeader);
-      } catch (err) {
-        if (!cancelled) {
-          appLog.error("[useCareerStatsData] Failed to load stats for team:", selectedTeamId, err);
-          setBattingRows([]);
-          setPitchingRows([]);
-          setTeamSummary(null);
-          setHrLeader(null);
-          setAvgLeader(null);
-          setRbiLeader(null);
-          setEraLeader(null);
-          setSavesLeader(null);
-          setStrikeoutsLeader(null);
-        }
-      } finally {
-        if (!cancelled) {
-          setDataLoading(false);
-        }
-      }
-    }
-
-    void loadStats();
+    loadTeamCareer(selectedTeamId)
+      .catch((err) => {
+        appLog.error("[useCareerStatsData] Failed to load stats for team:", selectedTeamId, err);
+        return { teamId: selectedTeamId, ...NO_CAREER };
+      })
+      .then((career) => {
+        if (!cancelled) setAnswer(career);
+      });
     return () => {
       cancelled = true;
     };
-  }, [selectedTeamId]);
+  }, [selectedTeamId, teamsWithHistory]);
 
-  const isEmpty =
-    !dataLoading && selectedTeamId !== "" && battingRows.length === 0 && pitchingRows.length === 0;
-
-  /**
-   * True when the selected team has at least one CompletedGameRecord in the DB,
-   * even if no per-player batting/pitching rows were written (e.g. headless
-   * season games, which track only scores in v1).
-   */
-  const hasCompletedGames = React.useMemo(
-    () => teamsWithHistory.includes(selectedTeamId),
-    [teamsWithHistory, selectedTeamId],
-  );
+  const career = answer?.teamId === selectedTeamId ? answer : null;
 
   const selectedCustomTeam = React.useMemo(
     () => customTeams.find((team) => team.id === selectedTeamId),
@@ -186,23 +120,13 @@ export function useCareerStatsData() {
   const noTeams = !teamsLoading && selectableTeamIds.length === 0;
 
   return {
-    avgLeader,
-    battingRows,
+    ...(career ?? NO_CAREER),
     customTeams,
-    dataLoading,
-    eraLeader,
-    hasCompletedGames,
-    hrLeader,
-    isEmpty,
+    dataLoading: selectedTeamId !== "" && career === null,
     noTeams,
-    pitchingRows,
-    rbiLeader,
-    savesLeader,
     selectTeam,
     selectableTeamIds,
     selectedCustomTeam,
     selectedTeamId,
-    strikeoutsLeader,
-    teamSummary,
   };
 }

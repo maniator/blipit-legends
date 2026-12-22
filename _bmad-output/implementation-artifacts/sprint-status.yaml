@@ -845,6 +845,11 @@ development_status:
     priority: P3
     description: "LATER: an idea of the owner, after 19.7 and several leagues at once. Its rules first. Story 19.37"
 
+  19-38-career-stats-by-league-and-season-and-player-cards:
+    status: in-progress
+    priority: P1
+    description: "Story 19.38: a team's record by season, a picker of games, and player pages like the back of a baseball card"
+
   epic-19-retrospective:
     status: optional
     description: "Epic 19 retrospective"
