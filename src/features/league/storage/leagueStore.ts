@@ -23,6 +23,7 @@ import type {
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
+import { settleSeason } from "@feat/league/utils/settleSeason";
 import { nanoid } from "nanoid";
 
 import type { BallgameDb } from "@storage/db";
@@ -417,11 +418,6 @@ function buildStore(getDbFn: GetDb) {
       // Idempotent guard — no-op if already completed.
       if (game.status === "completed") return;
 
-      const { homeScore, awayScore } = boxscore;
-      const homeWon = homeScore > awayScore;
-      const winnerSeasonTeamId = homeWon ? game.homeSeasonTeamId : game.awaySeasonTeamId;
-      const loserSeasonTeamId = homeWon ? game.awaySeasonTeamId : game.homeSeasonTeamId;
-
       // Persist game result.
       await gameDoc.patch({
         status: "completed",
@@ -476,10 +472,7 @@ function buildStore(getDbFn: GetDb) {
       const patches = computePitcherFatigueUpdates({
         seasonId: game.seasonId,
         rulesetVersion,
-        winnerSeasonTeamId,
-        loserSeasonTeamId,
-        winnerStartingPitcherId,
-        loserStartingPitcherId,
+        startingPitcherIds: [winnerStartingPitcherId, loserStartingPitcherId],
         allPlayerStates,
         rosterSnapshotBySeasonTeamId,
       });
@@ -542,7 +535,8 @@ function buildStore(getDbFn: GetDb) {
         .exec();
 
       if (pendingOnDay.length === 0) {
-        // Today is already done, e.g. because its games were watched instead.
+        // Today is already done, yet the day has not moved on: settling moves it.
+        await settleSeason(db, seasonId);
         return { gamesSimulated: 0, seasonComplete: await completeSeasonIfFinished(db, seasonId) };
       }
 

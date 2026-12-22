@@ -47,7 +47,11 @@ describe("useSeasonGameSync", () => {
   it("drops the kept game once its result is stored", async () => {
     vi.mocked(applySeasonGameResult).mockResolvedValue(undefined);
     await finishGame();
-    expect(applySeasonGameResult).toHaveBeenCalledWith({}, "sg_1", { awayScore: 2, homeScore: 5 });
+    expect(applySeasonGameResult).toHaveBeenCalledWith(
+      {},
+      "sg_1",
+      expect.objectContaining({ awayScore: 2, homeScore: 5 }),
+    );
     expect(readSeasonGameProgress()).toBeNull();
   });
 

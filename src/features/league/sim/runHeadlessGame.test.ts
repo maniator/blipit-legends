@@ -1,5 +1,5 @@
 /**
- * Integration tests for runHeadlessGame (10-step atomic flow).
+ * Integration tests for runHeadlessGame (claim, play, record).
  * Uses in-memory RxDB for isolation.
  */
 import "fake-indexeddb/auto";
@@ -13,11 +13,13 @@ import { createRxDatabase } from "rxdb";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeRosterSnapshot } from "@test/helpers/league";
+
 import { runHeadlessGame } from "./runHeadlessGame";
 
 vi.mock("@storage/db", () => ({ getDb: vi.fn() }));
 
-// Mock GameHistoryStore so runHeadlessGame's step-9b gameHistory commit does not
+// Mock GameHistoryStore so runHeadlessGame's stats commit does not
 // attempt to open the completedGames collection (not present in makeTestDb).
 vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
   GameHistoryStore: {
@@ -354,7 +356,7 @@ describe("runHeadlessGame — full flow", () => {
         seasonId: SEASON_ID,
         leagueId: "l_1",
         customTeamId: "ct_home",
-        rosterSnapshot: ROSTER_SNAP,
+        rosterSnapshot: makeRosterSnapshot("home"),
         wins: 0,
         losses: 0,
         ties: 0,
@@ -365,7 +367,7 @@ describe("runHeadlessGame — full flow", () => {
         seasonId: SEASON_ID,
         leagueId: "l_1",
         customTeamId: "ct_away",
-        rosterSnapshot: ROSTER_SNAP,
+        rosterSnapshot: makeRosterSnapshot("away"),
         wins: 0,
         losses: 0,
         ties: 0,
@@ -405,7 +407,7 @@ describe("runHeadlessGame — full flow", () => {
     const updatedGame = await testDb.seasonGames.findOne(gameId).exec();
     expect(updatedGame?.status).toBe("completed");
 
-    // Verify step-9b: GameHistoryStore.commitCompletedGame called with customTeamIds.
+    // GameHistoryStore.commitCompletedGame called with customTeamIds.
     const { GameHistoryStore } = await import("@feat/careerStats/storage/gameHistoryStore");
     expect(GameHistoryStore.commitCompletedGame).toHaveBeenCalledWith(
       gameId,
@@ -413,8 +415,8 @@ describe("runHeadlessGame — full flow", () => {
         homeTeamId: "ct_home",
         awayTeamId: "ct_away",
       }),
-      [],
-      [],
+      expect.arrayContaining([expect.objectContaining({ role: "batter" })]),
+      expect.arrayContaining([expect.objectContaining({ teamId: "ct_home" })]),
     );
 
     await testDb.close();

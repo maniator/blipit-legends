@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
 import { createTestDb } from "@test/helpers/db";
+import { makeGameSummary, makeRosterSnapshot } from "@test/helpers/league";
 
 import { makeLeagueStore } from "./leagueStore";
 import type { SeasonGameRecord, SeasonRecord } from "./types";
@@ -75,7 +76,7 @@ beforeEach(async () => {
       seasonId: SEASON_ID,
       customTeamId: `ct_${id}`,
       leagueId: "lg",
-      rosterSnapshot: { pitchers: [] },
+      rosterSnapshot: makeRosterSnapshot(id),
       wins: 0,
       losses: 0,
       ties: 0,
@@ -97,7 +98,7 @@ describe("season finish", () => {
 
     const before = await store.advanceSeason({ seasonId: SEASON_ID, userSeasonTeamId: USER });
     expect(before).toMatchObject({ nextGameId: "sg_1_user", seasonComplete: false });
-    await applySeasonGameResult(db, "sg_1_user", { homeScore: 2, awayScore: 1 });
+    await applySeasonGameResult(db, "sg_1_user", makeGameSummary({ homeScore: 2, awayScore: 1 }));
     expect((await readSeason()).status).toBe("active");
 
     const after = await store.advanceSeason({ seasonId: SEASON_ID, userSeasonTeamId: USER });
@@ -122,7 +123,7 @@ describe("season finish", () => {
   it("crowns a champion as soon as the last game has been watched", async () => {
     await addGame("sg_1", 0, A, B);
 
-    await applySeasonGameResult(db, "sg_1", { homeScore: 1, awayScore: 5 });
+    await applySeasonGameResult(db, "sg_1", makeGameSummary({ homeScore: 1, awayScore: 5 }));
 
     expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: B });
   });
@@ -145,7 +146,7 @@ describe("season finish", () => {
     await addGame("sg_1", 0, A, B);
     await db.seasons.findOne(SEASON_ID).patch({ status: "abandoned" });
 
-    await applySeasonGameResult(db, "sg_1", { homeScore: 4, awayScore: 0 });
+    await applySeasonGameResult(db, "sg_1", makeGameSummary({ homeScore: 4, awayScore: 0 }));
 
     expect((await readSeason()).status).toBe("abandoned");
   });
@@ -157,7 +158,7 @@ describe("season finish", () => {
     });
 
     await expect(
-      applySeasonGameResult(db, "sg_1", { homeScore: 4, awayScore: 0 }),
+      applySeasonGameResult(db, "sg_1", makeGameSummary({ homeScore: 4, awayScore: 0 })),
     ).resolves.toBeUndefined();
 
     expect((await db.seasonGames.findOne("sg_1").exec())?.status).toBe("completed");

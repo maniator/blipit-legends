@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { useGameContext } from "@feat/gameplay/context/index";
+import { summarizeGame } from "@feat/gameplay/sim/headless";
 import { clearSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { appLog } from "@shared/utils/logger";
@@ -11,8 +12,8 @@ import { getDb } from "@storage/db";
  * Mirrors the `useGameHistorySync` pattern for the league-season path.
  *
  * When `seasonGameIdRef.current` is set and the game reaches FINAL, commits the
- * result to the `seasonGames` record (status='completed', boxscore, standings)
- * and advances `seasons.currentGameDay` if all games for that day are done.
+ * result to the `seasonGames` record, from which standings, pitcher rest and the
+ * current game day follow.
  *
  * Idempotency is enforced by:
  *   1. Session-level `committedRef` — set on first successful commit.
@@ -24,7 +25,10 @@ import { getDb } from "@storage/db";
 export const useSeasonGameSync = (
   seasonGameIdRef: React.MutableRefObject<string | undefined>,
 ): void => {
-  const { gameOver, score } = useGameContext();
+  const gameState = useGameContext();
+  const { gameOver } = gameState;
+  const gameStateRef = React.useRef(gameState);
+  gameStateRef.current = gameState;
 
   const committedRef = React.useRef(false);
   const prevSeasonGameIdRef = React.useRef<string | undefined>(undefined);
@@ -49,12 +53,10 @@ export const useSeasonGameSync = (
 
     committedRef.current = true;
 
-    // score[0] = away (teams[0]), score[1] = home (teams[1])
-    const awayScore = score[0];
-    const homeScore = score[1];
+    const summary = summarizeGame(gameStateRef.current);
 
     getDb()
-      .then((db) => applySeasonGameResult(db, seasonGameId, { homeScore, awayScore }))
+      .then((db) => applySeasonGameResult(db, seasonGameId, summary))
       .then(() => clearSeasonGameProgress(seasonGameId))
       .catch((err) => {
         appLog.error("[useSeasonGameSync] failed to apply season game result", err);
@@ -62,5 +64,5 @@ export const useSeasonGameSync = (
         // Reset so the user can retry by re-navigating (edge case only).
         committedRef.current = false;
       });
-  }, [gameOver, score, seasonGameIdRef]);
+  }, [gameOver, seasonGameIdRef]);
 };

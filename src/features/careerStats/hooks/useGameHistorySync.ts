@@ -1,13 +1,11 @@
 import * as React from "react";
 
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
-import { computePitcherGameStats } from "@feat/careerStats/utils/computePitcherGameStats";
+import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import { useGameContext } from "@feat/gameplay/context/index";
+import { countInnings } from "@feat/gameplay/sim/summarizeGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState, getSeed } from "@shared/utils/rng";
-import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingStatsFromLogs";
-
-import type { BatterGameStatRecord, PitcherGameStatRecord } from "@storage/types";
 
 /** Maximum number of automatic retry attempts after a transient commit failure. */
 const MAX_COMMIT_RETRIES = 3;
@@ -69,42 +67,7 @@ export const useGameHistorySync = (
     inFlightRef.current = true;
     setIsCommitting(true);
 
-    // Build stat rows for both teams.
-    const statRows: Omit<BatterGameStatRecord, "id" | "schemaVersion" | "createdAt">[] = [];
-
-    for (const teamIdx of [0, 1] as const) {
-      const teamId = state.teams[teamIdx];
-      const opponentTeamId = state.teams[teamIdx === 0 ? 1 : 0];
-      const teamStats = computeBattingStatsFromLogs(
-        teamIdx,
-        state.playLog,
-        state.strikeoutLog,
-        state.outLog,
-      );
-
-      // Lineup order is set from PlayerRecord.id values.
-      const order = state.lineupOrder[teamIdx].length > 0 ? state.lineupOrder[teamIdx] : [];
-
-      for (const [key, batting] of Object.entries(teamStats)) {
-        const playerId = key;
-
-        // Name comes from playerOverrides (nickname set at game-start from PlayerRecord.name).
-        const slotIdx = order.indexOf(playerId);
-        const nameAtGameTime =
-          state.playerOverrides[teamIdx][playerId]?.nickname?.trim() ||
-          (slotIdx >= 0 ? `Batter ${slotIdx + 1}` : playerId);
-
-        statRows.push({
-          gameId,
-          teamId,
-          opponentTeamId,
-          playerId,
-          nameAtGameTime,
-          role: "batter",
-          batting,
-        });
-      }
-    }
+    const { statRows, pitcherRows } = buildGameStatRows(state, gameId);
 
     const gameMeta = {
       playedAt: Date.now(),
@@ -114,51 +77,9 @@ export const useGameHistorySync = (
       awayTeamId: state.teams[0],
       homeScore: state.score[1],
       awayScore: state.score[0],
-      innings: state.inning,
+      innings: countInnings(state),
       ...(saveId ? { committedBySaveId: saveId } : {}),
     };
-
-    // Build pitcher stat rows from pitcherGameLog.
-    const pitcherRows: Omit<PitcherGameStatRecord, "id" | "schemaVersion" | "createdAt">[] = [];
-    const pitcherGameLog = state.pitcherGameLog ?? [[], []];
-    const pitcherResults = computePitcherGameStats(pitcherGameLog, state.score);
-
-    // Build pitcher name maps from playerOverrides (nicknames set at game-start from PlayerRecord.name).
-    const pitcherNameMaps: [Map<string, string>, Map<string, string>] = [new Map(), new Map()];
-    for (const teamIdx of [0, 1] as const) {
-      for (const [id, override] of Object.entries(state.playerOverrides[teamIdx])) {
-        if (override.nickname?.trim()) {
-          pitcherNameMaps[teamIdx].set(id, override.nickname.trim());
-        }
-      }
-    }
-
-    for (const { teamIdx, result } of pitcherResults) {
-      const teamId = state.teams[teamIdx];
-      const opponentTeamId = state.teams[teamIdx === 0 ? 1 : 0];
-      const playerId = result.pitcherId;
-      const nameAtGameTime = pitcherNameMaps[teamIdx].get(playerId) ?? playerId;
-
-      pitcherRows.push({
-        gameId,
-        teamId,
-        opponentTeamId,
-        playerId,
-        nameAtGameTime,
-        outsPitched: result.outsPitched,
-        battersFaced: result.battersFaced,
-        pitchesThrown: result.pitchesThrown,
-        hitsAllowed: result.hitsAllowed,
-        walksAllowed: result.walksAllowed,
-        strikeoutsRecorded: result.strikeoutsRecorded,
-        homersAllowed: result.homersAllowed,
-        runsAllowed: result.runsAllowed,
-        earnedRuns: result.earnedRuns,
-        saves: result.saves,
-        holds: result.holds,
-        blownSaves: result.blownSaves,
-      });
-    }
 
     GameHistoryStore.commitCompletedGame(gameId, gameMeta, statRows, pitcherRows)
       .then(() => {

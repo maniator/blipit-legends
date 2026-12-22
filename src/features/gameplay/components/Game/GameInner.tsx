@@ -17,6 +17,7 @@ import {
   sanitizeManagerDecisionValues,
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
+import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import {
@@ -334,27 +335,13 @@ const GameInner: React.FunctionComponent<Props> = ({
     dispatchLog({ type: "reset" });
     dispatch({
       type: "setTeams",
-      payload: {
-        teams: [awayTeam, homeTeam],
-        teamLabels: [awayTeamLabel, homeTeamLabel],
-        playerOverrides: [playerOverrides.away, playerOverrides.home],
-        lineupOrder: [playerOverrides.awayOrder, playerOverrides.homeOrder],
-        ...(playerOverrides.awayBench !== undefined &&
-          playerOverrides.homeBench !== undefined && {
-            rosterBench: [playerOverrides.awayBench, playerOverrides.homeBench],
-          }),
-        ...(playerOverrides.awayPitchers !== undefined &&
-          playerOverrides.homePitchers !== undefined && {
-            rosterPitchers: [playerOverrides.awayPitchers, playerOverrides.homePitchers],
-          }),
-        ...(playerOverrides.awayHandedness !== undefined &&
-          playerOverrides.homeHandedness !== undefined && {
-            handednessByTeam: [playerOverrides.awayHandedness, playerOverrides.homeHandedness],
-          }),
-        ...(playerOverrides.startingPitcherIdx !== undefined && {
-          startingPitcherIdx: playerOverrides.startingPitcherIdx,
-        }),
-      },
+      payload: buildSetTeamsPayload({
+        homeTeam,
+        awayTeam,
+        homeTeamLabel,
+        awayTeamLabel,
+        playerOverrides,
+      }),
     });
 
     // Create a new RxDB save for this session (fire-and-forget).
