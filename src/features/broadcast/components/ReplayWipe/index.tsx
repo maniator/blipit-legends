@@ -12,14 +12,15 @@ type Props = {
   home: TeamLook;
 };
 
-/** The picture is about to change between live and an automatic replay, or just has. */
+/** The picture is about to change to or from a replay, or to another highlight, or just has. */
 const coversCut = ({ replayComing, clip }: Props["show"]): boolean =>
   replayComing ||
+  (clip?.kind === "highlights" && clip.cover !== "open") ||
   (clip?.kind === "auto" &&
     ((clip.index === 0 && clip.cover === "closed") ||
       (clip.index === clip.count - 1 && clip.cover === "closing")));
 
-/** A band in the home team's colors that sweeps across the picture around a replay. */
+/** A band in the home team's colors that sweeps across the picture around a replay or highlight. */
 const ReplayWipe: React.FunctionComponent<Props> = ({ show, home }) => {
   const covering = coversCut(show);
   const [leaving, setLeaving] = React.useState(false);
@@ -38,6 +39,8 @@ const ReplayWipe: React.FunctionComponent<Props> = ({ show, home }) => {
         $edge={home.secondary}
         $ink={inkOn(home.primary)}
         $leaving={!covering}
+        // The picture has changed already, so the band must be there, not on its way.
+        $there={show.clip?.cover === "closed"}
         onAnimationEnd={() => {
           if (covering) return;
           setLeaving(false);

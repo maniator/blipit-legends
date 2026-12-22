@@ -1,8 +1,17 @@
 import * as React from "react";
 
-import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
+import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { GameActionBtn } from "@feat/leagues/components/styles";
+import TeamName from "@feat/leagues/components/TeamName";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
+import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
+import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import {
+  type GameBreakdownLocationState,
+  gameBreakdownPath,
+} from "@feat/leagues/utils/gameBreakdownPath";
+import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -15,8 +24,10 @@ import type { LeagueGameLocationState } from "@storage/types";
 import {
   DayHeader,
   DaySection,
+  FinishedGameRow,
   GameRow,
   GameRowActions,
+  GameRowArrow,
   GameRowAway,
   GameRowHome,
   GameRowResult,
@@ -24,6 +35,11 @@ import {
   PageTitle,
   ScheduleList,
 } from "./styles";
+
+const UNKNOWN_AWAY: SeasonTeamNames = { full: "Away", short: "AWAY" };
+const UNKNOWN_HOME: SeasonTeamNames = { full: "Home", short: "HOME" };
+
+const rowId = (gameId: string) => `schedule-game-${gameId}`;
 
 // ---------------------------------------------------------------------------
 // Inner component — requires SeasonContextProvider
@@ -49,20 +65,10 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     [gameResults],
   );
 
-  const teamNameById = React.useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const t of seasonTeams as SeasonTeamRecord[]) {
-      const snap = t.rosterSnapshot as Record<string, unknown>;
-      const abbrev =
-        typeof snap.abbreviation === "string"
-          ? snap.abbreviation
-          : typeof snap.name === "string"
-            ? snap.name.slice(0, 3).toUpperCase()
-            : t.id.slice(0, 3);
-      map[t.id] = abbrev;
-    }
-    return map;
-  }, [seasonTeams]);
+  const teamNamesById = React.useMemo(
+    () => new Map(seasonTeams.map((team) => [team.id, seasonTeamNames(team)])),
+    [seasonTeams],
+  );
 
   // Which season team ID does the user manage (if any)?
   const userSeasonTeamId = React.useMemo(() => {
@@ -85,6 +91,15 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     }
     return [...map.entries()].sort(([a], [b]) => a - b);
   }, [games]);
+
+  const { pageRef, rememberSpot } = useReturnToSpot(season ? games.length : 0);
+
+  const handleOpenBoxScore = (event: React.MouseEvent, gameId: string) => {
+    // The second tap of a double tap would open the page twice, and Back would seem stuck.
+    if (event.detail > 1) event.preventDefault();
+    const opensElsewhere = event.ctrlKey || event.metaKey || event.shiftKey;
+    if (!opensElsewhere) rememberSpot(rowId(gameId));
+  };
 
   if (loading || gamesLoading) {
     return (
@@ -119,7 +134,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
   }
 
   return (
-    <PageContainer data-testid="season-schedule">
+    <PageContainer ref={pageRef} data-testid="season-schedule">
       <PageHeader>
         <BackBtn
           type="button"
@@ -139,30 +154,59 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
             <DaySection key={day}>
               <DayHeader>Day {day + 1}</DayHeader>
               {dayGames.map((game) => {
-                const homeAbbrev = teamNameById[game.homeSeasonTeamId] ?? "HOME";
-                const awayAbbrev = teamNameById[game.awaySeasonTeamId] ?? "AWAY";
-                const bs =
-                  game.status === "completed" && game.boxscore
-                    ? (game.boxscore as Record<string, unknown>)
-                    : null;
-                const homeScore = bs && typeof bs.homeScore === "number" ? bs.homeScore : null;
-                const awayScore = bs && typeof bs.awayScore === "number" ? bs.awayScore : null;
-                const isUserHome = userSeasonTeamId === game.homeSeasonTeamId;
-                const isUserAway = userSeasonTeamId === game.awaySeasonTeamId;
-                const isUserGame = isUserHome || isUserAway;
-                return (
-                  <GameRow key={game.id} data-testid={`game-row-${game.id}`}>
-                    <GameRowAway>{awayAbbrev}</GameRowAway>
-                    <span aria-hidden="true">@</span>
-                    <GameRowHome>{homeAbbrev}</GameRowHome>
-                    {game.status === "completed" && homeScore !== null && awayScore !== null ? (
+                const away = teamNamesById.get(game.awaySeasonTeamId) ?? UNKNOWN_AWAY;
+                const home = teamNamesById.get(game.homeSeasonTeamId) ?? UNKNOWN_HOME;
+                const finalScore = finalScoreOf(game);
+                if (finalScore) {
+                  const { awayScore, homeScore } = finalScore;
+                  const state: GameBreakdownLocationState = { fromSchedule: true };
+                  return (
+                    <FinishedGameRow
+                      key={game.id}
+                      id={rowId(game.id)}
+                      to={gameBreakdownPath(season.id, game.id)}
+                      state={state}
+                      onClick={(event) => handleOpenBoxScore(event, game.id)}
+                      aria-label={`${away.full} ${awayScore}, ${home.full} ${homeScore}. Open the box score`}
+                      data-testid={`game-row-${game.id}`}
+                    >
+                      <GameRowAway>
+                        <TeamName names={away} />
+                      </GameRowAway>
+                      <span aria-hidden="true">@</span>
+                      <GameRowHome>
+                        <TeamName names={home} />
+                      </GameRowHome>
                       <GameRowResult>
                         {awayScore}–{homeScore}
                       </GameRowResult>
-                    ) : season.status === "active" && game.gameDay === season.currentGameDay ? (
+                      <GameRowArrow aria-hidden="true">›</GameRowArrow>
+                    </FinishedGameRow>
+                  );
+                }
+                const isUserHome = userSeasonTeamId === game.homeSeasonTeamId;
+                const isUserAway = userSeasonTeamId === game.awaySeasonTeamId;
+                const isUserGame = isUserHome || isUserAway;
+                const isPlayable =
+                  season.status === "active" && game.gameDay === season.currentGameDay;
+                const kept = isPlayable ? keptLeagueGame(game.id) : null;
+                return (
+                  <GameRow key={game.id} data-testid={`game-row-${game.id}`}>
+                    <GameRowAway>
+                      <TeamName names={away} />
+                    </GameRowAway>
+                    <span aria-hidden="true">@</span>
+                    <GameRowHome>
+                      <TeamName names={home} />
+                    </GameRowHome>
+                    {isPlayable ? (
                       <>
                         <GameRowStatus $status={game.status}>
-                          {game.status === "in_progress" ? "Live" : "—"}
+                          {game.status === "in_progress"
+                            ? "Live"
+                            : kept
+                              ? `${kept.score.join("–")}, inning ${kept.inning}`
+                              : "—"}
                         </GameRowStatus>
                         <GameRowActions>
                           {isUserGame && (
@@ -171,9 +215,9 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                               $variant="primary"
                               onClick={() => openGame(game.id, "manage")}
                               data-testid={`play-game-${game.id}`}
-                              aria-label={`Play ${awayAbbrev} @ ${homeAbbrev} in Manager Mode`}
+                              aria-label={`${kept?.choice === "manage" ? "Continue" : "Play"} ${away.full} @ ${home.full} in Manager Mode`}
                             >
-                              <Icon name="play" /> Play
+                              <Icon name="play" /> {kept?.choice === "manage" ? "Continue" : "Play"}
                             </GameActionBtn>
                           )}
                           <GameActionBtn
@@ -181,9 +225,9 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                             $variant="secondary"
                             onClick={() => openGame(game.id, "watch")}
                             data-testid={`watch-game-${game.id}`}
-                            aria-label={`Watch ${awayAbbrev} @ ${homeAbbrev}`}
+                            aria-label={`${kept?.choice === "watch" ? "Continue watching" : "Watch"} ${away.full} @ ${home.full}`}
                           >
-                            <Icon name="watch" /> Watch
+                            <Icon name="watch" /> {kept?.choice === "watch" ? "Continue" : "Watch"}
                           </GameActionBtn>
                         </GameRowActions>
                       </>

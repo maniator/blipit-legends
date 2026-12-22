@@ -1,14 +1,24 @@
+import { type LeagueGame, loadLeagueGame } from "@feat/leagues/utils/leagueGame";
 import { keepStartedGame, readStartedGame } from "@feat/saves/storage/startedGame";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { SaveRecord } from "@storage/types";
 import { makeState } from "@test/testHelpers";
 
-import { continueLeagueGame, lastLeagueGameId } from "./keptLeagueGame";
+import {
+  continueLeagueGame,
+  continueLeagueGameFromSave,
+  keptLeagueGame,
+  lastLeagueGameId,
+} from "./keptLeagueGame";
 import {
   markOtherGameStarted,
   readSeasonGameProgress,
   writeSeasonGameProgress,
 } from "./seasonGameProgress";
+
+vi.mock("@storage/db", () => ({ getDb: vi.fn().mockResolvedValue({}) }));
+vi.mock("@feat/leagues/utils/leagueGame", () => ({ loadLeagueGame: vi.fn() }));
 
 const leaveLeagueGame = () =>
   writeSeasonGameProgress({
@@ -21,7 +31,7 @@ const leaveLeagueGame = () =>
       awayTeam: "ct_a",
       seasonGameId: "sg_1",
     },
-    stateSnapshot: { state: makeState({ inning: 4 }), rngState: 42 },
+    stateSnapshot: { state: makeState({ inning: 4, score: [2, 1] }), rngState: 42 },
   });
 
 describe("kept league game", () => {
@@ -40,7 +50,7 @@ describe("kept league game", () => {
 
   it("becomes the last game again when it is continued, unchanged", () => {
     leaveLeagueGame();
-    const left = readSeasonGameProgress();
+    const left = readSeasonGameProgress("sg_1");
     markOtherGameStarted();
     keepStartedGame({
       saveId: "save_1",
@@ -50,7 +60,7 @@ describe("kept league game", () => {
 
     expect(continueLeagueGame("sg_1")).toBe(true);
     expect(lastLeagueGameId()).toBe("sg_1");
-    expect(readSeasonGameProgress()).toEqual(left);
+    expect(readSeasonGameProgress("sg_1")).toEqual(left);
     expect(readStartedGame()).toBeNull();
   });
 
@@ -59,5 +69,130 @@ describe("kept league game", () => {
     markOtherGameStarted();
     expect(continueLeagueGame("sg_2")).toBe(false);
     expect(lastLeagueGameId()).toBeNull();
+  });
+
+  it("says how each game was left", () => {
+    leaveLeagueGame();
+    expect(keptLeagueGame("sg_1")).toEqual({ inning: 4, score: [2, 1], choice: "manage" });
+    expect(keptLeagueGame("sg_2")).toBeNull();
+  });
+});
+
+describe("continuing a league game from a save", () => {
+  const save = (setup: Partial<SaveRecord["setup"]>, state: Parameters<typeof makeState>[0]) =>
+    ({
+      id: "save_1",
+      seed: "fromsave",
+      setup: {
+        strategy: "contact",
+        managedTeam: 0,
+        managerMode: true,
+        homeTeam: "ct_h",
+        awayTeam: "ct_a",
+        ...setup,
+      },
+      stateSnapshot: { state: makeState(state), rngState: 7 },
+    }) as SaveRecord;
+  const open = (from: SaveRecord, signal = new AbortController().signal) =>
+    continueLeagueGameFromSave(from, signal);
+  const leagueSave = save({}, { inning: 3, gameInstanceId: "sg_1" });
+  const found = (game: Partial<LeagueGame>) =>
+    vi.mocked(loadLeagueGame).mockResolvedValue(game as LeagueGame);
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(loadLeagueGame).mockReset();
+  });
+
+  it("takes the league game back to the save", async () => {
+    leaveLeagueGame();
+    found({ status: "open", playersSide: 0 });
+    expect(await open(leagueSave)).toEqual({ status: "continued", seasonGameId: "sg_1" });
+    expect(lastLeagueGameId()).toBe("sg_1");
+    expect(readSeasonGameProgress("sg_1")).toMatchObject({
+      seed: "fromsave",
+      setup: { managedTeam: 0, managerMode: true, seasonGameId: "sg_1" },
+      stateSnapshot: { state: { inning: 3 }, rngState: 7 },
+    });
+  });
+
+  describe("when the kept game is further along", () => {
+    const keepAtPitch = (pitchKey: number) =>
+      writeSeasonGameProgress({
+        ...readSeasonGameProgress("sg_1")!,
+        stateSnapshot: { state: makeState({ inning: 4, pitchKey }), rngState: 42 },
+      });
+    beforeEach(() => {
+      leaveLeagueGame();
+      keepAtPitch(90);
+      found({ status: "open", playersSide: 0 });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("goes back only when the player says so", async () => {
+      const confirm = vi.fn(() => false);
+      vi.stubGlobal("confirm", confirm);
+      expect(await open(leagueSave)).toEqual({ status: "declined" });
+      expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/inning 4.*inning 3/));
+      expect(keptLeagueGame("sg_1")?.inning).toBe(4);
+
+      confirm.mockReturnValue(true);
+      expect(await open(leagueSave)).toMatchObject({ status: "continued" });
+      expect(keptLeagueGame("sg_1")?.inning).toBe(3);
+    });
+  });
+
+  it("changes nothing once the player has chosen something else", async () => {
+    leaveLeagueGame();
+    found({ status: "open", playersSide: 0 });
+    const lookup = new AbortController();
+    const opened = open(leagueSave, lookup.signal);
+    lookup.abort();
+    await expect(opened).rejects.toThrow();
+    expect(keptLeagueGame("sg_1")?.inning).toBe(4);
+  });
+
+  it("fails when the game can't be kept", async () => {
+    found({ status: "open", playersSide: 0 });
+    const full = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    await expect(open(leagueSave)).rejects.toThrow("No room");
+    full.mockRestore();
+  });
+
+  it("manages the player's own team, whatever side an older save names", async () => {
+    found({ status: "open", playersSide: 1 });
+    await open(leagueSave);
+    expect(readSeasonGameProgress("sg_1")?.setup.managedTeam).toBe(1);
+  });
+
+  it("stays watched when the save was", async () => {
+    found({ status: "open", playersSide: 1 });
+    await open(save({ managedTeam: null }, { gameInstanceId: "sg_1" }));
+    expect(keptLeagueGame("sg_1")?.choice).toBe("watch");
+  });
+
+  it("keeps a game without the player's team watched, whatever an older save says", async () => {
+    found({ status: "open", playersSide: null });
+    await open(leagueSave);
+    expect(keptLeagueGame("sg_1")).toMatchObject({ inning: 3, choice: "watch" });
+  });
+
+  it.each(["finished", "season_over", "not_yet", "unknown"] as const)(
+    "changes nothing when the game is %s",
+    async (status) => {
+      leaveLeagueGame();
+      found({ status });
+      expect(await open(leagueSave)).toEqual({ status: "not_playable" });
+      expect(keptLeagueGame("sg_1")?.inning).toBe(4);
+    },
+  );
+
+  it("leaves other saves and finished ones alone", async () => {
+    expect(await open(save({}, { gameInstanceId: "gi_1" }))).toEqual({ status: "not_playable" });
+    const final = save({}, { gameInstanceId: "sg_1", gameOver: true });
+    expect(await open(final)).toEqual({ status: "not_playable" });
+    expect(loadLeagueGame).not.toHaveBeenCalled();
   });
 });

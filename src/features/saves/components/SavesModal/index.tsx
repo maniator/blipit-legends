@@ -25,12 +25,13 @@ import { useSavesModal } from "./useSavesModal";
 
 interface Props {
   strategy: Strategy;
-  managedTeam: 0 | 1;
+  /** Null while a league game is only watched. */
+  managedTeam: 0 | 1 | null;
   managerMode: boolean;
   decisionValues?: ManagerDecisionValues;
   currentSaveId: string | null;
   onSaveIdChange: (id: string | null) => void;
-  onLoadSave?: (slot: SaveRecord) => void;
+  onLoadSave?: (slot: SaveRecord, onLoaded: () => void) => void;
   /** When true a real game session is active and "Save current game" is shown. */
   gameStarted?: boolean;
 }

@@ -29,7 +29,7 @@ import {
 } from "./styles";
 
 /**
- * Standalone Exhibition Saves page.
+ * Standalone Saves page.
  *
  * Loads saves directly from SaveStore (non-reactive) rather than via the
  * reactive RxDB hook so it can live outside the <RxDatabaseProvider> tree.
@@ -105,7 +105,7 @@ const SavesPage: React.FunctionComponent = () => {
       </PageHeader>
 
       <PageTitle>
-        <Icon name="saves" /> Exhibition Saves
+        <Icon name="saves" /> Saves
       </PageTitle>
 
       {loading ? (

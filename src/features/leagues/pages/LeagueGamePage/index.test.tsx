@@ -34,7 +34,7 @@ vi.mock("@feat/gameplay/components/Game", () => ({
         <button onClick={props.onConsumeGameSetup}>started</button>
         <button onClick={props.onBackToHome}>back</button>
         <button onClick={props.onNewGame}>after the game</button>
-        <button onClick={() => openSave?.(save)}>load a save</button>
+        <button onClick={() => openSave?.(save, () => {})}>load a save</button>
       </div>
     );
   },
