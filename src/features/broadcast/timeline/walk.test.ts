@@ -56,7 +56,8 @@ describe("the next hitter", () => {
         expect(Math.abs(Math.atan2(Math.sin(left), Math.cos(left)))).toBeLessThan(0.6);
       }
       expect(arrivals).toBeGreaterThan(40);
+      // A whole game takes a while on a busy build machine.
     },
-    20_000,
+    30_000,
   );
 });

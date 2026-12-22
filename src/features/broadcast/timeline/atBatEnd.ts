@@ -6,6 +6,7 @@ import { headIn, settleOnBag } from "./baserunning";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
+import { intoTheSeats } from "./intoTheSeats";
 import type { Delivery } from "./pitchSequence";
 import { callIt, receivePitch, swingAt } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
@@ -117,7 +118,7 @@ export const playFoul = (
   const hang = { back: 1.1, stands: vary.range(2.6, 3.8), chopper: 1.6 }[kind];
   const to = {
     back: [vary.range(-6, 6), vary.range(5, 9), 17] as const,
-    stands: [late * vary.range(38, 52), vary.range(5, 10), vary.range(-24, -4)] as const,
+    stands: intoTheSeats([late * vary.range(38, 52), vary.range(5, 10), vary.range(-24, -4)]),
     chopper: [late * vary.range(14, 24), 0.04, vary.range(-10, 2)] as const,
   }[kind];
   draft.fly(flight(cross, cross + hang, crossing, to));
@@ -127,10 +128,12 @@ export const playFoul = (
   callIt(draft, "ump_plate", cross + 0.75, "foul");
   draft.revealAt = cross + Math.min(1.2, hang);
   draft.highlight = [Math.max(0, delivery.release - 1), cross + 1.5];
-  // The umpire hands out a fresh ball.
-  draft.hold(cross + hang + 0.6, "C", "throwing");
   // Nobody follows the camera back from the seats: cut home to whoever is getting ready again.
-  const back = cross + hang + (kind === "back" ? 0.9 : 0.5);
+  // Unless the fans are worth watching: now and then see who comes up with it.
+  const linger = kind === "stands" && !hurried && vary.chance(0.5) ? 3 : 0.5;
+  const back = cross + hang + (kind === "back" ? 0.9 : linger);
+  // The umpire hands out a fresh ball, but not while the camera is still on the old one.
+  draft.hold(kind === "back" ? cross + hang + 0.6 : back + 0.1, "C", "throwing");
   draft.shot({
     t: back,
     ...vary.pick([
