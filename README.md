@@ -154,13 +154,14 @@ yarn build
 
 ### What's in the repository
 
-| Path                                 | What it is                                                                                                        |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `src/`                               | The app: screens, today's game engine, 3D Broadcast and storage                                                   |
-| [`packages/engine`](packages/engine) | `@blipit/engine`, the replacement game engine. Still being built: **no game you can play in the app uses it yet** |
-| `help-site/`                         | The help pages at `/help/`                                                                                        |
-| `e2e/`                               | Playwright browser tests                                                                                          |
-| `docs/`                              | Reference docs, starting with [docs/architecture.md](docs/architecture.md)                                        |
+| Path                                 | What it is                                                                                                              |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `src/`                               | The app: screens, today's game engine, 3D Broadcast and storage                                                         |
+| [`packages/engine`](packages/engine) | `@blipit/engine`, the replacement game engine. Still being built: **games use it only when a hidden test switch is on** |
+| [`packages/league`](packages/league) | `@blipit/league`, the rules between games: teams, stats and seasons                                                     |
+| `help-site/`                         | The help pages at `/help/`                                                                                              |
+| `e2e/`                               | Playwright browser tests                                                                                                |
+| `docs/`                              | Reference docs, starting with [docs/architecture.md](docs/architecture.md)                                              |
 
 ---
 
@@ -179,8 +180,9 @@ yarn packages:check     # type-check and test packages/ (they have their own tes
 ### E2E tests (Playwright)
 
 End-to-end tests live in `e2e/` and cover the highest-risk user flows across
-**8 browser / device projects**: a dedicated `determinism` project (desktop
-Chromium), `broadcast` (the 3D specs, desktop Chromium), plus `desktop`, `tablet`,
+**9 browser / device projects**: a dedicated `determinism` project (desktop
+Chromium), `broadcast` (the 3D specs, desktop Chromium), `new-engine` (games on the
+replacement engine, desktop Chromium), plus `desktop`, `tablet`,
 `iphone-15-pro-max`, `iphone-15`, `pixel-7`, and `pixel-5`.
 
 ```bash
@@ -240,7 +242,7 @@ Consult it before adding or changing any UI element — it covers:
 | Styling      | styled-components v6 + SASS       |
 | Bundler      | Vite v7                           |
 | Unit testing | Vitest + Testing Library          |
-| E2E testing  | Playwright (8 projects)           |
+| E2E testing  | Playwright (9 projects)           |
 | 3D           | three.js on WebGL 2               |
 | Speech       | Web Speech API, recorded clips    |
 | Audio        | Web Audio API                     |

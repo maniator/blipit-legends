@@ -47,11 +47,11 @@ node scripts/check-spec-sizes.mjs  # Enforce per-spec file size limits
 
 # CI workflow (ci.yml)
 yarn test:coverage  # Vitest with coverage (lines/functions/statements ≥ 90%, branches ≥ 80%)
-yarn packages:check # Type-check and test packages/ (the new engine)
+yarn packages:check # Type-check and test packages/ (the new engine, the league rules)
 yarn build          # TypeScript compile + Vite bundle
 
 # E2E workflow (playwright-e2e.yml)
-yarn test:e2e       # Playwright E2E tests across 8 projects
+yarn test:e2e       # Playwright E2E tests across 9 projects
 ```
 
 Run `yarn lint:fix && yarn format` to auto-fix import order and Prettier issues before checking lint.
@@ -68,7 +68,8 @@ src/
   shared/            ← utilities used by 2+ unrelated features
   storage/           ← DB wiring, shared types, file I/O utilities
 packages/
-  engine/            ← the replacement game engine; the game doesn't use it yet
+  engine/            ← the replacement game engine; used only when a hidden test switch is on
+  league/            ← the rules between games: teams, stats and seasons
 ```
 
 See [`docs/repo-layout.md`](docs/repo-layout.md) for the full directory tree and path aliases.

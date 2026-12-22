@@ -15,16 +15,20 @@ flowchart TB
     store["Saved games of the new engine<br/>features/engineGames"]
   end
   engine["@blipit/engine<br/>packages/engine"]
+  rules["@blipit/league<br/>packages/league"]
   sim -- "state" --> classic
   sim -- "play events" --> three
   sim -- "saves, stats" --> db
   league -- "plays skipped games" --> sim
   league --> db
-  engine -. "not used by any game yet" .-> store
+  league --> rules
+  engine -. "only with the hidden switch" .-> classic
+  engine -. "only with the hidden switch" .-> three
+  engine -. "not used yet" .-> store
   store -.-> db
 ```
 
-- **Every game played today, watched or skipped, in Classic or 3D, runs on the engine in `src/features/gameplay/context/`.** The rest of this page describes that engine unless it says otherwise.
+- **Every game a player starts, watched or skipped, in Classic or 3D, runs on the engine in `src/features/gameplay/context/`.** The one exception is a [hidden switch](#the-new-engine-behind-a-hidden-switch) for tests and previews. The rest of this page describes that engine unless it says otherwise.
 - **3D Broadcast is a second view of the same game.** It never decides a result. See [3D Broadcast](#3d-broadcast-beta).
 - **`packages/engine` is the replacement engine, still being built.** See [Packages](#packages).
 
@@ -34,7 +38,7 @@ The repository is a Yarn workspace. `packages/*` holds code that runs without th
 
 ### `@blipit/engine` (`packages/engine`)
 
-> **Status: in progress. The game does not use it.** No screen creates or plays a game with it. Its only link to the app so far is `src/features/engineGames/storage/`, which can store its games ([persistence](rxdb-persistence.md)).
+> **Status: in progress. The game uses it only when a hidden switch is on,** for tests and previews ([how](#the-new-engine-behind-a-hidden-switch)). Those games aren't saved yet. `src/features/engineGames/storage/` can store them, but nothing calls it so far ([persistence](rxdb-persistence.md)).
 
 Today's engine rolls a result, and the screen makes up a play to match. In the new one, players decide and move, and the result follows. The requirements, the reasons and what is left to build are in the [engine PRD](../_bmad-output/planning-artifacts/new-engine/prd.md).
 
@@ -45,6 +49,10 @@ What holds for the code that is there:
 - **Parts use only the parts below them,** also enforced by ESLint. From the top: `save` (stores and reopens games, the one layer ESLint doesn't check), `steps` (what happens when), then `brains` (what players and managers try) and `referee` (what the rules say happened), which never use each other, then `physics`, `people`, `random`, `math` and `contract` (the shared types). `book` uses only `contract`.
 - **Chance is looked up, not drawn in order.** Each number comes from the seed and what it is for, so a new roll doesn't disturb the others.
 - **`@blipit/engine/testing`** has ready-made teams, a runner for whole games and a check that a finished game adds up.
+
+### `@blipit/league` (`packages/league`)
+
+The rules between games, which the app uses today: making and checking teams and players, stats and career totals, and seasons (schedule, standings, rest and starters). It has no database, page or clock, and new IDs are handed in. ESLint enforces that, and the order of its folders: seasons may use stats and teams, stats may use teams, and teams use neither. Some files in `src/` only pass its names on, for old import paths. New code imports from `@blipit/league`.
 
 ## 3D Broadcast (beta)
 
@@ -122,6 +130,14 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 - **Fielding decisions** — the intentional walk (`ibb`, from `detectFieldingDecision` in `src/features/gameplay/context/fieldingDecision.ts`) and the `defensive_shift` belong to the team in the field. Each side's decisions go to that side's manager: a prompt for the human, `makeAiTacticalDecision` for an unmanaged team.
 - `ibb_or_steal` is never offered (the two choices belong to opposing managers). The kind remains for saves that may hold it.
 - `DecisionPanel/index.tsx` renders the panel, plays a chime, shows a browser notification via service worker, and runs a 10-second countdown bar.
+
+### The new engine, behind a hidden switch
+
+`packages/engine` is the engine that will replace today's. With `_newEngine` set to `1` in localStorage, exhibition games are played by it, on the same screens:
+
+- `context/newEngine.ts` is where the app plugs it in. Besides that the app only asks `engineAdapter/switch.ts` whether it is on, and loads `engineAdapter/` when it is. `withNewEngine` wraps today's reducer and hands every action of such a game to the engine's side. It imports types only.
+- `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as today's `State`, play-by-play lines and play events. `Game/index.tsx` loads it when the switch is on, and the build keeps it in `assets/new-engine/`, out of the first install.
+- `useIsNewEngineGame()` tells whether such a game is on screen. Nothing of it is stored yet.
 
 ### `managerModeAllowed` semantics
 

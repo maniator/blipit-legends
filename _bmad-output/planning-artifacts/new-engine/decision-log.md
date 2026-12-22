@@ -75,6 +75,20 @@ In `packages/engine/src/contract`. `advance(game, { answer?, orders?, until })` 
 - Steal forecasts use one fixed set of spare dice, so the same people in the same places always show the same chance.
 - Pitchers' and batters' own choices keep seeded variety.
 
+## Pull request 270, 2026-12-22
+
+- 6:22 AM ET, Naftali: "we should take over 270 and incorporate it into the new engine". At 6:24 AM it got its own thread, "Bring PR 270 into new engine".
+- 270 was written by Copilot in May and carries on from 264, which was closed unmerged. It is about pages, seasons and team storage, not gameplay, so no engine interface changes.
+- An architect, a developer, a designer and a player went through it. The list of what is kept, who builds it and what is left behind is in prd.md, "Brought over from pull request 270".
+- The ideas are built again on today's code. 270's own files are older than the fixes for reloading and resuming.
+
+## Checked against the backlog, 2026-12-22
+
+- Naftali, 6:14 AM ET: pieces merge as they pass review. Making the new engine the default, and removing the old one, each need a separate yes.
+- Naftali, 2026-12-21 10:04 PM: challenges come "much later after the new engine is settled". So the old engine's removal doesn't wait for them.
+- Skipped league games are really played in today's game too, by [379](https://github.com/maniator/blipit-legends/pull/379).
+- The stories, their order and what each one needs are Epic 18 in `epics.md`.
+
 ## Piece 1 measured, 2026-12-21, after the review fixes
 
 - 1,000 full games: all finish, every book adds up, no play hits the time limit (longest 14.3 s of play).
@@ -107,6 +121,25 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 - FR-14: a player who does something that isn't routine gives a reason, a chance and the alternative, in a `chose` event. Runners taking an extra base do so already.
 - This change was reviewed, code and game. It found no blocker and nine smaller things: eight are fixed with tests, such as a throw ordered during a dive being lost and a bunt sign that could carry over to the other team. The ninth, unearned runs after a dropped foul fly, is on piece 3's list.
 - After it, 1,000 games are clean, and errors are 0.49 a team per game.
+
+## Piece 4, Manager Mode and the screens, 2026-12-22
+
+- The screens don't change to fit the new engine. An adapter, `src/features/gameplay/engineAdapter/`, shows the engine's game in the shape that today's screens read, and writes the play-by-play in today's words. The app plugs it in through `context/newEngine.ts`, and it is downloaded only where it is switched on.
+- It stays hidden: `_newEngine` set to `1` in the browser's local storage turns it on for exhibition games. League games stay on today's engine until piece 5 can keep their results.
+- Its games aren't saved and don't count in career stats until piece 5. A save made by today's engine opens on today's engine, whatever the switch says.
+- Three additions to the engine's interface, agreed with "Replace the game engine": a game can be moved on to `"now"`, so that several changes fit between two pitches; the last choice of a player is kept as `Game.chosen`; and a pinch hitter can be sent up with a style.
+- Any text works as a seed. Text that isn't a seed the app made itself is hashed in full, so review-1 and review-2 are different games.
+- Words that today's engine has no use for, such as errors, wild pitches, hit batters and runners thrown out, are new lines in the play-by-play.
+- A replaced hitter keeps a row in the batting stats, under whoever has the slot now.
+- A steal the computer or the manager wasn't asked about is looked at again when something about it changes: the runner, the people in the race, the settings or who manages. Found in the review: the question was lost for the rest of the at-bat.
+- A steal question stays open when a pinch runner comes in, at the new runner's chance, however small. That is how today's game does it.
+- Switching a tactic off doesn't close a question that is already open. That is today's behavior too.
+- One pinch hitter sent up from the prompt makes one entry in the decision log, the answer. An answer nobody gave in time is logged as `skip:timeout`.
+- An order the engine refuses is written to the developer log with its reason. The screens stay silent, as today.
+- Where the new engine is on but can't be loaded, or can't play the teams, today's engine plays and the game is saved as usual.
+- Browser tests that load a save with a waiting decision can't run on the new engine. In the browser, `new-engine.spec.ts` starts new games that ask before the first pitch, about the shift. The other questions, the pinch-hitter list and pinch runners are tested on the same screens in `managerModeScreens.test.tsx`.
+- Hitters tire on the new engine by today's numbers, from about the fourth turn at bat, so that the prompt's "fatigue" is what happens. Found in the review: turns were counted and had no effect.
+- The pinch-hitter list keeps today's order. The computer picks by the engine's own.
 
 ## Piece 2: pitch, swing and call, 2026-12-22
 

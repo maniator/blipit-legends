@@ -8,11 +8,11 @@ Local-only IndexedDB persistence via **RxDB v17** (`rxdb@17.0.0-beta.7`). No rep
 
 ### React integration — `rxdb/plugins/react`
 
-**Provider setup** (`src/components/Game/index.tsx`):  
-`Game` initializes the database via `getDb()`, then wraps the entire tree with `<RxDatabaseProvider database={db}>`. Until the DB promise resolves the tree renders `null`.
+**Provider setup** (`src/features/gameplay/components/Game/index.tsx`):  
+`Game` opens the database via `getDb()`, then wraps the game with `<RxDatabaseProvider database={db}>`. Until the database is open it shows a loading screen.
 
 **`useSaveStore` hook** (`src/features/saves/hooks/useSaveStore.ts`):  
-Uses `useLiveRxQuery` from `rxdb/plugins/react` to subscribe to the `saves` collection reactively. Exposes stable `useCallback` wrappers for all write operations. Always import from `@feat/saves/hooks/useSaveStore`; **never** call `SaveStore` methods directly in UI components.
+Uses `useLiveRxQuery` from `rxdb/plugins/react` to subscribe to the `saves` collection reactively. Exposes stable `useCallback` wrappers for all write operations. Always import from `@feat/saves/hooks/useSaveStore`. Inside the provider, take the list of saves from this hook. `SavesPage` is outside it and calls `SaveStore` directly.
 
 `useSaveStore` **requires `<RxDatabaseProvider>`** in the tree. In component tests mock the entire hook:
 
@@ -22,9 +22,6 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 }));
 ```
 
-**Dev-mode plugin** (`src/storage/db.ts`):  
-`RxDBDevModePlugin` is registered via a dynamic `import()` inside `initDb`, guarded by `import.meta.env.MODE === "development"`. Dead-code-eliminated in production; never loaded in tests.
-
 ### Schema versioning & migration
 
 **Any change to a collection's JSON schema MUST follow this checklist or it will break production for existing users (RxDB DB6 error).**
@@ -32,7 +29,7 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 1. **Bump `version`** in the collection's `RxJsonSchema` (e.g. `version: 1` → `version: 2`).
 2. **Add a migration strategy** for the new version in the `migrationStrategies` object passed to `addCollections`. The strategy must be a pure function that accepts an old document and returns a valid new document — it must **never throw**.
 3. **Write defensive strategies** — always handle missing or `undefined` fields with a fallback value (`?? default`). Never assume the old document is complete.
-4. **Test the upgrade path** — add a unit test that creates a real DB at the old schema version, inserts a legacy document, closes the DB, reopens it with the new code, and asserts all fields survive migration intact. See `src/storage/db.test.ts` `schema migration: v0 → v1` for the pattern.
+4. **Test the upgrade path** — add a unit test that creates a real DB at the old schema version, inserts a legacy document, closes the DB, reopens it with the new code, and asserts all fields survive migration intact. See `teams schema migration: v0 → v1` in `src/features/customTeams/storage/schemaV1.test.ts` for the pattern.
 5. **Record the database as it is today**, before the change, so the new version is tested against it from then on: its steps are at the top of `e2e/tests/record-database.spec.ts`, which also writes the recording's test. The tests in `src/test/safetyNet/` open each recording and check that each row, team, save, standing and career stat reads the same. Never replace an old recording.
 6. **Never change a schema's `properties` or `required` at the same version** — doing so changes the schema hash and causes RxDB to throw DB6 for every existing user. If the change is purely descriptive (adding `title`/`description` annotations) and `additionalProperties: true` is set, it is still a hash change.
 
@@ -56,80 +53,92 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 
 Before bumping the `rxdb` version in `package.json`:
 
-1. Recount collections in `src/storage/db.ts` and any lazy-opened collections (e.g. `seasonArchives` in league mode). Total must be ≤ the new RxDB version's `NON_PREMIUM_COLLECTION_LIMIT` (find via `node_modules/rxdb/dist/esm/plugins/utils/utils-premium.js`).
+1. Recount collections in `src/storage/db.ts` and any that are opened later (there are none today). Total must be ≤ the new RxDB version's `NON_PREMIUM_COLLECTION_LIMIT` (16 in 17.0.0-beta.7, of which the app uses 13; find it via `node_modules/rxdb/dist/esm/plugins/utils/utils-premium.js`).
 2. The cap is enforced at runtime in `node_modules/rxdb/dist/esm/rx-collection.js` (`COL23` error) regardless of dev-mode plugin presence; switching storage adapters does NOT bypass it. The cap is also process-wide (a global `OPEN_COLLECTIONS` Set), so a second `RxDatabase` does not help.
 3. If the new cap would be exceeded, mitigations (in order of preference): fold collections together, make seldom-used collections lazy-open with `close()` on unmount, only as a last resort consider RxDB Premium (`setPremiumFlag()`).
 
 ### Collections
 
-| Collection         | Purpose                                                                                                                                                                                                                                                               |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `saves`            | One header doc per save game (`SaveDoc`). Stores setup, progressIdx, stateSnapshot (full game `State` + `rngState`). **Current schema version: 1.**                                                                                                                   |
-| `events`           | Append-only event log (`EventDoc`). One doc per dispatched action, keyed `${saveId}:${idx}`.                                                                                                                                                                          |
-| `customTeams`      | Custom team docs (`CustomTeamDoc`). Stores full roster (lineup/bench/pitchers) + metadata. **Current schema version: 3** (v0→v1: optional `activeLeagueIds` and `autogen`; v1→v2: new `autogen` marker shape; v2→v3: optional `colors`, read through `teamColorsOf`). |
-| `players`          | Global player identity docs (`PlayerDoc`). Keyed by `globalPlayerId`. Stores player metadata independent of team. **Current schema version: 0.**                                                                                                                      |
-| `games`            | Completed game docs (`GameDoc`). Keyed by `gameInstanceId` (idempotent — multiple saves of the same run share one row). **Current schema version: 0.**                                                                                                                |
-| `playerGameStats`  | Batting stats per player per game (`PlayerGameStatDoc`). Keyed `${gameId}:${teamId}:${playerKey}`. **Current schema version: 0.**                                                                                                                                     |
-| `pitcherGameStats` | Pitching stats per pitcher per game (`PitcherGameStatDoc`). Keyed `${gameId}:${teamId}:${pitcherKey}`. Includes IP, H, BB, K, HR, R, ER, ERA, WHIP, SV, HLD, BS. **Current schema version: 0.**                                                                       |
-| `engineGames`      | One game on the new engine (`EngineGameRecord`), from the first pitch to the final result. **Current schema version: 0.**                                                                                                                                             |
-| `engineEvents`     | The events of one finished half inning of such a game (`EngineEventsRecord`), keyed `${gameId}:${inning}:${batting}`. **Current schema version: 0.**                                                                                                                  |
+All 13 are registered in `src/storage/db.ts`. Each schema lives with its feature, in `src/features/*/storage/`. The number is the RxDB schema version; the `schemaVersion` field inside a document is a separate number.
+
+| Collection          | Purpose                                                                                                                                                                                                                                               | Schema version |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `saves`             | One header per save game (`SaveRecord`): setup, `progressIdx` and `stateSnapshot` (full game `State` + `rngState`). Starting a new save when there are already three (`MAX_SAVES`) deletes the one played longest ago. Imported saves aren't limited. | 0              |
+| `events`            | Append-only event log (`EventRecord`). One document per game action, keyed `${saveId}:${idx}`.                                                                                                                                                        | 0              |
+| `teams`             | Teams (`TeamRecord`): name, colors and metadata, **without the roster**. v0→v1: optional `activeLeagueIds` and `autogen`; v1→v2: new `autogen` marker shape; v2→v3: optional `colors`, read through `teamColorsOf`.                                   | 3              |
+| `players`           | Players (`PlayerRecord`), keyed by a player ID that stays the same when the player changes teams. `teamId`, `section` and `orderIndex` place the player on a roster; a player without a team has `teamId` `FREE_AGENT_TEAM_ID`.                       | 0              |
+| `completedGames`    | Finished games (`CompletedGameRecord`), keyed by `gameInstanceId`, so several saves of the same game share one record.                                                                                                                                | 0              |
+| `batterGameStats`   | Batting stats per player per game (`BatterGameStatRecord`), keyed `${gameId}:${teamId}:${playerId}`.                                                                                                                                                  | 0              |
+| `pitcherGameStats`  | Pitching stats per pitcher per game (`PitcherGameStatRecord`), with the same key. Stores counts, such as outs, hits, runs, earned runs, saves, holds and blown saves. ERA, WHIP and innings are worked out from them.                                 | 0              |
+| `seasons`           | One per league season (`SeasonRecord`).                                                                                                                                                                                                               | 0              |
+| `seasonTeams`       | One per team in a season (`SeasonTeamRecord`), with its roster as it was when the season began.                                                                                                                                                       | 0              |
+| `seasonGames`       | One per scheduled or played league game (`SeasonGameRecord`).                                                                                                                                                                                         | 0              |
+| `seasonPlayerState` | How tired each pitcher is in a season (`SeasonPlayerStateRecord`), keyed `${seasonId}:${seasonTeamId}:${playerId}`.                                                                                                                                   | 0              |
+| `engineGames`       | One game on the new engine (`EngineGameRecord`), from the first pitch to the final result. No game uses it yet.                                                                                                                                       | 0              |
+| `engineEvents`      | The events of one finished half inning of such a game (`EngineEventsRecord`), keyed `${gameId}:${inning}:${batting}`.                                                                                                                                 | 0              |
+
+`TeamWithRoster` is a team with its players put back together (`populateRoster`). It is what the app works with. The players are never stored in the team's own record.
 
 ### SaveStore API
 
 ```ts
-SaveStore.createSave(setup: GameSaveSetup, meta?: { name?: string; id?: string }): Promise<string>
+SaveStore.createSave(setup: GameSetup, meta?: { name?: string; id?: string }): Promise<string>
 SaveStore.appendEvents(saveId: string, events: GameEvent[]): Promise<void>
 SaveStore.updateProgress(saveId: string, progressIdx: number, summary?: ProgressSummary): Promise<void>
 SaveStore.deleteSave(saveId: string): Promise<void>
+SaveStore.listSaves(): Promise<SaveRecord[]>               // most recently updated first
 SaveStore.exportRxdbSave(saveId: string): Promise<string>   // FNV-1a signed JSON bundle
-SaveStore.importRxdbSave(json: string): Promise<string>     // verifies signature, upserts docs
+SaveStore.importRxdbSave(json: string): Promise<SaveRecord> // verifies signature; both teams must be on this device
 ```
+
+`exportRxdbSaveV2` and `importRxdbSaveV2` bundle saves, teams and seasons together. No screen uses them yet.
 
 Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 
 ### Games on the new engine
 
-`src/features/engineGames/storage/` stores them. No screen uses it yet: the new engine is behind a hidden switch.
+`src/features/engineGames/storage/` stores them. No screen uses it yet.
 
 - `EngineGameStore` creates, keeps, opens, settles and deletes games. `body.game` is what the engine's `saveGame` returned. **Only `openSaved` may look inside its `snapshot`.** Lists and counts use the record's own fields or `body.game.book`.
-- A change to the layout of `body` needs no schema version here. It raises `SAVE_FORMAT` in the engine, with an upgrade step in `openSaved`. While the engine is behind its switch the number stays 1, so a test game from an older build may open as "damaged". **From the first game that a player can save, every change of meaning needs a new number and an upgrade step.**
-- Games with a higher `format` than this app knows are never written to.
+- A change to the layout of `body` needs no schema version here. It raises `SAVE_FORMAT` in the engine, with an upgrade step in `openSaved`. Until a player can save a game on the new engine the number stays 1, so a test game from an older build may open as "damaged". **From the first game that a player can save, every change of meaning needs a new number and an upgrade step.**
+- Games with a higher `format` than this app knows are never written to, except to delete them.
 - `createGameSaver` stores a game while it is played, at most once a second, and tries again by itself after a failed write. Give it `begin` for a new game. Await its `flush` after an answer and before the result shows. Hand it every `keepUp` result: the half innings it closed are in that one only. On leaving, await `stop` and then release the claim.
 - `claimGame` keeps a game to one tab.
-- `storedDocs.ts` (`src/storage/`) reads and writes by what is on the disk instead of what this tab last saw. Don't use RxDB's incremental writes or `upsert`: after one failed write that collection's later ones wait forever.
+- `storedDocs.ts` (`src/storage/`) reads and writes by what is on the disk instead of what this tab last saw. Don't use RxDB's incremental writes or `upsert` in new code (imports and `leagueStore` still use `upsert`): after one failed write that collection's later ones wait forever.
 - RxDB keeps deleted documents on the disk with everything in them, and the app doesn't run its cleanup. That is why `removeStoredDoc` empties the big fields.
 
 ### CustomTeamStore API
 
 ```ts
-CustomTeamStore.createCustomTeam(input: CreateCustomTeamInput): Promise<string>
+CustomTeamStore.createCustomTeam(input: CreateCustomTeamInput, meta?: { id?: string }): Promise<string>
   // Throws if a team with the same name (case-insensitive) already exists.
-CustomTeamStore.updateCustomTeam(id: string, patch: UpdateCustomTeamInput): Promise<void>
-CustomTeamStore.deleteCustomTeam(id: string): Promise<void>
-CustomTeamStore.listCustomTeams(): Promise<CustomTeamDoc[]>
+  // A generated team may share its name with a team from another city.
+CustomTeamStore.updateCustomTeam(id: string, updates: UpdateCustomTeamInput, ctx?: SanctionedWriteContext): Promise<void>
+CustomTeamStore.deleteCustomTeam(id: string, options?: { cascade?: boolean }): Promise<void>
+CustomTeamStore.listCustomTeams(filter?: { includeArchived?: boolean; withRoster?: boolean }): Promise<TeamWithRoster[]>
 CustomTeamStore.exportPlayer(teamId: string, playerId: string): Promise<string>
   // Returns signed portable JSON bundle (type: "customPlayer", formatVersion: 1)
 CustomTeamStore.importCustomTeams(json: string, options?: ImportCustomTeamsOptions): Promise<ImportCustomTeamsResult>
   // options.allowDuplicatePlayers = true → proceed despite duplicate players
 ```
 
-`ImportCustomTeamsResult` carries `{ created, remapped, skipped, duplicateWarnings, duplicatePlayerWarnings, requiresDuplicateConfirmation }`.
+`ImportCustomTeamsResult` carries `{ teams, created, remapped, skipped, duplicateWarnings, duplicatePlayerWarnings, requiresDuplicateConfirmation }`.
 
 When `requiresDuplicateConfirmation` is `true`, the import was blocked because incoming players match existing player fingerprints. Surface `duplicatePlayerWarnings` to the user, then retry with `{ allowDuplicatePlayers: true }`.
 
 ### Player Fingerprints (`fingerprint` on `TeamPlayer`)
 
-Every player carries a persistent `fingerprint?: string` and `playerSeed?: string` stored in the DB. The fingerprint is `fnv1a(playerSeed + JSON.stringify({name, role, batting, pitching}))`, computed by `buildPlayerSig()` in `customTeamExportImport.ts` and written by `sanitizePlayer()` in `customTeamStore.ts`. The `playerSeed` is generated once at creation via `generateSeed()` and never changes. The v1→v2 migration backfills fingerprints; the v2→v3 migration backfills `playerSeed` values and recomputes fingerprints with the seed. The `playerSeed ?? ""` fallback in `buildPlayerSig` ensures legacy bundles without a seed still parse cleanly.
+A player's optional `fingerprint` is stored in the DB. It is `fnv1a(JSON.stringify({name, role, batting, pitching}))`, without the `fielding` rating, computed by `buildPlayerSig()` and written by `sanitizePlayer()`, both in `packages/league/src/teams/`. It depends only on that content, so two players with the same name, role and stats match even when their IDs differ. Position, handedness, jersey number and pitching role don't count. An import compares fingerprints to warn about players who may already be on this device, and works one out for a stored player who has none.
 
-### Team Fingerprints (`fingerprint` on `CustomTeamDoc`)
+### Team Fingerprints (`fingerprint` on `TeamRecord`)
 
-Teams carry a `fingerprint?: string` and `teamSeed?: string`. The fingerprint is `fnv1a(teamSeed + name|abbreviation)` (both lowercased). Used for team-level duplicate detection on import — the same team re-imported after roster edits still deduplicates correctly (roster changes don't affect the fingerprint). Computed by `buildTeamFingerprint()` in `customTeamExportImport.ts`. The `teamSeed` is generated once at creation and never regenerated (not even on `updateCustomTeam`). The `teamSeed ?? ""` fallback ensures legacy bundles still parse cleanly.
+A team's optional `fingerprint` is `fnv1a(id + name|abbreviation)`, with the name and abbreviation in lower case, computed by `buildTeamFingerprint()` in `packages/league/src/teams/fingerprints.ts`. An import skips a team whose fingerprint is already on this device. Roster changes don't affect it, so the same team is still recognized after trades. `updateCustomTeam` computes it again when the name or abbreviation changes. Because the ID is part of it, a copy of the team under another ID is not recognized as the same team.
 
 ### Export/Import Bundles
 
 **Teams bundle** (`type: "customTeams"`, `formatVersion: 1`):
 
-- Every player row carries an export-only `sig` (FNV-1a over `{name, role, batting, pitching}`) for tamper detection — stripped before DB storage.
+- Every player row carries an export-only `sig` (FNV-1a over `{name, role, batting, pitching}`, without the `fielding` rating) for tamper detection — stripped before DB storage.
 - Bundle-level `sig` = `fnv1a(TEAMS_EXPORT_KEY + JSON.stringify(payload))`.
 
 **Player bundle** (`type: "customPlayer"`, `formatVersion: 1`):
@@ -152,10 +161,10 @@ dispatch(action)
   └─→ rawDispatch(action)             ← React state update → pitchKey++
 
 useRxdbGameSync (runs when pitchKey changes, lives in GameInner.tsx)
-  ├─→ drain actionBufferRef, filter non-game actions (reset, setTeams, restore_game)
+  ├─→ drain actionBufferRef, keep only game events (GAME_EVENT_TYPES)
   └─→ SaveStore.appendEvents(saveId, events)
 
-half-inning / gameOver
+new save made / half-inning / gameOver / manual save / going to another page of the app (not a reload or closed tab)
   └─→ SaveStore.updateProgress(saveId, pitchKey, { stateSnapshot: { state, rngState } })
 ```
 

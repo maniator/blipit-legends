@@ -2,7 +2,7 @@
 
 An immersive, television-style way to watch a Ballgame. The existing simulator decides everything; the broadcast only illustrates what it decided.
 
-**Status: beta.** It is on `master` and opt-in; Classic stays the default. It shows games of today's engine (`src/features/gameplay/context/`). It does not use the replacement engine in `packages/engine` yet. [Architecture Reference](../architecture.md#3d-broadcast-beta) covers how it plugs into the app.
+**Status: beta.** It is on `master` and opt-in; Classic stays the default. It shows games of today's engine (`src/features/gameplay/context/`). With the [hidden test switch](../architecture.md#the-new-engine-behind-a-hidden-switch) on, exhibition games come from the replacement engine in `packages/engine`, through the same play events. [Architecture Reference](../architecture.md#3d-broadcast-beta) covers how it plugs into the app.
 
 ## One direction of flow
 
