@@ -106,7 +106,7 @@ test.describe("Manager Substitution Panel", () => {
     const panel = page.getByTestId("substitution-panel");
 
     // Playwright's own scrolling also moves containers that a finger can't, so check what a
-    // person can reach: decisions without scrolling, the panel's controls by scrolling the panel.
+    // person can reach by scrolling the page, or the panel, above the strip that covers it.
     const isOnTop = (control: Locator) =>
       control.evaluate((el) => {
         const { x, y, width, height } = el.getBoundingClientRect();
@@ -119,12 +119,16 @@ test.describe("Manager Substitution Panel", () => {
       [375, 553],
       [320, 568],
       [390, 844],
+      [640, 360],
     ]) {
       await page.setViewportSize({ width, height });
       const size = `${width}x${height}`;
-      // On 320 px wide screens the decision runs under the stats with or without this panel.
-      const buttons = width > 320 ? await decision.getByRole("button").all() : [];
-      for (const button of buttons) {
+      for (const button of await decision.getByRole("button").all()) {
+        await button.evaluate((el) => {
+          const main = document.querySelector("main")!;
+          if (getComputedStyle(main).overflowY !== "auto") return;
+          main.scrollTop += el.getBoundingClientRect().top - window.innerHeight / 3;
+        });
         expect(await isOnTop(button), `${await button.textContent()} at ${size}`).toBe(true);
       }
       for (const control of await panel.locator("select, button").all()) {

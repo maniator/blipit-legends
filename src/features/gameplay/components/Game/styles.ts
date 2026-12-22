@@ -32,7 +32,8 @@ export const GameDiv = styled.main`
 
   ${mq.mobile} {
     height: 100dvh;
-    overflow: hidden;
+    /* Scrolls only when the controls and a waiting decision do not fit above the log. */
+    overflow: hidden auto;
     overflow-anchor: none;
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
     padding-bottom: calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
