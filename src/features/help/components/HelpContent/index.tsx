@@ -347,6 +347,18 @@ const HelpContent: React.FunctionComponent = () => (
       </List>
     </Section>
 
+    <Section title="Privacy">
+      <List>
+        <Li>Your games, teams and settings are saved on your device.</Li>
+        <Li>
+          We use Google Analytics and Vercel Analytics to see how the game is used: which pages
+          people open, when games start and finish, and whether Manager Mode is on. They also record
+          the kind of device and the country. Google Analytics uses cookies. We never send player
+          names, team names or saved games.
+        </Li>
+      </List>
+    </Section>
+
     <Section title="Reporting issues">
       <List>
         <Li>

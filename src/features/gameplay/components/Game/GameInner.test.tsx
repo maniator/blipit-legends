@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
@@ -31,6 +32,8 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   playVictoryFanfare: vi.fn(),
   play7thInningStretch: vi.fn(),
 }));
+
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 
 vi.mock("@shared/utils/saves", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared/utils/saves")>();
@@ -591,6 +594,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
   };
 
   it("auto-starts the game when pendingGameSetup is provided", () => {
+    vi.mocked(analytics.sendEvent).mockClear();
     const onConsumeGameSetup = vi.fn();
     render(
       <GameProviderWrapper>
@@ -599,6 +603,9 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     );
     // onConsumeGameSetup must be called to clear the pending setup
     expect(onConsumeGameSetup).toHaveBeenCalled();
+    expect(vi.mocked(analytics.sendEvent).mock.calls).toEqual([
+      ["game_started", { manager: "off" }],
+    ]);
     // No new-game-dialog should exist (it has been removed)
     expect(screen.queryByTestId("new-game-dialog")).not.toBeInTheDocument();
   });

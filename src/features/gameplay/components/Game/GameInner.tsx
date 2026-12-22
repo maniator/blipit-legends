@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
+import { reportGameStarted, useGameFinishedReport } from "@feat/gameplay/analytics/useGameReports";
 import Announcements from "@feat/gameplay/components/Announcements";
 import Diamond from "@feat/gameplay/components/Diamond";
 import GameControls from "@feat/gameplay/components/GameControls";
@@ -120,7 +121,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   onGameOver,
 }) => {
   const { dispatch, dispatchLog, teams, gameOver } = useGameContext();
-  const [, setManagerMode] = useLocalStorage("managerMode", false);
+  const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
   const [, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
   const [currentDecisionValues, setDecisionValues] = useLocalStorage<ManagerDecisionValues>(
@@ -160,6 +161,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   useRxdbGameSync(rxSaveIdRef, actionBufferRef, { wasAlreadyFinalOnLoad });
   const { isCommitting } = useGameHistorySync(rxSaveIdRef, wasAlreadyFinalOnLoad);
   useSeasonGameSync(seasonGameIdRef);
+  useGameFinishedReport({ gameActive, gameOver, wasAlreadyFinalOnLoad, managed: managerMode });
 
   React.useEffect(() => {
     onSavingStateChange?.(isCommitting);
@@ -322,6 +324,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     }
 
     setGameActive(true);
+    reportGameStarted(managedTeam !== null);
     onGameSessionStarted?.();
     setGameKey((k) => k + 1);
   };
