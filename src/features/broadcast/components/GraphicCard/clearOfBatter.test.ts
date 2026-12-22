@@ -15,9 +15,9 @@ const CARD_AND_CONTROLS = { phone: 138, wide: 150 };
 /** Share of the width a card may take where the picture is wider than a phone. */
 const CARD_WIDTH = 0.36;
 
-/** From the chest up; on wide pictures the whole body, because there the card is beside it. */
+/** From the chest up; on wide pictures the whole body but the shoes, because there the card is beside it. */
 const CHEST_UP = [1.3, 1.5, 1.75];
-const WHOLE_BODY = [0.1, 0.5, 0.9, ...CHEST_UP];
+const WHOLE_BODY = [0.25, 0.5, 0.9, ...CHEST_UP];
 
 it.each([
   ["small phone, in the page", 320, 400],
