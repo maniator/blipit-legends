@@ -37,15 +37,13 @@ const swingLine = ({ swing, crossed }: PitchNote): string => {
   if (swing.bunt) return "Tried to bunt.";
   const { lateMs, aim } = swing;
   const when =
-    lateMs === 0
-      ? "right on time"
-      : `${Math.abs(lateMs)} thousandths of a second ${lateMs > 0 ? "late" : "early"}`;
+    lateMs === 0 ? "right on time" : `${Math.abs(lateMs)} ms ${lateMs > 0 ? "late" : "early"}`;
   const { up, right } = inchesFrom(crossed, aim);
   const parts = [
     up !== 0 && `${inches(up)} ${up > 0 ? "over" : "under"}`,
     right !== 0 && `${inches(right)} ${right > 0 ? "right of" : "left of"}`,
   ].filter(Boolean);
-  return `Swung ${when}, ${parts.length > 0 ? `${parts.join(" and ")} the ball` : "right at the ball"}.`;
+  return `Swung ${when}, aimed ${parts.length > 0 ? `${parts.join(" and ")} the ball` : "right at the ball"}.`;
 };
 
 /** One pitch in words, from what the batter saw to what came of it. */

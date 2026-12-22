@@ -163,6 +163,16 @@ const GameMomentTeller: React.FunctionComponent<{
   return null;
 };
 
+/** Asks before a reload or a closed tab loses the game. */
+const useWarnBeforeLeaving = (wouldLose: boolean): void => {
+  React.useEffect(() => {
+    if (!wouldLose) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [wouldLose]);
+};
+
 interface Props {
   /** Shared buffer populated by GameProviderWrapper's onDispatch callback. */
   actionBufferRef?: React.MutableRefObject<GameAction[]>;
@@ -170,8 +180,8 @@ interface Props {
   onBackToHome?: () => void;
   /** Called when the in-game New Game button is clicked; navigates to /exhibition/new. */
   onNewGame?: () => void;
-  /** Called the first time a real game session starts or a save is loaded. */
-  onGameSessionStarted?: () => void;
+  /** Called when a game starts or a save is loaded, with false once it is known not to be saved. */
+  onGameSessionStarted?: (canResume?: boolean) => void;
   /** Setup from /exhibition/new; auto-starts a game when it arrives. */
   pendingGameSetup?: ExhibitionGameSetup | null;
   /** Called after pendingGameSetup is consumed so GamePage can clear it. */
@@ -441,6 +451,11 @@ const GameInner: React.FunctionComponent<Props> = ({
     if (!isNewEngineGame) save?.();
     // One start at a time: the key changes together with the game.
   }, [gameKey, isNewEngineGame]);
+  // Without a save there is nothing to come back to, so nothing may offer that.
+  React.useEffect(() => {
+    if (isNewEngineGame) onGameSessionStarted?.(false);
+  }, [gameKey, isNewEngineGame, onGameSessionStarted]);
+  useWarnBeforeLeaving(isNewEngineGame && !gameOver);
 
   const handleStart = (
     start: ExhibitionGameSetup,

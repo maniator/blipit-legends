@@ -68,7 +68,7 @@ function GameRouteEl() {
       <button onClick={ctx.onBackToHome} data-testid="back-to-home-mock">
         Back to Home
       </button>
-      <button onClick={ctx.onGameSessionStarted} data-testid="game-session-started-mock">
+      <button onClick={() => ctx.onGameSessionStarted()} data-testid="game-session-started-mock">
         Session Started
       </button>
       <button onClick={ctx.onGameOver} data-testid="game-over-mock">

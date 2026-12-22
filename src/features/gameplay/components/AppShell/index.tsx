@@ -46,8 +46,8 @@ const AppShell: React.FunctionComponent = () => {
   // Pass alertVolume = 0 where a game is played to stop music (game has its own audio: fanfare, chimes, stretch).
   useHomeScreenMusic(isGameRoute ? 0 : volume.alertVolume);
 
-  const handleGameSessionStarted = React.useCallback(() => {
-    setHasActiveSession(true);
+  const handleGameSessionStarted = React.useCallback((canResume = true) => {
+    setHasActiveSession(canResume);
   }, []);
 
   const handleGameOver = React.useCallback(() => {

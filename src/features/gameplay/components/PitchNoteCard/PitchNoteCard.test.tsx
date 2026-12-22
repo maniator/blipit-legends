@@ -62,7 +62,7 @@ describe("a pitch in words", () => {
   it("tells where the ball went and how the bat missed it", () => {
     expect(describePitch(note)).toEqual({
       looked: "Looked like a strike. Crossed 5 in. lower and 7 in. farther right.",
-      swung: "Swung 9 thousandths of a second early, 5 in. over and 7 in. left of the ball.",
+      swung: "Swung 9 ms early, aimed 5 in. over and 7 in. left of the ball.",
       end: "Swing and a miss.",
     });
   });
@@ -81,7 +81,7 @@ describe("a pitch in words", () => {
       offTheBat: { milesPerHour: 101, degreesUp: -4 },
     };
     expect(describePitch(hit)).toMatchObject({
-      swung: "Swung right on time, right at the ball.",
+      swung: "Swung right on time, aimed right at the ball.",
       end: "In play, 101 mph off the bat, 4° down.",
     });
     expect(describePitch({ ...hit, swing: { bunt: true } }).swung).toBe("Tried to bunt.");

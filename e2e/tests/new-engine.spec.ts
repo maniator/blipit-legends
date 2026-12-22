@@ -205,6 +205,11 @@ test.describe("Trying the new engine by link", () => {
       timeout: 30_000,
     });
 
+    // Nothing may offer to resume a game that isn't saved.
+    await page.getByRole("button", { name: /Home/ }).first().click();
+    await expect(page.getByTestId("home-new-game-button")).toBeVisible();
+    await expect(page.getByTestId("home-resume-current-game-button")).toHaveCount(0);
+
     await page.goto("/exhibition/new");
     await page.getByTestId("engine-trial-off").click();
     await page.goto("/");

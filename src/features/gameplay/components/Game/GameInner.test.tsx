@@ -728,12 +728,20 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       start: vi.fn((state) => ({ view: { ...state }, notes: [] })),
       act: (game) => ({ game, lines: [], events: [] }),
     };
+    const onStarted = vi.fn();
+    const setup = { ...pendingSetup, seasonGameId: start.seasonGameId };
     const { container } = render(
       <GameProviderWrapper newEngine={newEngine}>
-        <GameInner pendingGameSetup={{ ...pendingSetup, seasonGameId: start.seasonGameId }} />
+        <GameInner pendingGameSetup={setup} onGameSessionStarted={onStarted} />
       </GameProviderWrapper>,
     );
     await act(async () => {});
+    // What isn't saved can't be resumed, and a reload asks first.
+    if (start.onNew) expect(onStarted).toHaveBeenLastCalledWith(false);
+    else expect(onStarted).toHaveBeenLastCalledWith();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(
+      !start.onNew,
+    );
     const engine = container.querySelector("[data-engine]")?.getAttribute("data-engine");
     expect(engine).toBe(start.onNew ? "new" : "classic");
     // getSeed is mocked at the top of this file.
