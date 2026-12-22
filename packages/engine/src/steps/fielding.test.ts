@@ -339,10 +339,11 @@ describe("what the reviews of piece 3 found", () => {
     expect(cover[2]).toBe(at("3B").id);
   });
 
-  it("a third baseman takes a chopper toward him, not the pitcher", () => {
-    const chopper: Launch = { speed: 35.3, angle: -43, spray: -31 };
-    const first = rolls(chopper).map((h) => h.over.fieldedBy);
-    expect(first.filter((spot) => spot === "3B").length).toBeGreaterThan(first.length * 0.6);
+  it("an infielder takes a slow chopper that the pitcher can't throw anyone out on", () => {
+    const chopper: Launch = { speed: 28, angle: -28, spray: 14 };
+    const plays = rolls(chopper);
+    expect(share(plays, (h) => h.over.fieldedBy === "1B")).toBeGreaterThan(0.8);
+    expect(share(plays, isOut)).toBeGreaterThan(0.6);
   });
 
   it("a leap keeps the way the fielder was going", () => {
