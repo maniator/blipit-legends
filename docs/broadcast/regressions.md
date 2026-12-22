@@ -59,6 +59,8 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Leg breaks at a bag                                     | `timeline/limbs`                                     |
 | Substitute walks on like a robot                        | `timeline/arms`, `timeline/afterSwing`               |
 | Arms glitch round the body in a swing                   | `timeline/arms`, `timeline/poseBlend`                |
+| No dives, jumps at the wall or tagging up seen          | `timeline/catches`                                   |
+| Fielder stands with the ball, then throws too late      | `timeline/catches`                                   |
 | Choppy movement, arms in odd directions                 | `timeline/smoothness`, `timeline/poseBlend`          |
 | Dropped bat changes hands                               | `renderer/scene/LooseBat`                            |
 | Pixelated picture                                       | `regressions/picture`                                |

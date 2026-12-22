@@ -2,6 +2,13 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Dives, catches at the wall, tag-ups and late throws
+
+- Fielders dive, jump at the wall and catch where and when `battedBallOf` says they did, and only then. Outfielders brace against the wall or go up it; nobody runs through it after a catch.
+- Runners who go on a catch wait with a foot on the bag. On third they do that under every high fly, so it gives nothing away. The picture looks at them mid-flight, and again as they leave.
+- On infield hits the ball itself is late (slow, or off the heel of the glove), and the throw goes at once. It used to be on time, with the throw held back until the runner was safe. An error on the throw now goes over the first baseman's glove.
+- Nobody stands with the ball waiting for a teammate or a runner: they take it to the bag themselves or bring it closer. `timeline/catches.test.ts` watches this over whole games.
+
 ## 2026-12-22 — Feet that follow the shin
 
 - Reported by the owner about the slides: "look like their feet broke". A pose gave a foot in the air the angle it would have on the ground, so it bent up to 74° in a dive and lay twisted by up to 109° under the runner in the other slides.
