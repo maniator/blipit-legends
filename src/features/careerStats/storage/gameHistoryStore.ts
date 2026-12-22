@@ -10,6 +10,17 @@
  *     (useGameHistorySync) is responsible for checking the save state before committing.
  *   - Export/import is idempotent: re-importing the same bundle skips existing rows.
  */
+import {
+  battingLeaders,
+  careerBattingTotals,
+  MIN_AB_FOR_AVG_LEADER,
+  MIN_OUTS_FOR_ERA_LEADER,
+  pitchingLeaders,
+  summarizeCareer,
+  totalBattingByPlayer,
+  totalPitchingByPlayer,
+} from "@blipit/league";
+
 import type { BallgameDb } from "@storage/db";
 import { getDb } from "@storage/db";
 import { fnv1a } from "@storage/hash";
@@ -25,6 +36,8 @@ import type {
   TeamCareerPitchingStatsRow,
   TeamCareerSummary,
 } from "@storage/types";
+
+export { MIN_AB_FOR_AVG_LEADER, MIN_OUTS_FOR_ERA_LEADER };
 
 /** Schema version written to every new CompletedGameRecord / stat row. */
 const HISTORY_SCHEMA_VERSION = 1;
@@ -156,47 +169,13 @@ function buildStore(getDbFn: GetDb) {
       .find({ selector: { playerId: { $in: playerIds } } })
       .exec();
 
-    const results: Record<
-      string,
-      BatterGameStatRecord["batting"] & { gamesPlayed: number; teamId: string }
-    > = {};
-
-    for (const row of allRows) {
-      const doc = row.toJSON() as BatterGameStatRecord;
-      // Exclude the current (in-progress) game so that live gameStats can be
-      // merged on top without double-counting after game-over commit.
-      if (options?.excludeGameId && doc.gameId === options.excludeGameId) continue;
-      const existing = results[doc.playerId];
-      if (!existing) {
-        results[doc.playerId] = {
-          atBats: doc.batting.atBats,
-          hits: doc.batting.hits,
-          walks: doc.batting.walks,
-          strikeouts: doc.batting.strikeouts,
-          rbi: doc.batting.rbi,
-          singles: doc.batting.singles,
-          doubles: doc.batting.doubles,
-          triples: doc.batting.triples,
-          homers: doc.batting.homers,
-          sacFlies: doc.batting.sacFlies,
-          gamesPlayed: 1,
-          teamId: doc.teamId,
-        };
-      } else {
-        existing.atBats += doc.batting.atBats;
-        existing.hits += doc.batting.hits;
-        existing.walks += doc.batting.walks;
-        existing.strikeouts += doc.batting.strikeouts;
-        existing.rbi += doc.batting.rbi;
-        existing.singles += doc.batting.singles;
-        existing.doubles += doc.batting.doubles;
-        existing.triples += doc.batting.triples;
-        existing.homers += doc.batting.homers;
-        existing.sacFlies += doc.batting.sacFlies;
-        existing.gamesPlayed++;
-      }
-    }
-    return results;
+    return careerBattingTotals(
+      allRows
+        .map((row) => row.toJSON() as BatterGameStatRecord)
+        // Exclude the current (in-progress) game so that live gameStats can be
+        // merged on top without double-counting after game-over commit.
+        .filter((row) => !options?.excludeGameId || row.gameId !== options.excludeGameId),
+    );
   }
 
   /**
@@ -231,43 +210,7 @@ function buildStore(getDbFn: GetDb) {
     const db = await getDbFn();
     const rows = await db.batterGameStats.find({ selector: { teamId } }).exec();
 
-    const aggregated: Record<string, TeamCareerBattingStatsRow> = {};
-
-    for (const row of rows) {
-      const doc = row.toJSON() as BatterGameStatRecord;
-      const key = doc.playerId;
-      if (!aggregated[key]) {
-        aggregated[key] = {
-          playerId: key,
-          nameAtGameTime: doc.nameAtGameTime,
-          gamesPlayed: 0,
-          atBats: 0,
-          hits: 0,
-          walks: 0,
-          strikeouts: 0,
-          rbi: 0,
-          singles: 0,
-          doubles: 0,
-          triples: 0,
-          homers: 0,
-          sacFlies: 0,
-        };
-      }
-      const agg = aggregated[key];
-      agg.gamesPlayed++;
-      agg.atBats += doc.batting.atBats;
-      agg.hits += doc.batting.hits;
-      agg.walks += doc.batting.walks;
-      agg.strikeouts += doc.batting.strikeouts;
-      agg.rbi += doc.batting.rbi;
-      agg.singles += doc.batting.singles;
-      agg.doubles += doc.batting.doubles;
-      agg.triples += doc.batting.triples;
-      agg.homers += doc.batting.homers;
-      agg.sacFlies += doc.batting.sacFlies;
-    }
-
-    return Object.values(aggregated);
+    return totalBattingByPlayer(rows.map((row) => row.toJSON() as BatterGameStatRecord));
   }
 
   /**
@@ -278,47 +221,7 @@ function buildStore(getDbFn: GetDb) {
     const db = await getDbFn();
     const rows = await db.pitcherGameStats.find({ selector: { teamId } }).exec();
 
-    const aggregated: Record<string, TeamCareerPitchingStatsRow> = {};
-
-    for (const row of rows) {
-      const doc = row.toJSON() as PitcherGameStatRecord;
-      const key = doc.playerId;
-      if (!aggregated[key]) {
-        aggregated[key] = {
-          playerId: key,
-          nameAtGameTime: doc.nameAtGameTime,
-          gamesPlayed: 0,
-          outsPitched: 0,
-          battersFaced: 0,
-          pitchesThrown: 0,
-          hitsAllowed: 0,
-          walksAllowed: 0,
-          strikeoutsRecorded: 0,
-          homersAllowed: 0,
-          runsAllowed: 0,
-          earnedRuns: 0,
-          saves: 0,
-          holds: 0,
-          blownSaves: 0,
-        };
-      }
-      const agg = aggregated[key];
-      agg.gamesPlayed++;
-      agg.outsPitched += doc.outsPitched;
-      agg.battersFaced += doc.battersFaced;
-      agg.pitchesThrown += doc.pitchesThrown;
-      agg.hitsAllowed += doc.hitsAllowed;
-      agg.walksAllowed += doc.walksAllowed;
-      agg.strikeoutsRecorded += doc.strikeoutsRecorded;
-      agg.homersAllowed += doc.homersAllowed;
-      agg.runsAllowed += doc.runsAllowed;
-      agg.earnedRuns += doc.earnedRuns;
-      agg.saves += doc.saves;
-      agg.holds += doc.holds;
-      agg.blownSaves += doc.blownSaves;
-    }
-
-    return Object.values(aggregated);
+    return totalPitchingByPlayer(rows.map((row) => row.toJSON() as PitcherGameStatRecord));
   }
 
   /** Exports all game history (batting + pitching) as a signed portable bundle. */
@@ -533,91 +436,10 @@ function buildStore(getDbFn: GetDb) {
       db.completedGames.find({ selector: { awayTeamId: teamId } }).exec(),
     ]);
 
-    // Merge, dedupe by id (imported/legacy records with homeTeamId === awayTeamId
-    // match both queries and would otherwise be double-counted), then sort
-    // chronologically (playedAt asc) in memory.
-    const mergedDocs = [
+    return summarizeCareer(teamId, [
       ...homeRows.map((r) => r.toJSON() as CompletedGameRecord),
       ...awayRows.map((r) => r.toJSON() as CompletedGameRecord),
-    ];
-    const docs = Array.from(new Map(mergedDocs.map((doc) => [doc.id, doc] as const)).values()).sort(
-      // Ordinal id tiebreaker for equal playedAt (e.g. batch imports) — avoids
-      // locale-sensitivity across JS engines and OS environments.
-      (a, b) => a.playedAt - b.playedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-    );
-
-    let wins = 0;
-    let losses = 0;
-    let ties = 0;
-    let runsScored = 0;
-    let runsAllowed = 0;
-
-    // Track each game's result ("W", "L", or "T") in chronological order.
-    const gameResults: ("W" | "L" | "T")[] = [];
-
-    for (const doc of docs) {
-      // When homeTeamId === awayTeamId (self-matchup import), isHome is always true,
-      // so runsScored = homeScore and runsAllowed = awayScore. This is deterministic
-      // and intentional; the dedup above ensures such a game is counted exactly once.
-      const isHome = doc.homeTeamId === teamId;
-      const rs = isHome ? doc.homeScore : doc.awayScore;
-      const ra = isHome ? doc.awayScore : doc.homeScore;
-      runsScored += rs;
-      runsAllowed += ra;
-      if (rs > ra) {
-        wins++;
-        gameResults.push("W");
-      } else if (rs < ra) {
-        losses++;
-        gameResults.push("L");
-      } else {
-        ties++;
-        gameResults.push("T");
-      }
-    }
-
-    const gamesPlayed = wins + losses + ties;
-    // Win % excludes tied games (standard baseball convention).
-    const decidedGames = wins + losses;
-    const winPct = decidedGames === 0 ? 0 : wins / decidedGames;
-    const runDiff = runsScored - runsAllowed;
-    const rsPerGame = gamesPlayed === 0 ? 0 : runsScored / gamesPlayed;
-    const raPerGame = gamesPlayed === 0 ? 0 : runsAllowed / gamesPlayed;
-
-    // Compute current streak from the end of the gameResults array.
-    let streak = "-";
-    if (gameResults.length > 0) {
-      const last = gameResults[gameResults.length - 1];
-      let count = 0;
-      for (let i = gameResults.length - 1; i >= 0 && gameResults[i] === last; i--) count++;
-      streak = last + count;
-    }
-
-    // Compute last-10 record — single pass instead of three filter() passes.
-    const last10Games = gameResults.slice(-10);
-    let last10Wins = 0;
-    let last10Losses = 0;
-    let last10Ties = 0;
-    for (const r of last10Games) {
-      if (r === "W") last10Wins++;
-      else if (r === "L") last10Losses++;
-      else last10Ties++;
-    }
-
-    return {
-      gamesPlayed,
-      wins,
-      losses,
-      ties,
-      winPct,
-      runsScored,
-      runsAllowed,
-      runDiff,
-      rsPerGame,
-      raPerGame,
-      streak,
-      last10: { wins: last10Wins, losses: last10Losses, ties: last10Ties },
-    };
+    ]);
   }
 
   /**
@@ -642,33 +464,7 @@ function buildStore(getDbFn: GetDb) {
     const minAb = options.minAbForAvg ?? MIN_AB_FOR_AVG_LEADER;
     const rows = options.rows ?? (await getTeamCareerBattingStats(teamId));
 
-    const pickLeader = (
-      candidates: TeamCareerBattingStatsRow[],
-      valueFn: (r: TeamCareerBattingStatsRow) => number,
-    ): BattingLeader | null => {
-      if (candidates.length === 0) return null;
-      const sorted = [...candidates].sort((a, b) => {
-        const diff = valueFn(b) - valueFn(a);
-        if (diff !== 0) return diff;
-        const gDiff = b.gamesPlayed - a.gamesPlayed;
-        if (gDiff !== 0) return gDiff;
-        return a.nameAtGameTime.localeCompare(b.nameAtGameTime, "en");
-      });
-      const top = sorted[0];
-      return {
-        playerId: top.playerId,
-        nameAtGameTime: top.nameAtGameTime,
-        value: valueFn(top),
-        gamesPlayed: top.gamesPlayed,
-      };
-    };
-
-    const hrLeader = pickLeader(rows, (r) => r.homers);
-    const rbiLeader = pickLeader(rows, (r) => r.rbi);
-    const avgCandidates = rows.filter((r) => r.atBats >= minAb);
-    const avgLeader = pickLeader(avgCandidates, (r) => (r.atBats === 0 ? 0 : r.hits / r.atBats));
-
-    return { hrLeader, avgLeader, rbiLeader };
+    return battingLeaders(rows, minAb);
   }
 
   /**
@@ -693,44 +489,7 @@ function buildStore(getDbFn: GetDb) {
     const minOuts = options.minOutsForEra ?? MIN_OUTS_FOR_ERA_LEADER;
     const rows = options.rows ?? (await getTeamCareerPitchingStats(teamId));
 
-    const pickPitchingLeader = (
-      candidates: TeamCareerPitchingStatsRow[],
-      valueFn: (r: TeamCareerPitchingStatsRow) => number,
-      sortAsc = false,
-    ): PitchingLeader | null => {
-      if (candidates.length === 0) return null;
-      const sorted = [...candidates].sort((a, b) => {
-        const aVal = valueFn(a);
-        const bVal = valueFn(b);
-        const diff = sortAsc ? aVal - bVal : bVal - aVal;
-        if (diff !== 0) return diff;
-        const gDiff = b.gamesPlayed - a.gamesPlayed;
-        if (gDiff !== 0) return gDiff;
-        return a.nameAtGameTime.localeCompare(b.nameAtGameTime, "en");
-      });
-      const top = sorted[0];
-      return {
-        playerId: top.playerId,
-        nameAtGameTime: top.nameAtGameTime,
-        value: valueFn(top),
-        gamesPlayed: top.gamesPlayed,
-      };
-    };
-
-    const eraCandidates = rows.filter((r) => r.outsPitched >= minOuts);
-    const eraLeader = pickPitchingLeader(
-      eraCandidates,
-      // ERA formula: (earnedRuns * 27) / outsPitched — this is equivalent to the
-      // standard baseball formula (earnedRuns * 9) / IP because 3 outs = 1 IP.
-      // Using outs directly avoids a division then multiplication by 3.
-      // Mirrors computeERA in computePitcherGameStats.ts.
-      (r) => (r.outsPitched === 0 ? Infinity : (r.earnedRuns * 27) / r.outsPitched),
-      true, // lower ERA is better
-    );
-    const savesLeader = pickPitchingLeader(rows, (r) => r.saves);
-    const strikeoutsLeader = pickPitchingLeader(rows, (r) => r.strikeoutsRecorded);
-
-    return { eraLeader, savesLeader, strikeoutsLeader };
+    return pitchingLeaders(rows, minOuts);
   }
 
   return {
@@ -749,11 +508,6 @@ function buildStore(getDbFn: GetDb) {
     importGameHistory,
   };
 }
-
-/** Minimum AB required for a player to qualify as the AVG leader. */
-export const MIN_AB_FOR_AVG_LEADER = 20;
-/** Minimum outs pitched required for a player to qualify as the ERA leader (30 outs = 10.0 IP). */
-export const MIN_OUTS_FOR_ERA_LEADER = 30;
 
 /** Default GameHistoryStore backed by the IndexedDB singleton. */
 export const GameHistoryStore = buildStore(getDb);

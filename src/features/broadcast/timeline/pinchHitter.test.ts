@@ -10,7 +10,9 @@ import { buildPlayScript } from "./buildScript";
 import { behindRail } from "./dugoutWay";
 import { routeLength } from "./route";
 import { sampleRoot } from "./sampling";
+import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
+import type { PlayScript } from "./types";
 
 const step = withPlayEvents(reducerFactory(() => {}));
 
@@ -73,3 +75,49 @@ it("a hitter replaced on the way in from the field goes straight on", () => {
     }
   expect(seen).toBeGreaterThan(0);
 }, 300_000);
+
+/** Nearest that the new hitter comes to anybody else on the grass. */
+const nearest = (script: PlayScript): number => {
+  const next = script.actors.find(({ role }) => role === "relief")!;
+  let least = Infinity;
+  for (const other of script.actors) {
+    if (other === next || other.role.startsWith("bench_")) continue;
+    for (let t = 0; t < Math.min(script.duration, other.visible[1]); t += 0.05)
+      if (t >= other.visible[0])
+        least = Math.min(least, distance(sampleRoot(next, t).at, sampleRoot(other, t).at));
+  }
+  return least;
+};
+
+/** Found in review: the new hitter walked through the one they replaced. */
+it("hitters sent up at Fast pass everybody with room to spare, also three in a row", () => {
+  let chains = 0;
+  for (const seed of [1, 4, 5]) {
+    let stage: Stage | null = null;
+    playGame(seed).events.forEach((last, i) => {
+      const script = buildPlayScript(last, { stage, pacing: "fast" });
+      stage = stageAfter(script);
+      if (last.kind === "pinch_hitter")
+        expect(nearest(script), `game ${seed} #${last.seq}`).toBeGreaterThan(0.7);
+      if (i % 12 || last.after.gameOver) return;
+      let [game, before] = [last.after, stage];
+      for (let sent = 1; sent <= 3 && game.rosterBench[game.atBat].length; sent++) {
+        const team = game.atBat;
+        const payload = {
+          teamIdx: team,
+          kind: "batter" as const,
+          lineupIdx: game.batterIndex[team],
+          benchPlayerId: game.rosterBench[team].find((id) => !game.lineupOrder[team].includes(id))!,
+        };
+        const sim = { game, events: [], nextSeq: last.seq + sent };
+        const event = step(sim, { type: "make_substitution", payload }).events.at(-1);
+        if (event?.kind !== "pinch_hitter") break;
+        const next = buildPlayScript(event, { stage: before, pacing: "fast" });
+        expect(nearest(next), `game ${seed} #${last.seq}, number ${sent}`).toBeGreaterThan(0.7);
+        [game, before] = [event.after, stageAfter(next)];
+        if (sent > 1) chains++;
+      }
+    });
+  }
+  expect(chains).toBeGreaterThan(10);
+}, 60_000);

@@ -98,7 +98,7 @@ export const batRelax: ClipBuilder = ({ style }) => {
       [0.3 * slow, ...PLATE],
       [0.62 * slow, ...UMPIRE],
       [1.1 * slow, ...UMPIRE],
-      [1.45 * slow, ...PLATE],
+      [1.38 * slow, -0.24, 1.08, 0.46, -0.65, 0.6, 0.35],
       [1.8 * slow, ...PITCHER],
     ],
     // The back foot twists into its hole again.
@@ -112,10 +112,11 @@ export const batRelax: ClipBuilder = ({ style }) => {
     bat: [
       [0.12, ...bat],
       [0.6 * slow, ...laid],
-      [1.35 * slow, ...laid],
-      // A slow half swing at the pitcher on the way back up.
-      [1.7 * slow, -0.02, 1.08, 0.42, 0.55, 0.5, 0.55],
-      [2.05 * slow, -0.16, 1.18, 0.38, -0.05, 0.98, 0.1],
+      [0.95 * slow, ...laid],
+      // A slow half swing at the pitcher on the way back up, out in front of the face.
+      [1.38 * slow, -0.24, 1.08, 0.46, -0.65, 0.6, 0.35],
+      [1.77 * slow, -0.02, 1.08, 0.42, 0.55, 0.5, 0.55],
+      [2.12 * slow, -0.16, 1.18, 0.38, -0.05, 0.98, 0.1],
     ],
   });
 };
@@ -244,7 +245,7 @@ export const batStepIn: ClipBuilder = ({ style }) => {
       [2.2, ...tap(0.07)],
       [2.36, ...tap(0)],
       [2.7, 0.0, 1.05, 1.16, 0.1, 0.35, 0.9],
-      [3.05, -0.18, 1.26, OUT + 0.4, -0.2, 0.95, 0.1],
+      [2.95, -0.15, 1.2, OUT + 0.44, 0, 0.95, 0.1],
     ],
     onBat: [
       [1.0, 1, 0],
@@ -310,7 +311,7 @@ export const batGloves: ClipBuilder = () => {
 
 /** One easy practice swing with both hands, the recorded one, and the bat back to the shoulder. */
 export const batLoosen: ClipBuilder = ({ style }) => {
-  const up = 0.75;
+  const up = 1;
   const swing = practiceSwing(style, { c: 0.72, launch: 0.27, end: 1.45 });
   const over = up + 1.45;
   const after = recovery(over);
@@ -335,7 +336,7 @@ export const batLoosen: ClipBuilder = ({ style }) => {
     footL: [
       [0.12, ...footL],
       [0.36, (footL[0] + wide[0]) / 2, 0.06, (footL[2] + wide[2]) / 2, 16, 12],
-      ...later(swing.footL.slice(1)).filter(([t]) => t > 0.6),
+      ...later(swing.footL.slice(1)).filter(([t]) => t > 0.85),
       ...after.footL,
     ],
     footR: [
@@ -347,13 +348,19 @@ export const batLoosen: ClipBuilder = ({ style }) => {
     ],
     armL: armsLater(swing.armL),
     armR: [
-      [0.35, hand("r", [0.02, -0.28, 0.32], { elbow: [0.6, -0.8, -0.2] })],
+      [0.55, hand("r", [0.02, -0.28, 0.32], { elbow: [0.6, -0.8, -0.2] })],
       ...armsLater(swing.armR),
       ...after.armR,
     ],
-    bat: [[0.35, 0.02, 1.2, 0.36, 0.02, 0.95, -0.2], ...later(swing.bat), ...after.bat],
-    onBat: [[0.2, 1, 0], [0.5, 1, 1], ...after.onBat],
-    gripR: [[0.45, 1], ...after.gripR],
+    bat: [
+      // Off the shoulder and across in front of the face, not through the helmet.
+      [0.38, 0.14, 1.2, 0.42, 0.1, 0.95, 0.15],
+      [0.68, -0.1, 1.17, 0.44, -0.12, 0.95, 0.25],
+      ...later(swing.bat),
+      ...after.bat,
+    ],
+    onBat: [[0.4, 1, 0], [0.75, 1, 1], ...after.onBat],
+    gripR: [[0.7, 1], ...after.gripR],
   });
 };
 
@@ -378,44 +385,47 @@ export const batTwist: ClipBuilder = () => {
       [3.6, 10, 2, 0],
     ],
     chest: [
-      [1.2, 0, -6, 0],
+      [1.42, 0, -6, 0],
       [2.1, 30, 2, 0],
       [2.9, -30, 2, 0],
       [3.6, 24, 2, 0],
     ],
     look: [
-      [1.2, 0, 2.4, 10],
+      [1.42, 0, 2.4, 10],
       [2.1, 7, 1.5, 9],
       [2.9, -7, 1.5, 9],
     ],
     armL: [
-      [0.7, hand("l", [0.05, -0.2, 0.38], { elbow: [0.8, -0.6, 0] })],
-      [1.2, hand("l", [0.06, 0.4, 0.2], { elbow: [0.9, -0.1, 0.2] })],
+      [0.95, hand("l", [0.05, -0.2, 0.38], { elbow: [0.8, -0.6, 0] })],
+      [1.42, hand("l", [0.06, 0.4, 0.2], { elbow: [0.9, -0.1, 0.2] })],
       [3.8, hand("l", [0.05, -0.2, 0.38], { elbow: [0.8, -0.6, 0] })],
     ],
     armR: [
-      [0.7, hand("r", [0.05, -0.2, 0.38], { elbow: [0.8, -0.6, 0] })],
-      [1.2, hand("r", [0.06, 0.4, 0.2], { elbow: [0.9, -0.1, 0.2] })],
+      [0.95, hand("r", [0.05, -0.2, 0.38], { elbow: [0.8, -0.6, 0] })],
+      [1.42, hand("r", [0.06, 0.4, 0.2], { elbow: [0.9, -0.1, 0.2] })],
       [3.8, hand("r", [0.05, -0.2, 0.38], { elbow: [0.8, -0.6, 0] })],
     ],
     bat: [
-      [0.7, ...level(0.25, 0.42, -1, 0)],
-      [1.15, 0.25, 1.86, 0.2, -1, 0, 0, wide],
-      [1.4, 0.25, 1.86, 0.18, -1, 0, 0, wide],
+      // Up off the shoulder and down across the front, clear of the neck.
+      [0.5, 0.24, 1.2, 0.46, -0.3, 0.7, 0.6, 0.2],
+      [0.95, ...level(0.25, 0.42, -1, 0)],
+      [1.4, 0.25, 1.86, 0.2, -1, 0, 0, wide],
+      [1.55, 0.25, 1.86, 0.18, -1, 0, 0, wide],
       [1.75, ...level(0.27, 0.42, -1, 0)],
       [2.1, ...level(0.46, 0.13, -0.72, 0.69)],
       [2.9, ...level(-0.1, 0.5, -0.72, -0.69)],
       [3.6, ...level(0.42, 0.18, -0.82, 0.57)],
       [4.0, ...level(0.28, 0.4, -1, 0.1)],
+      [4.4, 0.24, 1.2, 0.46, -0.3, 0.7, 0.6, 0.2],
     ],
     onBat: [
-      [0.3, 1, 0],
-      [0.7, 1, 1],
+      [0.55, 1, 0],
+      [0.95, 1, 1],
       [4.0, 1, 1],
       [4.4, 1, 0],
     ],
     gripR: [
-      [0.7, 1],
+      [0.95, 1],
       [4, 1],
     ],
   });
