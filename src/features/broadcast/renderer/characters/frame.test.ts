@@ -4,7 +4,7 @@ import { Texture, TextureLoader } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type CharacterAssets, loadCharacterAssets } from "./assets";
-import { ballplayerOffsets, frameOf } from "./frame";
+import { frameOf, legOffsets, legsOf } from "./frame";
 import { applyShapes } from "./shape";
 
 const FOLDER = path.resolve("public/broadcast/characters");
@@ -66,7 +66,7 @@ describe("a ballplayer's frame", () => {
 
   it("keeps the legs from growing through each other", () => {
     const pants = near("pants");
-    const moved = ballplayerOffsets(pants);
+    const moved = legOffsets(pants);
     for (let i = 0; i < pants.count; i++) {
       const x = pants.position[i * 3];
       if (Math.abs(x) < 0.001) continue;
@@ -79,5 +79,12 @@ describe("a ballplayer's frame", () => {
     expect(frameOf({ power: 0.7 })).toBeGreaterThan(frameOf({}));
     expect(frameOf({ lean: 1 })).toBeLessThan(frameOf({}));
     expect(frameOf({ lean: 1 })).toBeGreaterThan(0);
+  });
+
+  it("does not pile a ballplayer's legs on top of the heavy build's own", () => {
+    const more = (of: typeof frameOf) => of({ heavy: 0.8 }) - of({});
+    expect(more(legsOf)).toBeLessThan(more(frameOf) / 3);
+    expect(legsOf({ lean: 1 })).toBeGreaterThan(0);
+    expect(legsOf({ power: 0.7 })).toBeGreaterThan(legsOf({}));
   });
 });

@@ -12,7 +12,7 @@ type Profile = readonly (readonly [at: number, gain: number])[];
  */
 // prettier-ignore
 const LIMBS: Record<string, { from: string; to: string; gain: Profile }> = {
-  thigh: { from: "thigh_l", to: "calf_l", gain: [[-0.1, 0.17], [0.35, 0.19], [0.8, 0.1], [1, 0.07]] },
+  thigh: { from: "thigh_l", to: "calf_l", gain: [[-0.1, -0.03], [0.2, 0.04], [0.45, 0.15], [0.8, 0.1], [1, 0.07]] },
   calf: { from: "calf_l", to: "foot_l", gain: [[0, 0.07], [0.3, 0.15], [0.7, 0.07], [0.95, 0]] },
   upperarm: { from: "upperarm_l", to: "lowerarm_l", gain: [[0, 0.1], [0.45, 0.17], [1, 0.12]] },
   lowerarm: { from: "lowerarm_l", to: "hand_l", gain: [[0, 0.12], [0.25, 0.2], [0.6, 0.13], [0.95, 0]] },
@@ -21,7 +21,7 @@ const LIMBS: Record<string, { from: string; to: string; gain: Profile }> = {
 /** The trunk, by height in metres: sideways, forward and backward. */
 // prettier-ignore
 const TRUNK: Record<"side" | "front" | "back", Profile> = {
-  side: [[0.85, 0.1], [0.97, 0.11], [1.1, 0.07], [1.3, 0.11], [1.45, 0.08], [1.55, 0]],
+  side: [[0.85, -0.03], [0.97, 0], [1.1, 0.07], [1.3, 0.11], [1.45, 0.08], [1.55, 0]],
   front: [[0.9, 0.05], [1.1, 0.08], [1.35, 0.1], [1.5, 0]],
   back: [[0.82, 0.22], [0.95, 0.24], [1.1, 0.08], [1.35, 0.14], [1.5, 0.06], [1.56, 0]],
 };
@@ -113,9 +113,22 @@ const taperFrom = (region: string, [x, y, z]: readonly number[]): readonly numbe
   return [x * at(TAPER.side, y), 0, deep * at(deep > 0 ? TAPER.front : TAPER.back, y)];
 };
 
+/** 1 for everything from the hips down, 0 above the belt. */
+const below = (region: string, y: number): number =>
+  region === "thigh" || region === "calf" ? 1 : region === "trunk" ? 1 - ramp(y, 0.97, 1.07) : 0;
+const share =
+  (part: (region: string, y: number) => number): typeof pushFrom =>
+  (region, point) => {
+    const amount = part(region, point[1]);
+    return amount ? pushFrom(region, point).map((d) => d * amount) : [0, 0, 0];
+  };
+const upperFrom = share((region, y) => 1 - below(region, y));
+const lowerFrom = share(below);
+
 type Push = typeof pushFrom;
 const known = new Map<Push, WeakMap<PartGeometry, Float32Array>>([
-  [pushFrom, new WeakMap()],
+  [upperFrom, new WeakMap()],
+  [lowerFrom, new WeakMap()],
   [taperFrom, new WeakMap()],
 ]);
 
@@ -141,14 +154,20 @@ const offsetsOf = (part: PartGeometry, from: Push): Float32Array => {
   return out;
 };
 
-/** Where every vertex of a part goes when its wearer has a ballplayer's frame. */
-export const ballplayerOffsets = (part: PartGeometry): Float32Array => offsetsOf(part, pushFrom);
+/** Where every vertex of a part goes when its wearer has a ballplayer's back, arms and neck. */
+export const ballplayerOffsets = (part: PartGeometry): Float32Array => offsetsOf(part, upperFrom);
+/** The same for the seat and legs. */
+export const legOffsets = (part: PartGeometry): Float32Array => offsetsOf(part, lowerFrom);
 /** The same for an athlete's waist. */
 export const waistOffsets = (part: PartGeometry): Float32Array => offsetsOf(part, taperFrom);
 
 /** How much of that frame someone has: 1 is an ordinary big leaguer. */
 export const frameOf = ({ heavy = 0, lean = 0, power = 0 }: Readonly<Record<string, number>>) =>
   0.85 + 0.6 * power + 0.75 * heavy - 0.55 * lean;
+
+/** How much of those legs. The heavy build has thick legs of its own, so little comes on top. */
+export const legsOf = ({ heavy = 0, lean = 0, power = 0 }: Readonly<Record<string, number>>) =>
+  0.9 + 0.35 * power + 0.1 * heavy - 0.45 * lean;
 
 /** How much of that waist: heavy players fill their jerseys. */
 export const waistOf = ({ heavy = 0, power = 0 }: Readonly<Record<string, number>>) =>
