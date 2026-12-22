@@ -11,7 +11,8 @@ export const groundHeight = (x: number, z: number): number => {
   const r = Math.hypot(x, z - MOUND_CENTRE_Z);
   // Flat on top around the rubber, then down about an inch per foot to the edge.
   const top = Math.max(0, Math.abs(x) - 0.76, Math.abs(z + RUBBER_DISTANCE) - 0.45);
+  const flat = 1 - Math.min(1, top / 0.4);
   const slope = Math.min(1, Math.max(0, (MOUND_RADIUS - r) / 1.95));
-  const eased = slope * slope * (3 - 2 * slope);
-  return MOUND_HEIGHT * Math.min(1, Math.max(eased, r < MOUND_RADIUS && top === 0 ? 1 : 0));
+  const eased = (k: number): number => k * k * (3 - 2 * k);
+  return MOUND_HEIGHT * Math.max(eased(slope), eased(flat));
 };

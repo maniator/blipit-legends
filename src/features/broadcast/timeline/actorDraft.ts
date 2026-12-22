@@ -16,7 +16,7 @@ import { heightScaleOf, styleOf } from "./cosmetic";
 import { offsetBy, travel } from "./route";
 import type { ActorFrame, HandKind } from "./sampling";
 import { handPoint, isLocomotion, sampleActor, sampleRoot, turnBy } from "./sampling";
-import type { ActorRole, ActorTrack } from "./types";
+import type { ActorRole, ActorSegment, ActorTrack } from "./types";
 
 export const FOREVER = 1e6;
 const ORIGIN: Vec3 = [0, 0, 0];
@@ -285,8 +285,16 @@ export class ActorDraft {
   }
 
   /** Whoever is on the move slows down to a stand by `t` instead of stopping dead. */
-  halt(t: number, seconds = 0.6): void {
-    const doing = this.track.segments.filter((s) => s.t0 < t).pop();
+  halt(t: number): void {
+    // Someone at full speed takes longer over it.
+    const seconds = Math.max(0.6, sampleRoot(this.fresh(), t - 0.8).speed / 6);
+    // One run may be made of several movements: a catch on the way, then the last strides.
+    const doing = this.track.segments
+      .filter((s) => s.t0 < t)
+      .reduce<ActorSegment | null>(
+        (run, s) => (run && isLocomotion(run.motion) && isLocomotion(s.motion) ? run : s),
+        null,
+      );
     // Not before the ball is in the glove, or it would arrive ahead of whoever catches it.
     const caught = Math.max(0, ...this.track.reaches.filter((r) => r.t < t).map((r) => r.t));
     const from = Math.max(t - seconds, doing?.t0 ?? 0, caught);

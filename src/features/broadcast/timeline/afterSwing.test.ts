@@ -55,7 +55,7 @@ it("every pinch hitter takes a practice swing", () => {
 
 it("a bunter leaves the box in stride, bat in hand until the hands are free", () => {
   const runs = pitches
-    .filter((event) => JSON.stringify(event).includes("bunt"))
+    .filter((event) => event.kind === "pitch" && event.contact === "bunt")
     .map(film)
     .filter((script) => hitterOf(script).some(({ motion }) => motion === "bat_bunt_run"));
   expect(runs.length).toBeGreaterThan(0);

@@ -308,6 +308,9 @@ const alongPath = (track: ActorTrack, distance: number): { at: GroundPoint; yaw:
   };
 };
 
+/** Metres before the end of a run over which the feet take up the facing it ends in. */
+const ARRIVING = 0.3;
+
 /** The way ahead and behind as someone running sees it, so feet stay put while they turn. */
 const wayOf = (
   track: ActorTrack,
@@ -321,8 +324,12 @@ const wayOf = (
     const within = Math.min(end.travelled, Math.max(begin.travelled, goal));
     // At either end someone may turn on the spot, so the distance alone would not do.
     let { at, yaw } = begin;
-    if (within >= end.travelled - 1e-3) ({ at, yaw } = end);
-    else if (within > begin.travelled + 1e-3) ({ at, yaw } = alongPath(track, within));
+    if (within > begin.travelled + 1e-3) {
+      ({ at, yaw } = alongPath(track, within));
+      // Someone who turns on arrival puts the last foot down that way already, by degrees.
+      const near = clamp01(1 - (end.travelled - within) / ARRIVING);
+      yaw = turnBy(yaw, end.yaw, smooth(near));
+    }
     const past = goal - within;
     const spot: Vec3 = [at[0] + Math.sin(yaw) * past, 0, at[1] + Math.cos(yaw) * past];
     const [x, , z] = toLocal(root, scale, spot);
@@ -428,6 +435,8 @@ interface Start {
 const TURNING = 7 * (Math.PI / 180);
 /** Turning faster than this on the move, radians a second, takes more than the gait's own steps. */
 const SHARP = 2;
+/** Slower than this, metres a second, a run has no steps of its own to turn with. */
+const CREEPING = 0.5;
 /** Seconds a motion that is under way at once, such as a throw or a run, gives the feet. */
 const HURRIED = 0.46;
 /** A turn that begins this soon after a new motion belongs to it. */
@@ -448,7 +457,7 @@ const turnsOf = ({ path, segments }: ActorTrack): [from: number, until: number][
     if (still ? turn < TURNING : turn / seconds < SHARP) return;
     // A run puts its own feet down round the bend.
     const running = RUNS.has(segments[segmentIndex(segments, a.t)].motion);
-    if (running && Math.hypot(b.at[0] - a.at[0], b.at[1] - a.at[1]) / seconds > UNDER_WAY) return;
+    if (running && Math.hypot(b.at[0] - a.at[0], b.at[1] - a.at[1]) / seconds > CREEPING) return;
     const last = turns[turns.length - 1];
     if (last && a.t - last[1] < 1e-3) last[1] = b.t;
     else turns.push([a.t, b.t]);
@@ -714,19 +723,57 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
 const bodyAt = (track: ActorTrack, t: number): BodyPose => {
   const pose = steppingAt(track, t);
   const { segments } = track;
-  return RUNS.has(segments[segmentIndex(segments, t)].motion) ? easeLegs(pose) : pose;
+  if (RUNS.has(segments[segmentIndex(segments, t)].motion)) return easeLegs(pose);
+  // The run is still in the body for as long as it blends into what comes next.
+  const now = changeAt(track, t);
+  if (!now || !RUNS.has(segments[now.start.leaving]?.motion)) return pose;
+  const { t0, t1 } = now.change;
+  return easeLegs(pose, 1 - smooth(clamp01((t - t0) / Math.max(1e-6, t1 - t0))));
+};
+
+/**
+ * Motions are made for level ground. On the mound each foot comes down on the dirt below it, and
+ * the body goes down the slope with the hips instead of hanging at the height of the rubber.
+ */
+const onSlope = (pose: BodyPose, root: Root, scale: number): BodyPose => {
+  const from = groundHeight(...root.at);
+  const drop = (p: Vec3): number => {
+    const [x, , z] = toWorld(root, scale, p);
+    return (groundHeight(x, z) - from) / scale;
+  };
+  const [under, left, right] = [pose.pelvis, pose.footL, pose.footR].map(drop);
+  // Hips sink a little more for a foot that comes down lower, or its leg would be too short.
+  const hips = Math.min(under, (under + Math.min(left, right)) / 2);
+  if (!hips && !left && !right) return pose;
+  const lower = ([x, y, z]: Vec3, by: number): Vec3 => [x, y + by, z];
+  return {
+    ...pose,
+    pelvis: lower(pose.pelvis, hips),
+    handL: lower(pose.handL, hips),
+    handR: lower(pose.handR, hips),
+    footL: lower(pose.footL, left),
+    footR: lower(pose.footR, right),
+  };
 };
 
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = heightScaleOf(track.playerId);
-  let pose = bodyAt(track, t);
-  for (const reach of track.reaches) {
-    const off = Math.abs(t - reach.t);
-    const ease = easeToward(track, reach, t);
-    if (off >= ease) continue;
-    const target = toLocal(root, scale, reach.target);
-    pose = applyReach(pose, reach.hand, target, smooth(1 - off / ease), track.throws);
+  let pose = onSlope(bodyAt(track, t), root, scale);
+  for (const hand of ["glove", "throwing"] as const) {
+    // From one point to the next in one go: pulled to both in turn, an arm ties itself in knots.
+    let [pull, goal]: [number, Vec3] = [0, [0, 0, 0]];
+    for (const reach of track.reaches) {
+      const off = Math.abs(t - reach.t);
+      const ease = easeToward(track, reach, t);
+      if (reach.hand !== hand || off >= ease) continue;
+      const share = smooth(1 - off / ease);
+      pull += share;
+      goal = goal.map((v, n) => v + reach.target[n] * share) as unknown as Vec3;
+    }
+    if (pull <= 0) continue;
+    const target = toLocal(root, scale, goal.map((v) => v / pull) as unknown as Vec3);
+    pose = applyReach(pose, hand, target, Math.min(1, pull), track.throws);
   }
   return { root, scale, pose, hasBat: holdsBat(track, t) };
 };

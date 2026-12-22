@@ -99,6 +99,7 @@ If visual snapshot consistency in Copilot sessions is needed, install fonts via 
 | `.github/workflows/ci.yml`                      | Lint + unit test CI                            |
 | `.github/workflows/lint.yml`                    | ESLint + Prettier check                        |
 | `.github/workflows/playwright-e2e.yml`          | Playwright E2E (containerized)                 |
+| `.github/workflows/playwright-3d.yml`           | 3D Broadcast browser tests (not required)      |
 | `.github/workflows/update-visual-snapshots.yml` | Regenerate visual snapshot baselines           |
 | `.github/workflows/copilot-setup-steps.yml`     | Copilot agent environment setup (no container) |
 

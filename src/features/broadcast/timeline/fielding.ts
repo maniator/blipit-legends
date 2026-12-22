@@ -232,7 +232,7 @@ export const quickestRelease = (caughtAt: number, motion: MotionName): number =>
   const after = field.duration - (field.markers.catch ?? 0);
   // Someone lying on the grass has to get up first,
   // and an outfielder who took it at a full run needs a few steps to pull up.
-  const pullingUp = motion === "field_catch_run" ? 0.4 : 0;
+  const pullingUp = motion === "field_catch_run" ? 0.55 : 0;
   const recover = motion === "field_dive" ? after * 0.9 : Math.min(0.75, after * 0.55) + pullingUp;
   return caughtAt + recover + (getMotionInfo("field_throw").markers.release ?? 0.5) * 0.8;
 };

@@ -1,4 +1,6 @@
-import { handPoint, sampleActor } from "@feat/broadcast/timeline/sampling";
+import { groundHeight } from "@feat/broadcast/field/ground";
+import { solePoint } from "@feat/broadcast/motion/reach";
+import { handPoint, sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { BallSegment } from "@feat/broadcast/timeline/types";
 import { expect, it } from "vitest";
 
@@ -36,4 +38,23 @@ it("throws every pitch of a game with the chest to the plate, out of the hand", 
   }
   expect(pitches).toBeGreaterThan(150);
   expect(problems.slice(0, 10)).toEqual([]);
+}, 60_000);
+
+/** The mound falls away in front of the rubber, and the delivery ends on that slope. */
+it("a pitcher lands on the dirt, not above it", () => {
+  const above: string[] = [];
+  let landings = 0;
+  for (const script of filmGame(42)) {
+    const track = script.actors.find(({ role }) => role === "P")!;
+    for (const { motion, t1 } of track.segments) {
+      if (!/^pitch_(windup|stretch)$/.test(motion) || t1 > script.duration) continue;
+      landings++;
+      const { root, scale, pose } = sampleActor(track, t1 - 0.02);
+      const soles = (["l", "r"] as const).map((s) => toWorld(root, scale, solePoint(pose, s)));
+      const gaps = soles.map(([x, y, z]) => y - groundHeight(x, z));
+      if (Math.max(...gaps.map(Math.abs)) > 0.045) above.push(label(script, motion, t1));
+    }
+  }
+  expect(landings).toBeGreaterThan(100);
+  expect(above).toEqual([]);
 }, 60_000);

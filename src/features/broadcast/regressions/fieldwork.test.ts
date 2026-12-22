@@ -43,6 +43,11 @@ const brakes: Seen[] = [];
 /** Fastest a foot moves in a double-play turn, m/s. */
 const turns: Seen[] = [];
 
+/** Seconds by which a play ends before its last throw is caught. */
+const cutOff: Seen[] = [];
+/** Hardest that people slow down after catching a fly at a run, m/s². */
+const slowing: Seen[] = [];
+
 const FEET = ["l", "r"] as const;
 type Point = "hips" | "shoulders" | "l" | "r";
 const placesAt = (track: ActorTrack, t: number): Record<Point, Vec3> => {
@@ -136,6 +141,8 @@ const watch = (script: PlayScript, track: ActorTrack): void =>
     }
     if (motion === "field_catch_run") {
       const caught = t0 + 0.5 - seg.offset;
+      const speeds = Array.from({ length: 12 }, (_, k) => sampleRoot(track, caught + k / 10).speed);
+      add(slowing, Math.max(...speeds.slice(1).map((v, k) => (speeds[k] - v) * 10)));
       add(brakes, sampleRoot(track, caught - 0.2).speed - sampleRoot(track, caught + 0.1).speed);
     }
     const next = track.segments[i + 1];
@@ -147,6 +154,9 @@ beforeAll(async () => {
   for (const seed of [42, 7])
     for (const script of filmGame(seed)) {
       await takeTurn();
+      const [last] = script.ball.filter(({ kind }) => kind === "flight").slice(-1);
+      if (last && !(script.event.kind === "pitch" && script.event.result === "homerun"))
+        cutOff.push({ where: label(script, "ball", last.t1), value: last.t1 - script.duration });
       for (const track of script.actors)
         if (FIELDER.test(track.role)) {
           watch(script, track);
@@ -185,6 +195,14 @@ it("the glove as drawn is where the ball is caught", () => {
 
 it("someone who catches a fly at a run pulls up after the catch, not in it", () => {
   expect(brakes.filter(({ value }) => value > 1.5)).toEqual([]);
+});
+
+it("nobody brakes harder than people can", () => {
+  expect(slowing.filter(({ value }) => value > 13)).toEqual([]);
+});
+
+it("no play is over while a throw is in the air", () => {
+  expect(cutOff.filter(({ value }) => value > 0)).toEqual([]);
 });
 
 it("the catcher rises to throw instead of popping up", () => {

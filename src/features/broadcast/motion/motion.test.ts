@@ -421,3 +421,18 @@ describe("turns at a run", () => {
     expect(hips(-1.2) - hips(0)).toBeLessThan(-0.05);
   });
 });
+
+it("a batter chasing a pitch far outside stays on their feet", () => {
+  const { contact = 0 } = getMotionInfo("bat_swing").markers;
+  for (const side of ["R", "L"] as const)
+    for (const height of [0.4, 0.8, 1.2]) {
+      // The plate is in front of a batter, about three quarters of a metre away.
+      const target: Vec3 = [side === "R" ? 0.6 : -0.6, height, 1.6];
+      const { pelvis, footL, footR } = sampleMotion("bat_swing", contact, {
+        side,
+        style: 0.5,
+        target,
+      });
+      expect(pelvis[2] - Math.max(footL[2], footR[2])).toBeLessThan(0.2);
+    }
+});

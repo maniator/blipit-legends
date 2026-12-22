@@ -207,8 +207,11 @@ export const applyReach = (
   const shoulderNow = shoulderOf(solveTorso(pose, REST_SKELETON), side, goal);
   let wrist = addScaled(goal, normalize(sub(shoulderNow, goal)), hold.along);
   let eased: { dir: Vec3; palm: Vec3 } = before;
-  for (let i = 0; i < 4; i += 1) {
-    eased = easeWrist(withHand(pose, side, { ...eased, wrist }), side, authored);
+  // Half way each time: in full steps the wrist can swing between two answers, a hand's width apart.
+  for (let i = 0; i < 8; i += 1) {
+    const next = easeWrist(withHand(pose, side, { ...eased, wrist }), side, authored);
+    const dir = normalize(add(eased.dir, next.dir), next.dir);
+    eased = { dir, palm: normalize(reject(add(eased.palm, next.palm), dir), next.palm) };
     wrist = wristFor(eased);
   }
   return leanInto(withHand(pose, side, { ...eased, wrist }), side);

@@ -1,5 +1,5 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { batterSpot, distance, yawToward } from "@feat/broadcast/field/geometry";
+import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import { batterSpot, distance, HOME, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { StealEvent } from "@feat/gameplay/context/playEvents";
 
@@ -7,7 +7,7 @@ import { throwTime } from "./ballistics";
 import { headIn, runBases, settleOnBag } from "./baserunning";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
-import { bagSpot, inFrontOf } from "./fielding";
+import { bagSpot } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { callIt, receivePitch } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
@@ -54,15 +54,25 @@ export const playSteal = (
   const ballAt = event.success ? Math.max(ball, arrive + vary.range(0, 0.2)) : arrive - early;
   const tagAt = ballAt + sweep;
 
-  const spot = inFrontOf(bag);
+  runBases(draft, role, { from, to: bag, start: off, arrive, finish: "slide", speed: 7 });
+  const shin = runner.frame(tagAt);
+  const foot = shin.pose.footR;
+  const c = Math.cos(shin.root.yaw);
+  const s = Math.sin(shin.root.yaw);
+  const leg: Vec3 = [
+    shin.root.at[0] + (foot[0] * c + foot[2] * s) * shin.scale,
+    Math.max(0.2, foot[1] + 0.12),
+    shin.root.at[1] + (foot[2] * c - foot[0] * s) * shin.scale,
+  ];
+  // Astride the bag, where the runner's foot comes in under the glove.
+  const spot = fielder.spotFor("field_tag", "touch", leg, yawToward(bagSpot(bag), HOME));
   fielder.go({
     t0: breakAt + 0.3,
     t1: ballAt - 0.7,
     via: [spot],
-    yaw: yawToward(spot, [0, 0]),
+    yaw: yawToward(spot, HOME),
     then: "field_ready",
   });
-  runBases(draft, role, { from, to: bag, start: off, arrive, finish: "slide", speed: 7 });
   // Seen by the catcher, who faces the field, a left-handed batter stands on the right.
   const batterOnRight = draft.get("batter").where(delivery.caught).at[0] * batterSpot("L")[0] > 0;
   draft.throwTo({
@@ -74,20 +84,7 @@ export const playSteal = (
     catchMotion: "field_tag",
     clear: batterOnRight === (draft.get("C").track.throws === "R"),
   });
-  const shin = runner.frame(tagAt);
-  const foot = shin.pose.footR;
-  const c = Math.cos(shin.root.yaw);
-  const s = Math.sin(shin.root.yaw);
-  fielder.reach(
-    "glove",
-    tagAt,
-    [
-      shin.root.at[0] + (foot[0] * c + foot[2] * s) * shin.scale,
-      Math.max(0.2, foot[1] + 0.12),
-      shin.root.at[1] + (foot[2] * c - foot[0] * s) * shin.scale,
-    ],
-    0.35,
-  );
+  fielder.reach("glove", tagAt, leg, 0.35);
 
   const calledAt = tagAt + 0.55;
   callIt(draft, "ump_third", calledAt, event.success ? "safe" : "out");
@@ -100,7 +97,7 @@ export const playSteal = (
     t0: calledAt + 0.35,
     t1: calledAt + 1.6,
     via: [clear],
-    yaw: yawToward(clear, [0, 0]),
+    yaw: yawToward(clear, HOME),
   });
   if (event.success) settleOnBag(draft, role, bag, arrive + 2.2);
   else headIn(draft, role, { t: arrive + 2.4, team: event.battingTeam });

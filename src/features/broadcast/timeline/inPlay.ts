@@ -353,5 +353,7 @@ export const playBall = (
   const safe = advanceSafely(ctx, caughtAt, freeAt);
   draft.revealAt = Math.max(outs.settledAt, safe.settledAt, event.outs > 0 ? caughtAt + 0.15 : 0);
   draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.2];
-  return Math.max(draft.revealAt + 1, caughtAt + 1.2);
+  // Not over while the ball is still on its way to somebody.
+  const lastCatch = Math.max(...draft.ball.map((b) => (b.kind === "flight" ? b.t1 : 0)));
+  return Math.max(draft.revealAt + 1, caughtAt + 1.2, lastCatch + 0.3);
 };

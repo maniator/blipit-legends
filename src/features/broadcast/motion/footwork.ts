@@ -283,7 +283,8 @@ export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
   const p = clamp(progress, 0, 1);
   // Eyes first, then the hips with the opening foot, the shoulders just behind them.
   const round = hipsRound(work);
-  const late = hipsRound({ ...work, progress: Math.max(0, p - 0.05) });
+  const behind = 0.05 * (1 - smooth((p - 0.8) / 0.2));
+  const late = hipsRound({ ...work, progress: Math.max(0, p - behind) });
   const hips = clamp(turn * round - turned, -HIPS_BEHIND, HIPS_BEHIND);
   const shoulders = clamp(turn * (late - round), -12 * DEG, 12 * DEG);
   const leads = clamp(turn * (smooth(p + 0.28) - round), -40 * DEG, 40 * DEG);

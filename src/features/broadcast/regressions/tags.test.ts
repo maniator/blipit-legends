@@ -1,6 +1,6 @@
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
-import { handPoint, sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
+import { handPoint, sampleActor, toLocal, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, expect, it } from "vitest";
 
@@ -19,6 +19,8 @@ interface Tag {
   late: number;
   /** Metres between the glove and the runner's foot at the tag. */
   apart: number;
+  /** How far in front of their own hips the fielder tags, metres; behind the back is negative. */
+  ahead: number;
   /** Seconds the catcher holds the ball. */
   exchange: number;
 }
@@ -41,6 +43,8 @@ const measure = (script: PlayScript): Tag => {
     .filter((b) => b.kind === "held" && b.by === "C" && b.hand === "glove")
     .pop()!;
   const { root, scale, pose } = sampleActor(runner, tagged);
+  const tagger = sampleActor(fielder, tagged);
+  const glove = toLocal(tagger.root, tagger.scale, handPoint(fielder, tagged, "glove"));
   return {
     where: label(script, fielder.role, tagged),
     safe: script.event.kind === "steal" && script.event.success,
@@ -49,6 +53,7 @@ const measure = (script: PlayScript): Tag => {
     sweep: tagged - thrown.t1,
     late: tagged - markerAt(runner, "slide_feet", "touch"),
     apart: distance(handPoint(fielder, tagged, "glove"), toWorld(root, scale, pose.footR)),
+    ahead: glove[2] - tagger.pose.pelvis[2],
     exchange: thrown.t0 - received.t0,
   };
 };
@@ -71,6 +76,10 @@ it("the throw on a steal reaches a low glove before the tag", () => {
   expect(those(({ missed, height }) => missed > 0.05 || height > 1.3)).toEqual([]);
   expect(those(({ sweep }) => sweep < 0.15 || sweep > 0.4)).toEqual([]);
   expect(those(({ apart }) => apart > 0.2)).toEqual([]);
+});
+
+it("the fielder tags in front, not behind their back", () => {
+  expect(those(({ ahead }) => ahead < 0.15)).toEqual([]);
 });
 
 it("a stealing runner beats the tag when safe and not when out", () => {

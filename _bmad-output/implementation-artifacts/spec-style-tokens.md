@@ -2,7 +2,7 @@
 title: "League Mode v1 — Style Tokens: StatusPill, StatusBanner, EmptyState, ModalShell"
 type: "feature"
 created: "2026-05-10"
-status: "ready-for-dev"
+status: "done"
 baseline_commit: "8d9318a"
 context:
   - "{project-root}/_bmad-output/planning-artifacts/league-mode-distillate/05-ui-reuse-style-risks.md"

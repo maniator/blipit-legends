@@ -146,6 +146,8 @@ const aimBat = (frame: Frame, delta: Vec3, w: number): Frame => {
 
 /** Seconds before and after contact over which the body goes out to a pitch and comes back. */
 const LEAN = [0.42, 0.4] as const;
+/** Farthest the hips go out, metres; beyond it a batter falls over, so a bat chasing a pitch misses. */
+const OFF_BALANCE = 0.2;
 
 /**
  * The hand by the knob carries the bat, and is the first to run out of arm on outside pitches.
@@ -159,7 +161,9 @@ const leaning = (ready: ReadyClip, frame: Frame, { t, delta }: { t: number; delt
   if (ready.lean?.key !== key) {
     const pose = finishFrame(aimBat(sampleClip(ready, contact), delta, 1));
     const { pelvis, chestRot } = leanInto(pose, "l", { both: true });
-    ready.lean = { key, hips: sub(pelvis, pose.pelvis), bend: chestRot[1] - pose.chestRot[1] };
+    const [x, y, z] = sub(pelvis, pose.pelvis);
+    const k = Math.min(1, OFF_BALANCE / Math.max(1e-6, Math.hypot(x, z)));
+    ready.lean = { key, hips: [x * k, y * k, z * k], bend: chestRot[1] - pose.chestRot[1] };
   }
   const { hips, bend } = ready.lean;
   const [yaw, pitch, roll] = frame.chestRot;

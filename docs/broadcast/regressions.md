@@ -20,6 +20,9 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Outfielders brake before a running catch                | `regressions/fieldwork`                              |
 | Front foot flicks across in a double-play turn          | `regressions/fieldwork`, `regressions/pivots`        |
 | Drawn bat short of an outside pitch                     | `regressions/clipping`                               |
+| Play over with a throw still in the air                 | `regressions/fieldwork`                              |
+| Tag on a steal reaches behind the back                  | `regressions/tags`                                   |
+| Pitcher lands above the dirt of the mound               | `timeline/smoothness`, `regressions/pitching`        |
 | Ball goes through the glove                             | `regressions/glove`                                  |
 | Ball clips in the glove, off the bat and on the ground  | `regressions/clipping`                               |
 | Pitch thrown while the last runner is leaving           | `timeline/fieldReady`                                |
@@ -38,18 +41,19 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Home run replay shows the sky or an empty field         | `regressions/cameras`                                |
 | Empty dugouts                                           | `regressions/cameras`, `regressions/reported`        |
 | Scoreboard cut off on an upright phone                  | `regressions/cameras`                                |
-| Pixelated picture                                       | `regressions/picture`                                |
-| Blank frame when the picture changes size               | `regressions/picture`                                |
-| Free view leaves the park, no way back                  | `renderer/cameras/FreeCamera`                        |
-| Hats float, helmets clip                                | `renderer/characters/headgear`                       |
-| Fans' hands come off, people in the aisles split        | `renderer/ballpark/crowd/joined`                     |
-| Page cannot scroll, controls cut off on phones          | `e2e/tests/broadcast.spec.ts`                        |
 | Runs with the knees up at the hands                     | `motion/motion`, `timeline/limbs`                    |
 | Leg breaks at a bag                                     | `timeline/limbs`                                     |
 | Substitute walks on like a robot                        | `timeline/arms`, `timeline/afterSwing`               |
 | Arms glitch round the body in a swing                   | `timeline/arms`, `timeline/poseBlend`                |
 | Choppy movement, arms in odd directions                 | `timeline/smoothness`, `timeline/poseBlend`          |
 | Dropped bat changes hands                               | `renderer/scene/LooseBat`                            |
+| Pixelated picture                                       | `regressions/picture`                                |
+| Blank frame when the picture changes size               | `regressions/picture`                                |
+| Picture freezes as the loading bar goes away            | `renderer/scene/rehearsal`                           |
+| Free view leaves the park, no way back                  | `renderer/cameras/FreeCamera`                        |
+| Hats float, helmets clip                                | `renderer/characters/headgear`                       |
+| Fans' hands come off, people in the aisles split        | `renderer/ballpark/crowd/joined`                     |
+| Page cannot scroll, controls cut off on phones          | `e2e/tests/broadcast.spec.ts`                        |
 
 ## Only a person can judge
 
