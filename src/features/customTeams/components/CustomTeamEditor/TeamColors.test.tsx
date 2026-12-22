@@ -80,8 +80,11 @@ describe("team colors in the editor", () => {
   it("saves the roster too when both changed", async () => {
     show(team);
     fireEvent.click(swatch("accent", "Gold"));
-    fireEvent.change(screen.getAllByTestId("custom-team-player-position-select").at(-1)!, {
-      target: { value: "RP" },
+    const lastPitcher = screen
+      .getAllByTestId<HTMLSelectElement>("custom-team-player-position-select")
+      .at(-1)!;
+    fireEvent.change(lastPitcher, {
+      target: { value: lastPitcher.value === "SP" ? "RP" : "SP" },
     });
     await save();
     expect(updateTeam).toHaveBeenCalledWith("ct_a", {
