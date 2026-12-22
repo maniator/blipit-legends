@@ -21,7 +21,7 @@ interface Simulation {
   withPlayoffs?: boolean;
 }
 
-/** The games that `simulateGame`, `advanceSeason` and `simulateNextDay` are about to play. */
+/** The games that the simulate buttons are about to play. */
 const gamesToSimulate = (
   games: SeasonGameRecord[],
   { userSeasonTeamId, ownGameId, withPlayoffs = false }: Simulation,
@@ -34,6 +34,11 @@ const gamesToSimulate = (
         game.status !== "completed" && (withPlayoffs || isUsers(game) || !isPlayoffGame(game)),
     )
     .sort((a, b) => a.gameDay - b.gameDay || (a.id < b.id ? -1 : 1));
+  if (withPlayoffs) {
+    // Every game of the others up to the day of the team's next one, whatever its id.
+    const ownDay = pending.find(isUsers)?.gameDay ?? Infinity;
+    return pending.filter((game) => !isUsers(game) && game.gameDay <= ownDay);
+  }
   const next = pending.findIndex((game) => game.id !== ownGameId && isUsers(game));
   return pending.filter(({ id }, i) => id === ownGameId || next === -1 || i < next);
 };

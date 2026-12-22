@@ -14,6 +14,7 @@ import {
 } from "./playoffs";
 import { CURRENT_RULESET_VERSION } from "./rulesetVersion";
 import { isSeasonOver, pickChampion } from "./seasonValues";
+import { deriveStandings } from "./standings";
 import type { SeasonGameRecord } from "./types";
 
 const TEAM_IDS = Array.from({ length: 16 }, (_, i) => `ct_${i}`);
@@ -146,6 +147,25 @@ describe("playoffs of two leagues", () => {
       expect(final.wins[final.winner!]).toBe(4);
       expect(final.wins[final.loser!]).toBeLessThan(4);
       finalLengths.add(final.games.length);
+
+      // The better record hosts the final.
+      const winPctOf = new Map(
+        deriveStandings(regular, teamIds, season.rulesetVersion).map(
+          (row) => [row.seasonTeamId, row.winPct] as const,
+        ),
+      );
+      expect(winPctOf.get(final.higherSeed)).toBeGreaterThanOrEqual(
+        winPctOf.get(final.lowerSeed)!,
+      );
+
+      // No round starts before the one before it is over.
+      const daysOf = (part: RegExp) =>
+        Object.values(rounds)
+          .filter(({ round }) => part.test(round))
+          .flatMap((one) => one.games.map(({ gameDay }) => gameDay));
+      const [semis, leagueFinals, last] = [/semi/, /^(east|west)-final/, /^final/].map(daysOf);
+      expect(Math.max(...semis)).toBeLessThan(Math.min(...leagueFinals));
+      expect(Math.max(...leagueFinals)).toBeLessThan(Math.min(...last));
 
       const places = playoffPlaces(season, regular, teams);
       for (const [i, league] of ["east", "west"].entries()) {

@@ -40,6 +40,8 @@ const TWO_LEAGUES: Tree[] = [
 type BoxProps = Pick<Props, "namesOf" | "isPlayers"> & {
   round: PlayoffRound;
   one: PlayoffSeries | undefined;
+  /** One level under the heading before it. */
+  titleAs: "h3" | "h4";
   /** What stands there as long as a team isn't known, and its place as soon as it is. */
   slots: { id: string | null; from: string }[];
   placeOf?: (seasonTeamId: string) => number;
@@ -48,6 +50,7 @@ type BoxProps = Pick<Props, "namesOf" | "isPlayers"> & {
 const Box: React.FunctionComponent<BoxProps> = ({
   round,
   one,
+  titleAs,
   slots,
   placeOf,
   namesOf,
@@ -59,7 +62,7 @@ const Box: React.FunctionComponent<BoxProps> = ({
       slots;
   return (
     <BracketBox $column={round.includes("semi") ? 1 : 2}>
-      <BracketTitle>{ROUND_NAMES[round].title}</BracketTitle>
+      <BracketTitle as={titleAs}>{ROUND_NAMES[round].title}</BracketTitle>
       <BracketTeams>
         {teams.map(({ id, from }) =>
           id === null ? (
@@ -113,6 +116,7 @@ const Bracket: React.FunctionComponent<Props> = ({ series, hasLeagues, ...rest }
                   key={round}
                   round={round}
                   one={seriesOf.get(round)}
+                  titleAs={name ? "h4" : "h3"}
                   slots={[]}
                   placeOf={placeOf}
                   {...rest}
@@ -121,6 +125,7 @@ const Bracket: React.FunctionComponent<Props> = ({ series, hasLeagues, ...rest }
               <Box
                 round={final}
                 one={seriesOf.get(final)}
+                titleAs={name ? "h4" : "h3"}
                 slots={semifinals.map((round, i) => ({
                   id: winnerOf(round),
                   from: `Winner of semifinal ${i + 1}`,
@@ -138,6 +143,7 @@ const Bracket: React.FunctionComponent<Props> = ({ series, hasLeagues, ...rest }
           <Box
             round="final"
             one={seriesOf.get("final")}
+            titleAs="h4"
             slots={trees.map(({ name, final }) => ({
               id: winnerOf(final),
               from: `Winner of the ${name}`,

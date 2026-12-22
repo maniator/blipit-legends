@@ -121,6 +121,9 @@ export const ActionButton = styled.button<{ $primary: boolean }>`
 
 /** Between two cards. */
 export const Rest = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.md};
   margin-bottom: ${({ theme }) => theme.spacing.xl};
 `;
 

@@ -145,10 +145,12 @@ export interface PlayAheadInput {
   onProgress?: (progress: PlayAheadProgress) => void;
 }
 
-export interface SimulateOthersInput {
+export interface SimulatePlayoffsInput {
   seasonId: string;
-  /** The team whose games are left alone. */
-  seasonTeamId: string;
+  /** The team whose games are left alone. Left out, every game is played. */
+  seasonTeamId?: string;
+  /** Whether it stops once the games of the next day are over. */
+  oneDay?: boolean;
   /** Aborting it stops after the game that is being played. */
   signal?: AbortSignal;
 }
@@ -743,18 +745,24 @@ function buildStore(getDbFn: GetDb) {
 
     /**
      * Plays the playoff games of the other teams, day by day, until only a game of this team is
-     * left on a day. Stops at the first game that can't be played.
+     * left on a day, or for one day. Stops at the first game that can't be played.
      */
-    async simulateOthers(input: SimulateOthersInput): Promise<void> {
-      const { seasonId, seasonTeamId, signal } = input;
+    async simulatePlayoffs(input: SimulatePlayoffsInput): Promise<void> {
+      const { seasonId, seasonTeamId, oneDay = false, signal } = input;
+      let lastDay = Infinity;
       const nextOther = async (): Promise<SeasonGameRecord | undefined> => {
         const left = (
           await readStored<SeasonGameRecord>((await getDbFn()).seasonGames, { seasonId })
         ).filter((game) => isPlayoffGame(game) && game.status !== "completed");
         const today = Math.min(...left.map(({ gameDay }) => gameDay));
-        return left
-          .filter(({ gameDay }) => gameDay === today)
-          .find((game) => ![game.homeSeasonTeamId, game.awaySeasonTeamId].includes(seasonTeamId));
+        if (today > lastDay) return undefined;
+        if (oneDay) lastDay = today;
+        return left.find(
+          ({ gameDay, homeSeasonTeamId, awaySeasonTeamId }) =>
+            gameDay === today &&
+            homeSeasonTeamId !== seasonTeamId &&
+            awaySeasonTeamId !== seasonTeamId,
+        );
       };
       while (!signal?.aborted) {
         const game = await nextOther();
@@ -816,7 +824,7 @@ export const {
   renameSeason,
   simulateGame,
   simulateNextDay,
-  simulateOthers,
+  simulatePlayoffs,
   getActiveSeason,
   getSeasonTeams,
   manageTeam,

@@ -24,7 +24,7 @@ const leagueFinal = (league: "East" | "West"): RoundNames => ({
   title: `${league} League final`,
   name: `${league} League final`,
   next: "the final",
-  short: "League",
+  short: "Lg final",
 });
 
 export const ROUND_NAMES: Record<PlayoffRound, RoundNames> = {
@@ -47,6 +47,13 @@ export const roundInText = (round: PlayoffRound, whose: "their" | "your" | "the"
   round.includes("semi")
     ? `${whose} semifinal`
     : `the ${ROUND_NAMES[round].name.replace("The ", "")}`;
+
+/** One of several series within a sentence, such as "East semifinal 2" or "the West League final". */
+export const seriesInText = (round: PlayoffRound): string => {
+  const { title } = ROUND_NAMES[round];
+  if (!round.includes("semi")) return `the ${title.replace("The ", "")}`;
+  return title.replace(/^Semifinal/, "semifinal");
+};
 
 /** Such as "The final, game 2". */
 export const playoffGameName = ({ round, number }: PlayoffGame): string =>

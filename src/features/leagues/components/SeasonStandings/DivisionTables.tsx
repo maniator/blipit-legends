@@ -8,6 +8,7 @@ import {
   DivisionTitle,
   InPlayoffs,
   LeagueTitle,
+  PlayoffSeed,
   StandingsRow,
   StandingsTable,
   StandingsTd,
@@ -31,8 +32,8 @@ interface TableProps {
   managedTeamId?: string;
   /** How many teams of a table reach the playoffs. */
   playoffTeams?: number;
-  /** The teams that reach the playoffs from tables that don't show it by their order. */
-  teamsIn?: ReadonlySet<string>;
+  /** The teams in a playoff place and their seeds, for tables that don't show it by their order. */
+  seeds?: ReadonlyMap<string, number>;
 }
 
 const TeamTable: React.FunctionComponent<TableProps> = ({
@@ -41,7 +42,7 @@ const TeamTable: React.FunctionComponent<TableProps> = ({
   nameById,
   managedTeamId,
   playoffTeams,
-  teamsIn,
+  seeds,
 }) => {
   const navigate = useNavigate();
   const { league, title, rows } = table;
@@ -73,7 +74,7 @@ const TeamTable: React.FunctionComponent<TableProps> = ({
               key={row.seasonTeamId}
               $rank={i}
               $isLastIn={i + 1 === playoffTeams}
-              $isIn={teamsIn?.has(row.seasonTeamId) ?? false}
+              $isIn={seeds?.has(row.seasonTeamId) ?? false}
               onClick={() => navigate(teamPath)}
               onKeyDown={(e: React.KeyboardEvent) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -86,7 +87,12 @@ const TeamTable: React.FunctionComponent<TableProps> = ({
             >
               <StandingsTd>
                 <StandingsTeamName>{nameById.get(row.seasonTeamId) ?? "—"}</StandingsTeamName>
-                {teamsIn?.has(row.seasonTeamId) && <InPlayoffs>, in a playoff place</InPlayoffs>}
+                {seeds?.has(row.seasonTeamId) && (
+                  <PlayoffSeed>
+                    <InPlayoffs>, in a playoff place, seed </InPlayoffs>
+                    {seeds.get(row.seasonTeamId)}
+                  </PlayoffSeed>
+                )}
                 {row.seasonTeamId === managedTeamId && <YourTeam> Your team</YourTeam>}
               </StandingsTd>
               <StandingsTd>{row.wins}</StandingsTd>

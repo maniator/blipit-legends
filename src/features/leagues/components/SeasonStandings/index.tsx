@@ -37,7 +37,7 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
   games,
   hasPlayoffsBegun,
 }) => {
-  const { standings, tables, teamsIn } = React.useMemo(() => {
+  const { standings, tables, seeds } = React.useMemo(() => {
     const rows = deriveStandings(
       games,
       seasonTeams.map(({ id }) => id),
@@ -55,9 +55,13 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
     return {
       standings: rows,
       // One table shows it with a line. Of several, a league's teams come from two.
-      teamsIn:
+      seeds:
         hasDivisions && hasPlayoffs(season) && games.length > 0
-          ? new Set(playoffPlaces(season, games, seasonTeams).flatMap((ids) => ids.slice(0, 4)))
+          ? new Map(
+              playoffPlaces(season, games, seasonTeams).flatMap((ids) =>
+                ids.slice(0, 4).map((id, i) => [id, i + 1] as const),
+              ),
+            )
           : undefined,
       tables: hasDivisions ? divisions : [{ id: "all", rows }],
     };
@@ -74,6 +78,18 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
     rows.some(({ wonTieBy, winPct }) => wonTieBy !== undefined && winPct > 0),
   );
 
+  const isAhead = season.status === "active" && !hasPlayoffsBegun;
+  const goOn = "the winner of each division and the next two teams of each league";
+  let note: string | null = null;
+  if (seeds) {
+    const what = isAhead ? "are in a playoff place" : "reached the playoffs";
+    note = `Marked teams ${what}, with their seed: ${goOn}.`;
+  } else if (hasPlayoffs(season) && isAhead) {
+    if (!isOneTable) note = `T${goOn.slice(1)} reach the playoffs.`;
+    else if (playoffTeams === 4) note = "The top four reach the playoffs.";
+    else note = "The top two play the final for the title.";
+  }
+
   return (
     <>
       <DivisionTables
@@ -82,17 +98,9 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
         nameById={nameById}
         managedTeamId={managedTeam?.id}
         playoffTeams={hasPlayoffs(season) && isOneTable ? playoffTeams : undefined}
-        teamsIn={teamsIn}
+        seeds={seeds}
       />
-      {hasPlayoffs(season) && season.status === "active" && !hasPlayoffsBegun && (
-        <PlayoffNote>
-          {!isOneTable
-            ? "Marked teams are in a playoff place: the winner of each division and the next two teams of each league."
-            : playoffTeams === 4
-              ? "The top four reach the playoffs."
-              : "The top two play the final for the title."}
-        </PlayoffNote>
-      )}
+      {note && <PlayoffNote>{note}</PlayoffNote>}
       {isTieShown && (
         <TieNote>
           {lastIn?.wonTieBy &&

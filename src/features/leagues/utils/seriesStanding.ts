@@ -26,10 +26,12 @@ export const seriesStanding = (
   const [first, second] = [wins[higherSeed], wins[lowerSeed]];
   if (first + second === 0) {
     const [count, homeGames] = OPENING[bestOf];
+    // The winner of a division is seeded above teams of its league that won more games.
+    const isWithinLeague = /^(east|west)-/.test(round);
     return (
       `${nameOf(higherSeed)} against ${nameOf(lowerSeed)}. ` +
       `The first to win ${count} games ${next ? `reaches ${next}` : "takes the title"}. ` +
-      `${nameOf(higherSeed)} finished higher and host games ${homeGames}.`
+      `${nameOf(higherSeed)} ${isWithinLeague ? "are seeded higher" : "finished higher"} and host games ${homeGames}.`
     );
   }
   if (first === second) {

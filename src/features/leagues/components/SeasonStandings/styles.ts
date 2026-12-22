@@ -89,6 +89,19 @@ export const YourTeam = styled.span`
   color: ${({ theme }) => theme.colors.accentPrimary};
 `;
 
+export const PlayoffSeed = styled.span`
+  display: inline-block;
+  min-width: 1.5em;
+  margin-left: ${({ theme }) => theme.spacing.sm};
+  padding: 0 ${({ theme }) => theme.spacing.xs};
+  border: 1px solid ${({ theme }) => theme.colors.accentPrimary};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  color: ${({ theme }) => theme.colors.accentPrimary};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  line-height: 1.3;
+  text-align: center;
+`;
+
 /** Read out, because the mark in front of the row is only seen. */
 export const InPlayoffs = styled.span`
   position: absolute;

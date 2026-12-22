@@ -9,13 +9,14 @@ import {
   playoffsWord,
   ROUND_NAMES,
   roundInText,
+  seriesInText,
 } from "@feat/leagues/utils/playoffNames";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 
 import Bracket from "./Bracket";
 import { focusIfLost } from "./focusIfLost";
 import SeriesCard from "./SeriesCard";
-import SimulateRest from "./SimulateRest";
+import SimulateRest, { type SimulateChoice } from "./SimulateRest";
 import { Card, CardTitle, EarlierRounds, Standing } from "./styles";
 
 type Props = {
@@ -45,7 +46,25 @@ const newsOf = (
   if (isTheFinal(last.round) || last.winner === null) return null;
   if (last.loser === teamId)
     return `Your ${name} lost ${roundInText(last.round, "their")}. ${theRest}`;
-  return `Your ${name} are in ${ROUND_NAMES[last.round].next}. It starts once the other series are over: watch or simulate their games.`;
+  const open = series.filter(({ winner }) => winner === null);
+  const [others, whose] =
+    open.length === 1
+      ? [`${seriesInText(open[0].round)} is over`, "its"]
+      : ["the other series are over", "their"];
+  return `Your ${name} are in ${ROUND_NAMES[last.round].next}. It starts once ${others}: watch or simulate ${whose} games.`;
+};
+
+/** Says that a round is over, until the next one has a result. Its series are folded away by then. */
+const stageNewsOf = (series: PlayoffSeries[]): string | null => {
+  const last = series.at(-1);
+  if (!last || last.round.includes("semi")) return null;
+  const stage = series.filter(
+    ({ round }) => !round.includes("semi") && isTheFinal(round) === isTheFinal(last.round),
+  );
+  if (stage.some(({ games }) => games.some((game) => finalScoreOf(game) !== null))) return null;
+  return isTheFinal(last.round)
+    ? "Both leagues have a champion, and the final is set."
+    : "The semifinals are over, and the final of each league is set.";
 };
 
 const Playoffs: React.FunctionComponent<Props> = ({
@@ -99,11 +118,30 @@ const Playoffs: React.FunctionComponent<Props> = ({
     (one) => nextDayOf(one) === today && !(playersTeam && isIn(one, playersTeam.id)),
   );
   const [isBusy, setIsBusy] = React.useState(false);
+  const choices: SimulateChoice[] = [];
+  if (season.status === "active") {
+    if (othersToday.length > 1) choices.push(mayStillPlay ? "others" : "day");
+    if (!mayStillPlay) choices.push("all");
+  }
+
+  // The series that the player's team is in stands above everything else.
+  const own = hasBracket && last?.winner === null ? last : undefined;
+  const stageNews = hasLeagues && season.status === "active" ? stageNewsOf(series) : null;
 
   const titleRef = React.useRef<HTMLHeadingElement>(null);
   React.useEffect(() => {
-    if (takesFocus) focusIfLost(titleRef.current);
-  }, [takesFocus]);
+    if (takesFocus && !own) focusIfLost(titleRef.current);
+  }, [takesFocus, own]);
+
+  // What the player pressed can be gone when it is done.
+  const hasOwn = own !== undefined;
+  const hasOthers = choices.includes("others") || isBusy;
+  const before = React.useRef({ hasOwn, hasOthers });
+  React.useEffect(() => {
+    const isGone = (before.current.hasOwn && !hasOwn) || (before.current.hasOthers && !hasOthers);
+    before.current = { hasOwn, hasOthers };
+    if (isGone && season.status === "active") focusIfLost(titleRef.current);
+  }, [hasOwn, hasOthers, season.status]);
 
   // Seven series make a long page, so those of the rounds before are folded away.
   const isEarlier = ({ round }: PlayoffSeries): boolean =>
@@ -111,6 +149,7 @@ const Playoffs: React.FunctionComponent<Props> = ({
     series.some((one) => isTheFinal(one.round) || !one.round.includes("semi")) &&
     (round.includes("semi") || (!isTheFinal(round) && series.at(-1)?.round === "final"));
   const current = inOrder.filter((one) => !isEarlier(one));
+  const [first] = current;
   const earlier = series.filter(isEarlier);
 
   const cardOf = (one: PlayoffSeries) => (
@@ -126,19 +165,23 @@ const Playoffs: React.FunctionComponent<Props> = ({
       openedFrom={openedFrom}
       news={hasBracket ? null : news}
       takesFocus={
-        one === current[0] && ((takesFocus && !hasBracket) || !firstRounds.includes(one.round))
+        one === first &&
+        ((takesFocus && (!hasBracket || hasOwn)) || !firstRounds.includes(one.round))
       }
     />
   );
 
   return (
     <>
+      {own && cardOf(own)}
       {hasBracket && (
         <Card aria-labelledby="playoffs-title" data-testid="playoffs-card">
           <CardTitle id="playoffs-title" ref={titleRef} tabIndex={-1}>
             The playoffs
           </CardTitle>
-          {news && <Standing role="status">{news}</Standing>}
+          {(stageNews || news) && (
+            <Standing role="status">{[stageNews, news].filter(Boolean).join(" ")}</Standing>
+          )}
           <Bracket
             series={series}
             hasLeagues={hasLeagues}
@@ -147,13 +190,13 @@ const Playoffs: React.FunctionComponent<Props> = ({
           />
         </Card>
       )}
-      {season.status === "active" && !mayStillPlay && (
-        <SimulateRest seasonId={season.id} onBusy={setIsBusy} />
-      )}
-      {season.status === "active" && mayStillPlay && othersToday.length > 1 && (
-        <SimulateRest seasonId={season.id} playersTeamId={playersTeam?.id} onBusy={setIsBusy} />
-      )}
-      {current.map(cardOf)}
+      <SimulateRest
+        seasonId={season.id}
+        playersTeamId={playersTeam?.id}
+        choices={choices}
+        onBusy={setIsBusy}
+      />
+      {current.filter((one) => one !== own).map(cardOf)}
       {earlier.length > 0 && (
         <EarlierRounds>
           <summary>Series that are over ({earlier.length})</summary>
