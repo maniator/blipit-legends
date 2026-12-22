@@ -17,6 +17,9 @@ def garment(work, name):
 def jersey(athlete, work):
     v, f, w, m = garment(work, "jersey")
     v, f, w, m = clip(v, f, v[:, 1] - (BELT - 0.010), w, m)  # the belt hides the join
+    # The shirt billows over the belt without hiding it: what sagged past the top edge is lifted.
+    edge, soft = BELT + 0.004, 0.012
+    v[:, 1] = edge + soft * np.logaddexp(0, (v[:, 1] - edge) / soft) - soft * np.log(2) * np.exp(-np.abs(v[:, 1] - edge) / soft)
     # The neckband lies on the skin and moves with it, so it neither stands up nor lets skin through.
     skin = np.load(Path(work) / "torso.npz")
     lookup = Nearest(skin["v"])

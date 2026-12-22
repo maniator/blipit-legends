@@ -197,7 +197,7 @@ def glove(folder, hand, names, shapes):
     """A left-hand fielder's glove. The fingers and thumb close a little with the hand."""
     scan = load(folder, GLOVE)
     turn = np.array([[0.07172, -0.05167, -0.06877], [0.07913, 0.07474, 0.02638], [0.03372, -0.06549, 0.08437]])
-    scan.move(turn, [0.470, -0.585, 0.625])
+    scan.move(turn, [0.467, -0.589, 0.625])
     scan.color = plain(scan.color)
     scan.move(hand.axes.T, hand.origin)
     v, f, n, patches = reduced(scan, 2600)

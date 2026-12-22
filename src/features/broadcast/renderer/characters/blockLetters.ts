@@ -30,7 +30,7 @@ const GLYPHS: Record<string, readonly Stroke[]> = {
   ],
   "2": [
     [
-      [0, 1.1],
+      [0, 0.7],
       [0, 0, 1],
       [2, 0, 1],
       [2, 1.9, 1],
@@ -41,7 +41,7 @@ const GLYPHS: Record<string, readonly Stroke[]> = {
   ],
   "3": [
     [
-      [0, 1],
+      [0, 0.6],
       [0, 0, 1],
       [2, 0, 1],
       [2, 1.9, 1],
@@ -52,15 +52,16 @@ const GLYPHS: Record<string, readonly Stroke[]> = {
       [2, 1.9, 1],
       [2, 4, 1],
       [0, 4, 1],
-      [0, 3],
+      [0, 3.4],
     ],
   ],
   "4": [
     [
-      [1.45, 4],
+      [1.75, 4],
+      [1.75, 0],
       [1.45, 0],
-      [0, 2.75],
-      [2.1, 2.75],
+      [-0.25, 2.75],
+      [2.35, 2.75],
     ],
   ],
   "5": [
@@ -71,12 +72,12 @@ const GLYPHS: Record<string, readonly Stroke[]> = {
       [2, 1.65, 1],
       [2, 4, 1],
       [0, 4, 1],
-      [0, 3.1],
+      [0, 3.45],
     ],
   ],
   "6": [
     [
-      [2, 0.95],
+      [2, 0.55],
       [2, 0, 1],
       [0, 0, 1],
       [0, 4, 1],
@@ -97,7 +98,7 @@ const GLYPHS: Record<string, readonly Stroke[]> = {
   "8": [ring(0.08, 0, 1.92, 1.85), ring(0, 1.85, 2, 4)],
   "9": [
     [
-      [0, 3.05],
+      [0, 3.45],
       [0, 4, 1],
       [2, 4, 1],
       [2, 0, 1],
@@ -138,12 +139,12 @@ const GLYPHS: Record<string, readonly Stroke[]> = {
   ],
   C: [
     [
-      [2, 1.1],
+      [2, 0.8],
       [2, 0, 1],
       [0, 0, 1],
       [0, 4, 1],
       [2, 4, 1],
-      [2, 2.9],
+      [2, 3.2],
     ],
   ],
   D: [
@@ -181,7 +182,7 @@ const GLYPHS: Record<string, readonly Stroke[]> = {
   ],
   G: [
     [
-      [2, 1.1],
+      [2, 0.7],
       [2, 0, 1],
       [0, 0, 1],
       [0, 4, 1],
@@ -225,7 +226,7 @@ const GLYPHS: Record<string, readonly Stroke[]> = {
     ],
     [
       [2, 0],
-      [0.15, 2.3],
+      [0.5, 1.8],
     ],
     [
       [0.8, 1.6],
@@ -288,14 +289,14 @@ const GLYPHS: Record<string, readonly Stroke[]> = {
   ],
   S: [
     [
-      [2, 1],
+      [2, 0.6],
       [2, 0, 1],
       [0, 0, 1],
       [0, 1.95, 1],
       [2, 1.95, 1],
       [2, 4, 1],
       [0, 4, 1],
-      [0, 3],
+      [0, 3.4],
     ],
   ],
   T: [
@@ -397,7 +398,19 @@ export const canDraw = (text: string): boolean => [...plain(text)].every((c) => 
 const widthOf = (c: string) =>
   c === " " ? 1.1 : Math.max(0.6, ...GLYPHS[c].flatMap((s) => s.map(([x]) => x)));
 
-const trace = (g: CanvasRenderingContext2D, stroke: Stroke) => {
+/** Slanted strokes run on past the top and bottom of the letter, which are then cut level. */
+const runOn = (end: Point, before: Point): Point => {
+  const [x, y] = end;
+  const [dx, dy] = [x - before[0], y - before[1]];
+  if (!dx || !dy || (y > 0.01 && y < 3.99)) return end;
+  return [x + dx * (0.7 / Math.abs(dy)), y + 0.7 * Math.sign(dy)];
+};
+
+const trace = (g: CanvasRenderingContext2D, line: Stroke) => {
+  const last = line.length - 1;
+  const stroke = line.map((p, i) =>
+    i === 0 ? runOn(p, line[1]) : i === last ? runOn(p, line[last - 1]) : p,
+  );
   g.beginPath();
   stroke.forEach(([x, y, cut], i) => {
     if (!cut || i === 0 || i === stroke.length - 1) {
@@ -461,12 +474,18 @@ export const drawBlock = (g: CanvasRenderingContext2D, options: BlockText): void
   };
   g.save();
   g.lineJoin = "miter";
-  g.miterLimit = 3;
+  g.miterLimit = 10;
   g.lineCap = "square";
   for (const { color, grow } of layers) {
     g.strokeStyle = color;
     g.lineWidth = thick + (grow * 2 * height) / unit;
-    place((c) => GLYPHS[c].forEach((stroke) => trace(g, stroke)));
+    const reach = g.lineWidth / 2;
+    place((c) => {
+      g.beginPath();
+      g.rect(-9, -reach, 20, 4 + 2 * reach);
+      g.clip();
+      GLYPHS[c].forEach((stroke) => trace(g, stroke));
+    });
   }
   g.restore();
 };

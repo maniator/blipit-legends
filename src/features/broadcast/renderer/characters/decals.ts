@@ -76,7 +76,7 @@ export const createDecals = (spec: CharacterSpec, width: number): CanvasTexture 
     y: h * 0.17,
     height: h * 0.15,
     maxWidth: width * 0.36,
-    arch: h * 0.03,
+    arch: h * 0.006,
     weight: 0.19,
     layers: [{ color: FILL, grow: 0 }],
   });
@@ -93,9 +93,9 @@ export const createDecals = (spec: CharacterSpec, width: number): CanvasTexture 
     text: spec.look.abbreviation,
     x: width * 0.75,
     y: h * 0.17,
-    height: h * 0.21,
-    maxWidth: width * 0.4,
-    arch: h * 0.03,
+    height: h * 0.235,
+    maxWidth: width * 0.44,
+    arch: h * 0.006,
     weight: 0.23,
     layers: sewn(0.04),
   });
