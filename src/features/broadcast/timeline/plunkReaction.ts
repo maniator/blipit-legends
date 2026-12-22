@@ -18,6 +18,8 @@ const REACTIONS: Record<PlunkReaction, true> = {
   bat_plunked_fall: true,
   bat_plunked_fired: true,
 };
+/** Those that end on the ground or on a knee. */
+export const GOES_DOWN: ReadonlySet<MotionName> = new Set(["bat_plunked_fall", "bat_plunked_knee"]);
 export const isPlunkReaction = (motion: MotionName): motion is PlunkReaction => motion in REACTIONS;
 
 type Odds = Partial<Record<PlunkReaction, number>>;
@@ -54,13 +56,23 @@ const HARD = 43;
 const isLateAndClose = ({ before: { inning, score } }: PitchEvent): boolean =>
   inning >= 7 && Math.abs(score[0] - score[1]) <= 2;
 
+interface Blow {
+  part: PlunkedPart;
+  /** On the leg or arm away from the mound. */
+  back: boolean;
+  speed: number;
+  batterId: string | null;
+  /** Whether they have to stay on their feet. */
+  upright: boolean;
+}
+
 /**
  * Which way they take it. The part comes first; a harder pitch makes hiding it rarer and going down
  * likelier; and people have tempers, so the same hitter tends to do the same again.
  */
 export const reactionTo = (
   event: PitchEvent,
-  { part, speed, batterId }: { part: PlunkedPart; speed: number; batterId: string | null },
+  { part, back, speed, batterId, upright }: Blow,
 ): PlunkReaction => {
   const temper = cosmeticFor(`temper:${batterId}`);
   const [stoic, cross, proud] = [temper.range(0.3, 2), temper.range(0.2, 2.2), temper.next()];
@@ -74,6 +86,12 @@ export const reactionTo = (
   const odds: Odds = { ...ODDS[part] };
   const above = part === "arm" || part === "trunk";
   if (above && isLateAndClose(event)) odds.bat_plunked_fired = 4 * proud;
+  // They hop on the back leg and nurse the front elbow.
+  if (back) {
+    delete odds.bat_plunked_hop;
+    delete odds.bat_plunked_arm;
+  }
+  if (upright) for (const motion of GOES_DOWN) delete odds[motion as PlunkReaction];
   const weighed = (Object.entries(odds) as [PlunkReaction, number][]).map(
     ([motion, weight]) => [motion, weight * (leans[motion] ?? 1)] as const,
   );

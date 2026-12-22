@@ -8,7 +8,7 @@ import { cosmeticFor, styleOf } from "./cosmetic";
 import { deliveryOf } from "./delivery";
 import { mouthFor } from "./mouths";
 import type { PlunkReaction } from "./plunkReaction";
-import { isPlunkReaction } from "./plunkReaction";
+import { GOES_DOWN, isPlunkReaction } from "./plunkReaction";
 import { sampleRoot } from "./sampling";
 import type { ActorTrack, PlayScript } from "./types";
 import { weariness } from "./weariness";
@@ -130,6 +130,8 @@ const HIDES_IT: Partial<Record<PlunkReaction, { after: number; mood: Mood }>> = 
   bat_plunked_stare: { after: 0.75, mood: "annoyed" },
   bat_plunked_fired: { after: 0.6, mood: "shouting" },
 };
+/** They have had their say, and go to first as if nothing had been. */
+const OVER_IT: ReadonlySet<PlunkReaction> = new Set(["bat_plunked_tough", "bat_plunked_fired"]);
 /** The hitter a pitch got: it hurts, and then it rankles, first base or not. */
 const soreness = (
   { event, duration }: PlayScript,
@@ -142,10 +144,12 @@ const soreness = (
   const since = time - blow.t0 + blow.offset - getMotionInfo(blow.motion).markers.contact!;
   if (since < 0) return null;
   const hides = HIDES_IT[blow.motion];
-  if (hides && since > hides.after && since < SORE) return { mood: hides.mood, intensity: 0.8 };
-  if (since < SORE) return { mood: "hurt", intensity: 1 - 0.6 * clamp((since - 1) / (SORE - 1)) };
+  // Whoever is down is so until they are up.
+  const sore = GOES_DOWN.has(blow.motion) ? since + blow.t1 - time - 0.8 : SORE;
+  if (hides && since > hides.after && since < sore) return { mood: hides.mood, intensity: 0.8 };
+  if (since < sore) return { mood: "hurt", intensity: 1 - 0.6 * clamp((since - 1) / (sore - 1)) };
   // Winning the game that way makes up for it.
-  if (event.endsGame) return null;
+  if (event.endsGame || OVER_IT.has(blow.motion)) return null;
   return { mood: "annoyed", intensity: 0.5 * clamp((duration - time) / 3) };
 };
 

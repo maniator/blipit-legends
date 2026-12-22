@@ -66,18 +66,21 @@ interface Beat {
   footR?: Row;
   /** The free hand, from the back shoulder. */
   free?: ArmKey[1];
+  /** How far that hand is closed: 0 open, 1 a fist. */
+  grip?: readonly [number];
   /** Grip and direction of the bat; without one it lies on the shoulder and goes with the chest. */
   bat?: Row;
 }
+
+/** Seconds after the blow that the top hand lets go of the bat. */
+const LETS_GO = 0.18;
 
 interface Reaction {
   part: "high" | "low";
   folds: Trunk;
   beats: readonly Beat[];
-  /** Seconds from the blow until they stand there with the bat on the shoulder. */
+  /** Seconds from the blow until they stand at ease; the bat is back on the shoulder a little later. */
   lasts: number;
-  /** When the top hand lets go of the bat; it stays on a little later than this. */
-  letsGo?: number;
   /** Where they end up, if not straight back from the plate. */
   ends?: readonly [x: number, z: number];
 }
@@ -109,7 +112,7 @@ const hanging = hand("r", [0.1, -0.44, 0.16], { elbow: [0.5, -0.7, -0.5] });
 const onRibs = hand("r", [-0.36, -0.2, 0.22], { elbow: [0.3, -0.9, 0.35], turn: 20 });
 const onThigh = hand("r", [-0.16, -0.44, 0.24], { elbow: [0.6, -0.7, -0.3], turn: 20 });
 const onElbow = hand("r", [-0.33, -0.27, 0.24], { elbow: [0.4, -0.9, 0.2], turn: 30 });
-const palmUp = hand("r", [0.26, -0.24, 0.32], { elbow: [0.3, -0.9, -0.3], turn: -55 });
+const palmUp = hand("r", [0.34, -0.14, 0.32], { elbow: [0.3, -0.9, -0.3], turn: -55 });
 
 /** Bent over the ribs or the back until the breath is there again. */
 const foldsUp = (style: number): Reaction => ({
@@ -267,10 +270,11 @@ const staresDown = (style: number): Reaction => {
       { after: 0.95, body: squared(6) },
       { after: 1.1, bat },
       { after: 1.14, footR: [-0.16, 0, -0.64, 34, 0] },
-      { after: 1.25, free: palmUp },
+      { after: 1, grip: [0.5] },
+      { after: 1.25, free: palmUp, grip: [0.05] },
       { after: 1.45, body: squared(1, 4) },
-      { after: 1.75, free: palmUp },
-      { after: 2.05, free: hanging },
+      { after: 1.75, free: palmUp, grip: [0.05] },
+      { after: 2.05, free: hanging, grip: [0.5] },
       {
         after: until,
         body: squared(3),
@@ -415,15 +419,15 @@ const sitsDown = (style: number): Reaction => {
   const footR: Row = [-0.18, 0, -0.1, -14, 0];
   const sits = (back: number, nod: number): Trunk => ({
     pelvis: [0, 0.15, -0.74],
-    hips: [-12, -back, 0],
-    chest: [-6, nod, 2],
+    hips: [-12, -back, 5],
+    chest: [-10, nod, 9],
   });
-  const propped = hand("r", [0.14, -0.47, -0.24], {
+  const propped = hand("r", [0.14, -0.4, -0.24], {
     elbow: [0.5, -0.1, -0.9],
     turn: 50,
     flex: -50,
   });
-  const bat: Row = [0.28, 0.56, -0.56, 0.4, 0.8, 0.25];
+  const bat: Row = [0.3, 0.46, -0.52, 0.72, 0.5, 0.3];
   const up = 2.1 + style * 0.8;
   return {
     part: "high",
@@ -512,7 +516,7 @@ const firesUp = (): Reaction => {
         look: ELBOW,
       },
       { after: 0.62, footR: [0.12, 0, -0.18, 6, 0], footL: [0.45, 0, 0.06, -4, 8] },
-      { after: 0.8, footL: [0.58, 0.08, -0.08, 8, 20], look: [5, 1.7, 9], free: fist },
+      { after: 0.8, footL: [0.58, 0.08, -0.08, 8, 20], look: [5, 1.7, 9], free: fist, grip: [1] },
       { after: 0.98, footL: [0.72, 0, -0.26, 14, 0], footR: [0.12, 0, -0.18, 8, 14], free: pumped },
       {
         after: 1.05,
@@ -535,7 +539,8 @@ const firesUp = (): Reaction => {
         body: { pelvis: [0.6, 0.945, -0.48], hips: [8, 4, 0], chest: [2, 6, 0] },
         bat: bat(0.6, -0.46),
       },
-      { after: 2.2, free: hanging, footR: [0.4, 0, -0.5, 12, 0] },
+      { after: 1.9, grip: [1] },
+      { after: 2.2, free: hanging, grip: [0.5], footR: [0.4, 0, -0.5, 12, 0] },
       { after: 2.36, footR: [0.5, 0.05, -0.5, 4, 10] },
       { after: 2.52, footR: at(0, BAT_REST.footR, ...ends).slice(1) },
     ],
@@ -548,7 +553,7 @@ const firesUp = (): Reaction => {
  */
 const plunked = (
   { style, side }: ClipContext,
-  { part, folds, beats, lasts, letsGo = 0.18, ends = [0, -OUT] }: Reaction,
+  { part, folds, beats, lasts, ends = [0, -OUT] }: Reaction,
 ): AuthoredClip => {
   const from = inStance(style);
   const stands = stance(style);
@@ -571,7 +576,7 @@ const plunked = (
     ...batWithChest(stands.bat, stands, body!),
   ]);
   const hangs = rows(({ bat }) => bat);
-  const onShoulder = all.filter(({ after, body }) => after > 0.55 && body);
+  const onShoulder = all.filter(({ after, body }) => after >= 0.55 && body);
   return gesture({
     from,
     to: BAT_REST,
@@ -617,17 +622,18 @@ const plunked = (
       [HIT + 0.65, BAT_REST.armL],
     ],
     armR: [
-      [HIT + letsGo, batArmR],
+      [HIT + LETS_GO, batArmR],
       ...all.flatMap(({ after, free }): ArmKey[] => (free ? [[HIT + after, free]] : [])),
     ],
     gripR: [
-      [HIT + letsGo, 1],
-      [HIT + letsGo + 0.22, 0.3],
+      [HIT + LETS_GO, 1],
+      [HIT + LETS_GO + 0.22, 0.3],
       [HIT + 0.7, 0.5],
+      ...rows(({ grip }) => grip),
     ],
     onBat: [
-      [HIT + letsGo, 1, 1],
-      [HIT + letsGo + 0.18, 1, 0],
+      [HIT + LETS_GO, 1, 1],
+      [HIT + LETS_GO + 0.18, 1, 0],
     ],
   });
 };

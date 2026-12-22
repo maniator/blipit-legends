@@ -252,6 +252,16 @@ export class ActorDraft {
     if (this.isCarried(t)) this.cut(t);
   }
 
+  /** Plans something only to look at how it goes, and takes all of it back. */
+  rehearse<T>(look: () => T): T {
+    const { track, carrying } = this;
+    const before = { ...track, path: [...track.path], segments: [...track.segments] };
+    const seen = look();
+    Object.assign(track, before);
+    this.carrying = carrying;
+    return seen;
+  }
+
   /** Shapes the swing in progress at `t` once it is known where the ball goes. */
   aimSwing(t: number, aim: MotionParams["aim"]): void {
     this.track.segments = this.track.segments.map((s) =>

@@ -270,8 +270,47 @@ describe("hit by a pitch", () => {
       const quick = buildPlayScript(event, { stage: null, pacing: "fast" });
       const hitter = quick.actors.find(({ role }) => role === "batter")!;
       const taken = hitter.segments.find((s) => isPlunkReaction(s.motion))!;
-      expect(taken.motion).toMatch(/_(high|low)$/);
+      expect(taken.motion).not.toMatch(/_(fall|knee)$/);
     }
+  });
+
+  it("moves them no faster than a person, and no farther than out of the box", () => {
+    for (const one of plunked) {
+      const { script, batter, blow, motion } = one;
+      const { t1 } = batter.segments.find((s) => s.motion === motion)!;
+      const from = trunk(one, blow).hips;
+      for (let t = blow; t < t1 + 0.3; t += 0.02) {
+        const step = distance(trunk(one, t).hips, trunk(one, t + 0.02).hips);
+        expect(step / 0.02, label(script, `${motion} jumps`, t)).toBeLessThan(4);
+      }
+      const [x, , z] = trunk(one, t1).hips;
+      const away = Math.hypot(x - from[0], z - from[2]);
+      expect(away, label(script, `${motion} goes too far`, t1)).toBeLessThan(1.15);
+    }
+  });
+
+  it("sends the ball off them, and never through a leg", () => {
+    const LEGS = [
+      ["thigh_l", "calf_l", 0.07],
+      ["thigh_r", "calf_r", 0.07],
+      ["calf_l", "foot_l", 0.045],
+      ["calf_r", "foot_r", 0.045],
+    ] as const;
+    for (const { script, batter, blow, motion } of plunked)
+      for (let t = blow + 0.01; t < blow + 0.5; t += 0.01) {
+        const { pose, root, scale } = sampleActor(batter, t);
+        const joints = jointsOf(pose);
+        const ball = sampleBall(script, t)!;
+        for (const [a, b, thick] of LEGS) {
+          const [from, to] = [a, b].map((bone) => toWorld(root, scale, joints[bone]));
+          const gap = Math.min(
+            ...Array.from({ length: 21 }, (_, i) =>
+              distance(ball, from.map((v, n) => v + ((to[n] - v) * i) / 20) as unknown as Vec3),
+            ),
+          );
+          expect(gap, label(script, `${motion}: ball in ${a}`, t)).toBeGreaterThan(thick);
+        }
+      }
   });
 
   it("leaves the ball on the ground close by, and out of their way to first", () => {

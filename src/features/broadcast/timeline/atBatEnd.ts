@@ -1,5 +1,5 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { BALL_RADIUS, batterSpot, distance } from "@feat/broadcast/field/geometry";
+import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import { BALL_RADIUS, batterSpot, distance, yawToward } from "@feat/broadcast/field/geometry";
 import type { MotionName } from "@feat/broadcast/motion/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
@@ -18,10 +18,9 @@ import type { Delivery } from "./pitchSequence";
 import { receivePitch, swingAsRecorded, swingAt } from "./pitchSequence";
 import type { PlunkedPart } from "./plunk";
 import { nearestPart } from "./plunk";
-import { reactionTo } from "./plunkReaction";
+import { GOES_DOWN, reactionTo } from "./plunkReaction";
 import { recordedPitchOf } from "./recordedPitch";
 import type { ScriptDraft } from "./scriptDraft";
-import type { CrowdReaction } from "./types";
 
 /** Metres a second to first on a walk: an easy jog, or a run when the viewer is in a hurry. */
 const STROLL = 3.4;
@@ -86,9 +85,9 @@ const unwind = (
 const GETS_HIM = 0.02;
 
 /**
- * Off flesh a ball has lost nearly all of its speed: it pops up a little, drops and rolls dead, a
- * little on toward the catcher. Off the bones of an arm or a shin it comes back out in front, on the
- * side away from first base.
+ * Off flesh a ball has lost nearly all of its speed: it pops up a little and drops beside them,
+ * toward the plate and the catcher. Off the bones of an arm or a shin it comes back out in front,
+ * between their way to first and the way home from third.
  */
 const dropsOff = (
   draft: ScriptDraft,
@@ -99,12 +98,13 @@ const dropsOff = (
   const fall = (rise + Math.sqrt(rise * rise + 2 * 9.81 * (from[1] - BALL_RADIUS))) / 9.81;
   const lands = t + fall;
   const [x, , z] = from;
-  // Metres it flies, then rolls; and how far toward third base for each metre toward the mound.
-  const [out, on] = bone ? [vary.range(1.4, 2.8), vary.range(0.8, 1.8)] : [-0.2, -0.3];
-  const aside = bone ? vary.range(0.25, 0.7) : vary.range(0.4, 1);
+  // Metres it flies, then rolls; which way that is; and how far aside for each metre of it.
+  const [out, on] = bone ? [vary.range(1.4, 2.8), vary.range(0.8, 1.8)] : [0.2, 0.3];
+  const toward = bone ? -1 : 1;
+  const aside = bone ? vary.range(-0.25, 0.05) : -Math.sign(x) * vary.range(0.4, 1);
   const after = (metres: number): Vec3 => {
     const along = metres / Math.hypot(1, aside);
-    return [x - along * aside, BALL_RADIUS, z - along];
+    return [x + along * aside, BALL_RADIUS, z + along * toward];
   };
   const [down, rest] = [after(out), after(out + on)];
   const still = lands + (bone ? 1.1 : 0.75);
@@ -115,30 +115,45 @@ const dropsOff = (
 /** Metres a second from which the crowd holds its breath, and home fans boo. */
 const NASTY = 40;
 
-/** What a hit batter does to everybody else: a gasp, a pitcher who looks away, boos at home. */
-const aroundThem = (
+/** The stands hold their breath, and the home fans let the visitors' pitcher hear it. */
+const standsSee = (
   draft: ScriptDraft,
-  event: PitchEvent,
-  { t, out, speed, vary }: { t: number; out: number; speed: number; vary: Cosmetic },
+  { battingTeam, endsGame }: PitchEvent,
+  { t, speed }: { t: number; speed: number },
 ): void => {
-  const favors = event.battingTeam;
   const nasty = speed >= NASTY;
-  const crowd = (at: number, reaction: CrowdReaction, intensity: number) =>
-    draft.cue({ t: at, kind: "crowd", reaction, intensity, favors });
-  crowd(t + 0.15, "gasp", nasty ? 0.8 : 0.5);
-  if (favors === 1 && nasty) crowd(t + 1.6, "boo", 0.5);
-  // Glad to see them walk after all.
-  if (out - t > LONG) crowd(out + 0.4, "applause", 0.45);
+  const intensity = nasty ? 0.8 : 0.5;
+  draft.cue({ t: t + 0.15, kind: "crowd", reaction: "gasp", intensity, favors: battingTeam });
+  // A boo comes from whoever it goes against.
+  if (battingTeam === 1 && nasty && !endsGame)
+    draft.cue({ t: t + 1.6, kind: "crowd", reaction: "boo", intensity: 0.5, favors: 0 });
+};
+
+/** Seconds after the blow that a pitcher needs to see what he has done. */
+const SEES_IT = 0.5;
+/** Metres the catcher comes over to somebody who is down. */
+const COMES_OVER = 0.7;
+
+/** The pitcher looks away, and the catcher looks after whoever is down. */
+const playersSee = (
+  draft: ScriptDraft,
+  { t, down, vary }: { t: number; down: boolean; vary: Cosmetic },
+): void => {
   const pitcher = draft.get("P");
-  const looksAway = Math.max(t + vary.range(0.7, 1.2), pitcher.idleFrom);
+  const looksAway = Math.max(t + SEES_IT, pitcher.idleFrom);
   if (vary.chance(0.6)) pitcher.play("dejected", looksAway, "stand", 2.6);
   else pitcher.play("habit_cap", looksAway, "stand");
-};
-/** Those that end on the ground or on a knee. */
-const GOES_DOWN: ReadonlySet<MotionName> = new Set(["bat_plunked_fall", "bat_plunked_knee"]);
 
-/** Seconds after the blow from which a reaction leaves time for a look at the pitcher as well. */
-const LONG = 3.9;
+  const catcher = draft.get("C");
+  // Nothing to catch: up at once.
+  const up = catcher.play("catcher_rise", t + 0.45);
+  const { at } = catcher.where(up);
+  const him = draft.get("batter").where(up).at;
+  const yaw = yawToward(at, him);
+  const k = down ? COMES_OVER / distance(at, him) : 0.1;
+  const to: GroundPoint = [at[0] + (him[0] - at[0]) * k, at[1] + (him[1] - at[1]) * k];
+  catcher.go({ t0: up, t1: up + (down ? 1.1 : 0.5), via: [to], yaw });
+};
 
 /**
  * The pitch gets the hitter: off the body and into the dirt, and first base is theirs. The engine
@@ -157,16 +172,21 @@ const hitByPitch = (
     batter.sync({ motion, marker: "contact", at: cross, then: "bat_rest" });
   const gets = () => nearestPart(batter, ballAt, { from: cross - GETS_HIM, to: cross + GETS_HIM });
   // They all turn away from it alike, and that decides where it gets them.
-  takes("bat_plunked_high");
+  const {
+    t,
+    at: body,
+    part,
+    back,
+  } = batter.rehearse(() => {
+    takes("bat_plunked_high");
+    return gets();
+  });
   const speed = Math.hypot(...ballAt(cross).map((v, i) => v - ballAt(cross - 0.02)[i])) / 0.02;
-  const { part: first } = gets();
-  const likely = reactionTo(event, { part: first, speed, batterId: batter.track.playerId });
-  const onLeg = first === "thigh" || first === "shin";
-  // At high speed there is no time to get up again.
-  const standing = onLeg ? "bat_plunked_low" : "bat_plunked_high";
-  const reaction = hurried && GOES_DOWN.has(likely) ? standing : likely;
+  // At high speed there is no time to get up again, and nobody lies there who has just won the game.
+  const upright = hurried || event.endsGame;
+  const { playerId: batterId } = batter.track;
+  const reaction = reactionTo(event, { part, back, speed, batterId, upright });
   const out = takes(reaction);
-  const { t, at: body, part } = gets();
   const pitch = draft.ball.find((s) => s.kind === "flight" && Math.abs(s.t0 - release) < 1e-6);
   if (pitch?.kind === "flight") draft.fly({ ...pitch, t1: t, to: body });
   dropsOff(draft, { t, from: body, part, vary });
@@ -174,17 +194,26 @@ const hitByPitch = (
   // Both arms go up: the ball is dead. Nobody calls the pitch.
   callIt(draft, "ump_plate", { t: t + 0.6, call: "foul", silent: true });
   draft.revealAt = t + 0.6;
-  draft.highlight = [Math.max(0, release - 1.5), t + 2.4];
-  // Nothing to catch: the catcher gets up to look after them.
-  draft.get("C").play("catcher_rise", t + 0.45);
-  if (hurried) return awardFirst(draft, event, { t: t + 1.2, hurried });
+  const down = GOES_DOWN.has(reaction);
+  draft.highlight = [Math.max(0, release - 1.5), down ? out : t + 2.4];
+  standsSee(draft, event, { t, speed });
+  if (hurried) {
+    draft.get("C").play("catcher_rise", t + 0.45);
+    return awardFirst(draft, event, { t: t + 1.2, hurried });
+  }
+  playersSee(draft, { t, down, vary });
   // From the back of the center field camera to the whole hitter, to see where it hurts.
   const legs = part === "thigh" || part === "shin";
   draft.shot({ t: t + 0.95, kind: legs ? "runner" : "player_close", subject: "batter" });
-  // Nobody cuts away from a player who is down.
-  if (out - t > LONG && !GOES_DOWN.has(reaction))
+  // What he is looking at.
+  if (reaction === "bat_plunked_stare")
     draft.shot({ t: t + 2.6, kind: "pitcher_close", subject: "P" });
-  aroundThem(draft, event, { t, out, speed, vary });
+  // Glad to see them up again.
+  if (down)
+    draft.cue({
+      ...{ t: out + 0.4, kind: "crowd", reaction: "applause", intensity: 0.45 },
+      favors: event.battingTeam,
+    });
   return awardFirst(draft, event, { t: out, hurried });
 };
 

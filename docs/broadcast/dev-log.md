@@ -2,6 +2,15 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — More ways to take a hit by pitch
+
+- Asked by the owner: "Hit by pitch should have more reactions?", with real ones watched first. One openly licensed video of a hit batter and four photos were looked at frame by frame, next to written accounts.
+- Nine reactions instead of two: over the ribs, a sore leg, the arm, walks it off, stares, hops, a knee, falls, fired up. `timeline/plunkReaction.ts` picks by where the ball gets him, its speed, the hitter's temper and a late, close game. Nobody publishes how often each happens, so the odds are our estimate.
+- The ball hits what it reaches first at the height the engine recorded. Before, nearly all of them ended on the back leg.
+- The ball drops beside him, or comes off a bone out in front. The catcher comes over to somebody who is down, the pitcher looks away, and home fans boo a hard one.
+- Reviewed by three separate reviewers. They found a sideways jump three seconds after the hit, the wrong leg being nursed and a ball going through the front leg; `regressions/recordedPitches.test.ts` now holds all three.
+- Left: he jogs to first without a limp, and the bat leaves his hand through the body on the way, as after any walk.
+
 ## 2026-12-22 — A left-handed reliever's glove
 
 - A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.
