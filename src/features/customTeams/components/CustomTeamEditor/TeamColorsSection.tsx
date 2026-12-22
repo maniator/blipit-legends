@@ -113,11 +113,6 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, stat
       <SectionHeading>Team Colors</SectionHeading>
       <ColorsLayout>
         <PreviewColumn>
-          {in3D ? (
-            <UniformModel colors={colors} abbreviation={letters} player={player} />
-          ) : (
-            <UniformPreview colors={colors} abbreviation={state.abbreviation} />
-          )}
           {canShow3D && (
             <PreviewRow>
               <GenerateBtn
@@ -129,12 +124,17 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, stat
               </GenerateBtn>
             </PreviewRow>
           )}
+          {in3D ? (
+            <UniformModel colors={colors} abbreviation={letters} player={player} />
+          ) : (
+            <UniformPreview colors={colors} abbreviation={state.abbreviation} />
+          )}
+        </PreviewColumn>
+        <div>
           <RoadHint>
             At home your team always wears these. On the road against a team in a similar main
             color, it wears its accent, black or silver instead.
           </RoadHint>
-        </PreviewColumn>
-        <div>
           <ColorField
             id="ct-color-main"
             label="Main color"
