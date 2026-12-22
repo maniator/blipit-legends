@@ -58,7 +58,7 @@ export type BroadcastEvents = {
   };
   /** The game stopped although nobody paused it and no decision was waiting. */
   broadcast_stuck: { waiting_for: "game" | "picture"; stage: "between_innings" | "mid_inning" };
-  broadcast_choice: { setting: keyof ViewerChoices; value: ViewerChoices[keyof ViewerChoices] };
+  broadcast_choice: { setting: keyof ViewerChoices; choice: ViewerChoices[keyof ViewerChoices] };
   /** The viewer skipped a play or asked to see it again. */
   broadcast_moment: { moment: "skip" | "replay"; play: PlayName };
   broadcast_download: { item: "voices" | "offline_3d"; step: DownloadStep };

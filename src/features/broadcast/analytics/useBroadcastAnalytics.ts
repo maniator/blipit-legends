@@ -110,7 +110,7 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
       known.current = choices;
       for (const setting of Object.keys(choices) as (keyof ViewerChoices)[])
         if (choices[setting] !== before[setting])
-          track("broadcast_choice", { setting, value: choices[setting] });
+          track("broadcast_choice", { setting, choice: choices[setting] });
     }, CHOICE_SETTLES_MS);
     return () => window.clearTimeout(timer);
   }, [choices]);

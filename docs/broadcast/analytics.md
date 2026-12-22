@@ -19,7 +19,7 @@ What the game tells Google Analytics about 3D Broadcast, so that fixes start wit
 | `broadcast_unsupported`   | The device cannot show 3D                                                  |                                                                                             |
 | `broadcast_performance`   | Every five minutes, and when 3D is left or hidden                          | `watch_seconds`, `fps`, `slow_percent`, `freezes`, `sharpness`, `quality`                   |
 | `broadcast_stuck`         | Nothing happens though nobody paused and no decision waits                 | `waiting_for` (game or picture), `stage` (between_innings or mid_inning)                    |
-| `broadcast_choice`        | A setting changes, full screen and pop out included                        | `setting`, `value`                                                                          |
+| `broadcast_choice`        | A setting changes, full screen and pop out included                        | `setting`, `choice`                                                                         |
 | `broadcast_moment`        | A play is skipped or replayed                                              | `moment`, `play` (homerun, strikeout, …)                                                    |
 | `broadcast_download`      | Announcer voices or the offline copy start, finish or fail                 | `item`, `step`                                                                              |
 | `broadcast_game_finished` | A game reaches its end in 3D                                               |                                                                                             |
@@ -31,13 +31,13 @@ Add up `watch_seconds` for time spent: it survives a closed page, `visit_seconds
 
 Google Analytics lists events by name under Reports, Realtime (last 30 minutes) and Reports, Engagement, Events (after a day or so). To see details, register them once under Admin, Data display, Custom definitions, with scope "Event". They count from then on, not backwards.
 
-- As dimensions: `reason`, `quality`, `fps`, `setting`, `value`, `view`, `moment`, `play`, `item`, `step`, `finished`, `waiting_for`, `stage`
+- As dimensions: `reason`, `quality`, `fps`, `setting`, `choice`, `view`, `moment`, `play`, `item`, `step`, `finished`, `waiting_for`, `stage`
 - As metrics: `watch_seconds` and `load_seconds` (seconds), `freezes` (standard)
 
 ## Adding an event
 
 1. Add it to `BroadcastEvents` in `src/features/broadcast/analytics/events.ts`, with exact values, never `string`.
 2. Call `track("broadcast_moment", { moment: "skip", play: "homerun" })` where it happens. It is safe in the drawing loop, but report a summary rather than every frame: each event name stops after 100 per page load.
-3. List it here. A new detail also has to be registered in Google Analytics (Admin, Custom definitions) before reports can show it.
+3. List it here. Avoid `value`, which Google Analytics keeps for a number of its own. A new detail also has to be registered in Google Analytics (Admin, Custom definitions) before reports can show it.
 
 Reports never influence the game. Do not read anything back from them.

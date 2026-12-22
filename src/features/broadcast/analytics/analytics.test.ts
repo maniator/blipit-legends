@@ -216,8 +216,8 @@ describe("a visit to 3D", () => {
     view.rerender({ status, settings: { camera: "free" }, fullScreen: true });
     vi.advanceTimersByTime(2000);
     expect(reports("broadcast_choice")).toEqual([
-      { setting: "camera", value: "free" },
-      { setting: "full_screen", value: "on" },
+      { setting: "camera", choice: "free" },
+      { setting: "full_screen", choice: "on" },
     ]);
   });
 });
