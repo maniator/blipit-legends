@@ -975,7 +975,10 @@ describe("GameInner — usage reports", () => {
     </GameContext.Provider>
   );
 
-  beforeEach(() => vi.mocked(analytics.sendEvent).mockClear());
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(analytics.sendEvent).mockClear();
+  });
 
   it("reports only the finish of a game continued from a save, and only once", async () => {
     await useSaves([makeAutoSaveSlot() as SaveRecord]);

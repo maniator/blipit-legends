@@ -73,6 +73,19 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 | `loadDecision(page, decision?, { editState }?)` | Load a save that is waiting on a manager decision                                                                                                                     |
 | `fastForward(page, speed?)`                     | Speed up the page clock and skip drawing, to play complete games. Frames are capped at 100 ms of game time, screenshots are blank, and decision countdowns shrink too |
 
+`e2e/utils/helpers.network.ts` exports a `test` whose `cable` fixture cuts the connection to the site (`unplug`, `plugIn`). Use it with `context.setOffline(true)`, which tells the page but, in Chrome 145, soon stops applying to the service worker.
+
+`e2e/utils/helpers.voices.ts` holds what the announcer tests need, and is imported directly:
+
+| Helper                                                  | Purpose                                                                                      |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `installVoices(page, msPerWord?)`                       | Stand-in for the browser's speech that records every line. Copies Chrome's habits on Android |
+| `serveStudioVoices(context, options?)`                  | Small studio voice download; can hold, break, repair or cut off files, be too slow, or crash |
+| `spokenLines`, `lineOnAir`, `timesCut`                  | What was said and by which voice, what is being said now, and how often a line was cut off   |
+| `floatPicture(page)`                                    | Tells the page its picture is in a floating window (picture-in-picture)                      |
+| `installAppSwitching`, `leaveForAnotherApp`, `comeBack` | Hide the page as another app would, and show it again                                        |
+| `skipDrawing(page)`                                     | Runs 3D without drawing, for tests that listen rather than look                              |
+
 ### `data-testid` reference
 
 All stable test selectors added to the app:
