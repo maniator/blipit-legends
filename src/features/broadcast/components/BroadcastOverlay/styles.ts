@@ -14,8 +14,9 @@ export const Stage = styled.div`
   text-align: left;
 `;
 
-export const Frame = styled.div<{ $busy: boolean }>`
-  display: grid;
+export const Frame = styled.div<{ $busy: boolean; $away: boolean }>`
+  /* Out of the way of a photo, but mounted, so that open panels stay as they are. */
+  display: ${({ $away }) => ($away ? "none" : "grid")};
   grid-template:
     "bug side" auto
     "lower side" minmax(0, 1fr)

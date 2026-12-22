@@ -17,6 +17,7 @@ const SHORTCUT_HELP = [
   ["R", "Replay"],
   ["C", "Change camera"],
   ["F", "Full screen"],
+  ["P", "Take a photo"],
 ] as const;
 
 type Props = {

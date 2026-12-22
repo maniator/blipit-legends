@@ -71,11 +71,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const liveRef = React.useRef(live);
   liveRef.current = live;
   const identity = live.teams[1];
+  // Photo mode stops everything without touching the viewer's own pause or a waiting decision.
+  const [framing, setFraming] = React.useState(false);
   const sound = useBroadcastSound({
     identity,
     game: live.teams.join(" at "),
     settings,
-    paused,
+    paused: paused || framing,
     state: React.useCallback(() => liveRef.current, []),
   });
 
@@ -112,6 +114,16 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     reducedMotion,
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
+
+  // A photo also keeps the next pitch from being thrown.
+  const hold = gate?.hold;
+  React.useEffect(() => (framing ? hold?.() : undefined), [framing, hold]);
+  React.useEffect(() => {
+    if (!framing || status.phase !== "ready") return;
+    const { scene } = status;
+    scene.startPhoto();
+    return () => scene.endPhoto();
+  }, [framing, status]);
 
   // The simulator may only continue once there is a picture to show it in.
   const attach = gate?.attach;
@@ -211,6 +223,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     status,
     camera: settings.camera,
     floating: floating.active,
+    frozen: framing,
     onFrame: (scene) => {
       if (status.phase === "ready") floating.paint(status.canvas);
       const { position } = scene.camera;
@@ -277,6 +290,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             autoLevel: autoQuality(),
             size: () => ({ width: status.canvas.width, height: status.canvas.height }),
             onResetView: () => status.scene.resetFreeView(),
+          }}
+          photo={{
+            open: framing,
+            onOpenChange: setFraming,
+            take: () => status.scene.photograph(),
+            lens: () => status.scene.lens,
+            onLensChange: (fov) => status.scene.setLens(fov),
           }}
           alerts={alerts}
           voice={{ kind: sound.voice, reason: sound.voiceReason }}

@@ -43,6 +43,17 @@ export interface PictureControls {
   onResetView: () => void;
 }
 
+/** Photo mode: the moment stands still while the viewer frames and keeps a picture. */
+export interface PhotoControls {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The picture on screen in full detail, without any graphics. Throws when it cannot be drawn. */
+  take: () => HTMLCanvasElement;
+  /** Vertical angle of the lens in degrees. */
+  lens: () => number;
+  onLensChange: (fov: number) => void;
+}
+
 /** The browser's Picture-in-Picture window. */
 export interface FloatingControls {
   active: boolean;
@@ -83,6 +94,7 @@ export interface BroadcastOverlayProps {
   /** Null where the browser cannot float the game. */
   floating: FloatingControls | null;
   picture: PictureControls;
+  photo: PhotoControls;
   alerts: AlertControls;
   voice: VoiceControls;
   manager: ManagerControls;

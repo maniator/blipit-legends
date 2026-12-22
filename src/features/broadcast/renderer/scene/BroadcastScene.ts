@@ -20,7 +20,8 @@ import {
 
 import type { CameraMode } from "../cameras/CameraRig";
 import { CameraRig } from "../cameras/CameraRig";
-import { FreeCamera } from "../cameras/FreeCamera";
+import type { CameraPose } from "../cameras/FreeCamera";
+import { FreeCamera, poseOf } from "../cameras/FreeCamera";
 import { focusFor, PictureFinish } from "../finish/PictureFinish";
 import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
@@ -65,6 +66,14 @@ const PIXEL_RATIO: Record<QualityLevel, { min: number; max: number }> = {
 /** Ultra draws finer than an ordinary monitor shows, which steadies thin lines and faces. */
 const ULTRA_FINER_THAN_SCREEN = 1.5;
 
+/** Longest side of a saved photo in pixels. Bigger ones could exhaust the graphics memory. */
+const PHOTO_SIDE: Record<QualityLevel, number> = {
+  low: 1920,
+  medium: 2400,
+  high: 2880,
+  ultra: 3840,
+};
+
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
 export class BroadcastScene {
   readonly camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
@@ -76,6 +85,8 @@ export class BroadcastScene {
   private readonly governor: FrameGovernor;
   private readonly finish: PictureFinish | null;
   private free: FreeCamera | null = null;
+  /** Set while a photo is being framed; `before` is where the free view was, if it was on. */
+  private photo: { before: CameraPose | null } | null = null;
   private clock = 0;
   private size: readonly [number, number] | null = null;
   private resized = false;
@@ -212,13 +223,69 @@ export class BroadcastScene {
     this.free?.reset();
   }
 
+  /** Hands the camera on screen to the viewer, exactly as it stands. */
+  startPhoto(): void {
+    if (this.photo) return;
+    this.photo = { before: this.free?.pose() ?? null };
+    const start = this.free?.pose() ?? poseOf(this.camera, this.rig.metres);
+    this.free?.dispose();
+    this.free = new FreeCamera(this.camera, this.options.canvas, start);
+  }
+
+  /** Gives the camera back: to the broadcast, or to the free view where the viewer left it. */
+  endPhoto(): void {
+    if (!this.photo) return;
+    const { before } = this.photo;
+    this.photo = null;
+    this.setFree(false);
+    if (!before) return;
+    this.setFree(true);
+    this.free?.place(before);
+  }
+
+  /** Vertical angle of the lens in degrees. */
+  get lens(): number {
+    return this.camera.fov;
+  }
+
+  /** Only a camera the viewer holds has a lens to turn. */
+  setLens(fov: number): void {
+    this.free?.setLens(fov);
+  }
+
+  /** The picture on screen, drawn once more with finer detail, as a copy to keep. */
+  photograph(): HTMLCanvasElement {
+    const { canvas, quality } = this.options;
+    this.applySize();
+    const [width, height] = this.size ?? [canvas.width, canvas.height];
+    const longest = Math.min(PHOTO_SIDE[quality], this.renderer.capabilities.maxTextureSize);
+    const ratio = Math.max(this.renderer.getPixelRatio(), longest / Math.max(width, height));
+    const copy = document.createElement("canvas");
+    try {
+      this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(width, height, false);
+      this.camera.updateMatrixWorld();
+      this.draw();
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      const context = copy.getContext("2d", { alpha: false });
+      if (!context) throw new Error("no 2D canvas");
+      context.drawImage(canvas, 0, 0);
+    } finally {
+      this.resized = true;
+      this.applySize();
+      this.draw();
+    }
+    return copy;
+  }
+
   /** Draws one frame. `dt` is presentation time, so a paused broadcast holds still. */
   render(frame: SceneFrame | null, mode: CameraMode, dt: number): void {
     this.applySize();
     this.clock += dt;
-    this.setFree(mode === "free");
+    if (!this.photo) this.setFree(mode === "free");
     if (frame) {
-      this.rig.update(frame, mode, Math.max(dt, 1 / 120));
+      this.rig.update(frame, this.photo ? "free" : mode, Math.max(dt, 1 / 120));
       this.free?.update(
         frame.script.actors
           .filter(({ visible }) => frame.time >= visible[0] && frame.time <= visible[1])
@@ -233,6 +300,10 @@ export class BroadcastScene {
       this.ball.update(sampleBall(frame.script, frame.time), held, this.camera);
     }
     this.park.update(this.clock, dt, this.camera);
+    this.draw();
+  }
+
+  private draw(): void {
     this.renderer.info.reset();
     if (!this.finish) {
       this.renderer.render(this.scene, this.camera);
@@ -254,6 +325,7 @@ export class BroadcastScene {
   }
 
   dispose(): void {
+    this.photo = null;
     this.options.canvas.removeEventListener("webglcontextlost", this.handleLost);
     this.free?.dispose();
     this.actors.dispose();

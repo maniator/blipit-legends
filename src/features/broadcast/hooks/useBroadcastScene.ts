@@ -103,6 +103,8 @@ interface LoopOptions {
   camera: BroadcastSettings["camera"];
   /** A floating window is showing the picture, so keep drawing while the page is hidden. */
   floating?: boolean;
+  /** Nothing moves, not even a replay, until this is false again. */
+  frozen?: boolean;
   onFrame?: (scene: BroadcastScene) => void;
 }
 
@@ -116,9 +118,9 @@ const BACKGROUND_GAP_MS = 15;
 const LONGEST_WAIT = 6;
 
 export const useBroadcastLoop = (options: LoopOptions): void => {
-  const { director, status, camera, floating = false, onFrame } = options;
-  const latest = React.useRef({ camera, onFrame });
-  latest.current = { camera, onFrame };
+  const { director, status, camera, floating = false, frozen = false, onFrame } = options;
+  const latest = React.useRef({ camera, frozen, onFrame });
+  latest.current = { camera, frozen, onFrame };
   const overdue = React.useRef<() => void>(() => {});
 
   React.useEffect(() => {
@@ -131,7 +133,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       const now = performance.now();
       const seconds = (now - last) / 1000;
       last = now;
-      director.advance(seconds);
+      if (!latest.current.frozen) director.advance(seconds);
       return seconds;
     };
     let building = false;
@@ -145,9 +147,10 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       if (early) last = now;
       const shown = director.frame();
       building = !!shown && !shown.replaying && scene.prepare(shown.script);
-      const still = director.snapshot().paused && !shown?.replaying;
-      // Background frames are slow by design and say nothing about the device.
-      if (!document.hidden) scene.measure(seconds);
+      const { frozen } = latest.current;
+      const still = frozen || (director.snapshot().paused && !shown?.replaying);
+      // Frames in the background or around a photo are slow by design, not because of the device.
+      if (!document.hidden && !frozen) scene.measure(seconds);
       scene.render(shown, latest.current.camera, still ? 0 : Math.min(seconds, 0.1));
       latest.current.onFrame?.(scene);
       drawn = performance.now();

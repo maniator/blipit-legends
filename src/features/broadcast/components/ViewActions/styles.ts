@@ -27,3 +27,10 @@ export const Label = styled.span`
   font-weight: 700;
   white-space: nowrap;
 `;
+
+/** Left out on narrow stages, where three labels do not fit side by side. */
+export const WideLabel = styled(Label)`
+  ${cq.narrow} {
+    display: none;
+  }
+`;

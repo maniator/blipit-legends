@@ -61,6 +61,13 @@ const setup = (
     fullscreen: { active: false, onToggle: vi.fn() },
     floating: null,
     picture: { autoLevel: "medium", size: () => null, onResetView: vi.fn() },
+    photo: {
+      open: false,
+      onOpenChange: vi.fn(),
+      take: () => document.createElement("canvas"),
+      lens: () => 30,
+      onLensChange: vi.fn(),
+    },
     alerts: { volume: 0.5, onVolumeChange: vi.fn(), onToggleMute: vi.fn() },
     voice: { kind: "device", reason: null },
     manager: manager(),

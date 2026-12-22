@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { ANNOUNCERS } from "@feat/broadcast/booth";
+import PhotoMode from "@feat/broadcast/photo/PhotoMode";
 import { useGameContext } from "@feat/gameplay/context/index";
 
 import FinalCard from "../FinalCard";
@@ -47,6 +48,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   fullscreen,
   floating,
   picture,
+  photo,
   alerts,
   voice,
   manager,
@@ -65,7 +67,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const graphic = useGraphicQueue({
     revealed,
     pacing: settings.pacing,
-    held: playback.paused || replaying,
+    held: playback.paused || replaying || photo.open,
     unfolding: playback.unfolding,
   });
 
@@ -98,18 +100,37 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       openerRef.current.focus({ preventScroll: true });
   }, [open]);
 
-  useShortcuts(settings.shortcuts, {
+  const { onOpenChange: onPhotoOpenChange } = photo;
+  const openPhoto = deciding ? null : () => onPhotoOpenChange(true);
+  // The game stands still during a photo, but one answered elsewhere may bring up the next.
+  React.useEffect(() => {
+    if (photo.open && deciding) onPhotoOpenChange(false);
+  }, [photo.open, deciding, onPhotoOpenChange]);
+  const photoRef = React.useRef<HTMLButtonElement>(null);
+  const closePhoto = () => {
+    onPhotoOpenChange(false);
+    refocusPhoto.current = true;
+  };
+  const refocusPhoto = React.useRef(false);
+  React.useEffect(() => {
+    if (photo.open || !refocusPhoto.current) return;
+    refocusPhoto.current = false;
+    photoRef.current?.focus({ preventScroll: true });
+  }, [photo.open]);
+
+  useShortcuts(settings.shortcuts && !photo.open, {
     k: state.gameOver ? null : () => playback.onPausedChange(!playback.paused),
     n: playback.onSkip,
     r: replay ? replay.onExit : playback.onReplay,
     c: () => onSettingsChange({ camera: nextCamera(settings.camera) }),
     f: fullscreen.onToggle,
+    p: openPhoto,
     escape: panel ? () => setPanel(null) : null,
   });
 
   const controlsIdle = useIdleControls(
     overlayRef,
-    playback.paused || replaying || deciding || panel !== null || state.gameOver,
+    playback.paused || replaying || deciding || photo.open || panel !== null || state.gameOver,
   );
 
   const panelTitle =
@@ -117,7 +138,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
-      <Frame $busy={deciding || panel !== null}>
+      <Frame $busy={deciding || panel !== null} $away={photo.open}>
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
         </BugSlot>
@@ -199,7 +220,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               onTogglePanel={togglePanel}
             />
           )}
-          {!replaying && <ViewActions fullscreen={fullscreen} floating={floating} />}
+          <ViewActions
+            fullscreen={replaying ? null : fullscreen}
+            floating={replaying ? null : floating}
+            onPhoto={openPhoto}
+            photoRef={photoRef}
+          />
           {settings.camera === "free" && !deciding && panel === null && (
             <FreeViewBar
               onReset={picture.onResetView}
@@ -208,6 +234,16 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           )}
         </TransportSlot>
       </Frame>
+      {photo.open && (
+        <PhotoMode
+          photo={photo}
+          view={view}
+          teams={teams}
+          teamNames={state.teamLabels}
+          onResetView={picture.onResetView}
+          onClose={closePhoto}
+        />
+      )}
     </Stage>
   );
 };
