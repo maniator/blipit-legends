@@ -19,7 +19,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!assets/|broadcast/).*)", "destination": "/index.html" }
   ]
 }
 
