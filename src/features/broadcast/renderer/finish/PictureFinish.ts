@@ -18,7 +18,10 @@ import {
   WebGLRenderTarget,
 } from "three";
 
-import { BACKDROP, COVER, GLOW, OCCLUSION, PICTURE, SMEAR, SOFTEN, SPREAD } from "./shaders";
+import type { Focus } from "./focus";
+import { SHARP } from "./optics";
+import { OCCLUSION, SOFTEN } from "./shade";
+import { BACKDROP, COVER, GLOW, PICTURE, SMEAR, SPREAD } from "./shaders";
 import { Swing } from "./Swing";
 
 interface Recipe {
@@ -37,31 +40,26 @@ const RECIPES: Partial<Record<QualityLevel, Recipe>> = {
   ultra: { samples: 4, occlusion: 20, blur: 32, crisp: 0.5 },
 };
 
-export interface Focus {
-  /** Metres to whatever the shot is about. */
-  metres: number;
-  /** How far something infinitely distant spreads, as a share of the picture's height. */
-  blur: number;
+/**
+ * Effects left out, to time what each one costs on a real device. In the browser's console:
+ * `localStorage.broadcastFinishOff = "shade,blur,glow"` (any of the three), then reload.
+ */
+const switchedOff = (): Set<string> => {
+  try {
+    return new Set((localStorage.getItem("broadcastFinishOff") ?? "").split(","));
+  } catch {
+    // Some browsers refuse storage altogether, which is no reason to go without a picture.
+    return new Set();
+  }
+};
+
+export interface Shot {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  focus: Focus;
+  /** Seconds since the previous picture; 0 when nothing should streak. */
+  dt: number;
 }
-
-const smoothstep = (a: number, b: number, x: number): number => {
-  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
-
-/** Effects left out, such as "shade,blur,glow", to time what each one costs on a real device. */
-const SWITCHED_OFF = "broadcastFinishOff";
-
-/** Width of the lens opening in metres: a shoulder camera up close, a long box lens far away. */
-const opening = (metres: number): number => 0.045 + 0.055 * smoothstep(15, 60, metres);
-/** Past this a background turns to soup. */
-const SOFTEST = 0.015;
-
-/** What the lens does to the background follows from its opening and how much it takes in. */
-export const focusFor = (metres: number, fov: number): Focus => {
-  const height = 2 * metres * Math.tan((fov * Math.PI) / 360);
-  return { metres, blur: Math.min(SOFTEST, opening(metres) / 2 / Math.max(0.1, height)) };
-};
 
 /**
  * Draws the scene and develops it: soft shade where things touch, a lens with depth, glow and
@@ -87,7 +85,9 @@ export class PictureFinish {
   private readonly kept = new Color();
   private readonly plain = new Color();
   private seed = 0;
-  private readonly off = new Set((localStorage.getItem(SWITCHED_OFF) ?? "").split(","));
+  private readonly off = switchedOff();
+  /** The first picture takes every pass, so that each program is ready behind the loading bar. */
+  private first = true;
 
   /** Null when this device or quality level draws straight to the screen. */
   static create(renderer: WebGLRenderer, quality: QualityLevel): PictureFinish | null {
@@ -135,11 +135,16 @@ export class PictureFinish {
     this.programs = {
       occlusion: program(OCCLUSION, {}, { SAMPLES: recipe.occlusion }),
       soften: program(SOFTEN, { source: { value: this.shade[0].texture } }),
-      backdrop: program(BACKDROP, { source: colour, swing: this.swing.amount }),
+      backdrop: program(BACKDROP, {
+        source: colour,
+        swing: this.swing.amount,
+        before: this.swing.before,
+      }),
       smear: program(
         SMEAR,
         {
           source: { value: this.backdrop.texture },
+          plain: colour,
           swing: this.swing.amount,
           before: this.swing.before,
         },
@@ -227,7 +232,7 @@ export class PictureFinish {
     renderer.setClearColor(this.kept, alpha);
   }
 
-  render(scene: Scene, camera: PerspectiveCamera, focus: Focus, dt: number): void {
+  render({ scene, camera, focus, dt }: Shot): void {
     const { renderer, programs } = this;
     this.fit();
     renderer.setRenderTarget(this.main);
@@ -246,10 +251,11 @@ export class PictureFinish {
       this.pass(programs.occlusion, this.shade[0]);
       this.pass(programs.soften, this.shade[1]);
     }
-    if (this.focus.value.y > 0.0006 || this.swing.amount.value > 0) {
+    if (this.first || this.focus.value.y > SHARP || this.swing.amount.value > 0) {
       this.pass(programs.backdrop, this.backdrop);
       this.pass(programs.smear, this.smeared);
     }
+    this.first = false;
     if (this.off.has("glow")) this.fill(this.glow[0], 0);
     else this.shine();
     renderer.toneMapping = curve;

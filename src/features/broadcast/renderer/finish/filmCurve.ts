@@ -6,11 +6,11 @@ import { CustomToneMapping, ShaderChunk } from "three";
  * middle of its range, so white cloth in the sun comes out white, and only bends near the top so
  * that the brightest folds keep some shape. Film curves made for cinema turn that white grey.
  */
-const KNEE = 0.55;
+const KNEE = 0.5;
 /** Pulls light and shade apart around the tone of sunlit grass, as a camera's contrast does. */
-const CONTRAST = 1.38;
+const CONTRAST = 1.3;
 const PIVOT = 0.18;
-/** Multiplies light before the power, so that the pivot stays where it is. */
+/** Multiplies the result of the power, so that the pivot stays where it is. */
 const GAIN = PIVOT ** (1 - CONTRAST);
 
 const ROOM = 1 - KNEE;

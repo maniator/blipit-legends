@@ -38,6 +38,15 @@ describe("Swing", () => {
     expect(after(cameraAt(0), cameraAt(0.01), 0)).toBe(0);
   });
 
+  it("leaves no streak when the window changes shape or a picture comes late", () => {
+    const wider = cameraAt(0.01);
+    wider.aspect = 2;
+    wider.updateProjectionMatrix();
+    expect(after(cameraAt(0), wider)).toBe(0);
+    // The clock reports at most a tenth of a second, however long it really took.
+    expect(after(cameraAt(0), cameraAt(0.05), 0.1)).toBe(0);
+  });
+
   it("starts without a streak", () => {
     const swing = new Swing();
     swing.follow(cameraAt(1), FRAME);

@@ -32,7 +32,10 @@ export interface Atmosphere {
   floodlights: number;
 }
 
-/** Linear-light values are tuned for the curve in finish/filmCurve.ts: sunlit white just clips. */
+/**
+ * Linear-light values are tuned for the curve in finish/filmCurve.ts: sunlit white comes
+ * out just short of white.
+ */
 export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
   day: {
     sun: new Vector3(-0.62, 0.72, -0.16).normalize(),
@@ -54,7 +57,7 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
   sunset: {
     sun: new Vector3(-0.78, 0.36, 0.2).normalize(),
     sunColor: "#ffd2a1",
-    sunPower: 6.8,
+    sunPower: 6,
     zenith: "#5b88d0",
     horizon: "#c9b2b4",
     glow: "#ffa45c",
@@ -63,7 +66,7 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     ground: "#57553f",
     skyLight: "#b4c4e4",
     skyFill: 0.55,
-    environment: 1.2,
+    environment: 1.8,
     fogColor: "#b9a6a4",
     fogDensity: 0.0008,
     floodlights: 0.55,

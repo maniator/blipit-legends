@@ -31,6 +31,7 @@ const SHADOW_SIZE: Record<QualityLevel, number> = {
   ultra: 4096,
 };
 const SHADOW_DEPTH = 220;
+const LOW_NIGHT = 1.7;
 
 export interface Lighting {
   group: Group;
@@ -92,7 +93,10 @@ export const createLighting = (
   // Stands in for the park's own light until `settle`, and for the picture that takes it.
   const early = new HemisphereLight(a.skyLight, a.ground, a.skyFill + 0.9);
   group.add(early);
-  if (a.floodlights > 0.8 && quality !== "low") {
+  const night = a.floodlights > 0.8;
+  // Low goes without the far banks below; more light from all around keeps its stands visible.
+  const ambient = a.environment * (night && quality === "low" ? LOW_NIGHT : 1);
+  if (night && quality !== "low") {
     // Banks on the other side of the park fill in, as they do at a real night game.
     const fill = new DirectionalLight("#eaf0ff", 1.9);
     fill.position.set(0.4, 0.6, 0.75);
@@ -115,7 +119,7 @@ export const createLighting = (
   renderer.shadowMap.type = PCFShadowMap;
   // Every light level here assumes this curve; without it the park looks grey and flat.
   loadFilm(renderer);
-  scene.environmentIntensity = a.environment;
+  scene.environmentIntensity = ambient;
   const fog = new FogExp2(new Color(a.fogColor), a.fogDensity);
   scene.fog = fog;
   const settle = (park: Object3D): void => {
@@ -126,7 +130,7 @@ export const createLighting = (
     scene.environmentIntensity = 1;
     environment = environmentFrom(renderer, scene, park, sky);
     early.visible = false;
-    scene.environmentIntensity = a.environment;
+    scene.environmentIntensity = ambient;
     if (ours) scene.environment = environment.texture;
     old?.free();
   };

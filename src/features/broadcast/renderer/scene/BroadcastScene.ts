@@ -16,7 +16,8 @@ import type { CameraMode } from "../cameras/CameraRig";
 import { CameraRig } from "../cameras/CameraRig";
 import { FreeCamera } from "../cameras/FreeCamera";
 import { loadFilm } from "../finish/filmCurve";
-import { focusFor, PictureFinish } from "../finish/PictureFinish";
+import { focusFor } from "../finish/focus";
+import { PictureFinish } from "../finish/PictureFinish";
 import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
 import { FrameGovernor } from "./FrameGovernor";
@@ -71,6 +72,7 @@ export class BroadcastScene {
   private readonly governor: FrameGovernor;
   private readonly finish: PictureFinish | null;
   private free: FreeCamera | null = null;
+  private calm: boolean;
   private clock = 0;
   private size: readonly [number, number] | null = null;
   private resized = false;
@@ -96,6 +98,7 @@ export class BroadcastScene {
     this.camera.lookAt(0, 0, -42);
     this.camera.fov = 48;
     this.camera.updateProjectionMatrix();
+    this.calm = options.reducedMotion;
     park.setReducedMotion(options.reducedMotion);
   }
 
@@ -191,6 +194,7 @@ export class BroadcastScene {
   }
 
   setReducedMotion(reduced: boolean): void {
+    this.calm = reduced;
     this.park.setReducedMotion(reduced);
   }
 
@@ -238,7 +242,13 @@ export class BroadcastScene {
     }
     const focus = focusFor(this.rig.metres, this.camera.fov);
     // Whoever flies the camera decides what to look at, so nothing is left soft.
-    this.finish.render(this.scene, this.camera, this.free ? { ...focus, blur: 0 } : focus, dt);
+    // Nor does it streak, and neither for viewers who asked for less motion.
+    this.finish.render({
+      scene: this.scene,
+      camera: this.camera,
+      focus: this.free ? { ...focus, blur: 0 } : focus,
+      dt: this.free || this.calm ? 0 : dt,
+    });
   }
 
   /** Real frame durations in, resolution changes out. */

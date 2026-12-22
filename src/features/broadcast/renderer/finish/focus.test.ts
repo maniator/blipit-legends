@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { focusFor } from "./PictureFinish";
+import { focusFor } from "./focus";
+import { SHARP } from "./optics";
 
 /** Share of the picture's height that something at `z` spreads to either side. */
 const spread = (metres: number, fov: number, z: number): number =>
@@ -19,6 +20,10 @@ describe("focusFor", () => {
 
   it("keeps a wide view of the whole field sharp", () => {
     expect(spread(80, 40, 400) * 1080).toBeLessThan(1);
+  });
+
+  it("keeps the outfield wall sharp behind a play in the infield", () => {
+    expect(spread(55, 16, 120)).toBeLessThan(SHARP);
   });
 
   it("focuses on the subject", () => {
