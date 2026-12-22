@@ -81,6 +81,17 @@ describe.each(["realistic", "brisk", "fast"] as const)("umpires at %s speed", (p
           if (!by || (call !== "out" && call !== "safe" && call !== "foul")) continue;
           const rig = new CameraRig(camera);
           const bag = call === "foul" ? null : bagOf(by);
+          // At the plate that includes whoever takes the throw and the runner coming in.
+          const people =
+            by.role === "ump_plate" && bag
+              ? script.actors.filter(
+                  (track) =>
+                    !track.role.startsWith("ump_") &&
+                    track.visible[1] > called &&
+                    metresBetween(sampleRoot(track, called - 0.4).at, bag) < 2.2,
+                )
+              : [];
+          const seen = people.map(() => 0);
           let seconds = 0;
           let play = 0;
           for (let t = called - 1.5; t < Math.min(script.duration, called + 1.1); t += FRAME) {
@@ -92,16 +103,40 @@ describe.each(["realistic", "brisk", "fast"] as const)("umpires at %s speed", (p
             if (t >= called && inside(chest) && height > TALL) seconds += FRAME;
             if (bag && t > called - 0.3 && t < called + 0.5 && inside([bag[0], 0.1, bag[1]]))
               play += FRAME;
+            if (t > called - 0.8 && t < called)
+              people.forEach((track, i) => {
+                const { root: body, scale: size } = sampleActor(track, t);
+                if (inside(toWorld(body, size, [0, 1, 0]))) seen[i] += FRAME;
+              });
           }
           const where = label(script, call, called);
           if (seconds < LONG) missed.push(`${where}: umpire for ${seconds.toFixed(1)} s`);
           if (bag && play < 0.7) missed.push(`${where}: bag for ${play.toFixed(1)} s`);
+          people.forEach(({ role }, i) => {
+            if (seen[i] < 0.6) missed.push(`${where}: ${role} for ${seen[i].toFixed(1)} s`);
+          });
         }
       }
       expect(missed).toEqual([]);
     },
     60_000,
   );
+
+  it("does not cut twice in a hurry on the way to a call", () => {
+    const hurried: string[] = [];
+    for (const script of game) {
+      const called = callsIn(script).find(({ call }) => call === "out" || call === "safe");
+      const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"));
+      if (!called || !contact) continue;
+      const shots = script.shots.filter(({ t }) => t > contact.t + 0.5 && t < called.t);
+      shots.slice(1).forEach(({ t }, i) => {
+        const seconds = t - shots[i].t;
+        if (seconds < 1.2)
+          hurried.push(`${label(script, shots[i].kind, t)}: ${seconds.toFixed(1)} s`);
+      });
+    }
+    expect(hurried).toEqual([]);
+  });
 
   it("calls a play from beside the bag", () => {
     for (const script of game)

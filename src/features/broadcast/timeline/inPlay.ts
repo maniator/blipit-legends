@@ -109,7 +109,13 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     // Umpires let the runner get there before they call it, unless the ball wins by a mile.
     const close = !more && beaten - arrive < CLOSE;
     const calledAt = close ? Math.max(beaten + 0.25, arrive + 0.75) : arrive + (more ? 0.5 : 0.75);
-    callAtBag(draft, bag, { t: calledAt, call: "out", from: contactAt + MOVES_IN, more });
+    callAtBag(draft, bag, {
+      t: calledAt,
+      call: "out",
+      from: contactAt + MOVES_IN,
+      beaten,
+      more,
+    });
     settledAt = Math.max(settledAt, calledAt);
     headIn(draft, roleOf(move), { t: beaten + 2, team: event.battingTeam });
   });
@@ -202,7 +208,7 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
     // With a throw coming, umpires wait to see it land before they say anything.
     const t = Math.max(arrive + 0.5, runner === close ? thrown + 0.5 : 0);
     const more = runner !== decisive;
-    callAtBag(draft, bag, { t, call: "safe", from: contactAt + MOVES_IN, more });
+    callAtBag(draft, bag, { t, call: "safe", from: contactAt + MOVES_IN, beaten: arrive, more });
     settledAt = Math.max(settledAt, t);
   });
   for (const runner of safe) {

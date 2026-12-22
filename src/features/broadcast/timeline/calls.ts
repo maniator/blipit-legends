@@ -20,13 +20,14 @@ const AT_BAG: Record<Bag, Umpire> = {
 
 /**
  * From the bag to where its umpire watches a play there: about five metres off, square to the
- * throw, out of the runner's way and facing the main cameras.
+ * throw, out of the runner's way and facing the main cameras. At the plate it is a step off the
+ * first base line extended, across from the runner and the tag.
  */
 const ANGLE: Record<Bag, GroundPoint> = {
   0: [0.3, -4.9],
   1: [1.6, -4.7],
   2: [-0.3, -4.9],
-  3: [-1.8, 1],
+  3: [1.5, 1.3],
 };
 
 const SIGNAL: Partial<Record<UmpireCall, MotionName>> = {
@@ -39,8 +40,10 @@ const SIGNAL: Partial<Record<UmpireCall, MotionName>> = {
 
 /** Seconds the picture stays with a call, so that the signal can be read. */
 const ON_AIR = 1.2;
-/** Seconds before a call that a camera cutting to the bag has to be there, to see the play. */
-const CUT = 1.3;
+/** Seconds a camera cutting to the bag has to be there before the call, and before the runner. */
+const CUT = { call: 1.3, runner: 1 };
+/** Seconds a picture has to have been on for a cut away from it not to look like a mistake. */
+const SETTLED = 1.6;
 /** A throw that lands this long before the call is followed all the way instead. */
 const LANDED = 0.4;
 /** Metres a second an umpire hustles at most, and moves when there is time. */
@@ -68,8 +71,9 @@ export const callAtBag = (
     t,
     call,
     from,
+    beaten = t,
     more = false,
-  }: { t: number; call: "out" | "safe"; from: number; more?: boolean },
+  }: { t: number; call: "out" | "safe"; from: number; beaten?: number; more?: boolean },
 ): void => {
   const umpire = AT_BAG[bag];
   const actor = draft.get(umpire);
@@ -91,7 +95,7 @@ export const callAtBag = (
     actor.go({ t0: free, t1: free + seconds, via: [set], yaw, then: "umpire_ready" });
   else actor.face(free, yaw);
   callIt(draft, umpire, { t, call, silent: more });
-  if (!more) draft.call = { by: umpire, bag, t, until: t + ON_AIR };
+  if (!more) draft.call = { by: umpire, bag, beaten, t, until: t + ON_AIR };
 };
 
 const CATCHES: Record<DefensivePosition, Umpire> = {
@@ -151,25 +155,32 @@ const COVERS = 2.5;
  */
 export const showCall = (draft: ScriptDraft): void => {
   if (!draft.call) return;
-  const { by, bag, t, until } = draft.call;
+  const { by, bag, beaten, t, until } = draft.call;
   const base = bagSpot(bag);
   const [cover] = DEFENSIVE_POSITIONS.map((role) => ({
     role,
     metres: distance(draft.get(role).where(t).at, base),
   })).sort((a, b) => a.metres - b.metres);
-  // At the plate the umpire is on the camera's side of it, so the umpire is the nearer aim.
-  const subject = bag !== 3 && cover.metres < COVERS ? cover.role : by;
+  const subject = cover.metres < COVERS ? cover.role : by;
   const showing = (at: number) =>
     draft.shots.filter((shot) => shot.t < at).sort((a, b) => b.t - a.t)[0];
   const leg = draft.ball.find(({ t0, t1 }) => t >= t0 && t < t1);
   const landed = leg?.kind === "held" && leg.by === cover.role ? leg.t0 : Infinity;
   const now = showing(landed);
-  const follows = now !== undefined && now.subject !== null && INFIELD.includes(now.kind);
-  const stays = bag !== 3 && landed <= t - LANDED && follows;
-  const on = stays ? landed : t - CUT;
+  // From the side the umpire at the plate would be off the edge of a phone.
+  const cameras = bag === 3 ? INFIELD.slice(0, 1) : INFIELD;
+  const follows = now !== undefined && now.subject !== null && cameras.includes(now.kind);
+  const stays = landed <= t - LANDED && follows;
+  let on = stays ? landed : Math.min(t - CUT.call, beaten - CUT.runner);
+  const last = showing(on);
+  if (!stays && last && last.t > on - SETTLED) {
+    // Two cuts in a row are one too many. One that was about to show the runner becomes this one.
+    if (last.kind === "runner") on = last.t;
+    else if (showing(last.t)) draft.shots.splice(draft.shots.indexOf(last), 1);
+  }
   const kept = draft.shots.filter((shot) => shot.t < on || shot.t >= until);
   draft.shots.splice(0, draft.shots.length, ...kept);
   if (stays) return;
-  const kind = INFIELD.find((other) => other !== showing(on)?.kind)!;
+  const kind = cameras.find((other) => other !== showing(on)?.kind) ?? cameras[0];
   draft.shot({ t: on, kind, subject });
 };

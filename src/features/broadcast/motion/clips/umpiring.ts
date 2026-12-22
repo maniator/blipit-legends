@@ -233,31 +233,64 @@ export const umpireSafe: ClipBuilder = () => {
   };
 };
 
-/** Dead ball: both open hands up beside the head, palms to the field. */
+/** Dead ball: both open hands are thrown up past the head, settle beside it and come down. */
 export const umpireFoul: ClipBuilder = () => {
   const call = 0.55;
-  const down = call + 0.7;
-  const up = { raise: 118, forward: 28, external: 88, bend: 48 };
+  const down = call + 0.75;
+  const hands = (raise: number, forward: number, bend: number) => ({
+    raise,
+    forward,
+    external: 88,
+    bend,
+  });
+  const [thrown, back, eased, low] = [
+    hands(128, 24, 34),
+    hands(114, 32, 56),
+    hands(108, 34, 66),
+    hands(84, 38, 82),
+  ];
   return {
     ...rise(1.4),
     duration: down + 0.6,
     loop: false,
     markers: { call },
-    pelvis: [key(0, SLOT.pelvis), [0.45, 0, 0.965, -0.02], [down + 0.5, 0, 0.972, 0]],
-    hips: [key(0, SLOT.hips), [0.45, 0, 2, 0], [down + 0.5, 0, 2, 0]],
-    chest: [key(0, SLOT.chest), [0.45, 0, -3, 0], [down, 0, -2, 0], [down + 0.5, 0, 2, 0]],
+    pelvis: [
+      key(0, SLOT.pelvis),
+      [0.45, 0, 0.955, -0.03],
+      [call + 0.08, 0, 0.978, -0.01],
+      [call + 0.4, 0, 0.965, -0.02],
+      [down + 0.5, 0, 0.972, 0],
+    ],
+    hips: [
+      key(0, SLOT.hips),
+      [0.45, 0, 3, 0],
+      [call + 0.4, 3, 2, 0],
+      [down, 6, 2, 0],
+      [down + 0.5, 0, 2, 0],
+    ],
+    chest: [
+      key(0, SLOT.chest),
+      [call, 0, -6, 0],
+      [call + 0.22, 2, 1, 0],
+      [down, 6, 0, 1],
+      [down + 0.5, 0, 2, 0],
+    ],
     armL: [
       [0, slotArmL],
       [0.28, hand("l", [0.05, -0.18, 0.32], { turn: 20 })],
-      [call, joints("l", up)],
-      [down, joints("l", up)],
+      [call, joints("l", thrown)],
+      [call + 0.2, joints("l", back)],
+      [call + 0.5, joints("l", eased)],
+      [down, joints("l", low)],
       [down + 0.55, standArmL],
     ],
     armR: [
       [0, slotArmR],
       [0.28, hand("r", [0.05, -0.18, 0.32], { turn: 20 })],
-      [call, joints("r", up)],
-      [down, joints("r", up)],
+      [call, joints("r", thrown)],
+      [call + 0.23, joints("r", back)],
+      [call + 0.54, joints("r", eased)],
+      [down + 0.05, joints("r", low)],
       [down + 0.55, standArmR],
     ],
     gripL: [[0, 0.1]],
@@ -270,6 +303,7 @@ export const umpireFair: ClipBuilder = () => {
   const call = 0.5;
   const down = call + 1.05;
   const point = joints("r", { raise: 86, forward: 78, external: 30, bend: 8, turn: 60 });
+  const held = joints("r", { raise: 81, forward: 74, external: 32, bend: 18, turn: 60 });
   const pulled = joints("r", { raise: 74, forward: 66, external: 40, bend: 62, turn: 50 });
   return {
     duration: down + 0.55,
@@ -290,10 +324,10 @@ export const umpireFair: ClipBuilder = () => {
       [0, standArmR],
       [0.28, pulled],
       [call, point],
-      [call + 0.3, point],
+      [call + 0.28, held],
       [call + 0.48, pulled],
       [call + 0.66, point],
-      [down, point],
+      [down, held],
       [down + 0.5, standArmR],
     ],
     footL: [key(0, STAND.footL)],
