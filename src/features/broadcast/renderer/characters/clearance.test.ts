@@ -4,7 +4,7 @@ import { Quaternion, Texture, TextureLoader, Vector3 } from "three";
 import { beforeAll, expect, it, vi } from "vitest";
 
 import { loadCharacterAssets, type PartGeometry } from "./assets";
-import { clearOfLegs, depthIn, LEG_BONES, measureLegs } from "./clearance";
+import { clearOfLeg, depthIn, measureLegs } from "./clearance";
 import { applyShapes } from "./shape";
 
 const FOLDER = path.resolve("public/broadcast/characters");
@@ -13,6 +13,7 @@ const BUILDS = [
   { heavy: 0.5, power: 0.6 },
   { heavy: 0, power: 0.95 },
 ];
+const OUT = new Vector3(1, 0, 0);
 let pants: PartGeometry;
 
 beforeAll(async () => {
@@ -27,7 +28,7 @@ beforeAll(async () => {
 
 const posed = (build: Record<string, number>) => {
   const legs = measureLegs(pants, build);
-  return LEG_BONES.map((name) => ({
+  return (["thigh_l", "calf_l"] as const).map((name) => ({
     limb: legs[name],
     at: legs[name].start.clone(),
     turn: new Quaternion(),
@@ -50,13 +51,13 @@ it("moves a bat that hangs in the leg to its surface, and leaves others alone", 
   for (const build of BUILDS) {
     const legs = posed(build);
     const hand = new Vector3(0.27, 1.0, 0.02);
-    const along = clearOfLegs(new Vector3(-0.12, -1, 0).normalize(), hand, legs);
+    const along = clearOfLeg(new Vector3(-0.12, -1, 0).normalize(), hand, legs, OUT);
     for (let from = 0.2; from < 0.72; from += 0.04)
       for (const { limb } of legs)
         expect(
           depthIn(limb, hand.clone().addScaledVector(along, from), new Vector3()),
         ).toBeLessThan(0.004);
     const free = new Vector3(0.4, -1, 0.3).normalize();
-    expect(clearOfLegs(free.clone(), hand, legs).angleTo(free)).toBeLessThan(1e-6);
+    expect(clearOfLeg(free.clone(), hand, legs, OUT).angleTo(free)).toBeLessThan(1e-6);
   }
 });

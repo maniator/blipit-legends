@@ -16,12 +16,13 @@ import {
 import { assemble, liningOf } from "./assemble";
 import type { CharacterAssets, Level } from "./assets";
 import {
-  clearOfLegs,
+  clearOfLeg,
+  EasedOffset,
   LEG_BONES,
   type LegBone,
   type Limb,
   measureLegs,
-  type PosedLimb,
+  STROLL,
 } from "./clearance";
 import { createDecals } from "./decals";
 import { EXPRESSIONS, LivingFace } from "./expression";
@@ -155,20 +156,28 @@ export const createCharacter = (
   const locate = (side: "l" | "r", rotation: Quaternion) => trace(hands[side], at[side], rotation);
 
   const grip = new Vector3();
-  const legs = LEG_BONES.map((name) => ({
-    bone: rig.bone(name),
-    name,
-    at: new Vector3(),
-    turn: new Quaternion(),
-  }));
+  const asked = new Vector3();
+  const aside = new EasedOffset();
+  const outward = new Vector3();
+  const legs = Object.fromEntries(
+    LEG_BONES.map((name) => [
+      name,
+      { bone: rig.bone(name), at: new Vector3(), turn: new Quaternion() },
+    ]),
+  ) as Record<LegBone, { bone: ReturnType<typeof rig.bone>; at: Vector3; turn: Quaternion }>;
   let limbs: Record<LegBone, Limb> | null = null;
-  const posedLegs = (): PosedLimb[] => {
+  /** Turns `along` out of the leg beside the hand that holds the bat. */
+  const keepClear = (side: "l" | "r") => {
     const pants = (assets.levels.get("mid") ?? assets.levels.get("near")!).get("pants")!;
     const measured = (limbs ??= measureLegs(pants, identity.shapes));
-    return legs.map(({ bone, name, at, turn }) => {
-      trace(bone, at, turn);
-      return { limb: measured[name], at, turn };
-    });
+    for (const { bone, at, turn } of Object.values(legs)) trace(bone, at, turn);
+    const [own, other] = side === "l" ? (["l", "r"] as const) : (["r", "l"] as const);
+    outward.copy(legs[`thigh_${own}`].at).sub(legs[`thigh_${other}`].at).normalize();
+    const posed = ([`thigh_${own}`, `calf_${own}`] as const).map((name) => ({
+      limb: measured[name],
+      ...legs[name],
+    }));
+    clearOfLeg(along, grip, posed, outward);
   };
 
   const living = new LivingFace(spec.id);
@@ -197,9 +206,10 @@ export const createCharacter = (
       living.update(cue, gaze);
       EXPRESSIONS.forEach((name, i) => (influences[i] = living.values[name]));
     },
-    setBat: (direction, held) => {
+    setBat: (direction, held, carry) => {
       if (!direction) {
         if (bat) bat.visible = false;
+        aside.reset();
         return;
       }
       if (!bat) {
@@ -222,11 +232,14 @@ export const createCharacter = (
       const hand = hands[bottom];
       if (bat.parent !== hand) hand.add(bat);
       locate(bottom, handTurn);
-      // Only a bat that points down can meet a leg.
-      if (along.y < 0) {
+      asked.copy(along);
+      // Only a bat that points down can meet a leg, and at a run the leg swings past it.
+      if (along.y < 0 && (carry?.pace ?? 0) < STROLL[1]) {
         grip.copy(GRIPS[bottom]).applyQuaternion(handTurn).add(at[bottom]);
-        clearOfLegs(along, grip, posedLegs());
+        keepClear(bottom);
       }
+      aside.ease(along.sub(asked), carry);
+      along.add(asked).normalize();
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
     },
