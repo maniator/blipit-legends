@@ -41,6 +41,8 @@ const gameRow = css`
 
 export const GameRow = styled.div`
   ${gameRow}
+  /* On narrow phones the buttons of a game that was left go below its score. */
+  flex-wrap: wrap;
 `;
 
 /** A finished game. The whole row opens its breakdown. */
@@ -96,6 +98,7 @@ export const GameRowResult = styled.span`
 `;
 
 export const GameRowStatus = styled.span<{ $status: "scheduled" | "in_progress" | "completed" }>`
+  white-space: nowrap;
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme, $status }) =>
     $status === "in_progress" ? theme.colors.statusSuccess : theme.colors.textFaint};
