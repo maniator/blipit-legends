@@ -980,6 +980,16 @@ development_status:
     priority: P3
     description: "Story 22.8: Once the open 3D pull requests are in"
 
+  22-9-posthog-instead-of-google-analytics:
+    status: in-progress
+    priority: P2
+    description: "Story 22.9: Cookie-free, in BlipIt's own PostHog project"
+
+  22-10-ask-before-cookies-and-recordings:
+    status: backlog
+    priority: P2
+    description: "Story 22.10: After 22.9. Off until the owner approves pictures of it"
+
   epic-22-retrospective:
     status: optional
     description: "Epic 22 retrospective"

@@ -1,11 +1,11 @@
 # 3D Broadcast — Usage reports
 
-What the game tells Google Analytics about 3D Broadcast, so that fixes start with what players really run into.
+What the game tells PostHog about 3D Broadcast, so that fixes start with what players really run into.
 
-- Only the live site (`blipit.net`) reports. Previews, local builds and tests do not, because `src/index.html` loads Google Analytics there only.
-- Nothing is sent when Google Analytics is blocked or the device is offline. A start that fails because the player is offline is therefore missing from the reports.
+- Only the live site (`blipit.net`) reports. Previews, local builds and tests do not, see [../analytics.md](../analytics.md).
+- Nothing is sent when PostHog is blocked or the device is offline. A start that fails because the player is offline is therefore missing from the reports.
 - No player, team or save names, no seeds, nothing anybody typed. Values are fixed codes, numbers and yes/no. `sendEvent` drops any text with a space or a capital letter.
-- Google Analytics adds device type, browser, system, screen size and country by itself.
+- Every event also says the device type, browser and system.
 - Vercel Analytics counts page visits only. Its custom events need a paid plan.
 
 ## Events
@@ -36,17 +36,12 @@ Reading them right:
 
 ## Seeing them
 
-Google Analytics lists events by name under Reports, Realtime (last 30 minutes) and Reports, Engagement, Events (after a day or so). To see details, register them once under Admin, Data display, Custom definitions, with scope "Event". They count from then on, not backwards.
-
-- As dimensions: `reason`, `quality`, `fps`, `setting`, `choice`, `view`, `moment`, `play`, `item`, `step`, `finished`, `waiting_for`, `stage`, `load`, `camera`, `pace`, `picture`, `time_of_day`, `announcers`, `captions`, `manager`, `place`
-- As metrics: `watch_seconds` and `load_seconds` (seconds), `freezes` (standard)
-
-All of these were registered on December 21, 2026.
+PostHog lists events as they arrive under Activity. Every detail can be used in a chart straight away.
 
 ## Adding an event
 
 1. Add it to `BroadcastEvents` in `src/features/broadcast/analytics/events.ts`, with exact values, never `string`.
 2. Call `track("broadcast_moment", { moment: "skip", play: "homerun" })` where it happens. It is safe in the drawing loop, but report a summary rather than every frame: each event name stops after 1,000 per page load.
-3. List it here. Avoid `value`, which Google Analytics keeps for a number of its own. A new detail also has to be registered in Google Analytics (Admin, Custom definitions) before reports can show it.
+3. List it here.
 
 Reports never influence the game. Do not read anything back from them.

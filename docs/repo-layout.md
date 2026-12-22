@@ -305,7 +305,8 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     │   ├── hooks/
     │   │   └── useCustomTeams.ts   # useLiveRxQuery wrapper for the customTeams RxDB collection
     │   └── utils/
-    │       ├── analytics.ts        # sendEvent: fixed codes to Google Analytics, live site only
+    │       ├── analytics.ts        # sendEvent: fixed codes to PostHog (public/visits.js), live site only
+    │       ├── reportPages.ts      # Reports each page that opens, by its route
     │       ├── logger.ts           # Shared colored console logger; exports createLogger(tag) + appLog singleton
     │       ├── mediaQueries.ts     # Breakpoints + mq helpers: mq.mobile, mq.desktop, mq.tablet, mq.notMobile
     │       ├── rng.ts              # Seeded PRNG (mulberry32): initSeed, reinitSeed, random, getSeed, getRngState, restoreRng, restoreSeed, generateFreshSeed

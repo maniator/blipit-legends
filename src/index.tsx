@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 
 import { followEngineLink } from "@feat/gameplay/engineAdapter/switch";
 import { theme } from "@shared/theme";
+import { reportPages } from "@shared/utils/reportPages";
 import { initSeed } from "@shared/utils/rng";
 import { Analytics } from "@vercel/analytics/react";
 import { RouterProvider } from "react-router";
@@ -15,6 +16,7 @@ import { router } from "./router";
 
 followEngineLink();
 initSeed();
+reportPages(router);
 
 /** Whoever saved 3D for offline gets its newer files too, once the page has settled. */
 const UPDATE_DELAY_MS = 15_000;
