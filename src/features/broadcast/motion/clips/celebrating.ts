@@ -9,13 +9,33 @@ const nth = (style: number): number => Math.round(style * 16);
 
 /** Fists pumped, arms thrown up, or bouncing with both arms going: everyone has their own way. */
 export const celebrate: ClipBuilder = ({ style }) => {
-  const { touch: _touch, ...take } = celebratingTake("cheer", nth(style));
+  // The first cheer only holds its arms up: that one is for `hop`.
+  const { touch: _touch, ...take } = celebratingTake("cheer", 1 + (nth(style) % 3));
   return { ...take, loop: true, markers: {}, gripL: [[0, 0.9]], gripR: [[0, 0.95]] };
+};
+
+/** Half the time between two claps, and how much further apart than recorded the hands go. */
+const BEAT = 0.25;
+const HEARTY = 2.4;
+
+/** The people recorded clapped politely. Hands still meet where they met, but swing wider. */
+const applaud = (keys: TakeKeys["armL"], out: 1 | -1): TakeKeys["armL"] => {
+  const [first, last] = [keys[0][0], keys[keys.length - 1][0]];
+  return keys.map(([t, goal]) => {
+    const near = keys.filter(([other]) => Math.abs(other - t) <= BEAT);
+    const closed = Math.min(...near.map(([, { at }]) => at[0] * out));
+    const wider = Math.min(0.16, (goal.at[0] * out - closed) * (HEARTY - 1));
+    // Nothing extra at either end, so that it goes round.
+    const apart = wider * Math.min(1, (t - first) / BEAT, (last - t) / BEAT);
+    const [x, y, z] = goal.at;
+    return [t, { ...goal, at: [x + apart * out, y, z] }] as const;
+  });
 };
 
 export const clap: ClipBuilder = ({ style }) => {
   const { touch: _touch, ...take } = celebratingTake("clap", nth(style));
-  return { ...take, loop: true, markers: {}, gripL: [[0, 0.12]], gripR: [[0, 0.12]] };
+  const [armL, armR] = [applaud(take.armL, 1), applaud(take.armR, -1)];
+  return { ...take, armL, armR, loop: true, markers: {}, gripL: [[0, 0.12]], gripR: [[0, 0.12]] };
 };
 
 /** Hands on hips, a hung head, arms thrown open at the unfairness of it. */

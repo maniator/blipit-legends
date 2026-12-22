@@ -1,7 +1,8 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
+import { distance, yawToward } from "@feat/broadcast/field/geometry";
 
 import type { ActorDraft } from "../actorDraft";
-import { isLocomotion, sampleRoot } from "../sampling";
+import { isLocomotion, sampleRoot, turnBy } from "../sampling";
 import type { ScriptDraft } from "../scriptDraft";
 
 /** Seconds between the moments that are looked at. */
@@ -105,6 +106,34 @@ const closeCalls = (walks: readonly Walk[], count: number): [Walk, Walk, number]
   return close;
 };
 
+/** Times a way is evened out. */
+const SOFTER = 3;
+
+/** Nobody turns a sharp corner on the run: the way round it is evened out a little. */
+const soften = ({ actor, free }: Walk, from: number): void => {
+  const loose = ({ t }: { t: number }): boolean => {
+    const k = Math.floor((t - from) / STEP);
+    return k > 0 && k + 1 < free.length && free[k] > 0.7 && free[k + 1] > 0.7;
+  };
+  for (let pass = 0; pass < SOFTER; pass += 1)
+    actor.track.path = actor.track.path.map((key, i, path) => {
+      const [before, after] = [path[i - 1], path[i + 1]];
+      if (!before || !after || !loose(key)) return key;
+      // Only between keys that are evenly spaced, or somebody would speed up and slow down.
+      if (Math.abs(after.t + before.t - 2 * key.t) > 0.03 || after.t - before.t > 3 * STEP)
+        return key;
+      const mid = (n: 0 | 1): number => (before.at[n] + 2 * key.at[n] + after.at[n]) / 4;
+      return { ...key, at: [mid(0), mid(1)] as GroundPoint };
+    });
+  // And he looks where he is going, all the way round.
+  actor.track.path = actor.track.path.map((key, i, path) => {
+    const [before, after] = [path[i - 1], path[i + 1]];
+    if (!before || !after || key.yaw === undefined || !loose(key)) return key;
+    if (distance(before.at, after.at) < 0.12) return key;
+    return { ...key, yaw: turnBy(key.yaw, yawToward(before.at, after.at), 1) };
+  });
+};
+
 /**
  * A dozen people through one gap in a rail, or in and out of the same few metres of grass: this
  * leads those who are walking round each other from `from` on. Whoever stands still or is about to
@@ -121,7 +150,7 @@ export const makeRoom = (draft: ScriptDraft, from: number): void => {
     for (const [a, b, k] of close) part(a, b, k);
     involved.forEach(calm);
   }
-  for (const { actor, dx, dz } of involved)
+  for (const { actor, dx, dz } of involved) {
     actor.track.path = actor.track.path.map((key) => {
       const place = (key.t - from) / STEP;
       const k = Math.floor(place);
@@ -129,4 +158,6 @@ export const makeRoom = (draft: ScriptDraft, from: number): void => {
       const between = (d: Float64Array): number => d[k] + (d[k + 1] - d[k]) * (place - k);
       return { ...key, at: [key.at[0] + between(dx), key.at[1] + between(dz)] as GroundPoint };
     });
+  }
+  for (const walk of walks) soften(walk, from);
 };

@@ -39,7 +39,7 @@ export interface Crossing {
 export const crossPlate = (
   actor: ActorDraft,
   home: number,
-  { side, to }: { side: 1 | -1; to?: readonly GroundPoint[] },
+  { side, to, pace = SLOWING }: { side: 1 | -1; to?: readonly GroundPoint[]; pace?: number },
 ): Crossing => {
   const t0 = home - EASES;
   const via = to ? [PLATE, ...to] : overThePlate(side);
@@ -47,9 +47,25 @@ export const crossPlate = (
     (sum, at, i, all) => sum + (i ? distance(all[i - 1], at) : 0),
     0,
   );
-  const past = t0 + metres / SLOWING;
+  const past = t0 + metres / pace;
   actor.go({ t0, t1: past, via, from: actor.speedAt(t0), carry: true });
   return { touch: touches(actor, PLATE, t0) ?? home, past };
+};
+
+/** Someone on the run doesn't stop dead: a few shorter steps first. Returns when he has. */
+export const pullUp = (actor: ActorDraft, t: number): number => {
+  const speed = actor.speedAt(t - 0.02);
+  if (speed < 1.2) return t;
+  const { at } = actor.where(t);
+  const { at: before } = actor.where(t - 0.1);
+  const metres = Math.max(1e-6, distance(before, at));
+  const further = speed * 0.45;
+  const to: GroundPoint = [
+    at[0] + ((at[0] - before[0]) / metres) * further,
+    at[1] + ((at[1] - before[1]) / metres) * further,
+  ];
+  actor.go({ t0: t, t1: t + 0.9, via: [to], from: speed });
+  return t + 0.9;
 };
 
 /** Walks on to a place and turns to face what he came for. Returns when he is there. */

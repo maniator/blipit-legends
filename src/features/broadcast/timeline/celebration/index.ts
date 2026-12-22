@@ -1,4 +1,5 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
+import { yawToward } from "@feat/broadcast/field/geometry";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ScriptDraft } from "../scriptDraft";
@@ -24,6 +25,14 @@ const standUp = (draft: ScriptDraft): void => {
   umpire?.loop("stand", Math.max(umpire.idleFrom, draft.revealAt + 1));
 };
 
+/** The catcher leaves the plate to those who are coming home. */
+const stepAside = (draft: ScriptDraft, side: 1 | -1): void => {
+  const catcher = draft.get("C");
+  const t0 = Math.max(catcher.idleFrom, draft.revealAt + 3);
+  const to: GroundPoint = [side * -2.7, 2];
+  catcher.go({ t0, t1: t0 + 2.6, via: [to], yaw: yawToward(to, [0, -10]) });
+};
+
 /** Once a home run hitter is on his way round. Returns when the picture may move on. */
 export const celebrateHomeRun = (
   draft: ScriptDraft,
@@ -33,6 +42,7 @@ export const celebrateHomeRun = (
   draft.plateAt = trot.home;
   standUp(draft);
   if (event.endsGame) return pileAtPlate(draft, event, trot);
+  stepAside(draft, sideOf(event.battingTeam));
   const end = welcomeHome(draft, event, trot);
   makeRoom(draft, draft.revealAt);
   return end;

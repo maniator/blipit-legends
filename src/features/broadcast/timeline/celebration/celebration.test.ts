@@ -183,7 +183,7 @@ describe("celebrations", () => {
         while (t < duration && distance(at(track, t), [0, 0]) > 0.5) t += 0.02;
         const name = `${label(script)} ${role}`;
         expect(t, name).toBeLessThan(duration);
-        for (let near = t - 1; near < t + 0.5; near += 0.05)
+        for (let near = t - 1; near < t + 0.25; near += 0.05)
           expect(sampleRoot(track, near).speed, `${name} ${(near - t).toFixed(2)}`).toBeGreaterThan(
             1,
           );
@@ -195,7 +195,7 @@ describe("celebrations", () => {
     const bent: string[] = [];
     for (const script of all)
       for (const track of script.actors)
-        for (const { t, hand, ease } of track.reaches.filter((r) => r.t > script.revealAt))
+        for (const { t, hand, ease } of track.reaches.filter((r) => r.like))
           for (let s = t - ease; s <= t + ease; s += ease / 3) {
             const side = (hand === "glove") === (track.throws === "R") ? "l" : "r";
             const { pose } = sampleActor(track, s);

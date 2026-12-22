@@ -76,9 +76,13 @@ const roundedRoute = (corners: GroundPoint[]): Route => {
         [over, to],
       ]) {
         const angle = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+        // Corners close together can leave no room for the whole curve: never go back for it.
+        const backwards = angle * radius < 0;
         const count = Math.max(1, Math.ceil(Math.abs(angle) / 0.09));
-        for (let n = a === from ? 0 : 1; n <= count; n++)
-          points.push(onTurn(turn, a + (angle * n) / count));
+        if (!backwards)
+          for (let n = a === from ? 0 : 1; n <= count; n++)
+            points.push(onTurn(turn, a + (angle * n) / count));
+        else if (b === over) points.push(corners[i]);
         if (b === over) stops.push(points.length - 1);
       }
     } else {

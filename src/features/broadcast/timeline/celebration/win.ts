@@ -166,7 +166,7 @@ export const winningLine = (
   inFile.forEach(({ actor: fielder, joined }, i) =>
     cameOut.forEach(({ actor: mate, joined: ready }, j) => {
       const t = meets(i, j);
-      if (t < Math.max(joined, fielders.begins) + 0.2 || t < ready + 0.2) return;
+      if (t < Math.max(joined, fielders.begins, ready) + ARM + 0.15) return;
       const [a, b] = [fielder.where(t).at, mate.where(t).at];
       const height = 1.18 + 0.22 * vary.next();
       const point: Vec3 = [(a[0] + b[0]) / 2, height, (a[1] + b[1]) / 2];

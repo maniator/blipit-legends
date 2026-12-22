@@ -4,6 +4,7 @@ import { distance, dugoutSpot } from "@feat/broadcast/field/geometry";
 import { FOREVER } from "../actorDraft";
 import type { Cosmetic } from "../cosmetic";
 import type { ScriptDraft } from "../scriptDraft";
+import { pullUp } from "./crossPlate";
 import { goIn } from "./teammates";
 
 /** Seconds people stand there before they turn for the dugout: the pitcher longest of all. */
@@ -33,7 +34,10 @@ export const sulk = (
     // Whoever is already on the way in keeps going.
     if (his !== team || visible[1] < FOREVER || /^(bench|exit|mate|coach)_/.test(role)) continue;
     const range = role === "P" ? STARE.pitcher : role === "batter" ? STARE.batter : STARE.others;
-    const t0 = Math.max(from + vary.range(0, 0.5), Math.min(actor.arrival, from + 1.5));
+    const t0 = pullUp(
+      actor,
+      Math.max(from + vary.range(0, 0.5), Math.min(actor.arrival, from + 1.5)),
+    );
     const hurries = clear && role === "P";
     const leaves = t0 + (hurries ? 2 : vary.range(range[0], range[1]));
     if (leaves - t0 > 1.2 && role !== "on_deck") actor.play("dejected", t0);

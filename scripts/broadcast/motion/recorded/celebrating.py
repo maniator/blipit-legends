@@ -26,10 +26,12 @@ FPS = 30
 # kind: (recording, from, to, rows per second), each starting and ending near a relaxed stance.
 STANDING = {
     "cheer": [
+        # Arms thrown up and kept there: only the arms are used, by people who jump.
         ("cheer-04", 0, 6.2, 15),
-        ("cheer-01", 1.1, 9.9, 15),
-        ("cheer-05", 0, 6.4, 15),
-        ("cheer-01", 9.9, 24.6, 15),
+        # Those who stand keep moving all the time; stretches that hold one pose are left out.
+        ("cheer-05", 0, 6.3, 15),
+        ("cheer-01", 16.4, 23.6, 15),
+        ("cheer-03", 0, 3.7, 15),
     ],
     "clap": [("claphands-01", 0, 5.8, 30), ("claphands-02", 0, 8.4, 30)],
     "dejected": [

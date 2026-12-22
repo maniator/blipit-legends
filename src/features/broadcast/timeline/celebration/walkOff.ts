@@ -97,7 +97,7 @@ export const pileAtPlate = (
     clear: true,
   });
 
-  const { touch } = crossPlate(hero, home, { side, to: [middle] });
+  const { touch } = crossPlate(hero, home, { side, to: [middle], pace: 4.2 });
   // An arm goes up as he comes down the line.
   hero.reach("throwing", touch - RAISED, null, 0.8, "high_five");
   draft.plateAt = touch;
@@ -183,7 +183,15 @@ export const chaseHero = (
   if (deck) deck.track.equipment.batUntil = draft.revealAt + CUT;
 
   const { at: middle, t: caught } = meetingPlace(hero.where(turns).at, { turns, start, side });
-  hero.go({ t0: turns, t1: caught, via: [middle], from: hero.speedAt(turns), carry: true });
+  // He was still running: round in a curve, not on his heel.
+  const running = hero.where(turns);
+  const speed = hero.speedAt(turns - 0.02);
+  const round: GroundPoint = [
+    running.at[0] + Math.sin(running.yaw) * speed * 0.3,
+    running.at[1] + Math.cos(running.yaw) * speed * 0.3,
+  ];
+  const via = speed > 2 ? [round, middle] : [middle];
+  hero.go({ t0: turns, t1: caught, via, from: speed, carry: true });
   hero.loop("celebrate", caught);
 
   // Everybody runs straight to a place round him and starts jumping when he gets there.
@@ -216,6 +224,13 @@ export const chaseHero = (
   breakUp([...people, hero], until);
   roar(draft, joined, team);
 
+  // The run that wins it is the picture, not the hitter somewhere behind it.
+  const scores = event.kind === "pitch" && typeof scorer === "number" && event.result !== "walk";
+  const winner = scores ? (`runner_${(scorer + 1) as 1 | 2 | 3}` as const) : null;
+  if (winner)
+    recut(draft, draft.revealAt - 2.4, [
+      { t: draft.revealAt - 2.4, kind: "runner", subject: winner },
+    ]);
   recut(draft, start + 0.8, [
     { t: start + 0.8, kind: "gathering", subject: null, focus: [side * 14, 1] },
     ...(turns > start + 5
