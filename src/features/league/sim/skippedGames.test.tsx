@@ -6,6 +6,7 @@ import "fake-indexeddb/auto";
 
 import * as React from "react";
 
+import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
 import { GameProviderWrapper, type State, useGameContext } from "@feat/gameplay/context/index";
 import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
@@ -21,6 +22,7 @@ import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
+import { readStoredDocs } from "@storage/storedDocs";
 import { createTestDb } from "@test/helpers/db";
 import { makeGameSummary, makeRosterSnapshot } from "@test/helpers/league";
 
@@ -211,6 +213,8 @@ describe("what a skipped game leaves behind", () => {
     expect([awayScore, homeScore]).toEqual([outcome.awayScore, outcome.homeScore]);
     expect(lineScore.map(sum)).toEqual([awayScore, homeScore]);
 
+    const [run] = await readStoredDocs(db.completedGames, ["sg_1"]);
+    expect(run.schemaVersion, "played by the new engine").toBe(NEW_ENGINE_HISTORY_VERSION);
     const batters = await db.batterGameStats.find({ selector: { gameId: "sg_1" } }).exec();
     const pitchers = await db.pitcherGameStats.find({ selector: { gameId: "sg_1" } }).exec();
     for (const [i, teamId] of ["ct_away", "ct_home"].entries()) {

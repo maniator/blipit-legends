@@ -51,7 +51,7 @@ test.describe("Manager Mode on the new engine", () => {
     await panelOf(page)
       .getByRole("button", { name: /shift on/i })
       .click();
-    await expect(logOf(page)).toContainText("Defensive shift deployed");
+    await expect(logOf(page)).toContainText("Defensive shift on");
     await page.clock.runFor(5_000);
     await expect.poll(() => logOf(page).innerText()).toMatch(/ball 1|strike 1|out/i);
   });

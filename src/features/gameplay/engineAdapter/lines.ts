@@ -22,8 +22,8 @@ import { contactOf, mistakeOf, type Play, positionOf, startOf, wasCaught, wasInA
 import { nameOf, type Side } from "./teams";
 
 /*
- * Play-by-play in the words that today's engine uses, in the same order. Only what today's
- * engine can't do, such as an error or a wild pitch, has words of its own.
+ * Play-by-play in the words that the old engine uses, in the same order. Only what the
+ * old engine can't do, such as an error or a wild pitch, has words of its own.
  */
 
 const BASES = ["1st", "2nd", "3rd", "home"] as const;
@@ -90,25 +90,44 @@ const BALLS: Record<BattedBallType, string> = {
 };
 const FEET_PER_METRE = 3.28084;
 
+const isSpot = (position: string | undefined): position is FieldPosition =>
+  position !== undefined && position in TOWARD;
+
+/** By name, or by position when the player has none. */
+const fielderName = (play: Play, before: State, id: string): string => {
+  const fielding = (1 - play.over.batting) as Side;
+  const position = POSITIONS[positionOf(before, play, id)];
+  return (
+    before.playerOverrides[fielding][id]?.nickname ||
+    (position ? `the ${position}` : nameOf(before, fielding, id))
+  );
+};
+
 const capital = (text: string): string => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 /** Where the ball went, who got to it first and how, in words. */
 const ballTo = (play: Play, before: State) => {
-  const { over, fielded } = play;
+  const { over, fielded, missed } = play;
   const contact = contactOf(play);
   const [x, z] = over.landing ?? [0, 0];
   const angle = (Math.atan2(x, -z) * 180) / Math.PI;
-  const spot = over.fieldedBy;
+  // Whoever had the ball first. One who only got a glove on it is told of when it was an error.
   const first = fielded[0];
-  const fielding = (1 - over.batting) as Side;
-  const name = first && before.playerOverrides[fielding][first.by]?.nickname;
-  const who = name || (spot ? `the ${POSITIONS[spot]}` : "the defense");
+  const held = first && positionOf(before, play, first.by);
+  const spot = isSpot(held) ? held : over.fieldedBy;
+  const who = first ? fielderName(play, before, first.by) : "the defense";
+  const diver = missed.find(({ how }) => how === "dive");
   return {
     spot,
     direction: fieldDirection(angle),
-    track: isWarningTrack(angle, Math.hypot(x, z) * FEET_PER_METRE),
+    // The fence is only where the outfielders are.
+    track:
+      spot !== null &&
+      isOutfielder(spot) &&
+      isWarningTrack(angle, Math.hypot(x, z) * FEET_PER_METRE),
     effort: first?.effort ?? "routine",
     ball: contact && contact !== "bunt" ? BALLS[contact] : "Bunt",
+    diver: diver && capital(fielderName(play, before, diver.by)),
     to: spot ? TOWARD[spot] : fieldDirection(angle),
     who,
     Who: capital(who),
@@ -119,22 +138,28 @@ const ballTo = (play: Play, before: State) => {
 
 const hitLine = (play: Play, before: State, hit: Exclude<Hit, Hit.Walk>): string => {
   if (play.bunt && hit === Hit.Single) return "Bunt single!";
-  const { spot, direction, ball, to, who, effort, pick } = ballTo(play, before);
+  const { spot, direction, ball, to, who, Who, effort, diver, pick } = ballTo(play, before);
+  const grounded = !wasInAir(play);
   if (hit === Hit.Homerun)
     return spot
       ? `Deep to ${direction}, still rolling... inside-the-park home run!`
       : `Deep to ${direction}... that ball is gone! Home run!`;
   if (hit === Hit.Double && !spot)
     return `Deep to ${direction}, it hops the wall. Ground-rule double.`;
+  const bases = { [Hit.Single]: "single", [Hit.Double]: "double", [Hit.Triple]: "triple" }[hit];
+  if (diver && spot && isOutfielder(spot))
+    return `${ball}! ${diver} dives and misses. That's a ${bases}.`;
   if (hit !== Hit.Single)
-    return `${ball} to ${direction}, and it gets down. That's a ${hit === Hit.Double ? "double" : "triple"}!`;
-  const grounded = !wasInAir(play);
+    return grounded
+      ? `${ball} gets through to ${direction}. That's a ${bases}!`
+      : `${ball} to ${direction}, and it gets down. That's a ${bases}!`;
   if (spot && !isOutfielder(spot)) {
     if (effort === "dive")
       return `Diving stop by ${who}, but the batter beats it out. Infield single!`;
-    return grounded
-      ? `${ball} to ${to}, and there's no play. Infield single!`
-      : `${ball} drops in near ${to}. Base hit!`;
+    if (!grounded) return `${ball} drops in near ${to}. Base hit!`;
+    return play.threwToFirst
+      ? `${ball} to ${to}. ${Who}'s throw is late. Infield single!`
+      : `${ball} to ${to}, and there's no play. Infield single!`;
   }
   if (grounded) return `${ball} gets through to ${to}. Base hit!`;
   return pick([
@@ -148,7 +173,9 @@ const catchLine = (play: Play, before: State): string => {
   if (play.over.robbed) return "Up over the wall, and a home run is taken away!";
   if (play.over.ruling.outs.some(({ how }) => how === "infieldFly"))
     return "Pop-up on the infield. Infield fly rule, the batter is out.";
-  const { ball, to, who, Who, effort, track, pick } = ballTo(play, before);
+  const { to, who, Who, effort, track, pick, ...told } = ballTo(play, before);
+  // However low it was hit, a ball that is caught never touched the ground.
+  const ball = wasInAir(play) ? told.ball : "Low liner";
   if (effort === "dive") return `${ball} to ${to}. ${Who} dives... and makes the catch!`;
   if (effort === "leap") return `${ball} to ${to}. ${Who} leaps and grabs it!`;
   if (track) return `${ball} to ${to}. ${Who} hauls it in at the warning track.`;
@@ -164,9 +191,7 @@ const errorLines = (play: Play, before: State): string[] => {
   const [who] = play.over.errors;
   if (who === undefined) return [];
   const how = mistakeOf(play, who);
-  const fielding = (1 - play.over.batting) as Side;
-  const spot = positionOf(before, play, who);
-  const name = POSITIONS[spot] ? `the ${POSITIONS[spot]}` : nameOf(before, fielding, who);
+  const name = fielderName(play, before, who);
   const hit = hitOf(play.over.ruling.batter) !== undefined;
   const dropped = hit ? "bobbles it" : wasInAir(play) ? "drops it" : "can't handle it";
   const did = how === "throw" ? "throws it away" : dropped;
@@ -224,7 +249,7 @@ const groundLines = (play: Play, before: State): string[] => {
   const { ball, to, who, Who, effort, spot, pick } = ballTo(play, before);
   const start = `${ball} to ${to}`;
   // A ball in the air that nobody caught, but that still got someone out.
-  const late = "Nobody catches it, but the throw is in time";
+  const late = `${start} drops, but the throw is in time`;
   const dive = effort === "dive";
   if (ruling.batter === "error") {
     const [did, ...rest] = errors;
@@ -241,8 +266,8 @@ const groundLines = (play: Play, before: State): string[] => {
   if (outs.length >= 2) return [doublePlay(), ...runs, ...errors];
   const choice = () => {
     if (bunt) return "Fielder's choice! Lead runner thrown out — batter reaches first safely.";
-    if (!grounded) return `${late} — fielder's choice.`;
     const at = outs[0]?.at;
+    if (!grounded) return `${late}${at ? ` at ${BAGS[at - 1]}` : ""} — fielder's choice.`;
     return at
       ? `${start}. ${Who} gets the runner at ${BAGS[at - 1]}, fielder's choice.`
       : `${start}. ${Who} gets the runner, fielder's choice.`;
@@ -256,6 +281,8 @@ const groundLines = (play: Play, before: State): string[] => {
   const first = () => {
     if (bunt) return "Bunt fielded — out at first.";
     if (!grounded) return `${late} — out at first.`;
+    if (outs[0]?.how === "tag")
+      return `${start}. ${Who} takes care of it, and the batter is tagged out.`;
     if (dive) return `Diving stop by ${who}! The throw... out at first!`;
     if (spot === "1B") return `${start}. ${Who} takes care of it, out at first.`;
     return pick([
@@ -387,7 +414,7 @@ export const styleLine = (view: State, side: Side, style: Strategy, sent: boolea
 };
 
 export const shiftLine = (view: State, side: Side): string =>
-  `${view.teamLabels[side]} manager: Defensive shift deployed — outfield repositioned.`;
+  `${view.teamLabels[side]} manager: Defensive shift on. The infield moves to the pull side.`;
 
 /** Why the computer manager did something, as told after the play. */
 export const computerLine = (

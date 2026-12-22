@@ -5,7 +5,10 @@
 import "fake-indexeddb/auto";
 
 import { FINAL_FORMAT } from "@blipit/league";
-import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
+import {
+  GameHistoryStore,
+  NEW_ENGINE_HISTORY_VERSION,
+} from "@feat/careerStats/storage/gameHistoryStore";
 import { teamsV1CollectionConfig } from "@feat/customTeams/storage/schemaV1";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
@@ -123,6 +126,8 @@ describe("overlapping advances in one tab", () => {
 
     expect(days.map((day) => day.gamesSimulated)).toEqual([4, 4, 4, 4]);
     expect(await readScores(busy)).toEqual(expected);
+    for (const run of await busy.completedGames.find().exec())
+      expect(run.schemaVersion, "played by the new engine").toBe(NEW_ENGINE_HISTORY_VERSION);
     const wins = (await busy.seasonTeams.find().exec()).reduce((sum, team) => sum + team.wins, 0);
     expect(wins).toBeLessThanOrEqual(16);
   }, 120_000);

@@ -192,12 +192,12 @@ export const withNewEngine =
       const started = engine.start(next.game, seed);
       return { ...next, newGame: started, game: started.view };
     } catch (error) {
-      appLog.error("The new engine can't play these teams, so today's engine does:", error);
+      appLog.error("The new engine can't play these teams, so the old engine does:", error);
       return next;
     }
   };
 
-/** Empty for games on today's engine. */
+/** Empty for games on the old engine. */
 export const PitchNotesContext = React.createContext<readonly PitchNote[]>([]);
 
 export const NewEngineGameContext = React.createContext<NewGame | null>(null);

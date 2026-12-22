@@ -36,6 +36,21 @@ describe("putting nine batters at nine spots", () => {
     expect(Object.values(spots).sort()).toEqual(nineSpots);
   });
 
+  it("never puts a bench player in for one of nine starters", () => {
+    const { order, spots } = fix(({ lineupPositions, playerOverrides }) => ({
+      lineupPositions: away(
+        ["SS", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"],
+        lineupPositions,
+      ),
+      playerOverrides: away(
+        { ...playerOverrides[0], "A-bench1": { position: "C" } },
+        playerOverrides,
+      ),
+    }));
+    expect(order).toEqual(fresh.lineupOrder[0]);
+    expect(spots).toMatchObject({ A5: "C" });
+  });
+
   it("finds a spot for everybody where none is known", () => {
     const { spots } = fix(({ lineupPositions, playerOverrides }) => ({
       lineupPositions: away<string[]>([], lineupPositions),

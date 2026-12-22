@@ -1,5 +1,5 @@
 /**
- * Games on the new engine as the lists of saved games show them, next to those of today's engine.
+ * Games on the new engine as the lists of saved games show them, next to those of the old engine.
  *
  * Part of the app's first download, so nothing here may load the engine.
  */

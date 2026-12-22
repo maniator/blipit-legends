@@ -334,7 +334,7 @@ describe("prompts", () => {
     const on = game.send({ type: "set_defensive_shift", payload: true });
     expect(on).toMatchObject({ defensiveShift: true, defensiveShiftOffered: true });
     expect(game.log.at(-1)).toBe(
-      "Hosts manager: Defensive shift deployed — outfield repositioned.",
+      "Hosts manager: Defensive shift on. The infield moves to the pull side.",
     );
     const more: string[] = [];
     playWhile(
@@ -715,7 +715,7 @@ describe("computer manager", () => {
       spot: () => {},
       logged: "shift:on",
       told: [
-        "Hosts manager: Defensive shift deployed — outfield repositioned.",
+        "Hosts manager: Defensive shift on. The infield moves to the pull side.",
         "The manager: defensive shift deployed.",
       ],
     },

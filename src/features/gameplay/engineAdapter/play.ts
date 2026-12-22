@@ -18,6 +18,10 @@ export interface Play {
   misplayed: EventOf<"misplayed">[];
   /** Everyone who got to the ball off the bat, in order. */
   fielded: EventOf<"fielded">[];
+  /** Dives and leaps that came up empty. */
+  missed: EventOf<"missed">[];
+  /** Somebody threw to first. */
+  threwToFirst: boolean;
 }
 
 /** Metres from home plate to where the outfield grass begins. */

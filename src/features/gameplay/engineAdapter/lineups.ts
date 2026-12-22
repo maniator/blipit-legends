@@ -28,10 +28,12 @@ const putInOrder = (
   };
   // A pitcher who also bats can't field another spot.
   if (starter !== undefined && order.includes(starter)) give(starter, "DH");
-  for (const ids of [order, bench])
+  // Everyone in the lineup gets a spot before anybody on the bench does.
+  for (const ids of [order, bench]) {
     for (const id of ids) if (!spotOf.has(id) && open.has(positionOf(id))) give(id, positionOf(id));
-  const others = [...order, ...bench].filter((id) => !spotOf.has(id));
-  [...open].slice(0, others.length).forEach((spot, i) => give(others[i], spot));
+    const others = ids.filter((id) => !spotOf.has(id));
+    [...open].slice(0, others.length).forEach((spot, i) => give(others[i], spot));
+  }
 
   const everyone = [...order, ...bench];
   const nine = everyone.filter((id) => spotOf.has(id));

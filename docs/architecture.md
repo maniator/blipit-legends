@@ -139,7 +139,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 ### The engine plugged in
 
-`packages/engine` plays every new game, on the same screens. Skipped league games too (`engineAdapter/headless.ts`): The earlier engine plays one that the new engine can't be loaded for or can't finish.
+`packages/engine` plays every new game, on the same screens. Skipped league games too (`engineAdapter/headless.ts`). The earlier engine plays one that the new engine can't be loaded for or can't finish. The parts:
 
 - `context/newEngine.ts` is where the app plugs it in. `withNewEngine` wraps the earlier engine's reducer and hands every action of a game on the new engine to the engine's side. It imports types only.
 - `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. `Game/index.tsx` loads it as a chunk of its own, which the service worker keeps for offline play.

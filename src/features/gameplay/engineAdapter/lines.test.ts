@@ -108,9 +108,11 @@ describe("how an out is told", () => {
         const text = lines.join(" / ");
         told.push(text);
         expect(text).toMatch(
-          /\b(left|center|right|short|first|second|third|mound|catcher|infield|the throw is in time|everyone is safe|Diving stop)\b/,
+          /\b(left|center|right|short|first|second|third|mound|catcher|infield|everyone is safe|Diving stop|dives and misses|taken away)\b/,
         );
         expect(text).not.toMatch(/undefined|the defense|into the outfield|Into the gap/);
+        if (/_out$/.test(event.result ?? "") && event.result !== "ground_out")
+          expect(text).not.toMatch(/grounder/i);
         if (event.result === "homerun") expect(text).toMatch(/Home run!|home run!/);
       });
     }
@@ -134,8 +136,8 @@ describe("how an out is told", () => {
         game.arrange(someoneOnFirst);
         if (event?.kind !== "pitch") return;
         const grounded = event.contact?.endsWith("grounder");
-        for (const start of ["Grounder to", "Nobody catches it"]) {
-          if (!lines.some((line) => line.startsWith(start))) continue;
+        for (const start of ["Grounder to", "drops, but the throw"]) {
+          if (!lines.some((line) => line.includes(start))) continue;
           told.set(start, (told.get(start) ?? 0) + 1);
           expect(grounded, lines.join(" / ")).toBe(start.startsWith("Ground"));
         }
@@ -153,7 +155,8 @@ describe("a home run taken away", () => {
     const told = (robbed?: true) =>
       playLines(
         {
-          ...{ pitch: {}, call: "inPlay", goingFrom: null, squared: false, misplayed: [] },
+          ...{ pitch: {}, call: "inPlay", goingFrom: null, squared: false },
+          ...{ misplayed: [], missed: [], fielded: [{ by: "H7", effort: "routine" }] },
           bunt: false,
           over: {
             ...{ ruling, batting: 0, batter: "A1", errors: [], robbed },
@@ -163,7 +166,7 @@ describe("a home run taken away", () => {
         before,
       )[0];
     expect(told(true)).toBe("Up over the wall, and a home run is taken away!");
-    expect(told()).toBe("Long fly ball — hauled in at the warning track.");
+    expect(told()).toMatch(/^Deep fly ball to center\. .+ hauls it in at the warning track\.$/);
   });
 });
 

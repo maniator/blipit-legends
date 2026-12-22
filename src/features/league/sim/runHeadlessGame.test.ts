@@ -4,6 +4,7 @@
  */
 import "fake-indexeddb/auto";
 
+import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
 import * as adapter from "@feat/gameplay/engineAdapter";
 import { seasonGamesCollectionConfig } from "@feat/league/storage/seasonGamesSchema";
 import { seasonPlayerStateCollectionConfig } from "@feat/league/storage/seasonPlayerStateSchema";
@@ -426,6 +427,8 @@ describe("runHeadlessGame — full flow", () => {
 
     // GameHistoryStore.replaceCompletedGame called with customTeamIds.
     const { GameHistoryStore } = await import("@feat/careerStats/storage/gameHistoryStore");
+    const [, stored] = vi.mocked(GameHistoryStore.replaceCompletedGame).mock.lastCall!;
+    expect(stored.schemaVersion === NEW_ENGINE_HISTORY_VERSION).toBe(newEngine === null);
     expect(GameHistoryStore.replaceCompletedGame).toHaveBeenCalledWith(
       gameId,
       expect.objectContaining({
