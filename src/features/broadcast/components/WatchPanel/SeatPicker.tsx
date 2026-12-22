@@ -31,8 +31,14 @@ const SHAPES = SECTIONS.map((section) => ({ id: section.id, path: trace(outline(
 const FIELD = trace(WALL.map(({ x, z }) => [x, z]));
 const DIAMOND = trace([[0, 0], BASES[0], BASES[1], BASES[2]]);
 const NAMES = SECTIONS.map((section) => ({ id: section.id, name: sectionName(section) }));
-/** Room for the upper deck all round, in metres. */
-const VIEW = "-108 -168 216 220";
+/** Every section and the big screen, with a little room round them, in metres. */
+const VIEW = (() => {
+  const xs = SECTIONS.flatMap((section) => outline(section).map(([x]) => x));
+  const zs = SECTIONS.flatMap((section) => outline(section).map(([, z]) => z));
+  const left = Math.min(...xs) - 3;
+  const top = Math.min(...zs, SCREEN.centre[2] - 4) - 3;
+  return [left, top, Math.max(...xs) + 3 - left, Math.max(...zs) + 3 - top].join(" ");
+})();
 
 /** A map of the ballpark to choose a seat on. Every section is also in the list below it. */
 const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
@@ -42,6 +48,18 @@ const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
   const [screenX, , screenZ] = SCREEN.centre;
   return (
     <div data-testid="seat-picker">
+      <Favorites aria-label="Good seats" role="group">
+        {FAVORITE_SEATS.map(({ label, seat: favorite }) => (
+          <QuietButton
+            key={label}
+            type="button"
+            aria-pressed={favorite.section === here.section && favorite.row === choice.row}
+            onClick={() => onChoose(favorite)}
+          >
+            {label}
+          </QuietButton>
+        ))}
+      </Favorites>
       <Map viewBox={VIEW} aria-hidden="true">
         <Grass d={FIELD} />
         <Infield d={DIAMOND} />
@@ -81,18 +99,6 @@ const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
         />
       </Slider>
       {!seesScreen(here) && <Hint>The big screen is out of sight from here.</Hint>}
-      <Favorites aria-label="Good seats" role="group">
-        {FAVORITE_SEATS.map(({ label, seat: favorite }) => (
-          <QuietButton
-            key={label}
-            type="button"
-            aria-pressed={favorite.section === here.section && favorite.row === choice.row}
-            onClick={() => onChoose(favorite)}
-          >
-            {label}
-          </QuietButton>
-        ))}
-      </Favorites>
     </div>
   );
 };

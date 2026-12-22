@@ -46,8 +46,17 @@ export class LiveFeed {
     return this.frustum.setFromProjectionMatrix(this.matrix).intersectsSphere(this.spot);
   }
 
-  /** Call once everybody is posed for this frame. `clock` is the ballpark's own time. */
-  update(frame: { script: PlayScript; time: number }, viewer: Camera, clock: number, dt: number) {
+  /**
+   * Call before the players are posed for the viewer: `pose` shows only those a camera can see.
+   * `clock` is the ballpark's own time.
+   */
+  update(
+    frame: { script: PlayScript; time: number },
+    viewer: Camera,
+    clock: number,
+    dt: number,
+    pose: (camera: PerspectiveCamera) => void,
+  ): void {
     const { renderer, scene, park, quality } = this.options;
     const rate = RATE[quality];
     if (!rate || !park.setLivePicture) return;
@@ -59,6 +68,7 @@ export class LiveFeed {
     const [next, last] = this.targets;
     this.targets = [last, next];
     this.camera.updateMatrixWorld();
+    pose(this.camera);
     // The stands draw only the people a camera sees; the viewer's own come back right after this.
     park.update(clock, 0, this.camera);
     const { autoUpdate } = renderer.shadowMap;

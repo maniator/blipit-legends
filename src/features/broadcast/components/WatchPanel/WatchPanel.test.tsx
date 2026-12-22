@@ -43,7 +43,9 @@ describe("ways to watch", () => {
 
   it("chooses a seat by section, row, map or favorite", () => {
     fireEvent.click(way("Stadium seat"));
-    fireEvent.change(screen.getByRole("combobox", { name: "Section" }), { target: { value: "30" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Section" }), {
+      target: { value: "30" },
+    });
     expect(saved().seat).toMatchObject({ section: 30, row: DEFAULT_SEAT.row });
     fireEvent.change(screen.getByRole("slider"), { target: { value: "1" } });
     expect(saved().seat).toMatchObject({ section: 30, row: 1 });

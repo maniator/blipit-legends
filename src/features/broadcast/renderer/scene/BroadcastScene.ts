@@ -249,13 +249,9 @@ export class BroadcastScene {
           .map((track) => sampleRoot(track, frame.time).at),
       );
       this.camera.updateMatrixWorld();
-      this.actors.update(frame.script, frame.time, this.camera);
-      this.bat.update(frame.script, frame.time);
-      const held = frame.script.ball.some(
-        (s) => s.kind === "held" && s.t0 <= frame.time && frame.time < s.t1,
-      );
-      this.ball.update(sampleBall(frame.script, frame.time), held, this.camera);
-      if (seated) this.feed?.update(frame, this.camera, this.clock, dt);
+      if (seated)
+        this.feed?.update(frame, this.camera, this.clock, dt, (to) => this.pose(frame, to));
+      this.pose(frame, this.camera);
     }
     this.park.update(this.clock, dt, this.camera);
     this.renderer.info.reset();
@@ -270,6 +266,14 @@ export class BroadcastScene {
       this.camera,
       this.free || seated ? { ...focus, strength: 0 } : focus,
     );
+  }
+
+  /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */
+  private pose({ script, time }: SceneFrame, camera: PerspectiveCamera): void {
+    this.actors.update(script, time, camera);
+    this.bat.update(script, time);
+    const held = script.ball.some((s) => s.kind === "held" && s.t0 <= time && time < s.t1);
+    this.ball.update(sampleBall(script, time), held, camera);
   }
 
   /** Real frame durations in, resolution changes out. */

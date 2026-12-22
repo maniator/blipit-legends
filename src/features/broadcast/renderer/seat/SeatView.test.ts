@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from "three";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { filmGame } from "../../regressions/games.testHelper";
 import { DEFAULT_SEAT, eyeAt, SCREEN, seatFor } from "./seats";
@@ -9,6 +9,7 @@ const pointer = (type: string, x: number, y: number, pointerId = 1) =>
   Object.assign(new Event(type), { clientX: x, clientY: y, pointerId });
 
 describe("watching from a seat", () => {
+  let game: ReturnType<typeof filmGame>;
   let camera: PerspectiveCamera;
   let canvas: HTMLCanvasElement;
   let view: SeatView;
@@ -21,6 +22,10 @@ describe("watching from a seat", () => {
     camera
       .getWorldDirection(new Vector3())
       .angleTo(new Vector3(...spot).sub(camera.position).normalize());
+
+  beforeAll(() => {
+    game = filmGame(11);
+  }, 30_000);
 
   beforeEach(() => {
     camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
@@ -70,7 +75,7 @@ describe("watching from a seat", () => {
   });
 
   it("does not turn by itself for viewers who prefer less motion", () => {
-    const script = filmGame(11).find((s) => s.hit && s.revealAt > 8)!;
+    const script = game.find((s) => s.hit && s.revealAt > 8)!;
     const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"))!;
     const frame = { script, time: contact.t + 1.2 };
     settle(frame);
@@ -81,7 +86,7 @@ describe("watching from a seat", () => {
   });
 
   it("only follows a ball that has been hit", () => {
-    for (const script of filmGame(11).slice(0, 80)) {
+    for (const script of game.slice(0, 80)) {
       const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"));
       const until = contact?.t ?? script.duration;
       for (let t = 0; t <= until; t += 0.5) expect(ballToFollow(script, t)).toBeNull();
