@@ -418,14 +418,15 @@ describe("skipping to the next big moment", () => {
     const { props, update } = setup(moment.after, { revealed: moment });
     const { playback } = props;
     update(moment.after, { revealed: moment, playback: { ...playback, skipping: { onStop } } });
-    expect(screen.getByTestId("broadcast-curtain")).toBeInTheDocument();
+    const overlay = screen.getByTestId("broadcast-overlay");
+    expect(overlay).toHaveAttribute("data-skipping", "true");
     expect(screen.getByTestId("broadcast-scorebug")).toBeInTheDocument();
     expect(graphicKind()).toBeNull();
     press("Stop here");
     expect(onStop).toHaveBeenCalled();
 
     update(moment.after, { revealed: moment, playback: { ...playback, momentSeq: moment.seq } });
-    expect(screen.queryByTestId("broadcast-curtain")).toBeNull();
+    expect(overlay).toHaveAttribute("data-skipping", "false");
     expect(graphicKind()).toBe("moment");
     expect(screen.getByTestId("broadcast-graphic")).toHaveTextContent(
       /(Tie game|Up by \d+|Down by \d+), (bases|runner)/,

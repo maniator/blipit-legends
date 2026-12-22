@@ -27,7 +27,6 @@ import ViewActions from "../ViewActions";
 import {
   BugSlot,
   Caption,
-  Curtain,
   FinalSlot,
   Frame,
   LowerSlot,
@@ -146,8 +145,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     panel === "settings" ? "Broadcast settings" : controls ? "Manager" : "Simulation";
 
   return (
-    <Stage ref={overlayRef} data-testid="broadcast-overlay">
-      {skipping && <Curtain data-testid="broadcast-curtain" />}
+    <Stage
+      ref={overlayRef}
+      $curtain={skipping !== null}
+      data-testid="broadcast-overlay"
+      data-skipping={skipping !== null}
+    >
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />

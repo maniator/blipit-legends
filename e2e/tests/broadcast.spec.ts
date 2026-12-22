@@ -358,6 +358,26 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     });
   }
 
+  test("skipping to the next big moment fits a small phone and can be stopped", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await enter3D(page);
+    await startGameIn3D(page, { seed: "skip1" });
+    await stage(page).click({ position: { x: 160, y: 150 } });
+    await page.getByRole("button", { name: "Skip to the next big moment" }).click();
+    await expect(page.getByTestId("skip-bar")).toBeVisible();
+    expect(await layoutProblems(page, TOUCH_TARGET)).toEqual([]);
+    await page.getByRole("button", { name: "Stop here" }).click();
+    await expect(page.getByTestId("skip-bar")).toBeHidden();
+    await expect(page.getByTestId("broadcast-transport")).toBeVisible();
+    // The game goes on from there, one pitch at a time again.
+    const situation = await page.getByTestId("broadcast-scorebug").textContent();
+    await expect(page.getByTestId("broadcast-scorebug")).not.toHaveText(situation ?? "", {
+      timeout: 120_000,
+    });
+  });
+
   test("the controls step aside and come back for touch and keyboard", async ({ page }) => {
     await enter3D(page);
     await startGameIn3D(page);

@@ -4,21 +4,17 @@ import { cq, STAGE_CONTAINER } from "../containerQueries";
 import { panelSurface } from "../shared.styles";
 
 /** Covers the stage without taking its pointer events, so the camera stays draggable. */
-export const Stage = styled.div`
+export const Stage = styled.div<{ $curtain: boolean }>`
   position: absolute;
   inset: 0;
+  /* Hides a picture that has fallen behind the game while plays are passed over. */
+  background: ${({ $curtain, theme }) =>
+    $curtain ? theme.colors.bgDecisionOverlay : "transparent"};
   container: ${STAGE_CONTAINER} / size;
   pointer-events: none;
   font-family: ${({ theme }) => theme.fonts.sans};
   color: ${({ theme }) => theme.colors.textPrimary};
   text-align: left;
-`;
-
-/** Hides a picture that has fallen behind the game while plays are passed over. */
-export const Curtain = styled.div`
-  position: absolute;
-  inset: 0;
-  background: ${({ theme }) => theme.colors.bgDecisionOverlay};
 `;
 
 export const Frame = styled.div<{ $busy: boolean }>`

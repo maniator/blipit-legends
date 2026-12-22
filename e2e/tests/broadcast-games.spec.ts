@@ -19,54 +19,86 @@ test.describe.configure({ timeout: 1_200_000 });
 interface Watched {
   problems: string[];
   decisions: string[];
+  /** Presses of "Next big moment". */
+  skips: number;
 }
 
 /** Game time without any news. The seventh-inning stretch is the longest real wait, under a minute. */
 const LONGEST_QUIET_MS = 180_000;
 
-/** Watches the page on every tick, and answers each decision with the next button along. */
-const watchGame = async (page: Page): Promise<void> => {
-  await page.addInitScript((quiet) => {
-    localStorage.setItem("_e2eNoInningPause", "1");
-    const watched: Watched = { problems: [], decisions: [] };
-    Object.assign(window, { watched });
-    const report = (problem: string) => {
-      if (!watched.problems.includes(problem)) watched.problems.push(problem);
-    };
-    const find = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
-    let asked: Element | null = null;
-    let page = "";
-    let changed = performance.now();
-    let scores = [0, 0];
-    setInterval(() => {
-      // Everything that moves the story on shows in the scorebug or the play-by-play.
-      const seen = `${find("broadcast-scorebug")?.textContent}${find("play-by-play-log")?.childElementCount}`;
-      if (seen !== page || find("broadcast-final")) {
-        page = seen;
-        changed = performance.now();
-      }
-      const ready = find("broadcast-stage")?.dataset.ready === "true";
-      if (ready && performance.now() - changed > quiet) report("the game stopped moving");
-      if (find("broadcast-stage")?.dataset.ready === "true") {
-        const shown = [0, 1].map((team) => Number(find(`bug-score-${team}`)?.textContent ?? NaN));
-        if (shown.some(Number.isNaN)) report("the scorebug disappeared");
-        else {
-          if (shown.some((runs, team) => runs < scores[team])) report("a score went down");
-          if (shown[0] !== scores[0] && shown[1] !== scores[1]) report("both scores moved at once");
-          scores = shown;
+/** Game time watched after each stop before skipping on. */
+const WATCHED_MS = 4_000;
+
+/**
+ * Watches the page on every tick, and answers each decision with the next button along. With
+ * `skips`, it asks for the next big moment again and again.
+ */
+const watchGame = async (page: Page, skips = false): Promise<void> => {
+  await page.addInitScript(
+    ({ quiet, skips, pause }) => {
+      localStorage.setItem("_e2eNoInningPause", "1");
+      const watched: Watched = { problems: [], decisions: [], skips: 0 };
+      Object.assign(window, { watched });
+      const report = (problem: string) => {
+        if (!watched.problems.includes(problem)) watched.problems.push(problem);
+      };
+      const find = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+      let asked: Element | null = null;
+      let page = "";
+      let changed = performance.now();
+      let scores = [0, 0];
+      let live = performance.now();
+      let hidden = 0;
+      setInterval(() => {
+        // Everything that moves the story on shows in the scorebug or the play-by-play.
+        const seen = `${find("broadcast-scorebug")?.textContent}${find("play-by-play-log")?.childElementCount}`;
+        if (seen !== page || find("broadcast-final")) {
+          page = seen;
+          changed = performance.now();
         }
-      }
-      const panel = find("manager-decision-panel");
-      if (!panel) asked = null;
-      else if (panel !== asked) {
-        asked = panel;
-        const buttons = [...panel.querySelectorAll("button")];
-        const chosen = buttons[watched.decisions.length % buttons.length];
-        watched.decisions.push(chosen.textContent ?? "");
-        chosen.click();
-      }
-    }, 20);
-  }, LONGEST_QUIET_MS);
+        const ready = find("broadcast-stage")?.dataset.ready === "true";
+        if (ready && performance.now() - changed > quiet) report("the game stopped moving");
+        if (find("broadcast-stage")?.dataset.ready === "true") {
+          const shown = [0, 1].map((team) => Number(find(`bug-score-${team}`)?.textContent ?? NaN));
+          if (shown.some(Number.isNaN)) report("the scorebug disappeared");
+          else {
+            if (shown.some((runs, team) => runs < scores[team])) report("a score went down");
+            if (shown[0] !== scores[0] && shown[1] !== scores[1])
+              report("both scores moved at once");
+            scores = shown;
+          }
+        }
+        const panel = find("manager-decision-panel");
+        const skipping = find("skip-bar") !== null;
+        if (skipping) live = performance.now();
+        // One tick is the page noticing the decision.
+        hidden = panel && skipping ? hidden + 1 : 0;
+        if (hidden > 1) report("a decision came up and the skipping went on");
+        const skip = find("broadcast-skip-ahead") as HTMLButtonElement | null;
+        if (
+          skips &&
+          ready &&
+          !panel &&
+          skip &&
+          !skip.disabled &&
+          performance.now() - live > pause
+        ) {
+          watched.skips++;
+          skip.click();
+          return;
+        }
+        if (!panel) asked = null;
+        else if (panel !== asked) {
+          asked = panel;
+          const buttons = [...panel.querySelectorAll("button")];
+          const chosen = buttons[watched.decisions.length % buttons.length];
+          watched.decisions.push(chosen.textContent ?? "");
+          chosen.click();
+        }
+      }, 20);
+    },
+    { quiet: LONGEST_QUIET_MS, skips, pause: WATCHED_MS },
+  );
 };
 
 const readLog = (page: Page): Promise<string[]> =>
@@ -109,10 +141,14 @@ const GAMES = [
   // This seed froze for good on a real computer, at the start of the bottom of the 1st.
   { screen: "desktop", pacing: "realistic", seed: "1ru62ex", managedTeam: undefined },
   { screen: "desktop", pacing: "brisk", seed: "desktop2", managedTeam: "0" },
+  { screen: "phone", pacing: "realistic", seed: "skip1", managedTeam: undefined, skips: true },
+  { screen: "phone", pacing: "brisk", seed: "skip2", managedTeam: "0", skips: true },
+  { screen: "desktop", pacing: "fast", seed: "skip3", managedTeam: "1", skips: true },
 ] as const;
 
-for (const { screen, pacing, seed, managedTeam } of GAMES) {
-  const how = managedTeam ? "managed" : "watched";
+for (const { screen, pacing, seed, managedTeam, ...rest } of GAMES) {
+  const skips = "skips" in rest;
+  const how = `${managedTeam ? "managed" : "watched"}${skips ? " by big moments" : ""}`;
   test.describe(`Complete 3D game on a ${screen}`, { tag: "@desktop-only" }, () => {
     test.use(SCREENS[screen]);
 
@@ -125,7 +161,7 @@ for (const { screen, pacing, seed, managedTeam } of GAMES) {
       await enter3D(page, { pacing });
       await fastForward(page);
       await page.addInitScript(manager, Boolean(managedTeam));
-      await watchGame(page);
+      await watchGame(page, skips);
       await startGameIn3D(page, { seed, managedTeam });
       const shown = await finishGame(page, "broadcast-final");
 
@@ -139,6 +175,7 @@ for (const { screen, pacing, seed, managedTeam } of GAMES) {
       const expected = await finishGame(classic, "scoreboard");
       await context.close();
 
+      if (skips) expect(shown.skips).toBeGreaterThan(1);
       expect(crashes).toEqual([]);
       expect(shown.log.length).toBeGreaterThan(50);
       expect(shown.log).toEqual(expected.log);

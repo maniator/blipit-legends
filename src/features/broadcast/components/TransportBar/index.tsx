@@ -58,6 +58,7 @@ const TransportBar: React.FunctionComponent<Props> = ({
         disabled={!onSkipAhead}
         aria-label="Skip to the next big moment"
         title="Next big moment"
+        data-testid="broadcast-skip-ahead"
       >
         <Icon name="moment" />
       </IconButton>
