@@ -27,6 +27,7 @@ import {
 import { MeshBuilder, type Point } from "./meshBuilder";
 import type { SignSheet } from "./signs";
 import { rowPath } from "./stands";
+import { pick } from "./variety";
 
 const at = (u: number, out: number, y: number): Point => {
   const [x, z] = offsetPoint(u, out);
@@ -61,7 +62,8 @@ const paddedWall = (
       at(r - seam, -0.09, 0),
       at(r - seam, -0.09, height),
       at(l + seam, -0.09, height),
-      color,
+      // Pads get replaced one at a time, so no two are quite the same age.
+      shade(color, 0.92 + 0.16 * pick(Math.round(l * 10), 7)),
     );
     b.quad(
       at(r - seam, -0.09, 0),

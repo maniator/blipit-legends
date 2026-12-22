@@ -7,6 +7,7 @@ import type { PerspectiveCamera, Scene } from "three";
 import { Mesh, MeshStandardMaterial, SphereGeometry } from "three";
 
 import { movesByItself } from "../finish/moving";
+import { outOfSight } from "./comingDown";
 
 /** Smallest share of the picture's height the ball may shrink to, so a phone can follow it. */
 const MIN_SCREEN = 0.0052;
@@ -60,7 +61,7 @@ export class BallView {
   }
 
   update(script: PlayScript, time: number, camera: PerspectiveCamera): void {
-    const at = sampleBall(script, time);
+    const at = outOfSight(script, time) ? null : sampleBall(script, time);
     this.mesh.visible = at !== null;
     if (!at) return;
     const [x, y, z] = at;

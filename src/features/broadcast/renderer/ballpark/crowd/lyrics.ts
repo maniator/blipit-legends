@@ -9,6 +9,11 @@ import { STRETCH } from "@feat/broadcast/audio/organ/repertoire/ceremony";
 export const SONG = { bpm: STRETCH[0]!.bpm, meter: 3, bars: 32 } as const;
 export const SONG_SECONDS = (SONG.bars * SONG.meter * 60) / SONG.bpm;
 
+/** Seconds into the song of every clap: the second and third beats of each bar. */
+export const SONG_CLAPS: readonly number[] = Array.from({ length: SONG.bars }, (_, bar) =>
+  [1, 2].map((beat) => ((bar * SONG.meter + beat) * 60) / SONG.bpm),
+).flat();
+
 export interface MouthShape {
   /** How far the jaw drops, 0–1. */
   open: number;

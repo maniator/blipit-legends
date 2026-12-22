@@ -1,9 +1,30 @@
 import react from "@vitejs/plugin-react";
+import { existsSync } from "fs";
 import path from "path";
+import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
 import { offlineList } from "./scripts/broadcast/offlineList";
+
+/** Serves the built help pages in `vite dev`, which otherwise ignores folders in `public/`. */
+const helpPagesInDev = (): Plugin => ({
+  name: "help-pages-in-dev",
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      const [pathname] = (req.url ?? "").split("?");
+      const page = `${pathname}index.html`;
+      if (
+        pathname.startsWith("/help/") &&
+        pathname.endsWith("/") &&
+        existsSync(path.join(server.config.publicDir, page))
+      ) {
+        req.url = page;
+      }
+      next();
+    });
+  },
+});
 
 export default defineConfig(({ mode }) => ({
   root: "src",
@@ -64,6 +85,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    helpPagesInDev(),
     offlineList(path.resolve(__dirname, "dist")),
     VitePWA({
       strategies: "injectManifest",
@@ -73,9 +95,21 @@ export default defineConfig(({ mode }) => ({
       manifest: false,
       injectManifest: {
         rollupFormat: "es",
-        globPatterns: ["**/*.{js,css,html,woff2}", "images/**", "manifest.webmanifest"],
-        // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
-        globIgnores: ["assets/broadcast/**", "**/*.worker-*.js", "broadcast/**"],
+        globPatterns: [
+          "**/*.{js,css,html,woff2}",
+          "images/**",
+          "manifest.webmanifest",
+          "help/pagefind/**",
+        ],
+        globIgnores: [
+          // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
+          "assets/broadcast/**",
+          "**/*.worker-*.js",
+          "broadcast/**",
+          // Pagefind also writes ready-made search boxes, which the help does not use.
+          "help/pagefind/*{ui,highlight}.*",
+          "help/pagefind/wasm.unknown.*",
+        ],
       },
     }),
   ] as ViteUserConfig["plugins"],
@@ -91,6 +125,8 @@ export default defineConfig(({ mode }) => ({
     // fully configurable, which prevents the "Cannot redefine property:
     // location" errors that occur in jsdom when using the vmForks pool.
     environment: "happy-dom",
+    // There is no server to load the in-game help's frame from.
+    environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
     globals: true,
     setupFiles: ["./test/react-global.ts", "./test/crypto-subtle.ts", "./test/setup.ts"],
     coverage: {

@@ -5,6 +5,7 @@ import { pitchMoments } from "./banter/moments";
 import type { Moment } from "./banter/parse";
 import type { Booth } from "./context";
 import { color, mood, pbp, PRIORITY, reply } from "./context";
+import { pinchHitter } from "./dugout";
 import { findInsights } from "./insights";
 import { INSIGHT } from "./phrases/insights";
 import * as OPEN from "./phrases/opening";
@@ -37,7 +38,13 @@ export const welcome = (booth: Booth, state: State): BoothLine[] => {
   // A broadcast has to say hello, so the greeting outranks the clock.
   return [
     ...pbp(booth.deck.draw(OPEN.WELCOME, tokens, fit), "engaged", PRIORITY.call),
-    ...reply(color(booth.deck.draw(OPEN.WELCOME_REPLY, tokens), "engaged", PRIORITY.insight)),
+    ...reply(
+      color(
+        booth.deck.draw(OPEN.WELCOME_REPLY, tokens, { by: "color" }),
+        "engaged",
+        PRIORITY.insight,
+      ),
+    ),
   ];
 };
 
@@ -54,7 +61,7 @@ const insightLine = (booth: Booth, view: BoothView, budget: number): BoothLine[]
     const text = booth.deck.draw(
       INSIGHT[insight.bank],
       { ...base, ...insight.tokens },
-      { maxSeconds: budget, strict: true },
+      { maxSeconds: budget, strict: true, by: "color" },
     );
     // The same sentence twice in one game is what makes a booth sound canned.
     if (!text || booth.deck.hasTold(text)) continue;
@@ -70,6 +77,7 @@ export const matchup = (booth: Booth, state: State): BoothLine[] => {
   const { deck, style } = booth;
   const view = buildView(state);
   const tokens = viewTokens(view);
+  if (deck.hasTold(pinchHitter(view.batter.id))) tokens.position = undefined;
   const energy = mood(leverage(view));
   const radio = style === "radio";
   const budget = { maxSeconds: booth.available };
@@ -90,10 +98,12 @@ export const matchup = (booth: Booth, state: State): BoothLine[] => {
       (appearances === 0 ? deck.draw(OPEN.INTRODUCE, tokens, budget) : null) ??
       deck.draw(OPEN.RETURNING, tokens, budget) ??
       deck.draw(OPEN.WALKED_EARLIER, tokens, budget) ??
-      deck.draw(OPEN.RETURNING_PLAIN, tokens, budget);
+      deck.draw(OPEN.RETURNING_PLAIN, tokens, budget) ??
+      deck.draw(OPEN.INTRODUCE_BY_POSITION, tokens, budget);
     const scene = view.runnersOn > 0 ? OPEN.TRAFFIC : radio ? OPEN.EMPTY : null;
     const setting = scene && deck.draw(scene, tokens);
-    lines.push(...pbp(setting ? `${intro} ${setting}` : intro, energy, PRIORITY.setup + 1));
+    const said = [intro, setting].filter(Boolean).join(" ");
+    lines.push(...pbp(said || null, energy, PRIORITY.setup + 1));
     if (booth.sinceReset >= (radio ? 3 : 5)) {
       booth.sinceReset = 0;
       lines.push(...pbp(deck.draw(OPEN.RESET, tokens), energy, PRIORITY.setup));

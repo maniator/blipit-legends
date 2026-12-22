@@ -6,6 +6,7 @@ and timing. Every one was run on the version that had the bug, and failed there.
 
 | Reported                                                | Test                                                 |
 | ------------------------------------------------------- | ---------------------------------------------------- |
+| Pitch and mitt not where the game says it went          | `regressions/pitchLocation`                          |
 | Pitcher throws toward second                            | `regressions/pitching`, `timeline/facing`            |
 | Pitches, throws and the crouch look keyed by hand       | `regressions/throwing`                               |
 | Backhand drops to a knee; side steps cross the feet     | `regressions/sidesteps`                              |
@@ -56,6 +57,7 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Fans' hands come off, people in the aisles split        | `renderer/ballpark/crowd/joined`                     |
 | Page cannot scroll, controls cut off on phones          | `e2e/tests/broadcast.spec.ts`                        |
 | Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                         |
+| Changing quality during a play gives it away            | `hooks/useHeldBack`                                  |
 
 ## Only a person can judge
 

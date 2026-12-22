@@ -7,8 +7,8 @@
  * active league season. Use a sanctioned write context to bypass this guard.
  */
 export class CustomTeamLockedError extends Error {
-  constructor(teamId: string) {
-    super(`Team ${teamId} is locked (in an active season). Use a sanctioned write path.`);
+  constructor(readonly teamId: string) {
+    super("This team is playing in your active season. Finish or abandon the season first.");
     this.name = "CustomTeamLockedError";
   }
 }
