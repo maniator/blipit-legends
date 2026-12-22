@@ -16,22 +16,22 @@ export const Card = styled.div`
 export const Zone = styled.svg`
   flex: none;
   width: 92px;
-  height: 104px;
+  height: 113px;
   background: ${({ theme }) => theme.colors.bgGame};
   border: 1px solid ${({ theme }) => theme.colors.borderPanel};
 
   rect {
     fill: none;
     stroke: ${({ theme }) => theme.colors.textMuted};
-    stroke-width: 0.05;
+    stroke-width: 0.6;
   }
 `;
 
 export const Seen = styled.circle`
   fill: none;
   stroke: ${({ theme }) => theme.colors.accentBright};
-  stroke-width: 0.07;
-  stroke-dasharray: 0.16 0.1;
+  stroke-width: 0.8;
+  stroke-dasharray: 1.8 1.2;
 `;
 
 export const Crossed = styled.circle`

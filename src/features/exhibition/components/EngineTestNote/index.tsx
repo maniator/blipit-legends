@@ -3,6 +3,11 @@ import * as React from "react";
 import { isEngineTrial, setEngineTrial } from "@feat/gameplay/engineAdapter/switch";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
 import StatusBanner from "@shared/components/StatusBanner";
+import styled from "styled-components";
+
+const Note = styled(StatusBanner)`
+  margin-bottom: ${({ theme }) => theme.spacing.md};
+`;
 
 /** Says that this browser tries out the new engine, and offers the way back. */
 const EngineTestNote: React.FunctionComponent = () => {
@@ -14,7 +19,7 @@ const EngineTestNote: React.FunctionComponent = () => {
     setOn(false);
   };
   return (
-    <StatusBanner
+    <Note
       variant="info"
       title="Trying the new engine"
       action={
@@ -25,7 +30,7 @@ const EngineTestNote: React.FunctionComponent = () => {
     >
       Games you start here run on the new engine. They can&apos;t be saved yet, so keep the page
       open until the game is over.
-    </StatusBanner>
+    </Note>
   );
 };
 

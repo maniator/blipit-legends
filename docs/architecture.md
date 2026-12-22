@@ -142,6 +142,8 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 - `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as today's `State`, play-by-play lines and play events. `Game/index.tsx` loads it when the switch is on, and the build keeps it in `assets/new-engine/`, out of the first install.
 - `useIsNewEngineGame()` tells whether such a game is on screen. Nothing of it is stored yet.
 
+To try it on a phone, open any page with `?engine=new`, and `?engine=today` to go back. That also sets `_newEngineTrial`, which shows a note on the setup page and a "Last pitch" card in the game: what the batter saw, how they swung and what came of it (`components/PitchNoteCard`).
+
 ### `managerModeAllowed` semantics
 
 `GameInner` holds `managerModeAllowed: boolean` state that gates the manager-mode toggle in `GameControls`. The rule is:

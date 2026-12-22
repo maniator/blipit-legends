@@ -5,18 +5,19 @@ import { useGameContext } from "@feat/gameplay/context/index";
 import { PitchNotesContext } from "@feat/gameplay/context/newEngine";
 import { isEngineTrial } from "@feat/gameplay/engineAdapter/switch";
 
-import { describePitch } from "./describe";
+import { ACROSS, describePitch, UP } from "./describe";
 import { Card, Crossed, Quiet, Seen, Zone } from "./styles";
 
-/** How far from the middle the picture reaches, in strike zones. Wilder pitches sit at its edge. */
-const REACH = { x: 2.2, y: 2.5 };
-const BALL = 0.17;
+/** All in inches. The picture reaches this far from the middle; wilder pitches sit at its edge. */
+const REACH = { x: 26, y: 32 };
+const BALL = 1.5;
+const RING = 2.5;
 
 const placed = ({ x, y }: { x: number; y: number }) => {
   const within = (value: number, reach: number) =>
-    Math.max(-reach + BALL, Math.min(reach - BALL, value));
+    Math.max(RING - reach, Math.min(reach - RING, value));
   // On a page, down is the positive way.
-  return { cx: within(x, REACH.x), cy: -within(y, REACH.y) };
+  return { cx: within(x * ACROSS, REACH.x), cy: -within(y * UP, REACH.y) };
 };
 
 /** What the batter saw, how they swung and what came of it. Only while the engine is tried out. */
@@ -40,8 +41,8 @@ const PitchNoteCard: React.FunctionComponent = () => {
           role="img"
           aria-label="The strike zone from behind the plate. The dashed ring is where the batter saw the pitch, the dot is where it crossed."
         >
-          <rect x={-1} y={-1} width={2} height={2} />
-          <Seen {...placed(note.seen)} r={BALL * 1.5} />
+          <rect x={-ACROSS} y={-UP} width={2 * ACROSS} height={2 * UP} />
+          <Seen {...placed(note.seen)} r={RING} />
           <Crossed {...placed(note.crossed)} r={BALL} />
         </Zone>
         <div>

@@ -1,8 +1,8 @@
 import type { PitchNote } from "@feat/gameplay/context/newEngine";
 
 /** Inches from the middle of the strike zone to its edge, with the ball's own width. */
-const ACROSS = 10;
-const UP = 13;
+export const ACROSS = 10;
+export const UP = 13;
 /** Below this nobody could tell. */
 const LEAST = 1;
 

@@ -187,3 +187,29 @@ test.describe("Manager Mode on the new engine", () => {
     expect(await opening(first.seed)).toEqual(first);
   });
 });
+
+test.describe("Trying the new engine by link", () => {
+  test("the link turns it on with a card about each swing, and the button turns it off", async ({
+    page,
+  }) => {
+    await page.goto("/exhibition/new?engine=today");
+    await expect(page.getByTestId("play-ball-button")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Trying the new engine")).toHaveCount(0);
+
+    await page.goto("/exhibition/new?engine=new");
+    await expect(page.getByText("Trying the new engine")).toBeVisible();
+    await expect(page).toHaveURL(/\/exhibition\/new$/);
+    await page.goto("/");
+    await startGameViaPlayBall(page, { seed: "bylink" });
+    await expect(page.getByTestId("pitch-note")).toContainText(/Looked like a (strike|ball)/, {
+      timeout: 30_000,
+    });
+
+    await page.goto("/exhibition/new");
+    await page.getByTestId("engine-trial-off").click();
+    await page.goto("/");
+    await startGameViaPlayBall(page, { seed: "bylink" });
+    await waitForLogLines(page, 3);
+    await expect(page.getByTestId("pitch-note")).toHaveCount(0);
+  });
+});
