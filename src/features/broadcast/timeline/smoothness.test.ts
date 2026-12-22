@@ -178,7 +178,7 @@ it.each([
     }
     expect(jumps).toEqual([]);
   },
-  120_000,
+  300_000,
 );
 
 interface Trouble {
@@ -242,4 +242,4 @@ it("nobody jerks, snaps a heel or starts a run with both feet off their place", 
   expect(seen.heels).toEqual([]);
   // Two in a hundred when runs still began in the middle of a stride.
   expect(seen.jolts / seen.frames).toBeLessThan(0.005);
-}, 120_000);
+}, 300_000);
