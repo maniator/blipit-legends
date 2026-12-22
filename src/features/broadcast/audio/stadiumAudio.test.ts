@@ -89,7 +89,7 @@ describe("createStadiumAudio", () => {
     const starts = moments().map((node) => node.startedAt!);
     expect(starts.length).toBeGreaterThan(7);
     const gaps = starts.slice(1).map((at, i) => at - starts[i]);
-    expect(Math.max(...gaps)).toBeLessThan(9);
+    expect(Math.max(...gaps)).toBeLessThan(20);
     audio.setVolume("crowd", 0);
     ctx.advance(1);
     const before = moments().length;
@@ -378,6 +378,19 @@ describe("createStadiumAudio", () => {
       ctx.advance(125);
       everything();
       expect(heard()).toHaveLength(5);
+    });
+
+    it("answers no shout that was not heard", async () => {
+      const ctx = await unlock();
+      const heard = () =>
+        ctx.nodes.filter((node) => /^(call_|dugout)/.test(node.buffer?.name ?? ""));
+      audio.playPlayer("yours", "SS", [-10, 1.7, -40]);
+      audio.playBench("hands");
+      expect(heard()).toHaveLength(0);
+      audio.playPlayer("mine", "CF", [0, 1.7, -90]);
+      audio.playPlayer("yours", "SS", [-10, 1.7, -40]);
+      audio.playBench("hands");
+      expect(heard()).toHaveLength(3);
     });
 
     it("hears nothing from players who have no such recording, or with the field muted", async () => {

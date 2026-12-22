@@ -13,6 +13,15 @@ describe("words that rest after they are said", () => {
     expect(rest.take(["a", "b"], 110)).toBe("b");
   });
 
+  it("forgets what was planned but never said", () => {
+    const rest = createRest<string>(100);
+    rest.take(["a"], 5);
+    rest.take(["b"], 15);
+    rest.forgetAfter(10);
+    expect(rest.take(["b"], 16)).toBe("b");
+    expect(rest.take(["a"], 16)).toBeNull();
+  });
+
   it("has nothing to say when there is nothing", () => {
     expect(createRest().take([], 0)).toBeNull();
   });

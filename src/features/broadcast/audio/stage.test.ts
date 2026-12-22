@@ -53,7 +53,7 @@ describe("where field sounds come from", () => {
       const { node } = stage.placeVoice(at);
       return {
         hz: (node as unknown as { frequency: { value: number } }).frequency.value,
-        level: ctx.nodes.find(({ kind }) => kind === "gain")!.gain.value,
+        level: (ctx.nodes.find(({ kind }) => kind === "gain")!.gain as { value: number }).value,
         panner: ctx.nodes.some(({ kind }) => kind === "panner"),
       };
     };

@@ -7,10 +7,12 @@ export const VOICE_REST = 240;
 export interface Rest<T extends string = ClipName> {
   /** Whichever was said longest ago, or null when all of them were said too recently. */
   take(from: readonly T[], when: number): T | null;
+  /** Whatever was planned for later than this is not going to be said after all. */
+  forgetAfter(now: number): void;
 }
 
 export const createRest = <T extends string = ClipName>(seconds = VOICE_REST): Rest<T> => {
-  const said = new Map<T, number>();
+  let said = new Map<T, number>();
   const saidAt = (words: T): number => said.get(words) ?? -Infinity;
   return {
     take: (from, when) => {
@@ -19,6 +21,9 @@ export const createRest = <T extends string = ClipName>(seconds = VOICE_REST): R
       if (when - saidAt(pick) < seconds) return null;
       said.set(pick, when);
       return pick;
+    },
+    forgetAfter: (now) => {
+      said = new Map([...said].filter(([, when]) => when <= now));
     },
   };
 };

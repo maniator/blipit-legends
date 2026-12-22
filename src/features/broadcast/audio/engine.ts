@@ -126,6 +126,8 @@ export const createEngine = (options: EngineOptions): Engine => {
   let disposed = false;
   const calls = new Map<UmpireCall, number>();
   const shouted = createRest();
+  /** Whether the last fielder to call for a ball was heard. */
+  let claimed = false;
   /** One umpire has one voice, so a new call replaces the last. */
   const umpire = createSounding(ctx);
   /** So does every player. */
@@ -189,7 +191,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     },
     flush: () => {
       effects.flush(SKIP_FADE);
-      murmurs.flush(SKIP_FADE * 3);
+      life.skip(SKIP_FADE * 3);
       umpire.flush(SKIP_FADE);
       Object.values(players).forEach((player) => player.flush(SKIP_FADE));
       crowd.calm();
@@ -227,7 +229,11 @@ export const createEngine = (options: EngineOptions): Engine => {
     playPlayer: (call, by, at) => {
       const voice = voiceOf(by);
       if (!voice || volumes.effects === 0) return;
-      const take = shouted.take(takesOf(call, by), ctx.currentTime);
+      // Nobody answers a shout that wasn't heard.
+      if (call === "yours" && !claimed) return;
+      const recorded = takesOf(call, by).filter((take) => clips.get(take));
+      const take = shouted.take(recorded, ctx.currentTime);
+      if (call === "mine") claimed = take !== null;
       const buffer = take && clips.get(take);
       if (!buffer) return;
       const source = ctx.createBufferSource();
@@ -241,7 +247,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       });
     },
     playBench: (line) => {
-      if (volumes.effects > 0) dugout(line);
+      if (volumes.effects > 0 && (line !== "hands" || claimed)) dugout(line);
     },
     playCrowd: (reaction, intensity, favors) => {
       if (volumes.crowd === 0 || !repeats.pass(`crowd|${reaction}`, SAME_REACTION_GAP)) return;

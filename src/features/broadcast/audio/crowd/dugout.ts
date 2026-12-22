@@ -21,7 +21,8 @@ const LINES: readonly BenchLine[] = ["eye", "go", "battle", "runner", "stay", "h
 const FIRST = 1.28;
 const APART = 3.1;
 const LONGEST = 2.95;
-const LEVEL = 0.6;
+/** The recording is quieter than the players' shouts, and stays below them. */
+const LEVEL = 0.35;
 const [X, Z] = dugoutSpot(1);
 
 /** The home bench, one line at a time. Returns whether it was said. */

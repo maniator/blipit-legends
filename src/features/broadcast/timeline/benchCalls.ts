@@ -1,3 +1,5 @@
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+
 import { cosmeticFor } from "./cosmetic";
 import type { BenchLine, PlayScript } from "./types";
 
@@ -15,6 +17,7 @@ const REACTS = 0.5;
 /** "Two hands!" follows the fielder's own shout, and has to be over by the catch. */
 const HANDS = { after: 0.6, takes: 1.9 };
 
+type LivePlay = Extract<PlayEvent, { kind: "pitch" | "steal" }>;
 type Said = { t: number; line: BenchLine } | null;
 
 const underAFly = ({ cues, ball }: PlayScript): Said => {
@@ -26,27 +29,35 @@ const underAFly = ({ cues, ball }: PlayScript): Said => {
   return flight && flight.t1 - t >= HANDS.takes ? { t, line: "hands" } : null;
 };
 
-const fromTheField = (script: PlayScript): Said =>
-  underAFly(script) ?? (script.event.before.baseLayout[0] ? { t: SETTLED, line: "runner" } : null);
+/** Before the pitch or the steal, so it may only depend on what everybody can see by then. */
+const beforehand = ({ before }: LivePlay): Said => {
+  if (before.atBat === 0) return before.baseLayout[0] ? { t: SETTLED, line: "runner" } : null;
+  return before.baseLayout.some(Boolean) ? { t: SETTLED, line: "go" } : null;
+};
 
-const atBat = ({ event, revealAt }: PlayScript): Said => {
+/** Once everybody has seen what the home hitter did. */
+const afterwards = (event: LivePlay, revealAt: number): Said => {
   if (event.kind !== "pitch") return null;
   const { before, outcome, result } = event;
   const t = revealAt + REACTS;
   const full = before.balls === 3 && before.strikes === 2;
   if (full && (result === "strikeout" || result === "walk")) return { t, line: "battle" };
   if (outcome === "foul" && before.strikes === 2) return { t, line: "stay" };
-  if (outcome === "ball" && before.strikes > 0) return { t, line: "eye" };
-  return before.baseLayout.some(Boolean) ? { t: SETTLED, line: "go" } : null;
+  return outcome === "ball" && before.strikes > 0 ? { t, line: "eye" } : null;
 };
 
 const benchCall = (script: PlayScript): Said => {
-  const { event, duration } = script;
+  const { event, duration, revealAt } = script;
   if (event.kind !== "pitch" && event.kind !== "steal") return null;
-  const mood = cosmeticFor(`bench:${event.before.gameInstanceId ?? ""}:${event.seq}`);
-  const said = event.before.atBat === 1 ? atBat(script) : fromTheField(script);
-  if (!said || said.t >= duration) return null;
-  return mood.chance(said.line === "hands" ? SPEAKS_UP.hands : SPEAKS_UP.others) ? said : null;
+  const { gameInstanceId = "", atBat } = event.before;
+  const speaksUp = (when: string, chance: number): boolean =>
+    cosmeticFor(`bench:${when}:${gameInstanceId}:${event.seq}`).chance(chance);
+  // Settled first and by itself: whether it is said must never hint at what is about to happen.
+  const early = speaksUp("before", SPEAKS_UP.others) ? beforehand(event) : null;
+  if (early) return early;
+  if (atBat === 0) return speaksUp("fly", SPEAKS_UP.hands) ? underAFly(script) : null;
+  const late = speaksUp("after", SPEAKS_UP.others) ? afterwards(event, revealAt) : null;
+  return late && late.t < duration ? late : null;
 };
 
 /** The script, with what the bench has to say about it among its cues. */

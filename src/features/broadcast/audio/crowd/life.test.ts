@@ -12,7 +12,7 @@ const evening = (seed: string, excitement: number) => {
   const node = { connect: () => undefined, disconnect: () => undefined, pan: { value: 0 } };
   const ctx = {
     currentTime: 0,
-    createBufferSource: () => ({}) as { buffer?: { name: string } },
+    createBufferSource: () => ({ playbackRate: { value: 1 } }) as { buffer?: { name: string } },
     createStereoPanner: () => node,
     createConstantSource: () => ({ start: () => undefined, stop: () => undefined }),
   };
@@ -52,5 +52,18 @@ describe("life in the stands", () => {
     const gaps = times.slice(1).map((when, i) => when - times[i]);
     expect(Math.min(...gaps)).toBeGreaterThan(10);
     expect(Math.max(...gaps)).toBeLessThan(75);
+  });
+
+  it.each([0.1, 0.4, 0.8])("is never quiet for long, and rests its whistles (%s)", (excitement) => {
+    ["Harbor Kites", "Mesa Foxes", "Dune Owls", "Lakeview Larks"].forEach((seed) => {
+      const heard = evening(seed, excitement);
+      const gaps = heard.slice(1).map(({ when }, i) => when - heard[i].when);
+      expect(Math.max(...gaps)).toBeLessThan(20);
+      const last = new Map<string, number>();
+      heard.forEach(({ name, when }) => {
+        expect(when - (last.get(name) ?? -Infinity)).toBeGreaterThanOrEqual(40);
+        last.set(name, when);
+      });
+    });
   });
 });

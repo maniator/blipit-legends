@@ -39,15 +39,17 @@ describe("what the home bench shouts", () => {
   });
 
   it("tells a fielder to use two hands only under a high ball he has called for", () => {
+    let hands = 0;
     scripts.forEach((script) => {
       const said = saidIn(script).find(({ line }) => line === "hands");
       if (!said) return;
+      hands++;
       const mine = script.cues.find((cue) => cue.kind === "player" && cue.call === "mine");
       expect(script.event.before.atBat).toBe(0);
       expect(mine!.t).toBeLessThan(said.t);
       expect(said.t).toBeLessThan(script.revealAt);
     });
-    expect(saying("hands").length).toBeGreaterThan(0);
+    expect(hands).toBeGreaterThan(0);
   });
 
   it("warns about a runner only with one on first, whatever he does next", () => {
@@ -57,6 +59,31 @@ describe("what the home bench shouts", () => {
       expect(event.before.atBat).toBe(0);
       expect(event.before.baseLayout[0]).toBeTruthy();
     });
+  });
+
+  it("says the same before the result, whatever the result is", () => {
+    const early = (script: PlayScript) => saidIn(script).filter(({ t }) => t < 1);
+    const results = [
+      { outcome: "ball", result: null },
+      { outcome: "foul", result: null },
+      { outcome: "strike", result: "strikeout" },
+      { outcome: "ball", result: "walk" },
+      { outcome: "in_play", result: "single" },
+    ];
+    let said = 0;
+    scripts.forEach((script) => {
+      if (script.event.kind !== "pitch") return;
+      const expected = early(script);
+      said += expected.length;
+      const quiet = script.cues.filter(({ kind }) => kind !== "bench" && kind !== "player");
+      results.forEach((ending) => {
+        const event = { ...script.event, ...ending } as PlayScript["event"];
+        expect(early(withBenchCall({ ...script, event, cues: quiet }))).toEqual(expected);
+      });
+      const steal = { ...script.event, kind: "steal" } as unknown as PlayScript["event"];
+      expect(early(withBenchCall({ ...script, event: steal, cues: quiet }))).toEqual(expected);
+    });
+    expect(said).toBeGreaterThan(20);
   });
 
   it("changes nothing else about the play", () => {
