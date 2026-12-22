@@ -726,3 +726,46 @@ describe("stopping at now", () => {
     expect(next.game.waiting).toEqual([order]);
   });
 });
+
+describe("a pinch hitter sent up with a style", () => {
+  const onlyBats: Order[] = [
+    ...seats,
+    ...([0, 1] as const).map(
+      (side): Order => ({ do: "settings", side, value: { steal: false, intentionalWalk: false } }),
+    ),
+  ];
+  const question = () => find((g) => g.open?.kind === "pinchHitter", { orders: onlyBats });
+
+  it("bats that way, in a save too, and the next batter doesn't", () => {
+    const game = question();
+    const side = game.now.batting;
+    const send = game.now.teams[side].bench[0]!;
+    const value = { send, style: "power" };
+    const fresh = startRunning(game);
+    // The game was found halfway, so its book starts there too.
+    const running = { ...fresh, book: { ...fresh.book, next: game.nextEvent } };
+    const sent = keepUp(running, advance(game, { answer: yes(game, value), until: "now" }));
+    expect(sent.current).toContainEqual(expect.objectContaining({ type: "decided", value }));
+    const opened = openSaved(JSON.parse(JSON.stringify(saveGame(sent))));
+    if (!opened.ok) throw new Error(opened.why);
+    let { game: next } = opened.running;
+    const { up, batting: order } = next.now.teams[side];
+    expect(order[up]).toBe(send);
+    while (next.now.teams[side].up === up) {
+      expect(next.now.style).toBe("power");
+      const answer: Answer | undefined = next.open
+        ? { question: next.open.id, by: "skip" }
+        : undefined;
+      next = advance(next, { answer, until: "pitch" }).game;
+    }
+    expect(next.now.style).toBeNull();
+  });
+
+  it("is refused when nobody bats that way", () => {
+    const game = question();
+    const send = game.now.teams[game.now.batting].bench[0]!;
+    const next = advance(game, { answer: yes(game, { send, style: "wild" }), until: "now" });
+    expect(next.events).toMatchObject([{ type: "refused", reason: "notAnOption" }]);
+    expect(next.game.open).toEqual(game.open);
+  });
+});

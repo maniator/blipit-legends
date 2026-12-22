@@ -136,8 +136,11 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
     valid: (value, { bench }) => {
       if (value === "stay") return true;
       if (value === null || typeof value !== "object") return false;
-      if ("send" in value) return bench.includes(value.send as PlayerId);
-      return "style" in value && STYLES.includes(value.style as Strategy);
+      const style = "style" in value ? value.style : undefined;
+      const styled = STYLES.includes(style as Strategy);
+      if ("send" in value)
+        return bench.includes(value.send as PlayerId) && (style === undefined || styled);
+      return styled;
     },
     apply: (work, side, value, { batter }) => {
       if (value === "stay") return;
@@ -149,7 +152,8 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
           value.send,
           isHeld(work.game, manager(side)) ? "person" : "computer",
         );
-      else work.game.now.style = value.style;
+      // After the change, which clears whatever was meant for the batter who left.
+      if (value.style) work.game.now.style = value.style;
     },
   },
   bunt: {
