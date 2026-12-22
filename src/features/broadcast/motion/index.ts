@@ -1,6 +1,6 @@
 export type { Footwork } from "./footwork";
 export { applyFootwork, footworkSeconds, needsSteps, turnSeconds } from "./footwork";
-export type { Footfall } from "./gait";
+export type { Footfall, Touch } from "./gait";
 export type { IdleEntry, IdleKind } from "./idlePlan";
 export { planIdle } from "./idlePlan";
 export { blendPoses, mirrorPose } from "./pose";

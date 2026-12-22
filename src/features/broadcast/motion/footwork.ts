@@ -64,6 +64,8 @@ const STEP_LENGTH = 1.1;
 const AIRBORNE = 0.012;
 /** A foot closer to its new spot than this simply settles there. */
 const NEAR = 0.05;
+/** How far the hips stay with the feet while the way ahead has already swung round. */
+const HIPS_BEHIND = 80 * DEG;
 const ALIGNED = 9 * DEG;
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -248,7 +250,7 @@ export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
   // Eyes first, then the hips with the opening foot, the shoulders just behind them.
   const round = hipsRound(work);
   const late = hipsRound({ ...work, progress: Math.max(0, p - 0.05) });
-  const hips = clamp(turn * round - turned, -34 * DEG, 34 * DEG);
+  const hips = clamp(turn * round - turned, -HIPS_BEHIND, HIPS_BEHIND);
   const shoulders = clamp(turn * (late - round), -12 * DEG, 12 * DEG);
   const gaze = clamp(turn * (smooth(p + 0.28) - round), -40 * DEG, 40 * DEG);
   const body = turnTrunk(pose, hips, shoulders);
