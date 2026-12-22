@@ -918,6 +918,12 @@ The owner on 2026-12-22: "Can you also have a swarm redesign iconography and the
 
 - **Done when:** The owner has picked one of several directions, shown on real phone and desktop screens. The new logo is a true vector, still reads at the smallest app icon size, is original, and replaces the old one everywhere, including the installed app and the help site. Icons keep their labels for screen readers, and `docs/style-guide.md` describes the new set.
 
+### Story 21.8: Report forms on GitHub
+
+The owner on 2026-12-22: "we should make issue templates for GitHub than can be linked to instead of the current 'create GitHub issue' link", and Contact should open GitHub in a new tab instead of the contact page.
+
+- **Done when:** GitHub has a form for something broken, one for a play or call that looks wrong, and one for an idea. The home screen and the crash screen lead straight to them in a new tab. Players without a GitHub account can still send an email.
+
 ## Epic 22: Project tools and older open work
 
 Reviews, checks and pull requests from before the 3D work.

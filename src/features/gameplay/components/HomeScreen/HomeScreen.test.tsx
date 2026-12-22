@@ -139,19 +139,25 @@ describe("HomeScreen", () => {
     expect(careerIndex).toBeLessThan(manageIndex);
   });
 
-  it("does NOT show Contact button when onContact is not provided", () => {
+  it("does NOT show the report links when onContact is not provided", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
     expect(screen.queryByTestId("home-contact-button")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("home-report-link")).not.toBeInTheDocument();
   });
 
-  it("shows Contact button when onContact is provided", () => {
+  it("opens the GitHub forms in a new tab", () => {
     render(
       <HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} onContact={noop} />,
     );
-    expect(screen.getByTestId("home-contact-button")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Report a bug or idea" });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://github.com/maniator/blipit-legends/issues/new/choose",
+    );
+    expect(link).toHaveAttribute("target", "_blank");
   });
 
-  it("calls onContact when Contact button is clicked", () => {
+  it("calls onContact when the email button is clicked", () => {
     const onContact = vi.fn();
     render(
       <HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} onContact={onContact} />,

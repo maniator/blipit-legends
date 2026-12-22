@@ -146,8 +146,12 @@ export const SecondaryQuietBtn = styled(SecondaryBtn)`
   }
 `;
 
-/** Muted ghost button — used for low-priority utility actions like Contact / Report Bug. */
-export const GhostBtn = styled.button`
+/** Muted link that looks like a button, for low-priority actions like reporting a bug. */
+export const GhostLink = styled.a`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
   background: transparent;
   color: ${({ theme }) => theme.colors.textHint};
   border: 1px solid ${({ theme }) => theme.colors.borderSubtle};
@@ -168,6 +172,23 @@ export const GhostBtn = styled.button`
   &:active {
     background: ${({ theme }) => theme.colors.bgGameDeep};
   }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+  }
+`;
+
+/** Small text button under a menu item, for its less common alternative. */
+export const QuietTextBtn = styled.button`
+  background: none;
+  border: none;
+  color: ${({ theme }) => theme.colors.textHint};
+  cursor: pointer;
+  font-family: inherit;
+  font-size: ${({ theme }) => theme.fontSizes.sub};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  text-decoration: underline;
 
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};

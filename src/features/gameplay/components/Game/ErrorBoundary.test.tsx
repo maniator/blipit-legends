@@ -70,6 +70,17 @@ describe("isChunkLoadError", () => {
   });
 });
 
+const expectReportLinks = (error: string) => {
+  const github = screen.getByRole("link", { name: "on GitHub" });
+  expect(github).toHaveAttribute("target", "_blank");
+  const { searchParams } = new URL(github.getAttribute("href")!);
+  expect(searchParams.get("template")).toBe("bug_report.yml");
+  expect(searchParams.get("details")).toContain("Source: error-boundary");
+  expect(searchParams.get("details")).toContain(`Error: ${error}`);
+  const email = screen.getByRole("link", { name: "naftali@lubin.dev" }).getAttribute("href")!;
+  expect(decodeURIComponent(email)).toContain(`Error: ${error}`);
+};
+
 describe("ErrorBoundary", () => {
   beforeEach(() => {
     // Suppress the expected React error boundary console output in tests.
@@ -107,16 +118,13 @@ describe("ErrorBoundary", () => {
       expect(screen.getByRole("button", { name: /hard reload/i })).toBeTruthy();
     });
 
-    it("shows the contact page link for reporting persistent errors", () => {
+    it("links straight to the GitHub form and to email for persistent errors", () => {
       render(
         <ErrorBoundary>
           <Thrower message="RxError DB6: schema hash mismatch" />
         </ErrorBoundary>,
       );
-      expect(screen.getByRole("link", { name: /contact page/i })).toHaveAttribute(
-        "href",
-        expect.stringContaining("/contact?source=error-boundary"),
-      );
+      expectReportLinks("RxError DB6: schema hash mismatch");
     });
 
     it("calls window.location.reload when Reset is clicked", () => {
@@ -199,16 +207,13 @@ describe("ErrorBoundary", () => {
       expect(screen.getByText(/this usually happens after an update/i)).toBeTruthy();
     });
 
-    it("shows the contact page link for reporting persistent chunk-load errors", () => {
+    it("links straight to the GitHub form and to email for persistent chunk-load errors", () => {
       render(
         <ErrorBoundary>
           <Thrower message="Loading chunk 3 failed." />
         </ErrorBoundary>,
       );
-      expect(screen.getByRole("link", { name: /contact page/i })).toHaveAttribute(
-        "href",
-        expect.stringContaining("/contact?source=error-boundary"),
-      );
+      expectReportLinks("Loading chunk 3 failed.");
     });
 
     it("calls window.location.reload when Reload app is clicked", () => {

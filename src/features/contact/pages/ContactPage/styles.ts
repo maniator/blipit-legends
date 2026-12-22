@@ -82,12 +82,16 @@ export const OfflineNote = styled.p`
   margin: 0 0 ${({ theme }) => theme.spacing.md};
 `;
 
-export const List = styled.ul`
-  margin: ${({ theme }) => theme.spacing.md} 0 0;
-  padding-left: ${({ theme }) => theme.spacing.lg};
-  color: ${({ theme }) => theme.colors.textHint};
+export const FormList = styled.ul`
+  display: grid;
+  gap: ${({ theme }) => theme.spacing.lg};
+  margin: 0;
+  padding: 0;
+  list-style: none;
 `;
 
-export const ListItem = styled.li`
-  margin-bottom: ${({ theme }) => theme.spacing.xs};
+export const FormHint = styled.p`
+  color: ${({ theme }) => theme.colors.textHint};
+  margin: ${({ theme }) => theme.spacing.sm} 0 0;
+  line-height: 1.5;
 `;

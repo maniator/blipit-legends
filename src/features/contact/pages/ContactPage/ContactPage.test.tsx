@@ -1,6 +1,8 @@
 import * as React from "react";
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,19 +38,46 @@ describe("ContactPage", () => {
     expect(emailLink).toHaveAttribute("href", expect.stringContaining("body="));
   });
 
-  it("renders GitHub issue link pointing to the correct repo when online", () => {
-    renderPage();
+  describe("GitHub forms", () => {
+    const formUrl = (testId: string) => new URL(screen.getByTestId(testId).getAttribute("href")!);
 
-    const link = screen.getByTestId("contact-page-issue-link");
-    expect(link).toHaveAttribute(
-      "href",
-      expect.stringContaining("https://github.com/maniator/blipit-legends/issues/new"),
-    );
-    // Should include template and labels params
-    expect(link).toHaveAttribute("href", expect.stringContaining("template=bug_report.md"));
-    expect(link).toHaveAttribute("href", expect.stringContaining("labels=bug"));
-    // Should include pre-filled environment info
-    expect(link).toHaveAttribute("href", expect.stringContaining("Environment"));
+    it.each([
+      ["contact-page-issue-link", "bug_report.yml"],
+      ["contact-page-wrong-play-link", "wrong_play.yml"],
+    ])("%s opens %s with the device and page filled in", (testId, template) => {
+      renderPage();
+
+      const { origin, pathname, searchParams } = formUrl(testId);
+      expect(origin + pathname).toBe("https://github.com/maniator/blipit-legends/issues/new");
+      expect(searchParams.get("template")).toBe(template);
+      expect(searchParams.get("details")).toContain(`Browser/UA: ${navigator.userAgent}`);
+      expect(searchParams.get("details")).toContain("Source: contact-page");
+    });
+
+    it("opens the idea form without device details", () => {
+      renderPage();
+
+      const { searchParams } = formUrl("contact-page-idea-link");
+      expect([...searchParams]).toEqual([["template", "feature_request.yml"]]);
+    });
+
+    it("links only to forms that exist, and fills in only fields that they have", () => {
+      renderPage();
+
+      const links = within(screen.getByRole("list")).getAllByRole("link");
+      expect(links).toHaveLength(3);
+      for (const link of links) {
+        const { template, ...fields } = Object.fromEntries(
+          new URL(link.getAttribute("href")!).searchParams,
+        );
+        const form = readFileSync(
+          path.resolve(__dirname, "../../../../../.github/ISSUE_TEMPLATE", template),
+          "utf8",
+        );
+        expect(form).toContain(`name: ${link.textContent}\n`);
+        for (const id of Object.keys(fields)) expect(form).toContain(`id: ${id}\n`);
+      }
+    });
   });
 
   it("shows offline note instead of GitHub link when offline", () => {
@@ -89,19 +118,6 @@ describe("ContactPage", () => {
     expect(screen.getByTestId("contact-page-issue-link")).toBeInTheDocument();
   });
 
-  it("shows extra hint copy when opened from error boundary", () => {
-    renderPage("/contact?source=error-boundary");
-
-    expect(screen.getByTestId("contact-page-error-boundary-hint")).toBeInTheDocument();
-  });
-
-  it("includes source=error-boundary in issue URL when opened from error boundary", () => {
-    renderPage("/contact?source=error-boundary");
-
-    const link = screen.getByTestId("contact-page-issue-link");
-    expect(link).toHaveAttribute("href", expect.stringContaining("error-boundary"));
-  });
-
   it("pre-fills email subject and body with environment info", () => {
     renderPage();
 
@@ -112,26 +128,9 @@ describe("ContactPage", () => {
     expect(decoded).toContain("Bug report");
     expect(decoded).toContain("Browser/UA:");
     expect(decoded).toContain("URL:");
-    // Uses the same template structure as the GitHub issue form
     expect(decoded).toContain("**Describe the bug**");
     expect(decoded).toContain("**To Reproduce**");
     expect(decoded).toContain("**Expected behavior**");
-  });
-
-  it("email includes source=error-boundary when opened from error boundary", () => {
-    renderPage("/contact?source=error-boundary");
-
-    const emailLink = screen.getByTestId("contact-page-email-link");
-    expect(decodeURIComponent(emailLink.getAttribute("href") ?? "")).toContain("error-boundary");
-  });
-
-  it("email uses url param as reported URL when provided", () => {
-    renderPage("/contact?source=error-boundary&url=https%3A%2F%2Fexample.com%2Fgame");
-
-    const emailLink = screen.getByTestId("contact-page-email-link");
-    expect(decodeURIComponent(emailLink.getAttribute("href") ?? "")).toContain(
-      "https://example.com/game",
-    );
   });
 
   it("fills in the problem code when the data can't be upgraded", () => {
@@ -139,7 +138,9 @@ describe("ContactPage", () => {
 
     expect(screen.getByTestId("contact-page-data-upgrade-hint")).toHaveTextContent("DM4");
     for (const id of ["contact-page-email-link", "contact-page-issue-link"]) {
-      const report = decodeURIComponent(screen.getByTestId(id).getAttribute("href") ?? "");
+      const report = decodeURIComponent(
+        (screen.getByTestId(id).getAttribute("href") ?? "").replaceAll("+", " "),
+      );
       expect(report).toContain("Source: data-upgrade");
       expect(report).toContain("Problem code: DM4");
     }
