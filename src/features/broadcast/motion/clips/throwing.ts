@@ -150,8 +150,8 @@ export const throwBody = (t0: number, r: number, end: number): AuthoredClip => {
       ...footR.filter(([t]) => t > before(0.3)),
     ],
     gripR: [
-      [0, 0.7],
-      [r - 0.01, 0.7],
+      [0, 0.45],
+      [r - 0.01, 0.45],
       [r + 0.03, 0.2],
       [end, 0.35],
     ],
