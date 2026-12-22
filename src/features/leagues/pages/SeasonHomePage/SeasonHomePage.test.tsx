@@ -3,6 +3,7 @@ import * as React from "react";
 import {
   advanceSeason,
   manageTeam,
+  playAhead,
   simulateGame,
   simulateNextDay,
 } from "@feat/league/storage/leagueStore";
@@ -23,6 +24,7 @@ vi.mock("@feat/league/storage/leagueStore", () => ({
   advanceSeason: vi.fn(),
   manageTeam: vi.fn(),
   renameSeason: vi.fn(),
+  playAhead: vi.fn(),
   simulateGame: vi.fn(),
   simulateNextDay: vi.fn(),
 }));
@@ -152,5 +154,21 @@ describe("SeasonHomePage", () => {
       openSeason(null, "complete");
       expect(screen.queryByTestId("pick-team-form")).toBeNull();
     });
+  });
+
+  it("keeps the next game on offer when the player would rather finish it than play ahead", async () => {
+    vi.stubGlobal("confirm", () => true);
+    openSeason("ct_mine");
+    await click("simulate-day-button");
+    vi.mocked(mayReplayLeftGames).mockResolvedValue(false);
+    await click("play-to-end-button");
+    expect(playAhead).not.toHaveBeenCalled();
+    expect(screen.getByTestId("play-next-game-button")).toBeEnabled();
+
+    vi.mocked(mayReplayLeftGames).mockResolvedValue(true);
+    vi.mocked(playAhead).mockResolvedValue({ gamesSimulated: 4 });
+    await click("play-to-end-button");
+    expect(screen.queryByTestId("play-next-game-button")).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });
