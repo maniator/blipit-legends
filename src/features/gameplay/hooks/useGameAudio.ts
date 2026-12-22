@@ -12,6 +12,8 @@ export const useGameAudio = (
   atBat: number,
   gameOver: boolean,
   dispatchLog: (action: LogAction) => void,
+  /** False while another view supplies the stadium music. */
+  enabled = true,
 ): void => {
   const log = React.useCallback(
     (msg: string) => dispatchLog({ type: "log", payload: msg }),
@@ -26,16 +28,16 @@ export const useGameAudio = (
       prevInningSignatureRef.current = sig;
       if (inning === 7 && atBat === 1) {
         log("⚾ Seventh inning stretch! Take me out to the ball game!");
-        play7thInningStretch();
+        if (enabled) play7thInningStretch();
       }
     }
-  }, [inning, atBat, log]);
+  }, [inning, atBat, log, enabled]);
 
   const prevGameOverRef = React.useRef(gameOver);
   React.useEffect(() => {
-    if (!prevGameOverRef.current && gameOver) {
+    if (!prevGameOverRef.current && gameOver && enabled) {
       playVictoryFanfare();
     }
     prevGameOverRef.current = gameOver;
-  }, [gameOver]);
+  }, [gameOver, enabled]);
 };

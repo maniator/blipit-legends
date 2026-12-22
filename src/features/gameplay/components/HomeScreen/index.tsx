@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import InstalledAppOffer from "@feat/broadcast/components/InstalledAppOffer";
+
 import { Attribution, AttributionLink, GhostBtn, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, SecondaryBtn, SecondaryQuietBtn, SectionLabel } from "./styles"; // prettier-ignore
 
 type Props = {
@@ -47,6 +49,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
       />
     </HomeLogo>
     <HomeSubtitle>Self-playing baseball simulator</HomeSubtitle>
+    <InstalledAppOffer />
 
     {/* ── League Mode — hero section ── */}
     {activeSeasonId != null && onContinueSeason != null ? (

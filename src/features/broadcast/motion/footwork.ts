@@ -1,0 +1,307 @@
+import type { Vec3 } from "@feat/broadcast/field/geometry";
+
+import { ankleOver } from "./frame";
+import { solePoint } from "./reach";
+import { boneOffset, REST_SKELETON, type Side } from "./skeleton";
+import { bendDirection } from "./solver";
+import type { BodyPose } from "./types";
+import {
+  add,
+  axisAngle,
+  clamp,
+  DEG,
+  fromYawPitchRoll,
+  lerp,
+  mix,
+  rotate,
+  smooth,
+  sub,
+} from "./vec";
+
+/**
+ * Standing turns and changes of stance. Nobody can rotate on planted feet, so each foot is lifted,
+ * carried round and put down in turn, while the head goes first.
+ *
+ * The rhythm is measured from people turning on the spot in the CMU motion capture database
+ * (69_16 and 69_18). It is anything but even: the first foot opens wide in about 0.45 s and takes
+ * three quarters of the hips' turn with it, the second closes in 0.3 s, then comes a breath. Feet
+ * skim the ground, 1 to 3 cm up; only longer steps go higher.
+ */
+export interface Footwork {
+  /** Pose at the start, in the actor's frame at the start. */
+  before: BodyPose;
+  /** Pose at the end, in the actor's frame at the end. */
+  after: BodyPose;
+  /** Whole turn of the actor's frame, radians; positive to the left. */
+  turn: number;
+  /** How far the frame has turned by now. */
+  turned: number;
+  /** Where the frame goes, x and z in the frame at the start; still when left out. */
+  travel?: Ground;
+  /** How far along that it is by now. */
+  travelled?: Ground;
+  /** 0…1 through the footwork. */
+  progress: number;
+}
+
+type Ground = readonly [x: number, z: number];
+const STILL: Ground = [0, 0];
+
+/** Farthest one foot opens in a single step. */
+const STEP_TURN = 95 * DEG;
+/** Height of a foot that only turns, and what a metre of step adds to it. */
+const LIFT = 0.02;
+const LIFT_PER_METRE = 0.055;
+/** When, within a pair of steps, the first foot is down and the second one comes up and lands. */
+const OPENED = 0.52;
+const CLOSING = 0.54;
+const CLOSED = 0.93;
+/** Share of a pair's turn that the hips make while the first foot opens. */
+const HIP_SHARE = 0.76;
+/** Longest step that is still a step and not a stride. */
+const STEP_LENGTH = 1.1;
+/** Soles higher than this are in the air. */
+const AIRBORNE = 0.012;
+/** A foot closer to its new spot than this simply settles there. */
+const NEAR = 0.05;
+const ALIGNED = 9 * DEG;
+
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const spin = (v: Vec3, yaw: number): Vec3 => rotate(axisAngle([0, 1, 0], yaw), v);
+
+const pairsFor = (turn: number): number => Math.max(1, Math.ceil(Math.abs(turn) / STEP_TURN));
+
+/** Seconds an unhurried turn of this size takes. */
+export const turnSeconds = (turn: number): number =>
+  Math.abs(turn) < ALIGNED ? 0.25 : 0.16 + pairsFor(turn) * 0.4 + Math.abs(turn) * 0.13;
+
+interface Placed {
+  ball: Vec3;
+  yaw: number;
+  pitch: number;
+}
+const placedFoot = (pose: BodyPose, side: Side): Placed => {
+  const [yaw, pitch] = side === "l" ? pose.footRotL : pose.footRotR;
+  return { ball: solePoint(pose, side), yaw, pitch };
+};
+
+/** Does going from one pose to another need the feet to be lifted? */
+export const needsSteps = (
+  before: BodyPose,
+  after: BodyPose,
+  turn = 0,
+  travel: Ground = STILL,
+): boolean =>
+  (["l", "r"] as const).some((side) => {
+    const [a, b] = [placedFoot(before, side), placedFoot(after, side)];
+    const to = spin(b.ball, turn);
+    return (
+      Math.max(a.ball[1], b.ball[1]) > AIRBORNE ||
+      Math.hypot(to[0] + travel[0] - a.ball[0], to[2] + travel[1] - a.ball[2]) > NEAR ||
+      Math.abs(wrap(b.yaw + turn - a.yaw)) > ALIGNED
+    );
+  });
+
+/** The farther either foot has to come round. Both share it, so they keep taking turns. */
+const widestTurn = (before: BodyPose, after: BodyPose, turn: number): number =>
+  Math.max(
+    Math.abs(turn),
+    ...(["l", "r"] as const).map((side) =>
+      Math.abs(turn + wrap(placedFoot(after, side).yaw - placedFoot(before, side).yaw)),
+    ),
+  );
+
+/** Seconds that getting from one pose to the other takes on foot. */
+export const footworkSeconds = (before: BodyPose, after: BodyPose, turn = 0): number =>
+  needsSteps(before, after, turn)
+    ? Math.max(0.44, turnSeconds(widestTurn(before, after, turn)))
+    : 0.25;
+
+const farthestStep = ({ before, after, turn, travel = STILL }: Footwork): number =>
+  Math.max(
+    ...(["l", "r"] as const).map((side) => {
+      const [a, b] = [placedFoot(before, side).ball, spin(placedFoot(after, side).ball, turn)];
+      return Math.hypot(b[0] + travel[0] - a[0], b[2] + travel[1] - a[2]);
+    }),
+  );
+
+/** Left-right pairs of steps, the same for both feet so they keep taking turns. */
+const pairsOf = (work: Footwork): number =>
+  Math.max(
+    pairsFor(widestTurn(work.before, work.after, work.turn)),
+    Math.ceil(farthestStep(work) / STEP_LENGTH),
+  );
+
+/** A foot already in the air lands first; one that ends in the air leaves last; else the inside. */
+const leftGoesFirst = ({ before, after, turn }: Footwork): boolean => {
+  const height = (pose: BodyPose) => solePoint(pose, "l")[1] - solePoint(pose, "r")[1];
+  const [was, will] = [height(before), height(after)];
+  if (Math.abs(was) > AIRBORNE) return was > 0;
+  if (Math.abs(will) > AIRBORNE) return will < 0;
+  return turn + wrap(after.pelvisRot[0] - before.pelvisRot[0]) >= 0;
+};
+
+/** 0…1 between two moments, both ends soft. */
+const during = (t: number, from: number, to: number): number =>
+  smooth(clamp((t - from) / (to - from), 0, 1));
+
+/** People do not take equal steps. The same movement always gets the same uneven ones. */
+const unevenness = ({ before, turn, travel = STILL }: Footwork): number => {
+  const mark = Math.sin(
+    turn * 91.7 + travel[0] * 57.3 + travel[1] * 33.1 + before.pelvis[0] * 71.9,
+  );
+  return mark * 43758.5 - Math.floor(mark * 43758.5) - 0.5;
+};
+/** How far round, or along, the feet are after a number of pairs. */
+const shareAfter = (done: number, pairs: number, uneven: number): number =>
+  done <= 0 || done >= pairs ? clamp(done / pairs, 0, 1) : (done + uneven * 0.3) / pairs;
+
+/** How far round the hips have come: with the feet, not with the clock. */
+const hipsRound = (work: Footwork): number => {
+  const pairs = pairsOf(work);
+  const local = clamp(work.progress, 0, 1) * pairs;
+  const done = Math.min(pairs - 1, Math.floor(local));
+  const uneven = unevenness(work);
+  const [from, to] = [shareAfter(done, pairs, uneven), shareAfter(done + 1, pairs, uneven)];
+  const beat = local - done;
+  const opened = HIP_SHARE * during(beat, 0.04, OPENED + 0.06);
+  return lerp(from, to, opened + (1 - HIP_SHARE) * during(beat, CLOSING, 1));
+};
+
+/** Where a foot is in the starting frame, stepping from spot to spot. */
+const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
+  const { before, after, turn, progress, travel = STILL } = work;
+  const [a, b] = [placedFoot(before, side), placedFoot(after, side)];
+  const bend = wrap(b.yaw - a.yaw);
+  const pairs = pairsOf(work);
+  const spot = (k: number): Placed => ({
+    ball: add(spin(mix(a.ball, b.ball, k), turn * k), [travel[0] * k, 0, travel[1] * k]),
+    yaw: a.yaw + (bend + turn) * k,
+    pitch: lerp(a.pitch, b.pitch, k),
+  });
+  const local = clamp(progress, 0, 1) * pairs;
+  const done = Math.min(pairs - 1, Math.floor(local));
+  const [up, down] = first ? [0, OPENED] : [CLOSING, CLOSED];
+  const swing = clamp((local - done - up) / (down - up), 0, 1);
+  const uneven = unevenness(work);
+  const [from, to] = [
+    spot(shareAfter(done, pairs, uneven)),
+    spot(shareAfter(done + 1, pairs, uneven)),
+  ];
+  if (swing <= 0) return from;
+  if (swing >= 1) return to;
+  // Up before it goes anywhere, and there before it comes down.
+  const k = smooth((swing - 0.08) / 0.84);
+  const far = Math.hypot(...sub(to.ball, from.ball));
+  const air = Math.sin(Math.PI * swing);
+  const ball = mix(from.ball, to.ball, k);
+  return {
+    ball: [ball[0], ball[1] + (LIFT + LIFT_PER_METRE * far) * air ** 0.8, ball[2]],
+    yaw: lerp(from.yaw, to.yaw, k),
+    // The heel peels off first; how much depends on how far the foot is going.
+    pitch:
+      lerp(from.pitch, to.pitch, k) +
+      (6 + 26 * Math.min(1, far)) * DEG * Math.sin(Math.PI * Math.min(1, swing * 1.25)),
+  };
+};
+
+const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
+  const body = fromYawPitchRoll(pose.pelvisRot);
+  const out = side === "l" ? 1 : -1;
+  const outward = rotate(body, [out, 0, 0]);
+  const hip = add(pose.pelvis, rotate(body, boneOffset(REST_SKELETON, `thigh_${side}`)));
+  const aim = add(rotate(body, [out * 0.08, 0, 1]), [Math.sin(foot.yaw), 0, Math.cos(foot.yaw)]);
+  return bendDirection(hip, ankleOver(foot), aim, outward);
+};
+
+/** Hips, and the shoulders a little further, turned with arms and bat over the feet. */
+const turnTrunk = (pose: BodyPose, hips: number, shoulders: number): BodyPose => {
+  const yaw = hips + shoulders;
+  const about = (v: Vec3): Vec3 => add(pose.pelvis, spin(sub(v, pose.pelvis), yaw));
+  const aim = (v: Vec3): Vec3 => spin(v, yaw);
+  return {
+    ...pose,
+    pelvisRot: [pose.pelvisRot[0] + hips, pose.pelvisRot[1], pose.pelvisRot[2]],
+    chestRot: [pose.chestRot[0] + shoulders, pose.chestRot[1], pose.chestRot[2]],
+    handL: about(pose.handL),
+    handR: about(pose.handR),
+    handDirL: aim(pose.handDirL),
+    handDirR: aim(pose.handDirR),
+    palmL: aim(pose.palmL),
+    palmR: aim(pose.palmR),
+    elbowL: aim(pose.elbowL),
+    elbowR: aim(pose.elbowR),
+    batDir: pose.batDir && aim(pose.batDir),
+  };
+};
+
+/**
+ * Replaces the feet of `pose`, given in the actor's frame as it stands now, with feet that step
+ * from where they were to where they are going.
+ */
+export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
+  const { turn, turned, progress, travelled = STILL } = work;
+  if (progress <= 0 && turned === 0) return { ...pose, ...feetOf(work.before) };
+  if (progress >= 1) return pose;
+  const leftFirst = leftGoesFirst(work);
+  const p = clamp(progress, 0, 1);
+  // Eyes first, then the hips with the opening foot, the shoulders just behind them.
+  const round = hipsRound(work);
+  const late = hipsRound({ ...work, progress: Math.max(0, p - 0.05) });
+  const hips = clamp(turn * round - turned, -34 * DEG, 34 * DEG);
+  const shoulders = clamp(turn * (late - round), -12 * DEG, 12 * DEG);
+  const gaze = clamp(turn * (smooth(p + 0.28) - round), -40 * DEG, 40 * DEG);
+  const body = turnTrunk(pose, hips, shoulders);
+  const place = (side: Side): Placed => {
+    const world = stepping(side, work, (side === "l") === leftFirst);
+    const ball = spin(sub(world.ball, [travelled[0], 0, travelled[1]]), -turned);
+    return { ...world, ball, yaw: world.yaw - turned };
+  };
+  const [left, right] = [place("l"), place("r")];
+  // Weight has to be over the foot that stays before the other can leave the ground.
+  const pairs = pairsOf(work);
+  const beat = p * pairs - Math.min(pairs - 1, Math.floor(p * pairs));
+  const opening = Math.sin(Math.PI * clamp(beat / (OPENED + 0.04), 0, 1));
+  const closing = Math.sin(Math.PI * clamp((beat - OPENED + 0.04) / (1.04 - OPENED), 0, 1));
+  const [stays, moves] = leftFirst ? [right, left] : [left, right];
+  const over = 0.32 * (opening - 0.8 * closing);
+  const lean = (k: 0 | 2) => ((stays.ball[k] - moves.ball[k]) / 2) * over;
+  const pelvis = add(body.pelvis, [
+    clamp(lean(0), -0.07, 0.07),
+    -0.014 * Math.sin(Math.PI * p),
+    clamp(lean(2), -0.07, 0.07),
+  ]);
+  // The hip over the free leg sinks a little.
+  const sink = (leftFirst ? -1 : 1) * 3 * DEG * (opening - closing);
+  const [yaw, pitch, roll] = body.pelvisRot;
+  const [turnedChest, bend, tilt] = body.chestRot;
+  const settled: BodyPose = {
+    ...body,
+    pelvis,
+    pelvisRot: [yaw, pitch, roll + sink],
+    chestRot: [turnedChest, bend, tilt - sink],
+  };
+  return {
+    ...settled,
+    headRot: [
+      clamp(pose.headRot[0] + gaze - shoulders, -75 * DEG, 75 * DEG),
+      pose.headRot[1],
+      pose.headRot[2],
+    ],
+    footL: ankleOver(left),
+    footR: ankleOver(right),
+    footRotL: [left.yaw, left.pitch],
+    footRotR: [right.yaw, right.pitch],
+    kneeL: kneeOf(settled, "l", left),
+    kneeR: kneeOf(settled, "r", right),
+  };
+};
+
+const feetOf = ({ footL, footR, footRotL, footRotR, kneeL, kneeR }: BodyPose) => ({
+  footL,
+  footR,
+  footRotL,
+  footRotR,
+  kneeL,
+  kneeR,
+});

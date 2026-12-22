@@ -13,6 +13,8 @@
   ],
   "scripts": {
     "build": "vite build",
+    "vercel-build": "(yarn voices:build || echo 'Voice pack skipped; the booth will use device voices') && vite build",
+    "voices:build": "node scripts/broadcast/voices/build-pack.mjs",
     "dev": "vite",
     "dev:deploy": "vite build && vite preview",
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"packages/*/src/**/*.ts\" \"e2e/**/*.ts\" \"playwright.config.ts\" \"**/*.md\"",
@@ -54,6 +56,7 @@
     "rxdb": "17.0.0-beta.7",
     "rxjs": "^7.8.2",
     "styled-components": "^6.3.10",
+    "three": "0.188.0",
     "usehooks-ts": "^3.1.1"
   },
   "devDependencies": {
@@ -64,6 +67,7 @@
     "@testing-library/user-event": "^14.5.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/three": "0.188.0",
     "@vitejs/plugin-react": "^5.1.4",
     "@vitest/coverage-v8": "3.2.4",
     "eslint": "^9",
@@ -76,6 +80,7 @@
     "globals": "^16",
     "happy-dom": "^20.9.0",
     "husky": "^9.1.7",
+    "inkjs": "2.3.2",
     "jsdom": "26.0.0",
     "lint-staged": "^15.5.2",
     "madge": "^8.0.0",
@@ -90,7 +95,8 @@
     "vitest": "3.2.4",
     "workbox-core": "^7.4.0",
     "workbox-precaching": "^7.4.0",
-    "workbox-routing": "^7.4.0"
+    "workbox-routing": "^7.4.0",
+    "workbox-strategies": "^7.4.0"
   },
   "lint-staged": {
     "*.md": [
