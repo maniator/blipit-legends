@@ -390,6 +390,17 @@ describe("character", () => {
     expect(bat.visible).toBe(false);
   });
 
+  it("puts the bat in the hand that is asked for, whichever hand the player throws with", () => {
+    const character = library.create({ ...player, throws: "R" });
+    character.applyPose(pose());
+    for (const hand of ["r", "l"] as const) {
+      character.setBat([0, 1, 0], hand);
+      const held = boneAt(character.object, `hand_${hand}`).children.some((c) => "isMesh" in c);
+      expect(held).toBe(true);
+    }
+    character.dispose();
+  });
+
   it("frees its geometry once and leaves the scene", () => {
     const { character, meshes } = visible(library, player);
     const freed = vi.fn();

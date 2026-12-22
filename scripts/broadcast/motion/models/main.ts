@@ -131,7 +131,7 @@ const draw = (shot: Shot, width: number, height: number): void => {
     character.object.rotation.y = (placed.yaw ?? 0) + turned;
     character.setDistance(4);
     character.applyPose(solvePose(pose, REST_SKELETON));
-    character.setBat(pose.batDir);
+    character.setBat(pose.batDir, placed.params?.side === "L" ? "r" : "l");
     if (placed.face) character.setFace?.(placed.face);
   }
   renderer.setSize(width, height);

@@ -79,7 +79,7 @@ export const createCharacter = (
   const rig = new CharacterRig();
   const decals = createDecals(spec, outfit, DECAL_WIDTH[quality]);
   const kit = createKitMaterial(assets.textures, decals, outfit.paints.belt.base);
-  const skin = createSkinMaterial(assets.textures, face, identity);
+  const skin = createSkinMaterial(assets.textures, face, identity, spec.head);
 
   const object = new Group();
   object.name = `character-${spec.id}`;
@@ -177,7 +177,7 @@ export const createCharacter = (
       mouth?.update(cue);
       EXPRESSIONS.forEach((name, i) => (influences[i] = living.values[name]));
     },
-    setBat: (direction) => {
+    setBat: (direction, held) => {
       if (!direction) {
         if (bat) bat.visible = false;
         return;
@@ -194,7 +194,8 @@ export const createCharacter = (
       locate("l", turn);
       locate("r", turn);
       // The hand nearer the knob holds the bat; one-handed carries keep whoever had it.
-      if (at.l.distanceTo(at.r) < TWO_HANDED) {
+      if (held) bottom = held;
+      else if (at.l.distanceTo(at.r) < TWO_HANDED) {
         const lead = at.l.dot(along) - at.r.dot(along);
         if (Math.abs(lead) > 0.02) bottom = lead < 0 ? "l" : "r";
       }

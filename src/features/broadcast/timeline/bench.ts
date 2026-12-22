@@ -1,7 +1,12 @@
 import { benchSpot } from "@feat/broadcast/field/geometry";
 import { BEHIND_RAIL } from "@feat/broadcast/motion/clips/railSpot";
 import type { State } from "@feat/gameplay/context/index";
-import type { PitchEvent, PlayEvent, StealEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
+import type {
+  PitchEvent,
+  PlayEvent,
+  StealEvent,
+  SubstitutionEvent,
+} from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { ActorDraft, Placement } from "./actorDraft";

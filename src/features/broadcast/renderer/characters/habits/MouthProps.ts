@@ -19,7 +19,7 @@ const FORWARD = new Vector3(0, 0, 1);
 const GRAVITY = -9.8;
 /** Radius in metres of a full bubble, smallest and largest. */
 const BUBBLE = [0.021, 0.036] as const;
-const GUM = ["#e88fa8", "#e27f9c", "#efa3b5", "#d9dfe6"];
+const GUM = ["#e88fa8", "#e27f9c", "#efa3b5"];
 /** Seconds a popped bubble hangs on the lips before it is pulled in. */
 const TATTERS = 0.32;
 
