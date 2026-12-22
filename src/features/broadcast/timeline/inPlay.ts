@@ -105,14 +105,15 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     const metres = distance(from, spot);
     let arrive: number;
     const near = metres < 7 && i === 0 && !more;
-    if (near && AT_HOME[bag].includes(holder)) {
+    const unassisted = near && AT_HOME[bag].includes(holder);
+    if (unassisted) {
       // Close enough to take it to their own bag unassisted.
       const step = edgeOf(bag);
       arrive = caughtAt + distance(from, step) / 4.6 + 0.7;
       const actor = draft.get(holder);
       actor.go({ t0: caughtAt + 0.45, t1: arrive, via: [step] });
       // Off it again, out of the way of whoever comes through.
-      actor.go({ t0: arrive + 0.3, t1: arrive + 1.1, via: [spot] });
+      actor.go({ t0: arrive + 0.05, t1: arrive + 0.6, via: [spot] });
     } else {
       const inbound = draft.get(cover);
       const breaks = contactAt + 0.35;
@@ -135,7 +136,9 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
         ready = arrive + ((pivot.release ?? 0.75) - (pivot.catch ?? 0.3));
       }
     }
-    const beaten = Math.max(naturalArrival(move.from, bag, contactAt), arrive + 0.22);
+    // Nobody runs into a fielder who is still on the bag with the ball.
+    const margin = unassisted ? 0.6 : 0.22;
+    const beaten = Math.max(naturalArrival(move.from, bag, contactAt), arrive + margin);
     runTo(ctx, move, { bag, arrive: beaten, finish: bag === 0 ? "through" : "slide" });
     callIt(draft, umpireAt(bag), arrive + 0.45, "out");
     settledAt = Math.max(settledAt, arrive + 0.4);

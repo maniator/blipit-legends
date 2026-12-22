@@ -50,6 +50,8 @@ const slowing: Seen[] = [];
 
 /** Metres from the bag to the nearest foot of whoever takes the ball there without a throw. */
 const unassisted: Seen[] = [];
+/** Metres between the hips of that fielder and of the runner they retire. */
+const passing: Seen[] = [];
 
 const FEET = ["l", "r"] as const;
 type Point = "hips" | "shoulders" | "l" | "r";
@@ -100,6 +102,15 @@ const watchUnassisted = (script: PlayScript): void => {
     return;
   const track = script.actors.find(({ role }) => role === last.by)!;
   const [x, z] = BASES[out.outAt];
+  const runner = script.actors.find(
+    ({ role }) => role === (out.from === "batter" ? "batter" : `runner_${out.from + 1}`),
+  );
+  let gap = Infinity;
+  for (let t = revealAt - 1; runner && t < revealAt + 2; t += 1 / 30) {
+    const [a, b] = [track, runner].map((actor) => sampleActor(actor, t).root.at);
+    gap = Math.min(gap, Math.hypot(a[0] - b[0], a[1] - b[1]));
+  }
+  passing.push({ where: label(script, track.role, revealAt), value: gap });
   let nearest = Infinity;
   for (let t = revealAt - 2; t < revealAt + 0.5; t += 1 / 30) {
     const { l, r } = placesAt(track, t);
@@ -186,6 +197,12 @@ beforeAll(async () => {
           watchCatches(script, track);
         }
     }
+  // Games in which a first baseman takes bunts and slow grounders to the bag alone.
+  for (const seed of [12, 13])
+    for (const script of filmGame(seed)) {
+      await takeTurn();
+      watchUnassisted(script);
+    }
 }, 120_000);
 
 it("sees enough of everything in two games", () => {
@@ -223,6 +240,10 @@ it("someone who catches a fly at a run pulls up after the catch, not in it", () 
 it("an out without a throw is made with a foot on the bag", () => {
   expect(unassisted.length).toBeGreaterThan(2);
   expect(unassisted.filter(({ value }) => value > 0.2)).toEqual([]);
+});
+
+it("a runner who is out that way does not run through the fielder", () => {
+  expect(passing.filter(({ value }) => value < 0.6)).toEqual([]);
 });
 
 it("nobody brakes harder than people can", () => {
