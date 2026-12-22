@@ -18,7 +18,7 @@ File names are relative to `src/features/broadcast/`.
 
 ### Players
 
-- Feet: ANIM-6 (no foot skating) is still open in `docs/broadcast/requirements.md`. Measure it over full games once batches 377 and 384 are in.
+- Feet: ANIM-6 (no foot skating) is still open in `docs/broadcast/requirements.md`. Measure it over full games, now that batches 377 and 384 are in.
 - Umpires, catchers and batters have few habits.
 - The hitter's front foot snaps on the turn into the box in a few plays. Not confirmed.
 - At Fast speed, two hitters can overlap in the dugout door. Not confirmed.
@@ -52,11 +52,6 @@ File names are relative to `src/features/broadcast/`.
 ## Regular game
 
 Only crashes, lost data and wrong scores are still fixed in today's engine. Everything else goes on the list "Fixes that must carry over" in the [new engine PRD](../planning-artifacts/new-engine/prd.md), which is the only copy.
-
-Fixed in batch [#384](https://github.com/maniator/blipit-legends/pull/384). Delete these when it merges:
-
-- The game of an abandoned season can still count toward it.
-- A batter who reaches on a bunt fielder's choice isn't recorded as that runner.
 
 Still to be added to the PRD's list. Delete each one when it is there:
 
