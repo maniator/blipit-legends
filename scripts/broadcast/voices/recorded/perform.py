@@ -38,7 +38,8 @@ def main():
         if os.path.exists(take["out"]): continue
         began = time.time(); torch.manual_seed(take["seed"]); introduced, chat = set(), []
         # One turn for everything somebody says in a row: a turn per sentence brings in room noise.
-        turns = [(role, " ".join(text for _, text in said)) for role, said in groupby(take["lines"], lambda l: l[0])]
+        # The dots make him stop between sentences. Run together, they cannot be cut apart whole.
+        turns = [(role, take.get("join", " ... ").join(text for _, text in said)) for role, said in groupby(take["lines"], lambda l: l[0])]
         for role, text in turns:
             content = [{"type": "text", "text": text}]
             if role not in introduced: content.append({"type": "audio", "path": take["voices"][role]})

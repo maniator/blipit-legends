@@ -141,6 +141,8 @@ describe("loadGameBreakdown", () => {
         expect(sum(breakdown.lineScore![side])).toBe(team.runs);
         expect(sum(team.batters.map(({ batting }) => batting.hits))).toBe(team.hits);
         expect(sum(opponent.pitchers.map((row) => row.runsAllowed))).toBe(team.runs);
+        const played = [...team.batters, ...team.pitchers].map(({ playerId }) => playerId);
+        expect(played.filter((id) => !team.playersWithSeasonPage.has(id))).toEqual([]);
       }
       const [winner, loser] = away.runs > home.runs ? [away, home] : [home, away];
       const { winnerId, loserId } = breakdown.pitchersOfRecord!;
@@ -231,6 +233,8 @@ describe("loadGameBreakdown", () => {
     await addBatter("game_x", "away_b2");
     const { teams, innings, missing } = (await loadGameBreakdown(db, "old"))!;
     expect(teams[0].batters.map(({ playerId }) => playerId)).toEqual(["away_b2", "away_bench"]);
+    // Season pages only count games saved under the season game's own id.
+    expect(teams[0].playersWithSeasonPage.size).toBe(0);
     expect(innings).toBe(9);
     expect(missing).toContain("line-score");
   });

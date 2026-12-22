@@ -313,6 +313,11 @@ development_status:
     status: done
     description: "Story 13.13: PR 407. The check on a real phone is part of 15.7"
 
+  13-14-see-the-game-through-a-players-or-umpires-eyes:
+    status: review
+    priority: P2
+    description: "Story 13.14: Asked for on 2026-12-22. The owner's phone decides whether it is smooth and comfortable"
+
   13-15-railings-wherever-a-fan-could-fall:
     status: done
     description: "Story 13.15: PR 415"
@@ -706,13 +711,13 @@ development_status:
 
   19-3-the-final:
     status: backlog
-    priority: P2
-    description: "Story 19.3: After 18.17, 19.2 and 19.16"
+    priority: P1
+    description: "Story 19.3: Next, after the ties of 19.15. Doesn't wait for the new engine"
 
   19-4-bigger-leagues-and-full-playoffs:
-    status: backlog
-    priority: P3
-    description: "Story 19.4: After 19.3"
+    status: in-progress
+    priority: P1
+    description: "Story 19.4: Longer seasons and 16 teams have started; the playoffs come after 19.3"
 
   19-5-your-roster-matters:
     status: backlog
@@ -764,9 +769,9 @@ development_status:
     description: "Story 19.14: After 19.13"
 
   19-15-new-season-rules:
-    status: backlog
-    priority: P2
-    description: "Story 19.15: After 18.9 and 18.12"
+    status: in-progress
+    priority: P1
+    description: "Story 19.15: Even home games and ties now; rest and pitchers who bat after 18.9 and 18.12"
 
   19-16-season-health-in-usage-reports:
     status: backlog
@@ -808,6 +813,16 @@ development_status:
   19-22-simulate-one-game-from-the-schedule:
     status: done
     description: "Story 19.22: PR 419"
+
+  19-26-manage-a-team-in-a-generated-season:
+    status: in-progress
+    priority: P1
+    description: "Story 19.26"
+
+  19-27-play-the-next-season-of-a-league:
+    status: in-progress
+    priority: P1
+    description: "Story 19.27: The rules and the store are in a pull request; the button comes with the finished season page"
 
   epic-19-retrospective:
     status: optional
@@ -886,6 +901,16 @@ development_status:
   21-8-report-forms-on-github:
     status: done
     description: "Story 21.8: PR 413"
+
+  21-9-better-colors-for-new-teams:
+    status: in-progress
+    priority: P2
+    description: "Story 21.9: Comes before 21.10, whose logos use these colors"
+
+  21-10-a-logo-for-every-team:
+    status: in-progress
+    priority: P2
+    description: "Story 21.10: The owner picked mascots, with letters on caps. Work starts after 21.9"
 
   epic-21-retrospective:
     status: optional
