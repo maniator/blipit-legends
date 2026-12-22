@@ -224,6 +224,26 @@ export class ActorDraft {
     this.loop(first?.motion ?? "stand", until);
   }
 
+  /** Plays every recording left for right. */
+  get mirrored(): boolean {
+    return this.side === "L";
+  }
+
+  /** Plays a recording on the spot, chosen by `style`, cut short at `until`. */
+  act(
+    motion: MotionName,
+    t: number,
+    { style, until, then }: { style: number; until: number; then: MotionName },
+  ): void {
+    const { duration } = getMotionInfo(motion, { style });
+    const from = Math.max(0, t);
+    this.push(motion, from, Math.min(until, t + duration), from - t);
+    const { segments } = this.track;
+    const last = segments[segments.length - 1];
+    last.params = { ...last.params, style };
+    if (last.t1 < FOREVER) this.loop(then, last.t1);
+  }
+
   play(motion: MotionName, t: number, then: MotionName = "stand"): number {
     const end = t + this.lasts(motion);
     this.interrupt(t);

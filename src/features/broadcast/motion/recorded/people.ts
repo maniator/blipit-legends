@@ -12,6 +12,11 @@ import people from "./people.json";
 type Row = readonly number[];
 type Kind = keyof typeof people.clips;
 
+export interface PackedTake {
+  seconds: number;
+  width: number;
+  rows: string;
+}
 interface Take {
   seconds: number;
   rows: Row[];
@@ -44,17 +49,18 @@ const unpack = (packed: string, width: number): Row[] => {
   return rows;
 };
 
-const takes = new Map<string, Take>();
-const takeOf = (kind: Kind, nth: number): Take => {
-  const all = people.clips[kind];
-  const n = nth % all.length;
-  const id = `${kind}${n}`;
-  let take = takes.get(id);
+const takes = new WeakMap<PackedTake, Take>();
+const open = (packed: PackedTake): Take => {
+  let take = takes.get(packed);
   if (!take) {
-    const { seconds, rows, width } = all[n];
-    takes.set(id, (take = { seconds, rows: unpack(rows, width) }));
+    const { seconds, rows, width } = packed;
+    takes.set(packed, (take = { seconds, rows: unpack(rows, width) }));
   }
   return take;
+};
+const takeOf = (kind: Kind, nth: number): Take => {
+  const all = people.clips[kind];
+  return open(all[nth % all.length]);
 };
 
 const pelvisOf = (r: Row): number[] => [r[0] / 1000, r[1] / 1000 - SOFT_KNEES, r[2] / 1000];
@@ -102,7 +108,7 @@ export interface Stance {
   armL: ArmGoal;
   armR: ArmGoal;
 }
-const stanceOf = (r: Row): Stance => ({
+export const stanceOf = (r: Row): Stance => ({
   pelvis: pelvisOf(r),
   hips: tenths(r, 3),
   chest: tenths(r, 6),
@@ -132,10 +138,9 @@ export interface TakeKeys {
   armR: readonly ArmKey[];
 }
 
-/** A whole take as a clip's channels, leaving from the neutral pose and returning to it. */
-export const recordedTake = (kind: Kind, nth: number): TakeKeys => {
-  const { seconds, rows } = takeOf(kind, nth);
-  const { neutral } = people;
+/** A whole take as a clip's channels, leaving from the `neutral` pose and returning to it. */
+export const takeKeys = (packed: PackedTake, neutral: Row = people.neutral): TakeKeys => {
+  const { seconds, rows } = open(packed);
   const last = rows.length - 1;
   const keyed = rows.map((row, i) => {
     const t = (seconds * i) / last;
@@ -148,17 +153,23 @@ export const recordedTake = (kind: Kind, nth: number): TakeKeys => {
   const rowsFor = (name: Exclude<keyof Stance, "armL" | "armR">): Keys =>
     keyed.map(({ t, pose }) => [t, ...pose[name]]);
   const steps = rows[0].length > FEET;
+  const rest = stanceOf(neutral);
   return {
     duration: seconds,
     pelvis: rowsFor("pelvis"),
     hips: rowsFor("hips"),
     chest: rowsFor("chest"),
     look: rowsFor("look"),
-    footL: steps ? rowsFor("footL") : [[0, ...RECORDED_STAND.footL]],
-    footR: steps ? rowsFor("footR") : [[0, ...RECORDED_STAND.footR]],
+    footL: steps ? rowsFor("footL") : [[0, ...rest.footL]],
+    footR: steps ? rowsFor("footR") : [[0, ...rest.footR]],
     armL: keyed.map(({ t, pose }) => [t, pose.armL]),
     armR: keyed.map(({ t, pose }) => [t, pose.armR]),
   };
+};
+
+export const recordedTake = (kind: Kind, nth: number): TakeKeys => {
+  const all = people.clips[kind];
+  return takeKeys(all[nth % all.length]);
 };
 
 /** Strides before the recorded walk comes round again. */

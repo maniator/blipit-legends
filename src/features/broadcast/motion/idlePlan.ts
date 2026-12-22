@@ -14,7 +14,10 @@ export type IdleKind =
   | "umpire_plate"
   | "umpire_base"
   | "runner"
-  | "on_deck";
+  | "on_deck"
+  | "coach"
+  | "dugout"
+  | "bench";
 
 export interface IdleEntry {
   motion: MotionName;
@@ -42,9 +45,12 @@ const ROUTINES: Record<IdleKind, Routine> = {
       ["pitch_rub", 4],
       ["pitch_wipe", 2],
       ["pitch_rosin", 2],
-      ["idle_cap", 2],
+      ["habit_cap", 1.5],
+      ["habit_face", 1.5],
+      ["habit_spit", 1.5],
+      ["idle_cap", 1],
       ["idle_look", 2],
-      ["idle_fidget", 2],
+      ["idle_fidget", 1],
     ],
   },
   catcher: {
@@ -66,8 +72,11 @@ const ROUTINES: Record<IdleKind, Routine> = {
       ["field_smooth", 3],
       ["field_punch", 3],
       ["idle_look", 3],
-      ["idle_cap", 2],
-      ["idle_hips", 2],
+      ["habit_cap", 1.5],
+      ["habit_face", 1.5],
+      ["habit_spit", 2],
+      ["idle_cap", 1],
+      ["idle_hips", 1],
       ["idle_fidget", 2],
       ["field_outs", 1],
       ["idle_stretch", 2],
@@ -78,9 +87,12 @@ const ROUTINES: Record<IdleKind, Routine> = {
     habits: [
       ["idle_look", 3],
       ["idle_stretch", 3],
-      ["idle_hips", 3],
+      ["habit_spit", 2],
+      ["habit_face", 1.5],
+      ["habit_cap", 1.5],
+      ["idle_hips", 1.5],
       ["field_punch", 2],
-      ["idle_cap", 2],
+      ["idle_cap", 1],
       ["idle_fidget", 2],
       ["field_outs", 1],
     ],
@@ -106,12 +118,39 @@ const ROUTINES: Record<IdleKind, Routine> = {
     rest: "stand",
     habits: [
       ["idle_look", 3],
-      ["idle_hips", 3],
+      ["idle_hips", 2],
       ["idle_stretch", 2],
+      ["habit_face", 1.5],
+      ["habit_spit", 1.5],
       ["idle_cap", 1],
       ["idle_fidget", 1],
     ],
   },
+  coach: {
+    rest: "stand",
+    habits: [
+      ["idle_look", 3],
+      ["habit_think", 1.5],
+      ["habit_spit", 1.5],
+      ["habit_face", 1],
+      ["habit_cap", 1],
+      ["idle_hips", 1],
+      ["idle_fidget", 1],
+    ],
+  },
+  dugout: {
+    rest: "stand",
+    habits: [
+      ["idle_look", 2],
+      ["habit_think", 2],
+      ["habit_spit", 2],
+      ["habit_face", 2],
+      ["habit_cap", 1.5],
+      ["idle_stretch", 1],
+      ["idle_fidget", 1],
+    ],
+  },
+  bench: { rest: "sit_bench", habits: [["sit_habit", 1]] },
   on_deck: {
     rest: "bat_rest",
     habits: [
@@ -123,7 +162,13 @@ const ROUTINES: Record<IdleKind, Routine> = {
 };
 
 /** These would look like a tic if they came round again. */
-const ONCE: ReadonlySet<MotionName> = new Set(["pitch_rosin", "field_outs", "idle_stretch"]);
+const ONCE: ReadonlySet<MotionName> = new Set([
+  "pitch_rosin",
+  "field_outs",
+  "idle_stretch",
+  "habit_spit",
+  "habit_think",
+]);
 
 const weigh = (random: Cosmetic, options: Routine["habits"]): MotionName => {
   const total = options.reduce((sum, [, weight]) => sum + weight, 0);
@@ -134,6 +179,22 @@ const weigh = (random: Cosmetic, options: Routine["habits"]): MotionName => {
   }
   return options[options.length - 1][0];
 };
+
+export interface IdleOptions {
+  /** Whose habits these are: everyone has favourites, and keeps them all game. */
+  who?: string;
+  /** Moments a camera turns to this person; they are not caught resting if a habit fits. */
+  seenAt?: readonly number[];
+}
+
+/** How much more or less than others someone does each thing. */
+const favourites = (habits: Routine["habits"], who?: string): Routine["habits"] =>
+  who === undefined
+    ? habits
+    : habits.map(
+        ([motion, weight]) =>
+          [motion, weight * cosmeticFor(`habit:${who}:${motion}`).range(0.15, 2.4)] as const,
+      );
 
 /**
  * Fills a wait with small actions. `seed` is stable text such as the player and the pitch, so the
@@ -146,8 +207,10 @@ export const planIdle = (
   seed: string,
   from: number,
   until: number,
+  { who, seenAt = [] }: IdleOptions = {},
 ): IdleEntry[] => {
-  const { rest, habits, break: routine } = ROUTINES[kind];
+  const { rest, habits: common, break: routine } = ROUTINES[kind];
+  const habits = favourites(common, who);
   const random = cosmeticFor(`idle:${kind}:${seed}`);
   const entries: IdleEntry[] = [];
   const used = new Set<MotionName>();
@@ -162,9 +225,10 @@ export const planIdle = (
   };
   // Resting loops carry real, recorded movement, so they play to their end. Cutting one short
   // after a moment would bring everyone back to the same pose over and over.
+  const watched = (seconds: number) => seenAt.some((at) => at >= t && at < t + seconds);
   if (random.chance(0.5)) {
     const style = random.next();
-    add(rest, style, lengthOf(rest, style));
+    if (!watched(lengthOf(rest, style))) add(rest, style, lengthOf(rest, style));
   }
   while (t < until) {
     const style = random.next();
@@ -183,7 +247,8 @@ export const planIdle = (
         t + lengthOf(motion, style) < until,
     );
     // Sometimes just wait: a whole turn of the resting loop, which has a life of its own.
-    if (fits.length === 0 || random.chance(0.45)) {
+    const idle = random.chance(0.45) && !watched(lengthOf(rest, style));
+    if (fits.length === 0 || idle) {
       add(rest, style, lengthOf(rest, style));
       continue;
     }

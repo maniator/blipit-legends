@@ -152,7 +152,12 @@ export class ScriptDraft {
       significance: this.significance,
       highlight: this.highlight,
       actors: [...this.actors.values()].map(({ track }) =>
-        fillWaits(track, { quiet: this.quiet, seed: `${event.seq}`, duration }),
+        fillWaits(track, {
+          quiet: this.quiet,
+          seed: `${event.seq}`,
+          duration,
+          shots: this.shots,
+        }),
       ),
       ball: this.ball,
       cues: [...this.cues].sort((a, b) => a.t - b.t),

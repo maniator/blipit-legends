@@ -4,6 +4,8 @@ import type { PitchEvent, StealEvent, SubstitutionEvent } from "@feat/gameplay/c
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import { throwingHand } from "./cast";
+import { chatter } from "./chatter";
+import { cosmeticFor } from "./cosmetic";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
 import type { ActorRole, Shot } from "./types";
@@ -27,7 +29,7 @@ const seenIn = ({ kind }: Shot, batting: 0 | 1): readonly (0 | 1)[] => {
 };
 
 /** Teammates with nothing to do now: hitters waiting their turn, or the reserves. */
-const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>): string[] => {
+export const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>): string[] => {
   const known =
     team === state.atBat
       ? Array.from({ length: 9 }, (_, i) => resolveBatterPlayerId(state, team, i))
@@ -47,6 +49,12 @@ const seatPlan = (waiting: string[], team: 0 | 1, stage: Stage | null): (string 
   const seated = before.map((id) => (id && waiting.includes(id) ? id : null));
   const standing = waiting.filter((id) => !seated.includes(id));
   return seated.map((id) => id ?? standing.shift() ?? null);
+};
+
+/** Legs crossed over to one side or the other: half of them sit the other way round. */
+const seatedSide = (playerId: string | null, standing: boolean): "L" | "R" => {
+  if (standing || playerId === null) return throwingHand(playerId, "RF");
+  return cosmeticFor(`sits:${playerId}`).chance(0.5) ? "L" : "R";
 };
 
 /**
@@ -76,19 +84,21 @@ export const fillBench = (
       event.kind === "pitch" &&
       event.runs > 0 &&
       last > draft.revealAt;
-    seatPlan(waitingFor(before, team, busy), team, stage).forEach((playerId, i) => {
+    const row = seatPlan(waitingFor(before, team, busy), team, stage).map((playerId, i) => {
       const standing = i >= SEATS - STANDING;
       const actor = draft.add({
         role: `bench_${team * SEATS + i}` as ActorRole,
         team,
         playerId,
         ...benchSpot(team, { seat: standing ? i * 1.3 - 5.2 : i - 1.5, standing }),
-        side: throwingHand(playerId, "RF"),
+        side: seatedSide(playerId, standing),
         equipment: { glove: "none", head: "cap" },
         idle: standing ? "stand" : "sit_bench",
       });
       if (happy) actor.play("celebrate", draft.revealAt + 0.2 * i, "celebrate");
       actor.track.visible = [from, until];
+      return actor;
     });
+    chatter(row, { seed: `${event.seq}:${team}`, from, until: happy ? draft.revealAt : until });
   }
 };

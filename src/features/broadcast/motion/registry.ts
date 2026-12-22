@@ -8,6 +8,7 @@ import * as air from "./clips/fieldAir";
 import * as base from "./clips/fieldBase";
 import { fieldDive } from "./clips/fieldDive";
 import * as ground from "./clips/fieldGround";
+import * as habits from "./clips/habits";
 import * as liveBall from "./clips/liveBall";
 import * as pitching from "./clips/pitching";
 import * as running from "./clips/running";
@@ -64,7 +65,13 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   celebrate: everyone.celebrate,
   dejected: everyone.dejected,
   high_five: everyone.highFive,
-  sit_bench: everyone.sitBench,
+  sit_bench: habits.sitBench,
+  sit_habit: habits.sitHabit,
+  sit_laugh: habits.sitLaugh,
+  sit_talk_left: habits.sitTalkLeft,
+  sit_talk_right: habits.sitTalkRight,
+  sit_listen_left: habits.sitListenLeft,
+  sit_listen_right: habits.sitListenRight,
   warmup_throw: everyone.warmupThrow,
   pitch_rub: battery.pitchRub,
   pitch_wipe: battery.pitchWipe,
@@ -94,6 +101,15 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   idle_stretch: betweenField.idleStretch,
   idle_look: betweenField.idleLook,
   idle_fidget: betweenField.idleFidget,
+  habit_face: habits.habitFace,
+  habit_cap: habits.habitCap,
+  habit_think: habits.habitThink,
+  habit_laugh: habits.habitLaugh,
+  habit_spit: habits.habitSpit,
+  talk_left: habits.talkLeft,
+  talk_right: habits.talkRight,
+  listen_left: habits.listenLeft,
+  listen_right: habits.listenRight,
   umpire_rise: betweenField.umpireRise,
   umpire_crouch: betweenField.umpireCrouch,
   umpire_dust: betweenField.umpireDust,
