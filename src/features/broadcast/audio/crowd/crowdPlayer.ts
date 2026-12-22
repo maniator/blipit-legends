@@ -35,8 +35,9 @@ const SECTION_X = { home: 0.25, visitors: -0.7 };
 /** Seconds of the recording before its first sung beat; see singalong in crowd.mjs. */
 const SONG_LEAD = 0.15;
 const CLAPS: readonly ClipName[] = ["clap_1", "clap_2", "clap_3", "clap_4", "clap_5", "clap_6"];
-/** Where the middle of the crowd lands in a clap clip; see clapBeat in crowd.mjs. */
-const CLAP_LEAD = 0.07;
+/** Where the crowd's hands meet in a clap clip; matches CLAP_AT in crowd.mjs. */
+export const CLAP_LEAD = 0.13;
+const CLAP_GAIN = 0.75;
 /** A crowd pushes and drags around the beat, and leans on some claps more than others. */
 const CLAP_FEEL = [0, 0.011, -0.007, 0.016, 0.004, -0.01, 0.008] as const;
 const CLAP_WEIGHT = [1, 0.8, 0.95, 0.72, 0.88] as const;
@@ -84,7 +85,7 @@ export const createCrowdPlayer = (options: CrowdPlayerOptions): CrowdPlayer => {
         const weight = CLAP_WEIGHT[i % CLAP_WEIGHT.length];
         const when = beat - CLAP_LEAD + CLAP_FEEL[i % CLAP_FEEL.length];
         playTake(CLAPS, {
-          gain: 0.45 * joined * weight,
+          gain: CLAP_GAIN * joined * weight,
           when: Math.max(ctx.currentTime, when),
           target,
         });

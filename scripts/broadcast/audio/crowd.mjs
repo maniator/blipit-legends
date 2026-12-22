@@ -66,15 +66,16 @@ const addApplause = (scene, claps, { seed, people, envelope, gain, wrap = 0 }) =
  * Lays a real crowd under the invented one. Two different stretches go left and right, so one
  * microphone recording fills the stands.
  */
-const addReal = (scene, wave, { at = 0, from = 0, seconds, gain, pitch = 1, apart = 0.37 }) => {
+const addReal = (scene, wave, { at = 0, from = 0, seconds, gain, pitch = 1, apart = 0.37, hz }) => {
   const length = Math.floor(seconds * RATE * pitch);
   [-0.65, 0.65].forEach((pan, side) => {
     const start = Math.floor((from + side * apart) * RATE);
+    if (start + length > wave.length) throw new Error(`Recording ends before ${from + seconds} s`);
     const part = wave.slice(start, start + length);
     const edge = Math.min(0.15 * RATE, part.length / 3);
     const tail = Math.min(1.1 * RATE, part.length / 2);
     const faded = part.map((v, i) => v * Math.min(1, i / edge, (part.length - 1 - i) / tail));
-    addSound(scene, faded, {
+    addSound(scene, hz ? soften([faded], hz)[0] : faded, {
       at: at + side * 0.02,
       pan,
       gain,
@@ -89,9 +90,9 @@ const addRealBed = (scene, wave, { gain, pan, pitch }) => {
   const total = scene[0].length;
   const overlap = RATE;
   const body = wave.length - 2 * Math.floor(0.6 * RATE);
-  const step = Math.max(1, Math.round((total * pitch) / (body - overlap)));
-  const length = Math.floor((total * pitch) / step) + overlap;
-  for (let turn = 0; turn < step; turn++) {
+  const turns = Math.ceil((total * pitch) / (body - overlap));
+  const length = Math.floor((total * pitch) / turns) + overlap;
+  for (let turn = 0; turn < turns; turn++) {
     const slack = Math.max(0, body - length);
     const start = Math.floor(0.6 * RATE + (turn % 2) * slack);
     const part = wave.slice(start, start + length).map((v, i, all) => {
@@ -99,7 +100,7 @@ const addRealBed = (scene, wave, { gain, pan, pitch }) => {
       return v * Math.sin((near * Math.PI) / 2);
     });
     addSound(scene, part, {
-      at: (turn * total) / step / RATE,
+      at: (turn * total) / turns / RATE,
       gain,
       pan,
       pitch,
@@ -157,7 +158,7 @@ const bed = ({ voices, real }, { seed, seconds, talkers, cheers, applause = 0, b
   real.ballpark.forEach((wave, i) =>
     addRealBed(scene, wave, { gain: ballpark, pan: i ? 0.7 : -0.7, pitch: i ? 0.96 : 1.03 }),
   );
-  return withMargins(level(soften(addStadium(scene, { wrap: true, wet: 0.45 }), 5500), -22));
+  return withMargins(level(soften(addStadium(scene, { wrap: true, wet: 0.45 }), 5500), -25));
 };
 
 const reaction = ({ voices, real }, spec) => {
@@ -213,6 +214,15 @@ const sigh = (cast, kind, seed, options) =>
 
 const bell = (noise) => noise() + noise() + noise() - 1.5;
 
+/** Seconds into a clap by which half of it has been heard. */
+const middle = (wave) => {
+  const total = wave.reduce((sum, v) => sum + v * v, 0);
+  let heard = 0;
+  return wave.findIndex((v) => (heard += v * v) >= total / 2) / RATE;
+};
+/** Where the crowd's hands meet in a clap clip. Matches CLAP_LEAD in crowdPlayer.ts. */
+const CLAP_AT = 0.13;
+
 /** One beat of a crowd clapping along: most near it, some late, a few early. */
 const clapBeat = ({ real }, seed) => {
   const noise = createNoise(seed);
@@ -220,13 +230,16 @@ const clapBeat = ({ real }, seed) => {
   for (let i = 0; i < 46; i++) {
     const together = i < 14;
     const distance = noise();
-    addSound(scene, pick(together ? real.group_clap : real.clap, noise), {
-      at: 0.07 + bell(noise) * 0.034 + (noise() < 0.12 ? 0.04 + noise() * 0.04 : 0),
+    const wave = pick(together ? real.group_clap : real.clap, noise);
+    const pitch = 0.82 + noise() * 0.36;
+    const meets = CLAP_AT + bell(noise) * 0.026 + (noise() < 0.12 ? 0.03 + noise() * 0.04 : 0);
+    addSound(scene, wave, {
+      at: Math.max(0, meets - middle(wave) / pitch),
       distance: distance * 0.55,
       pan: noise() * 2 - 1,
       gain: (1.05 - distance) * (0.4 + noise() * 0.6),
       rate: RATE,
-      pitch: 0.82 + noise() * 0.36,
+      pitch,
     });
   }
   // Short and nearly dry: long tails on a rhythm run together into a wash.
@@ -256,16 +269,16 @@ const CHEERS = {
     ["stadium_applause", 0, { at: 0.35, seconds: 4.4, gain: 0.8 }],
   ],
   cheer_2: [
-    ["gym_cheer", 1, { from: 0.9, seconds: 5, gain: 0.9 }],
+    ["gym_cheer", 1, { from: 0.9, seconds: 5, gain: 0.9, hz: 2600 }],
     ["hall_applause", 0, { at: 0.2, from: 0.8, seconds: 4.8, gain: 0.45, pitch: 0.95 }],
   ],
   cheer_3: [
     ["match_cheer", 0, { from: 8, seconds: 5, gain: 0.7, pitch: 1.04 }],
-    ["gym_cheer", 0, { from: 0.2, seconds: 5, gain: 0.6 }],
+    ["gym_cheer", 0, { from: 0.2, seconds: 5, gain: 0.6, hz: 2600 }],
   ],
   roar_1: [
     ["match_cheer", 0, { from: 0.8, seconds: 9.5, gain: 1 }],
-    ["gym_cheer", 1, { from: 1, seconds: 8, gain: 0.6, pitch: 0.95 }],
+    ["gym_cheer", 1, { from: 1, seconds: 8, gain: 0.6, pitch: 0.95, hz: 2600 }],
     ["stadium_applause", 0, { at: 3, seconds: 5, gain: 0.5 }],
   ],
   roar_2: [
@@ -275,8 +288,7 @@ const CHEERS = {
   ],
 };
 
-/** name → () => stereo scene */
-/** `cast` is { voices, real }: the invented people and the recorded crowds. */
+/** name → () => stereo scene. `cast` is { voices, real }: invented people and recorded crowds. */
 export const crowdClips = (cast) => ({
   bed_low: () => bed(cast, { seed: "low", seconds: 17, talkers: 60, cheers: 3, ballpark: 1.3 }),
   bed_high: () =>

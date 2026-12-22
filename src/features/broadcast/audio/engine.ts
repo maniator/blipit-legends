@@ -4,7 +4,7 @@ import type { OrganPiece, UmpireCall } from "@feat/broadcast/timeline/types";
 import { createAnnouncements } from "./announcements";
 import type { ClipName, FetchClip } from "./clips";
 import { CLIP_NAMES, createClipLibrary } from "./clips";
-import { createCrowdPlayer } from "./crowd/crowdPlayer";
+import { CLAP_LEAD, createCrowdPlayer } from "./crowd/crowdPlayer";
 import { createDugout } from "./crowd/dugout";
 import { createStadiumLife } from "./crowd/life";
 import { createFieldPlayer } from "./effects/fieldPlayer";
@@ -12,6 +12,7 @@ import { createMixer } from "./mixer";
 import { createOrganIdentity } from "./organ/identity";
 import { createOrganist } from "./organ/organist";
 import { createOrganPlayer } from "./organ/player";
+import { REPERTOIRE } from "./organ/repertoire";
 import { createGate, createSounding } from "./sounding";
 import { createStage } from "./stage";
 import type { AudioChannel, CrowdMusic, StadiumAudio } from "./types";
@@ -52,6 +53,10 @@ const BRIGHT = new Set<OrganPiece>(["charge", "run", "homerun", "victory", "stre
 /** Announcements are dropped rather than leaving the organ no room to play. */
 const MIN_MUSIC_AFTER_PA = 5;
 const PA_GAP = 0.35;
+/** Seconds between asking for a tune and its first note. */
+const NOTICE = 0.03;
+/** Clap clips begin before their beat, so a tune that may open with a clap needs more. */
+const CLAP_NOTICE = CLAP_LEAD + 0.02;
 const SKIP_FADE = 0.12;
 /** Seconds within which a repeat is the same moment reported twice, not a second event. */
 const SAME_SOUND_GAP = 0.06;
@@ -106,14 +111,15 @@ export const createEngine = (options: EngineOptions): Engine => {
   const umpire = createSounding(ctx);
   const repeats = createGate(() => ctx.currentTime);
 
-  /** The stands have been told of a tune and not yet that it stopped. */
-  let following = false;
+  /** When the tune the stands were told of ends by itself. */
+  let tuneEnds = 0;
 
   const fadeOrgan = (seconds: number): void => {
     organ.fade(seconds);
     ceremony.flush(seconds);
-    if (following) onMusic?.(null);
-    following = false;
+    const cutShort = ctx.currentTime < tuneEnds;
+    tuneEnds = 0;
+    if (cutShort) onMusic?.(null);
   };
 
   return {
@@ -178,13 +184,14 @@ export const createEngine = (options: EngineOptions): Engine => {
       crowd.react(reaction, intensity, favors);
     },
     playOrgan: (piece, { maxDuration }) => {
-      const start = ctx.currentTime + 0.03;
+      const notice = REPERTOIRE[piece].some(({ claps }) => claps) ? CLAP_NOTICE : NOTICE;
+      const start = ctx.currentTime + notice;
       fadeOrgan(SKIP_FADE);
       const spoken = volumes.pa > 0 ? announcements.lengthOf(piece) : 0;
       const announced = spoken > 0 && spoken + PA_GAP + MIN_MUSIC_AFTER_PA <= maxDuration;
       const wait = announced ? spoken + PA_GAP : 0;
       if (announced) announcements.announce(piece, start, ceremony);
-      const choice = volumes.music > 0 ? organist.choose(piece, maxDuration - wait) : null;
+      const choice = volumes.music > 0 ? organist.choose(piece, maxDuration - wait - notice) : null;
       if (!choice) return announced ? spoken : 0;
       const { tune, performance } = choice;
       const music = start + wait;
@@ -199,14 +206,14 @@ export const createEngine = (options: EngineOptions): Engine => {
         if (performance.shout)
           crowd.shout(performance.shout.kind, music + performance.shout.at, ceremony);
       }
-      following = true;
+      tuneEnds = music + performance.duration;
       onMusic?.({
         startsIn: music - ctx.currentTime,
         claps: performance.claps,
         seconds: performance.duration,
         sung: tune.sung === true,
       });
-      return wait + performance.duration;
+      return Math.max(0, tuneEnds - ctx.currentTime);
     },
     fadeOrgan,
     dispose: () => {
