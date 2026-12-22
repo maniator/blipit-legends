@@ -23,6 +23,8 @@ export const ManagerPanel: React.FunctionComponent<{ manager: ManagerControls }>
 type DecisionDockProps = {
   controls: NonNullable<ManagerControls["controls"]>;
   countdownPaused: boolean;
+  /** Small stages have room for one: the open panel takes the decision's place. */
+  yields: boolean;
   /** The overlay's root, used to decide whether taking focus is polite. */
   overlayRef: React.RefObject<HTMLElement | null>;
 };
@@ -34,6 +36,7 @@ type DecisionDockProps = {
 export const DecisionDock: React.FunctionComponent<DecisionDockProps> = ({
   controls,
   countdownPaused,
+  yields,
   overlayRef,
 }) => {
   const { pendingDecision } = useGameContext();
@@ -63,6 +66,7 @@ export const DecisionDock: React.FunctionComponent<DecisionDockProps> = ({
   return (
     <DecisionRegion
       ref={regionRef}
+      $yields={yields}
       role="group"
       aria-label="Manager decision"
       tabIndex={waiting ? -1 : undefined}
