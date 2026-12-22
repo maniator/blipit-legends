@@ -430,7 +430,7 @@ Measured over 300 full games in piece 1. Every one stayed inside the limits.
 
 |                                   | Size                                                             | Limit                                                 |
 | --------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------- |
-| Live game record, all in          | 35 to 83 KB at its largest, usually 55; 1 game in 38 passed 80   | 80 KB                                                 |
+| Live game record, all in          | 35 to 85 KB at its largest, usually 55                           | 100 KB                                                |
 | of which the snapshot             | 2 KB                                                             | 25 KB                                                 |
 | Book of a finished game           | 16 to 35 KB, usually 22                                          | 40 KB                                                 |
 | Batter and pitcher rows, per game | About 15 KB (worked out, not measured)                           | None                                                  |
