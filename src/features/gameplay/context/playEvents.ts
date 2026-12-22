@@ -183,10 +183,16 @@ const toEventMove = ({ id, from, to, outAt }: BattedBallRecord["moves"][number])
   ...(outAt && { outAt: (outAt - 1) as BaseIndex | 3 }),
 });
 
+const GROUNDERS: BattedBallType[] = ["weak_grounder", "hard_grounder"];
+
+/** A low ball caught before it bounced was a low liner to anyone watching. */
+const shownContact = ({ contact, caught }: BattedBallRecord): BattedBallType =>
+  caught && GROUNDERS.includes(contact) ? "line_drive" : contact;
+
 const caughtResult = (ball: BattedBallRecord, runs: number): BattedResult => {
   if (runs > 0) return "sacrifice_fly";
   if (ball.contact === "pop_up") return "pop_out";
-  return ball.contact === "line_drive" ? "line_out" : "fly_out";
+  return shownContact(ball) === "line_drive" ? "line_out" : "fly_out";
 };
 
 const resolveFromRecord = (
@@ -324,7 +330,13 @@ const derivePitch = (base: PlayEventBase, action: GameAction): PitchEvent => {
             moves: assignInOrder([...runners, batter], runs, after),
           }
         : resolveOutInPlay(before, after, contact, runs);
-    return { ...common, ...resolved, outcome: "in_play", swung: !isBunt, contact };
+    return {
+      ...common,
+      ...resolved,
+      outcome: "in_play",
+      swung: !isBunt,
+      contact: ball ? shownContact(ball) : contact,
+    };
   }
 
   if (reached) {

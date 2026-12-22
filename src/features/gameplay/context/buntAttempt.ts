@@ -86,7 +86,7 @@ export const buntAttempt = (
         baseLayout: newBase,
         score: newScore,
         baseRunnerIds: fcNewRunnerIds,
-        unearnedRunnerIds: passUnearnedStatus(stateWithPitch, {
+        ...passUnearnedStatus(stateWithPitch, {
           forcedOutId: oldBase[0] ? fcOldIds[0] : fcOldIds[1],
           batterId,
         }),

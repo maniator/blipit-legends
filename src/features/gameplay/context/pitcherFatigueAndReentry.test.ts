@@ -136,6 +136,7 @@ describe("no-reentry enforcement in make_substitution", () => {
       atBat: 1,
       outs: 2,
       missedOuts: 1,
+      missedOutRunnerIds: ["h1"],
       baseLayout: [1, 0, 0],
       baseRunnerIds: ["h1", null, null],
       rosterPitchers: [["sp1", "rp1"], []],
@@ -145,7 +146,11 @@ describe("no-reentry enforcement in make_substitution", () => {
       { type: "make_substitution", payload: { teamIdx: 0, kind: "pitcher", pitcherIdx: 1 } },
       { log },
     );
-    expect(result).toMatchObject({ missedOuts: 0, unearnedRunnerIds: ["h1"] });
+    expect(result).toMatchObject({
+      missedOuts: 0,
+      missedOutRunnerIds: [],
+      unearnedRunnerIds: ["h1"],
+    });
   });
 
   it("refuses pitcher no-reentry — subbed-out pitcher cannot come back", () => {

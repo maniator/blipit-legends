@@ -134,6 +134,8 @@ export interface State {
   errorLog: ErrorEntry[];
   /** Runners this half-inning who reached on an error, so their runs are unearned. */
   unearnedRunnerIds: string[];
+  /** Those of them whose missed out still counts in `missedOuts`. */
+  missedOutRunnerIds: string[];
   /** Outs that errors have cost the current pitcher this half-inning. */
   missedOuts: number;
 }

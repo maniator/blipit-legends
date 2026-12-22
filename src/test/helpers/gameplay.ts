@@ -80,6 +80,7 @@ export const makeState = (overrides: Partial<State> = {}): State => {
     lastBattedBall: null,
     errorLog: [],
     unearnedRunnerIds: [],
+    missedOutRunnerIds: [],
     missedOuts: 0,
     ...overrides,
     // Derived fields that must be computed after overrides:
@@ -140,6 +141,7 @@ export const makeContextValue = (overrides: Partial<ContextValue> = {}): Context
     lastBattedBall: null,
     errorLog: [],
     unearnedRunnerIds: [],
+    missedOutRunnerIds: [],
     missedOuts: 0,
     resolvedMods: emptyResolvedMods,
     handednessByTeam: overrides.handednessByTeam ?? makeEmptyHandednessByTeam(),

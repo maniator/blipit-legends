@@ -31,6 +31,7 @@ export const nextHalfInning = (state: State, log: (msg: string) => void): State 
     defensiveShift: false,
     defensiveShiftOffered: false,
     unearnedRunnerIds: [] as string[],
+    missedOutRunnerIds: [] as string[],
     missedOuts: 0,
   };
   let newHalfInning: 0 | 1 = newState.atBat + 1 > 1 ? 0 : ((newState.atBat + 1) as 0 | 1);

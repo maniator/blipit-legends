@@ -31,6 +31,13 @@ export const countUnearnedRuns = (
   return Math.min(runs, scorerIds.filter((id) => tainted.includes(id)).length);
 };
 
+type UnearnedStatus = Pick<State, "unearnedRunnerIds" | "missedOutRunnerIds">;
+
+export const unearnedStatusOf = (state: State): UnearnedStatus => ({
+  unearnedRunnerIds: state.unearnedRunnerIds ?? [],
+  missedOutRunnerIds: state.missedOutRunnerIds ?? [],
+});
+
 /**
  * Who is on base only because of an error, after a fielder's choice. A batter who
  * reaches while such a runner is forced out takes the runner's place in the books.
@@ -38,23 +45,33 @@ export const countUnearnedRuns = (
 export const passUnearnedStatus = (
   state: State,
   { forcedOutId, batterId }: { forcedOutId: string | null; batterId: string },
-): string[] => {
-  const unearned = state.unearnedRunnerIds ?? [];
-  return forcedOutId !== null && unearned.includes(forcedOutId)
-    ? [...unearned, batterId]
-    : unearned;
+): UnearnedStatus => {
+  const pass = (ids: string[]): string[] =>
+    forcedOutId !== null && ids.includes(forcedOutId) ? [...ids, batterId] : ids;
+  const { unearnedRunnerIds, missedOutRunnerIds } = unearnedStatusOf(state);
+  return {
+    unearnedRunnerIds: pass(unearnedRunnerIds),
+    missedOutRunnerIds: pass(missedOutRunnerIds),
+  };
 };
 
 /**
  * Missed outs still owed after runners were put out. An error lets a batter on who
  * should have been out, so once that runner is out the defense has its out back.
+ * The runner placed on second in extra innings never cost an out, so gives none back.
  */
 export const missedOutsAfter = (state: State, retiredIds: Array<string | null>): number => {
-  const unearned = state.unearnedRunnerIds ?? [];
-  const regained = retiredIds.filter((id) => id !== null && unearned.includes(id)).length;
+  const { missedOutRunnerIds } = unearnedStatusOf(state);
+  const regained = retiredIds.filter((id) => id !== null && missedOutRunnerIds.includes(id)).length;
   return Math.max(0, (state.missedOuts ?? 0) - regained);
 };
 
 /** Forgets runners who have left the bases, so their next time on starts clean. */
-export const pruneUnearnedRunners = (state: State): string[] =>
-  (state.unearnedRunnerIds ?? []).filter((id) => state.baseRunnerIds?.includes(id));
+export const pruneUnearnedRunners = (state: State): UnearnedStatus => {
+  const onBase = (id: string): boolean => state.baseRunnerIds?.includes(id) ?? false;
+  const { unearnedRunnerIds, missedOutRunnerIds } = unearnedStatusOf(state);
+  return {
+    unearnedRunnerIds: unearnedRunnerIds.filter(onBase),
+    missedOutRunnerIds: missedOutRunnerIds.filter(onBase),
+  };
+};

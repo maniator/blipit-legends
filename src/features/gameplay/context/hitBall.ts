@@ -7,7 +7,13 @@ import { advanceRunners } from "./advanceRunners";
 import type { HitPitch, PlayResult } from "./ballInPlay";
 import { buildPlayInput, describePlay, resolveBallInPlay, toBattedBallRecord } from "./ballInPlay";
 import type { DecisionType, OnePitchModifier } from "./decisionTypes";
-import { countUnearnedRuns, missedOutsAfter, passUnearnedStatus, runnersGone } from "./earnedRuns";
+import {
+  countUnearnedRuns,
+  missedOutsAfter,
+  passUnearnedStatus,
+  runnersGone,
+  unearnedStatusOf,
+} from "./earnedRuns";
 import type { PlayLogEntry } from "./gameLogTypes";
 import type { State } from "./gameStateTypes";
 import { updateActivePitcherLog } from "./pitcherLog";
@@ -134,7 +140,7 @@ const handleGrounder = (state: State, log: (msg: string) => void, pitchKey: numb
         ...groundedState,
         baseLayout: fcBase,
         baseRunnerIds: fcRunnerIds,
-        unearnedRunnerIds: passUnearnedStatus(state, {
+        ...passUnearnedStatus(state, {
           forcedOutId: oldRunnerIds[0],
           batterId,
         }),
@@ -422,10 +428,15 @@ export const applyPlay = (
   // Runs from here on are unearned if the runner should not have been on base. A batter
   // who reaches while that runner is forced out takes over the status.
   const forcedOutId = play.moves.find((m) => m.to === "out" && m.from !== 0)?.id ?? null;
-  let unearnedRunnerIds = state.unearnedRunnerIds ?? [];
-  if (play.outcome === "reached_on_error") unearnedRunnerIds = [...unearnedRunnerIds, batterId];
+  let unearnedStatus = unearnedStatusOf(state);
+  if (play.outcome === "reached_on_error") {
+    unearnedStatus = {
+      unearnedRunnerIds: [...unearnedStatus.unearnedRunnerIds, batterId],
+      missedOutRunnerIds: [...unearnedStatus.missedOutRunnerIds, batterId],
+    };
+  }
   if (play.outcome === "fielders_choice") {
-    unearnedRunnerIds = passUnearnedStatus(state, { forcedOutId, batterId });
+    unearnedStatus = passUnearnedStatus(state, { forcedOutId, batterId });
   }
 
   const score: [number, number] = [...state.score];
@@ -444,7 +455,7 @@ export const applyPlay = (
       baseRunnerIds,
       score,
       lastBattedBall: toBattedBallRecord(play, { contact, pitchKey: state.pitchKey ?? 0 }),
-      unearnedRunnerIds,
+      ...unearnedStatus,
       missedOuts: missedOuts + play.outsLost,
       errorLog: play.error
         ? [

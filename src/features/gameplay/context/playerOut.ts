@@ -36,7 +36,7 @@ export const nextBatter = (state: State): State => {
   return {
     ...state,
     batterIndex: newBatterIndex,
-    unearnedRunnerIds: pruneUnearnedRunners(state),
+    ...pruneUnearnedRunners(state),
   };
 };
 

@@ -170,6 +170,15 @@ describe("derivePlayEvent on specific plays", () => {
     expect(e.moves[0].to).not.toBe("out");
   });
 
+  it("calls a low ball caught before it bounced a liner, not a grounder or a fly", () => {
+    const e = findOutcome(
+      makeMatchupState(),
+      { type: "hit", payload: { battedBallType: "weak_grounder", strategy: "balanced" } },
+      (ev) => ev.after.lastBattedBall?.caught ?? false,
+    );
+    expect(e).toMatchObject({ contact: "line_drive", result: "line_out", outs: 1 });
+  });
+
   it("scores the runner from third on a sacrifice fly", () => {
     const fly = { type: "hit", payload: { battedBallType: "deep_fly", strategy: "balanced" } };
     const e = findOutcome(

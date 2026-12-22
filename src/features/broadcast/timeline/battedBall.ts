@@ -121,12 +121,31 @@ const caught = (
   };
 };
 
+/** A ball that dies in front of the plate, for the catcher to come out and get. */
+const inFrontOfPlate = (origin: Origin, angle: number, vary: Cosmetic): BattedPlan => {
+  const metres = vary.range(4, 6);
+  const at = along(angle, metres, 0.16);
+  const first = along(angle, metres * 0.4);
+  const land = origin.t + 0.25;
+  const run = distance(origin.spots.C, [at[0], at[2]]) / RUN;
+  const t = origin.t + REACTION + run + leadOf("field_ground") + 0.3;
+  return {
+    segments: [flight(origin.t, land, origin.at, first), ...hops(land, t, first, at, 3)],
+    fielder: "C",
+    fielded: { t, at, motion: "field_ground" },
+    beaten: null,
+    clears: null,
+    angle,
+  };
+};
+
 /** On the ground to an infielder. */
 const grounder = (
   origin: Origin,
   fielder: DefensivePosition,
-  { pace, vary }: { pace: number; vary: Cosmetic },
+  { pace, toward, vary }: { pace: number; toward: number | null; vary: Cosmetic },
 ): BattedPlan => {
+  if (fielder === "C") return inFrontOfPlate(origin, toward ?? vary.range(-0.5, 0.5), vary);
   const spot = origin.spots[fielder];
   const base = angleOf(spot);
   const depth = distance(spot, HOME);
@@ -155,7 +174,7 @@ const grounder = (
   };
 };
 
-/** Falls in or gets through; an outfielder runs it down. */
+/** Falls in or gets through, and somebody runs it down. */
 const throughForHit = (
   origin: Origin,
   {
@@ -164,6 +183,7 @@ const throughForHit = (
     hang,
     pickup,
     after,
+    by = null,
   }: {
     angle: number;
     /** Metres to the first bounce, and to where it is picked up. */
@@ -172,13 +192,15 @@ const throughForHit = (
     hang: number;
     /** Seconds from landing to pickup. */
     after: number;
+    /** Who the simulator says ran it down; otherwise the nearest outfielder. */
+    by?: DefensivePosition | null;
   },
 ): BattedPlan => {
   const wall = fenceDistance(angle) - 1.2;
   const down = along(angle, Math.min(land, wall - 3));
   const stop = along(angle, Math.min(pickup, wall), 0.14);
   const t1 = origin.t + hang;
-  const fielder = nearest([stop[0], stop[2]], OUTFIELD, origin.spots);
+  const fielder = by ?? nearest([stop[0], stop[2]], OUTFIELD, origin.spots);
   // The ball waits for nobody, but a slower roll gives the fielder a believable run.
   const run = distance(origin.spots[fielder], [stop[0], stop[2]]) / RUN;
   const t2 = Math.max(t1 + after, origin.t + REACTION + run + 0.7);
@@ -207,6 +229,7 @@ const throughForHit = (
     fielded: { t: t2, at: stop, motion: "field_ground" },
     beaten:
       low &&
+      fielder !== close.role &&
       Math.abs(close.off) < 6.5 &&
       Math.sign(close.off) === (origin.throws[close.role] === "R" ? 1 : -1) &&
       passed > 0
@@ -248,6 +271,26 @@ const homer = (
   };
 };
 
+/** In the air near an infielder, who can't hold it or can't quite get there. */
+const dropsIn = (
+  origin: Origin,
+  fielder: DefensivePosition,
+  { angle, hang, vary }: { angle: number; hang: number; vary: Cosmetic },
+): BattedPlan => {
+  const depth = fielder === "C" ? 6 : distance(origin.spots[fielder], HOME);
+  // At the depth they play, so that they can be under it in time.
+  const land = depth + vary.range(-1.5, 1.5);
+  return throughForHit(origin, {
+    angle,
+    land,
+    hang,
+    pickup: land + vary.range(1.2, 2.4),
+    after: 0.9,
+    by: fielder,
+  });
+};
+
+const AIRBORNE = new Set<PitchEvent["contact"]>(["pop_up", "line_drive", "medium_fly", "deep_fly"]);
 const GAPS = [-0.44, 0, 0.44] as const;
 /** Radians; close enough to the line to look it, with room for the ball to stay fair. */
 const WIDEST = 0.75;
@@ -261,6 +304,9 @@ export const planBattedBall = (event: PitchEvent, origin: Origin, vary: Cosmetic
   const fielder = ball?.fielder?.position ?? null;
   const inOutfield = fielder?.endsWith("F") ?? false;
   const toward = ball ? Math.max(-WIDEST, Math.min(WIDEST, (ball.angle * Math.PI) / 180)) : null;
+  const outfieldBy = inOutfield ? fielder : null;
+  const inAir = contact !== null && AIRBORNE.has(contact);
+  const airTime = Math.max(0.9, Math.min(5, ball?.hangTime ?? 0));
   const anyInfielder = vary.pick([
     ...pullSide,
     ...pullSide,
@@ -287,29 +333,40 @@ export const planBattedBall = (event: PitchEvent, origin: Origin, vary: Cosmetic
         hang,
         pickup: wall - vary.range(1.4, 5),
         after: total - hang,
+        by: outfieldBy,
       });
     }
     case "reached_on_error":
       // An infielder who can't handle it still ends up with the ball, too late.
-      if (!inOutfield) return grounder(origin, infielder, { pace: slow ? 14 : 21, vary });
+      if (!inOutfield) {
+        return inAir && toward !== null
+          ? dropsIn(origin, infielder, { angle: toward, hang: airTime, vary })
+          : grounder(origin, infielder, { pace: slow ? 14 : 21, toward, vary });
+      }
       return throughForHit(origin, {
         angle: toward ?? 0,
         land: vary.range(60, 70),
         hang: 3.6,
         pickup: vary.range(72, 76),
         after: 1.6,
+        by: outfieldBy,
       });
     case "single": {
-      if (fielder && !inOutfield) return grounder(origin, fielder, { pace: 13, vary });
+      if (fielder && !inOutfield) {
+        return inAir && toward !== null
+          ? dropsIn(origin, fielder, { angle: toward, hang: airTime, vary })
+          : grounder(origin, fielder, { pace: 13, toward, vary });
+      }
       if (contact === "bunt")
-        return grounder(origin, vary.pick(["3B", "P", "C"]), { pace: 7.5, vary });
+        return grounder(origin, vary.pick(["3B", "P", "C"]), { pace: 7.5, toward: null, vary });
       if (!fielder && contact === "weak_grounder" && vary.chance(0.55))
-        return grounder(origin, vary.pick(["3B", "SS"]), { pace: 13, vary });
+        return grounder(origin, vary.pick(["3B", "SS"]), { pace: 13, toward, vary });
       const angle = toward ?? vary.pick(GAPS) + vary.range(-0.07, 0.07);
       if (slow || contact === "hard_grounder") {
         const hang = 0.45;
         const pickup = vary.range(62, 70);
-        return throughForHit(origin, { angle, land: 12, hang, pickup, after: slow ? 4.2 : 3.2 });
+        const after = slow ? 4.2 : 3.2;
+        return throughForHit(origin, { angle, land: 12, hang, pickup, after, by: outfieldBy });
       }
       const bloop = contact === "pop_up";
       const land = bloop ? vary.range(48, 54) : vary.range(55, 64);
@@ -320,16 +377,18 @@ export const planBattedBall = (event: PitchEvent, origin: Origin, vary: Cosmetic
         hang,
         pickup: land + vary.range(12, 17),
         after: 1.5,
+        by: outfieldBy,
       });
     }
     case "double_play":
       return grounder(origin, fielder ?? vary.pick(["SS", "2B", "3B", "SS", "2B"]), {
         pace: 21,
+        toward,
         vary,
       });
     case "sacrifice_bunt":
     case "bunt_out":
-      return grounder(origin, vary.pick(["P", "3B", "C", "1B"]), { pace: 8, vary });
+      return grounder(origin, vary.pick(["P", "3B", "C", "1B"]), { pace: 8, toward: null, vary });
     case "pop_out": {
       const who = fielder ?? vary.pick(["1B", "2B", "SS", "3B", "C", "2B", "SS"] as const);
       return caught(origin, who, {
@@ -357,6 +416,6 @@ export const planBattedBall = (event: PitchEvent, origin: Origin, vary: Cosmetic
       return caught(origin, outfielder, { hang, difficulty: difficulty * 0.9 + 0.05, vary });
     }
     default:
-      return grounder(origin, infielder, { pace: slow ? 14 : 21, vary });
+      return grounder(origin, infielder, { pace: slow ? 14 : 21, toward, vary });
   }
 };

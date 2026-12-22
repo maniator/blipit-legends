@@ -284,6 +284,7 @@ describe("applyPlay — errors and earned runs", () => {
       baseLayout: [1, 0, 0],
       baseRunnerIds: ["b9", null, null],
       unearnedRunnerIds: ["b9"],
+      missedOutRunnerIds: ["b9"],
     });
     const { next } = apply(state, {
       outcome: "double_play",
@@ -300,6 +301,27 @@ describe("applyPlay — errors and earned runs", () => {
       fielded: null,
     });
     expect(pitcher).toMatchObject({ runsAllowed: 1, unearnedRuns: 0 });
+  });
+
+  it("retiring the runner placed on second in extra innings gives no missed out back", () => {
+    const { next } = apply(
+      makeGame({
+        missedOuts: 1,
+        baseLayout: [1, 1, 0],
+        baseRunnerIds: ["b8", "b9", null],
+        unearnedRunnerIds: ["b9", "b8"],
+        missedOutRunnerIds: ["b8"],
+      }),
+      {
+        outcome: "double_play",
+        moves: [
+          { id: "b9", from: 2, to: "out" },
+          { id: "b8", from: 1, to: 2 },
+          { id: "b1", from: 0, to: "out" },
+        ],
+      },
+    );
+    expect(next).toMatchObject({ missedOuts: 1, missedOutRunnerIds: ["b8"] });
   });
 
   it("the next half-inning starts clean", () => {

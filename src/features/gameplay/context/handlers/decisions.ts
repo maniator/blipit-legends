@@ -218,6 +218,7 @@ export const handleDecisionsAction = (
               ? state.baseRunnerIds.filter((id): id is string => id !== null)
               : state.unearnedRunnerIds,
           missedOuts: teamIdx === state.atBat ? state.missedOuts : 0,
+          missedOutRunnerIds: teamIdx === state.atBat ? state.missedOutRunnerIds : [],
         };
       }
 
