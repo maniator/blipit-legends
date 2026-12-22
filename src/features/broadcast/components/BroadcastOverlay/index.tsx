@@ -85,8 +85,10 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const openerRef = React.useRef<Element | null>(null);
   const panelRef = React.useRef<HTMLElement>(null);
   // Opened while this decision waits, so on small stages the panel goes in front of it.
-  const [openedOver, setOpenedOver] = React.useState<typeof state.pendingDecision>(null);
-  const inFront = panel !== null && (!deciding || openedOver === state.pendingDecision);
+  // Known by its pitch: a substitution changes the decision's candidates, not which one it is.
+  const decisionKey = `${state.pitchKey}-${state.pendingDecision?.kind}`;
+  const [openedOver, setOpenedOver] = React.useState<string | null>(null);
+  const inFront = panel !== null && (!deciding || openedOver === decisionKey);
   const togglePanel = (name: PanelName) => {
     const covered =
       panelRef.current !== null && getComputedStyle(panelRef.current).display === "none";
@@ -96,7 +98,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       setOpenings((count) => count + 1);
     }
     setPanel(panel === name && !covered ? null : name);
-    setOpenedOver(deciding ? state.pendingDecision : null);
+    setOpenedOver(deciding ? decisionKey : null);
   };
   // On upright phones the panel covers the button that opened it, so focus goes along.
   const [openings, setOpenings] = React.useState(0);

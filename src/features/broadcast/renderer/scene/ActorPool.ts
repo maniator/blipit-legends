@@ -8,7 +8,7 @@ import type {
 } from "@feat/broadcast/renderer/types";
 import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
 import { faceFor } from "@feat/broadcast/timeline/moods";
-import { sampleActor, sampleBall } from "@feat/broadcast/timeline/sampling";
+import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
@@ -158,11 +158,9 @@ export class ActorPool {
     object.position.set(root.at[0], ground, root.at[1]);
     object.rotation.y = root.yaw;
     object.scale.setScalar(scale);
-    this.sphere.center.set(
-      root.at[0] + pose.pelvis[0] * scale,
-      1,
-      root.at[1] + pose.pelvis[2] * scale,
-    );
+    // A slide carries the body metres from its root, in the direction the player faces.
+    const [x, , z] = toWorld(root, scale, pose.pelvis);
+    this.sphere.center.set(x, ground + 1, z);
     object.visible = this.frustum.intersectsSphere(this.sphere);
     if (!object.visible) return Infinity;
     // A long lens brings people close: what matters is how large they are in the picture.
