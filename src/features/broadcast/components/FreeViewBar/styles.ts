@@ -12,8 +12,7 @@ export const Bar = styled.div`
 
   ${cq.narrow} {
     position: static;
+    /* No wider than its buttons, so the picture beside them can still be dragged. */
     order: -1;
-    flex: 1 0 100%;
-    justify-content: center;
   }
 `;
