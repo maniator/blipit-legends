@@ -540,8 +540,8 @@ const GameInner: React.FunctionComponent<Props> = ({
             <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
             <PlayerStatsPanel activeTeam={activeTeam} />
             <HitLog activeTeam={activeTeam} />
-            <Announcements />
             <UmpireCrew />
+            <Announcements />
           </LogPanel>
         </GameBody>
       </GameDiv>

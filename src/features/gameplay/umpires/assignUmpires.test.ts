@@ -74,7 +74,8 @@ describe("umpiresForSeasonGame", () => {
     }).games;
 
   const games = makeSchedule("season-1");
-  const assign = (game: (typeof games)[number]) => umpiresForSeasonGame("season-1", game, games);
+  const assign = (game: (typeof games)[number]) =>
+    umpiresForSeasonGame({ seasonId: "season-1", game: game, schedule: games });
 
   it("never books an umpire twice on one day", () => {
     const days = new Set(games.map((g) => g.gameDay));
@@ -91,7 +92,7 @@ describe("umpiresForSeasonGame", () => {
       const series = long
         .filter((g) => g.seriesId === seriesId)
         .sort((a, b) => a.gameDay - b.gameDay)
-        .map((g) => umpiresForSeasonGame("season-1", g, long));
+        .map((g) => umpiresForSeasonGame({ seasonId: "season-1", game: g, schedule: long }));
       expect(new Set(series.map(crewKey)).size).toBe(1);
       for (let i = 1; i < series.length; i++) {
         expect(series[i].plate).toEqual(series[i - 1].first);
@@ -114,17 +115,35 @@ describe("umpiresForSeasonGame", () => {
   it("does not depend on the order the schedule is loaded in", () => {
     const reversed = [...games].reverse();
     for (const game of games) {
-      expect(umpiresForSeasonGame("season-1", game, reversed)).toEqual(assign(game));
+      expect(
+        umpiresForSeasonGame({ seasonId: "season-1", game: game, schedule: reversed }),
+      ).toEqual(assign(game));
     }
   });
 
-  it("opens different seasons with different crews", () => {
-    const openers = new Set(
-      Array.from({ length: 10 }, (_, i) => {
-        const schedule = makeSchedule(`season-${i}`);
-        return crewKey(umpiresForSeasonGame(`season-${i}`, schedule[0], schedule));
-      }),
-    );
-    expect(openers.size).toBeGreaterThan(3);
+  it("gives every umpire who works a season a turn at the plate", () => {
+    const counts = new Map(pool.map(({ id }) => [id, 0]));
+    for (const game of games) {
+      const { id } = assign(game).plate;
+      counts.set(id, counts.get(id)! + 1);
+    }
+    expect(Math.min(...counts.values())).toBeGreaterThanOrEqual(1);
+    expect(Math.max(...counts.values())).toBeLessThanOrEqual(2);
+  });
+
+  it("gives every crew an even chance to open a season", () => {
+    const seasons = 4000;
+    const openers = new Map<string, number>();
+    const game = { seriesId: "s", gameDay: 0 };
+    for (let i = 0; i < seasons; i++) {
+      const seasonId = `se_${(i * 7919 + 100000).toString(36)}`;
+      const key = crewKey(umpiresForSeasonGame({ seasonId, game, schedule: [game] }));
+      openers.set(key, (openers.get(key) ?? 0) + 1);
+    }
+    expect(openers.size).toBe(10);
+    for (const count of openers.values()) {
+      expect(count).toBeGreaterThan(seasons * 0.06);
+      expect(count).toBeLessThan(seasons * 0.14);
+    }
   });
 });

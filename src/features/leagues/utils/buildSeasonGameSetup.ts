@@ -63,7 +63,7 @@ export async function buildSeasonGameSetup(
     // Pass the season game ID so GameInner can mark the game completed in the
     // seasonGames collection and advance currentGameDay when the game ends.
     seasonGameId: game.id,
-    umpires: umpiresForSeasonGame(game.seasonId, game, schedule),
+    umpires: umpiresForSeasonGame({ seasonId: game.seasonId, game, schedule }),
     playerOverrides: {
       away: customTeamToPlayerOverrides(awayTeam),
       home: customTeamToPlayerOverrides(homeTeam),

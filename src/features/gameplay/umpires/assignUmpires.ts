@@ -34,34 +34,55 @@ export const umpiresForSeed = (seed: string): GameUmpires => {
   return seatCrew(UMPIRE_CREWS[Math.floor(pick / 4)], pick % 4);
 };
 
-/** Deterministic season-specific crew order, so every season doesn't open with the same crews. */
+/**
+ * Deterministic season-specific crew order, so every season doesn't open with the same crews.
+ * The crew number leads the key because FNV-1a barely mixes the last characters: at the end,
+ * two crews would open half of all seasons.
+ */
 const crewOrderForSeason = (seasonId: string): Crew[] =>
-  UMPIRE_CREWS.map((crew, i) => ({ crew, key: fnv1a(`${seasonId}:umpire-crew:${i}`) }))
+  UMPIRE_CREWS.map((crew, i) => ({ crew, key: fnv1a(`${i}:umpire-crew:${seasonId}`) }))
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
     .map(({ crew }) => crew);
 
+interface SeasonGameUmpiresOptions {
+  seasonId: string;
+  /** The game to staff; must be part of `schedule`. */
+  game: ScheduledSeriesGame;
+  /** Every game of the season, in any order. */
+  schedule: readonly ScheduledSeriesGame[];
+}
+
 /**
- * Umpires for a season game. A crew stays with a series and rotates each day.
+ * Umpires for a season game. A crew stays with a series and rotates each game it works.
  *
  * Each round of series takes the next block of crews in the season's order. Crews are
  * therefore never double-booked while a round has at most as many series as there are
  * crews, and never work back-to-back rounds while it has at most half as many.
- *
- * @param game - The game to staff; must be part of `schedule`.
- * @param schedule - Every game of the season, in any order.
  */
-export const umpiresForSeasonGame = (
-  seasonId: string,
-  game: ScheduledSeriesGame,
-  schedule: readonly ScheduledSeriesGame[],
-): GameUmpires => {
-  const firstDayBySeries = new Map<string, number>([[game.seriesId, game.gameDay]]);
+export const umpiresForSeasonGame = ({
+  seasonId,
+  game,
+  schedule,
+}: SeasonGameUmpiresOptions): GameUmpires => {
+  const daysBySeries = new Map<string, number[]>();
   for (const { seriesId, gameDay } of schedule) {
-    firstDayBySeries.set(seriesId, Math.min(gameDay, firstDayBySeries.get(seriesId) ?? gameDay));
+    daysBySeries.set(seriesId, [...(daysBySeries.get(seriesId) ?? []), gameDay]);
   }
-  const seriesInOrder = [...firstDayBySeries]
-    .sort(([idA, dayA], [idB, dayB]) => dayA - dayB || (idA < idB ? -1 : 1))
-    .map(([seriesId]) => seriesId);
+  const series = [...daysBySeries]
+    .map(([seriesId, days]) => ({ seriesId, days, firstDay: Math.min(...days) }))
+    .sort((a, b) => a.firstDay - b.firstDay || (a.seriesId < b.seriesId ? -1 : 1));
+
   const crews = crewOrderForSeason(seasonId);
-  return seatCrew(crews[seriesInOrder.indexOf(game.seriesId) % crews.length], game.gameDay);
+  const seriesIndex = Math.max(
+    series.findIndex(({ seriesId }) => seriesId === game.seriesId),
+    0,
+  );
+  const crewIndex = seriesIndex % crews.length;
+  // Count the crew's own games, not calendar days. A crew returns at regular intervals, so
+  // counting days would keep some of its members off the plate all season.
+  const gamesAlreadyWorked = series
+    .filter((_, i) => i <= seriesIndex && i % crews.length === crewIndex)
+    .flatMap(({ days }) => days)
+    .filter((day) => day < game.gameDay).length;
+  return seatCrew(crews[crewIndex], gamesAlreadyWorked);
 };
