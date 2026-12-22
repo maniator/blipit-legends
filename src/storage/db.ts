@@ -5,6 +5,7 @@ import {
   pitcherGameStatsV1CollectionConfig,
 } from "@feat/careerStats/storage/schemaV1";
 import { restoreTeamsMissingNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
+import { fillShirtNumbers } from "@feat/customTeams/storage/fillShirtNumbers";
 import {
   playersV1CollectionConfig,
   teamsV1CollectionConfig,
@@ -84,6 +85,16 @@ async function restoreHiddenTeams(db: BallgameDb): Promise<void> {
     if (restored > 0) appLog.log(`[db] Restored ${restored} team(s) hidden from the team lists.`);
   } catch (err: unknown) {
     appLog.warn("[db] Failed to restore hidden teams; will retry on next load:", err);
+  }
+}
+
+/** Saves a shirt number for players who have none. Like above, a failure waits for the next load. */
+async function giveShirtNumbers(db: BallgameDb): Promise<void> {
+  try {
+    const given = await fillShirtNumbers(db.players);
+    if (given > 0) appLog.log(`[db] Gave ${given} player(s) a shirt number.`);
+  } catch (err: unknown) {
+    appLog.warn("[db] Failed to save shirt numbers; will retry on next load:", err);
   }
 }
 
@@ -170,6 +181,7 @@ async function initDb(
     await db.addCollections(withoutAutoMigrate(COLLECTION_CONFIGS));
     await upgradeCollections(db);
     await restoreHiddenTeams(db);
+    await giveShirtNumbers(db);
     return db;
   } catch (err) {
     // Best-effort cleanup: close partially initialized instances so retries do

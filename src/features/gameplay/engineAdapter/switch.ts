@@ -1,6 +1,6 @@
 import { fnv1a } from "@storage/hash";
 
-/** Set to "1" in this browser to play exhibition games on the new engine. For tests and previews. */
+/** Set to "1" in this browser to play new games on the new engine. For tests and previews. */
 export const NEW_ENGINE_KEY = "_newEngine";
 
 export const isNewEngineOn = (): boolean => {
@@ -9,6 +9,41 @@ export const isNewEngineOn = (): boolean => {
   } catch {
     return false;
   }
+};
+
+/** Set to "1" next to it for a person trying the new engine out: shows how each swing came about. */
+export const ENGINE_TRIAL_KEY = "_newEngineTrial";
+
+export const isEngineTrial = (): boolean => {
+  try {
+    return isNewEngineOn() && localStorage.getItem(ENGINE_TRIAL_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+export const setEngineTrial = (on: boolean): void => {
+  try {
+    for (const key of [NEW_ENGINE_KEY, ENGINE_TRIAL_KEY]) {
+      if (on) localStorage.setItem(key, "1");
+      else localStorage.removeItem(key);
+    }
+  } catch {
+    // Without storage today's engine plays, as always.
+  }
+};
+
+/**
+ * Opening any page with `?engine=new` switches this browser to the new engine, league
+ * games included, and `?engine=today` switches it back. The address is cleaned up afterwards.
+ */
+export const followEngineLink = (): void => {
+  const url = new URL(window.location.href);
+  const wanted = url.searchParams.get("engine");
+  if (wanted !== "new" && wanted !== "today") return;
+  setEngineTrial(wanted === "new");
+  url.searchParams.delete("engine");
+  window.history.replaceState(window.history.state, "", url);
 };
 
 /**

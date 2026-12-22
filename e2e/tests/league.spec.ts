@@ -11,7 +11,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { createAutogenSeason, resetAppState } from "../utils/helpers";
+import { createAutogenSeason, playFinal, resetAppState } from "../utils/helpers";
 
 test.describe("League Mode", () => {
   test.beforeEach(async ({ page }) => {
@@ -163,6 +163,57 @@ test.describe("League Mode", () => {
   );
 
   // ---------------------------------------------------------------------------
+  // A finished season is worth coming back to
+  // ---------------------------------------------------------------------------
+
+  test(
+    "after the last game, the leagues page celebrates the champion and starts the next season",
+    { tag: ["@league", "@desktop-only"] },
+    async ({ page }) => {
+      test.setTimeout(180_000);
+      await createAutogenSeason(page);
+      for (let day = 1; day <= 14; day++) {
+        await page.getByTestId("simulate-day-button").click();
+        await expect(
+          day < 14 ? page.getByText(`Day ${day + 1} / 14`) : page.getByTestId("final-card"),
+        ).toBeVisible({ timeout: 30_000 });
+      }
+      await playFinal(page);
+
+      await page.goto("/leagues");
+      await expect(page.getByTestId("champion-card")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId("champion-banners").getByRole("link")).toHaveCount(1);
+
+      // The app's own white must not win from the color that reads on the team's.
+      const colors = await page
+        .getByTestId("champion-card")
+        .evaluate((card) =>
+          [card, ...card.querySelectorAll("h2, p")].map((text) => getComputedStyle(text).color),
+        );
+      expect(new Set(colors).size).toBe(1);
+
+      const biggestWin = page.getByTestId("best-game-biggest-win");
+      await biggestWin.scrollIntoViewIfNeeded();
+      const leftAt = (await biggestWin.boundingBox())!.y;
+      await biggestWin.click();
+      await expect(page.getByTestId("season-game")).toBeVisible();
+      await page.getByRole("button", { name: "Back to leagues" }).click();
+      await expect
+        .poll(async () => Math.abs((await biggestWin.boundingBox())!.y - leftAt))
+        .toBeLessThan(5);
+
+      await page.getByTestId("leader-hr").click();
+      await expect(page.getByTestId("season-player")).toBeVisible();
+      await page.getByRole("button", { name: "Back to Leagues" }).click();
+
+      await page.getByRole("button", { name: "Play season 2" }).click();
+      await expect(page.getByTestId("simulate-day-button")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText("Day 1 / 14")).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("2");
+    },
+  );
+
+  // ---------------------------------------------------------------------------
   // 9. Season team page: every player's stats
   // ---------------------------------------------------------------------------
 
@@ -177,6 +228,18 @@ test.describe("League Mode", () => {
       const teamPage = page.getByTestId("season-team");
       await expect(teamPage).toBeVisible();
       const teamAddress = page.url();
+
+      // The rows are close together for a mouse, and tall enough for a thumb on a touch screen.
+      const mouse = await page.evaluate(() => matchMedia("(hover: hover)").matches);
+      const players = teamPage.getByRole("listitem").getByRole("link");
+      await expect(players.first()).toBeVisible();
+      const results = teamPage.getByRole("table", { name: "Game results" }).getByRole("row");
+      await expect(results).toHaveCount(2);
+      for (const row of [...(await players.all()), results.last()]) {
+        const { height = 0 } = (await row.boundingBox()) ?? {};
+        expect(height).toBeGreaterThanOrEqual(mouse ? 24 : 43);
+        if (mouse) expect(height).toBeLessThanOrEqual(32);
+      }
 
       const playerPage = page.getByTestId("season-player");
       // The first hitter played on the first day; a team's last reliever may not have.

@@ -6,6 +6,8 @@
 - `faces.webp`: one square per person with their body, face and loose hair.
 - `cloth.webp`: which parts of those squares are a shirt that may change colour, and how solid each strand of hair is.
 
+`neighbours.bin`, `neighbours-faces.webp` and `neighbours-cloth.webp` hold seventeen more people in the same form, at the nearest level of detail only. They sit near a viewer in the stands, so that no face is seen twice there, and are downloaded when somebody takes a seat. See `crowd/neighbours.ts`.
+
 The command and pinned versions are at the top of `build.py`. The source files are not in the repository.
 
 | File           | Role                                                                               |
@@ -14,10 +16,10 @@ The command and pinned versions are at the top of `build.py`. The source files a
 | `rocketbox.py` | Reads a GLB file and maps its bones and face shapes onto the crowd's               |
 | `pictures.py`  | Packs the photographs, paints out badges and finds the shirt                       |
 | `headwear.py`  | Caps, sunglasses and hand props, made here                                         |
-| `skeleton.py`  | Twenty-bone skeleton and the inverse-kinematics solver                             |
+| `skeleton.py`  | Skeleton of twenty-six bones, fingers included, and the inverse-kinematics solver  |
 | `poses.py`     | Key poses as goals, solved separately for each body                                |
 
-Shirt colour, pattern, lettering, caps and accessories are chosen in the browser, so they cost no download. `joined.test.ts` checks that seams stay shut, that clapping hands meet and that people in the aisles stand on the steps.
+Shirt colour, pattern, lettering, caps and accessories are chosen in the browser, so they cost no download. `joined.test.ts` checks that seams stay shut, that clapping hands meet and that people in the aisles stand on the steps. `seated.test.ts` measures every person in every pose against the chairs, the row in front and the railing. `clearance.test.ts` checks that nobody reaches a viewer, in any seat.
 
 ## Licence
 

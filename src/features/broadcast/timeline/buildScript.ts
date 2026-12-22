@@ -1,6 +1,6 @@
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
-import { assemble } from "./assemble";
+import { addUmpires, assemble } from "./assemble";
 import { awardFirst, playFoul, playTaken } from "./atBatEnd";
 import { fillBench } from "./bench";
 import { celebrateWin } from "./celebration";
@@ -8,6 +8,7 @@ import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ce
 import { postCoaches } from "./coaches";
 import { cosmeticFor } from "./cosmetic";
 import { directBuildUp, directContact, directResult, showFeeling } from "./direction";
+import { withFieldCalls } from "./fieldCalls";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
 import type { Delivery } from "./pitchSequence";
@@ -70,6 +71,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
             : event.kind === "defensive_shift"
               ? shiftDefense(draft, event, pacing)
               : 0.5;
+    addUmpires(draft, stage, seconds);
     draft.quiet.push([0, seconds]);
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);
@@ -121,7 +123,9 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   const duration = over + (settled ? 0.2 : 0);
   fillBench(draft, event, bench(duration));
   draft.quiet.push([relaxed, duration]);
-  return draft.finish(event, duration);
+  const script = draft.finish(event, duration);
+  // At high speed a shout would still be going on in the next play.
+  return pacing === "fast" ? script : withFieldCalls(script);
 };
 
 const act = (

@@ -5,6 +5,9 @@ import type { Highlight } from "@feat/broadcast/highlights/bestPlays";
 import { describeHighlight, scorebugThen } from "@feat/broadcast/highlights/describe";
 import { useGameContext } from "@feat/gameplay/context/index";
 
+import EyesBar from "../EyesBar";
+import { eyesName, nextEyes } from "../eyesOptions";
+import EyesPicker from "../EyesPicker";
 import FinalCard from "../FinalCard";
 import FreeViewBar from "../FreeViewBar";
 import GraphicCard from "../GraphicCard";
@@ -24,6 +27,7 @@ import SeatPicker from "../SeatPicker";
 import { nextCamera } from "../settings";
 import SettingsPanel from "../SettingsPanel";
 import { IconButton } from "../shared.styles";
+import StationLogo from "../StationLogo";
 import type { PanelName } from "../TransportBar";
 import TransportBar from "../TransportBar";
 import { useDocumentHidden } from "../useDocumentHidden";
@@ -64,6 +68,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   floating,
   picture,
   seat = null,
+  eyes = null,
   pictureProblem = null,
   alerts,
   voice,
@@ -158,15 +163,16 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     };
   }, [watchingHighlights]);
 
-  // The view from a new seat has to be in sight while it is being chosen.
-  const seatRef = React.useRef(seat);
-  seatRef.current = seat;
-  const choosingSeat = panel === "seat" && seat !== null;
+  // A new view from inside the park has to be in sight while it is being chosen.
+  const inPark = seat ?? eyes;
+  const inParkRef = React.useRef(inPark);
+  inParkRef.current = inPark;
+  const choosingView = (panel === "seat" && seat !== null) || (panel === "eyes" && eyes !== null);
   React.useEffect(() => {
-    if (!choosingSeat) return;
-    seatRef.current?.onCover(true);
-    return () => seatRef.current?.onCover(false);
-  }, [choosingSeat]);
+    if (!choosingView) return;
+    inParkRef.current?.onCover(true);
+    return () => inParkRef.current?.onCover(false);
+  }, [choosingView]);
 
   useShortcuts(settings.shortcuts, {
     k: state.gameOver ? null : () => playback.onPausedChange(!playback.paused),
@@ -176,7 +182,9 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       ? null
       : settings.watching === "tv"
         ? () => onSettingsChange({ camera: nextCamera(settings.camera) })
-        : seat && (() => seat.onLook(seat.attention() === "play" ? "screen" : "play")),
+        : eyes
+          ? () => onSettingsChange({ eyes: nextEyes(state, eyes.choice) })
+          : seat && (() => seat.onLook(seat.attention() === "play" ? "screen" : "play")),
     f: fullscreen.onToggle,
     escape: panel ? () => setPanel(null) : (highlights?.onExit ?? null),
   });
@@ -188,22 +196,31 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     tapEndsReplay: autoReplay || replayComing,
   });
 
+  // Free view has its own buttons in the logo's corner.
+  const cornerTaken =
+    deciding || panel !== null || showFinal || (settings.camera === "free" && !controlsIdle);
+  const hasLogo = settings.watching === "tv" && picture !== null && !cornerTaken;
+
+  /** From the list of ways to watch straight on to where from. */
+  const goOnTo = (name: PanelName) => {
+    setPanel(name);
+    // The list with the focus in it goes away.
+    setOpenings((count) => count + 1);
+  };
   const extras = [
     ...more,
     watchRow({
       settings,
       onChange: onSettingsChange,
       pictureProblem,
-      onSeated: () => {
-        setPanel("seat");
-        // The list with the focus in it goes away.
-        setOpenings((count) => count + 1);
-      },
+      onSeated: () => goOnTo("seat"),
+      onEyes: () => goOnTo("eyes"),
     }),
   ];
   const titles: Record<PanelName, string> = {
     settings: "Broadcast settings",
     seat: "Seat map",
+    eyes: "Whose eyes",
     manager: controls ? "Manager" : "Simulation",
     more: "More",
   };
@@ -211,6 +228,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
+      {hasLogo && <StationLogo cornerFree={controlsIdle || replaying} />}
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
@@ -225,9 +243,9 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           $covered={deciding || panel !== null}
           $clear={controlsIdle && !settings.captions}
         >
-          {seat && graphic && !replaying && <SeatCall graphic={graphic} />}
-          {/* Television puts cards on the picture; in the stands there is only the park. */}
-          {graphic && !replaying && !autoReplay && !seat && (
+          {inPark && graphic && !replaying && <SeatCall graphic={graphic} />}
+          {/* Television puts cards on the picture; inside the park there is only the park. */}
+          {graphic && !replaying && !autoReplay && !inPark && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
           {past && (
@@ -254,7 +272,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             />
           )}
           {panel && (
-            <Panel ref={panelRef} $yields={!inFront} $low={choosingSeat} aria-label={panelTitle}>
+            <Panel ref={panelRef} $yields={!inFront} $low={choosingView} aria-label={panelTitle}>
               <PanelHeader>
                 <h2>{panelTitle}</h2>
                 <IconButton
@@ -271,6 +289,13 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                 <SeatPicker
                   seat={settings.seat}
                   onChoose={(chosen) => onSettingsChange({ seat: chosen })}
+                />
+              )}
+              {panel === "eyes" && (
+                <EyesPicker
+                  state={state}
+                  eyes={eyes?.choice ?? settings.eyes}
+                  onChoose={(chosen) => onSettingsChange({ eyes: chosen })}
                 />
               )}
               {panel === "settings" && (
@@ -344,6 +369,15 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             idle={controlsIdle}
             dismissed={dismissed}
             onChangeSeat={() => togglePanel("seat")}
+          />
+        )}
+        {eyes && !replaying && !deciding && panel === null && (
+          <EyesBar
+            who={eyesName(state, eyes.choice)}
+            eyes={eyes}
+            idle={controlsIdle}
+            dismissed={dismissed}
+            onChangePerson={() => togglePanel("eyes")}
           />
         )}
       </Frame>

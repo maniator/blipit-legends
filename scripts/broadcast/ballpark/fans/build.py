@@ -1,4 +1,6 @@
-"""Bakes photographed spectators into `crowd.bin`, `faces.webp` and `cloth.webp`.
+"""Bakes photographed spectators into `crowd.bin`, `faces.webp` and `cloth.webp`, and the people who
+sit nearest a viewer in the stands into `neighbours.bin`, `neighbours-faces.webp` and
+`neighbours-cloth.webp`.
 
     pip install numpy==2.* scipy pillow meshoptimizer==0.2.30a0
     python build.py <folder of Rocketbox GLB files>
@@ -16,6 +18,7 @@ import json
 import pathlib
 import struct
 import sys
+from multiprocessing import Pool
 
 import meshoptimizer
 import numpy as np
@@ -25,7 +28,7 @@ from scipy.sparse.csgraph import connected_components
 
 import headwear
 import pictures
-from cast import CAST
+from cast import CAST, NEIGHBOURS
 from headwear import Skull, outward
 from poses import SEAT_HEIGHT, key_poses
 from rocketbox import Person
@@ -45,8 +48,13 @@ _library.meshopt_simplifySloppy.argtypes = [_P, _P, _N, _P, _N, _N, _N, _F, _P]
 PARTS = {"cap": 7, "brim": 8, "shades": 9, "cup": 10, "phone": 11, "snack": 12, "finger": 13, "tray": 14,
          "head": 16, "body": 17, "opacity": 18}  # fmt: skip
 # Triangles of head, body and loose hair at each level of detail, near to far.
-BUDGET = {"head": (1100, 340, 70, 30), "body": (1500, 380, 120, 60), "opacity": (320, 110, 0, 0)}
-CAPS = [((8, 24), (4, 9)), ((4, 9), (2, 3)), None, None]
+BUDGETS = [
+    dict(head=1400, body=1900, opacity=360),
+    dict(head=340, body=380, opacity=110),
+    dict(head=70, body=120, opacity=0),
+    dict(head=30, body=60, opacity=0),
+]
+CAPS = [((9, 28), (4, 13)), ((4, 9), (2, 5)), None, None]
 PROPS = [("cup", "phone", "snack", "finger"), ("cup", "phone", "finger", "tray"), ("phone", "finger"), ()]
 
 
@@ -100,6 +108,8 @@ def distant(s, wanted):
 class Fan:
     def __init__(self, folder, spec):
         self.person = Person(folder / f"{spec['name']}.glb")
+        # A few wear glasses, too fine to draw.
+        self.person.surfaces = [s for s in self.person.surfaces if s.name in PARTS]
         self.caps = spec.get("cap", False)
         self.joints = self.person.joints()
         at = self.person.at
@@ -112,6 +122,11 @@ class Fan:
         self.level = lambda p: np.interp(p[:, 1], marks, [0, 0.1, 0.5, 1])
         self.size = np.linalg.norm(self.joints["head"][1] - everyone[:, 1].max()) / 0.235
         self.skull = self._skull()
+        for s in self.person.surfaces:
+            if s.name == "opacity":
+                # Loose hair is flat sheets at all angles. Lit as one round head, it looks like hair.
+                out = s.positions - self.skull.centre
+                s.normals = out / np.linalg.norm(out, axis=1, keepdims=True)
 
     def _skull(self):
         head = next(s for s in self.person.surfaces if s.name == "head").positions
@@ -121,9 +136,11 @@ class Fan:
         return Skull(centre + (head - centre) * 0.955, centre)
 
     def solver(self):
-        solver = Solver(self.joints)
+        surface = next(s for s in self.person.surfaces if s.name == "body")
+        body = surface.positions
+        solver = Solver(self.joints, (body, surface.weights))
         solver.face = self.lips - [0, 0, 0.02]
-        body = next(s for s in self.person.surfaces if s.name == "body").positions
+        solver.crown = self.skull.centre
         level = self.joints["spine_03"][1] + 0.05
         band = (np.abs(body[:, 1] - level) < 0.06) & (np.abs(body[:, 0]) < 0.06)
         solver.sternum = np.array([0, level, body[band, 2].max()])
@@ -133,7 +150,10 @@ class Fan:
         out = np.zeros(len(s.positions))
         for side in ("_l", "_r"):
             for chain in (["upperarm", "lowerarm", "hand"], ["thigh", "calf", "foot"]):
-                on = s.weights[:, [INDEX[b + side] for b in chain]].sum(1) > 0.5
+                bones = [b + side for b in chain]
+                if chain[-1] == "hand":
+                    bones += [b + side for b in ("fingers", "tips", "thumb")]
+                on = s.weights[:, [INDEX[b] for b in bones]].sum(1) > 0.5
                 out[on] = along(s.positions[on], self.joints, side, chain)
         return out
 
@@ -144,7 +164,7 @@ class Fan:
         around = np.abs(np.arctan2(d[:, 0], d[:, 2])) / np.pi
         return np.clip((1.24 + 0.14 * around**1.5 - down) / 0.12 + 0.6, 0, 1)
 
-    def lod(self, level):
+    def lod(self, level, budget):
         columns, faces, start = [], [], 0
 
         def add(t, **c):
@@ -155,7 +175,7 @@ class Fan:
             start += len(used)
 
         for s in self.person.surfaces:
-            wanted = BUDGET[s.name][level]
+            wanted = budget[s.name]
             if not wanted:
                 continue
             n = len(s.positions)
@@ -180,9 +200,8 @@ class Fan:
     def extras(self, level):
         if self.caps and CAPS[level]:
             shell, bill = CAPS[level]
-            cap = headwear.cap(self.skull, self.size, shell)
-            yield "cap", cap, "head"
-            yield "brim", headwear.brim(cap[0], self.skull, self.size, bill), "head"
+            yield "cap", headwear.cap(self.skull, self.size, shell), "head"
+            yield "brim", headwear.brim(self.skull, self.size, bill), "head"
         if level == 0:
             yield "shades", headwear.shades(self.eyes, self.size), "head"
         hand = np.linalg.norm(self.joints["middle_01_r"] - self.joints["hand_r"]) / 0.1
@@ -248,48 +267,60 @@ class Writer:
         return at
 
 
-def main(folder):
-    out, bodies, matrices, names, faces, cloths = Writer(), [], [], None, [], []
-    for spec in CAST:
-        fan = Fan(folder, spec)
-        body = next(s for s in fan.person.surfaces if s.name == "body")
-        if "print" in spec:
-            body.picture = pictures.unbranded(body.picture, spec["print"])
-        poses = key_poses(fan.solver())
-        names = names or list(poses)
-        solver = fan.solver()
-        matrices += [solver.place(pose)[0] for pose in poses.values()]
-        levels = []
-        for i in range(4):
-            v, triangles = fan.lod(i)
-            arrays, triangles = tidy(pack(v), triangles)
-            if i > 1:
-                del arrays["gape"], arrays["purse"]
-            levels.append(dict(
-                vertices=len(arrays["position"]), triangles=len(triangles), index=out.add(triangles),
-                **{k: out.add(a) for k, a in arrays.items()},
-            ))  # fmt: skip
-        mask, light = pictures.shirt(body, fan.level(body.positions))
-        colour, grey = pictures.pack(fan.person.surfaces, mask)
-        faces.append(colour)
-        cloths.append(grey)
-        at = lambda point: [round(float(x), 4) for x in point]
-        bodies.append(dict(
-            name=spec["name"], stature=round(fan.stature, 3), neck=at(fan.joints["neck_01"]),
-            crown=at(fan.skull.centre), strands=len(fan.person.surfaces) > 2, cloth=round(light, 4), lods=levels,
-        ))  # fmt: skip
-        print(spec["name"], round(fan.stature, 2), [(l["vertices"], l["triangles"]) for l in levels], round(light, 3))
-    texture = np.array(matrices).reshape(len(CAST) * len(names), len(BONES) * 3, 4)
+def bake(job):
+    """One person: their photographs, their poses and their arrays at each level."""
+    folder, spec, budgets = job
+    fan = Fan(folder, spec)
+    body = next(s for s in fan.person.surfaces if s.name == "body")
+    if "print" in spec:
+        body.picture = pictures.unbranded(body.picture, spec["print"])
+    solver = fan.solver()
+    poses = key_poses(solver)
+    matrices = [solver.place(pose)[0] for pose in poses.values()]
+    levels = []
+    for i, budget in enumerate(budgets):
+        v, triangles = fan.lod(i, budget)
+        arrays, triangles = tidy(pack(v), triangles)
+        if i > 1:
+            del arrays["gape"], arrays["purse"]
+        levels.append((arrays, triangles))
+    mask, light = pictures.shirt(body, fan.level(body.positions))
+    at = lambda point: [round(float(x), 4) for x in point]
     header = dict(
-        version=5, unitsPerMetre=UNITS_PER_METRE, seatHeight=SEAT_HEIGHT, parts=PARTS, gape=GAPE, bones=len(BONES),
-        headBones=[INDEX["neck_01"], INDEX["head"]], poses=names, matrices=out.add(texture.astype(np.float16).reshape(len(texture), -1)), bodies=bodies,
+        name=spec["name"], stature=round(fan.stature, 3), neck=at(fan.joints["neck_01"]),
+        crown=at(fan.skull.centre), strands=len(fan.person.surfaces) > 2, cloth=round(light, 4),
+    )  # fmt: skip
+    print(spec["name"], round(fan.stature, 2), [(len(a["position"]), len(t)) for a, t in levels], round(light, 3), flush=True)
+    return header, list(poses), matrices, levels, pictures.pack(fan.person.surfaces, mask)
+
+
+def write(people, prefix, stem):
+    out, bodies = Writer(), []
+    for header, _, _, levels, _ in people:
+        bodies.append(dict(header, lods=[
+            dict(vertices=len(arrays["position"]), triangles=len(triangles), index=out.add(triangles),
+                 **{k: out.add(a) for k, a in arrays.items()})
+            for arrays, triangles in levels
+        ]))  # fmt: skip
+    names = people[0][1]
+    texture = np.array([m for p in people for m in p[2]]).reshape(len(people) * len(names), -1)
+    header = dict(
+        version=6, unitsPerMetre=UNITS_PER_METRE, seatHeight=SEAT_HEIGHT, parts=PARTS, gape=GAPE, bones=len(BONES),
+        headBones=[INDEX["neck_01"], INDEX["head"]], poses=names, matrices=out.add(texture.astype(np.float16)), bodies=bodies,
     )  # fmt: skip
     text = json.dumps(header, separators=(",", ":")).encode()
-    (OUT / "crowd.bin").write_bytes(b"BLPC" + struct.pack("<I", len(text)) + text + gzip.compress(b"".join(out.blobs), 9, mtime=0))
-    Image.fromarray(np.concatenate(faces)).save(OUT / "faces.webp", quality=72, method=6)
-    Image.fromarray(np.concatenate(cloths)).save(OUT / "cloth.webp", quality=30, method=6)
-    for name in ("crowd.bin", "faces.webp", "cloth.webp"):
+    files = [f"{stem}.bin", f"{prefix}faces.webp", f"{prefix}cloth.webp"]
+    (OUT / files[0]).write_bytes(b"BLPC" + struct.pack("<I", len(text)) + text + gzip.compress(b"".join(out.blobs), 9, mtime=0))
+    Image.fromarray(np.concatenate([p[4][0] for p in people])).save(OUT / files[1], quality=72, method=6)
+    Image.fromarray(np.concatenate([p[4][1] for p in people])).save(OUT / files[2], quality=30, method=6)
+    for name in files:
         print(name, round((OUT / name).stat().st_size / 1e6, 2), "MB")
+
+
+def main(folder):
+    with Pool() as pool:
+        write(pool.map(bake, [(folder, spec, BUDGETS) for spec in CAST], chunksize=1), "", "crowd")
+        write(pool.map(bake, [(folder, spec, BUDGETS[:1]) for spec in NEIGHBOURS], chunksize=1), "neighbours-", "neighbours")
 
 
 if __name__ == "__main__":

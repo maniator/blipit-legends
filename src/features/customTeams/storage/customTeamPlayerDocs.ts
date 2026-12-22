@@ -1,3 +1,5 @@
+import { shirtNumbersAfterMoves } from "@blipit/league";
+
 import type { BallgameDb } from "@storage/db";
 import type { PlayerRecord, TeamPlayer, TeamRoster } from "@storage/types";
 
@@ -92,6 +94,7 @@ function toPlayerRecord(
 /**
  * Writes all players from a roster into the `players` collection using bulkUpsert.
  * Existing docs with matching IDs are updated; new player IDs are inserted.
+ * Every way onto a team ends here, so this is also where everybody gets a shirt number of their own.
  * Returns the Set of player IDs that were written, for use with removeTeamPlayerRecords.
  */
 export async function writePlayerRecords(
@@ -100,10 +103,20 @@ export async function writePlayerRecords(
   roster: TeamRoster,
 ): Promise<Set<string>> {
   const now = new Date().toISOString();
-  const allRecords: PlayerRecord[] = [
-    ...roster.lineup.map((p, i) => toPlayerRecord(p, teamId, "lineup", i, now)),
-    ...(roster.bench ?? []).map((p, i) => toPlayerRecord(p, teamId, "bench", i, now)),
-    ...roster.pitchers.map((p, i) => toPlayerRecord(p, teamId, "pitchers", i, now)),
+  const { lineup, bench = [], pitchers } = roster;
+  const numbers = shirtNumbersAfterMoves(
+    teamId,
+    [...lineup, ...bench, ...pitchers],
+    await fetchTeamPlayers(db, teamId),
+  );
+  const toRecords = (players: TeamPlayer[], section: PlayerRecord["section"]): PlayerRecord[] =>
+    players.map((player, i) =>
+      toPlayerRecord({ ...player, jerseyNumber: numbers.get(player.id) }, teamId, section, i, now),
+    );
+  const allRecords = [
+    ...toRecords(lineup, "lineup"),
+    ...toRecords(bench, "bench"),
+    ...toRecords(pitchers, "pitchers"),
   ];
   if (allRecords.length > 0) {
     await db.players.bulkUpsert(allRecords);

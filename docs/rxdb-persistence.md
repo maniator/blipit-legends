@@ -74,7 +74,7 @@ All 13 are registered in `src/storage/db.ts`. Each schema lives with its feature
 | `seasonTeams`       | One per team in a season (`SeasonTeamRecord`), with its roster as it was when the season began.                                                                                                                                                       | 0              |
 | `seasonGames`       | One per scheduled or played league game (`SeasonGameRecord`).                                                                                                                                                                                         | 0              |
 | `seasonPlayerState` | How tired each pitcher is in a season (`SeasonPlayerStateRecord`), keyed `${seasonId}:${seasonTeamId}:${playerId}`.                                                                                                                                   | 0              |
-| `engineGames`       | One game on the new engine (`EngineGameRecord`), from the first pitch to the final result. No game uses it yet.                                                                                                                                       | 0              |
+| `engineGames`       | One game on the new engine (`EngineGameRecord`), from the first pitch to the final result.                                                                                                                                                            | 0              |
 | `engineEvents`      | The events of one finished half inning of such a game (`EngineEventsRecord`), keyed `${gameId}:${inning}:${batting}`.                                                                                                                                 | 0              |
 
 `TeamWithRoster` is a team with its players put back together (`populateRoster`). It is what the app works with. The players are never stored in the team's own record.
@@ -97,10 +97,21 @@ Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 
 ### Games on the new engine
 
-`src/features/engineGames/storage/` stores them. No screen uses it yet.
+`src/features/engineGames/` stores them. `engineAdapter/keeper.ts` connects it to the engine, and the `useNewGameKeeper` hook to the screens.
+
+- `SaveStore` lists, deletes, exports and imports the saves of both engines, and its limit of three counts them together. Such a save has `onNewEngine: true` (`engineSaves.ts`). That file is part of the first download, so it must not import the engine.
+- A game has one record, which is also its save. `useRxdbGameSync` writes nothing for it.
+- `body.app` is what only the app knows: the save's name, the setup with the manager's settings, and `view`, the `State` that the screens showed. It is written with every state, so the two never disagree.
+- An answer is stored first and played after that (`answered` and `goOn` in `context/newEngine.ts`).
+- A result is stored, counted and only then settled. Finished games and stat rows from this engine have `schemaVersion` 2. Counting holds on to the keeper of the game that ended, because another game may be on screen by then.
+- A league game has the id of its scheduled game and `seasonGameId` set, whatever that id looks like. It is on no list of saves and takes the place of none.
+  - The season's pages find it by its note in `localStorage` (`seasonGameProgress.ts`), written at every half inning and when the page goes away. `noteKeptEngineGames` writes the note again if only the database has the game.
+  - At its end `countLeagueGame` stores the stats and then the result, from which the season moves on. Opening a league page does the same for a game that was over when the app closed (`finishNewEngineGame.ts`).
+  - Skipped games aren't stored here: `runHeadlessGame` plays them with `runNewEngineGameSim` and keeps the result and stats, as for today's engine.
+- When the page goes away, the exact position also goes to `gameLeft` in `sessionStorage`, as for today's games. `openStored` takes whichever of the two is further along, and the other one if that is damaged.
 
 - `EngineGameStore` creates, keeps, opens, settles and deletes games. `body.game` is what the engine's `saveGame` returned. **Only `openSaved` may look inside its `snapshot`.** Lists and counts use the record's own fields or `body.game.book`.
-- A change to the layout of `body` needs no schema version here. It raises `SAVE_FORMAT` in the engine, with an upgrade step in `openSaved`. Until a player can save a game on the new engine the number stays 1, so a test game from an older build may open as "damaged". **From the first game that a player can save, every change of meaning needs a new number and an upgrade step.**
+- A change to the layout of `body` needs no schema version here. It raises `SAVE_FORMAT` in the engine, with an upgrade step in `openSaved`. **Players can save these games now, so every change of meaning needs a new number and an upgrade step.**
 - Games with a higher `format` than this app knows are never written to, except to delete them.
 - `createGameSaver` stores a game while it is played, at most once a second, and tries again by itself after a failed write. Give it `begin` for a new game. Await its `flush` after an answer and before the result shows. Hand it every `keepUp` result: the half innings it closed are in that one only. On leaving, await `stop` and then release the claim.
 - `claimGame` keeps a game to one tab.
@@ -168,7 +179,7 @@ new save made / half-inning / gameOver / manual save / going to another page of 
   └─→ SaveStore.updateProgress(saveId, pitchKey, { stateSnapshot: { state, rngState } })
 ```
 
-**Writes to saves take turns** (`inTurn` in `saveStore.ts`), and what plays or settles season games writes through `patchStored` (`seasonLock.ts`). Don't use RxDB's incremental writes (`incrementalPatch`, `incrementalRemove`): after one failed write, that collection's incremental queue never runs again.
+**Writes to saves take turns** (`inTurn` in `saveStore.ts`), and what plays or settles season games writes through `patchStored`, or `patchAllStored` for many documents at once (`seasonLock.ts`). Don't use RxDB's incremental writes (`incrementalPatch`, `incrementalRemove`): after one failed write, that collection's incremental queue never runs again.
 
 **When the page may be going away** (`pagehide`, a hidden tab, or another screen of the app), `useRxdbGameSync` saves the exact position twice: in the save, and in `sessionStorage` under `gameLeft` (`leftGame.ts`), because a page that reloads may not live long enough for the database write. `GameInner` continues from `gameLeft` unless that game's save is further along or gone. Every write also stores the current `setup`, so changes to strategy and Manager Mode survive.
 

@@ -102,7 +102,7 @@ const isManagerMove = (event: PlayEvent): boolean =>
 export const REPLAY_COMES_IN = 0.4;
 /** Seconds a clip starts and ends behind the cover. */
 export const COVER = { closed: 0.15, closing: 0.35 } as const;
-const HIGHLIGHT_SOUNDS: ReadonlySet<Cue["kind"]> = new Set(["sound", "umpire", "crowd"]);
+const HIGHLIGHT_SOUNDS: ReadonlySet<Cue["kind"]> = new Set(["sound", "umpire", "player", "crowd"]);
 
 export interface DirectorFrame {
   script: PlayScript;

@@ -175,6 +175,32 @@ it("a hit batter is hit: the ball stops at the body and never gets to the catche
   }
 });
 
+it("a hit batter turns away, folds up over it, and the ball drops at their feet", () => {
+  for (const { script, batter, release } of shown.filter((s) => s.recorded.call === "hitBatter")) {
+    const blow = script.ball.filter((s) => s.kind === "flight" && s.t0 > release)[0].t0;
+    const trunk = (t: number) => {
+      const { pose, root, scale } = sampleActor(batter, t);
+      const joints = jointsOf(pose);
+      const [left, right, hips, neck] = (
+        ["upperarm_l", "upperarm_r", "pelvis", "neck_01"] as const
+      ).map((bone) => toWorld(root, scale, joints[bone]));
+      return {
+        // How far the chest faces the mound, from -1, the back to it, to 1.
+        faces: (right[0] - left[0]) / Math.hypot(left[0] - right[0], left[2] - right[2]),
+        bent: Math.hypot(neck[0] - hips[0], neck[2] - hips[2]) / (neck[1] - hips[1]),
+        hips,
+      };
+    };
+    expect(trunk(blow).faces, label(script, "faces the pitcher", blow)).toBeLessThan(-0.35);
+    expect(trunk(blow + 0.7).bent, label(script, "stands up", blow)).toBeGreaterThan(0.6);
+    expect(trunk(blow + 2.4).bent, label(script, "still bent", blow)).toBeLessThan(0.3);
+    const rest = sampleBall(script, blow + 2)!;
+    expect(rest[1]).toBeLessThan(0.06);
+    const [x, , z] = trunk(blow).hips;
+    expect(Math.hypot(rest[0] - x, rest[2] - z), label(script, "ball far", blow)).toBeLessThan(2.6);
+  }
+});
+
 /** Beyond the lines from home plate. */
 const isFoul = ([x, , z]: Vec3) => Math.abs(x) > -z;
 

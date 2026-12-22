@@ -1,11 +1,13 @@
 import * as React from "react";
 
-import { render, screen } from "@testing-library/react";
+import { hasGameToResume } from "@feat/gameplay/utils/gameToResume";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useOutletContext } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@feat/gameplay/hooks/useHomeScreenMusic", () => ({ useHomeScreenMusic: vi.fn() }));
+vi.mock("@feat/gameplay/utils/gameToResume", () => ({ hasGameToResume: vi.fn() }));
 vi.mock("@storage/db", () => ({
   getDb: vi.fn().mockResolvedValue({
     completedGames: {
@@ -48,6 +50,17 @@ function HomeRouteEl() {
   );
 }
 
+function SavesRouteEl() {
+  const ctx = useOutletContext<AppShellOutletContext>();
+  return (
+    <div data-testid="saves-mock">
+      {ctx.hasActiveSession && <span data-testid="back-to-game-mock" />}
+      <button onClick={ctx.onSaveDeleted}>Delete</button>
+      <button onClick={ctx.onBackToHome}>Home</button>
+    </div>
+  );
+}
+
 function TeamsRouteEl() {
   const ctx = useOutletContext<AppShellOutletContext>();
   return (
@@ -68,7 +81,7 @@ function GameRouteEl() {
       <button onClick={ctx.onBackToHome} data-testid="back-to-home-mock">
         Back to Home
       </button>
-      <button onClick={ctx.onGameSessionStarted} data-testid="game-session-started-mock">
+      <button onClick={() => ctx.onGameSessionStarted()} data-testid="game-session-started-mock">
         Session Started
       </button>
       <button onClick={ctx.onGameOver} data-testid="game-over-mock">
@@ -90,7 +103,7 @@ function renderAppShell(initialPath = "/") {
           <Route path="game" element={<GameRouteEl />} />
           <Route path="teams/*" element={<TeamsRouteEl />} />
           <Route path="exhibition/new" element={<div data-testid="exhibition-mock" />} />
-          <Route path="saves" element={<div data-testid="saves-mock" />} />
+          <Route path="saves" element={<SavesRouteEl />} />
           <Route path="help" element={<div data-testid="help-page-mock" />} />
           <Route path="contact" element={<div data-testid="contact-page-mock" />} />
           <Route path="stats" element={<div data-testid="stats-page-mock" />} />
@@ -103,7 +116,9 @@ function renderAppShell(initialPath = "/") {
 describe("AppShell", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(hasGameToResume).mockResolvedValue(false);
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   it("does NOT show Career Stats on home when no completed games exist", () => {
@@ -247,6 +262,67 @@ describe("AppShell", () => {
     unmount();
     renderAppShell("/");
     expect(screen.getByTestId("resume-current-mock")).toBeInTheDocument();
+  });
+
+  describe("after a reload, when no game has been played on this page", () => {
+    it("offers Resume while the game page would go on with a game", async () => {
+      vi.mocked(hasGameToResume).mockResolvedValue(true);
+      renderAppShell("/");
+      expect(await screen.findByTestId("resume-current-mock")).toBeInTheDocument();
+    });
+
+    it("takes Resume away when that game is gone", async () => {
+      sessionStorage.setItem("resumeAfterHelp", "1");
+      renderAppShell("/");
+      expect(screen.getByTestId("resume-current-mock")).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.queryByTestId("resume-current-mock")).not.toBeInTheDocument(),
+      );
+    });
+
+    it("keeps what it knew when the lookup fails", async () => {
+      sessionStorage.setItem("resumeAfterHelp", "1");
+      vi.mocked(hasGameToResume).mockRejectedValue(new Error("no storage"));
+      renderAppShell("/");
+      await waitFor(() => expect(hasGameToResume).toHaveBeenCalled());
+      await act(async () => {});
+      expect(screen.getByTestId("resume-current-mock")).toBeInTheDocument();
+    });
+
+    it("drops an answer that comes after the page was left for a game", async () => {
+      let answer: (found: boolean) => void = () => {};
+      vi.mocked(hasGameToResume).mockReturnValueOnce(new Promise((done) => (answer = done)));
+      const user = userEvent.setup();
+      renderAppShell("/");
+      await waitFor(() => expect(hasGameToResume).toHaveBeenCalledTimes(1));
+      await user.click(screen.getByRole("button", { name: /load saved game/i }));
+      await waitFor(() => expect(hasGameToResume).toHaveBeenCalledTimes(2));
+      await act(async () => answer(true));
+      expect(screen.queryByTestId("back-to-game-mock")).not.toBeInTheDocument();
+    });
+
+    it("takes the way back off the saves page when its save is deleted", async () => {
+      vi.mocked(hasGameToResume).mockResolvedValue(true);
+      const user = userEvent.setup();
+      renderAppShell("/saves");
+      expect(await screen.findByTestId("back-to-game-mock")).toBeInTheDocument();
+      vi.mocked(hasGameToResume).mockResolvedValue(false);
+      await user.click(screen.getByRole("button", { name: "Delete" }));
+      await waitFor(() =>
+        expect(screen.queryByTestId("back-to-game-mock")).not.toBeInTheDocument(),
+      );
+    });
+
+    it("doesn't ask about a game that has just ended, whose save may still say otherwise", async () => {
+      vi.mocked(hasGameToResume).mockResolvedValue(true);
+      const user = userEvent.setup();
+      renderAppShell("/game");
+      await user.click(screen.getByTestId("game-session-started-mock"));
+      await user.click(screen.getByTestId("game-over-mock"));
+      await user.click(screen.getByTestId("back-to-home-mock"));
+      expect(hasGameToResume).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("resume-current-mock")).not.toBeInTheDocument();
+    });
   });
 
   it("clicking Contact navigates away from home (to /contact)", async () => {

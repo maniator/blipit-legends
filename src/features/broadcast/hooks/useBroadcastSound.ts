@@ -12,7 +12,7 @@ import {
 } from "@feat/broadcast/booth";
 import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
-import { effectiveVolume } from "@feat/broadcast/components/settings";
+import { effectiveVolume, isInPark } from "@feat/broadcast/components/settings";
 import { type Clip, RATE } from "@feat/broadcast/director/Director";
 import type { BoothBeat, Cue, PlayScript } from "@feat/broadcast/timeline/types";
 import { checkStudioVoices, studioVoicePack } from "@feat/broadcast/voices/studioVoices";
@@ -27,7 +27,7 @@ const CHANNELS: AudioChannel[] = ["booth", "crowd", "effects", "music", "pa"];
 /** Longest the first play waits for the announcers to find their voices. */
 const BOOTH_PATIENCE_MS = 6000;
 /** Seconds after which a cue is history and would only confuse. */
-const STALE = { sound: 0.4, umpire: 0.8, crowd: 1.5, organ: 2, booth: 1.5 } as const;
+const STALE = { sound: 0.4, umpire: 0.8, player: 0.4, crowd: 1.5, organ: 2, booth: 1.5 } as const;
 
 export interface BroadcastSound {
   /** `breakdown` is the close pitch as it will be shown again, if it will. */
@@ -77,7 +77,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     const { settings: now } = latest.current;
     for (const channel of CHANNELS)
       audioRef.current?.setVolume(channel, effectiveVolume(now, channel));
-    audioRef.current?.setOnAir(now.watching !== "seat");
+    audioRef.current?.setOnAir(!isInPark(now.watching));
     engineRef.current?.setVolume(effectiveVolume(now, "booth"));
   }, []);
 
@@ -211,6 +211,9 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
         break;
       case "umpire":
         audio.playUmpire(cue.call);
+        break;
+      case "player":
+        audio.playPlayer(cue.call, cue.by, cue.at);
         break;
       case "crowd":
         audio.playCrowd(cue.reaction, cue.intensity, cue.favors);

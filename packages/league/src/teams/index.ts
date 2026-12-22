@@ -17,7 +17,8 @@ export {
   validatePlayerStatCaps,
   type ValidatePlayerStatCapsOptions,
 } from "./checkRoster";
-export { parseTeamColors } from "./colors";
+export { pickClubColors } from "./clubColors";
+export { colorsLookAlike, luminance, parseTeamColors } from "./colors";
 export { AVERAGE_FIELDING, estimatedFielding } from "./fielding";
 export { buildPlayerSig, buildTeamFingerprint } from "./fingerprints";
 export {
@@ -27,10 +28,11 @@ export {
   makeAbbreviation,
 } from "./generateDefaultTeam";
 export {
-  AUTOGEN_VERSION,
   type AutogenMarker,
   type AutogenParity,
   type AutogenTheme,
+  type AutogenVersion,
+  autogenVersionFor,
   type GeneratedLeagueTeam,
   generateLeagueTeams,
   type GenerateLeagueTeamsOptions,
@@ -38,7 +40,13 @@ export {
 } from "./generateLeagueTeams";
 export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
 export { BATTING_POSITIONS } from "./positions";
-export { isShirtNumber, shirtNumbers, type ShirtWearer } from "./shirtNumbers";
+export {
+  HIGHEST_SHIRT_NUMBER,
+  isShirtNumber,
+  shirtNumbers,
+  shirtNumbersAfterMoves,
+  type ShirtWearer,
+} from "./shirtNumbers";
 export {
   HITTER_BAT_BUDGET,
   HITTER_STAT_CAP,

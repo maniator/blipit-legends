@@ -7,7 +7,13 @@ import type {
   TeamLook,
 } from "@feat/broadcast/renderer/types";
 import { faceFor } from "@feat/broadcast/timeline/moods";
-import { sampleActor, sampleBall, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
+import {
+  bottomHand,
+  sampleActor,
+  sampleBall,
+  sampleRoot,
+  toWorld,
+} from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
@@ -31,13 +37,12 @@ const FACES_WITHIN = 16;
 const REFERENCE_LENS = Math.tan((25 * Math.PI) / 180);
 
 const keyOf = (track: ActorTrack): string => {
-  const { head, glove } = track.equipment;
-  return [track.team ?? "ump", track.playerId ?? track.role, head, glove].join(":");
+  const { head, glove, earFlap } = track.equipment;
+  // The glove is built onto one hand. Without one, either hand is the same person.
+  const gloved = glove !== "none" && track.throws;
+  const player = track.playerId ?? track.role;
+  return [track.team ?? "ump", player, head, glove, earFlap, gloved].join(":");
 };
-
-/** Left-handed hitters hold the knob end in the right hand, whichever hand they throw with. */
-export const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
-  segments[0]?.params.side === "L" ? "r" : "l";
 
 /** Metres a second over the ground, measured across a moment so that it changes smoothly. */
 const PACE_SECONDS = 0.2;
@@ -45,6 +50,13 @@ export const paceOf = (track: ActorTrack, time: number): number => {
   const [from, to] = [-0.5, 0.5].map((k) => sampleRoot(track, time + k * PACE_SECONDS).at);
   return Math.hypot(to[0] - from[0], to[1] - from[1]) / PACE_SECONDS;
 };
+
+/** The person whose eyes the camera has. */
+export interface OwnBody {
+  track: ActorTrack;
+  /** Leaves out all of them, and not just the head. */
+  unseen: boolean;
+}
 
 /** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 export class ActorPool {
@@ -80,6 +92,7 @@ export class ActorPool {
       look: team === null ? null : this.looks[team],
       ...this.shirts.wornBy(track, script),
       head: equipment.head,
+      earFlap: equipment.earFlap,
       glove: equipment.glove,
       throws,
       catcherGear: equipment.glove === "mitt",
@@ -147,15 +160,25 @@ export class ActorPool {
     return missing !== undefined;
   }
 
-  /** `smaller` is how many times smaller than the viewer's this camera's picture is. */
-  update(script: PlayScript, time: number, camera: PerspectiveCamera, smaller = 1): void {
+  /**
+   * `own` is whoever the camera looks out of, whose head or whole body would be in the way.
+   * `smaller` is how many times smaller than the viewer's this camera's picture is.
+   */
+  update(
+    script: PlayScript,
+    time: number,
+    camera: PerspectiveCamera,
+    { own = null, smaller = 1 }: { own?: OwnBody | null; smaller?: number } = {},
+  ): void {
     this.frameNumber++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
+    let opens = false;
     if (script !== this.current) {
       // A replay of an old play has no use for how the newest one went.
       const follows = this.current && this.current.event.seq < script.event.seq;
       this.earlier = follows ? this.current : null;
+      opens = this.earlier !== null;
       this.current = script;
       this.laundry.watch(script);
     }
@@ -168,10 +191,12 @@ export class ActorPool {
       if (time < SETTING_UP && !this.entries.has(keyOf(track))) continue;
       const entry = this.entryFor(track, script);
       entry.usedAt = this.frameNumber;
+      entry.character.setHeadless?.(track === own?.track);
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
-      const distance = this.place(entry.character, track, time, camera, smaller);
-      if (distance < FACES_WITHIN)
+      const distance = this.place(entry.character, track, { time, opens }, camera, smaller);
+      if (distance < FACES_WITHIN && track !== own?.track)
         entry.character.setFace?.(faceFor(script, track, time, surroundings));
+      if (own?.unseen && track === own.track) entry.character.object.visible = false;
     }
     for (const { character, usedAt } of this.entries.values())
       if (usedAt !== this.frameNumber) character.object.visible = false;
@@ -182,13 +207,13 @@ export class ActorPool {
   private place(
     character: Character,
     track: ActorTrack,
-    time: number,
+    { time, opens }: { time: number; opens: boolean },
     camera: PerspectiveCamera,
     smaller: number,
   ): number {
     const sample = this.sampled.get(track) ?? sampleActor(track, time);
     this.sampled.set(track, sample);
-    const { root, scale, pose, hasBat } = sample;
+    const { root, scale, pose, hasBat, onBall } = sample;
     const { object } = character;
     const ground = groundHeight(...root.at);
     object.position.set(root.at[0], ground, root.at[1]);
@@ -204,8 +229,9 @@ export class ActorPool {
     const distance = camera.position.distanceTo(this.sphere.center) * zoom * smaller;
     character.setDistance(distance);
     character.applyPose(solvePose(pose, REST_SKELETON));
-    const carry = { time, pace: hasBat ? paceOf(track, time) : 0 };
+    const carry = { time, pace: hasBat ? paceOf(track, time) : 0, opens };
     character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
+    character.setBall?.(track.throws === "R" ? "r" : "l", onBall);
     return distance;
   }
 

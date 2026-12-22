@@ -30,6 +30,7 @@ GameAction → reducer → State ──────────────► s
 | `src/features/broadcast/motion`        | Goal-space poses, motions and the inverse-kinematics solver                                                |
 | `src/features/broadcast/renderer`      | three.js scene; lazy-loaded, never fetched by Classic games. The team editor's uniform preview uses it too |
 | `src/features/broadcast/renderer/seat` | Watching from the stands: seats, where a fan looks, live picture for the big screen                        |
+| `src/features/broadcast/renderer/eyes` | Watching as a player or umpire: whose eyes, where they look, how the view follows                          |
 | `src/features/broadcast/bigscreen`     | Shows for the big screen, drawn as pure functions of time                                                  |
 | `src/features/broadcast/audio`         | Mixer, crowd, effects, organ; 3D only so far                                                               |
 | `src/features/broadcast/booth`         | Two-person commentary writing, recorded lines and speech engines                                           |

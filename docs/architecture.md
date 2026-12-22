@@ -38,7 +38,7 @@ The repository is a Yarn workspace. `packages/*` holds code that runs without th
 
 ### `@blipit/engine` (`packages/engine`)
 
-> **Status: in progress. The game uses it only when a hidden switch is on,** for tests and previews ([how](#the-new-engine-behind-a-hidden-switch)). Those games aren't saved yet. `src/features/engineGames/storage/` can store them, but nothing calls it so far ([persistence](rxdb-persistence.md)).
+> **Status: in progress. The game uses it only when a hidden switch is on,** for tests and previews ([how](#the-new-engine-behind-a-hidden-switch)). Those games are stored on their own ([persistence](rxdb-persistence.md#games-on-the-new-engine)).
 
 Today's engine rolls a result, and the screen makes up a play to match. In the new one, players decide and move, and the result follows. The requirements, the reasons and what is left to build are in the [engine PRD](../_bmad-output/planning-artifacts/new-engine/prd.md).
 
@@ -98,14 +98,15 @@ The app uses **React Router v7** (`react-router` package — not `react-router-d
 
 The schedule offers Watch and Simulate, plus Play for the managed team, for each unfinished game of the current day. Simulate plays only that game (`simulateGame`), and settling its result moves the day or ends the season when it was the last one. A game that was left partway is only simulated after a question, as on the season page (`features/leagues/utils/leftGames.ts`).
 
-A finished game has a box score at `/leagues/:seasonId/games/:seasonGameId` (`SeasonGamePage`), opened from the schedule. `features/leagues/storage/gameBreakdown.ts` is the only place that knows where its parts are saved. Older games have fewer parts, and the page names what is missing instead of filling it in. The winning and losing pitcher aren't saved: `features/leagues/utils/pitchersOfRecord.ts` works them out from the line score and the pitchers' outs and runs.
+A finished game has a box score at `/leagues/:seasonId/games/:seasonGameId` (`SeasonGamePage`), opened from the schedule and from a team's results. `features/leagues/storage/gameBreakdown.ts` is the only place that knows where its parts are saved. Older games have fewer parts, and the page names what is missing instead of filling it in. The winning and losing pitcher aren't saved: `features/leagues/utils/pitchersOfRecord.ts` works them out from the line score and the pitchers' outs and runs.
 
 **AppShellOutletContext** — all navigation callbacks and session state passed through outlet context to child routes:
 
 - `onStartGame(setup: ExhibitionGameSetup)` — navigates to `/game` with `pendingGameSetup` in `location.state`
 - `onLoadSave(slot: SaveDoc)` — navigates to `/game` with `pendingLoadSave` in `location.state`
 - `onGameSessionStarted()` — called by `GamePage` once a session is active (gates "Resume Current Game" button)
-- `hasActiveSession` — `true` once a real game session has started or been loaded
+- `onSaveDeleted()` — called by `SavesPage`; takes "Resume Current Game" away when the deleted save was the game to go on with
+- `hasActiveSession` — `true` while there is a game to go back to: one that was started or loaded on this page, or, after a reload, the one `/game` would continue (`hasGameToResume` in `features/gameplay/utils/gameToResume.ts`)
 
 ---
 
@@ -138,11 +139,13 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 ### The new engine, behind a hidden switch
 
-`packages/engine` is the engine that will replace today's. With `_newEngine` set to `1` in localStorage, exhibition games are played by it, on the same screens:
+`packages/engine` is the engine that will replace today's. With `_newEngine` set to `1` in localStorage, new games are played by it, on the same screens, league games included. So are skipped league games (`engineAdapter/headless.ts`; today's engine plays one that the new engine can't be loaded for or can't finish):
 
 - `context/newEngine.ts` is where the app plugs it in. Besides that the app only asks `engineAdapter/switch.ts` whether it is on, and loads `engineAdapter/` when it is. `withNewEngine` wraps today's reducer and hands every action of such a game to the engine's side. It imports types only.
 - `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as today's `State`, play-by-play lines and play events. `Game/index.tsx` loads it when the switch is on, and the build keeps it in `assets/new-engine/`, out of the first install.
-- `useIsNewEngineGame()` tells whether such a game is on screen. Nothing of it is stored yet.
+- `useIsNewEngineGame()` tells whether such a game is on screen. It is stored in its own collections; see [Games on the new engine](rxdb-persistence.md#games-on-the-new-engine).
+
+To try it on a phone, open any page of the app (not the help) with `?engine=new`, and `?engine=today` to go back. That also sets `_newEngineTrial`, which shows a note on the setup page and a "Last pitch" card in the game: what the batter saw, how they swung and what came of it (`components/PitchNoteCard`).
 
 ### `managerModeAllowed` semantics
 

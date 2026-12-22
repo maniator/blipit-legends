@@ -1,3 +1,4 @@
+import { CURRENT_RULESET_VERSION } from "@blipit/league";
 import { generateSchedule } from "@feat/league/schedule/generateSchedule";
 import { getRngState, reinitSeed } from "@shared/utils/rng";
 import { describe, expect, it } from "vitest";
@@ -66,6 +67,7 @@ describe("umpiresForSeasonGame", () => {
   const makeSchedule = (seasonId: string, seriesLength = 2) =>
     generateSchedule({
       masterSeed: "abc",
+      rulesetVersion: CURRENT_RULESET_VERSION,
       teamIds,
       gamesPerTeam: 7 * seriesLength,
       seriesLength,
@@ -83,6 +85,32 @@ describe("umpiresForSeasonGame", () => {
     for (const day of days) {
       const ids = games.filter((g) => g.gameDay === day).flatMap((g) => idsOf(assign(g)));
       expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+
+  it("has enough umpires for the eight games a day of two leagues", () => {
+    const leagues = ["e", "w"].map((name) => teamIds.map((id) => `${name}_${id}`));
+    const all = leagues.flatMap(
+      (ids) =>
+        generateSchedule({
+          masterSeed: ids[0],
+          rulesetVersion: CURRENT_RULESET_VERSION,
+          teamIds: ids,
+          divisions: [ids.slice(0, 4), ids.slice(4)],
+          gamesPerTeam: 60,
+          seriesLength: 3,
+          seasonId: "season-1",
+          seasonTeamIdByCustomTeamId: Object.fromEntries(ids.map((id) => [id, id])),
+        }).games,
+    );
+    for (let day = 0; day < 60; day += 3) {
+      const ids = all
+        .filter((game) => game.gameDay === day)
+        .flatMap((game) =>
+          idsOf(umpiresForSeasonGame({ seasonId: "season-1", game, schedule: all })),
+        );
+      expect(ids).toHaveLength(32);
+      expect(new Set(ids).size).toBe(32);
     }
   });
 

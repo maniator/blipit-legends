@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CROWD_LINES, PA_SESSION, UMPIRE_SESSIONS } from "./cast.mjs";
+import { CROWD_LINES, PA_SESSION, PLAYER_SESSIONS, UMPIRE_SESSIONS } from "./cast.mjs";
 import { crowdClips, dugoutClip, FAN_CLIP, inTheStands, singalong, VENDOR_CLIP } from "./crowd.mjs";
 import { loadLine } from "./designed.mjs";
 import {
@@ -79,15 +79,31 @@ const single = (wave, { pitch, shout, wet, loudness }) => {
   });
   return [left];
 };
-const sessionClips = (prefix, { clips, line }, options) => {
-  const pieces = cutInto(loadLine(cache, line), VOICE_RATE, clips.length);
+/** Louder than this is speech. A breath between two shouts reaches about 0.03. */
+const SILENT = 0.04;
+/** Cuts at given places, which only suit one reading: another one would be cut in mid-word. */
+const cutAt = (wave, cuts, until = wave.length / VOICE_RATE) => {
+  const ends = [...cuts, until];
+  for (const cut of ends) {
+    const around = wave.slice((cut - 0.03) * VOICE_RATE, (cut + 0.03) * VOICE_RATE);
+    if (around.some((v) => Math.abs(v) > SILENT)) throw new Error(`Somebody speaks at ${cut} s`);
+  }
+  return ends.map((to, i) => wave.slice((ends[i - 1] ?? 0) * VOICE_RATE, to * VOICE_RATE));
+};
+const sessionClips = (prefix, { clips, line, cuts, until, unused = [] }, options) => {
+  const wave = loadLine(cache, line);
+  const pieces = cuts ? cutAt(wave, cuts, until) : cutInto(wave, VOICE_RATE, clips.length);
   clips.forEach((clip, i) => {
     const name = `${prefix}_${clip}`;
-    if (wanted(name)) encode(path.join(out, `${name}.mp3`), single(pieces[i], options), "48k");
+    if (wanted(name) && !unused.includes(clip))
+      encode(path.join(out, `${name}.mp3`), single(pieces[i], options), "48k");
   });
 };
 const UMPIRE_AIR = { pitch: 0.95, shout: 0.15, wet: 0.22, loudness: -16 };
 for (const session of UMPIRE_SESSIONS) sessionClips("ump", session, UMPIRE_AIR);
+const PLAYER_AIR = { pitch: 1, shout: 0.15, wet: 0.12, loudness: -16 };
+for (const [who, session] of Object.entries(PLAYER_SESSIONS))
+  sessionClips(`call_${who}`, session, PLAYER_AIR);
 // The app adds the loudspeakers, so this one is dry.
 sessionClips("pa", PA_SESSION, { pitch: 1, shout: 0, wet: 0, loudness: -16 });
 const total = readdirSync(out).reduce((sum, file) => sum + statSync(path.join(out, file)).size, 0);

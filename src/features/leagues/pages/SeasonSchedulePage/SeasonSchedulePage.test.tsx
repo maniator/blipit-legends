@@ -49,9 +49,9 @@ const keepGame = (managedTeam: 0 | 1 | null) =>
 
 const openSchedule = (
   status: string,
-  { userCustomTeamId = null, ...gameOverrides }: Record<string, unknown> = {},
+  { userCustomTeamId = null, currentGameDay = 0, ...gameOverrides }: Record<string, unknown> = {},
 ) => {
-  season = { id: "s_1", name: "Spring", status, currentGameDay: 0, userCustomTeamId };
+  season = { id: "s_1", name: "Spring", status, currentGameDay, userCustomTeamId };
   const game = {
     id: "sg_1",
     gameDay: 0,
@@ -88,6 +88,24 @@ describe("SeasonSchedulePage", () => {
     expect(screen.getByTestId("watch-game-sg_1")).toBeEnabled();
   });
 
+  it("goes to the current day, which can be far down a long season", () => {
+    openSchedule("active", { currentGameDay: 30, gameDay: 30 });
+    const today = screen.getByRole("heading", { name: "Day 31" });
+    // On the heading itself: other test files leave their own version on the prototype.
+    today.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByRole("link", { name: "Go to day 31" }));
+    expect(today.scrollIntoView).toHaveBeenCalledOnce();
+    expect(today).toHaveFocus();
+  });
+
+  it.each([
+    ["on the first day", "active", 0],
+    ["once the season is over", "complete", 13],
+  ])("has no link to the current day %s", (_, status, currentGameDay) => {
+    openSchedule(status, { currentGameDay });
+    expect(screen.queryByRole("link", { name: /Go to day/ })).not.toBeInTheDocument();
+  });
+
   it("opens a game at its own address", () => {
     openSchedule("active");
     fireEvent.click(screen.getByTestId("watch-game-sg_1"));
@@ -122,7 +140,9 @@ describe("SeasonSchedulePage", () => {
     const row = screen.getByRole("link", { name: "Foxes 2, Boise Owls 5. Open the box score" });
     expect(row).toHaveTextContent("2–5");
     fireEvent.click(row);
-    expect(screen.getByText('/leagues/s_1/games/sg_1 {"fromSchedule":true}')).toBeInTheDocument();
+    expect(
+      screen.getByText('/leagues/s_1/games/sg_1 {"openedFrom":"Schedule"}'),
+    ).toBeInTheDocument();
   });
 
   it("ignores the second tap of a double tap", () => {
