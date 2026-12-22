@@ -879,3 +879,71 @@ describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
     });
   });
 });
+
+describe("GameInner — usage reports", () => {
+  const sent = () => vi.mocked(analytics.sendEvent).mock.calls;
+  const useSaves = async (saves: SaveRecord[]) => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    vi.mocked(useSaveStore).mockReturnValue({
+      saves,
+      createSave: vi.fn().mockResolvedValue("save_1"),
+      appendEvents: vi.fn().mockResolvedValue(undefined),
+      updateProgress: vi.fn().mockResolvedValue(undefined),
+      deleteSave: vi.fn().mockResolvedValue(undefined),
+      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
+      importRxdbSave: vi.fn().mockResolvedValue(undefined),
+    });
+  };
+  const game = (gameOver: boolean) => (
+    <GameContext.Provider value={makeContextValue({ gameOver })}>
+      <GameInner />
+    </GameContext.Provider>
+  );
+
+  beforeEach(() => vi.mocked(analytics.sendEvent).mockClear());
+
+  it("reports only the finish of a game continued from a save, and only once", async () => {
+    await useSaves([makeAutoSaveSlot() as SaveRecord]);
+    const { rerender } = render(game(false));
+    await act(async () => {});
+    expect(sent()).toEqual([]);
+    rerender(game(true));
+    rerender(game(true));
+    expect(sent()).toEqual([["game_finished", { manager: "on" }]]);
+  });
+
+  it("reports nothing for a save that was already finished", async () => {
+    const slot = makeAutoSaveSlot();
+    slot.stateSnapshot.state = makeState({ gameOver: true, teams: ["Mets", "Yankees"] });
+    await useSaves([slot as SaveRecord]);
+    await act(async () => {
+      render(
+        <GameProviderWrapper>
+          <GameInner />
+        </GameProviderWrapper>,
+      );
+    });
+    expect(screen.getByText("FINAL")).toBeInTheDocument();
+    expect(sent()).toEqual([]);
+  });
+
+  it("reports a start with Manager Mode on when a team is managed", async () => {
+    await useSaves([]);
+    const setup = {
+      homeTeam: "Yankees",
+      awayTeam: "Mets",
+      homeTeamLabel: "Yankees",
+      awayTeamLabel: "Mets",
+      managedTeam: 1 as const,
+      playerOverrides: { away: {}, home: {}, awayOrder: [], homeOrder: [] },
+    };
+    await act(async () => {
+      render(
+        <GameProviderWrapper>
+          <GameInner pendingGameSetup={setup} />
+        </GameProviderWrapper>,
+      );
+    });
+    expect(sent()).toEqual([["game_started", { manager: "on" }]]);
+  });
+});

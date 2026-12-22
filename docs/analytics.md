@@ -14,4 +14,11 @@ What the game tells Google Analytics, besides the page visits it counts by itsel
 
 League games simulated without being opened are not counted.
 
+## Reading the numbers
+
+- A finish means the game ran to its end. Games play themselves, also in a hidden tab, so it does not show that somebody watched.
+- Finishes divided by starts is a trend, not an exact rate. A game continued from a save can finish days after it started, and a league game left halfway starts over, which counts as another start.
+- `manager` is the setting at that moment, and people can switch it during a game. Do not split the finish rate by it.
+- A game replayed from an older save counts as finished again. Offline play and blocked trackers are missing.
+
 A new detail has to be registered in Google Analytics (Admin, Custom definitions, scope "Event") before reports can show it, and counts from then on. Do not call one `value`, a name Google Analytics keeps for itself. When adding an event, check that the Privacy section of `HelpContent` still covers it.
