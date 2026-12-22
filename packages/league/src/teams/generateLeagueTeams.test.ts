@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { type AutogenParity, type AutogenTheme, generateLeagueTeams } from "./generateLeagueTeams";
+import {
+  type AutogenParity,
+  type AutogenTheme,
+  autogenVersionFor,
+  generateLeagueTeams,
+} from "./generateLeagueTeams";
 
 const minimums = { lineup: 9, bench: 3, startingPitchers: 5, reliefPitchers: 3 };
 
@@ -178,5 +183,41 @@ describe("generateLeagueTeams", () => {
         rosterMinimums: minimums,
       }),
     ).toThrow(/count must be a positive integer/);
+  });
+});
+
+describe("names for 16 teams", () => {
+  const sixteen = (theme: AutogenTheme, seed: string) =>
+    generateLeagueTeams({
+      count: 16,
+      theme,
+      parity: "mixed",
+      masterSeed: seed,
+      autogenSubSeed: "names",
+      version: 2,
+      rosterMinimums: minimums,
+      idFactory: deterministicIds(),
+    });
+
+  it.each<AutogenTheme>(["classic", "scifi", "whimsical", "mix"])(
+    "never repeats a city, nickname or abbreviation, or needs a number (%s)",
+    (theme) => {
+      for (let seed = 0; seed < 100; seed++) {
+        const teams = sixteen(theme, `seed-${seed}`);
+        for (const key of ["city", "name", "abbreviation"] as const) {
+          expect(new Set(teams.map((team) => team[key])).size).toBe(16);
+        }
+        for (const { city, name, autogen } of teams) {
+          expect(`${city} ${name}`).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
+          expect(name.slice(0, 3)).not.toBe(city.slice(0, 3));
+          expect(autogen.version).toBe(2);
+        }
+      }
+    },
+  );
+
+  it("are only used by a season of more than eight teams", () => {
+    expect([8, 16].map(autogenVersionFor)).toEqual([1, 2]);
+    expect(generate()[0].autogen.version).toBe(1);
   });
 });

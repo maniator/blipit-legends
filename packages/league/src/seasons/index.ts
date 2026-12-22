@@ -1,4 +1,11 @@
 export {
+  deriveDivisionStandings,
+  divisionsOf,
+  type DivisionStandings,
+  drawDivisions,
+  type SeasonDivision,
+} from "./divisions";
+export {
   generateSchedule,
   type GenerateScheduleInput,
   type GenerateScheduleResult,

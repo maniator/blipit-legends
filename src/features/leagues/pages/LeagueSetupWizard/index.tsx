@@ -260,7 +260,9 @@ function Step6({
         <SummaryKey>Format</SummaryKey>
         <SummaryValue>{seasonFormatText(state)}</SummaryValue>
         <SummaryKey>Leagues</SummaryKey>
-        <SummaryValue>{state.leagueCount}</SummaryValue>
+        <SummaryValue>
+          {seasonFormatOf(state).hasDivisions ? "2, with 2 divisions each" : state.leagueCount}
+        </SummaryValue>
         <SummaryKey>Teams</SummaryKey>
         <SummaryValue>{teamModeLabel}</SummaryValue>
         {state.teamMode !== "handpick" && (

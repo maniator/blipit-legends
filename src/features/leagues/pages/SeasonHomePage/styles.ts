@@ -112,6 +112,18 @@ export const SeasonProgress = styled.progress`
   }
 `;
 
+export const LeagueTitle = styled.h2`
+  font-size: ${({ theme }) => theme.fontSizes.h2};
+  color: ${({ theme }) => theme.colors.textPrimary};
+  margin: 0 0 ${({ theme }) => theme.spacing.sm};
+`;
+
+export const DivisionTitle = styled.h3`
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  color: ${({ theme }) => theme.colors.textBody};
+  margin: 0;
+`;
+
 export const StandingsTable = styled.table`
   width: 100%;
   border-collapse: collapse;

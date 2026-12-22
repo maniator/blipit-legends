@@ -792,6 +792,11 @@ development_status:
     priority: P1
     description: "Story 19.28"
 
+  19-29-sixteen-teams-in-two-leagues:
+    status: in-progress
+    priority: P1
+    description: "Story 19.29"
+
   19-27-play-the-next-season-of-a-league:
     status: in-progress
     priority: P1
