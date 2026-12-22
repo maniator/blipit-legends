@@ -30,6 +30,8 @@ export interface BoothRequest {
   style: CommentaryStyle;
   /** 0–1. */
   significance: number;
+  /** The next hitter's introduction comes right after this and tells how many are out. */
+  outsFollow?: boolean;
   /** Where the play script sends the ball, so words and pictures agree. */
   ball?: BattedDirection;
 }

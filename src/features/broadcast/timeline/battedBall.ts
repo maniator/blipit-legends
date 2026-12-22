@@ -11,7 +11,7 @@ import { getMotionInfo, getMotionPoint } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { flight, flightPosition, hops } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
-import type { BallSegment, BattedDirection } from "@blipit/scene3d/timeline/types";
+import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
@@ -53,14 +53,6 @@ const along = (angle: number, metres: number, y = BALL_RADIUS): Vec3 => [
   -Math.cos(angle) * metres,
 ];
 const angleOf = (p: GroundPoint): number => Math.atan2(p[0], -p[1]);
-export const directionOf = (angle: number): BattedDirection["toward"] => {
-  const deg = (angle * 180) / Math.PI;
-  if (deg < -27) return "left";
-  if (deg < -10) return "left_center";
-  if (deg <= 10) return "center";
-  return deg <= 27 ? "right_center" : "right";
-};
-
 const OUTFIELD = ["LF", "CF", "RF"] as const;
 const nearest = (
   at: GroundPoint,

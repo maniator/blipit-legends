@@ -8,7 +8,7 @@ How the parallel workstreams fit together. The lead thread owns this file, the i
 - Change only the paths you own. If you need something elsewhere, ask the lead.
 - `*/types.ts` under `src/features/broadcast` and `field/geometry.ts` are shared contracts. Only the lead changes them, and affected workstreams are told before a breaking change is pushed.
 - Do not open, read or refer to pull request #272 or its branch.
-- Never use the game PRNG (`@shared/utils/rng`) or `Math.random()`. Derive variety from `fnv1a` in `@storage/hash`.
+- Never use the game PRNG (`@shared/utils/rng`) or `Math.random()`. Derive variety from `fnv1a` in `@storage/hash` (`@blipit/league` in the package).
 - Never read play-by-play text to learn what happened. Use `PlayEvent`.
 - Record every asset in [assets.md](assets.md) before committing it: source, author, license, changes. Generated assets need their generator in the repository.
 - Follow `CLAUDE.md` and `docs/style-guide.md`. Aim for files under 200 lines. Tests live beside the code.
@@ -22,13 +22,13 @@ How the parallel workstreams fit together. The lead thread owns this file, the i
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | Lead       | `src/features/gameplay/**`, `field/`, `timeline/`, `hooks/`, `renderer/scene/`, `renderer/cameras/`, all `types.ts`, `docs/broadcast/` | `PlayScript`, director, cameras, wiring      |
 | Characters | `packages/scene3d/scripts/characters/`, `packages/scene3d/public/broadcast/characters/`, `renderer/characters/`                        | `LoadCharacterLibrary`                       |
-| Motion     | `motion/` except `types.ts`, `scripts/broadcast/motion/`                                                                               | `SampleMotion`, `GetMotionInfo`, `SolvePose` |
-| Ballpark   | `scripts/broadcast/ballpark/`, `packages/scene3d/public/broadcast/ballpark/`, `renderer/ballpark/`                                     | `CreateBallpark`                             |
+| Motion     | `motion/` except `types.ts`, `scripts/broadcast/motion/`, `packages/scene3d/scripts/motion/`                                           | `SampleMotion`, `GetMotionInfo`, `SolvePose` |
+| Ballpark   | `packages/scene3d/scripts/ballpark/`, `packages/scene3d/public/broadcast/ballpark/`, `renderer/ballpark/`                              | `CreateBallpark`                             |
 | Audio      | `audio/`, `scripts/broadcast/audio/`, `public/broadcast/audio/`                                                                        | `CreateStadiumAudio`                         |
 | Booth      | `booth/`, `scripts/broadcast/voices/`                                                                                                  | `CommentaryWriter`, `VoiceEngine`            |
 | Overlay    | `components/`                                                                                                                          | Scorebug, graphics, Manager Mode dock        |
 
-Paths without a leading folder are relative to `src/features/broadcast`.
+Paths without a leading folder are relative to `src/features/broadcast` or, for `field/`, `motion/`, `bigscreen/` and most of `renderer/`, to `packages/scene3d/src`.
 
 ## Public entry points
 

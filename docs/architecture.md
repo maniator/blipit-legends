@@ -16,12 +16,14 @@ flowchart TB
   end
   engine["@blipit/engine<br/>packages/engine"]
   rules["@blipit/league<br/>packages/league"]
+  scene["@blipit/scene3d<br/>packages/scene3d"]
   sim -- "state" --> classic
   sim -- "play events" --> three
   sim -- "saves, stats" --> db
   league -- "plays skipped games" --> sim
   league --> db
   league --> rules
+  three -- "play scripts" --> scene
   engine -. "only with the hidden switch" .-> classic
   engine -. "only with the hidden switch" .-> three
   engine -. "not used yet" .-> store
@@ -38,18 +40,19 @@ The repository is a Yarn workspace. `packages/*` holds code that runs without th
 
 Each package describes itself, and its README is the place for details:
 
-| Package                                          | What it is                                                                | More                                                                                                                                        |
-| ------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@blipit/engine`](../packages/engine/README.md) | One game, pitch by pitch. Players decide and move, and the result follows | [A pitch](../packages/engine/docs/pitch.md), [a play](../packages/engine/docs/play.md), [who decides](../packages/engine/docs/decisions.md) |
-| [`@blipit/league`](../packages/league/README.md) | The rules between games: teams, stats and seasons. The app uses it today  | [Seasons](../packages/league/docs/seasons.md), [teams and stats](../packages/league/docs/teams-and-stats.md)                                |
+| Package                                            | What it is                                                                                  | More                                                                                                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@blipit/engine`](../packages/engine/README.md)   | One game, pitch by pitch. Players decide and move, and the result follows                   | [A pitch](../packages/engine/docs/pitch.md), [a play](../packages/engine/docs/play.md), [who decides](../packages/engine/docs/decisions.md) |
+| [`@blipit/league`](../packages/league/README.md)   | The rules between games: teams, stats and seasons. The app uses it today                    | [Seasons](../packages/league/docs/seasons.md), [teams and stats](../packages/league/docs/teams-and-stats.md)                                |
+| [`@blipit/scene3d`](../packages/scene3d/README.md) | Draws 3D Broadcast: players, movements, ballpark and cameras. Knows no rules and no screens |                                                                                                                                             |
 
-Neither knows about the app: no database, page or clock, and no imports from outside its folder. ESLint enforces that, and the order of the folders inside each one. How the app plugs the new engine in is [below](#the-new-engine-behind-a-hidden-switch), and where its games are stored is in [persistence](rxdb-persistence.md#games-on-the-new-engine).
+None of them imports from the app, which ESLint enforces. The engine and the league also use no database, page or clock, and keep an order between their folders. How the app plugs the new engine in is [below](#the-new-engine-behind-a-hidden-switch), and where its games are stored is in [persistence](rxdb-persistence.md#games-on-the-new-engine).
 
 **A new package needs a README,** which `yarn lint` checks. [CONTRIBUTING.md](../CONTRIBUTING.md#package-docs) says what goes in it.
 
 ## 3D Broadcast (beta)
 
-3D Broadcast (`src/features/broadcast/`) shows a game like a TV broadcast. It is in beta and opt-in: the `gameView` setting starts as `"classic"`, and the player switches on the setup screen or during a game. [broadcast/architecture.md](broadcast/architecture.md) covers how it is built. Where it meets the rest of the app:
+3D Broadcast (`src/features/broadcast/`, drawn by [`packages/scene3d`](../packages/scene3d/README.md)) shows a game like a TV broadcast. It is in beta and opt-in: the `gameView` setting starts as `"classic"`, and the player switches on the setup screen or during a game. [broadcast/architecture.md](broadcast/architecture.md) covers how it is built. Where it meets the rest of the app:
 
 - **It reads, and never decides.** `playEvents.ts` turns each change of `State` into typed facts, using no random numbers. 3D acts those out. Seeds, saves and results are the same in both views.
 - **Two states, one game.** `PresentationProvider` (`context/presentation.tsx`) holds back what the page shows until the play has been seen, so nothing gives it away. Saving, career stats and league results run in `GameInner`, above the provider, so they see the real state. Code below the provider that needs it uses `useAuthoritativeGameContext`. In Classic there is nothing to wait for.
@@ -110,6 +113,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 > **Note:** The game is always auto-play unless paused. There is **no step-by-step pitch mode**. The scheduler runs continuously, in Classic at the selected speed and in 3D at that view's own pace. It only pauses when: (a) the user presses the pause button, (b) a Manager Mode decision is pending, (c) the tab or app is in the background (`useAway`; Picture-in-Picture and radio can keep it going), (d) 3D Broadcast is still showing the last play or holding the game, (e) the help, or Decision Tuning on a phone, is open, or (f) `GamePage` unmounts.
 
 - Speech-gated `setTimeout` scheduler (`tick`) that calls `handlePitch()`. Receives `inning` and `atBat` as direct values for proper React dependency tracking.
+- **Who talks in Classic** — `useClassicBooth` loads the recorded announcer (`src/features/broadcast/booth/classic`) once a game is on and the announcer's volume is up. He says all there is to say about a play in one go; `setBoothTalking` makes `isSpeechPending()` true until the last word, so the next pitch waits, 20 seconds at most. If the list of recordings can't be had, the Web Speech voice in `utils/tts.ts` calls that whole game. The two never mix.
 - **Route-aware pause** — `GamePage` unmounts when the user navigates away from `/game`, which cancels the scheduler's cleanup function. No `isRouteActive` flag needed — the component lifecycle handles it.
 - Manager Mode pausing — when `pendingDecision` is set, the scheduler returns early and restarts once the decision resolves.
 - All settings are persisted in `localStorage` (`speed`, `announcementVolume`, `alertVolume`, `managerMode`, `strategy`, `managedTeam`, `managerDecisionValues`, `gameView`) and restored on page load.
@@ -194,7 +198,7 @@ Rules for changing it:
 
 `src/sw.ts` is a **module service worker** registered at `/sw.js` with `{ type: "module" }`. It uses `self.__WB_MANIFEST` (the precache list injected at build time by `vite-plugin-pwa`'s `injectManifest` strategy), serves those files from the cache, and listens for `notificationclick` events, posting `{ type: 'NOTIFICATION_ACTION', action, payload }` to the page.
 
-**3D Broadcast** files are not in that list, because they are large and optional. The worker keeps them once 3D has been used: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
+**3D Broadcast** files are not in that list, because they are large and optional. The worker keeps them once they have been used, the recordings in Classic too: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
 
 **Logging**: imports `createLogger` from `@shared/utils/logger` and creates its own `log` singleton, tagged `SW`.
 

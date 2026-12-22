@@ -18,6 +18,8 @@ export interface Booth {
   available: number;
   /** The play whose catch has been called, while a runner was still on his way. */
   caught: number | null;
+  /** The outs are told by what follows, so the play leaves them out. */
+  outsFollow: boolean;
   /** Matchups since the score was last given. */
   sinceReset: number;
   /** Remarks made so far, for spacing out the same kind. */

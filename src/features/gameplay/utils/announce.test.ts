@@ -11,12 +11,14 @@ import {
   cancelAnnouncements,
   getAlertVolume,
   getAnnouncementVolume,
+  isBoothTalking,
   isSpeechPending,
   play7thInningStretch,
   playDecisionChime,
   playVictoryFanfare,
   setAlertVolume,
   setAnnouncementVolume,
+  setBoothTalking,
   setSpeechRate,
   startHomeScreenMusic,
   stopHomeScreenMusic,
@@ -87,6 +89,15 @@ describe("setAlertVolume / getAlertVolume", () => {
 // announce() + isSpeechPending()
 // ---------------------------------------------------------------------------
 describe("announce", () => {
+  it("holds the next pitch while the recorded announcers talk", () => {
+    cancelAnnouncements();
+    setBoothTalking(true);
+    expect(isBoothTalking()).toBe(true);
+    expect(isSpeechPending()).toBe(true);
+    setBoothTalking(false);
+    expect(isSpeechPending()).toBe(false);
+  });
+
   it("queues a batch timer (isSpeechPending = true)", () => {
     setAnnouncementVolume(1);
     announce("Strike one!");

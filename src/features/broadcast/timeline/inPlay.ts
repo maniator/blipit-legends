@@ -20,7 +20,7 @@ import {
   slideVariety,
 } from "./baserunning";
 import type { BattedPlan } from "./battedBall";
-import { directionOf, planBattedBall } from "./battedBall";
+import { planBattedBall } from "./battedBall";
 import { callAtBag, callCatch, callFair } from "./calls";
 import { celebrateHomeRun } from "./celebration";
 import type { Bag } from "./fielding";
@@ -41,6 +41,7 @@ import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 import { squaredBetween } from "./scriptDraft";
 import type { Stage } from "./stage";
+import { directionOf } from "./toward";
 
 type Shown = Exclude<Pacing, "instant">;
 
