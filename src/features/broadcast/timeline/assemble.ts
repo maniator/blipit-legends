@@ -166,7 +166,7 @@ const sendOff = (
   player: StagePlayer,
   { index, gone }: { index: number; gone: number },
 ): void => {
-  if (nearDugout(player)) return;
+  if (player.role.startsWith("bench_") || nearDugout(player)) return;
   const dugout = dugoutSpot(player.team);
   const t0 = Math.min(0.1 * (index % 4), gone / 4);
   const at = editedStart(player.at, dugout, gone - t0);

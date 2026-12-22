@@ -247,3 +247,25 @@ it("shows a manager a tired pitcher when the camera is on him", () => {
   });
   expect(seen.filter(Boolean).length).toBeGreaterThanOrEqual(seen.length / 4);
 });
+
+it("keeps everyone in the dugout where they were from one play to the next", () => {
+  const seated = (actors: readonly ActorTrack[]) => actors.filter((a) => /^bench_/.test(a.role));
+  const moved: string[] = [];
+  let kept = 0;
+  game.slice(1).forEach((script, i) => {
+    const before = seated(game[i].actors).filter((a) => a.visible[1] > game[i].duration);
+    const now = seated(script.actors);
+    for (const { role, team, playerId } of before) {
+      if (!now.some((a) => a.team === team && isShown(a, 0))) continue;
+      const elsewhere = script.actors.find((a) => playerId && a.playerId === playerId);
+      const same = now.find((a) => a.role === role);
+      if (elsewhere && !elsewhere.role.startsWith("bench_")) {
+        // On deck, or in the game. Walking off instead is what used to happen.
+        if (elsewhere.role.startsWith("exit_")) moved.push(label(script, role, 0));
+      } else if (same?.playerId !== playerId) moved.push(label(script, role, 0));
+      else kept += 1;
+    }
+  });
+  expect(moved).toEqual([]);
+  expect(kept).toBeGreaterThan(20);
+});

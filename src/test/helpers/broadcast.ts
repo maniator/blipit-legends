@@ -12,16 +12,19 @@ import { makeState } from "./gameplay";
 const RELIEVERS = 3;
 
 /** A complete two-team starting state with benches and bullpens, so every event kind can occur. */
-export const makeMatchupState = (away = "Harbor Kites", home = "Mesa Foxes"): State => {
+export const makeMatchupState = (
+  away = "Harbor Kites",
+  home = "Mesa Foxes",
+  { reserves = 3, relievers = RELIEVERS } = {},
+): State => {
   const rosters = [generateRoster(away), generateRoster(home)];
   const pitchers = rosters.map((r) => [
     r.pitcher.id,
-    ...Array.from({ length: RELIEVERS }, (_, i) => `${r.pitcher.id}_r${i + 1}`),
+    ...Array.from({ length: relievers }, (_, i) => `${r.pitcher.id}_r${i + 1}`),
   ]) as [string[], string[]];
-  const bench = rosters.map((r) => [0, 1, 2].map((i) => `${r.batters[0].id}_bench${i}`)) as [
-    string[],
-    string[],
-  ];
+  const bench = rosters.map((r) =>
+    Array.from({ length: reserves }, (_, i) => `${r.batters[0].id}_bench${i}`),
+  ) as [string[], string[]];
   return makeState({
     teams: [away, home],
     lineupOrder: rosters.map((r) => r.batters.map((b) => b.id)) as [string[], string[]],

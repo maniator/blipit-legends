@@ -33,8 +33,12 @@ const PLACES: readonly { along: number; rest: Posture }[] = [
   { along: 2.15, rest: "rail_lean" },
 ];
 const SEATS = PLACES.length;
-/** Places before this one stay empty rather than go to someone without a name: faces run out. */
-const NAMELESS_FROM = 4;
+/** Places people take first, so that a short bench still has someone at the rail. */
+const FAVOURITES = [0, 6, 3, 5, 1, 7, 4, 2] as const;
+/** At most this many places go to people without a name. */
+const NAMELESS = 4;
+/** How many different faces there are for players. Nobody may look like a teammate. */
+export const PLAYER_FACES = 20;
 /** Metres behind the rail at which `benchSpot` puts someone standing. */
 const FROM_RAIL = 0.33;
 /** Metres anyone may be away from the exact place. */
@@ -74,18 +78,41 @@ export const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>):
   return [...new Set(known)].filter((id): id is string => id !== null && !busy.has(id));
 };
 
+/** Places that people without a name may fill: only as many as there are faces left for. */
+const namelessFrom = (state: State, team: 0 | 1): number => {
+  const named = new Set([
+    ...(state.lineupOrder?.[team] ?? []),
+    ...(state.rosterPitchers?.[team] ?? []),
+    ...(state.rosterBench?.[team] ?? []),
+    ...(state.substitutedOut?.[team] ?? []),
+  ]);
+  return SEATS - Math.max(0, Math.min(NAMELESS, PLAYER_FACES - named.size));
+};
+
 /**
- * Who sits where. Anyone seated in the last play keeps the place. A team too small to fill the
- * dugout gets people without a name (`null`), and a few places that nobody takes (`undefined`).
+ * Who sits where. Anyone seated in the last play keeps the place, and the others go to their
+ * usual one if it is free. A team too small to fill the dugout gets people without a name
+ * (`null`), and a few places that nobody takes (`undefined`).
  */
-const seatPlan = (waiting: string[], team: 0 | 1, stage: Stage | null): Seats => {
+const seatPlan = (
+  waiting: string[],
+  { state, team, stage }: { state: State; team: 0 | 1; stage: Stage | null },
+): Seats => {
   const before = Array.from(
     { length: SEATS },
     (_, i) => stage?.players.find(({ role }) => role === `bench_${team * SEATS + i}`)?.playerId,
   );
-  const seated = before.map((id) => (id && waiting.includes(id) ? id : null));
+  const seated = before.map((id) => (id && waiting.includes(id) ? id : undefined));
+  /** Free, and nobody without a name is sitting there in the picture. */
+  const free = (i: number) => seated[i] === undefined && before[i] !== null;
+  waitingFor(state, team, new Set()).forEach((id, n) => {
+    const usual = FAVOURITES[n % SEATS];
+    if (waiting.includes(id) && !seated.includes(id) && free(usual)) seated[usual] = id;
+  });
   const standing = waiting.filter((id) => !seated.includes(id));
-  return seated.map((id, i) => id ?? standing.shift() ?? (i < NAMELESS_FROM ? undefined : null));
+  for (const place of FAVOURITES) if (free(place)) seated[place] = standing.shift();
+  const from = namelessFrom(state, team);
+  return seated.map((id, i) => id ?? (i < from && before[i] !== null ? undefined : null));
 };
 
 /** How someone in this place passes the time. */
@@ -120,7 +147,8 @@ export const seatsFor = (
   );
   stage?.players.forEach(({ role, playerId }) => role.startsWith("bench_") || busy.add(playerId));
   if (event.kind === "pinch_hitter") busy.add(event.inId).add(event.outId);
-  return seatPlan(waitingFor(event.before, team, busy), team, stage);
+  const state = event.before;
+  return seatPlan(waitingFor(state, team, busy), { state, team, stage });
 };
 
 /**
