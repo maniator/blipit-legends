@@ -1,7 +1,6 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, yawToward } from "@feat/broadcast/field/geometry";
-
-import type { PathKey } from "./types";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance, yawToward } from "@blipit/scene3d/field/geometry";
+import type { PathKey } from "@blipit/scene3d/timeline/types";
 
 /** Seconds between keys at a steady speed, and while it changes. */
 const KEY_STEP = 0.12;

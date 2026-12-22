@@ -1,7 +1,6 @@
-import { getMotionInfo } from "@feat/broadcast/motion";
-
-import { gameBallShows } from "./sampling";
-import type { ActorSegment, ActorTrack, BallSegment } from "./types";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import { gameBallShows } from "@blipit/scene3d/timeline/sampling";
+import type { ActorSegment, ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
 
 /** Hands and ball agree: nobody works a ball they don't have, and fingers close only on a real one. */
 

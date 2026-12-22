@@ -1,6 +1,7 @@
-import type { BodyPose, MotionName } from "@feat/broadcast/motion/types";
-import { bodyAt, sampleActor, sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { BodyPose, MotionName } from "@blipit/scene3d/motion/types";
+import { bodyAt, sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
 import { distance, filmGame, isShown, jointsOf, label, segmentAt } from "./games.testHelper";

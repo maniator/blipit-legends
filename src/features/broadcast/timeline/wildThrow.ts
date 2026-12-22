@@ -1,8 +1,8 @@
-import type { DefensivePosition, GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { BASES, distance, yawToward } from "@feat/broadcast/field/geometry";
-import { getMotionInfo } from "@feat/broadcast/motion";
+import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import { BASES, distance, yawToward } from "@blipit/scene3d/field/geometry";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import { flight, hops, throwTime } from "@blipit/scene3d/timeline/ballistics";
 
-import { flight, hops, throwTime } from "./ballistics";
 import { breaksFor, inFrontOf, pursue } from "./fielding";
 import { TO_FIRST } from "./recordedPlay";
 import type { ScriptDraft } from "./scriptDraft";

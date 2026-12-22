@@ -1,4 +1,6 @@
-import { getMotionInfo } from "@feat/broadcast/motion";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import { sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import { expect, it, vi } from "vitest";
 
@@ -7,10 +9,8 @@ import { playGame } from "@test/helpers/broadcast";
 import { buildPlayScript } from "./buildScript";
 import { FINGERS } from "./catcherSigns";
 import { recordedPitchOf } from "./recordedPitch";
-import { sampleActor, sampleRoot } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-import type { PlayScript } from "./types";
 
 /** Naftali, 2026-12-22: "Also the catcher is giving no hand signals" */
 vi.setConfig({ testTimeout: 300_000 });

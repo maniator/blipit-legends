@@ -1,8 +1,12 @@
-import { distance, fenceDistance } from "@feat/broadcast/field/geometry";
-import { getMotionInfo } from "@feat/broadcast/motion";
-import { solePoint } from "@feat/broadcast/motion/reach";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import { distance, fenceDistance } from "@blipit/scene3d/field/geometry";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import { solePoint } from "@blipit/scene3d/motion/reach";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { contactOf } from "@blipit/scene3d/timeline/contact";
+import { sampleActor, sampleBall, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
 import { bagSpot } from "@feat/broadcast/timeline/fielding";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -11,12 +15,9 @@ import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
-import { contactOf } from "./contact";
 import { recordedSpot } from "./recordedPlay";
-import { sampleActor, sampleBall, sampleRoot, toWorld } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-import type { ActorTrack, BallSegment, PlayScript } from "./types";
 
 /** Naftali, 2026-12-22: "No jumping at the wall to try to catch or anything? Diving catches?
  * Catch runner tagging up?" */

@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { SeatView } from "@feat/broadcast/renderer/seat/SeatView";
+import type { SeatView } from "@blipit/scene3d/renderer/seat/SeatView";
 
 import { Eyepiece } from "./styles";
 

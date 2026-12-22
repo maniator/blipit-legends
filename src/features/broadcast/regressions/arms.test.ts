@@ -1,8 +1,9 @@
-import { boneOffset, REST_SKELETON } from "@feat/broadcast/motion/skeleton";
-import { solvePose } from "@feat/broadcast/motion/solver";
-import type { BodyPose } from "@feat/broadcast/motion/types";
-import { sampleActor, sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import { boneOffset, REST_SKELETON } from "@blipit/scene3d/motion/skeleton";
+import { solvePose } from "@blipit/scene3d/motion/solver";
+import type { BodyPose } from "@blipit/scene3d/motion/types";
+import { sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
 import { filmGame, jointsOf, label } from "./games.testHelper";

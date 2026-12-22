@@ -1,8 +1,8 @@
-import { SHAKES_EVERY, SIGN_SHOWN, SIGNS_FROM } from "@feat/broadcast/motion/clips/betweenPitcher";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import { SHAKES_EVERY, SIGN_SHOWN, SIGNS_FROM } from "@blipit/scene3d/motion/clips/betweenPitcher";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 
-import type { Cosmetic } from "./cosmetic";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** Fingers for each pitch, as catchers have always given them. */
