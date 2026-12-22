@@ -9,6 +9,7 @@ import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 import type { ClipLibrary } from "../recorded/library";
 import type { SpokenBeat } from "../testing/transcript";
 import { asScript, makeNamedMatchup, narrate } from "../testing/transcript";
+import { hasAdvance } from "./advances";
 import { BANTER } from "./banter/index";
 import { createCommentaryWriter, fitToTime } from "./index";
 import { CONTACT } from "./phrases/contact";
@@ -63,7 +64,11 @@ describe("a great play without its own recordings", () => {
     writer.reset(initial);
     const event = game.events.find(
       (e): e is PitchEvent =>
-        e.kind === "pitch" && e.result === "fly_out" && !e.endsHalf && e.runs === 0,
+        e.kind === "pitch" &&
+        e.result === "fly_out" &&
+        !e.endsHalf &&
+        e.runs === 0 &&
+        !hasAdvance(e),
     )!;
     const lines = writer.write({
       beat: "result",

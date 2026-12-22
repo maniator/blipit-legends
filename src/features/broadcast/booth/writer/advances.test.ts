@@ -64,7 +64,7 @@ describe("what the runners do with an out", () => {
         { playerId: null, from: 1, to: "out", outAt },
       ],
     });
-    expect(call(caughtOff(2))).toMatch(/out! Double play/);
+    expect(call(caughtOff(2))).toMatch(/(out|in time)! Double play/);
     expect(call(caughtOff(1))).toMatch(/can't get back|double off/);
     expect(outOnFly(fly)).toBeNull();
   });

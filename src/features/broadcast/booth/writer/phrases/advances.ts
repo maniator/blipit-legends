@@ -2,14 +2,14 @@
 export const TAGGED_UP = {
   third: [
     "And the runner tags up, and moves to third.",
-    "The runner tags, and he takes third.",
+    "The runner tags, and takes third.",
     "And that moves the runner over to third.",
-    "The runner on second tags up, and he's in to third.",
+    "The runner on second tags up, and makes it to third.",
     "{runner} tags up, and takes third.",
   ],
   second: [
     "And the runner tags up, and takes second.",
-    "The runner tags, and he's in to second.",
+    "The runner tags, and makes it to second.",
     "{runner} tags up, and takes second.",
   ],
   both: ["Both runners tag up, and both move up a base.", "And the runners tag, and move up."],
@@ -38,8 +38,8 @@ export const BEHIND_THE_RUN = {
 /** A fly ball that cost the runner too. */
 export const RUNNER_OUT_ON_FLY = {
   tagging: [
-    "It's caught. The runner tries to tag up, and they throw him out! Double play!",
-    "Caught! The runner goes, here's the throw, and he's out! Double play!",
+    "It's caught. The runner tries to tag up, and is thrown out! Double play!",
+    "Caught! The runner goes, here's the throw, and it's in time! Double play!",
   ],
   offTheBag: [
     "Caught, and the runner can't get back! Double play!",
@@ -48,8 +48,8 @@ export const RUNNER_OUT_ON_FLY = {
 };
 /** Jim, on a runner who took the extra base. */
 export const TAG_UP_REACTION = [
-  "That's a smart runner. He knew it was deep enough.",
-  "Good read. He never hesitated.",
+  "That's a smart runner. Deep enough, and gone.",
+  "Good read. No hesitation at all.",
   "That's ninety free feet, Walt.",
   "I love that. That's heads-up baseball.",
 ];
