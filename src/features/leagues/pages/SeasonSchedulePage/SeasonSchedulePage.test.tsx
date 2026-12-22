@@ -89,12 +89,13 @@ describe("SeasonSchedulePage", () => {
   });
 
   it("goes to the current day, which can be far down a long season", () => {
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
     openSchedule("active", { currentGameDay: 30, gameDay: 30 });
+    const today = screen.getByRole("heading", { name: "Day 31" });
+    // On the heading itself: other test files leave their own version on the prototype.
+    today.scrollIntoView = vi.fn();
     fireEvent.click(screen.getByRole("link", { name: "Go to day 31" }));
-    expect(scrollIntoView).toHaveBeenCalledOnce();
-    expect(screen.getByRole("heading", { name: "Day 31" })).toHaveFocus();
+    expect(today.scrollIntoView).toHaveBeenCalledOnce();
+    expect(today).toHaveFocus();
   });
 
   it.each([
