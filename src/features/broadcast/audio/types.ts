@@ -1,5 +1,5 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import type { CrowdMusic } from "@feat/broadcast/renderer/types";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import type { CrowdMusic } from "@blipit/scene3d/renderer/types";
 import type {
   ActorRole,
   CrowdReaction,
@@ -7,7 +7,7 @@ import type {
   PlayerCall,
   SoundId,
   UmpireCall,
-} from "@feat/broadcast/timeline/types";
+} from "@blipit/scene3d/timeline/types";
 
 export type { CrowdMusic };
 

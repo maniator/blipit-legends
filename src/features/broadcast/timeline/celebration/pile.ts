@@ -1,9 +1,9 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { yawToward } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { yawToward } from "@blipit/scene3d/field/geometry";
+import type { Shot } from "@blipit/scene3d/timeline/types";
 
 import type { ActorDraft } from "../actorDraft";
 import type { ScriptDraft } from "../scriptDraft";
-import type { Shot } from "../types";
 import { goIn } from "./teammates";
 
 export const TEAM_SIZE = 11;

@@ -1,4 +1,4 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 
 import type { ClipLibrary } from "../clips";
 

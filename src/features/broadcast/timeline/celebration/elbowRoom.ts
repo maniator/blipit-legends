@@ -1,8 +1,8 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, yawToward } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance, yawToward } from "@blipit/scene3d/field/geometry";
+import { isLocomotion, sampleRoot, turnBy } from "@blipit/scene3d/timeline/sampling";
 
 import type { ActorDraft } from "../actorDraft";
-import { isLocomotion, sampleRoot, turnBy } from "../sampling";
 import type { ScriptDraft } from "../scriptDraft";
 
 /** Seconds between the moments that are looked at. */
