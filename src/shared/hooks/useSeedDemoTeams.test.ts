@@ -10,6 +10,7 @@ vi.mock("@feat/customTeams/storage/customTeamStore", () => ({
   CustomTeamStore: {
     listCustomTeams: vi.fn(),
     createCustomTeam: vi.fn(),
+    updateCustomTeam: vi.fn(),
   },
 }));
 
@@ -27,6 +28,7 @@ import { appLog } from "@shared/utils/logger";
 const mockStore = CustomTeamStore as unknown as {
   listCustomTeams: ReturnType<typeof vi.fn>;
   createCustomTeam: ReturnType<typeof vi.fn>;
+  updateCustomTeam: ReturnType<typeof vi.fn>;
 };
 
 const mockLog = appLog as unknown as {
@@ -34,6 +36,7 @@ const mockLog = appLog as unknown as {
 };
 
 let useSeedDemoTeamsFn: () => void;
+let onDemoTeamsSeeded: (listener: () => void) => () => void;
 let demoSeedDoneKey = "ballgame:demoSeedDone";
 
 beforeEach(async () => {
@@ -41,6 +44,7 @@ beforeEach(async () => {
   vi.resetModules();
   const mod = await import("./useSeedDemoTeams");
   useSeedDemoTeamsFn = mod.useSeedDemoTeams;
+  onDemoTeamsSeeded = mod.onDemoTeamsSeeded;
   demoSeedDoneKey = mod.DEMO_SEED_DONE_KEY;
   localStorage.removeItem(demoSeedDoneKey);
   mockStore.createCustomTeam.mockResolvedValue("ct_some_id");
@@ -224,8 +228,8 @@ describe("useSeedDemoTeams", () => {
       expect(mockStore.createCustomTeam).toHaveBeenCalledTimes(DEMO_TEAMS.length),
     );
     expect(mockLog.warn).toHaveBeenCalled();
-    // At least one succeeded → done-flag must be set.
-    expect(localStorage.getItem(demoSeedDoneKey)).toBe("1");
+    // One team is missing, so the next launch has to look again.
+    expect(localStorage.getItem(demoSeedDoneKey)).not.toBe("1");
   });
 
   it("does NOT set the done-flag and clears _seedPromise when ALL inserts fail", async () => {
@@ -237,7 +241,7 @@ describe("useSeedDemoTeams", () => {
 
     await waitFor(() => expect(mockLog.warn).toHaveBeenCalled());
     // All inserts failed → done-flag must NOT be set so the next mount can retry.
-    expect(localStorage.getItem(demoSeedDoneKey)).toBeNull();
+    expect(localStorage.getItem(demoSeedDoneKey)).not.toBe("1");
     // _seedPromise was cleared by the catch handler — a new mount retries seeding.
     mockStore.createCustomTeam.mockResolvedValue("ct_some_id");
     renderHook(() => useSeedDemoTeamsFn());
@@ -247,6 +251,41 @@ describe("useSeedDemoTeams", () => {
       ),
     );
     expect(localStorage.getItem(demoSeedDoneKey)).toBe("1");
+  });
+
+  it("finishes on the next launch when the app was closed halfway", async () => {
+    localStorage.setItem(demoSeedDoneKey, "started");
+    const [complete, withoutPlayers, ...missing] = DEMO_TEAMS;
+    mockStore.listCustomTeams.mockResolvedValue([
+      { id: complete.demoId, roster: { lineup: [{ id: "p1" }] } },
+      { id: withoutPlayers.demoId, roster: { lineup: [] } },
+    ]);
+
+    renderHook(() => useSeedDemoTeamsFn());
+
+    await waitFor(() => expect(localStorage.getItem(demoSeedDoneKey)).toBe("1"));
+    expect(mockStore.updateCustomTeam).toHaveBeenCalledExactlyOnceWith(withoutPlayers.demoId, {
+      roster: expect.objectContaining({
+        lineup: expect.arrayContaining([expect.objectContaining({ role: "batter" })]),
+      }),
+    });
+    expect(mockStore.createCustomTeam.mock.calls.map(([, meta]) => meta.id)).toEqual(
+      missing.map(({ demoId }) => demoId),
+    );
+  });
+
+  it("tells open team lists when the teams are there", async () => {
+    mockStore.listCustomTeams.mockResolvedValue([]);
+    const listener = vi.fn();
+    const stopped = vi.fn();
+    onDemoTeamsSeeded(listener);
+    onDemoTeamsSeeded(stopped)();
+
+    renderHook(() => useSeedDemoTeamsFn());
+
+    await waitFor(() => expect(listener).toHaveBeenCalledOnce());
+    expect(mockStore.createCustomTeam).toHaveBeenCalledTimes(DEMO_TEAMS.length);
+    expect(stopped).not.toHaveBeenCalled();
   });
 
   it("clears the in-flight promise on transient listCustomTeams failure so the next mount retries", async () => {

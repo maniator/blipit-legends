@@ -16,6 +16,27 @@ import type { TeamPlayer } from "@storage/types";
  */
 export const DEMO_SEED_DONE_KEY = "ballgame:demoSeedDone";
 
+/** Stored under the key while the teams are being added, in case the app is closed halfway. */
+const SEEDING_STARTED = "started";
+const SEEDING_DONE = "1";
+
+const readSeedState = (): string | null => {
+  try {
+    return localStorage.getItem(DEMO_SEED_DONE_KEY);
+  } catch {
+    // Storage is blocked, for example in private browsing. An empty database is still seeded.
+    return null;
+  }
+};
+
+const writeSeedState = (state: string): void => {
+  try {
+    localStorage.setItem(DEMO_SEED_DONE_KEY, state);
+  } catch {
+    /* ignore */
+  }
+};
+
 /** Map a demo player definition to a TeamPlayer ready for store insertion. */
 function mapDemoPlayer(p: DemoPlayerDef): TeamPlayer {
   if (p.role === "pitcher") {
@@ -46,56 +67,49 @@ function mapDemoPlayer(p: DemoPlayerDef): TeamPlayer {
 }
 
 async function seedIfEmpty(): Promise<void> {
-  // Skip if already seeded (or suppressed by the test helper).  The flag
-  // persists within the same browser context so refreshing the page after the
-  // first launch is a no-op.
-  try {
-    if (localStorage.getItem(DEMO_SEED_DONE_KEY)) return;
-  } catch {
-    // localStorage unavailable (e.g. private browsing with storage blocked) — treat
-    // this as "no done-flag set" and continue to the DB emptiness check so
-    // first-launch users still get the demo teams when IndexedDB is available.
-  }
+  const seedState = readSeedState();
+  if (seedState === SEEDING_DONE) return;
+  const wasInterrupted = seedState === SEEDING_STARTED;
 
   // includeArchived: true so installs with only archived teams are not
   // mistakenly treated as "empty" and seeded again.
   const existing = await CustomTeamStore.listCustomTeams({
-    withRoster: false,
+    withRoster: wasInterrupted,
     includeArchived: true,
   });
 
-  if (existing.length > 0) {
+  if (existing.length > 0 && !wasInterrupted) {
     // Teams already exist — mark as done so we never check again.
-    try {
-      localStorage.setItem(DEMO_SEED_DONE_KEY, "1");
-    } catch {
-      /* ignore */
-    }
+    writeSeedState(SEEDING_DONE);
     return;
   }
+  writeSeedState(SEEDING_STARTED);
 
   let anyInserted = false;
   let lastError: unknown = null;
 
   for (const def of DEMO_TEAMS) {
+    const saved = existing.find(({ id }) => id === def.demoId);
+    if (saved && saved.roster.lineup.length > 0) continue;
+    const roster = {
+      lineup: def.lineup.map(mapDemoPlayer),
+      bench: def.bench.map(mapDemoPlayer),
+      pitchers: def.pitchers.map(mapDemoPlayer),
+    };
     try {
-      await CustomTeamStore.createCustomTeam(
-        {
-          name: def.name,
-          city: def.city,
-          abbreviation: def.abbreviation,
-          roster: {
-            lineup: def.lineup.map(mapDemoPlayer),
-            bench: def.bench.map(mapDemoPlayer),
-            pitchers: def.pitchers.map(mapDemoPlayer),
-          },
-        },
-        // Deterministic ID so a concurrent tab's attempt to insert the same
-        // team produces a predictable RxDB duplicate-primary-key error rather
-        // than silently creating two teams with the same name.  The per-team
-        // try/catch below handles that error as a graceful skip.
-        { id: def.demoId },
-      );
+      if (saved) {
+        // The app was closed after the team was saved and before its players were.
+        await CustomTeamStore.updateCustomTeam(def.demoId, { roster });
+      } else {
+        await CustomTeamStore.createCustomTeam(
+          { name: def.name, city: def.city, abbreviation: def.abbreviation, roster },
+          // Deterministic ID so a concurrent tab's attempt to insert the same
+          // team produces a predictable RxDB duplicate-primary-key error rather
+          // than silently creating two teams with the same name.  The per-team
+          // try/catch below handles that error as a graceful skip.
+          { id: def.demoId },
+        );
+      }
       anyInserted = true;
     } catch (err) {
       // Another tab may have already inserted this team during the same
@@ -106,22 +120,23 @@ async function seedIfEmpty(): Promise<void> {
     }
   }
 
-  // Only mark seeding as done when at least one team was freshly inserted.
-  // If every insert failed (all duplicate-key = concurrent tab already seeded,
-  // or a transient DB error), skip setting the flag so the next mount can
-  // either find the teams via listCustomTeams (concurrent-tab case) or retry
-  // the inserts (transient-error case).  Each individual error is already
-  // logged by appLog.warn in the loop above.  Rethrowing clears _seedPromise
-  // so the next getSeedPromise() call re-runs seedIfEmpty.
-  if (anyInserted) {
-    try {
-      localStorage.setItem(DEMO_SEED_DONE_KEY, "1");
-    } catch {
-      /* ignore */
-    }
-  } else if (lastError !== null) {
+  if (lastError === null) {
+    writeSeedState(SEEDING_DONE);
+  } else if (!anyInserted) {
+    // Rethrowing clears _seedPromise, so the next mount tries again.
     throw lastError;
   }
+  // Otherwise the next launch checks the teams that are missing and adds them.
+}
+
+const seededListeners = new Set<() => void>();
+
+/** Calls `listener` once the demo teams have been added. Returns a function that stops that. */
+export function onDemoTeamsSeeded(listener: () => void): () => void {
+  seededListeners.add(listener);
+  return () => {
+    seededListeners.delete(listener);
+  };
 }
 
 /**
@@ -135,11 +150,13 @@ let _seedPromise: Promise<void> | null = null;
 function getSeedPromise(): Promise<void> {
   if (_seedPromise) return _seedPromise;
 
-  _seedPromise = seedIfEmpty().catch((err) => {
-    // Clear so the next mount can attempt a retry after a transient failure.
-    _seedPromise = null;
-    appLog.warn("useSeedDemoTeams: failed to seed demo teams", err);
-  });
+  _seedPromise = seedIfEmpty()
+    .then(() => seededListeners.forEach((listener) => listener()))
+    .catch((err) => {
+      // Clear so the next mount can attempt a retry after a transient failure.
+      _seedPromise = null;
+      appLog.warn("useSeedDemoTeams: failed to seed demo teams", err);
+    });
 
   return _seedPromise;
 }

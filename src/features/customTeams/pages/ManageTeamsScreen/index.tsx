@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { ImportCustomTeamsResult } from "@feat/customTeams/storage/customTeamExportImport";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { useLocation, useNavigate, useParams } from "react-router";
 
@@ -71,6 +72,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const location = useLocation();
   const importFileRef = React.useRef<HTMLInputElement>(null);
   const [importSuccess, setImportSuccess] = React.useState<string | null>(null);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const [exportError, setExportError] = React.useState<string | null>(null);
 
   const {
@@ -109,6 +111,19 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       downloadJson(json, teamsFilename());
     } catch {
       setExportError("Failed to export teams. Please try again.");
+    }
+  };
+
+  const handleDeleteTeam = async (id: string) => {
+    setDeleteError(null);
+    try {
+      await deleteTeam(id);
+    } catch (err) {
+      setDeleteError(
+        err instanceof CustomTeamLockedError
+          ? err.message
+          : "Failed to delete team. Please try again.",
+      );
     }
   };
 
@@ -214,6 +229,12 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         + Create New Team
       </CreateBtn>
 
+      {deleteError && (
+        <ErrorMessage role="alert" data-testid="delete-team-error">
+          {deleteError}
+        </ErrorMessage>
+      )}
+
       {loading ? (
         <EmptyState>Loading teams…</EmptyState>
       ) : teams.length === 0 ? (
@@ -226,7 +247,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
               team={team}
               onCareerStats={navigateToTeamCareerStats}
               onEdit={(id) => navigate(`/teams/${id}/edit`)}
-              onDelete={deleteTeam}
+              onDelete={handleDeleteTeam}
               onExport={handleExportTeam}
             />
           ))}
