@@ -287,7 +287,9 @@ export class ActorDraft {
   /** Whoever is on the move slows down to a stand by `t` instead of stopping dead. */
   halt(t: number, seconds = 0.6): void {
     const doing = this.track.segments.filter((s) => s.t0 < t).pop();
-    const from = Math.max(t - seconds, doing?.t0 ?? 0);
+    // Not before the ball is in the glove, or it would arrive ahead of whoever catches it.
+    const caught = Math.max(0, ...this.track.reaches.filter((r) => r.t < t).map((r) => r.t));
+    const from = Math.max(t - seconds, doing?.t0 ?? 0, caught);
     const before = this.fresh();
     if (t - from < 0.1 || sampleRoot(before, t - 1e-3).speed < 0.5) return;
     this.cut(t);
@@ -301,6 +303,18 @@ export class ActorDraft {
     const start = { t: from, ...this.where(from) };
     this.track.path = [...this.track.path.filter((k) => k.t < from), start, ...slower];
     this.loop("stand", t);
+  }
+
+  /** Runs on the way they face from `t`, ever slower, and comes to a stand after `seconds`. */
+  coast(t: number, seconds: number): void {
+    const { speed } = sampleRoot(this.fresh(), t - 1e-3);
+    const { at, yaw } = this.cut(t);
+    const steps = Math.ceil(seconds / 0.05);
+    for (let i = 1; i <= steps; i++) {
+      const s = (seconds * i) / steps;
+      const metres = speed * (s - (s * s) / (2 * seconds));
+      this.track.path.push({ t: t + s, at: offsetBy(at, yaw, 0, metres), yaw });
+    }
   }
 
   /** Turns on the spot, in the time the steps take unless there is less. Returns when it ends. */

@@ -10,7 +10,7 @@ import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { degreesBetween, distance, filmGame, label } from "./games.testHelper";
+import { degreesBetween, distance, filmGame, jointsOf, label } from "./games.testHelper";
 
 const FRAME = 1 / 60;
 const FIELDER = /^(P|C|[123]B|SS|[LCR]F)$/;
@@ -35,6 +35,13 @@ const strides: Seen[] = [];
 const frozen: Seen[] = [];
 /** Fastest anybody still runs a moment before throwing the ball back to the pitcher, m/s. */
 const stops: Seen[] = [];
+
+/** Metres from the wrist as drawn, not as planned, to a ball that is being caught. */
+const catches: Seen[] = [];
+/** How much of their speed people who catch a fly at a run lose in the catch itself, m/s. */
+const brakes: Seen[] = [];
+/** Fastest a foot moves in a double-play turn, m/s. */
+const turns: Seen[] = [];
 
 const FEET = ["l", "r"] as const;
 type Point = "hips" | "shoulders" | "l" | "r";
@@ -63,6 +70,17 @@ const fastest = (
   }
   return most;
 };
+
+const watchCatches = (script: PlayScript, track: ActorTrack): void =>
+  script.ball.forEach((span, i) => {
+    const next = script.ball[i + 1];
+    if (span.kind !== "flight" || next?.kind !== "held") return;
+    if (next.by !== track.role || next.hand !== "glove") return;
+    const { pose, root, scale } = sampleActor(track, next.t0);
+    const wrist = jointsOf(pose)[track.throws === "R" ? "hand_l" : "hand_r"];
+    const away = distance(toWorld(root, scale, wrist), span.to);
+    catches.push({ where: label(script, track.role, next.t0), value: away });
+  });
 
 const watchPivot = (script: PlayScript, track: ActorTrack, { t0 }: ActorSegment): void => {
   const thrown = script.ball.find(({ kind, t0: at }) => kind === "flight" && at > t0 + 0.4);
@@ -112,7 +130,14 @@ const watch = (script: PlayScript, track: ActorTrack): void =>
       if (t0 < 5 && /^(walk|jog|run)$/.test(before.motion))
         add(stops, sampleRoot(track, t0 - 0.05).speed);
     }
-    if (motion === "field_pivot") watchPivot(script, track, seg);
+    if (motion === "field_pivot") {
+      watchPivot(script, track, seg);
+      add(turns, fastest(track, ["l", "r"], [t0, t0 + 1]));
+    }
+    if (motion === "field_catch_run") {
+      const caught = t0 + 0.5 - seg.offset;
+      add(brakes, sampleRoot(track, caught - 0.2).speed - sampleRoot(track, caught + 0.1).speed);
+    }
     const next = track.segments[i + 1];
     if (/^(jog|run)$/.test(motion) && /^(stand|field_ready)$/.test(next?.motion ?? ""))
       watchStop(script, track, t1);
@@ -122,7 +147,11 @@ beforeAll(async () => {
   for (const seed of [42, 7])
     for (const script of filmGame(seed)) {
       await takeTurn();
-      for (const track of script.actors) if (FIELDER.test(track.role)) watch(script, track);
+      for (const track of script.actors)
+        if (FIELDER.test(track.role)) {
+          watch(script, track);
+          watchCatches(script, track);
+        }
     }
 }, 120_000);
 
@@ -133,6 +162,8 @@ it("sees enough of everything in two games", () => {
   expect(drops.length).toBeGreaterThan(12);
   expect(strides.length).toBeGreaterThan(80);
   expect(frozen.length).toBeGreaterThan(800);
+  expect(catches.length).toBeGreaterThan(300);
+  expect(brakes.length).toBeGreaterThan(5);
 });
 
 it("a catcher takes a low pitch with the pocket to the pitcher, not to the ground", () => {
@@ -142,6 +173,18 @@ it("a catcher takes a low pitch with the pocket to the pitcher, not to the groun
 it("whoever turns a double play touches the bag and throws the way they face", () => {
   expect(onTheBag.filter(({ value }) => value > 0.3)).toEqual([]);
   expect(pivots.filter(({ value }) => value > 45)).toEqual([]);
+});
+
+it("a double-play turn is stepped, not flicked round", () => {
+  expect(turns.filter(({ value }) => value > 11)).toEqual([]);
+});
+
+it("the glove as drawn is where the ball is caught", () => {
+  expect(catches.filter(({ value }) => value > 0.16)).toEqual([]);
+});
+
+it("someone who catches a fly at a run pulls up after the catch, not in it", () => {
+  expect(brakes.filter(({ value }) => value > 1.5)).toEqual([]);
 });
 
 it("the catcher rises to throw instead of popping up", () => {

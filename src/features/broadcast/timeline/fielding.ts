@@ -65,6 +65,8 @@ const LOW = new Set<MotionName>(["field_ground", "field_backhand"]);
 const ASIDE = 0.6;
 /** Metres people cover in side steps; for more they turn and run. */
 const SLIDES = 2.4;
+/** Seconds an outfielder who took a fly at a run needs to come to a stand. */
+const PULLS_UP = 1;
 
 /** Fielder breaks on contact, gets there on time and secures the ball with the right motion. */
 const pursue = (
@@ -82,10 +84,8 @@ const pursue = (
   const spot = actor.spotFor(motion, "catch", at, yaw);
   let running = false;
   if (motion === "field_catch_run") {
-    const stride = distance(from, spot) / Math.max(0.4, t - t0);
-    const past: GroundPoint = [spot[0] + Math.sin(yaw) * 2.6, spot[1] + Math.cos(yaw) * 2.6];
     actor.go({ t0, t1: t, via: [spot], carry: true, gait: "run" });
-    actor.go({ t0: t, t1: t + 5.2 / Math.max(3, stride), via: [past], from: stride });
+    actor.coast(t, PULLS_UP);
   } else {
     const t1 = Math.max(t0 + 0.1, t - lead);
     // On a bullet there is no time for a step: the reach alone has to do it.
@@ -120,7 +120,8 @@ const pursue = (
       if (!running) actor.settleFacing(t1, yaw, sideways ? 0.3 : undefined);
     }
   }
-  actor.sync({ motion, marker: "catch", at: t, running });
+  actor.sync({ motion, marker: "catch", at: t, running, then: traveling ? "jog" : undefined });
+  if (traveling) actor.loop("stand", t + PULLS_UP);
   actor.reach("glove", t, at, 0.25);
 };
 
@@ -229,7 +230,9 @@ export const supportPlay = (
 export const quickestRelease = (caughtAt: number, motion: MotionName): number => {
   const field = getMotionInfo(motion);
   const after = field.duration - (field.markers.catch ?? 0);
-  // Someone lying on the grass has to get up first.
-  const recover = motion === "field_dive" ? after * 0.9 : Math.min(0.75, after * 0.55);
+  // Someone lying on the grass has to get up first,
+  // and an outfielder who took it at a full run needs a few steps to pull up.
+  const pullingUp = motion === "field_catch_run" ? 0.4 : 0;
+  const recover = motion === "field_dive" ? after * 0.9 : Math.min(0.75, after * 0.55) + pullingUp;
   return caughtAt + recover + (getMotionInfo("field_throw").markers.release ?? 0.5) * 0.8;
 };

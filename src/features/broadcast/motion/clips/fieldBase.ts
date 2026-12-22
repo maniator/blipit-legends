@@ -184,6 +184,9 @@ const turning = (clip: AuthoredClip, turn: number, [t0, r]: readonly [number, nu
   const before = (seconds: number): number => r - (seconds * (r - t0)) / 0.55;
   const over = (from: number, to: number) => (t: number) => turn * rise(t, from, to);
   const body = over(t0 - 0.1, before(0.2));
+  // The front foot already opens toward the throw in the step taken at the catch.
+  const front = (t: number): number =>
+    turn * (0.4 * rise(t, 0.12, t0) + 0.6 * rise(t, before(0.42), before(0.15)));
   const { x, z } = clip.exit;
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
   return {
@@ -192,7 +195,7 @@ const turning = (clip: AuthoredClip, turn: number, [t0, r]: readonly [number, nu
     pelvis: turned(clip.pelvis, body, { spot: true }),
     hips: turned(clip.hips, body, { spot: false, heading: 0 }),
     look: turned(clip.look, over(t0 - 0.1, before(0.35)), { spot: true }),
-    footL: turned(clip.footL, over(before(0.38), before(0.17)), { spot: true, heading: 3 }),
+    footL: turned(clip.footL, front, { spot: true, heading: 3 }),
     footR: turned(clip.footR, over(t0, before(0.32)), { spot: true, heading: 3 }),
   };
 };
