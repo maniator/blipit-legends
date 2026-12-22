@@ -33,6 +33,29 @@ test.describe("Stuck games", () => {
     await expect(page.getByTestId("no-game-new-game-button")).toHaveCount(0);
   });
 
+  for (const view of ["classic", "broadcast"]) {
+    test(`a game reloaded before its first half inning ends keeps going (${view})`, async ({
+      page,
+    }) => {
+      await page.addInitScript(
+        (view) => localStorage.setItem("gameView", JSON.stringify(view)),
+        view,
+      );
+      await startGameViaPlayBall(page, { seed: "early-reload" });
+
+      await page.reload();
+
+      const score =
+        view === "classic"
+          ? page.getByTestId("scoreboard")
+          : page.getByTestId("broadcast-scorebug");
+      await expect(score).toContainText(view === "classic" ? "Visitors" : "VIS", {
+        timeout: 30_000,
+      });
+      await expect(page.getByText("Unknown Team")).toHaveCount(0);
+    });
+  }
+
   test("a season game continues after the page is reloaded", async ({ page }) => {
     await createMixedManagedSeason(page);
     await page.getByTestId("simulate-day-button").click();
