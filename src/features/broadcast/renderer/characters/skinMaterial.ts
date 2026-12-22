@@ -75,7 +75,7 @@ if ( vSheet < 0.5 ) {
   rough = mix( 0.72, mix( 0.56, 0.43, oily ), bare ) + ( 0.22 * fine.b - 0.16 * blotches ) * bare;
   shine = bare * ( 0.35 + 0.65 * oily );
   // Ears let light through.
-  thin = smoothstep( 0.076, 0.088, abs( vRest.x ) ) * smoothstep( 1.63, 1.65, vRest.y );
+  thin = bare * smoothstep( 0.080, 0.090, abs( vRest.x ) ) * smoothstep( 1.63, 1.65, vRest.y ) * ( 1.0 - smoothstep( 1.722, 1.735, vRest.y ) );
   vec2 fromIris = vNormalMapUv - vec2( ${EYE.x}, ${EYE.y} );
   eyeball = step( ${EYE.left}, vNormalMapUv.x ) * step( vNormalMapUv.x, ${EYE.right} ) * step( vNormalMapUv.y, ${EYE.top} );
   if ( eyeball > 0.5 ) {
@@ -83,6 +83,9 @@ if ( vSheet < 0.5 ) {
     float iris = 1.0 - smoothstep( 0.92, 1.06, r );
     vec3 seen = texture2D( faceMap, vNormalMapUv ).rgb;
     // The photo froze two studio lamps in the iris; the pupil and the real light replace them.
+    // Its lower half is clean, so it stands in for the upper one.
+    vec2 mirrored = vec2( vNormalMapUv.x, ${EYE.y} - abs( fromIris.y ) );
+    seen = mix( seen, min( seen, textureLod( faceMap, mirrored, 0.0 ).rgb * 1.1 ), iris );
     float pupil = 1.0 - smoothstep( 0.30, 0.38, r );
     float glare = max( max( seen.r, seen.g ), seen.b );
     seen = mix( seen, min( seen, vec3( 0.13 ) * seen / max( glare, 0.05 ) + 0.02 ), iris * smoothstep( 0.10, 0.2, glare ) );
@@ -92,6 +95,9 @@ if ( vSheet < 0.5 ) {
     vec3 white = seen * vec3( 0.66, 0.62, 0.60 ) * ( 1.0 - 0.55 * smoothstep( 1.2, 2.9, r ) );
     seen = mix( white, seen, iris );
     seen *= 1.0 - 0.6 * smoothstep( 0.35, 1.25, fromIris.y / ${EYE.iris} );
+    // The bright band of sky between brim and stands, as every wet eye outdoors mirrors it.
+    vec2 spark = ( fromIris / ${EYE.iris} - vec2( 0.22, 0.34 ) ) / vec2( 0.26, 0.15 );
+    seen += 0.85 * ( 1.0 - smoothstep( 0.5, 1.1, length( spark ) ) );
     diffuseColor.rgb = seen;
     rough = 0.08;
     shine = 0.0;

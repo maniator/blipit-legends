@@ -26,7 +26,7 @@ import { HAT_GAP } from "./tuck";
 
 /** Metres at which each level gives way to the next, for a normal (50 degree) lens. */
 const REACH: Record<QualityLevel, Record<Level, number>> = {
-  low: { near: 0, mid: 16, far: Infinity },
+  low: { near: 4, mid: 16, far: Infinity },
   medium: { near: 6, mid: 24, far: Infinity },
   high: { near: 10, mid: 34, far: Infinity },
   ultra: { near: 16, mid: 50, far: Infinity },
