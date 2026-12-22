@@ -77,9 +77,12 @@ const freshness = (since: number, lasts = 8): number => {
   return since < 0.4 ? since / 0.4 : 1 - clamp((since - lasts) / 8);
 };
 const isBig = (event: PlayEvent): boolean =>
-  event.kind === "pitch" && (event.result === "homerun" || event.endsGame);
+  (event.kind === "pitch" && (event.result === "homerun" || event.endsGame)) ||
+  (event.kind === "steal" && event.endsGame);
 /** Seconds a home run or a win keeps a team smiling: the whole way around and the welcome. */
 const JOY = 40;
+/** The other side takes it hard for this long. */
+const GLOOM = 28;
 /** After the first shout it settles into a grin … */
 const GRIN = 0.75;
 /** … that breaks out again this near the plate, where the others wait. */
@@ -111,7 +114,7 @@ const reaction = (
   const joy =
     feeling > 0 && isBig(event)
       ? freshness(fresh, JOY) * joyful(track, time, fresh) * (1 - clamp(next / 6))
-      : freshness(fresh);
+      : freshness(fresh, isBig(event) ? GLOOM : undefined);
   return { feeling, felt, fresh, strength: clamp(felt) * joy };
 };
 

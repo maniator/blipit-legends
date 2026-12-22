@@ -93,7 +93,9 @@ const free = (script: PlayScript, track: ActorTrack, t0: number, t1: number): bo
   if (script.ball.some((b) => (b.kind === "flight" || b.kind === "roll") && b.t0 < t1 && b.t1 > t0))
     return false;
   if (track.segments.some((s) => s.t0 < t1 && s.t1 > t0 && BUSY.has(s.motion))) return false;
-  return [t0, (t0 + t1) / 2, t1].every((t) => sampleRoot(track, t).speed < STROLLING);
+  for (let t = t0; t < t1 + 0.2; t += 0.2)
+    if (sampleRoot(track, Math.min(t, t1)).speed >= STROLLING) return false;
+  return true;
 };
 
 const act = (chews: "gum" | "seeds", t: number, vary: Cosmetic): Planned => {

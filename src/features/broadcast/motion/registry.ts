@@ -4,6 +4,7 @@ import * as betweenBat from "./clips/betweenBat";
 import * as betweenField from "./clips/betweenField";
 import * as battery from "./clips/betweenPitcher";
 import * as catching from "./clips/catching";
+import * as celebrating from "./clips/celebrating";
 import * as everyone from "./clips/everyone";
 import * as air from "./clips/fieldAir";
 import * as base from "./clips/fieldBase";
@@ -16,16 +17,18 @@ import * as rail from "./clips/rail";
 import * as running from "./clips/running";
 import type { ClipBuilder } from "./clips/shared";
 import * as sliding from "./clips/sliding";
+import * as umpiring from "./clips/umpiring";
 import { type Gait, JOG, RUN, WALK } from "./gait";
 import type { MotionName } from "./types";
 
-export type LocomotionName = "walk" | "jog" | "run" | "bat_walk" | "field_catch_run";
+export type LocomotionName = "walk" | "jog" | "run" | "bat_walk" | "walk_greet" | "field_catch_run";
 
 export const GAITS: Record<LocomotionName, Gait> = {
   walk: WALK,
   jog: JOG,
   run: RUN,
   bat_walk: WALK,
+  walk_greet: WALK,
   field_catch_run: RUN,
 };
 export const isLocomotion = (name: MotionName): name is LocomotionName => name in GAITS;
@@ -39,10 +42,12 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   catcher_receive: catching.catcherReceive,
   catcher_throw: catching.catcherThrow,
   umpire_ready: catching.umpireReady,
-  umpire_strike: catching.umpireStrike,
-  umpire_strikeout: catching.umpireStrikeout,
-  umpire_out: catching.umpireOut,
-  umpire_safe: catching.umpireSafe,
+  umpire_strike: umpiring.umpireStrike,
+  umpire_strikeout: umpiring.umpireStrikeout,
+  umpire_out: umpiring.umpireOut,
+  umpire_safe: umpiring.umpireSafe,
+  umpire_foul: umpiring.umpireFoul,
+  umpire_fair: umpiring.umpireFair,
   bat_stance: batting.batStance,
   bat_swing: batting.batSwing,
   bat_take: batting.batTake,
@@ -65,9 +70,12 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   slide_feet: sliding.slideFeet,
   slide_head: sliding.slideHead,
   stand: everyone.stand,
-  celebrate: everyone.celebrate,
-  dejected: everyone.dejected,
-  high_five: everyone.highFive,
+  celebrate: celebrating.celebrate,
+  dejected: celebrating.dejected,
+  high_five: celebrating.highFive,
+  clap: celebrating.clap,
+  hop: celebrating.hop,
+  handshake: celebrating.handshake,
   sit_bench: habits.sitBench,
   sit_habit: habits.sitHabit,
   sit_laugh: habits.sitLaugh,

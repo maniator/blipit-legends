@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { AudioChannel } from "@feat/broadcast/audio/types";
 import type { CommentaryStyle, VoiceEngineKind } from "@feat/broadcast/booth/types";
+import type { SeatChoice } from "@feat/broadcast/renderer/seat/seats";
 import type { QualityLevel, TimeOfDay } from "@feat/broadcast/renderer/types";
 import type { Pacing, ShotKind } from "@feat/broadcast/timeline/types";
 import { useLocalStorage } from "usehooks-ts";
@@ -11,9 +12,16 @@ export type QualityChoice = "auto" | QualityLevel;
 /** The player's answer about downloading the studio voices. "wifi" waits for Wi-Fi. */
 export type VoiceChoice = "ask" | "wifi" | "yes" | "no";
 export type AnnouncerChoice = CommentaryStyle | "off";
+/** How to follow the game: the television cameras, sound alone, or a seat in the stands. */
+export type Watching = "tv" | "radio" | "seat";
 
 /** Viewer preferences for 3D Broadcast. Independent of Classic's speed and volumes. */
 export interface BroadcastSettings {
+  watching: Watching;
+  /** The announcers last used with each way of watching, once it has been left. */
+  announcers: Partial<Record<Watching, AnnouncerChoice>>;
+  /** Where the viewer sits. Null until they have chosen. */
+  seat: SeatChoice | null;
   pacing: Pacing;
   camera: CameraChoice;
   /** Slow-motion replays of big plays without being asked. */
@@ -30,6 +38,12 @@ export interface BroadcastSettings {
 }
 
 type Option<T> = { value: T; label: string };
+
+export const WATCH_OPTIONS: Option<Watching>[] = [
+  { value: "tv", label: "TV" },
+  { value: "radio", label: "Radio" },
+  { value: "seat", label: "A seat in the park" },
+];
 
 export const PACING_OPTIONS: Option<Pacing>[] = [
   { value: "realistic", label: "Realistic" },
@@ -84,6 +98,9 @@ export const CHANNELS: Option<AudioChannel>[] = [
 ];
 
 export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
+  watching: "tv",
+  announcers: {},
+  seat: null,
   pacing: "realistic",
   camera: "auto",
   replays: true,
@@ -106,6 +123,15 @@ const pick = <T>(options: Option<T>[], value: unknown, fallback: T): T =>
 const flag = (value: unknown, fallback: boolean): boolean =>
   typeof value === "boolean" ? value : fallback;
 
+const seatOf = (value: unknown): SeatChoice | null => {
+  if (!isRecord(value)) return null;
+  const { section, row, place } = value;
+  const share = (v: unknown): v is number => typeof v === "number" && v >= 0 && v <= 1;
+  if (!Number.isInteger(section) || (section as number) < 0 || !share(row) || !share(place))
+    return null;
+  return { section: section as number, row, place };
+};
+
 /** Replaces anything missing or invalid with its default, so old or edited storage is safe. */
 export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
   const source = isRecord(raw) ? raw : {};
@@ -113,6 +139,9 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
   const muted = isRecord(source.muted) ? source.muted : {};
   const defaults = DEFAULT_BROADCAST_SETTINGS;
   const result: BroadcastSettings = {
+    watching: pick(WATCH_OPTIONS, source.watching, defaults.watching),
+    announcers: {},
+    seat: seatOf(source.seat),
     pacing: pick(PACING_OPTIONS, source.pacing, defaults.pacing),
     camera: pick(CAMERA_OPTIONS, source.camera, defaults.camera),
     replays: flag(source.replays, defaults.replays),
@@ -131,6 +160,11 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     if (typeof volume === "number" && volume >= 0 && volume <= 1) result.volumes[channel] = volume;
     result.muted[channel] = flag(muted[channel], defaults.muted[channel]);
   }
+  const announcers = isRecord(source.announcers) ? source.announcers : {};
+  for (const { value: way } of WATCH_OPTIONS) {
+    const known = ANNOUNCER_OPTIONS.find(({ value }) => value === announcers[way]);
+    if (known) result.announcers[way] = known.value;
+  }
   return result;
 };
 
@@ -144,13 +178,17 @@ export const announcerChoice = (settings: BroadcastSettings): AnnouncerChoice =>
 
 /**
  * Radio can be followed without looking, as long as its voice may speak behind another app.
- * Browsers silence the device's own voice there, and at Instant pace nobody speaks at all.
+ * Browsers silence the device's own voice there, and at Instant pace nobody speaks at all. On the
+ * radio any announcers will do, and even the park alone; from a seat there is a park to look at.
  */
-export const playsAsRadio = (settings: BroadcastSettings, voice: VoiceEngineKind): boolean =>
-  announcerChoice(settings) === "radio" &&
-  settings.pacing !== "instant" &&
-  voice !== "device" &&
-  voice !== "silent";
+export const playsAsRadio = (settings: BroadcastSettings, voice: VoiceEngineKind): boolean => {
+  const { watching, pacing } = settings;
+  if (watching === "seat" || pacing === "instant") return false;
+  const announcers = announcerChoice(settings);
+  if (watching === "radio" && announcers === "off") return true;
+  if (watching === "tv" && announcers !== "radio") return false;
+  return voice !== "device" && voice !== "silent";
+};
 
 export const chooseAnnouncers = (
   settings: BroadcastSettings,
@@ -161,6 +199,24 @@ export const chooseAnnouncers = (
   const { volumes } = settings;
   const booth = volumes.booth || DEFAULT_BROADCAST_SETTINGS.volumes.booth;
   return { commentary: choice, muted, volumes: { ...volumes, booth } };
+};
+
+/**
+ * Another way to follow the game, with the sound that belongs to it. The announcers are only the
+ * starting point: somebody may well bring a radio to the ballpark, and finds it again next time.
+ */
+export const chooseWatching = (
+  settings: BroadcastSettings,
+  watching: Watching,
+): Partial<BroadcastSettings> => {
+  if (watching === settings.watching) return {};
+  const usual = { tv: "television", radio: "radio", seat: "off" } as const;
+  const announcers = { ...settings.announcers, [settings.watching]: announcerChoice(settings) };
+  return {
+    watching,
+    announcers,
+    ...chooseAnnouncers(settings, announcers[watching] ?? usual[watching]),
+  };
 };
 
 export const nextCamera = (camera: CameraChoice): CameraChoice => {

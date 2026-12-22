@@ -35,10 +35,10 @@ test.use({
   video: "off",
   launchOptions: SOFTWARE_3D,
 });
-test.describe.configure({ timeout: 300_000 });
+test.describe.configure({ timeout: 480_000 });
 
 /** Slow enough that a line is still being said when a test interrupts it. */
-const UNHURRIED = 300;
+const UNHURRIED = 400;
 
 const open3DNewGame = async (page: Page, settings: object = {}, pace?: number): Promise<void> => {
   await skipDrawing(page);
@@ -102,12 +102,21 @@ const hearMore = async (
     expect(heard.filter((line) => line.by === by).length, `heard: ${story}`).toBeGreaterThanOrEqual(
       count,
     );
-  }).toPass({ timeout: 60_000, intervals: [100] });
+    // Between innings, or with calls dropped on a busy machine, a minute can pass without a line.
+  }).toPass({ timeout: 120_000, intervals: [100] });
   return since();
 };
 
-/** Interrupts a line that has only just begun and is long enough to be cut off. */
-const interruptLine = async (page: Page, interrupt: () => Promise<void>): Promise<string> => {
+/**
+ * Interrupts a line that has only just begun and is long enough to be cut off. On a busy machine
+ * it may be over all the same, and then this undoes the interruption and takes another line.
+ */
+const interruptLine = async (
+  page: Page,
+  interrupt: () => Promise<void>,
+  undo: () => Promise<void>,
+  tries = 3,
+): Promise<string> => {
   const begun = new Set((await spokenLines(page)).map(({ text }) => text));
   let line: string | null = null;
   await expect
@@ -116,21 +125,28 @@ const interruptLine = async (page: Page, interrupt: () => Promise<void>): Promis
         line = await lineOnAir(page);
         return line !== null && !begun.has(line) && line.split(" ").length >= 8;
       },
-      { timeout: 90_000, intervals: [50] },
+      // Between innings there may be over a minute without a new long line.
+      { timeout: 150_000, intervals: [50] },
     )
     .toBe(true);
   const cuts = await timesCut(page);
   await interrupt();
   await expect.poll(() => lineOnAir(page)).toBeNull();
+  if (tries > 1 && (await timesCut(page)) === cuts) {
+    await undo();
+    return interruptLine(page, interrupt, undo, tries - 1);
+  }
   expect(await timesCut(page), "the line should be cut off, not finished").toBe(cuts + 1);
   return line!;
 };
 
-/** The controls step aside while nobody touches anything, so this wakes them first. */
-const pressControl = async (page: Page, name: "Pause" | "Resume"): Promise<void> => {
-  await page.keyboard.press("Shift");
-  await page.getByRole("button", { name, exact: true }).click();
+/** By its key: the buttons fade out by themselves, on a busy machine sooner than a click lands. */
+const pressPause = async (page: Page, shows: "Pause" | "Resume"): Promise<void> => {
+  await page.keyboard.press("k");
+  await expect(page.getByRole("button", { name: shows, exact: true })).toBeAttached();
 };
+const pause = (page: Page): Promise<void> => pressPause(page, "Resume");
+const resume = (page: Page): Promise<void> => pressPause(page, "Pause");
 
 /** Silent now, and for longer than the announcers usually leave between lines. */
 const expectSilence = async (page: Page, forMs = 5000): Promise<void> => {
@@ -171,9 +187,13 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
   test("a pause holds the line, and resuming says it again", async ({ page }) => {
     await startGame(page, { pacing: "realistic" }, UNHURRIED);
     // The welcome: long, and the first pitch is far enough away not to talk over it.
-    const held = await interruptLine(page, () => pressControl(page, "Pause"));
+    const held = await interruptLine(
+      page,
+      () => pause(page),
+      () => resume(page),
+    );
     await expectSilence(page);
-    const resumed = await hearMore(page, 1, "device", () => pressControl(page, "Resume"));
+    const resumed = await hearMore(page, 1, "device", () => resume(page));
     expect(resumed[0].text).toBe(held);
     await hearMore(page, 2);
   });
@@ -183,14 +203,22 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
   }) => {
     await startGame(page, { pacing: "realistic" }, UNHURRIED);
     // The welcome: long, and the first pitch is far enough away not to talk over it.
-    const held = await interruptLine(page, () => leaveForAnotherApp(page));
+    const held = await interruptLine(
+      page,
+      () => leaveForAnotherApp(page),
+      () => comeBack(page),
+    );
     const back = await hearMore(page, 1, "device", () => comeBack(page));
     expect(back[0].text).toBe(held);
     await hearMore(page, 1);
     // Longer away, the game has moved on, and so may the announcers. Twice, as one visit used to
     // be enough to silence them for good.
     for (let visit = 0; visit < 2; visit++) {
-      await interruptLine(page, () => leaveForAnotherApp(page));
+      await interruptLine(
+        page,
+        () => leaveForAnotherApp(page),
+        () => comeBack(page),
+      );
       await expectSilence(page);
       await comeBack(page);
       await hearMore(page, 2);
@@ -200,13 +228,17 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
 
   test("a game paused before leaving stays paused, then talks again", async ({ page }) => {
     await startGame(page, {}, UNHURRIED);
-    await interruptLine(page, () => pressControl(page, "Pause"));
+    await interruptLine(
+      page,
+      () => pause(page),
+      () => resume(page),
+    );
     await leaveForAnotherApp(page);
     await page.waitForTimeout(1000);
     expect(await linesAskedWhileAway(page)).toBe(0);
     await comeBack(page);
     await expectSilence(page);
-    await pressControl(page, "Resume");
+    await resume(page);
     await hearMore(page, 3);
   });
 
@@ -461,12 +493,12 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     const { panel } = await studioGame(page, context, { secondsPerCharacter: 0.06 });
     await pressIn(panel, /^Download \(/);
     // More than once, as a pause may happen to land at the very end of a clip.
-    for (let pause = 0; pause < 3; pause++) {
+    for (let time = 0; time < 3; time++) {
       await hearMore(page, 1, "studio");
-      await pressControl(page, "Pause");
+      await pause(page);
       await expect.poll(() => lineOnAir(page), { timeout: 700, intervals: [100] }).toBeNull();
       await expectSilence(page, 2000);
-      await pressControl(page, "Resume");
+      await resume(page);
     }
     await hearMore(page, 2, "studio");
     await floatPicture(page);

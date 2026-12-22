@@ -20,13 +20,16 @@ import {
 import type { BallSegment, CrowdReaction, PlayScript, Shot } from "@feat/broadcast/timeline/types";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
+import type { Seat } from "../ballpark/stands";
 import type { CameraMode } from "../cameras/CameraRig";
 import { CameraRig } from "../cameras/CameraRig";
 import { FreeCamera } from "../cameras/FreeCamera";
 import { loadFilm } from "../finish/filmCurve";
 import { type Focus, focusFor } from "../finish/focus";
 import { PictureFinish } from "../finish/PictureFinish";
-import { ActorPool } from "./ActorPool";
+import { LiveFeed } from "../seat/LiveFeed";
+import { SeatView } from "../seat/SeatView";
+import { ActorPool, SETTING_UP } from "./ActorPool";
 import { BallView } from "./BallView";
 import { comingDown, outOfSight } from "./comingDown";
 import { FrameGovernor } from "./FrameGovernor";
@@ -97,6 +100,11 @@ export class BroadcastScene {
   private readonly finish: PictureFinish | null;
   private readonly portraits: PortraitCamera;
   private free: FreeCamera | null = null;
+  /** Someone watching from the stands instead of through the television cameras. */
+  readonly seat: SeatView;
+  private feed: LiveFeed | null = null;
+  /** Seconds at the start of a play during which nobody should be missing. */
+  readonly settingUp = SETTING_UP;
   private calm: boolean;
   private clock = 0;
   private size: readonly [number, number] | null = null;
@@ -117,6 +125,7 @@ export class BroadcastScene {
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene);
     this.actors = new ActorPool(scene, library, options.looks);
+    this.seat = new SeatView(this.camera, options.canvas, (seat) => this.takeSeat(seat));
     this.portraits = new PortraitCamera(options.canvas, (id, picture) =>
       park.setPortrait(id, picture),
     );
@@ -130,6 +139,7 @@ export class BroadcastScene {
     this.calm = options.reducedMotion;
     this.rig.steady = options.reducedMotion;
     park.setReducedMotion(options.reducedMotion);
+    this.seat.setStill(options.reducedMotion);
   }
 
   static async create(options: SceneOptions, parts: SceneParts): Promise<BroadcastScene> {
@@ -263,6 +273,7 @@ export class BroadcastScene {
   }
 
   setReducedMotion(reduced: boolean): void {
+    this.seat.setStill(reduced);
     this.calm = reduced;
     this.rig.steady = reduced;
     this.park.setReducedMotion(reduced);
@@ -279,6 +290,17 @@ export class BroadcastScene {
     this.free = on ? new FreeCamera(this.camera, this.options.canvas) : null;
   }
 
+  private takeSeat(seat: Seat | null): void {
+    if (seat) this.setFree(false);
+    this.park.keepClear(seat && [seat.x, seat.y, seat.z]);
+    const { renderer, scene, park } = this;
+    if (seat) this.feed ??= new LiveFeed({ renderer, scene, park, quality: this.options.quality });
+    else {
+      this.feed?.dispose();
+      this.feed = null;
+    }
+  }
+
   /** Free view back to where it starts, behind home plate. Does nothing in other views. */
   resetFreeView(): void {
     this.free?.reset();
@@ -292,41 +314,59 @@ export class BroadcastScene {
   render(frame: SceneFrame | null, mode: CameraMode, dt: number, passed = dt): void {
     this.applySize();
     this.clock += passed;
-    this.setFree(mode === "free");
+    // Whatever is shown again is for the television cameras, wherever the viewer sits.
+    const seated = this.seat.taken && !frame?.replaying && frame?.until === undefined;
+    const shot = this.seat.taken && mode === "free" ? "auto" : mode;
+    this.setFree(shot === "free");
+    this.seat.setActive(seated);
+    if (seated) this.seat.update(frame, dt);
     if (frame) {
-      this.rig.update(frame, mode, Math.max(dt, 1 / 120));
+      if (!seated) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
       this.free?.update(
         frame.script.actors
           .filter(({ visible }) => frame.time >= visible[0] && frame.time <= visible[1])
           .map((track) => sampleRoot(track, frame.time).at),
       );
       this.camera.updateMatrixWorld();
-      this.actors.update(frame.script, frame.time, this.camera);
-      this.bat.update(frame.script, frame.time);
-      const { script, time } = frame;
-      const inPlay = gameBallShows(script, time) ? sampleBall(script, time) : null;
-      const seen = outOfSight(script, time) ? null : inPlay;
-      this.ball.update(seen, isHeld(script.ball, time), this.camera);
-      this.spares.forEach((view, n) =>
-        view.update(
-          sampleSpareBall(script, n, time),
-          isHeld(script.spareBalls[n] ?? [], time),
-          this.camera,
-        ),
-      );
+      if (seated)
+        this.feed?.update({
+          frame,
+          viewer: this.camera,
+          clock: this.clock,
+          dt,
+          pose: (camera) => this.pose(frame, camera),
+        });
+      this.pose(frame, this.camera);
+      const { script, time, rate = 1 } = frame;
       // The scoreboard follows the ball in play, never one that is only thrown to get loose.
       const soon = comingDown(script, time);
       this.park.watchBall(
-        inPlay,
-        soon && { at: soon.at, seconds: soon.seconds / (frame.rate ?? 1) },
+        gameBallShows(script, time) ? sampleBall(script, time) : null,
+        soon && { at: soon.at, seconds: soon.seconds / rate },
       );
     }
     this.park.update(this.clock, dt, this.camera);
     const focus = focusFor(this.rig.metres, this.camera.fov);
     // Whoever flies the camera decides what to look at, so nothing is left soft.
     // Nor does it streak, and neither for viewers who asked for less motion.
-    this.draw(this.free ? { ...focus, blur: 0 } : focus, this.free || this.calm ? 0 : dt);
+    const own = this.free !== null || seated;
+    this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     if (frame) this.portraits.watch(frame, this.camera);
+  }
+
+  /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */
+  private pose({ script, time }: SceneFrame, camera: PerspectiveCamera): void {
+    this.actors.update(script, time, camera);
+    this.bat.update(script, time);
+    const shows = gameBallShows(script, time) && !outOfSight(script, time);
+    this.ball.update(shows ? sampleBall(script, time) : null, isHeld(script.ball, time), camera);
+    this.spares.forEach((view, n) =>
+      view.update(
+        sampleSpareBall(script, n, time),
+        isHeld(script.spareBalls[n] ?? [], time),
+        camera,
+      ),
+    );
   }
 
   private draw(focus: Focus, dt: number): void {
@@ -349,6 +389,8 @@ export class BroadcastScene {
   dispose(): void {
     this.options.canvas.removeEventListener("webglcontextlost", this.handleLost);
     this.free?.dispose();
+    this.seat.dispose();
+    this.feed?.dispose();
     this.actors.dispose();
     this.ball.dispose();
     this.spares.forEach((view) => view.dispose());

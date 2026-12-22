@@ -1,4 +1,4 @@
-import { LAST_NAMES } from "@feat/customTeams/generation/nameConstants";
+import { CITIES, LAST_NAMES, NICKNAMES } from "@feat/customTeams/generation/nameConstants";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -38,6 +38,17 @@ it("ships every file on the list, and nothing else, within the size agreed for i
   // What every device saves, and everything a game can ask for.
   expect(bytes(listed.filter((name) => !library.isName(`/${name}`)))).toBeLessThan(MOST_BYTES);
   expect(bytes(files)).toBeLessThan(MOST_BYTES * 2);
+});
+
+it("knows the teams and cities that the game makes up, and tells who leads and who won", () => {
+  const says = (text: string) => library.find("play_by_play", text) !== null;
+  const lines = [
+    ...NICKNAMES.flatMap((name) =>
+      ["lead it", "win it", "are coming to bat"].map((does) => `The ${name} ${does}.`),
+    ),
+    ...[...CITIES, "St. Louis", "New York"].map((city) => `It's baseball in ${city}.`),
+  ];
+  expect(lines.filter((text) => !says(text))).toEqual([]);
 });
 
 it("knows the last names that the game gives its players", () => {

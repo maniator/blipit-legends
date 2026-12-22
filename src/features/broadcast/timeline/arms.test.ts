@@ -76,7 +76,8 @@ describe("a pinch hitter", () => {
           const hitter = script.actors.find((actor) => actor.playerId === id);
           if (!hitter) return;
           expect(armsInside(hitter, script.duration)).toEqual([]);
-          if (event.kind !== "pinch_hitter") return;
+          // Another pinch hitter may be sent up for them right after.
+          if (event.kind !== "pinch_hitter" || event.inId !== id) return;
           expect(hitter.segments.every(({ params }) => params.side === side)).toBe(true);
           for (let t = 0; t < script.duration; t += 0.1)
             expect(sampleRoot(hitter, t).speed).toBeLessThan(2.4);
@@ -87,16 +88,24 @@ describe("a pinch hitter", () => {
   );
 });
 
-it("nobody's arms go through their body, whatever they come from or go to", async () => {
-  const inside: string[] = [];
-  // Pairs of plays all through a game: new hitters, pitching changes, the late game. Every way
-  // from one movement to another has its own test in `poseBlend.test.ts`.
-  const events = playGame(42).events.filter((_, i) => i % 16 < 2);
-  await film(events, "realistic", (script, event) => {
-    for (const track of script.actors)
-      inside.push(
-        ...armsInside(track, script.duration, 2 * FRAME).map((arm) => `#${event.seq} ${arm}`),
-      );
-  });
-  expect(inside).toEqual([]);
-}, 300_000);
+/** A quarter of a game: both halves of an inning, new hitters, pitching changes and the late game. */
+const quarter = playGame(42).events.filter((_, i) => i % 12 < 3);
+const THIRDS = ["first", "second", "last"] as const;
+
+// In three parts, because looking at every arm of everybody takes minutes on a slow machine.
+it.each(THIRDS)(
+  "nobody's arms go through their body, whatever they come from or go to, %s third",
+  async (third) => {
+    const inside: string[] = [];
+    const size = Math.ceil(quarter.length / THIRDS.length);
+    const from = THIRDS.indexOf(third) * size;
+    await film(quarter.slice(from, from + size), "realistic", (script, event) => {
+      for (const track of script.actors)
+        inside.push(
+          ...armsInside(track, script.duration, 2 * FRAME).map((arm) => `#${event.seq} ${arm}`),
+        );
+    });
+    expect(inside).toEqual([]);
+  },
+  300_000,
+);

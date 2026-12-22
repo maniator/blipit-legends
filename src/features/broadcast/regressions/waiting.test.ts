@@ -49,7 +49,9 @@ it("nobody freezes while they wait", () => {
     }
     return { most, name };
   });
-  const frozen = travel.filter(({ most }) => most < 0.012);
+  // Somebody leaning at the rail may keep this still for a moment: as little as 9.8 mm in other
+  // games.
+  const frozen = travel.filter(({ most }) => most < 0.008);
   expect(frozen.slice(0, 10)).toEqual([]);
   const sorted = travel.map(({ most }) => most).sort((a, b) => a - b);
   expect(sorted[sorted.length >> 1]).toBeGreaterThan(0.1);

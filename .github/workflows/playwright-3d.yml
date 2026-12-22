@@ -1,7 +1,7 @@
 name: 3D Browser Tests
 
-# The 3D Broadcast specs (e2e/tests/broadcast*.spec.ts, project "broadcast"). They draw 3D
-# without a graphics card and are slow, so they run apart from playwright-e2e.yml.
+# The 3D Broadcast specs (e2e/tests/broadcast*.spec.ts, project "broadcast"). Most draw
+# 3D without a graphics card and are slow, so they run apart from playwright-e2e.yml.
 #
 # Not a required check for now. Before it can be one, it has to pass reliably, and it needs
 # a job that reports on every pull request: one skipped by the paths below stays pending
@@ -12,9 +12,8 @@ on:
     branches:
       - master
   pull_request:
-    # "edited" is how GitHub announces that a pull request now points at master. It also
-    # fires for title and description edits; those start nothing (see the job's "if").
-    types: [opened, synchronize, reopened, edited]
+    # No "edited" here: a title or description edit would add an empty run for the same commit,
+    # and GitHub then blocks the merge although every required check has passed.
     branches:
       - master
     paths:
@@ -36,13 +35,12 @@ on:
 # On master a running run finishes, and only the newest waiting one follows it. Several merges
 # in a row would otherwise fill the line for machines with one full run each.
 concurrency:
-  group: playwright-3d-${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && github.run_id || github.ref }}
+  group: playwright-3d-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   broadcast:
     name: 3D (${{ matrix.name }})
-    if: ${{ github.event.action != 'edited' || github.event.changes.base.ref.from }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -54,19 +52,12 @@ jobs:
       fail-fast: false
       matrix:
         # Split by file, since the tests differ too much in length for even shards.
+        # broadcast.spec.ts, which draws the full picture, has its own job below.
         # A new broadcast-*.spec.ts lands in the last group.
         include:
           - name: complete games
             id: games
             files: 'broadcast-games\.spec'
-          - name: picture and controls 1
-            id: picture-1
-            files: '/broadcast\.spec'
-            shard: --shard=1/2
-          - name: picture and controls 2
-            id: picture-2
-            files: '/broadcast\.spec'
-            shard: --shard=2/2
           - name: manager and the rest
             id: rest
             files: '/broadcast-(?!games\.spec)'
@@ -95,7 +86,7 @@ jobs:
       # Two at a time: with four, each page draws so slowly that waits run out.
       # Playwright stops itself before the job's own limit, which would skip the report.
       - name: Run 3D tests
-        run: npx playwright test --project=broadcast --workers=2 --global-timeout=3000000 ${{ matrix.shard }} '${{ matrix.files }}'
+        run: npx playwright test --project=broadcast --workers=2 --global-timeout=3000000 '${{ matrix.files }}'
         env:
           CI: true
 
@@ -108,5 +99,53 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: 3d-report-${{ matrix.id }}
+          path: playwright-report/
+          retention-days: 7
+
+  # These tests draw the full picture, which takes a machine without graphics so long that they
+  # fail. GitHub's Macs have graphics and are free for a public repository, but only a few run
+  # at once, so the other groups stay on Linux.
+  picture:
+    name: 3D (picture and controls)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install
+
+      - name: Install Chromium
+        run: npx playwright install chromium
+
+      - name: Build app
+        run: yarn build
+
+      - name: Run 3D tests
+        run: npx playwright test --project=broadcast --workers=2 --global-timeout=1200000 '/broadcast\.spec'
+        env:
+          CI: true
+          E2E_MAC_GRAPHICS: "1"
+
+      - name: Build HTML report
+        if: ${{ !cancelled() }}
+        run: npx playwright merge-reports --reporter html ./blob-report
+
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3d-report-picture
           path: playwright-report/
           retention-days: 7

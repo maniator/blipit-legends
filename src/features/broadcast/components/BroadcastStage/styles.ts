@@ -1,7 +1,7 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export const StageFrame = styled.section<{ $fills: boolean }>`
+export const StageFrame = styled.section<{ $fills: boolean; $radio: boolean }>`
   position: relative;
   flex-shrink: 0;
   width: 100%;
@@ -17,7 +17,7 @@ export const StageFrame = styled.section<{ $fills: boolean }>`
   }
 
   ${mq.mobile} {
-    aspect-ratio: 4 / 5;
+    aspect-ratio: ${({ $radio }) => ($radio ? "1" : "4 / 5")};
     min-height: min(400px, calc(100dvh - 24px));
     max-height: 60dvh;
     border-radius: 0;

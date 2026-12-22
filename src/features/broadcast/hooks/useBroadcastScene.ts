@@ -4,16 +4,16 @@ import { visitFailed } from "@feat/broadcast/analytics/visit";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import type { Director } from "@feat/broadcast/director/Director";
 import { failureReason, GraphicsLost, whyFailed } from "@feat/broadcast/downloadProblem";
-import { createBallpark } from "@feat/broadcast/renderer/ballpark";
-import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
-import { SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
-import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
+import { fetchCode } from "@feat/broadcast/offline/fetchCode";
+import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { rostersOf } from "@feat/broadcast/renderer/scene/rosters";
 import type { QualityLevel, TeamLook } from "@feat/broadcast/renderer/types";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 
 export type SceneStatus =
+  /** Radio: there is no picture, and nothing for one is downloaded. */
+  | { phase: "sound" }
   | { phase: "loading"; progress: number }
   | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
   | { phase: "failed"; reason: string };
@@ -24,6 +24,15 @@ export const autoQuality = (): QualityLevel => {
   const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
   if (touch) return cores >= 6 ? "medium" : "low";
   return cores >= 8 ? "high" : "medium";
+};
+
+/** The picture's code is on the page, so nothing needs to be fetched for it any more. */
+let arrived = false;
+const pictureCode = async () => {
+  if (!arrived) await fetchCode({ picture: true });
+  const code = await import("@feat/broadcast/renderer/stadium");
+  arrived = true;
+  return code;
 };
 
 interface Options {
@@ -42,12 +51,19 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
   const state = React.useRef(options.state);
   state.current = options.state;
   const { quality, timeOfDay } = settings;
-  const [status, setStatus] = React.useState<SceneStatus>({ phase: "loading", progress: 0 });
+  const pictured = settings.watching !== "radio";
+  const [status, setStatus] = React.useState<SceneStatus>(
+    pictured ? { phase: "loading", progress: 0 } : { phase: "sound" },
+  );
   const looksKey = JSON.stringify(looks);
   const reduced = React.useRef(reducedMotion);
   reduced.current = reducedMotion;
 
   React.useEffect(() => {
+    if (!pictured) {
+      setStatus({ phase: "sound" });
+      return;
+    }
     const host = canvas.current;
     if (!host) return;
     const abort = new AbortController();
@@ -68,8 +84,10 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       visitFailed(failureReason(error));
       setStatus({ phase: "failed", reason: whyFailed(error) });
     };
-    BroadcastScene.create(
-      {
+    const open = async () => {
+      const { BroadcastScene, createBallpark, loadCharacterLibrary } = await pictureCode();
+      abort.signal.throwIfAborted();
+      const options = {
         canvas: surface,
         quality: quality === "auto" ? autoQuality() : quality,
         adaptive: quality === "auto",
@@ -80,12 +98,13 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         baseUrl: import.meta.env.BASE_URL,
         reducedMotion: reduced.current,
         signal: abort.signal,
-        onProgress: (progress) =>
+        onProgress: (progress: number) =>
           !abort.signal.aborted && setStatus({ phase: "loading", progress }),
         onContextLost: () => fail(new GraphicsLost("WebGL context lost")),
-      },
-      { createBallpark, loadCharacterLibrary },
-    ).then((created) => {
+      };
+      return BroadcastScene.create(options, { createBallpark, loadCharacterLibrary });
+    };
+    open().then((created) => {
       if (abort.signal.aborted) {
         created.dispose();
         return;
@@ -98,7 +117,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       scene?.dispose();
       restore();
     };
-  }, [canvas, quality, timeOfDay, looksKey, identity]);
+  }, [canvas, pictured, quality, timeOfDay, looksKey, identity]);
 
   React.useEffect(() => {
     if (status.phase === "ready") status.scene.setReducedMotion(reducedMotion);
@@ -124,6 +143,8 @@ const HIDDEN_TICK_MS = 500;
 const FRAME_OVERDUE_MS = 250;
 /** Breathing room between background frames, so a slow device never builds up a backlog. */
 const BACKGROUND_GAP_MS = 15;
+/** How often the clock moves on in radio, where there are no frames to draw. */
+const SOUND_TICK_MS = 50;
 /** The game never waits longer than this for people to be built, whatever goes wrong. */
 const LONGEST_WAIT = 6;
 
@@ -132,6 +153,29 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
   const latest = React.useRef({ camera, onFrame, floating });
   latest.current = { camera, onFrame, floating };
   const overdue = React.useRef<() => void>(() => {});
+
+  // Timers instead of animation frames, which stop as soon as a phone looks at something else.
+  React.useEffect(() => {
+    if (status.phase !== "sound") return;
+    let last = performance.now();
+    const tick = () => {
+      const now = performance.now();
+      director.advance((now - last) / 1000);
+      last = now;
+    };
+    overdue.current = tick;
+    const ticker = window.setInterval(tick, SOUND_TICK_MS);
+    // A game that waited while the page was away must not make up for it on return.
+    const onVisibility = () => {
+      if (!document.hidden) last = performance.now();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      overdue.current = () => {};
+      window.clearInterval(ticker);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [director, status.phase]);
 
   React.useEffect(() => {
     if (status.phase !== "ready") return;
@@ -153,7 +197,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     let broken = false;
     const show = () => {
       const now = performance.now();
-      const incomplete = building && (director.frame()?.elapsed ?? 0) < SETTING_UP;
+      const incomplete = building && (director.frame()?.elapsed ?? 0) < scene.settingUp;
       waited = incomplete ? waited + (now - last) / 1000 : 0;
       const early = incomplete && waited < LONGEST_WAIT;
       const seconds = early ? (now - last) / 1000 : advance();

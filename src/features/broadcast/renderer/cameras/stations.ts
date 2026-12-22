@@ -47,6 +47,8 @@ export const CAMERAS: Partial<Record<ShotKind, readonly Station[]>> = {
   infield_high: ["high_first", "high_third"],
   outfield_high: ["high_first", "high_third"],
   dugout: [...SIDES, "tight_center"],
+  gathering: SIDES,
+  greeting: SIDES,
   crowd: [...SIDES, "tight_center", "high_home"],
   holding_runner: ["low_third"],
 };
