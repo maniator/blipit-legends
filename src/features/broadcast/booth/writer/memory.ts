@@ -1,5 +1,8 @@
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 
+import type { ManagerStory } from "./managerMoves";
+import { createManagerMoves } from "./managerMoves";
+
 /**
  * What the booth has personally watched. State snapshots carry totals but not order, so streaks
  * and long at-bats are remembered here, and forgotten the moment a play is missed.
@@ -9,6 +12,8 @@ export interface BoothMemory {
   watched(event: PlayEvent): void;
   retiredInARow(pitchingTeam: 0 | 1): number;
   pitchesThisAtBat(): number;
+  /** The manager's decision that this play follows up on, if any. */
+  storyOf(event: PlayEvent): ManagerStory | null;
   /** False for saves whose hit log does not go back to the first inning. */
   logsComplete(state: State): boolean;
 }
@@ -17,6 +22,7 @@ export const createMemory = (): BoothMemory => {
   let lastSeq: number | null = null;
   let retired: [number, number] = [0, 0];
   let seen = 0;
+  const moves = createManagerMoves();
 
   return {
     watched(event) {
@@ -24,8 +30,10 @@ export const createMemory = (): BoothMemory => {
       if (lastSeq !== null && event.seq !== lastSeq + 1) {
         retired = [0, 0];
         seen = 0;
+        moves.forget();
       }
       lastSeq = event.seq;
+      moves.watched(event);
       if (event.kind === "session") {
         retired = [0, 0];
         seen = 0;
@@ -43,6 +51,7 @@ export const createMemory = (): BoothMemory => {
     },
     retiredInARow: (team) => retired[team],
     pitchesThisAtBat: () => seen,
+    storyOf: moves.storyOf,
     logsComplete(state) {
       // Every run needs a plate appearance; a log that starts mid-game leaves runs unexplained.
       const logged = state.outLog.length + state.playLog.length;

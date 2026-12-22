@@ -12,6 +12,7 @@ import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
 import * as BREAK from "./phrases/breaks";
+import { MANAGER_STORY } from "./phrases/managerMoves";
 import * as REACT from "./phrases/reactions";
 import { reactionTokens, settledState } from "./plays";
 import type { Tokens } from "./tokens";
@@ -82,10 +83,32 @@ const once = (booth: Booth, text: string | null): string | null => {
   return text;
 };
 
+/** A decision that has now had its consequence. Each pair is told once a game. */
+const managerStory = (booth: Booth, event: PlayEvent): BoothLine[] => {
+  const story = booth.memory.storyOf(event);
+  if (!story) return [];
+  const pairs = MANAGER_STORY[story].filter(([fact]) => !booth.deck.hasTold(fact));
+  const fact = booth.deck.draw(
+    pairs.map(([said]) => said),
+    {},
+    { maxSeconds: booth.available, strict: true },
+  );
+  const pair = pairs.find(([said]) => said === fact);
+  if (!fact || !pair) return [];
+  booth.deck.tell(fact);
+  const answer = booth.deck.draw([pair[1]], {});
+  return [
+    ...pbp(fact, "engaged", PRIORITY.insight),
+    ...reply(color(answer, "engaged", PRIORITY.insight)),
+  ];
+};
+
 export const aftermath = (booth: Booth, event: PlayEvent, significance: number): BoothLine[] => {
   if (event.kind === "steal") return steal(booth, event);
   if (event.kind !== "pitch" || !event.result || event.endsGame) return [];
   const { deck } = booth;
+  const story = managerStory(booth, event);
+  if (story.length) return story;
   if (deck.roll("aftermath") > appetite(booth, event, significance)) return [];
 
   const { battingTeam: team, before, after } = event;
