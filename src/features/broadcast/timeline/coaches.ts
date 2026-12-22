@@ -1,7 +1,7 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
 import { coachSpot, HOME } from "@feat/broadcast/field/geometry";
 import { yawToward } from "@feat/broadcast/field/geometry";
-import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
 import type { Assembly } from "./assemble";
@@ -54,7 +54,7 @@ export const keepCoaches = (draft: ScriptDraft, team: 0 | 1): void => {
  */
 export const postCoaches = (
   draft: ScriptDraft,
-  event: PitchEvent | StealEvent,
+  event: PlayEvent,
   { kind, stage, ready, edits, contactAt, over }: CoachOptions,
 ): void => {
   const team = event.battingTeam;
@@ -78,7 +78,7 @@ export const postCoaches = (
       else if (running.some(({ to }) => to === 2))
         coach.play("coach_stop", contactAt + READS_IT + 1);
     }
-    if (event.endsHalf) {
+    if ("endsHalf" in event && event.endsHalf) {
       const t0 = Math.max(over + 0.5, coach.idleFrom);
       const via = wayOff(team, `coach_${base}`);
       const t1 = t0 + routeLength([post, ...via]) / STROLL;

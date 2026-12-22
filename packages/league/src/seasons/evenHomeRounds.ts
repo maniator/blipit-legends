@@ -1,6 +1,6 @@
 import type { ScheduleRound } from "./types";
 
-function shuffled<T>(items: T[], random: () => number): T[] {
+export function shuffled<T>(items: T[], random: () => number): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -17,7 +17,7 @@ function shuffled<T>(items: T[], random: () => number): T[] {
  * team hosts from the odd seats, so it is home and away in turn. The team that keeps its seat takes
  * turns too.
  */
-function meetOnce(teams: string[]): ScheduleRound[] {
+export function meetOnce(teams: string[]): ScheduleRound[] {
   const seated: (string | null)[] = teams.length % 2 === 0 ? teams : [null, ...teams];
   const [staying, ...moving] = seated;
   const lastSeat = seated.length - 1;
@@ -38,7 +38,7 @@ function meetOnce(teams: string[]): ScheduleRound[] {
   });
 }
 
-const swapHomes = (rounds: ScheduleRound[]): ScheduleRound[] =>
+export const swapHomes = (rounds: ScheduleRound[]): ScheduleRound[] =>
   rounds.map((round) => round.map(({ home, away }) => ({ home: away, away: home })));
 
 /**

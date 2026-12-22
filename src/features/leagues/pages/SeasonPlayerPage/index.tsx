@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 
-import { rowsOfSeason } from "@blipit/league";
+import { isPlayoffGame, rowsOfSeason } from "@blipit/league";
 import PlayerStatsTabs from "@feat/careerStats/pages/PlayerCareerPage/PlayerStatsTabs";
 import {
   NavBtn,
@@ -21,10 +21,12 @@ import {
 import { usePlayerGameRows } from "@feat/careerStats/pages/PlayerCareerPage/usePlayerCareerData";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { usePlayoffs } from "@feat/leagues/hooks/usePlayoffs";
 import { useSeasonShirtNumbers } from "@feat/leagues/hooks/useSeasonShirtNumbers";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import type { SeasonPlayerLocationState } from "@feat/leagues/utils/leaguePaths";
 import { seasonPlayerPath, seasonTeamPath } from "@feat/leagues/utils/leaguePaths";
+import { playoffsWord } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamName, seasonTeamPlayers } from "@feat/leagues/utils/seasonTeam";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
@@ -33,23 +35,26 @@ import { useLocation, useNavigate, useParams } from "react-router";
 
 import type { TeamPlayer } from "@storage/types";
 
-type Scope = "season" | "career";
+type Scope = "season" | "playoffs" | "career";
 
 const PlayerStats: React.FunctionComponent<{
   seasonId: string;
   player: TeamPlayer;
   scope: Scope;
+  playoffsName: string;
   teamNames: ReadonlyMap<string, string>;
-}> = ({ seasonId, player, scope, teamNames }) => {
+}> = ({ seasonId, player, scope, playoffsName, teamNames }) => {
   const { loading: rowsLoading, battingRows, pitchingRows } = usePlayerGameRows(player.id);
   const query = React.useMemo(
     () => ({ selector: { seasonId, status: "completed" as const } }),
     [seasonId],
   );
-  const { records: games, loading: gamesLoading } = useStoredRecords<SeasonGameRecord>(
+  const { records, loading: gamesLoading } = useStoredRecords<SeasonGameRecord>(
     "seasonGames",
     query,
   );
+  // As in the record books, the playoffs have numbers of their own.
+  const games = records.filter((game) => isPlayoffGame(game) === (scope === "playoffs"));
   const shared = {
     loading: rowsLoading || gamesLoading,
     rosterRole: player.role,
@@ -64,9 +69,16 @@ const PlayerStats: React.FunctionComponent<{
       {...shared}
       battingRows={rowsOfSeason(battingRows, games)}
       pitchingRows={rowsOfSeason(pitchingRows, games)}
-      totalsLabel="Season Totals"
-      emptyText="No stats yet this season."
-      gameDays={new Map(games.map(({ id, gameDay }) => [id, gameDay + 1]))}
+      totalsLabel={scope === "playoffs" ? `Totals in the ${playoffsName}` : "Season Totals"}
+      emptyText={
+        scope === "playoffs" ? `Didn't play in the ${playoffsName}.` : "No stats yet this season."
+      }
+      // The playoffs have no days of the season. Their games are listed by date.
+      gameDays={
+        scope === "playoffs"
+          ? undefined
+          : new Map(games.map(({ id, gameDay }) => [id, gameDay + 1]))
+      }
     />
   );
 };
@@ -74,8 +86,13 @@ const PlayerStats: React.FunctionComponent<{
 const SeasonPlayerPageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const { seasonId = "", seasonTeamId = "", playerId } = useParams();
-  const { seasonTeams, loading } = useSeasonContext();
+  const { season, seasonTeams, loading } = useSeasonContext();
   const [scope, setScope] = React.useState<Scope>("season");
+  const playoffs = usePlayoffs(season);
+  const isTeamInPlayoffs = playoffs.some(({ higherSeed, lowerSeed }) =>
+    [higherSeed, lowerSeed].includes(seasonTeamId),
+  );
+  const playoffsName = playoffsWord(season ?? {});
 
   const team = seasonTeams.find(({ id }) => id === seasonTeamId);
   const numbers = useSeasonShirtNumbers(team);
@@ -146,6 +163,16 @@ const SeasonPlayerPageInner: React.FunctionComponent = () => {
             >
               This season
             </TabBtn>
+            {isTeamInPlayoffs && (
+              <TabBtn
+                type="button"
+                $active={scope === "playoffs"}
+                aria-pressed={scope === "playoffs"}
+                onClick={() => setScope("playoffs")}
+              >
+                The {playoffsName}
+              </TabBtn>
+            )}
             <TabBtn
               type="button"
               $active={scope === "career"}
@@ -160,6 +187,7 @@ const SeasonPlayerPageInner: React.FunctionComponent = () => {
             seasonId={seasonId}
             player={player}
             scope={scope}
+            playoffsName={playoffsName}
             teamNames={teamNames}
           />
         </>

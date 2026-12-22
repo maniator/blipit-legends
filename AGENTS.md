@@ -1,6 +1,6 @@
 # AGENTS.md — Copilot Coding Agent Instructions
 
-This repository is `maniator/blipit-legends`. All agent-routing guidance, custom agent descriptions, gotchas, and key file references live in the canonical sources below — this file is intentionally a thin pointer to avoid duplication.
+This repository is `gumlark/blipit-legends`. All agent-routing guidance, custom agent descriptions, gotchas, and key file references live in the canonical sources below — this file is intentionally a thin pointer to avoid duplication.
 
 | What you need                                                   | Where to look                                                                         |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -20,6 +20,14 @@ This repository is `maniator/blipit-legends`. All agent-routing guidance, custom
 | Baseball rules delta                                            | [`docs/agent/baseball-rules-delta.md`](docs/agent/baseball-rules-delta.md)            |
 | PM knowledge map                                                | [`docs/agent/pm-agent-knowledge-map.md`](docs/agent/pm-agent-knowledge-map.md)        |
 | Copilot surface notes (PR vs CLI vs cloud-agent)                | [`docs/copilot-bmad-review.md`](docs/copilot-bmad-review.md)                          |
+
+## Drafts and GitHub's checks
+
+GitHub runs a limited number of jobs at once, shared by several repositories.
+
+- Keep a pull request in draft until it is ready to merge. A draft runs only lint, the unit tests and the build, so run the affected browser tests and screenshots locally first.
+- When a pull request joins a batch with others, turn it back into a draft. The batch runs every check.
+- Details: `docs/e2e-testing.md`, under "CI".
 
 ---
 

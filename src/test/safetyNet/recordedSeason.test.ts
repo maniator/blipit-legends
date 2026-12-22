@@ -37,6 +37,8 @@ const COLLECTIONS: (keyof DbCollections)[] = [
   "completedGames",
 ];
 const DAYS_IN_SEASON = 14;
+/** The first one is drawn, which only made-up games can be. */
+const GAMES_IN_FINAL = 3;
 const TIMES = new Set(["createdAt", "updatedAt", "completedAt", "playedAt"]);
 
 async function savedRows(): Promise<string[]> {
@@ -63,6 +65,8 @@ it("creates, plays and saves the same season", async () => {
   });
   const created = await savedRows();
   for (let day = 0; day < DAYS_IN_SEASON; day++) await LeagueStore.simulateNextDay(id);
+  const final = await LeagueStore.playAhead({ seasonId: id, withPlayoffs: true });
+  expect(final.gamesSimulated).toBe(GAMES_IN_FINAL);
   const finished = await savedRows();
 
   const before = new Set(created);

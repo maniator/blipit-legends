@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { isPlayoffGame, playoffGameOf } from "@blipit/league";
 import { getPitcherFatigueConstants } from "@feat/league/ruleset/pitcherFatigueConstants";
 import type {
   SeasonGameRecord,
@@ -9,6 +10,7 @@ import type {
 import TeamName from "@feat/leagues/components/TeamName";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
+import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { useSeasonShirtNumbers } from "@feat/leagues/hooks/useSeasonShirtNumbers";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
@@ -17,15 +19,17 @@ import {
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { type SeasonPlayerLocationState, seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
+import { playoffGameName, roundNames } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import ShirtNumber from "@shared/components/ShirtNumber";
 import StatusPill from "@shared/components/StatusPill";
 import { useNavigate, useParams } from "react-router";
 
-import { GameLink, LinkText, PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
+import { GameLink, LinkText, PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading, TeamHeader } from "./styles"; // prettier-ignore
 
 const UNKNOWN_OPPONENT: SeasonTeamNames = { full: "Opponent", short: "OPP" };
 
@@ -118,6 +122,8 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     [seasonTeams, seasonTeamId],
   );
 
+  const logos = useSeasonLogos(seasonTeams);
+
   const teamNamesById = React.useMemo(
     () => new Map(seasonTeams.map((team) => [team.id, seasonTeamNames(team)])),
     [seasonTeams],
@@ -179,7 +185,8 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
   let losses = 0;
   let ties = 0;
 
-  for (const g of completedGames) {
+  // The record is the one in the standings, which the final doesn't change.
+  for (const g of completedGames.filter((game) => !isPlayoffGame(game))) {
     const bs = g.boxscore as Record<string, unknown> | null | undefined;
     const homeScore = bs && typeof bs.homeScore === "number" ? bs.homeScore : null;
     const awayScore = bs && typeof bs.awayScore === "number" ? bs.awayScore : null;
@@ -221,11 +228,16 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
 
-      <PageTitle>{teamName}</PageTitle>
-      <RecordLine>
-        {wins}–{losses}
-        {ties > 0 ? `–${ties}` : ""}
-      </RecordLine>
+      <TeamHeader>
+        <TeamLogo team={logos.get(teamRecord.id)} size={88} />
+        <div>
+          <PageTitle>{teamName}</PageTitle>
+          <RecordLine>
+            {wins}–{losses}
+            {ties > 0 ? `–${ties}` : ""}
+          </RecordLine>
+        </div>
+      </TeamHeader>
 
       {rosterLineup.length > 0 && (
         <>
@@ -343,7 +355,13 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                 else if (myScore < oppScore) result = "L";
               }
 
-              const day = g.gameDay + 1;
+              const playoffGame = playoffGameOf(g);
+              const dayLabel = playoffGame
+                ? playoffGameName(season, playoffGame)
+                : `Day ${g.gameDay + 1}`;
+              const day = playoffGame
+                ? `${roundNames(season, playoffGame.round).short} ${playoffGame.number}`
+                : g.gameDay + 1;
               const score = finalScore ? `${myScore}–${oppScore}` : "—";
               const state: GameBreakdownLocationState = { openedFrom: teamName };
 
@@ -356,7 +374,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                         to={gameBreakdownPath(season.id, g.id)}
                         state={state}
                         onClick={(event) => handleOpen(event, gameRowId(g.id))}
-                        aria-label={`Day ${day}, ${opponent.full}, ${score}, ${RESULT_WORDS[result]}. Open the box score`}
+                        aria-label={`${dayLabel}, ${opponent.full}, ${score}, ${RESULT_WORDS[result]}. Open the box score`}
                       >
                         <TeamName names={opponent} />
                       </GameLink>

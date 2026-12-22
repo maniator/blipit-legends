@@ -6,8 +6,7 @@
 
 A file in `src/` that only passes on names from `@blipit/league` is an old import path, kept while
 open pull requests still use it. Change the rule in the package, and import from `@blipit/league` in
-new code. ESLint stops the package from using the app, the database or the clock, and keeps its
-folders in order: seasons may use stats and teams, stats may use teams, and teams use neither.
+new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 
 ```
 /
@@ -106,6 +105,10 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     ├── features/                   # Feature-first domain code (preferred destination for new code)
     │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
     │   ├── broadcast/              # 3D Broadcast (beta); every folder is described in docs/broadcast/architecture.md
+    │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
+    │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt only
+    │   │   ├── components/TeamLogo/  # The one component that shows a logo
+    │   │   └── hooks/              # useLogoArt, useSavedTeams
     │   ├── contact/pages/ContactPage/  # /contact route
     │   ├── league/                 # League rules and storage, no pages
     │   │   ├── autogen/            # Generated teams
@@ -300,12 +303,20 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     ├── shared/                     # Genuinely cross-feature utilities (2+ unrelated features)
     │   ├── components/PageLayout/
     │   │   └── styles.ts           # PageContainer, PageHeader, BackBtn — shared page chrome
+    │   ├── components/StudioIntro/ # The studio's intro on top of the app: once per device, on the home screen, any tap skips it
+    │   │   ├── index.tsx           # The full-screen dialog and its timing
+    │   │   ├── bigChew.ts          # Draws a given moment of the intro on a canvas
+    │   │   ├── art.ts              # The lark's and the letters' shapes
+    │   │   ├── sound.ts            # Its sound, where the browser allows it (big-chew.mp3, built by scripts/music/studioIntro.ts)
+    │   │   ├── turn.ts             # Lets the home screen's music wait for the intro
+    │   │   └── seen.ts             # When the intro is due, and the localStorage key that says it was shown
     │   ├── constants/
     │   │   └── hitTypes.ts         # Hit enum: Single, Double, Triple, Homerun, Walk
     │   ├── hooks/
     │   │   └── useCustomTeams.ts   # useLiveRxQuery wrapper for the customTeams RxDB collection
     │   └── utils/
-    │       ├── analytics.ts        # sendEvent: fixed codes to Google Analytics, live site only
+    │       ├── analytics.ts        # sendEvent: fixed codes to PostHog (public/visits.js), live site only
+    │       ├── reportPages.ts      # Reports each page that opens, by its route
     │       ├── logger.ts           # Shared colored console logger; exports createLogger(tag) + appLog singleton
     │       ├── mediaQueries.ts     # Breakpoints + mq helpers: mq.mobile, mq.desktop, mq.tablet, mq.notMobile
     │       ├── rng.ts              # Seeded PRNG (mulberry32): initSeed, reinitSeed, random, getSeed, getRngState, restoreRng, restoreSeed, generateFreshSeed
@@ -315,7 +326,7 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     │           └── computeBattingStatsFromLogs.ts  # Batting stat aggregation (used by gameplay + careerStats)
 ```
 
-Code that runs without the app lives in `packages/`, which is described under [Packages](architecture.md#packages).
+Code that runs without the app lives in `packages/`, and each package has a README: [engine](../packages/engine/README.md), [league](../packages/league/README.md). See also [Packages](architecture.md#packages).
 
 Tests are **co-located** next to their source files (e.g. `src/features/gameplay/context/strategy.test.ts`, `src/features/gameplay/hooks/useGameAudio.test.ts`, `src/features/gameplay/components/Ball/Ball.test.tsx`). The only test files that do NOT live next to a source file are the shared helpers in `src/test/` and `src/test/safetyNet/`, which checks recorded leagues and old databases and must not move with the code it checks.
 

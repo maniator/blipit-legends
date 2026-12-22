@@ -1,4 +1,15 @@
 export {
+  deriveDivisionStandings,
+  DIVISION_NAME_MAX_LENGTH,
+  type DivisionSetup,
+  divisionsOf,
+  type DivisionStandings,
+  drawDivisionOrder,
+  drawDivisions,
+  type SeasonDivision,
+  sharedNameReason,
+} from "./divisions";
+export {
   generateSchedule,
   type GenerateScheduleInput,
   type GenerateScheduleResult,
@@ -7,14 +18,37 @@ export {
   computePitcherFatigueUpdates,
   type PitcherFatiguePatches,
   type PitcherFatigueUpdateInput,
+  restAfterDaysOff,
 } from "./pitcherFatigue";
 export {
   getPitcherFatigueConstants,
   type PitcherFatigueConstants,
 } from "./pitcherFatigueConstants";
-export { getTotalGameDays, SPRINT_SCHEDULE, SPRINT_TOTAL_GAME_DAYS } from "./presets";
+export {
+  finalGameNumber,
+  isPlayoffGame,
+  type PlayoffGame,
+  playoffGameOf,
+  type PlayoffRound,
+} from "./playoffGames";
+export {
+  FINAL_FORMAT,
+  finalSeriesOf,
+  FOUR_TEAM_FORMAT,
+  gamesIfNeeded,
+  hasPlayoffs,
+  hasSemifinals,
+  playoffFormatFor,
+  playoffGamesToAdd,
+  playoffPlaces,
+  type PlayoffSeries,
+  playoffSeriesOf,
+  type SeasonRules,
+  TWO_LEAGUE_FORMAT,
+} from "./playoffs";
+export { findSeasonFormat, getTotalGameDays, SEASON_FORMATS, type SeasonFormat } from "./presets";
 export { type RotationPolicyInput, type RotationPolicyResult, selectPitchers } from "./rotation";
-export { CURRENT_RULESET_VERSION } from "./rulesetVersion";
+export { CURRENT_RULESET_VERSION, HEAD_TO_HEAD_RULESET } from "./rulesetVersion";
 export { deriveScheduledGameSeed } from "./scheduledGameSeed";
 export {
   nextInLine,
@@ -23,6 +57,7 @@ export {
   seasonsOfSameLeague,
   withRemappedLine,
 } from "./seasonLine";
+export { type BestGame, type BestGameKind, bestGames } from "./seasonReview";
 export {
   deriveSeasonValues,
   isSeasonOver,
@@ -30,5 +65,5 @@ export {
   type PitcherRest,
   type SeasonValues,
 } from "./seasonValues";
-export { deriveStandings, type TeamStandingRow } from "./standings";
+export { deriveStandings, type TitleRace, titleRace } from "./standings";
 export type * from "./types";

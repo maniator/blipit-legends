@@ -11,11 +11,16 @@ const lookUp = async (id: string): Promise<[id: string, look: SavedLooks[string]
   try {
     const team = await CustomTeamStore.getCustomTeam(id);
     if (!team) return [];
-    const { colors, abbreviation } = team;
-    const look = { colors: parseTeamColors(colors), abbreviation: abbreviation?.trim() };
-    return [[id, { ...look, numbers: Object.fromEntries(teamShirtNumbers(team)) }]];
+    const { name, city, colors, logo, abbreviation } = team;
+    const look = {
+      colors: parseTeamColors(colors),
+      abbreviation: abbreviation?.trim(),
+      numbers: Object.fromEntries(teamShirtNumbers(team)),
+      logo: { id, name, city, colors, logo },
+    };
+    return [[id, look]];
   } catch (error) {
-    appLog.warn("[broadcast] Could not read a team's colors and numbers:", error);
+    appLog.warn("[broadcast] Could not read a team's colors, logo and numbers:", error);
     return [];
   }
 };

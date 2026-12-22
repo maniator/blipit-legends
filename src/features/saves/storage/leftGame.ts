@@ -1,3 +1,5 @@
+import type { SavedGame } from "@blipit/engine";
+
 import type { SaveRecord } from "@storage/types";
 
 /**
@@ -8,7 +10,23 @@ import type { SaveRecord } from "@storage/types";
  */
 export type LeftGame = Required<
   Pick<SaveRecord, "id" | "seed" | "progressIdx" | "setup" | "stateSnapshot">
->;
+> & {
+  /** Only for a game on the new engine: what its engine needs to play on. */
+  engineGame?: {
+    game: SavedGame;
+    /** Whether the database has had the game. If it is gone from there now, it was deleted. */
+    stored: boolean;
+    name: string;
+    createdAt: number;
+  };
+};
+
+/** What it takes to continue a game: a save, or a season game with an empty id. */
+export type ResumableGame = Pick<
+  SaveRecord,
+  "id" | "seed" | "setup" | "stateSnapshot" | "onNewEngine"
+> &
+  Partial<Pick<LeftGame, "engineGame"> & Pick<SaveRecord, "name">>;
 
 const LEFT_KEY = "gameLeft";
 

@@ -1,8 +1,8 @@
 /**
  * The league games that were left before their end, for the pages around them.
  *
- * The only place where pages ask this. Today they are kept in localStorage. Games of the new
- * engine are to be kept in the engineGames collection.
+ * The only place where pages ask this. They are kept in localStorage. Games of the new
+ * engine are in the engineGames collection, and have a note here (`seasonGameProgress.ts`).
  */
 import { loadLeagueGame } from "@feat/leagues/utils/leagueGame";
 import { leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
@@ -87,13 +87,22 @@ export const continueLeagueGameFromSave = async (
   if (id === null || !stateSnapshot || stateSnapshot.state.gameOver) {
     return { status: "not_playable" };
   }
-  const game = await loadLeagueGame(await getDb(), id);
+  const db = await getDb();
+  // One that is over but wasn't counted yet still looks open. Home shows this file's games too,
+  // and has no other use for what counts them.
+  const { countFinishedLeagueGames } = await import("@feat/leagues/utils/finishNewEngineGame");
+  await countFinishedLeagueGames(db);
+  const game = await loadLeagueGame(db, id);
   signal.throwIfAborted();
   if (game.status !== "open") return { status: "not_playable" };
 
   // Older saves always name a managed team, also when the game was only watched.
   const managedTeam = setup.managedTeam === null ? null : game.playersSide;
-  const progress = { seed, setup: { ...setup, managedTeam, seasonGameId: id }, stateSnapshot };
+  const progress = {
+    ...{ seed, stateSnapshot },
+    setup: { ...setup, managedTeam, seasonGameId: id },
+    chosen: true as const,
+  };
   const kept = readSeasonGameProgress(id);
   if (kept && pitchOf(kept) > pitchOf(progress)) {
     const goBack = window.confirm(

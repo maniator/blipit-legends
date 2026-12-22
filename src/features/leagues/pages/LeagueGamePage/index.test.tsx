@@ -1,8 +1,12 @@
 import * as React from "react";
 
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
-import { continueLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
-import { loadLeagueGame, setUpLeagueGame } from "@feat/leagues/utils/leagueGame";
+import { continueLeagueGame, keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import {
+  loadLeagueGame,
+  loadStarterChoices,
+  setUpLeagueGame,
+} from "@feat/leagues/utils/leagueGame";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,9 +16,14 @@ import type { ExhibitionGameSetup, SaveRecord } from "@storage/types";
 import LeagueGamePage from "./index";
 
 vi.mock("@storage/db", () => ({ getDb: vi.fn().mockResolvedValue({}) }));
-vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({ continueLeagueGame: vi.fn() }));
+vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({
+  continueLeagueGame: vi.fn(),
+  keptLeagueGame: vi.fn(),
+}));
+vi.mock("@feat/leagues/storage/seasonGameProgress", () => ({ noteKeptEngineGames: vi.fn() }));
 vi.mock("@feat/leagues/utils/leagueGame", () => ({
   loadLeagueGame: vi.fn(),
+  loadStarterChoices: vi.fn(),
   setUpLeagueGame: vi.fn(),
 }));
 
@@ -40,7 +49,13 @@ vi.mock("@feat/gameplay/components/Game", () => ({
   },
 }));
 
-const openGame = { seasonId: "s_1", awayName: "Owls", homeName: "Foxes", status: "open" } as const;
+const openGame = {
+  seasonId: "s_1",
+  awayName: "Owls",
+  homeName: "Foxes",
+  playoff: null,
+  status: "open",
+} as const;
 
 const openPage = (state: unknown = null, id = "sg_1", key = `key ${id}`) => {
   const ctx = { onGameSessionStarted: vi.fn(), onGameOver: vi.fn() };
@@ -68,6 +83,7 @@ beforeEach(() => {
     return { seed: `seed of ${id}` } as ExhibitionGameSetup;
   });
   vi.mocked(continueLeagueGame).mockReturnValue(false);
+  vi.mocked(keptLeagueGame).mockReturnValue(null);
 });
 
 describe("LeagueGamePage", () => {
@@ -77,7 +93,10 @@ describe("LeagueGamePage", () => {
   ])("starts the game when the player chose to %s", async (choice, managedTeam) => {
     const router = openPage({ choice });
     expect(await screen.findByTestId("game")).toHaveAttribute("data-seed", "seed of sg_1");
-    expect(setUpLeagueGame).toHaveBeenCalledWith(expect.anything(), "sg_1", managedTeam);
+    expect(setUpLeagueGame).toHaveBeenCalledWith(expect.anything(), "sg_1", {
+      managedTeam,
+      starterId: null,
+    });
 
     // A reload keeps the history entry, and must not start the game a second time.
     fireEvent.click(screen.getByText("started"));
@@ -108,11 +127,16 @@ describe("LeagueGamePage", () => {
 
   it("asks before it starts a game that is opened by its address", async () => {
     openPage();
-    expect(await screen.findByRole("heading", { name: "Owls @ Foxes" })).toHaveFocus();
+    const title = await screen.findByRole("heading", { name: "Owls @ Foxes" });
+    // The focus moves just after the title appears.
+    await waitFor(() => expect(title).toHaveFocus());
     expect(screen.queryByTestId("game")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Manager Mode/ }));
     await screen.findByTestId("game");
-    expect(setUpLeagueGame).toHaveBeenCalledWith(expect.anything(), "sg_1", 1);
+    expect(setUpLeagueGame).toHaveBeenCalledWith(expect.anything(), "sg_1", {
+      managedTeam: 1,
+      starterId: null,
+    });
   });
 
   it("offers only watching when the player's team is not in the game", async () => {
@@ -175,5 +199,92 @@ describe("LeagueGamePage", () => {
     await waitFor(() =>
       expect(screen.getByTestId("game")).toHaveAttribute("data-seed", "seed of sg_2"),
     );
+  });
+
+  it("a semifinal leads back to the playoffs", async () => {
+    vi.mocked(loadLeagueGame).mockResolvedValue({
+      ...openGame,
+      playoff: {
+        round: "semi1",
+        name: "Semifinal, game 2",
+        number: 2,
+        bestOf: 3,
+        story: "Tied 1–1.",
+      },
+      playersSide: null,
+    });
+    openPage(null, "s_1:semi1:2");
+    expect(await screen.findByText("Semifinal, game 2. Tied 1–1.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "← The playoffs" })).toBeInTheDocument();
+  });
+
+  describe("a game of the final", () => {
+    const starter = (id: string, readyIn: number, isNext = false) => ({
+      id,
+      name: `Pitcher ${id}`,
+      daysSincePitching: 3 - readyIn,
+      readyIn,
+      season: { outsPitched: 27, earnedRuns: 3, strikeouts: 11 },
+      isRested: readyIn === 0,
+      isNext,
+    });
+
+    beforeEach(() => {
+      vi.mocked(loadLeagueGame).mockResolvedValue({
+        ...openGame,
+        playoff: {
+          round: "final",
+          name: "The final, game 2",
+          number: 2,
+          bestOf: 3,
+          story: "Owls lead 1–0.",
+        },
+        playersSide: 1,
+      });
+      vi.mocked(loadStarterChoices).mockResolvedValue([
+        starter("a", 1),
+        starter("b", 0, true),
+        starter("c", 0),
+      ]);
+    });
+
+    it("lets the player choose a rested starter first", async () => {
+      openPage({ choice: "manage" });
+      expect(await screen.findByRole("radio", { name: /Pitcher b/ })).toBeChecked();
+      const tired = screen.getByRole("radio", { name: /Pitcher a/ });
+      expect(tired).toBeDisabled();
+      expect(tired.closest("label")).toHaveTextContent("3.00 ERA, 9.0 IP, 11 K");
+      expect(tired.closest("label")).toHaveTextContent("Pitched 2 days ago, ready for game 3");
+      expect(screen.getByText("The final, game 2. Owls lead 1–0.")).toBeInTheDocument();
+      // Managing was chosen already, on the page before.
+      expect(screen.queryByRole("button", { name: /Watch/ })).not.toBeInTheDocument();
+      expect(setUpLeagueGame).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("radio", { name: /Pitcher c/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Manager Mode/ }));
+      await screen.findByTestId("game");
+      expect(setUpLeagueGame).toHaveBeenCalledWith(expect.anything(), "sg_1", {
+        managedTeam: 1,
+        starterId: "c",
+      });
+    });
+
+    it("doesn't ask again for a game that has begun", async () => {
+      vi.mocked(keptLeagueGame).mockReturnValue({ inning: 3, score: [0, 1], choice: "manage" });
+      openPage({ choice: "manage" });
+      await screen.findByTestId("game");
+      expect(loadStarterChoices).not.toHaveBeenCalled();
+    });
+
+    it("doesn't ask when the player's team isn't in it", async () => {
+      vi.mocked(loadLeagueGame).mockResolvedValue({
+        ...openGame,
+        playoff: { round: "final", name: "The final, game 1", number: 1, bestOf: 3, story: "" },
+        playersSide: null,
+      });
+      openPage({ choice: "watch" });
+      await screen.findByTestId("game");
+      expect(loadStarterChoices).not.toHaveBeenCalled();
+    });
   });
 });

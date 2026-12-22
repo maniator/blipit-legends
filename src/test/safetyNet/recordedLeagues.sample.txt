@@ -12,303 +12,959 @@
     "lineup": [
      {
       "id": "p_auto_1e4e5e1f",
-      "name": "Alex Grant",
+      "name": "Dylan Harris",
       "position": "C",
-      "handedness": "R",
-      "fingerprint": "404327b0",
+      "handedness": "S",
+      "fingerprint": "4d1fd94b",
       "role": "batter",
       "batting": {
-       "contact": 47,
-       "power": 49,
-       "speed": 39,
-       "stamina": 59
+       "contact": 43,
+       "power": 44,
+       "speed": 43,
+       "stamina": 77
       }
      },
      {
       "id": "p_auto_1d4e5c8c",
-      "name": "Parker Grant",
+      "name": "Jaime Nguyen",
       "position": "1B",
       "handedness": "R",
-      "fingerprint": "d958b471",
+      "fingerprint": "8721b373",
       "role": "batter",
       "batting": {
-       "contact": 54,
-       "power": 46,
-       "speed": 40,
-       "stamina": 76
+       "contact": 45,
+       "power": 50,
+       "speed": 38,
+       "stamina": 64
       }
      },
      {
       "id": "p_auto_204e6145",
-      "name": "Logan West",
+      "name": "Arturo Perez",
       "position": "2B",
-      "handedness": "L",
-      "fingerprint": "d1dfe06e",
+      "handedness": "R",
+      "fingerprint": "fd2d29ee",
       "role": "batter",
       "batting": {
        "contact": 46,
-       "power": 39,
-       "speed": 46,
-       "stamina": 59
+       "power": 44,
+       "speed": 45,
+       "stamina": 68
       }
      },
      {
       "id": "p_auto_1f4e5fb2",
-      "name": "Quinn Grant",
+      "name": "Angel Nash",
       "position": "3B",
       "handedness": "R",
-      "fingerprint": "8e783821",
+      "fingerprint": "2f766184",
+      "role": "batter",
+      "batting": {
+       "contact": 45,
+       "power": 41,
+       "speed": 36,
+       "stamina": 79
+      }
+     },
+     {
+      "id": "p_auto_1a4e57d3",
+      "name": "Preston Green",
+      "position": "SS",
+      "handedness": "L",
+      "fingerprint": "19a5de1b",
+      "role": "batter",
+      "batting": {
+       "contact": 47,
+       "power": 41,
+       "speed": 44,
+       "stamina": 61
+      }
+     },
+     {
+      "id": "p_auto_194e5640",
+      "name": "Drew Grant",
+      "position": "LF",
+      "handedness": "L",
+      "fingerprint": "454e81ff",
+      "role": "batter",
+      "batting": {
+       "contact": 51,
+       "power": 49,
+       "speed": 42,
+       "stamina": 79
+      }
+     },
+     {
+      "id": "p_auto_1c4e5af9",
+      "name": "Reggie Henderson",
+      "position": "CF",
+      "handedness": "R",
+      "fingerprint": "5b2cb258",
       "role": "batter",
       "batting": {
        "contact": 46,
        "power": 41,
        "speed": 43,
-       "stamina": 68
-      }
-     },
-     {
-      "id": "p_auto_1a4e57d3",
-      "name": "Parker Young",
-      "position": "SS",
-      "handedness": "R",
-      "fingerprint": "5d1beb02",
-      "role": "batter",
-      "batting": {
-       "contact": 46,
-       "power": 41,
-       "speed": 38,
        "stamina": 72
-      }
-     },
-     {
-      "id": "p_auto_194e5640",
-      "name": "Vaughn Bennett",
-      "position": "LF",
-      "handedness": "R",
-      "fingerprint": "46b5b730",
-      "role": "batter",
-      "batting": {
-       "contact": 46,
-       "power": 42,
-       "speed": 36,
-       "stamina": 71
-      }
-     },
-     {
-      "id": "p_auto_1c4e5af9",
-      "name": "Elliot Hayes",
-      "position": "CF",
-      "handedness": "R",
-      "fingerprint": "9d22bb67",
-      "role": "batter",
-      "batting": {
-       "contact": 43,
-       "power": 41,
-       "speed": 50,
-       "stamina": 56
       }
      },
      {
       "id": "p_auto_1b4e5966",
-      "name": "Sawyer Reed",
+      "name": "Raul Johnson",
       "position": "RF",
       "handedness": "R",
-      "fingerprint": "15895c7b",
+      "fingerprint": "c1ba2891",
       "role": "batter",
       "batting": {
        "contact": 44,
-       "power": 52,
-       "speed": 46,
-       "stamina": 72
+       "power": 50,
+       "speed": 38,
+       "stamina": 55
       }
      },
      {
       "id": "p_auto_264e6ab7",
-      "name": "Jordan Ellis",
+      "name": "Jonah Cooper",
       "position": "DH",
-      "handedness": "R",
-      "fingerprint": "57a95a2d",
+      "handedness": "L",
+      "fingerprint": "b1f13d13",
       "role": "batter",
       "batting": {
-       "contact": 52,
-       "power": 48,
-       "speed": 45,
-       "stamina": 66
+       "contact": 50,
+       "power": 45,
+       "speed": 39,
+       "stamina": 70
       }
      }
     ],
     "bench": [
      {
       "id": "p_auto_254e6924",
-      "name": "Nico West",
+      "name": "Pedro Hamilton",
       "position": "C",
       "handedness": "L",
       "isBenchEligible": true,
-      "fingerprint": "2c98773e",
+      "fingerprint": "e92e8ae4",
       "role": "batter",
       "batting": {
-       "contact": 38,
-       "power": 47,
-       "speed": 43,
-       "stamina": 65
+       "contact": 40,
+       "power": 45,
+       "speed": 33,
+       "stamina": 70
       }
      },
      {
       "id": "p_auto_de5bfbf4",
-      "name": "Harper Irwin",
+      "name": "Elias Anderson",
       "position": "IF",
-      "handedness": "S",
+      "handedness": "R",
       "isBenchEligible": true,
-      "fingerprint": "95c98cb7",
+      "fingerprint": "9206b65b",
       "role": "batter",
       "batting": {
-       "contact": 51,
-       "power": 46,
-       "speed": 37,
+       "contact": 49,
+       "power": 44,
+       "speed": 39,
        "stamina": 57
       }
      },
      {
       "id": "p_auto_df5bfd87",
-      "name": "Vaughn Foster",
+      "name": "Ricardo Evans",
       "position": "OF",
       "handedness": "R",
       "isBenchEligible": true,
-      "fingerprint": "510fab76",
+      "fingerprint": "9f3df25d",
       "role": "batter",
       "batting": {
-       "contact": 44,
-       "power": 45,
-       "speed": 44,
-       "stamina": 76
+       "contact": 51,
+       "power": 44,
+       "speed": 37,
+       "stamina": 60
       }
      }
     ],
     "pitchers": [
      {
       "id": "p_auto_e05bff1a",
-      "name": "Nico Ortiz",
+      "name": "Ray Thomas",
       "position": "P",
       "handedness": "R",
       "isPitcherEligible": true,
-      "fingerprint": "910f5e2f",
+      "fingerprint": "ae0cac14",
       "role": "pitcher",
       "pitching": {
-       "velocity": 51,
-       "control": 49,
-       "movement": 40,
+       "velocity": 55,
+       "control": 48,
+       "movement": 52,
        "stamina": 80
       },
       "pitchingRole": "SP"
      },
      {
       "id": "p_auto_e15c00ad",
-      "name": "Wes Archer",
+      "name": "Alex Watson",
       "position": "P",
-      "handedness": "L",
+      "handedness": "R",
       "isPitcherEligible": true,
-      "fingerprint": "4264b0a9",
+      "fingerprint": "fb7c9d61",
       "role": "pitcher",
       "pitching": {
-       "velocity": 52,
+       "velocity": 57,
        "control": 44,
-       "movement": 41,
-       "stamina": 79
+       "movement": 40,
+       "stamina": 80
       },
       "pitchingRole": "SP"
      },
      {
       "id": "p_auto_da5bf5a8",
-      "name": "Kai Ortiz",
+      "name": "Sawyer Rodriguez",
       "position": "P",
       "handedness": "R",
       "isPitcherEligible": true,
-      "fingerprint": "24bde767",
+      "fingerprint": "246a5d3e",
       "role": "pitcher",
       "pitching": {
-       "velocity": 51,
-       "control": 54,
-       "movement": 49,
-       "stamina": 76
+       "velocity": 49,
+       "control": 46,
+       "movement": 45,
+       "stamina": 72
       },
       "pitchingRole": "SP"
      },
      {
       "id": "p_auto_db5bf73b",
-      "name": "Vaughn Hayes",
+      "name": "Lamar Williams",
       "position": "P",
       "handedness": "R",
       "isPitcherEligible": true,
-      "fingerprint": "299facc0",
+      "fingerprint": "22f7ea16",
       "role": "pitcher",
       "pitching": {
-       "velocity": 47,
-       "control": 55,
-       "movement": 45,
+       "velocity": 55,
+       "control": 47,
+       "movement": 41,
        "stamina": 80
       },
       "pitchingRole": "SP"
      },
      {
       "id": "p_auto_dc5bf8ce",
-      "name": "Quinn Usher",
+      "name": "Darren Ramirez",
       "position": "P",
       "handedness": "L",
       "isPitcherEligible": true,
-      "fingerprint": "319bdcc6",
+      "fingerprint": "12ba7026",
       "role": "pitcher",
       "pitching": {
-       "velocity": 54,
-       "control": 50,
-       "movement": 50,
+       "velocity": 55,
+       "control": 45,
+       "movement": 51,
        "stamina": 80
       },
       "pitchingRole": "SP"
      },
      {
       "id": "p_auto_dd5bfa61",
-      "name": "Jordan Foster",
+      "name": "Eddie Xiong",
       "position": "P",
-      "handedness": "L",
+      "handedness": "R",
       "isPitcherEligible": true,
-      "fingerprint": "323467d4",
+      "fingerprint": "870fb277",
       "role": "pitcher",
       "pitching": {
-       "velocity": 47,
-       "control": 46,
-       "movement": 50,
-       "stamina": 66
+       "velocity": 55,
+       "control": 50,
+       "movement": 52,
+       "stamina": 57
       },
       "pitchingRole": "RP"
      },
      {
       "id": "p_auto_d65bef5c",
-      "name": "Yuri Young",
+      "name": "Julian Price",
       "position": "P",
-      "handedness": "L",
+      "handedness": "R",
       "isPitcherEligible": true,
-      "fingerprint": "dd9a6960",
+      "fingerprint": "8d3aa118",
       "role": "pitcher",
       "pitching": {
-       "velocity": 59,
-       "control": 50,
-       "movement": 48,
-       "stamina": 61
+       "velocity": 47,
+       "control": 53,
+       "movement": 52,
+       "stamina": 49
       },
       "pitchingRole": "RP"
      },
      {
       "id": "p_auto_d75bf0ef",
-      "name": "Zion Foster",
+      "name": "Brady Moore",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "8e9c5274",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 55,
+       "control": 44,
+       "movement": 41,
+       "stamina": 55
+      },
+      "pitchingRole": "RP"
+     }
+    ]
+   },
+   "metadata": {
+    "tags": [
+     "autogen"
+    ]
+   },
+   "statsProfile": "mixed",
+   "autogen": {
+    "version": 3,
+    "theme": "scifi",
+    "parity": "mixed",
+    "baseSeed": "recorded-1:autogen:recorded-1:teams"
+   }
+  },
+  {
+   "id": "ct_auto_7b180e90",
+   "name": "Orbiters",
+   "abbreviation": "ORB",
+   "city": "Ceres",
+   "nickname": "Orbiters",
+   "slug": "orbiters",
+   "roster": {
+    "schemaVersion": 1,
+    "lineup": [
+     {
+      "id": "p_auto_50636b2f",
+      "name": "Alberto Ellis",
+      "position": "C",
+      "handedness": "R",
+      "fingerprint": "2c9d20c4",
+      "role": "batter",
+      "batting": {
+       "contact": 55,
+       "power": 52,
+       "speed": 42,
+       "stamina": 76
+      }
+     },
+     {
+      "id": "p_auto_4f63699c",
+      "name": "Cameron Brown",
+      "position": "1B",
+      "handedness": "L",
+      "fingerprint": "00e315ea",
+      "role": "batter",
+      "batting": {
+       "contact": 55,
+       "power": 46,
+       "speed": 47,
+       "stamina": 64
+      }
+     },
+     {
+      "id": "p_auto_52636e55",
+      "name": "Devon Diaz",
+      "position": "2B",
+      "handedness": "R",
+      "fingerprint": "71932452",
+      "role": "batter",
+      "batting": {
+       "contact": 55,
+       "power": 53,
+       "speed": 40,
+       "stamina": 73
+      }
+     },
+     {
+      "id": "p_auto_51636cc2",
+      "name": "Nate Vega",
+      "position": "3B",
+      "handedness": "R",
+      "fingerprint": "6db4ea3a",
+      "role": "batter",
+      "batting": {
+       "contact": 55,
+       "power": 51,
+       "speed": 42,
+       "stamina": 61
+      }
+     },
+     {
+      "id": "p_auto_4c6364e3",
+      "name": "Stefan Jackson",
+      "position": "SS",
+      "handedness": "S",
+      "fingerprint": "7012a2e2",
+      "role": "batter",
+      "batting": {
+       "contact": 47,
+       "power": 50,
+       "speed": 51,
+       "stamina": 80
+      }
+     },
+     {
+      "id": "p_auto_4b636350",
+      "name": "Chase Young",
+      "position": "LF",
+      "handedness": "R",
+      "fingerprint": "6a88c197",
+      "role": "batter",
+      "batting": {
+       "contact": 57,
+       "power": 45,
+       "speed": 47,
+       "stamina": 70
+      }
+     },
+     {
+      "id": "p_auto_4e636809",
+      "name": "Lorenzo Santos",
+      "position": "CF",
+      "handedness": "R",
+      "fingerprint": "af40fe41",
+      "role": "batter",
+      "batting": {
+       "contact": 50,
+       "power": 53,
+       "speed": 45,
+       "stamina": 71
+      }
+     },
+     {
+      "id": "p_auto_4d636676",
+      "name": "Marcus Sanchez",
+      "position": "RF",
+      "handedness": "R",
+      "fingerprint": "48c1e7da",
+      "role": "batter",
+      "batting": {
+       "contact": 51,
+       "power": 55,
+       "speed": 42,
+       "stamina": 67
+      }
+     },
+     {
+      "id": "p_auto_586377c7",
+      "name": "Diego Murphy",
+      "position": "DH",
+      "handedness": "L",
+      "fingerprint": "b364b4df",
+      "role": "batter",
+      "batting": {
+       "contact": 51,
+       "power": 58,
+       "speed": 40,
+       "stamina": 70
+      }
+     }
+    ],
+    "bench": [
+     {
+      "id": "p_auto_57637634",
+      "name": "Greg Owen",
+      "position": "C",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "d3d32596",
+      "role": "batter",
+      "batting": {
+       "contact": 52,
+       "power": 47,
+       "speed": 50,
+       "stamina": 69
+      }
+     },
+     {
+      "id": "p_auto_ca6059a6",
+      "name": "Quinn Allen",
+      "position": "IF",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "8b94ff03",
+      "role": "batter",
+      "batting": {
+       "contact": 54,
+       "power": 52,
+       "speed": 42,
+       "stamina": 59
+      }
+     },
+     {
+      "id": "p_auto_cb605b39",
+      "name": "Oscar Taylor",
+      "position": "OF",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "17635a53",
+      "role": "batter",
+      "batting": {
+       "contact": 52,
+       "power": 48,
+       "speed": 46,
+       "stamina": 67
+      }
+     }
+    ],
+    "pitchers": [
+     {
+      "id": "p_auto_c8605680",
+      "name": "Gerardo Mason",
       "position": "P",
       "handedness": "R",
       "isPitcherEligible": true,
-      "fingerprint": "1052c560",
+      "fingerprint": "27b44fe3",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 55,
+       "control": 56,
+       "movement": 47,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_c9605813",
+      "name": "Heath Lopez",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "155bb5d1",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 57,
+       "control": 53,
+       "movement": 48,
+       "stamina": 77
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_ce605ff2",
+      "name": "Cole Turner",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "54fabb2b",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 56,
+       "control": 54,
+       "movement": 49,
+       "stamina": 79
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_cf606185",
+      "name": "Jared Urban",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "79de6025",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 52,
+       "control": 57,
+       "movement": 50,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_cc605ccc",
+      "name": "Josh Hill",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "c42b4768",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 56,
+       "control": 55,
+       "movement": 48,
+       "stamina": 74
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_cd605e5f",
+      "name": "Roger Bennett",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "92c2c141",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 51,
+       "control": 50,
+       "movement": 57,
+       "stamina": 64
+      },
+      "pitchingRole": "RP"
+     },
+     {
+      "id": "p_auto_d260663e",
+      "name": "Andrew Castillo",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "0fed76d2",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 56,
+       "control": 49,
+       "movement": 53,
+       "stamina": 54
+      },
+      "pitchingRole": "RP"
+     },
+     {
+      "id": "p_auto_d36067d1",
+      "name": "Elliot Hunter",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "00f086d5",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 55,
+       "control": 56,
+       "movement": 47,
+       "stamina": 65
+      },
+      "pitchingRole": "RP"
+     }
+    ]
+   },
+   "metadata": {
+    "tags": [
+     "autogen"
+    ]
+   },
+   "statsProfile": "mixed",
+   "autogen": {
+    "version": 3,
+    "theme": "scifi",
+    "parity": "mixed",
+    "baseSeed": "recorded-1:autogen:recorded-1:teams"
+   }
+  },
+  {
+   "id": "ct_auto_7e181349",
+   "name": "Lasers",
+   "abbreviation": "LAS",
+   "city": "Titan",
+   "nickname": "Lasers",
+   "slug": "lasers",
+   "roster": {
+    "schemaVersion": 1,
+    "lineup": [
+     {
+      "id": "p_auto_4c545a59",
+      "name": "Roberto Nolan",
+      "position": "C",
+      "handedness": "R",
+      "fingerprint": "ee972a0d",
+      "role": "batter",
+      "batting": {
+       "contact": 45,
+       "power": 43,
+       "speed": 39,
+       "stamina": 80
+      }
+     },
+     {
+      "id": "p_auto_4b5458c6",
+      "name": "Ryan Hall",
+      "position": "1B",
+      "handedness": "R",
+      "fingerprint": "5fe348b2",
+      "role": "batter",
+      "batting": {
+       "contact": 54,
+       "power": 49,
+       "speed": 43,
+       "stamina": 64
+      }
+     },
+     {
+      "id": "p_auto_4a545733",
+      "name": "Eric Torres",
+      "position": "2B",
+      "handedness": "R",
+      "fingerprint": "38448642",
+      "role": "batter",
+      "batting": {
+       "contact": 53,
+       "power": 45,
+       "speed": 38,
+       "stamina": 64
+      }
+     },
+     {
+      "id": "p_auto_495455a0",
+      "name": "Craig Adams",
+      "position": "3B",
+      "handedness": "R",
+      "fingerprint": "c50fc925",
+      "role": "batter",
+      "batting": {
+       "contact": 48,
+       "power": 51,
+       "speed": 45,
+       "stamina": 71
+      }
+     },
+     {
+      "id": "p_auto_505460a5",
+      "name": "Will Ford",
+      "position": "SS",
+      "handedness": "L",
+      "fingerprint": "ee2c3c3d",
+      "role": "batter",
+      "batting": {
+       "contact": 47,
+       "power": 43,
+       "speed": 47,
+       "stamina": 78
+      }
+     },
+     {
+      "id": "p_auto_4f545f12",
+      "name": "Gustavo Butler",
+      "position": "LF",
+      "handedness": "L",
+      "fingerprint": "55e7feb9",
+      "role": "batter",
+      "batting": {
+       "contact": 49,
+       "power": 56,
+       "speed": 44,
+       "stamina": 60
+      }
+     },
+     {
+      "id": "p_auto_4e545d7f",
+      "name": "Anthony Flores",
+      "position": "CF",
+      "handedness": "L",
+      "fingerprint": "db7b733c",
+      "role": "batter",
+      "batting": {
+       "contact": 44,
+       "power": 42,
+       "speed": 43,
+       "stamina": 65
+      }
+     },
+     {
+      "id": "p_auto_4d545bec",
+      "name": "Julio Kent",
+      "position": "RF",
+      "handedness": "R",
+      "fingerprint": "6108769e",
+      "role": "batter",
+      "batting": {
+       "contact": 56,
+       "power": 56,
+       "speed": 37,
+       "stamina": 72
+      }
+     },
+     {
+      "id": "p_auto_545466f1",
+      "name": "Jerome Brooks",
+      "position": "DH",
+      "handedness": "R",
+      "fingerprint": "1635b011",
+      "role": "batter",
+      "batting": {
+       "contact": 51,
+       "power": 51,
+       "speed": 46,
+       "stamina": 69
+      }
+     }
+    ],
+    "bench": [
+     {
+      "id": "p_auto_5354655e",
+      "name": "Todd Knight",
+      "position": "C",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "5a799660",
+      "role": "batter",
+      "batting": {
+       "contact": 47,
+       "power": 46,
+       "speed": 39,
+       "stamina": 61
+      }
+     },
+     {
+      "id": "p_auto_46521250",
+      "name": "Jake Clark",
+      "position": "IF",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "69f15628",
+      "role": "batter",
+      "batting": {
+       "contact": 53,
+       "power": 45,
+       "speed": 45,
+       "stamina": 60
+      }
+     },
+     {
+      "id": "p_auto_475213e3",
+      "name": "Sergio Collins",
+      "position": "OF",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "0eccce09",
+      "role": "batter",
+      "batting": {
+       "contact": 50,
+       "power": 52,
+       "speed": 41,
+       "stamina": 58
+      }
+     }
+    ],
+    "pitchers": [
+     {
+      "id": "p_auto_48521576",
+      "name": "Walker Shaw",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "3eec8801",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 56,
+       "control": 52,
+       "movement": 50,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_49521709",
+      "name": "Manuel Gomez",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "3281226e",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 48,
+       "control": 57,
+       "movement": 51,
+       "stamina": 78
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4a52189c",
+      "name": "Javier Thompson",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "a3ef1e16",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 48,
+       "control": 46,
+       "movement": 46,
+       "stamina": 77
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4b521a2f",
+      "name": "Sean Jensen",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "4afd388d",
       "role": "pitcher",
       "pitching": {
        "velocity": 54,
-       "control": 43,
-       "movement": 46,
+       "control": 52,
+       "movement": 53,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4c521bc2",
+      "name": "Ian Bell",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "f717b7f2",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 48,
+       "control": 48,
+       "movement": 58,
+       "stamina": 74
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4d521d55",
+      "name": "Kai West",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "12436617",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 57,
+       "control": 46,
+       "movement": 48,
+       "stamina": 53
+      },
+      "pitchingRole": "RP"
+     },
+     {
+      "id": "p_auto_4e521ee8",
+      "name": "Marco Davis",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "7b6ed6dc",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 54,
+       "control": 56,
+       "movement": 48,
+       "stamina": 66
+      },
+      "pitchingRole": "RP"
+     },
+     {
+      "id": "p_auto_4f52207b",
+      "name": "Nathan Zavala",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "30eef6a4",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 60,
+       "control": 53,
+       "movement": 44,
        "stamina": 51
       },
       "pitchingRole": "RP"
@@ -322,663 +978,7 @@
    },
    "statsProfile": "mixed",
    "autogen": {
-    "version": 1,
-    "theme": "scifi",
-    "parity": "mixed",
-    "baseSeed": "recorded-1:autogen:recorded-1:teams"
-   }
-  },
-  {
-   "id": "ct_auto_7b180e90",
-   "name": "Rangers",
-   "abbreviation": "RAN",
-   "city": "Ceres",
-   "nickname": "Rangers",
-   "slug": "rangers",
-   "roster": {
-    "schemaVersion": 1,
-    "lineup": [
-     {
-      "id": "p_auto_50636b2f",
-      "name": "Yuri Ellis",
-      "position": "C",
-      "handedness": "R",
-      "fingerprint": "1082b13c",
-      "role": "batter",
-      "batting": {
-       "contact": 48,
-       "power": 49,
-       "speed": 41,
-       "stamina": 77
-      }
-     },
-     {
-      "id": "p_auto_4f63699c",
-      "name": "Nico Ortiz",
-      "position": "1B",
-      "handedness": "R",
-      "fingerprint": "a5e840df",
-      "role": "batter",
-      "batting": {
-       "contact": 56,
-       "power": 50,
-       "speed": 39,
-       "stamina": 79
-      }
-     },
-     {
-      "id": "p_auto_52636e55",
-      "name": "Bailey Foster",
-      "position": "2B",
-      "handedness": "R",
-      "fingerprint": "6f9e4454",
-      "role": "batter",
-      "batting": {
-       "contact": 52,
-       "power": 53,
-       "speed": 41,
-       "stamina": 67
-      }
-     },
-     {
-      "id": "p_auto_51636cc2",
-      "name": "Alex Young",
-      "position": "3B",
-      "handedness": "S",
-      "fingerprint": "bec2bacf",
-      "role": "batter",
-      "batting": {
-       "contact": 55,
-       "power": 50,
-       "speed": 44,
-       "stamina": 62
-      }
-     },
-     {
-      "id": "p_auto_4c6364e3",
-      "name": "Jordan Stone",
-      "position": "SS",
-      "handedness": "R",
-      "fingerprint": "b5a3a8f1",
-      "role": "batter",
-      "batting": {
-       "contact": 48,
-       "power": 45,
-       "speed": 37,
-       "stamina": 67
-      }
-     },
-     {
-      "id": "p_auto_4b636350",
-      "name": "Wes Mason",
-      "position": "LF",
-      "handedness": "R",
-      "fingerprint": "22b9ca50",
-      "role": "batter",
-      "batting": {
-       "contact": 46,
-       "power": 56,
-       "speed": 47,
-       "stamina": 70
-      }
-     },
-     {
-      "id": "p_auto_4e636809",
-      "name": "Casey Reed",
-      "position": "CF",
-      "handedness": "S",
-      "fingerprint": "8a9707ed",
-      "role": "batter",
-      "batting": {
-       "contact": 45,
-       "power": 52,
-       "speed": 52,
-       "stamina": 70
-      }
-     },
-     {
-      "id": "p_auto_4d636676",
-      "name": "Morgan Jensen",
-      "position": "RF",
-      "handedness": "R",
-      "fingerprint": "f349546d",
-      "role": "batter",
-      "batting": {
-       "contact": 50,
-       "power": 45,
-       "speed": 41,
-       "stamina": 74
-      }
-     },
-     {
-      "id": "p_auto_586377c7",
-      "name": "Harper West",
-      "position": "DH",
-      "handedness": "R",
-      "fingerprint": "3be72171",
-      "role": "batter",
-      "batting": {
-       "contact": 52,
-       "power": 51,
-       "speed": 44,
-       "stamina": 58
-      }
-     }
-    ],
-    "bench": [
-     {
-      "id": "p_auto_57637634",
-      "name": "Casey Diaz",
-      "position": "C",
-      "handedness": "R",
-      "isBenchEligible": true,
-      "fingerprint": "d2bc9c10",
-      "role": "batter",
-      "batting": {
-       "contact": 45,
-       "power": 45,
-       "speed": 37,
-       "stamina": 65
-      }
-     },
-     {
-      "id": "p_auto_ca6059a6",
-      "name": "Indy Vega",
-      "position": "IF",
-      "handedness": "R",
-      "isBenchEligible": true,
-      "fingerprint": "92d0b4bf",
-      "role": "batter",
-      "batting": {
-       "contact": 47,
-       "power": 39,
-       "speed": 39,
-       "stamina": 70
-      }
-     },
-     {
-      "id": "p_auto_cb605b39",
-      "name": "Alex Reed",
-      "position": "OF",
-      "handedness": "R",
-      "isBenchEligible": true,
-      "fingerprint": "ced164f2",
-      "role": "batter",
-      "batting": {
-       "contact": 51,
-       "power": 40,
-       "speed": 39,
-       "stamina": 59
-      }
-     }
-    ],
-    "pitchers": [
-     {
-      "id": "p_auto_c8605680",
-      "name": "Riley Vega",
-      "position": "P",
-      "handedness": "L",
-      "isPitcherEligible": true,
-      "fingerprint": "a2e36a6d",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 52,
-       "control": 56,
-       "movement": 51,
-       "stamina": 75
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_c9605813",
-      "name": "Devon Bennett",
-      "position": "P",
-      "handedness": "L",
-      "isPitcherEligible": true,
-      "fingerprint": "24f2b0cb",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 46,
-       "control": 50,
-       "movement": 52,
-       "stamina": 80
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_ce605ff2",
-      "name": "Sawyer Bennett",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "9744ef50",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 60,
-       "control": 50,
-       "movement": 49,
-       "stamina": 80
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_cf606185",
-      "name": "Morgan Stone",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "8abaa0fd",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 54,
-       "control": 48,
-       "movement": 46,
-       "stamina": 80
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_cc605ccc",
-      "name": "Riley Jensen",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "ed94f319",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 49,
-       "control": 55,
-       "movement": 49,
-       "stamina": 80
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_cd605e5f",
-      "name": "Jordan Cruz",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "4ab5ec81",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 59,
-       "control": 50,
-       "movement": 49,
-       "stamina": 66
-      },
-      "pitchingRole": "RP"
-     },
-     {
-      "id": "p_auto_d260663e",
-      "name": "Gray Archer",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "94980351",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 57,
-       "control": 49,
-       "movement": 44,
-       "stamina": 49
-      },
-      "pitchingRole": "RP"
-     },
-     {
-      "id": "p_auto_d36067d1",
-      "name": "Alex Diaz",
-      "position": "P",
-      "handedness": "L",
-      "isPitcherEligible": true,
-      "fingerprint": "4a8979e5",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 52,
-       "control": 54,
-       "movement": 52,
-       "stamina": 65
-      },
-      "pitchingRole": "RP"
-     }
-    ]
-   },
-   "metadata": {
-    "tags": [
-     "autogen"
-    ]
-   },
-   "statsProfile": "mixed",
-   "autogen": {
-    "version": 1,
-    "theme": "scifi",
-    "parity": "mixed",
-    "baseSeed": "recorded-1:autogen:recorded-1:teams"
-   }
-  },
-  {
-   "id": "ct_auto_7e181349",
-   "name": "Novas",
-   "abbreviation": "NOV",
-   "city": "Zenith",
-   "nickname": "Novas",
-   "slug": "novas",
-   "roster": {
-    "schemaVersion": 1,
-    "lineup": [
-     {
-      "id": "p_auto_4c545a59",
-      "name": "Devon West",
-      "position": "C",
-      "handedness": "L",
-      "fingerprint": "a9a8f240",
-      "role": "batter",
-      "batting": {
-       "contact": 40,
-       "power": 41,
-       "speed": 33,
-       "stamina": 62
-      }
-     },
-     {
-      "id": "p_auto_4b5458c6",
-      "name": "Gray Ellis",
-      "position": "1B",
-      "handedness": "R",
-      "fingerprint": "4e997d41",
-      "role": "batter",
-      "batting": {
-       "contact": 50,
-       "power": 45,
-       "speed": 45,
-       "stamina": 57
-      }
-     },
-     {
-      "id": "p_auto_4a545733",
-      "name": "Morgan Knight",
-      "position": "2B",
-      "handedness": "S",
-      "fingerprint": "13657a81",
-      "role": "batter",
-      "batting": {
-       "contact": 43,
-       "power": 36,
-       "speed": 40,
-       "stamina": 71
-      }
-     },
-     {
-      "id": "p_auto_495455a0",
-      "name": "Casey Torres",
-      "position": "3B",
-      "handedness": "R",
-      "fingerprint": "e58e0c07",
-      "role": "batter",
-      "batting": {
-       "contact": 48,
-       "power": 41,
-       "speed": 39,
-       "stamina": 62
-      }
-     },
-     {
-      "id": "p_auto_505460a5",
-      "name": "Logan Archer",
-      "position": "SS",
-      "handedness": "R",
-      "fingerprint": "39523812",
-      "role": "batter",
-      "batting": {
-       "contact": 40,
-       "power": 38,
-       "speed": 38,
-       "stamina": 57
-      }
-     },
-     {
-      "id": "p_auto_4f545f12",
-      "name": "Indy Young",
-      "position": "LF",
-      "handedness": "R",
-      "fingerprint": "e6aa0dd1",
-      "role": "batter",
-      "batting": {
-       "contact": 47,
-       "power": 42,
-       "speed": 42,
-       "stamina": 68
-      }
-     },
-     {
-      "id": "p_auto_4e545d7f",
-      "name": "Nico Archer",
-      "position": "CF",
-      "handedness": "R",
-      "fingerprint": "50661ac5",
-      "role": "batter",
-      "batting": {
-       "contact": 46,
-       "power": 41,
-       "speed": 39,
-       "stamina": 57
-      }
-     },
-     {
-      "id": "p_auto_4d545bec",
-      "name": "Morgan Grant",
-      "position": "RF",
-      "handedness": "L",
-      "fingerprint": "801a2f01",
-      "role": "batter",
-      "batting": {
-       "contact": 50,
-       "power": 45,
-       "speed": 33,
-       "stamina": 76
-      }
-     },
-     {
-      "id": "p_auto_545466f1",
-      "name": "Morgan Foster",
-      "position": "DH",
-      "handedness": "R",
-      "fingerprint": "26216710",
-      "role": "batter",
-      "batting": {
-       "contact": 47,
-       "power": 50,
-       "speed": 40,
-       "stamina": 63
-      }
-     }
-    ],
-    "bench": [
-     {
-      "id": "p_auto_5354655e",
-      "name": "Finley Ortiz",
-      "position": "C",
-      "handedness": "R",
-      "isBenchEligible": true,
-      "fingerprint": "231e2a10",
-      "role": "batter",
-      "batting": {
-       "contact": 38,
-       "power": 42,
-       "speed": 31,
-       "stamina": 59
-      }
-     },
-     {
-      "id": "p_auto_46521250",
-      "name": "Parker Reed",
-      "position": "IF",
-      "handedness": "L",
-      "isBenchEligible": true,
-      "fingerprint": "92f8a5b5",
-      "role": "batter",
-      "batting": {
-       "contact": 48,
-       "power": 43,
-       "speed": 35,
-       "stamina": 74
-      }
-     },
-     {
-      "id": "p_auto_475213e3",
-      "name": "Harper West",
-      "position": "OF",
-      "handedness": "R",
-      "isBenchEligible": true,
-      "fingerprint": "95a4c44e",
-      "role": "batter",
-      "batting": {
-       "contact": 49,
-       "power": 35,
-       "speed": 37,
-       "stamina": 59
-      }
-     }
-    ],
-    "pitchers": [
-     {
-      "id": "p_auto_48521576",
-      "name": "Harper Vega",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "d2485793",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 45,
-       "control": 51,
-       "movement": 48,
-       "stamina": 80
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_49521709",
-      "name": "Kai West",
-      "position": "P",
-      "handedness": "L",
-      "isPitcherEligible": true,
-      "fingerprint": "3f289b5b",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 44,
-       "control": 45,
-       "movement": 49,
-       "stamina": 73
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_4a52189c",
-      "name": "Finley Foster",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "3b05421a",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 44,
-       "control": 52,
-       "movement": 46,
-       "stamina": 80
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_4b521a2f",
-      "name": "Finley West",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "9a92f444",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 48,
-       "control": 49,
-       "movement": 39,
-       "stamina": 80
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_4c521bc2",
-      "name": "Harper Diaz",
-      "position": "P",
-      "handedness": "L",
-      "isPitcherEligible": true,
-      "fingerprint": "43771c4e",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 54,
-       "control": 49,
-       "movement": 39,
-       "stamina": 72
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_4d521d55",
-      "name": "Jordan Ellis",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "5091f132",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 48,
-       "control": 49,
-       "movement": 42,
-       "stamina": 49
-      },
-      "pitchingRole": "RP"
-     },
-     {
-      "id": "p_auto_4e521ee8",
-      "name": "Jordan Vega",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "fd9e0a7b",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 58,
-       "control": 44,
-       "movement": 41,
-       "stamina": 58
-      },
-      "pitchingRole": "RP"
-     },
-     {
-      "id": "p_auto_4f52207b",
-      "name": "Casey Usher",
-      "position": "P",
-      "handedness": "L",
-      "isPitcherEligible": true,
-      "fingerprint": "fb7aa198",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 58,
-       "control": 47,
-       "movement": 50,
-       "stamina": 57
-      },
-      "pitchingRole": "RP"
-     }
-    ]
-   },
-   "metadata": {
-    "tags": [
-     "autogen"
-    ]
-   },
-   "statsProfile": "mixed",
-   "autogen": {
-    "version": 1,
+    "version": 3,
     "theme": "scifi",
     "parity": "mixed",
     "baseSeed": "recorded-1:autogen:recorded-1:teams"
@@ -986,260 +986,212 @@
   },
   {
    "id": "ct_auto_7d1811b6",
-   "name": "Phantoms",
-   "abbreviation": "PHA",
-   "city": "Titan",
-   "nickname": "Phantoms",
-   "slug": "phantoms",
+   "name": "Wardens",
+   "abbreviation": "WAR",
+   "city": "Pulsar",
+   "nickname": "Wardens",
+   "slug": "wardens",
    "roster": {
     "schemaVersion": 1,
     "lineup": [
      {
       "id": "p_auto_5858ea6b",
-      "name": "Vaughn Lopez",
+      "name": "Damien Lewis",
       "position": "C",
       "handedness": "R",
-      "fingerprint": "353f62eb",
+      "fingerprint": "6bf808a2",
       "role": "batter",
       "batting": {
        "contact": 53,
-       "power": 45,
-       "speed": 50,
-       "stamina": 79
+       "power": 49,
+       "speed": 47,
+       "stamina": 62
       }
      },
      {
       "id": "p_auto_5758e8d8",
-      "name": "Jordan Price",
+      "name": "Gabriel Rogers",
       "position": "1B",
       "handedness": "R",
-      "fingerprint": "4cc3ff29",
+      "fingerprint": "d472ab7d",
       "role": "batter",
       "batting": {
-       "contact": 53,
-       "power": 51,
-       "speed": 42,
-       "stamina": 64
-      }
-     },
-     {
-      "id": "p_auto_5a58ed91",
-      "name": "Yuri Price",
-      "position": "2B",
-      "handedness": "R",
-      "fingerprint": "315dd8c1",
-      "role": "batter",
-      "batting": {
-       "contact": 48,
-       "power": 52,
-       "speed": 38,
-       "stamina": 69
-      }
-     },
-     {
-      "id": "p_auto_5958ebfe",
-      "name": "Devon Mason",
-      "position": "3B",
-      "handedness": "L",
-      "fingerprint": "b78c40f2",
-      "role": "batter",
-      "batting": {
-       "contact": 54,
-       "power": 43,
-       "speed": 49,
-       "stamina": 74
-      }
-     },
-     {
-      "id": "p_auto_5c58f0b7",
-      "name": "Quinn Irwin",
-      "position": "SS",
-      "handedness": "L",
-      "fingerprint": "ee2e4388",
-      "role": "batter",
-      "batting": {
-       "contact": 45,
-       "power": 43,
-       "speed": 48,
-       "stamina": 71
-      }
-     },
-     {
-      "id": "p_auto_5b58ef24",
-      "name": "Devon West",
-      "position": "LF",
-      "handedness": "S",
-      "fingerprint": "1c5cfbe5",
-      "role": "batter",
-      "batting": {
-       "contact": 53,
-       "power": 48,
-       "speed": 39,
-       "stamina": 79
-      }
-     },
-     {
-      "id": "p_auto_5e58f3dd",
-      "name": "Parker Price",
-      "position": "CF",
-      "handedness": "L",
-      "fingerprint": "f88b93c0",
-      "role": "batter",
-      "batting": {
-       "contact": 50,
-       "power": 50,
-       "speed": 50,
-       "stamina": 67
-      }
-     },
-     {
-      "id": "p_auto_5d58f24a",
-      "name": "Yuri Grant",
-      "position": "RF",
-      "handedness": "L",
-      "fingerprint": "5e9c1330",
-      "role": "batter",
-      "batting": {
-       "contact": 54,
-       "power": 56,
-       "speed": 39,
+       "contact": 49,
+       "power": 59,
+       "speed": 41,
        "stamina": 58
       }
      },
      {
-      "id": "p_auto_5058ddd3",
-      "name": "Morgan Mason",
-      "position": "DH",
+      "id": "p_auto_5a58ed91",
+      "name": "Scott Wallace",
+      "position": "2B",
       "handedness": "R",
-      "fingerprint": "853466b3",
+      "fingerprint": "377d3501",
       "role": "batter",
       "batting": {
        "contact": 49,
-       "power": 49,
-       "speed": 41,
+       "power": 47,
+       "speed": 52,
        "stamina": 77
+      }
+     },
+     {
+      "id": "p_auto_5958ebfe",
+      "name": "Darius Usher",
+      "position": "3B",
+      "handedness": "R",
+      "fingerprint": "fbe2915d",
+      "role": "batter",
+      "batting": {
+       "contact": 50,
+       "power": 54,
+       "speed": 45,
+       "stamina": 70
+      }
+     },
+     {
+      "id": "p_auto_5c58f0b7",
+      "name": "Martin White",
+      "position": "SS",
+      "handedness": "S",
+      "fingerprint": "2363ffde",
+      "role": "batter",
+      "batting": {
+       "contact": 54,
+       "power": 52,
+       "speed": 43,
+       "stamina": 56
+      }
+     },
+     {
+      "id": "p_auto_5b58ef24",
+      "name": "Zane Ortiz",
+      "position": "LF",
+      "handedness": "S",
+      "fingerprint": "3a564d1b",
+      "role": "batter",
+      "batting": {
+       "contact": 56,
+       "power": 51,
+       "speed": 42,
+       "stamina": 77
+      }
+     },
+     {
+      "id": "p_auto_5e58f3dd",
+      "name": "Gavin Irwin",
+      "position": "CF",
+      "handedness": "R",
+      "fingerprint": "fd34c10a",
+      "role": "batter",
+      "batting": {
+       "contact": 45,
+       "power": 53,
+       "speed": 51,
+       "stamina": 61
+      }
+     },
+     {
+      "id": "p_auto_5d58f24a",
+      "name": "Vaughn Bryant",
+      "position": "RF",
+      "handedness": "R",
+      "fingerprint": "36c1eda4",
+      "role": "batter",
+      "batting": {
+       "contact": 51,
+       "power": 54,
+       "speed": 43,
+       "stamina": 63
+      }
+     },
+     {
+      "id": "p_auto_5058ddd3",
+      "name": "Richie Cole",
+      "position": "DH",
+      "handedness": "L",
+      "fingerprint": "0f1541c9",
+      "role": "batter",
+      "batting": {
+       "contact": 56,
+       "power": 52,
+       "speed": 40,
+       "stamina": 71
       }
      }
     ],
     "bench": [
      {
       "id": "p_auto_4f58dc40",
-      "name": "Nico Ortiz",
+      "name": "Kevin Robinson",
       "position": "C",
-      "handedness": "R",
+      "handedness": "S",
       "isBenchEligible": true,
-      "fingerprint": "4b0d1844",
+      "fingerprint": "f23be655",
       "role": "batter",
       "batting": {
-       "contact": 43,
-       "power": 50,
-       "speed": 46,
-       "stamina": 78
+       "contact": 47,
+       "power": 52,
+       "speed": 49,
+       "stamina": 63
       }
      },
      {
       "id": "p_auto_5256a262",
-      "name": "Casey West",
+      "name": "Francisco Baker",
       "position": "IF",
       "handedness": "R",
       "isBenchEligible": true,
-      "fingerprint": "e2e1d888",
+      "fingerprint": "482b865e",
       "role": "batter",
       "batting": {
-       "contact": 48,
-       "power": 49,
-       "speed": 36,
-       "stamina": 55
+       "contact": 56,
+       "power": 46,
+       "speed": 47,
+       "stamina": 63
       }
      },
      {
       "id": "p_auto_5356a3f5",
-      "name": "Logan Bennett",
+      "name": "Calvin Smith",
       "position": "OF",
       "handedness": "R",
       "isBenchEligible": true,
-      "fingerprint": "a30e5572",
+      "fingerprint": "8873312f",
       "role": "batter",
       "batting": {
-       "contact": 54,
-       "power": 49,
-       "speed": 45,
-       "stamina": 62
+       "contact": 53,
+       "power": 57,
+       "speed": 39,
+       "stamina": 69
       }
      }
     ],
     "pitchers": [
      {
       "id": "p_auto_50569f3c",
-      "name": "Riley Nolan",
+      "name": "Tucker Ross",
       "position": "P",
-      "handedness": "R",
+      "handedness": "L",
       "isPitcherEligible": true,
-      "fingerprint": "2b6747aa",
+      "fingerprint": "5c8e77c4",
       "role": "pitcher",
       "pitching": {
-       "velocity": 56,
-       "control": 54,
-       "movement": 48,
-       "stamina": 80
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_5156a0cf",
-      "name": "Alex Cruz",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "813122f6",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 50,
-       "control": 50,
-       "movement": 58,
-       "stamina": 80
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_4e569c16",
-      "name": "Gray Irwin",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "9a462421",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 55,
-       "control": 50,
-       "movement": 54,
-       "stamina": 80
-      },
-      "pitchingRole": "SP"
-     },
-     {
-      "id": "p_auto_4f569da9",
-      "name": "Bailey Hayes",
-      "position": "P",
-      "handedness": "R",
-      "isPitcherEligible": true,
-      "fingerprint": "a86dce9d",
-      "role": "pitcher",
-      "pitching": {
-       "velocity": 56,
-       "control": 54,
-       "movement": 50,
+       "velocity": 49,
+       "control": 55,
+       "movement": 55,
        "stamina": 76
       },
       "pitchingRole": "SP"
      },
      {
-      "id": "p_auto_4c5698f0",
-      "name": "Parker Lopez",
+      "id": "p_auto_5156a0cf",
+      "name": "Pablo Jones",
       "position": "P",
-      "handedness": "L",
+      "handedness": "R",
       "isPitcherEligible": true,
-      "fingerprint": "61774290",
+      "fingerprint": "8a9ed0fc",
       "role": "pitcher",
       "pitching": {
        "velocity": 55,
@@ -1250,50 +1202,98 @@
       "pitchingRole": "SP"
      },
      {
-      "id": "p_auto_4d569a83",
-      "name": "Jordan Reed",
+      "id": "p_auto_4e569c16",
+      "name": "Andre Roberts",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "af57b5e2",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 50,
+       "control": 52,
+       "movement": 57,
+       "stamina": 73
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4f569da9",
+      "name": "Hiroshi Hayes",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "18eb6d18",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 54,
+       "control": 56,
+       "movement": 49,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4c5698f0",
+      "name": "Wade Harper",
       "position": "P",
       "handedness": "R",
       "isPitcherEligible": true,
-      "fingerprint": "ac0c9240",
+      "fingerprint": "8abf36a9",
       "role": "pitcher",
       "pitching": {
-       "velocity": 61,
-       "control": 53,
-       "movement": 44,
-       "stamina": 55
+       "velocity": 59,
+       "control": 46,
+       "movement": 54,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4d569a83",
+      "name": "Isaiah Lane",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "0382a097",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 58,
+       "control": 44,
+       "movement": 56,
+       "stamina": 54
       },
       "pitchingRole": "RP"
      },
      {
       "id": "p_auto_5a56aefa",
-      "name": "Indy Knight",
+      "name": "Ernesto Morgan",
       "position": "P",
-      "handedness": "R",
+      "handedness": "L",
       "isPitcherEligible": true,
-      "fingerprint": "57d99d20",
+      "fingerprint": "fddc3acf",
       "role": "pitcher",
       "pitching": {
-       "velocity": 66,
-       "control": 48,
-       "movement": 44,
-       "stamina": 66
+       "velocity": 51,
+       "control": 56,
+       "movement": 51,
+       "stamina": 49
       },
       "pitchingRole": "RP"
      },
      {
       "id": "p_auto_5b56b08d",
-      "name": "Wes Archer",
+      "name": "Tom Martinez",
       "position": "P",
-      "handedness": "R",
+      "handedness": "L",
       "isPitcherEligible": true,
-      "fingerprint": "43921cee",
+      "fingerprint": "8c18b908",
       "role": "pitcher",
       "pitching": {
-       "velocity": 59,
-       "control": 52,
-       "movement": 45,
-       "stamina": 49
+       "velocity": 58,
+       "control": 48,
+       "movement": 52,
+       "stamina": 52
       },
       "pitchingRole": "RP"
      }
@@ -1306,7 +1306,7 @@
    },
    "statsProfile": "mixed",
    "autogen": {
-    "version": 1,
+    "version": 3,
     "theme": "scifi",
     "parity": "mixed",
     "baseSeed": "recorded-1:autogen:recorded-1:teams"

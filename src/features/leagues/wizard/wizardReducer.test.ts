@@ -1,3 +1,4 @@
+import { drawDivisionOrder } from "@blipit/league";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -118,6 +119,94 @@ describe("wizardReducer", () => {
       ["just watching", { kind: "nobody" }, { type: "SET_TEAM_MODE", mode: "allAutogen" }],
     ])("stays when %s", (_, managedTeam, action) => {
       expect(after(managedTeam, action)).toEqual(managedTeam);
+    });
+  });
+
+  it.each([
+    ["mini", "sprint", "standard", "standard"],
+    ["standard", "standard", "mini", "sprint"],
+  ] as const)(
+    "asks again who to manage when the size changes the names (from %s)",
+    (preset, seasonLength, newPreset, newLength) => {
+      const state: WizardState = {
+        ...makeInitialState(),
+        preset,
+        seasonLength,
+        teamMode: "allAutogen",
+        managedTeam: { kind: "generated", index: 3 },
+      };
+      const next = wizardReducer(state, {
+        type: "SET_FORMAT",
+        preset: newPreset,
+        seasonLength: newLength,
+      });
+      expect(next.managedTeam).toBeNull();
+      const longer = wizardReducer(state, { type: "SET_FORMAT", preset, seasonLength });
+      expect(longer.managedTeam).toEqual(state.managedTeam);
+    },
+  );
+
+  describe("divisions", () => {
+    const sixteen: WizardState = {
+      ...makeInitialState(),
+      preset: "standard",
+      seasonLength: "standard",
+      teamMode: "mixed",
+      selectedTeamIds: ["ct_1", "ct_2"],
+    };
+    const orderOf = (state: WizardState) => state.divisionSetup.order;
+    const swapped = wizardReducer(sixteen, { type: "SWAP_TEAMS", places: [0, 9] });
+
+    it("have a step of their own, only in a season that has them", () => {
+      const atSeed = { ...sixteen, step: 5 as const };
+      const divisions = wizardReducer(atSeed, { type: "NEXT_STEP" });
+      expect(divisions.step).toBe(3);
+      expect(wizardReducer(divisions, { type: "PREV_STEP" }).step).toBe(5);
+      const review = wizardReducer(divisions, { type: "NEXT_STEP" });
+      expect(review.step).toBe(6);
+      expect(wizardReducer(review, { type: "PREV_STEP" }).step).toBe(3);
+    });
+
+    it("change by two teams at a time, from the draw on", () => {
+      const drawn = drawDivisionOrder(16, sixteen.masterSeed);
+      const order = orderOf(swapped)!;
+      expect(order.indexOf(0)).toBe(drawn.indexOf(9));
+      expect(order.indexOf(9)).toBe(drawn.indexOf(0));
+      expect(order.filter((place, i) => place !== drawn[i])).toHaveLength(2);
+      const back = wizardReducer(swapped, { type: "SWAP_TEAMS", places: [9, 0] });
+      expect(orderOf(back)).toEqual(drawn);
+    });
+
+    it("can be drawn again, which keeps the names", () => {
+      const named = wizardReducer(swapped, {
+        type: "SET_DIVISION_NAME",
+        id: "league_east",
+        name: "Coast",
+      });
+      const redrawn = wizardReducer(named, { type: "REDRAW_DIVISIONS" });
+      expect([...orderOf(redrawn)!].sort((a, b) => a - b)).toEqual(
+        Array.from({ length: 16 }, (_, i) => i),
+      );
+      expect(redrawn.divisionSetup.names).toEqual({ league_east: "Coast" });
+    });
+
+    it.each<[string, WizardAction]>([
+      ["an own team leaves", { type: "TOGGLE_TEAM_SELECT", teamId: "ct_1" }],
+      ["an own team joins", { type: "TOGGLE_TEAM_SELECT", teamId: "ct_3" }],
+      ["other teams are generated", { type: "SET_MASTER_SEED", seed: "other" }],
+      ["the size changes", { type: "SET_FORMAT", preset: "mini", seasonLength: "sprint" }],
+    ])("go back to the draw when %s", (_, action) => {
+      const named = wizardReducer(swapped, { type: "SET_DIVISION_NAME", id: "x", name: "Coast" });
+      const next = wizardReducer(named, action);
+      expect(next.divisionSetup).toEqual({ order: null, names: { x: "Coast" } });
+    });
+
+    it.each<[string, WizardAction]>([
+      ["the season gets a name", { type: "SET_SEASON_NAME", name: "Spring" }],
+      ["a team is managed", { type: "SET_MANAGED_TEAM", managedTeam: { kind: "nobody" } }],
+      ["the player goes back", { type: "PREV_STEP" }],
+    ])("stay when %s", (_, action) => {
+      expect(orderOf(wizardReducer(swapped, action))).toEqual(orderOf(swapped));
     });
   });
 

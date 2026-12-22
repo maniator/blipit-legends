@@ -11,7 +11,7 @@ import type { RxJsonSchema } from "rxdb";
 
 import type { EventRecord, SaveRecord } from "./types";
 
-const savesSchemaV1: RxJsonSchema<SaveRecord> = {
+const savesSchemaV1: RxJsonSchema<Omit<SaveRecord, "onNewEngine">> = {
   version: 0,
   primaryKey: "id",
   type: "object",

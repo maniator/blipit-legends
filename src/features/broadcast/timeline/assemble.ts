@@ -504,6 +504,13 @@ interface Way {
   lane: GroundPoint[];
 }
 
+interface AssembleOptions {
+  stage: Stage | null;
+  pacing: Exclude<Pacing, "instant">;
+  /** Seconds until everyone is ready, where something else decides how long that takes. */
+  wait?: number;
+}
+
 /** Metres within which two hitters on their way are in each other's. */
 const TOO_CLOSE = 1.1;
 /** Longest the next hitter waits for the first one, seconds. */
@@ -518,7 +525,7 @@ const comeTogether = ({ track, arrival }: ActorDraft, first: ActorDraft): boolea
 export const assemble = (
   draft: ScriptDraft,
   state: State,
-  { stage, pacing }: { stage: Stage | null; pacing: Exclude<Pacing, "instant"> },
+  { stage, pacing, wait }: AssembleOptions,
 ): Assembly => {
   const cast = castFor(state);
   const batterId = cast.find((m) => m.role === "batter")?.playerId ?? null;
@@ -561,7 +568,7 @@ export const assemble = (
     return { source, lane: role === "batter" ? [...lane, waitingSpot(team!)] : lane };
   };
 
-  const usual = LEAD_TIME[pacing][kind] * vary.range(0.9, 1.12);
+  const usual = wait ?? LEAD_TIME[pacing][kind] * vary.range(0.9, 1.12);
   const ready =
     edits || inPlace ? usual : Math.max(usual, secondsNeeded(cast, matched, { kind, wayFrom }));
 

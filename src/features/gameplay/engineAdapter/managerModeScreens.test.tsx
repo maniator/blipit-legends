@@ -10,9 +10,9 @@ import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/inde
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import type { NewEngine } from "@feat/gameplay/context/newEngine";
-import { throwPitch, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
+import { goOn, throwPitch, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { newEngine } from "@feat/gameplay/engineAdapter";
-import type { Session } from "@feat/gameplay/engineAdapter/session";
+import type { Session } from "@feat/gameplay/engineAdapter/sessionType";
 import { show } from "@feat/gameplay/engineAdapter/view";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
@@ -54,7 +54,12 @@ const startingWith = (change: (now: Situation) => void): NewEngine => ({
     Object.assign(game.now, { bases: [null, null, null], asked: ["met"] });
     change(game.now);
     const moved = { ...running, game };
-    const session: Session = { running: moved, view: show(state, moved), notes: [] };
+    const session: Session = {
+      running: moved,
+      view: show(state, moved),
+      closed: [],
+      notes: [],
+    };
     return session;
   },
 });
@@ -109,7 +114,11 @@ const startScreens = (
   expect(isNew).toBe(true);
   return {
     game: () => game,
-    pitch: () => act(() => throwNext()),
+    pitch: () => {
+      // On screen this follows an answer once it is stored.
+      act(() => game.dispatch(goOn()));
+      act(() => throwNext());
+    },
     dispatch: (action: Parameters<ContextValue["dispatch"]>[0]) => act(() => game.dispatch(action)),
     change: (now: Partial<Settings>) => rerender(page(now)),
   };

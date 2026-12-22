@@ -15,6 +15,13 @@ import type {
   TeamCustomPlayerOverrides,
 } from "./playerTypes";
 
+/** Pairs are [away, home]. */
+export interface OfficialScore {
+  errors: [number, number];
+  winnerId: string;
+  loserId: string;
+}
+
 export interface State {
   /**
    * Stable identity for the current game run — generated once when a new game
@@ -27,6 +34,11 @@ export interface State {
    * falls back to `saveId` (legacy behaviour, same as before) for those saves.
    */
   gameInstanceId?: string;
+  /**
+   * The id that the result is counted under, when it isn't the game's own: two saves of one game
+   * of the old engine became two games, and only the first to end counts.
+   */
+  countsAs?: string;
   inning: number;
   score: [number, number];
   teams: [string, string];
@@ -39,6 +51,11 @@ export interface State {
   atBat: 0 | 1; // 0 = away batting, 1 = home batting
   hitType?: Hit;
   gameOver: boolean;
+  /**
+   * What the official scorer of the new engine decided. Set when one of its games is over; the
+   * rest of its box score is worked out from the logs below, as it is for every game.
+   */
+  officialScore?: OfficialScore;
   pendingDecision: DecisionType | null;
   onePitchModifier: OnePitchModifier;
   pitchKey: number;

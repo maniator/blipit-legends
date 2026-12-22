@@ -141,6 +141,7 @@ export const RESULT: Record<BattedResult, string[]> = {
     "They're on it, and {batter} is out.",
     "Pounced on. {batter} is retired.",
     "{ifRecorded}And the bunt doesn't work.",
+    "{ifRecorded}{outNumber}.",
   ],
 };
 export const LAST_OUT = {

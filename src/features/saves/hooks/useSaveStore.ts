@@ -1,5 +1,8 @@
 import * as React from "react";
 
+import { engineGamesAsSaves } from "@feat/engineGames/storage/engineSaves";
+import type { EngineGameRecord } from "@feat/engineGames/storage/types";
+import { lastPlayedFirst } from "@feat/saves/storage/saveLimit";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { useLiveRxQuery } from "rxdb/plugins/react";
 
@@ -17,6 +20,13 @@ export interface SaveStoreHook {
 }
 
 const SAVES_QUERY = { selector: {}, sort: [{ updatedAt: "desc" as const }] };
+const ENGINE_GAMES_QUERY = { selector: { seasonGameId: "" } };
+
+/** RxDB's `loading` is always false, but the results are another list from the first answer on. */
+const useHasAnswered = ({ results, error }: { results: unknown; error: unknown }): boolean => {
+  const [initial] = React.useState(results);
+  return results !== initial || Boolean(error);
+};
 
 /**
  * React hook for accessing RxDB saves.
@@ -29,14 +39,32 @@ const SAVES_QUERY = { selector: {}, sort: [{ updatedAt: "desc" as const }] };
  * All write operations are stable `useCallback` wrappers around `SaveStore`.
  */
 export const useSaveStore = (): SaveStoreHook => {
-  const { results } = useLiveRxQuery<SaveRecord>({
-    collection: "saves",
-    query: SAVES_QUERY,
+  const classic = useLiveRxQuery<SaveRecord>({ collection: "saves", query: SAVES_QUERY });
+  const onNew = useLiveRxQuery<EngineGameRecord>({
+    collection: "engineGames",
+    query: ENGINE_GAMES_QUERY,
   });
+  const { results } = classic;
+  const { results: engineGames } = onNew;
 
+  // Half a list would name the wrong save as the last one played.
+  const hasClassic = useHasAnswered(classic);
+  const hasNew = useHasAnswered(onNew);
+  const isLoading = !hasClassic || !hasNew;
   const saves = React.useMemo(
-    () => results.map((d) => d.toJSON() as unknown as SaveRecord),
-    [results],
+    () =>
+      isLoading
+        ? []
+        : lastPlayedFirst([
+            // One that is moving to the new engine is in both for a moment.
+            ...results
+              .map((d) => d.toJSON() as unknown as SaveRecord)
+              .filter(({ id }) => !engineGames.some((game) => game.primary === id)),
+            ...engineGamesAsSaves(
+              engineGames.map((d) => d.toJSON() as unknown as EngineGameRecord),
+            ),
+          ]),
+    [results, engineGames, isLoading],
   );
 
   const createSave = React.useCallback(

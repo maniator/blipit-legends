@@ -117,3 +117,18 @@ export const pitchesKept = (page: Page, seasonGameId?: string): Promise<number> 
     const kept = JSON.parse(localStorage.getItem(key) ?? "null");
     return Number(kept?.stateSnapshot.state.pitchKey ?? -1);
   }, seasonGameId);
+
+/** Simulates the playoffs from the season page, one game at a time, until there is a champion. */
+export async function playPlayoffs(page: Page, { mostGames = 3 } = {}): Promise<void> {
+  const champion = page.getByTestId("champion-card");
+  const simulate = page.getByTestId("simulate-playoff-game");
+  const played = page.getByRole("link", { name: /^Game \d:/ });
+  for (let game = 1; game <= mostGames && !(await champion.isVisible()); game++) {
+    await simulate.first().click();
+    await expect(played).toHaveCount(game, { timeout: 30_000 });
+    // Either the next game can be simulated, or the season is over.
+    await expect(simulate.or(champion).first()).toBeVisible();
+    if (await simulate.first().isVisible()) await expect(simulate.first()).toBeEnabled();
+  }
+  await expect(champion).toBeVisible({ timeout: 15_000 });
+}

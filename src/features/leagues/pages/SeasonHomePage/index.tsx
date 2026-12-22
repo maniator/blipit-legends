@@ -1,13 +1,22 @@
 import * as React from "react";
 
+import { divisionsOf, hasPlayoffs } from "@blipit/league";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
-import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
-import { deriveStandings } from "@feat/league/utils/deriveStandings";
+import type { SeasonGameRecord } from "@feat/league/storage/types";
+import LeagueChampions from "@feat/leagues/components/LeagueChampions";
+import NextSeasonButton from "@feat/leagues/components/NextSeasonButton";
+import { NextSteps } from "@feat/leagues/components/NextSeasonButton/styles";
+import Playoffs from "@feat/leagues/components/Playoffs";
+import SeasonRecap from "@feat/leagues/components/SeasonRecap";
+import SeasonStandings from "@feat/leagues/components/SeasonStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { usePlayoffs } from "@feat/leagues/hooks/usePlayoffs";
+import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
-import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
+import { playoffsWord } from "@feat/leagues/utils/playoffNames";
+import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
@@ -24,7 +33,6 @@ import SeasonName from "./SeasonName";
 import SkipAhead from "./SkipAhead";
 import {
   AdvanceReadyMsg,
-  ChampionBanner,
   GameActionRow,
   GameDayRow,
   NavCard,
@@ -37,11 +45,7 @@ import {
   SimulateButton,
   SimulateError,
   SimulateSection,
-  StandingsRow,
-  StandingsTable,
-  StandingsTd,
-  StandingsTeamName,
-  StandingsTh,
+  StandingsHeading,
 } from "./styles";
 
 // ---------------------------------------------------------------------------
@@ -52,11 +56,13 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const { seasonId } = useParams<{ seasonId: string }>();
   const { season, seasonTeams, loading } = useSeasonContext();
+  const series = usePlayoffs(season);
 
   const [simulating, setSimulating] = React.useState(false);
   const [simError, setSimError] = React.useState<string | null>(null);
   const [nextGameReady, setNextGameReady] = React.useState(false);
   const [nextGameId, setNextGameId] = React.useState<string | null>(null);
+  const [hasAdvanced, setHasAdvanced] = React.useState(false);
   const [launchingGame, setLaunchingGame] = React.useState(false);
   const [skippingAhead, setSkippingAhead] = React.useState(false);
 
@@ -70,6 +76,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     if (!seasonId) return;
     // Before anything is awaited, so that a second click can't play another day.
     setSimulating(true);
+    setHasAdvanced(true);
     if (!(await mayReplayLeftGames({ seasonId, userSeasonTeamId }))) {
       setSimulating(false);
       return;
@@ -99,6 +106,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
   // The game that was next is played along with the others.
   const handleSkipAheadStart = React.useCallback(() => {
+    setHasAdvanced(true);
     setSimError(null);
     setNextGameReady(false);
     setNextGameId(null);
@@ -115,6 +123,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   const handleAutoSimNextGame = React.useCallback(async () => {
     if (!nextGameId || !seasonId || launchingGame) return;
     setLaunchingGame(true);
+    setHasAdvanced(true);
     if (!(await mayReplayLeftGames({ seasonId, userSeasonTeamId, ownGameId: nextGameId }))) {
       setLaunchingGame(false);
       return;
@@ -146,16 +155,10 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     }
   }, [launchingGame, nextGameId, seasonId, userSeasonTeamId]);
 
-  // The banner is above the buttons, so on a small screen the end of the season would go unseen.
-  const championRef = React.useRef<HTMLDivElement>(null);
+  // The season's look back takes the place of the buttons that ended it.
   const status = season?.status;
-  const earlierStatusRef = React.useRef(status);
-  React.useEffect(() => {
-    if (earlierStatusRef.current === "active" && status === "complete") {
-      championRef.current?.focus();
-    }
-    earlierStatusRef.current = status;
-  }, [status]);
+  const [wasActive, setWasActive] = React.useState(false);
+  if (status === "active" && !wasActive) setWasActive(true);
 
   const gamesQuery = React.useMemo(
     () => ({
@@ -174,27 +177,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     [gameResults],
   );
 
-  const seasonTeamIds = React.useMemo(
-    () => seasonTeams.map((t: SeasonTeamRecord) => t.id),
-    [seasonTeams],
-  );
-
-  const standings = React.useMemo(
-    () => deriveStandings(completedGames, seasonTeamIds),
-    [completedGames, seasonTeamIds],
-  );
-
-  // Build a lookup map: seasonTeamId → customTeamId → team name from rosterSnapshot
-  const teamNameById = React.useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const t of seasonTeams) {
-      const snap = t.rosterSnapshot as Record<string, unknown>;
-      const city = typeof snap.city === "string" && snap.city ? snap.city : "";
-      const snapName = typeof snap.name === "string" ? snap.name : t.customTeamId;
-      map[t.id] = city ? `${city} ${snapName}` : snapName;
-    }
-    return map;
-  }, [seasonTeams]);
+  const logos = useSeasonLogos(seasonTeams);
 
   if (loading || gamesLoading) {
     return (
@@ -222,12 +205,27 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     );
   }
 
-  const championName =
-    season.status === "complete" && season.championTeamId
-      ? (teamNameById[season.championTeamId] ?? null)
-      : null;
-  const totalGameDays = getTotalGameDays(season.preset, season.seasonLength);
-  const displayDay = Math.min(season.currentGameDay + 1, totalGameDays);
+  const hasPlayoffsBegun = series.length > 0;
+  const { day, totalDays, playoffs } = seasonProgressOf(season);
+
+  const hasDivisions = divisionsOf(season).length > 0;
+  const standings =
+    seasonTeams.length > 0 ? (
+      <>
+        {hasPlayoffsBegun && <StandingsHeading>Regular season</StandingsHeading>}
+        <SeasonStandings
+          season={season}
+          seasonTeams={seasonTeams}
+          games={completedGames}
+          hasPlayoffsBegun={hasPlayoffsBegun}
+        />
+      </>
+    ) : (
+      <EmptyState
+        title="No games played yet"
+        body="Standings will appear as games are completed."
+      />
+    );
 
   return (
     <PageContainer data-testid="season-home">
@@ -239,89 +237,54 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
       <SeasonName season={season} />
 
-      <ManagedTeam
-        season={season}
-        seasonTeams={seasonTeams}
-        userSeasonTeamId={userSeasonTeamId}
-        disabled={simulating || launchingGame || skippingAhead}
-      />
-
-      {championName !== null && (
-        <ChampionBanner ref={championRef} tabIndex={-1} role="status" aria-label="Season champion">
-          <Icon name="trophy" /> Champion: {championName}
-        </ChampionBanner>
-      )}
-
-      <SeasonMeta>
-        <GameDayRow>
-          Day {displayDay} / {totalGameDays}
-        </GameDayRow>
-        <SeasonProgress
-          value={displayDay}
-          max={totalGameDays}
-          aria-label={`Season progress: day ${displayDay} of ${totalGameDays}`}
-        />
-      </SeasonMeta>
-
-      {standings.length > 0 ? (
-        <StandingsTable aria-label="Standings">
-          <thead>
-            <tr>
-              <StandingsTh scope="col">Team</StandingsTh>
-              <StandingsTh scope="col" aria-label="Wins">
-                W
-              </StandingsTh>
-              <StandingsTh scope="col" aria-label="Losses">
-                L
-              </StandingsTh>
-              <StandingsTh scope="col" aria-label="Win percentage">
-                PCT
-              </StandingsTh>
-              <StandingsTh scope="col" aria-label="Run differential">
-                RD
-              </StandingsTh>
-            </tr>
-          </thead>
-          <tbody>
-            {standings.map((row, i) => {
-              const teamPath = `/leagues/${seasonId}/teams/${row.seasonTeamId}`;
-              return (
-                <StandingsRow
-                  key={row.seasonTeamId}
-                  $rank={i}
-                  onClick={() => navigate(teamPath)}
-                  onKeyDown={(e: React.KeyboardEvent) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      navigate(teamPath);
-                    }
-                  }}
-                  tabIndex={0}
-                  title="View team"
-                >
-                  <StandingsTd>
-                    <StandingsTeamName>{teamNameById[row.seasonTeamId] ?? "—"}</StandingsTeamName>
-                  </StandingsTd>
-                  <StandingsTd>{row.wins}</StandingsTd>
-                  <StandingsTd>{row.losses}</StandingsTd>
-                  <StandingsTd>{row.winPct.toFixed(3).replace(/^0/, "")}</StandingsTd>
-                  <StandingsTd>
-                    {row.runDifferential >= 0 ? "+" : ""}
-                    {row.runDifferential}
-                  </StandingsTd>
-                </StandingsRow>
-              );
-            })}
-          </tbody>
-        </StandingsTable>
+      {season.status === "complete" ? (
+        <>
+          <SeasonRecap season={season} backLabel="Season" takesFocus={wasActive}>
+            <NextSteps>
+              <NextSeasonButton season={season} />
+            </NextSteps>
+          </SeasonRecap>
+          <LeagueChampions season={season} />
+        </>
       ) : (
-        <EmptyState
-          title="No games played yet"
-          body="Standings will appear as games are completed."
-        />
+        <>
+          <ManagedTeam
+            season={season}
+            seasonTeams={seasonTeams}
+            userSeasonTeamId={userSeasonTeamId}
+            logos={logos}
+            disabled={simulating || launchingGame || skippingAhead}
+          />
+
+          <SeasonMeta>
+            <GameDayRow>{playoffs ?? `Day ${day} / ${totalDays}`}</GameDayRow>
+            <SeasonProgress
+              value={day}
+              max={totalDays}
+              aria-label={`Season progress: day ${day} of ${totalDays}`}
+            />
+          </SeasonMeta>
+
+          {hasPlayoffsBegun && (
+            <Playoffs
+              season={season}
+              seasonTeams={seasonTeams}
+              series={series}
+              takesFocus={hasAdvanced}
+            />
+          )}
+
+          {!hasDivisions && standings}
+        </>
       )}
 
-      {season.status === "active" && (
+      {season.status === "abandoned" && (
+        <NextSteps>
+          <NextSeasonButton season={season} />
+        </NextSteps>
+      )}
+
+      {season.status === "active" && !hasPlayoffsBegun && (
         <SimulateSection>
           <SimulateButton
             type="button"
@@ -388,7 +351,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
           <SkipAhead
             seasonId={season.id}
             managesTeam={userSeasonTeamId !== null}
-            daysLeft={totalGameDays - season.currentGameDay}
+            stopsBefore={hasPlayoffs(season) ? playoffsWord(season) : null}
+            daysLeft={totalDays - season.currentGameDay}
             disabled={simulating || launchingGame}
             onBusy={setSkippingAhead}
             onStart={handleSkipAheadStart}
@@ -396,6 +360,9 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
           {simError !== null && <SimulateError>{simError}</SimulateError>}
         </SimulateSection>
       )}
+
+      {/* Four tables would push the button of every day off the screen. */}
+      {hasDivisions && season.status !== "complete" && standings}
 
       <NavCardGrid>
         <NavCard>

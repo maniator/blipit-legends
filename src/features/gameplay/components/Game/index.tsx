@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { resolveCustomIdsInString } from "@feat/customTeams/adapters/customTeamAdapter";
+import { hasEngineGames } from "@feat/engineGames/storage/engineSaves";
 import type { GameAction } from "@feat/gameplay/context/index";
 import { GameProviderWrapper } from "@feat/gameplay/context/index";
 import type { NewEngine } from "@feat/gameplay/context/newEngine";
@@ -23,7 +24,7 @@ type Props = {
   /** Called when the in-game New Game button is clicked; navigates to /exhibition/new. */
   onNewGame?: () => void;
   /** Called the first time a real game session starts or a save is loaded. */
-  onGameSessionStarted?: (canResume?: boolean) => void;
+  onGameSessionStarted?: () => void;
   /** Setup from /exhibition/new; consumed by GameInner to auto-start a game. */
   pendingGameSetup?: ExhibitionGameSetup | null;
   /** Called after pendingGameSetup is consumed so GamePage can clear it. */
@@ -52,19 +53,19 @@ const Game: React.FunctionComponent<Props> = ({
   const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
-  // The new engine is only downloaded where it is switched on. Undefined while that takes.
-  const [newEngine, setNewEngine] = React.useState<NewEngine | null | undefined>(() =>
-    isNewEngineOn() ? undefined : null,
-  );
+  // The new engine is only downloaded where it is switched on, or has saved games. Undefined
+  // until that is known and done.
+  const [newEngine, setNewEngine] = React.useState<NewEngine | null | undefined>(undefined);
   React.useEffect(() => {
-    if (newEngine !== undefined) return;
-    import("@feat/gameplay/engineAdapter")
-      .then((loaded) => setNewEngine(loaded.newEngine))
+    if (!db) return;
+    Promise.resolve(isNewEngineOn() || hasEngineGames(db))
+      .then((isNeeded) => (isNeeded ? import("@feat/gameplay/engineAdapter") : null))
+      .then((loaded) => setNewEngine(loaded?.newEngine ?? null))
       .catch((err: unknown) => {
         appLog.error("The new engine could not be loaded, so today's engine plays:", err);
         setNewEngine(null);
       });
-  }, [newEngine]);
+  }, [db]);
 
   // Cancel any in-flight TTS when the game page unmounts (e.g. user navigates away).
   React.useEffect(() => {

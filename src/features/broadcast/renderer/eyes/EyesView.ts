@@ -3,13 +3,12 @@ import { groundHeight } from "@feat/broadcast/field/ground";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { PerspectiveCamera } from "three";
 
-import type { OwnBody } from "../scene/ActorPool";
 import { aboveCover, ease, type Gaze, gazeAt, type Lens, zoomed } from "../seat/gaze";
 import { LookControls } from "../seat/LookControls";
 import { liveFrom, lookOf } from "./attention";
 import { glide, type Gliding } from "./glide";
 import { headOf, type HeadPlace } from "./head";
-import { personAt, railSpot } from "./person";
+import { type OwnBody, personAt, railSpot } from "./person";
 import type { EyesChoice } from "./roles";
 
 /** Following the play, or looking wherever the viewer turned to. */

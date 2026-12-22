@@ -80,7 +80,7 @@ describe("a game on the new engine", () => {
   }, 30_000);
 
   it("keeps the season game and what the app adds", async () => {
-    const app = { positions: { "home-SS": "SS" } };
+    const app = { name: "Visitors vs Hosts", seed: "abc" };
     await store.create({ running: start(), seasonGameId: "test-1", app });
     await store.keep(pitch(start()));
     expect(await store.open("test-1")).toMatchObject({ ok: true, seasonGameId: "test-1", app });

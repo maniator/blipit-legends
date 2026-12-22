@@ -32,7 +32,7 @@ export const FieldLabel = styled.label`
 export const RadioRow = styled.div`
   display: flex;
   flex-direction: row;
-  gap: ${({ theme }) => theme.spacing.md};
+  gap: 0 ${({ theme }) => theme.spacing.md};
   align-items: center;
   flex-wrap: wrap;
 `;
@@ -41,6 +41,7 @@ export const RadioOption = styled.label`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.xs};
+  min-height: 40px;
   cursor: pointer;
   font-size: ${({ theme }) => theme.fontSizes.base};
   color: ${({ theme }) => theme.colors.textBody};
@@ -96,7 +97,6 @@ export const TeamGrid = styled.div`
 `;
 
 export const TeamOption = styled(RadioOption)`
-  min-height: 40px;
   min-width: 0;
 
   & span {
@@ -127,18 +127,6 @@ export const FooterActions = styled.div`
   justify-content: space-between;
   width: 100%;
   gap: ${({ theme }) => theme.spacing.md};
-`;
-
-export const DisabledBadge = styled.span`
-  display: inline-block;
-  font-size: ${({ theme }) => theme.fontSizes.xs};
-  color: ${({ theme }) => theme.colors.textHint};
-  background: ${({ theme }) => theme.colors.bgInput};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.pill};
-  padding: 2px ${({ theme }) => theme.spacing.xs};
-  margin-left: ${({ theme }) => theme.spacing.xs};
-  vertical-align: middle;
 `;
 
 export const CheckboxRow = styled.label`
@@ -215,6 +203,8 @@ export const SummaryKey = styled.dt`
 export const SummaryValue = styled.dd`
   color: ${({ theme }) => theme.colors.textBody};
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 `;
 
 export const RangeInput = styled.input`

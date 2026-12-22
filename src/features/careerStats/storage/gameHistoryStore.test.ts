@@ -12,7 +12,11 @@ import type {
 } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
 
-import { GAME_HISTORY_EXPORT_KEY, makeGameHistoryStore } from "./gameHistoryStore";
+import {
+  GAME_HISTORY_EXPORT_KEY,
+  makeGameHistoryStore,
+  NEW_ENGINE_HISTORY_VERSION,
+} from "./gameHistoryStore";
 
 let db: BallgameDb;
 let store: ReturnType<typeof makeGameHistoryStore>;
@@ -62,6 +66,31 @@ const makeStatRow = (
 });
 
 describe("GameHistoryStore.commitCompletedGame", () => {
+  it("counts only the first of two games that go on from the same one", async () => {
+    const byGame = (committedBySaveId: string) => ({
+      ...gameMeta,
+      ...{ committedBySaveId, schemaVersion: NEW_ENGINE_HISTORY_VERSION },
+    });
+    const rows = (...ids: string[]) => ids.map((id) => makeStatRow("game_run", id));
+    await store.commitCompletedGame("game_run", byGame("first"), rows("p1"));
+    await store.commitCompletedGame("game_run", byGame("second"), rows("p1", "p2"));
+    expect(await db.batterGameStats.find().exec()).toHaveLength(1);
+    // What was cut short is still finished by the game itself.
+    await store.commitCompletedGame("game_run", byGame("first"), rows("p1", "p3"));
+    expect(await db.batterGameStats.find().exec()).toHaveLength(2);
+  });
+
+  it.each([
+    ["another end of it, from a file", { schemaVersion: 2, homeScore: 99 }, { schemaVersion: 2 }],
+    ["the old engine's end of it", { schemaVersion: 1 }, { schemaVersion: 2 }],
+    ["the new engine's end of it", { schemaVersion: 2 }, { schemaVersion: 1 }],
+  ])("doesn't mix a counted game with %s", async (_, later, first) => {
+    await store.commitCompletedGame("g", { ...gameMeta, ...first }, [makeStatRow("g", "p1")]);
+    await store.commitCompletedGame("g", { ...gameMeta, ...later }, [makeStatRow("g", "p2")]);
+    const rows = await db.batterGameStats.find().exec();
+    expect(rows.map(({ playerId }) => playerId)).toEqual(["p1"]);
+  });
+
   it("writes a CompletedGameRecord and stat rows on first call", async () => {
     await store.commitCompletedGame("game_001", gameMeta, [makeStatRow("game_001", "p1")]);
 

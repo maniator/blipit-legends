@@ -5,6 +5,7 @@
  */
 import * as React from "react";
 
+import { playoffGameOf } from "@blipit/league";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
 import type {
   GameBreakdown,
@@ -13,6 +14,7 @@ import type {
 } from "@feat/leagues/storage/gameBreakdown";
 import type { GameBreakdownLocationState } from "@feat/leagues/utils/gameBreakdownPath";
 import { type SeasonPlayerLocationState, seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
+import { isTheFinal } from "@feat/leagues/utils/playoffNames";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -58,7 +60,7 @@ type BreakdownProps = {
 };
 
 const Breakdown: React.FunctionComponent<BreakdownProps> = ({ breakdown, onOpenPlayer }) => {
-  const { teams, lineScore, innings, gameDay, missing, pitchersOfRecord } = breakdown;
+  const { teams, lineScore, innings, gameDay, playoffGame, missing, pitchersOfRecord } = breakdown;
   const [away, home] = teams;
   const extraInnings = innings !== null && innings !== REGULATION_INNINGS ? ` (${innings})` : "";
   const results = pitchersWithResults(breakdown);
@@ -68,7 +70,8 @@ const Breakdown: React.FunctionComponent<BreakdownProps> = ({ breakdown, onOpenP
         {away.names.full} @ {home.names.full}
       </PageTitle>
       <GameMeta>
-        Day {gameDay + 1} · Final{extraInnings}
+        {playoffGame ? playoffGame.name : `Day ${gameDay + 1}`} · Final
+        {extraInnings}
       </GameMeta>
       {lineScore ? (
         <BoxLineScore teams={teams} lineScore={lineScore} />
@@ -130,11 +133,14 @@ const Content: React.FunctionComponent<ContentProps> = ({ loaded, onOpenPlayer }
 const SeasonGamePage: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const openedFrom = (useLocation().state as GameBreakdownLocationState)?.openedFrom;
-  const backLabel = openedFrom ?? "Schedule";
   const { seasonId = "", seasonGameId = "" } = useParams<{
     seasonId: string;
     seasonGameId: string;
   }>();
+  // The playoffs are on the season's own page.
+  const round = playoffGameOf({ id: seasonGameId })?.round;
+  const playoffs = round && (isTheFinal(round) ? "The final" : "The playoffs");
+  const backLabel = openedFrom ?? playoffs ?? "Schedule";
   const loaded = useGameBreakdown(seasonGameId);
 
   const { pageRef, rememberSpot } = useReturnToSpot(loaded.status === "ready" ? 1 : 0);
@@ -151,7 +157,7 @@ const SeasonGamePage: React.FunctionComponent = () => {
 
   const goBack = () => {
     if (openedFrom) navigate(-1);
-    else navigate(`/leagues/${encodeURIComponent(seasonId)}/schedule`);
+    else navigate(`/leagues/${encodeURIComponent(seasonId)}${playoffs ? "" : "/schedule"}`);
   };
 
   return (

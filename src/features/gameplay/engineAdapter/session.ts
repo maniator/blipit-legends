@@ -2,6 +2,8 @@ import {
   type Advance,
   advance,
   type Answer,
+  battedPath,
+  type ClosedHalf,
   createGame,
   type EventOf,
   type Game,
@@ -15,15 +17,16 @@ import type { GameAction, State } from "@feat/gameplay/context/gameStateTypes";
 import type {
   ManagerChoices,
   NewEngine,
-  NewGame,
   NewGameStep,
   PitchNote,
 } from "@feat/gameplay/context/newEngine";
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import { appLog } from "@shared/utils/logger";
 
+import { carryOverGame } from "./carryOverSaves";
 import { ordersFor } from "./choices";
 import { recordChange, recordPlay } from "./history";
+import { beginKeeping, openStored } from "./keeper";
 import {
   changeLine,
   computerLine,
@@ -33,16 +36,14 @@ import {
   shiftLine,
   styleLine,
 } from "./lines";
+import { withNineSpots } from "./lineups";
 import { type NextSwing, nextSwing, pitchNote } from "./pitchNotes";
 import type { Play } from "./play";
 import { changeEvent, pitchEvents, shiftEvent } from "./playEvents";
 import { decisionFor, percent, replyTo } from "./prompts";
+import type { Session } from "./sessionType";
 import { setupFrom, type Side } from "./teams";
 import { show } from "./view";
-
-export interface Session extends NewGame {
-  readonly running: Running;
-}
 
 /**
  * The open question for the screens. One that is asked again word for word keeps its identity, so
@@ -56,6 +57,9 @@ const withDecision = (view: State, { open }: Game, shown: State["pendingDecision
 
 /** Enough for the 3D picture, which shows a pitch some time after it was played. */
 const NOTES_KEPT = 20;
+
+/** These happen on the next pitch, which follows as soon as the answer is stored. */
+const PLAYS_ON = ["go", "bunt", "walk"];
 
 type Decided = EventOf<"decided">;
 
@@ -110,11 +114,15 @@ class Teller {
   private told = false;
   private notes: readonly PitchNote[];
   private swing: NextSwing | null = null;
+  private closed: readonly ClosedHalf[];
+  private answered: Session["answered"];
 
   constructor(private readonly from: Session) {
     this.running = from.running;
     this.view = from.view;
     this.notes = from.notes;
+    this.closed = from.closed;
+    this.answered = from.answered;
   }
 
   get game(): Game {
@@ -124,12 +132,14 @@ class Teller {
   /** What was moved so far. Nothing at all when nothing was. */
   finish(): NewGameStep {
     if (!this.told) return { game: this.from, lines: [], events: [] };
-    const game: Session = { running: this.running, view: this.view, notes: this.notes };
+    const { running, view, closed, notes, answered } = this;
+    const game: Session = { running, view, closed, notes, ...(answered && { answered }) };
     return { game, lines: this.lines, events: this.events };
   }
 
   /** Until the next pitch is over or a manager has to decide something. */
   playOn(): void {
+    this.answered = undefined;
     if (this.game.open) return;
     if (this.game.phase.at === "between") this.tell(advance(this.game, { until: "phase" }));
     if (this.game.open || this.game.phase.at === "final") return;
@@ -140,7 +150,17 @@ class Teller {
   answer(answer: Answer): void {
     const result = advance(this.game, { answer, until: "now" });
     if (!accepted(result)) return;
+    const playsOn = "value" in answer && PLAYS_ON.includes(answer.value as string);
+    this.answered = playsOn ? "play" : "wait";
     this.tell(result);
+  }
+
+  /** Lets the game go on after an answer, unless it has already. */
+  goOn(): void {
+    if (this.answered === "play") return this.playOn();
+    if (!this.answered) return;
+    this.answered = undefined;
+    this.told = true;
   }
 
   /** Gives orders. If the engine can't take one, nothing changes. */
@@ -160,13 +180,17 @@ class Teller {
     this.told = true;
     const shown = this.view.pendingDecision;
     const signs = this.signs();
-    const play: Omit<Play, "over" | "bunt"> = { pitch: null, call: null, ...signs, misplayed: [] };
+    const play: Omit<Play, "over" | "bunt" | "path"> = {
+      ...{ pitch: null, call: null, swing: null, misplayed: [] },
+      ...signs,
+    };
     let over: Play["over"] | null = null;
     const ending: string[] = [];
     for (const e of result.events) {
       if (e.type === "decided") this.decided(e, result.game.now);
       else if (e.type === "changed") this.changed(e, result.game.now);
       else if (e.type === "pitch") play.pitch = e;
+      else if (e.type === "swing") play.swing = e;
       else if (e.type === "call") play.call = e.call;
       else if (e.type === "misplayed") play.misplayed.push(e);
       else if (e.type === "playOver") over = e;
@@ -175,12 +199,14 @@ class Teller {
     }
     const before = this.view;
     this.running = keepUp(this.running, result);
+    this.closed = [...this.closed, ...this.running.closed];
     if (!over) {
       this.view = withDecision(show(before, this.running), this.game, shown);
       return;
     }
     const pulledBack = ["ball", "calledStrike", "hitBatter"].includes(play.call ?? "");
-    const whole: Play = { ...play, bunt: play.squared && !pulledBack, over };
+    const path = over.launch && battedPath(over.launch, 0, this.game.setup.weather);
+    const whole: Play = { ...play, bunt: play.squared && !pulledBack, over, path };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
     this.lines.push(...playLines(whole, before), ...this.reasons, ...ending);
     this.reasons = [];
@@ -277,35 +303,38 @@ const substitute = (teller: Teller, { view }: Session, change: Substitution): vo
   teller.order([{ do: "substitute", side, out, in: benchPlayerId }]);
 };
 
-/** These happen on the next pitch, which is thrown at once, as it is today. */
-const PLAYS_ON = ["go", "bunt", "walk"];
-
 const act = (session: Session, action: GameAction): NewGameStep => {
+  // One that was over when it was opened has nothing left to play.
+  if (session.view.gameOver) return { game: session, lines: [], events: [] };
   const teller = new Teller(session);
   const { open, phase } = teller.game;
   if (phase.at === "final") return teller.finish();
   if (action.type === "new_engine_pitch" || action.type === "new_engine_choices") {
     teller.order(ordersFor(teller.game, action.payload as ManagerChoices));
-    if (action.type === "new_engine_pitch") teller.playOn();
+    // An answer has to be stored before anything that follows from it shows.
+    if (action.type === "new_engine_pitch" && !session.answered) teller.playOn();
+  } else if (action.type === "new_engine_go_on") {
+    teller.goOn();
   } else if (action.type === "make_substitution") {
     substitute(teller, session, action.payload as Substitution);
   } else if (open) {
     const reply = replyTo(open, action);
     if (reply === "skip" || reply === "timeout") teller.answer({ question: open.id, by: reply });
-    else if (reply) {
-      teller.answer({ question: open.id, by: "person", value: reply.value });
-      if (PLAYS_ON.includes(reply.value as string)) teller.playOn();
-    }
+    else if (reply) teller.answer({ question: open.id, by: "person", value: reply.value });
   }
   return teller.finish();
 };
 
-const start = (state: State, seed: number): Session => {
+const start = (teams: State, seed: number): Session => {
+  const state = withNineSpots(teams);
   const running = startRunning(createGame(setupFrom(state, seed)));
-  return { running, view: show(state, running), notes: [] };
+  return { running, view: show(state, running), closed: [], notes: [] };
 };
 
 export const newEngine: NewEngine = {
   start,
   act: (game, action) => act(game as Session, action),
+  begin: beginKeeping,
+  open: openStored,
+  carryOver: carryOverGame,
 };

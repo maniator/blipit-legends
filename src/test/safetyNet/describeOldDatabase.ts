@@ -180,6 +180,7 @@ export function describeOldDatabase(name: string): void {
           standings: deriveStandings(
             seasonGames,
             seasonTeams.map((team) => team.id),
+            season.rulesetVersion,
           ),
           careers: await Promise.all(
             [...new Set(teamsWithGames)].sort().map(async (id) => ({
@@ -226,6 +227,7 @@ export function describeOldDatabase(name: string): void {
         const [champion] = deriveStandings(
           finished,
           teams.map((team) => team.id),
+          season!.rulesetVersion,
         );
         expect(season?.status).toBe("complete");
         expect(season?.championTeamId).toBe(champion.seasonTeamId);

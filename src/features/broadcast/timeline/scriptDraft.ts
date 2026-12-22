@@ -76,6 +76,7 @@ export class ScriptDraft {
   readonly cues: Cue[] = [];
   readonly shots: Shot[] = [];
   revealAt = 0;
+  thrownAt: number | undefined;
   significance = 0;
   /** When a home run hitter touches the plate; the greeting starts here. Zero otherwise. */
   plateAt = 0;
@@ -231,6 +232,7 @@ export class ScriptDraft {
       event,
       duration,
       revealAt: this.revealAt,
+      thrownAt: this.thrownAt,
       significance: this.significance,
       highlight: this.highlight,
       actors,

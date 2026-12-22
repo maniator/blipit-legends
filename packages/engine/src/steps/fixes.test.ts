@@ -7,7 +7,6 @@ import { battedPath, landingOf, thrownPath } from "../physics";
 import { diceFor } from "../random";
 import { keepUp, openSaved, saveGame, startRunning, workloads } from "../save";
 import { playGame, problemsIn, testSetup } from "../testing";
-import { stealChance } from "./forecast";
 import { advance, createGame } from "./index";
 import { handsOf, startPlay, stepPlay } from "./play";
 import { NO_STEAL } from "./seats";
@@ -68,63 +67,6 @@ const noDh = (seed: number): Setup => {
   return { ...setup, teams: [teams[0]!, teams[1]!] };
 };
 
-describe("the chance of a steal", () => {
-  it("counts every runner on base, and doesn't depend on what was worked out before", () => {
-    const one = find(
-      (g) => g.phase.at === "between" && g.now.bases[0] !== null && g.now.bases[2] === null,
-    );
-    const runner = one.now.bases[0]!.id;
-    const other = one.now.teams[one.now.batting].batting.find((id) => id !== runner)!;
-    const third = { id: other, pitcher: "x", earned: true };
-    const two: Game = { ...one, now: { ...one.now, bases: [one.now.bases[0], null, third] } };
-    const fresh = { ...two, setup: { ...two.setup } };
-    stealChance(one, runner, 64);
-    expect(stealChance(two, runner, 64)).toBe(stealChance(fresh, runner, 64));
-  });
-
-  const runnerOnFirst = (speed: number) => {
-    const setup = structuredClone(testSetup(1)) as Setup;
-    const game = advance(createGame(setup), { until: "phase" }).game;
-    const id = setup.teams[0].lineup[3]!.id;
-    Object.assign(game.setup.teams[0].players[id]!.ratings, { speed });
-    game.now.bases = [{ id, pitcher: "x", earned: true }, null, null];
-    return { game, id };
-  };
-  const chanceAt = (speed: number) => {
-    const { game, id } = runnerOnFirst(speed);
-    return stealChance(game, id, 256);
-  };
-
-  it("leaves something to ask about on the slowest team, and little doubt with the fastest", () => {
-    expect(chanceAt(-20)).toBeGreaterThan(0.62);
-    expect(chanceAt(-10)).toBeGreaterThan(0.67);
-    expect(chanceAt(0)).toBeGreaterThan(0.72);
-    expect(chanceAt(0)).toBeLessThan(0.82);
-    expect(chanceAt(20)).toBeGreaterThan(0.88);
-    expect(chanceAt(20)).toBeLessThan(0.97);
-  });
-
-  it("is what comes out when the race is run with a game's own dice", () => {
-    for (const speed of [-20, 0, 20]) {
-      const { game, id } = runnerOnFirst(speed);
-      const hands = handsOf(game);
-      let safe = 0;
-      for (let i = 0; i < 1500; i++) {
-        const dice = diceFor(99, i);
-        const play = startPlay(game, dice, {
-          ...{ start: "steal", launch: null, going: id, batterRuns: false, bunt: false },
-          ...{ flight: 17 / (39.5 + dice.normal("speed") * 2.8), away: null, outs: [] },
-        });
-        const runner = play.runners.find((r) => r.id === id)!;
-        while (runner.done === null && runner.touched === 1)
-          if (stepPlay(play, hands, dice, [])) break;
-        if (runner.touched > 1) safe++;
-      }
-      expect(Math.abs(stealChance(game, id, 256) - safe / 1500)).toBeLessThan(0.035);
-    }
-  });
-});
-
 describe("an open prompt", () => {
   it("is asked again after the other team changes pitchers", () => {
     const game = asked("steal");
@@ -147,6 +89,21 @@ describe("an open prompt", () => {
     expect(next.events).toContainEqual(
       expect.objectContaining({ type: "decided", kind: "count30", by: "computer", value: "take" }),
     );
+  });
+
+  it("about a steal is asked again when the strategy changes, with the new chance", () => {
+    const game = asked("steal");
+    const side = game.now.batting;
+    const told = (value: "aggressive" | "patient") =>
+      advance(game, { orders: [{ do: "strategy", side, value }], until: "now" }).game.open;
+    const chance = (open: Game["open"]) => (open!.context as { chance: number }).chance;
+    expect(told("aggressive")).toMatchObject({ kind: "steal" });
+    expect(chance(told("aggressive"))).toBeGreaterThan(chance(told("patient")));
+    const same = advance(game, {
+      orders: [{ do: "strategy", side, value: game.now.teams[side].strategy }],
+      until: "now",
+    }).game.open;
+    expect(same!.id).toBe(game.open!.id);
   });
 
   it("about a steal goes to the pinch runner, with a chance of their own", () => {
@@ -266,8 +223,21 @@ describe("a hitter's turns at bat", () => {
     expect(lost(4)).toEqual([-1, -1]);
     expect(lost(6)).toEqual([-4, -2]);
     expect(lost(4, 10)).toEqual([0, 0]);
-    expect(lost(3, -10)).toEqual([-1, -1]);
+    expect(lost(3, -10)).toEqual([-3, -1]);
     expect(lost(40)).toEqual([-10, -6]);
+  });
+
+  it("wear them out when the prompt says so, for every stamina in the team editor", () => {
+    const { setup } = createGame(testSetup(1));
+    const [player] = Object.values(setup.teams[0].players);
+    const firstTired = (editor: number) => {
+      const ratings = { ...player!.ratings, contact: 0, stamina: (editor - 60) / 3 };
+      return [1, 2, 3, 4, 5, 6].find((n) => battingRatings({ ...player!, ratings }, n).contact < 0);
+    };
+    // Today's game rounds these to -20, -20, -10, -5, 0, 5, 10, 20 and 20 points from average.
+    expect([0, 44, 50, 57, 60, 63, 70, 76, 100].map(firstTired)).toEqual([
+      2, 2, 3, 3, 4, 5, 5, 6, 6,
+    ]);
   });
 
   it("count when the computer weighs a pinch hitter", () => {

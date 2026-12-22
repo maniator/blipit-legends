@@ -14,12 +14,16 @@ on:
   pull_request:
     # No "edited" here: a title or description edit would add an empty run for the same commit,
     # and GitHub then blocks the merge although every required check has passed.
+    # Drafts skip this workflow, so leaving draft has to start it, and going back stops it.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches:
       - master
     paths:
       - 'src/**'
       - '!src/**/*.test.ts'
       - '!src/**/*.test.tsx'
+      - 'packages/scene3d/**'
+      - '!packages/scene3d/**/*.test.ts'
       - 'public/**'
       - 'scripts/broadcast/**'
       - 'e2e/fixtures/**'
@@ -41,6 +45,7 @@ concurrency:
 jobs:
   broadcast:
     name: 3D (${{ matrix.name }})
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -107,6 +112,7 @@ jobs:
   # at once, so the other groups stay on Linux.
   picture:
     name: 3D (picture and controls)
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: macos-latest
     timeout-minutes: 30
     permissions:

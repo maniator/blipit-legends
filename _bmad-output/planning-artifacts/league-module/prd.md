@@ -244,18 +244,24 @@ _Serves UJ-2. Built beside the first release, since December 22._
 
 - **LG-28.** A finished season can be followed by the next one: same teams with their rosters as they are now, same managed team, new schedule. The seasons of a league know each other and their numbers. An abandoned season doesn't use up its number. _Check: two tabs or two taps start one season, and a deleted team is named._
 - **LG-29.** A season for eight teams can also have 28 or 42 games. _Check: 1,000 seeds, every team plays all its games, half of them at home._
+- **LG-30.** A season can have 16 teams in two leagues of two divisions, with 60 games each and no games between the leagues. The next season of the league keeps the divisions. _Check: 300 seeds, every team plays all its games, half of them at home, 12 against each rival and 6 against each other team of its league._
 
 - **LG-22.** A new season with eight teams ends in a final: the top two play a best of three. First place hosts games one and three. The season's champion is the winner. _Check: 200 seasons each end with one champion who won exactly two games._
 - **LG-23.** If your team is in the final, you choose the starter for each game, and see how rested each one is. If you don't choose, the pitcher next in turn starts.
 - **LG-24.** The final is made of ordinary league games, so watching, managing, skipping, saving and resuming all work the same. The third game exists only if it is needed.
 - **LG-25.** Every finished season keeps a page: champion, final standings, the final's box scores, leaders and one most valuable player of the final. Older seasons show best record as champion, as before.
+- **LG-31.** A new season with eight teams can choose a four-team playoff instead of the final. First plays fourth and second plays third, best of three, on the same days. The winners play a best of five for the title. The team that finished higher hosts games one and three of a semifinal, and games one, two and five of the final. Nothing is reseeded. _Check: 200 seasons each end with one champion who won exactly three games of the final, and no team plays twice on a day._
+- **LG-32.** While the playoffs are on, the season page shows the bracket: who plays whom, how each series stands, and each game with its box score. Your team's game comes first. The day's other game can be simulated from there with one tap. A finished season keeps its bracket.
+- **LG-33.** Choosing your starter (LG-23) and playing like any league game (LG-24) hold for every playoff game. If your team misses the playoffs or is knocked out, the page says so, and you watch or simulate the rest.
+- **LG-34.** A new season with 16 teams ends in playoffs. Each league sends its two division winners, ranked first and second, and its next two teams. Inside each league first plays fourth and second plays third, best of three, and the winners play a best of five. The two champions play a best of seven, where the better record hosts games one, two, six and seven. Nothing is reseeded, and a round starts once every series of the round before is over. Seasons of 16 teams that started without playoffs keep the best record as champion. _Check: 200 seasons each end with one champion from the final, no game is played before the round before it is over, and no team plays twice on a day._
+- **LG-35.** The season page shows each league's bracket and the final between them. Teams that would reach the playoffs are marked in the division tables all season. The other games of a day can be simulated with one tap, without touching the player's own.
 
 ### Quality
 
 - **LG-N1.** League runs in plain Node with no browser, database, clock or stray randomness. _Check: the import check fails the build otherwise._
 - **LG-N2.** Only Storage may use the database library.
 - **LG-N3.** Moving code changes nothing. _Check: before and after each move, 200 seeds give the same teams, schedules, standings and rest, byte for byte, and an old database opens and reads the same._
-- **LG-N4.** A season's leaders appear in under a second on a mid-range phone, at the largest season on offer. _Measured before 16 teams are offered. Not measured yet._
+- **LG-N4.** A season's leaders appear in under a second on a mid-range phone, at the largest season on offer. _Measured when a leaders page is built. There is none yet._
 - **LG-N5.** Tests cover at least 94% of both modules, like the engine.
 - **LG-N6.** Works offline, with no paid service, no server and no account.
 
@@ -386,6 +392,7 @@ Nothing here is dropped without Naftali's say.
 - **24 teams, 120 games each.** Returns when 1,440 games fit the agreed time and size on a mid-range phone.
 - **Managing every team.** Returns when lineups and trades are in, and running two teams adds no extra steps on days you skip.
 - **Minor leagues, if you want them.** Returns when injuries and carry-over are in, so that call-ups have somewhere to come from.
+- **Trades between leagues, and league mergers.** Return when several leagues can run at once and their releases are in: trades (5) for the first, years (6) for the second. Naftali's ideas of December 22, stories 19.36 and 19.37.
 
 ### What changes from the backlog
 

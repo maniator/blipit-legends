@@ -1,3 +1,4 @@
+import { publicFiles } from "@blipit/scene3d/publicFiles";
 import react from "@vitejs/plugin-react";
 import { existsSync } from "fs";
 import path from "path";
@@ -40,7 +41,7 @@ export default defineConfig(({ mode }) => ({
             moduleIds.some((id) => part.test(id.split(path.sep).join("/")));
           if (
             has(
-              /\/node_modules\/three\/|\/features\/broadcast\/(renderer|components\/BroadcastStage)\//,
+              /\/node_modules\/three\/|\/packages\/scene3d\/src\/renderer\/|\/features\/broadcast\/(renderer|components\/BroadcastStage)\//,
             )
           )
             return "assets/broadcast/[name]-[hash].js";
@@ -90,6 +91,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     helpPagesInDev(),
+    publicFiles(),
     offlineList(path.resolve(__dirname, "dist")),
     VitePWA({
       strategies: "injectManifest",
@@ -137,8 +139,9 @@ export default defineConfig(({ mode }) => ({
     // There is no server to load the in-game help's frame from.
     environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
     globals: true,
-    // The usual five seconds are too short for a complete game on GitHub's busy machines.
-    testTimeout: 20_000,
+    // The usual five seconds are too short for a complete game on GitHub's busy machines, where many
+    // tests take 15 to 20 seconds and a slow machine twice that.
+    testTimeout: 60_000,
     setupFiles: ["./test/react-global.ts", "./test/crypto-subtle.ts", "./test/setup.ts"],
     coverage: {
       provider: "v8",

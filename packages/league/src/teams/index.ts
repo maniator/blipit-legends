@@ -28,15 +28,17 @@ export {
   makeAbbreviation,
 } from "./generateDefaultTeam";
 export {
-  AUTOGEN_VERSION,
   type AutogenMarker,
   type AutogenParity,
   type AutogenTheme,
+  type AutogenVersion,
+  autogenVersionFor,
   type GeneratedLeagueTeam,
   generateLeagueTeams,
   type GenerateLeagueTeamsOptions,
   type RosterMinimums,
 } from "./generateLeagueTeams";
+export { MASCOT_ID_LENGTH, parseTeamLogo } from "./logos";
 export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
 export { BATTING_POSITIONS } from "./positions";
 export {

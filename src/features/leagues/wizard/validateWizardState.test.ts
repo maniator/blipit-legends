@@ -9,7 +9,7 @@ import {
   validateWizardState,
   validateWizardStep,
 } from "./validateWizardState";
-import { makeInitialState } from "./wizardReducer";
+import { makeInitialState, type WizardState } from "./wizardReducer";
 
 describe("validateWizardState", () => {
   it("returns no errors for step 1 (always valid)", () => {
@@ -170,4 +170,27 @@ describe("validateWizardStep", () => {
       expect(validateWizardStep({ ...state, managedTeam: { kind: "nobody" } })).toEqual([]);
     },
   );
+});
+
+describe("a season of 16 teams", () => {
+  const withTeams = (teamMode: WizardState["teamMode"], count: number) =>
+    validateWizardState({
+      ...makeInitialState(),
+      step: 2,
+      preset: "standard",
+      seasonLength: "standard",
+      teamMode,
+      selectedTeamIds: Array.from({ length: count }, (_, i) => `ct_${i}`),
+    });
+
+  it("asks for 16 of the player's own teams, or 1 to 15 in a mix", () => {
+    expect(withTeams("handpick", 8)).toEqual([
+      "Handpick mode requires exactly 16 teams (8 selected).",
+    ]);
+    expect(withTeams("handpick", 16)).toEqual([]);
+    expect(withTeams("mixed", 15)).toEqual([]);
+    expect(withTeams("mixed", 16)).toEqual([
+      "Mixed mode requires 1–15 handpicked teams (16 selected).",
+    ]);
+  });
 });

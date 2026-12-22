@@ -88,6 +88,32 @@ describe("umpiresForSeasonGame", () => {
     }
   });
 
+  it("has enough umpires for the eight games a day of two leagues", () => {
+    const leagues = ["e", "w"].map((name) => teamIds.map((id) => `${name}_${id}`));
+    const all = leagues.flatMap(
+      (ids) =>
+        generateSchedule({
+          masterSeed: ids[0],
+          rulesetVersion: CURRENT_RULESET_VERSION,
+          teamIds: ids,
+          divisions: [ids.slice(0, 4), ids.slice(4)],
+          gamesPerTeam: 60,
+          seriesLength: 3,
+          seasonId: "season-1",
+          seasonTeamIdByCustomTeamId: Object.fromEntries(ids.map((id) => [id, id])),
+        }).games,
+    );
+    for (let day = 0; day < 60; day += 3) {
+      const ids = all
+        .filter((game) => game.gameDay === day)
+        .flatMap((game) =>
+          idsOf(umpiresForSeasonGame({ seasonId: "season-1", game, schedule: all })),
+        );
+      expect(ids).toHaveLength(32);
+      expect(new Set(ids).size).toBe(32);
+    }
+  });
+
   it("keeps a crew for the series and moves first base to the plate the next day", () => {
     const long = makeSchedule("season-1", 4);
     for (const seriesId of new Set(long.map((g) => g.seriesId))) {

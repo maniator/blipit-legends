@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { drawDivisions, HEAD_TO_HEAD_RULESET } from "@blipit/league";
 import {
   advanceSeason,
   manageTeam,
@@ -9,13 +10,18 @@ import {
 } from "@feat/league/storage/leagueStore";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import SeasonHomePage from "./index";
 
-vi.mock("rxdb/plugins/react", () => ({ useLiveRxQuery: () => ({ results: [], loading: false }) }));
+vi.mock("rxdb/plugins/react", () => ({
+  useLiveRxQuery: () => ({
+    results: games.map((game) => ({ toJSON: () => game })),
+    loading: false,
+  }),
+}));
 vi.mock("@feat/leagues/context/SeasonContext", () => ({
   SeasonContextProvider: ({ children }: React.PropsWithChildren) => children,
   useSeasonContext: () => ({ season, seasonTeams, loading: false, error: null }),
@@ -28,14 +34,36 @@ vi.mock("@feat/league/storage/leagueStore", () => ({
   simulateGame: vi.fn(),
   simulateNextDay: vi.fn(),
 }));
+vi.mock("@feat/leagues/hooks/usePlayoffs", () => ({ usePlayoffs: () => [] }));
 vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({ keptLeagueGame: vi.fn() }));
+// These read the database themselves. LeaguesHubPage.test.tsx shows them on this page for real.
+vi.mock("@feat/leagues/components/SeasonRecap", () => ({ default: () => <p>Recap</p> }));
+vi.mock("@feat/leagues/components/LeagueChampions", () => ({ default: () => null }));
 vi.mock("@feat/leagues/utils/leftGames", () => ({ mayReplayLeftGames: vi.fn() }));
 
-const seasonTeams = [{ id: "mine", customTeamId: "ct_mine", rosterSnapshot: { name: "Mine" } }];
+const makeTeam = (id: string, name: string) => ({
+  id,
+  customTeamId: `ct_${id}`,
+  rosterSnapshot: { name },
+});
+let seasonTeams = [makeTeam("mine", "Mine")];
+let games: Record<string, unknown>[] = [];
 let season: Record<string, unknown> = {};
 
-const openSeason = (userCustomTeamId: string | null, status = "active") => {
-  season = { id: "s_1", name: "Spring", status, currentGameDay: 0, userCustomTeamId };
+const openSeason = (
+  userCustomTeamId: string | null,
+  rulesetVersion = 1,
+  overrides: Record<string, unknown> = {},
+) => {
+  season = {
+    id: "s_1",
+    name: "Spring",
+    status: "active",
+    currentGameDay: 0,
+    userCustomTeamId,
+    rulesetVersion,
+    ...overrides,
+  };
   return render(
     <MemoryRouter initialEntries={["/leagues/s_1"]}>
       <Routes>
@@ -49,6 +77,8 @@ const click = (testId: string) => act(async () => fireEvent.click(screen.getByTe
 describe("SeasonHomePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    seasonTeams = [makeTeam("mine", "Mine")];
+    games = [];
     vi.mocked(mayReplayLeftGames).mockResolvedValue(true);
     vi.mocked(keptLeagueGame).mockReturnValue(null);
     vi.mocked(advanceSeason).mockResolvedValue({ nextGameId: "sg_1" } as never);
@@ -121,14 +151,80 @@ describe("SeasonHomePage", () => {
     vi.unstubAllGlobals();
   });
 
+  describe("teams with the same record", () => {
+    const makeGame = (home: string, homeScore: number, awayScore: number, away: string) => ({
+      id: `${home}-${away}`,
+      status: "completed",
+      homeSeasonTeamId: home,
+      awaySeasonTeamId: away,
+      boxscore: { homeScore, awayScore },
+    });
+    const teamOrder = () =>
+      screen.getAllByTitle("View team").map((row) => row.querySelector("td")!.textContent);
+
+    // The Owls beat the Foxes, who have by far the better runs.
+    beforeEach(() => {
+      seasonTeams = [
+        makeTeam("f", "Foxes"),
+        makeTeam("o", "Owls"),
+        makeTeam("c", "Crows"),
+        makeTeam("x", "Larks"),
+      ];
+      games = [makeGame("o", 2, 1, "f"), makeGame("f", 20, 0, "c"), makeGame("x", 1, 0, "o")];
+    });
+
+    it("are ordered by their games against each other, and the page says how", () => {
+      openSeason(null, HEAD_TO_HEAD_RULESET);
+      expect(teamOrder()).toEqual(["Larks", "Owls", "Foxes", "Crows"]);
+      expect(screen.getByText(/ordered by their games against each other/)).toBeInTheDocument();
+    });
+
+    it("keep the order by runs in an older season", () => {
+      openSeason(null, HEAD_TO_HEAD_RULESET - 1);
+      expect(teamOrder()).toEqual(["Larks", "Foxes", "Owls", "Crows"]);
+      expect(
+        screen.queryByText(/ordered by their games against each other/),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it("has one table for a season without divisions", () => {
+    openSeason(null);
+    expect(screen.getAllByRole("table")).toEqual([
+      screen.getByRole("table", { name: "Standings" }),
+    ]);
+    expect(screen.queryByText(/Division|League$/)).toBeNull();
+  });
+
+  it("shows a table for each division under the name of its league", () => {
+    const ids = Array.from({ length: 16 }, (_, i) => `ct_${i}`);
+    seasonTeams = ids.map((id) => ({ id, customTeamId: id, rosterSnapshot: { name: `T${id}` } }));
+    const { leagues, divisions } = drawDivisions(ids, { masterSeed: "s", dhEnabled: true });
+    openSeason(null, 1, { leagues, featureFlags: { divisions } });
+
+    expect(screen.getByRole("heading", { name: "East League" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "West League" })).toBeVisible();
+    const table = screen.getByRole("table", { name: "West League, North Division standings" });
+    const names = within(table)
+      .getAllByTitle("View team")
+      .map((row) => row.firstElementChild!.textContent);
+    expect(names.sort()).toEqual(divisions[2].teamIds.map((id) => `T${id}`).sort());
+    expect(screen.getAllByRole("table")).toHaveLength(4);
+
+    const button = screen.getByTestId("simulate-day-button");
+    const isBeforeTables = button.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(isBeforeTables).toBeTruthy();
+  });
+
   describe("the managed team", () => {
     const pick = async (value: string) => {
       fireEvent.change(screen.getByTestId("pick-team-select"), { target: { value } });
       await click("pick-team-button");
     };
 
-    it("is named", () => {
+    it("is named, and marked in the standings", () => {
       openSeason("ct_mine");
+      expect(screen.getByTitle("View team")).toHaveTextContent("Mine Your team");
       expect(screen.getByTestId("managed-team")).toHaveTextContent("Your team: Mine");
       expect(screen.queryByTestId("pick-team-form")).toBeNull();
     });
@@ -184,7 +280,8 @@ describe("SeasonHomePage", () => {
     });
 
     it("is not offered once the season is over", () => {
-      openSeason(null, "complete");
+      openSeason(null, 1, { status: "complete" });
+      expect(screen.getByText("Recap")).toBeVisible();
       expect(screen.queryByTestId("pick-team-form")).toBeNull();
     });
   });

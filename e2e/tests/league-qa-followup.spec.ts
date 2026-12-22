@@ -157,7 +157,7 @@ test.describe("League QA — managed auto-sim CTA", () => {
 
 test.describe("League QA — playing ahead", () => {
   test(
-    "a season can be stopped partway and then played to its champion",
+    "a season can be stopped partway and then played up to its final",
     { tag: "@league" },
     async ({ page }) => {
       test.setTimeout(180_000);
@@ -179,8 +179,9 @@ test.describe("League QA — playing ahead", () => {
       await page.getByTestId("play-to-end-button").click();
       await expect(progress).toContainText(`of ${56 - played} games`, { timeout: 30_000 });
 
-      await expect(page.getByLabel("Season champion")).toBeVisible({ timeout: 120_000 });
-      await expect(page.getByText("Day 14 / 14")).toBeVisible();
+      // The final is left for the player, one game at a time.
+      await expect(page.getByTestId("final-card")).toBeVisible({ timeout: 120_000 });
+      await expect(page.getByTestId("champion-card")).toBeHidden();
       await expect(progress).toBeHidden();
     },
   );

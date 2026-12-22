@@ -1,7 +1,7 @@
+import type { Physique } from "@feat/broadcast/motion/physique";
 import rest from "@feat/broadcast/motion/skeletonRest.json";
 import { BONES, type SolvedPose } from "@feat/broadcast/motion/types";
 import type { CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/types";
-import type { Physique } from "@feat/broadcast/timeline/physique";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
@@ -446,6 +446,7 @@ describe("levels of detail", () => {
     expect(near).toBeLessThan(14000);
     expect(mid).toBeLessThan(5000);
     expect(far).toBeLessThan(1700);
+    expect(triangles(visible(library, catcher, 1).meshes)).toBeLessThan(17000);
     expect(triangles(visible(library, catcher, 90).meshes)).toBeLessThan(2600);
   });
 });

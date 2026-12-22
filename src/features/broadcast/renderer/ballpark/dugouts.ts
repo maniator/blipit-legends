@@ -1,9 +1,9 @@
-import { RUBBER_DISTANCE } from "@feat/broadcast/field/geometry";
+import { PEN, penEnds, penMoundHeight, penPoint, penYaw } from "@feat/broadcast/field/bullpen";
 
 import type { TeamLook } from "../types";
 import { shade } from "./bowl";
 import type { ParkDesign } from "./design";
-import { BULLPEN, DUGOUT, dugoutCentre, fenceAt, offsetPoint, stops, wallAt } from "./layout";
+import { BULLPEN, DUGOUT, dugoutCentre, offsetPoint, stops, wallAt } from "./layout";
 import type { MeshBuilder, Point } from "./meshBuilder";
 import { rowPath } from "./stands";
 import { choose, pick, seedOf } from "./variety";
@@ -67,17 +67,22 @@ const stow = (mid: number, back: number, yaw: number, look: TeamLook, parts: Par
 };
 
 /** Two big drink coolers on a table, with stacks of paper cups. */
-const drinks = (u: number, out: number, { painted, metal }: Parts): void => {
-  painted.box(at(u, out, 0.7), [0.55, 0.02, 0.27], facing(u), "#d3d0c8");
+const drinks = (
+  u: number,
+  out: number,
+  { spot, yaw, parts }: { spot: typeof at; yaw: number; parts: Parts },
+): void => {
+  const { painted, metal } = parts;
+  painted.box(spot(u, out, 0.7), [0.55, 0.02, 0.27], yaw, "#d3d0c8");
   for (const side of [-0.48, 0.48])
-    metal.box(at(u + side, out, 0), [0.025, 0.35, 0.22], facing(u), "#3a3f41");
+    metal.box(spot(u + side, out, 0), [0.025, 0.35, 0.22], yaw, "#3a3f41");
   for (const side of [-0.27, 0.2]) {
-    const base = at(u + side, out, 0.74);
+    const base = spot(u + side, out, 0.74);
     painted.turned(base, [[0.17, 0], [0.19, 0.08], [0.19, 0.42]], "#d96a1e", 12); // prettier-ignore
     painted.turned([base[0], 1.16, base[2]], [[0.2, 0], [0.2, 0.06], [0.05, 0.09], [0, 0.09]], "#ecebe6", 12); // prettier-ignore
   }
   for (const side of [0.42, 0.49])
-    painted.turned(at(u + side, out - 0.12, 0.74), [[0.03, 0], [0.04, 0.3], [0, 0.3]], "#efeeea", 8); // prettier-ignore
+    painted.turned(spot(u + side, out - 0.12, 0.74), [[0.03, 0], [0.04, 0.3], [0, 0.3]], "#efeeea", 8); // prettier-ignore
 };
 
 /** The way to the clubhouse at either end of the back wall: people walk into the dark and are gone. */
@@ -170,8 +175,11 @@ const dugout = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign): 
       i % 3 ? "#c89a5b" : "#2a211b",
     );
   }
-  drinks(from + 1.5, back - 0.45, parts);
-  drinks(to - 3.1, back - 0.4, parts);
+  for (const [u, out] of [
+    [from + 1.5, back - 0.45],
+    [to - 3.1, back - 0.4],
+  ] as const)
+    drinks(u, out, { spot: at, yaw: facing(u), parts });
   // Padded rail with openings at both ends for players to pass through.
   const rail = [...stops(from + 2.6, to - 2.6, 1.9)];
   rail.forEach((u, i) => {
@@ -194,41 +202,71 @@ const dugout = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign): 
   }
 };
 
-const bullpen = (team: 0 | 1, parts: Parts, design: ParkDesign): void => {
-  const side = team === 1 ? 1 : -1;
-  const [a, b] = side > 0
-    ? [fenceAt(BULLPEN.from), fenceAt(BULLPEN.to)]
-    : [fenceAt(-BULLPEN.to), fenceAt(-BULLPEN.from)]; // prettier-ignore
+const bullpen = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign): void => {
+  const [a, b] = penEnds(team);
   const { masonry, painted, metal } = parts;
-  const y = 0.01;
-  masonry.strip(path(a, b, 0.34, y), path(a, b, BULLPEN.depth, y), "#4d6b33");
-  masonry.strip(path(a, b, BULLPEN.depth, 0), path(a, b, BULLPEN.depth, 3.6), design.brick);
+  const { depth, back } = BULLPEN;
+  masonry.strip(path(a, b, depth, 0), path(a, b, depth, back), design.brick);
+  // The top of the wall runs on to the foot of the seats behind it.
+  masonry.strip(path(a, b, depth - 0.06, back), path(a, b, depth + 1.8, back), design.concrete);
   for (const u of [a, b]) {
     const near = at(u, 0.34, 0);
-    const far = at(u, BULLPEN.depth, 0);
-    const raised = (p: Point): Point => [p[0], 2.6, p[2]];
-    painted.quad(near, far, raised(far), raised(near), design.wall);
-    painted.quad(far, near, raised(near), raised(far), design.wall);
+    const far = at(u, depth, 0);
+    const [low, high] = [near, far].map((p): Point => [p[0], 2.6, p[2]]);
+    painted.quad(near, far, high, low, design.wall);
+    painted.quad(far, near, low, high, design.wall);
   }
-  // Two straight throwing lanes alongside the wall, each with a mound, rubber and plate.
-  const middle = wallAt((a + b) / 2);
-  const along = [-middle.nz * side, middle.nx * side] as const;
-  for (const lane of BULLPEN.lanes) {
-    const spot = (t: number, h: number): Point => [
-      middle.x + middle.nx * lane + along[0] * t,
-      h,
-      middle.z + middle.nz * lane + along[1] * t,
-    ];
-    const yaw = Math.atan2(along[0], along[1]);
-    masonry.box(spot(9.2 - RUBBER_DISTANCE, 0), [1.1, 0.012, 1.7], yaw, "#9a5c38");
-    masonry.box(spot(9.2, 0), [1.1, 0.06, 1.7], yaw, "#9a5c38");
-    painted.box(spot(9.2, 0.12), [0.3, 0.012, 0.07], yaw, "#efece5");
-    painted.box(spot(9.2 - RUBBER_DISTANCE, 0.02), [0.21, 0.008, 0.21], yaw, "#efece5");
+
+  /** A place in the pen, and pieces that run along it. */
+  const spot = (along: number, out: number, y: number): Point => {
+    const [x, z] = penPoint(team, { along, out });
+    return [x, y, z];
+  };
+  const yaw = penYaw(team, "field");
+  const lengthways = (from: number, to: number, out: number, y: number, thick: Point): void => {
+    const half = (to - from) / 2;
+    painted.box(spot(from + half, out, y), [half, thick[1], thick[2]], yaw, "#9b7148");
+  };
+  for (const lane of PEN.lanes) {
+    const top = penMoundHeight({ along: PEN.rubber, out: lane });
+    const across = penYaw(team, "plate");
+    painted.box(
+      spot(PEN.rubber + 0.076, lane, top - 0.02),
+      [0.305, 0.016, 0.076],
+      across,
+      "#e9e6df",
+    );
+    painted.box(spot(PEN.plate, lane, 0.003), [0.216, 0.006, 0.216], across, "#e9e6df");
   }
-  for (const u of stops(a + 3, b - 3, 2)) {
-    painted.box(at(u, BULLPEN.depth - 0.55, 0.42), [0.95, 0.03, 0.2], facing(u), "#8c6844");
-    metal.box(at(u, BULLPEN.depth - 0.55, 0), [0.05, 0.21, 0.16], facing(u), "#3a3f41");
+
+  // One long bench of planks with a back to lean on.
+  const { from, to, out } = PEN.bench;
+  for (const slat of [-0.13, 0, 0.13]) lengthways(from, to, out + slat, 0.4, [0, 0.025, 0.055]);
+  for (const y of [0.6, 0.78]) lengthways(from, to, out + 0.27, y, [0, 0.055, 0.018]);
+  for (const s of stops(from + 0.25, to - 0.25, 1.7)) {
+    metal.beam(spot(s, out - 0.16, 0), spot(s, out - 0.16, 0.4), 0.05, "#3a3f41");
+    metal.beam(spot(s, out + 0.2, 0), spot(s, out + 0.31, 0.92), 0.05, "#3a3f41");
+    metal.beam(spot(s, out - 0.18, 0.38), spot(s, out + 0.24, 0.38), 0.05, "#3a3f41");
   }
+  drinks(to + 0.95, out + 0.1, { spot, yaw, parts });
+
+  // The door to the clubhouse, in its frame. The wall it is in curves, unlike the bench.
+  const door = (a + b) / 2 + (team === 1 ? PEN.door : -PEN.door);
+  painted.box(at(door, depth - 0.02, 0), [0.56, 1.06, 0.03], facing(door), design.concrete);
+  painted.box(at(door, depth - 0.05, 0), [0.47, 1.01, 0.03], facing(door), design.steel);
+  metal.box(at(door + 0.36, depth - 0.11, 1), [0.05, 0.02, 0.03], facing(door), "#b9bcbc");
+
+  // A padded rail to lean on, like the one in front of the dugout.
+  const rail = PEN.rail;
+  const posts = stops(rail.from, rail.to, 1.9);
+  posts.forEach((s, i) => {
+    metal.beam(spot(s, rail.out, 0), spot(s, rail.out, 1.02), 0.06, design.steel);
+    const next = posts[i + 1];
+    if (next === undefined) return;
+    const pad = shade(look.primary, 0.5);
+    metal.beam(spot(s, rail.out, 1.02), spot(next, rail.out, 1.02), 0.13, pad);
+    metal.beam(spot(s, rail.out, 0.5), spot(next, rail.out, 0.5), 0.04, design.steel);
+  });
 };
 
 export const buildDugouts = (
@@ -238,6 +276,6 @@ export const buildDugouts = (
 ): void => {
   dugout(0, teams[0], parts, design);
   dugout(1, teams[1], parts, design);
-  bullpen(0, parts, design);
-  bullpen(1, parts, design);
+  bullpen(0, teams[0], parts, design);
+  bullpen(1, teams[1], parts, design);
 };

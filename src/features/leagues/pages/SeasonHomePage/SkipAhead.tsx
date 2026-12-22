@@ -18,15 +18,19 @@ import {
 const DAYS_IN_WEEK = 7;
 
 /** What to ask first, or null for a week without a team of the player's own. */
-const questionFor = (days: number | undefined, managesTeam: boolean): string | null => {
+const questionFor = (
+  days: number | undefined,
+  { managesTeam, stopsBefore }: Pick<Props, "managesTeam" | "stopsBefore">,
+): string | null => {
   if (days !== undefined) {
     return managesTeam
       ? "This also plays your team's games this week, without you managing them. Continue?"
       : null;
   }
+  const games = `This plays all the games that are left${stopsBefore ? ` before the ${stopsBefore}` : ""}`;
   return managesTeam
-    ? "This plays all the games that are left, also your team's, without you managing them. Continue?"
-    : "This plays all the games that are left. Continue?";
+    ? `${games}, also your team's, without you managing them. Continue?`
+    : `${games}. Continue?`;
 };
 
 const countGames = (count: number): string => `${count} ${count === 1 ? "game" : "games"}`;
@@ -34,6 +38,8 @@ const countGames = (count: number): string => `${count} ${count === 1 ? "game" :
 interface Props {
   seasonId: string;
   managesTeam: boolean;
+  /** Playoff games are played one at a time, so skipping stops before them. Null without any. */
+  stopsBefore?: "final" | "playoffs" | null;
   /** Game days left, today included. */
   daysLeft: number;
   /** Something else is being simulated. */
@@ -48,6 +54,7 @@ interface Props {
 const SkipAhead: React.FunctionComponent<Props> = ({
   seasonId,
   managesTeam,
+  stopsBefore = null,
   daysLeft,
   disabled,
   onBusy,
@@ -80,7 +87,7 @@ const SkipAhead: React.FunctionComponent<Props> = ({
 
   const play = async (days?: number) => {
     if (runRef.current) return;
-    const question = questionFor(days, managesTeam);
+    const question = questionFor(days, { managesTeam, stopsBefore });
     if (question !== null && !window.confirm(question)) return;
     // Before anything is awaited, so that a second click can't start another run.
     const run = new AbortController();
@@ -163,7 +170,7 @@ const SkipAhead: React.FunctionComponent<Props> = ({
             disabled={disabled}
             data-testid="play-to-end-button"
           >
-            <Icon name="skip" /> Play to the end
+            <Icon name="skip" /> Play to the {stopsBefore ?? "end"}
           </GameActionBtn>
         </GameActionRow>
       )}

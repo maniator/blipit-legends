@@ -144,6 +144,20 @@ describe("customTeamToPlayerOverrides", () => {
     expect(overrides["p1"].contactMod).toBe(10);
   });
 
+  it("passes the stats on as they are, next to the rounded presets", () => {
+    const team = makeTeam();
+    team.roster.lineup[0].batting = { contact: 48, power: 63, speed: 71, stamina: 55 };
+    team.roster.pitchers[0].pitching = { velocity: 83, control: 58, movement: 66, stamina: 72 };
+    const overrides = customTeamToPlayerOverrides(team);
+    expect(overrides["p1"].stats).toEqual({ contact: 48, power: 63, speed: 71, stamina: 55 });
+    expect(overrides["p4"].stats).toMatchObject({
+      velocity: 83,
+      control: 58,
+      movement: 66,
+      stamina: 72,
+    });
+  });
+
   it("includes pitching mods for pitchers", () => {
     const overrides = customTeamToPlayerOverrides(makeTeam());
     expect(overrides["p4"].velocityMod).toBeDefined();

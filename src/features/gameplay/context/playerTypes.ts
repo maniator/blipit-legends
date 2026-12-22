@@ -4,6 +4,11 @@ export type Handedness = "R" | "L" | "S";
 
 export type ModPreset = -20 | -10 | -5 | 0 | 5 | 10 | 20;
 
+/** Ratings from 0 to 100 as the team editor shows them, not rounded to a preset. */
+export type PlayerStats = Partial<
+  Record<"contact" | "power" | "speed" | "velocity" | "control" | "movement" | "stamina", number>
+>;
+
 export type PlayerCustomization = {
   nickname?: string;
   /** Defensive position string (e.g. "C", "LF") — populated for custom-team players. */
@@ -22,6 +27,8 @@ export type PlayerCustomization = {
   pitchingRole?: "SP" | "RP" | "SP/RP";
   /** Glove rating, 0-100. Absent until someone sets it: the game then uses the player's estimate. */
   fielding?: number;
+  /** What the presets above were rounded from. Only the new engine reads these. */
+  stats?: PlayerStats;
 };
 
 export type TeamCustomPlayerOverrides = Record<string, PlayerCustomization>;

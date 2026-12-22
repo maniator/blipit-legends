@@ -1,4 +1,3 @@
-import { mq } from "@shared/utils/mediaQueries";
 import { Link } from "react-router";
 import styled, { css } from "styled-components";
 
@@ -6,6 +5,16 @@ export const PageTitle = styled.h1`
   font-size: ${({ theme }) => theme.fontSizes.h1};
   color: ${({ theme }) => theme.colors.textPrimary};
   margin: 0 0 ${({ theme }) => theme.spacing.xl};
+`;
+
+/** The season's days are one long list, up to several screens above today. */
+export const GoToDayLink = styled.a`
+  display: inline-flex;
+  align-items: center;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  margin-bottom: ${({ theme }) => theme.spacing.sm};
+  color: ${({ theme }) => theme.colors.accentPrimary};
+  font-size: ${({ theme }) => theme.fontSizes.body};
 `;
 
 export const ScheduleList = styled.div`
@@ -17,6 +26,8 @@ export const ScheduleList = styled.div`
 export const DaySection = styled.section``;
 
 export const DayHeader = styled.h2`
+  scroll-margin-top: ${({ theme }) => theme.spacing.md};
+  outline: none;
   font-size: ${({ theme }) => theme.fontSizes.subLg};
   color: ${({ theme }) => theme.colors.textHint};
   font-weight: 600;
@@ -61,6 +72,7 @@ export const FinishedGameRow = styled(Link)`
   }
 `;
 
+/** Wide enough for three letters, so that the @ signs line up on a phone. */
 const teamColumn = css`
   font-weight: 600;
   color: ${({ theme }) => theme.colors.textPrimary};
@@ -69,16 +81,6 @@ const teamColumn = css`
 
 export const GameRowAway = styled.span`
   ${teamColumn}
-  /* Three-letter names line up at the @. Full names differ too much in length for that. */
-  text-align: right;
-
-  ${mq.notMobile} {
-    text-align: left;
-  }
-
-  ${mq.phoneLandscape} {
-    text-align: left;
-  }
 `;
 
 export const GameRowHome = styled.span`

@@ -102,8 +102,8 @@ export const NumberTh = styled(Th)`
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.s6};
 `;
 
-export const NameTd = styled(Td)`
-  padding-left: 0;
+export const NameTd = styled(Td)<{ $indented?: boolean }>`
+  padding-left: ${({ theme, $indented }) => ($indented ? theme.spacing.md : 0)};
   white-space: normal;
 `;
 

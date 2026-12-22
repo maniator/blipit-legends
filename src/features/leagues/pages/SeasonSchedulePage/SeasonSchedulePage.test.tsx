@@ -13,6 +13,10 @@ import SeasonSchedulePage from "./index";
 
 vi.mock("rxdb/plugins/react", () => ({ useLiveRxQuery: vi.fn() }));
 vi.mock("@feat/league/storage/leagueStore", () => ({ simulateGame: vi.fn() }));
+vi.mock("@feat/teamLogos/hooks/useSavedTeams", () => ({ useSavedTeams: () => new Map() }));
+vi.mock("@feat/teamLogos/components/TeamLogo", () => ({
+  default: ({ team }: { team?: { name: string } }) => <i>{`[${team?.name}]`}</i>,
+}));
 vi.mock("@feat/leagues/context/SeasonContext", () => ({
   SeasonContextProvider: ({ children }: React.PropsWithChildren) => children,
   useSeasonContext: () => ({ season, seasonTeams, loading: false, error: null }),
@@ -49,9 +53,9 @@ const keepGame = (managedTeam: 0 | 1 | null) =>
 
 const openSchedule = (
   status: string,
-  { userCustomTeamId = null, ...gameOverrides }: Record<string, unknown> = {},
+  { userCustomTeamId = null, currentGameDay = 0, ...gameOverrides }: Record<string, unknown> = {},
 ) => {
-  season = { id: "s_1", name: "Spring", status, currentGameDay: 0, userCustomTeamId };
+  season = { id: "s_1", name: "Spring", status, currentGameDay, userCustomTeamId };
   const game = {
     id: "sg_1",
     gameDay: 0,
@@ -88,6 +92,24 @@ describe("SeasonSchedulePage", () => {
     expect(screen.getByTestId("watch-game-sg_1")).toBeEnabled();
   });
 
+  it("goes to the current day, which can be far down a long season", () => {
+    openSchedule("active", { currentGameDay: 30, gameDay: 30 });
+    const today = screen.getByRole("heading", { name: "Day 31" });
+    // On the heading itself: other test files leave their own version on the prototype.
+    today.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByRole("link", { name: "Go to day 31" }));
+    expect(today.scrollIntoView).toHaveBeenCalledOnce();
+    expect(today).toHaveFocus();
+  });
+
+  it.each([
+    ["on the first day", "active", 0],
+    ["once the season is over", "complete", 13],
+  ])("has no link to the current day %s", (_, status, currentGameDay) => {
+    openSchedule(status, { currentGameDay });
+    expect(screen.queryByRole("link", { name: /Go to day/ })).not.toBeInTheDocument();
+  });
+
   it("opens a game at its own address", () => {
     openSchedule("active");
     fireEvent.click(screen.getByTestId("watch-game-sg_1"));
@@ -111,10 +133,10 @@ describe("SeasonSchedulePage", () => {
     expect(screen.queryByTestId("watch-game-sg_1")).not.toBeInTheDocument();
   });
 
-  it("has both the full and the short name of each team", () => {
+  it("has the logo, the short and the full name of each team", () => {
     openSchedule("active");
     const row = screen.getByTestId("game-row-sg_1");
-    expect(row).toHaveTextContent("FOXFoxes@OWLBoise Owls");
+    expect(row).toHaveTextContent("[Foxes]FOXFoxes@[Owls]OWLBoise Owls");
   });
 
   it("opens the box score of a finished game", () => {

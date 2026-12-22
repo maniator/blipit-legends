@@ -26,6 +26,10 @@ describe("friendlyImportError", () => {
       /not a valid BlipIt Baseball Legends save file/i,
     );
   });
+  it("says that a file needs a newer version of the app", () => {
+    const raw = "This save was created with a newer version of the app. Update first to import.";
+    expect(friendlyImportError(raw)).toBe(raw);
+  });
   it("returns generic message for other errors", () => {
     expect(friendlyImportError("Network timeout")).toMatch(/Import failed/i);
   });

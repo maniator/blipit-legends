@@ -2,6 +2,8 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
+    // Some tests make hundreds of schedules, which takes GitHub's machines longer than five seconds.
+    testTimeout: 60_000,
     environment: "node",
     include: ["src/**/*.test.ts"],
     coverage: {

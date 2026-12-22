@@ -80,6 +80,7 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
     playerOverrides,
     lineupPositions,
     gameInstanceId,
+    countsAs,
     slotHistory,
   } = useGameContext();
   const teamDoc = useTeamWithRoster(teams[activeTeam]);
@@ -125,7 +126,9 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
 
     // Exclude the current game so that live gameStats can always be merged on top
     // without double-counting after game-over commit finishes writing to DB.
-    GameHistoryStore.getCareerStats(playerKeys, { excludeGameId: gameInstanceId ?? undefined })
+    GameHistoryStore.getCareerStats(playerKeys, {
+      excludeGameId: countsAs ?? gameInstanceId ?? undefined,
+    })
       .then((results) => {
         if (cancelled) return;
         const byPlayerId: Record<string, BatterStat> = {};
@@ -141,7 +144,7 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
     return () => {
       cancelled = true;
     };
-  }, [statsMode, lineupIds, gameInstanceId]);
+  }, [statsMode, lineupIds, countsAs, gameInstanceId]);
 
   // Career mode = persisted history (prior completed games) + current game so far.
   // This updates live during gameplay (gameStats re-computes on every playLog change)

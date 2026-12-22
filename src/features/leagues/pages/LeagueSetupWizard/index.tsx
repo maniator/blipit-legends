@@ -14,6 +14,7 @@ import {
 } from "@feat/league/utils/seasonName";
 import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
 import { useActiveSeason } from "@feat/leagues/hooks/useActiveSeason";
+import { seasonFormatText } from "@feat/leagues/utils/seasonPresets";
 import Icon from "@shared/components/Icon";
 import ModalShell from "@shared/components/ModalShell";
 import StatusBanner from "@shared/components/StatusBanner";
@@ -25,21 +26,24 @@ import { type BallgameDb, getDb } from "@storage/db";
 import type { TeamRecord } from "@storage/types";
 
 import { PARITY_LABELS, parityFromSlider } from "../../wizard/parityFromSlider";
-import { managedTeamId, seasonTeamsRecipe } from "../../wizard/seasonTeams";
+import { managedTeamId, plannedDivisions, seasonTeamsRecipe } from "../../wizard/seasonTeams";
 import { validateAllSteps, validateWizardStep } from "../../wizard/validateWizardState";
 import type { WizardState } from "../../wizard/wizardReducer";
 import {
   clearWizardState,
   loadWizardState,
   makeInitialState,
+  PLAYOFFS,
   saveWizardState,
+  seasonFormatOf,
   wizardReducer,
 } from "../../wizard/wizardReducer";
+import DivisionsStep from "./DivisionsStep";
+import FormatStep from "./FormatStep";
 import ManagedTeamPicker from "./ManagedTeamPicker";
 import {
   ActionButton,
   CheckboxRow,
-  DisabledBadge,
   ErrorList,
   ErrorText,
   FieldGroup,
@@ -63,42 +67,6 @@ import {
 // Step renderers
 // ---------------------------------------------------------------------------
 
-function Step1(): React.ReactElement {
-  return (
-    <StepContainer>
-      <StepTitle>Format &amp; Length</StepTitle>
-      <FieldGroup>
-        <div>
-          <FieldLabel>Preset</FieldLabel>
-          <RadioRow>
-            <RadioOption>
-              <input type="radio" checked readOnly />
-              Mini (8 teams)
-            </RadioOption>
-            <RadioOption style={{ opacity: 0.5 }}>
-              <input type="radio" disabled />
-              Standard <DisabledBadge>Coming soon</DisabledBadge>
-            </RadioOption>
-          </RadioRow>
-        </div>
-        <div>
-          <FieldLabel>Season length</FieldLabel>
-          <RadioRow>
-            <RadioOption>
-              <input type="radio" checked readOnly />
-              Sprint (14 games/team)
-            </RadioOption>
-            <RadioOption style={{ opacity: 0.5 }}>
-              <input type="radio" disabled />
-              Full <DisabledBadge>Coming soon</DisabledBadge>
-            </RadioOption>
-          </RadioRow>
-        </div>
-      </FieldGroup>
-    </StepContainer>
-  );
-}
-
 interface Step2Props {
   state: WizardState;
   dispatch: React.Dispatch<Parameters<typeof wizardReducer>[1]>;
@@ -107,6 +75,7 @@ interface Step2Props {
 }
 
 function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.ReactElement {
+  const { teams } = seasonFormatOf(state);
   const parityLabel = PARITY_LABELS[parityFromSlider(state.autogenParity)];
   return (
     <StepContainer>
@@ -133,11 +102,11 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
           <div>
             <FieldLabel>
               {state.teamMode === "handpick"
-                ? "Select exactly 8 teams"
+                ? `Select exactly ${teams} teams`
                 : "Select teams to include (rest auto-generated)"}
             </FieldLabel>
             {state.teamMode === "mixed" && (
-              <FieldHint>Handpick at least 1 team and at most 7 teams.</FieldHint>
+              <FieldHint>Handpick at least 1 team and at most {teams - 1} teams.</FieldHint>
             )}
             {customTeams.length === 0 ? (
               <p style={{ margin: 0, fontSize: "12px", opacity: 0.7 }}>
@@ -262,6 +231,24 @@ function Step5({ state, dispatch, errors }: Step5Props): React.ReactElement {
   );
 }
 
+/** "East League: North Division, South Division", a line for each league. */
+function DivisionNames({ state }: { state: WizardState }): React.ReactElement {
+  const { leagues, divisions } = plannedDivisions(state);
+  return (
+    <>
+      {leagues.map(({ id, name }) => (
+        <div key={id}>
+          {name}:{" "}
+          {divisions
+            .filter(({ leagueId }) => leagueId === id)
+            .map((division) => division.name)
+            .join(", ")}
+        </div>
+      ))}
+    </>
+  );
+}
+
 interface Step6Props {
   state: WizardState;
   dispatch: React.Dispatch<Parameters<typeof wizardReducer>[1]>;
@@ -290,10 +277,18 @@ function Step6({
     <StepContainer>
       <StepTitle>Review &amp; Create</StepTitle>
       <SummaryTable>
-        <SummaryKey>Preset</SummaryKey>
-        <SummaryValue>Mini · Sprint</SummaryValue>
+        <SummaryKey>Format</SummaryKey>
+        <SummaryValue>{seasonFormatText(state)}</SummaryValue>
+        <SummaryKey>Playoffs</SummaryKey>
+        <SummaryValue>
+          {seasonFormatOf(state).hasDivisions
+            ? "Four teams of each league"
+            : PLAYOFFS[state.playoffFormat].label}
+        </SummaryValue>
         <SummaryKey>Leagues</SummaryKey>
-        <SummaryValue>{state.leagueCount}</SummaryValue>
+        <SummaryValue>
+          {seasonFormatOf(state).hasDivisions ? <DivisionNames state={state} /> : state.leagueCount}
+        </SummaryValue>
         <SummaryKey>Teams</SummaryKey>
         <SummaryValue>{teamModeLabel}</SummaryValue>
         {state.teamMode !== "handpick" && (
@@ -359,6 +354,7 @@ const STEP_LABELS: Record<number, string> = {
   1: "Format",
   2: "Teams",
   5: "Seed",
+  3: "Divisions",
   6: "Review",
 };
 
@@ -434,17 +430,20 @@ function LeagueSetupWizardInner(): React.ReactElement {
           seasonName: state.seasonName,
           autogenSeed: state.autogenSeed,
           dhEnabled: true,
+          playoffFormat: state.playoffFormat,
+          format: { preset: state.preset, seasonLength: state.seasonLength },
           autogenOptions: {
-            count: 8,
+            count: seasonFormatOf(state).teams,
             theme: state.autogenTheme,
             parity: parityFromSlider(state.autogenParity),
           },
+          divisionSetup: state.divisionSetup,
           managedTeamIndex:
             state.managedTeam?.kind === "generated" ? state.managedTeam.index : null,
         });
       } else {
         // Mixed or handpick: selectedTeamIds are the user's custom teams.
-        // For mixed mode, fill remaining slots (up to 8) with autogenerated teams.
+        // For mixed mode, fill remaining slots with autogenerated teams.
         const db = await getDb();
         const allTeamIds = [...state.selectedTeamIds];
 
@@ -465,15 +464,17 @@ function LeagueSetupWizardInner(): React.ReactElement {
         season = await createSeason({
           name: seasonNameOr(state.seasonName, DEFAULT_SEASON_NAME),
           masterSeed: state.masterSeed,
-          preset: "mini",
-          seasonLength: "sprint",
+          preset: state.preset,
+          seasonLength: state.seasonLength,
           leagues: state.leagues.map((l) => ({
             id: l.id,
             name: l.name,
             teamIds: allTeamIds,
             dhEnabled: true,
           })),
+          divisionSetup: state.divisionSetup,
           userCustomTeamId: managedTeamId(state, allTeamIds),
+          playoffFormat: state.playoffFormat,
         });
       }
       clearWizardState();
@@ -546,7 +547,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
   const stepContent = (() => {
     switch (state.step) {
       case 1:
-        return <Step1 />;
+        return <FormatStep state={state} dispatch={dispatch} />;
       case 2:
         return (
           <Step2
@@ -558,6 +559,15 @@ function LeagueSetupWizardInner(): React.ReactElement {
         );
       case 5:
         return <Step5 state={state} dispatch={dispatch} errors={currentStepErrors} />;
+      case 3:
+        return (
+          <DivisionsStep
+            state={state}
+            dispatch={dispatch}
+            ownTeams={customTeams}
+            errors={currentStepErrors}
+          />
+        );
       case 6:
         return (
           <Step6

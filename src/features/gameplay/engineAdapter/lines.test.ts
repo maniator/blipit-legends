@@ -26,6 +26,17 @@ const metres = (m: number, angle: number) =>
     over: { launch: { angle, speed: 35, spray: 0 }, landing: [0, m] },
   } as unknown as Play);
 
+/** Gives balls that nobody catches a runner to throw out at second. */
+const someoneOnFirst = ({ bases, batting, teams }: Situation): void => {
+  if (bases[0]) return;
+  const [side, field] = [teams[batting], teams[1 - batting]];
+  const onBase = bases.map((runner) => runner?.id);
+  const id = [8, 7, 6]
+    .map((back) => side.batting[(side.up + back) % 9])
+    .find((one) => !onBase.includes(one))!;
+  bases[0] = { id, pitcher: field.fielders.P, earned: true };
+};
+
 /** Gives fly balls a runner who may tag up, when nobody is on. */
 const someoneOnSecond = ({ bases, batting, teams }: Situation): void => {
   if (bases.some(Boolean)) return;
@@ -86,13 +97,14 @@ describe("how an out is told", () => {
 
   it("doesn't call a ball in the air that dropped a ground ball", () => {
     const told = new Map<string, number>();
-    for (let seed = 1; seed <= 12 && told.size < 2; seed++) {
+    for (let seed = 1; seed <= 40 && told.size < 2; seed++) {
       const game = startNewEngineGame(seed);
       let said = 0;
       game.playOut(() => {
         const event = game.events().at(-1);
         const lines = game.log.slice(said);
         said = game.log.length;
+        game.arrange(someoneOnFirst);
         if (event?.kind !== "pitch") return;
         const grounded = event.contact?.endsWith("grounder");
         for (const start of ["Ground ball to the infield", "Nobody catches it"]) {

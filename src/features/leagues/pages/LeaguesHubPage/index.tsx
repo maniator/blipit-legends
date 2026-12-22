@@ -1,12 +1,19 @@
 import * as React from "react";
 
 import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
-import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
+import ChampionBanners from "@feat/leagues/components/ChampionBanners";
+import NextSeasonButton from "@feat/leagues/components/NextSeasonButton";
+import { NextSteps, StepLink } from "@feat/leagues/components/NextSeasonButton/styles";
+import SeasonRecap from "@feat/leagues/components/SeasonRecap";
+import { SectionHeading } from "@feat/leagues/components/SeasonRecap/styles";
+import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
+import { seasonFormatText } from "@feat/leagues/utils/seasonPresets";
+import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate } from "react-router";
-import { RxDatabaseProvider, useLiveRxQuery } from "rxdb/plugins/react";
+import { RxDatabaseProvider } from "rxdb/plugins/react";
 
 import type { BallgameDb } from "@storage/db";
 import { getDb } from "@storage/db";
@@ -37,26 +44,24 @@ const ALL_TEAMS_QUERY = { selector: {} };
 const LeaguesHubPageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
 
-  const { results: seasonResults, loading: seasonsLoading } = useLiveRxQuery<SeasonRecord>({
-    collection: "seasons",
-    query: ALL_SEASONS_QUERY,
-  });
-
-  const { results: teamResults, loading: teamsLoading } = useLiveRxQuery<TeamRecord>({
-    collection: "teams",
-    query: ALL_TEAMS_QUERY,
-  });
-
-  const seasons = React.useMemo(
-    () => seasonResults.map((d) => d.toJSON() as unknown as SeasonRecord),
-    [seasonResults],
+  const { records: seasons, loading: seasonsLoading } = useStoredRecords<SeasonRecord>(
+    "seasons",
+    ALL_SEASONS_QUERY,
+  );
+  const { records: clubs, loading: teamsLoading } = useStoredRecords<TeamRecord>(
+    "teams",
+    ALL_TEAMS_QUERY,
   );
 
   const loading = seasonsLoading || teamsLoading;
-  const hasCustomTeams = teamResults.length > 0;
+  const hasCustomTeams = clubs.length > 0;
 
   const activeSeason = seasons.find((s) => s.status === "active") ?? null;
   const historicalSeasons = seasons.filter((s) => s.status !== "active");
+  const wonSeasons = React.useMemo(
+    () => seasons.filter((s) => s.status === "complete" && s.championTeamId),
+    [seasons],
+  );
   const hasAnySeasons = seasons.length > 0;
 
   if (loading) {
@@ -175,6 +180,19 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
   // State 5 — Zero active + N historical
   if (!activeSeason && historicalSeasons.length > 0) {
     const lastSeason = historicalSeasons[0];
+    const nextSteps = (
+      <NextSteps>
+        <NextSeasonButton season={lastSeason} />
+        <StepLink to="/leagues/new" data-testid="hub-start-new-season">
+          Start a New Season
+        </StepLink>
+        <StepLink to={`/leagues/${lastSeason.id}`} data-testid="hub-view-champion">
+          {lastSeason.status === "complete"
+            ? "View season"
+            : `View last season: ${lastSeason.name}`}
+        </StepLink>
+      </NextSteps>
+    );
     return (
       <PageContainer data-testid="leagues-hub">
         <PageHeader>
@@ -183,31 +201,24 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
           </BackBtn>
         </PageHeader>
         <PageTitle>Leagues</PageTitle>
-        <BodyText>Welcome back. Start a new season or revisit your champions.</BodyText>
-        <SectionActions>
-          <ActionLink
-            href="/leagues/new"
-            onClick={(e: React.MouseEvent) => {
-              e.preventDefault();
-              navigate("/leagues/new");
-            }}
-            data-testid="hub-start-new-season"
-          >
-            Start a New Season
-          </ActionLink>
-          <SecondaryLink
-            href={`/leagues/${lastSeason.id}`}
-            onClick={(e: React.MouseEvent) => {
-              e.preventDefault();
-              navigate(`/leagues/${lastSeason.id}`);
-            }}
-            data-testid="hub-view-champion"
-          >
-            {lastSeason.status === "complete" ? "View champion" : "View last season"}:{" "}
-            {lastSeason.name}
-          </SecondaryLink>
-        </SectionActions>
-        {historicalSeasons.length > 1 && pastSeasons}
+        {lastSeason.status === "complete" ? (
+          <SeasonRecap season={lastSeason} backLabel="Leagues">
+            {nextSteps}
+          </SeasonRecap>
+        ) : (
+          <>
+            <BodyText>Your last season ended early. What comes next?</BodyText>
+            {nextSteps}
+          </>
+        )}
+        {wonSeasons.length > 0 && (
+          <section aria-labelledby="champions">
+            <SectionHeading id="champions">Your champions</SectionHeading>
+            <ChampionBanners seasons={wonSeasons} playOnAfter={lastSeason} />
+          </section>
+        )}
+        {/* Won seasons already have a banner that opens them. */}
+        {historicalSeasons.length > Math.max(1, wonSeasons.length) && pastSeasons}
       </PageContainer>
     );
   }
@@ -215,9 +226,8 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
   // State 3 — Active season, no historical
   // State 4 — Active season + historical
   if (activeSeason) {
-    const totalGameDays = getTotalGameDays(activeSeason.preset, activeSeason.seasonLength);
-    const displayDay = Math.min(activeSeason.currentGameDay + 1, totalGameDays);
-    const progressText = `Continue: ${activeSeason.name} · Day ${displayDay} / ${totalGameDays}`;
+    const { day, totalDays, playoffs } = seasonProgressOf(activeSeason);
+    const progressText = `Continue: ${activeSeason.name} · ${playoffs ?? `Day ${day} / ${totalDays}`}`;
     const progressId = "hub-season-progress";
 
     return (
@@ -239,9 +249,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
             data-testid="hub-continue-card"
           >
             <ContinueTitle>{progressText}</ContinueTitle>
-            <ContinueSub id={progressId}>
-              {activeSeason.preset} · {activeSeason.seasonLength} season
-            </ContinueSub>
+            <ContinueSub id={progressId}>{seasonFormatText(activeSeason)}</ContinueSub>
           </ContinueCard>
 
           <SectionCard>

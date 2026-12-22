@@ -17,47 +17,41 @@ import {
   customTeamToPlayerOverrides,
 } from "@feat/customTeams/adapters/customTeamAdapter";
 import { umpiresForSeasonGame } from "@feat/gameplay/umpires/assignUmpires";
-import { selectPitchers } from "@feat/league/sim/aiRotationPolicy";
-import type {
-  SeasonGameRecord,
-  SeasonPlayerStateRecord,
-  SeasonTeamRecord,
-} from "@feat/league/storage/types";
+import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 
 import type { BallgameDb } from "@storage/db";
 import type { ExhibitionGameSetup, TeamWithRoster } from "@storage/types";
 
 import { loadSeasonTeamRoster } from "./loadSeasonTeamRoster";
+import { starterChoices } from "./starterChoices";
 
 /**
- * Index of the pitcher whose turn it is to start, or null (the first one listed) for a team
- * without starters or without rest records.
+ * Index of the pitcher who starts, or null (the first one listed) for a team without starters or
+ * without rest records. A chosen starter who isn't rested any more gives way to the next in turn.
  */
 async function pickStarterIdx(
   db: BallgameDb,
   seasonTeam: SeasonTeamRecord,
   team: TeamWithRoster,
   rulesetVersion: number,
+  chosenId: string | null,
 ): Promise<number | null> {
-  const states = await db.seasonPlayerState
-    .find({ selector: { seasonTeamId: seasonTeam.id } })
-    .exec();
-  const { startingPitcherId } = selectPitchers({
-    seasonTeamId: seasonTeam.id,
-    rosterSnapshot: { pitchers: team.roster.pitchers },
-    playerStates: states.map((doc) => doc.toJSON() as unknown as SeasonPlayerStateRecord),
-    rulesetVersion,
-  });
-  const idx = team.roster.pitchers.findIndex((pitcher) => pitcher.id === startingPitcherId);
+  const choices = await starterChoices(db, seasonTeam.id, team, rulesetVersion);
+  const starter =
+    choices.find(({ id, isRested }) => id === chosenId && isRested) ??
+    choices.find(({ isNext }) => isNext);
+  const idx = team.roster.pitchers.findIndex((pitcher) => pitcher.id === starter?.id);
   return idx >= 0 ? idx : null;
 }
 
+/** @param chosenStarters Who the player wants to start, away and home. */
 export async function buildSeasonGameSetup(
   db: BallgameDb,
   game: SeasonGameRecord,
   homeSeasonTeam: SeasonTeamRecord,
   awaySeasonTeam: SeasonTeamRecord,
   managedTeam: 0 | 1 | null,
+  chosenStarters: [string | null, string | null] = [null, null],
 ): Promise<ExhibitionGameSetup> {
   const [homeTeam, awayTeam, seasonDoc] = await Promise.all([
     loadSeasonTeamRoster(db, homeSeasonTeam),
@@ -74,8 +68,8 @@ export async function buildSeasonGameSetup(
 
   const rulesetVersion = seasonDoc?.rulesetVersion ?? 1;
   const [awayStarterIdx, homeStarterIdx] = await Promise.all([
-    pickStarterIdx(db, awaySeasonTeam, awayTeam, rulesetVersion),
-    pickStarterIdx(db, homeSeasonTeam, homeTeam, rulesetVersion),
+    pickStarterIdx(db, awaySeasonTeam, awayTeam, rulesetVersion, chosenStarters[0]),
+    pickStarterIdx(db, homeSeasonTeam, homeTeam, rulesetVersion, chosenStarters[1]),
   ]);
 
   const schedule = await db.seasonGames.find({ selector: { seasonId: game.seasonId } }).exec();

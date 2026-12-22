@@ -25,16 +25,30 @@ const spreadBy =
     return ratings;
   };
 
-/** The team editor's numbers, 0 to 100, as the engine's: 60 is average. */
-const fromEditor = (stat: number): number => (stat - 60) / 3;
+/** What the teams that the app makes and ships average, in the team editor's numbers from 0 to 100. */
+const HITTING = 50;
+const SPEED = 45;
+const PITCHING = 53;
+const fromEditor = (stat: number, average: number): number => (stat - average) / 3;
 
 /** Three stats that share a budget above a floor, as the app's team generator makes them. */
-const shareOut = (floor: number, budget: number, roll: (name: string) => number): number[] => {
+const shareOut = (
+  floor: number,
+  budget: number,
+  average: number,
+  roll: (name: string) => number,
+): number[] => {
   const weights = [0, 1, 2].map((i) => roll(`a${i}`) + roll(`b${i}`));
   const all = weights.reduce((sum, weight) => sum + weight, 0);
-  return weights.map((weight) => fromEditor(floor + (budget * weight) / all));
+  return weights.map((weight) => fromEditor(floor + (budget * weight) / all, average));
 };
-const near = (middle: number, roll: number): number => fromEditor(middle + (roll - 0.5) * 16);
+const near =
+  (average: number) =>
+  (middle: number, roll: number): number =>
+    fromEditor(middle + (roll - 0.5) * 16, average);
+const hits = near(HITTING);
+const runs = near(SPEED);
+const pitches = near(PITCHING);
 
 /**
  * The kinds of teams the app has. Starter teams come with it, generated ones share a budget of
@@ -42,18 +56,20 @@ const near = (middle: number, roll: number): number => fromEditor(middle + (roll
  */
 export const TEAM_KINDS: Record<"starter" | "generated" | "strong", Rate> = {
   starter: (roll) => ({
-    contact: near(53, roll("contact")),
-    power: near(57, roll("power")),
-    speed: near(41, roll("speed")),
+    contact: hits(53, roll("contact")),
+    power: hits(57, roll("power")),
+    speed: runs(41, roll("speed")),
     stamina: 0,
-    velocity: near(57, roll("velocity")),
-    control: near(55, roll("control")),
-    movement: near(48, roll("movement")),
+    velocity: pitches(57, roll("velocity")),
+    control: pitches(55, roll("control")),
+    movement: pitches(48, roll("movement")),
     fielding: 0,
   }),
   generated: (roll) => {
-    const [contact, power, speed] = shareOut(20, 90, (name) => roll(`hit${name}`));
-    const [velocity, control, movement] = shareOut(25, 85, (name) => roll(`pitch${name}`));
+    const [contact, power, speed] = shareOut(20, 90, HITTING, (name) => roll(`hit${name}`));
+    const [velocity, control, movement] = shareOut(25, 85, PITCHING, (name) =>
+      roll(`pitch${name}`),
+    );
     return {
       ...{ contact: contact!, power: power!, speed: speed! },
       ...{ velocity: velocity!, control: control!, movement: movement! },
@@ -62,13 +78,13 @@ export const TEAM_KINDS: Record<"starter" | "generated" | "strong", Rate> = {
     };
   },
   strong: (roll) => ({
-    contact: near(75, roll("contact")),
-    power: near(75, roll("power")),
-    speed: near(70, roll("speed")),
+    contact: hits(75, roll("contact")),
+    power: hits(75, roll("power")),
+    speed: runs(70, roll("speed")),
     stamina: 5,
-    velocity: near(75, roll("velocity")),
-    control: near(75, roll("control")),
-    movement: near(75, roll("movement")),
+    velocity: pitches(75, roll("velocity")),
+    control: pitches(75, roll("control")),
+    movement: pitches(75, roll("movement")),
     fielding: 5,
   }),
 };

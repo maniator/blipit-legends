@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+
 import type { BoardPlayer, GraphicBoard } from "../graphics/graphic";
 import { SrOnly } from "../shared.styles";
 import type { TeamPair } from "../teamInk";
@@ -27,6 +29,8 @@ type Props = {
 };
 
 const SIDES = [0, 1] as const;
+/** As many as fit in one column. The announcers read the order in the same threes. */
+const ROWS = 3;
 
 const TeamChip: React.FunctionComponent<{ team: 0 | 1; teams: TeamPair }> = ({ team, teams }) => (
   <Chip $color={teams[team].primary} $ink={inkOn(teams[team].primary)}>
@@ -34,8 +38,11 @@ const TeamChip: React.FunctionComponent<{ team: 0 | 1; teams: TeamPair }> = ({ t
   </Chip>
 );
 
-const PlayerRow: React.FunctionComponent<{ player: BoardPlayer }> = ({ player }) => (
-  <Player>
+const PlayerRow: React.FunctionComponent<{ player: BoardPlayer; read: boolean }> = ({
+  player,
+  read,
+}) => (
+  <Player $read={read}>
     <Lead>{player.lead}</Lead>
     <Name>{player.name}</Name>
     {player.note && <Note>{player.note}</Note>}
@@ -50,6 +57,7 @@ const Board: React.FunctionComponent<Props> = ({ board, teams, summary }) => {
         <SrOnly>{summary}</SrOnly>
         {SIDES.map((team) => (
           <TeamRow key={team}>
+            <TeamLogo team={teams[team].logo} size={26} />
             <TeamChip team={team} teams={teams} />
             <Name>{board.teams[team].lead}</Name>
             <Starter>
@@ -98,10 +106,20 @@ const Board: React.FunctionComponent<Props> = ({ board, teams, summary }) => {
       </Innings>
     );
 
+  const reading = board.type === "lineup" ? board.reading : null;
   return (
-    <Players $grid={board.type === "lineup"} aria-label={summary}>
+    <Players
+      $grid={board.type === "lineup"}
+      $turns={reading !== null}
+      aria-label={summary}
+      data-reading={reading ?? undefined}
+    >
       {board.players.map((player, i) => (
-        <PlayerRow key={i} player={player} />
+        <PlayerRow
+          key={i}
+          player={player}
+          read={reading === null || Math.floor(i / ROWS) === reading}
+        />
       ))}
     </Players>
   );

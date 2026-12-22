@@ -4,7 +4,9 @@
  */
 import "fake-indexeddb/auto";
 
+import { HEAD_TO_HEAD_RULESET } from "@blipit/league";
 import { _resetLockCacheForTests } from "@feat/customTeams/storage/customTeamStore";
+import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -51,7 +53,7 @@ const pendingCount = async () =>
 
 const standingsLeader = async () => {
   const games = await store.getSeasonGames(SEASON_ID, "completed");
-  return deriveStandings(games as SeasonGameRecord[], [USER, A, B, C])[0].seasonTeamId;
+  return deriveStandings(games as SeasonGameRecord[], [USER, A, B, C], 1)[0].seasonTeamId;
 };
 
 beforeEach(async () => {
@@ -182,4 +184,30 @@ describe("season finish", () => {
     expect((await db.seasonGames.findOne("sg_1").exec())?.status).toBe("completed");
     vi.restoreAllMocks();
   });
+});
+
+it.each([
+  { rulesetVersion: HEAD_TO_HEAD_RULESET - 1, champion: A, reason: "run differential" },
+  { rulesetVersion: HEAD_TO_HEAD_RULESET, champion: USER, reason: "the game between them" },
+])("settles a tie for the title by $reason (rules $rulesetVersion)", async (rules) => {
+  await (await db.seasons.findOne(SEASON_ID).exec())!.patch({
+    rulesetVersion: rules.rulesetVersion,
+  });
+  await db.seasonGames.find().remove();
+  const results = [
+    ["tie1", USER, 2, 1, A],
+    ["tie2", B, 1, 0, USER],
+    ["tie3", A, 20, 0, B],
+    ["tie4", USER, 1, 0, C],
+    ["tie5", A, 1, 0, C],
+  ] as const;
+  for (const [day, [id, home, homeScore, awayScore, away]] of results.entries()) {
+    await addGame(id, day, home, away);
+    const game = (await db.seasonGames.findOne(id).exec())!;
+    await game.patch({ status: "completed", boxscore: { homeScore, awayScore } });
+  }
+
+  await completeSeasonIfFinished(db, SEASON_ID);
+
+  expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: rules.champion });
 });

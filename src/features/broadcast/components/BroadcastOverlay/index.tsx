@@ -20,13 +20,14 @@ import MorePanel from "../MorePanel";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
 import ReplayBar from "../ReplayBar";
 import Scorebug from "../Scorebug";
-import { scorebugView, thirdOutView } from "../scorebugView";
+import { pitchReading, scorebugView, thirdOutView } from "../scorebugView";
 import SeatBar from "../SeatBar";
 import SeatCall from "../SeatCall";
 import SeatPicker from "../SeatPicker";
 import { nextCamera } from "../settings";
 import SettingsPanel from "../SettingsPanel";
 import { IconButton } from "../shared.styles";
+import StationLogo from "../StationLogo";
 import type { PanelName } from "../TransportBar";
 import TransportBar from "../TransportBar";
 import { useDocumentHidden } from "../useDocumentHidden";
@@ -55,6 +56,7 @@ const NO_EXTRAS: readonly MoreItem[] = [];
 const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   teams,
   revealed,
+  thrown,
   settings,
   onSettingsChange,
   playback,
@@ -95,6 +97,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     pacing: settings.pacing,
     held: playback.paused || replaying || autoReplay,
     unfolding: playback.unfolding,
+    pregame: playback.pregame,
+    underway: playback.onSkip !== null,
     deciding,
   });
 
@@ -190,10 +194,20 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   const onRadio = settings.watching === "radio";
   const { idle: controlsIdle, dismissed } = useIdleControls(overlayRef, {
-    held: playback.paused || replay !== null || (state.gameOver && highlights === null),
+    held:
+      playback.paused ||
+      replay !== null ||
+      // The way past the introductions stays in sight as long as they last.
+      playback.pregame !== null ||
+      (state.gameOver && highlights === null),
     locked: deciding || panel !== null || onRadio,
     tapEndsReplay: autoReplay || replayComing,
   });
+
+  // Free view has its own buttons in the logo's corner.
+  const cornerTaken =
+    deciding || panel !== null || showFinal || (settings.camera === "free" && !controlsIdle);
+  const hasLogo = settings.watching === "tv" && picture !== null && !cornerTaken;
 
   /** From the list of ways to watch straight on to where from. */
   const goOnTo = (name: PanelName) => {
@@ -222,9 +236,15 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
+      {hasLogo && <StationLogo cornerFree={controlsIdle || replaying} />}
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
-          <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
+          <Scorebug
+            view={view}
+            teams={teams}
+            teamNames={state.teamLabels}
+            pitch={pitchReading(thrown)}
+          />
           {autoReplay && <ReplayTag data-testid="replay-tag">Replay</ReplayTag>}
           {highlights && (
             <ReplayTag data-testid="highlights-tag">
