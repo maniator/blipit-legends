@@ -121,10 +121,15 @@ function buildStore(getDbFn: GetDb) {
     return result;
   };
 
-  /** Deletes the save played longest ago when there is no room for another, on either engine. */
-  const makeRoom = async (db: BallgameDb): Promise<void> => {
+  /**
+   * Deletes the save played longest ago when there is no room for another, on either engine.
+   *
+   * @param newId The save to make room for, if it is stored already.
+   */
+  const makeRoom = async (db: BallgameDb, newId?: string): Promise<void> => {
     const classic = (await db.saves.find().exec()).map(({ id, updatedAt }) => ({ id, updatedAt }));
-    const oldest = saveToReplace([...classic, ...(await listEngineSaves(db))]);
+    const all = [...classic, ...(await listEngineSaves(db))];
+    const oldest = saveToReplace(all.filter(({ id }) => id !== newId));
     if (oldest) await removeSave(db, oldest.id);
   };
 
@@ -186,11 +191,17 @@ function buildStore(getDbFn: GetDb) {
       return inTurn(() => writeNewSave(setup, meta?.id ?? generateSaveId(), meta));
     },
 
-    /** Runs `store`, which stores a game on the new engine, once there is room for one more save. */
-    storeEngineGame<T>(store: () => Promise<T>): Promise<T> {
+    /**
+     * Runs `store`, which stores a new game on the new engine under this id, and then makes room
+     * for it: a full device must not cost the player another save.
+     *
+     * @param store Returns false when it stored nothing.
+     */
+    storeEngineGame(id: string, store: () => Promise<boolean>): Promise<boolean> {
       return inTurn(async () => {
-        await makeRoom(await getDbFn());
-        return store();
+        const isStored = await store();
+        if (isStored) await makeRoom(await getDbFn(), id);
+        return isStored;
       });
     },
 
@@ -355,11 +366,8 @@ function buildStore(getDbFn: GetDb) {
       if (version === ENGINE_EXPORT_VERSION) {
         const file = readEngineGameFile(bundle);
         return inTurn(async () => {
-          const db = await getDbFn();
-          // One with the same id makes room by itself.
-          await removeEngineGame(db, file.game.id);
-          await makeRoom(db);
-          await storeEngineGameFile(db, file);
+          // Like other imported saves, it may be one more than the limit, so nothing is deleted.
+          await storeEngineGameFile(await getDbFn(), file);
           return file.save;
         });
       }

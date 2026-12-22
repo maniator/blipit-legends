@@ -24,17 +24,22 @@ export interface NewGameKeeper {
   /**
    * Opens a stored game and puts it on screen in the place of the one that is there. That one
    * stays when it fails. Returns null when another game was picked meanwhile.
+   *
+   * @param onLeaving Called while the game before is still on screen, just before it goes.
    */
   open: (
     save: Pick<SaveRecord, "id"> & Partial<LeftGame>,
+    onLeaving?: () => void,
   ) => Promise<Extract<OpenedGame, { ok: true }> | { ok: false; why: NotOpened } | null>;
   /** Stores what is left of the game on screen and lets go of it. */
   leave: () => void;
   /** Stores the game now. Returns its id, or null when that failed. */
   saveNow: () => Promise<string | null>;
-  /** Around counting the result, which has to be on the disk first. */
-  storeResult: () => Promise<void>;
-  settle: () => Promise<void>;
+  /**
+   * What keeps the game on screen. Counting a result holds on to it, because another game may be
+   * on screen by the time that is done.
+   */
+  current: () => GameKeeper | null;
   /** False while the game on screen can't be stored. */
   isSaved: boolean;
 }
@@ -69,18 +74,11 @@ export const useNewGameKeeper = (
     return keeper?.id === view.gameInstanceId ? keeper : null;
   }, []);
 
-  const decisionsSeen = React.useRef(0);
   React.useEffect(() => {
     if (!game) return;
     const keeper = keeperOf(game);
     keeper?.keep(game, labelsOf(game));
-    const { length } = game.view.decisionLog;
-    const wasAnswered = length > decisionsSeen.current;
-    decisionsSeen.current = length;
-    if (!game.answered) {
-      if (wasAnswered) void keeper?.flush();
-      return;
-    }
+    if (!game.answered) return;
     // Stored before its result shows, so that closing the app is no way to try again.
     let isOver = false;
     void Promise.resolve(keeper?.flush()).then(() => {
@@ -140,7 +138,7 @@ export const useNewGameKeeper = (
         nameRef.current = name;
         start(now);
       },
-      open: async (save) => {
+      open: async (save, onLeaving) => {
         if (!engine) return { ok: false, why: "no engine" };
         const turn = ++opening.current;
         // The same game again, as it was last stored or as a file has just put it there.
@@ -158,6 +156,7 @@ export const useNewGameKeeper = (
           if (gameRef.current && !keeperRef.current) setIsSaved(false);
           return opened;
         }
+        onLeaving?.();
         leave();
         keeperRef.current = opened.keeper;
         const { setup: _setup, ...name } = opened.labels;
@@ -168,18 +167,21 @@ export const useNewGameKeeper = (
       leave,
       saveNow: async () => {
         const now = gameRef.current;
-        if (!now) return null;
-        if (keeperRef.current?.isGone()) {
-          await keeperRef.current.drop();
-          start(now);
-        }
-        const keeper = keeperRef.current;
-        return keeper && (await keeper.flush()) ? keeper.id : null;
+        const keeper = now && keeperOf(now);
+        if (!keeper) return null;
+        keeper.keep(now, labelsOf(now));
+        const isStored = await keeper.flush();
+        // Nothing may have been left to write, which doesn't show that the save was deleted.
+        if (await keeper.exists().catch(() => true)) return isStored ? keeper.id : null;
+        await keeper.drop();
+        const latest = gameRef.current;
+        if (keeperRef.current !== keeper || !latest) return null;
+        start(latest);
+        return (await keeperRef.current?.flush()) ? keeper.id : null;
       },
-      storeResult: async () => keeperRef.current?.stop(),
-      settle: async () => keeperRef.current?.settle(),
+      current: () => keeperRef.current,
     };
-  }, [engine, dispatch, labelsOf]);
+  }, [engine, dispatch, keeperOf, labelsOf]);
 
   return { ...actions, isSaved };
 };

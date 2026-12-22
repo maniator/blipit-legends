@@ -19,6 +19,9 @@ import type { Session } from "./session";
 /** Settles once the games that this tab has left are stored and can be claimed again. */
 let lettingGo: Promise<unknown> = Promise.resolve();
 
+const exists = async (id: string): Promise<boolean> =>
+  (await EngineGameStore.read(id)) !== undefined;
+
 const appOf = ({ view }: NewGame, labels: GameLabels): EngineGameApp => ({ ...labels, view });
 
 interface KeeperOptions {
@@ -37,7 +40,7 @@ const makeKeeper = ({ id, claim, onSaving, begin }: KeeperOptions): GameKeeper =
   let ended: Promise<void> | null = null;
   const store: Parameters<typeof createGameSaver>[0]["store"] = {
     create: async (game) => {
-      isStored = await SaveStore.storeEngineGame(() => EngineGameStore.create(game));
+      isStored = await SaveStore.storeEngineGame(id, () => EngineGameStore.create(game));
       return isStored;
     },
     keep: async (running, app) => {
@@ -70,7 +73,8 @@ const makeKeeper = ({ id, claim, onSaving, begin }: KeeperOptions): GameKeeper =
     },
     flush: saver.flush,
     isGone: () => isGone,
-    position: (game, { seed, setup }) => {
+    exists: () => exists(id),
+    position: (game, { name, createdAt, seed, setup }) => {
       const { view, running } = game as Session;
       if (isGone || view.gameOver) return null;
       return {
@@ -79,7 +83,7 @@ const makeKeeper = ({ id, claim, onSaving, begin }: KeeperOptions): GameKeeper =
         progressIdx: view.pitchKey,
         setup,
         stateSnapshot: { state: view, rngState: null },
-        engineGame: { game: saveGame(running), stored: isStored },
+        engineGame: { game: saveGame(running), stored: isStored, name, createdAt },
       };
     },
     stop: () => letGo(saver.stop),
@@ -99,6 +103,7 @@ const finishedKeeper = (id: string, claim: GameClaim): GameKeeper => {
     keep: () => {},
     flush: async () => true,
     isGone: () => false,
+    exists: () => exists(id),
     position: () => null,
     stop: release,
     drop: release,
@@ -107,7 +112,9 @@ const finishedKeeper = (id: string, claim: GameClaim): GameKeeper => {
 };
 
 export const beginKeeping: NewEngine["begin"] = (game, labels, onSaving) => {
-  const { gameId: id } = (game as Session).running.game.setup;
+  const { running } = game as Partial<Session>;
+  if (!running) return null;
+  const id = running.game.setup.gameId;
   const claim = claimGame(id).catch(() => null);
   const keeper = makeKeeper({ id, claim, onSaving, begin: appOf(game, labels) });
   keeper.keep(game, labels);
@@ -144,7 +151,8 @@ const open = async (
     !record ||
     (record.status === "live" && left && left.game.book.next >= record.body.game.book.next);
   if (left && isFurther) {
-    const app = { ...record?.body.app, setup, seed, view: stateSnapshot?.state };
+    const { name, createdAt } = left;
+    const app = { ...record?.body.app, name, createdAt, setup, seed, view: stateSnapshot?.state };
     choices.unshift({ game: left.game, app });
   }
   let found: ReturnType<typeof read> = "damaged";

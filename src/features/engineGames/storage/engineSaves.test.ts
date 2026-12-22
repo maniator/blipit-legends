@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 
+import { SAVE_FORMAT } from "@blipit/engine";
 import type { NewGame } from "@feat/gameplay/context/newEngine";
 import type { Session } from "@feat/gameplay/engineAdapter/session";
 import { makeSaveStore } from "@feat/saves/storage/saveStore";
@@ -7,10 +8,12 @@ import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
+import { fnv1a } from "@storage/hash";
 import { createTestDb } from "@test/helpers/db";
 import { startNewEngineGame } from "@test/helpers/newEngine";
 
 import { makeEngineGameStore } from "./engineGameStore";
+import { KNOWN_SAVE_FORMAT } from "./engineSaves";
 import type { EngineGameApp } from "./types";
 
 let db: BallgameDb;
@@ -46,7 +49,7 @@ const appFor = ({ view }: NewGame, name: string): EngineGameApp => ({
 const storeNew = async (id: string, seasonGameId?: string) => {
   const game = startNewEngineGame(1, { gameInstanceId: id });
   const begun = game.session();
-  await store.storeEngineGame(() =>
+  await store.storeEngineGame(id, () =>
     games.create({ running: begun.running, app: appFor(begun, id), seasonGameId }),
   );
   while (game.session().closed.length < 1) game.pitch();
@@ -112,5 +115,44 @@ describe("saves of games on the new engine", () => {
       /signature/,
     );
     expect(await ids()).toEqual([]);
+  });
+
+  it("stay as they are when a file can't be stored, or comes from a newer app", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
+    await storeNew("game_1");
+    const file = await store.exportRxdbSave("game_1");
+    const before = await games.read("game_1");
+    const write = vi
+      .spyOn(db.engineGames.storageInstance, "bulkWrite")
+      .mockRejectedValue(new Error("full"));
+    await expect(store.importRxdbSave(file)).rejects.toThrow("full");
+    write.mockRestore();
+
+    const { version, header, events } = JSON.parse(file);
+    header.format = SAVE_FORMAT + 1;
+    const sig = fnv1a("ballgame:engine-game:v3" + JSON.stringify({ header, events }));
+    const newer = JSON.stringify({ version, header, events, sig });
+    await expect(store.importRxdbSave(newer)).rejects.toThrow(/newer version/);
+    expect(await games.read("game_1")).toEqual(before);
+    expect(KNOWN_SAVE_FORMAT).toBe(SAVE_FORMAT);
+  });
+
+  it("aren't deleted to make room for a file, nor for a game that can't be stored", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
+    await storeNew("game_0");
+    const file = await store.exportRxdbSave("game_0");
+    await store.deleteSave("game_0");
+    for (const [i, id] of ["game_1", "game_2", "game_3"].entries()) {
+      vi.setSystemTime(2_000 + i);
+      await storeNew(id);
+    }
+    const refused = store.storeEngineGame("game_4", async () => {
+      throw new Error("full");
+    });
+    await expect(refused).rejects.toThrow("full");
+    expect(await ids()).toEqual(["game_3", "game_2", "game_1"]);
+    vi.setSystemTime(3_000);
+    await store.importRxdbSave(file);
+    expect(await ids()).toEqual(["game_0", "game_3", "game_2", "game_1"]);
   });
 });

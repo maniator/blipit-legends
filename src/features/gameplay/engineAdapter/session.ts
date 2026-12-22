@@ -111,13 +111,13 @@ class Teller {
   private sent: string | null = null;
   private told = false;
   private closed: readonly ClosedHalf[];
-  private answered: boolean;
+  private answered: Session["answered"];
 
   constructor(private readonly from: Session) {
     this.running = from.running;
     this.view = from.view;
     this.closed = from.closed;
-    this.answered = from.answered ?? false;
+    this.answered = from.answered;
   }
 
   get game(): Game {
@@ -134,7 +134,7 @@ class Teller {
 
   /** Until the next pitch is over or a manager has to decide something. */
   playOn(): void {
-    this.answered = false;
+    this.answered = undefined;
     if (this.game.open) return;
     if (this.game.phase.at === "between") this.tell(advance(this.game, { until: "phase" }));
     if (this.game.open || this.game.phase.at === "final") return;
@@ -144,13 +144,17 @@ class Teller {
   answer(answer: Answer): void {
     const result = advance(this.game, { answer, until: "now" });
     if (!accepted(result)) return;
-    this.answered = "value" in answer && PLAYS_ON.includes(answer.value as string);
+    const playsOn = "value" in answer && PLAYS_ON.includes(answer.value as string);
+    this.answered = playsOn ? "play" : "wait";
     this.tell(result);
   }
 
-  /** Throws the pitch that the last answer asked for, unless it was thrown already. */
+  /** Lets the game go on after an answer, unless it has already. */
   goOn(): void {
-    if (this.answered) this.playOn();
+    if (this.answered === "play") return this.playOn();
+    if (!this.answered) return;
+    this.answered = undefined;
+    this.told = true;
   }
 
   /** Gives orders. If the engine can't take one, nothing changes. */
@@ -293,7 +297,8 @@ const act = (session: Session, action: GameAction): NewGameStep => {
   if (phase.at === "final") return teller.finish();
   if (action.type === "new_engine_pitch" || action.type === "new_engine_choices") {
     teller.order(ordersFor(teller.game, action.payload as ManagerChoices));
-    if (action.type === "new_engine_pitch") teller.playOn();
+    // An answer has to be stored before anything that follows from it shows.
+    if (action.type === "new_engine_pitch" && !session.answered) teller.playOn();
   } else if (action.type === "new_engine_go_on") {
     teller.goOn();
   } else if (action.type === "make_substitution") {

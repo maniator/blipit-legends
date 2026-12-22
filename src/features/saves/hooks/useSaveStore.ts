@@ -22,6 +22,12 @@ export interface SaveStoreHook {
 const SAVES_QUERY = { selector: {}, sort: [{ updatedAt: "desc" as const }] };
 const ENGINE_GAMES_QUERY = { selector: { seasonGameId: "" } };
 
+/** RxDB's `loading` is always false, but the results are another list from the first answer on. */
+const useHasAnswered = ({ results, error }: { results: unknown; error: unknown }): boolean => {
+  const [initial] = React.useState(results);
+  return results !== initial || Boolean(error);
+};
+
 /**
  * React hook for accessing RxDB saves.
  *
@@ -33,23 +39,29 @@ const ENGINE_GAMES_QUERY = { selector: { seasonGameId: "" } };
  * All write operations are stable `useCallback` wrappers around `SaveStore`.
  */
 export const useSaveStore = (): SaveStoreHook => {
-  const { results } = useLiveRxQuery<SaveRecord>({
-    collection: "saves",
-    query: SAVES_QUERY,
-  });
-
-  const { results: engineGames } = useLiveRxQuery<EngineGameRecord>({
+  const classic = useLiveRxQuery<SaveRecord>({ collection: "saves", query: SAVES_QUERY });
+  const onNew = useLiveRxQuery<EngineGameRecord>({
     collection: "engineGames",
     query: ENGINE_GAMES_QUERY,
   });
+  const { results } = classic;
+  const { results: engineGames } = onNew;
 
+  // Half a list would name the wrong save as the last one played.
+  const hasClassic = useHasAnswered(classic);
+  const hasNew = useHasAnswered(onNew);
+  const isLoading = !hasClassic || !hasNew;
   const saves = React.useMemo(
     () =>
-      lastPlayedFirst([
-        ...results.map((d) => d.toJSON() as unknown as SaveRecord),
-        ...engineGamesAsSaves(engineGames.map((d) => d.toJSON() as unknown as EngineGameRecord)),
-      ]),
-    [results, engineGames],
+      isLoading
+        ? []
+        : lastPlayedFirst([
+            ...results.map((d) => d.toJSON() as unknown as SaveRecord),
+            ...engineGamesAsSaves(
+              engineGames.map((d) => d.toJSON() as unknown as EngineGameRecord),
+            ),
+          ]),
+    [results, engineGames, isLoading],
   );
 
   const createSave = React.useCallback(

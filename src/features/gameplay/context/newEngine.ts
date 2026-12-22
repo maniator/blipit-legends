@@ -28,8 +28,11 @@ export interface ManagerChoices {
 export interface NewGame {
   /** The game as today's screens read it. */
   readonly view: State;
-  /** An answer was given whose pitch is thrown by `goOn`, once the answer is stored. */
-  readonly answered?: boolean;
+  /**
+   * An answer was given that has to be stored before the game goes on, which `goOn` then does:
+   * at once with the pitch that was asked for, or with the next pitch when its time comes.
+   */
+  readonly answered?: "play" | "wait";
 }
 
 /** What is stored with a game besides what the engine knows. */
@@ -47,8 +50,10 @@ export interface GameKeeper {
   keep: (game: NewGame, labels: GameLabels) => void;
   /** Stores the latest state right away. Never rejects. False when that failed. */
   flush: () => Promise<boolean>;
-  /** Whether the game was deleted while it was played. */
+  /** Whether the game was deleted while it was played, as far as writing to it has shown. */
   isGone: () => boolean;
+  /** Whether the game is in the database now. */
+  exists: () => Promise<boolean>;
   /** What to keep for a page that goes away. Null when the game is over or was deleted. */
   position: (game: NewGame, labels: GameLabels) => LeftGame | null;
   /** Stores what is left and lets go of the game. */
@@ -87,8 +92,11 @@ export interface NewEngine {
   /** Starts a game from the state that `setTeams` made. Throws when the teams can't play. */
   start: (state: State, seed: number) => NewGame;
   act: (game: NewGame, action: GameAction) => NewGameStep;
-  /** Stores a game that has just started, and goes on doing so. */
-  begin: (game: NewGame, labels: GameLabels, onSaving: OnSaving) => GameKeeper;
+  /**
+   * Stores a game that isn't stored yet, and goes on doing so. Returns null for one that was over
+   * when it was opened, of which only the last picture is left.
+   */
+  begin: (game: NewGame, labels: GameLabels, onSaving: OnSaving) => GameKeeper | null;
   /** Opens a stored game, or where this tab left it if that is further. Never rejects. */
   open: (
     save: Pick<SaveRecord, "id"> & Partial<LeftGame>,
@@ -106,7 +114,7 @@ export const applyChoices = (payload: ManagerChoices): GameAction => ({
   type: "new_engine_choices",
   payload,
 });
-/** Throws the pitch that an answer asked for. Does nothing when it was thrown already. */
+/** The answer is stored, so the game may go on. Does nothing when it has gone on already. */
 export const goOn = (): GameAction => ({ type: "new_engine_go_on" });
 /** Puts a game that was opened on the screen. */
 export const showNewGame = (payload: NewGame): GameAction => ({

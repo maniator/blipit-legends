@@ -16,6 +16,8 @@ export type LeftGame = Required<
     game: SavedGame;
     /** Whether the database has had the game. If it is gone from there now, it was deleted. */
     stored: boolean;
+    name: string;
+    createdAt: number;
   };
 };
 

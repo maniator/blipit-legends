@@ -932,6 +932,14 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       },
     } as SaveRecord;
 
+    const openOnNew: NewEngine["open"] = async ({ id }) => ({
+      ok: true,
+      game: { view: makeState({ inning: 6, gameInstanceId: id }) },
+      keeper: makeIdleKeeper(id),
+      labels: { name: "", seed: SEED_STR, createdAt: 1, setup: loadedSave.setup },
+      settled: true,
+    });
+
     const startUnsavedGame = async (extra: React.ComponentProps<typeof GameInner> = {}) => {
       let finishSaving = (_id: string) => {};
       const createSave = vi.fn(() => new Promise<string>((resolve) => (finishSaving = resolve)));
@@ -954,7 +962,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
         return null;
       };
       const game = (props: React.ComponentProps<typeof GameInner>) => (
-        <GameProviderWrapper>
+        <GameProviderWrapper newEngine={makeIdleEngine({ open: openOnNew })}>
           <EndGame />
           <GameInner {...extra} {...props} />
         </GameProviderWrapper>
@@ -991,6 +999,17 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       const [lastId, , last] = updateProgress.mock.lastCall!;
       expect(lastId).toBe("save_loaded");
       expect(last?.stateSnapshot?.state.inning).toBe(6);
+    });
+
+    it("doesn't put a game on the new engine into the save of the one before", async () => {
+      const { started, updateProgress, show, finishSaving } = await startUnsavedGame();
+      await show({ pendingLoadSave: { ...loadedSave, id: "game_new", onNewEngine: true } });
+      await finishSaving();
+      const saved = updateProgress.mock.calls.map(([id, , { stateSnapshot } = {}]) => ({
+        id,
+        gameInstanceId: stateSnapshot?.state.gameInstanceId,
+      }));
+      expect(saved).toEqual([{ id: "save_new", gameInstanceId: started?.gameInstanceId }]);
     });
 
     it("does the same when the save is loaded from the Saves window", async () => {

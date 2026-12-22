@@ -1,6 +1,9 @@
 import * as React from "react";
 
-import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
+import {
+  GameHistoryStore,
+  NEW_ENGINE_HISTORY_VERSION,
+} from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { type GameKeeper, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
@@ -12,13 +15,26 @@ import { getRngState, getSeed } from "@shared/utils/rng";
 /** Maximum number of automatic retry attempts after a transient commit failure. */
 const MAX_COMMIT_RETRIES = 3;
 
+type ResultKeeper = Pick<GameKeeper, "id" | "flush" | "isGone" | "settle">;
+
+/**
+ * A result of the new engine is on the disk before it is counted, and marked as counted after. If
+ * the app closes in between, it is counted when the game is opened again.
+ */
+const countAndSettle = async (keeper: ResultKeeper, count: () => Promise<void>): Promise<void> => {
+  const isStored = await keeper.flush();
+  if (!isStored && !keeper.isGone()) throw new Error("The result could not be stored");
+  await count();
+  await keeper.settle();
+};
+
 /**
  * Hooks into the game's gameOver state and commits a completed game to RxDB
  * exactly once per game session.
  *
  * Idempotency is enforced at two levels:
- *   1. Session-level: an `inFlightRef` prevents concurrent commit attempts, and
- *      `committedRef` is set to true only after a successful commit. On transient
+ *   1. Session-level: `inFlightRef` prevents concurrent commit attempts for a game, and
+ *      `committedRef` is set to its id only after a successful commit. On transient
  *      failure the `retryCount` state is incremented (up to 3) so the effect
  *      re-fires without requiring a page reload.
  *   2. DB-level: `GameHistoryStore.commitCompletedGame` uses `gameInstanceId`
@@ -36,17 +52,18 @@ export const useGameHistorySync = (
   wasAlreadyFinalOnLoad: boolean,
   /** Set while a league season game is played. */
   seasonGameIdRef?: React.MutableRefObject<string | undefined>,
-  /** Stores a result of the new engine before it is counted, and marks it as counted after. */
-  newGame?: { storeResult: () => Promise<void>; settle: GameKeeper["settle"] },
+  /** What keeps the game on screen, if the new engine plays it. */
+  currentKeeper?: () => ResultKeeper | null,
 ): { isCommitting: boolean } => {
   const gameContext = useGameContext();
-  const { gameOver } = gameContext;
+  const { gameOver, gameInstanceId } = gameContext;
   const isNewEngineGame = useIsNewEngineGame();
 
-  // True after we have successfully committed this game session.
-  const committedRef = React.useRef(false);
-  // Prevents a second commit attempt while one is already in-flight.
-  const inFlightRef = React.useRef(false);
+  // The game that is over and has been committed, until another one is played.
+  const committedRef = React.useRef<string | null>(null);
+  // Prevents a second commit attempt for a game while one is already in-flight. Another game may
+  // be opened, and be over too, before the first one is done.
+  const inFlightRef = React.useRef(new Set<string>());
   // Capture the wasAlreadyFinalOnLoad flag in a ref so the effect sees the latest value.
   const alreadyFinalRef = React.useRef(wasAlreadyFinalOnLoad);
   alreadyFinalRef.current = wasAlreadyFinalOnLoad;
@@ -55,16 +72,18 @@ export const useGameHistorySync = (
   // True while a commit is in-flight (used to show "Saving…" UI).
   const [isCommitting, setIsCommitting] = React.useState(false);
 
-  const newGameRef = React.useRef(newGame);
-  newGameRef.current = newGame;
+  const currentKeeperRef = React.useRef(currentKeeper);
+  currentKeeperRef.current = currentKeeper;
 
   const gameStateRef = React.useRef(gameContext);
   gameStateRef.current = gameContext;
 
   React.useEffect(() => {
-    if (!gameOver) return;
-    // Skip if: already committed, in-flight, or the game was already FINAL when loaded.
-    if (committedRef.current || inFlightRef.current || alreadyFinalRef.current) return;
+    if (!gameOver) {
+      committedRef.current = null;
+      return;
+    }
+    if (alreadyFinalRef.current) return;
 
     const saveId = rxSaveIdRef.current;
     const state = gameStateRef.current;
@@ -73,8 +92,10 @@ export const useGameHistorySync = (
     // Fall back to saveId as a safeguard. If both are absent bail out.
     const gameId = seasonGameIdRef?.current ?? state.gameInstanceId ?? saveId;
     if (!gameId) return;
+    const inFlight = inFlightRef.current;
+    if (committedRef.current === gameId || inFlight.has(gameId)) return;
 
-    inFlightRef.current = true;
+    inFlight.add(gameId);
     setIsCommitting(true);
 
     const { statRows, pitcherRows } = buildGameStatRows(state, gameId);
@@ -88,6 +109,7 @@ export const useGameHistorySync = (
       homeScore: state.score[1],
       awayScore: state.score[0],
       innings: countInnings(state),
+      ...(isNewEngineGame && { schemaVersion: NEW_ENGINE_HISTORY_VERSION }),
       ...(saveId ? { committedBySaveId: saveId } : {}),
     };
 
@@ -95,47 +117,24 @@ export const useGameHistorySync = (
       ? commitSeasonGameStats
       : GameHistoryStore.commitCompletedGame;
     const count = () => commit(gameId, gameMeta, statRows, pitcherRows);
-    // If the app closes in between, the stored result is counted when the game is opened again.
-    const keeper = isNewEngineGame ? newGameRef.current : undefined;
-    const counted = keeper
-      ? keeper
-          .storeResult()
-          .then(count)
-          .then(() => keeper.settle())
-      : count();
+    const keeper = isNewEngineGame ? currentKeeperRef.current?.() : null;
+    const counted = keeper?.id === gameId ? countAndSettle(keeper, count) : count();
     counted
       .then(() => {
-        committedRef.current = true;
-        inFlightRef.current = false;
-        setIsCommitting(false);
+        const { gameOver: isOver, gameInstanceId: idNow } = gameStateRef.current;
+        if (isOver && idNow === state.gameInstanceId) committedRef.current = gameId;
+        inFlight.delete(gameId);
+        setIsCommitting(inFlight.size > 0);
       })
       .catch((err) => {
         appLog.error("useGameHistorySync: failed to commit completed game", err);
-        inFlightRef.current = false;
-        setIsCommitting(false);
+        inFlight.delete(gameId);
+        setIsCommitting(inFlight.size > 0);
         // Increment retry nonce so this effect re-fires automatically.
         // Capped at 3 to prevent an infinite loop on persistent DB errors.
         setRetryCount((c) => (c < MAX_COMMIT_RETRIES ? c + 1 : c));
       });
-  }, [gameOver, rxSaveIdRef, seasonGameIdRef, retryCount, isNewEngineGame]);
-
-  // Reset the committed flag when a new save is loaded (rxSaveIdRef changes).
-  // This ensures a new game session can be committed even within the same
-  // browser tab.  Guard against the SPEED_INSTANT race: if a commit started via
-  // gameInstanceId is still in-flight when saveId transitions null → "save_*",
-  // don't clear inFlightRef or isCommitting — the commit must finish first.
-  const prevSaveIdRef = React.useRef<string | null>(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally runs on every render to detect rxSaveIdRef.current changes (refs don't trigger re-renders)
-  React.useEffect(() => {
-    const current = rxSaveIdRef.current;
-    if (current !== prevSaveIdRef.current) {
-      prevSaveIdRef.current = current;
-      committedRef.current = false;
-      if (!inFlightRef.current) {
-        setIsCommitting(false);
-      }
-    }
-  });
+  }, [gameOver, gameInstanceId, rxSaveIdRef, seasonGameIdRef, retryCount, isNewEngineGame]);
 
   return React.useMemo(() => ({ isCommitting }), [isCommitting]);
 };

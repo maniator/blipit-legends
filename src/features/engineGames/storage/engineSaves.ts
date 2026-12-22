@@ -64,6 +64,8 @@ export const removeEngineGame = async (db: BallgameDb, id: string): Promise<void
 
 const EXPORT_KEY = "ballgame:engine-game:v3";
 export const ENGINE_EXPORT_VERSION = 3;
+/** The engine's `SAVE_FORMAT`, which can't be imported here. */
+export const KNOWN_SAVE_FORMAT = 1;
 
 const signatureOf = (header: unknown, events: unknown): string =>
   fnv1a(EXPORT_KEY + JSON.stringify({ header, events }));
@@ -111,17 +113,27 @@ export const readEngineGameFile = (bundle: Record<string, unknown>): EngineGameF
     isObject(game.body.game) &&
     Array.isArray(events) &&
     events.every((half) => isObject(half) && half.gameId === game.id && Array.isArray(half.events));
+  if (isWhole && !(game.format <= KNOWN_SAVE_FORMAT))
+    throw new Error(
+      "This save was created with a newer version of the app. Update first to import.",
+    );
   const save = isWhole ? engineGameAsSave(game) : null;
   if (!save) throw new Error("Invalid save data");
   return { game, events, save };
 };
 
-/** Stores a game from a file, in the place of one with the same id. */
+/**
+ * Stores a game from a file, in the place of one with the same id. That one stays as it is when
+ * the game can't be stored.
+ */
 export const storeEngineGameFile = async (
   db: BallgameDb,
   { game, events }: EngineGameFile,
 ): Promise<void> => {
-  await removeEngineGame(db, game.id);
-  for (const half of events) await writeStoredDoc(db.engineEvents, half.id, () => half);
   await writeStoredDoc(db.engineGames, game.id, () => ({ ...game, updated: Date.now() }));
+  const inFile = new Set(events.map(({ id }) => id));
+  const before = await findStoredDocs(db.engineEvents, { gameId: game.id });
+  for (const { id } of before)
+    if (!inFile.has(id)) await removeStoredDoc(db.engineEvents, id, { events: [] });
+  for (const half of events) await writeStoredDoc(db.engineEvents, half.id, () => half);
 };

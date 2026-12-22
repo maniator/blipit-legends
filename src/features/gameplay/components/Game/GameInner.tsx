@@ -296,22 +296,26 @@ const GameInner: React.FunctionComponent<Props> = ({
   const gameBeingSavedRef = React.useRef<{ leftAt?: GameProgress } | null>(null);
   const newGameKeeper = useNewGameKeeper(management);
   const { open: openNewGame, leave: leaveNewGame } = newGameKeeper;
-  const leaveGameBeingSaved = React.useCallback(() => {
+  /** Call it while that game is still on screen. */
+  const setAsideGameBeingSaved = React.useCallback(() => {
     forgetStartedGame();
     forgetLeftGame();
-    leaveNewGame();
     if (!gameBeingSavedRef.current) return;
     gameBeingSavedRef.current.leftAt = captureProgress();
     gameBeingSavedRef.current = null;
     // Its plays were waiting for its save and must not end up in the other game's.
     actionBufferRef.current.length = 0;
-  }, [captureProgress, actionBufferRef, leaveNewGame]);
+  }, [captureProgress, actionBufferRef]);
+  const leaveGameBeingSaved = React.useCallback(() => {
+    setAsideGameBeingSaved();
+    leaveNewGame();
+  }, [setAsideGameBeingSaved, leaveNewGame]);
 
   const { isCommitting } = useGameHistorySync(
     rxSaveIdRef,
     wasAlreadyFinalOnLoad,
     seasonGameIdRef,
-    newGameKeeper,
+    newGameKeeper.current,
   );
   useSeasonGameSync(seasonGameIdRef);
   useSeasonGameProgress(seasonGameIdRef, management, gameKey);
@@ -448,7 +452,7 @@ const GameInner: React.FunctionComponent<Props> = ({
 
       const { stateSnapshot: snap } = save;
       if (save.onNewEngine || save.engineGame) {
-        return openNewGame(save).then((opened) => {
+        return openNewGame(save, setAsideGameBeingSaved).then((opened) => {
           if (!opened) return false;
           if (!opened.ok && opened.why === "missing" && save === leftGame) {
             // This tab's last game was deleted since, so the next best save goes on.
@@ -462,11 +466,8 @@ const GameInner: React.FunctionComponent<Props> = ({
             setNothingToContinue(true);
             return false;
           }
-          // What was left of the game before belongs to that one.
-          forgetStartedGame();
-          forgetLeftGame();
+          // What is left there belongs to the game before.
           actionBufferRef.current.length = 0;
-          gameBeingSavedRef.current = null;
           reinitSeed(opened.labels.seed);
           show(opened.labels.setup, opened.game.view.gameOver && opened.settled);
           return true;
@@ -494,6 +495,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       dispatch,
       actionBufferRef,
       openNewGame,
+      setAsideGameBeingSaved,
       leftGame,
       customTeams,
       setStrategy,

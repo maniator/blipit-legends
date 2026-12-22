@@ -103,6 +103,7 @@ Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 - A game has one record, which is also its save. `useRxdbGameSync` writes nothing for it.
 - `body.app` is what only the app knows: the save's name, the setup with the manager's settings, and `view`, the `State` that the screens showed. It is written with every state, so the two never disagree.
 - An answer is stored first and played after that (`answered` and `goOn` in `context/newEngine.ts`).
+- A result is stored, counted and only then settled. Finished games and stat rows from this engine have `schemaVersion` 2. Counting holds on to the keeper of the game that ended, because another game may be on screen by then.
 - When the page goes away, the exact position also goes to `gameLeft` in `sessionStorage`, as for today's games. `openStored` takes whichever of the two is further along, and the other one if that is damaged.
 
 - `EngineGameStore` creates, keeps, opens, settles and deletes games. `body.game` is what the engine's `saveGame` returned. **Only `openSaved` may look inside its `snapshot`.** Lists and counts use the record's own fields or `body.game.book`.

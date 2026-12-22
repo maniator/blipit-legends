@@ -10,7 +10,7 @@ import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/inde
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import type { NewEngine } from "@feat/gameplay/context/newEngine";
-import { throwPitch, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
+import { goOn, throwPitch, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { newEngine } from "@feat/gameplay/engineAdapter";
 import type { Session } from "@feat/gameplay/engineAdapter/session";
 import { show } from "@feat/gameplay/engineAdapter/view";
@@ -109,7 +109,11 @@ const startScreens = (
   expect(isNew).toBe(true);
   return {
     game: () => game,
-    pitch: () => act(() => throwNext()),
+    pitch: () => {
+      // On screen this follows an answer once it is stored.
+      act(() => game.dispatch(goOn()));
+      act(() => throwNext());
+    },
     dispatch: (action: Parameters<ContextValue["dispatch"]>[0]) => act(() => game.dispatch(action)),
     change: (now: Partial<Settings>) => rerender(page(now)),
   };

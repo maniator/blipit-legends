@@ -128,10 +128,11 @@ describe("useNewGameKeeper", () => {
     expect(page.view()).toEqual({ ...neverLeft.view(), gameInstanceId: ID });
 
     // Every half inning got stored on the way, so the events are not needed once it is counted.
-    await page.now.keeper.storeResult();
+    const keeper = page.now.keeper.current()!;
+    expect(await keeper.flush()).toBe(true);
     const events = () => db.engineEvents.find({ selector: { gameId: ID } }).exec();
     expect(await events()).not.toEqual([]);
-    await page.now.keeper.settle();
+    await keeper.settle();
     expect((await EngineGameStore.read(ID))?.status).toBe("settled");
     expect((await EngineGameStore.read(ID))?.body.eventsKept).toBeUndefined();
     expect(await events()).toEqual([]);
@@ -149,7 +150,7 @@ describe("useNewGameKeeper", () => {
     expect(again.view()).toEqual(end);
     await again.pitches(1);
     expect(again.view()).toEqual(end);
-    await again.now.keeper.settle();
+    await again.now.keeper.current()!.settle();
     expect(await again.open()).toMatchObject({ ok: true, settled: true });
   }, 30_000);
 
@@ -180,10 +181,11 @@ describe("useNewGameKeeper", () => {
     await page.pitches(4);
     const before = page.view();
     page.unmount();
+    expect(readLeftGame()?.engineGame).toMatchObject({ stored: false, name: NAME.name });
     vi.mocked(EngineGameStore.create).mockRestore();
 
     const again = openPage();
-    expect(await again.open(readLeftGame()!)).toMatchObject({ ok: true });
+    expect(await again.open(readLeftGame()!)).toMatchObject({ ok: true, labels: NAME });
     expect(again.view()).toEqual(before);
     await again.pitches(1);
     again.unmount();
@@ -215,6 +217,8 @@ describe("useNewGameKeeper", () => {
     await page.send({ type: "steal_attempt", payload: asked.pendingDecision });
     await waitFor(() => expect(slow).toHaveBeenCalled());
     expect(page.view().pendingDecision).toBeNull();
+    // Neither does the next pitch of a game at Instant speed.
+    await page.pitches(2, managing);
     expect(page.view().pitchKey).toBe(asked.pitchKey);
     slow.mockRestore();
     await act(async () => finishWrite());
@@ -256,6 +260,44 @@ describe("useNewGameKeeper", () => {
     expect(await stored()).toEqual(page.view());
     expect(page.now.keeper.isSaved).toBe(true);
   });
+
+  it.each([
+    { when: "while the game stands still", pitches: 30 },
+    { when: "after the game", pitches: 2000 },
+  ])(
+    "saves a deleted game again $when",
+    async ({ pitches }) => {
+      const page = openPage();
+      await page.start();
+      await page.pitches(pitches);
+      await page.now.keeper.saveNow();
+      await SaveStore.deleteSave(ID);
+      let id: string | null = null;
+      await act(async () => void (id = await page.now.keeper.saveNow()));
+      expect(id).toBe(ID);
+      expect(await stored()).toEqual(page.view());
+    },
+    30_000,
+  );
+
+  it("settles the game that was counted, not the one opened meanwhile", async () => {
+    const other = openPage();
+    await other.start("other");
+    await other.pitches(5);
+    other.unmount();
+
+    const page = openPage();
+    await page.start();
+    await page.pitches(2000);
+    const counted = page.now.keeper.current()!;
+    await counted.flush();
+    await page.open({ id: "other" });
+    await counted.settle();
+    expect((await EngineGameStore.read(ID))?.status).toBe("settled");
+    await page.pitches(20);
+    await act(async () => void (await page.now.keeper.saveNow()));
+    expect((await EngineGameStore.read("other"))?.body.app.view).toEqual(page.view());
+  }, 30_000);
 
   it("stores the game before when another one is opened, and keeps it when that fails", async () => {
     const first = openPage();
