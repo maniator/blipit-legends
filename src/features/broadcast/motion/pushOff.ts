@@ -61,23 +61,25 @@ const footAt = (side: Side, { stood, lands, swing, heel }: PushOff): Placed => {
   };
 };
 
+/** One correction out of several: the farthest to either side, so that none takes over at once. */
+const farthest = (turns: readonly number[]): number =>
+  Math.max(0, ...turns) + Math.min(0, ...turns);
+
 /** Gives `pose`, the run as it would be, feet that come from where they stood. */
 export const applyPushOff = (pose: BodyPose, work: PushOff): BodyPose => {
   const feet = Object.fromEntries(
     SIDES.map((side) => [side, work.swing[side] >= 1 ? null : footAt(side, work)]),
   ) as Record<Side, Placed | null>;
   // The hips cannot be round before the foot that carries them lets them.
-  let hips = 0;
-  for (const side of SIDES) {
+  const held = SIDES.map((side) => {
     const foot = feet[side];
-    if (!foot) continue;
+    if (!foot) return 0;
     const ahead = wrap(pose.pelvisRot[0] - foot.yaw);
     // Once a foot is in the air it gives the hips their way back, not all at once.
     const holds = 1 - smooth(work.swing[side] * 2);
-    const over = (ahead - clamp(ahead, -HIPS_AHEAD, HIPS_AHEAD)) * holds;
-    if (Math.abs(over) > Math.abs(hips)) hips = -over;
-  }
-  const body = turnTrunk(pose, hips, 0);
+    return (clamp(ahead, -HIPS_AHEAD, HIPS_AHEAD) - ahead) * holds;
+  });
+  const body = turnTrunk(pose, farthest(held), 0);
   const drop = Math.max(
     ...SIDES.map((side) => {
       const foot = feet[side];
@@ -133,8 +135,11 @@ const withinAnkle = (pose: BodyPose, side: Side, foot: Placed): Placed => {
   return pitch === foot.pitch ? foot : { ...foot, pitch };
 };
 
-/** After a sharp turn: a free foot comes round with the hips, and a planted one holds them back. */
-export const easeLegs = (pose: BodyPose): BodyPose => {
+/**
+ * After a sharp turn: a free foot comes round with the hips, and a planted one holds them back.
+ * `share`, 0 to 1, is how much of that is done, for the moments in which a run ends.
+ */
+export const easeLegs = (pose: BodyPose, share = 1): BodyPose => {
   const beyond = (side: Side, hips: number): number => {
     const off = wrap(placedFoot(pose, side).yaw - hips);
     return off - clamp(off, -FOOT_FROM_HIPS, FOOT_FROM_HIPS);
@@ -144,14 +149,17 @@ export const easeLegs = (pose: BodyPose): BodyPose => {
   const free = (side: Side): number =>
     smooth(Math.max((feet[side].ball[1] - 0.004) / 0.03, feet[side].pitch / PIVOTS - 0.5));
   const held = SIDES.map((side) => (1 - free(side)) * beyond(side, pose.pelvisRot[0]));
-  const hips = Math.abs(held[0]) > Math.abs(held[1]) ? held[0] : held[1];
+  const hips = share * farthest(held);
   const body = hips === 0 ? pose : turnTrunk(pose, hips, 0);
   const over = { l: 0, r: 0 };
   for (const side of SIDES)
-    over[side] = beyond(side, body.pelvisRot[0]) * Math.min(1, 3 * free(side));
+    over[side] = share * beyond(side, body.pelvisRot[0]) * Math.min(1, 3 * free(side));
   const ease = (side: Side): Placed => {
     const foot = { ...feet[side], yaw: feet[side].yaw - over[side] };
-    return { ...foot, pitch: lerp(foot.pitch, withinAnkle(body, side, foot).pitch, free(side)) };
+    return {
+      ...foot,
+      pitch: lerp(foot.pitch, withinAnkle(body, side, foot).pitch, share * free(side)),
+    };
   };
   const [l, r] = [ease("l"), ease("r")];
   const same = l.pitch === feet.l.pitch && r.pitch === feet.r.pitch;
