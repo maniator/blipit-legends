@@ -28,7 +28,12 @@ export const openPage = async (root, name) => {
   await server.listen();
   const browser = await chromium.launch({
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
-    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+    args: [
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+      "--ignore-gpu-blocklist",
+      "--autoplay-policy=no-user-gesture-required",
+    ],
   });
   const page = await browser.newPage();
   page.on("pageerror", (error) => console.error(error.stack));

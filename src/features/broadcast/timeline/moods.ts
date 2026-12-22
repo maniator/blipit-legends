@@ -68,10 +68,17 @@ const winded = (track: ActorTrack, time: number): number => {
   return 0;
 };
 
+/** Seconds a feeling stays at its strongest: right through a home run trot or a won game. */
+const lastingOf = (event: PlayEvent): number =>
+  (event.kind === "pitch" && (event.endsGame || event.result === "homerun")) ||
+  (event.kind === "steal" && event.endsGame)
+    ? 28
+    : 8;
+
 /** 0 before the news arrives, 1 while it is fresh, gone once the next pitch is near. */
-const freshness = (since: number): number => {
+const freshness = (since: number, lasting: number): number => {
   if (since <= 0) return 0;
-  return since < 0.4 ? since / 0.4 : 1 - clamp((since - 8) / 8);
+  return since < 0.4 ? since / 0.4 : 1 - clamp((since - lasting) / 8);
 };
 
 /** How a play leaves someone feeling: below zero is bad. `since` counts from the outcome. */
@@ -86,7 +93,7 @@ const reaction = (
   const feeling = fortune(event) * (defending ? -1 : 1) * share(track, event, defending);
   // Some wear their heart on their sleeve and some never give anything away.
   const felt = Math.abs(feeling) * (0.65 + 0.6 * styleOf(playerId));
-  return { feeling, felt, strength: clamp(felt) * freshness(since - delay) };
+  return { feeling, felt, strength: clamp(felt) * freshness(since - delay, lastingOf(event)) };
 };
 
 const moodOf = (

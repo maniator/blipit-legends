@@ -53,6 +53,7 @@ describe("useRxdbGameSync", () => {
   it("never lets a finished game start again, even one that could not be saved", () => {
     keepStartedGame({
       saveId: "save_1",
+      gameInstanceId: "game_1",
       setup: { seed: "a", playerOverrides: {} } as StartedGame["setup"],
     });
     renderSync(makeRefs(null), { gameOver: true });

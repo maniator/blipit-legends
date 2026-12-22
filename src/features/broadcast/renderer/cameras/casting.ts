@@ -1,5 +1,5 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
+import { distance, dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
 import { sampleActor, sampleBall, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript, Shot } from "@feat/broadcast/timeline/types";
 
@@ -16,11 +16,15 @@ const LOOKS = 7;
 /** Half of a body in the way, and half of what it must not hide at the subject, metres. */
 const BODY = 0.34;
 const IN_THE_WAY = 0.36;
+/** Metres round the middle of a crowd in which people are the picture and not in its way. */
+const CROWD = 5;
 /** Half a dugout, which more people can stand in front of. */
 const GROUP = 2.2;
 const HEAD = 2;
 /** Turned farther than this from the camera, a face starts to disappear, radians. */
 const THREE_QUARTER = 0.95;
+/** From a well, a dugout on the same side hides whatever is seen past its middle this close by. */
+const DUGOUT_WALL = 4;
 /** Seats nearer than this are the camera's own surroundings, metres. */
 const NEXT_DOOR = 25;
 /** From the wells, walls hide the seats beyond these: behind the plate and in the outfield. */
@@ -51,6 +55,9 @@ interface Look {
   others: GroundPoint[];
 }
 
+/** People celebrating together. */
+const isParty = ({ kind }: Shot): boolean => kind === "gathering" || kind === "greeting";
+
 const looksAt = (script: PlayScript, shot: Shot, until: number): Look[] => {
   const end = Math.min(until, script.duration, shot.t + 12);
   const subject = script.actors.find(({ role }) => role === shot.subject);
@@ -77,7 +84,10 @@ const looksAt = (script: PlayScript, shot: Shot, until: number): Look[] => {
     const ball = shot.subject === "ball" ? sampleBall(script, t) : null;
     const at = mine?.at ?? (ball ? ([ball[0], ball[2]] as const) : place);
     if (!at) continue;
-    const others = bodies.filter(({ track }) => track !== subject).map((body) => body.at);
+    const others = bodies
+      .filter(({ track }) => track !== subject)
+      .map((body) => body.at)
+      .filter((other) => !isParty(shot) || distance(other, at) > CROWD);
     looks.push({ at, yaw: mine ? mine.yaw : null, others });
   }
   return looks;
@@ -105,6 +115,21 @@ export const blockedShare = (
   return hidden.length / looks.length;
 };
 
+/** Share of `looks` in which the dugout beside a low camera hides the subject. */
+export const walledShare = (station: Station, looks: readonly Pick<Look, "at">[]): number => {
+  if (!station.startsWith("low_") || !looks.length) return 0;
+  const [cx, , cz] = STATIONS[station];
+  const wall = dugoutSpot(cx > 0 ? 1 : 0);
+  const hidden = looks.filter(({ at }) => {
+    const metres = distance([cx, cz], at);
+    const [dx, dz] = [(at[0] - cx) / metres, (at[1] - cz) / metres];
+    const [x, z] = [wall[0] - cx, wall[1] - cz];
+    const along = x * dx + z * dz;
+    return along > 0 && along < metres && Math.abs(x * dz - z * dx) < DUGOUT_WALL;
+  });
+  return hidden.length / looks.length;
+};
+
 interface Bench {
   looks: Look[];
   /** Place in the list of cameras for this kind of picture. */
@@ -119,12 +144,13 @@ const apart = (a: Station, b: Station): number =>
 
 const costOf = (station: Station, shot: Shot, { looks, order, previous, live }: Bench): number => {
   const [cx, , cz] = STATIONS[station];
-  const place = shot.kind === "crowd" || shot.kind === "dugout";
+  const place = shot.kind === "crowd" || shot.kind === "dugout" || isParty(shot);
   let cost = order * COST.order + (station === previous ? COST.again : 0);
   if (live.some((other) => apart(other, station) < BESIDE)) cost += COST.seen;
   // A player passing in front of the stands only adds depth.
   if (shot.kind !== "crowd")
     cost += COST.blocked * blockedShare(station, looks, place ? GROUP : IN_THE_WAY);
+  cost += COST.blocked * walledShare(station, looks);
   for (const { at, yaw } of looks) {
     const share = 1 / looks.length;
     if (yaw !== null)

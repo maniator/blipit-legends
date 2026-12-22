@@ -2,6 +2,7 @@ import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
+import { showCall } from "./calls";
 import type { Cosmetic } from "./cosmetic";
 import { cosmeticFor } from "./cosmetic";
 import type { Occasion } from "./coverage";
@@ -173,6 +174,7 @@ export const directContact = (
     for (const { after, look } of coverTrot(vary))
       draft.shot({ t: draft.revealAt + after, ...look });
   }
+  showCall(draft);
 };
 
 /** Crowd, organ and booth answer the outcome, never before it is public. */
@@ -225,7 +227,9 @@ const showHero = (draft: ScriptDraft, { result }: PitchEvent): number => {
   const hero = draft.hit?.fielder;
   if (!hero || result === "sacrifice_fly") return 0;
   const actor = draft.get(hero);
-  const t = Math.max(draft.revealAt + 0.9, Math.min(actor.idleFrom, draft.revealAt + 2));
+  // The umpire's signal is seen to its end first.
+  const from = Math.max(draft.revealAt + 0.9, draft.call?.until ?? 0);
+  const t = Math.max(from, Math.min(actor.idleFrom, draft.revealAt + 2));
   if (actor.track.visible[1] < t + HERO_SECONDS) return 0;
   draft.shot({ t, kind: "player_close", subject: hero });
   return t + HERO_SECONDS;

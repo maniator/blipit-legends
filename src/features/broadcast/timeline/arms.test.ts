@@ -88,17 +88,18 @@ describe("a pinch hitter", () => {
   );
 });
 
-const PARTS = 3;
-it.each([0, 1, 2])(
-  "nobody's arms go through their body, wherever they go (part %i)",
-  async (part) => {
+/** A quarter of a game: both halves of an inning, new hitters, pitching changes and the late game. */
+const quarter = playGame(42).events.filter((_, i) => i % 12 < 3);
+const THIRDS = ["first", "second", "last"] as const;
+
+// In three parts, because looking at every arm of everybody takes minutes on a slow machine.
+it.each(THIRDS)(
+  "nobody's arms go through their body, whatever they come from or go to, %s third",
+  async (third) => {
     const inside: string[] = [];
-    // Pairs of plays all through a game: new hitters, pitching changes, the late game. Every way
-    // from one movement to another has its own test in `poseBlend.test.ts`.
-    const events = playGame(42).events.filter(
-      (_, i) => i % 16 < 2 && Math.floor(i / 16) % PARTS === part,
-    );
-    await film(events, "realistic", (script, event) => {
+    const size = Math.ceil(quarter.length / THIRDS.length);
+    const from = THIRDS.indexOf(third) * size;
+    await film(quarter.slice(from, from + size), "realistic", (script, event) => {
       for (const track of script.actors)
         inside.push(
           ...armsInside(track, script.duration, 2 * FRAME).map((arm) => `#${event.seq} ${arm}`),

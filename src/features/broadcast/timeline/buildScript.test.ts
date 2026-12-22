@@ -1,4 +1,4 @@
-import { BASES, distance } from "@feat/broadcast/field/geometry";
+import { BASES, distance, dugoutSpot } from "@feat/broadcast/field/geometry";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -74,7 +74,7 @@ describe("buildPlayScript over complete games", () => {
       expect(reveals[0].t).toBe(script.revealAt);
       expect(script.revealAt).toBeGreaterThan(0);
       expect(script.revealAt).toBeLessThanOrEqual(script.duration);
-      expect(script.duration).toBeLessThan(75);
+      expect(script.duration).toBeLessThan(85);
     }
   });
 
@@ -129,6 +129,8 @@ describe("buildPlayScript over complete games", () => {
         if (!now || !was.playerId) continue;
         // Went down the steps unseen and has sat down since.
         if (now.role.startsWith("bench_") && now.visible[0] > 0.3) continue;
+        // Was only kept in the dugout, unseen, until the sides changed over.
+        if (distance(was.at, dugoutSpot(was.team)) < 0.01) continue;
         const gap = distance(sampleActor(now, 0).root.at, was.at);
         if (gap > 0.05)
           problems.push(`${label(script)} ${was.role}→${now.role} ${gap.toFixed(1)} m`);

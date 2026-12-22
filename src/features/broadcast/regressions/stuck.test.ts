@@ -1,5 +1,5 @@
 import { useBroadcastLoop } from "@feat/broadcast/hooks/useBroadcastScene";
-import { ActorPool } from "@feat/broadcast/renderer/scene/ActorPool";
+import { ActorPool, SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
 import type { Character, CharacterLibrary, TeamLook } from "@feat/broadcast/renderer/types";
 import { renderHook } from "@testing-library/react";
 import { Group, PerspectiveCamera } from "three";
@@ -66,7 +66,12 @@ it("moves on when the cast is never complete", () => {
     frame: () => ({ script, time, replaying: false }),
     snapshot: () => ({ paused: false }),
   };
-  const scene = { prepare: () => true, measure: () => {}, render: () => {} };
+  const scene = {
+    settingUp: SETTING_UP,
+    prepare: () => true,
+    measure: () => {},
+    render: () => {},
+  };
   const { unmount } = renderHook(() =>
     useBroadcastLoop({ director, status: { phase: "ready", scene }, camera: "auto" } as never),
   );
@@ -76,3 +81,19 @@ it("moves on when the cast is never complete", () => {
   expect(time).toBeGreaterThan(1);
   unmount();
 }, 30_000);
+
+/** Radio has no frames to draw, and phones stop frames as soon as they show something else. */
+it("keeps a radio game going without animation frames", () => {
+  vi.useFakeTimers({ toFake: ["performance", "setInterval", "clearInterval"] });
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+  let time = 0;
+  const director = { advance: (seconds: number) => (time += seconds) };
+  const { unmount } = renderHook(() =>
+    useBroadcastLoop({ director, status: { phase: "sound" }, camera: "auto" } as never),
+  );
+  vi.advanceTimersByTime(3000);
+  expect(time).toBeCloseTo(3, 1);
+  unmount();
+  vi.advanceTimersByTime(3000);
+  expect(time).toBeCloseTo(3, 1);
+});

@@ -5,11 +5,12 @@ import type { StealEvent } from "@feat/gameplay/context/playEvents";
 
 import { throwTime } from "./ballistics";
 import { headIn, runBases, settleOnBag } from "./baserunning";
+import { callAtBag, showCall } from "./calls";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf } from "./fielding";
 import type { Delivery } from "./pitchSequence";
-import { callIt, receivePitch } from "./pitchSequence";
+import { receivePitch } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** Seconds from a runner's first step to the bag, slide included. */
@@ -84,7 +85,11 @@ export const playSteal = (
   );
 
   const calledAt = tagAt + 0.55;
-  callIt(draft, "ump_third", calledAt, event.success ? "safe" : "out");
+  callAtBag(draft, bag, {
+    t: calledAt,
+    call: event.success ? "safe" : "out",
+    from: breakAt + 0.3,
+  });
   // The tag is over: give the runner the bag back.
   const [x, z] = spot;
   const [bx, bz] = bagSpot(bag);
@@ -102,5 +107,6 @@ export const playSteal = (
   draft.revealAt = calledAt;
   draft.highlight = [Math.max(0, breakAt - 0.8), calledAt + 0.8];
   draft.shot({ t: breakAt + 0.7, kind: "infield_action", subject: role });
-  return calledAt + 1;
+  showCall(draft);
+  return draft.call!.until;
 };
