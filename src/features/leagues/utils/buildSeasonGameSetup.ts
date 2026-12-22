@@ -17,6 +17,7 @@ import {
   customTeamToPlayerOverrides,
 } from "@feat/customTeams/adapters/customTeamAdapter";
 import { populateRoster } from "@feat/customTeams/storage/customTeamRosterPersistence";
+import { umpiresForSeasonGame } from "@feat/gameplay/umpires/assignUmpires";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 
 import type { BallgameDb } from "@storage/db";
@@ -46,6 +47,8 @@ export async function buildSeasonGameSetup(
     populateRoster(db, awayDoc.toJSON() as unknown as TeamRecord),
   ]);
 
+  const schedule = await db.seasonGames.find({ selector: { seasonId: game.seasonId } }).exec();
+
   return {
     homeTeam: homeSeasonTeam.customTeamId,
     awayTeam: awaySeasonTeam.customTeamId,
@@ -60,6 +63,7 @@ export async function buildSeasonGameSetup(
     // Pass the season game ID so GameInner can mark the game completed in the
     // seasonGames collection and advance currentGameDay when the game ends.
     seasonGameId: game.id,
+    umpires: umpiresForSeasonGame(game.seasonId, game, schedule),
     playerOverrides: {
       away: customTeamToPlayerOverrides(awayTeam),
       home: customTeamToPlayerOverrides(homeTeam),

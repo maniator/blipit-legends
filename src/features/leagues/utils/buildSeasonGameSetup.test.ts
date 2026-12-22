@@ -191,6 +191,23 @@ describe("buildSeasonGameSetup", () => {
     expect(setup.playerOverrides.awayPitchers).toHaveLength(1);
   });
 
+  it("staffs the game from its place in the season schedule", async () => {
+    const homeSeasonTeam = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);
+    const awaySeasonTeam = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);
+    const opener = makeSeasonGameRecord("st-home", "st-away");
+    const nextDay = { ...opener, id: "game-2", gameDay: 1 };
+    const sameDay = { ...opener, id: "game-3", seriesId: "series-0" };
+    await db.seasonGames.bulkInsert([opener, nextDay, sameDay]);
+
+    const umpiresFor = async (game: SeasonGameRecord) =>
+      (await buildSeasonGameSetup(db, game, homeSeasonTeam, awaySeasonTeam, null)).umpires!;
+    const first = await umpiresFor(opener);
+
+    expect((await umpiresFor(nextDay)).plate).toEqual(first.first);
+    const otherCrew = Object.values(await umpiresFor(sameDay)).map((u) => u.id);
+    expect(otherCrew).not.toContain(first.plate.id);
+  });
+
   it("throws if home team doc is missing from the DB", async () => {
     const badHomeSeasonTeam = makeSeasonTeamRecord("st-home", "season-1", "nonexistent-team-id");
     const awaySeasonTeam = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);

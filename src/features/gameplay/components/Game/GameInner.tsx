@@ -9,6 +9,7 @@ import HitLog from "@feat/gameplay/components/HitLog";
 import LineScore from "@feat/gameplay/components/LineScore";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
+import UmpireCrew from "@feat/gameplay/components/UmpireCrew";
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -17,6 +18,8 @@ import {
   sanitizeManagerDecisionValues,
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
+import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
+import type { GameUmpires } from "@feat/gameplay/umpires/types";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import { useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -254,6 +257,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     managedTeam: 0 | 1 | null,
     playerOverrides: PlayerOverrides,
     seasonGameId?: string,
+    umpires?: GameUmpires,
   ) => {
     // A fresh game is never "already final".
     setWasAlreadyFinalOnLoad(false);
@@ -288,6 +292,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         ...(playerOverrides.startingPitcherIdx !== undefined && {
           startingPitcherIdx: playerOverrides.startingPitcherIdx,
         }),
+        umpires: umpires ?? umpiresForSeed(currentSeedStr()),
       },
     });
 
@@ -378,6 +383,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       pendingGameSetup.managedTeam,
       pendingGameSetup.playerOverrides,
       pendingGameSetup.seasonGameId,
+      pendingGameSetup.umpires,
     );
     onConsumeGameSetup?.();
   }, [pendingGameSetup, onConsumeGameSetup]);
@@ -535,6 +541,7 @@ const GameInner: React.FunctionComponent<Props> = ({
             <PlayerStatsPanel activeTeam={activeTeam} />
             <HitLog activeTeam={activeTeam} />
             <Announcements />
+            <UmpireCrew />
           </LogPanel>
         </GameBody>
       </GameDiv>

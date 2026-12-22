@@ -1,6 +1,7 @@
 import type { Hit } from "@shared/constants/hitTypes";
 import type * as React from "react";
 
+import type { GameUmpires } from "../umpires/types";
 import type { DecisionType, OnePitchModifier } from "./decisionTypes";
 import type { PitcherLogEntry, PlayLogEntry, StrikeoutEntry } from "./gameLogTypes";
 import type { LogAction } from "./logReducer";
@@ -116,6 +117,11 @@ export interface State {
    * Falls back to [[],[]] for older saves (backfilled by backfillRestoredState).
    */
   pitcherGameLog: [PitcherLogEntry[], PitcherLogEntry[]];
+  /**
+   * The umpires working this game, set once by `setTeams` and saved with the game.
+   * Absent on saves that predate umpires; readers must treat that as an average umpire.
+   */
+  umpires?: GameUmpires;
 }
 
 export interface ContextValue extends State {
