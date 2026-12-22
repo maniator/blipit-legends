@@ -32,6 +32,12 @@ type VoiceWindow = Window & { __voices: VoiceLog };
  * the line being said without telling anyone. By default lines take a quarter of their real time.
  */
 export const installVoices = async (page: Page, msPerWord = 90): Promise<void> => {
+  // No recorded lines, so that the browser's or the studio voices do the talking.
+  await page
+    .context()
+    .route("**/broadcast/booth/manifest.json", (route) =>
+      route.fulfill({ json: { styles: [], clips: { play_by_play: { x: "x" }, color: {} } } }),
+    );
   await page.addInitScript((pace) => {
     const clips = new Set<AudioBufferSourceNode>();
     const clipAudible = () => [...clips].some(({ context }) => context.state === "running");
