@@ -753,13 +753,11 @@ development_status:
     description: "Story 19.16: Can start"
 
   19-17-a-league-players-stats-one-tap-from-the-team:
-    status: review
-    priority: P1
+    status: done
     description: "Story 19.17: PR #410"
 
   19-18-a-page-for-every-finished-league-game:
-    status: review
-    priority: P1
+    status: done
     description: "Story 19.18: PR #409"
 
   19-19-team-salaries-and-a-payroll-limit:

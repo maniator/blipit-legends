@@ -158,7 +158,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                 const finalScore = finalScoreOf(game);
                 if (finalScore) {
                   const { awayScore, homeScore } = finalScore;
-                  const state: GameBreakdownLocationState = { fromSchedule: true };
+                  const state: GameBreakdownLocationState = { openedFrom: "Schedule" };
                   return (
                     <FinishedGameRow
                       key={game.id}

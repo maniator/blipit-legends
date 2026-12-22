@@ -38,13 +38,13 @@ test.describe("League box score", { tag: "@league" }, () => {
     await player.scrollIntoViewIfNeeded();
     const playerBefore = (await player.boundingBox())!.y;
     await player.click();
-    await expect(page.getByTestId("box-line-score")).toHaveCount(0);
-    await page.goBack();
+    await expect(page.getByTestId("season-player").getByRole("table").first()).toBeVisible();
+    await page.getByRole("button", { name: "Back to Box score" }).click();
     await expect
       .poll(async () => Math.abs((await player.boundingBox())!.y - playerBefore))
       .toBeLessThan(3);
 
-    await page.getByRole("button", { name: "Back to schedule" }).click();
+    await page.getByRole("button", { name: "Back to Schedule" }).click();
     await expect(lastGame).toBeVisible();
     await expect
       .poll(async () => Math.abs((await lastGame.boundingBox())!.y - before))
