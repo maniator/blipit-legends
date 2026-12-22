@@ -37,7 +37,10 @@ export const fetchCode = async (): Promise<void> => {
   await Promise.all(
     codeIn(list).map(async (path) => {
       const response = await fetch(url(path));
-      if (!response.ok || isPage(response)) throw new TypeError(`${path}: not on the server`);
+      // A server may answer for a missing file with the app's page. The status goes last, where
+      // the usage reports look for it.
+      const status = isPage(response) ? 404 : response.status;
+      if (status >= 400) throw new TypeError(`${path}: not on the server (${status})`);
       await response.arrayBuffer();
     }),
   );
