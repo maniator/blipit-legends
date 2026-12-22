@@ -629,7 +629,7 @@ The list in [docs/future-tasks/perf-big-o-audit.md](../../docs/future-tasks/perf
 
 RxDB, the database library, is pinned to a beta and limits how many tables can be open: 16 there, 13 in the current release. It also can't save to two tables in one step. Dexie, which RxDB uses underneath, has neither limit.
 
-- **Starts when:** The old engine is gone (18.7), the storage module is the only code that touches the database, and backup and restore work. Even then, only if a 14th open table is needed, a browser or security problem has no fix in an RxDB version that fits, or RxDB is shown to cause slowness or lost data.
+- **Starts when:** The old engine is gone (18.7), and the storage module, the only code that touches the database, is in together with backup and restore (19.2). Even then, only if a 14th open table is needed, a browser or security problem has no fix in an RxDB version that fits, or RxDB is shown to cause slowness or lost data.
 - **Start fresh:** [#248](https://github.com/maniator/blipit-legends/pull/248) is reference only. Its branch, `storage/dexie-migration-foundation-v2`, keeps the plan.
 - **Keep from it:** Old save files must still import, so their signature key `ballgame:rxdb:v1` never changes. Copy the data once, never reset it, and never write to both databases.
 - **Fix in its plan:** The copy leaves out seasons and the new engine's games. If it is cut short, the next try refuses to run. Switching back to RxDB can leave games behind on the other side. Its newer Dexie can't load beside the one RxDB brings.
