@@ -1,5 +1,5 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { DEFENSIVE_POSITIONS, distance } from "@feat/broadcast/field/geometry";
+import { BASES, DEFENSIVE_POSITIONS, distance } from "@feat/broadcast/field/geometry";
 import type { MotionName } from "@feat/broadcast/motion/types";
 
 import type { ActorDraft } from "./actorDraft";
@@ -13,6 +13,8 @@ const TENSE = new Set<MotionName>(["field_ready", "field_watch"]);
 const REACT = 0.5;
 /** Closer than this, whoever has the ball is already in view. */
 const BESIDE = 4;
+/** Closer to a bag than this, someone is there to guard it. */
+const AT_BAG = 3;
 
 /** Everyone answers a little apart from the others. */
 const stagger = (i: number): number => ((i * 5) % 9) * 0.12;
@@ -47,7 +49,8 @@ export const watchPlay = (
     const turned = far ? actor.face(t, ball) : t;
     actor.loop("field_watch", t);
     // Whoever guards a bag stays at it.
-    const free = last.motion === "field_ready" && position !== "P" && position !== "C";
+    const guards = BASES.some((bag) => distance(bag, actor.where(t).at) < AT_BAG);
+    const free = last.motion === "field_ready" && !guards && position !== "P" && position !== "C";
     if (far && free && turned + 2 < until) actor.play("field_drift", turned + 0.4, "field_watch");
   });
 };

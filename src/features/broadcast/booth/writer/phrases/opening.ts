@@ -4,6 +4,7 @@ export const WELCOME = [
   "Hello, everybody, and welcome to the ballpark. {awayFull} against {homeFull}. I'm Walt Brannigan, alongside Josie Calder.",
   "It is time for baseball. {awayFull} visiting {homeFull}. Walt Brannigan here with you, and Josie Calder is right beside me.",
   "Glad you could join us. We've got {awayFull} and {homeFull}, nine innings, and a good seat. I'm Walt Brannigan, with Josie Calder.",
+  "{ifRecorded}Hello, everybody, and welcome to the ballpark. It's baseball in {homeCity}. I'm Walt Brannigan, alongside Josie Calder, and it is a beautiful day for baseball.",
   "{ifRecorded}Hello, everybody, and welcome to the ballpark. I'm Walt Brannigan, alongside Josie Calder, and it is a beautiful day for baseball.",
 ];
 export const WELCOME_REPLY = [

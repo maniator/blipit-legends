@@ -194,4 +194,4 @@ export const openSubstitutions = async (page: Page): Promise<Locator> => {
 
 /** Pitches thrown by the pitcher on the mound, as the scorebug tells it. */
 export const pitchCount = async (page: Page): Promise<number> =>
-  Number(/(\d+) pitch/.exec((await scorebug(page).textContent()) ?? "")![1]);
+  Number(/, (\d+) pitch/.exec((await scorebug(page).textContent()) ?? "")![1]);

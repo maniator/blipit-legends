@@ -98,3 +98,25 @@ test.describe("Pause / play button", { tag: "@desktop-only" }, () => {
     await expect(btn).toHaveAttribute("aria-label", "Pause game");
   });
 });
+
+test.describe("Leaving the page", { tag: "@desktop-only" }, () => {
+  test("the game waits while its tab is hidden, and goes on afterwards", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "hidden-tab" });
+    await waitForLogLines(page, 5);
+    const setHidden = (hidden: boolean) =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    const lines = () => page.getByTestId("play-by-play-log").locator("[data-log-index]").count();
+
+    await setHidden(true);
+    await page.waitForTimeout(2000);
+    const left = await lines();
+    await page.waitForTimeout(2000);
+    expect(await lines()).toBe(left);
+
+    await setHidden(false);
+    await expect.poll(lines, { timeout: 10_000 }).toBeGreaterThan(left);
+  });
+});
