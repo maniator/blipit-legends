@@ -2,7 +2,7 @@ import * as React from "react";
 
 import type { PinchHitterCandidate, Strategy } from "@feat/gameplay/context/index";
 
-import { ActionButton, Odds, Prompt, SkipButton } from "./styles";
+import { ActionButton, CandidateSelect, Odds, Prompt, SkipButton } from "./styles";
 
 type Props = {
   candidates: PinchHitterCandidate[];
@@ -105,7 +105,7 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
             ` (contact -${selectedCandidate.fatigueContactPenalty ?? 0}, power -${selectedCandidate.fatiguePowerPenalty ?? 0})`}
         </Odds>
       )}
-      <select
+      <CandidateSelect
         value={selectedCandidateId}
         onChange={(e) => setSelectedCandidateId(e.target.value)}
         aria-label="Select pinch hitter"
@@ -119,7 +119,7 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
               : ""}
           </option>
         ))}
-      </select>
+      </CandidateSelect>
       <ActionButton onClick={handleConfirm} disabled={!selectedCandidateId}>
         Send up pinch hitter
       </ActionButton>

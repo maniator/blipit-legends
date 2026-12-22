@@ -5,6 +5,8 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 
+import { movesByItself } from "../finish/moving";
+
 /**
  * Two materials dress a whole character, so one player costs two draw calls. Each vertex says
  * which texture its part wears (`sheet`), what color it is (`color`, `trim`) and where it sat in
@@ -74,6 +76,7 @@ const spelled = (shader: string): string =>
 
 export const applySurface = (material: MeshStandardMaterial, surface: Surface): void => {
   const { name, uniforms, head, light, color, rough, metal, bumps, vertex, also = [] } = surface;
+  movesByItself(material);
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader

@@ -87,7 +87,7 @@ const FOLDED = `float faceDirection = gl_FrontFacing || ( vSheet > 0.5 && vSheet
 const TURNED = /* glsl */ `
 {
   vec3 toEye = normalize( vViewPosition );
-  normal = normalize( normal + toEye * max( 0.0, ( gl_FrontFacing ? 0.0 : 0.3 ) - dot( normal, toEye ) ) * step( 0.5, vSheet ) * step( vSheet, 2.5 ) );
+  normal = normalize( normal + toEye * max( 0.0, ( gl_FrontFacing ? 0.15 : 0.3 ) - dot( normal, toEye ) ) * step( 0.5, vSheet ) * step( vSheet, 2.5 ) );
 }
 #include <clearcoat_normal_fragment_begin>`;
 
