@@ -34,6 +34,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
   let listener: Parameters<StadiumAudio["setListener"]>[0] = null;
   let excitement: number | null = null;
   const volumes = new Map<AudioChannel, number>();
+  const musicListeners = new Set<Parameters<StadiumAudio["onMusic"]>[0]>();
 
   let startedAt = -Infinity;
 
@@ -64,7 +65,13 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
   const open = (): void => {
     ctx = openContext();
     if (!ctx) return;
-    engine = createEngine({ ctx, identity, game, fetcher: fetchClip });
+    engine = createEngine({
+      ctx,
+      identity,
+      game,
+      fetcher: fetchClip,
+      onMusic: (music) => musicListeners.forEach((hear) => hear(music)),
+    });
     volumes.forEach((volume, channel) => engine?.setVolume(channel, volume));
     engine.setListener(listener);
     if (excitement !== null) engine.setExcitement(excitement);
@@ -115,6 +122,10 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
     playCrowd: (reaction, intensity, favors) => live()?.playCrowd(reaction, intensity, favors),
     playOrgan: (piece, options) => live()?.playOrgan(piece, options) ?? 0,
     fadeOrgan: (seconds) => engine?.fadeOrgan(seconds),
+    onMusic: (hear) => {
+      musicListeners.add(hear);
+      return () => void musicListeners.delete(hear);
+    },
     boothInput: () => engine?.booth ?? null,
     dispose: () => {
       if (disposed) return;
@@ -122,6 +133,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
       cancelSuspend();
       engine?.dispose();
       engine = null;
+      musicListeners.clear();
       void settle(ctx?.close());
       ctx = null;
     },
