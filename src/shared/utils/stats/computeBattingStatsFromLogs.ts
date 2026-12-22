@@ -86,7 +86,7 @@ export const computeBattingStatsFromLogs = (
       s.rbi += entry.rbi ?? 1;
     } else {
       const s = getOrCreate(statKey(entry));
-      s.atBats++;
+      if (!entry.noAtBat) s.atBats++;
       s.rbi += entry.rbi ?? 0;
     }
   }

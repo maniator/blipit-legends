@@ -4,17 +4,12 @@
  *   - ERA and WHIP computation (with IP=0 guard)
  *   - SV/HLD/BS rules for deterministic scenarios
  */
-import type { PitcherLogEntry } from "@feat/gameplay/context/index";
 import { describe, expect, it } from "vitest";
 
-import {
-  computeERA,
-  computePitcherGameStats,
-  computeWHIP,
-  formatIP,
-} from "./computePitcherGameStats";
+import { computeERA, computePitcherGameStats, computeWHIP, formatIP } from "./pitcherGameStats";
+import type { PitcherOuting } from "./types";
 
-const makePitcherEntry = (overrides: Partial<PitcherLogEntry> = {}): PitcherLogEntry => ({
+const makePitcherEntry = (overrides: Partial<PitcherOuting> = {}): PitcherOuting => ({
   teamIdx: 0,
   pitcherId: "pitcher1",
   inningEntered: 1,
@@ -304,7 +299,7 @@ describe("computePitcherGameStats — SV/HLD/BS rules", () => {
   });
 
   it("merges stats when the same pitcher has multiple stints (logged twice)", () => {
-    // A pitcher who was removed and brought back — two PitcherLogEntry rows for same pitcherId.
+    // A pitcher who was removed and brought back — two PitcherOuting rows for same pitcherId.
     const firstStint = makePitcherEntry({
       teamIdx: 0,
       pitcherId: "fireman",
