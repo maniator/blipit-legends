@@ -71,10 +71,14 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
     overflow: hidden;
     padding: ${({ theme }) => theme.spacing.lg};
   }
+  /* Too short for all the controls at once. */
+  ${mq.phoneLandscape} {
+    overflow-y: auto;
+  }
 
   ${mq.mobile} {
     height: 100dvh;
-    overflow: hidden;
+    overflow: hidden auto;
     overflow-anchor: none;
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
     padding-bottom: calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
