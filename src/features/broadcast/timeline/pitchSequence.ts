@@ -1,10 +1,11 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
 import { pitchPoint } from "@feat/broadcast/field/strikeZone";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
-import { flight, flightThrough } from "./ballistics";
+import { flight, flightPosition, flightReaches, flightThrough } from "./ballistics";
 import type { Cosmetic } from "./cosmetic";
 import { toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
@@ -15,7 +16,7 @@ import type { UmpireCall } from "./types";
 const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
   fastball: { time: 0.43, bend: [1.2, 5, 0] },
   slider: { time: 0.48, bend: [-3.5, -0.5, 0] },
-  curveball: { time: 0.53, bend: [-2.2, -6, 0] },
+  curveball: { time: 0.5, bend: [-2.2, -3, 0] },
   changeup: { time: 0.51, bend: [2.4, 0.5, 0] },
 };
 
@@ -24,6 +25,8 @@ const CONTACT_Z = -0.5;
 const MITT_Z = 1.15;
 /** Middle of a mitt that rests on the ground. */
 const LOWEST_MITT = 0.16;
+/** Seconds from the dirt to the mitt; less than this and it is caught before it lands. */
+const SHORTEST_HOP = 0.02;
 
 export interface Delivery {
   release: number;
@@ -131,14 +134,20 @@ export const deliver = (
   const cross = release + time;
   const caught = release + time * ((MITT_Z - from[2]) / (CONTACT_Z - from[2]));
   const through = { t: cross, at: crossing };
-  const [mittX, mittY] = flightThrough({ t0: release, t1: caught, from, through, spin: bend });
-  const mitt: Vec3 = [mittX, Math.max(LOWEST_MITT, mittY), MITT_Z];
+  const end = flightThrough({ t0: release, t1: caught, from, through, spin: bend });
+  const path = flight(release, caught, from, end, bend);
+  const low = flightReaches(path, LOWEST_MITT);
 
   draft.hold(Math.max(0, release - lead - 0.9), "P", "throwing");
-  if (mittY >= LOWEST_MITT) draft.fly(flight(release, caught, from, mitt, bend));
-  // This one would be in the dirt: it still goes over the plate where it did, then is scooped.
-  else
-    draft.fly(flight(release, cross, from, crossing, bend), flight(cross, caught, crossing, mitt));
+  if (low === null) draft.fly(path);
+  else {
+    // Off the dirt into the mitt; one that would only just land is scooped before it does.
+    const lands = flightReaches(path, BALL_RADIUS);
+    const turns = Math.max(cross, lands !== null && lands < caught - SHORTEST_HOP ? lands : low);
+    const at = flightPosition(path, turns);
+    const mitt: Vec3 = [end[0], LOWEST_MITT, MITT_Z];
+    draft.fly(flight(release, turns, from, at, bend), flight(turns, caught, at, mitt));
+  }
   draft.shot({ t: 0, kind: "pitcher_close", subject: "P" });
   return { release, cross, crossing, caught };
 };

@@ -61,6 +61,15 @@ export const flightThrough = ({
   ) as unknown as Vec3;
 };
 
+/** When a flight comes down to this height, or null if it is still above it at the end. */
+export const flightReaches = (seg: Flight, height: number): number | null => {
+  if (seg.to[1] >= height) return null;
+  const fall = 0.5 * seg.accel[1];
+  const [, rise] = flightVelocity(seg, seg.t0);
+  const above = seg.from[1] - height;
+  return seg.t0 + (-rise - Math.sqrt(rise * rise - 4 * fall * above)) / (2 * fall);
+};
+
 /**
  * Hops from the first landing to where the ball is picked up. Each hop is shorter and lower
  * than the last; horizontal speed only ever decreases.

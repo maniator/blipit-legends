@@ -16,6 +16,8 @@ interface Thrown {
 
 /** Just in front of the plate, where the bat meets the ball. */
 const CONTACT_Z = -0.5;
+/** Middle of a mitt that rests on the ground. */
+const LOWEST_MITT = 0.16;
 
 let thrown: Thrown[] = [];
 beforeAll(() => {
@@ -67,4 +69,30 @@ it("has the catcher's mitt where the pitch ends up", () => {
   }
   expect(caught).toBeGreaterThan(80);
   expect(problems.slice(0, 12)).toEqual([]);
+});
+
+/** Reported: a curveball called a strike was picked up off the catcher's shoes. */
+it("catches a called strike in the air, off the ground", () => {
+  const low: string[] = [];
+  let strikes = 0;
+  for (const { script, event, pitch } of thrown) {
+    if (event.outcome !== "called_strike") continue;
+    strikes++;
+    const next = script.ball[script.ball.indexOf(pitch) + 1];
+    if (next?.kind !== "held" || pitch.to[1] < LOWEST_MITT)
+      low.push(`${label(script, event.pitchType!, pitch.t1)}: ${pitch.to[1].toFixed(2)} m`);
+  }
+  expect(strikes).toBeGreaterThan(30);
+  expect(low).toEqual([]);
+});
+
+it("never bends a pitch before it is down at the mitt or in the dirt", () => {
+  const bent: string[] = [];
+  for (const { script, event, pitch } of thrown) {
+    const next = script.ball[script.ball.indexOf(pitch) + 1];
+    if (next?.kind !== "flight" || event.contact || event.outcome === "foul") continue;
+    if (pitch.to[1] > LOWEST_MITT + 0.001)
+      bent.push(`${label(script, event.pitchType!, pitch.t1)}: ${pitch.to[1].toFixed(2)} m`);
+  }
+  expect(bent).toEqual([]);
 });

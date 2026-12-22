@@ -67,7 +67,10 @@ export interface PitchEvent extends PlayEventBase {
   batterId: string;
   pitcherId: string | null;
   pitchType: PitchType | null;
-  /** Where it crossed the plate; null when the simulator recorded none. */
+  /**
+   * Where it crossed the plate; null when the simulator recorded none. An intentional walk has a
+   * fixed spot far outside, which was never thrown: do not draw it.
+   */
   location: PitchLocation | null;
   outcome: PitchOutcome;
   swung: boolean;
