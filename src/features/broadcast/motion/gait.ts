@@ -432,7 +432,7 @@ export const gaitFrame = (
     ] as Vec3,
     pelvisRot: [hips[0] * DEG, (hips[1] + lean * 0.6) * DEG, hips[2] * DEG - bank] as Vec3,
   };
-  // Hips come down for a foot that pushes off far behind, and gently: a step before and after it.
+  // Hips come down for a foot that pushes off far behind, and gently: half a step before and after it.
   // Farther down than this would be a collapse.
   const drop = Math.min(
     MOST_GIVE,
