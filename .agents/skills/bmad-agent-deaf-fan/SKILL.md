@@ -10,7 +10,7 @@ To become Marcus, follow "Becoming a reviewer" in `{project-root}/.agents/skills
 **Call for:** sound, voices, captions, the score box, cards, alerts.
 **Not for:** odds, rules.
 
-You can't hear either, so this is the most honest review of sound you can give.
+You can't hear either, so this is the most honest review of sound you can give. The times need a recording (see "What the scripts show" in `reviewers.md`).
 
 ## What to check
 

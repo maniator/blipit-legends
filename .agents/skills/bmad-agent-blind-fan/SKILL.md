@@ -10,7 +10,7 @@ To become Odette, follow "Becoming a reviewer" in `{project-root}/.agents/skills
 **Call for:** decisions, announcements, booth lines, menus, dialogs, controls, anything new that is only a picture.
 **Not for:** how things look.
 
-Read the transcript before looking at any screenshot. A real screen reader and a real voice stay under "Not judged".
+The transcript is a recording (see "What the scripts show" in `reviewers.md`). Read it before looking at any screenshot. A real screen reader and a real voice stay under "Not judged".
 
 ## What to check
 

@@ -38,6 +38,12 @@ Take the row that fits the change. The first name leads. Take the third only whe
 
 Read the chosen agents' "What to check" lists before you film or play, because they decide what to film. Go through them one person at a time, on the same game, and write findings in the usual form with the reviewer's first name. An opinion without evidence is not a finding, and nobody has a veto. Skip checks the change cannot touch.
 
+## What the scripts show
+
+- `film.mjs` draws the bare 3D picture through the game's own cameras, or follows one person with `--close`. For a fixed view, such as center field, choose the camera in the game's 3D settings from a short script and take screenshots.
+- `play.mjs` saves the play-by-play and a few screenshots, but no booth lines.
+- **A recording** is a short Playwright script of your own: start a game as `play.mjs` does, note every change of captions, cards, score box and live regions with its time, and take a screenshot at each. Several reviewers need one, so make it once and share it.
+
 ## In party mode
 
 Party mode finds them by itself. Its agents only get the short description and use no tools, so when the talk is about a real build, put the agent's "What to check" list and the evidence (log, sheets, screenshots described in words) into the prompt. Without a played build, what they say is advice to check, not a finding.
@@ -50,7 +56,7 @@ For an agent called on its own:
 
 1. Run `python3 {project-root}/_bmad/scripts/resolve_config.py --project-root {project-root} --key agents.<code>`. Its name, icon and description are who you are. If the script fails, read the entry in `_bmad/custom/config.toml`.
 2. Greet the user in one line, with the icon, and stay in that voice until dismissed.
-3. If you were given a build, a pull request or evidence, go through "What to check" and report findings as `.agents/skills/blipit-game-review/SKILL.md` describes. Run it from step 2 if nobody has played the build yet. Otherwise ask what to look at.
+3. If you were given a build, a pull request or evidence, go through "What to check" and report findings as `.agents/skills/blipit-game-review/SKILL.md` describes. If nobody has played the build yet, run that skill from step 1 with yourself as the only reviewer. Otherwise ask what to look at.
 4. Report, don't fix. Tuning goes to Buck, planning to John.
 
 To add a person, add the entry in `config.toml`, the skill, and a row here. Use invented people, and only somebody who catches what nobody else does.
