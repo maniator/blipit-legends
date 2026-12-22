@@ -11,11 +11,14 @@ import { useOutOfSight } from "../useOutOfSight";
 import { DecisionRegion, ManagerScope } from "./styles";
 
 /** Manager Mode switches, substitutions and tuning, exactly as in Classic. */
-export const ManagerPanel: React.FunctionComponent<{ manager: ManagerControls }> = ({
-  manager,
-}) => (
+export const ManagerPanel: React.FunctionComponent<{
+  manager: ManagerControls;
+  onSubstituted?: () => void;
+}> = ({ manager, onSubstituted }) => (
   <ManagerScope data-testid="broadcast-manager-panel">
-    {manager.controls && <ManagerModeControls {...manager.controls} />}
+    {manager.controls && (
+      <ManagerModeControls {...manager.controls} onSubstituted={onSubstituted} />
+    )}
     <ManagerDecisionValuesPanel {...manager.tuning} />
   </ManagerScope>
 );
@@ -23,6 +26,8 @@ export const ManagerPanel: React.FunctionComponent<{ manager: ManagerControls }>
 type DecisionDockProps = {
   controls: NonNullable<ManagerControls["controls"]>;
   countdownPaused: boolean;
+  /** Small stages have room for one: the open panel takes the decision's place. */
+  yields: boolean;
   /** The overlay's root, used to decide whether taking focus is polite. */
   overlayRef: React.RefObject<HTMLElement | null>;
 };
@@ -34,6 +39,7 @@ type DecisionDockProps = {
 export const DecisionDock: React.FunctionComponent<DecisionDockProps> = ({
   controls,
   countdownPaused,
+  yields,
   overlayRef,
 }) => {
   const { pendingDecision } = useGameContext();
@@ -43,7 +49,8 @@ export const DecisionDock: React.FunctionComponent<DecisionDockProps> = ({
   const outOfSight = useOutOfSight(regionRef, waiting);
 
   // Decisions are timed, so keyboard users need to land on one at once, unless they are busy
-  // elsewhere on the page. Focus goes back afterwards.
+  // elsewhere on the page. Focus goes back afterwards. A decision that comes back in front of the
+  // panel takes it too.
   React.useEffect(() => {
     const region = regionRef.current;
     if (!waiting || !region) return;
@@ -58,11 +65,12 @@ export const DecisionDock: React.FunctionComponent<DecisionDockProps> = ({
         previous.focus({ preventScroll: true });
       }
     };
-  }, [waiting, overlayRef]);
+  }, [waiting, yields, overlayRef]);
 
   return (
     <DecisionRegion
       ref={regionRef}
+      $yields={yields}
       role="group"
       aria-label="Manager decision"
       tabIndex={waiting ? -1 : undefined}

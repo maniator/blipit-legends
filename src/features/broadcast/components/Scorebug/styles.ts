@@ -14,12 +14,9 @@ export const Bug = styled.section`
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 
-  /* One line on phones, so the picture keeps the height. */
-  ${cq.short} {
-    width: 360px;
-  }
-  ${cq.narrow} {
-    width: 100%;
+  /* A corner box on every screen. Phones get the smallest one that is still easy to read. */
+  ${cq.phone} {
+    width: 172px;
   }
 `;
 
@@ -27,15 +24,28 @@ export const Situation = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: stretch;
+
+  /* Inning above count, beside the bases. */
+  ${cq.phone} {
+    grid-template: 1fr 1fr / minmax(0, 1fr) auto auto;
+
+    > :first-child,
+    > button {
+      grid-row: 1 / -1;
+    }
+    > button {
+      grid-column: 2;
+    }
+    > button ~ div,
+    > div:nth-child(2) {
+      grid-column: 3;
+    }
+  }
 `;
 
 export const Teams = styled.div`
   display: grid;
   grid-auto-rows: 1fr;
-
-  ${cq.phone} {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
 `;
 
 export const TeamRow = styled.div<{ $color: string; $ink: string }>`
@@ -50,10 +60,9 @@ export const TeamRow = styled.div<{ $color: string; $ink: string }>`
 
   & + & {
     border-top: 1px solid ${({ theme }) => theme.colors.borderWhiteAlpha};
-
-    ${cq.phone} {
-      border-top: 0;
-    }
+  }
+  ${cq.phone} {
+    padding: 0 ${({ theme }) => theme.spacing.s6};
   }
 `;
 
@@ -71,6 +80,10 @@ export const Score = styled.span`
   min-width: 1.2em;
   text-align: right;
   font-size: ${({ theme }) => theme.fontSizes.f20};
+
+  ${cq.phone} {
+    font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
+  }
   font-weight: 800;
 `;
 
@@ -85,8 +98,8 @@ export const Cell = styled.div`
 
   ${cq.phone} {
     min-width: 0;
-    padding: 0 ${({ theme }) => theme.spacing.s6};
-    gap: ${({ theme }) => theme.spacing.xxs};
+    padding: 0 ${({ theme }) => theme.spacing.s6} 0 0;
+    gap: 0;
   }
 `;
 
@@ -96,6 +109,10 @@ export const Inning = styled.span`
   gap: ${({ theme }) => theme.spacing.xs};
   font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
   font-weight: 800;
+
+  ${cq.phone} {
+    font-size: ${({ theme }) => theme.fontSizes.lg};
+  }
 `;
 
 export const HalfArrow = styled.span<{ $down: boolean }>`
@@ -110,6 +127,10 @@ export const HalfArrow = styled.span<{ $down: boolean }>`
 export const Count = styled.span`
   font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
   font-weight: 800;
+
+  ${cq.phone} {
+    font-size: ${({ theme }) => theme.fontSizes.lg};
+  }
 `;
 
 export const Outs = styled.span`
@@ -150,6 +171,17 @@ export const Matchup = styled.div`
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   border-top: 1px solid ${({ theme }) => theme.colors.borderPanel};
   font-size: ${({ theme }) => theme.fontSizes.base};
+
+  ${cq.phone} {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* No room: the page says it below the picture. */
+  ${cq.narrowInPage} {
+    display: none;
+  }
+  ${cq.squat} {
+    display: none;
+  }
 `;
 
 export const Player = styled.span`
