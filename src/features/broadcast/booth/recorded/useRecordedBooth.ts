@@ -4,12 +4,17 @@ import type { CommentaryStyle } from "@feat/broadcast/booth/types";
 
 import { recordings } from "./index";
 
-/** Whether this broadcast is spoken from recordings, which need no download. Null when off. */
-export const useRecordedBooth = (style: CommentaryStyle | null): boolean => {
-  const [recorded, setRecorded] = React.useState(() => !!style && recordings().covers(style));
+/**
+ * Whether this broadcast is spoken from recordings, which need no download. Null until that is
+ * known, and with the announcers off (no style), when nothing is fetched to find out.
+ */
+export const useRecordedBooth = (style: CommentaryStyle | null): boolean | null => {
+  const [recorded, setRecorded] = React.useState<boolean | null>(() =>
+    style && recordings().covers(style) ? true : null,
+  );
   React.useEffect(() => {
     let live = true;
-    if (!style) setRecorded(false);
+    if (!style) setRecorded(null);
     else
       void recordings()
         .ready()

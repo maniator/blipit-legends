@@ -11,6 +11,7 @@ import { BANTER } from "../writer/banter/index";
 import { createCommentaryWriter } from "../writer/index";
 import type { ClipLibrary, RecordedManifest } from "./library";
 import { createClipLibrary, keyOf, sentencesOf } from "./library";
+import { forOneGame } from "./oneVoice";
 
 const HERE = "/broadcast/booth/";
 const absolute = (url: string) => new URL(url, location.href).href;
@@ -65,7 +66,10 @@ beforeEach(() => {
     if (stuck.has(url)) return new Promise(() => undefined);
     // The list is kept by the service worker, along with whatever clips were saved.
     if (url.endsWith("manifest.json")) return new Response(JSON.stringify(manifest()));
-    if ((!online && !saved.has(absolute(url))) || missing.has(url)) throw new TypeError("offline");
+    if (!online && !saved.has(absolute(url))) throw new TypeError("offline");
+    // Unknown addresses answer with the app's own page.
+    if (missing.has(url))
+      return new Response("<html>", { headers: { "content-type": "text/html" } });
     return new Response(new Uint8Array(8), { headers: { "content-type": "audio/mpeg" } });
   });
   return () => {
@@ -80,7 +84,7 @@ const open = async () => {
   await library.ready();
   return library;
 };
-const said = (text: string, clips: string[] | null): BoothLine => ({
+const said = (text: string, clips: string[] | null = null): BoothLine => ({
   speaker: "play_by_play",
   text,
   energy: "calm",
@@ -155,7 +159,7 @@ describe("a broadcast spoken from recordings", () => {
   });
 
   it("fetches nothing while the announcers are off, and starts when they are turned on", async () => {
-    const recordings = createClipLibrary(HERE);
+    const recordings = forOneGame(createClipLibrary(HERE));
     const engine = createVoiceEngine({ output: speaker().output, recordings });
     engine.setVolume(0);
     await engine.whenReady(never());
@@ -169,10 +173,12 @@ describe("a broadcast spoken from recordings", () => {
 
   it("works offline after one game, without the device's voice", async () => {
     vi.useFakeTimers();
-    const recordings = await open();
+    const recordings = forOneGame(await open());
     const { played, output } = speaker();
     const engine = createVoiceEngine({ output, recordings });
     saved.set(absolute(`${HERE}replaced.mp3`), new Response());
+    const lost = `${HERE}w5.mp3`;
+    missing.add(lost);
     for (let i = 0; i < 12; i++) {
       const line = said("Foul ball.", recordings.find("play_by_play", "Foul ball."));
       expect(await engine.speak(line, never())).toBe(true);
@@ -180,7 +186,9 @@ describe("a broadcast spoken from recordings", () => {
     expect(played).toHaveBeenCalledTimes(12);
     expect(saved.size).toBe(1);
     await vi.advanceTimersByTimeAsync(120_000);
-    const everything = [...recordings.all(), recordings.list].map(absolute);
+    const everything = [...recordings.all(), recordings.list]
+      .filter((url) => url !== lost)
+      .map(absolute);
     expect([...saved.keys()].sort()).toEqual(everything.sort());
 
     online = false;
@@ -191,7 +199,7 @@ describe("a broadcast spoken from recordings", () => {
   });
 
   it("skips a line that cannot be fetched and offers only what the device has", async () => {
-    const recordings = await open();
+    const recordings = forOneGame(await open());
     recordings
       .all()
       .filter((url) => !url.endsWith("/w0.mp3"))
@@ -208,7 +216,7 @@ describe("a broadcast spoken from recordings", () => {
   });
 
   it("loses one line, not the announcers, when a single file is missing", async () => {
-    const recordings = await open();
+    const recordings = forOneGame(await open());
     missing.add(`${HERE}w0.mp3`);
     const engine = createVoiceEngine({ output: speaker().output, recordings });
     const lost = said("Oh and one.", recordings.find("play_by_play", "Oh and one."));
@@ -220,7 +228,7 @@ describe("a broadcast spoken from recordings", () => {
 
   it("drops a call that would come too late, and never says half of one", async () => {
     vi.useFakeTimers();
-    const recordings = await open();
+    const recordings = forOneGame(await open());
     stuck.add(`${HERE}w1.mp3`);
     const { played, output } = speaker();
     const engine = createVoiceEngine({ output, recordings });
@@ -234,7 +242,7 @@ describe("a broadcast spoken from recordings", () => {
 
   it("saves nothing more once the announcers are turned off, and carries on later", async () => {
     vi.useFakeTimers();
-    const recordings = await open();
+    const recordings = forOneGame(await open());
     const engine = createVoiceEngine({ output: speaker().output, recordings });
     const line = said("Foul ball.", recordings.find("play_by_play", "Foul ball."));
     for (let i = 0; i < 12; i++) await engine.speak(line, never());
@@ -280,7 +288,7 @@ describe("a broadcast spoken from recordings", () => {
       .all()
       .slice(1, 100)
       .forEach((url) => saved.set(absolute(url), new Response()));
-    await library.lost(library.all()[0]);
+    await library.lost(library.all()[0], false);
     expect(library.covers("television")).toBe(false);
     const later = events.slice(80).flatMap(write);
     expect(later.length).toBeGreaterThan(5);
@@ -289,7 +297,7 @@ describe("a broadcast spoken from recordings", () => {
 
   it("keeps talking in a floating window, when the page itself is hidden", async () => {
     vi.spyOn(document, "hidden", "get").mockReturnValue(true);
-    const recordings = await open();
+    const recordings = forOneGame(await open());
     const { played, output } = speaker();
     const onKindChange = vi.fn();
     const engine = createVoiceEngine({ output, recordings, onKindChange });
@@ -301,8 +309,46 @@ describe("a broadcast spoken from recordings", () => {
     engine.dispose();
   });
 
+  it("does not give up a line because the connection failed once", async () => {
+    const recordings = forOneGame(await open());
+    stuck.add(`${HERE}w0.mp3`);
+    await recordings.lost(`${HERE}w0.mp3`, false);
+    expect(says(recordings, "Oh and one.")).toBe(true);
+  });
+
+  it("stays quiet, not in another voice, for a line written before the recordings came", async () => {
+    const recordings = forOneGame(createClipLibrary(HERE));
+    const { played, output } = speaker();
+    const onKindChange = vi.fn();
+    const engine = createVoiceEngine({ output, recordings, onKindChange });
+    engine.setVolume(0);
+    recordings.covers("television");
+    engine.setVolume(1);
+    expect(await engine.speak(said("Foul ball."), never())).toBe(false);
+    await recordings.ready();
+    expect(await engine.speak(said("Foul ball."), never())).toBe(false);
+    expect(recordings.covers("television")).toBe(true);
+    const line = said("Foul ball.", recordings.find("play_by_play", "Foul ball."));
+    expect(await engine.speak(line, never())).toBe(true);
+    expect(played).toHaveBeenCalledOnce();
+    expect(onKindChange.mock.calls).toEqual([["recorded", ""]]);
+    engine.dispose();
+  });
+
+  it("keeps the other voice to the end of a game that began with it", async () => {
+    online = false;
+    const recordings = forOneGame(await open());
+    const engine = createVoiceEngine({ output: speaker().output, recordings });
+    expect(recordings.covers("television")).toBe(false);
+    void engine.speak(said("Foul ball."), never());
+    online = true;
+    window.dispatchEvent(new Event("online"));
+    expect(recordings.covers("television")).toBe(false);
+    engine.dispose();
+  });
+
   it("does not load the studio voices for a game that is recorded", async () => {
-    const recordings = await open();
+    const recordings = forOneGame(await open());
     const pack = { getState: () => ({ status: "ready", bytes: 1 }), files: vi.fn(() => []) };
     const engine = createVoiceEngine({
       output: speaker().output,

@@ -15,8 +15,8 @@ export interface RecordedManifest {
 }
 
 export interface ClipLibrary {
-  /** True while this broadcast style is spoken from recordings. */
-  covers(style: CommentaryStyle): boolean;
+  /** True while this broadcast style, or any if none is named, is spoken from recordings. */
+  covers(style?: CommentaryStyle): boolean;
   /** Addresses of the files that make up the line, or null if any of it was never recorded. */
   find(speaker: Announcer, text: string): string[] | null;
   /** Every file there is, and the list of them. */
@@ -25,10 +25,10 @@ export interface ClipLibrary {
   /** Fetches the list the first time. Resolves once known whether there are recordings. */
   ready(): Promise<void>;
   /**
-   * A file could not be had. Offline, only what is on the device is offered until the network is
-   * back; otherwise it is that one file, and its line is not offered again.
+   * A file could not be had. If the site `answered` that it is not there, its line is not offered
+   * again. Offline, only what is on the device is offered until the network is back.
    */
-  lost(url: string): Promise<void>;
+  lost(url: string, answered: boolean): Promise<void>;
 }
 
 /** With fewer files than this on the device, another voice had better begin the game. */
@@ -98,7 +98,9 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
 
   const library: ClipLibrary = {
     covers: (style) =>
-      (!saved || saved.size >= ENOUGH_SAVED) && (manifest?.styles.includes(style) ?? false),
+      (!saved || saved.size >= ENOUGH_SAVED) &&
+      !!manifest &&
+      (style ? manifest.styles.includes(style) : manifest.styles.length > 0),
     find,
     all: () => [
       ...new Set(
@@ -107,9 +109,9 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
     ],
     list,
     ready: () => (loading ??= load()),
-    async lost(url) {
-      if (navigator.onLine) missing.add(url);
-      else await offerSavedOnly();
+    async lost(url, answered) {
+      if (answered) missing.add(url);
+      else if (!navigator.onLine) await offerSavedOnly();
     },
   };
   return library;

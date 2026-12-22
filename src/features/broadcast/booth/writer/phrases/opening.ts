@@ -79,6 +79,7 @@ export const TRAFFIC = [
   "{outs}, {runners}.",
   "{outs}, with {runners}.",
   "{outs}, and {runners}.",
+  "{ifRecorded}Runner at {loneBase}, {outs}.",
 ];
 export const EMPTY = ["{outs}.", "{outs}, nobody on.", "Bases empty, {outs}."];
 export const RESET = [

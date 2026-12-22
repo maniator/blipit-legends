@@ -1,11 +1,9 @@
 import * as React from "react";
 
-import { useRecordedBooth } from "@feat/broadcast/booth/recorded/useRecordedBooth";
 import type { VoiceEngineKind } from "@feat/broadcast/booth/types";
 import { useStudioVoices } from "@feat/broadcast/voices/useStudioVoices";
 
 import type { VoiceControls } from "../props";
-import { announcerChoice, useBroadcastSettings } from "../settings";
 import { QuietButton } from "../shared.styles";
 import { Buttons, Note, Progress, Status } from "./styles";
 
@@ -31,12 +29,9 @@ type Props = {
 
 /** The studio voice download: the question, its progress and the way back to it. */
 const VoicePackSection: React.FunctionComponent<Props> = ({ voice }) => {
-  const { state, choice, canWait, connection, download, waitForWifi, decline, remove } =
-    useStudioVoices();
+  const { state, choice, recorded, canWait, connection, ...answers } = useStudioVoices();
+  const { download, waitForWifi, decline, remove } = answers;
   const waiting = choice === "wifi" && connection !== "wifi";
-  const [settings] = useBroadcastSettings();
-  const announcers = announcerChoice(settings);
-  const recorded = useRecordedBooth(announcers === "off" ? null : announcers);
 
   if (recorded)
     return (
@@ -52,6 +47,9 @@ const VoicePackSection: React.FunctionComponent<Props> = ({ voice }) => {
         )}
       </div>
     );
+
+  // Not a word about downloads before it is known that one is of any use.
+  if (recorded === null && state.status === "available") return null;
 
   return (
     <div data-testid="broadcast-voices">

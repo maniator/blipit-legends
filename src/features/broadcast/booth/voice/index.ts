@@ -1,7 +1,7 @@
 import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 
 import { createRecordedVoice } from "../recorded/engine";
-import type { ClipLibrary } from "../recorded/library";
+import type { GameRecordings } from "../recorded/oneVoice";
 import { createDeviceEngine, hasDeviceVoice } from "./deviceEngine";
 import { createNeuralEngine, TOO_SLOW } from "./neuralEngine";
 import type { VoicePack } from "./pack";
@@ -14,7 +14,7 @@ export interface VoiceEngineOptions {
   /** Studio voices are used only when this pack is downloaded. */
   pack?: VoicePack;
   /** Lines performed ahead of time, for the broadcast styles that have them. */
-  recordings?: ClipLibrary;
+  recordings?: GameRecordings;
   /** "auto" takes the best voice this device can run. */
   prefer?: "auto" | "device" | "silent";
   /** The booth changed voices by itself, with a sentence the settings panel can show. */
@@ -42,6 +42,8 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   let onStudio = false;
   const current = () => (onStudio && studio ? studio : backup);
   let onRecordings = false;
+  /** The list of recordings is on its way, for announcers turned on during a game. */
+  let arriving = false;
   const switchKind = (next: boolean) => {
     if (next === onRecordings) return;
     onRecordings = next;
@@ -90,6 +92,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     async whenReady(signal: AbortSignal) {
       // With the announcers off there is nothing to fetch for.
       if (!muted) await recordings?.ready();
+      if (recordings?.covers()) return;
       await current().whenReady(signal);
     },
     prepare(line: BoothLine, signal: AbortSignal) {
@@ -102,6 +105,11 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     speak(line: BoothLine, signal: AbortSignal) {
       // A muted booth keeps time in the other engines, which know how long a line takes.
       const voice = recorded?.has(line) && !muted ? recorded : null;
+      if (!muted && !voice && recordings) {
+        // Written before the recordings were known: one quiet line is better than two voices.
+        if (onRecordings || arriving || recordings.due()) return Promise.resolve(false);
+        recordings.settleForAnother();
+      }
       if (!muted) switchKind(voice !== null);
       return (voice ?? current()).speak(line, signal).catch(() => false);
     },
@@ -112,7 +120,10 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     },
     setVolume(next) {
       muted = next === 0;
-      if (!muted) void recorded?.warm();
+      if (!muted && recorded && !arriving) {
+        arriving = true;
+        void recorded.warm().finally(() => (arriving = false));
+      }
       recorded?.setVolume(next);
       backup.setVolume(next);
       // Studio voices run through the mixer, which already applies the volume.

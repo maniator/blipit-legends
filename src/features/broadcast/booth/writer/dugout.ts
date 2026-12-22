@@ -49,6 +49,9 @@ export const managerStory = (booth: Booth, spare = 0): BoothLine[] => {
 /** Seconds left free after the news of a move, because another often follows at once. */
 const HANDOVER = 1;
 
+/** Somebody who came off the bench to hit is not "the first baseman" on that trip. */
+export const pinchHitter = (id: string): string => `pinch:${id}`;
+
 export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[] => {
   const { deck } = booth;
   const { team, inId, outId, before } = event;
@@ -56,6 +59,7 @@ export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[
   const incoming = spokenPlayer(event.after, team, inId);
   const outgoing = spokenPlayer(before, team, outId);
   const pitching = event.kind === "pitching_change";
+  if (!pitching) deck.tell(pinchHitter(inId));
   const tokens: Tokens = {
     ...viewTokens(buildView(event.after)),
     ...teamTokens("team", spokenTeam(before.teamLabels[team])),

@@ -220,6 +220,7 @@ const pitchTokens = (
     ifHigh: flag(spot === "high"),
     ifInside: flag(spot === "inside"),
     ifOutside: flag(spot === "outside"),
+    ifEmpty: flag(!event.before.baseLayout.some(Boolean)),
     ifMiddle: flag(spot === "middle"),
     ifCorner: flag(spot !== undefined && spot !== "middle"),
   };
@@ -286,7 +287,14 @@ export const pitchResult = (
   if (scoring && play && available - secondsFor(lines) < RUN_SECONDS) {
     booth.sinceReset = 0;
     const tail = RES.RUN_IN_ONE_TAIL[event.runs === 1 ? "one" : "many"];
-    lines = pbp(deck.draw(tail, { ...tokens, play }), energy, PRIORITY.call);
+    const both = pbp(deck.draw(tail, { ...tokens, play }), energy, PRIORITY.call);
+    // Not everything is recorded in one breath. Then the play itself comes first.
+    if (both.length) lines = both;
+    else {
+      const bank = RES.SCORING[event.runs === 1 ? "one" : "many"];
+      const words = [...lines.map(({ text }) => text), deck.draw(bank, tokens)];
+      lines = pbp(words.filter(Boolean).join(" "), energy, PRIORITY.call);
+    }
     return event.endsGame ? [...lines, ...finalCall(booth, event, tokens)] : lines;
   }
   if (walkOff) return lines;

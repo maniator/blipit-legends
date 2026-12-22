@@ -7,6 +7,7 @@ import {
   createBoothConductor,
   createCommentaryWriter,
   createVoiceEngine,
+  gameRecordings,
 } from "@feat/broadcast/booth";
 import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
@@ -84,12 +85,14 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     window.addEventListener("keydown", unlock);
 
     const voices = studioVoicePack();
+    const recordings = gameRecordings();
     let live = true;
     started.current = false;
     const createVoice = () => {
       const engine: VoiceEngine = createVoiceEngine({
         output: () => audio.boothInput(),
         pack: voices,
+        recordings,
         onKindChange: (kind, reason) => {
           if (!live) return;
           if (inUse === engine) setVoice(kind);
@@ -109,7 +112,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     let inUse: VoiceEngine | null = null;
     inUse = createVoice();
     const engine = createSwitchingEngine(inUse);
-    const writer = createCommentaryWriter();
+    const writer = createCommentaryWriter(recordings);
     writer.reset(latest.current.state());
     engineRef.current = engine;
     boothRef.current = createBoothConductor({ writer, engine, onLine: setCaption });

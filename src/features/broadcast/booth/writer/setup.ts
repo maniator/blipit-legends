@@ -5,6 +5,7 @@ import { pitchMoments } from "./banter/moments";
 import type { Moment } from "./banter/parse";
 import type { Booth } from "./context";
 import { color, mood, pbp, PRIORITY, reply } from "./context";
+import { pinchHitter } from "./dugout";
 import { findInsights } from "./insights";
 import { INSIGHT } from "./phrases/insights";
 import * as OPEN from "./phrases/opening";
@@ -76,6 +77,7 @@ export const matchup = (booth: Booth, state: State): BoothLine[] => {
   const { deck, style } = booth;
   const view = buildView(state);
   const tokens = viewTokens(view);
+  if (deck.hasTold(pinchHitter(view.batter.id))) tokens.position = undefined;
   const energy = mood(leverage(view));
   const radio = style === "radio";
   const budget = { maxSeconds: booth.available };

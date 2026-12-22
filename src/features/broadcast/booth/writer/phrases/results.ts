@@ -13,7 +13,7 @@ export const RESULT: Record<BattedResult, string[]> = {
     "Clean single, {toward}.",
     "Base hit, {toward}!",
     "{batter} singles, {toward}.",
-    "{ifRecorded}That one drops for a hit.",
+    "{ifAir}{ifRecorded}That one drops for a hit.",
     "{ifRecorded}A single.",
   ],
   double: [
@@ -47,6 +47,9 @@ export const RESULT: Record<BattedResult, string[]> = {
     "{ifRecorded}And that ball is gone! A home run!",
     "{ifRecorded}It's out of here! Home run!",
     "{ifRecorded}That ball is not coming back! Home run!",
+    "{ifRecorded}Way back, and over the wall! Home run!",
+    "{ifRecorded}Everybody up! It's gone! A home run!",
+    "{ifRecorded}Gone! It's a home run!",
   ],
   ground_out: [
     "Over to first, in time. {outNumber}.",
@@ -58,6 +61,9 @@ export const RESULT: Record<BattedResult, string[]> = {
     "And {batter} is thrown out. {outNumber}.",
     "Picked, thrown, got it. {outNumber}.",
     "{fielder} to first, in plenty of time.",
+    "{ifRecorded}Over to first, in time.",
+    "{ifRecorded}Out at first.",
+    "{ifRecorded}Routine play.",
   ],
   fielders_choice: [
     "They get the lead runner. {batter} reaches on the fielder's choice.",

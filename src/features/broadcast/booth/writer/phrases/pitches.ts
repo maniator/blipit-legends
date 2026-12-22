@@ -130,6 +130,7 @@ export const STRIKEOUT_SWINGING = [
   "Down goes {batter}, on a nasty {pitch}.",
   "Swings through the {pitch}, and {batter} is gone.",
   "{pitcher} puts {batter} away. {outNumber}.",
+  "{ifRecorded}Swing and a miss! Strike three!",
 ];
 export const STRIKEOUT_LOOKING = [
   "Strike three called!",
@@ -140,6 +141,8 @@ export const STRIKEOUT_LOOKING = [
   "{ifCorner}{pitcher} paints the corner, and {batter} is out on strikes.",
   "Took it for strike three. {outNumber}.",
   "{ifRecorded}Strike three called! Didn't like it, but that's strike three.",
+  "{ifRecorded}Caught looking!",
+  "{ifRecorded}Took it for strike three.",
 ];
 export const STRIKEOUT_BUNT = ["Strike three, and {batter} is out of there."];
 export const WALK = [
@@ -151,7 +154,7 @@ export const WALK = [
   "{batter} works the walk.",
   "{ifOutside}Outside, and {batter} has a free pass.",
   "{ifRecorded}Ball four. That's a walk.",
-  "{ifRecorded}Ball four, and there's a runner at first.",
+  "{ifRecorded}{ifEmpty}Ball four, and there's a runner at first.",
 ];
 export const WALK_FORCES_RUN = [
   "Ball four, and that forces in a run!",

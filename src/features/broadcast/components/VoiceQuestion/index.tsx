@@ -1,9 +1,7 @@
 import * as React from "react";
 
-import { useRecordedBooth } from "@feat/broadcast/booth/recorded/useRecordedBooth";
 import { useStudioVoices } from "@feat/broadcast/voices/useStudioVoices";
 
-import { announcerChoice, useBroadcastSettings } from "../settings";
 import VoicePackSection from "../VoicePackSection";
 import { Card } from "./styles";
 
@@ -15,18 +13,15 @@ const VoiceQuestion: React.FunctionComponent<React.PropsWithChildren<{ title?: s
   title = "Want more natural announcers?",
   children,
 }) => {
-  const { state, choice } = useStudioVoices();
+  const { state, choice, recorded } = useStudioVoices();
   const [asked, setAsked] = React.useState(false);
-  const [settings] = useBroadcastSettings();
-  const announcers = announcerChoice(settings);
-  const recorded = useRecordedBooth(announcers === "off" ? null : announcers);
-  const asking = choice === "ask" && state.status === "available";
+  const asking = recorded === false && choice === "ask" && state.status === "available";
   // Stays to show the download it started, until that is over.
   React.useEffect(() => {
     if (asking) setAsked(true);
   }, [asking]);
   const following = asked && (state.status === "downloading" || state.status === "failed");
-  if (recorded) return null;
+  if (recorded !== false) return null;
   if (!asking && !(following && choice !== "no")) return null;
 
   return (

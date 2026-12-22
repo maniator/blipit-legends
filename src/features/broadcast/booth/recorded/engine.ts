@@ -3,7 +3,7 @@ import type { BoothLine } from "@feat/broadcast/booth/types";
 import { createClipPlayer } from "../voice/playback";
 import { PRIORITY } from "../writer/context";
 import type { ClipLibrary } from "./library";
-import { saveClips } from "./saved";
+import { isAudio, saveClips } from "./saved";
 
 export interface RecordedVoice {
   /** This line is spoken from recordings. */
@@ -57,17 +57,21 @@ export const createRecordedVoice = (
   const load = (url: string): Promise<ArrayBuffer | null> => {
     const known = files.get(url);
     if (known) return known;
+    let answered = false;
     const file = fetch(url)
       .then((response) => {
-        // Unknown paths answer with the app's own page.
-        const audio = response.headers.get("content-type")?.startsWith("audio/");
-        if (!response.ok || !audio) throw new Error(`No recording at ${url}`);
-        return response.arrayBuffer();
+        // A server in trouble may be well again by the next time.
+        answered = response.status < 500;
+        if (!isAudio(response)) throw new Error(`No recording at ${url}`);
+        return response.arrayBuffer().catch((error: unknown) => {
+          answered = false;
+          throw error;
+        });
       })
       .catch(() => {
         files.delete(url);
         // The line is skipped, and the writer picks others from here on.
-        void library.lost(url);
+        void library.lost(url, answered);
         return null;
       });
     files.set(url, file);

@@ -14,6 +14,10 @@ export const savedClips = async (urls: readonly string[]): Promise<Set<string>> 
   return new Set(urls.filter((url) => have.has(absolute(url))));
 };
 
+/** Unknown addresses answer with the app's own page. */
+export const isAudio = (response: Response): boolean =>
+  response.ok && (response.headers.get("content-type")?.startsWith("audio/") ?? false);
+
 const onMeteredPlan = (): boolean =>
   (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
@@ -34,9 +38,9 @@ export const saveClips = async (
     if (have.has(url)) continue;
     if (!(await quiet())) return false;
     const response = await fetch(url).catch(() => null);
-    const audio = response?.headers.get("content-type")?.startsWith("audio/");
-    if (!response?.ok || !audio) return false;
-    await cache.put(absolute(url), response);
+    if (!response) return false;
+    // One recording that is not there is no reason to go without the others.
+    if (isAudio(response)) await cache.put(absolute(url), response);
   }
   const names = await fetch(list).catch(() => null);
   if (!names?.ok || isPage(names)) return false;
