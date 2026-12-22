@@ -1,5 +1,5 @@
 import type { Bag, PlayerId, RunIntent } from "../contract";
-import { hypot } from "../math";
+import { clamp, hypot } from "../math";
 import { isOnBag, LEG, TICKS } from "../physics";
 import type { FieldView, Reading, Runner } from "./view";
 import { runnerTo } from "./view";
@@ -62,6 +62,11 @@ export const runnerBrain = (
     }
   }
   if (view.forced[id]) return GO;
+  // The defense wants two up the middle, so the plate is free.
+  const has = ball.mode === "held" ? ball.by : read.chaser;
+  const upMiddle = ["SS", "2B"].includes(view.fielders.find((f) => f.id === has)?.spot ?? "");
+  const pairs = view.runners.some((r) => r.from === 1 && view.forced[r.id]);
+  if (me.from === 3 && !careful && !view.caught && pairs && upMiddle) return GO;
   // The runner behind has this bag now.
   if (view.runners.some((r) => r.along < me.along && r.touched === me.touched)) return GO;
   if (view.going === id && me.touched === me.from && !view.caught) return GO;
@@ -77,7 +82,9 @@ export const runnerBrain = (
   if (home) {
     if (careful || blocked || spare <= need) return STAY;
     const reason = view.caught ? "tagUp" : "extraBase";
-    return { do: "advance", why: { reason, chance: null, instead: "hold" } };
+    // Even up when both would get there together, sure with a few steps to spare.
+    const chance = clamp(0.5 + spare * 1.5, 0.05, 0.98);
+    return { do: "advance", why: { reason, chance, instead: "hold" } };
   }
   // Turning around twice is how runners get caught.
   if (now === "retreat" && ball.mode !== "loose") return BACK;

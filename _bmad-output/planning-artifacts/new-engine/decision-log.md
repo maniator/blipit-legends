@@ -107,3 +107,19 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 - FR-14: a player who does something that isn't routine gives a reason, a chance and the alternative, in a `chose` event. Runners taking an extra base do so already.
 - This change was reviewed, code and game. It found no blocker and nine smaller things: eight are fixed with tests, such as a throw ordered during a dive being lost and a bunt sign that could carry over to the other team. The ninth, unearned runs after a dropped foul fly, is on piece 3's list.
 - After it, 1,000 games are clean, and errors are 0.49 a team per game.
+
+## Piece 3 built, 2026-12-22
+
+The fielding rules and numbers of pull request 331 were the start. What changed on the way:
+
+- **The park is the 3D one:** 122 m to center, 100.6 m down the lines, a 2.6 m fence and a low wall beside the field, so pictures and plays agree on what is over the wall.
+- **Balls really fly:** drag, lift, wind and air temperature, 100 steps a second. They bounce, roll to a stop on the grass and come back off walls.
+- **People speed up and slow down.** Three fields were added to the interfaces for it, agreed with "Replace the game engine": a fielder's speed in both directions, a runner's pace, and whether this batter was let off by a dropped foul fly.
+- **Fielders weigh their throws.** Each possible out counts by its chance and its worth, and a relay to first adds to it. That is why they now turn two instead of throwing to third.
+- **Runners judge a race the way the forecast does:** when the ball gets there against when they do. They want more time to spare for a risk that pays less, and they are sometimes wrong, because a throw is never exactly as fast as expected.
+- **Errors come only from routine chances**, as before (rule 9.12).
+- **Poor gloves cost less than good ones save**, point for point. With an even scale a team at the bottom won 34% of its games, not 41%.
+- **Line drives:** runners freeze and go back. They were doubled off every time before.
+- **With runners on first and third,** the one on third goes home on a grounder up the middle.
+- **Speed:** a steal forecast keeps every race it has run, so a closer look only adds to a quick one.
+- **How rates are tested:** the swings of piece 1 don't hit balls like major leaguers do, and piece 2 is changing them. So the test hits balls of its own, 43% grounders, 24.5% liners, 25.5% flies and 7% pop-ups, and counts per 25.4 balls in play. `ENGINE_GAMES=1000` runs it at full size.

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { GameEvent, Launch, Ratings, Setup } from "../contract";
+import type { GameEvent, Launch, LivePlay, Ratings, Setup } from "../contract";
 import { readySpot } from "../physics";
+import { diceFor } from "../random";
 import type { Moment } from "../testing";
 import { hitBall, testSetup, typicalLaunch } from "../testing";
+import { stepPlay } from "./play";
 
 const setup = testSetup(1);
 const ROLLS = 60;
@@ -176,6 +178,80 @@ describe("the runners", () => {
   it("freeze on a line drive, so they aren't doubled off every time", () => {
     const hits = rolls({ speed: 38, angle: 11, spray: -15 }, { on: [false, true, false] });
     expect(share(hits, (h) => h.over.ruling.outs.length === 2)).toBeLessThan(0.5);
+  });
+});
+
+describe("what players know", () => {
+  it("doesn't include that a throw is off line, before it gets there", () => {
+    const { play } = hitBall(setup, GROUNDER);
+    const quiet = { drop: {}, wild: {}, hard: {} };
+    while (play.ball.mode !== "thrown") stepPlay(play, quiet, diceFor(1, 1), []);
+    const choices = [true, false].map((wild) => {
+      const one = structuredClone(play) as LivePlay;
+      if (one.ball.mode === "thrown") one.ball.wild = wild;
+      for (let i = 0; i < 6; i++) stepPlay(one, quiet, diceFor(1, 1), []);
+      return one.intents;
+    });
+    expect(choices[0]).toEqual(choices[1]);
+  });
+});
+
+describe("the scorer", () => {
+  const HOMER: Launch = { speed: 48, angle: 28, spray: 0 };
+  const runs = (moment: Moment) => hitBall(setup, HOMER, moment);
+
+  it("calls a dropped foul fly an error, and remembers it for this batter", () => {
+    const pop: Launch = { speed: 27, angle: 60, spray: 55 };
+    for (let roll = 1; roll < 3000; roll++) {
+      const { over, after } = hitBall(setup, pop, { roll });
+      if (over.errors.length === 0) continue;
+      expect(over.ruling).toMatchObject({ outs: [], batter: null, count: { strikes: 1 } });
+      expect(over.errors).toHaveLength(1);
+      expect(after.now).toMatchObject({ spared: true, missedOuts: 0 });
+      return;
+    }
+    throw new Error("Never dropped");
+  });
+
+  it("doesn't charge the pitcher for a batter who should have been out", () => {
+    const one = runs({ on: [true, false, false], spared: true });
+    const [runner, batter] = one.over.ruling.runs;
+    expect(runner).toMatchObject({ id: one.mates[3], earned: true, battedIn: true });
+    expect(batter).toMatchObject({ id: one.over.batter, earned: false, battedIn: true });
+    expect(one.after.now).toMatchObject({ spared: false, missedOuts: 1 });
+    expect(runs({}).over.ruling.runs).toMatchObject([{ earned: true }]);
+  });
+
+  it("charges nobody when that would have been the third out", () => {
+    const { over } = runs({ on: [true, true, false], outs: 2, spared: true });
+    expect(over.ruling.runs.map((r) => r.earned)).toEqual([false, false, false]);
+  });
+
+  it("forgets the drop when the batter makes an out after all", () => {
+    const { after } = hitBall(setup, GROUNDER, { spared: true });
+    expect(after.now).toMatchObject({ outs: 1, spared: false, missedOuts: 0 });
+  });
+
+  it("gives a run batted in on a groundout, but not on a double play", () => {
+    const slow: Launch = { speed: 30, angle: -8, spray: 12 };
+    const one = rolls(slow, { on: [false, false, true] }).find(
+      (h) => isOut(h) && h.over.ruling.runs.length === 1,
+    )!;
+    expect(one.over.ruling.runs).toMatchObject([{ battedIn: true, earned: true }]);
+    const two = rolls(GROUNDER, { on: [true, false, true] }).find(
+      ({ over }) => over.ruling.outs.length === 2 && over.ruling.runs.length === 1,
+    )!;
+    expect(two.over.ruling.runs).toMatchObject([{ battedIn: false }]);
+  });
+
+  it("charges an error, and no earned run, to a batter let on by a bobble", () => {
+    const letOn = rolls(GROUNDER, { on: [false, false, true], outs: 2 }).find(
+      ({ over }) => over.ruling.batter === "error" && over.ruling.runs.length === 1,
+    )!;
+    expect(letOn.over.ruling.runs).toMatchObject([{ earned: false, battedIn: false }]);
+    expect(letOn.over.after.bases.find((r) => r?.id === letOn.over.batter)).toMatchObject({
+      earned: false,
+    });
   });
 });
 

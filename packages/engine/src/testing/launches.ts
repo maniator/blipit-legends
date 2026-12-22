@@ -78,6 +78,8 @@ export interface Moment {
   inning?: number;
   shift?: boolean;
   bunt?: boolean;
+  /** This batter's foul fly was dropped before. */
+  spared?: boolean;
   /** Changes the dice, and nothing else. */
   roll?: number;
 }
@@ -85,6 +87,7 @@ export interface Moment {
 /** One ball hit by the first batter of a game, and everything that came of it. */
 export const hitBall = (setup: Setup, launch: Launch, moment: Moment = {}) => {
   const { on = [false, false, false], outs = 0, inning = 3, shift = false, bunt = false } = moment;
+  const { spared = false } = moment;
   const fresh = createGame(setup);
   const { batting, teams } = fresh.now;
   const pitcher = teams[1 - batting]!.fielders.P;
@@ -94,7 +97,7 @@ export const hitBall = (setup: Setup, launch: Launch, moment: Moment = {}) => {
   ) as Game["now"]["bases"];
   const nine = structuredClone(teams) as Game["now"]["teams"];
   nine[batting === 0 ? 1 : 0].shift = shift;
-  const now = { ...fresh.now, bases, outs, inning, teams: nine, pitchNo: moment.roll ?? 1 };
+  const now = { ...fresh.now, bases, outs, inning, spared, teams: nine, pitchNo: moment.roll ?? 1 };
   const game: Game = { ...fresh, now };
   const flight = { arrives: 0.42 } as PitchFlight;
   const play = startPlay(game, dice(game), {
@@ -105,8 +108,8 @@ export const hitBall = (setup: Setup, launch: Launch, moment: Moment = {}) => {
     ...{ at: "live", play, decided: null, pitch: { flight, call: "inPlay", correct: true } },
     count: play.foul ? { balls: 0, strikes: 1 } : null,
   } as Game["phase"];
-  const { events } = advance({ ...game, phase }, { until: "pitch" });
+  const { events, game: after } = advance({ ...game, phase }, { until: "pitch" });
   const over = events.find((e) => e.type === "playOver");
   if (over?.type !== "playOver") throw new Error("The play isn't over");
-  return { play, events, over, mates };
+  return { play, events, over, mates, after };
 };

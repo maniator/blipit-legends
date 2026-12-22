@@ -627,7 +627,12 @@ describe("a runner who takes an extra base", () => {
       ),
     );
     expect(chose.length).toBeGreaterThan(0);
-    for (const e of chose) expect(e).toMatchObject({ why: { chance: null, instead: "hold" } });
+    for (const e of chose) {
+      if (e.type !== "chose") continue;
+      expect(e.why.instead).toBe("hold");
+      expect(e.why.chance).toBeGreaterThan(0);
+      expect(e.why.chance).toBeLessThan(1);
+    }
   });
 });
 
