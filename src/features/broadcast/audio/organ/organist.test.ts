@@ -52,6 +52,12 @@ describe("organist", () => {
     });
   });
 
+  it("has a strikeout sting for the slowest organist", () => {
+    const slow = { ...createOrganIdentity("Mesa Foxes"), tempo: 0.95 };
+    // The cue allows 4 seconds, less the moment before the first note.
+    expect(createOrganist("slow", slow).choose("strikeout", 3.97)).not.toBeNull();
+  });
+
   it("stays silent rather than playing a scrap", () => {
     expect(organistFor("Mesa Foxes").choose("half_inning", 1)).toBeNull();
   });

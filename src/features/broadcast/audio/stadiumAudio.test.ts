@@ -355,8 +355,9 @@ describe("createStadiumAudio", () => {
 
     it("lets a listener stop the music again", async () => {
       await unlock();
-      audio.onMusic((music) => music || audio.fadeOrgan(0));
-      audio.playOrgan("clap", { maxDuration: 12 });
+      audio.onMusic(() => audio.fadeOrgan(0));
+      context().advance(10);
+      expect(audio.playOrgan("clap", { maxDuration: 12 })).toBe(0);
       audio.flush();
       expect(heard).toHaveLength(2);
     });

@@ -201,6 +201,7 @@ export const CLAP = tunesFor("clap", [
     bpm: 140,
     meter: 4,
     key: "Bb",
+    swing: true,
     accompaniment: "stride",
     claps: ".x.x",
     melody: "qBb4 qD5 qF5 qD5 | eG5 eF5 eEb5 eD5 hBb4",
