@@ -133,7 +133,8 @@ describe("cutting to it", () => {
     expect(seconds).toBeCloseTo(breakdown + verdict, 0);
     expect(stood).toBeCloseTo(verdict, 0);
     // The play went on behind it, and everything in it still happened, once.
-    for (let i = 0; i < 4; i++) director.advance(0.05);
+    const left = script.duration - director.frame()!.time;
+    for (let gone = 0; gone < left - 0.05; gone += 0.05) director.advance(0.05);
     const heard = cues.filter((cue) => cue.startsWith(`${script.event.seq}:`));
     expect(heard).toHaveLength(script.cues.length);
     expect(new Set(heard).size).toBe(new Set(script.cues.map((c) => `${c.kind}:${c.t}`)).size);
