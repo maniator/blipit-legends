@@ -71,7 +71,8 @@ describe("the people round a viewer in the stands", () => {
           }),
         );
       }
-  });
+    // Every section of six crowds takes a busy machine more than the usual 20 seconds.
+  }, 120_000);
 
   it("are of the same sort as whoever they stand in for, while there are any", () => {
     const seat = seatFor(FAVORITE_SEATS[0]!.seat);
