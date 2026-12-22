@@ -1,7 +1,7 @@
 // Tells PostHog how the game is used, for the game (src/shared/utils/analytics.ts) and the help
 // pages. No cookies and no names. Each page load gets a random id that is forgotten when the page
 // closes; only a player who said yes to the question in src/features/recording/ keeps one. It
-// sends nothing from any address but blipit.net and its staging site, nor for a browser that asks not to be tracked.
+// sends nothing from any address but blipit.net, nor for a browser that asks not to be tracked.
 // docs/analytics.md lists what it sends. It is a file of its own, copied as it is, so it must run
 // in every browser the game does.
 (() => {
@@ -9,8 +9,8 @@
   const PROJECT = "phc_pC9XQ76zTjScuCgCTkqQwDXkstPrCjUSwqikErRgNnn9";
   // The studio's own address for PostHog, shared by all its sites.
   const SERVER = "https://e.gumlark.com";
-  // Staging's visits are marked, so they can be left out of the players' numbers.
-  const ENVIRONMENTS = { "blipit.net": "production", "staging.blipit.net": "preview" };
+  // Every event says which site it came from, so that only players' visits are counted.
+  const ENVIRONMENTS = { "blipit.net": "production" };
   const HOST = location.hostname;
   const environment = ENVIRONMENTS[HOST];
   const DAY_MS = 24 * 60 * 60 * 1000;

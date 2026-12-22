@@ -7,7 +7,8 @@ type Answer = "yes" | "no";
 /** There is nobody to ask outside the live site, or when the browser asks not to be tracked. */
 const reporterToAsk = (): Reporter | undefined => {
   const reporter = window.blipitReport;
-  return QUESTION_IS_ON && reporter?.environment !== "preview" ? reporter : undefined;
+  const isLive = !reporter?.environment || reporter.environment === "production";
+  return QUESTION_IS_ON && isLive ? reporter : undefined;
 };
 
 let wanted = false;

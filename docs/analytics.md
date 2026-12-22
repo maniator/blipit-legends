@@ -2,7 +2,7 @@
 
 What the game tells PostHog. What 3D Broadcast reports is in [broadcast/analytics.md](broadcast/analytics.md).
 
-- Only the live site (`blipit.net`) and the staging site (`staging.blipit.net`) report. Previews, local builds and tests do not. Every event says which one it came from: `environment` is `production` or `preview`. Leave `preview` out of every chart with "is not `preview`", because events from before 2026-12-23 have no `environment`. `public/visits.js` decides that, for the game and the help pages; the game reaches it through `sendEvent` and `sendPageView` (`src/shared/utils/analytics.ts`).
+- Only the live site (`blipit.net`) reports. Staging, previews, local builds and tests do not. Every event says which site it came from in `environment`: `production`, and `staging` or `preview` once those report too. Leave those two out of every chart about players with "is not", because events from before 2026-12-23 have no `environment`. `public/visits.js` decides that, for the game and the help pages; the game reaches it through `sendEvent` and `sendPageView` (`src/shared/utils/analytics.ts`).
 - No cookies and no person profiles. Nothing is recorded, and no id kept on the device, without a yes to the question [below](#recordings). Each page load gets a random id that is forgotten when the page closes, or after a day. Help opened inside a game shares the game's id.
 - Reports go to `https://e.gumlark.com`, the address all of the studio's sites share. It is a proxy that PostHog runs. To change it, change `SERVER` in `public/visits.js`.
 - Nothing is sent when the browser asks not to be tracked (Global Privacy Control or Do Not Track), is a robot, blocks PostHog or is offline.
@@ -30,7 +30,7 @@ League games simulated without being opened are not counted.
 
 ## Errors
 
-`src/shared/utils/reportErrors.ts` tells PostHog's error tracking about errors that nothing in the game catches, those behind the "something went wrong" page, and those the game logs with `appLog.error` before it goes on. They are sent like the events above: live and staging sites only, no cookies, nothing for a browser that asks not to be tracked.
+`src/shared/utils/reportErrors.ts` tells PostHog's error tracking about errors that nothing in the game catches, those behind the "something went wrong" page, and those the game logs with `appLog.error` before it goes on. They are sent like the events above: live site only, no cookies, nothing for a browser that asks not to be tracked.
 
 - An error is sent as its type, the place in our code and a short fixed text: the beginning of a message that browsers write themselves, or an error code. Anything else can hold a name or a whole save, so it is left out; the place in the code tells those errors apart.
 - Errors from browser extensions are not sent. Errors inside workers and on the help pages are not covered yet. A page load sends each error once, and ten at most.

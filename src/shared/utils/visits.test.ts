@@ -48,6 +48,7 @@ beforeEach(() => localStorage.clear());
 
 it.each([
   ["another address", "https://preview.vercel.app/help/", {}],
+  ["the staging site", "https://staging.blipit.net/help/", {}],
   ["Global Privacy Control", "https://blipit.net/help/", { globalPrivacyControl: true }],
   ["Do Not Track", "https://blipit.net/help/", { doNotTrack: "1" }],
   ["an automated browser", "https://blipit.net/help/", { webdriver: true }],
@@ -107,20 +108,6 @@ it.each([
     $device_type: type,
     $browser: browser,
     $os: os,
-    $referring_domain: "$direct",
-  });
-});
-
-it("marks what comes from staging", () => {
-  const { sent } = visit(
-    "https://staging.blipit.net/help/",
-    {},
-    "https://staging.blipit.net/teams",
-  );
-  expect(sent()[0].properties).toMatchObject({
-    environment: "preview",
-    $host: "staging.blipit.net",
-    $current_url: "https://staging.blipit.net/help/",
     $referring_domain: "$direct",
   });
 });
