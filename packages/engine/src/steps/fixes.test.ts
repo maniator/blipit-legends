@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Answer, Game, GameEvent, Order, OutMade, Setup } from "../contract";
-import { playerOf } from "../people";
+import { battingRatings, playerOf } from "../people";
 import { battedPath, landingOf, thrownPath } from "../physics";
 import { keepUp, openSaved, saveGame, startRunning, workloads } from "../save";
 import { playGame, problemsIn, testSetup } from "../testing";
@@ -156,6 +156,22 @@ describe("a steal that wasn't worth asking about", () => {
     expect(again.game.open).toBeNull();
   });
 
+  it("is asked once a person takes over from a computer that found it not worth it", () => {
+    const asks: Order[] = ([0, 1] as const).map((side) => ({
+      do: "settings",
+      side,
+      value: { stealAt: 0, computerStealAt: 0, pinchHitter: false, bunt: false },
+    }));
+    const wanted = ({ phase, now }: Game) =>
+      phase.at === "set" && now.bases[0] !== null && now.asked.includes(NO_STEAL);
+    // The computer doesn't run in a game that is decided.
+    const game = find(wanted, { orders: asks, spread: 20 });
+    const between: Game = { ...game, phase: { at: "between" } };
+    expect(advance(between, { until: "phase" }).game.open).toBeNull();
+    const { open } = advance(between, { orders: seats, until: "phase" }).game;
+    expect(open?.kind).toBe("steal");
+  });
+
   it("stays open for a pinch runner with too small a chance to be asked about", () => {
     const orders = [settle(0, 0), settle(1, 0)];
     const { game } = advance(quiet(), { orders, until: "phase" });
@@ -185,6 +201,24 @@ describe("a steal that wasn't worth asking about", () => {
     );
     const ruled = advance(game, { until: "phase" }).game;
     expect(ruled.now.asked).not.toContain(NO_STEAL);
+  });
+});
+
+describe("a hitter's turns at bat", () => {
+  it("wear them out from the fourth on, later with stamina, and only so far", () => {
+    const { setup } = createGame(testSetup(1));
+    const [player] = Object.values(setup.teams[0].players);
+    const lost = (turns: number, stamina = 0) => {
+      const one = { ...player!, ratings: { ...player!.ratings, contact: 0, power: 0, stamina } };
+      const { contact, power } = battingRatings(one, turns);
+      return [contact, power];
+    };
+    expect(lost(3)).toEqual([0, 0]);
+    expect(lost(4)).toEqual([-1, -1]);
+    expect(lost(6)).toEqual([-4, -2]);
+    expect(lost(4, 10)).toEqual([0, 0]);
+    expect(lost(3, -10)).toEqual([-1, -1]);
+    expect(lost(40)).toEqual([-10, -6]);
   });
 });
 

@@ -10,7 +10,7 @@ import type {
   Ruling,
   SwingAnswer,
 } from "../contract";
-import { batSide, battingRatings, pitcherShape, playerOf } from "../people";
+import { batSide, pitcherShape, playerOf } from "../people";
 import {
   buntAt,
   freshness,
@@ -37,6 +37,7 @@ import { isHeld, playerSeat } from "./seats";
 import {
   batterId,
   batterNow,
+  batterRatings,
   batting,
   dice,
   emit,
@@ -88,13 +89,7 @@ export const deliver = (work: Work, { plan }: At<"delivery">): void => {
   const pitcher = pitcherNow(game);
   const team = game.now.teams[fielding(game)];
   const fresh = freshness(team.pitches, pitcher.ratings.stamina) * pitcherShape(pitcher);
-  const flight = throwPitch(
-    plan,
-    pitcher.ratings,
-    battingRatings(batterNow(game)),
-    fresh,
-    dice(game),
-  );
+  const flight = throwPitch(plan, pitcher.ratings, batterRatings(game), fresh, dice(game));
   team.pitches++;
   emit(work, { type: "pitch", pitcher: pitcher.id, batter: batterId(game), flight });
   const { going, bases } = game.now;
@@ -134,7 +129,7 @@ export const chooseSwing = (work: Work, { flight }: At<"flight">): void => {
     }
     const d = dice(game);
     const strategy = now.style ?? now.teams[batting(game)].strategy;
-    const timing = guessArrival(flight, battingRatings(batter), d);
+    const timing = guessArrival(flight, batterRatings(game), d);
     swing = batterBrain(context, strategy, timing, d.normal("eager"));
   }
   go(work, { at: "plate", flight, swing, bunt: swing.swing === "bunt" });
@@ -184,7 +179,7 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
     say(call, strike === isStrike(flight.spot));
   } else {
     const strategy = now.style ?? now.teams[batting(game)].strategy;
-    const ratings = battingRatings(batter);
+    const ratings = batterRatings(game);
     const result =
       swing.swing === "bunt"
         ? buntAt(flight, ratings, d)

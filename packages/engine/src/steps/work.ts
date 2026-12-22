@@ -1,5 +1,14 @@
-import type { EventBody, Game, GameEvent, Phase, Player, PlayerId, Side } from "../contract";
-import { playerOf } from "../people";
+import type {
+  EventBody,
+  Game,
+  GameEvent,
+  Phase,
+  Player,
+  PlayerId,
+  Ratings,
+  Side,
+} from "../contract";
+import { battingRatings, playerOf } from "../people";
 import type { Dice } from "../random";
 import { diceFor } from "../random";
 import { copy } from "./copy";
@@ -32,6 +41,9 @@ export const batterId = (game: Game): PlayerId => {
 };
 export const batterNow = (game: Game): Player =>
   playerOf(game.setup, batting(game), batterId(game));
+/** The batter's ratings after the turns at bat they have had today. */
+export const batterRatings = (game: Game): Ratings =>
+  battingRatings(batterNow(game), game.now.teams[batting(game)].turns[batterId(game)]);
 export const pitcherNow = (game: Game): Player => {
   const side = fielding(game);
   return playerOf(game.setup, side, game.now.teams[side].fielders.P);

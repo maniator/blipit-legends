@@ -58,6 +58,8 @@ export const bringIn = (
   team.bench = team.bench.filter((id) => id !== on);
   team.used.push(out);
   const ran = atBat && takeOverRunner(game, out, on);
+  // Other people are another race.
+  unmark(game, NO_STEAL);
   if (atBat && slot === team.up) {
     // Signs and styles were for the batter who left.
     game.now.style = null;
@@ -108,6 +110,7 @@ export const changePitcher = (
     game.now.going = null;
     unmark(game, markOf("steal"), ONCE_A_BATTER);
   }
+  unmark(game, NO_STEAL);
   // The runner who starts an extra inning on second is on whoever throws its first pitch.
   if (side === fielding(game) && has(game.now.asked, FRESH_HALF))
     for (const runner of game.now.bases) if (runner) runner.pitcher = on;
