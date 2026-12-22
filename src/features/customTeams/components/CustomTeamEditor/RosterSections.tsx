@@ -3,6 +3,7 @@ import * as React from "react";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { closestCenter, DndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import Icon from "@shared/components/Icon";
 
 import type { EditorAction, EditorPlayer } from "./editorState";
 import { makePlayerId } from "./editorState";
@@ -74,7 +75,7 @@ const DuplicateBanner: React.FunctionComponent<DuplicateBannerProps> = ({
 
   return (
     <PlayerDuplicateBanner role="alert" data-testid={`player-import-${section}-duplicate-banner`}>
-      ⚠ {pending.warning}
+      <Icon name="warning" /> {pending.warning}
       <PlayerDuplicateActions>
         <SmallIconBtn
           type="button"

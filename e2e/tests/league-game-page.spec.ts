@@ -85,7 +85,7 @@ test.describe("League game page", { tag: "@league" }, () => {
     const managedAt = await playUntilLeft("play", managed, backButton);
     const watchedAt = await playUntilLeft("watch", watched, scheduleButton);
     await page.reload();
-    await expect(page.getByTestId(`play-game-${managed}`)).toHaveText("▶ Continue");
+    await expect(page.getByTestId(`play-game-${managed}`)).toHaveText("Continue");
     expect(await pitchesKept(page, managed)).toBe(managedAt);
     expect(await pitchesKept(page, watched)).toBe(watchedAt);
 

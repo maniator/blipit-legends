@@ -29,6 +29,7 @@ vi.mock("@shared/hooks/useServiceWorkerUpdate", () => ({
 const resetStaleInProgressGames = vi.hoisted(() => vi.fn());
 vi.mock("@feat/league/sim/resetStaleGames", () => ({ resetStaleInProgressGames }));
 vi.mock("@feat/leagues/pages/SeasonHomePage", () => ({ default: () => <p>Season home</p> }));
+vi.mock("@feat/leagues/pages/SeasonSchedulePage", () => ({ default: () => <p>Schedule</p> }));
 
 const { router } = await import("./router");
 
@@ -68,13 +69,17 @@ describe("router", () => {
     });
   });
 
-  it("frees games stuck in progress when a season page is opened directly", async () => {
+  it.each([
+    ["/leagues/s_1", "Season home"],
+    ["/leagues/s_1/schedule", "Schedule"],
+  ])("frees games stuck in progress when %s is opened directly", async (address, page) => {
+    resetStaleInProgressGames.mockClear();
     resetStaleInProgressGames.mockRejectedValueOnce(new Error("db down"));
-    const memoryRouter = createMemoryRouter(router.routes, { initialEntries: ["/leagues/s_1"] });
+    const memoryRouter = createMemoryRouter(router.routes, { initialEntries: [address] });
 
     renderWithTheme(<RouterProvider router={memoryRouter} />);
 
-    expect(await screen.findByText("Season home")).toBeInTheDocument();
+    expect(await screen.findByText(page)).toBeInTheDocument();
     expect(resetStaleInProgressGames).toHaveBeenCalledOnce();
   });
 });

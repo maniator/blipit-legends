@@ -2,21 +2,18 @@ import * as React from "react";
 
 import type { GameAction, State } from "@feat/gameplay/context/index";
 import { ZERO_MODS } from "@feat/gameplay/context/resolvePlayerMods";
+import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import * as rngModule from "@shared/utils/rng";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeReducer, makeState } from "@test/testHelpers";
 
-import { useGameRefs } from "./useGameRefs";
-import { usePitchDispatch } from "./usePitchDispatch";
-
 /** Runs the real reducer, skip tracking and pitch handler together, as GameControls does. */
 const useManagedGame = (initial: State) => {
   const [{ reducer }] = React.useState(makeReducer);
   const [state, dispatch] = React.useReducer(reducer, initial);
-  const [loadCount, setLoadCount] = React.useState(0);
-  const { skipDecision, newRunner } = useGameRefs({ ...state, loadCount });
+  const { decisionSettled: skipDecision = false, stealNotOffered: newRunner } = state;
   const pitch = usePitchDispatch({
     dispatch,
     currentState: state,
@@ -26,10 +23,7 @@ const useManagedGame = (initial: State) => {
     skipDecision,
     newRunner,
   });
-  const load = (saved: State) => {
-    dispatch({ type: "restore_game", payload: saved });
-    setLoadCount((n) => n + 1);
-  };
+  const load = (saved: State) => dispatch({ type: "restore_game", payload: saved });
   return { state, dispatch, skipDecision, pitch, load };
 };
 
@@ -51,7 +45,7 @@ const offerAndSkip = (game: ReturnType<typeof setup>) => {
   expect(game.result.current.skipDecision).toBe(true);
 };
 
-describe("useGameRefs", () => {
+describe("trackSettledDecision", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("does not skip decisions initially", () => {
@@ -124,5 +118,18 @@ describe("useGameRefs", () => {
     expect(game.result.current.skipDecision).toBe(false);
     game.pitch();
     expect(game.result.current.state.pendingDecision).toEqual({ kind: "bunt" });
+  });
+
+  it("doesn't ask an answered decision again after a reload in the same at-bat", () => {
+    const game = setup();
+    offerAndSkip(game);
+    const kept = JSON.parse(JSON.stringify(game.result.current.state)) as State;
+
+    const reloaded = setup();
+    act(() => reloaded.result.current.load(kept));
+    vi.spyOn(rngModule, "random").mockReturnValue(0.99);
+    reloaded.pitch();
+    expect(reloaded.result.current.state.pendingDecision).toBeNull();
+    expect(reloaded.result.current.state.pitchKey).toBeGreaterThan(kept.pitchKey);
   });
 });

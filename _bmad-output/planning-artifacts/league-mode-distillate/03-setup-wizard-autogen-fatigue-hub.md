@@ -86,6 +86,7 @@
 
 - Balanced: all teams ±5% stat budget; Mixed (default): ±15% spread; Random: no balancing
 - Default = Mixed → natural strong/weak teams like real MLB
+- As built: the slider starts in the middle, which gives Balanced; 0 to 25 is Random (shown as Lopsided), 26 to 49 Mixed (shown as Uneven), 50 to 100 Balanced (`parityFromSlider.ts`)
 
 ### Generation algorithm
 

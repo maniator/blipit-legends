@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import Icon from "@shared/components/Icon";
 import ShirtNumber from "@shared/components/ShirtNumber";
 
 import {
@@ -91,7 +92,7 @@ const PlayerDetails: React.FunctionComponent<Props> = ({
       <DetailHeadingRow>
         <span>Player Details</span>
         <DetailToggle onClick={onClear} aria-label="Clear player selection">
-          ✕
+          <Icon name="close" />
         </DetailToggle>
       </DetailHeadingRow>
 

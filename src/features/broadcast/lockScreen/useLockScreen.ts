@@ -5,7 +5,7 @@ import { createBackgroundPlayer } from "./backgroundPlayer";
 import type { LockScreenText } from "./lockScreenText";
 
 const ARTWORK = [192, 512].map((size) => ({
-  src: `/images/blipit-${size}.png`,
+  src: `/images/icon-${size}.png`,
   sizes: `${size}x${size}`,
   type: "image/png",
 }));

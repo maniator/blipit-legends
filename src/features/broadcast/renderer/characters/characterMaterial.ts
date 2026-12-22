@@ -21,7 +21,9 @@ varying vec4 vRest;
 varying float vSheet;
 #ifdef LETTERED
 attribute vec3 decal;
+attribute float mark;
 varying vec3 vDecal;
+varying float vMark;
 #endif
 `;
 const VERTEX_BODY = /* glsl */ `
@@ -31,6 +33,7 @@ vRest = rest;
 vSheet = sheet;
 #ifdef LETTERED
 vDecal = decal;
+vMark = mark;
 #endif
 `;
 const FRAGMENT_HEAD = /* glsl */ `
