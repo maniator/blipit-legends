@@ -157,23 +157,28 @@ export const verdict = (booth: Booth, request: BoothRequest): BoothLine[] => {
         ? WALT
         : JOSIE;
   const answerer = other(opener);
-  const shows = CLOSE_PITCH[opener];
   const right = close.called === close.truth;
-  const picture = chase
-    ? shows.chase
-    : bothWrong
-      ? shows.bothWrong
-      : right
-        ? shows.right
-        : shows.missed;
+  const pictureFor = (who: Announcer): Bank => {
+    const shows = CLOSE_PITCH[who];
+    if (chase) return shows.chase;
+    if (bothWrong && shows.bothWrong.length) return shows.bothWrong;
+    return right ? shows.right : shows.missed;
+  };
   const room = available - TURN - ANSWER[answerer];
   // The end of an at-bat gets a word of its own, from whoever has nothing to answer for.
   const flavour =
     right && !chase && wrong(answerer) ? speak(opener, unheard(booth, opener, "ending"), room) : [];
-  const first = flavour.length ? flavour : speak(opener, picture, room);
+  const first = flavour.length ? flavour : speak(opener, pictureFor(opener), room);
   // On quicker broadcasts there may be time for one line only.
-  const lines = first.length ? first : speak(opener, picture, available);
-  if (!lines.length) return [];
+  const lines = first.length ? first : speak(opener, pictureFor(opener), available);
+  if (!lines.length) {
+    // Nothing fits, or was recorded, in that voice: the other one takes it, mistakes included.
+    const alone = speak(answerer, pictureFor(answerer), available);
+    if (!alone.length || !wrong(answerer)) return alone;
+    const ownUp = CLOSE_PITCH[answerer].ownUp.filter(([, words]) => !words.includes("ifOther"));
+    const owned = speak(answerer, ownUp, after(alone, available));
+    return [...alone, ...reply(owned)];
+  }
 
   const left = after(lines, available);
   const answer = (part: Part) => speak(answerer, unheard(booth, answerer, part), left);

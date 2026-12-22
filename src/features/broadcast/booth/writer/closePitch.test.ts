@@ -224,17 +224,40 @@ describe("close pitches over whole games", () => {
     expect(broadcast(requests[0].tv)).toEqual(shown[0]);
   });
 
+  /** Everything is recorded but the sentences about close pitches, except by `these`. */
+  const recordedBy = (...these: Announcer[]): ClipLibrary => ({
+    covers: () => true,
+    find: (who, text) => (LISTED[who].has(text) && !these.includes(who) ? null : ["x.mp3"]),
+    all: () => [],
+    isName: () => false,
+    list: "",
+    ready: async () => {},
+    lost: async () => {},
+  });
+
+  it("makes sense with only Walt recorded", () => {
+    const who = "play_by_play";
+    for (const { tv } of requests) {
+      const replays = onClosePitches(broadcast(tv, recordedBy(who)));
+      const talked = replays.filter(({ lines }) => lines.length > 0);
+      expect(talked.length).toBeGreaterThan(replays.length * 0.8);
+      for (const said of talked) {
+        const { request, lines } = said;
+        fits(said);
+        expect(lines[0].reply).toBeFalsy();
+        for (const { speaker, text } of lines) {
+          expect(speaker).toBe(who);
+          // Nobody else has said anything to refer to.
+          expect(text).not.toMatch(/^You |us both/);
+        }
+        if (request.beat === "verdict")
+          agreesWithPicture(lines, request.close!, request.event as PitchEvent);
+      }
+    }
+  });
+
   it("keeps quiet, and the calls going, in a recorded game without these sentences", () => {
-    const all: ClipLibrary = {
-      covers: () => true,
-      find: (speaker, text) => (LISTED[speaker].has(text) ? null : ["x.mp3"]),
-      all: () => [],
-      isName: () => false,
-      list: "",
-      ready: async () => {},
-      lost: async () => {},
-    };
-    const game = broadcast(requests[0].tv, all);
+    const game = broadcast(requests[0].tv, recordedBy());
     expect(onClosePitches(game).flatMap(({ lines }) => lines)).toEqual([]);
     const calls = game.filter(({ request: r, lines }) => r.beat === "result" && lines.length);
     expect(calls.length).toBeGreaterThan(100);
