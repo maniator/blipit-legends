@@ -15,7 +15,7 @@
 ├── eslint.config.mjs               # ESLint flat config (TS + React + import-sort + Prettier + e2e overrides)
 ├── tsconfig.json                   # TypeScript config with path aliases (jsx: react-jsx)
 ├── vite.config.ts                  # Vite + Vitest config: React plugin, path aliases, vite-plugin-pwa, test section
-├── playwright.config.ts            # Playwright E2E config: 7 projects (determinism + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
+├── playwright.config.ts            # Playwright E2E config: 8 projects (determinism + broadcast + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
 ├── package.json                    # Scripts, dependencies, Husky/Commitizen config
 ├── yarn.lock
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
@@ -217,11 +217,18 @@
     │       │   │   └── index.tsx       # Live batting stats table
     │       │   ├── RootLayout/index.tsx  # Top-level layout wrapper with ErrorBoundary
     │       │   ├── SubstitutionPanel/index.tsx  # Pinch hitter substitution UI
-    │       │   └── TeamTabBar/
-    │       │       ├── styles.ts       # Styled components for team tab bar
-    │       │       └── index.tsx       # Tab bar for switching between home/away team stats
+    │       │   ├── TeamTabBar/
+    │       │   │   ├── styles.ts       # Styled components for team tab bar
+    │       │   │   └── index.tsx       # Tab bar for switching between home/away team stats
+    │       │   └── UmpireCrew/
+    │       │       ├── styles.ts       # Styled components for the umpire list
+    │       │       └── index.tsx       # Names the four umpires working the game
     │       ├── constants/
     │       │   └── pitchTypes.ts       # PitchType enum + selectPitchType, pitchName helpers
+    │       ├── umpires/                # Who umpires each game (never touches the shared PRNG)
+    │       │   ├── types.ts            # Umpire, GameUmpires
+    │       │   ├── pool.ts             # 40 invented umpires in 10 crews; list order is part of the seed contract
+    │       │   └── assignUmpires.ts    # umpiresForSeed (exhibition), umpiresForSeasonGame (series crews, daily rotation)
     │       ├── context/                # Simulation engine — strict cycle-free dependency order
     │       │   ├── index.tsx           # GameContext, useGameContext(), State, ContextValue, GameProviderWrapper
     │       │   │                       #   Exports: LogAction, GameAction, Strategy, DecisionType, OnePitchModifier

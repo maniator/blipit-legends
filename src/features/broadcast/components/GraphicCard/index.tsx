@@ -3,7 +3,9 @@ import * as React from "react";
 import type { BroadcastGraphic } from "../graphics/graphic";
 import type { TeamPair } from "../teamInk";
 import { inkOn } from "../teamInk";
+import Board from "./Board";
 import {
+  BandNote,
   Body,
   Card,
   Detail,
@@ -35,25 +37,30 @@ const GraphicCard: React.FunctionComponent<Props> = ({ graphic, teams, reducedMo
       {look && (
         <TeamBand $color={look.primary} $ink={inkOn(look.primary)}>
           {look.abbreviation}
+          {graphic.board && <BandNote>{graphic.title}</BandNote>}
         </TeamBand>
       )}
-      <Body>
-        <Headline>
-          <Title $large={graphic.kind === "homerun"}>{graphic.title}</Title>
-          {graphic.detail && <Detail>{graphic.detail}</Detail>}
-        </Headline>
-        {graphic.people.length > 0 && (
-          <People>
-            {graphic.people.map((person) => (
-              <Person key={`${person.role}-${person.name}`}>
-                <PersonRole>{person.role}</PersonRole>
-                <strong>{person.name}</strong>
-                {person.line && <PersonLine>{person.line}</PersonLine>}
-              </Person>
-            ))}
-          </People>
-        )}
-      </Body>
+      {graphic.board ? (
+        <Board board={graphic.board} teams={teams} summary={graphic.detail ?? graphic.title} />
+      ) : (
+        <Body>
+          <Headline>
+            <Title $large={graphic.kind === "homerun"}>{graphic.title}</Title>
+            {graphic.detail && <Detail>{graphic.detail}</Detail>}
+          </Headline>
+          {graphic.people.length > 0 && (
+            <People>
+              {graphic.people.map((person) => (
+                <Person key={`${person.role}-${person.name}`}>
+                  <PersonRole>{person.role}</PersonRole>
+                  <strong>{person.name}</strong>
+                  {person.line && <PersonLine>{person.line}</PersonLine>}
+                </Person>
+              ))}
+            </People>
+          )}
+        </Body>
+      )}
     </Card>
   );
 };
