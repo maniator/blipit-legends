@@ -1477,7 +1477,7 @@ Making a team was the lowest-graded part of the new-user test: "Generate Random"
 
 The owner on 2026-12-22: "We should also define what all these mean in the live game, no?" and that the native list should not be used. Design and accessibility reviews agreed.
 
-- **Done when:** A list that opens in place, in Classic and 3D, says what each strategy gains and costs, in words measured in whole games. The pinch hitter's question says it too. Looking through the list never changes the game.
+- **Done when:** A list that is a bottom sheet on phones and opens in place elsewhere, in Classic and 3D, says what each strategy gains and costs, in words measured in whole games. The pinch hitter's question says it too. Looking through the list never changes the game.
 
 ### Story 24.3: Show the field on small phones
 

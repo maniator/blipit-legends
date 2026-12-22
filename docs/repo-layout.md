@@ -253,7 +253,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │   │   └── index.tsx       # Live batting stats table
     │       │   ├── RootLayout/index.tsx  # Top-level layout wrapper with ErrorBoundary
     │       │   ├── StrategyPicker/
-    │       │   │   ├── index.tsx       # The team's strategy, and the list that opens in place to change it
+    │       │   │   ├── index.tsx       # The team's strategy, and the list to change it: a bottom sheet on phones, in place elsewhere
     │       │   │   ├── StrategyChoices.tsx  # One button a strategy; the pinch hitter prompt uses it too
     │       │   │   └── strategies.ts   # What each strategy gains and costs, in a line
     │       │   ├── SubstitutionPanel/index.tsx  # Pinch hitter substitution UI

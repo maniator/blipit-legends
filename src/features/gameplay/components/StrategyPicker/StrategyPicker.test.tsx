@@ -3,18 +3,20 @@ import * as React from "react";
 import type { Strategy } from "@feat/gameplay/context/index";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import StrategyPicker from "./index";
 import { STRATEGIES } from "./strategies";
 
-const Game: React.FunctionComponent<{ onChange?: (strategy: Strategy) => void }> = ({
-  onChange,
-}) => {
+const Game: React.FunctionComponent<{
+  onChange?: (strategy: Strategy) => void;
+  decisionWaiting?: boolean;
+}> = ({ onChange, decisionWaiting }) => {
   const [strategy, setStrategy] = React.useState<Strategy>("power");
   return (
     <StrategyPicker
       strategy={strategy}
+      decisionWaiting={decisionWaiting}
       onChange={(next) => {
         onChange?.(next);
         setStrategy(next);
@@ -84,5 +86,49 @@ describe("StrategyPicker", () => {
     expect(outside).toHaveBeenCalledOnce();
     expect(onChange).not.toHaveBeenCalled();
     document.removeEventListener("keydown", outside);
+  });
+});
+
+describe("StrategyPicker on a phone", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("768px") }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens a sheet with every strategy, and closes it with the choice", async () => {
+    const onChange = vi.fn();
+    render(<Game onChange={onChange} />);
+    await userEvent.click(button());
+    const sheet = within(screen.getByTestId("strategy-sheet"));
+    expect(sheet.getAllByRole("button")).toHaveLength(STRATEGIES.length + 1);
+    await userEvent.click(choice("Contact"));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("contact");
+    expect(screen.queryByTestId("strategy-sheet")).not.toBeInTheDocument();
+    expect(button()).toHaveFocus();
+  });
+
+  it.each([
+    ["its close button", () => userEvent.click(screen.getByLabelText("Close strategies"))],
+    ["Escape", () => userEvent.keyboard("{Escape}")],
+    ["a tap beside it", () => userEvent.click(document.body)],
+    ["its own button", () => userEvent.click(button())],
+  ])("closes with %s and changes nothing", async (_, act) => {
+    const onChange = vi.fn();
+    render(<Game onChange={onChange} />);
+    await userEvent.click(button());
+    await act();
+    expect(screen.queryByTestId("strategy-sheet")).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("gets out of the way of a timed decision", async () => {
+    const { rerender } = render(<Game />);
+    await userEvent.click(button());
+    rerender(<Game decisionWaiting />);
+    expect(screen.queryByTestId("strategy-sheet")).not.toBeInTheDocument();
+    expect(button()).toHaveFocus();
+    // It can still be opened while the question waits.
+    await userEvent.click(button());
+    expect(screen.getByTestId("strategy-sheet")).toBeInTheDocument();
   });
 });

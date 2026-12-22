@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
 
 const focusRing = css`
@@ -104,4 +105,71 @@ export const Mark = styled.span`
   path {
     color: inherit;
   }
+`;
+
+/** Phones: every strategy at once, over the bottom of the screen. */
+export const Sheet = styled.div`
+  && {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+  }
+  z-index: 1;
+  max-height: 88dvh;
+  margin: 0;
+  padding: 0 ${({ theme }) => theme.spacing.md}
+    calc(${({ theme }) => theme.spacing.s14} + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: ${({ theme }) => theme.colors.bgSurface};
+  border: 0;
+  border-top: 2px solid ${({ theme }) => theme.colors.textSecondaryLink};
+  border-radius: ${({ theme }) => theme.radii.dialog} ${({ theme }) => theme.radii.dialog} 0 0;
+  text-align: left;
+
+  ${Effect} {
+    font-size: ${({ theme }) => theme.fontSizes.md};
+  }
+
+  ${mq.motionOk} {
+    animation: strategy-sheet-in 0.2s ease-out;
+  }
+  @keyframes strategy-sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  /* Held sideways there is no height for five rows. */
+  ${mq.phoneLandscape} {
+    ${Choices} {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+`;
+
+export const SheetHeader = styled.div`
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: ${({ theme }) => theme.colors.bgSurface};
+  font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
+  font-weight: 700;
+`;
+
+export const CloseButton = styled.button`
+  display: grid;
+  place-items: center;
+  width: ${({ theme }) => theme.sizes.btnLg};
+  height: ${({ theme }) => theme.sizes.btnLg};
+  background: none;
+  border: 0;
+  color: ${({ theme }) => theme.colors.textPrimary};
+  cursor: pointer;
+  ${focusRing}
 `;

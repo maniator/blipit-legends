@@ -1,39 +1,79 @@
 import * as React from "react";
 
 import type { Strategy } from "@feat/gameplay/context/index";
+import Icon from "@shared/components/Icon";
+import { useMediaQuery } from "@shared/hooks/useMediaQuery";
+import { mq } from "@shared/utils/mediaQueries";
 
 import { STRATEGIES } from "./strategies";
 import StrategyChoices from "./StrategyChoices";
-import { Arrow, Current, Effect, OpenButton, Picker } from "./styles";
+import {
+  Arrow,
+  CloseButton,
+  Current,
+  Effect,
+  OpenButton,
+  Picker,
+  Sheet,
+  SheetHeader,
+} from "./styles";
 
 type Props = {
   strategy: Strategy;
   onChange: (strategy: Strategy) => void;
+  /** A timed question is waiting. One that arrives puts the phone's sheet away. */
+  decisionWaiting?: boolean;
 };
 
 /**
- * The team's strategy, and a list that opens in place to change it. A phone's own list has no room
- * to say what each one does. It isn't a dialog, because the game goes on behind it, and it isn't
- * moved elsewhere in the page, because 3D in full screen shows only what is inside the stage.
+ * The team's strategy, and a list of them all to change it. A phone's own list has no room to say
+ * what each one does. On phones the list is a sheet from the bottom of the screen, where all five
+ * fit; elsewhere it opens in place. Neither is a dialog, because the game goes on behind it, and
+ * neither moves elsewhere in the page, because 3D in full screen shows only what is in the stage.
  */
-const StrategyPicker: React.FunctionComponent<Props> = ({ strategy, onChange }) => {
+const StrategyPicker: React.FunctionComponent<Props> = ({
+  strategy,
+  onChange,
+  decisionWaiting = false,
+}) => {
   const [open, setOpen] = React.useState(false);
   const pickerRef = React.useRef<HTMLDivElement>(null);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const sheetRef = React.useRef<HTMLDivElement>(null);
   const id = React.useId();
+  const upright = useMediaQuery(mq.mobile);
+  const sideways = useMediaQuery(mq.phoneLandscape);
+  const asSheet = upright || sideways;
   const current = STRATEGIES.find(({ value }) => value === strategy) ?? STRATEGIES[0];
 
   // Start at the strategy in use, with as much of the list in view as fits.
   React.useEffect(() => {
     if (!open) return;
-    pickerRef.current?.scrollIntoView?.({ block: "nearest" });
+    // The browser's top layer: no panel around the sheet can cut it off or cover it.
+    if (asSheet) sheetRef.current?.showPopover?.();
+    else pickerRef.current?.scrollIntoView?.({ block: "nearest" });
     pickerRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-  }, [open]);
+  }, [open, asSheet]);
 
-  const close = () => {
+  const close = React.useCallback(() => {
+    // Focus that has already gone elsewhere, such as to a decision, stays there.
+    if (pickerRef.current?.contains(document.activeElement)) buttonRef.current?.focus();
     setOpen(false);
-    buttonRef.current?.focus();
-  };
+  }, []);
+
+  React.useEffect(() => {
+    if (decisionWaiting && asSheet) close();
+  }, [decisionWaiting, asSheet, close]);
+
+  // A tap beside the sheet puts it away.
+  React.useEffect(() => {
+    if (!open || !asSheet) return;
+    const handlePress = (e: PointerEvent) => {
+      if (!pickerRef.current?.contains(e.target as Node)) close();
+    };
+    document.addEventListener("pointerdown", handlePress);
+    return () => document.removeEventListener("pointerdown", handlePress);
+  }, [open, asSheet, close]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!open || e.key !== "Escape") return;
@@ -43,8 +83,34 @@ const StrategyPicker: React.FunctionComponent<Props> = ({ strategy, onChange }) 
     close();
   };
 
+  // Tabbing on past the sheet would move through controls hidden under it.
+  const handleBlur = (e: React.FocusEvent) => {
+    if (asSheet && e.relatedTarget && !pickerRef.current?.contains(e.relatedTarget)) {
+      setOpen(false);
+    }
+  };
+
+  const list = (
+    <>
+      <Effect>Counts from the next pitch, whenever your team bats.</Effect>
+      <StrategyChoices
+        label="Strategy"
+        value={strategy}
+        onChoose={(chosen) => {
+          onChange(chosen);
+          close();
+        }}
+      />
+    </>
+  );
+
   return (
-    <Picker ref={pickerRef} onKeyDown={handleKeyDown} data-testid="strategy-picker">
+    <Picker
+      ref={pickerRef}
+      onKeyDown={handleKeyDown}
+      onBlur={handleBlur}
+      data-testid="strategy-picker"
+    >
       <OpenButton
         ref={buttonRef}
         type="button"
@@ -61,20 +127,18 @@ const StrategyPicker: React.FunctionComponent<Props> = ({ strategy, onChange }) 
           ▾
         </Arrow>
       </OpenButton>
-      {open ? (
-        <div id={`${id}-list`}>
-          <Effect>Counts from the next pitch, whenever your team bats.</Effect>
-          <StrategyChoices
-            label="Strategy"
-            value={strategy}
-            onChoose={(chosen) => {
-              onChange(chosen);
-              close();
-            }}
-          />
-        </div>
-      ) : (
-        <Effect id={`${id}-effect`}>{current.effect}</Effect>
+      {(!open || asSheet) && <Effect id={`${id}-effect`}>{current.effect}</Effect>}
+      {open && !asSheet && <div id={`${id}-list`}>{list}</div>}
+      {open && asSheet && (
+        <Sheet ref={sheetRef} id={`${id}-list`} popover="manual" data-testid="strategy-sheet">
+          <SheetHeader>
+            Strategy
+            <CloseButton type="button" aria-label="Close strategies" onClick={close}>
+              <Icon name="close" />
+            </CloseButton>
+          </SheetHeader>
+          {list}
+        </Sheet>
       )}
     </Picker>
   );

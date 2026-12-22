@@ -27,6 +27,14 @@ type Props = {
   onSubstituted?: () => void;
 };
 
+/** The strategy picker, told when a timed question is waiting. */
+const GameStrategyPicker: React.FunctionComponent<
+  Omit<React.ComponentProps<typeof StrategyPicker>, "decisionWaiting">
+> = (props) => {
+  const { pendingDecision } = useGameContext();
+  return <StrategyPicker {...props} decisionWaiting={pendingDecision != null} />;
+};
+
 /** Inner sub-component that accesses game context for the substitution button. */
 const SubstitutionButton: React.FunctionComponent<{
   managedTeam: 0 | 1;
@@ -144,7 +152,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
             <option value={1}>{teams[1]}</option>
           </Select>
         </ToggleLabel>
-        <StrategyPicker strategy={strategy} onChange={onStrategyChange} />
+        <GameStrategyPicker strategy={strategy} onChange={onStrategyChange} />
         {gameStarted && !gameOver && (
           <SubstitutionButton
             managedTeam={managedTeam}
