@@ -1,7 +1,7 @@
 import { solvePose } from "@feat/broadcast/motion";
+import type { Physique } from "@feat/broadcast/motion/physique";
 import { REST_SKELETON } from "@feat/broadcast/motion/skeleton";
 import type { BodyPose } from "@feat/broadcast/motion/types";
-import type { Physique } from "@feat/broadcast/timeline/physique";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Matrix4, Quaternion, Texture, TextureLoader, Vector3 } from "three";
@@ -17,7 +17,7 @@ import { applyShapes } from "./shape";
  * triangles that are drawn and by a method the game itself does not use.
  */
 
-const FOLDER = path.resolve("public/broadcast/characters");
+const FOLDER = path.resolve(__dirname, "../../../../../public/broadcast/characters");
 
 export const loadParts = async (): Promise<PartSet> => {
   vi.stubGlobal("fetch", async (url: string) => {

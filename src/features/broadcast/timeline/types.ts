@@ -1,8 +1,7 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import type { Physique } from "@feat/broadcast/motion/physique";
 import type { MotionName, MotionParams } from "@feat/broadcast/motion/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
-
-import type { Physique } from "./physique";
 
 /**
  * A play script is the single timeline that every presentation system reads: actors, ball,
@@ -243,8 +242,14 @@ export interface BattedDirection {
   great?: GreatPlay | null;
 }
 
-export interface PlayScript {
-  event: PlayEvent;
+/** What drawing a play has to know about it. The game's own events say more. */
+export type PlayFacts = { seq: number; battingTeam: 0 | 1 } & (
+  | { kind: "pitch" | "steal" | "defensive_shift" | "session" }
+  | { kind: "pitching_change" | "pinch_hitter" | "pinch_runner"; outId: string }
+);
+
+export interface PlayScript<Event extends PlayFacts = PlayEvent> {
+  event: Event;
   /** Seconds at natural speed. */
   duration: number;
   /** First moment the outcome may be known. */
