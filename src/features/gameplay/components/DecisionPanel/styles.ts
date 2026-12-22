@@ -87,9 +87,9 @@ export const Odds = styled.span`
   font-size: ${({ theme }) => theme.fontSizes.base};
 `;
 
-/** Fills its own row but never more than the panel, however long the names are. */
+/** Shares a row with the buttons where there is room, and never leaves the panel. */
 export const CandidateSelect = styled.select`
-  flex: 1 1 100%;
+  flex: 1 1 260px;
   min-width: 0;
   max-width: 100%;
   min-height: ${({ theme }) => theme.sizes.btnLg};
@@ -99,7 +99,8 @@ export const CandidateSelect = styled.select`
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   border-radius: ${({ theme }) => theme.radii.md};
   font-family: inherit;
-  font-size: ${({ theme }) => theme.fontSizes.base};
+  /* Any smaller and an iPhone zooms in when the list is tapped. */
+  font-size: ${({ theme }) => theme.fontSizes.display};
   text-overflow: ellipsis;
   cursor: pointer;
 

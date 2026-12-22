@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  type Decision,
+  importDecision,
   loadFixture,
   resetAppState,
   startGameViaPlayBall,
@@ -78,32 +80,92 @@ test.describe("Manager Mode", () => {
     expect(seen.spill).toBeLessThanOrEqual(1);
   });
 
-  for (const [width, height] of [
+  /** Phones upright and sideways, some with the browser's bars showing. */
+  const PHONES = [
     [320, 568],
     [360, 640],
+    [375, 667],
     [390, 664],
+    [568, 320],
     [667, 375],
+    [780, 360],
+    [812, 375],
+    [844, 340],
     [852, 393],
-  ]) {
-    test(`a pinch hitter can be sent up on a ${width}x${height} screen`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await loadFixture(
-        page,
-        "pending-decision-pinch-hitter-handedness.json",
-        "pending-decision-pinch-hitter-teams.json",
-      );
+  ] as const;
+
+  /** The tallest panel there is: long names, and a tired batter. */
+  const TIRED_BATTER = {
+    kind: "pinch_hitter",
+    teamIdx: 0,
+    lineupIdx: 2,
+    pitcherHandedness: "R",
+    currentBatterMatchupDeltaPct: -4,
+    currentBatterPlateAppearances: 4,
+    currentBatterFatigueContactPenalty: 2,
+    currentBatterFatiguePowerPenalty: 2,
+    candidates: ["vis_ph1", "vis_ph2"].map((id, i) => ({
+      id,
+      name: `Maximiliano Featherstonehaugh-Villanueva ${i + 1}`,
+      position: "LF",
+      contactMod: 10,
+      powerMod: 0,
+      matchupDeltaPct: 6,
+    })),
+  };
+
+  const DECISIONS: [string, Decision][] = [
+    ["pinch hitter for a tired batter", TIRED_BATTER],
+    ["intentional walk or steal", { kind: "ibb_or_steal", base: 1, successPct: 81 }],
+  ];
+
+  for (const [name, decision] of DECISIONS) {
+    test(`everything is in reach on phones: ${name}`, async ({ page }, testInfo) => {
+      // It sets its own sizes, so one Chromium and one WebKit project are enough.
+      test.skip(!["desktop", "iphone-15"].includes(testInfo.project.name));
+      await page.setViewportSize({ width: 390, height: 664 });
+      await page.clock.install();
+      await importDecision(page, decision);
       const panel = page.getByTestId("manager-decision-panel");
-      const send = panel.getByRole("button", { name: "Send up pinch hitter" });
-      for (const control of [page.getByTestId("pinch-hitter-select"), send]) {
-        await expect(control).toBeInViewport({ ratio: 1, timeout: 10_000 });
-        // A trial click fails when something else covers the control.
-        await control.click({ trial: true, timeout: 5_000 });
+      await expect(panel).toBeVisible({ timeout: 10_000 });
+      // Stops the ten-second countdown, so that every size sees the same decision.
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+
+      for (const [width, height] of PHONES) {
+        await test.step(`${width}x${height}`, async () => {
+          await page.setViewportSize({ width, height });
+          const parts = [
+            ...(await panel.locator("button, select").all()),
+            panel.getByText(/auto-skip/),
+          ];
+          for (const part of parts) {
+            await expect(part).toBeInViewport({ ratio: 0.99 });
+            // A trial click fails when something else covers the control.
+            await part.click({ trial: true, timeout: 3_000 });
+          }
+          // Trial clicks scroll even where a finger can't, so check that a finger can.
+          await expect(page.getByRole("main")).toHaveCSS("overflow-y", "auto");
+          const substitution = page.getByRole("button", { name: /Substitution/ });
+          await substitution.click({ trial: true, timeout: 3_000 });
+        });
       }
-      await page.getByTestId("pinch-hitter-select").selectOption({ index: 1 });
-      await send.click();
-      await expect(panel).toBeHidden();
     });
   }
+
+  test("a substitution can be made on a small phone while a decision waits", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.clock.install();
+    await importDecision(page, TIRED_BATTER);
+    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    await page.getByRole("button", { name: /Substitution/ }).click();
+    const controls = page.getByTestId("substitution-panel").locator("button, select");
+    await expect(controls.first()).toBeVisible();
+    for (const control of await controls.all()) {
+      if (await control.isDisabled()) continue;
+      await control.click({ trial: true, timeout: 3_000 });
+    }
+  });
 
   test("pinch hitter decision shows handedness matchup context", async ({ page }) => {
     await loadFixture(

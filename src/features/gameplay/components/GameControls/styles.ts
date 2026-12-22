@@ -552,26 +552,60 @@ export const DecisionResetConfirmRow = styled.div`
   }
 `;
 
+const overStats = css`
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  z-index: 11;
+  width: 100%;
+  max-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow-y: auto;
+  /* The panel's own color is slightly see-through, and here there is a table behind it. */
+  background: ${({ theme }) => theme.colors.bgVoid};
+
+  && > * {
+    margin-top: 0;
+  }
+`;
+
+const scrollRoom = css`
+  position: relative;
+  flex: none;
+
+  /* Taken out of the layout, so the field keeps its size when a decision comes up. */
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 1px;
+    height: 40dvh;
+    pointer-events: none;
+  }
+  &:has([data-testid="manager-decision-panel"])::after {
+    height: 90dvh;
+  }
+`;
+
+/** Lies over the stats at the bottom of a phone, so that every button is in reach at once. */
+export const DecisionSheet = styled.div`
+  ${mq.mobile} {
+    ${overStats}
+  }
+  ${mq.phoneLandscape} {
+    ${overStats}
+  }
+`;
+
 /**
- * Where the manager's decision shows. On a phone the stats fill the bottom of the screen and the
- * page behind them can't scroll, so a panel in the page could end up with its buttons out of
- * reach. There it lies over the stats until it's answered.
+ * Where the manager's decision shows. On a phone it also makes the page scroll far enough for the
+ * controls above it, the Substitution panel included, to clear whatever covers the bottom.
  */
 export const DecisionArea = styled.div`
   ${mq.mobile} {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    z-index: 11;
-    width: 100%;
-    max-height: 100dvh;
-    overflow-y: auto;
-    /* The panel's own color is slightly see-through, and here there is a table behind it. */
-    background: ${({ theme }) => theme.colors.bgVoid};
-    padding-bottom: env(safe-area-inset-bottom);
-
-    && > * {
-      margin-top: 0;
-    }
+    ${scrollRoom}
+  }
+  ${mq.phoneLandscape} {
+    ${scrollRoom}
   }
 `;
