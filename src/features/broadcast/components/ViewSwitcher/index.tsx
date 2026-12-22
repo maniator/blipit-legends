@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { chooseWatching, useBroadcastSettings } from "../settings";
 import { SrOnly } from "../shared.styles";
 import { Beta, Choice, LongLabel, Reason, Switch } from "./styles";
 
@@ -12,11 +13,20 @@ export interface ViewSwitcherProps {
   unavailableReason?: string | null;
   /** Why 3D did not start last time. It can be tried again. */
   lastFailure?: string | null;
+  /**
+   * For the game's top row, where only two choices fit on a small phone: classic, and the way of
+   * following the broadcast that is in use. "More" inside the broadcast has them all.
+   */
+  compact?: boolean;
 }
 
-const VIEWS: { value: GameView; label: string }[] = [
+/** Radio is a broadcast without the picture, so it needs neither the download nor a 3D device. */
+type Choosable = GameView | "radio";
+
+const VIEWS: { value: Choosable; label: string }[] = [
   { value: "classic", label: "Classic" },
   { value: "broadcast", label: "3D" },
+  { value: "radio", label: "Radio" },
 ];
 
 export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
@@ -24,23 +34,35 @@ export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
   onViewChange,
   unavailableReason = null,
   lastFailure = null,
+  compact = false,
 }) => {
   const note = unavailableReason ?? lastFailure;
   const name = React.useId();
   const reasonId = React.useId();
+  const [settings, setSettings] = useBroadcastSettings();
+  const onRadio = settings.watching === "radio";
+  const possible = onRadio || unavailableReason === null;
+  const chosen: Choosable = view === "classic" || !possible ? "classic" : onRadio ? "radio" : view;
+  const spare = onRadio ? "broadcast" : "radio";
+  const views = compact && note === null ? VIEWS.filter(({ value }) => value !== spare) : VIEWS;
+  const choose = (value: Choosable) => {
+    if (value === "radio") setSettings(chooseWatching(settings, "radio"));
+    else if (value === "broadcast" && onRadio) setSettings(chooseWatching(settings, "tv"));
+    onViewChange(value === "classic" ? "classic" : "broadcast");
+  };
   return (
     <div data-testid="view-switcher">
       <Switch aria-describedby={note ? reasonId : undefined}>
         <SrOnly as="legend">Game view</SrOnly>
-        {VIEWS.map(({ value, label }) => (
+        {views.map(({ value, label }) => (
           <Choice key={value}>
             <input
               type="radio"
               name={name}
               value={value}
-              checked={view === value}
+              checked={chosen === value}
               disabled={value === "broadcast" && unavailableReason !== null}
-              onChange={() => onViewChange(value)}
+              onChange={() => choose(value)}
             />
             {label}
             {value === "broadcast" && (

@@ -276,6 +276,22 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     });
   }
 
+  test("ways to watch can be chosen on every screen", async ({ page }) => {
+    await enter3D(page);
+    await startGameIn3D(page);
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    for (const [name, width, height] of SCREENS) {
+      await test.step(name, async () => {
+        await page.setViewportSize({ width, height });
+        await page.getByRole("button", { name: "More", exact: true }).click();
+        const from = page.getByRole("combobox", { name: "Watch from" });
+        await expect(from).toBeInViewport({ ratio: 1 });
+        await from.hover({ trial: true });
+        await page.getByRole("button", { name: "Close more" }).click();
+      });
+    }
+  });
+
   test("the scorebug keeps to a corner and cards to a slim strip on every screen", async ({
     page,
   }) => {

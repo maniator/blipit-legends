@@ -138,7 +138,7 @@ export const SideSlot = styled.div<{ $tall: boolean }>`
  * On small stages a new decision takes the whole slot, and the panel returns afterwards. Opening
  * the panel while the decision waits puts it in front instead.
  */
-export const Panel = styled.section<{ $yields: boolean }>`
+export const Panel = styled.section<{ $yields: boolean; $low: boolean }>`
   ${panelSurface}
   pointer-events: auto;
   min-height: 0;
@@ -147,6 +147,10 @@ export const Panel = styled.section<{ $yields: boolean }>`
   padding: 0 ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.md};
   border-radius: ${({ theme }) => theme.radii.xl};
 
+  /* Whoever picks a seat needs to see the view from it above the panel. */
+  ${cq.narrow} {
+    max-height: ${({ $low }) => ($low ? "56cqh" : "none")};
+  }
   ${cq.phone} {
     display: ${({ $yields }) => ($yields ? "none" : "block")};
   }

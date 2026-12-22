@@ -1,12 +1,7 @@
 import { benchSpot } from "@feat/broadcast/field/geometry";
 import { BEHIND_RAIL } from "@feat/broadcast/motion/clips/railSpot";
 import type { State } from "@feat/gameplay/context/index";
-import type {
-  PitchEvent,
-  PlayEvent,
-  StealEvent,
-  SubstitutionEvent,
-} from "@feat/gameplay/context/playEvents";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { ActorDraft, Placement } from "./actorDraft";
@@ -143,14 +138,16 @@ export const seatsFor = (
 /**
  * Fills the dugouts with teammates who are not on the field, for as long as a camera may see
  * them. Nobody is animated where no camera looks. Someone still on the way in from the last play
- * takes a seat after this one.
+ * takes a seat after this one. For somebody in the stands, who can look at any time, `throughout` is
+ * how long the play lasts.
  */
 export const fillBench = (
   draft: ScriptDraft,
-  event: PitchEvent | StealEvent | SubstitutionEvent,
-  stage: Stage | null,
+  event: PlayEvent,
+  { stage, throughout }: { stage: Stage | null; throughout: number | null },
 ): void => {
   const { before } = event;
+  const always = throughout !== null;
   const shots = [...draft.shots].sort((a, b) => a.t - b.t);
   const mates = new Map(
     [...draft.actors.values()]
@@ -161,15 +158,15 @@ export const fillBench = (
   const pitcher = draft.actors.get("P");
   for (const team of [AWAY, HOME] as const) {
     const visits = shots.filter((shot) => seenIn(shot, before.atBat).includes(team));
-    if (!visits.length) continue;
-    const from = visits[0].t;
-    const last = visits[visits.length - 1].t;
-    const until = Math.min(shots.find(({ t }) => t > last)?.t ?? Infinity, last + LINGER);
+    if (!visits.length && !always) continue;
+    const last = visits[visits.length - 1]?.t ?? 0;
+    const next = shots.find(({ t }) => t > last)?.t ?? Infinity;
+    const [from, until] = always ? [0, Infinity] : [visits[0].t, Math.min(next, last + LINGER)];
     const happy =
       team === event.battingTeam &&
       event.kind === "pitch" &&
       event.runs > 0 &&
-      last > draft.revealAt;
+      (always || last > draft.revealAt);
     const row = seatsFor(draft, event, { team, stage }).map((playerId, i): ActorDraft | null => {
       if (playerId === undefined) return null;
       const mate = playerId ? mates.get(playerId) : undefined;
@@ -194,6 +191,8 @@ export const fillBench = (
     const sets = pitcher ? (deliveryOf(pitcher.track)?.set ?? draft.revealAt) : draft.revealAt;
     const hurt =
       (event.kind === "pitch" ? fortune(event) : 0) * (team === event.battingTeam ? 1 : -1) < 0;
+    // They stay in their seats after the play, but have talked for long enough.
+    const quiet = throughout ?? until;
     for (const rest of ["sit_bench", "rail_lean"] as const) {
       const pairs = row.filter((_, i) => PLACES[i].rest === rest);
       // They stop to watch the pitch, and take it up again once the play has sunk in.
@@ -201,7 +200,7 @@ export const fillBench = (
       chatter(pairs, { seed, rest, from, until: Math.min(until, sets), laughs: true });
       const after = Math.max(from, draft.revealAt + SUNK_IN);
       if (!happy)
-        chatter(pairs, { seed: `${seed}:after`, rest, from: after, until, laughs: !hurt });
+        chatter(pairs, { seed: `${seed}:after`, rest, from: after, until: quiet, laughs: !hurt });
     }
     // Last, because whatever is planned earlier would push it out.
     if (happy)

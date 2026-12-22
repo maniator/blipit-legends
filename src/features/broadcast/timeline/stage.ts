@@ -209,7 +209,8 @@ export const matchStage = (
       .sort((a, b) => distance(a.at, member.at) - distance(b.at, member.at));
     take(member.role, near[0]);
   }
-  return { origins, leaving: [...free] };
+  // Whoever sits in the dugout stays there.
+  return { origins, leaving: [...free].filter(({ role }) => !role.startsWith("bench_")) };
 };
 
 export const nearDugout = (player: StagePlayer): boolean =>
