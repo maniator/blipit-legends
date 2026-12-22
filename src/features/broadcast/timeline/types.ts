@@ -115,6 +115,9 @@ export type SoundId =
 
 export type UmpireCall = "ball" | "strike" | "strikeout" | "foul" | "out" | "safe" | "play_ball";
 
+/** What fielders shout to each other: claiming a ball, leaving it, a base to throw to, a steal. */
+export type PlayerCall = "mine" | "yours" | "one" | "two" | "going";
+
 export type CrowdReaction =
   | "murmur"
   | "anticipate"
@@ -159,6 +162,7 @@ export type BoothBeat =
 export type Cue = { t: number } & (
   | { kind: "sound"; sound: SoundId; at: Vec3; gain: number }
   | { kind: "umpire"; call: UmpireCall }
+  | { kind: "player"; call: PlayerCall; by: ActorRole; at: Vec3 }
   | { kind: "crowd"; reaction: CrowdReaction; intensity: number; favors: 0 | 1 | null }
   | { kind: "organ"; piece: OrganPiece; maxDuration: number }
   | { kind: "booth"; beat: BoothBeat }

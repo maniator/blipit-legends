@@ -133,6 +133,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game, clips }
     },
     playSound: (sound, at, gain) => live()?.playSound(sound, at, gain),
     playUmpire: (call) => live()?.playUmpire(call),
+    playPlayer: (call, by, at) => live()?.playPlayer(call, by, at),
     playCrowd: (reaction, intensity, favors) => live()?.playCrowd(reaction, intensity, favors),
     playOrgan: (piece, options) => live()?.playOrgan(piece, options) ?? 0,
     fadeOrgan: (seconds) => engine?.fadeOrgan(seconds),

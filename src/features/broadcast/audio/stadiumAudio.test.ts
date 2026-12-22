@@ -43,6 +43,7 @@ describe("createStadiumAudio", () => {
   it("is silent and harmless before a gesture", () => {
     audio.playSound("bat_solid", [0, 1, 0], 1);
     audio.playUmpire("strike");
+    audio.playPlayer("mine", "CF", [0, 1.7, -90]);
     audio.playCrowd("cheer", 1, 1);
     audio.setPaused(true);
     audio.setPaused(false);
@@ -339,6 +340,41 @@ describe("createStadiumAudio", () => {
       const ctx = await unlock();
       for (let i = 0; i < 10; i++) audio.playCrowd("cheer", 1, 1);
       expect(reactions(ctx)).toHaveLength(1);
+    });
+
+    it("gives each player one voice, takes turns with the wording and stops one shout for the next", async () => {
+      const ctx = await unlock();
+      const shouts = () =>
+        reactions(ctx)
+          .filter((name) => name.startsWith("call_"))
+          .sort();
+      audio.playPlayer("mine", "CF", [0, 1.7, -90]);
+      audio.playPlayer("yours", "SS", [-10, 1.7, -40]);
+      expect(shouts()).toEqual(["call_outfield_got", "call_short_yours"]);
+      audio.playPlayer("mine", "LF", [-40, 1.7, -80]);
+      ctx.advance(0.3);
+      expect(shouts()).toEqual(["call_outfield_mine", "call_short_yours"]);
+      audio.flush();
+      ctx.advance(0.3);
+      expect(shouts()).toEqual([]);
+    });
+
+    it("hears nothing from players who have no such recording, or with the field muted", async () => {
+      const ctx = await unlock();
+      audio.playPlayer("going", "C", [0, 1.7, 1]);
+      audio.playPlayer("going", "batter", [0, 1.7, 0]);
+      audio.setVolume("effects", 0);
+      audio.playPlayer("one", "C", [0, 1.7, 1]);
+      expect(reactions(ctx).filter((name) => name.startsWith("call_"))).toEqual([]);
+    });
+
+    it("hears a player from the seat as far off as he is", async () => {
+      const ctx = await unlock();
+      audio.setOnAir(false);
+      audio.setListener({ position: [0, 3, 20], forward: [0, 0, -1] });
+      audio.playPlayer("mine", "CF", [0, 1.7, -90]);
+      const shout = ctx.nodes.find((node) => node.buffer?.name === "call_outfield_got")!;
+      expect(shout.startedAt! - ctx.currentTime).toBeCloseTo(110 / 345, 1);
     });
 
     it("never lets the crowd or the umpire pile up", async () => {

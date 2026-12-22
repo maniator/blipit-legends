@@ -141,7 +141,7 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         licenseUrl: "https://en.wikipedia.org/wiki/Take_Me_Out_to_the_Ball_Game",
       },
       {
-        what: "Umpire, stadium announcer and crowd voices",
+        what: "Umpire, player, stadium announcer and crowd voices",
         by: "Invented with the Qwen3-TTS voice model by the Qwen team. No real person's voice is copied.",
         source: "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
         ...APACHE,

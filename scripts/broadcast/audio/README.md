@@ -1,10 +1,10 @@
 # Stadium audio clips
 
-Builds the crowd, umpire and public-address clips in `public/broadcast/audio/`. The organ, bat, glove, dirt and wall sounds are not here: the browser synthesizes them from `src/features/broadcast/audio/`.
+Builds the crowd, umpire, player and public-address clips in `public/broadcast/audio/`. The organ, bat, glove, dirt and wall sounds are not here: the browser synthesizes them from `src/features/broadcast/audio/`.
 
 Nobody real is imitated. The sound comes from three places:
 
-- **Invented people.** Every umpire, vendor, fan and stadium announcer is a voice invented by Qwen3-TTS 1.7B VoiceDesign (Apache 2.0) from the written descriptions in `cast.mjs`.
+- **Invented people.** Every umpire, player, vendor, fan and stadium announcer is a voice invented by Qwen3-TTS 1.7B VoiceDesign (Apache 2.0) from the written descriptions in `cast.mjs`.
 - **Real crowds and hands.** `recordings.mjs` lists the applause, cheers, ballpark murmur and single claps, all CC0 1.0 from Freesound through the FSD50K set. Hundreds of invented voices and separate claps are mixed around them.
 - **The singalong.** The syllables of "Take Me Out to the Ball Game" (words and music 1908, public domain) are spoken by Kokoro-82M (Apache 2.0) with its stock voices and moved onto the melody by `sing.mjs`.
 

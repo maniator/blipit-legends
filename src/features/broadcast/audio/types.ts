@@ -1,7 +1,9 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type {
+  ActorRole,
   CrowdReaction,
   OrganPiece,
+  PlayerCall,
   SoundId,
   UmpireCall,
 } from "@feat/broadcast/timeline/types";
@@ -44,6 +46,8 @@ export interface StadiumAudio {
   setExcitement(level: number): void;
   playSound(sound: SoundId, at: Vec3 | null, gain: number): void;
   playUmpire(call: UmpireCall): void;
+  /** A fielder shouting to the others. Nothing is heard if they have no recording of it. */
+  playPlayer(call: PlayerCall, by: ActorRole, at: Vec3): void;
   playCrowd(reaction: CrowdReaction, intensity: number, favors: 0 | 1 | null): void;
   /**
    * Returns the seconds the piece will last; it fades out by `maxDuration`. When a home hitter
