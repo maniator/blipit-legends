@@ -57,9 +57,12 @@ const QUESTIONS: Record<DecisionType["kind"], string> = {
   defensive_shift: "shift?",
 };
 
+export const yourCall = (decision: DecisionType): string =>
+  `Your call: ${QUESTIONS[decision.kind]}`;
+
 /** Text across the top, most urgent first. */
 export const floatingNotice = (info: FloatingInfo): string | null => {
-  if (info.decision) return `Your call: ${QUESTIONS[info.decision.kind]}`;
+  if (info.decision) return yourCall(info.decision);
   if (info.replaying) return "Replay";
   return info.paused && !info.view.final ? "Paused" : null;
 };
