@@ -302,10 +302,10 @@ export const fieldToss: ClipBuilder = () => {
   };
 };
 
-const throwBase = throwBody(0, 0.55, 1.7);
+const throwBase = throwBody(0, 0.55, 1.35);
 export const fieldThrow: ClipBuilder = () => ({
   ...throwBase,
-  ...throwArms(0, 0.55, 1.7, gatherL, gatherR),
+  ...throwArms(0, 0.55, 1.35, gatherL, gatherR),
   pelvis: [key(0, GATHER.pelvis), ...throwBase.pelvis],
   hips: [key(0, GATHER.hips), ...throwBase.hips],
   chest: [key(0, GATHER.chest), ...throwBase.chest],

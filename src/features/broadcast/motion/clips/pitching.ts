@@ -228,7 +228,7 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     // The throw pulls the chest down over the front leg, and the back foot flies up.
     const bow = after * rise(t, r - 0.02, r + 0.24) * (1 - rise(t, r + 0.4, end - 0.06));
     const kicked =
-      after * BACK_KICK * rise(t, r + 0.06, r + 0.26) * (1 - rise(t, r + 0.3, land - 0.02));
+      after * BACK_KICK * rise(t, r + 0.06, r + 0.26) * (1 - rise(t, r + 0.27, land));
     // It is dragged off the rubber by the hips, and its knee bends as it goes up.
     const dragged =
       0.06 * rise(t, plant - 0.04, r - 0.06) * (1 - rise(t, r + 0.1, r + 0.4)) + 0.3 * kicked;
@@ -288,8 +288,8 @@ export const pitchWindup: ClipBuilder = ({ style }) =>
     top: 1.12,
     plant: 1.66,
     release: 1.8,
-    land: 2.44,
-    end: 2.9,
+    land: 2.38,
+    end: 2.75,
     kick: styled(style, 0.5, 0.66),
     style,
     rocker: true,
@@ -303,8 +303,8 @@ export const pitchStretch: ClipBuilder = ({ style }) =>
     top: 0.42,
     plant: 0.88,
     release: 1.02,
-    land: 1.66,
-    end: 2.12,
+    land: 1.6,
+    end: 1.97,
     kick: styled(style, 0.26, 0.4),
     style,
     rocker: false,
