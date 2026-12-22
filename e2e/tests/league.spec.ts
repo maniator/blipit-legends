@@ -11,7 +11,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { createAutogenSeason, playFinal, resetAppState } from "../utils/helpers";
+import { createAutogenSeason, playPlayoffs, resetAppState } from "../utils/helpers";
 
 test.describe("League Mode", () => {
   test.beforeEach(async ({ page }) => {
@@ -178,7 +178,7 @@ test.describe("League Mode", () => {
           day < 14 ? page.getByText(`Day ${day + 1} / 14`) : page.getByTestId("final-card"),
         ).toBeVisible({ timeout: 30_000 });
       }
-      await playFinal(page);
+      await playPlayoffs(page);
 
       await page.goto("/leagues");
       await expect(page.getByTestId("champion-card")).toBeVisible({ timeout: 15_000 });

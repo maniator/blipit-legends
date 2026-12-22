@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { useTellNoGame } from "@feat/gameplay/hooks/useTellGameMoment";
 import type { LeagueGame } from "@feat/leagues/utils/leagueGame";
+import { isTheFinal } from "@feat/leagues/utils/playoffNames";
 import type { StarterChoice } from "@feat/leagues/utils/starterChoices";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -38,15 +39,13 @@ const describe = (game: LeagueGame | null): { title: string; text: string } => {
       text: "Seasons are stored on the device they were started on, so a link to a league game only works there.",
     };
   }
-  const { awayName, homeName, finalGame, finalStory } = game;
-  const inFinal = `The final, game ${finalGame}. ${finalStory}`;
+  const { awayName, homeName, playoff } = game;
+  const inPlayoffs = playoff && `${playoff.name}. ${playoff.story}`;
   switch (game.status) {
     case "finished":
       return {
         title: `${awayName} ${game.awayScore}, ${homeName} ${game.homeScore}`,
-        text: finalGame
-          ? inFinal
-          : "Final score. This game has been played and counts in the standings.",
+        text: inPlayoffs ?? "Final score. This game has been played and counts in the standings.",
       };
     case "season_over":
       return {
@@ -56,14 +55,14 @@ const describe = (game: LeagueGame | null): { title: string; text: string } => {
     case "not_yet":
       return {
         title: `${awayName} @ ${homeName}`,
-        text: finalGame
-          ? "The game of the final before this one hasn't been played yet."
+        text: playoff
+          ? "A playoff game that comes before this one hasn't been played yet."
           : `This game is on day ${game.day}, and the season hasn't got there yet.`,
       };
     case "open":
       return {
         title: `${awayName} @ ${homeName}`,
-        text: finalGame ? inFinal : "This game hasn't been played yet.",
+        text: inPlayoffs ?? "This game hasn't been played yet.",
       };
   }
 };
@@ -81,11 +80,12 @@ const LeagueGameNotice: React.FunctionComponent<Props> = ({
   const navigate = useNavigate();
   useTellNoGame();
   const { title, text } = describe(game);
-  const isFinal = game !== null && game.status !== "unknown" && game.finalGame !== null;
+  const playoff = game !== null && game.status !== "unknown" ? game.playoff : null;
+  const place = playoff && (isTheFinal(playoff.round) ? "final" : "playoffs");
   const back = !seasonId
     ? { to: "/leagues", label: "← Leagues", action: "Go to Leagues" }
-    : isFinal
-      ? { to: `/leagues/${seasonId}`, label: "← The final", action: "Go to the final" }
+    : place
+      ? { to: `/leagues/${seasonId}`, label: `← The ${place}`, action: `Go to the ${place}` }
       : { to: `/leagues/${seasonId}/schedule`, label: "← Schedule", action: "Go to the schedule" };
   const goBack = () => navigate(back.to);
   const isOpen = game?.status === "open";
@@ -109,10 +109,11 @@ const LeagueGameNotice: React.FunctionComponent<Props> = ({
         {title}
       </NoticeTitle>
       <NoticeText>{text}</NoticeText>
-      {isOpen && game.finalGame !== null && starters.length > 0 && (
+      {isOpen && playoff && starters.length > 0 && (
         <StarterPicker
           starters={starters}
-          game={game.finalGame}
+          game={playoff.number}
+          bestOf={playoff.bestOf}
           chosenId={starterId}
           onChange={setStarterId}
         />

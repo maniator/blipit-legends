@@ -2,7 +2,7 @@
 
 The rules between games: teams, stats, and seasons. It makes and checks teams, adds up stat lines, draws up a schedule, ranks the standings, and rests the pitchers. The app uses it today.
 
-- [Seasons](docs/seasons.md): schedule, standings and ties, the final, divisions, pitchers' rest, and the ruleset version
+- [Seasons](docs/seasons.md): schedule, standings and ties, divisions, the playoffs, pitchers' rest, and the ruleset version
 - [Teams and stats](docs/teams-and-stats.md): generated teams, stat limits, fingerprints, shirt numbers, saves and holds, leaders
 
 Playing a game is not its job. That is [`@blipit/engine`](../engine/README.md) or the engine in `src/features/gameplay/context/`. The reasons behind these rules, and what is planned, are in the [requirements](../../_bmad-output/planning-artifacts/league-module/prd.md). The [architecture page](../../docs/architecture.md#packages) shows where the package sits.
@@ -71,7 +71,7 @@ People have seasons and teams saved on their devices, and those must keep their 
 
 - **A season keeps the rules it started with.** If a change would alter a season's results, raise `CURRENT_RULESET_VERSION` and keep the old way for lower numbers. See [the ruleset version](docs/seasons.md#the-ruleset-version).
 - **The same seed gives the same teams.** Adding a name to a list, or one more random number, changes what a seed gives. See [generated teams](docs/teams-and-stats.md#generated-teams).
-- **Stored text is compared later.** `fnv1a`, the fingerprints, and the IDs of the final's games must not change their form.
+- **Stored text is compared later.** `fnv1a`, the fingerprints, and the IDs of playoff games must not change their form.
 - **The records in `src/seasons/types.ts`, `src/stats/types.ts`, and `src/teams/types.ts` describe the database.** A new field may need a new schema version: see the [persistence page](../../docs/rxdb-persistence.md).
 
 ## Tests

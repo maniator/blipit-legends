@@ -53,8 +53,7 @@ const openGame = {
   seasonId: "s_1",
   awayName: "Owls",
   homeName: "Foxes",
-  finalGame: null,
-  finalStory: "",
+  playoff: null,
   status: "open",
 } as const;
 
@@ -202,6 +201,23 @@ describe("LeagueGamePage", () => {
     );
   });
 
+  it("a semifinal leads back to the playoffs", async () => {
+    vi.mocked(loadLeagueGame).mockResolvedValue({
+      ...openGame,
+      playoff: {
+        round: "semi1",
+        name: "Semifinal, game 2",
+        number: 2,
+        bestOf: 3,
+        story: "Tied 1–1.",
+      },
+      playersSide: null,
+    });
+    openPage(null, "s_1:semi1:2");
+    expect(await screen.findByText("Semifinal, game 2. Tied 1–1.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "← The playoffs" })).toBeInTheDocument();
+  });
+
   describe("a game of the final", () => {
     const starter = (id: string, readyIn: number, isNext = false) => ({
       id,
@@ -216,8 +232,13 @@ describe("LeagueGamePage", () => {
     beforeEach(() => {
       vi.mocked(loadLeagueGame).mockResolvedValue({
         ...openGame,
-        finalGame: 2,
-        finalStory: "Owls lead 1–0.",
+        playoff: {
+          round: "final",
+          name: "The final, game 2",
+          number: 2,
+          bestOf: 3,
+          story: "Owls lead 1–0.",
+        },
         playersSide: 1,
       });
       vi.mocked(loadStarterChoices).mockResolvedValue([
@@ -256,7 +277,11 @@ describe("LeagueGamePage", () => {
     });
 
     it("doesn't ask when the player's team isn't in it", async () => {
-      vi.mocked(loadLeagueGame).mockResolvedValue({ ...openGame, finalGame: 1, playersSide: null });
+      vi.mocked(loadLeagueGame).mockResolvedValue({
+        ...openGame,
+        playoff: { round: "final", name: "The final, game 1", number: 1, bestOf: 3, story: "" },
+        playersSide: null,
+      });
       openPage({ choice: "watch" });
       await screen.findByTestId("game");
       expect(loadStarterChoices).not.toHaveBeenCalled();

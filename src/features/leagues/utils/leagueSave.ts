@@ -3,7 +3,7 @@
  * be played any more, such a save goes on as a copy: it gets an id of its own, so that its stats
  * don't take the place of the league game's, but still says where it came from.
  */
-import { isFinalGame } from "@blipit/league";
+import { isPlayoffGame } from "@blipit/league";
 
 import type { SaveRecord } from "@storage/types";
 
@@ -17,7 +17,7 @@ export const isLeagueCopy = (gameInstanceId: string | undefined): boolean =>
   gameInstanceId?.startsWith(COPY) ?? false;
 
 const isLeagueGameId = (id: string): boolean =>
-  !isLeagueCopy(id) && (id.startsWith(LEAGUE_GAME) || isFinalGame({ id }));
+  !isLeagueCopy(id) && (id.startsWith(LEAGUE_GAME) || isPlayoffGame({ id }));
 
 /** The league game that a save was made in, or null for any other save, copies included. */
 export const leagueGameIdOfSave = ({

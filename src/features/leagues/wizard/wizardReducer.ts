@@ -1,6 +1,8 @@
 import {
   autogenVersionFor,
+  FINAL_FORMAT,
   findSeasonFormat,
+  FOUR_TEAM_FORMAT,
   SEASON_FORMATS,
   type SeasonFormat,
 } from "@blipit/league";
@@ -20,11 +22,26 @@ export type ManagedTeam =
   | { kind: "generated"; index: number }
   | { kind: "nobody" };
 
+export type PlayoffChoice = typeof FINAL_FORMAT | typeof FOUR_TEAM_FORMAT;
+
+/** The answers to "How is the title decided?". */
+export const PLAYOFFS: Record<PlayoffChoice, { label: string; hint: string }> = {
+  [FINAL_FORMAT]: {
+    label: "The final",
+    hint: "First and second place play a best of three for the title.",
+  },
+  [FOUR_TEAM_FORMAT]: {
+    label: "Four-team playoffs",
+    hint: "The top four play two semifinals, best of three. The winners play a best of five for the title.",
+  },
+};
+
 export interface WizardState {
   _v: 1;
   step: 1 | 2 | 5 | 6;
   preset: SeasonFormat["preset"];
   seasonLength: SeasonFormat["seasonLength"];
+  playoffFormat: PlayoffChoice;
   /** Empty when the player leaves the name to us. */
   seasonName: string;
   leagueCount: 1 | 2;
@@ -42,6 +59,7 @@ export interface WizardState {
 export type WizardAction =
   | ({ type: "SET_FORMAT" } & Pick<SeasonFormat, "preset" | "seasonLength">)
   | { type: "SET_LEAGUE_COUNT"; count: 1 | 2 }
+  | { type: "SET_PLAYOFF_FORMAT"; playoffFormat: PlayoffChoice }
   | { type: "SET_TEAM_MODE"; mode: WizardState["teamMode"] }
   | { type: "TOGGLE_TEAM_SELECT"; teamId: string }
   /** Drops chosen teams that are not among these: they have no checkbox to untick. */
@@ -69,6 +87,7 @@ export function makeInitialState(): WizardState {
     step: 1,
     preset: "mini",
     seasonLength: "sprint",
+    playoffFormat: FINAL_FORMAT,
     seasonName: "",
     leagueCount: 1,
     leagues: DEFAULT_LEAGUES,
@@ -122,6 +141,9 @@ function applyAction(state: WizardState, action: WizardAction): WizardState {
         leagueCount: action.count,
         leagues: buildLeagues(action.count, state.leagues),
       };
+    }
+    case "SET_PLAYOFF_FORMAT": {
+      return { ...state, playoffFormat: action.playoffFormat };
     }
     case "SET_FORMAT": {
       return { ...state, preset: action.preset, seasonLength: action.seasonLength };
@@ -222,8 +244,13 @@ export function loadWizardState(): WizardState | null {
     const parsed = JSON.parse(raw) as unknown;
     if (typeof parsed !== "object" || parsed === null) return null;
     if ((parsed as { _v?: unknown })._v !== 1) return null;
-    // A setup begun in an older version may lack a name or be at step 3, which is gone.
-    const state = { seasonName: "", managedTeam: null, ...parsed } as WizardState;
+    // A setup begun in an older version may lack a name or playoffs, or be at step 3, which is gone.
+    const state = {
+      seasonName: "",
+      managedTeam: null,
+      playoffFormat: FINAL_FORMAT,
+      ...parsed,
+    } as WizardState;
     return (state.step as number) === 3 ? { ...state, step: 5 } : state;
   } catch {
     return null;
