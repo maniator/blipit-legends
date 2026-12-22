@@ -2,43 +2,33 @@
  * Pure season standings derivation — no DB access.
  *
  * Derives per-team standings from completed SeasonGameRecord rows.
- * Aggregates wins, losses, ties, and run differential, then sorts by:
- *   1. winPct DESC (wins + 0.5 × ties) / gamesPlayed
- *   2. runDifferential DESC
- *   3. seasonTeamId ASC (stability)
+ * Aggregates wins, losses, ties, and run differential, then sorts by winPct
+ * (wins + 0.5 × ties) / gamesPlayed. `tieBreaks.ts` settles equal records, by the rules the
+ * season started with.
  *
  * Caller is responsible for loading the completed games from RxDB and passing
  * them here. This function is intentionally a pure transform.
  */
-import type { SeasonGameRecord } from "./types";
-
-interface BoxscoreResult {
-  homeScore: number;
-  awayScore: number;
-}
-
-export interface TeamStandingRow {
-  seasonTeamId: string;
-  wins: number;
-  losses: number;
-  ties: number;
-  /** (wins + 0.5 × ties) / gamesPlayed. 0 when no games played. */
-  winPct: number;
-  runDifferential: number;
-}
+import { isFinalGame } from "./finalGames";
+import { finalScoreOf } from "./finalScore";
+import { rankTiedTeams } from "./tieBreaks";
+import type { SeasonGameRecord, TeamStandingRow } from "./types";
 
 /**
  * Derives sorted standings from a list of completed season games.
  *
  * @param completedGames - Only rows with status === 'completed' contribute.
- *   Games with null/undefined boxscore are skipped.
+ *   Games with null/undefined boxscore are skipped, and so are the games of the final.
  * @param seasonTeamIds - All season team IDs in the league. Teams with no games
  *   appear at the bottom with 0–0 records.
+ * @param rulesetVersion - The one the season started with: older seasons break ties their own way.
  */
 export function deriveStandings(
   completedGames: SeasonGameRecord[],
   seasonTeamIds: string[],
+  rulesetVersion: number,
 ): TeamStandingRow[] {
+  const regularGames = completedGames.filter((game) => !isFinalGame(game));
   const rows = new Map<string, TeamStandingRow>();
 
   // Initialize all teams with zeroed records.
@@ -46,14 +36,10 @@ export function deriveStandings(
     rows.set(id, { seasonTeamId: id, wins: 0, losses: 0, ties: 0, winPct: 0, runDifferential: 0 });
   }
 
-  for (const game of completedGames) {
-    if (game.status !== "completed") continue;
-    if (!game.boxscore) continue;
-
-    const bs = game.boxscore as unknown as BoxscoreResult;
-    const homeScore = typeof bs.homeScore === "number" ? bs.homeScore : null;
-    const awayScore = typeof bs.awayScore === "number" ? bs.awayScore : null;
-    if (homeScore === null || awayScore === null) continue;
+  for (const game of regularGames) {
+    const score = finalScoreOf(game);
+    if (!score) continue;
+    const { homeScore, awayScore } = score;
 
     const home = rows.get(game.homeSeasonTeamId);
     const away = rows.get(game.awaySeasonTeamId);
@@ -83,11 +69,12 @@ export function deriveStandings(
     return { ...row, winPct };
   });
 
-  result.sort((a, b) => {
-    if (b.winPct !== a.winPct) return b.winPct - a.winPct;
-    if (b.runDifferential !== a.runDifferential) return b.runDifferential - a.runDifferential;
-    return a.seasonTeamId.localeCompare(b.seasonTeamId);
-  });
-
-  return result;
+  const winPcts = [...new Set(result.map(({ winPct }) => winPct))].sort((a, b) => b - a);
+  return winPcts.flatMap((winPct) =>
+    rankTiedTeams(
+      result.filter((row) => row.winPct === winPct),
+      regularGames,
+      rulesetVersion,
+    ),
+  );
 }

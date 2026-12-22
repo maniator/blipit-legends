@@ -11,7 +11,9 @@
 import {
   CURRENT_RULESET_VERSION,
   findSeasonFormat,
+  isFinalGame,
   nextInLine,
+  playoffFormatFor,
   type SeasonLine,
 } from "@blipit/league";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
@@ -368,6 +370,7 @@ function buildStore(getDbFn: GetDb) {
       currentGameDay: 0,
       rulesetVersion: CURRENT_RULESET_VERSION,
       userCustomTeamId: userCustomTeamId ?? null,
+      playoffFormat: playoffFormatFor(leagues),
       ...(line && { featureFlags: { line } }),
     };
     await db.seasons.upsert(seasonDoc);
@@ -657,7 +660,8 @@ function buildStore(getDbFn: GetDb) {
       const playNextDay = async (db: BallgameDb): Promise<"more" | "done"> => {
         if (!(await isSeasonActive(db, seasonId))) return "done";
         const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId });
-        const left = games.filter(({ status }) => status !== "completed");
+        // Nobody skips the final by accident: it is played from the season page, game by game.
+        const left = games.filter((game) => game.status !== "completed" && !isFinalGame(game));
         const gameDay = Math.min(...left.map((game) => game.gameDay));
         lastDay ??= gameDay + days - 1;
         const end = lastDay;

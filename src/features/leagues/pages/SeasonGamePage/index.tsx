@@ -5,6 +5,7 @@
  */
 import * as React from "react";
 
+import { isFinalGame } from "@blipit/league";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
 import type {
   GameBreakdown,
@@ -58,7 +59,7 @@ type BreakdownProps = {
 };
 
 const Breakdown: React.FunctionComponent<BreakdownProps> = ({ breakdown, onOpenPlayer }) => {
-  const { teams, lineScore, innings, gameDay, missing, pitchersOfRecord } = breakdown;
+  const { teams, lineScore, innings, gameDay, finalGame, missing, pitchersOfRecord } = breakdown;
   const [away, home] = teams;
   const extraInnings = innings !== null && innings !== REGULATION_INNINGS ? ` (${innings})` : "";
   const results = pitchersWithResults(breakdown);
@@ -68,7 +69,8 @@ const Breakdown: React.FunctionComponent<BreakdownProps> = ({ breakdown, onOpenP
         {away.names.full} @ {home.names.full}
       </PageTitle>
       <GameMeta>
-        Day {gameDay + 1} · Final{extraInnings}
+        {finalGame === null ? `Day ${gameDay + 1}` : `League final, game ${finalGame}`} · Final
+        {extraInnings}
       </GameMeta>
       {lineScore ? (
         <BoxLineScore teams={teams} lineScore={lineScore} />
@@ -130,11 +132,13 @@ const Content: React.FunctionComponent<ContentProps> = ({ loaded, onOpenPlayer }
 const SeasonGamePage: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const openedFrom = (useLocation().state as GameBreakdownLocationState)?.openedFrom;
-  const backLabel = openedFrom ?? "Schedule";
   const { seasonId = "", seasonGameId = "" } = useParams<{
     seasonId: string;
     seasonGameId: string;
   }>();
+  // The final is on the season's own page.
+  const isFinal = isFinalGame({ id: seasonGameId });
+  const backLabel = openedFrom ?? (isFinal ? "The final" : "Schedule");
   const loaded = useGameBreakdown(seasonGameId);
 
   const { pageRef, rememberSpot } = useReturnToSpot(loaded.status === "ready" ? 1 : 0);
@@ -151,7 +155,7 @@ const SeasonGamePage: React.FunctionComponent = () => {
 
   const goBack = () => {
     if (openedFrom) navigate(-1);
-    else navigate(`/leagues/${encodeURIComponent(seasonId)}/schedule`);
+    else navigate(`/leagues/${encodeURIComponent(seasonId)}${isFinal ? "" : "/schedule"}`);
   };
 
   return (

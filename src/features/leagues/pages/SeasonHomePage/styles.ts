@@ -80,6 +80,12 @@ export const SeasonMeta = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing.xl};
 `;
 
+export const TieNote = styled.p`
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  color: ${({ theme }) => theme.colors.textHint};
+  margin: 0 0 ${({ theme }) => theme.spacing.xl};
+`;
+
 export const GameDayRow = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.body};
   color: ${({ theme }) => theme.colors.textHint};
@@ -164,6 +170,17 @@ export const StandingsRow = styled.tr<{ $rank: number }>`
 export const StandingsTeamName = styled.span`
   font-weight: 500;
   color: ${({ theme }) => theme.colors.textPrimary};
+`;
+
+export const YourTeam = styled.span`
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.accentPrimary};
+`;
+
+export const StandingsHeading = styled.h2`
+  font-size: ${({ theme }) => theme.fontSizes.h3};
+  color: ${({ theme }) => theme.colors.textPrimary};
+  margin: 0 0 ${({ theme }) => theme.spacing.sm};
 `;
 
 export const SimulateSection = styled.div`
