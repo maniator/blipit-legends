@@ -22,7 +22,7 @@ yarn test src/path/file.test.ts   # run a single unit test file
 yarn test -- --watch src/path/file.test.ts  # watch mode
 yarn test:coverage          # unit tests with coverage (90% lines/functions/statements, 80% branches)
 
-yarn test:e2e               # build + run all Playwright E2E tests (8 projects)
+yarn test:e2e               # build + run all Playwright E2E tests (9 projects)
 yarn test:e2e:ui            # Playwright interactive UI
 yarn test:e2e:update-snapshots  # regenerate visual snapshots (must run inside Playwright Docker container)
 
@@ -111,7 +111,8 @@ All simulation randomness flows through `src/shared/utils/rng.ts` (mulberry32 PR
 - **Always use `mq` helpers** — before adding new visual tokens, consult `docs/style-guide.md`.
 - **`@storage/*` alias** — import from `@storage/db`, `@storage/types`, `@storage/hash`, `@storage/generateId`, `@storage/saveIO`; never relative paths across directories.
 - **`generateId.ts` is the only source of DB IDs** — use `generateTeamId()`, `generatePlayerId()`, `generateSaveId()`. Never `Date.now()` or `Math.random()` for IDs.
-- **`fnv1a` hash from `@storage/hash`** — never reimplement it.
+- **`fnv1a` hash from `@storage/hash`** (in `packages/league`, from its `base`) — never reimplement it.
+- **Team, stat and season rules live in `packages/league`** (`@blipit/league`); the old paths in `src/` pass them on. See `docs/project-context.md`.
 - Run `yarn lint:fix` after adding imports to auto-sort them.
 
 ## Testing Notes

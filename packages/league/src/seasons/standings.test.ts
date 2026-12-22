@@ -1,10 +1,10 @@
 /**
  * Unit tests for deriveStandings (pure standings deriver).
  */
-import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { describe, expect, it } from "vitest";
 
-import { deriveStandings } from "./deriveStandings";
+import { deriveStandings } from "./standings";
+import type { SeasonGameRecord } from "./types";
 
 let _gameIdCounter = 0;
 
