@@ -1,5 +1,6 @@
 import { peekSeed } from "@shared/utils/rng";
 
+import type { GameUmpires } from "../../umpires/types";
 import { weatherForSeed } from "../ballInPlay";
 import type { PitcherLogEntry } from "../gameLogTypes";
 import type { GameAction, State } from "../gameStateTypes";
@@ -40,6 +41,7 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
             handednessByTeam?: [Record<string, Handedness>, Record<string, Handedness>];
             /** Override the starting pitcher index per team. null = use 0 (default). */
             startingPitcherIdx?: [number | null, number | null];
+            umpires?: GameUmpires;
           };
       if (Array.isArray(p)) {
         return { ...state, teams: p, teamLabels: p, weather: weatherForSeed(peekSeed()) };
@@ -142,6 +144,7 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
         handednessByTeam: newHandednessByTeam,
         pitcherGameLog: newPitcherGameLog,
         weather: weatherForSeed(peekSeed()),
+        umpires: p.umpires,
       };
     }
     default:
