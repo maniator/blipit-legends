@@ -139,6 +139,14 @@ const spotsOf = (view: FieldView, path: Ball): Spot[] => {
 /** Seconds in hand to turn at the wall and jump. */
 const LEAPS_IN = 0.1;
 
+interface Chance {
+  slack: number;
+  leaps: boolean;
+}
+/** A ball that can be caught standing up is never leaped for. */
+const isBetter = (one: Chance, than: Chance): boolean =>
+  one.leaps === than.leaps ? one.slack > than.slack : one.leaps ? than.slack < 0 : one.slack >= 0;
+
 interface Meet {
   f: Fielder;
   at: GroundSpot;
@@ -177,14 +185,19 @@ const findChaser = (view: FieldView) => {
     // Whoever has gone for the ball stays with it unless someone else is clearly nearer.
     const going = view.intents[f.id]?.do === "go" ? 0.12 : 0;
     const reach = f.spot === "P" && batted ? pitcher.reach : standing.reach;
-    let air: { slack: number; at: GroundSpot; in: number } | null = null;
+    let air: { slack: number; at: GroundSpot; in: number; leaps: boolean } | null = null;
     let ground: Meet | null = null;
     let miss = { short: NEVER, at: last.at };
     for (const s of spots) {
       const slack = s.in - travel(view, f, s.at, reach);
-      // Nobody comes near a ball they can only leap for unless they are there in time.
-      if (s.height >= standing.top && slack < LEAPS_IN) continue;
-      if (!s.landed && batted && (!air || slack > air.slack)) air = { slack, at: s.at, in: s.in };
+      const leaps = s.height >= standing.top;
+      // Too late for a leap: no use going for that one, though runners can see it is close.
+      if (leaps && slack < LEAPS_IN) {
+        shortBy = Math.min(shortBy, LEAPS_IN - slack);
+        continue;
+      }
+      if (!s.landed && batted && (!air || isBetter({ slack, leaps }, air)))
+        air = { slack, at: s.at, in: s.in, leaps };
       if (slack >= 0) {
         ground = { f, at: s.at, in: s.in, rank: s.in - going };
         // Anything later is only of use for a fly that lets you settle under it.

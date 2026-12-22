@@ -145,6 +145,38 @@ describe("the defense", () => {
     expect(deep.some(({ over }) => over.robbed)).toBe(false);
   });
 
+  it("stays on the ground for a fly it can catch standing up at the wall", () => {
+    const hits = rolls({ speed: 44.83, angle: 35.7, spray: -17.8 });
+    expect(share(hits, isOut)).toBeGreaterThan(0.85);
+    expect(hits.some(({ events }) => events.some((e) => e.type === "missed"))).toBe(false);
+  });
+
+  it("goes by where the ball leaves the park, not by where the wind takes it afterwards", () => {
+    // Over the wall in foul ground, and then blown back into fair ground.
+    const foul: Launch = { speed: 43.2, angle: 38, spray: 49.8 };
+    const windy: Setup = { ...setup, weather: { wind: [-6, 0], celsius: 22 } };
+    const hits = rolls(foul, {}, windy);
+    expect(hits.some(isOut)).toBe(true);
+    expect(hits.some(({ over }) => over.robbed)).toBe(false);
+  });
+
+  it("finds the runners ready for a home run that is taken away", () => {
+    // Balls that an outfielder only just gets to, so nobody can tell until the end.
+    const flies = [
+      { speed: 45.95, angle: 30, spray: 8 },
+      { speed: 46, angle: 30, spray: -8 },
+      { speed: 44.66, angle: 30, spray: 22 },
+    ];
+    const caught = (on: [boolean, boolean, boolean]) =>
+      flies.flatMap((fly) => rolls(fly, { on })).filter(({ over }) => over.robbed);
+    const third = caught([false, false, true]);
+    expect(third.length).toBeGreaterThan(20);
+    expect(share(third, (hit) => scored(hit, 3))).toBeGreaterThan(0.95);
+    const first = caught([true, false, false]);
+    expect(first.length).toBeGreaterThan(20);
+    expect(share(first, ({ over }) => over.ruling.outs.length === 1)).toBeGreaterThan(0.95);
+  });
+
   it("passes on a long throw through a middle infielder", () => {
     const gap: Launch = { speed: 47, angle: 23, spray: 20 };
     const hits = rolls(gap, { on: [true, false, false] });

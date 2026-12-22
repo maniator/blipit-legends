@@ -145,10 +145,11 @@ const lungeFor = (view: FieldView, me: Me): FieldIntent | null => {
     const { x, z, height, landed } = ballAt(ball.path, view.tick + ahead);
     if (landed && isOutfield(me.spot)) break;
     const seconds = ahead / TICKS;
-    const far = distance([me.x + me.vx * seconds, me.z + me.vz * seconds], [x, z]);
+    const then: GroundSpot = [me.x + me.vx * seconds, me.z + me.vz * seconds];
+    const far = distance(then, [x, z]);
     if (height <= standing.top && far <= standing.reach) return null;
     const how = height > standing.top ? "leap" : "dive";
-    const { reach, top } = lungeReach(how, [x, z]);
+    const { reach, top } = lungeReach(how, then);
     if (height > top || far > reach || (how === "leap" && landed)) continue;
     if (!best || far < best.far) best = { far, at: [x, z], ahead, how };
   }
