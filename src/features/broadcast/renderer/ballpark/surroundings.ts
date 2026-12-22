@@ -360,8 +360,16 @@ export const createSurroundings = (
   const wood = trees(design, detail, Math.round(230 * amount), night);
   const land = new Mesh(
     new PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2).translate(0, -0.25, 0),
-    new MeshStandardMaterial({ color: night ? "#0a0b0a" : "#3f4636", roughness: 1 }),
+    new MeshStandardMaterial({
+      color: night ? "#0a0b0a" : "#3f4636",
+      roughness: 1,
+      // So large and so close under the field that it could win over the grass from some seats.
+      // Drawn right after the sky and leaving no depth, it can never cover anything.
+      depthWrite: false,
+    }),
   );
+  land.name = "land";
+  land.renderOrder = -9;
   const group = new Group();
   group.add(land, skyline, wood, lamps);
   const halo = a.floodlights > 0 ? halos(banks, a.floodlights) : null;

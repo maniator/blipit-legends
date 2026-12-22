@@ -6,10 +6,13 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  type MeshStandardMaterialParameters,
   Quaternion,
   SphereGeometry,
   Vector3,
 } from "three";
+
+import { movesByItself } from "../finish/moving";
 
 /** Limbs drawn between two joints, with a radius. */
 const LIMBS: readonly (readonly [BoneName, BoneName, number, "shirt" | "pants" | "skin"])[] = [
@@ -27,6 +30,10 @@ const LIMBS: readonly (readonly [BoneName, BoneName, number, "shirt" | "pants" |
   ["foot_r", "ball_r", 0.045, "skin"],
 ];
 
+/** Stays sharp while the park streaks behind it, as the real players do. */
+const solid = (look: MeshStandardMaterialParameters): MeshStandardMaterial =>
+  movesByItself(new MeshStandardMaterial(look));
+
 const UP = new Vector3(0, 1, 0);
 
 /**
@@ -35,13 +42,13 @@ const UP = new Vector3(0, 1, 0);
  */
 export const createSketchLibrary = (): CharacterLibrary => {
   const head = new SphereGeometry(0.115, 16, 12);
-  const wood = new MeshStandardMaterial({ color: "#c79a62", roughness: 0.6 });
-  const skin = new MeshStandardMaterial({ color: "#b98563", roughness: 0.8 });
+  const wood = solid({ color: "#c79a62", roughness: 0.6 });
+  const skin = solid({ color: "#b98563", roughness: 0.8 });
   return {
     create: (spec) => {
       const object = new Group();
-      const shirt = new MeshStandardMaterial({ color: spec.look?.primary ?? "#20242b" });
-      const pants = new MeshStandardMaterial({ color: spec.look?.home ? "#f1f1ee" : "#a9adb3" });
+      const shirt = solid({ color: spec.look?.primary ?? "#20242b" });
+      const pants = solid({ color: spec.look?.home ? "#f1f1ee" : "#a9adb3" });
       const materials = { shirt, pants, skin };
       const limbs = LIMBS.map(([from, to, radius, kind]) => {
         const a = new Vector3(...REST_SKELETON.bones[from].position);

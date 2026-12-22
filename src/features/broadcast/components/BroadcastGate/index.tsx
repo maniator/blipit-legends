@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { whyFailed } from "@feat/broadcast/downloadProblem";
+import { fetchCode } from "@feat/broadcast/offline/fetchCode";
 
 import type BroadcastStage from "../BroadcastStage";
 
@@ -19,10 +20,12 @@ const BroadcastGate: React.FunctionComponent<Props> = (props) => {
   });
   React.useEffect(() => {
     let wanted = true;
-    import("../BroadcastStage").then(
-      (module) => wanted && setLoaded(() => module.default),
-      (error: unknown) => wanted && report.current(whyFailed(error)),
-    );
+    fetchCode()
+      .then(() => import("../BroadcastStage"))
+      .then(
+        (module) => wanted && setLoaded(() => module.default),
+        (error: unknown) => wanted && report.current(whyFailed(error)),
+      );
     return () => {
       wanted = false;
     };
