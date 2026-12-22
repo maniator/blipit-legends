@@ -71,5 +71,5 @@ A reviewer who hadn't written it compared the document with the engine's require
 - **A module each for teams, stats, leagues and saves.** They can't be used apart, so the walls would protect nothing.
 - **Season totals stored per player.** Waits for a measurement (P6).
 - **A merge when restoring.** Risks double teams and double-counted stats (P11).
-- **Moving from RxDB to Dexie as part of this** (pull request 248). It would lift the table limit, but nothing here needs it. Storage keeps the option open.
+- **Moving from RxDB to Dexie as part of this** (pull request 248, closed 2026-12-22; the idea is story 23.11). It would lift the table limit, but nothing here needs it. Storage keeps the option open.
 - **A separate table for playoffs, awards or wear.** Each fits in a table that exists, some with a later upgrade, and only 13 may be open.

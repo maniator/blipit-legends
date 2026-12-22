@@ -523,8 +523,8 @@ development_status:
     description: "Story 22.4: PR 270. Open since May with conflicts; decided with 18.4"
 
   22-5-dexie-storage-migration-foundation:
-    status: review
-    description: "Story 22.5: PR 248. Open since spring; not part of the league plan"
+    status: done
+    description: "Story 22.5: PR 248. Closed without merging 2026-12-22; the idea is 23.11"
 
   22-6-postcss-update:
     status: review
@@ -577,6 +577,10 @@ development_status:
   23-10-faster-team-and-save-lookups:
     status: backlog
     description: "Story 23.10: Check again after 19.2, which replaces the storage code"
+
+  23-11-replace-rxdb-with-plain-dexie:
+    status: backlog
+    description: "LATER: after 18.7 and backup and restore, and only if needed. Story 23.11"
 
   epic-23-retrospective:
     status: optional

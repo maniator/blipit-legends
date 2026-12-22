@@ -551,7 +551,7 @@ Separate exhibition and season game pages, Block A of [docs/pre-v2-backlog.md](.
 
 ### Story 22.5: Dexie storage migration foundation
 
-First step of a move from RxDB to Dexie. It brings its own epics file.
+First step of a move from RxDB to Dexie. Closed without merging on 2026-12-22, because nothing in the current plans needs it and its code would have to be rewritten. The idea is story 23.11.
 
 - **Done when:** Merged or closed.
 - **Pull request:** [#248](https://github.com/maniator/blipit-legends/pull/248)
@@ -624,3 +624,13 @@ The `/settings` page from [docs/settings-ia.md](../../docs/settings-ia.md).
 The list in [docs/future-tasks/perf-big-o-audit.md](../../docs/future-tasks/perf-big-o-audit.md). Item 2 is fixed; check the others against the code first.
 
 - **Done when:** See the audit.
+
+### Story 23.11: Replace RxDB with plain Dexie
+
+RxDB, the database library, is pinned to a beta and limits how many tables can be open: 16 there, 13 in the current release. It also can't save to two tables in one step. Dexie, which RxDB uses underneath, has neither limit.
+
+- **Starts when:** The old engine is gone (18.7), the storage module is the only code that touches the database, and backup and restore work. Even then, only if a 14th open table is needed, a browser or security problem has no fix in an RxDB version that fits, or RxDB is shown to cause slowness or lost data.
+- **Start fresh:** [#248](https://github.com/maniator/blipit-legends/pull/248) is reference only. Its branch, `storage/dexie-migration-foundation-v2`, keeps the plan.
+- **Keep from it:** Old save files must still import, so their signature key `ballgame:rxdb:v1` never changes. Copy the data once, never reset it, and never write to both databases.
+- **Fix in its plan:** The copy leaves out seasons and the new engine's games. If it is cut short, the next try refuses to run. Switching back to RxDB can leave games behind on the other side. Its newer Dexie can't load beside the one RxDB brings.
+- **Done when:** A real old database, seasons included, opens with every record intact, an interrupted copy finishes on the next try, and RxDB is gone.

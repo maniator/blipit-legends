@@ -288,7 +288,7 @@ The database library limits how many tables are open at once: 16 in the version 
 
 Until the old engine is gone, no table is added and RxDB isn't upgraded. The old-save viewer, the archive and a full backup each open their extra tables, copy what they need, and close them again. They never hold them open together.
 
-Pull request 248, open since April, starts a move from RxDB to Dexie, which RxDB itself uses underneath here. That would lift the limit. With Storage as the only part that touches the database, such a swap stays inside one module. It isn't part of this plan and isn't needed for it.
+Moving from RxDB to Dexie, which RxDB itself uses underneath here, would lift the limit. Pull request 248 started that and was closed on 2026-12-22; the idea is story 23.11 in [epics.md](../epics.md). With Storage as the only part that touches the database, such a swap stays inside one module. It isn't part of this plan and isn't needed for it.
 
 | Table                                                   | One record is               | Decided by | Changes coming                                                                                                                           |
 | ------------------------------------------------------- | --------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
