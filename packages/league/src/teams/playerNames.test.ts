@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { generateDefaultCustomTeamDraft } from "./generateDefaultTeam";
 import { generateLeagueTeams } from "./generateLeagueTeams";
-import { FIRST_NAMES, LAST_NAMES } from "./nameConstants";
+import { FAMOUS_NAMES, FIRST_NAMES, LAST_NAMES } from "./nameConstants";
 import { createPlayerNamer } from "./playerNames";
 import { surnameOf } from "./teamStaff";
 
@@ -38,9 +38,9 @@ describe("player names", () => {
       const everyone = teams.flat();
       expect(new Set(everyone).size).toBe(everyone.length);
       for (const team of teams) expect(mostShared(team.map(surnameOf))).toBe(1);
-      // One more than a perfectly even spread, for a name held back from a teammate.
-      const even = Math.ceil(everyone.length / LAST_NAMES.length);
-      expect(mostShared(everyone.map(surnameOf))).toBeLessThanOrEqual(even + 1);
+      const lastNames = everyone.map(surnameOf);
+      expect(new Set(lastNames.slice(0, LAST_NAMES.length)).size).toBe(LAST_NAMES.length);
+      expect(mostShared(lastNames)).toBe(Math.ceil(everyone.length / LAST_NAMES.length));
     }
   });
 
@@ -58,10 +58,17 @@ describe("player names", () => {
     expect(team("a")).not.toEqual(team("b"));
   });
 
-  it("never make somebody a Hunter Hunter", () => {
-    const next = createPlayerNamer("twice").startTeam();
-    const names = Array.from({ length: 95 }, next).map((name) => name.split(" "));
-    expect(names.filter(([first, last]) => first === last)).toEqual([]);
+  it("are never doubled, like Hunter Hunter or Adam Adams, or those of somebody famous", () => {
+    const everyone = Array.from({ length: 300 }, (_, i) => {
+      const namer = createPlayerNamer(`odd-${i}`);
+      return Array.from({ length: 8 }, () => Array.from({ length: 20 }, namer.startTeam())).flat(2);
+    }).flat();
+    const doubled = everyone.filter((name) => {
+      const [first, last] = name.split(" ");
+      return last.startsWith(first);
+    });
+    expect(doubled).toEqual([]);
+    expect(everyone.filter((name) => FAMOUS_NAMES.has(name))).toEqual([]);
   });
 
   it("keep coming when a team has more players than there are last names", () => {

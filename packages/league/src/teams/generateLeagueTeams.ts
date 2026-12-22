@@ -5,7 +5,8 @@ import type { TeamRoster } from "./types";
 
 /**
  * Goes up when the same seed starts giving different teams. Saved teams keep the version, and the
- * players, that they were made with. Version 2 was never used.
+ * players, that they were made with. Version 2 was only ever used in a draft of
+ * the 16-team seasons, so it stays unused.
  */
 export const AUTOGEN_VERSION = 3;
 

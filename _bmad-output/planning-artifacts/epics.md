@@ -1026,7 +1026,7 @@ The owner on 2026-12-22, about the schedule: "shouldn't every game have a watch 
 
 A player's feedback, passed on by the owner on 2026-12-22: "widen the naming pool a bit, at least with the last names of players". League teams drew from 23 last names, so one league had about 12 players with the same one.
 
-- **Done when:** New teams never have the same last name twice, and a league uses every last name once before one comes back. League and single teams share one list, of names that the recorded announcers know. First names go from 68 to 245. Saved teams keep their names.
+- **Done when:** New teams never have the same last name twice, and teams made together use every last name once before one comes back. Nobody is called Adam Adams or like a famous player. League and single teams share one list, of names that the recorded announcers know. First names go from 68 to 245. Saved teams keep their names.
 - **Then:** 201 more last names, for 300 in all. Each comes in with its recordings, in batches, with the announcers' work (Epic 14).
 
 ## Epic 20: Extra 3D features
