@@ -1,13 +1,19 @@
 import * as React from "react";
 
+import { isFinalGame } from "@blipit/league";
 import AppLoadingFallback from "@feat/gameplay/components/AppLoadingFallback";
 import Game from "@feat/gameplay/components/Game";
 import GamePageWrapper from "@feat/gameplay/components/GamePageWrapper";
 import type { GamePlace } from "@feat/gameplay/context/gamePlace";
 import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
-import { continueLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import { continueLeagueGame, keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import type { LeagueGame } from "@feat/leagues/utils/leagueGame";
-import { loadLeagueGame, setUpLeagueGame } from "@feat/leagues/utils/leagueGame";
+import {
+  loadLeagueGame,
+  loadStarterChoices,
+  setUpLeagueGame,
+} from "@feat/leagues/utils/leagueGame";
+import type { StarterChoice } from "@feat/leagues/utils/starterChoices";
 import { appLog } from "@shared/utils/logger";
 import { useLocation, useNavigate, useOutletContext, useParams } from "react-router";
 
@@ -26,7 +32,7 @@ type Choice = NonNullable<LeagueGameLocationState>["choice"];
 
 type View =
   | { name: "loading" }
-  | { name: "notice"; game: LeagueGame }
+  | { name: "notice"; game: LeagueGame; starters?: StarterChoice[] }
   | { name: "failed"; seasonId: string | null }
   /** Without a setup, `Game` continues the league game that was left. */
   | { name: "playing"; seasonId: string; setup: ExhibitionGameSetup | null };
@@ -47,6 +53,8 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       ? null
       : ((location.state as LeagueGameLocationState)?.choice ?? null),
   );
+  const isFinal = isFinalGame({ id: seasonGameId });
+  const [starterId, setStarterId] = React.useState<string | null>(null);
   const [view, setView] = React.useState<View>({ name: "loading" });
 
   React.useEffect(() => {
@@ -58,9 +66,16 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       if (game.status === "unknown") return { name: "notice", game };
       seasonId = game.seasonId;
       if (game.status !== "open") return { name: "notice", game };
+      // In the final, the player also says who starts for their team, unless the game has begun.
+      const mayChooseStarter =
+        game.finalGame !== null && game.playersSide !== null && !keptLeagueGame(seasonGameId);
+      if (mayChooseStarter && starterId === null) {
+        const starters = await loadStarterChoices(db, seasonGameId);
+        if (starters.length > 0) return { name: "notice", game, starters };
+      }
       if (choice !== null) {
         const managedTeam = choice === "manage" ? game.playersSide : null;
-        const setup = await setUpLeagueGame(db, seasonGameId, managedTeam);
+        const setup = await setUpLeagueGame(db, seasonGameId, { managedTeam, starterId });
         return { name: "playing", seasonId, setup };
       }
       // Asked last, so that a page that was left meanwhile changes nothing.
@@ -80,7 +95,7 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
     return () => {
       cancelled = true;
     };
-  }, [seasonGameId, choice]);
+  }, [seasonGameId, choice, starterId]);
 
   const handleConsumeSetup = React.useCallback(
     () => markChoiceFollowed(location.key),
@@ -89,13 +104,13 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
 
   const place = React.useMemo<GamePlace>(
     () => ({
-      leadsTo: "schedule",
+      leadsTo: isFinal ? "final" : "schedule",
       openSave: (save) => {
         const state: GameLocationState = { pendingLoadSave: save, pendingGameSetup: null };
         navigate("/game", { state });
       },
     }),
-    [navigate],
+    [navigate, isFinal],
   );
 
   if (view.name === "loading") return <AppLoadingFallback label="Loading game…" />;
@@ -106,22 +121,25 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       <LeagueGameNotice
         game={game}
         seasonId={game.status === "unknown" ? null : game.seasonId}
-        onChoose={(chosen) => {
+        starters={view.starters}
+        choice={choice}
+        onChoose={(chosen, chosenStarterId) => {
           setView({ name: "loading" });
+          setStarterId(chosenStarterId);
           setChoice(chosen);
         }}
       />
     );
   }
 
-  const goToSchedule = () => navigate(`/leagues/${view.seasonId}/schedule`);
+  const leave = () => navigate(`/leagues/${view.seasonId}${isFinal ? "" : "/schedule"}`);
   return (
     <GamePlaceProvider value={place}>
       <GamePageWrapper>
         {(onSavingStateChange) => (
           <Game
-            onBackToHome={goToSchedule}
-            onNewGame={goToSchedule}
+            onBackToHome={leave}
+            onNewGame={leave}
             onGameSessionStarted={ctx.onGameSessionStarted}
             pendingGameSetup={view.setup}
             onConsumeGameSetup={handleConsumeSetup}
