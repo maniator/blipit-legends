@@ -21,6 +21,13 @@ export type LeftGame = Required<
   };
 };
 
+/** What it takes to continue a game: a save, or a season game with an empty id. */
+export type ResumableGame = Pick<
+  SaveRecord,
+  "id" | "seed" | "setup" | "stateSnapshot" | "onNewEngine"
+> &
+  Partial<Pick<LeftGame, "engineGame"> & Pick<SaveRecord, "name">>;
+
 const LEFT_KEY = "gameLeft";
 
 export const forgetLeftGame = (): void => {

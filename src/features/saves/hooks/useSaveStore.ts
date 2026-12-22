@@ -56,7 +56,10 @@ export const useSaveStore = (): SaveStoreHook => {
       isLoading
         ? []
         : lastPlayedFirst([
-            ...results.map((d) => d.toJSON() as unknown as SaveRecord),
+            // One that is moving to the new engine is in both for a moment.
+            ...results
+              .map((d) => d.toJSON() as unknown as SaveRecord)
+              .filter(({ id }) => !engineGames.some((game) => game.primary === id)),
             ...engineGamesAsSaves(
               engineGames.map((d) => d.toJSON() as unknown as EngineGameRecord),
             ),

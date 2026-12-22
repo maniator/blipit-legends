@@ -5,6 +5,7 @@ import SaveSlotList from "@feat/saves/components/SaveSlotList";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import { onSavesMoved } from "@feat/saves/utils/savesMoved";
 import Icon from "@shared/components/Icon";
 import { useNavigate, useOutletContext } from "react-router";
 
@@ -58,7 +59,6 @@ const SavesPage: React.FunctionComponent = () => {
   });
 
   const loadSaves = React.useCallback(() => {
-    setLoading(true);
     Promise.allSettled([SaveStore.listSaves(), teamsCollection().then((col) => col.find().exec())])
       .then(([saveResult, teamsResult]) => {
         setSaves(saveResult.status === "fulfilled" ? saveResult.value : []);
@@ -73,6 +73,7 @@ const SavesPage: React.FunctionComponent = () => {
 
   React.useEffect(() => {
     loadSaves();
+    return onSavesMoved(loadSaves);
   }, [loadSaves]);
 
   const { handleDelete, handleExport } = useSaveSlotActions({

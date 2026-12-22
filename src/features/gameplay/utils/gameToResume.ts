@@ -4,19 +4,12 @@ import {
   readSeasonGameProgress,
 } from "@feat/leagues/storage/seasonGameProgress";
 import { leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
-import { type LeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
+import { type LeftGame, readLeftGame, type ResumableGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { readStartedGame } from "@feat/saves/storage/startedGame";
 import { getSeed } from "@shared/utils/rng";
 
 import type { SaveRecord } from "@storage/types";
-
-/** What it takes to continue a game: a save, or a season game with an empty id. */
-export type ResumableGame = Pick<
-  SaveRecord,
-  "id" | "seed" | "setup" | "stateSnapshot" | "onNewEngine"
-> &
-  Partial<Pick<LeftGame, "engineGame"> & Pick<SaveRecord, "name">>;
 
 /** A save of a league game needs a look at its season first, so it opens only when it is picked. */
 export const canResume = (save: SaveRecord): boolean =>

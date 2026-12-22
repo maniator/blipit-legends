@@ -5,7 +5,9 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 
 import { followPitchNoteLink } from "@feat/gameplay/engineAdapter/pitchNoteLink";
+import { moveOldGames } from "@feat/gameplay/utils/moveOldGames";
 import { theme } from "@shared/theme";
+import { appLog } from "@shared/utils/logger";
 import { initSeed } from "@shared/utils/rng";
 import { Analytics } from "@vercel/analytics/react";
 import { RouterProvider } from "react-router";
@@ -23,6 +25,12 @@ window.setTimeout(() => {
     .then(({ refreshOffline }) => refreshOffline())
     .catch(() => undefined);
 }, UPDATE_DELAY_MS);
+
+/** Unfinished games of the old engine go on on the new one. */
+const MOVE_GAMES_DELAY_MS = 3_000;
+window.setTimeout(() => {
+  void moveOldGames().catch((err: unknown) => appLog.error("Could not move old games:", err));
+}, MOVE_GAMES_DELAY_MS);
 
 createRoot(document.getElementById("game")!).render(
   <ThemeProvider theme={theme}>

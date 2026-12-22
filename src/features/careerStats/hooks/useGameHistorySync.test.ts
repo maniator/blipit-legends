@@ -127,6 +127,22 @@ describe("useGameHistorySync", () => {
       });
     });
 
+    it("settles a second game that goes on from a save of the same one", async () => {
+      vi.mocked(useGameContext).mockReturnValue(
+        makeContextValue({ gameOver: true, gameInstanceId: "save_1", countsAs: "game_1" }),
+      );
+      const settle = vi.fn(async () => {});
+      const keeper = { ...makeIdleKeeper("save_1"), settle };
+      const saveId = makeRef<string | null>("save_1");
+      renderHook(() => useGameHistorySync(saveId, false, undefined, () => keeper), {
+        wrapper: ({ children }: { children: React.ReactNode }) =>
+          React.createElement(NewEngineGameContext.Provider, { value: someNewGame }, children),
+      });
+      await waitFor(() => expect(settle).toHaveBeenCalledOnce());
+      const [id, meta] = vi.mocked(GameHistoryStore.commitCompletedGame).mock.lastCall!;
+      expect([id, meta.committedBySaveId]).toEqual(["game_1", "save_1"]);
+    });
+
     it("counts a result once it can be stored again, however long that took", async () => {
       vi.spyOn(appLog, "error").mockImplementation(() => {});
       vi.mocked(useGameContext).mockReturnValue(

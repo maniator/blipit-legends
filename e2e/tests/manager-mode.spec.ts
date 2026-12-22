@@ -269,7 +269,10 @@ test.describe("Manager Mode", () => {
     }
   });
 
-  test("pinch hitter decision shows handedness matchup context", async ({ page }) => {
+  test("pinch hitter decision shows handedness matchup context", async ({ page }, testInfo) => {
+    // Today's engine shows the numbers of the save, the new one works them out from the players.
+    const onNewEngine = testInfo.project.name === "new-engine";
+    const [current, lefty, righty] = onNewEngine ? ["-5%", "+8%", "-5%"] : ["-4%", "+6%", "-2%"];
     await loadFixture(
       page,
       "pending-decision-pinch-hitter-handedness.json",
@@ -280,8 +283,8 @@ test.describe("Manager Mode", () => {
     await expect(panel).toBeVisible({ timeout: 10_000 });
 
     await expect(panel.getByText(/send up a pinch hitter vs RHP/i)).toBeVisible();
-    await expect(panel.getByText(/current batter platoon edge:\s*-4%/i)).toBeVisible();
-    await expect(panel.getByText(/selected hitter platoon edge:\s*\+6%/i)).toBeVisible();
+    await expect(panel.getByText(`Current batter platoon edge: ${current}`)).toBeVisible();
+    await expect(panel.getByText(`Selected hitter platoon edge: ${lefty}`)).toBeVisible();
 
     const pinchHitterSelect = page.getByTestId("pinch-hitter-select");
     // Option format: "Name (Pos) [C +N, P +N, PA N] [+N%]"
@@ -294,7 +297,7 @@ test.describe("Manager Mode", () => {
     await expect(jLeeOption).toHaveCount(1);
     await expect(kPatelOption).toHaveCount(1);
 
-    await expect(jLeeOption).toHaveText(/J\. Lee \(LF\).*PA 0.*\+6%/i);
-    await expect(kPatelOption).toHaveText(/K\. Patel \(DH\).*PA 0.*-2%/i);
+    await expect(jLeeOption).toHaveText(`J. Lee (LF) [C +10, P +0, PA 0] [${lefty}]`);
+    await expect(kPatelOption).toHaveText(`K. Patel (DH) [C +0, P +10, PA 0] [${righty}]`);
   });
 });

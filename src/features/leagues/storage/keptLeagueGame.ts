@@ -93,7 +93,11 @@ export const continueLeagueGameFromSave = async (
 
   // Older saves always name a managed team, also when the game was only watched.
   const managedTeam = setup.managedTeam === null ? null : game.playersSide;
-  const progress = { seed, setup: { ...setup, managedTeam, seasonGameId: id }, stateSnapshot };
+  const progress = {
+    ...{ seed, stateSnapshot },
+    setup: { ...setup, managedTeam, seasonGameId: id },
+    chosen: true as const,
+  };
   const kept = readSeasonGameProgress(id);
   if (kept && pitchOf(kept) > pitchOf(progress)) {
     const goBack = window.confirm(

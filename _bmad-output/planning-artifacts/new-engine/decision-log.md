@@ -218,3 +218,13 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
 - **Two pull requests:** one makes it the default, one removes the old engine. The second waits until unfinished old games are carried over.
 - **Rosters the old engine took are played:** gaps are filled from the bench and extra batters move to it (`engineAdapter/lineups.ts`). A team with fewer than nine hitters can't be played.
 - **A steal, bunt or pinch hitter question that runs out** is skipped as before, without an error in the log. With nobody left on the bench, the pinch hitter question asks for a batting style.
+
+## Old games move to the new engine (December 22, 2026)
+
+- 1:34 PM: Naftali wants only the new engine, with a script that carries unfinished games and old saves over, also when one is loaded, and a new save version. This replaces "view and export only" of 8:17 PM the day before.
+- `carryOver.ts` builds the engine's game from the old `State`: score, inning, count, outs, runners, batting order, substitutions, who has left the game, pitch counts, line score and everybody's numbers. The luck starts from a seed of its own, so the next pitch is not the one the old engine would have thrown.
+- **What can't be carried over**, because the old engine never wrote it down: who scored each earlier run, who made each earlier out in the field, and the text of earlier plays. The rest of the box score adds up.
+- A save that doesn't say who bats or pitches stays as it is.
+- Two saves of the same game become two games. Only the first to end counts in career stats.
+- A save that was used in the last ten minutes doesn't move by itself, because an older version of the app may be playing it in another tab. It moves when it is opened.
+- An older version of the app knows the new kind of save file by its number (3) and refuses it. In the database the games are in a collection of their own, which it doesn't touch.

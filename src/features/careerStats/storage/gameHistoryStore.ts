@@ -24,6 +24,7 @@ import {
 import type { BallgameDb } from "@storage/db";
 import { getDb } from "@storage/db";
 import { fnv1a } from "@storage/hash";
+import { readStoredDocs } from "@storage/storedDocs";
 import type {
   BatterGameStatRecord,
   BattingLeader,
@@ -76,7 +77,16 @@ function buildStore(getDbFn: GetDb) {
     const db = await getDbFn();
     const { schemaVersion = HISTORY_SCHEMA_VERSION } = gameMeta;
 
-    const existing = await db.completedGames.findOne(gameInstanceId).exec();
+    // Of two games that go on from saves of the same one, the first to end counts.
+    const isOfAnother = (counted: CompletedGameRecord | undefined): boolean =>
+      schemaVersion === NEW_ENGINE_HISTORY_VERSION &&
+      !!counted?.committedBySaveId &&
+      !!gameMeta.committedBySaveId &&
+      counted.committedBySaveId !== gameMeta.committedBySaveId;
+    const readCounted = async () => (await readStoredDocs(db.completedGames, [gameInstanceId]))[0];
+
+    const existing = await readCounted();
+    if (isOfAnother(existing)) return;
 
     if (!existing) {
       const gameDoc: CompletedGameRecord = {
@@ -91,6 +101,7 @@ function buildStore(getDbFn: GetDb) {
         if (!isConflictError(err)) {
           throw err;
         }
+        if (isOfAnother(await readCounted())) return;
       }
     }
 

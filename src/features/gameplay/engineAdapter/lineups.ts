@@ -28,7 +28,7 @@ const putInOrder = (
   };
   // A pitcher who also bats can't field another spot.
   if (starter !== undefined && order.includes(starter)) give(starter, "DH");
-  // Everyone in the lineup gets a spot before anybody on the bench does.
+  // The bench comes second, so that it never takes the place of someone who bats.
   for (const ids of [order, bench]) {
     for (const id of ids) if (!spotOf.has(id) && open.has(positionOf(id))) give(id, positionOf(id));
     const others = ids.filter((id) => !spotOf.has(id));
