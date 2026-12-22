@@ -55,7 +55,7 @@ const talk = (id: string, { at }: MouthAct): Mouth => {
   const weight = 0.35 + 0.65 * trait(id, `word:${Math.floor(beat)}`);
   const syllable = Math.sin((beat % 1) * Math.PI);
   return {
-    open: phrase * weight * syllable * 0.55,
+    open: phrase * weight * syllable * 0.28,
     pucker: phrase * (trait(id, `round:${Math.floor(beat)}`) > 0.7 ? 0.45 : 0) * syllable,
     smile: 0.18 * phrase,
   };
