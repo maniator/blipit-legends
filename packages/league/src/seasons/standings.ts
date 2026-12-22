@@ -12,7 +12,7 @@
 import { isFinalGame } from "./finalGames";
 import { finalScoreOf } from "./finalScore";
 import { rankTiedTeams } from "./tieBreaks";
-import type { SeasonGameRecord, TeamStandingRow } from "./types";
+import type { SeasonGameRecord, TeamStandingRow, TieBreak } from "./types";
 
 /**
  * Derives sorted standings from a list of completed season games.
@@ -91,4 +91,37 @@ export function rankTeams(
       rulesetVersion,
     ),
   );
+}
+
+export interface TitleRace {
+  champion: TeamStandingRow;
+  /** Second place, best first: more than one team when they had the same record. */
+  rivals: TeamStandingRow[];
+  gamesAhead: number;
+  /** What put the champion first. */
+  decidedBy: "record" | TieBreak;
+}
+
+/**
+ * How the standings chose the champion. Null when they didn't: the champion isn't first in them, or
+ * there was nobody to beat.
+ *
+ * @param standings - As `deriveStandings` sorted them.
+ */
+export function titleRace(
+  [first, ...others]: TeamStandingRow[],
+  championTeamId: string,
+): TitleRace | null {
+  if (first?.seasonTeamId !== championTeamId || others.length === 0) return null;
+  const [second] = others;
+  // Older seasons don't say what settled a tie. Theirs went by run differential first.
+  const tieBreak =
+    first.wonTieBy ??
+    (first.runDifferential === second.runDifferential ? "coin-flip" : "run-differential");
+  return {
+    champion: first,
+    rivals: others.filter(({ winPct }) => winPct === second.winPct),
+    gamesAhead: (first.wins - second.wins + second.losses - first.losses) / 2,
+    decidedBy: first.winPct === second.winPct ? tieBreak : "record",
+  };
 }

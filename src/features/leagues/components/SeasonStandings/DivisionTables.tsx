@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { TeamStandingRow } from "@blipit/league";
+import { seasonTeamPath } from "@feat/leagues/utils/leaguePaths";
 import { useNavigate } from "react-router";
 
 import {
@@ -25,14 +26,14 @@ interface Table {
 interface TableProps {
   table: Table;
   seasonId: string;
-  teamNameById: Record<string, string>;
-  managedTeamId: string | null;
+  nameById: ReadonlyMap<string, string>;
+  managedTeamId?: string;
 }
 
 const TeamTable: React.FunctionComponent<TableProps> = ({
   table,
   seasonId,
-  teamNameById,
+  nameById,
   managedTeamId,
 }) => {
   const navigate = useNavigate();
@@ -59,7 +60,7 @@ const TeamTable: React.FunctionComponent<TableProps> = ({
       </thead>
       <tbody>
         {rows.map((row, i) => {
-          const teamPath = `/leagues/${seasonId}/teams/${row.seasonTeamId}`;
+          const teamPath = seasonTeamPath(seasonId, row.seasonTeamId);
           return (
             <StandingsRow
               key={row.seasonTeamId}
@@ -75,7 +76,7 @@ const TeamTable: React.FunctionComponent<TableProps> = ({
               title="View team"
             >
               <StandingsTd>
-                <StandingsTeamName>{teamNameById[row.seasonTeamId] ?? "—"}</StandingsTeamName>
+                <StandingsTeamName>{nameById.get(row.seasonTeamId) ?? "—"}</StandingsTeamName>
                 {row.seasonTeamId === managedTeamId && <YourTeam> Your team</YourTeam>}
               </StandingsTd>
               <StandingsTd>{row.wins}</StandingsTd>
@@ -98,7 +99,7 @@ interface Props extends Omit<TableProps, "table"> {
 }
 
 /** One table for the season, or one for each division under the name of its league. */
-const Standings: React.FunctionComponent<Props> = ({ tables, ...rest }) => {
+const DivisionTables: React.FunctionComponent<Props> = ({ tables, ...rest }) => {
   const leagues = [...new Set(tables.map(({ league }) => league))];
 
   return leagues.map((league) => (
@@ -116,4 +117,4 @@ const Standings: React.FunctionComponent<Props> = ({ tables, ...rest }) => {
   ));
 };
 
-export default Standings;
+export default DivisionTables;
