@@ -109,6 +109,12 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
     title: "Sound",
     items: [
       {
+        what: "Orchestra in the main theme",
+        by: "Versilian Studios Chamber Orchestra 2, Community Edition, by Versilian Studios. Our own music, played with its recorded instruments.",
+        source: "https://github.com/sgossner/VSCO-2-CE",
+        ...CC0,
+      },
+      {
         what: "“Take Me Out to the Ball Game”",
         by: "Words by Jack Norworth, music by Albert Von Tilzer, 1908. New arrangement.",
         license: "Public domain in the United States",

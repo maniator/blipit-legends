@@ -96,6 +96,10 @@ const DOOR_ROOM = 0.8;
 const PATIENCE = 4;
 /** Seconds between two people going in by the same door. */
 const NEXT_IN = 1.6;
+/** Metres two people keep between them as one takes the other's place. */
+const ELBOW_ROOM = 1.3;
+/** Metres toward the plate from the usual way out, for hitters who would meet somebody on it. */
+const STEPS_OUT = [0, 0.8, 1.2, 1.6, 2.4, 3.2, 4];
 
 /**
  * Whoever is still on the way off from the last play goes in by the door that the new hitter comes
@@ -160,6 +164,22 @@ const waitInside = (
   return wait;
 };
 
+/** The way out, moved toward the plate as little as it takes to leave everybody the most room. */
+const clearWay = (draft: ScriptDraft, way: GroundPoint[], walk: number): GroundPoint[] => {
+  const ways = STEPS_OUT.map((step) => way.map(([x, z]): GroundPoint => [x, z - step]));
+  const others = [...draft.actors.values()].map(({ track }) => track);
+  const room = (route: GroundPoint[]): number => {
+    const keys = travel(route, { t0: 0, t1: walk })?.keys ?? [];
+    let least: number = ELBOW_ROOM;
+    for (const { path, visible } of others)
+      for (let t = 0; t < Math.min(LENGTH.fast.pinch, visible[1]); t += 0.1)
+        least = Math.min(least, distance(spotAt(path, t), spotAt(keys, t)));
+    return least;
+  };
+  const rooms = ways.map(room);
+  return ways[rooms.indexOf(Math.max(...rooms))];
+};
+
 /** The hitter due up goes back and someone else walks out with a bat. */
 export const pinchHit = (
   draft: ScriptDraft,
@@ -181,7 +201,14 @@ export const pinchHit = (
   const moving = seat && pacing === "realistic" ? Math.max(usual, all) : usual;
   const swings = moving > swing + 3;
   const walk = swings ? moving - swing : moving * 0.8;
-  const [start, ...via] = lastPart(way, (walk - 0.6) * STROLL);
+  const leaving = [...draft.actors.values()].find((a) => a.track.playerId === event.outId);
+  // Before a half inning they are still inside, and at Fast it is over before they get that far.
+  const inside = leaving && behindRail(leaving.where(0).at, event.team);
+  const hurries = leaving && (inside || pacing === "fast");
+  if (hurries) headIn(draft, leaving.track.role, { t: 0.3, team: event.team });
+  const straight = lastPart(way, (walk - 0.6) * STROLL);
+  // At Fast there is no time to wait for each other: they pass on the side of the plate.
+  const [start, ...via] = pacing === "fast" ? clearWay(draft, straight, walk) : straight;
   // Both use the same door: the one coming out is through it first, and they pass on the grass.
   const by: GroundPoint = [Math.sign(deck[0]) * PASSING[0], PASSING[1]];
   const waits = behindRail(start, event.team) && pacing === "realistic";
@@ -202,14 +229,9 @@ export const pinchHit = (
   if (wait && !seat) hitter.track.visible = [wait, hitter.track.visible[1]];
   hitter.go({ t0: wait, t1: wait + walk, via, gait: "bat_walk", then: "bat_rest" });
   if (swings) hitter.play("bat_loosen", wait + walk, "bat_rest");
-  const leaving = [...draft.actors.values()].find((a) => a.track.playerId === event.outId);
   const until =
     wait + (routeLength([start, ...via.slice(0, -1)]) * walk) / routeLength([start, ...via]);
-  // At Fast it is over before they get that far, and before a half inning they are still inside.
-  const inside = leaving && behindRail(leaving.where(0).at, event.team);
-  if (leaving && (inside || pacing === "fast"))
-    headIn(draft, leaving.track.role, { t: 0.3, team: event.team });
-  else if (leaving) {
+  if (leaving && !hurries) {
     const [door] = wayIn(event.team, "batter");
     const { at } = leaving.where(0);
     const t = Math.max(0.3, until + AHEAD - routeLength([at, by, door]) / WALK_OFF);
@@ -228,9 +250,6 @@ const JOG_OUT: Record<Shown, { longest: number; speed: number; after: number }> 
   brisk: { longest: 4.6, speed: 4.8, after: 0.7 },
   fast: { longest: 2.6, speed: 4.4, after: 1 },
 };
-/** Metres two people keep between them as one takes the other's place. */
-const ELBOW_ROOM = 1.3;
-
 const between = (from: GroundPoint, to: GroundPoint, share: number): GroundPoint => [
   from[0] + (to[0] - from[0]) * share,
   from[1] + (to[1] - from[1]) * share,
