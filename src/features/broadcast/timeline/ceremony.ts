@@ -26,6 +26,8 @@ const LENGTH: Record<Shown, { change: number; pinch: number; shift: number }> = 
   fast: { change: 3, pinch: 2, shift: 1.2 },
 };
 
+/** Before any picture, for people who have a part in the play but are not to be seen. */
+const NEVER = -1;
 /** Roles of people who were in the field, or walking off it, in the last script. */
 const FIELDED = /^([A-Z0-9]{1,2}|exit_\d+)$/;
 
@@ -50,12 +52,14 @@ export const holdStage = (draft: ScriptDraft, event: PlayEvent, stage: Stage | n
     const away = stage && !was;
     const actor = draft.add({
       ...member,
-      at: was?.at ?? (away ? dugoutSpot(member.team!) : member.at),
-      yaw: was?.yaw ?? member.yaw,
+      // Seen on the way in already, under another role.
+      playerId: comesIn ? null : member.playerId,
+      at: from?.at ?? (away ? dugoutSpot(member.team!) : member.at),
+      yaw: from?.yaw ?? member.yaw,
       idle: "stand",
     });
     // Still inside, and never all on one spot: only whoever has the ball has to be somewhere.
-    if (away && member.role !== "P") actor.hide(0);
+    if (away && member.role !== "P") actor.hide(NEVER);
   }
   // Whoever was still on the way off keeps walking.
   const arrivals = new Map<string, number[]>();
@@ -227,9 +231,7 @@ export const pinchHit = (
   if (wait && !seat) hitter.track.visible = [wait, hitter.track.visible[1]];
   hitter.go({ t0: wait, t1: wait + walk, via, gait: "bat_walk", then: "bat_rest" });
   if (swings) hitter.play("bat_loosen", wait + walk, "bat_rest");
-  const leaving = [...draft.actors.values()].find(
-    ({ track }) => track.playerId === event.outId && track.visible[1] > 0,
-  );
+  const leaving = [...draft.actors.values()].find((a) => a.track.playerId === event.outId);
   const until =
     wait + (routeLength([start, ...via.slice(0, -1)]) * walk) / routeLength([start, ...via]);
   // At Fast it is over before they get that far, and before a half inning they are still inside.
