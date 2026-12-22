@@ -10,6 +10,7 @@ export type { DecisionType, OnePitchModifier } from "./decisionTypes";
 export type { PitcherLogEntry, PlayLogEntry, StrikeoutEntry } from "./gameLogTypes";
 export type { ContextValue, GameAction, State } from "./gameStateTypes";
 export type { LogAction } from "./logReducer";
+export type { PitchLocation, PitchRecord, RecordedPitchOutcome } from "./pitchLocation";
 export type {
   Handedness,
   PinchHitterCandidate,
