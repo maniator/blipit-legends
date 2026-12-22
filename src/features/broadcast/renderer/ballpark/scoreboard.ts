@@ -35,6 +35,8 @@ export interface Scoreboard {
   show(feed: ScoreboardFeed): boolean;
   setPortrait(playerId: string, picture: CanvasImageSource): void;
   setLivePicture(picture: Texture | null): void;
+  /** Whether a live picture would be up now, if there were one. */
+  wantsLivePicture(): boolean;
   /** Moves the ribbon boards and whatever is on the big screen. */
   update(time: number, still: boolean, camera: Camera): void;
   dispose(): void;
@@ -175,6 +177,12 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
     stale = false;
   };
 
+  /** A batter is up, and their card has been seen. */
+  const hasTime = (): boolean => {
+    const { page, since } = programme.at(now);
+    return page.kind === "batter" && now - Math.max(since, upNow.since) > CARD_SECONDS;
+  };
+
   show({ ...feed });
   paint(true);
   return {
@@ -187,12 +195,11 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
     setLivePicture: (texture) => {
       live = texture;
     },
+    wantsLivePicture: hasTime,
     update: (time, still, camera) => {
       now = time;
       ribbon.update(time, still);
-      const { page, since } = programme.at(now);
-      const seen = now - Math.max(since, upNow.since) > CARD_SECONDS;
-      const onAir = live && page.kind === "batter" && seen ? live : screen.texture;
+      const onAir = live && hasTime() ? live : screen.texture;
       picture.map = onAir;
       if (onAir === live) return;
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

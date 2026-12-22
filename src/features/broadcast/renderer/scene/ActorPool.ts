@@ -55,6 +55,9 @@ export class ActorPool {
   private readonly matrix = new Matrix4();
   private readonly sphere = new Sphere(new Vector3(), 2.2);
   private frameNumber = 0;
+  /** Where everyone is at one moment, which two cameras may ask for in the same frame. */
+  private readonly sampled = new Map<ActorTrack, ReturnType<typeof sampleActor>>();
+  private sampledAt = NaN;
   private current: PlayScript | null = null;
   private earlier: PlayScript | null = null;
   /** Kept out of sight until the end: shaders go when the last person wearing them does. */
@@ -151,7 +154,8 @@ export class ActorPool {
     return missing !== undefined;
   }
 
-  update(script: PlayScript, time: number, camera: PerspectiveCamera): void {
+  /** `smaller` is how many times smaller than the viewer's this camera's picture is. */
+  update(script: PlayScript, time: number, camera: PerspectiveCamera, smaller = 1): void {
     this.frameNumber++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
@@ -164,6 +168,8 @@ export class ActorPool {
       this.current = script;
       this.laundry.watch(script);
     }
+    if (time !== this.sampledAt) this.sampled.clear();
+    this.sampledAt = time;
     const surroundings = { ball: sampleBall(script, time), earlier: this.earlier };
     for (const track of script.actors) {
       if (time < track.visible[0] || time > track.visible[1]) continue;
@@ -172,7 +178,7 @@ export class ActorPool {
       const entry = this.entryFor(track, script);
       entry.usedAt = this.frameNumber;
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
-      const distance = this.place(entry.character, track, { time, opens }, camera);
+      const distance = this.place(entry.character, track, { time, opens }, camera, smaller);
       if (distance < FACES_WITHIN)
         entry.character.setFace?.(faceFor(script, track, time, surroundings));
     }
@@ -187,8 +193,11 @@ export class ActorPool {
     track: ActorTrack,
     { time, opens }: { time: number; opens: boolean },
     camera: PerspectiveCamera,
+    smaller: number,
   ): number {
-    const { root, scale, pose, hasBat, onBall } = sampleActor(track, time);
+    const sample = this.sampled.get(track) ?? sampleActor(track, time);
+    this.sampled.set(track, sample);
+    const { root, scale, pose, hasBat, onBall } = sample;
     const { object } = character;
     const ground = groundHeight(...root.at);
     object.position.set(root.at[0], ground, root.at[1]);
@@ -201,7 +210,7 @@ export class ActorPool {
     if (!object.visible) return Infinity;
     // A long lens brings people close: what matters is how large they are in the picture.
     const zoom = Math.tan((camera.fov * Math.PI) / 360) / REFERENCE_LENS;
-    const distance = camera.position.distanceTo(this.sphere.center) * zoom;
+    const distance = camera.position.distanceTo(this.sphere.center) * zoom * smaller;
     character.setDistance(distance);
     character.applyPose(solvePose(pose, REST_SKELETON));
     const carry = { time, pace: hasBat ? paceOf(track, time) : 0, opens };
@@ -231,5 +240,6 @@ export class ActorPool {
       character.dispose();
     }
     this.entries.clear();
+    this.sampled.clear();
   }
 }

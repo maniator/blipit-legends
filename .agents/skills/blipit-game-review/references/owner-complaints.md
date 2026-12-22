@@ -50,3 +50,4 @@ Approved, so keep it: the recorded claps and cheers, the original stadium announ
 - Imported teams that vanish.
 - Any loss of Manager Mode in 3D.
 - The game playing on, with sound, behind another app. It should float, or pause; radio plays on.
+- Radio going silent on leaving the app or locking the phone. It should play on like a music app.

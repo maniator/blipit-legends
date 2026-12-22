@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   careerBattingTotals,
+  rowsOfSeason,
   summarizeCareer,
   totalBattingByPlayer,
   totalPitchingByPlayer,
@@ -150,5 +151,17 @@ describe("summarizeCareer", () => {
       raPerGame: 0,
       streak: "-",
     });
+  });
+});
+
+describe("rowsOfSeason", () => {
+  it("keeps the lines of the season's games, in the order of the schedule", () => {
+    const rows = ["exhibition", "late", "early"].map((gameId) => ({ gameId }));
+    const games = [
+      { id: "early", gameDay: 0 },
+      { id: "unplayed", gameDay: 1 },
+      { id: "late", gameDay: 2 },
+    ];
+    expect(rowsOfSeason(rows, games)).toEqual([{ gameId: "early" }, { gameId: "late" }]);
   });
 });
