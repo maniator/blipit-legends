@@ -29,13 +29,14 @@ export const pileAtPlate = (
   // Whoever was up next throws his bat aside while everybody watches the ball.
   if (deck) deck.track.equipment.batUntil = draft.revealAt + CUT;
   const mates = callOut(draft, event, { team, stage, count: TEAM_SIZE });
-  const first = [...(deck ? [{ actor: deck, home: draft.revealAt + 1 }] : []), ...runners];
+  const waiting = draft.revealAt + 1;
+  const first = [...(deck ? [{ actor: deck, home: waiting, past: waiting }] : []), ...runners];
   const count = first.length + mates.length;
 
-  first.forEach(({ actor, home: scored }, n) => {
+  first.forEach(({ actor, home: scored, past }, n) => {
     const at = waitingSpot(n, count, middle);
-    const past = actor === deck ? scored : crossPlate(actor, scored, { side }).past;
-    actor.loop("celebrate", walkOn(actor, past, { at, yaw: yawToward(at, [-6, -6]) }) + 0.3);
+    const over = past ?? crossPlate(actor, scored, { side }).past;
+    actor.loop("celebrate", walkOn(actor, over, { at, yaw: yawToward(at, [-6, -6]) }) + 0.3);
   });
   mates.forEach((mate, i) => {
     const to = waitingSpot(first.length + i, count, middle);
