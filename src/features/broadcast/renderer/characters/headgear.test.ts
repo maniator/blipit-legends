@@ -1,3 +1,19 @@
+import {
+  type CharacterAssets,
+  type Level,
+  loadCharacterAssets,
+  type PartGeometry,
+} from "@blipit/scene3d/renderer/characters/assets";
+import { settleHead } from "@blipit/scene3d/renderer/characters/head";
+import { applyShapes } from "@blipit/scene3d/renderer/characters/shape";
+import {
+  ABOVE_EARS,
+  HAT_GAP,
+  HatLining,
+  SKULL,
+  tuckChest,
+  tuckUnder,
+} from "@blipit/scene3d/renderer/characters/tuck";
 import { physiqueOf } from "@feat/broadcast/timeline/physique";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -7,15 +23,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { takeTurn } from "@test/helpers/takeTurn";
 import { makeState } from "@test/testHelpers";
 
-import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
-import { settleHead } from "./head";
-import { applyShapes } from "./shape";
-import { ABOVE_EARS, HAT_GAP, HatLining, SKULL, tuckChest, tuckUnder } from "./tuck";
-
 // Every head against every hat takes a while on a busy machine.
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
-const FOLDER = path.resolve("public/broadcast/characters");
+const FOLDER = path.resolve("packages/scene3d/public/broadcast/characters");
 const STEPS = [96, 64] as const;
 const LEVELS: Level[] = ["near", "mid", "far"];
 /** Metres that something may stand proud of a hat before a viewer could see it. */

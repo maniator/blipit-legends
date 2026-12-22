@@ -1,4 +1,6 @@
-import { distance } from "@feat/broadcast/field/geometry";
+import { distance } from "@blipit/scene3d/field/geometry";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { withPlayEvents } from "@feat/gameplay/context/playEvents";
 import reducerFactory from "@feat/gameplay/context/reducer";
@@ -9,10 +11,8 @@ import { playGame } from "@test/helpers/broadcast";
 import { buildPlayScript } from "./buildScript";
 import { behindRail } from "./dugoutWay";
 import { routeLength } from "./route";
-import { sampleRoot } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-import type { PlayScript } from "./types";
 
 const step = withPlayEvents(reducerFactory(() => {}));
 

@@ -1,17 +1,7 @@
+import type { Physique } from "@blipit/scene3d/motion/physique";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { State } from "@feat/gameplay/context/index";
 import { generateRoster } from "@shared/utils/roster";
-
-import { cosmeticFor } from "./cosmetic";
-
-/** The size and build of one person. */
-export interface Physique {
-  /** Relative to the 1.83 m reference athlete. */
-  height: number;
-  /** Blend amounts for the body shapes in the model files, 0–1. */
-  heavy: number;
-  lean: number;
-  power: number;
-}
 
 const REFERENCE = 183;
 const SHORTEST = 173;

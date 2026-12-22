@@ -16,12 +16,14 @@ flowchart TB
   end
   engine["@blipit/engine<br/>packages/engine"]
   rules["@blipit/league<br/>packages/league"]
+  scene["@blipit/scene3d<br/>packages/scene3d"]
   sim -- "state" --> classic
   sim -- "play events" --> three
   sim -- "saves, stats" --> db
   league -- "plays skipped games" --> sim
   league --> db
   league --> rules
+  three -- "play scripts" --> scene
   engine -. "only with the hidden switch" .-> classic
   engine -. "only with the hidden switch" .-> three
   engine -. "not used yet" .-> store
@@ -38,18 +40,19 @@ The repository is a Yarn workspace. `packages/*` holds code that runs without th
 
 Each package describes itself, and its README is the place for details:
 
-| Package                                          | What it is                                                                | More                                                                                                                                        |
-| ------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@blipit/engine`](../packages/engine/README.md) | One game, pitch by pitch. Players decide and move, and the result follows | [A pitch](../packages/engine/docs/pitch.md), [a play](../packages/engine/docs/play.md), [who decides](../packages/engine/docs/decisions.md) |
-| [`@blipit/league`](../packages/league/README.md) | The rules between games: teams, stats and seasons. The app uses it today  | [Seasons](../packages/league/docs/seasons.md), [teams and stats](../packages/league/docs/teams-and-stats.md)                                |
+| Package                                            | What it is                                                                                  | More                                                                                                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@blipit/engine`](../packages/engine/README.md)   | One game, pitch by pitch. Players decide and move, and the result follows                   | [A pitch](../packages/engine/docs/pitch.md), [a play](../packages/engine/docs/play.md), [who decides](../packages/engine/docs/decisions.md) |
+| [`@blipit/league`](../packages/league/README.md)   | The rules between games: teams, stats and seasons. The app uses it today                    | [Seasons](../packages/league/docs/seasons.md), [teams and stats](../packages/league/docs/teams-and-stats.md)                                |
+| [`@blipit/scene3d`](../packages/scene3d/README.md) | Draws 3D Broadcast: players, movements, ballpark and cameras. Knows no rules and no screens |                                                                                                                                             |
 
-Neither knows about the app: no database, page or clock, and no imports from outside its folder. ESLint enforces that, and the order of the folders inside each one. How the app plugs the new engine in is [below](#the-new-engine-behind-a-hidden-switch), and where its games are stored is in [persistence](rxdb-persistence.md#games-on-the-new-engine).
+None of them imports from the app, which ESLint enforces. The engine and the league also use no database, page or clock, and keep an order between their folders. How the app plugs the new engine in is [below](#the-new-engine-behind-a-hidden-switch), and where its games are stored is in [persistence](rxdb-persistence.md#games-on-the-new-engine).
 
 **A new package needs a README,** which `yarn lint` checks. [CONTRIBUTING.md](../CONTRIBUTING.md#package-docs) says what goes in it.
 
 ## 3D Broadcast (beta)
 
-3D Broadcast (`src/features/broadcast/`) shows a game like a TV broadcast. It is in beta and opt-in: the `gameView` setting starts as `"classic"`, and the player switches on the setup screen or during a game. [broadcast/architecture.md](broadcast/architecture.md) covers how it is built. Where it meets the rest of the app:
+3D Broadcast (`src/features/broadcast/`, drawn by [`packages/scene3d`](../packages/scene3d/README.md)) shows a game like a TV broadcast. It is in beta and opt-in: the `gameView` setting starts as `"classic"`, and the player switches on the setup screen or during a game. [broadcast/architecture.md](broadcast/architecture.md) covers how it is built. Where it meets the rest of the app:
 
 - **It reads, and never decides.** `playEvents.ts` turns each change of `State` into typed facts, using no random numbers. 3D acts those out. Seeds, saves and results are the same in both views.
 - **Two states, one game.** `PresentationProvider` (`context/presentation.tsx`) holds back what the page shows until the play has been seen, so nothing gives it away. Saving, career stats and league results run in `GameInner`, above the provider, so they see the real state. Code below the provider that needs it uses `useAuthoritativeGameContext`. In Classic there is nothing to wait for.

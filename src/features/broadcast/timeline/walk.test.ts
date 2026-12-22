@@ -1,10 +1,10 @@
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it, vi } from "vitest";
 
 import { playGame, playUntil } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
-import { sampleRoot } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 

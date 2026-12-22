@@ -1,5 +1,7 @@
-import { groundHeight } from "@feat/broadcast/field/ground";
-import { solePoint } from "@feat/broadcast/motion/reach";
+import { groundHeight } from "@blipit/scene3d/field/ground";
+import { solePoint } from "@blipit/scene3d/motion/reach";
+import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { expect, it } from "vitest";
 
@@ -7,10 +9,8 @@ import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
-import { sampleActor, toWorld } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-import type { ActorTrack } from "./types";
 
 const DEG = Math.PI / 180;
 const FRAME = 1 / 30;

@@ -1,5 +1,5 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, yawToward } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance, yawToward } from "@blipit/scene3d/field/geometry";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "../actorDraft";

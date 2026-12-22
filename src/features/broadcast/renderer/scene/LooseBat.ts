@@ -1,13 +1,13 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { groundHeight } from "@feat/broadcast/field/ground";
-import { bottomHand, handPoint, sampleActor } from "@feat/broadcast/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
+import { batColorOf } from "@blipit/scene3d/renderer/characters/identity";
+import { BAT_PROFILE } from "@blipit/scene3d/renderer/characters/turnedBat";
+import { movesByItself } from "@blipit/scene3d/renderer/finish/moving";
+import { bottomHand, handPoint, sampleActor } from "@blipit/scene3d/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { Scene } from "three";
 import { LatheGeometry, Mesh, MeshStandardMaterial, Quaternion, Vector2, Vector3 } from "three";
 
-import { batColorOf } from "../characters/identity";
-import { BAT_PROFILE } from "../characters/turnedBat";
-import { movesByItself } from "../finish/moving";
 import { personId } from "./rosters";
 
 const UP = new Vector3(0, 1, 0);

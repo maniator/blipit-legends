@@ -3,7 +3,7 @@ import * as React from "react";
 import { Director, REPLAY_COMES_IN } from "@feat/broadcast/director/Director";
 import { replaysFor } from "@feat/broadcast/director/replays";
 import { filmGame } from "@feat/broadcast/regressions/games.testHelper";
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { act, renderHook } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 

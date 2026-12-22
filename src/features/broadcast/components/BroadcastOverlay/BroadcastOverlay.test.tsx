@@ -1,8 +1,8 @@
 import * as React from "react";
 
+import type { PregameBoard } from "@blipit/scene3d/timeline/types";
 import type { ClipView } from "@feat/broadcast/director/Director";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { PregameBoard } from "@feat/broadcast/timeline/types";
 import type { ContextValue, DecisionType, PlayEvent, State } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
