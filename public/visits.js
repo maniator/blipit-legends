@@ -146,6 +146,13 @@
   const { answer, visitor } = keptAnswer();
   report.answer = answer;
   report.visitor = visitor;
+  /** The answer may have changed in another tab. */
+  report.readAnswer = () => {
+    const kept = keptAnswer();
+    if (report.answer === "yes" && kept.visitor !== report.visitor) report.follow(newVisit());
+    report.answer = kept.answer;
+    report.visitor = kept.visitor;
+  };
   report.setAnswer = (answer) => {
     report.answer = answer;
     report.visitor = answer === "yes" ? report.visit : undefined;

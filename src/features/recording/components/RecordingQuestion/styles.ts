@@ -15,6 +15,11 @@ export const Question = styled(FixedBottomBanner)`
     align-items: stretch;
     gap: ${({ theme }) => theme.spacing.md};
   }
+
+  ${mq.phoneLandscape} {
+    flex-direction: row;
+    align-items: center;
+  }
 `;
 
 export const Words = styled.div`
@@ -25,6 +30,7 @@ export const Words = styled.div`
     margin: 0 0 ${({ theme }) => theme.spacing.xs};
     font-size: ${({ theme }) => theme.fontSizes.body};
     color: ${({ theme }) => theme.colors.textPrimary};
+    outline: none;
   }
 
   p {

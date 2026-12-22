@@ -32,6 +32,9 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: path.resolve(__dirname, "dist"),
     emptyOutDir: true,
+    // PostHog reads these from the live site to show where in the code an error was. The code is
+    // public anyway, and only an open developer console downloads them.
+    sourcemap: true,
     rollupOptions: {
       output: {
         // Kept in their own folder so the service worker can leave them out of the first install.

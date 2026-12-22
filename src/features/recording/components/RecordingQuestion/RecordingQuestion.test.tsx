@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { startRecordingIfAllowed } from "@feat/recording/recording";
 import type { Reporter } from "@shared/utils/analytics";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import RecordingQuestion from "./index";
@@ -13,7 +13,11 @@ vi.mock("@feat/recording/recorder", () => recorder);
 vi.mock("@feat/recording/switch", () => choice);
 
 const reporter = (answer?: "yes" | "no"): Reporter => {
-  const made = { answer, setAnswer: vi.fn((next) => (made.answer = next)) } as unknown as Reporter;
+  const made = {
+    answer,
+    setAnswer: vi.fn((next) => (made.answer = next)),
+    readAnswer: vi.fn(),
+  } as unknown as Reporter;
   return made;
 };
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
@@ -49,7 +53,9 @@ it("records after a yes, and stops when the player changes their mind", async ()
   expect(recorder.startRecorder).not.toHaveBeenCalled();
   click("OK");
   await waitFor(() => expect(recorder.startRecorder).toHaveBeenCalledWith(window.blipitReport));
+  expect(screen.getByRole("button", { name: /Screen recording is on/ })).toHaveFocus();
   click(/Screen recording is on/);
+  expect(screen.getByRole("heading", { name: /May we record/ })).toHaveFocus();
   click("No thanks");
   await waitFor(() => expect(recorder.stopRecorder).toHaveBeenCalled());
   expect(window.blipitReport!.setAnswer).toHaveBeenLastCalledWith("no");
@@ -69,4 +75,16 @@ it("goes on recording at the next visit of a player who said yes", async () => {
   window.blipitReport = reporter("yes");
   startRecordingIfAllowed();
   await waitFor(() => expect(recorder.startRecorder).toHaveBeenCalled());
+});
+
+it("stops when the player says no in another tab", async () => {
+  const open = reporter("yes");
+  window.blipitReport = open;
+  vi.mocked(open.readAnswer).mockImplementation(() => (open.answer = "no"));
+  render(<RecordingQuestion />);
+  startRecordingIfAllowed();
+  await waitFor(() => expect(recorder.startRecorder).toHaveBeenCalled());
+  act(() => void window.dispatchEvent(new Event("storage")));
+  await waitFor(() => expect(recorder.stopRecorder).toHaveBeenCalled());
+  expect(screen.getByRole("button", { name: /Screen recording is off/ })).toBeInTheDocument();
 });

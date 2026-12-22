@@ -10,10 +10,12 @@ export type EventParams = Record<string, EventValue>;
 
 /** What `public/visits.js` offers the game. */
 export interface Reporter {
-  (name: string, params: EventParams, page: string): void;
+  (name: string, params: object, page: string): void;
   /** Whether the player lets us remember the device and record. Undefined until they are asked. */
   answer?: "yes" | "no";
   setAnswer: (answer: "yes" | "no") => void;
+  /** Looks up the answer again, which another tab may have changed. */
+  readAnswer: () => void;
   /** The random id of this visit, and the one kept for a player who said yes. */
   visit: string;
   visitor?: string;

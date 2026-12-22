@@ -10,6 +10,8 @@ vi.mock("posthog-js/dist/extension-bundles", () => ({ SessionReplayExtensions: {
 vi.mock("posthog-js/dist/module.slim.no-external", () => ({
   default: {
     __loaded: false,
+    get_distinct_id: vi.fn(),
+    reset: vi.fn(),
     init: vi.fn(),
     onSessionId: vi.fn(),
     startSessionRecording: vi.fn(),
@@ -59,11 +61,19 @@ it("sends only recordings, with the route instead of the address", () => {
   expect(request({ name: "https://blipit.net/teams/1" } as never)!.name).not.toContain("/1");
 });
 
-it("stops, and picks up again without a second start", () => {
+it("stops, and picks up again under the new ids after a no and another yes", () => {
+  stopRecorder();
+  expect(posthog.stopSessionRecording).not.toHaveBeenCalled(); // Never started.
+  posthog.__loaded = true;
   stopRecorder();
   expect(posthog.stopSessionRecording).toHaveBeenCalled();
-  posthog.__loaded = true;
+  expect(posthog.reset).toHaveBeenCalledWith(true);
+  vi.mocked(posthog.get_distinct_id).mockReturnValue("before");
   startRecorder(reporter);
+  expect(posthog.reset).toHaveBeenCalledWith({
+    resetDeviceID: true,
+    bootstrap: { distinctID: "visitor", sessionID: "visit" },
+  });
   expect(posthog.startSessionRecording).toHaveBeenCalled();
   expect(posthog.init).not.toHaveBeenCalled();
 });

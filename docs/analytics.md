@@ -28,15 +28,26 @@ League games simulated without being opened are not counted.
 - Without a yes to recording, PostHog calls every page load a new person, and each help page read outside a game is one. Do not read its "unique users" as people, nor use its new, returning or retention numbers.
 - `/stats` counts twice when it moves on to a team's stats. What is reported while a page closes, such as `broadcast_closed`, can carry the next page.
 
+## Errors
+
+`src/shared/utils/reportErrors.ts` tells PostHog's error tracking about errors that nothing in the game catches, and about those behind the "something went wrong" page. They are sent like the events above: live site only, no cookies, nothing for a browser that asks not to be tracked.
+
+- An error is sent as its type, the place in our code and, for errors the browser itself words, the message without anything in quotes that isn't a plain word of the code. The game's own messages and the database's can hold names or a whole save, so they are left out; the place in the code tells them apart.
+- Errors from browser extensions are not sent. A page load sends each error once, and ten at most.
+- PostHog reads the source maps from the live site, so no upload key is needed. They are public, like the code. After a new release the maps of the old one are gone, so an error first seen from an old copy of the game stays unreadable.
+- The first 100,000 errors a month are free, shared by all of the studio's projects.
+
 ## Recordings
 
-`src/features/recording/` asks a player once, on the home screen, whether we may remember their device and record their screen. The owner approved the question and what a recording shows on 2026-12-22. `QUESTION_IS_ON` in `switch.ts` turns all of it off.
+`src/features/recording/` asks a player once, on the home screen, whether we may remember their device and record their screen. The owner approved the question and what a recording shows on 2026-12-22. `QUESTION_IS_ON` in `switch.ts` turns the question and the recording off; an id kept earlier is then still used until its 180 days are over.
 
-- Before a yes, and after a no, everything stays as described above. Only the answer itself is kept, for 180 days, under `blipit:recordingAnswer`. The player can change it on the home screen at any time.
+- Before a yes, and after a no, everything stays as described above. A no given in one tab also stops the others. Only the answer itself is kept, for 180 days, under `blipit:recordingAnswer`. The player can change it on the home screen at any time.
 - After a yes, `visits.js` keeps one random id with the answer, so returning players can be told from new ones, and `recorder.ts` loads PostHog's recorder (about 150 KB) from our own files.
-- `masking.ts` hides all text but numbers, all fields and every attribute that isn't needed to draw the page. Words that are always the same can be shown with `SHOWN_IN_RECORDINGS`; never use it where a name can appear. The 3D picture is not recorded.
+- `masking.ts` hides all text but numbers of up to three digits (scores, counts, averages), all fields and every attribute that isn't needed to draw the page. Words that are always the same can be shown with `SHOWN_IN_RECORDINGS`; never use it where a name can appear. The 3D picture is not recorded.
 
-PostHog records only while session replay is on in its project settings. The free recordings are shared by all of the studio's projects, so keep a spending limit on them. Recording more, or showing more of the screen, needs the owner's yes and a change to the Privacy section of `help-site/src/content/docs/saves.mdx`.
+PostHog records only while session replay is on in its project settings. The free recordings are shared by all of the studio's projects, so keep a spending limit on them. Children: the UK's Children's Code covers online games that children are likely to use and wants the private choice as the default, which it is here; the US children's law (COPPA) covers sites aimed at children, or that know a user is under 13, which as we read it is not this one. So the question tells anyone under 16 to say no. This was read on 2026-12-22 and is not legal advice.
+
+Recording more, or showing more of the screen, needs the owner's yes and a change to the Privacy section of `help-site/src/content/docs/saves.mdx`.
 
 New events and details show up in PostHog by themselves. When adding one, list it here and check that the Privacy section of `help-site/src/content/docs/saves.mdx` still covers it.
 

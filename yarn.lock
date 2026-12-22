@@ -5367,6 +5367,7 @@ __metadata:
     "@dnd-kit/utilities": "npm:^3.2.2"
     "@fontsource-variable/inter": "npm:^5.2.8"
     "@playwright/test": "npm:1.58.2"
+    "@posthog/core": "npm:^1.74.2"
     "@testing-library/dom": "npm:^10.4.0"
     "@testing-library/jest-dom": "npm:6.6.3"
     "@testing-library/react": "npm:16.2.0"

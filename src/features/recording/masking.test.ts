@@ -11,6 +11,9 @@ it("hides words, keeps their shape, and shows numbers", () => {
   expect(maskText("Babe Ruth")).toBe("**** ****");
   expect(maskText("José 24")).toBe("**** **");
   expect(maskText("3 - 2")).toBe("3 - 2");
+  expect(maskText(".312")).toBe(".312");
+  expect(maskText("1927")).toBe("****");
+  expect(maskText("555-1234")).toBe("********");
 });
 
 it("shows only words marked as always the same", () => {

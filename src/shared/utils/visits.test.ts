@@ -171,6 +171,21 @@ it("forgets the player after a no, also when it comes later", () => {
   expect(visit(HOME).page.blipitReport!.answer).toBe("no");
 });
 
+it("follows an answer given in another tab", () => {
+  const here = visit(HOME).page.blipitReport!;
+  const there = visit(HOME).page.blipitReport!;
+  there.setAnswer("yes");
+  here.readAnswer();
+  expect(here.answer).toBe("yes");
+  expect(here.visitor).toBe(there.visitor);
+  const recorded = here.visit;
+  there.setAnswer("no");
+  here.readAnswer();
+  expect(here.answer).toBe("no");
+  expect(here.visitor).toBeUndefined();
+  expect(here.visit).not.toBe(recorded);
+});
+
 it("forgets an answer after half a year, and one it can't read", () => {
   visit(HOME).page.blipitReport!.setAnswer("yes");
   const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 181 * DAY_MS);

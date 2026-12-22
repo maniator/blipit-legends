@@ -13,7 +13,10 @@ const page = (): string => `${window.location.origin}${openRoute()}`;
  * through `public/visits.js`, under the same ids, and nothing is kept on the device here.
  */
 export const startRecorder = (reporter: Reporter): void => {
+  const ids = { distinctID: reporter.visitor, sessionID: reporter.visit };
   if (posthog.__loaded) {
+    if (posthog.get_distinct_id() !== reporter.visitor)
+      posthog.reset({ resetDeviceID: true, bootstrap: ids });
     posthog.startSessionRecording();
     return;
   }
@@ -21,7 +24,7 @@ export const startRecorder = (reporter: Reporter): void => {
     __extensionClasses: SessionReplayExtensions,
     api_host: reporter.project.server,
     ui_host: "https://us.posthog.com",
-    bootstrap: { distinctID: reporter.visitor, sessionID: reporter.visit },
+    bootstrap: ids,
     persistence: "memory",
     person_profiles: "never",
     autocapture: false,
@@ -52,4 +55,9 @@ export const startRecorder = (reporter: Reporter): void => {
   posthog.onSessionId((visit) => reporter.follow(visit));
 };
 
-export const stopRecorder = (): void => posthog.stopSessionRecording();
+export const stopRecorder = (): void => {
+  if (!posthog.__loaded) return;
+  posthog.stopSessionRecording();
+  // Sends what was still waiting under the old ids, and forgets them.
+  posthog.reset(true);
+};
