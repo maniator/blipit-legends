@@ -288,7 +288,7 @@ The database library limits how many tables are open at once: 16 in the version 
 
 Until the old engine is gone, no table is added and RxDB isn't upgraded. The old-save viewer, the archive and a full backup each open their extra tables, copy what they need, and close them again. They never hold them open together.
 
-Pull request 248, open since April, starts a move from RxDB to Dexie, which RxDB itself uses underneath here. That would lift the limit. With Storage as the only part that touches the database, such a swap stays inside one module. It isn't part of this plan and isn't needed for it.
+Moving from RxDB to Dexie, which RxDB itself uses underneath here, would lift the limit. Pull request 248 started that and was closed on 2026-12-22; the idea is story 23.11 in [epics.md](../epics.md). With Storage as the only part that touches the database, such a swap stays inside one module. It isn't part of this plan and isn't needed for it.
 
 | Table                                                   | One record is               | Decided by | Changes coming                                                                                                                           |
 | ------------------------------------------------------- | --------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -326,14 +326,14 @@ The row counts assume about 30 players a game. A skipped game keeps its box and 
 
 Found while preparing this. The first three were confirmed with a test on the main branch or on the work under way; the rest come from reading the code. "Fix intentional walks and other game bugs" has them all.
 
-| Today                                                                         | What it costs                                                                   | State                                                 |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Starting a season with generated teams deletes older ones with the same names | All 8 teams of a finished season were gone. Its stats and champion lead nowhere | Confirmed. To be fixed on today's app                 |
-| A team in an active season can be deleted                                     | Its next watched game can't start                                               | Confirmed. Half fixed, not merged                     |
-| A failed upgrade erases the whole database                                    | Everything                                                                      | Confirmed earlier. Fix coming as its own pull request |
-| Closing the app right after a league game can leave it half counted           | Lost stats and rest, or a season that never moves on                            | Fixed, not merged                                     |
-| A game from an abandoned season can still finish and count                    | Wrong records                                                                   | To be fixed                                           |
-| Importing a season twice makes two, and the champion's link breaks            | Clutter, and a season page without a champion                                   | LG-19 and LG-20                                       |
+| Today                                                                         | What it costs                                                                   | State                                                                                |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Starting a season with generated teams deletes older ones with the same names | All 8 teams of a finished season were gone. Its stats and champion lead nowhere | Fixed in [#358](https://github.com/maniator/blipit-legends/pull/358)                 |
+| A team in an active season can be deleted                                     | Its next watched game can't start                                               | Fixed in [#358](https://github.com/maniator/blipit-legends/pull/358)                 |
+| A failed upgrade erases the whole database                                    | Everything                                                                      | Fixed in [#340](https://github.com/maniator/blipit-legends/pull/340)                 |
+| Closing the app right after a league game can leave it half counted           | Lost stats and rest, or a season that never moves on                            | Fixed in [#350](https://github.com/maniator/blipit-legends/pull/350)                 |
+| A game from an abandoned season can still finish and count                    | Wrong records                                                                   | Fixed in [#379](https://github.com/maniator/blipit-legends/pull/379), not merged yet |
+| Importing a season twice makes two, and the champion's link breaks            | Clutter, and a season page without a champion                                   | LG-19 and LG-20                                                                      |
 
 ## The plan
 
@@ -404,7 +404,7 @@ The league plans in the backlog are the source for releases 3 to 7. Each of thos
 
 | Plan                                                                                                                          | Where                                                                                                           |
 | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Splitting exhibition and league game pages (Block A, S1 to S3)                                                                | In open pull request 270. It has to be brought up to date with the engine's screen work, so that thread decides |
+| Splitting exhibition and league game pages (Block A, S1 to S3)                                                                | Being rebuilt from pull request 270 in [#389](https://github.com/maniator/blipit-legends/pull/389) (story 22.4) |
 | No duplicate generated teams (D-01), league page link (D-02), lock in the team list (D-03)                                    | Release 1: LG-3, LG-26, LG-27                                                                                   |
 | One backup file with leagues in it                                                                                            | Release 1                                                                                                       |
 | Playoffs: four teams per league, best of 3, 5 and 7, the short (1, 3, 5) and long (5, 7, 7) versions, bracket page, reseeding | Release 3. Buck suggests no reseeding with only two rounds; decided then                                        |

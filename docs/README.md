@@ -11,7 +11,7 @@ This directory contains the main engineering and contributor reference docs for 
 | [rxdb-persistence.md](rxdb-persistence.md) | RxDB setup, schema versioning, collections, SaveStore/CustomTeamStore APIs, fingerprints, export/import bundles                                                                                        |
 | [e2e-testing.md](e2e-testing.md)           | Playwright projects, E2E helpers, `data-testid` reference, visual snapshots, CI workflows, save fixtures                                                                                               |
 
-**League Mode planning artifacts** (bmad distillate — single source of truth for v1–v4 design decisions, data model, routing, fatigue, autogen, playoffs, awards):  
+**League Mode planning artifacts** (details from May 2026; order and rules are in the [league PRD](../_bmad-output/planning-artifacts/league-module/prd.md), which wins where they differ):  
 [`_bmad-output/planning-artifacts/league-mode-distillate/`](../_bmad-output/planning-artifacts/league-mode-distillate/)
 
 ---

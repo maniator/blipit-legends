@@ -27,7 +27,7 @@ GameAction → reducer → State ──────────────► s
 | `src/features/broadcast/renderer`      | three.js scene; lazy-loaded, never fetched by Classic                               |
 | `src/features/broadcast/renderer/seat` | Watching from the stands: seats, where a fan looks, live picture for the big screen |
 | `src/features/broadcast/bigscreen`     | Shows for the big screen, drawn as pure functions of time                           |
-| `src/features/broadcast/audio`         | Mixer, crowd, effects, organ; shared with Classic                                   |
+| `src/features/broadcast/audio`         | Mixer, crowd, effects, organ; 3D only so far                                        |
 | `src/features/broadcast/booth`         | Two-person commentary writing and speech engines                                    |
 | `src/features/broadcast/components`    | Scorebug, broadcast graphics, Manager Mode dock, view switcher                      |
 
@@ -45,6 +45,8 @@ GameAction → reducer → State ──────────────► s
 | WebGPU only       | Would exclude current users; can be revisited behind the same renderer boundary                               |
 
 ### Characters: MakeHuman base mesh through a scripted pipeline
+
+The faces, hands and cloth players wear now come from Microsoft Rocketbox avatars (MIT), fitted to this skeleton. The original decision was:
 
 MakeHuman's base mesh, body targets, game rig and weights are CC0 and scriptable, so every asset can be regenerated from pinned inputs. Uniforms and equipment are original geometry. See [assets.md](assets.md).
 
