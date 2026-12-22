@@ -22,7 +22,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
     : options.faces;
   const assets = await loadCharacterAssets({ ...options, faces: first });
   const cast = new Set<Character>();
-  const teamMarks = new TeamMarks(options.quality, options.onLogo);
+  const teamMarks = new TeamMarks(options);
   let open = true;
 
   const fetchLater = (faces: readonly string[]) =>

@@ -132,6 +132,19 @@ export interface TeamRoster {
   playing: readonly string[];
 }
 
+/** A team's logos as SVG. */
+export interface TeamDrawings {
+  /** Worn on the left sleeve. */
+  mascot: string;
+  /** Worn on the front of caps and batting helmets. */
+  letter: string;
+}
+
+/** Draws a team's logos in the colors it wears on the field. Null for a team that wears none. */
+export type DrawLogos = (
+  look: Pick<TeamLook, "logo" | "primary" | "secondary">,
+) => Promise<TeamDrawings | null>;
+
 export type LoadCharacterLibrary = (options: {
   /** Lets teammates get different faces, and only the faces of this game be fetched. */
   rosters?: readonly TeamRoster[];
@@ -140,6 +153,8 @@ export type LoadCharacterLibrary = (options: {
   /** Fetch only these faces, for a picture of a few known people. */
   faces?: readonly string[];
   onProgress?: (fraction: number) => void;
+  /** Without it nobody wears a team's logo, only its letters. */
+  drawLogos?: DrawLogos;
   /** Called when a team's logo appears on its uniforms, a moment after the first player. */
   onLogo?: () => void;
   signal?: AbortSignal;

@@ -19,7 +19,6 @@ import { markAt, PLACEMENTS, TEAM_TILES } from "./leagueMark";
 import { RIG_BONES } from "./rig";
 
 // A file that ends while the real drawings load would leave the test runner waiting forever.
-vi.mock("@feat/teamLogos/art", () => ({ drawMascot: () => "", drawCapLetter: () => "" }));
 
 const FOLDER = path.resolve("public/broadcast/characters");
 const [SLEEVE, CAP, HELMET, CATCHER] = [1, 2, 3, 4];
@@ -70,7 +69,11 @@ beforeAll(async () => {
     return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
   });
   vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
-  library = await loadCharacterLibrary({ quality: "high", baseUrl: "/" });
+  library = await loadCharacterLibrary({
+    quality: "high",
+    baseUrl: "/",
+    drawLogos: async () => null,
+  });
 });
 afterAll(() => {
   library.dispose();

@@ -1,6 +1,9 @@
-import type { QualityLevel, TeamLook } from "@feat/broadcast/renderer/types";
-import { logoTeamOf } from "@feat/teamLogos/logoTeam";
-import { appLog } from "@shared/utils/logger";
+import type {
+  DrawLogos,
+  QualityLevel,
+  TeamDrawings,
+  TeamLook,
+} from "@feat/broadcast/renderer/types";
 import { type IUniform, SRGBColorSpace, Texture } from "three";
 
 import { TEAM_TILES } from "./leagueMark";
@@ -50,11 +53,7 @@ const pictureOf = async (svg: string, pixels: number): Promise<HTMLImageElement>
   return picture;
 };
 
-const paint = async (look: TeamLook, height: number): Promise<ImageData | null> => {
-  const { drawCapLetter, drawMascot } = await import("@feat/teamLogos/art");
-  // In the colors on the field, which can differ from the team's own when two teams look alike.
-  const { primary, secondary } = look;
-  const team = logoTeamOf({ ...look.logo!, colors: { primary, secondary } });
+const paint = async (drawings: TeamDrawings, height: number): Promise<ImageData | null> => {
   const canvas = document.createElement("canvas");
   canvas.width = height * 2;
   canvas.height = height;
@@ -62,7 +61,6 @@ const paint = async (look: TeamLook, height: number): Promise<ImageData | null> 
   if (!context) return null;
   // Some private browsers hand out made-up pixels, which would be a patch of noise.
   if (context.getImageData(0, 0, canvas.width, height).data.some(Boolean)) return null;
-  const drawings = { mascot: drawMascot(team, "full"), letter: drawCapLetter(team) };
   for (const name of ["mascot", "letter"] as const) {
     const picture = await pictureOf(drawings[name], height);
     context.drawImage(picture, TEAM_TILES[name][0] * canvas.width, 0, height, height);
@@ -78,21 +76,25 @@ export class TeamMarks {
   private open = true;
 
   constructor(
-    private readonly quality: QualityLevel,
-    private readonly onDrawn?: () => void,
+    private readonly options: {
+      quality: QualityLevel;
+      drawLogos?: DrawLogos;
+      /** Called when a team's logos appear. */
+      onLogo?: () => void;
+    },
   ) {}
 
   /** Null for umpires, and for teams that aren't saved any more. */
   of(look: TeamLook | null): TeamMark | null {
-    if (!look?.logo || typeof document === "undefined") return null;
-    const { id, name, city, logo } = look.logo;
-    const key = JSON.stringify([id, name, city, logo?.mascot, look.primary, look.secondary]);
+    const { drawLogos } = this.options;
+    if (!look?.logo || !drawLogos || typeof document === "undefined") return null;
+    const key = JSON.stringify([look.logo, look.primary, look.secondary]);
     let mark = this.known.get(key);
     if (!mark) {
       mark = { map: { value: new Texture() }, shown: { value: 0 } };
       this.known.set(key, mark);
       this.forgetOldest();
-      void this.draw(look, mark, key);
+      void this.draw(drawLogos(look), mark, key);
     }
     return mark;
   }
@@ -105,9 +107,14 @@ export class TeamMarks {
     this.known.delete(oldest);
   }
 
-  private async draw(look: TeamLook, { map, shown }: TeamMark, key: string): Promise<void> {
+  private async draw(
+    drawn: ReturnType<DrawLogos>,
+    { map, shown }: TeamMark,
+    key: string,
+  ): Promise<void> {
     try {
-      const pixels = await paint(look, HEIGHT[this.quality]);
+      const drawings = await drawn;
+      const pixels = drawings && (await paint(drawings, HEIGHT[this.options.quality]));
       if (!pixels || !this.open) return;
       const texture = map.value;
       texture.image = pixels;
@@ -115,9 +122,9 @@ export class TeamMarks {
       texture.anisotropy = 8;
       texture.needsUpdate = true;
       shown.value = 1;
-      this.onDrawn?.();
+      this.options.onLogo?.();
     } catch (error) {
-      appLog.warn("[broadcast] Could not draw a team's logo:", error);
+      console.warn("[broadcast] Could not draw a team's logo:", error);
       // Whoever comes in next tries again.
       this.known.delete(key);
     }

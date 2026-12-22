@@ -1,6 +1,5 @@
-import type { TeamLook } from "@feat/broadcast/renderer/types";
-import { appLog } from "@shared/utils/logger";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DrawLogos, TeamLook } from "@feat/broadcast/renderer/types";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bleedEdges, TeamMarks } from "./teamMarks";
 
@@ -12,6 +11,8 @@ const look: TeamLook = {
   logo: { id: "ct_a", name: "Foxes", city: "Pomona", colors: { primary: "#1", secondary: "#2" } },
 };
 const other = (id: string): TeamLook => ({ ...look, logo: { ...look.logo!, id } });
+
+const drawLogos = vi.fn<DrawLogos>();
 
 /** What was drawn, in order, as SVG. */
 const drawings: string[] = [];
@@ -29,6 +30,10 @@ beforeEach(() => {
   drawImage.mockClear();
   getImageData.mockClear();
   pixel = 0;
+  drawLogos.mockReset().mockImplementation(async ({ primary }) => ({
+    mascot: `<svg id="mascot" fill="${primary}"/>`,
+    letter: `<svg id="letter" fill="${primary}"/>`,
+  }));
   decode = async () => {};
   class Picture {
     src = "";
@@ -49,12 +54,9 @@ afterEach(() => {
 });
 
 describe("a team's logo on its uniforms", () => {
-  // Loading the drawings for the first time can take longer than a test waits.
-  beforeAll(() => import("@feat/teamLogos/art"));
-
   it("is drawn once for the whole team, mascot left and cap letter right", async () => {
     const onDrawn = vi.fn();
-    const marks = new TeamMarks("medium", onDrawn);
+    const marks = new TeamMarks({ quality: "medium", drawLogos, onLogo: onDrawn });
     const mark = marks.of(look)!;
     expect(mark.shown.value, "the plain letter stays until then").toBe(0);
     expect(marks.of({ ...look, home: false })).toBe(mark);
@@ -62,7 +64,7 @@ describe("a team's logo on its uniforms", () => {
     expect(mark.shown.value).toBe(1);
     expect(mark.map.value.image).toMatchObject({ width: 512, height: 256 });
     expect(drawings).toHaveLength(2);
-    expect(drawings[0]).toMatch(/^<svg width="256" height="256" /);
+    expect(drawings[0]).toMatch(/^<svg width="256" height="256" id="mascot"/);
     expect(drawImage.mock.calls.map((call) => call.slice(1))).toEqual([
       [0, 0, 256, 256],
       [256, 0, 256, 256],
@@ -70,35 +72,44 @@ describe("a team's logo on its uniforms", () => {
     marks.dispose();
   });
 
-  it("takes the colors on the field, not the ones the team saved", async () => {
-    const onDrawn = vi.fn();
-    const marks = new TeamMarks("low", onDrawn);
-    marks.of({ ...look, primary: "#0a7f3c" });
-    await vi.waitFor(() => expect(onDrawn).toHaveBeenCalled());
-    expect(drawings.join("")).toContain("#0a7f3c");
+  it("is drawn again when the team changes its colors", async () => {
+    const marks = new TeamMarks({ quality: "low", drawLogos });
+    const first = marks.of(look);
+    expect(marks.of({ ...look, primary: "#0a7f3c" })).not.toBe(first);
+    expect(drawLogos).toHaveBeenLastCalledWith(expect.objectContaining({ primary: "#0a7f3c" }));
     marks.dispose();
   });
 
+  it("leaves the plain letter for a team that wears no logo", async () => {
+    drawLogos.mockResolvedValue(null);
+    const onDrawn = vi.fn();
+    const mark = new TeamMarks({ quality: "low", drawLogos, onLogo: onDrawn }).of(look)!;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(mark.shown.value).toBe(0);
+    expect(onDrawn).not.toHaveBeenCalled();
+  });
+
   it("is missing for umpires and for teams that aren't saved", () => {
-    const marks = new TeamMarks("medium");
+    const marks = new TeamMarks({ quality: "medium", drawLogos });
     expect(marks.of(null)).toBeNull();
     expect(marks.of({ ...look, logo: undefined })).toBeNull();
+    expect(new TeamMarks({ quality: "medium" }).of(look)).toBeNull();
   });
 
   it("leaves the plain letter when it can't be drawn", async () => {
-    const warn = vi.spyOn(appLog, "warn").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     decode = () => Promise.reject(new Error("no picture"));
     const onDrawn = vi.fn();
-    const mark = new TeamMarks("medium", onDrawn).of(look)!;
+    const mark = new TeamMarks({ quality: "medium", drawLogos, onLogo: onDrawn }).of(look)!;
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
     expect(mark.shown.value).toBe(0);
     expect(onDrawn).not.toHaveBeenCalled();
   });
 
   it("is tried again for the next player after it failed", async () => {
-    vi.spyOn(appLog, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     decode = () => Promise.reject(new Error("no picture"));
-    const marks = new TeamMarks("medium");
+    const marks = new TeamMarks({ quality: "medium", drawLogos });
     const first = marks.of(look)!;
     await vi.waitFor(() => expect(marks.of(look)).not.toBe(first));
     decode = async () => {};
@@ -109,7 +120,7 @@ describe("a team's logo on its uniforms", () => {
   it("leaves the plain letter in a browser that makes up the pixels of a drawing", async () => {
     pixel = 200;
     const onDrawn = vi.fn();
-    const mark = new TeamMarks("medium", onDrawn).of(look)!;
+    const mark = new TeamMarks({ quality: "medium", drawLogos, onLogo: onDrawn }).of(look)!;
     await vi.waitFor(() => expect(getImageData).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve));
     expect(mark.shown.value).toBe(0);
@@ -120,7 +131,7 @@ describe("a team's logo on its uniforms", () => {
     let finish = () => {};
     decode = () => new Promise((resolve) => (finish = resolve));
     const onDrawn = vi.fn();
-    const marks = new TeamMarks("medium", onDrawn);
+    const marks = new TeamMarks({ quality: "medium", drawLogos, onLogo: onDrawn });
     const mark = marks.of(look)!;
     await vi.waitFor(() => expect(drawings).toHaveLength(1));
     marks.dispose();
@@ -133,7 +144,7 @@ describe("a team's logo on its uniforms", () => {
   });
 
   it("isn't kept forever while someone tries colors in the editor", () => {
-    const marks = new TeamMarks("medium");
+    const marks = new TeamMarks({ quality: "medium", drawLogos });
     const first = marks.of(other("ct_0"))!;
     const freed = vi.fn();
     first.map.value.addEventListener("dispose", freed);

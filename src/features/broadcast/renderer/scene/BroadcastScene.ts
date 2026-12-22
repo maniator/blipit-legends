@@ -18,6 +18,7 @@ import {
   sampleSpareBall,
 } from "@feat/broadcast/timeline/sampling";
 import type { CrowdReaction, PlayScript, Shot } from "@feat/broadcast/timeline/types";
+import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
 import type { Seat } from "../ballpark/stands";
@@ -196,6 +197,7 @@ export class BroadcastScene {
               rosters,
               baseUrl,
               signal,
+              drawLogos: drawUniformLogos,
               onProgress: (f) => onProgress?.(f * 0.6),
             })
             // Missing character data should not cost the viewer the game.

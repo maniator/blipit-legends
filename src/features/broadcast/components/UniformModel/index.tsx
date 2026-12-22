@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { type UniformScene, type UniformTeam } from "@feat/broadcast/renderer/UniformScene";
+import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { appLog } from "@shared/utils/logger";
 
 import { QuietButton } from "../shared.styles";
@@ -53,7 +54,12 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     );
     const open = async () => {
       const { UniformScene: Uniforms } = await import("@feat/broadcast/renderer/UniformScene");
-      const opened = await Uniforms.create(surface, import.meta.env.BASE_URL, abort.signal);
+      const opened = await Uniforms.create(
+        surface,
+        import.meta.env.BASE_URL,
+        abort.signal,
+        drawUniformLogos,
+      );
       if (abort.signal.aborted) return opened.dispose();
       created = opened;
       observer.observe(surface);

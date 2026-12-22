@@ -1,6 +1,5 @@
 import { REST_SKELETON, sampleMotion, solvePose } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
-import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import {
   ACESFilmicToneMapping,
   CircleGeometry,
@@ -21,7 +20,7 @@ import type { TeamColors } from "@storage/types";
 
 import { loadCharacterLibrary } from "./characters";
 import { createIdentity } from "./characters/identity";
-import type { Character, CharacterLibrary, CharacterSpec } from "./types";
+import type { Character, CharacterLibrary, CharacterSpec, DrawLogos, TeamLook } from "./types";
 
 export interface UniformTeam {
   colors: TeamColors;
@@ -29,7 +28,7 @@ export interface UniformTeam {
   /** Last name on the back. */
   player: string;
   /** What the logo is drawn from. */
-  logo: TeamWithLogo;
+  logo: NonNullable<TeamLook["logo"]>;
 }
 
 interface Model {
@@ -99,12 +98,14 @@ export class UniformScene {
     canvas: HTMLCanvasElement,
     baseUrl: string,
     signal: AbortSignal,
+    drawLogos: DrawLogos,
   ): Promise<UniformScene> {
     let scene: UniformScene | null = null;
     const library = await loadCharacterLibrary({
       quality: "medium",
       baseUrl,
       signal,
+      drawLogos,
       onLogo: () => scene?.draw(),
       faces: MODELS.map(({ spec }) => createIdentity({ ...spec, kind: "player" }).face),
     });
