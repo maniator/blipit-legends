@@ -48,6 +48,8 @@ export const RESULT: Record<BattedResult, string[]> = {
     "That ball is not coming back! Home run, {batter}!",
     "{ifRecorded}And that ball is gone! A home run!",
     "{ifRecorded}It's out of here! Home run!",
+    "{ifRecorded}It's out of here! Home run, {batter}!",
+    "{ifRecorded}Way back, and over the wall! Home run, {batter}!",
     "{ifRecorded}That ball is not coming back! Home run!",
     "{ifRecorded}Way back, and over the wall! Home run!",
     "{ifRecorded}Everybody up! It's gone! A home run!",
@@ -65,6 +67,7 @@ export const RESULT: Record<BattedResult, string[]> = {
     "{fielder} to first, in plenty of time.",
     "{ifRecorded}Over to first, in time.",
     "{ifRecorded}Out at first.",
+    "{ifRecorded}Over to first, in time. {batter} is retired.",
     "{ifRecorded}Routine play.",
   ],
   fielders_choice: [
@@ -92,6 +95,8 @@ export const RESULT: Record<BattedResult, string[]> = {
     "{batter} is retired on the fly ball.",
     "Squeezed for the out. {outNumber}.",
     "{fielder} hauls it in.",
+    "{ifRecorded}{batter} is retired.",
+    "{ifRecorded}The catch is made. {batter} is retired.",
   ],
   sacrifice_fly: [
     "Caught, and here comes the runner! {scorer} scores!",
@@ -109,6 +114,8 @@ export const RESULT: Record<BattedResult, string[]> = {
     "Harmless. {batter} pops out.",
     "Easy out. {batter} got under it.",
     "{ifRecorded}And it's caught.",
+    "{ifRecorded}{batter} is retired.",
+    "{ifRecorded}And it's caught. {batter} is retired.",
     "{ifRecorded}Popped out.",
   ],
   line_out: [

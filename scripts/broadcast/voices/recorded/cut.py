@@ -52,11 +52,11 @@ def agrees(text, heard):
     return facts_of(words_of(text)) == facts_of(heard.split())
 
 
-NAMED = re.compile(r"^(?:here's|here comes|that's a base hit for|a single for|the|it's baseball in) (.+?)(?: (?:lead it|win it|are coming to bat))?$"
-                   r"|^(\S+) (?:is next|is on with a base hit|is aboard|goes down on strikes|strikes out|is out on strikes)$")
+NAMED = re.compile(r"^(?:here's|here comes|that's a base hit for|a single for|home run|double for|a two base hit for|the throw gets|the|it's baseball in) (.+?)(?: (?:lead it|win it|are coming to bat|at first))?$"
+                   r"|^(\S+) (?:is next|is on with a base hit|is aboard|goes down on strikes|strikes out|is out on strikes|is retired)$")
 
 
-CALL = re.compile(r"^(That's a base hit|A single) for [A-Z]|^[A-Z][\w']+ (is on with|is aboard|goes down on|strikes out|is out on)")
+CALL = re.compile(r"^(That's a base hit for|A single for|Home run,|Double for|A two-base hit for|The throw gets) [A-Z]|^[A-Z][\w']+ (is on with|is aboard|goes down on|strikes out|is out on|is retired)")
 
 
 def names_of(texts):

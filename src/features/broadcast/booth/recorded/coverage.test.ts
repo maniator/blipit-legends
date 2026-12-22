@@ -72,7 +72,7 @@ it("knows the last names that the game gives its players", () => {
   expect(unknown).toEqual([]);
 });
 
-it("can call a hit, a strikeout and a man on base by name, for every last name", () => {
+it("can call hits, homers, outs and a man on base by name, for every last name", () => {
   const says = (text: string) => library.find("play_by_play", text) !== null;
   const calls: ((name: string) => string[])[] = [
     (name) => [
@@ -83,6 +83,10 @@ it("can call a hit, a strikeout and a man on base by name, for every last name",
     (name) =>
       ["goes down on strikes", "strikes out", "is out on strikes"].map((how) => `${name} ${how}.`),
     (name) => [`${name} is aboard.`],
+    (name) => [`Home run, ${name}!`],
+    (name) => [`Double for ${name}!`, `A two-base hit for ${name}!`],
+    (name) => [`The throw gets ${name} at first.`],
+    (name) => [`${name} is retired.`],
   ];
   const unknown = calls.flatMap((ways) =>
     LAST_NAMES.filter((name) => !ways(name).some(says)).map((name) => ways(name)[0]),
@@ -117,6 +121,8 @@ it("names the hitter in a good part of the hits, walks and strikeouts", { timeou
   // Without the calls by name these are about 0.2 and 0.05.
   expect(share(/^(single|walk)$/)).toBeGreaterThan(0.28);
   expect(share(/^strikeout$/)).toBeGreaterThan(0.15);
+  expect(share(/^(homerun|double)$/)).toBeGreaterThan(0.25);
+  expect(share(/^(ground|fly|pop)_out$/)).toBeGreaterThan(0.1);
 });
 
 it(
