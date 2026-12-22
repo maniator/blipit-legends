@@ -139,3 +139,21 @@ export const tuckUnder = (
   }
   return out;
 };
+
+/** The skin of a head goes down behind the jersey's buttons: from here on it leans back … */
+const CHEST = 1.48;
+const CHEST_FADE = 0.05;
+/** … this far, so that no shirt shows it. Shirts of slim people lie closer still. */
+const CHEST_BACK = 0.012;
+const SLIM_BACK = 0.012;
+
+/** Keeps the skin below the collar behind the shirt. */
+export const tuckChest = (position: Float32Array, lean = 0): Float32Array => {
+  const out = position.slice();
+  for (let i = 0; i < out.length; i += 3) {
+    const share = Math.min(1, (CHEST - out[i + 1]) / CHEST_FADE);
+    if (share <= 0 || out[i + 2] < 0.05) continue;
+    out[i + 2] -= share * CHEST_BACK + Math.min(1, share * 2) * SLIM_BACK * Math.max(0, lean);
+  }
+  return out;
+};

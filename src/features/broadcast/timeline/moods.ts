@@ -75,7 +75,7 @@ const isBig = (event: PlayEvent): boolean =>
 /** Seconds a home run or a win keeps a team smiling: the whole way around and the welcome. */
 const JOY = 40;
 /** After the first shout it settles into a grin … */
-const GRIN = 0.6;
+const GRIN = 0.75;
 /** … that breaks out again this near the plate, where the others wait. */
 const WELCOME = 7;
 const joyful = (track: ActorTrack, time: number, since: number): number => {

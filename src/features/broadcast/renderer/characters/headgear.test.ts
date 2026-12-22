@@ -9,7 +9,7 @@ import { makeState } from "@test/testHelpers";
 
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
 import { applyShapes } from "./shape";
-import { ABOVE_EARS, HAT_GAP, HatLining, SKULL, tuckUnder } from "./tuck";
+import { ABOVE_EARS, HAT_GAP, HatLining, SKULL, tuckChest, tuckUnder } from "./tuck";
 
 // Every head against every hat takes a while on a busy machine.
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
@@ -146,4 +146,28 @@ describe("headgear", () => {
       }
     }
   });
+});
+
+it("keeps the skin of every neck behind the shirt, on slim players too", () => {
+  const jersey = assets.levels.get("near")!.get("jersey")!;
+  for (const lean of [0, 1]) {
+    const shirt = applyShapes(jersey, { lean }).position;
+    for (const [face, { heads }] of assets.faces) {
+      const head = heads.get("near")!;
+      const skin = tuckChest(applyShapes(head, { lean }).position, lean);
+      let least = Infinity;
+      for (let i = 0; i < skin.length; i += 3) {
+        const [x, y, z] = skin.subarray(i, i + 3);
+        if (y > 1.465 || z < 0.05) continue;
+        let [nearest, front] = [Infinity, 0];
+        for (let k = 0; k < shirt.length; k += 3) {
+          const apart = Math.hypot(shirt[k] - x, shirt[k + 1] - y);
+          if (shirt[k + 2] < 0.03 || apart >= nearest) continue;
+          [nearest, front] = [apart, shirt[k + 2]];
+        }
+        least = Math.min(least, front - z);
+      }
+      expect(least, `${face}, lean ${lean}`).toBeGreaterThan(0.01);
+    }
+  }
 });

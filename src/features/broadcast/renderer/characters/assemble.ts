@@ -6,7 +6,7 @@ import { DECAL_TILES } from "./decals";
 import type { Outfit, Paint, Piece } from "./outfit";
 import { MIRRORED_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
-import { ABOVE_EARS, goesUnder, HatLining, HATS, tuckUnder } from "./tuck";
+import { ABOVE_EARS, goesUnder, HatLining, HATS, tuckChest, tuckUnder } from "./tuck";
 
 const TILES = Object.values(DECAL_TILES);
 const TILE = Object.fromEntries(Object.keys(DECAL_TILES).map((name, i) => [name, i]));
@@ -114,12 +114,11 @@ export const assemble = (
   for (const { piece, part } of chosen) {
     const shaped = applyShapes(part, shapes);
     const flip = piece.mirrored ? -1 : 1;
-    position.set(
-      hat && goesUnder(piece.part)
-        ? tuckUnder(shaped.position, hat.lining, hat.gap, hat.helmet ? ABOVE_EARS : undefined)
-        : shaped.position,
-      v * 3,
-    );
+    let placed = shaped.position;
+    if (hat && goesUnder(piece.part))
+      placed = tuckUnder(placed, hat.lining, hat.gap, hat.helmet ? ABOVE_EARS : undefined);
+    if (piece.part === "head") placed = tuckChest(placed, shapes.lean);
+    position.set(placed, v * 3);
     normal.set(shaped.normal, v * 3);
     uv.set(part.uv, v * 2);
     skinWeight.set(part.skinWeight, v * 4);
