@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { letsGo } from "./clips/batting";
 import { getMotionInfo } from "./sample";
 import { BAT } from "./skeleton";
-import { distance, type Moment, momentOf, play } from "./testProbe";
-import { addScaled, dot, normalize, sub } from "./vec";
+import { angleBetween, distance, type Moment, momentOf, play } from "./testProbe";
+import { addScaled, cross, dot, normalize, sub } from "./vec";
 
 /**
  * Twelve adult hitters filmed swinging, mean and spread in degrees: Escamilla and others, "A
@@ -42,6 +42,47 @@ const swinging = (style: number, t: number): Moment =>
   momentOf("bat_swing", t, { side: "R", style });
 const sweetSpot = ({ pose }: Moment): Vec3 =>
   addScaled(pose.handL, normalize(pose.batDir as Vec3), BAT.sweetSpot);
+
+describe("hands on the bat", () => {
+  it("keep both wrists straight in the stance, on a take and until the bat comes through", () => {
+    const odd: string[] = [];
+    const waits = [
+      ["bat_stance", getMotionInfo("bat_stance").duration],
+      ["bat_take", getMotionInfo("bat_take").duration],
+      ["bat_swing", markers.plant as number],
+    ] as const;
+    for (const [name, until] of waits)
+      for (const side of ["R", "L"] as const)
+        for (const style of STYLES)
+          for (let t = 0; t <= until; t += 0.1) {
+            const { pose, joints } = momentOf(name, t, { side, style });
+            for (const [hand, palm, elbow, wrist] of [
+              [pose.handDirL, pose.palmL, joints.lowerarm_l, joints.hand_l],
+              [pose.handDirR, pose.palmR, joints.lowerarm_r, joints.hand_r],
+            ]) {
+              const forearm = normalize(sub(wrist, elbow));
+              // Curled toward the palm, or cocked toward the thumb or the little finger.
+              const curl = Math.atan2(dot(forearm, palm), dot(forearm, hand)) * DEGREES;
+              const cocked = Math.asin(dot(forearm, normalize(cross(hand, palm)))) * DEGREES;
+              if (Math.abs(curl) > 15 || Math.abs(cocked) > 30)
+                odd.push(`${name} ${side} ${style} ${t.toFixed(1)}: ${curl.toFixed()}, ${cocked.toFixed()}`); // prettier-ignore
+            }
+          }
+    expect(odd).toEqual([]);
+  });
+
+  it("turn over gently as the bat comes up into the stance", () => {
+    for (const side of ["R", "L"] as const)
+      for (const style of STYLES) {
+        const moments = play("bat_step_in", { side, style }).filter(({ t }) => t > 2.1);
+        for (let i = 1; i < moments.length; i += 1)
+          for (const hand of ["hand_l", "hand_r"] as const) {
+            const [a, b] = [moments[i - 1].rotations[hand], moments[i].rotations[hand]];
+            expect(angleBetween(a, b) * 120, `${side} ${style} ${moments[i].t}`).toBeLessThan(14);
+          }
+      }
+  });
+});
 
 describe("a swing against people who were measured", () => {
   it.each(["plant", "contact"] as const)("bends and turns like them at %s", (marker) => {
