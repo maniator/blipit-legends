@@ -42,7 +42,14 @@ test("the schedule simulates one game at a time", { tag: "@league" }, async ({ p
   await expect(scores).toHaveCount(4, { timeout: 30_000 });
   await expect(buttons).toHaveCount(4);
   await expect(buttons.first()).toBeEnabled();
-  await expect(page.locator("section", { hasText: "Day 2" }).first().locator(buttons)).toHaveCount(
-    4,
-  );
+  const day = (name: string) => page.locator("section", { hasText: name });
+  await expect(day("Day 2").locator(buttons)).toHaveCount(4);
+
+  // Also when the page closes between the last score and the new day.
+  for (const played of [5, 6, 7, 8]) {
+    await buttons.first().click();
+    await expect(scores).toHaveCount(played, { timeout: 30_000 });
+  }
+  await page.reload();
+  await expect(day("Day 3").locator(buttons)).toHaveCount(4);
 });
