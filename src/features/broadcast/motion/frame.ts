@@ -45,6 +45,8 @@ export interface FootGoal {
   pitch: number;
   /** Extra outward turn of the knee, degrees. */
   splay?: number;
+  /** How far the foot carries no weight and just follows the shin, 0 to 1. */
+  loose?: number;
 }
 
 export interface BatGoal {
@@ -261,6 +263,9 @@ export const finishFrame = (frame: Frame): BodyPose => {
     footR: ankleOver(frame.footR),
     footRotL: [frame.footL.yaw, frame.footL.pitch],
     footRotR: [frame.footR.yaw, frame.footR.pitch],
+    ...((frame.footL.loose || frame.footR.loose) && {
+      footLoose: [frame.footL.loose ?? 0, frame.footR.loose ?? 0] as const,
+    }),
     gripL: frame.gripL,
     gripR: frame.gripR,
     batDir,
