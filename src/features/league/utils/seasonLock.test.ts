@@ -83,6 +83,25 @@ describe("patchAllStored", () => {
     expect(write.mock.calls.map(([rows]) => rows.length)).toEqual([1, 2, 1]);
   });
 
+  it("asks onlyIf again when another tab was first", async () => {
+    const { storageInstance } = db.seasonTeams;
+    const read = storageInstance.findDocumentsById.bind(storageInstance);
+    vi.spyOn(storageInstance, "findDocumentsById").mockImplementationOnce(async (...args) => {
+      const beforeTheOtherTab = await read(...args);
+      await patchAllStored(db.seasonTeams, setWins({ st_1: 9 }));
+      return beforeTheOtherTab;
+    });
+
+    const written = await patchAllStored(
+      db.seasonTeams,
+      setWins({ st_1: 1, st_2: 1 }),
+      ({ wins }) => wins === 0,
+    );
+
+    expect(written).toEqual(["st_2"]);
+    expect(await winsByTeam()).toEqual({ st_1: 9, st_2: 1, st_3: 0 });
+  });
+
   it("gives up on a document that keeps failing", async () => {
     const { storageInstance } = db.seasonTeams;
     const failWith = (status: number) =>
