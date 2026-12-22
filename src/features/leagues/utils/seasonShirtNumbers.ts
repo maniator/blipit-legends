@@ -1,4 +1,4 @@
-import { shirtNumbers, type ShirtWearer } from "@blipit/league";
+import { isShirtNumber, shirtNumbers, type ShirtWearer } from "@blipit/league";
 import type { SeasonTeamRecord } from "@feat/league/storage/types";
 
 import type { TeamRoster } from "@storage/types";
@@ -19,9 +19,12 @@ export const seasonShirtNumbers = (
   const now = new Map(saved.map(({ id, jerseyNumber }) => [id, jerseyNumber]));
   return shirtNumbers(
     customTeamId,
-    [...lineup, ...bench, ...pitchers].map(({ id, jerseyNumber }) => ({
-      id,
-      jerseyNumber: jerseyNumber ?? now.get(id),
-    })),
+    [...lineup, ...bench, ...pitchers]
+      .map(({ id, jerseyNumber }) => ({
+        id,
+        jerseyNumber: isShirtNumber(jerseyNumber) ? jerseyNumber : now.get(id),
+      }))
+      // Of two with the same number, the one who keeps it when numbers are filled in.
+      .sort((a, b) => (a.id < b.id ? -1 : 1)),
   );
 };

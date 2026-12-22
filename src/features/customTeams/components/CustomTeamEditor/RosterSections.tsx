@@ -95,6 +95,8 @@ const DuplicateBanner: React.FunctionComponent<DuplicateBannerProps> = ({
 
 type SectionSharedProps = {
   existingPlayerIds: Set<string>;
+  /** By player id, as they were when the editor opened. */
+  savedNumbers: ReadonlyMap<string, number>;
   /** By player id: the name of a teammate who wears the same number. */
   sharedNumbers: ReadonlyMap<string, string>;
   pendingPlayerImport: PendingPlayerImport | null;
@@ -114,6 +116,7 @@ type LineupFormSectionProps = SectionSharedProps & {
 export const LineupFormSection: React.FunctionComponent<LineupFormSectionProps> = ({
   lineup,
   existingPlayerIds,
+  savedNumbers,
   sharedNumbers,
   pendingPlayerImport,
   dispatch,
@@ -144,6 +147,7 @@ export const LineupFormSection: React.FunctionComponent<LineupFormSectionProps> 
             key={p.id}
             player={p}
             isExistingPlayer={existingPlayerIds.has(p.id)}
+            savedNumber={savedNumbers.get(p.id)}
             numberSharedWith={sharedNumbers.get(p.id)}
             onChange={(patch) =>
               dispatch({ type: "UPDATE_PLAYER", section: "lineup", index: i, player: patch })
@@ -189,6 +193,7 @@ type BenchFormSectionProps = SectionSharedProps & {
 export const BenchFormSection: React.FunctionComponent<BenchFormSectionProps> = ({
   bench,
   existingPlayerIds,
+  savedNumbers,
   sharedNumbers,
   pendingPlayerImport,
   dispatch,
@@ -219,6 +224,7 @@ export const BenchFormSection: React.FunctionComponent<BenchFormSectionProps> = 
             key={p.id}
             player={p}
             isExistingPlayer={existingPlayerIds.has(p.id)}
+            savedNumber={savedNumbers.get(p.id)}
             numberSharedWith={sharedNumbers.get(p.id)}
             onChange={(patch) =>
               dispatch({ type: "UPDATE_PLAYER", section: "bench", index: i, player: patch })
@@ -266,6 +272,7 @@ type PitchersSectionProps = SectionSharedProps & {
 export const PitchersSection: React.FunctionComponent<PitchersSectionProps> = ({
   pitchers,
   existingPlayerIds,
+  savedNumbers,
   sharedNumbers,
   pendingPlayerImport,
   dispatch,
@@ -302,6 +309,7 @@ export const PitchersSection: React.FunctionComponent<PitchersSectionProps> = ({
             player={p}
             isPitcher
             isExistingPlayer={existingPlayerIds.has(p.id)}
+            savedNumber={savedNumbers.get(p.id)}
             numberSharedWith={sharedNumbers.get(p.id)}
             onChange={(patch) =>
               dispatch({ type: "UPDATE_PLAYER", section: "pitchers", index: i, player: patch })

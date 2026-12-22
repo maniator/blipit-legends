@@ -4,6 +4,7 @@ import { closestCenter, DndContext } from "@dnd-kit/core";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { teamColorsOf } from "@shared/utils/teamColors";
+import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 
 import { generateTeamId } from "@storage/generateId";
 import type { TeamWithRoster } from "@storage/types";
@@ -62,6 +63,10 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     [team],
   );
 
+  const savedNumbers = React.useMemo(
+    () => (team ? teamShirtNumbers(team) : NO_SHIRT_NUMBERS),
+    [team],
+  );
   const { lineup, bench, pitchers } = state;
   const sharedNumbers = React.useMemo(
     () =>
@@ -182,6 +187,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
           <LineupFormSection
             lineup={state.lineup}
             existingPlayerIds={existingPlayerIds}
+            savedNumbers={savedNumbers}
             sharedNumbers={sharedNumbers}
             pendingPlayerImport={pendingPlayerImport}
             dispatch={dispatch}
@@ -193,6 +199,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
           <BenchFormSection
             bench={state.bench}
             existingPlayerIds={existingPlayerIds}
+            savedNumbers={savedNumbers}
             sharedNumbers={sharedNumbers}
             pendingPlayerImport={pendingPlayerImport}
             dispatch={dispatch}
@@ -206,6 +213,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
       <PitchersSection
         pitchers={state.pitchers}
         existingPlayerIds={existingPlayerIds}
+        savedNumbers={savedNumbers}
         sharedNumbers={sharedNumbers}
         pendingPlayerImport={pendingPlayerImport}
         dispatch={dispatch}

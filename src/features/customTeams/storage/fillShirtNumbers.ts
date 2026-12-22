@@ -11,8 +11,8 @@ import { FREE_AGENT_TEAM_ID } from "./schemaV1";
  * Gives every player on a team a shirt number of their own, and saves it with them. Teams from
  * before numbers were saved have none.
  *
- * Players who have a number keep it. Two on a team with the same one can only come from outside the
- * app: the first by id keeps it. Nothing else on the player changes, `updatedAt` included.
+ * Players who have a number keep it. Two on a team can only have the same one after an import by
+ * an older version, or edits in two tabs: the first by id keeps it. Nothing else on the player changes, `updatedAt` included.
  *
  * It is safe to stop halfway or to run again, because the numbers follow from the ids. A player
  * whom another tab writes to in the meantime is left for the next load.

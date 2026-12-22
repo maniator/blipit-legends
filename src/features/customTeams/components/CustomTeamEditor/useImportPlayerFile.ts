@@ -124,6 +124,9 @@ export function useImportPlayerFile({
           const withKeptFielding: EditorPlayer = {
             ...editorPlayer,
             fielding,
+            ...(isShirtNumber(importedPlayer.jerseyNumber) && {
+              jerseyNumber: importedPlayer.jerseyNumber,
+            }),
             ...(editorPlayer.role === "batter" && { givenFielding: fielding }),
           };
 
@@ -152,12 +155,12 @@ export function useImportPlayerFile({
               // Store persisted the player; mirror to editor state for immediate UI update.
               // Use finalLocalId (the id the store chose, which may differ from editorPlayer.id
               // if a local id collision was remapped) to keep editor state aligned with the DB.
-              const { finalLocalId: id, jerseyNumber } = result;
+              const { finalLocalId: id, jerseyNumber: savedNumber } = result;
               const alignedPlayer =
                 id === importedPlayer.id
-                  ? { ...editorPlayer, id, jerseyNumber }
-                  : { ...withKeptFielding, id, jerseyNumber };
-              dispatch({ type: "ADD_PLAYER", section, player: alignedPlayer });
+                  ? { ...editorPlayer, id, jerseyNumber: withKeptFielding.jerseyNumber }
+                  : { ...withKeptFielding, id };
+              dispatch({ type: "ADD_PLAYER", section, player: alignedPlayer, savedNumber });
             } else {
               // Create mode: manual cross-team check using stable player id.
               const owningTeam = allTeams.find((t: TeamWithRoster) =>
@@ -172,13 +175,7 @@ export function useImportPlayerFile({
                 });
                 return;
               }
-              // Without their number when it is taken: saving the team picks another.
-              const { jerseyNumber } = importedPlayer;
-              const isFree =
-                isShirtNumber(jerseyNumber) &&
-                ![...lineup, ...bench, ...pitchers].some((p) => p.jerseyNumber === jerseyNumber);
-              const player = isFree ? { ...withKeptFielding, jerseyNumber } : withKeptFielding;
-              dispatch({ type: "ADD_PLAYER", section, player });
+              dispatch({ type: "ADD_PLAYER", section, player: withKeptFielding });
             }
           };
 

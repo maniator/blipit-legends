@@ -29,6 +29,8 @@ type Props = {
   player: EditorPlayer;
   isPitcher?: boolean;
   isExistingPlayer?: boolean;
+  /** The number they are saved with, which they keep while the field is empty. */
+  savedNumber?: number;
   /** The name of a teammate who wears the same number. */
   numberSharedWith?: string;
   onChange: (patch: EditorPlayerPatch) => void;
@@ -41,6 +43,7 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
   player,
   isPitcher = false,
   isExistingPlayer = false,
+  savedNumber,
   numberSharedWith,
   onChange,
   onRemove,
@@ -125,7 +128,7 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
             }}
             inputMode="numeric"
             autoComplete="off"
-            placeholder="Auto"
+            placeholder={savedNumber === undefined ? "Auto" : `${savedNumber}`}
             aria-invalid={numberSharedWith !== undefined}
             aria-describedby={numberSharedWith === undefined ? undefined : numberErrorId}
             data-testid="custom-team-player-number-input"
@@ -171,7 +174,7 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
       </PlayerMeta>
       {numberSharedWith !== undefined && (
         <NumberError id={numberErrorId} role="status">
-          {numberSharedWith || "A teammate"} already wears number {player.jerseyNumber}.
+          {numberSharedWith || "A teammate"} also wears number {player.jerseyNumber}.
         </NumberError>
       )}
       <PlayerStatFields player={player} isExistingPlayer={isExistingPlayer} onChange={onChange} />

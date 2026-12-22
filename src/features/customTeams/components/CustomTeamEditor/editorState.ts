@@ -35,7 +35,7 @@ export interface EditorBatterPlayer {
   /** Position code (e.g. "C", "1B", "SS"). Empty string while unset. */
   position: string;
   handedness: "R" | "L" | "S";
-  /** On their shirt, 0 to 99. Absent while none is chosen; saving the team then picks one. */
+  /** On their shirt, 0 to 99. Without one, saving keeps the number they had, or picks one. */
   jerseyNumber?: number;
   contact: number;
   power: number;
@@ -56,7 +56,7 @@ export interface EditorPitcherPlayer {
   /** Position code (e.g. "SP", "RP"). Empty string while unset. */
   position: string;
   handedness: "R" | "L" | "S";
-  /** On their shirt, 0 to 99. Absent while none is chosen; saving the team then picks one. */
+  /** On their shirt, 0 to 99. Without one, saving keeps the number they had, or picks one. */
   jerseyNumber?: number;
   velocity: number;
   control: number;
@@ -109,7 +109,13 @@ export type EditorAction =
       index: number;
       player: EditorPlayerPatch;
     }
-  | { type: "ADD_PLAYER"; section: "lineup" | "bench" | "pitchers"; player: EditorPlayer }
+  | {
+      type: "ADD_PLAYER";
+      section: "lineup" | "bench" | "pitchers";
+      player: EditorPlayer;
+      /** The number an import has already saved for them, in case a teammate wears their own. */
+      savedNumber?: number;
+    }
   | { type: "REMOVE_PLAYER"; section: "lineup" | "bench" | "pitchers"; index: number }
   | { type: "MOVE_UP"; section: "lineup" | "bench" | "pitchers"; index: number }
   | { type: "MOVE_DOWN"; section: "lineup" | "bench" | "pitchers"; index: number }
@@ -162,13 +168,19 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       list[action.index] = updated;
       return { ...state, [action.section]: list, error: "" };
     }
-    case "ADD_PLAYER":
+    case "ADD_PLAYER": {
+      const { section, player, savedNumber } = action;
+      // By what the form shows now, which may not be saved yet. Without a number, saving picks one.
+      const jerseyNumber = [player.jerseyNumber, savedNumber].find(
+        (number) => !numberSharedWith(state, { ...player, jerseyNumber: number }),
+      );
       return {
         ...state,
-        [action.section]: [...state[action.section], action.player],
+        [section]: [...state[section], { ...player, jerseyNumber }],
         playerAdded: true,
         error: "",
       };
+    }
     case "REMOVE_PLAYER": {
       const list = (state[action.section] as EditorPlayer[]).filter((_, i) => i !== action.index);
       return { ...state, [action.section]: list, error: "" };

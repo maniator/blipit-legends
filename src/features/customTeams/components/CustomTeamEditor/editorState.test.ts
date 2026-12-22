@@ -1055,4 +1055,19 @@ describe("shirt numbers", () => {
     expect(numbers.every((n) => n !== undefined)).toBe(true);
     expect(new Set(numbers).size).toBe(numbers.length);
   });
+
+  it.each([
+    ["their own when the form shows it as free", 24, 60, 24],
+    ["the one saved for them when a teammate wears theirs", 5, 60, 60],
+    ["none when teammates wear both", 5, 7, undefined],
+  ])("of an imported player are %s", (_, jerseyNumber, savedNumber, shown) => {
+    const player = { ...makePlayer("New"), jerseyNumber };
+    const { bench } = editorReducer(withNumbers(5, 7), {
+      type: "ADD_PLAYER",
+      section: "bench",
+      player,
+      savedNumber,
+    });
+    expect(bench[0].jerseyNumber).toBe(shown);
+  });
 });

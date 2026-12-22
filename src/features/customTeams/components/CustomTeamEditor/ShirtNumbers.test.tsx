@@ -48,7 +48,7 @@ describe("shirt numbers in the team editor", () => {
 
   it("say at once who wears a taken number, and can't be saved until that is solved", async () => {
     type("Player 0", "45");
-    expect(screen.getByText("Pitcher already wears number 45.")).toBeTruthy();
+    expect(screen.getByText("Pitcher also wears number 45.")).toBeTruthy();
     expect(numberField("Player 0").getAttribute("aria-invalid")).toBe("true");
     expect(numberField("Player 1").getAttribute("aria-invalid")).toBe("false");
 
@@ -59,7 +59,7 @@ describe("shirt numbers in the team editor", () => {
     expect(updateTeam).not.toHaveBeenCalled();
 
     type("Player 0", "46");
-    expect(screen.queryByText(/already wears/)).toBeNull();
+    expect(screen.queryByText(/also wears/)).toBeNull();
     save();
     await waitFor(() => expect(updateTeam).toHaveBeenCalled());
   });
@@ -67,7 +67,11 @@ describe("shirt numbers in the team editor", () => {
   it("take no more than two digits, and nothing else", () => {
     type("Player 0", "-1.234x");
     expect(numberField("Player 0").value).toBe("12");
+  });
+
+  it("show the number that an emptied field keeps", () => {
     type("Player 0", "");
     expect(numberField("Player 0").value).toBe("");
+    expect(numberField("Player 0").placeholder).toBe("10");
   });
 });
