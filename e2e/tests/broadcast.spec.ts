@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { pitchCount } from "../utils/broadcastManager";
 import {
   enter3D,
   fastForward,
@@ -275,6 +276,22 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     });
   }
 
+  test("ways to watch can be chosen on every screen", async ({ page }) => {
+    await enter3D(page);
+    await startGameIn3D(page);
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    for (const [name, width, height] of SCREENS) {
+      await test.step(name, async () => {
+        await page.setViewportSize({ width, height });
+        await page.getByRole("button", { name: "More", exact: true }).click();
+        const from = page.getByRole("combobox", { name: "Watch from" });
+        await expect(from).toBeInViewport({ ratio: 1 });
+        await from.hover({ trial: true });
+        await page.getByRole("button", { name: "Close more" }).click();
+      });
+    }
+  });
+
   test("the scorebug keeps to a corner and cards to a slim strip on every screen", async ({
     page,
   }) => {
@@ -522,4 +539,58 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await waitForPicture(page);
     });
   }
+
+  test("the game waits while nobody can see it, and plays on in Picture-in-Picture", async ({
+    page,
+  }) => {
+    // A headless browser cannot open the real window, so this stands in for it.
+    await page.addInitScript(() => {
+      let floating: Element | null = null;
+      const change = (video: HTMLVideoElement, open: boolean) => {
+        floating = open ? video : null;
+        const name = open ? "enterpictureinpicture" : "leavepictureinpicture";
+        video.dispatchEvent(new Event(name, { bubbles: true }));
+      };
+      Object.defineProperties(document, {
+        pictureInPictureEnabled: { get: () => true },
+        pictureInPictureElement: { get: () => floating },
+      });
+      HTMLVideoElement.prototype.requestPictureInPicture = async function () {
+        change(this, true);
+        return Object.assign(new EventTarget(), {
+          width: 640,
+          height: 360,
+        }) as PictureInPictureWindow;
+      };
+      Object.assign(window, { closeWindow: () => change(floating as HTMLVideoElement, false) });
+    });
+    const setHidden = (hidden: boolean) =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    const pitches = () => pitchCount(page);
+
+    await enter3D(page);
+    await startGameIn3D(page);
+    await expect.poll(pitches, { timeout: 60_000 }).toBeGreaterThan(0);
+
+    await setHidden(true);
+    await page.waitForTimeout(3000);
+    const left = await pitches();
+    await page.waitForTimeout(12_000);
+    expect(await pitches()).toBe(left);
+
+    await setHidden(false);
+    // By keyboard, since the controls can step aside again before a slow machine clicks.
+    await page.getByTitle(/^Picture-in-Picture/).press("Enter");
+    await setHidden(true);
+    await expect.poll(pitches, { timeout: 60_000 }).toBeGreaterThan(left);
+
+    await page.evaluate(() => (window as unknown as { closeWindow: () => void }).closeWindow());
+    await page.waitForTimeout(3000);
+    const closed = await pitches();
+    await page.waitForTimeout(10_000);
+    expect(await pitches()).toBe(closed);
+  });
 });

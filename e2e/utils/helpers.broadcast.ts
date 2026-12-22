@@ -73,6 +73,8 @@ export const startGameIn3D = async (page: Page, options: GameConfig = {}): Promi
 interface LoadDecisionOptions {
   /** Changes the saved game before it is signed, for example the bases or the count. */
   editState?: (state: SavedState) => void;
+  /** Runs on the home screen once both teams exist, before the game is loaded. */
+  prepareTeams?: () => Promise<void>;
 }
 
 /**
@@ -82,7 +84,7 @@ interface LoadDecisionOptions {
 export const importDecision = async (
   page: Page,
   decision?: Decision,
-  { editState }: LoadDecisionOptions = {},
+  { editState, prepareTeams }: LoadDecisionOptions = {},
 ): Promise<boolean> => {
   const file = path.resolve(__dirname, "../fixtures/pending-decision-pinch-hitter.json");
   const save = JSON.parse(readFileSync(file, "utf8"));
@@ -91,6 +93,7 @@ export const importDecision = async (
   editState?.(state);
   await resetAppState(page);
   await importTeamsFixture(page, "pending-decision-pinch-hitter-teams.json");
+  await prepareTeams?.();
   save.sig = await computeSaveSignature(page, save.header, save.events);
   await page.getByTestId("home-load-saves-button").click();
   await page.getByTestId("import-save-file-input").setInputFiles({

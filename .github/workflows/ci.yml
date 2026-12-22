@@ -46,6 +46,9 @@ jobs:
       - name: Typecheck E2E tests
         run: yarn typecheck:e2e
 
+      - name: Typecheck and test packages
+        run: yarn packages:check
+
       - name: Test
         run: yarn test:coverage
 

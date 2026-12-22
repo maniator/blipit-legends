@@ -2,10 +2,13 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  type BroadcastSettings,
   CAMERA_OPTIONS,
+  chooseAnnouncers,
   DEFAULT_BROADCAST_SETTINGS,
   effectiveVolume,
   nextCamera,
+  playsAsRadio,
   sanitizeBroadcastSettings,
   useBroadcastSettings,
 } from "./settings";
@@ -31,6 +34,16 @@ describe("broadcast settings", () => {
     expect(effectiveVolume(clean, "music")).toBe(0.6);
   });
 
+  it("keeps a seat that makes sense and forgets one that does not", () => {
+    const seat = { section: 4, row: 0.5, place: 1 };
+    expect(sanitizeBroadcastSettings({ watching: "seat", seat })).toMatchObject({
+      watching: "seat",
+      seat,
+    });
+    for (const broken of [{ ...seat, row: 7 }, { ...seat, section: 1.5 }, { section: 4 }, "front"])
+      expect(sanitizeBroadcastSettings({ seat: broken }).seat).toBeNull();
+  });
+
   it("cycles through every camera", () => {
     let camera = CAMERA_OPTIONS[0].value;
     const seen = CAMERA_OPTIONS.map(() => (camera = nextCamera(camera)));
@@ -46,5 +59,26 @@ describe("broadcast settings", () => {
     const { result } = renderHook(() => useBroadcastSettings());
     expect(result.current[0].pacing).toBe("fast");
     expect(localStorage.getItem("speed")).toBe("150");
+  });
+
+  it("goes on unseen only for radio with a voice that may speak in the background", () => {
+    const radio: BroadcastSettings = { ...DEFAULT_BROADCAST_SETTINGS, commentary: "radio" };
+    expect(playsAsRadio(radio, "neural")).toBe(true);
+    expect(playsAsRadio(radio, "device")).toBe(false);
+    expect(playsAsRadio(radio, "silent")).toBe(false);
+    expect(playsAsRadio({ ...radio, pacing: "instant" }, "neural")).toBe(false);
+    expect(playsAsRadio(DEFAULT_BROADCAST_SETTINGS, "neural")).toBe(false);
+    const off = { ...radio, ...chooseAnnouncers(radio, "off") };
+    expect(playsAsRadio(off, "neural")).toBe(false);
+  });
+
+  it("goes on behind another app on the radio, whoever talks, but never from a seat", () => {
+    const radio = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const };
+    expect(playsAsRadio(radio, "neural")).toBe(true);
+    expect(playsAsRadio(radio, "device")).toBe(false);
+    const parkOnly = { ...radio, ...chooseAnnouncers(radio, "off") };
+    expect(playsAsRadio(parkOnly, "silent")).toBe(true);
+    const seat = { ...radio, commentary: "radio" as const, watching: "seat" as const };
+    expect(playsAsRadio(seat, "neural")).toBe(false);
   });
 });

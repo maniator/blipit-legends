@@ -53,7 +53,7 @@ const drawCap = (
       );
   });
   ink(g, [{ trace: oval(0, -147, 13, 8), color: secondary }], 5);
-  lettering(g, (frame.home.trim()[0] ?? "B").toUpperCase(), [0, -84], {
+  lettering(g, ([...frame.home.trim()][0] ?? "B").toUpperCase(), [0, -84], {
     size: 74,
     room: 90,
     color: brightness(secondary) > 0.45 ? secondary : "#ffffff",

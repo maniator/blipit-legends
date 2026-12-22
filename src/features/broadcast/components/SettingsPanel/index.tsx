@@ -5,7 +5,7 @@ import Icon from "../Icon";
 import OfflineSection from "../OfflineSection";
 import type { AlertControls, PictureControls, VoiceControls } from "../props";
 import QualityField from "../QualityField";
-import type { BroadcastSettings } from "../settings";
+import type { BroadcastSettings, Watching } from "../settings";
 import {
   CAMERA_OPTIONS,
   CHANNELS,
@@ -24,11 +24,20 @@ const SHORTCUT_HELP = [
   ["C", "Change camera"],
   ["F", "Full screen"],
 ] as const;
+/** In a seat, C looks from the play to the big screen and back. Radio has no picture for either. */
+const shortcutHelp = (watching: Watching) =>
+  SHORTCUT_HELP.filter(([key]) => watching !== "radio" || !"RC".includes(key)).map(
+    ([key, action]) => [
+      key,
+      key === "C" && watching === "seat" ? "Look at the big screen" : action,
+    ],
+  );
 
 type Props = {
   settings: BroadcastSettings;
   onChange: (patch: Partial<BroadcastSettings>) => void;
-  picture: PictureControls;
+  /** Null when there is no picture to set up. */
+  picture: PictureControls | null;
   alerts: AlertControls;
   voice: VoiceControls;
   /** Shortcuts are only worth mentioning to someone who can press a key. */
@@ -61,7 +70,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
       </SelectBox>
     </Field>
   );
-  const toggle = (key: "captions" | "shortcuts", label: string) => (
+  const toggle = (key: "captions" | "shortcuts" | "replays", label: string) => (
     <Check>
       {label}
       <input
@@ -83,12 +92,13 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
       <Group>
         <GroupTitle>Broadcast</GroupTitle>
         {choice("pacing", "Speed", PACING_OPTIONS)}
-        {choice("camera", "Camera", CAMERA_OPTIONS)}
+        {settings.watching === "tv" && choice("camera", "Camera", CAMERA_OPTIONS)}
+        {settings.watching === "tv" && toggle("replays", "Show replays automatically")}
         {hasKeyboard && (
           <>
             {toggle("shortcuts", "Keyboard shortcuts")}
             <Keys>
-              {SHORTCUT_HELP.map(([key, action]) => (
+              {shortcutHelp(settings.watching).map(([key, action]) => (
                 <div key={key}>
                   <dt>{key}</dt>
                   <dd>{action}</dd>
@@ -152,16 +162,18 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
           </IconButton>
         </Channel>
       </Group>
-      <Group>
-        <GroupTitle>Picture</GroupTitle>
-        <QualityField
-          quality={settings.quality}
-          picture={picture}
-          onChange={(quality) => onChange({ quality })}
-        />
-        {choice("timeOfDay", "Time of day", TIME_OPTIONS)}
-        <OfflineSection />
-      </Group>
+      {picture && (
+        <Group>
+          <GroupTitle>Picture</GroupTitle>
+          <QualityField
+            quality={settings.quality}
+            picture={picture}
+            onChange={(quality) => onChange({ quality })}
+          />
+          {choice("timeOfDay", "Time of day", TIME_OPTIONS)}
+          <OfflineSection />
+        </Group>
+      )}
     </div>
   );
 };

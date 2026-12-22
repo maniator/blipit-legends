@@ -20,6 +20,8 @@ export interface ClipContext {
   /** Contact point in the authored (right-handed) frame. */
   target?: Vec3;
   aim?: SwingAim;
+  /** Height relative to the reference athlete. */
+  height?: number;
 }
 export interface MotionExit {
   x: number;

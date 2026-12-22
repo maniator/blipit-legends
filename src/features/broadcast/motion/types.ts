@@ -57,6 +57,8 @@ export type MotionName =
   | "umpire_strikeout"
   | "umpire_out"
   | "umpire_safe"
+  | "umpire_foul"
+  | "umpire_fair"
   // Batter
   | "bat_stance"
   | "bat_swing"
@@ -87,16 +89,19 @@ export type MotionName =
   | "walk"
   | "jog"
   | "run"
+  | "walk_greet"
   // Everyone
   | "stand"
   | "celebrate"
   | "dejected"
   | "high_five"
+  | "clap"
+  | "hop"
+  | "handshake"
   | "sit_bench"
   | "warmup_throw"
   // Between plays: one-shots that start and end in a neutral pose (see clips/neutral.ts)
   | "pitch_rub"
-  | "pitch_wipe"
   | "pitch_rosin"
   | "pitch_sign_nod"
   | "pitch_sign_shake"
@@ -123,6 +128,24 @@ export type MotionName =
   | "idle_stretch"
   | "idle_look"
   | "idle_fidget"
+  | "pitch_spent"
+  | "habit_face"
+  | "habit_cap"
+  | "habit_think"
+  | "habit_spit"
+  // On the bench: from the seated pose and back to it
+  | "sit_habit"
+  | "sit_laugh"
+  | "sit_talk_left"
+  | "sit_talk_right"
+  | "sit_listen_left"
+  | "sit_listen_right"
+  // Forearms on the dugout rail
+  | "rail_lean"
+  | "rail_talk_left"
+  | "rail_talk_right"
+  | "rail_listen_left"
+  | "rail_listen_right"
   | "umpire_rise"
   | "umpire_crouch"
   | "umpire_dust"
@@ -167,6 +190,8 @@ export interface MotionParams {
   way?: (ahead: number) => { x: number; z: number; yaw: number };
   /** Stable 0–1 values from the player's identity, for personal style. */
   style?: number;
+  /** Height relative to the reference athlete, for leaning on a rail that is as high for everyone. */
+  height?: number;
   /** Where the bat meets, or the glove receives, the ball, in the actor's frame. */
   target?: Vec3;
   /**

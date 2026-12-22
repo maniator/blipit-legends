@@ -1,13 +1,17 @@
+import { BASES, distance } from "@feat/broadcast/field/geometry";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import { playUntil } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
-import { sampleActor, sampleBall } from "./sampling";
+import { sampleActor, sampleBall, sampleRoot } from "./sampling";
 
 const INFIELD = new Set(["1B", "2B", "3B", "SS"]);
-const plays = [11, 42].flatMap((seed) => playGame(seed).events);
+const plays = playUntil(11, {
+  wanted: (event) => event.kind === "pitch" && event.result === "homerun" && !event.endsGame,
+  count: 3,
+}).flat();
 const film = (wanted: string): PlayScript[] =>
   plays
     .filter((event) => event.kind === "pitch" && event.result === wanted && !event.endsGame)
@@ -16,6 +20,21 @@ const doing = ({ segments }: ActorTrack, t: number) =>
   segments.filter((segment) => segment.t0 <= t).pop()!.motion;
 
 describe("fielders away from the ball", () => {
+  it("stay at the bag they guard instead of drifting back into a runner", () => {
+    let guarding = 0;
+    for (const script of ["homerun", "single", "double"].flatMap(film))
+      for (const actor of script.actors.filter(({ role }) => INFIELD.has(role)))
+        for (const { motion, t0 } of actor.segments) {
+          const { at } = sampleRoot(actor, t0);
+          if (!BASES.some((bag) => distance(bag, at) < 2.9)) continue;
+          if (motion === "field_watch") guarding++;
+          expect(motion, `#${script.event.seq} ${actor.role} at ${t0.toFixed(1)}`).not.toBe(
+            "field_drift",
+          );
+        }
+    expect(guarding).toBeGreaterThan(10);
+  });
+
   it("turn to look at a home run on its way out", () => {
     const homers = film("homerun");
     expect(homers.length).toBeGreaterThan(2);
