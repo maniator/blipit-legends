@@ -68,14 +68,13 @@ The workflow targets the `e2e/tests/visual/` directory and `e2e/tests/layout.spe
 
 ## CI: sharding and combined report
 
-The `playwright-e2e` workflow runs **4 parallel jobs** (2 browser groups × 2 shards each):
+The `playwright-e2e` workflow runs **7 parallel jobs**:
 
-| Job              | Browser  | Projects                               | Shard |
-| ---------------- | -------- | -------------------------------------- | ----- |
-| chromium-shard-1 | Chromium | determinism, desktop, pixel-7, pixel-5 | 1/2   |
-| chromium-shard-2 | Chromium | determinism, desktop, pixel-7, pixel-5 | 2/2   |
-| webkit-shard-1   | WebKit   | tablet, iphone-15-pro-max, iphone-15   | 1/2   |
-| webkit-shard-2   | WebKit   | tablet, iphone-15-pro-max, iphone-15   | 2/2   |
+| Job                    | Browser  | Projects                               | Shard      |
+| ---------------------- | -------- | -------------------------------------- | ---------- |
+| chromium-shard-1, 2, 3 | Chromium | determinism, desktop, pixel-7, pixel-5 | 1/3 to 3/3 |
+| webkit-shard-1, 2, 3   | WebKit   | tablet, iphone-15-pro-max, iphone-15   | 1/3 to 3/3 |
+| league-shard-1         | Chromium | desktop, `@league` tests only          | 1/1        |
 
 Each shard uploads a **blob report** artifact. After all shards complete, a
 `merge-reports` job merges them into a single HTML report (`playwright-report-merged`
@@ -83,6 +82,17 @@ artifact, 14-day retention).
 
 To download the merged report after a CI run: Actions run summary → Artifacts →
 `playwright-report-merged`.
+
+### 3D Broadcast specs
+
+Specs named `broadcast.spec.ts` or `broadcast-*.spec.ts` belong to the `broadcast` project and
+run in their own workflow, `playwright-3d`, because drawing 3D without a graphics card is slow.
+It runs on pull requests that change the app or these specs, and is not a required check.
+
+```bash
+npx playwright test --project=broadcast                            # all of them
+npx playwright test --project=broadcast e2e/tests/broadcast.spec.ts
+```
 
 ## Spec size guardrails
 

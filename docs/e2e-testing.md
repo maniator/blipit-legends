@@ -8,17 +8,20 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 
 ### Projects
 
-`playwright.config.ts` defines **7 projects**:
+`playwright.config.ts` defines **8 projects**:
 
 | Project             | Browser                    | Viewport | Runs                             |
 | ------------------- | -------------------------- | -------- | -------------------------------- |
 | `determinism`       | Desktop Chrome             | 1280×800 | `determinism.spec.ts` only       |
+| `broadcast`         | Desktop Chrome             | 1280×800 | `broadcast*.spec.ts` (3D) only   |
 | `desktop`           | Desktop Chrome             | 1280×800 | all except `determinism.spec.ts` |
 | `tablet`            | WebKit (iPad gen 7)        | 820×1180 | all except `determinism.spec.ts` |
 | `iphone-15-pro-max` | WebKit (iPhone 15 Pro Max) | 430×739  | all except `determinism.spec.ts` |
 | `iphone-15`         | WebKit (iPhone 15)         | 393×659  | all except `determinism.spec.ts` |
 | `pixel-7`           | Chromium (Pixel 7)         | 412×839  | all except `determinism.spec.ts` |
 | `pixel-5`           | Chromium (Pixel 5)         | 393×727  | all except `determinism.spec.ts` |
+
+The device projects also leave out the 3D specs, which set their own viewports.
 
 The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on all 6 device projects would multiply CI time by 6× for no additional coverage value (PRNG determinism is not viewport-dependent).
 
@@ -112,8 +115,10 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 `.github/workflows/playwright-e2e.yml` — pure test runner; does **not** regenerate or commit snapshots:
 
 1. `yarn build` — produces `dist/` for `vite preview`
-2. `npx playwright test` — runs all projects headlessly (browser binaries pre-installed in the container)
+2. `npx playwright test` — runs all projects except `broadcast` headlessly (browser binaries pre-installed in the container)
 3. Uploads `playwright-report/` + `test-results/` as artifacts on failure
+
+`.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. See `e2e/README.md`.
 
 `.github/workflows/update-visual-snapshots.yml` — snapshot regeneration workflow (auto-triggers on every push to non-master branches):
 

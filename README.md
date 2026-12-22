@@ -212,7 +212,7 @@ Consult it before adding or changing any UI element — it covers:
 | Styling      | styled-components v6 + SASS       |
 | Bundler      | Vite v7                           |
 | Unit testing | Vitest + Testing Library          |
-| E2E testing  | Playwright (7 device projects)    |
+| E2E testing  | Playwright (8 projects)           |
 | Speech       | Web Speech API                    |
 | Audio        | Web Audio API                     |
 | Randomness   | Seeded PRNG (mulberry32)          |
