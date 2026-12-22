@@ -1,4 +1,6 @@
 export { blendArms } from "./blendArms";
+export type { ArmShift } from "./clearBody";
+export { armShift, shiftArms } from "./clearBody";
 export type { Footwork } from "./footwork";
 export { applyFootwork, footworkSeconds, needsSteps, turnSeconds } from "./footwork";
 export type { Footfall, Touch } from "./gait";

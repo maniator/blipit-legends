@@ -1,11 +1,12 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { BASES, HOME } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
-import type { Footfall, Touch } from "@feat/broadcast/motion";
+import type { ArmShift, Footfall, Touch } from "@feat/broadcast/motion";
 import {
   applyFootwork,
   applyPushOff,
   applyReach,
+  armShift,
   ballPoint,
   easeLegs,
   footworkSeconds,
@@ -13,6 +14,7 @@ import {
   needsSteps,
   planMotionSteps,
   sampleMotion,
+  shiftArms,
 } from "@feat/broadcast/motion";
 import { solePoint } from "@feat/broadcast/motion/reach";
 import type { Side } from "@feat/broadcast/motion/skeleton";
@@ -595,7 +597,7 @@ const changeAt = (track: ActorTrack, t: number): { start: Start; change: Change 
 };
 
 /** Equipment belongs to the player's situation, never to whichever motion is playing. */
-const holdsBat = ({ equipment: { batUntil } }: ActorTrack, t: number): boolean =>
+export const holdsBat = ({ equipment: { batUntil } }: ActorTrack, t: number): boolean =>
   batUntil !== undefined && t < batUntil;
 const withBatOf = (track: ActorTrack, t: number) =>
   holdsBat(track, t) ? withBat : (pose: BodyPose) => pose;
@@ -658,10 +660,78 @@ const bodyAt = (track: ActorTrack, t: number): BodyPose => {
   return RUNS.has(segments[segmentIndex(segments, t)].motion) ? easeLegs(pose) : pose;
 };
 
+/** Seconds between the moments at which the way out of someone's own body is worked out. */
+const LOOKS = 1 / 16;
+interface Looks {
+  asked: Map<number, ArmShift>;
+  kept: Map<number, ArmShift>;
+}
+const clearances = new WeakMap<ActorTrack, Looks>();
+const askedAt = (track: ActorTrack, { asked }: Looks, look: number): ArmShift => {
+  let shift = asked.get(look);
+  if (!shift) {
+    const { physique: build, throws, equipment } = track;
+    const pose = bodyAt(track, look * LOOKS);
+    shift = armShift(pose, { build, throws, glove: equipment.glove });
+    asked.set(look, shift);
+  }
+  return shift;
+};
+/** The largest of three looks in a row counts most, so that a passing arm is out of the way in time. */
+const keptAt = (track: ActorTrack, looks: Looks, look: number): ArmShift => {
+  let shift = looks.kept.get(look);
+  if (!shift) {
+    const three = [-1, 0, 1].map((n) => askedAt(track, looks, look + n));
+    const kept = (goal: keyof ArmShift): Vec3 => {
+      const sizes = three.map((each) => Math.hypot(...each[goal]));
+      const total = sizes[0] + sizes[1] + sizes[2];
+      if (total < 1e-6) return [0, 0, 0];
+      return [0, 1, 2].map(
+        (i) => three.reduce((sum, each, n) => sum + each[goal][i] * sizes[n], 0) / total,
+      ) as unknown as Vec3;
+    };
+    shift = {
+      handL: kept("handL"),
+      handR: kept("handR"),
+      elbowL: kept("elbowL"),
+      elbowR: kept("elbowR"),
+    };
+    looks.kept.set(look, shift);
+  }
+  return shift;
+};
+/**
+ * What keeps the arms out of the body, eased between one look and the next by a cubic B-spline. An
+ * arm that sweeps through a leg has to choose a side of it, and would jump if asked every moment.
+ */
+export const clearanceAt = (track: ActorTrack, t: number): ArmShift => {
+  let looks = clearances.get(track);
+  if (!looks) clearances.set(track, (looks = { asked: new Map(), kept: new Map() }));
+  const first = Math.floor(t / LOOKS);
+  const k = t / LOOKS - first;
+  const weights = [
+    (1 - k) ** 3 / 6,
+    (3 * k ** 3 - 6 * k ** 2 + 4) / 6,
+    (-3 * k ** 3 + 3 * k ** 2 + 3 * k + 1) / 6,
+    k ** 3 / 6,
+  ];
+  const near = weights.map((_, n) => keptAt(track, looks, first - 1 + n));
+  const eased = (goal: keyof ArmShift): Vec3 =>
+    [0, 1, 2].map((i) =>
+      weights.reduce((sum, weight, n) => sum + near[n][goal][i] * weight, 0),
+    ) as unknown as Vec3;
+  return {
+    handL: eased("handL"),
+    handR: eased("handR"),
+    elbowL: eased("elbowL"),
+    elbowR: eased("elbowR"),
+  };
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
-  let pose = bodyAt(track, t);
+  let pose = shiftArms(bodyAt(track, t), clearanceAt(track, t));
   for (const reach of track.reaches) {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);

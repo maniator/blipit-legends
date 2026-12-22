@@ -5,6 +5,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { filmGame } from "../../regressions/games.testHelper";
 import { Laundry } from "./dirt";
 
+/** Movements that bring someone down to the clay, or on a knee in it. */
+const DOWN = /^(slide_|field_(dive|ground|backhand|tag)|catcher_receive|pitch_(windup|stretch))/;
 const FALLS = ["slide_feet", "slide_head", "field_dive"];
 
 /** All of it together, to compare one moment with another. */
@@ -53,7 +55,9 @@ describe("dirt on uniforms", () => {
           falls++;
           // One slide is enough to see from the stands, where it touched the ground.
           expect(fell === "slide_feet" ? after.hip : after.chest, who).toBeGreaterThanOrEqual(0.6);
-        } else expect(end).toBe(start);
+        }
+        const down = track.segments.some(({ motion }) => DOWN.test(motion));
+        if (!down || !track.playerId) expect(end, who).toBe(start);
         worn.set(who, end);
       }
     }
@@ -102,13 +106,22 @@ describe("dirt on uniforms", () => {
     expect(dirtAt(regular, scripts[late], "C")).toBeGreaterThan(0.15);
   });
 
-  it("takes those on the field when it first looks for starters", () => {
-    const late = scripts.find(({ event, actors }) => {
-      return event.before.inning >= 7 && actors.some(({ role }) => role === "C");
-    })!;
+  it("starts everybody clean, and leaves those clean who never went down", () => {
     const laundry = new Laundry();
-    laundry.watch(late);
-    expect(dirtAt(laundry, late, "C")).toBeGreaterThan(0.15);
+    const down = new Set<string>();
+    let spotless = 0;
+    for (const script of scripts) {
+      laundry.watch(script);
+      for (const track of script.actors) {
+        const who = `${track.team}:${track.playerId}`;
+        if (!down.has(who)) {
+          expect(total(laundry.dirtOf(script, track, 0)), `#${script.event.seq} ${who}`).toBe(0);
+          if (track.playerId && script.event.before.inning >= 8) spotless++;
+        }
+        if (track.segments.some(({ motion }) => DOWN.test(motion))) down.add(who);
+      }
+    }
+    expect(spotless).toBeGreaterThan(0);
   });
 
   it("starts over when another game is loaded", () => {

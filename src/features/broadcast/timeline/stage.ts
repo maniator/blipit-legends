@@ -15,7 +15,7 @@ import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlaye
 
 import type { ActorOptions } from "./actorDraft";
 import { battingSide, defenseOf, pitchingHand, throwingHand } from "./cast";
-import { sampleActor } from "./sampling";
+import { holdsBat, sampleRoot } from "./sampling";
 import type { ActorRole, ActorTrack, PlayScript } from "./types";
 
 /** Who was where when the previous script ended, so the next one starts from there. */
@@ -40,7 +40,8 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
   const players = script.actors.flatMap((track): StagePlayer[] => {
     // Coaches keep to their boxes, so nobody has to bring them back.
     if (track.team === null || track.visible[1] <= t || track.role.startsWith("coach_")) return [];
-    const { root, hasBat } = sampleActor(track, t);
+    const root = sampleRoot(track, t);
+    const hasBat = holdsBat(track, t);
     const { role, team, playerId, throws, equipment } = track;
     const { at, yaw } = root;
     return [{ role, team, playerId, throws, equipment, at, yaw, hasBat }];
