@@ -5,7 +5,7 @@
 **Status:** ready-for-dev  
 **Owner:** Amelia (impl) → Sally (sign-off)  
 **Effort:** S  
-**WCAG:** 2.4.7 "Focus Visible" Level AA; 2.4.11 "Focus Appearance" Level AA (WCAG 2.2)
+**WCAG:** 2.4.7 "Focus Visible" Level AA; 2.4.11 "Focus Not Obscured (Minimum)" Level AA (WCAG 2.2). The ring size below is our own rule, from 2.4.13 "Focus Appearance", which is Level AAA
 
 ---
 
@@ -32,7 +32,7 @@ Winston's Sprint 1 ruling: **deferred**. Sprint 2 candidate: **yes, alongside F6
 
 - [ ] All interactive elements (buttons, links, inputs, select, modal close buttons, save card actions) show a clearly visible focus ring when tabbed to
 - [ ] Focus ring uses `:focus-visible` (not bare `:focus`) to avoid showing on mouse click
-- [ ] Focus ring contrast meets WCAG 2.4.11: minimum 3:1 against adjacent colors, minimum area offset 2px, minimum perimeter
+- [ ] Focus ring contrast meets our own rule: minimum 3:1 against adjacent colors, minimum area offset 2px, minimum perimeter
 - [ ] Tab order is logical (document order, no tab traps except modals)
 - [ ] Modal close button is reachable by keyboard; dialog can be dismissed with Escape
 - [ ] E2E test: tab through home page key interactive elements; verify each receives visible focus
