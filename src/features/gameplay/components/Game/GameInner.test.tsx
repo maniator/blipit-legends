@@ -956,6 +956,11 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       settled: true,
     });
 
+    // So the old engine plays, whose games go into the saves.
+    const refuse: NewEngine["start"] = () => {
+      throw new Error("A lineup needs nine batters");
+    };
+
     const startUnsavedGame = async (extra: React.ComponentProps<typeof GameInner> = {}) => {
       let finishSaving = (_id: string) => {};
       const createSave = vi.fn(() => new Promise<string>((resolve) => (finishSaving = resolve)));
@@ -978,7 +983,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
         return null;
       };
       const game = (props: React.ComponentProps<typeof GameInner>) => (
-        <GameProviderWrapper newEngine={makeIdleEngine({ open: openOnNew })}>
+        <GameProviderWrapper newEngine={makeIdleEngine({ open: openOnNew, start: refuse })}>
           <EndGame />
           <GameInner {...extra} {...props} />
         </GameProviderWrapper>
