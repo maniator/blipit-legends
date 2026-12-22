@@ -68,12 +68,8 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
 
   ${mq.tablet} {
     height: 100dvh;
-    overflow: hidden;
+    overflow: hidden auto;
     padding: ${({ theme }) => theme.spacing.lg};
-  }
-  /* Too short for all the controls at once. */
-  ${mq.phoneLandscape} {
-    overflow-y: auto;
   }
 
   ${mq.mobile} {

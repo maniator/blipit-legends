@@ -9,6 +9,7 @@ import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
 
+import ClassicDecision from "./ClassicDecision";
 import { SPEED_STEP_LABELS, SPEED_STEPS } from "./constants";
 import ManagerDecisionValuesPanel from "./ManagerDecisionValuesPanel";
 import ManagerModeControls from "./ManagerModeControls";
@@ -16,8 +17,6 @@ import {
   AutoPlayGroup,
   Button,
   Controls,
-  DecisionArea,
-  DecisionSheet,
   HelpButton,
   PausePlayButton,
   SpeedLabel,
@@ -28,7 +27,6 @@ import {
 import { useGameControls } from "./useGameControls";
 import VolumeControls from "./VolumeControls";
 
-const DecisionPanel = React.lazy(() => import("@feat/gameplay/components/DecisionPanel"));
 const InstructionsModal = React.lazy(() => import("@feat/help/components/InstructionsModal"));
 const SavesModal = React.lazy(() => import("@feat/saves/components/SavesModal"));
 
@@ -119,13 +117,13 @@ const GameControls: React.FunctionComponent<Props> = ({
         typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
         window.matchMedia("(max-width: 768px)").matches;
-      if (!isMobile) return;
       if (open) {
-        if (pausedBeforePanelRef.current === null) {
+        if (isMobile && pausedBeforePanelRef.current === null) {
           pausedBeforePanelRef.current = paused;
           if (!paused) setPaused(true);
         }
       } else if (pausedBeforePanelRef.current !== null) {
+        // Whatever the width is by now: the phone may have been turned while the panel was open.
         const prior = pausedBeforePanelRef.current;
         pausedBeforePanelRef.current = null;
         if (paused !== prior) setPaused(prior);
@@ -133,6 +131,12 @@ const GameControls: React.FunctionComponent<Props> = ({
     },
     [paused, setPaused],
   );
+
+  const handlePauseClick = () => {
+    // A choice made while the panel is open wins over what closing it would restore.
+    pausedBeforePanelRef.current = null;
+    setPaused(!paused);
+  };
 
   const inBroadcast = view === "broadcast";
   const managerControls: React.ComponentProps<typeof ManagerModeControls> = {
@@ -220,7 +224,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             <SpeedRow>
               {gameStarted && !gameOver && (
                 <PausePlayButton
-                  onClick={() => setPaused(!paused)}
+                  onClick={handlePauseClick}
                   aria-label={paused ? "Resume game" : "Pause game"}
                   data-testid="pause-play-button"
                   title={paused ? "Resume" : "Pause"}
@@ -278,13 +282,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         />
       )}
       {!inBroadcast && gameStarted && managerMode && (
-        <React.Suspense fallback={null}>
-          <DecisionArea>
-            <DecisionSheet>
-              <DecisionPanel strategy={strategy} />
-            </DecisionSheet>
-          </DecisionArea>
-        </React.Suspense>
+        <ClassicDecision strategy={strategy} paused={paused} />
       )}
     </>
   );
