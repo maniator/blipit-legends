@@ -80,10 +80,17 @@ export const playTaken = (
 
   const calledAt = delivery.caught + (outcome === "swinging_strike" ? 0.35 : 0.5);
   draft.revealAt = calledAt;
+  const swung = outcome === "swinging_strike";
   draft.highlight = [Math.max(0, delivery.release - 1.5), calledAt + 1];
   if (result === "strikeout") {
     callIt(draft, "ump_plate", calledAt, "strikeout");
-    const end = batter.play("dejected", calledAt + 0.5);
+    // First the swing has to come round, or the hitter to step out of the box.
+    const from = swung
+      ? Math.max(calledAt + 0.5, batter.idleFrom)
+      : hurried
+        ? calledAt + 0.5
+        : batter.play("bat_step_out", calledAt + 0.3, "bat_rest");
+    const end = batter.play("dejected", from);
     headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
     if (event.endsHalf || vary.chance(0.25)) draft.get("P").play("celebrate", calledAt + 0.6);
     if (hurried) return calledAt + 2;
@@ -100,7 +107,6 @@ export const playTaken = (
   callIt(draft, "ump_plate", calledAt, outcome === "ball" ? "ball" : "strike");
   const over = calledAt + 0.8;
   if (hurried) return over;
-  const swung = outcome === "swinging_strike";
   // The ball goes back to the pitcher meanwhile.
   return Math.max(over, unwind(draft, calledAt + 0.1, { swung, vary }) - 1.3);
 };

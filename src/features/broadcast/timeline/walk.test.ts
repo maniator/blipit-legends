@@ -46,7 +46,8 @@ describe("the next hitter", () => {
       for (let t = walk.t0; t < digIn; t += 0.1) {
         const now = sampleRoot(batter, t);
         const close = Math.hypot(now.at[0], now.at[1]) < 5;
-        if (close) expect(now.speed).toBeLessThan(2.12);
+        // Faster than this is a jog.
+        if (close) expect(now.speed).toBeLessThan(2.3);
         last = now;
       }
       expect(Math.hypot(last.at[0], last.at[1])).toBeLessThan(2.2);

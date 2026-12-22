@@ -23,7 +23,7 @@ import numpy as np
 from bake import OUR_LEG, PHASES, ROOT, REST, arm, pack, yaw_pitch_roll
 from bvh import load
 
-SOURCE = "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data"
+SOURCE = "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data"
 FPS = 120
 # (recording, frame near a landing of the left foot, frame near the next one). Several strides of
 # one runner are averaged, which removes the noise and keeps what is their own.
@@ -142,7 +142,7 @@ def cycle(P, Q, flat, first, second):
     feet = []
     for s, down, off, again in (("L", a, left_off, b), ("R", r, right_off, None)):
         if again is None:
-            # The right foot's next landing may be past the end of the clip: use its last one.
+            # A clip may end before the right foot has landed again: then the left one has to do.
             later = [i for i in range(off + 1, len(on[s])) if on[s][i] and not on[s][i - 1]]
             if not later:
                 continue

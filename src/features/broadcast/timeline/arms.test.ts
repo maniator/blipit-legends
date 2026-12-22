@@ -89,8 +89,9 @@ describe("a pinch hitter", () => {
 
 it("nobody's arms go through their body, whatever they come from or go to", async () => {
   const inside: string[] = [];
-  // A quarter of a game: both halves of an inning, new hitters, pitching changes and the late game.
-  const events = playGame(42).events.filter((_, i) => i % 12 < 3);
+  // Pairs of plays all through a game: new hitters, pitching changes, the late game. Every way
+  // from one movement to another has its own test in `poseBlend.test.ts`.
+  const events = playGame(42).events.filter((_, i) => i % 16 < 2);
   await film(events, "realistic", (script, event) => {
     for (const track of script.actors)
       inside.push(

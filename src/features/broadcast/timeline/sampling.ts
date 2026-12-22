@@ -212,7 +212,11 @@ const standsOn = (track: ActorTrack, run: ActorSegment): Side | null => {
   if (!RUNS.has(run.motion) || !before || strideGoesOn(track, before, run)) return null;
   // A moment's idling before the run is part of it.
   const n = track.segments.indexOf(run);
-  const since = planOf(track).starts.find((start) => start.segment === n)?.t ?? run.t0;
+  const { starts } = planOf(track);
+  const own = starts.find((start) => start.segment === n);
+  // Two runs that begin within a moment share one change, which carries the later one's number.
+  const shared = starts.filter((start) => start.segment > n && start.t <= run.t0).pop();
+  const since = (own ?? shared)?.t ?? run.t0;
   const root = sampleRoot(track, since - 1e-4);
   const { at } = sampleRoot(track, run.t0 + SOON);
   const [x, , z] = toLocal(root, 1, [at[0], groundHeight(...root.at), at[1]]);
@@ -248,14 +252,22 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
 };
 
 const TURN_REACH = 0.3;
-/** Radians a second to the left, over a stretch wide enough to lean into and out of a turn. */
-const turningAt = (track: ActorTrack, seg: ActorSegment, t: number): number => {
-  // Whatever way the body faced before the run or turns after it is nothing to lean into.
+/** Too little ground to tell a direction from, metres. */
+const HARDLY = 0.4;
+/**
+ * Radians a second the way ahead bends to the left, over a stretch wide enough to lean into and out
+ * of a turn. Someone who only turns to face another way, or starts or stops, has nothing to lean on.
+ */
+const turningAt = (track: ActorTrack, { seg, t }: { seg: ActorSegment; t: number }): number => {
   const [first, last] = journeyOf(track, seg);
-  const [from, to] = [-TURN_REACH, TURN_REACH].map(
-    (d) => sampleRoot(track, Math.min(last.t1, Math.max(first.t0, t + d))).yaw,
+  const [a, b, c] = [t - TURN_REACH, t, t + TURN_REACH].map(
+    (at) => sampleRoot(track, Math.min(last.t1, Math.max(first.t0, at))).at,
   );
-  return turnBy(0, to - from, 1) / (2 * TURN_REACH);
+  const [came, goes] = [Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1])];
+  if (Math.min(came, goes) < HARDLY) return 0;
+  const before = Math.atan2(b[0] - a[0], b[1] - a[1]);
+  const sure = smooth(clamp01(Math.min(came, goes) / HARDLY - 1));
+  return (sure * turnBy(0, Math.atan2(c[0] - b[0], c[1] - b[1]) - before, 1)) / TURN_REACH;
 };
 
 /** Where someone is, and faces, at a distance along the path. */
@@ -281,7 +293,10 @@ const alongPath = (track: ActorTrack, distance: number): { at: GroundPoint; yaw:
 };
 
 /** The way ahead and behind as someone running sees it, so feet stay put while they turn. */
-const wayOf = (track: ActorTrack, seg: ActorSegment, root: Root, scale: number) => {
+const wayOf = (
+  track: ActorTrack,
+  { seg, root, scale }: { seg: ActorSegment; root: Root; scale: number },
+) => {
   const [first, last] = journeyOf(track, seg);
   const [begin, end] = [first.t0, last.t1].map((t) => sampleRoot(track, t));
   return (ahead: number): { x: number; z: number; yaw: number } => {
@@ -310,8 +325,8 @@ const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root
     travelled: root.travelled / scale,
     footfalls: footfallsOf(track, seg, scale),
     ...(RUNS.has(seg.motion) && {
-      turning: turningAt(track, seg, t),
-      way: wayOf(track, seg, root, scale),
+      turning: turningAt(track, { seg, t }),
+      way: wayOf(track, { seg, root, scale }),
     }),
   });
 };
@@ -469,6 +484,8 @@ const LONGEST = 1.6;
 
 /** Sharper than this, radians, and the feet have to come round before anyone can run. */
 const ABOUT = 1.75;
+/** Shortest time, seconds, in which a heel comes off the ground. */
+const PEELS = 0.14;
 /** How far, metres, a body gets ahead of a foot before the foot has to leave the ground. */
 const LEFT_BEHIND = 0.42;
 
@@ -609,7 +626,9 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
   if (change.off) {
     const { from, before, feet } = change.off;
     const swing = ({ lifts, lands }: FirstStep) => (t - lifts) / (lands - lifts);
-    const heel = ({ lifts }: FirstStep) => clamp01((t - change.t0) / Math.max(1e-6, lifts - change.t0)); // prettier-ignore
+    // The foot that leaves at once still peels its heel off first.
+    const heel = ({ lifts }: FirstStep) =>
+      clamp01((t - change.t0) / Math.max(PEELS, lifts - change.t0));
     const landing = (foot: FirstStep) => rebasePose(foot.pose, foot.root, root, scale);
     return applyPushOff(pose, {
       stood: rebasePose(before, from, root, scale),
@@ -629,6 +648,7 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     turned: turnedSince(track, change.t0, t),
     travelled: [x, z],
     progress: (t - change.t0) / (change.t1 - change.t0),
+    seconds: change.t1 - change.t0,
   });
 };
 

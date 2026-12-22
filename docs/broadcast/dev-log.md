@@ -2,6 +2,14 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Smoother running, arms and substitutes
+
+- Jog and run come from recorded people. Runs push off from where the feet stand, and a foot comes down on every bag.
+- Arms swing from the shoulder between movements instead of moving in a straight line through the chest.
+- Hips come down for a push-off gradually. They used to drop for a single frame at each stride, which looked choppy.
+- People lean by the way they travel, never by the way they face.
+- Pinch hitters stroll out of the dugout on their own side of the bat and take a practice swing.
+
 ## 2026-12-21 — Review findings and lighter ballpark
 
 - Long hits cut to the outfielder; the lens no longer snaps; walks reach first at Fast; fielders follow the ball and stand down.

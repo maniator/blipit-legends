@@ -3,7 +3,9 @@ import { distance, yawToward } from "@feat/broadcast/field/geometry";
 
 import type { PathKey } from "./types";
 
+/** Seconds between keys at a steady speed, and while it changes. */
 const KEY_STEP = 0.12;
+const FINE_STEP = 0.04;
 
 /** Radius of a turn at full speed, metres. Tighter than this and nobody could lean into it. */
 const TURN_RADIUS = 6;
@@ -76,9 +78,13 @@ const roundedRoute = (corners: GroundPoint[]): Route => {
         [over, to],
       ]) {
         const angle = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+        // Corners close together can leave no room for the whole curve: never go back for it.
+        const backwards = angle * radius < 0;
         const count = Math.max(1, Math.ceil(Math.abs(angle) / 0.09));
-        for (let n = a === from ? 0 : 1; n <= count; n++)
-          points.push(onTurn(turn, a + (angle * n) / count));
+        if (!backwards)
+          for (let n = a === from ? 0 : 1; n <= count; n++)
+            points.push(onTurn(turn, a + (angle * n) / count));
+        else if (b === over) points.push(corners[i]);
         if (b === over) stops.push(points.length - 1);
       }
     } else {
@@ -149,12 +155,20 @@ export const travel = (
   };
   const headingAt = (d: number): number => yawToward(pointAt(d - 0.4), pointAt(d + 0.4));
 
-  const steps = Math.max(2, Math.ceil(span / KEY_STEP));
   const keys: PathKey[] = [];
-  for (let i = 1; i <= steps; i++) {
-    const s = (span * i) / steps;
-    const d = i === steps ? total : covered(s);
-    keys.push({ t: t0 + s, at: pointAt(d), yaw: headingAt(d) });
+  let since = 0;
+  for (const [until, step] of [
+    [up, FINE_STEP],
+    [span - down, KEY_STEP],
+    [span, FINE_STEP],
+  ]) {
+    const steps = Math.ceil((until - since) / step - 1e-6);
+    for (let i = 1; i <= steps; i++) {
+      const s = since + ((until - since) * i) / steps;
+      const d = span - s < 1e-6 ? total : covered(s);
+      keys.push({ t: t0 + s, at: pointAt(d), yaw: headingAt(d) });
+    }
+    since = until;
   }
   return { keys, topSpeed: top };
 };
