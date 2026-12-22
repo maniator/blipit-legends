@@ -1286,6 +1286,19 @@ Almost every 3D pull request adds a line to `docs/broadcast/regressions.md`, `do
 
 - **Done when:** Each entry has its own file, the tables in `docs/e2e-testing.md` sit next to the tests they describe, and the credits page shows the same as before.
 
+### Story 22.9: PostHog instead of Google Analytics
+
+The owner on 2026-12-22: "Can we add proper posthog analytics to blipit so everything in the studio is using the same analytics suite as best as possible?", and "Yes replace it" about Google Analytics. How it works: `docs/analytics.md`.
+
+- **Done when:** The game and the help pages report page views and every event they had to BlipIt's own PostHog project, from `blipit.net` only, without cookies, saved ids, recordings, IP addresses or names. Google Analytics is gone and its cookies are removed. The Privacy section says so. Events are seen arriving from the live site.
+
+### Story 22.10: Ask before cookies and recordings
+
+The owner on 2026-12-22 leans towards cookies and recordings, only for players who say yes to a small question. Nothing goes live before they have seen pictures of it.
+
+- **Done when:** Players are asked once and can change their answer later. Without a yes, everything stays as in 22.9. Recordings hide what people type and name. The rules for children have been checked, and the owner has approved the question and what a recording shows.
+- **Depends on:** 22.9
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.

@@ -64,20 +64,8 @@ const isVercelBuild = process.env.VERCEL === "1";
       }
     };
   }
-
-  if (window.location.hostname === "blipit.net") {
-    const s = document.createElement("script");
-    s.async = true;
-    s.src = "https://www.googletagmanager.com/gtag/js?id=G-EBR970J2BS";
-    document.head.appendChild(s);
-    window.dataLayer = window.dataLayer || [];
-    function gtag() {
-      window.dataLayer.push(arguments);
-    }
-    gtag("js", new Date());
-    gtag("config", "G-EBR970J2BS");
-  }
 </script>
+<script is:inline defer src="/visits.js" data-page="help"></script>
 <script>
   import "../scripts/inGame";
   import "../scripts/music";
