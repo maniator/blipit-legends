@@ -1,0 +1,256 @@
+import type { Bag, FieldSpot, PlayerId, Side, TeamSheet } from "./people";
+import type {
+  FieldIntent,
+  GroundSpot,
+  Order,
+  PitchKind,
+  PlateSpot,
+  Question,
+  RunIntent,
+  Strategy,
+  SwingAnswer,
+} from "./seats";
+
+export interface Rules {
+  innings: number;
+  /** Start extra half-innings with a runner on second. */
+  extraInningRunner: boolean;
+}
+
+/** Fixed at the first pitch and never changed. */
+export interface Setup {
+  gameId: string;
+  seed: number;
+  teams: readonly [TeamSheet, TeamSheet];
+  rules: Rules;
+  /** Keep where everyone was during each play, for a picture. Off for skipped games. */
+  tracks: boolean;
+}
+
+export interface OnBase {
+  id: PlayerId;
+  /** The pitcher charged if this runner scores. */
+  pitcher: PlayerId;
+  /** False for a runner who reached on an error or started the inning on second. */
+  earned: boolean;
+}
+
+export type PitchOrder = "take" | "swing" | "protect" | "bunt" | null;
+
+export interface TeamNow {
+  batting: PlayerId[];
+  /** Index in `batting` of the batter who is up, or up next. */
+  up: number;
+  fielders: Record<FieldSpot, PlayerId>;
+  bench: PlayerId[];
+  bullpen: PlayerId[];
+  /** Out of the game for good. */
+  used: PlayerId[];
+  pitches: number;
+  battersFaced: number;
+  strategy: Strategy;
+  shift: boolean;
+}
+
+/** Everything the next pitch depends on, and nothing else. */
+export interface Situation {
+  inning: number;
+  batting: Side;
+  outs: number;
+  balls: number;
+  strikes: number;
+  score: [number, number];
+  bases: [OnBase | null, OnBase | null, OnBase | null];
+  teams: [TeamNow, TeamNow];
+  /** Counts up with every pitch; part of the key for every random draw. */
+  pitchNo: number;
+  /** Order for the next pitch only. */
+  order: PitchOrder;
+  /** Runner told to go on the next pitch. */
+  going: PlayerId | null;
+  /** Manager questions already answered for this batter, by side and group. */
+  asked: string[];
+  /** Outs the fielders gave away this half inning; runs after a third one are not earned. */
+  missedOuts: number;
+}
+
+export interface PitchPlan {
+  kind: PitchKind;
+  target: PlateSpot;
+}
+
+export interface PitchFlight {
+  kind: PitchKind;
+  /** Metres a second at release. */
+  speed: number;
+  /** Seconds from release to the plate. */
+  arrives: number;
+  /** Where it truly crosses. */
+  spot: PlateSpot;
+  /** How far the batter's eye is off for this pitch. */
+  seen: PlateSpot;
+}
+
+export interface Launch {
+  /** Metres a second off the bat. */
+  speed: number;
+  /** Degrees above the ground; negative is into it. */
+  angle: number;
+  /** Degrees from center field; 45 is the first-base line, -45 the third-base line. */
+  spray: number;
+}
+
+export interface FielderNow {
+  id: PlayerId;
+  spot: FieldSpot;
+  x: number;
+  z: number;
+  /** Metres a second. */
+  speed: number;
+  /** Metres a second on a throw. */
+  arm: number;
+  /** Tick until which this fielder can't move or play the ball. */
+  busyUntil: number;
+}
+
+export interface RunnerNow {
+  id: PlayerId;
+  /** 0 is the batter's box. */
+  from: 0 | 1 | 2 | 3;
+  /** Last bag touched. */
+  touched: 0 | Bag;
+  /** Metres run from home along the bases. */
+  along: number;
+  speed: number;
+  /** Tick from which this runner may move. */
+  starts: number;
+  /** Has to go back and touch `from` after a catch. */
+  mustReturn: boolean;
+  done: "out" | "scored" | null;
+}
+
+/** A ball's whole path from one release, so any tick can be read without stepping there. */
+export interface BallPath {
+  from: GroundSpot;
+  /** Unit direction along the ground. */
+  dir: GroundSpot;
+  startTick: number;
+  /** Seconds in the air, 0 for a ball on the ground from the start. */
+  hang: number;
+  /** Metres covered in the air. */
+  carry: number;
+  /** Metres above the hand or bat at the top. */
+  peak: number;
+  /** Metres a second when it starts to roll. */
+  roll: number;
+  /** Metres from the start at which a wall stops it. */
+  wall: number;
+  /** Leaves the field of play, and when. */
+  leaves: { tick: number; how: "fence" | "bounce" } | null;
+}
+
+export type BallNow =
+  | { mode: "batted" | "loose"; path: BallPath }
+  | { mode: "thrown"; path: BallPath; to: Bag; wild: boolean }
+  | { mode: "held"; by: PlayerId; since: number };
+
+export interface OutMade {
+  id: PlayerId;
+  how: "strikeout" | "caught" | "force" | "tag" | "doubledOff" | "infieldFly";
+  /** Everyone who handled the ball on the way to the out, last one makes it. */
+  credit: PlayerId[];
+  tick: number;
+}
+
+/** Where everyone was, sampled every `every` ticks. Centimetres, so it stays small. */
+export interface Track {
+  every: number;
+  who: PlayerId[];
+  /** One row per sample: x and z for each of `who`, then the ball's x, height and z. */
+  rows: number[][];
+}
+
+export interface LivePlay {
+  tick: number;
+  start: "contact" | "steal" | "loose";
+  launch: Launch | null;
+  ball: BallNow;
+  fielders: FielderNow[];
+  /** Lead runner first; the batter, if running, last. */
+  runners: RunnerNow[];
+  outsBefore: number;
+  outs: OutMade[];
+  scored: { id: PlayerId; tick: number }[];
+  /** Every bag touched for the first time in this play. */
+  reached: { id: PlayerId; bag: Bag; tick: number }[];
+  /** Players who handled the ball since the last out. */
+  handled: PlayerId[];
+  errors: { id: PlayerId; tick: number }[];
+  caught: boolean;
+  infieldFly: boolean;
+  over: "fence" | "bounce" | null;
+  throws: number;
+  /** Ticks in a row in which nothing was left to happen. */
+  quiet: number;
+  /** Steady control from people, with the tick it came in. */
+  control: Record<PlayerId, { tick: number; intent: FieldIntent | RunIntent }>;
+  /** What each player is trying to do, renewed every few ticks. */
+  intents: Record<PlayerId, FieldIntent | RunIntent>;
+  track: Track | null;
+}
+
+export type BatterResult =
+  | "single"
+  | "double"
+  | "triple"
+  | "homeRun"
+  | "walk"
+  | "intentionalWalk"
+  | "hitByPitch"
+  | "strikeout"
+  | "out"
+  | "error"
+  | "fieldersChoice"
+  | "sacrificeFly";
+
+/** What the referee decided once the ball is dead. */
+export interface Ruling {
+  outs: OutMade[];
+  runs: { id: PlayerId; pitcher: PlayerId; earned: boolean; battedIn: boolean }[];
+  bases: Situation["bases"];
+  /** Null when the batter is still up. */
+  batter: BatterResult | null;
+  count: { balls: number; strikes: number };
+}
+
+export type Call = "ball" | "calledStrike" | "swingingStrike" | "foul" | "inPlay" | "hitBatter";
+
+/**
+ * Where the game stands within a pitch. Plain data, so a game can be saved at any of them.
+ * The ball is live from `flight` until `dead`.
+ */
+export type Phase =
+  | { at: "between" }
+  | { at: "set" }
+  | { at: "delivery"; plan: PitchPlan }
+  | { at: "flight"; flight: PitchFlight }
+  | { at: "plate"; flight: PitchFlight; swing: SwingAnswer; bunt: boolean }
+  | { at: "live"; play: LivePlay; call: Call | null }
+  | { at: "dead"; ruling: Ruling }
+  | { at: "final" };
+
+export interface Game {
+  engine: string;
+  setup: Setup;
+  now: Situation;
+  phase: Phase;
+  /** Seats a person holds, as `seatKey` strings. Every other seat is the computer's. */
+  held: string[];
+  open: Question | null;
+  /** Orders waiting for a legal moment. */
+  waiting: Order[];
+  /** Number of the next event. */
+  nextEvent: number;
+}
+
+export type StopAt = "tick" | "phase" | "pitch" | "half" | "final";

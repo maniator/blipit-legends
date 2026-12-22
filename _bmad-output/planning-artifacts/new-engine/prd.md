@@ -140,6 +140,14 @@ A part may only use the parts below it, and an automatic check enforces that. Br
 
 The engine is its own package in the same repository: `packages/engine`, named `@blipit/engine`. The app imports it like any library. [Turborepo](https://turborepo.com) (free, MIT license) runs each package's checks and skips the ones nothing touched. The screens stay where they are for now, because about 30 open pull requests would clash if they moved. They become a package of their own once those are in.
 
+**The engine is the gameplay, and nothing else.** Teams, stats and leagues go in a second package beside it, with its own requirements, written in the thread "Plan the teams, stats and leagues module".
+
+| Part                  | Owns                                                                                                                                                                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Engine**            | One game. It takes two team sheets, frozen at the first pitch, with a number for how rested each player is. It returns the score, box score, play list and pitches thrown. The box score is here because hits, errors and earned runs depend on the play |
+| **Teams and leagues** | Everything between games: making teams, schedule, rotation, rest, season and career totals, standings, champion. Later injuries, trades, playoffs and awards. It uses the engine's types; the engine never uses it                                       |
+| **App**               | Screens and the database                                                                                                                                                                                                                                 |
+
 ### One pitch, step by step
 
 <!-- fig:pitch -->
@@ -325,7 +333,7 @@ _Serves UJ-4 and UJ-5._
 - **FR-27.** Skipped league games are played by this engine and leave the same kind of box score, stats and pitcher tiredness as a watched game.
 - **FR-28.** Box score and career totals can be rebuilt from the events and match in every game, checked before the events are deleted.
 
-FR-29 to FR-35 are under [Leagues](#leagues).
+FR-29 to FR-36 are under [Leagues](#leagues).
 
 ### Speed and quality
 
@@ -425,6 +433,7 @@ The limits are first settings. Piece 1 measures real games and corrects them.
 | Batter and pitcher rows, per game | About 15 KB (worked out, not measured) | None                                                  |
 | Events of one game                | Measured in piece 1                    | 500 KB, deleted once the game is finished and settled |
 | A 56-game season                  | About 3 MB at those limits             | None                                                  |
+| A skipped game                    | Box and line score, no play list       | Set in piece 1; the league plan reaches 1,440 games   |
 
 Saved games stay limited to three, counting both engines together. Today a fourth deletes the oldest; [pull request 320](https://github.com/maniator/blipit-legends/pull/320) adds a warning first, and that stays. Importing can go past three today and will follow the same rule. A league game in progress never counts.
 
@@ -521,12 +530,16 @@ Today that third moment does harm. Pitcher rest and career history for the game 
 - **FR-34.** One backup file restores everything. _Check: export, clear the device, import. Every collection matches and a live game continues identically. A damaged or newer file changes nothing. An import cut short leaves the old data or the new, never a mix._
 - **FR-35.** Old saves stay readable after the old engine is gone. _Check: with its code removed, real old saves all list, show teams, score, inning and play list, and export. None is changed or deleted._
 
+- **FR-36.** Leaving a league game and coming back continues it exactly where it was. _Check: leave by the back button, by another page, by closing the tab and by a crash, each in the middle of a play, with a prompt open, between innings and in extra innings. Come back from the season page, the schedule and the home page. The same score, count, runners, pitcher, prompt and play list are there, and the finished game matches one never left._
+
 ### Not built, now or in version 1
+
+Every league plan in the backlog was checked against this design, and none is blocked.
 
 - **Playoffs.** The champion is the best record. The league plan has brackets in a later version. Nothing here blocks them: games always have a winner, and a playoff game is an ordinary scheduled game.
 - Longer seasons, more or fewer than eight teams, divisions.
 - Choosing your own starting pitcher for a league game. It needs a new control on screen.
-- Injuries, trades, awards and season archives. They need up to two more collections, which makes 15 of the 16.
+- Injuries, trades, awards and season archives. They need up to two more collections, which makes 15 of the 16. The current RxDB release allows only 13, though. So once the old engine is gone, its two collections are opened only to view old saves, and everything fits in 13. Until then RxDB isn't upgraded.
 
 ## How real it must be
 
@@ -579,7 +592,7 @@ flowchart LR
 
 | Step               | What has to be true                                                                                                                                                                                                                |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hidden to opt-in   | Every Manager Mode item passes, and so does every check in FR-1 to FR-35, on test games                                                                                                                                            |
+| Hidden to opt-in   | Every Manager Mode item passes, and so does every check in FR-1 to FR-36, on test games                                                                                                                                            |
 | Opt-in to default  | Every realism range is met. 50 full browser games finish on phone, tablet and desktop sizes. NFR-1 and NFR-2 are met on a real phone. You watch three full games and nothing breaks the TV illusion. Going back has been rehearsed |
 | Old engine removed | Straight after it becomes the default. Every check above has passed, no bug that loses data or a manager function is open, and the backup file and the viewer for old saves are live. No waiting period, since this is a beta      |
 
@@ -633,7 +646,7 @@ flowchart LR
 | **2. Pitch, swing and call**                                                            | "Simulate real pitch locations"             | Strikeouts, walks and called strikes are in range                                                              |
 | **3. Ball, fielders and runners**                                                       | "Add real hit locations and fielding"       | Hits, errors, double plays and steals are in range, and every play ends                                        |
 | **4. Manager Mode and screens**                                                         | New                                         | Every item on the list passes, with no visible screen change. The steal chance is rechecked once piece 3 is in |
-| **5. Records and league games**                                                         | "Fix intentional walks and other game bugs" | Resuming is exact, old saves are untouched, skipped and watched games match, FR-29 to FR-35 pass               |
+| **5. Records and league games**                                                         | "Fix intentional walks and other game bugs" | Resuming is exact, old saves are untouched, skipped and watched games match, FR-29 to FR-36 pass               |
 | **6. 3D and Classic playback**                                                          | The 3D lead's thread                        | Catches and tags land on the recorded moment                                                                   |
 
 Piece 1 goes alone until its interfaces are merged. Then 2, 3 and 4 run together, 5 starts on saves, and 6 starts on sample plays. Pieces 2, 3 and 5 belong to threads that finish their current work first. Every piece is its own pull request to the main branch, with a full code review and a game review. The saved-game layout is settled in piece 1, so piece 5 builds on a fixed one. The last pull request deletes the old engine.
@@ -642,11 +655,8 @@ Piece 1 goes alone until its interfaces are merged. Then 2, 3 and 4 run together
 
 None of these stops piece 1.
 
-1. **Changes to leagues you would notice.** Say so if you want any of these left alone.
-   - At the switch, for every season: skipped games are real, a game that has begun can't be restarted, starting pitchers take turns, and games you watch or manage tire pitchers too.
-   - Only for seasons begun after it: tired pitchers do up to 12% worse, tied teams are split by the games between them, home games are evened out, and turning off the designated hitter makes pitchers bat.
-2. **Defensive shift.** The majors banned it in 2023, and it is off by default here. Plan: keep the button as it is. It could become a legal version, with two infielders on each side of second.
-3. **Combined walk-or-steal prompt.** It can't come up today, because its conditions rule each other out. Plan: keep it listed and note that.
+1. **Defensive shift.** The majors banned it in 2023, and it is off by default here. Plan: keep the button as it is. It could become a legal version, with two infielders on each side of second.
+2. **Combined walk-or-steal prompt.** It can't come up today, because its conditions rule each other out. Plan: keep it listed and note that.
 
 ### Assumed, not confirmed
 

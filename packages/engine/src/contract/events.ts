@@ -1,0 +1,86 @@
+import type {
+  BatterResult,
+  Call,
+  Game,
+  Launch,
+  OutMade,
+  PitchFlight,
+  Ruling,
+  Situation,
+  Track,
+} from "./game";
+import type { Bag, PlayerId, Side } from "./people";
+import type { AskKind, DecidedBy, Order, Question, Seat } from "./seats";
+
+export type RefusalReason =
+  | "noSuchQuestion"
+  | "notAnOption"
+  | "notInGame"
+  | "alreadyUsed"
+  | "ballIsLive"
+  | "ballIsDead"
+  | "seatNotHeld"
+  | "gameOver";
+
+/** What moving a game on gives back. */
+export interface Advance {
+  game: Game;
+  events: GameEvent[];
+}
+
+/** One recorded fact. Screens, the picture, stats and saves all read these and nothing else. */
+export type GameEvent = { n: number; pitchNo: number } & EventBody;
+
+export type EventBody =
+  | { type: "gameStart" }
+  | { type: "halfStart"; inning: number; batting: Side; runnerOnSecond: PlayerId | null }
+  | { type: "asked"; question: Question }
+  | {
+      type: "decided";
+      seat: Seat;
+      kind: AskKind;
+      by: DecidedBy;
+      value: unknown;
+      /** Chance of success the seat was shown or worked out, if there was one. */
+      chance: number | null;
+    }
+  | { type: "ordered"; order: Order }
+  | { type: "refused"; reason: RefusalReason }
+  | { type: "seat"; seat: Seat; holder: "person" | "computer" }
+  | { type: "pitch"; pitcher: PlayerId; batter: PlayerId; flight: PitchFlight }
+  | {
+      type: "call";
+      call: Call;
+      /** Balls and strikes before the pitch. */
+      count: { balls: number; strikes: number };
+      /** False when the umpire missed a taken pitch. */
+      correct: boolean;
+    }
+  | { type: "contact"; batter: PlayerId; launch: Launch }
+  | { type: "going"; runner: PlayerId; to: Bag }
+  | { type: "infieldFly" }
+  | { type: "fielded"; by: PlayerId; inAir: boolean; tick: number }
+  | { type: "misplayed"; by: PlayerId; how: "drop" | "throw"; tick: number }
+  | { type: "threw"; by: PlayerId; to: Bag; tick: number }
+  | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
+  | { type: "out"; out: OutMade }
+  | { type: "ballOver"; how: "fence" | "bounce"; tick: number }
+  /** The last-resort stop: a play ran too long and runners were sent to their bags. */
+  | { type: "stopped"; tick: number }
+  | {
+      type: "playOver";
+      batting: Side;
+      batter: PlayerId;
+      pitcher: PlayerId;
+      ruling: Ruling;
+      steal: { runner: PlayerId; to: Bag; safe: boolean } | null;
+      errors: PlayerId[];
+      track: Track | null;
+      /** Score, outs, count and bases right after the play. */
+      after: Pick<Situation, "score" | "outs" | "balls" | "strikes" | "bases">;
+    }
+  | { type: "halfEnd"; inning: number; batting: Side }
+  | { type: "gameEnd"; score: [number, number]; walkOff: boolean };
+
+export type EventOf<T extends EventBody["type"]> = Extract<GameEvent, { type: T }>;
+export type { BatterResult };

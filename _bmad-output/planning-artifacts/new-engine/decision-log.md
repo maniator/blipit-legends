@@ -10,6 +10,9 @@
 - 8:17 PM: remove the old engine as soon as the new one is ready, since this is a beta. No 90-day wait. Unfinished old games become view and export only.
 - 8:17 PM: spell out the database and leagues, and commit the requirements to the repository.
 - 8:23 PM: asked whether to use an open source event emitter. Answer below.
+- 8:34 PM: "Lgtm too" to the database and leagues section and its league changes (no restart, rotation, all games tire pitchers; for new seasons tired pitchers do worse, head-to-head tiebreak, even home games, pitchers bat with the DH off).
+- 8:34 PM: leaving a league game loses it today. The new engine gets its own requirement for that, FR-36.
+- 8:36 PM: "The engine is the gameplay, not the stats etc." Teams, stats and leagues become a second package with its own PRD.
 - Earlier: playing it yourself is not V1 but must be supportable. Challenges approved, then paused.
 
 ## Settled in party mode, round 2 (Samus, Cloud, Buck, John, Link; Sally in round 1)
@@ -55,3 +58,11 @@
 ## Interfaces
 
 In `packages/engine/src/contract`. `advance(game, { answer?, orders?, until })` returns `{ game, events }`. An open question pauses the game. Folders: `packages/engine/src/{contract,math,random,people,physics,brains,referee,steps,book,testing}`; in the app, `src/features/gameplay/engineAdapter`, `src/storage/engine` and `src/features/league/engineSim`.
+
+## Backlog league plans, checked 2026-12-21
+
+- Sources: `league-mode-distillate/`, `docs/pre-v2-backlog.md`, `docs/league-v1-followup/08-deferred-to-v2.md`. None is blocked.
+- RxDB 17.7.2 allows 13 open collections, against 16 in our 17.0.0-beta.7. After the old engine goes, `saves` and `events` are opened only on demand.
+- Seasons of 480 to 1,440 games are planned, so skipped games keep no play list, and totals are recounted only for the two teams that played.
+- Replaying a game from its seed works only on the engine version that played it. Later, the stored play list is shown.
+- Awards need putouts, assists and errors per fielder and inherited runners per pitcher, so the book records them.

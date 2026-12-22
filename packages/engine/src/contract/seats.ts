@@ -1,0 +1,88 @@
+import type { Bag, PlayerId, Side } from "./people";
+
+/** The place where decisions for one manager or one player are made. */
+export type Seat = { side: Side; role: "manager" } | { side: Side; role: "player"; id: PlayerId };
+
+/** A spot at the plate. The strike zone runs from -1 to 1 both ways; x grows toward first base. */
+export interface PlateSpot {
+  x: number;
+  y: number;
+}
+
+/** A spot on the field in metres: x toward the first-base side, z negative toward center field. */
+export type GroundSpot = readonly [x: number, z: number];
+
+export type PitchKind = "fastball" | "breaking" | "changeup";
+export type Strategy = "balanced" | "aggressive" | "patient" | "contact" | "power";
+
+export type SwingAnswer =
+  | { swing: false }
+  /** `at` is seconds after release; `aim` is where the barrel goes. */
+  | { swing: true; at: number; aim: PlateSpot };
+
+export type FieldIntent =
+  | { do: "hold" }
+  | { do: "go"; to: GroundSpot }
+  | { do: "cover"; bag: Bag }
+  | { do: "throw"; bag: Bag };
+
+export type RunIntent = { do: "hold" } | { do: "advance" } | { do: "retreat" };
+
+/**
+ * Everything a seat can be asked: what it is told, and the shape of its answer.
+ * A new decision is a new line here; nothing else about seats changes.
+ */
+export interface AskMap {
+  // Manager, asked once between pitches
+  steal: { context: { runner: PlayerId; to: Bag; chance: number }; answer: "go" | "hold" };
+  bunt: { context: { batter: PlayerId }; answer: "bunt" | "swingAway" };
+  count30: { context: { batter: PlayerId }; answer: "take" | "swing" | "noOrder" };
+  count02: { context: { batter: PlayerId }; answer: "protect" | "normal" };
+  intentionalWalk: { context: { batter: PlayerId }; answer: "walk" | "pitch" };
+  pinchHitter: {
+    context: { batter: PlayerId; bench: PlayerId[] };
+    answer: { send: PlayerId } | { style: Strategy } | "stay";
+  };
+  shift: { context: { batter: PlayerId }; answer: "shift" | "normal" };
+  // One player, asked once at a moment of the pitch
+  pitch: { context: { batter: PlayerId }; answer: { kind: PitchKind; target: PlateSpot } };
+  swing: {
+    /** What a batter can see on the way in, not where the pitch will end up. */
+    context: { kind: PitchKind; seen: PlateSpot; arrives: number; balls: number; strikes: number };
+    answer: SwingAnswer;
+  };
+}
+export type AskKind = keyof AskMap;
+
+export type Question = {
+  [K in AskKind]: {
+    id: string;
+    kind: K;
+    seat: Seat;
+    context: AskMap[K]["context"];
+    /** What no answer means. Always "do nothing", never the computer's choice. */
+    ifSilent: AskMap[K]["answer"];
+  };
+}[AskKind];
+
+export type QuestionOf<K extends AskKind> = Extract<Question, { kind: K }>;
+
+/** Who made a decision. `timeout` and `skip` both use the question's `ifSilent`. */
+export type DecidedBy = "person" | "skip" | "timeout" | "computer";
+
+export type Answer =
+  | { question: string; by: "person"; value: AskMap[AskKind]["answer"] }
+  | { question: string; by: "skip" | "timeout" };
+
+/** Things a seat does without being asked. Applied at the next legal moment, or refused. */
+export type Order =
+  | { do: "substitute"; side: Side; out: PlayerId; in: PlayerId }
+  | { do: "changePitcher"; side: Side; in: PlayerId }
+  | { do: "strategy"; side: Side; value: Strategy }
+  | { do: "shift"; side: Side; on: boolean }
+  /** A person sits down in a seat, or leaves it to the computer. Allowed at any moment. */
+  | { do: "takeSeat"; seat: Seat }
+  | { do: "leaveSeat"; seat: Seat }
+  /** Steady control of one player while the ball is live. The latest one holds. */
+  | { do: "field"; side: Side; id: PlayerId; intent: FieldIntent }
+  | { do: "run"; side: Side; id: PlayerId; intent: RunIntent };

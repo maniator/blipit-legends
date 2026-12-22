@@ -1,1 +1,2 @@
-export { diceFor, draw } from "./random";
+export type * from "./contract";
+export { diceFor } from "./random";
