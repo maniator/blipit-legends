@@ -78,6 +78,9 @@ export const RESULT: Record<BattedResult, string[]> = {
     "That one gets away, and {batter} is aboard on an error.",
     "An error! {batter} is standing on first.",
     "They'll charge an error there. {batter} reaches.",
+    "{ifRecorded}That one gets away! Safe on the error.",
+    "{ifRecorded}They can't make the play! That's an error.",
+    "{ifRecorded}An error! And the batter is safe at first.",
   ],
   double_play: [
     "To second for one, back to first, double play!",
