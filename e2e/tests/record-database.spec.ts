@@ -103,11 +103,13 @@ test("record the app's database", async ({ page }) => {
   await expect(page.getByTestId("game-over-banner")).not.toBeVisible();
   await saveAndSettle(page);
 
-  // A mascot picked by hand.
+  // A mascot picked by hand, on a team with plain caps and sleeves and a jersey of its own.
   await page.goto("/teams");
   await page.getByTestId("custom-team-edit-button").first().click();
   await page.getByTestId("mascot-picker-toggle").click();
   await page.getByRole("radio", { name: "Fox", exact: true }).check();
+  await page.getByTestId("logo-on-uniforms").uncheck();
+  await page.getByTestId("ct-jersey-front").getByRole("radio", { name: "Big mascot" }).check();
   await page.getByTestId("custom-team-save-button").click();
   await expect(page.getByTestId("custom-team-list")).toBeVisible();
 

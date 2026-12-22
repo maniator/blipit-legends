@@ -935,6 +935,11 @@ development_status:
     priority: P2
     description: "Story 21.10: PR 464 in the app. 3D caps and jerseys in review"
 
+  21-15-choose-the-teams-jerseys:
+    status: in-progress
+    priority: P2
+    description: "Story 21.15: Front and stripes in the team editor"
+
   epic-21-retrospective:
     status: optional
     description: "Epic 21 retrospective"

@@ -1,7 +1,9 @@
+import type { JerseyStripes } from "@blipit/league";
 import { Color } from "three";
 
 import type { CharacterSpec, TeamLook } from "../types";
 import type { Identity } from "./identity";
+import { automaticStripes, stripesAt } from "./stripes";
 import { trait } from "./traits";
 
 /**
@@ -32,18 +34,16 @@ export interface Outfit {
   trimming: Trimming;
 }
 
-const STYLES: readonly Trimming[] = [
-  [1, 1, 0],
-  [0, 1, 0],
-  [0, 0, 1],
-  [1, 0, 0],
-];
-/** Every club keeps one style. Only home whites have pinstripes. */
-export const trimmingOf = (look: TeamLook): Trimming => {
-  const club = `${look.primary}${look.secondary}${look.abbreviation}`;
-  const style = STYLES[Math.floor(trait(club, "uniform-style") * STYLES.length)];
-  return style[2] && !look.home ? [0, 1, 0] : style;
+const TRIMMINGS: Record<JerseyStripes, Trimming> = {
+  front: [1, 0, 0],
+  sleeves: [0, 1, 0],
+  frontAndSleeves: [1, 1, 0],
+  pinstripes: [0, 0, 1],
+  none: [0, 0, 0],
 };
+/** Every club keeps one style: the one its user picked, or an automatic one. */
+export const trimmingOf = (look: TeamLook): Trimming =>
+  TRIMMINGS[stripesAt(look.logo?.jersey?.stripes ?? automaticStripes(look), look.home)];
 
 const HOME_WHITE = 0xe9e8e4;
 const ROAD_GRAY = 0x9ea2a7;

@@ -2,6 +2,13 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Jerseys with the logo on the front
+
+- The front of a jersey has the hat logo over the heart instead of the abbreviation, unless the team's user picked something else in the editor: the short name, a small mascot or a big one. Teams that took their logo off keep the short name.
+- The stripes can be picked too, or none. Automatic ones are the same as before for every team (`characters/stripes.ts`, compared with the old code for 5,000 pairs of colors).
+- The logo on the chest is a third drawing on the team's texture, so a team now has one texture for home and one for the road. On white and gray the letter wears the club's color, since the cream of the cap would vanish there. On a shirt of its own color a mascot has a wider light line around it.
+- Letters show until the drawings are ready. No file is downloaded for any of this.
+
 ## 2026-12-22 — Team logos on uniforms
 
 - Players and coaches wear their team's mascot on the left sleeve, 8.8 cm wide, and its letter on the front of caps and batting helmets. Catcher's helmets have none, because the mask is in front. The league's mark keeps its places.

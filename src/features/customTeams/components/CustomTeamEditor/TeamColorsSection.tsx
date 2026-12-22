@@ -28,7 +28,7 @@ import {
   SwatchLabel,
   SwatchRadio,
 } from "./teamColorsStyles";
-import UniformPreview from "./UniformPreview";
+import UniformPreview, { lettersOf } from "./UniformPreview";
 
 type ColorFieldProps = {
   id: string;
@@ -109,9 +109,10 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({
     colors.primary !== colors.secondary &&
     [home.capLetter, home.lettering, road.lettering].includes(colors.secondary);
   const paleMain = road.jersey !== colors.primary;
-  const letters = (state.abbreviation.trim() || "BL").toUpperCase();
+  const letters = lettersOf(state.abbreviation);
   const player = state.lineup[0]?.name.trim().split(/\s+/).pop() || "Blipit";
-  const logo = logoChoiceOf(state);
+  const { name, city, jersey } = state;
+  const team = { id: teamId, name, city, logo: logoChoiceOf(state), jersey };
   const setColors = (change: Partial<TeamColors>) =>
     dispatch({ type: "SET_COLORS", colors: { ...colors, ...change } });
 
@@ -132,14 +133,9 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({
             </PreviewRow>
           )}
           {in3D ? (
-            <UniformModel
-              colors={colors}
-              abbreviation={letters}
-              player={player}
-              logo={{ id: teamId, name: state.name, city: state.city, logo }}
-            />
+            <UniformModel colors={colors} abbreviation={letters} player={player} logo={team} />
           ) : (
-            <UniformPreview colors={colors} abbreviation={state.abbreviation} />
+            <UniformPreview team={team} colors={colors} abbreviation={state.abbreviation} />
           )}
         </PreviewColumn>
         <div>

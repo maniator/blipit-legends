@@ -4,6 +4,7 @@ import type { LogoTeam } from "../types";
 import { boundsOf } from "./bounds";
 import { capColorsFor } from "./capColors";
 import { composeCap } from "./capPicture";
+import { contrast } from "./colorMath";
 import { drawCapLetter } from "./index";
 import { findNamedObject, initialOf } from "./names";
 import { WORD_ENTRIES } from "./objectWords";
@@ -39,6 +40,31 @@ const expectCleanMarkup = (markup: string): void => {
     expect(tag).toMatch(/^<\/?[a-zA-Z]+(?: [\w:-]+="[^"<>&]*")*\/?>$/);
   }
 };
+
+describe("a letter on cloth that isn't the cap's color", () => {
+  const contrastOf = (a: string, b: string) => contrast(a, b).toFixed(1);
+
+  it.each([
+    ["home white", "#e9e8e4", "#0b2a5b"],
+    ["road gray", "#9ea2a7", "#17181b"],
+  ])("can be read on %s, and so can what stands beside it", (_, cloth, letter) => {
+    for (const secondary of ["#f2f2f2", "#ffd700", "#0b2a5b", "#c8102e"]) {
+      const team = { primary: "#0b2a5b", secondary };
+      const colors = capColorsFor(team, false, { cloth, letter });
+      expect(colors).toMatchObject({ cap: cloth, letter });
+      expect(contrast(colors.letter, cloth)).toBeGreaterThan(3);
+      expect(contrastOf(colors.object, letter), secondary).not.toBe("1.0");
+      expect(contrastOf(colors.object, cloth), secondary).not.toBe("1.0");
+    }
+  });
+
+  it("draws every named thing on white without leaking anything", () => {
+    for (const { word } of [...WORD_ENTRIES].map(([word]) => ({ word })))
+      expectCleanMarkup(
+        drawCapLetter(teamOf("Pomona", word), { cloth: "#e9e8e4", letter: "#0b2a5b" }),
+      );
+  });
+});
 
 describe("findNamedObject", () => {
   it.each([
@@ -206,7 +232,7 @@ describe("drawCapLetter", () => {
     "copes with %j as a name without leaking it",
     (name) => {
       const markups = [teamOf(name, name), teamOf(name, "Foxes"), teamOf("Boise", name)].map(
-        drawCapLetter,
+        (team) => drawCapLetter(team),
       );
       markups.forEach(expectCleanMarkup);
       expect(markups.join("")).not.toMatch(/script|aaaa|ñ|東/i);

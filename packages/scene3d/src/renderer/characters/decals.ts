@@ -1,6 +1,6 @@
 import { CanvasTexture, Color } from "three";
 
-import type { CharacterSpec } from "../types";
+import type { CharacterSpec, ChestLogoSize } from "../types";
 import { type BlockText, canDraw, drawBlock } from "./blockLetters";
 import { contrasting, type Outfit } from "./outfit";
 
@@ -20,6 +20,11 @@ export const DECAL_TILES: Record<string, Tile> = {
   back: { at: [0, 0, 0.5, 1], covers: [0, 1.335, 0.44, 0.44], side: -1 },
   chest: { at: [0.5, 0, 0.5, 0.5], covers: [0, 1.32, 0.4, 0.2], side: 1 },
   cap: { at: [0.5, 0.5, 0.25, 0.5], covers: [0, 0, 0.1, 0.1], side: 1 },
+};
+/** Center x, center y and size of a logo on the chest, in metres of the bind pose. */
+export const CHEST_LOGOS: Record<ChestLogoSize, readonly [number, number, number]> = {
+  small: [0.088, 1.353, 0.12],
+  big: [0, 1.325, 0.22],
 };
 /** A texel that is always transparent, for everything without lettering. */
 export const DECAL_BLANK: readonly [number, number] = [0.99, 0.01];

@@ -1,17 +1,23 @@
-import { logoTeamOf, type TeamWithLogo } from "./logoTeam";
+import type { DrawLogos } from "@blipit/scene3d/renderer/types";
 
-interface UniformLook {
-  /** Missing for a team that isn't saved any more. */
-  logo?: TeamWithLogo;
-  /** Colors on the field, which differ from the team's own when two teams look alike. */
-  primary: string;
-  secondary: string;
-}
+import { chestLogo } from "./chestLogo";
+import { logoTeamOf } from "./logoTeam";
 
-/** The mascot for a team's sleeves and the letter for its caps, as SVG. Null for plain uniforms. */
-export const drawUniformLogos = async ({ logo, primary, secondary }: UniformLook) => {
-  if (!logo || logo.logo?.hiddenOnUniforms) return null;
-  const { drawCapLetter, drawMascot } = await import("./art");
-  const team = logoTeamOf({ ...logo, colors: { primary, secondary } });
-  return { mascot: drawMascot(team, "full"), letter: drawCapLetter(team) };
+/**
+ * The logos on a team's uniforms, in its colors on the field, which differ from its own when two
+ * teams look alike. Null for a team that isn't saved any more.
+ */
+export const drawUniformLogos: DrawLogos = async ({ logo: saved, primary, secondary, home }) => {
+  if (!saved) return null;
+  const art = await import("./art");
+  const colors = { primary, secondary };
+  const team = logoTeamOf({ ...saved, colors });
+  const chest = chestLogo(art, saved, { colors, site: home ? "home" : "road" });
+  return {
+    ...(chest && { chest }),
+    ...(!saved.logo?.hiddenOnUniforms && {
+      mascot: art.drawMascot(team, "full"),
+      letter: art.drawCapLetter(team),
+    }),
+  };
 };

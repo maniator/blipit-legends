@@ -100,6 +100,16 @@ export interface TeamLogoChoice {
   hiddenOnUniforms?: true;
 }
 
+/** The hat logo is the decorated letter on the team's caps; the short name, its abbreviation. */
+export type JerseyFront = "hatLogo" | "shortName" | "smallMascot" | "bigMascot";
+/** Where the club's color runs along the seams; "front" is down both sides of the buttons. */
+export type JerseyStripes = "front" | "sleeves" | "frontAndSleeves" | "pinstripes" | "none";
+/** What a player picked for the team's jerseys. Anything missing is automatic. */
+export interface TeamJersey {
+  front?: JerseyFront;
+  stripes?: JerseyStripes;
+}
+
 /** Freeform metadata on a custom team document. */
 export interface CustomTeamMetadata {
   notes?: string;
@@ -129,6 +139,8 @@ export interface TeamRecord {
   colors?: TeamColors;
   /** Absent while nothing about the logo was changed. */
   logo?: TeamLogoChoice;
+  /** Absent while nothing about the jersey was picked. */
+  jersey?: TeamJersey;
   metadata: CustomTeamMetadata;
   /** Optional future hint for stat generation (e.g. "balanced", "power"). */
   statsProfile?: string;
@@ -208,6 +220,7 @@ export interface CreateCustomTeamInput {
   slug?: string;
   colors?: TeamColors;
   logo?: TeamLogoChoice;
+  jersey?: TeamJersey;
   roster: {
     lineup: TeamPlayer[];
     bench?: TeamPlayer[];
@@ -233,6 +246,8 @@ export interface UpdateCustomTeamInput {
   colors?: TeamColors;
   /** Null goes back to the mascot from the name, worn on uniforms. */
   logo?: TeamLogoChoice | null;
+  /** Null goes back to the automatic jersey. */
+  jersey?: TeamJersey | null;
   roster?: {
     lineup?: TeamPlayer[];
     bench?: TeamPlayer[];

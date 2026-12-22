@@ -11,12 +11,12 @@ const lookUp = async (id: string): Promise<[id: string, look: SavedLooks[string]
   try {
     const team = await CustomTeamStore.getCustomTeam(id);
     if (!team) return [];
-    const { name, city, colors, logo, abbreviation } = team;
+    const { name, city, colors, logo, jersey, abbreviation } = team;
     const look = {
       colors: parseTeamColors(colors),
       abbreviation: abbreviation?.trim(),
       numbers: Object.fromEntries(teamShirtNumbers(team)),
-      logo: { id, name, city, colors, logo },
+      logo: { id, name, city, colors, logo, jersey },
     };
     return [[id, look]];
   } catch (error) {
