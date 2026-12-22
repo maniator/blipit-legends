@@ -3,6 +3,7 @@ import * as React from "react";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import { describeWeather } from "@feat/gameplay/context/ballInPlay";
 import { useGameContext } from "@feat/gameplay/context/index";
+import { readingText } from "@feat/gameplay/context/pitchLocation";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import { Hit } from "@shared/constants/hitTypes";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
@@ -14,6 +15,7 @@ import {
   Dot,
   ExtraInningsBanner,
   GameOverBanner,
+  LastPitch,
   SrOnly,
   Table,
   Td,
@@ -58,6 +60,7 @@ const LineScore: React.FunctionComponent = () => {
     outs,
     errorLog,
     weather,
+    atBatPitches,
   } = useGameContext();
   const awayTeamDoc = useTeamWithRoster(teams[0]);
   const homeTeamDoc = useTeamWithRoster(teams[1]);
@@ -94,7 +97,10 @@ const LineScore: React.FunctionComponent = () => {
   const hits = (team: 0 | 1) =>
     playLog.filter((e) => e.team === team && e.event !== Hit.Walk).length;
   const errors = (team: 0 | 1) => errorLog.filter((e) => e.team === team).length;
-  const countText = `Count: ${balls} ball${balls !== 1 ? "s" : ""}, ${strikes} strike${strikes !== 1 ? "s" : ""}, ${outs} out${outs !== 1 ? "s" : ""}`;
+  const reading = atBatPitches?.at(-1)?.reading;
+  const lastPitch = reading && !gameOver ? readingText(reading) : null;
+  const situation = `Count: ${balls} ball${balls !== 1 ? "s" : ""}, ${strikes} strike${strikes !== 1 ? "s" : ""}, ${outs} out${outs !== 1 ? "s" : ""}`;
+  const countText = lastPitch ? `${situation}. Last pitch: ${lastPitch}` : situation;
 
   return (
     <Wrapper data-testid="scoreboard">
@@ -159,6 +165,11 @@ const LineScore: React.FunctionComponent = () => {
             <Dot key={i} $on={i < outs} $type="out" />
           ))}
         </BsoGroup>
+        {lastPitch && (
+          <LastPitch aria-hidden="true" data-testid="last-pitch">
+            {lastPitch}
+          </LastPitch>
+        )}
         {inning > 9 && !gameOver && <ExtraInningsBanner>EXTRA INNINGS</ExtraInningsBanner>}
         {gameOver && <GameOverBanner data-testid="game-over-banner">FINAL</GameOverBanner>}
       </BsoRow>

@@ -1,20 +1,21 @@
 import * as React from "react";
 
-import { divisionsOf, FINAL_FORMAT } from "@blipit/league";
+import { divisionsOf, hasPlayoffs } from "@blipit/league";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
-import FinalCard from "@feat/leagues/components/FinalCard";
 import LeagueChampions from "@feat/leagues/components/LeagueChampions";
 import NextSeasonButton from "@feat/leagues/components/NextSeasonButton";
 import { NextSteps } from "@feat/leagues/components/NextSeasonButton/styles";
+import Playoffs from "@feat/leagues/components/Playoffs";
 import SeasonRecap from "@feat/leagues/components/SeasonRecap";
 import SeasonStandings from "@feat/leagues/components/SeasonStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
-import { useFinalSeries } from "@feat/leagues/hooks/useFinalSeries";
+import { usePlayoffs } from "@feat/leagues/hooks/usePlayoffs";
 import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
+import { playoffsWord } from "@feat/leagues/utils/playoffNames";
 import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import EmptyState from "@shared/components/EmptyState";
@@ -55,7 +56,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const { seasonId } = useParams<{ seasonId: string }>();
   const { season, seasonTeams, loading } = useSeasonContext();
-  const finalSeries = useFinalSeries(seasonId ?? "");
+  const series = usePlayoffs(season);
 
   const [simulating, setSimulating] = React.useState(false);
   const [simError, setSimError] = React.useState<string | null>(null);
@@ -204,18 +205,19 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     );
   }
 
-  const { day, totalDays, isInFinal } = seasonProgressOf(season);
+  const hasPlayoffsBegun = series.length > 0;
+  const { day, totalDays, playoffs } = seasonProgressOf(season);
 
   const hasDivisions = divisionsOf(season).length > 0;
   const standings =
     seasonTeams.length > 0 ? (
       <>
-        {finalSeries && <StandingsHeading>Regular season</StandingsHeading>}
+        {hasPlayoffsBegun && <StandingsHeading>Regular season</StandingsHeading>}
         <SeasonStandings
           season={season}
           seasonTeams={seasonTeams}
           games={completedGames}
-          hasFinal={finalSeries !== null}
+          hasPlayoffsBegun={hasPlayoffsBegun}
         />
       </>
     ) : (
@@ -255,7 +257,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
           />
 
           <SeasonMeta>
-            <GameDayRow>{isInFinal ? "The final" : `Day ${day} / ${totalDays}`}</GameDayRow>
+            <GameDayRow>{playoffs ?? `Day ${day} / ${totalDays}`}</GameDayRow>
             <SeasonProgress
               value={day}
               max={totalDays}
@@ -263,11 +265,11 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             />
           </SeasonMeta>
 
-          {finalSeries && (
-            <FinalCard
+          {hasPlayoffsBegun && (
+            <Playoffs
               season={season}
               seasonTeams={seasonTeams}
-              series={finalSeries}
+              series={series}
               takesFocus={hasAdvanced}
             />
           )}
@@ -282,7 +284,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         </NextSteps>
       )}
 
-      {season.status === "active" && !finalSeries && (
+      {season.status === "active" && !hasPlayoffsBegun && (
         <SimulateSection>
           <SimulateButton
             type="button"
@@ -349,7 +351,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
           <SkipAhead
             seasonId={season.id}
             managesTeam={userSeasonTeamId !== null}
-            endsInFinal={season.playoffFormat === FINAL_FORMAT}
+            stopsBefore={hasPlayoffs(season) ? playoffsWord(season) : null}
             daysLeft={totalDays - season.currentGameDay}
             disabled={simulating || launchingGame}
             onBusy={setSkippingAhead}

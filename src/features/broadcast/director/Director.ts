@@ -1,4 +1,5 @@
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
+import type { PitchingPlans } from "@feat/broadcast/timeline/bullpen";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { Cue, Pacing, PlayScript, Shot } from "@feat/broadcast/timeline/types";
@@ -60,6 +61,12 @@ export interface DirectorSnapshot {
   revealedSeq: number;
   /** Latest play with a public outcome. */
   revealed: PlayEvent | null;
+  /**
+   * The play on screen, once its pitch has got to the plate, until the next play begins. At Fast,
+   * where that comes too soon to read anything, until the same batter's next pitch gets there.
+   * Its outcome may not be public yet, so tell no more of it than the pitch itself.
+   */
+  thrown: PlayEvent | null;
   /** Nothing left to show: the simulator may continue. */
   settled: boolean;
   /** The latest public outcome is still being played out: runners on their way, a trot. */
@@ -105,6 +112,14 @@ export interface DirectorFrame {
   shot?: Omit<Shot, "t">;
 }
 
+/** Whether `next` belongs to the turn at bat that `last` left open. */
+const sameTurn = (last: PlayEvent | null, next: PlayEvent): boolean => {
+  if (last?.kind !== "pitch" && last?.kind !== "steal") return false;
+  if (next.kind !== "pitch" && next.kind !== "steal") return false;
+  const ended = last.kind === "pitch" && last.result !== null && next.kind !== "steal";
+  return !ended && last.batterId === next.batterId && last.pitcherId === next.pitcherId;
+};
+
 /**
  * The game waits for this picture, so a fault in how one play is shown or sounds must cost no more
  * than that: the play's outcome still becomes public and the next one still comes.
@@ -138,6 +153,7 @@ export class Director {
   private replayPaused = false;
   private pacing: Pacing;
   private fromStands = false;
+  private plans: PitchingPlans | undefined;
   private subscribers = new Set<() => void>();
   private current: DirectorSnapshot;
 
@@ -150,6 +166,7 @@ export class Director {
     this.current = {
       revealedSeq,
       revealed: null,
+      thrown: null,
       settled: true,
       unfolding: false,
       paused: false,
@@ -226,6 +243,20 @@ export class Director {
     return clip && keys.every((key) => next[key] === clip[key]) ? clip : next;
   }
 
+  private thrown({ thrown, revealed, revealedSeq }: DirectorSnapshot): PlayEvent | null {
+    if (this.replayState) {
+      const { script, time } = this.replayState;
+      // The live play goes on behind a replay; its pitch belongs to the picture that comes back.
+      const known = this.clipKind !== "highlights" || time >= (script.thrownAt ?? Infinity);
+      return known ? script.event : null;
+    }
+    const { script } = this;
+    // What is not acted out counts as thrown once its outcome is public.
+    if (!script || script.event.seq < revealedSeq) return revealed;
+    if (this.time >= (script.thrownAt ?? Infinity)) return script.event;
+    return this.pacing === "fast" && sameTurn(thrown, script.event) ? thrown : null;
+  }
+
   private publish(patch: Partial<DirectorSnapshot> = {}): void {
     const next: DirectorSnapshot = {
       ...this.current,
@@ -241,6 +272,7 @@ export class Director {
       canReplay: this.lastPlay !== null && (this.script !== this.lastPlay || this.shownReveal),
       canSkip: this.playing,
     };
+    next.thrown = this.thrown(next);
     const keys = Object.keys(next) as (keyof DirectorSnapshot)[];
     if (keys.every((key) => next[key] === this.current[key])) return;
     this.current = next;
@@ -280,7 +312,12 @@ export class Director {
   standBy(event: PlayEvent): void {
     const pacing = this.pacing === "instant" ? "realistic" : this.pacing;
     this.script = attempt("setting the field", () =>
-      buildPlayScript(event, { stage: null, pacing, fromStands: this.fromStands }),
+      buildPlayScript(event, {
+        stage: null,
+        pacing,
+        fromStands: this.fromStands,
+        plans: this.plans,
+      }),
     );
     this.time = this.script?.duration ?? 0;
     this.nextCue = this.script?.cues.length ?? 0;
@@ -310,13 +347,14 @@ export class Director {
   private startNext(): void {
     const event = this.queue.shift();
     if (!event || this.pacing === "instant") return;
-    const { script: last, time, pacing, fromStands } = this;
+    const { script: last, time, pacing, fromStands, plans } = this;
     const script = attempt("building a play", () => {
       const joining = !last || last.event.kind === "session";
       return buildPlayScript(event, {
         stage: joining ? this.stage : stageAfter(last, time),
         pacing,
         fromStands,
+        plans,
       });
     });
     if (!script) {
@@ -445,6 +483,11 @@ export class Director {
   /** Counts from the next play on: the one being shown is already cast. */
   setFromStands(fromStands: boolean): void {
     this.fromStands = fromStands;
+  }
+
+  /** From the next play on, the bullpens get ready the way these managers would have them. */
+  setPlans(plans: PitchingPlans): void {
+    this.plans = plans;
   }
 
   setPacing(pacing: Pacing): void {

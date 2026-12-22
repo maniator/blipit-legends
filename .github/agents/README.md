@@ -1,6 +1,6 @@
 # Custom Copilot Agents — BlipIt Legends
 
-This directory contains the **3 remaining operational specialist agents** for `maniator/blipit-legends`. All planning, design, engineering, and review roles have been consolidated into **bmad agents** (see `.agents/skills/`).
+This directory contains the **3 remaining operational specialist agents** for `gumlark/blipit-legends`. All planning, design, engineering, and review roles have been consolidated into **bmad agents** (see `.agents/skills/`).
 
 ---
 
