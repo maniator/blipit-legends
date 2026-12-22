@@ -1,6 +1,6 @@
 # BlipIt Legends — Project Context
 
-> AI-optimized implementation rules for `maniator/blipit-legends`. Loaded as persistent facts by all bmad agents. Contains unobvious details that LLMs must be reminded of.
+> AI-optimized implementation rules for `gumlark/blipit-legends`. Loaded as persistent facts by all bmad agents. Contains unobvious details that LLMs must be reminded of.
 
 ## Project Identity
 

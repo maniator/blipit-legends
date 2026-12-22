@@ -1,7 +1,7 @@
 Third-party software in 3D Broadcast
 
 The game itself is licensed under the GNU General Public License, version 3:
-https://github.com/maniator/blipit-legends
+https://github.com/gumlark/blipit-legends
 
 Where the pictures, movement and sounds come from, and their licenses, is listed on
 the game's Credits page and in docs/broadcast/assets.md in that repository.
