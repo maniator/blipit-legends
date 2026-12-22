@@ -1,6 +1,6 @@
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { battingSide, helmetOf } from "@feat/broadcast/timeline/cast";
-import { sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { ActorTrack } from "@feat/broadcast/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 import { describe, expect, it } from "vitest";
 

@@ -1,7 +1,7 @@
+import type { QualityLevel, TimeOfDay } from "@blipit/scene3d/renderer/types";
+import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { AnnouncerChoice, CameraChoice, QualityChoice } from "@feat/broadcast/components/settings"; // prettier-ignore
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
-import type { QualityLevel, TimeOfDay } from "@feat/broadcast/renderer/types";
-import type { Pacing } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { sendEvent } from "@shared/utils/analytics";
 

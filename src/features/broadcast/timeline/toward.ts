@@ -1,4 +1,4 @@
-import type { BattedDirection } from "./types";
+import type { BattedDirection } from "@blipit/scene3d/timeline/types";
 
 /** The part of the field at this angle, in radians: 0 = center field, positive toward right. */
 export const directionOf = (angle: number): BattedDirection["toward"] => {

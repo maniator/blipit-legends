@@ -1,8 +1,7 @@
-import type { Physique } from "@feat/broadcast/motion/physique";
+import type { Physique } from "@blipit/scene3d/motion/physique";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { State } from "@feat/gameplay/context/index";
 import { generateRoster } from "@shared/utils/roster";
-
-import { cosmeticFor } from "./cosmetic";
 
 const REFERENCE = 183;
 const SHORTEST = 173;

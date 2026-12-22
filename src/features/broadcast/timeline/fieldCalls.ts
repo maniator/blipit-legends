@@ -1,10 +1,10 @@
-import type { DefensivePosition, GroundPoint } from "@feat/broadcast/field/geometry";
-import { DEFENSIVE_POSITIONS, distance } from "@feat/broadcast/field/geometry";
-
-import { contactOf } from "./contact";
-import { cosmeticFor } from "./cosmetic";
-import { sampleRoot } from "./sampling";
-import type { ActorRole, BallSegment, Cue, PlayerCall, PlayScript } from "./types";
+import type { DefensivePosition, GroundPoint } from "@blipit/scene3d/field/geometry";
+import { DEFENSIVE_POSITIONS, distance } from "@blipit/scene3d/field/geometry";
+import { contactOf } from "@blipit/scene3d/timeline/contact";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorRole, BallSegment, Cue, PlayerCall } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 
 /**
  * What fielders shout to each other. All of it follows from what everybody can see at that

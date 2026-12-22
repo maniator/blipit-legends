@@ -1,5 +1,5 @@
-import { coachSpot, HOME } from "@feat/broadcast/field/geometry";
-import { yawToward } from "@feat/broadcast/field/geometry";
+import { coachSpot, HOME } from "@blipit/scene3d/field/geometry";
+import { yawToward } from "@blipit/scene3d/field/geometry";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";

@@ -1,12 +1,12 @@
 import type { BallPath, Launch } from "@blipit/engine";
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { BALL_RADIUS, GRAVITY } from "@feat/broadcast/field/geometry";
-import { handsNear } from "@feat/broadcast/renderer/ballpark/stands";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, GRAVITY } from "@blipit/scene3d/field/geometry";
+import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
+import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
+import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
 
-import { flight, flightPosition } from "./ballistics";
 import { lateness, underneath } from "./recordedPitch";
-import type { BallSegment } from "./types";
 
 export type FoulKind = "back" | "stands" | "chopper";
 export interface FoulPlan {
