@@ -511,8 +511,11 @@ describe("settings", () => {
       who: VISITORS,
     },
   ])("25, same: $name can be switched off", ({ name, off, spot, who }) => {
-    expect(kind(midGame(spot, name === "steal").pitch(who))).toBe(name);
-    const decisionValues = settings(off);
+    // Stealing is asked about first, so it is off for the others.
+    const others = { stealEnabled: name === "steal" };
+    const on = { ...who, decisionValues: settings(others) };
+    expect(kind(midGame(spot, name === "steal").pitch(on))).toBe(name);
+    const decisionValues = settings({ ...others, ...off });
     expect(kind(midGame(spot, name === "steal").pitch({ ...who, decisionValues }))).not.toBe(name);
   });
 
