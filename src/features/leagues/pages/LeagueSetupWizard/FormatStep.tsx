@@ -57,6 +57,7 @@ const FormatStep: React.FunctionComponent<Props> = ({ state, dispatch }) => {
           {chosen.hasDivisions && (
             <FieldHint>
               Two leagues of two divisions, drawn at random. Rivals in a division meet more often.
+              Four teams of each league reach the playoffs.
             </FieldHint>
           )}
         </div>

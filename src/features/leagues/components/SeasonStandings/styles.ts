@@ -54,7 +54,7 @@ export const StandingsTd = styled.td`
   }
 `;
 
-export const StandingsRow = styled.tr<{ $rank: number; $isLastIn: boolean }>`
+export const StandingsRow = styled.tr<{ $rank: number; $isLastIn: boolean; $isIn: boolean }>`
   cursor: pointer;
   background: ${({ $rank, theme }) => ($rank === 0 ? theme.colors.bgFormAlpha15 : "transparent")};
   transition: background 0.1s ease;
@@ -71,6 +71,9 @@ export const StandingsRow = styled.tr<{ $rank: number; $isLastIn: boolean }>`
   ${({ $isLastIn, theme }) =>
     $isLastIn && `td { border-bottom: 2px dashed ${theme.colors.accentPrimary}; }`}
 
+  ${({ $isIn, theme }) =>
+    $isIn && `td:first-child { box-shadow: inset 3px 0 ${theme.colors.accentPrimary}; }`}
+
   &:last-child td {
     border-bottom: none;
   }
@@ -84,6 +87,16 @@ export const StandingsTeamName = styled.span`
 export const YourTeam = styled.span`
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme }) => theme.colors.accentPrimary};
+`;
+
+/** Read out, because the mark in front of the row is only seen. */
+export const InPlayoffs = styled.span`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 `;
 
 /** Close under its table. */

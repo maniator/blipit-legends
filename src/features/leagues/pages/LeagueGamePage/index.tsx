@@ -13,7 +13,7 @@ import {
   loadStarterChoices,
   setUpLeagueGame,
 } from "@feat/leagues/utils/leagueGame";
-import { isSemifinal } from "@feat/leagues/utils/playoffNames";
+import { isTheFinal } from "@feat/leagues/utils/playoffNames";
 import type { StarterChoice } from "@feat/leagues/utils/starterChoices";
 import { appLog } from "@shared/utils/logger";
 import { useLocation, useNavigate, useOutletContext, useParams } from "react-router";
@@ -55,7 +55,7 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       : ((location.state as LeagueGameLocationState)?.choice ?? null),
   );
   const round = playoffGameOf({ id: seasonGameId })?.round ?? null;
-  const leadsTo = round === null ? "schedule" : isSemifinal(round) ? "playoffs" : "final";
+  const leadsTo = round === null ? "schedule" : isTheFinal(round) ? "final" : "playoffs";
   const [starterId, setStarterId] = React.useState<string | null>(null);
   const [view, setView] = React.useState<View>({ name: "loading" });
 

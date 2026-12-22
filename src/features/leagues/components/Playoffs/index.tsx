@@ -1,17 +1,22 @@
-/** The playoffs on the season page: a final between two teams, or a bracket of four. */
+/** The playoffs on the season page: a final between two teams, or a bracket. */
 import * as React from "react";
 
-import { hasSemifinals, type PlayoffSeries } from "@blipit/league";
+import { hasSemifinals, type PlayoffSeries, TWO_LEAGUE_FORMAT } from "@blipit/league";
 import type { SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
-import { isSemifinal, playoffsWord } from "@feat/leagues/utils/playoffNames";
+import {
+  isTheFinal,
+  playoffsWord,
+  ROUND_NAMES,
+  roundInText,
+} from "@feat/leagues/utils/playoffNames";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 
 import Bracket from "./Bracket";
 import { focusIfLost } from "./focusIfLost";
 import SeriesCard from "./SeriesCard";
 import SimulateRest from "./SimulateRest";
-import { Card, CardTitle, Standing } from "./styles";
+import { Card, CardTitle, EarlierRounds, Standing } from "./styles";
 
 type Props = {
   season: SeasonRecord;
@@ -37,9 +42,10 @@ const newsOf = (
   const last = series.findLast((one) => isIn(one, teamId));
   const theRest = "Watch or simulate the games that are left to finish the season.";
   if (!last) return `Your ${name} missed the ${playoffsName}. ${theRest}`;
-  if (!isSemifinal(last.round) || last.winner === null) return null;
-  if (last.loser === teamId) return `Your ${name} lost their semifinal. ${theRest}`;
-  return `Your ${name} are in the final. It starts once the other semifinal is over: watch or simulate its games.`;
+  if (isTheFinal(last.round) || last.winner === null) return null;
+  if (last.loser === teamId)
+    return `Your ${name} lost ${roundInText(last.round, "their")}. ${theRest}`;
+  return `Your ${name} are in ${ROUND_NAMES[last.round].next}. It starts once the other series are over: watch or simulate their games.`;
 };
 
 const Playoffs: React.FunctionComponent<Props> = ({
@@ -58,7 +64,8 @@ const Playoffs: React.FunctionComponent<Props> = ({
     ({ customTeamId }) => customTeamId === season.userCustomTeamId,
   );
   const isPlayers = (id: string) => id === playersTeam?.id;
-  const isFourTeams = hasSemifinals(season);
+  const hasBracket = hasSemifinals(season);
+  const hasLeagues = season.playoffFormat === TWO_LEAGUE_FORMAT;
   const news =
     season.status === "active" && playersTeam
       ? newsOf(series, {
@@ -79,7 +86,7 @@ const Playoffs: React.FunctionComponent<Props> = ({
 
   // The player's own series comes first, and then what can be played now.
   const rankOf = (one: PlayoffSeries): number => {
-    if (!isSemifinal(one.round)) return 0;
+    if (isTheFinal(one.round)) return 0;
     if (one.winner !== null) return 4;
     if (playersTeam && isIn(one, playersTeam.id)) return 1;
     return nextDayOf(one) === today ? 2 : 3;
@@ -88,6 +95,9 @@ const Playoffs: React.FunctionComponent<Props> = ({
 
   const last = playersTeam && series.findLast((one) => isIn(one, playersTeam.id));
   const mayStillPlay = last !== undefined && last.loser !== playersTeam?.id;
+  const othersToday = series.filter(
+    (one) => nextDayOf(one) === today && !(playersTeam && isIn(one, playersTeam.id)),
+  );
   const [isBusy, setIsBusy] = React.useState(false);
 
   const titleRef = React.useRef<HTMLHeadingElement>(null);
@@ -95,35 +105,61 @@ const Playoffs: React.FunctionComponent<Props> = ({
     if (takesFocus) focusIfLost(titleRef.current);
   }, [takesFocus]);
 
+  // Seven series make a long page, so those of the rounds before are folded away.
+  const isEarlier = ({ round }: PlayoffSeries): boolean =>
+    hasLeagues &&
+    series.some((one) => isTheFinal(one.round) || !one.round.includes("semi")) &&
+    (round.includes("semi") || (!isTheFinal(round) && series.at(-1)?.round === "final"));
+  const current = inOrder.filter((one) => !isEarlier(one));
+  const earlier = series.filter(isEarlier);
+
+  const cardOf = (one: PlayoffSeries) => (
+    <SeriesCard
+      key={one.round}
+      season={season}
+      namesOf={namesOf}
+      isPlayers={isPlayers}
+      winningTeam={(one.winner && teamById.get(one.winner)) || null}
+      series={one}
+      isWaiting={nextDayOf(one) > today}
+      isBusy={isBusy}
+      openedFrom={openedFrom}
+      news={hasBracket ? null : news}
+      takesFocus={
+        one === current[0] && ((takesFocus && !hasBracket) || !firstRounds.includes(one.round))
+      }
+    />
+  );
+
   return (
     <>
-      {isFourTeams && (
+      {hasBracket && (
         <Card aria-labelledby="playoffs-title" data-testid="playoffs-card">
           <CardTitle id="playoffs-title" ref={titleRef} tabIndex={-1}>
             The playoffs
           </CardTitle>
           {news && <Standing role="status">{news}</Standing>}
-          <Bracket series={series} namesOf={namesOf} isPlayers={isPlayers} />
+          <Bracket
+            series={series}
+            hasLeagues={hasLeagues}
+            namesOf={namesOf}
+            isPlayers={isPlayers}
+          />
         </Card>
       )}
       {season.status === "active" && !mayStillPlay && (
         <SimulateRest seasonId={season.id} onBusy={setIsBusy} />
       )}
-      {inOrder.map((one, i) => (
-        <SeriesCard
-          key={one.round}
-          season={season}
-          namesOf={namesOf}
-          isPlayers={isPlayers}
-          winningTeam={(one.winner && teamById.get(one.winner)) || null}
-          series={one}
-          isWaiting={nextDayOf(one) > today}
-          isBusy={isBusy}
-          openedFrom={openedFrom}
-          news={isFourTeams ? null : news}
-          takesFocus={i === 0 && ((takesFocus && !isFourTeams) || !firstRounds.includes(one.round))}
-        />
-      ))}
+      {season.status === "active" && mayStillPlay && othersToday.length > 1 && (
+        <SimulateRest seasonId={season.id} playersTeamId={playersTeam?.id} onBusy={setIsBusy} />
+      )}
+      {current.map(cardOf)}
+      {earlier.length > 0 && (
+        <EarlierRounds>
+          <summary>Series that are over ({earlier.length})</summary>
+          {earlier.map(cardOf)}
+        </EarlierRounds>
+      )}
     </>
   );
 };

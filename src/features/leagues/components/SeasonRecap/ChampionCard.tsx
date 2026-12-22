@@ -8,7 +8,7 @@ import {
 } from "@blipit/league";
 import UniformDrawing from "@feat/customTeams/components/UniformDrawing";
 import type { SeasonRecord } from "@feat/league/storage/types";
-import { isSemifinal } from "@feat/leagues/utils/playoffNames";
+import { isTheFinal, roundInText } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import Icon from "@shared/components/Icon";
 import { textOn } from "@shared/utils/teamColors";
@@ -103,18 +103,18 @@ const ChampionCard: React.FunctionComponent<Props> = ({
   const managedPlace = standings.findIndex(
     ({ seasonTeamId }) => seasonTeamId === managed?.record.id,
   );
-  const lostSemifinal = series.find(
-    ({ round, loser }) => isSemifinal(round) && loser === managed?.record.id,
+  const lostBefore = series.find(
+    ({ round, loser }) => !isTheFinal(round) && loser === managed?.record.id,
   );
-  const semifinalStory =
-    lostSemifinal?.winner && lostSemifinal.loser
-      ? ` and lost ${lostSemifinal.wins[lostSemifinal.loser]}–${lostSemifinal.wins[lostSemifinal.winner]} to ${nameOf(lostSemifinal.winner)} in the semifinals`
+  const lossStory =
+    lostBefore?.winner && lostBefore.loser
+      ? ` and lost ${lostBefore.wins[lostBefore.loser]}–${lostBefore.wins[lostBefore.winner]} to ${nameOf(lostBefore.winner)} in ${roundInText(lostBefore.round, "the")}`
       : "";
   const managedStory =
     managed?.record.id === record.id
       ? "You managed them all the way."
       : managed && managedPlace >= 0 && managed.record.id !== beaten
-        ? `Your team, ${nameOf(managed.record.id)}, came ${ordinal(managedPlace + 1)}${finalSeries ? " in the regular season" : ""} at ${formatRecord(standings[managedPlace])}${semifinalStory}.`
+        ? `Your team, ${nameOf(managed.record.id)}, came ${ordinal(managedPlace + 1)}${finalSeries ? " in the regular season" : ""} at ${formatRecord(standings[managedPlace])}${lossStory}.`
         : null;
 
   return (

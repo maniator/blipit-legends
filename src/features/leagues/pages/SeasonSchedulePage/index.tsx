@@ -52,8 +52,9 @@ const UNKNOWN_HOME: SeasonTeamNames = { full: "Home", short: "HOME" };
 const headingOf = ([game, ...others]: SeasonGameRecord[]): string => {
   const playoffGame = playoffGameOf(game);
   if (!playoffGame) return `Day ${game.gameDay + 1}`;
-  const name = playoffGameName(playoffGame);
-  return others.length > 0 ? name.replace("Semifinal", "Semifinals") : name;
+  if (others.length === 0) return playoffGameName(playoffGame);
+  const { round, number } = playoffGame;
+  return `${round.includes("semi") ? "Semifinals" : "League finals"}, game ${number}`;
 };
 
 const dayId = (gameDay: number) => `schedule-day-${gameDay}`;

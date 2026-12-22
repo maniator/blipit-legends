@@ -18,7 +18,7 @@ import {
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { type SeasonPlayerLocationState, seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
-import { isSemifinal, playoffGameName } from "@feat/leagues/utils/playoffNames";
+import { playoffGameName, ROUND_NAMES } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import EmptyState from "@shared/components/EmptyState";
@@ -349,7 +349,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
               const playoffGame = playoffGameOf(g);
               const dayLabel = playoffGame ? playoffGameName(playoffGame) : `Day ${g.gameDay + 1}`;
               const day = playoffGame
-                ? `${isSemifinal(playoffGame.round) ? "Semi" : "Final"} ${playoffGame.number}`
+                ? `${ROUND_NAMES[playoffGame.round].short} ${playoffGame.number}`
                 : g.gameDay + 1;
               const score = finalScore ? `${myScore}–${oppScore}` : "—";
               const state: GameBreakdownLocationState = { openedFrom: teamName };

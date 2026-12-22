@@ -14,7 +14,7 @@ import type {
 } from "@feat/leagues/storage/gameBreakdown";
 import type { GameBreakdownLocationState } from "@feat/leagues/utils/gameBreakdownPath";
 import { type SeasonPlayerLocationState, seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
-import { isSemifinal, playoffGameName } from "@feat/leagues/utils/playoffNames";
+import { isTheFinal, playoffGameName } from "@feat/leagues/utils/playoffNames";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -139,7 +139,7 @@ const SeasonGamePage: React.FunctionComponent = () => {
   }>();
   // The playoffs are on the season's own page.
   const round = playoffGameOf({ id: seasonGameId })?.round;
-  const playoffs = round && (isSemifinal(round) ? "The playoffs" : "The final");
+  const playoffs = round && (isTheFinal(round) ? "The final" : "The playoffs");
   const backLabel = openedFrom ?? playoffs ?? "Schedule";
   const loaded = useGameBreakdown(seasonGameId);
 

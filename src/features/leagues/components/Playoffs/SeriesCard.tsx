@@ -15,7 +15,7 @@ import {
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
-import { isSemifinal, SERIES_TITLE } from "@feat/leagues/utils/playoffNames";
+import { isTheFinal, ROUND_NAMES, roundInText } from "@feat/leagues/utils/playoffNames";
 import type { SeasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { seriesStanding } from "@feat/leagues/utils/seriesStanding";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
@@ -51,7 +51,7 @@ type Props = {
   namesOf: (seasonTeamId: string) => SeasonTeamNames;
   isPlayers: (seasonTeamId: string) => boolean;
   winningTeam: SeasonTeamRecord | null;
-  /** Whether its next game waits for one of the other semifinal. */
+  /** Whether its next game waits for one of another series. */
   isWaiting: boolean;
   /** Whether all of the games that are left are being simulated. */
   isBusy: boolean;
@@ -71,7 +71,6 @@ type NextGameProps = {
   home: SeasonTeamNames;
   /** Whether the player's own team is in it. */
   isPlayers: boolean;
-  isSemi: boolean;
   isBusy: boolean;
   onSimulate: (gameId: string) => void;
 };
@@ -81,7 +80,6 @@ const NextGame: React.FunctionComponent<NextGameProps> = ({
   away,
   home,
   isPlayers,
-  isSemi,
   isBusy,
   onSimulate,
 }) => {
@@ -90,8 +88,9 @@ const NextGame: React.FunctionComponent<NextGameProps> = ({
   const [problem, setProblem] = React.useState<string | null>(null);
   const kept = keptLeagueGame(game.id);
   const isDisabled = isSimulating || isBusy;
-  // Two semifinals have the same buttons. A label has to begin with the words on its button.
-  const about = `: ${SERIES_TITLE[playoffGameOf(game)?.round ?? "final"]}, game ${playoffGameOf(game)?.number}, ${away.full} at ${home.full}`;
+  const { round, number } = playoffGameOf(game) ?? { round: "final", number: 1 };
+  // Every series has the same buttons. A label has to begin with the words on its button.
+  const about = `: ${ROUND_NAMES[round].title}, game ${number}, ${away.full} at ${home.full}`;
 
   const manageText =
     kept?.choice === "manage" ? "Continue in Manager Mode" : "Play in Manager Mode";
@@ -106,7 +105,7 @@ const NextGame: React.FunctionComponent<NextGameProps> = ({
   const maySimulate = () =>
     isPlayers && !kept
       ? window.confirm(
-          `Simulate game ${playoffGameOf(game)?.number} of ${isSemi ? "your semifinal" : "the final"}? You won't manage your team, and it can't be played again.`,
+          `Simulate game ${number} of ${roundInText(round, "your")}? You won't manage your team, and it can't be played again.`,
         )
       : mayReplayLeftGame(game.id);
 
@@ -189,7 +188,6 @@ const SeriesCard: React.FunctionComponent<Props> = ({
 }) => {
   const isUndecided = season.status === "active" && series.winner === null;
   const nextGame = isUndecided ? series.games.find((game) => finalScoreOf(game) === null) : null;
-  const isSemi = isSemifinal(series.round);
   const titleId = `${series.round}-title`;
 
   const titleRef = React.useRef<HTMLHeadingElement>(null);
@@ -211,7 +209,7 @@ const SeriesCard: React.FunctionComponent<Props> = ({
   return (
     <Card aria-labelledby={titleId} data-testid={`${series.round}-card`}>
       <CardTitle id={titleId} ref={titleRef} tabIndex={-1}>
-        {SERIES_TITLE[series.round]}
+        {ROUND_NAMES[series.round].title}
       </CardTitle>
       <Standing role="status">{seriesStanding(series, (id) => namesOf(id).full)}</Standing>
       {news && <Standing>{news}</Standing>}
@@ -246,14 +244,13 @@ const SeriesCard: React.FunctionComponent<Props> = ({
                 </GameLine>
               )}
               {game === nextGame && isWaiting && (
-                <Waiting>Comes after today&rsquo;s game of the other semifinal.</Waiting>
+                <Waiting>Comes after the other playoff games of today.</Waiting>
               )}
               {game === nextGame && !isWaiting && (
                 <NextGame
                   game={game}
                   away={away}
                   home={home}
-                  isSemi={isSemi}
                   isBusy={isBusy}
                   onSimulate={(id) => {
                     simulatedId.current = id;
@@ -276,7 +273,7 @@ const SeriesCard: React.FunctionComponent<Props> = ({
             </Game>
           ))}
       </Games>
-      {winningTeam && !isSemi && (
+      {winningTeam && isTheFinal(series.round) && (
         <FinalMvp gameIds={series.games.map(({ id }) => id)} winner={winningTeam} />
       )}
     </Card>

@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { useTellNoGame } from "@feat/gameplay/hooks/useTellGameMoment";
 import type { LeagueGame } from "@feat/leagues/utils/leagueGame";
-import { isSemifinal, playoffGameName } from "@feat/leagues/utils/playoffNames";
+import { isTheFinal, playoffGameName } from "@feat/leagues/utils/playoffNames";
 import type { StarterChoice } from "@feat/leagues/utils/starterChoices";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -81,7 +81,7 @@ const LeagueGameNotice: React.FunctionComponent<Props> = ({
   useTellNoGame();
   const { title, text } = describe(game);
   const playoff = game !== null && game.status !== "unknown" ? game.playoff : null;
-  const place = playoff && (isSemifinal(playoff.round) ? "playoffs" : "final");
+  const place = playoff && (isTheFinal(playoff.round) ? "final" : "playoffs");
   const back = !seasonId
     ? { to: "/leagues", label: "← Leagues", action: "Go to Leagues" }
     : place

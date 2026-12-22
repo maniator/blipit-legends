@@ -263,7 +263,7 @@ function Step6({
         <SummaryKey>Playoffs</SummaryKey>
         <SummaryValue>
           {seasonFormatOf(state).hasDivisions
-            ? "None, the best record wins"
+            ? "Four teams of each league"
             : PLAYOFFS[state.playoffFormat].label}
         </SummaryValue>
         <SummaryKey>Leagues</SummaryKey>

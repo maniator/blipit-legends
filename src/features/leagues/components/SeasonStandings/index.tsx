@@ -5,6 +5,7 @@ import {
   deriveStandings,
   hasPlayoffs,
   hasSemifinals,
+  playoffPlaces,
   type TieBreak,
 } from "@blipit/league";
 import type { SeasonGameRecord, SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
@@ -36,7 +37,7 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
   games,
   hasPlayoffsBegun,
 }) => {
-  const { standings, tables } = React.useMemo(() => {
+  const { standings, tables, teamsIn } = React.useMemo(() => {
     const rows = deriveStandings(
       games,
       seasonTeams.map(({ id }) => id),
@@ -50,9 +51,15 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
         rows: ofDivision,
       }),
     );
+    const hasDivisions = divisions.length > 0;
     return {
       standings: rows,
-      tables: divisions.length > 0 ? divisions : [{ id: "all", rows }],
+      // One table shows it with a line. Of several, a league's teams come from two.
+      teamsIn:
+        hasDivisions && hasPlayoffs(season) && games.length > 0
+          ? new Set(playoffPlaces(season, games, seasonTeams).flatMap((ids) => ids.slice(0, 4)))
+          : undefined,
+      tables: hasDivisions ? divisions : [{ id: "all", rows }],
     };
   }, [season, seasonTeams, games]);
   const nameById = new Map(seasonTeams.map((team) => [team.id, seasonTeamName(team)]));
@@ -60,7 +67,8 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
     ({ customTeamId }) => customTeamId === season.userCustomTeamId,
   );
   const playoffTeams = hasSemifinals(season) ? 4 : 2;
-  const lastIn = hasPlayoffsBegun ? standings.at(playoffTeams - 1) : undefined;
+  const isOneTable = tables.length === 1;
+  const lastIn = hasPlayoffsBegun && isOneTable ? standings.at(playoffTeams - 1) : undefined;
   // Only seasons that count the games between tied teams say what settled a tie.
   const isTieShown = tables.some(({ rows }) =>
     rows.some(({ wonTieBy, winPct }) => wonTieBy !== undefined && winPct > 0),
@@ -73,13 +81,16 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
         seasonId={season.id}
         nameById={nameById}
         managedTeamId={managedTeam?.id}
-        playoffTeams={hasPlayoffs(season) ? playoffTeams : undefined}
+        playoffTeams={hasPlayoffs(season) && isOneTable ? playoffTeams : undefined}
+        teamsIn={teamsIn}
       />
       {hasPlayoffs(season) && season.status === "active" && !hasPlayoffsBegun && (
         <PlayoffNote>
-          {playoffTeams === 4
-            ? "The top four reach the playoffs."
-            : "The top two play the final for the title."}
+          {!isOneTable
+            ? "Marked teams are in a playoff place: the winner of each division and the next two teams of each league."
+            : playoffTeams === 4
+              ? "The top four reach the playoffs."
+              : "The top two play the final for the title."}
         </PlayoffNote>
       )}
       {isTieShown && (

@@ -39,6 +39,14 @@ describe("seriesStanding", () => {
     ["final", 5, [1, 2], "Foxes lead 2–1 and can win the title in the next game."],
     ["final", 5, [2, 2], "Tied 2–2. The next game decides the title."],
     ["final", 5, [3, 1], "Owls won it 3–1."],
+    ["final", 7, [0, 0], /four games takes the title\. Owls .* host games 1, 2, 6 and 7\.$/],
+    [
+      "east-semi1",
+      3,
+      [0, 1],
+      "Foxes lead 1–0 and can reach the East League final in the next game.",
+    ],
+    ["west-final", 5, [3, 0], "Owls won it 3–0 and reached the final."],
   ] as const)("%s, best of %i, at %j", (round, bestOf, [owls, foxes], expected) => {
     expect(standing(round, bestOf, [owls, foxes])).toMatch(expected);
   });

@@ -150,6 +150,25 @@ export const MvpLink = styled(Link)`
   font-weight: 600;
 `;
 
+/** The name of a league above its half of the bracket. */
+export const BracketLeague = styled.h3`
+  color: ${({ theme }) => theme.colors.textBody};
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  margin: ${({ theme }) => theme.spacing.lg} 0 ${({ theme }) => theme.spacing.sm};
+`;
+
+/** The series of the rounds before this one. */
+export const EarlierRounds = styled.details`
+  margin-bottom: ${({ theme }) => theme.spacing.xl};
+
+  & > summary {
+    color: ${({ theme }) => theme.colors.textSecondaryLink};
+    cursor: pointer;
+    font-size: ${({ theme }) => theme.fontSizes.body};
+    line-height: 44px;
+  }
+`;
+
 /** The semifinals above each other on the left, and the final between them on the right. */
 export const BracketGrid = styled.div`
   --bracket-gap: ${({ theme }) => theme.spacing.xl};
@@ -164,10 +183,10 @@ export const BracketGrid = styled.div`
   }
 `;
 
-export const BracketBox = styled.div<{ $round: "semi1" | "semi2" | "final" }>`
+export const BracketBox = styled.div<{ $column: 1 | 2 }>`
   position: relative;
-  grid-column: ${({ $round }) => ($round === "final" ? 2 : 1)};
-  grid-row: ${({ $round }) => ({ semi1: "1", semi2: "2", final: "1 / 3" })[$round]};
+  grid-column: ${({ $column }) => $column};
+  ${({ $column }) => $column === 2 && "grid-row: 1 / 3;"}
   align-self: center;
   background: ${({ theme }) => theme.colors.bgInput};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
@@ -175,7 +194,7 @@ export const BracketBox = styled.div<{ $round: "semi1" | "semi2" | "final" }>`
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
 `;
 
-export const BracketTitle = styled.h3`
+export const BracketTitle = styled.h4`
   color: ${({ theme }) => theme.colors.textHint};
   font-size: ${({ theme }) => theme.fontSizes.sm};
   font-weight: 400;

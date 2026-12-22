@@ -406,7 +406,7 @@ describe("a four-team playoff", () => {
     vi.stubGlobal("confirm", confirm);
     openPage();
     const own = within(await screen.findByTestId("semi2-card"));
-    expect(await own.findByText(/today.s game of the other semifinal/)).toBeInTheDocument();
+    expect(await own.findByText(/after the other playoff games of today/)).toBeInTheDocument();
     expect(own.queryByTestId("play-playoff-game")).not.toBeInTheDocument();
 
     const other = within(screen.getByTestId("semi1-card"));
@@ -519,7 +519,7 @@ describe("a four-team playoff", () => {
 
     fireEvent.click(await screen.findByTestId("simulate-rest-button"));
     const card = await screen.findByTestId("champion-card", undefined, { timeout: 20_000 });
-    expect(card).toHaveTextContent(/and lost 0–2 to Foxes in the semifinals\./);
+    expect(card).toHaveTextContent(/and lost 0–2 to Foxes in the semifinal\./);
     expect(await readSeason()).toMatchObject({ status: "complete" });
     vi.unstubAllGlobals();
   }, 30_000);

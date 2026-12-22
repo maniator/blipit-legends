@@ -7,7 +7,13 @@
  */
 import "fake-indexeddb/auto";
 
-import { divisionsOf, FINAL_FORMAT, FOUR_TEAM_FORMAT, seasonsOfSameLeague } from "@blipit/league";
+import {
+  divisionsOf,
+  FINAL_FORMAT,
+  FOUR_TEAM_FORMAT,
+  seasonsOfSameLeague,
+  TWO_LEAGUE_FORMAT,
+} from "@blipit/league";
 import { _resetLockCacheForTests } from "@feat/customTeams/storage/customTeamStore";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -245,8 +251,7 @@ describe("a season of two leagues with divisions", () => {
 
     expect(season.leagues.map(({ teamIds }) => teamIds.length)).toEqual([8, 8]);
     expect(divisionsOf(season).map(({ teamIds }) => teamIds.length)).toEqual([4, 4, 4, 4]);
-    // Until both leagues have playoffs, the best record wins the title.
-    expect(season.playoffFormat).toBeNull();
+    expect(season.playoffFormat).toBe(TWO_LEAGUE_FORMAT);
     const teams = await store.getSeasonTeams(season.id);
     for (const league of season.leagues) {
       const own = teams.filter(({ leagueId }) => leagueId === league.id);

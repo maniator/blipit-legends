@@ -6,6 +6,7 @@ import { useNavigate } from "react-router";
 
 import {
   DivisionTitle,
+  InPlayoffs,
   LeagueTitle,
   StandingsRow,
   StandingsTable,
@@ -30,6 +31,8 @@ interface TableProps {
   managedTeamId?: string;
   /** How many teams of a table reach the playoffs. */
   playoffTeams?: number;
+  /** The teams that reach the playoffs from tables that don't show it by their order. */
+  teamsIn?: ReadonlySet<string>;
 }
 
 const TeamTable: React.FunctionComponent<TableProps> = ({
@@ -38,6 +41,7 @@ const TeamTable: React.FunctionComponent<TableProps> = ({
   nameById,
   managedTeamId,
   playoffTeams,
+  teamsIn,
 }) => {
   const navigate = useNavigate();
   const { league, title, rows } = table;
@@ -69,6 +73,7 @@ const TeamTable: React.FunctionComponent<TableProps> = ({
               key={row.seasonTeamId}
               $rank={i}
               $isLastIn={i + 1 === playoffTeams}
+              $isIn={teamsIn?.has(row.seasonTeamId) ?? false}
               onClick={() => navigate(teamPath)}
               onKeyDown={(e: React.KeyboardEvent) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -81,6 +86,7 @@ const TeamTable: React.FunctionComponent<TableProps> = ({
             >
               <StandingsTd>
                 <StandingsTeamName>{nameById.get(row.seasonTeamId) ?? "—"}</StandingsTeamName>
+                {teamsIn?.has(row.seasonTeamId) && <InPlayoffs>, in a playoff place</InPlayoffs>}
                 {row.seasonTeamId === managedTeamId && <YourTeam> Your team</YourTeam>}
               </StandingsTd>
               <StandingsTd>{row.wins}</StandingsTd>

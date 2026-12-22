@@ -145,6 +145,14 @@ export interface PlayAheadInput {
   onProgress?: (progress: PlayAheadProgress) => void;
 }
 
+export interface SimulateOthersInput {
+  seasonId: string;
+  /** The team whose games are left alone. */
+  seasonTeamId: string;
+  /** Aborting it stops after the game that is being played. */
+  signal?: AbortSignal;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
@@ -733,6 +741,31 @@ function buildStore(getDbFn: GetDb) {
       return { gamesSimulated: played };
     },
 
+    /**
+     * Plays the playoff games of the other teams, day by day, until only a game of this team is
+     * left on a day. Stops at the first game that can't be played.
+     */
+    async simulateOthers(input: SimulateOthersInput): Promise<void> {
+      const { seasonId, seasonTeamId, signal } = input;
+      const nextOther = async (): Promise<SeasonGameRecord | undefined> => {
+        const left = (
+          await readStored<SeasonGameRecord>((await getDbFn()).seasonGames, { seasonId })
+        ).filter((game) => isPlayoffGame(game) && game.status !== "completed");
+        const today = Math.min(...left.map(({ gameDay }) => gameDay));
+        return left
+          .filter(({ gameDay }) => gameDay === today)
+          .find((game) => ![game.homeSeasonTeamId, game.awaySeasonTeamId].includes(seasonTeamId));
+      };
+      while (!signal?.aborted) {
+        const game = await nextOther();
+        if (!game) return;
+        const { status } = await store.simulateGame(seasonId, game.id);
+        if (status !== "completed" && status !== "already_complete") {
+          throw new Error("The next game could not be played. Please try again.");
+        }
+      }
+    },
+
     /** Returns all season team records for a given season. */
     async getSeasonTeams(seasonId: string): Promise<SeasonTeamRecord[]> {
       const db = await getDbFn();
@@ -783,6 +816,7 @@ export const {
   renameSeason,
   simulateGame,
   simulateNextDay,
+  simulateOthers,
   getActiveSeason,
   getSeasonTeams,
   manageTeam,
