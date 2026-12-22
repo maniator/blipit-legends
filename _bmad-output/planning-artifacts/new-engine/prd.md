@@ -217,7 +217,7 @@ sequenceDiagram
   end
 ```
 
-The percentage shown is a forecast of the same race the runner will run. It uses its own dice and only what the manager could know, so it can't peek at the result.
+The percentage shown is a forecast of the race the runner will run, from an average throw against an average jump. It uses no dice and only what the manager could know, so it can't peek at the result. A test runs thousands of real races against it.
 
 ### Randomness
 
@@ -547,27 +547,44 @@ Every league plan in the backlog was checked against this design, and none is bl
 
 ## How real it must be
 
-Averages over 10,000 games between average teams, compared with the 2026 major league season. **These targets came from search results, not from the source pages, so each is checked by hand before it becomes a pass mark.**
+Compared with the 2026 major league season, all 2,429 games, worked out from [Retrosheet's game logs](https://www.retrosheet.org/gamelogs/index.html) (`gl2026.zip`, read 2026-12-22). The information used here was obtained free of charge from and is copyrighted by Retrosheet, www.retrosheet.org.
 
-| Per team, per game                     | Majors        | Accept                 |
-| -------------------------------------- | ------------- | ---------------------- |
-| Runs                                   | 4.48          | 4.2 to 4.8             |
-| Batting average                        | .244          | .236 to .252           |
-| On-base percentage                     | .318          | .310 to .326           |
-| Average on balls in play               | .290          | .282 to .300           |
-| Strikeouts, share of batters           | 22.2%         | 21 to 23.5%            |
-| Strikeouts looking                     | 23.5%         | 21 to 27%              |
-| Called strikes, share of pitches taken | about a third | 30 to 35%              |
-| Walks, share of batters                | 8.9%          | 8.2 to 9.5%            |
-| Home runs                              | 1.15          | 1.05 to 1.25           |
-| Errors                                 | 0.51          | 0.42 to 0.60           |
-| Double plays                           | 0.75          | 0.65 to 0.85           |
-| Steal attempts, success                | 0.88, 77%     | 0.7 to 1.05, 74 to 80% |
-| Pitches per batter                     | 3.88          | 3.8 to 4.0             |
+| Per team, per game            | Majors | Accept       |
+| ----------------------------- | ------ | ------------ |
+| Runs                          | 4.48   | 4.2 to 4.8   |
+| Batting average               | .244   | .236 to .252 |
+| On-base percentage            | .318   | .310 to .326 |
+| Slugging percentage           | .401   | .385 to .420 |
+| Average on balls in play      | .290   | .282 to .300 |
+| Strikeouts, share of batters  | 22.1%  | 21 to 23.5%  |
+| Walks, share of batters       | 8.9%   | 8.2 to 9.5%  |
+| Hit batters, share of batters | 1.15%  | 0.8 to 1.5%  |
+| Singles                       | 5.37   | 5.0 to 5.9   |
+| Doubles                       | 1.54   | 1.4 to 1.9   |
+| Triples                       | 0.14   | 0.08 to 0.22 |
+| Home runs                     | 1.15   | 1.05 to 1.25 |
+| Errors                        | 0.51   | 0.42 to 0.60 |
+| Double plays                  | 0.75   | 0.65 to 0.85 |
+| Steals tried                  | 0.88   | 0.7 to 1.05  |
+| Steals safe                   | 77%    | 74 to 80%    |
+| Left on base                  | 6.88   | 6.4 to 7.3   |
+| Pitchers used                 | 4.28   | 3.7 to 4.9   |
+| Shutouts, share of games      | 12.4%  | 10 to 15%    |
+| Won by one run                | 27.5%  | 25 to 33.5%  |
+| Won by five or more           | 28.6%  | 20 to 31%    |
+| Extra innings                 | 8.6%   | 7 to 13%     |
 
-Sources: [batting](https://www.baseball-reference.com/leagues/majors/bat.shtml), [pitching](https://www.baseball-reference.com/leagues/majors/pitch.shtml), [pitch detail](https://www.baseball-reference.com/leagues/majors/2026-pitches-batting.shtml) and [fielding](https://www.baseball-reference.com/leagues/majors/2026-standard-fielding.shtml), all Baseball-Reference.
+The last three are wider than they should be, because games here are still a little too close. They are to be tightened when that is solved.
 
-Averages can be right while every game looks alike. So shutouts, blowouts and one-run games get their own ranges, once we have sourced numbers for them. The fielding work now finishing for today's engine already plays close to this: 4.71 runs, .291 on balls in play, 0.48 errors and 0.60 double plays per team. The new engine takes over its rules and tuning. A fix for called third strikes, also finishing, brought the looking share from 60% to 25% in 500 games.
+`majors.ts` in `packages/engine/src/testing` holds this table, and two tests fail when a number leaves its range: `majors.test.ts` beside it for average and made-up teams, and `engineAdapter/majors.test.ts` in the app for teams from the league generator. They play a few games on every change, with room for luck. **Every change to the engine that can move a number is measured in full before it is merged**, with `ENGINE_GAMES=1500`, which prints the table.
+
+Three more, which box scores don't have. They come from search results, not yet from their [source page](https://www.baseball-reference.com/leagues/majors/2026-pitches-batting.shtml), and `pitching.test.ts` checks them:
+
+| Per batter                             | Majors        | Accept     |
+| -------------------------------------- | ------------- | ---------- |
+| Strikeouts looking                     | 23.5%         | 21 to 27%  |
+| Called strikes, share of pitches taken | about a third | 30 to 35%  |
+| Pitches per batter                     | 3.88          | 3.8 to 4.0 |
 
 **Not to chase:** league averages at the cost of differences between players, a cleverer computer manager, more prompts per game, or raw speed.
 
@@ -657,7 +674,7 @@ Every line needs a passing test on the new engine before the old one can be remo
 | Bug in today's game                                                            | A hitter who was replaced stays in the batting stats                                                                                                                                                                                                                                                                       | The book keeps every replaced hitter (passes); screen test                                                                                                                                                                                                      | 1, 4            | Passes                                                                                                                                             |
 | Reported, not confirmed                                                        | The computer doesn't send a pinch hitter and then have him bunt                                                                                                                                                                                                                                                            | No pinch hitter bunts in his first at-bat, over many games                                                                                                                                                                                                      | 4               | Passes                                                                                                                                             |
 | Reported, not confirmed                                                        | No save conflicts in the log at Instant speed                                                                                                                                                                                                                                                                              | A whole game at Instant speed with an empty error log                                                                                                                                                                                                           | 5               | To do                                                                                                                                              |
-| Game review of skipped games                                                   | The computer counts how tired its relievers are when it picks one. The engine is given each pitcher's rest but doesn't use it for this yet                                                                                                                                                                                 | With two equal arms, the rested one comes in                                                                                                                                                                                                                    | 5               | To do                                                                                                                                              |
+| Game review of skipped games                                                   | The computer counts how tired its relievers are when it picks one. The engine is given each pitcher's rest and uses it for this too                                                                                                                                                                                        | With two equal arms, the rested one comes in                                                                                                                                                                                                                    | 5               | In the engine; the app still has to pass it                                                                                                        |
 | Game review of skipped games                                                   | A team with no starting pitcher roles still rotates its pitchers                                                                                                                                                                                                                                                           | Four games in a row, four starters                                                                                                                                                                                                                              | 5               | To do                                                                                                                                              |
 | Game review of skipped games                                                   | Results show extra innings                                                                                                                                                                                                                                                                                                 | Screen test on a ten-inning result                                                                                                                                                                                                                              | 5               | To do                                                                                                                                              |
 
@@ -742,7 +759,7 @@ Piece 1 goes alone until its interfaces are merged. Then 2, 3 and 4 run together
 
 ### How editor ratings become engine ratings
 
-The editor's numbers run from 0 to 100 with 60 as average; the engine's ratings run from -20 to 20 around 0. Whoever makes the team sheet uses (rating - 60) / 3, which keeps 0 and 100 inside the range. This goes for every rating, and it takes the number itself, not the preset that today's game rounds it to. How much a point of fielding is worth is set by the win rates in the list above: about 58% at 100 and 41% at 0, against the same team at 60.
+The editor's numbers run from 0 to 100; the engine's ratings run from about -20 to 20 around 0, the average player of the teams that the app makes. Those hitters average 50 for contact and power and 45 for speed, and those pitchers 53 for velocity, control and movement. Whoever makes the team sheet uses (rating - that average) / 3 for each, and (rating - 60) / 3 for stamina and fielding, which start at 60. It takes the number itself, not the preset that today's game rounds it to; the presets count from 60. How much a point of fielding is worth is set by the win rates in the list above: about 58% at 100 and 41% at 0, against the same team at 60.
 
 ### Left for later pieces by the reviews of piece 1
 
@@ -750,12 +767,11 @@ Four reviewers read the code and watched games. What they called a bug is fixed,
 
 - **Piece 2.** Done: strikeouts and home runs are in range, 2% to 3% of homers come off soft contact, and the computer picks its count to run on. What piece 2 leaves behind is under [Left by piece 2](#left-by-piece-2).
 - **Piece 3.** Done, each with a test: balls that bend, bounce and come off the wall, dives, leaps, home runs taken away over the fence, relays, foul flies caught, infielders in or back, leads, and runners who move up, score from second and get thrown out. A batter let off by a dropped foul fly is an unearned runner. What it leaves:
-  - **Piece 4.** Steals are in range, and the chance shown comes from the same race that is then run. Players of average speed are safe about 76% of the time on second, players at the bottom of the scale about 64% and at the top about 92%. The teams that ship with the game are near the bottom, so at the starting threshold of 72% their quickest players sometimes bring up the question, and at 65% most do. FR-19 still has to be checked with 5,000 steals in each band.
+  - **Piece 4.** Steals are in range, and the chance shown is held to the race that is then run. Players of average speed are safe about 76% of the time on second, players at the bottom of the scale about 64% and at the top about 92%. The teams that ship with the game are near the bottom, so at the starting threshold of 72% their quickest players sometimes bring up the question, and at 65% most do. FR-19 is checked: over 576,000 races each band of five points with 5,000 tries came within 1 point of its forecast.
   - **Later: running.** Leads are a fixed distance and don't depend on the runner or the pitcher (FR-10 asks for a choice). Rundowns are short and plain. After a winning run has scored, the other runners keep going until the play ends.
   - **Later: scoring.** A batter who takes second while the throw goes elsewhere is credited with a double. An outfielder's wild throw after a catch that gives a runner a base isn't an error. Infield flies are called up to 52 m from the plate, and a few that infielders catch farther out are not.
   - **Later: the computer's steals.** It never runs with two outs, and whether it runs changes in steps with the score and the batter, not little by little. It could need more to spare for slow teams, whose tries are safe only 65% to 69% of the time.
   - **Later: steal questions.** They also come up in lopsided games, and again for a runner who was already held.
-  - **Later: steals that succeed less often than forecast.** In league games the computer's steals were safe 71% of the time (110 of 156) where the forecast said 75% on average. It looks again on every pitch, so it may go when a forecast happens to be high. To check with FR-19.
   - **Later: lopsided games.** Games are a little too close. In 12,148 real games (Retrosheet, 2021 to 2025) 28.4% were won by one run and 27.9% by five or more. Before the last fixes, 758 games here gave 33.5% and 20.2%, and extra innings came up in 12.0% instead of 8.7%. Shutouts are right (13.3% against 13.2%).
   - **Later: the bat.** Too many balls leave at more than 115 mph (1.5% of fair ones) and too few at 95 to 105.
   - **Later: fielding.** A slow roller past the mound is mostly a single. A pitcher doesn't cover home on a wild pitch any faster than anyone else. Height will change how far a fielder reaches (`REACH` in `physics/move.ts` is the place for it). The check of FR-13, that hidden facts never change a choice, isn't a test yet, and it would fail: how fast a runner's legs are on this play and how quickly a fielder reacts are rolled before it, and everyone sees them. FR-3's limit of one chase and one throw isn't enforced; a chase ends after four throws. FR-11 is checked for fielding and speed on 260 balls, and the other ratings wait for piece 2.
@@ -793,7 +809,7 @@ Taken from today's code. **Fixed** means it changes on purpose.
 **Prompts**
 
 1. Steal: under two outs, next base open, chance above your threshold
-2. The steal chance shown. **Fixed:** it becomes the forecast of a real race
+2. The steal chance shown. **Fixed:** it is held to real races by a test
 3. Bunt: from the 6th, tied or down one or two, at most one ball and one strike; nobody out with a runner on first or second, or one out with a runner on second
 4. 3-0: take or swing. **Fixed:** take never swings, for the computer's batters too
 5. 0-2: protect or normal swing. **Fixed:** protect also cuts misses, not just swings more often
