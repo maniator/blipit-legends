@@ -174,6 +174,33 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await picture(page);
   });
 
+  for (const [missing, prefix] of [
+    ["3D itself", "/assets/broadcast/"],
+    ["the players and ballpark", "/broadcast/"],
+  ]) {
+    test(`when ${missing} cannot be downloaded, the game plays in Classic and says why`, async ({
+      page,
+      context,
+    }) => {
+      let cut = true;
+      await context.route(
+        ({ pathname }) => pathname.startsWith(prefix) && pathname !== LIST,
+        (route) => (cut ? route.abort("connectionreset") : route.continue()),
+      );
+      await prepare(page, "broadcast");
+      await startGame(page);
+      await expect(page.getByTestId("broadcast-unavailable")).toContainText(
+        "3D Broadcast could not be downloaded",
+        { timeout: 30_000 },
+      );
+      await expect(page.getByTestId("scoreboard")).toBeVisible();
+      await waitForLogLines(page, 3);
+      cut = false;
+      await choose3D(page);
+      await picture(page);
+    });
+  }
+
   test("downloaded studio voices speak offline too", async ({ page, context }) => {
     const download = await serveStudioVoices(context);
     await installVoices(page);
