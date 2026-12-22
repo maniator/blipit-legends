@@ -152,6 +152,7 @@ const finishPlay = (work: Work): void => {
     errors: play?.errors ?? [],
     launch: play?.launch ?? null,
     landing: play?.landing ?? null,
+    ...(play?.robbed && { robbed: play.robbed }),
     fieldedBy: play?.fieldedBy ?? null,
     track: play?.track ?? null,
     after: {
