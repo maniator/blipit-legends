@@ -65,15 +65,15 @@ describe("usePitchDispatch", () => {
   });
 
   it("dispatches hit when swing produces contact", () => {
-    // Mock sequence: pitch type (0→fastball), swing (0.001→1<360→swing),
-    // swing outcome (0.9→90≥55→contact), contact roll (0.0→0<25→hard),
+    // Mock sequence: pitch type (0→fastball), swing (0.001→1<390→swing),
+    // swing outcome (0.9→90≥64→contact), contact roll (0.0→0<25→hard),
     // hit type roll (0.5→50 ≥ 40 and < 75 → line_drive).
     const dispatch = vi.fn();
     const state = makeState({ defensiveShiftOffered: true });
     vi.spyOn(rngModule, "random")
       .mockReturnValueOnce(0.0) // pitch type → fastball
-      .mockReturnValueOnce(0.001) // swing roll: 1 < 360 → swing
-      .mockReturnValueOnce(0.9) // swing outcome: 90 ≥ 55 → contact
+      .mockReturnValueOnce(0.001) // swing roll: 1 < 390 → swing
+      .mockReturnValueOnce(0.9) // swing outcome: 90 ≥ 64 → contact
       .mockReturnValueOnce(0.0) // contact quality: 0 < 25 → hard
       .mockReturnValueOnce(0.5); // hit type: 50 → line_drive
 
@@ -254,14 +254,14 @@ describe("usePitchDispatch", () => {
 });
 
 describe("usePitchDispatch — power strategy hits", () => {
-  // power swing rate: computeSwingRate(0, { strategy: "power", pitchType: "fastball" }) = floor(360 * 0.95) = 342
-  // Contact path: swing roll 0.001 (1<342), swing outcome 0.9 (90≥55→contact)
+  // power swing rate: computeSwingRate(0, { strategy: "power", pitchType: "fastball" }) = round(390 * 0.95) = 371
+  // Contact path: swing roll 0.001 (1<371), swing outcome 0.9 (90≥64→contact)
   const makeHitState = (contactRoll: number, typeRoll: number) => {
     const state = makeState({ defensiveShiftOffered: true });
     vi.spyOn(rngModule, "random")
       .mockReturnValueOnce(0.0) // pitch type → fastball
-      .mockReturnValueOnce(0.001) // swing roll: 1 < 342 → swing
-      .mockReturnValueOnce(0.9) // swing outcome: 90 ≥ 55 → contact
+      .mockReturnValueOnce(0.001) // swing roll: 1 < 371 → swing
+      .mockReturnValueOnce(0.9) // swing outcome: 90 ≥ 64 → contact
       .mockReturnValueOnce(contactRoll / 100) // contact quality roll
       .mockReturnValueOnce(typeRoll / 100); // hit type roll
     return state;

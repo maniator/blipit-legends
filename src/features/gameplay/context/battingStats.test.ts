@@ -179,6 +179,8 @@ describe("batting stats — seed 30nl0i regression", () => {
   it("broad sanity: batting averages and K rates are in realistic ranges", () => {
     const state = runGame(SEED_30NL0I);
     const stats = computeStats(0, state);
+    let teamK = 0;
+    let teamPA = 0;
 
     for (let slot = 1; slot <= 9; slot++) {
       const { ab, h, k, pa } = stats[slot];
@@ -189,11 +191,11 @@ describe("batting stats — seed 30nl0i regression", () => {
         expect(avg).toBeLessThanOrEqual(1.0);
         // K rate should be plausible: strikeouts are not inflated beyond all at-bats
         expect(k).toBeLessThanOrEqual(ab);
-        // Sanity: strikeout rate per PA should not exceed 70% (was unrealistically high before)
-        if (pa > 0) {
-          expect(k / pa).toBeLessThanOrEqual(0.7);
-        }
       }
+      teamK += k;
+      teamPA += pa;
     }
+    // One batter can strike out four times in five trips, so check the rate for the whole team.
+    expect(teamK / teamPA).toBeLessThanOrEqual(0.45);
   });
 });

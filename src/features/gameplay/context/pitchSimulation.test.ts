@@ -18,6 +18,7 @@ import {
   resolveBattedBallType,
   resolveContactQuality,
   resolveSwingOutcome,
+  type ResolveSwingOutcomeOptions,
 } from "./pitchSimulation";
 
 describe("computeBatterFatigueFactor", () => {
@@ -222,12 +223,12 @@ describe("resolveSwingOutcome", () => {
   });
 
   it("mid roll → foul", () => {
-    // Roll 30: above whiff threshold (22) but below foul threshold (22+33=55).
+    // Roll 30: above whiff threshold (27) but below foul threshold (27+37=64).
     expect(resolveSwingOutcome(30)).toBe("foul");
   });
 
   it("high roll → contact", () => {
-    // Roll 80: above foul threshold (55) → contact.
+    // Roll 80: above foul threshold (64) → contact.
     expect(resolveSwingOutcome(80)).toBe("contact");
   });
 
@@ -251,10 +252,10 @@ describe("resolveSwingOutcome", () => {
     expect(["whiff", "foul", "contact"]).toContain(whiffNoMod);
     expect(["whiff", "foul", "contact"]).toContain(whiffHighContact);
     // High contact should never *increase* whiff chance:
-    // whiff threshold with contactMod=+20 is max(8, 22-2) = 20, so roll=10 is still whiff
-    // but roll=21 would switch from whiff to foul.
-    expect(resolveSwingOutcome(21)).toBe("whiff");
-    expect(resolveSwingOutcome(21, { batterContactMod: 20 })).toBe("foul"); // no longer a whiff
+    // whiff threshold with contactMod=+20 is max(8, 27-2) = 25, so roll=10 is still whiff
+    // but roll=26 would switch from whiff to foul.
+    expect(resolveSwingOutcome(26)).toBe("whiff");
+    expect(resolveSwingOutcome(26, { batterContactMod: 20 })).toBe("foul"); // no longer a whiff
   });
 
   it("fatigue reduces pitcher effectiveness (fewer whiffs)", () => {
@@ -288,11 +289,29 @@ describe("resolveSwingOutcome", () => {
   });
 
   it("applies whiffRateMultiplier directionally", () => {
-    const roll = 15;
+    const roll = 20;
     const lowerWhiff = resolveSwingOutcome(roll, { whiffRateMultiplier: 0.7 });
     const higherWhiff = resolveSwingOutcome(roll, { whiffRateMultiplier: 1.3 });
     expect(lowerWhiff).toBe("foul");
     expect(higherWhiff).toBe("whiff");
+  });
+
+  it("'protect' whiffs less and puts more balls in play than a normal swing", () => {
+    const count = (outcome: string, options: ResolveSwingOutcomeOptions) =>
+      Array.from({ length: 100 }, (_, roll) => resolveSwingOutcome(roll, options)).filter(
+        (result) => result === outcome,
+      ).length;
+
+    expect(count("whiff", { onePitchMod: "protect" })).toBeLessThan(count("whiff", {}));
+    expect(count("contact", { onePitchMod: "protect" })).toBeGreaterThan(count("contact", {}));
+  });
+
+  it("other one-pitch decisions leave the swing outcome alone", () => {
+    for (const onePitchMod of ["swing", "normal", null] as const) {
+      for (let roll = 0; roll < 100; roll++) {
+        expect(resolveSwingOutcome(roll, { onePitchMod })).toBe(resolveSwingOutcome(roll));
+      }
+    }
   });
 
   it("clamps whiff threshold to [8, 40] even with extreme multipliers", () => {

@@ -108,6 +108,7 @@ export function resolvePitch({
       batterContactMod: effectiveBatterContactMod,
       fatigueFactor,
       whiffRateMultiplier: matchupMods.whiffRateMultiplier,
+      onePitchMod,
     });
 
     if (swingOutcome === "whiff") {

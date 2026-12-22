@@ -95,6 +95,8 @@ interface GameResult {
   ab: number;
   bb: number;
   k: number;
+  /** Strikeouts on a called third strike. */
+  lookingK: number;
   h: number;
   runs: number;
   pitchingChanges: number;
@@ -151,6 +153,7 @@ function runGame(awayTeam: FixtureTeam, homeTeam: FixtureTeam, seedStr: string):
 
   let maxTicks = 50000;
   let pitchingChanges = 0;
+  let lookingK = 0;
 
   while (!state.gameOver) {
     if (maxTicks-- <= 0) {
@@ -247,6 +250,7 @@ function runGame(awayTeam: FixtureTeam, homeTeam: FixtureTeam, seedStr: string):
         pitcherMovementMod: pitcherMods.movementMod,
         batterContactMod: batterMods.contactMod,
         fatigueFactor,
+        onePitchMod,
       });
       if (swingOutcome === "whiff") {
         dispatch({ type: "strike", payload: { swung: true, pitchType } });
@@ -265,7 +269,9 @@ function runGame(awayTeam: FixtureTeam, homeTeam: FixtureTeam, seedStr: string):
         dispatch({ type: "hit", payload: { battedBallType, strategy: effectiveStrategy } });
       }
     } else {
+      const strikeoutsBefore = state.strikeoutLog.length;
       dispatch({ type: "wait", payload: { strategy: effectiveStrategy, pitchType } });
+      if (state.strikeoutLog.length > strikeoutsBefore) lookingK++;
     }
   }
 
@@ -278,7 +284,7 @@ function runGame(awayTeam: FixtureTeam, homeTeam: FixtureTeam, seedStr: string):
   const k = state.strikeoutLog.length;
   const ab = h + state.outLog.length;
 
-  return { ab, bb, k, h, runs: state.score[0] + state.score[1], pitchingChanges };
+  return { ab, bb, k, lookingK, h, runs: state.score[0] + state.score[1], pitchingChanges };
 }
 
 const buildCanonicalGames = (): Array<{ away: FixtureTeam; home: FixtureTeam; seed: string }> => {
@@ -302,6 +308,7 @@ const runGamesAndAssert = (
   let totalAB = 0,
     totalBB = 0,
     totalK = 0,
+    totalLookingK = 0,
     totalH = 0,
     totalRuns = 0,
     totalPitchingChanges = 0;
@@ -313,6 +320,7 @@ const runGamesAndAssert = (
     totalAB += result.ab;
     totalBB += result.bb;
     totalK += result.k;
+    totalLookingK += result.lookingK;
     totalH += result.h;
     totalRuns += result.runs;
     totalPitchingChanges += result.pitchingChanges;
@@ -330,6 +338,7 @@ const runGamesAndAssert = (
   const totalPA = totalAB + totalBB;
   const bbPct = (totalBB / totalPA) * 100;
   const kPct = (totalK / totalPA) * 100;
+  const lookingPct = (totalLookingK / totalK) * 100;
   const hPerPA = totalH / totalPA;
   const runsPerGame = totalRuns / games.length;
   const bbPerGame = totalBB / games.length;
@@ -360,6 +369,9 @@ const runGamesAndAssert = (
     `║  K%:                ${kPct.toFixed(2)}%${" ".repeat(32 - kPct.toFixed(2).length)}║`,
   );
   console.log(
+    `║  Looking K share:   ${lookingPct.toFixed(1)}%${" ".repeat(33 - lookingPct.toFixed(1).length)}║`,
+  );
+  console.log(
     `║  H/PA:              ${hPerPA.toFixed(3)}${" ".repeat(34 - hPerPA.toFixed(3).length)}║`,
   );
   console.log(
@@ -381,6 +393,14 @@ const runGamesAndAssert = (
   expect(totalBB).toBeGreaterThan(0);
   expect(totalK).toBeGreaterThan(0);
   expect(totalRuns).toBeGreaterThan(0);
+
+  // Big-league rates: about 22% strikeouts, 8% walks, and a quarter of strikeouts looking.
+  expect(kPct, "K% should be between 18% and 26%").toBeGreaterThan(18);
+  expect(kPct, "K% should be between 18% and 26%").toBeLessThan(26);
+  expect(bbPct, "BB% should be between 6% and 11%").toBeGreaterThan(6);
+  expect(bbPct, "BB% should be between 6% and 11%").toBeLessThan(11);
+  expect(lookingPct, "15% to 35% of strikeouts should be looking").toBeGreaterThan(15);
+  expect(lookingPct, "15% to 35% of strikeouts should be looking").toBeLessThan(35);
 };
 
 // ── Test ───────────────────────────────────────────────────────────────────
