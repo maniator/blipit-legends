@@ -11,7 +11,7 @@ import {
 } from "@feat/broadcast/motion";
 import type { MotionMarker, MotionName, MotionParams } from "@feat/broadcast/motion/types";
 
-import { styleOf } from "./cosmetic";
+import { personOf, styleOf } from "./cosmetic";
 import type { Physique } from "./physique";
 import { offsetBy, travel } from "./route";
 import type { ActorFrame, HandKind } from "./sampling";
@@ -147,7 +147,7 @@ export class ActorDraft {
   }
 
   private params(target?: Vec3): MotionParams {
-    const params: MotionParams = { side: this.side, style: styleOf(this.track.playerId) };
+    const params: MotionParams = { side: this.side, style: styleOf(personOf(this.track)) };
     return target ? { ...params, target } : params;
   }
 
@@ -161,7 +161,7 @@ export class ActorDraft {
   }
 
   loop(motion: MotionName, t: number): void {
-    this.push(motion, t, FOREVER, styleOf(this.track.playerId) * 2);
+    this.push(motion, t, FOREVER, styleOf(personOf(this.track)) * 2);
   }
 
   /** A motion with its own displacement hands the path over to where the body ended up. */

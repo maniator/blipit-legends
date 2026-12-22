@@ -28,7 +28,9 @@ export const lipsOf = (head: PartGeometry): Vector3 => {
     sum.y += position[i + 1] * far;
     if (far > 1e-12) front = Math.max(front, position[i + 2] + moves[i + 2]);
   }
-  lips = total > 0 ? new Vector3(sum.x / total, sum.y / total, front).sub(HEAD) : TYPICAL.clone();
+  lips = Number.isFinite(front)
+    ? new Vector3(sum.x / total, sum.y / total, front).sub(HEAD)
+    : TYPICAL.clone();
   known.set(head, lips);
   return lips;
 };

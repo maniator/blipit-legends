@@ -55,6 +55,7 @@ export class MouthProps {
   private readonly turn = new Quaternion();
   /** Which act the spray left the mouth in, so that it keeps flying where it was sent. */
   private launched: number | null = null;
+  private last = 0;
 
   constructor(
     private readonly id: string,
@@ -78,6 +79,7 @@ export class MouthProps {
   update({ habit, time, mood }: FaceCue): void {
     this.hide();
     const act = habit?.act;
+    if (act?.kind !== "spit" && act?.kind !== "shell") this.launched = null;
     if (!act || mood === "shouting") return;
     if (act.kind === "bubble") this.blow(act);
     else if ((act.kind === "spit" || act.kind === "shell") && act.at >= 0) this.spit(act, time);
@@ -107,8 +109,10 @@ export class MouthProps {
   }
 
   private spit(act: MouthAct, time: number): void {
-    const start = Math.round((time - act.at) * 20);
-    if (this.launched !== start) {
+    const start = time - act.at;
+    const rewound = act.at < this.last;
+    this.last = act.at;
+    if (this.launched === null || rewound || Math.abs(this.launched - start) > 0.05) {
       this.launched = start;
       this.head.updateWorldMatrix(true, false);
       this.toBody.copy(this.body.matrixWorld).invert().multiply(this.head.matrixWorld);

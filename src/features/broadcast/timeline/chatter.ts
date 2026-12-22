@@ -22,17 +22,27 @@ const wayTo = (a: ActorDraft, b: ActorDraft, t: number): Way => {
   return left === (a.mirrored ? false : true) ? "left" : "right";
 };
 
-type Posture = "stand" | "sit_bench" | "rail_lean";
-const say = (what: "talk" | "listen", way: Way, posture: Posture): MotionName => {
-  if (posture === "stand") return `${what}_${way}`;
-  return posture === "sit_bench" ? `sit_${what}_${way}` : `rail_${what}_${way}`;
-};
+type Posture = "sit_bench" | "rail_lean";
+const say = (what: "talk" | "listen", way: Way, posture: Posture): MotionName =>
+  posture === "sit_bench" ? `sit_${what}_${way}` : `rail_${what}_${way}`;
 
-/** One of a pair speaks while the other listens, then they swap; now and then it ends in a laugh. */
+interface Turn {
+  vary: Cosmetic;
+  rest: Posture;
+  from: number;
+  until: number;
+  /** Whether it may end in laughter. */
+  laughs: boolean;
+}
+
+/**
+ * One of a pair speaks while the other listens, then they swap. Now and then it ends in a laugh,
+ * which is what this returns.
+ */
 const converse = (
   pair: readonly [ActorDraft, ActorDraft],
-  { vary, rest, from, until }: { vary: Cosmetic; rest: Posture; from: number; until: number },
-): void => {
+  { vary, rest, from, until, laughs }: Turn,
+): boolean => {
   let t = from;
   for (let turn = vary.chance(0.5) ? 1 : 0; until - t > WORTH_SAYING; turn += 1) {
     const [speaker, listener] = turn % 2 ? [pair[1], pair[0]] : pair;
@@ -41,24 +51,38 @@ const converse = (
     const seconds = getMotionInfo(talk, { style }).duration;
     speaker.act(talk, t, { style, until, then: rest });
     const nods = say("listen", wayTo(listener, speaker, t), rest);
-    listener.act(nods, t + 0.2, { style: vary.next(), until: t + seconds, then: rest });
+    listener.act(nods, t + 0.2, {
+      style: vary.next(),
+      until: Math.min(until, t + seconds) + vary.range(0.15, 0.6),
+      then: rest,
+    });
     t += seconds + vary.range(0.1, 0.8);
-    if (rest === "rail_lean" || !vary.chance(LAUGHING) || until - t < WORTH_SAYING) continue;
-    const laugh: MotionName = rest === "sit_bench" ? "sit_laugh" : "habit_laugh";
-    pair.forEach((one, i) => one.act(laugh, t + i * 0.35, { style: i * 0.9, until, then: rest }));
-    return;
+    if (!laughs || rest === "rail_lean" || !vary.chance(LAUGHING) || until - t < WORTH_SAYING)
+      continue;
+    pair.forEach((one, i) =>
+      one.act("sit_laugh", t + i * 0.35, { style: vary.next(), until, then: rest }),
+    );
+    return true;
   }
+  return false;
 };
 
 /** Pairs along a row of the dugout, each with a chance of being deep in conversation. */
 export const chatter = (
   row: readonly (ActorDraft | null)[],
-  { seed, rest, from, until }: { seed: string; rest: Posture; from: number; until: number },
+  { seed, laughs, ...turn }: { seed: string } & Omit<Turn, "vary">,
 ): void => {
+  const { rest, from } = turn;
+  let mayLaugh = laughs;
   for (let i = 0; i + 1 < row.length; i += 2) {
     const vary = cosmeticFor(`chat:${seed}:${rest}:${i}`);
     const [one, other] = [row[i], row[i + 1]];
     if (!one || !other || !vary.chance(CHATTING)) continue;
-    converse([one, other], { vary, rest, from: from + vary.range(-2, 1.5), until });
+    const start = from + vary.range(-2, 1.5);
+    // Not everybody falls silent at once.
+    const until = turn.until - vary.range(0, 1.8);
+    // One laughing pair is company; three at once would be a sitcom.
+    if (converse([one, other], { ...turn, vary, from: start, until, laughs: mayLaugh }))
+      mayLaugh = false;
   }
 };

@@ -126,12 +126,7 @@ export type MotionName =
   | "habit_face"
   | "habit_cap"
   | "habit_think"
-  | "habit_laugh"
   | "habit_spit"
-  | "talk_left"
-  | "talk_right"
-  | "listen_left"
-  | "listen_right"
   // On the bench: from the seated pose and back to it
   | "sit_habit"
   | "sit_laugh"

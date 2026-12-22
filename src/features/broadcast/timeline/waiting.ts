@@ -2,6 +2,7 @@ import type { IdleKind } from "@feat/broadcast/motion";
 import { planIdle } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
 
+import { personOf } from "./cosmetic";
 import type { ActorRole, ActorSegment, ActorTrack, Shot } from "./types";
 
 /** Turns standing around into what ballplayers do while they stand around. */
@@ -36,9 +37,10 @@ const split = (segment: ActorSegment, t: number): ActorSegment[] =>
 
 /** Motions someone falls back on when there is nothing to do. */
 const RESTING = new Set<MotionName>(["stand", "bat_rest", "sit_bench", "rail_lean"]);
-const kindOf = ({ role }: ActorTrack, { motion }: ActorSegment): IdleKind => {
+const kindOf = ({ role, equipment }: ActorTrack, { motion }: ActorSegment): IdleKind => {
   if (motion === "sit_bench") return "bench";
   if (motion === "rail_lean") return "rail";
+  if (role === "C" && equipment.head === "mask") return "masked";
   return motion === "bat_rest" ? withBat(role) : kindFor(role);
 };
 
@@ -47,7 +49,7 @@ const fill = (
   segment: ActorSegment,
   { seed, ...options }: { seed: string; seenAt: readonly number[]; worn: number },
 ): ActorSegment[] => {
-  const who = track.playerId ?? track.role;
+  const who = personOf(track);
   const wait = `${who}:${seed}:${segment.t0.toFixed(1)}`;
   const plan = planIdle(kindOf(track, segment), wait, segment.t0, segment.t1, { who, ...options });
   return plan.map(({ motion, t0, t1, offset, style }) => ({
@@ -93,7 +95,7 @@ export const fillWaits = (
       if (!RESTING.has(segment.motion)) return [segment];
       // Nothing is ever at stake on the bench.
       const atEase = segment.motion === "sit_bench" || segment.motion === "rail_lean";
-      const edges = [...quiet.flat(), duration];
+      const edges = atEase ? [duration] : [...quiet.flat(), duration];
       const pieces = edges.reduce((parts, t) => parts.flatMap((p) => split(p, t)), [segment]);
       return pieces.flatMap((piece) => {
         const calm =

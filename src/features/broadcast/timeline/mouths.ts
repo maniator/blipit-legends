@@ -3,7 +3,7 @@ import type { MotionName } from "@feat/broadcast/motion/types";
 import type { MouthAct, MouthHabit } from "@feat/broadcast/renderer/types";
 
 import type { Cosmetic } from "./cosmetic";
-import { cosmeticFor } from "./cosmetic";
+import { cosmeticFor, personOf } from "./cosmetic";
 import { sampleRoot } from "./sampling";
 import type { ActorSegment, ActorTrack, PlayScript, ShotKind } from "./types";
 
@@ -20,10 +20,11 @@ export const chewOf = (id: string): MouthHabit["chewing"] => {
   return taste < 0.62 ? "seeds" : null;
 };
 
-/** Nobody works on sunflower seeds while pitching. */
-const chewsNow = ({ team, role, playerId }: ActorTrack): MouthHabit["chewing"] => {
-  const chews = team === null ? null : chewOf(playerId ?? role);
-  return role === "P" && chews === "seeds" ? null : chews;
+/** Seeds are for the field and the dugout: nobody works on them while pitching or hitting. */
+const NO_SEEDS = /^(P|batter|on_deck|runner_.*|relief)$/;
+const chewsNow = (track: ActorTrack): MouthHabit["chewing"] => {
+  const chews = track.team === null ? null : chewOf(personOf(track));
+  return NO_SEEDS.test(track.role) && chews === "seeds" ? null : chews;
 };
 
 interface Planned {
@@ -53,9 +54,6 @@ const BUSY: ReadonlySet<MotionName> = new Set<MotionName>([
   "habit_face",
   "habit_think",
   "habit_spit",
-  "habit_laugh",
-  "talk_left",
-  "talk_right",
   "sit_habit",
   "sit_laugh",
   "sit_talk_left",
@@ -65,6 +63,15 @@ const BUSY: ReadonlySet<MotionName> = new Set<MotionName>([
   "mound_talk",
   "pitch_wipe",
   "pitch_spent",
+  "pitch_set",
+  "pitch_windup",
+  "pitch_stretch",
+  "slide_feet",
+  "slide_head",
+  "field_dive",
+  "runner_break",
+  "bat_drop_run",
+  "high_five",
   "bat_stance",
   "bat_swing",
   "celebrate",
@@ -95,7 +102,7 @@ const act = (chews: "gum" | "seeds", t: number, vary: Cosmetic): Planned => {
 };
 
 const plan = (script: PlayScript, track: ActorTrack): readonly Planned[] => {
-  const id = track.playerId ?? track.role;
+  const id = personOf(track);
   const chews = chewsNow(track);
   if (!chews || track.equipment.head === "mask") return [];
   const vary = cosmeticFor(`mouth:${script.event.seq}:${id}`);
@@ -134,7 +141,7 @@ const actOf = (script: PlayScript, track: ActorTrack, time: number): MouthAct | 
       return { kind: "spit", at: at - leaves, seconds: duration - leaves };
     }
     const settled = time > t0 + SETTLING && time < t1 - SETTLING;
-    if (settled && /talk/.test(motion)) return { kind: "talk", at, seconds: t1 - t0 };
+    if (settled && /^(sit|rail)_talk/.test(motion)) return { kind: "talk", at, seconds: t1 - t0 };
     if (settled && /laugh/.test(motion)) return { kind: "laugh", at, seconds: t1 - t0 };
   }
   const now = plannedFor(script, track).find(({ t0, t1 }) => time >= t0 && time < t1);

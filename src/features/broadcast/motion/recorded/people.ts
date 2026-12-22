@@ -169,6 +169,26 @@ export const takeKeys = (packed: PackedTake, neutral: Row = people.neutral): Tak
   };
 };
 
+/** The same take, slower or quicker, so that people sharing one don't start over together. */
+export const paced = (take: TakeKeys, by: number): TakeKeys => {
+  const later = <Key extends readonly [t: number, ...rest: unknown[]]>([t, ...row]: Key): Key =>
+    [t * by, ...row] as unknown as Key;
+  const keys = (rows: Keys): Keys => rows.map(([t, ...row]) => [t * by, ...row]);
+  return {
+    duration: take.duration * by,
+    pelvis: keys(take.pelvis),
+    hips: keys(take.hips),
+    chest: keys(take.chest),
+    look: keys(take.look),
+    footL: keys(take.footL),
+    footR: keys(take.footR),
+    armL: take.armL.map(later),
+    armR: take.armR.map(later),
+  };
+};
+/** Everyone's own pace, a little either side of the recorded one. */
+export const paceOf = (style: number): number => 0.88 + 0.27 * ((style * 7.3) % 1);
+
 export const recordedTake = (kind: Kind, nth: number): TakeKeys => {
   const all = people.clips[kind];
   return takeKeys(all[nth % all.length]);

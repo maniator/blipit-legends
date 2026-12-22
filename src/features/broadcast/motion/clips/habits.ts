@@ -1,5 +1,5 @@
 import { type HabitKind, habitTakes, seatedHabit, standingHabit } from "../recorded/habits";
-import type { TakeKeys } from "../recorded/people";
+import { paced, paceOf, type TakeKeys } from "../recorded/people";
 import type { Keys } from "../tracks";
 import { HANDS_ON_HIPS } from "./betweenField";
 import type { AuthoredClip, ClipBuilder } from "./shared";
@@ -23,20 +23,15 @@ const standing =
   ({ style }) =>
     played(standingHabit(kind, pick(kind, style)));
 const seated =
-  (kind: HabitKind, loop = false): ClipBuilder =>
+  (kind: HabitKind): ClipBuilder =>
   ({ style }) =>
-    played(seatedHabit(kind, pick(kind, style)), loop);
+    played(paced(seatedHabit(kind, pick(kind, style)), paceOf(style)));
 
 /** The bare hand to the mouth, nose or chin. */
 export const habitFace = standing("face");
 /** The bare hand up to the cap, working it about. */
 export const habitCap = standing("cap");
 export const habitThink = standing("think");
-export const habitLaugh = standing("laugh");
-export const talkLeft = standing("talk_left");
-export const talkRight = standing("talk_right");
-export const listenLeft = standing("listen_left");
-export const listenRight = standing("listen_right");
 
 /** When the chest heaves in each recording: that is when it leaves the mouth. */
 const SPAT_AT = [1.75, 1.15];
@@ -92,8 +87,9 @@ export const pitchSpent: ClipBuilder = () => {
 const RESTLESS = { turn: 1.6, bow: 1.3, tilt: 0.9, glance: 1.5, nod: 0.45 };
 /** Sitting about. The recorded people sat for a camera; a ballplayer never keeps quite so still. */
 export const sitBench: ClipBuilder = (context) => {
-  const clip = seated("sit", true)(context);
   const { style } = context;
+  const take = seatedHabit("sit", pick("sit", style));
+  const clip = played(paced(take, paceOf(style)), true);
   // Whole numbers of turns, so that it begins and ends in the sitting pose.
   const times = (seconds: number) => Math.max(1, Math.round(clip.duration / seconds));
   const slow = times(6.5 + 3 * style);

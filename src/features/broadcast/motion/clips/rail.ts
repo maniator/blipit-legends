@@ -1,6 +1,6 @@
 import { pin } from "../clip";
 import { type HabitKind, habitTakes, standingHabit } from "../recorded/habits";
-import { recordedTake, type TakeKeys } from "../recorded/people";
+import { paced, paceOf, recordedTake, type TakeKeys } from "../recorded/people";
 import type { Keys } from "../tracks";
 import { HANDS_ON_RAIL } from "./railSpot";
 import type { AuthoredClip, ClipBuilder, ClipContext } from "./shared";
@@ -11,7 +11,7 @@ import type { AuthoredClip, ClipBuilder, ClipContext } from "./shared";
  */
 const BENT = { pelvis: [0, -0.055, -0.13], hips: [0, 23, 0], chest: [0, 17, 0] } as const;
 /** Someone propped on both arms sways less than someone standing free. */
-const STEADIED = 0.8;
+const STEADIED = 0.95;
 
 const bent = (keys: Keys, by: readonly number[]): Keys => {
   const [, ...rest] = keys[0];
@@ -61,7 +61,11 @@ const leaning = (
 };
 
 export const railLean: ClipBuilder = (context) =>
-  leaning(recordedTake("stand", Math.round(context.style * 16)), context, true);
+  leaning(
+    paced(recordedTake("stand", Math.round(context.style * 16)), paceOf(context.style)),
+    context,
+    true,
+  );
 const chatting =
   (kind: HabitKind): ClipBuilder =>
   (context) => {

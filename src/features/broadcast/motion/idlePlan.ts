@@ -8,6 +8,7 @@ import type { MotionName } from "./types";
 export type IdleKind =
   | "pitcher"
   | "catcher"
+  | "masked"
   | "batter"
   | "infielder"
   | "outfielder"
@@ -58,6 +59,17 @@ const ROUTINES: Record<IdleKind, Routine> = {
     rest: "catcher_crouch",
     habits: [["catcher_signs", 1]],
     break: ["catcher_rise", "catcher_point", "catcher_squat"],
+  },
+  /** The catcher on his feet: nothing that needs a bare face. */
+  masked: {
+    rest: "stand",
+    habits: [
+      ["idle_look", 3],
+      ["field_punch", 2],
+      ["idle_hips", 1.5],
+      ["idle_stretch", 1],
+      ["idle_fidget", 1],
+    ],
   },
   batter: {
     rest: "bat_rest",
@@ -111,6 +123,8 @@ const ROUTINES: Record<IdleKind, Routine> = {
     habits: [
       ["idle_look", 3],
       ["idle_hips", 2],
+      ["habit_face", 1],
+      ["habit_cap", 1],
       ["umpire_count", 1],
       ["idle_stretch", 1],
     ],
@@ -132,7 +146,7 @@ const ROUTINES: Record<IdleKind, Routine> = {
     habits: [
       ["idle_look", 3],
       ["habit_think", 1.5],
-      ["habit_spit", 1.5],
+      ["habit_spit", 0.8],
       ["habit_face", 1],
       ["habit_cap", 1],
       ["idle_hips", 1],
@@ -172,6 +186,9 @@ const ONCE: ReadonlySet<MotionName> = new Set([
   "habit_think",
 ]);
 
+/** How many waits leave room for a spit. */
+const SPITS = 0.45;
+
 const weigh = (random: Cosmetic, options: Routine["habits"]): MotionName => {
   const total = options.reduce((sum, [, weight]) => sum + weight, 0);
   let left = random.next() * total;
@@ -197,7 +214,7 @@ const favourites = (habits: Routine["habits"], who?: string): Routine["habits"] 
     ? habits
     : habits.map(
         ([motion, weight]) =>
-          [motion, weight * cosmeticFor(`habit:${who}:${motion}`).range(0.15, 2.4)] as const,
+          [motion, weight * cosmeticFor(`habit:${who}:${motion}`).range(0.4, 1.8)] as const,
       );
 
 /**
@@ -236,6 +253,8 @@ export const planIdle = (
   const watched = (seconds: number) => seenAt.some((at) => at >= t && at < t + seconds);
   // Someone short of breath doesn't stand about first.
   const breathless = worn > 0 && random.chance(1.4 * worn);
+  // Nobody spits every time there is a moment to.
+  const spits = random.chance(SPITS);
   if (random.chance(0.5) && !breathless) {
     const style = random.next();
     if (!watched(lengthOf(rest, style))) add(rest, style, lengthOf(rest, style));
@@ -254,6 +273,7 @@ export const planIdle = (
       ([motion]) =>
         (motion !== last || habits.length === 1) &&
         !(ONCE.has(motion) && used.has(motion)) &&
+        (spits || motion !== "habit_spit") &&
         t + lengthOf(motion, style) < until,
     );
     // Sometimes just wait: a whole turn of the resting loop, which has a life of its own.
@@ -265,7 +285,11 @@ export const planIdle = (
       add(rest, style, lengthOf(rest, style));
       continue;
     }
-    last = weigh(random, fits);
+    // The camera is on a tired man: this is when a manager should see it.
+    const caught =
+      breathless && !used.has("pitch_spent") && watched(lengthOf("pitch_spent", style));
+    const spent = fits.filter(([motion]) => caught && motion === "pitch_spent");
+    last = weigh(random, spent.length ? spent : fits);
     used.add(last);
     add(last, style, lengthOf(last, style));
   }

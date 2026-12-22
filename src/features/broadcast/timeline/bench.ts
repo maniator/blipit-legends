@@ -13,6 +13,8 @@ import type { ActorDraft, Placement } from "./actorDraft";
 import { throwingHand } from "./cast";
 import { chatter } from "./chatter";
 import { cosmeticFor } from "./cosmetic";
+import { deliveryOf } from "./delivery";
+import { fortune } from "./moods";
 import { offsetBy } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
@@ -37,6 +39,8 @@ const FROM_RAIL = 0.33;
 const LOOSE = 0.09;
 /** Longest anyone stays drawn after the last picture that shows them. */
 const LINGER = 6;
+/** Seconds after the news before anyone in the dugout chats again. */
+const SUNK_IN = 5;
 
 const AWAY = 0;
 const HOME = 1;
@@ -127,6 +131,7 @@ export const fillBench = (
       .map((mate) => [mate.track.playerId, mate]),
   );
 
+  const pitcher = draft.actors.get("P");
   for (const team of [AWAY, HOME] as const) {
     const visits = shots.filter((shot) => seenIn(shot, before.atBat).includes(team));
     if (!visits.length) continue;
@@ -155,14 +160,23 @@ export const fillBench = (
         equipment: { glove: "none", head: "cap" },
         idle: seatIdle(i),
       });
-      if (happy) actor.play("celebrate", draft.revealAt + 0.2 * i, "celebrate");
       actor.track.visible = [from, until];
       return actor;
     });
-    const talkUntil = happy ? draft.revealAt : until;
+    const sets = pitcher ? (deliveryOf(pitcher.track)?.set ?? draft.revealAt) : draft.revealAt;
+    const hurt =
+      (event.kind === "pitch" ? fortune(event) : 0) * (team === event.battingTeam ? 1 : -1) < 0;
     for (const rest of ["sit_bench", "rail_lean"] as const) {
-      const together = row.filter((_, i) => PLACES[i].rest === rest);
-      chatter(together, { seed: `${event.seq}:${team}`, rest, from, until: talkUntil });
+      const pairs = row.filter((_, i) => PLACES[i].rest === rest);
+      // They stop to watch the pitch, and take it up again once the play has sunk in.
+      const seed = `${event.seq}:${team}`;
+      chatter(pairs, { seed, rest, from, until: Math.min(until, sets), laughs: true });
+      const after = Math.max(from, draft.revealAt + SUNK_IN);
+      if (!happy)
+        chatter(pairs, { seed: `${seed}:after`, rest, from: after, until, laughs: !hurt });
     }
+    // Last, because whatever is planned earlier would push it out.
+    if (happy)
+      row.forEach((one, i) => one?.play("celebrate", draft.revealAt + 0.2 * i, "celebrate"));
   }
 };

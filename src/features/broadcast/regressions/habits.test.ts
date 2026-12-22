@@ -1,8 +1,10 @@
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
 import type { MouthAct } from "@feat/broadcast/renderer/types";
+import { deliveryOf } from "@feat/broadcast/timeline/delivery";
+import { faceFor, fortune } from "@feat/broadcast/timeline/moods";
 import { chewOf, mouthFor } from "@feat/broadcast/timeline/mouths";
-import { sampleActor, sampleRoot } from "@feat/broadcast/timeline/sampling";
+import { sampleActor, sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import { weariness } from "@feat/broadcast/timeline/weariness";
 import { beforeAll, expect, it } from "vitest";
@@ -41,21 +43,75 @@ it("shows every habit during a game, and no player does only one thing", () => {
   expect(variety[variety.length >> 1]).toBeGreaterThanOrEqual(5);
 });
 
-it("never has two people start the same habit together", () => {
-  const together = game.flatMap((script) => {
-    const begun = script.actors.flatMap((track) =>
-      track.segments
-        .filter(({ motion, t0 }) => /^(habit|sit_habit)/.test(motion) && isShown(track, t0))
-        .map(({ motion, t0, params }) => ({ motion, t0, style: params?.style, role: track.role })),
-    );
-    return begun.filter((a, i) =>
-      begun.some(
-        (b, j) =>
-          j > i && a.motion === b.motion && a.style === b.style && Math.abs(a.t0 - b.t0) < 0.1,
+/** People playing the same recording from the same moment look like copies of each other. */
+it("never has two people move in step", () => {
+  const twins = game.flatMap((script) =>
+    script.actors.flatMap((a, i) =>
+      script.actors.slice(i + 1).flatMap((b) =>
+        a.segments
+          .filter((s) => /^(stand|sit_|rail_|habit_|idle_)/.test(s.motion) && isShown(a, s.t0))
+          .filter((s) =>
+            b.segments.some(
+              (o) =>
+                o.motion === s.motion &&
+                o.params?.style === s.params?.style &&
+                isShown(b, o.t0) &&
+                Math.abs(o.t0 - o.offset - (s.t0 - s.offset)) < 0.1 &&
+                Math.min(o.t1, s.t1) - Math.max(o.t0, s.t0) > 2,
+            ),
+          )
+          .map((s) => label(script, `${a.role} and ${b.role} ${s.motion}`, s.t0)),
       ),
-    );
-  });
+    ),
+  );
+  expect(twins).toEqual([]);
+});
+
+/** Three of the eight still coincide by chance about once a game. */
+it("never has the whole bench start over at once", () => {
+  const together = game.flatMap((script) =>
+    [0, 1].flatMap((team) => {
+      const changes = script.actors
+        .filter((track) => track.role.startsWith("bench_") && track.team === team)
+        .flatMap(({ role, visible, segments }) =>
+          segments
+            .filter(({ motion }) => motion !== "celebrate")
+            .map(({ t0 }) => ({ t: t0, role }))
+            .filter(({ t }) => t > visible[0] && t < Math.min(visible[1], script.duration - 0.05)),
+        );
+      return changes
+        .filter(({ t }) => {
+          const now = changes.filter((other) => Math.abs(other.t - t) < 0.02);
+          return new Set(now.map(({ role }) => role)).size >= 4;
+        })
+        .map(({ t }) => label(script, "bench", t));
+    }),
+  );
   expect(together).toEqual([]);
+});
+
+it("lets the dugout celebrate a run, talkers too, and never laugh at its own bad luck", () => {
+  let cheering = 0;
+  const wrong = game.flatMap((script) => {
+    const { event, revealAt, actors } = script;
+    if (event.kind !== "pitch") return [];
+    return actors
+      .filter(({ role, visible }) => role.startsWith("bench_") && visible[1] > revealAt + 3)
+      .flatMap((track) => {
+        const mine = track.team === event.battingTeam;
+        const later = track.segments.filter((s) => s.t1 > revealAt + 2);
+        const cheers = later.some(({ motion }) => motion === "celebrate");
+        const visit = script.shots.some(({ t, kind }) => t > revealAt && kind === "dugout");
+        if (cheers) cheering += 1;
+        if (mine && event.runs > 0 && visit && !cheers)
+          return [label(script, track.role, revealAt)];
+        const laughs = later.some((s) => s.motion === "sit_laugh" && s.t1 > revealAt + 2);
+        const hurt = fortune(event) * (mine ? 1 : -1) < 0;
+        return hurt && laughs ? [label(script, `${track.role} laughs`, revealAt)] : [];
+      });
+  });
+  expect(wrong).toEqual([]);
+  expect(cheering).toBeGreaterThan(8);
 });
 
 interface Seen {
@@ -78,7 +134,7 @@ const mouths = async (): Promise<Seen[]> => {
   return seen;
 };
 
-it("blows bubbles, spits shells and talks, but never with the ball on its way", async () => {
+it("blows bubbles, spits shells and talks, with no bubble or shell while the ball is live", async () => {
   const seen = await mouths();
   const kinds = new Set(seen.map(({ act }) => act.kind));
   expect([...kinds].sort()).toEqual(["bubble", "laugh", "shell", "spit", "talk"]);
@@ -103,7 +159,8 @@ it("lets everyone keep to gum, seeds or nothing", () => {
   expect([...ids].map(chewOf)).toEqual(chews);
 });
 
-it("has dugout neighbours turn to each other to talk", () => {
+it("has dugout neighbours turn to each other to talk", async () => {
+  await takeTurn();
   const talks = starts(/^(sit|rail)_talk_/);
   expect(talks.length).toBeGreaterThan(10);
   const wrong = talks.flatMap(({ script, track, s }) => {
@@ -114,7 +171,7 @@ it("has dugout neighbours turn to each other to talk", () => {
         /_listen_/.test(segmentAt(other, t).motion) &&
         distance(sampleRoot(other, t).at, sampleRoot(track, t).at) < 1.2,
     );
-    if (!partner) return [];
+    if (!partner) return [label(script, `${track.role} talks to nobody`, s.t0)];
     // The head leans or turns toward the listener on average over what is said.
     const mine = sampleRoot(track, t);
     const other = sampleRoot(partner, t).at;
@@ -157,4 +214,36 @@ it("shows a tired pitcher only when the game says he is tired", () => {
   const caught = tired.filter((script) => spent.some((one) => one.script === script));
   expect(caught.length).toBeGreaterThan(tired.length * 0.1);
   expect(getMotionInfo("pitch_spent").duration).toBeLessThan(6);
+});
+
+/** How long the news takes depends on the result, so a face timed by it would give it away. */
+it("has a tired pitcher look the same as he throws, whatever comes of the pitch", () => {
+  const drops = game.flatMap((script) => {
+    const worn = weariness(script.event.before);
+    const track = script.actors.find(({ role }) => role === "P");
+    const throws = track && deliveryOf(track);
+    if (worn < 0.3 || !track || !throws) return [];
+    const at = (t: number) =>
+      faceFor(script, track, t, { ball: sampleBall(script, t), earlier: null });
+    const { mood, intensity } = at(throws.release);
+    return mood === "tired" ? [intensity / worn] : [0];
+  });
+  expect(drops.length).toBeGreaterThan(5);
+  expect(Math.max(...drops)).toBeLessThan(0.45);
+});
+
+it("shows a manager a tired pitcher when the camera is on him", () => {
+  const seen = game.flatMap((script) => {
+    if (weariness(script.event.before) < 0.3) return [];
+    const track = script.actors.find(({ role }) => role === "P");
+    const shot = script.shots.find(({ subject, t }) => subject === "P" && t < script.revealAt);
+    if (!track || !shot) return [];
+    const end = script.shots.find(({ t }) => t > shot.t)?.t ?? script.duration;
+    return [
+      track.segments.some(
+        (s) => /^pitch_(spent|wipe)$/.test(s.motion) && s.t0 < end - 0.7 && s.t1 > shot.t + 0.7,
+      ),
+    ];
+  });
+  expect(seen.filter(Boolean).length).toBeGreaterThanOrEqual(seen.length / 4);
 });

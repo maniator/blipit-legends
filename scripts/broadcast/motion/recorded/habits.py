@@ -27,7 +27,7 @@ STANDING = {
     ],
     "cap": [("idle-scratch-head-01", 0, 5.0, 15)],
     "breathe": [("idle-breathe-02", 0, 10.0, 8)],
-    "think": [("gestic-thoughtful-01", 0, 13.6, 10)],
+    "think": [("gestic-thoughtful-01", 0, 7.6, 10)],
     "laugh": [("gestic-laugh-low", 0, 11.3, 12), ("gestic-laugh-loud", 0, 16.6, 10)],
     "talk_left": [("gestic-talk-left-01", 0, 14.8, 10), ("gestic-talk-left-01", 14.8, 29.6, 10)],
     "talk_right": [("gestic-talk-right-01", 0, 14.6, 10), ("gestic-talk-right-01", 14.6, 29.2, 10)],
@@ -110,7 +110,9 @@ def main():
         for source, start, end, rate in takes:
             rows = cut(recording(source)[0], start, end, rate)
             standing.setdefault(name, []).append((source, end - start, rows))
-            add(name, source, end - start, rows)
+            # Nobody laughs standing up, for now.
+            if name != "laugh":
+                add(name, source, end - start, rows)
     for source, start, end, rate in SPIT:
         rows = cut(recording(source)[0], start, end, rate)
         rows[:, LEFT], rows[:, RIGHT] = rows[0, LEFT], rows[0, RIGHT]

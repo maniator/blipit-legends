@@ -4,6 +4,7 @@ import type { FaceCue, Mood } from "@feat/broadcast/renderer/types";
 import type { BattedResult, PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import { cosmeticFor, styleOf } from "./cosmetic";
+import { deliveryOf } from "./delivery";
 import { mouthFor } from "./mouths";
 import { sampleRoot } from "./sampling";
 import type { ActorTrack, PlayScript } from "./types";
@@ -35,7 +36,7 @@ const RESULTS: Record<BattedResult | "walk" | "strikeout", number> = {
 const clamp = (value: number, low = 0, high = 1): number => Math.min(high, Math.max(low, value));
 
 /** The event through the eyes of the side at bat. */
-const fortune = (event: PlayEvent): number => {
+export const fortune = (event: PlayEvent): number => {
   if (event.kind === "steal") return event.success ? 0.5 : -0.6;
   if (event.kind !== "pitch") return 0;
   const { score } = event.after;
@@ -110,7 +111,9 @@ const moodOf = (
   }
   // Between pitches a worn-out pitcher can't hide it; he pulls himself together to throw.
   const worn = role === "P" ? weariness(script.event.before) : 0;
-  const gathered = time < revealAt && time > revealAt - 4 ? 0.4 : 1;
+  const throws = worn > 0 ? deliveryOf(track) : null;
+  // Tied to the throw, never to the result: how long that takes to come gives it away.
+  const gathered = throws && time > throws.set && time < throws.release + 1 ? 0.4 : 1;
   const spent = Math.max(breath, worn * gathered);
   if (spent > 0.12) return { mood: "tired", intensity: spent };
   if (time > revealAt + 2) return { mood: "calm", intensity: 0 };
