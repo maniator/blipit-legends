@@ -312,6 +312,24 @@ describe("GameInner — auto-save resume", () => {
       expect(await screen.findByText(title)).toBeInTheDocument();
     });
 
+    it("names a save that can't be opened while another game is played", async () => {
+      HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+      });
+      const elsewhere: SaveRecord = { ...onNew, id: "game_other", name: "C vs D" };
+      await resume([onNew, elsewhere], async ({ id }) =>
+        id === "game_other" ? { ok: false, why: "elsewhere" } : gameAt(id, 33),
+      );
+      expect(await screen.findByText("pitch 33")).toBeInTheDocument();
+      await act(async () => fireEvent.click(await screen.findByTestId("saves-button")));
+      await act(async () => fireEvent.click(screen.getAllByTestId("load-save-button")[1]));
+      expect(await screen.findByText('"C vs D" wasn\'t opened')).toBeInTheDocument();
+      expect(screen.getByText("pitch 33")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "OK" }));
+      expect(screen.queryByText('"C vs D" wasn\'t opened')).not.toBeInTheDocument();
+      HTMLDialogElement.prototype.showModal = vi.fn();
+    });
+
     it("opens the next save when the game this tab played was deleted", async () => {
       keepLeftGame({
         id: "game_gone",

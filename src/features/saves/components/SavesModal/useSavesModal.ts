@@ -50,6 +50,8 @@ export interface SavesModalState {
   open: () => void;
   close: () => void;
   handleSave: () => void;
+  /** Set when the last try to save the game on screen failed. */
+  saveError: string | null;
   handleLoad: (slot: SaveRecord) => void;
   handleDelete: (id: string) => void;
   handleExport: (slot: SaveRecord) => void;
@@ -101,8 +103,13 @@ export const useSavesModal = ({
   logRef.current = dispatchLog;
   const log = (msg: string) => logRef.current({ type: "log", payload: msg });
 
+  const [saveError, setSaveError] = React.useState<string | null>(null);
+
   const open = () => ref.current?.showModal();
-  const close = () => ref.current?.close();
+  const close = () => {
+    setSaveError(null);
+    ref.current?.close();
+  };
 
   /** False when saving would delete another game and the player doesn't want that. */
   const mayAddSave = (): boolean => {
@@ -116,11 +123,14 @@ export const useSavesModal = ({
   };
 
   const handleSave = () => {
+    setSaveError(null);
     if (isNewEngineGame) {
       // It has one save, which is kept up to date. This stores it now, or again if it was deleted.
       if (!saves.some(({ id }) => id === gameStateRest.gameInstanceId) && !mayAddSave()) return;
       void saveNewGame().then((id) => {
         if (id !== null) onSaveIdChange(id);
+        // The play-by-play is behind this window.
+        else setSaveError("This game couldn't be saved.");
         log(id !== null ? "Game saved!" : "Failed to save game");
       });
       return;
@@ -300,6 +310,7 @@ export const useSavesModal = ({
     open,
     close,
     handleSave,
+    saveError,
     handleLoad,
     handleDelete,
     handleExport,

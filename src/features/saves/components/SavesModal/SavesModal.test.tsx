@@ -517,6 +517,7 @@ describe("SavesModal", () => {
     await waitFor(() => expect(log).toHaveBeenCalledWith({ type: "log", payload: said }));
     expect(store.createSave).not.toHaveBeenCalled();
     expect(onSaveIdChange.mock.calls).toEqual(id ? [[id]] : []);
+    expect(screen.queryAllByText("This game couldn't be saved.")).toHaveLength(id ? 0 : 1);
   });
 
   it("handleSave stores no function fields in the state snapshot (regression: DataCloneError)", async () => {

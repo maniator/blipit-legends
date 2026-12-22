@@ -155,4 +155,19 @@ describe("saves of games on the new engine", () => {
     await store.importRxdbSave(file);
     expect(await ids()).toEqual(["game_0", "game_3", "game_2", "game_1"]);
   });
+
+  it("stay stored when the oldest save can't be deleted to make room", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const id of ["save_1", "save_2", "save_3"]) await storeClassic(id);
+    const write = db.saves.storageInstance.bulkWrite;
+    db.saves.storageInstance.bulkWrite = async () => {
+      throw new Error("full");
+    };
+    vi.setSystemTime(2_000);
+    await expect(storeNew("game_1")).resolves.toBeDefined();
+    db.saves.storageInstance.bulkWrite = write;
+    expect((await ids())[0]).toBe("game_1");
+    expect((await games.read("game_1"))?.body.app.view?.pitchKey).toBeGreaterThan(0);
+  });
 });

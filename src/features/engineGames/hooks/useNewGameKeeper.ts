@@ -18,6 +18,9 @@ export type GameName = Omit<GameLabels, "setup">;
 
 export type NotOpened = Extract<OpenedGame, { ok: false }>["why"] | "no engine";
 
+/** Its save was deleted here or in another tab, or writing it failed. */
+export type NotSaved = "deleted" | "failed";
+
 export interface NewGameKeeper {
   /** Stores the game that the new engine has just started. */
   begin: (name: GameName) => void;
@@ -40,8 +43,8 @@ export interface NewGameKeeper {
    * on screen by the time that is done.
    */
   current: () => GameKeeper | null;
-  /** False while the game on screen can't be stored. */
-  isSaved: boolean;
+  /** Why the game on screen isn't stored at the moment, or null while it is. */
+  notSaved: NotSaved | null;
 }
 
 /**
@@ -54,7 +57,7 @@ export const useNewGameKeeper = (
   const engine = React.useContext(NewEngineContext);
   const game = React.useContext(NewEngineGameContext);
   const { dispatch } = useGameContext();
-  const [isSaved, setIsSaved] = React.useState(true);
+  const [notSaved, setNotSaved] = React.useState<NotSaved | null>(null);
   const keeperRef = React.useRef<GameKeeper | null>(null);
   const nameRef = React.useRef<GameName>({ name: "", seed: "0", createdAt: 0 });
   const opening = React.useRef(0);
@@ -114,19 +117,21 @@ export const useNewGameKeeper = (
     };
   }, [keeperOf, labelsOf]);
 
-  const actions = React.useMemo<Omit<NewGameKeeper, "isSaved">>(() => {
+  const actions = React.useMemo<Omit<NewGameKeeper, "notSaved">>(() => {
     /** The last write of a game that was left must not say anything about the next one. */
     const tellFor = (id?: string) => (works: boolean) => {
-      if (!keeperRef.current || keeperRef.current.id === id) setIsSaved(works);
+      const keeper = keeperRef.current;
+      if (keeper && keeper.id !== id) return;
+      setNotSaved(works ? null : keeper?.isGone() ? "deleted" : "failed");
     };
     const leave = () => {
       opening.current++;
       void keeperRef.current?.stop();
       keeperRef.current = null;
-      setIsSaved(true);
+      setNotSaved(null);
     };
     const start = (now: NewGame) => {
-      setIsSaved(true);
+      setNotSaved(null);
       keeperRef.current =
         engine?.begin(now, labelsOf(now), tellFor(now.view.gameInstanceId)) ?? null;
     };
@@ -142,9 +147,10 @@ export const useNewGameKeeper = (
         if (!engine) return { ok: false, why: "no engine" };
         const turn = ++opening.current;
         // The same game again, as it was last stored or as a file has just put it there.
-        if (keeperRef.current?.id === save.id) {
-          await keeperRef.current.drop();
-          keeperRef.current = null;
+        const same = keeperRef.current?.id === save.id ? keeperRef.current : null;
+        if (same) {
+          await same.drop();
+          if (keeperRef.current === same) keeperRef.current = null;
         }
         const opened = await engine.open(save, tellFor(save.id));
         if (turn !== opening.current) {
@@ -153,7 +159,7 @@ export const useNewGameKeeper = (
         }
         if (!opened.ok) {
           // The game on screen was this one, and nothing stores it any more.
-          if (gameRef.current && !keeperRef.current) setIsSaved(false);
+          if (gameRef.current && !keeperRef.current) setNotSaved("failed");
           return opened;
         }
         onLeaving?.();
@@ -183,5 +189,5 @@ export const useNewGameKeeper = (
     };
   }, [engine, dispatch, keeperOf, labelsOf]);
 
-  return { ...actions, isSaved };
+  return { ...actions, notSaved };
 };

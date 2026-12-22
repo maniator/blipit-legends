@@ -125,6 +125,29 @@ describe("useGameHistorySync", () => {
       });
     });
 
+    it("counts a result once it can be stored again, however long that took", async () => {
+      vi.spyOn(appLog, "error").mockImplementation(() => {});
+      vi.mocked(useGameContext).mockReturnValue(
+        makeContextValue({ gameOver: true, gameInstanceId: "game_1" }),
+      );
+      const flush = vi.fn(async () => false);
+      const keeper = { ...makeIdleKeeper("game_1"), flush };
+      const saveId = makeRef<string | null>("game_1");
+      const { rerender } = renderHook(
+        ({ works }) => useGameHistorySync(saveId, false, undefined, () => keeper, works),
+        {
+          initialProps: { works: false },
+          wrapper: ({ children }: { children: React.ReactNode }) =>
+            React.createElement(NewEngineGameContext.Provider, { value: someNewGame }, children),
+        },
+      );
+      await waitFor(() => expect(flush).toHaveBeenCalledTimes(4));
+      expect(GameHistoryStore.commitCompletedGame).not.toHaveBeenCalled();
+      flush.mockResolvedValue(true);
+      rerender({ works: true });
+      await waitFor(() => expect(GameHistoryStore.commitCompletedGame).toHaveBeenCalledTimes(1));
+    });
+
     it("commits once when gameOver is true", async () => {
       vi.mocked(useGameContext).mockReturnValue(makeContextValue({ gameOver: true }));
       const { rerender } = renderHook(() => useGameHistorySync(makeRef("save_1"), false));

@@ -165,6 +165,11 @@ const open = async (
   const { running, view, labels } = found;
   if (!running) {
     const settled = record?.status === "settled";
+    // The app may have closed before the events of a counted game were deleted.
+    if (settled)
+      EngineGameStore.settle(id).catch((err: unknown) => {
+        appLog.warn(`Could not clean up after game ${id}:`, err);
+      });
     return { ok: true, game: { view }, labels, keeper: finishedKeeper(id, claim), settled };
   }
   const game: Session = { running, view, closed: [] };

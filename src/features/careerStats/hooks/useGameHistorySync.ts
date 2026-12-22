@@ -54,6 +54,8 @@ export const useGameHistorySync = (
   seasonGameIdRef?: React.MutableRefObject<string | undefined>,
   /** What keeps the game on screen, if the new engine plays it. */
   currentKeeper?: () => ResultKeeper | null,
+  /** Whether the game can be stored at the moment. When it can again, its result is counted. */
+  canBeStored = true,
 ): { isCommitting: boolean } => {
   const gameContext = useGameContext();
   const { gameOver, gameInstanceId } = gameContext;
@@ -134,7 +136,15 @@ export const useGameHistorySync = (
         // Capped at 3 to prevent an infinite loop on persistent DB errors.
         setRetryCount((c) => (c < MAX_COMMIT_RETRIES ? c + 1 : c));
       });
-  }, [gameOver, gameInstanceId, rxSaveIdRef, seasonGameIdRef, retryCount, isNewEngineGame]);
+  }, [
+    gameOver,
+    gameInstanceId,
+    rxSaveIdRef,
+    seasonGameIdRef,
+    retryCount,
+    isNewEngineGame,
+    canBeStored,
+  ]);
 
   return React.useMemo(() => ({ isCommitting }), [isCommitting]);
 };

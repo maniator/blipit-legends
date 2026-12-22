@@ -16,7 +16,7 @@ export type ResumableGame = Pick<
   SaveRecord,
   "id" | "seed" | "setup" | "stateSnapshot" | "onNewEngine"
 > &
-  Partial<Pick<LeftGame, "engineGame">>;
+  Partial<Pick<LeftGame, "engineGame"> & Pick<SaveRecord, "name">>;
 
 /** A save of a league game needs a look at its season first, so it opens only when it is picked. */
 export const canResume = (save: SaveRecord): boolean =>

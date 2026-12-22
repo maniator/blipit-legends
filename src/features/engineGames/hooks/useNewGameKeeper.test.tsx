@@ -14,6 +14,7 @@ import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
+import { removeStoredDoc } from "@storage/storedDocs";
 import { createTestDb } from "@test/helpers/db";
 import { makeNewEngineTeams, WATCHING } from "@test/helpers/newEngine";
 
@@ -235,12 +236,29 @@ describe("useNewGameKeeper", () => {
     let id: string | null = "";
     await act(async () => void (id = await page.now.keeper.saveNow()));
     expect(id).toBeNull();
-    expect(page.now.keeper.isSaved).toBe(false);
+    expect(page.now.keeper.notSaved).toBe("failed");
     vi.mocked(EngineGameStore.keep).mockRestore();
     await page.pitches(1);
     await act(async () => void (id = await page.now.keeper.saveNow()));
     expect(id).toBe(ID);
-    expect(page.now.keeper.isSaved).toBe(true);
+    expect(page.now.keeper.notSaved).toBeNull();
+  });
+
+  it("stores a game that takes the place of a save which another tab deleted", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const setup = { homeTeamId: "h", awayTeamId: "a", seed: "1", setup: {} as never };
+    for (const id of ["save_1", "save_2", "save_3"]) await SaveStore.createSave(setup, { id });
+    // This tab has seen the save, and doesn't hear that it is gone.
+    const seen = await db.saves.findOne("save_1").exec();
+    vi.spyOn(db.saves, "findOne").mockReturnValue({ exec: async () => seen } as never);
+    await removeStoredDoc(db.saves, "save_1", {});
+
+    const page = openPage();
+    await page.start();
+    await page.pitches(20);
+    await act(async () => void (await page.now.keeper.saveNow()));
+    expect(page.now.keeper.notSaved).toBeNull();
+    expect(await stored()).toEqual(page.view());
   });
 
   it("leaves a deleted game deleted until the player saves it again", async () => {
@@ -251,14 +269,14 @@ describe("useNewGameKeeper", () => {
     await page.now.keeper.saveNow();
     await SaveStore.deleteSave(ID);
     await page.pitches(1);
-    await waitFor(() => expect(page.now.keeper.isSaved).toBe(false), { timeout: 3000 });
+    await waitFor(() => expect(page.now.keeper.notSaved).toBe("deleted"), { timeout: 3000 });
     expect(await stored()).toBeUndefined();
     window.dispatchEvent(new Event("pagehide"));
     expect(readLeftGame()).toBeNull();
 
     await act(async () => void (await page.now.keeper.saveNow()));
     expect(await stored()).toEqual(page.view());
-    expect(page.now.keeper.isSaved).toBe(true);
+    expect(page.now.keeper.notSaved).toBeNull();
   });
 
   it.each([

@@ -292,6 +292,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     wasAlreadyFinalOnLoad,
     seasonGameIdRef,
     newGameKeeper.current,
+    newGameKeeper.notSaved === null,
   );
   useSeasonGameSync(seasonGameIdRef);
   useSeasonGameProgress(seasonGameIdRef, management, gameKey);
@@ -395,7 +396,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     setRxAutoSave(matched);
   }, [saves, seasonGameLeft, leftGame]);
 
-  const [notOpened, setNotOpened] = React.useState<NotOpened | null>(null);
+  const [notOpened, setNotOpened] = React.useState<{ why: NotOpened; name?: string } | null>(null);
 
   /**
    * Puts a saved game on screen, with the settings it was saved with. A game on the new engine has
@@ -438,7 +439,7 @@ const GameInner: React.FunctionComponent<Props> = ({
             return false;
           }
           if (!opened.ok) {
-            setNotOpened(opened.why);
+            setNotOpened({ why: opened.why, name: save.name });
             setNothingToContinue(true);
             return false;
           }
@@ -524,6 +525,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     const onNewEngine = isNewEngineOn() && seasonGameId === undefined;
     leaveGameBeingSaved();
     markOtherGameStarted();
+    setNotOpened(null);
     // A fresh game is never "already final".
     setWasAlreadyFinalOnLoad(false);
     // Exhibition games (no seasonGameId) always allow manager mode.
@@ -741,13 +743,30 @@ const GameInner: React.FunctionComponent<Props> = ({
     <PresentationProvider active={inBroadcast} instant={broadcastSettings.pacing === "instant"}>
       <GameMomentTeller game={gameActive ? "playing" : nothingToContinue ? "none" : "opening"} />
       {notOpened && (
-        <GameNote variant="warn" title={NOT_OPENED[notOpened].title}>
-          {NOT_OPENED[notOpened].text}
+        <GameNote
+          variant="warn"
+          // With another game on screen, "this game" would be that one.
+          title={gameActive ? `"${notOpened.name}" wasn't opened` : NOT_OPENED[notOpened.why].title}
+          action={
+            gameActive && (
+              <ActionBtn type="button" onClick={() => setNotOpened(null)}>
+                OK
+              </ActionBtn>
+            )
+          }
+        >
+          {gameActive && `${NOT_OPENED[notOpened.why].title}. `}
+          {NOT_OPENED[notOpened.why].text}
         </GameNote>
       )}
-      {isNewEngineGame && !newGameKeeper.isSaved && (
+      {isNewEngineGame && newGameKeeper.notSaved === "failed" && (
         <GameNote variant="warn" title="This game isn't being saved">
           You can play on. This device may be out of space. What was saved before is still there.
+        </GameNote>
+      )}
+      {isNewEngineGame && newGameKeeper.notSaved === "deleted" && (
+        <GameNote variant="info" title="This game's save was deleted">
+          You can play on. To keep the game, choose &quot;Save current game&quot; under Saves.
         </GameNote>
       )}
       {noGame && (

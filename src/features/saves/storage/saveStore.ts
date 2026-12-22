@@ -7,10 +7,12 @@ import {
   removeEngineGame,
   storeEngineGameFile,
 } from "@feat/engineGames/storage/engineSaves";
+import { appLog } from "@shared/utils/logger";
 
 import { type BallgameDb, getDb } from "@storage/db";
 import { generateSaveId } from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
+import { findStoredDocs, removeStoredDoc } from "@storage/storedDocs";
 import type {
   EventRecord,
   GameEvent,
@@ -127,8 +129,10 @@ function buildStore(getDbFn: GetDb) {
    * @param newId The save to make room for, if it is stored already.
    */
   const makeRoom = async (db: BallgameDb, newId?: string): Promise<void> => {
-    const classic = (await db.saves.find().exec()).map(({ id, updatedAt }) => ({ id, updatedAt }));
-    const all = [...classic, ...(await listEngineSaves(db))];
+    const all = [
+      ...(await findStoredDocs<SaveRecord>(db.saves, {})),
+      ...(await listEngineSaves(db)),
+    ];
     const oldest = saveToReplace(all.filter(({ id }) => id !== newId));
     if (oldest) await removeSave(db, oldest.id);
   };
@@ -136,9 +140,10 @@ function buildStore(getDbFn: GetDb) {
   const removeSave = async (db: BallgameDb, saveId: string): Promise<void> => {
     nextIdxMap.delete(saveId);
     appendQueues.delete(saveId);
-    await (await db.saves.findOne(saveId).exec())?.remove();
-    const eventDocs = await db.events.find({ selector: { saveId } }).exec();
-    await Promise.all(eventDocs.map((d) => d.remove()));
+    // Goes by the disk: another tab may have played on or deleted it, which this one hasn't heard.
+    await removeStoredDoc(db.saves, saveId, {});
+    const events = await findStoredDocs<EventRecord>(db.events, { saveId });
+    await Promise.all(events.map(({ id }) => removeStoredDoc(db.events, id, { payload: {} })));
     await removeEngineGame(db, saveId);
   };
 
@@ -200,8 +205,14 @@ function buildStore(getDbFn: GetDb) {
     storeEngineGame(id: string, store: () => Promise<boolean>): Promise<boolean> {
       return inTurn(async () => {
         const isStored = await store();
-        if (isStored) await makeRoom(await getDbFn(), id);
-        return isStored;
+        if (!isStored) return false;
+        try {
+          await makeRoom(await getDbFn(), id);
+        } catch (err) {
+          // One save too many does no harm, and the game itself is stored.
+          appLog.warn("[saveStore] could not delete the oldest save:", err);
+        }
+        return true;
       });
     },
 
