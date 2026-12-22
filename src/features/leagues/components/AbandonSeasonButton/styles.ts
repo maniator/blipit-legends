@@ -31,13 +31,7 @@ export const DangerButton = styled.button`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   cursor: pointer;
-  position: relative;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -6px;
-  }
+  min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:disabled {
     opacity: 0.45;
@@ -59,13 +53,7 @@ export const CancelButton = styled.button`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   cursor: pointer;
-  position: relative;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -6px;
-  }
+  min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:disabled {
     opacity: 0.45;
@@ -94,6 +82,7 @@ export const AbandonDialog = styled.dialog`
 
 export const AbandonDialogActions = styled.div`
   display: flex;
+  flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.md};
   justify-content: flex-end;
   margin-top: ${({ theme }) => theme.spacing.lg};

@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { SrOnly } from "@feat/gameplay/components/LineScore/styles";
 import AbandonedSeason from "@feat/leagues/components/AbandonedSeason";
 import ChampionBanners from "@feat/leagues/components/ChampionBanners";
 import IdleLeagues from "@feat/leagues/components/IdleLeagues";
@@ -9,6 +10,7 @@ import RunningLeagueCard from "@feat/leagues/components/RunningLeagueCard";
 import SeasonRecap from "@feat/leagues/components/SeasonRecap";
 import { SectionHeading } from "@feat/leagues/components/SeasonRecap/styles";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
+import { STATUS_LABELS } from "@feat/leagues/utils/statusLabels";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { appLog } from "@shared/utils/logger";
@@ -20,6 +22,7 @@ import { getDb } from "@storage/db";
 import type { SeasonRecord, TeamRecord } from "@storage/types";
 
 import {
+  AbandonedNotice,
   ActionLink,
   LeagueActions,
   LoadingState,
@@ -58,6 +61,15 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
     [seasons],
   );
   const hasAnySeasons = seasons.length > 0;
+
+  // Its card is gone by then, and the focus with it.
+  const [abandoned, setAbandoned] = React.useState<SeasonRecord | null>(null);
+  const noticeRef = React.useRef<HTMLParagraphElement>(null);
+  const isAbandonedGone =
+    abandoned !== null && historicalSeasons.some(({ id }) => id === abandoned.id);
+  React.useEffect(() => {
+    if (isAbandonedGone) noticeRef.current?.focus();
+  }, [isAbandonedGone, abandoned]);
 
   if (loading) {
     return (
@@ -165,7 +177,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
             >
               {s.name}
             </SeasonItemLink>
-            <SeasonItemMeta>{s.status}</SeasonItemMeta>
+            <SeasonItemMeta>{STATUS_LABELS[s.status]}</SeasonItemMeta>
           </SeasonListItem>
         ))}
       </SeasonList>
@@ -178,7 +190,9 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
     </StepLink>
   );
   const isPlaying = runningSeasons.length > 0;
-  const lastSeason = historicalSeasons.at(0);
+  // Leagues run side by side, so the last one to end needn't be the last one that began.
+  const endOf = ({ completedAt, createdAt }: SeasonRecord) => completedAt ?? createdAt;
+  const lastSeason = [...historicalSeasons].sort((a, b) => endOf(b) - endOf(a)).at(0);
 
   let main: React.ReactNode = null;
   if (isPlaying) {
@@ -189,7 +203,11 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
           In play now{runningSeasons.length > 1 && ` (${runningSeasons.length})`}
         </SectionHeading>
         {runningSeasons.map((season) => (
-          <RunningLeagueCard key={season.id} season={season} />
+          <RunningLeagueCard
+            key={season.id}
+            season={season}
+            onAbandoned={() => setAbandoned(season)}
+          />
         ))}
         <LeagueActions>
           {startLeague}
@@ -206,7 +224,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
         <NextSeasonButton season={lastSeason} />
         {startLeague}
         <StepLink to={`/leagues/${lastSeason.id}`} data-testid="hub-view-champion">
-          {lastSeason.status === "complete" ? "View season" : "View the abandoned season"}
+          View season
         </StepLink>
       </NextSteps>
     );
@@ -216,10 +234,9 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
           {nextSteps}
         </SeasonRecap>
       ) : (
-        <>
-          <AbandonedSeason season={lastSeason} isNamed />
+        <AbandonedSeason season={lastSeason} isNamed>
           {nextSteps}
-        </>
+        </AbandonedSeason>
       );
   }
 
@@ -231,6 +248,17 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
       <PageTitle>Leagues</PageTitle>
+      {isAbandonedGone &&
+        (isPlaying ? (
+          <AbandonedNotice ref={noticeRef} tabIndex={-1}>
+            You abandoned {abandoned.name}. You can find it under Past seasons.
+          </AbandonedNotice>
+        ) : (
+          // Everybody can see it in the panel below.
+          <SrOnly as="p" ref={noticeRef} tabIndex={-1}>
+            You abandoned {abandoned.name}.
+          </SrOnly>
+        ))}
       {main}
       <IdleLeagues seasons={seasons} except={isPlaying ? undefined : lastSeason} />
       {wonSeasons.length > 0 && (

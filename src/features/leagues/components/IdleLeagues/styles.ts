@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 export const LeagueList = styled.ul`
@@ -35,6 +36,10 @@ export const Name = styled.h3`
   margin: 0;
   font-size: ${({ theme }) => theme.fontSizes.bodyLg};
   color: ${({ theme }) => theme.colors.textPrimary};
+
+  &:focus {
+    outline: none;
+  }
 `;
 
 export const Buttons = styled.div`
@@ -43,6 +48,11 @@ export const Buttons = styled.div`
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: ${({ theme }) => theme.spacing.sm};
+
+  /* The same in every row, also with the longer "Start season 2 over". */
+  ${mq.notMobile} {
+    flex: 0 0 330px;
+  }
 `;
 
 export const ShowAll = styled.button`

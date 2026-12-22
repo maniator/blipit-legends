@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { nextInLine, seasonLineOf, seasonsOfSameLeague } from "@blipit/league";
+import { nextInLine, seasonsOfSameLeague } from "@blipit/league";
 import { playNextSeason } from "@feat/league/storage/leagueStore";
 import type { SeasonRecord } from "@feat/league/storage/types";
 import { nextSeasonName } from "@feat/league/utils/seasonName";
@@ -23,19 +23,17 @@ export function useNextSeason(season: Pick<SeasonRecord, "id" | "featureFlags">)
 
   const following = nextInLine(season, seasons);
   // The new season is active before it opens, so the button stays until then.
-  const ofLeague = seasonsOfSameLeague(season, seasons);
-  const isPlaying = !starting && ofLeague.some(({ status }) => status === "active");
+  const isPlaying =
+    !starting && seasonsOfSameLeague(season, seasons).some(({ status }) => status === "active");
   let next = null;
   if (following && !isPlaying) {
     const { number } = following.line;
-    // An abandoned season leaves its number to a new one, which must not look like going on with it.
-    const isRestart = ofLeague.some(
-      (other) => other.status === "abandoned" && seasonLineOf(other).number === number,
-    );
+    const { isRestart } = following;
     next = {
       number,
       name: nextSeasonName(following.after.name, number),
       isRestart,
+      // Must not look like going on with the season that was abandoned.
       action: isRestart ? `Start season ${number} over` : `Play season ${number}`,
     };
   }

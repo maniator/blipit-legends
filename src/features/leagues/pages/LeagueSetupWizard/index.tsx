@@ -87,6 +87,7 @@ interface Step2Props {
 
 function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.ReactElement {
   const { teams } = seasonFormatOf(state);
+  const freeCount = customTeams.filter(({ playingIn }) => playingIn === null).length;
   const parityLabel = PARITY_LABELS[parityFromSlider(state.autogenParity)];
   return (
     <StepContainer>
@@ -118,6 +119,21 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
             </FieldLabel>
             {state.teamMode === "mixed" && (
               <FieldHint>Handpick at least 1 team and at most {teams - 1} teams.</FieldHint>
+            )}
+            {customTeams.length > 0 && freeCount === 0 && (
+              <FieldHint>None of your teams are free. Choose All autogen.</FieldHint>
+            )}
+            {state.teamMode === "handpick" && freeCount > 0 && freeCount < teams && (
+              <FieldHint>
+                You have {freeCount} free {freeCount === 1 ? "team" : "teams"}, and this league
+                needs {teams}. Choose Mixed to fill the rest with new teams.
+              </FieldHint>
+            )}
+            {freeCount > 0 && (
+              <FieldHint>
+                A team can play in only one league at a time. A league between seasons can&apos;t
+                start its next one while a team of it plays here.
+              </FieldHint>
             )}
             {customTeams.length === 0 ? (
               <p style={{ margin: 0, fontSize: "12px", opacity: 0.7 }}>

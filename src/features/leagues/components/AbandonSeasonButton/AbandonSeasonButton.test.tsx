@@ -62,9 +62,9 @@ describe("AbandonSeasonButton", () => {
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
-  it("changes nothing on Cancel", async () => {
+  it("changes nothing on Keep playing", async () => {
     await openDialog();
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Keep playing" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(patchStored).not.toHaveBeenCalled();
   });
@@ -75,7 +75,7 @@ describe("AbandonSeasonButton", () => {
     await userEvent.click(screen.getByTestId("confirm-abandon-season"));
     expect(await screen.findByRole("alert")).toHaveTextContent(/try again/i);
 
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Keep playing" }));
     await userEvent.click(screen.getByTestId("abandon-season-button"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

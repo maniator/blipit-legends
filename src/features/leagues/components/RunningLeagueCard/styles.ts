@@ -1,6 +1,6 @@
 import { PlayLink } from "@feat/leagues/components/NextSeasonButton/styles";
 import { mq } from "@shared/utils/mediaQueries";
-import { textOn } from "@shared/utils/teamColors";
+import { smallTextOn } from "@shared/utils/teamColors";
 import styled from "styled-components";
 
 import type { TeamColors } from "@storage/types";
@@ -27,7 +27,8 @@ export const Band = styled.div<{ $colors: TeamColors | null }>`
   border-bottom: ${({ theme }) => theme.spacing.xs} solid
     ${({ $colors, theme }) => $colors?.secondary ?? theme.colors.brandMustard};
   background: ${({ $colors, theme }) => $colors?.primary ?? theme.colors.brandTeal};
-  color: ${({ $colors, theme }) => ($colors ? textOn($colors.primary) : theme.colors.brandCream)};
+  color: ${({ $colors, theme }) =>
+    $colors ? smallTextOn($colors.primary) : theme.colors.brandCream};
   forced-color-adjust: none;
   --icon-accent: currentColor;
 
@@ -43,6 +44,8 @@ export const Band = styled.div<{ $colors: TeamColors | null }>`
     inset: 0;
     opacity: 0.07;
     background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 18px);
+    /* Not behind the words. */
+    mask-image: linear-gradient(90deg, transparent 50%, black);
   }
 
   > * {
@@ -113,6 +116,21 @@ export const ProgressBar = styled.progress`
     background: ${({ theme }) => theme.colors.accentPrimary};
     border-radius: ${({ theme }) => theme.radii.sm};
   }
+
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+
+    &::-webkit-progress-value {
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+  }
+`;
+
+/** Which series a pair of teams plays. */
+export const RoundName = styled.span`
+  flex-basis: 100%;
+  text-align: center;
 `;
 
 export const ListHeading = styled.h4`
@@ -138,6 +156,7 @@ export const MatchupList = styled.ul`
 
 export const Matchup = styled.li`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: ${({ theme }) => theme.spacing.xs};
@@ -210,6 +229,13 @@ export const Actions = styled.div`
   align-items: center;
   gap: ${({ theme }) => theme.spacing.md};
   margin-top: ${({ theme }) => theme.spacing.lg};
+
+  /* Abandoning the season, away from going on with it. */
+  ${mq.notMobile} {
+    > button {
+      margin-left: auto;
+    }
+  }
 `;
 
 export const ContinueLink = styled(PlayLink)`

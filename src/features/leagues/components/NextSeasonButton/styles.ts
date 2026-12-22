@@ -35,7 +35,8 @@ const button = css`
 const playButton = css`
   ${button}
   gap: ${({ theme }) => theme.spacing.sm};
-  border: none;
+  /* Seen only where the system replaces the colors. */
+  border: 1px solid transparent;
   font-family: inherit;
   cursor: pointer;
   --icon-accent: currentColor;

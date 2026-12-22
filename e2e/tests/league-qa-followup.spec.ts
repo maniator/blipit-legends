@@ -205,7 +205,7 @@ test.describe("League QA — abandon season", () => {
     await page.getByTestId("confirm-abandon-season").click();
 
     await expect(page.getByTestId("hub-start-new-season")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("hub-view-champion")).toContainText("View the abandoned season");
+    await expect(page.getByTestId("hub-view-champion")).toContainText("View season");
     await page.getByTestId("hub-start-new-season").click();
     await expect(page.getByRole("button", { name: /next →/i })).toBeVisible({ timeout: 15_000 });
   });
@@ -220,10 +220,10 @@ test.describe("League QA — abandon season", () => {
       await page.getByTestId("wizard-next-button").click();
 
       // The team that plays in the first league can't be chosen for the second.
-      await page.locator('input[type="radio"][name="teamMode"][value="mixed"]').check();
+      await page.getByRole("radio", { name: "Mixed" }).check();
       const taken = page.getByRole("checkbox", { name: /Playing in Coast League/ });
       await expect(taken.first()).toBeDisabled();
-      await page.locator('input[type="radio"][name="teamMode"][value="allAutogen"]').check();
+      await page.getByRole("radio", { name: "All autogen" }).check();
       for (let step = 2; step <= 3; step++) await page.getByTestId("wizard-next-button").click();
       await page.getByTestId("managed-team-options").getByRole("radio").last().check();
       await page.getByTestId("season-name-field").fill("Hill League");

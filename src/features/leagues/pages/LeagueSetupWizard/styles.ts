@@ -145,6 +145,11 @@ export const CheckboxRow = styled.label`
 
   &:has(input:disabled) {
     cursor: not-allowed;
+
+    &,
+    * {
+      color: ${({ theme }) => theme.colors.textMuted};
+    }
   }
 `;
 

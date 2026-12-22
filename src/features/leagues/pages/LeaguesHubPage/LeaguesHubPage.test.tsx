@@ -283,9 +283,7 @@ describe("LeaguesHubPage after a season", () => {
     await addSeason("a", { createdAt: 1 });
     await addSeason("b", { createdAt: 2, status: "abandoned", championTeamId: null });
     open();
-    expect(await screen.findByTestId("hub-view-champion")).toHaveTextContent(
-      "View the abandoned season",
-    );
+    expect(await screen.findByTestId("hub-view-champion")).toHaveTextContent("View season");
     expect(screen.queryByTestId("season-recap")).not.toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Season a: Reno Owls" })).toBeInTheDocument();
     expect(screen.getByTestId("hub-past-seasons")).toBeInTheDocument();
@@ -373,7 +371,7 @@ describe("LeaguesHubPage after a season", () => {
       });
       open(path);
       const note = await screen.findByTestId("abandoned-season");
-      expect(note).toHaveTextContent(/You abandoned (this season|Season b) on day 4 of 14\./);
+      expect(note).toHaveTextContent("You abandoned this season on day 4 of 14.");
       await waitFor(() =>
         expect(note).toHaveTextContent("“Start season 2 over” begins a new season 2 on day 1"),
       );
@@ -516,6 +514,47 @@ describe("LeaguesHubPage while leagues play", () => {
     expect(playNextSeason).toHaveBeenCalledWith("a");
   });
 
+  it("looks back at the season that ended last, also when another one began later", async () => {
+    await addSeason("older", { createdAt: 1, completedAt: 20 });
+    await addSeason("newer", { createdAt: 2, completedAt: 10 });
+    open();
+    expect(await screen.findByTestId("champion-card")).toHaveTextContent("Season older champions");
+  });
+
+  it("says that a league between seasons gave up on its next one", async () => {
+    await addSeason("a");
+    await addSeason("a2", {
+      createdAt: 2,
+      status: "abandoned",
+      championTeamId: null,
+      featureFlags: { line: { firstSeasonId: "a", number: 2 } },
+    });
+    await addSeason("b", { ...RUNNING, createdAt: 3 });
+    open();
+    const idle = await screen.findByRole("region", { name: "Between seasons" });
+    expect(idle).toHaveTextContent("You abandoned season 2. Starting over begins at day 1");
+    expect(await within(idle).findByRole("button", { name: /^Start season 2 over/ })).toBeEnabled();
+  });
+
+  it("moves the focus to a notice once an abandoned league's card is gone", async () => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute("open", "");
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.removeAttribute("open");
+    };
+    await addSeason("a", { ...RUNNING, name: "Coast League" });
+    await addSeason("b", { ...RUNNING, name: "Hill League", createdAt: 2 });
+    open();
+    const coast = await cardOf("Coast League");
+    fireEvent.click(within(coast).getByTestId("abandon-season-button"));
+    const dialog = screen.getByRole("alertdialog", { name: "Abandon 'Coast League'?" });
+    fireEvent.click(within(dialog).getByTestId("confirm-abandon-season"));
+    const notice = await screen.findByText(/^You abandoned Coast League\./);
+    await waitFor(() => expect(notice).toHaveFocus());
+    expect(screen.getAllByTestId("hub-continue-card")).toHaveLength(1);
+  });
+
   it("shows three leagues between seasons, and the others when asked", async () => {
     for (const [i, id] of ["a", "b", "c", "d"].entries()) await addSeason(id, { createdAt: i });
     await addSeason("e", { ...RUNNING, createdAt: 9 });
@@ -524,6 +563,7 @@ describe("LeaguesHubPage while leagues play", () => {
     expect(within(idle).getAllByRole("listitem")).toHaveLength(3);
     fireEvent.click(within(idle).getByRole("button", { name: "Show all 4 leagues" }));
     expect(within(idle).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(idle).getAllByRole("heading", { level: 3 })[3]).toHaveFocus();
   });
 
   it("shows how the open playoff series stand", async () => {
@@ -539,7 +579,7 @@ describe("LeaguesHubPage while leagues play", () => {
     const card = await cardOf("Season a");
     await waitFor(() => expect(card).toHaveTextContent("The final"));
     const playoffs = await within(card).findByText("Playoffs");
-    expect(playoffs.nextSibling).toHaveTextContent("OWL0–SUN1");
+    expect(playoffs.nextSibling).toHaveTextContent("The finalOWLReno Owls0–SUNReno Suns1");
     expect(card).not.toHaveTextContent("Up next");
   });
 });

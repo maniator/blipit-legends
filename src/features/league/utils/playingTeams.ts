@@ -10,8 +10,9 @@ export const playingTeamsReason = (
     const names = teams.filter((team) => team.seasonName === seasonName).map(({ name }) => name);
     return `${list.format(names)} (${seasonName})`;
   });
+  const [them, those] = [teams.length > 1 ? "them" : "it", seasonNames.length > 1];
   return (
-    `A team can play in only one league at a time, and these are playing in another: ` +
-    `${who.join("; ")}. They are free once that season is over.`
+    `Already playing in another league: ${who.join("; ")}. To free ${them}, finish or abandon ` +
+    `${those ? "those seasons" : "that season"}.`
   );
 };

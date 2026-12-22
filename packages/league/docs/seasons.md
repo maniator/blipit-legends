@@ -66,7 +66,11 @@ The curves and limits are in `pitcherFatigueConstants.ts`.
 
 ## One season after another
 
-Seasons of the same league share a line (`seasonLine.ts`): the ID of the first season, and a number. `nextInLine` says which finished season comes before the next one. An abandoned season doesn't use up its number. `withRemappedLine` keeps the line together when a copy is imported under new IDs.
+Seasons of the same league share a line (`seasonLine.ts`): the ID of the first season, and a number. `nextInLine` says which finished season comes before the next one. An abandoned season doesn't use up its number, and `isRestart` says that the next one takes the number of such a season. `withRemappedLine` keeps the line together when a copy is imported under new IDs.
+
+## One league per team at a time
+
+Several seasons can be active at once, but a team plays in only one of them. `seasonByPlayingTeam` (`playingTeams.ts`) maps each team that is taken to the active season it plays in. A team is free again once that season is complete or abandoned.
 
 ## Looking back
 

@@ -7,6 +7,7 @@ import {
   type PlayoffSeries,
   playoffSeriesOf,
 } from "@blipit/league";
+import { SrOnly } from "@feat/gameplay/components/LineScore/styles";
 import type { SeasonGameRecord, SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
 import { StepLink } from "@feat/leagues/components/NextSeasonButton/styles";
@@ -37,13 +38,14 @@ import {
   ProgressRow,
   Rank,
   Record,
+  RoundName,
   Row,
   Side,
   Table,
   TeamCell,
 } from "./styles";
 
-type Props = { season: SeasonRecord };
+type Props = { season: SeasonRecord; onAbandoned: () => void };
 
 const ROWS = 3;
 const MATCHUPS = 4;
@@ -51,7 +53,7 @@ const MATCHUPS = 4;
 const stillPlayed = ({ winner }: PlayoffSeries): boolean => winner === null;
 
 /** A league whose season is being played: where it stands, what is next, and the way in. */
-const RunningLeagueCard: React.FunctionComponent<Props> = ({ season }) => {
+const RunningLeagueCard: React.FunctionComponent<Props> = ({ season, onAbandoned }) => {
   const { id: seasonId, rulesetVersion, playoffFormat, userCustomTeamId, currentGameDay } = season;
   const headingId = React.useId();
   const query = React.useMemo(() => ({ selector: { seasonId } }), [seasonId]);
@@ -125,7 +127,8 @@ const RunningLeagueCard: React.FunctionComponent<Props> = ({ season }) => {
   const sideOf = (id: string, runs?: number) => (
     <Side>
       <TeamLogo team={logos.get(id)} size={24} />
-      <span>{namesOf(id).short}</span>
+      <span aria-hidden="true">{namesOf(id).short}</span>
+      <SrOnly>{namesOf(id).full}</SrOnly>
       {runs !== undefined && <strong>{runs}</strong>}
     </Side>
   );
@@ -152,7 +155,9 @@ const RunningLeagueCard: React.FunctionComponent<Props> = ({ season }) => {
         <ProgressBar
           value={playoffs ? totalDays : day - 1}
           max={totalDays}
-          aria-label="Days of the season played"
+          aria-label={
+            playoffs ? "Regular season played" : `Season progress: day ${day} of ${totalDays}`
+          }
         />
 
         {openSeries.length > 0 && (
@@ -160,7 +165,8 @@ const RunningLeagueCard: React.FunctionComponent<Props> = ({ season }) => {
             <ListHeading>Playoffs</ListHeading>
             <MatchupList>
               {openSeries.slice(0, MATCHUPS).map(({ round, higherSeed, lowerSeed, wins }) => (
-                <Matchup key={round} title={roundNames(season, round).title}>
+                <Matchup key={round}>
+                  <RoundName>{roundNames(season, round).title}</RoundName>
                   {sideOf(higherSeed, wins[higherSeed])}
                   <span>–</span>
                   {sideOf(lowerSeed, wins[lowerSeed])}
@@ -214,7 +220,7 @@ const RunningLeagueCard: React.FunctionComponent<Props> = ({ season }) => {
           <StepLink to={`/leagues/${seasonId}/schedule`} aria-label={`Schedule of ${season.name}`}>
             Schedule
           </StepLink>
-          <AbandonSeasonButton season={season} />
+          <AbandonSeasonButton season={season} onAbandoned={onAbandoned} />
         </Actions>
       </Body>
     </Card>

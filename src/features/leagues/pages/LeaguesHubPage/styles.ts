@@ -126,12 +126,22 @@ export const PageTitle = styled.h1`
   font-size: ${({ theme }) => theme.fontSizes.h1};
   color: ${({ theme }) => theme.colors.textPrimary};
   margin: 0 0 ${({ theme }) => theme.spacing.xl};
+
+  /* The title has room below it already. */
+  & + section > h2 {
+    margin-top: 0;
+  }
 `;
 
-export const BodyText = styled.p`
-  font-size: ${({ theme }) => theme.fontSizes.body};
+/** Takes the focus from the card of a season that was just abandoned. */
+export const AbandonedNotice = styled.p`
+  margin: 0 0 ${({ theme }) => theme.spacing.lg};
   color: ${({ theme }) => theme.colors.textBody};
-  margin: 0 0 ${({ theme }) => theme.spacing.xl};
+  overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
 `;
 
 export const LoadingState = styled.div`

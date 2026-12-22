@@ -13,6 +13,13 @@ describe("playingTeamsReason", () => {
       { name: "Reno Suns", seasonName: "Hill League" },
       { name: "Reno Kings", seasonName: "Coast League" },
     ]);
-    expect(reason).toContain("Reno Owls and Reno Kings (Coast League); Reno Suns (Hill League).");
+    expect(reason).toBe(
+      "Already playing in another league: Reno Owls and Reno Kings (Coast League); " +
+        "Reno Suns (Hill League). To free them, finish or abandon those seasons.",
+    );
+    expect(playingTeamsReason([{ name: "Reno Owls", seasonName: "Coast League" }])).toBe(
+      "Already playing in another league: Reno Owls (Coast League). " +
+        "To free it, finish or abandon that season.",
+    );
   });
 });
