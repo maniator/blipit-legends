@@ -104,6 +104,12 @@ const readableOn = (background: string, color: string): string => {
   return luminance(background) > 0.35 ? LETTER_BLACK : LETTER_WHITE;
 };
 
+/** White or black, whichever reads best on `background`. */
+export const textOn = (background: string): string =>
+  contrast(background, LETTER_WHITE) >= contrast(background, LETTER_BLACK)
+    ? LETTER_WHITE
+    : LETTER_BLACK;
+
 /** The main color where it reads well, or else the clearer of the two. Same rule as in 3D games. */
 const letterColor = (jersey: string, { primary, secondary }: TeamColors): string => {
   if (contrast(jersey, primary) >= 3) return primary;

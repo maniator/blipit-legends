@@ -66,6 +66,8 @@ export const useRxdbGameSync = (
   // Always-current ref of game state — read by effects without re-creating them.
   const gameStateRef = React.useRef(gameState);
   gameStateRef.current = gameState;
+  const isNewEngineGameRef = React.useRef(isNewEngineGame);
+  isNewEngineGameRef.current = isNewEngineGame;
   const setupRef = React.useRef(setup);
   setupRef.current = setup;
   const gameShownRef = React.useRef(gameShown);
@@ -100,6 +102,8 @@ export const useRxdbGameSync = (
 
   const saveProgress = React.useCallback(
     (saveId: string, when: string) => {
+      // The new engine's games are stored by `useNewGameKeeper`.
+      if (isNewEngineGameRef.current) return;
       const { pitchKey: position, summary } = captureProgress();
       // An old tab with this game must not undo what was played in another one.
       const options = { unlessAhead: true };
@@ -131,7 +135,7 @@ export const useRxdbGameSync = (
     prevPitchKeyRef.current = pitchKey;
 
     if (isNewEngineGame) {
-      // These games aren't saved yet, and their moves must not end up in another game's save.
+      // These games keep their own events, and their moves must not end up in another game's save.
       actionBufferRef.current.length = 0;
       return;
     }

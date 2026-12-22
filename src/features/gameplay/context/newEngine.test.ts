@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { WATCHING } from "@test/helpers/newEngine";
+import { makeIdleEngine, WATCHING } from "@test/helpers/newEngine";
 import { makeState } from "@test/testHelpers";
 
 import type { NewEngine, NewGame } from "./newEngine";
@@ -15,11 +15,8 @@ const idle = { game: makeState(), events: [], nextSeq: 1, newGame: null };
 const started: NewGame = { view: makeState({ teams: ["new", "new"] }), notes: [] };
 const setTeams = (newEngineSeed?: number) => ({ type: "setTeams", payload: { newEngineSeed } });
 
-const engineWith = (change: Partial<NewEngine> = {}): NewEngine => ({
-  start: () => started,
-  act: (game) => ({ game, lines: [], events: [] }),
-  ...change,
-});
+const engineWith = (change: Partial<NewEngine> = {}): NewEngine =>
+  makeIdleEngine({ start: () => started, ...change });
 
 describe("withNewEngine", () => {
   it("leaves a game that doesn't ask for the new engine to today's", () => {

@@ -24,7 +24,9 @@ const NEW_ENGINE_SPECS = [
   "new-engine",
   "notifications",
   "qa-regression",
+  "reload-game",
   "responsive-smoke",
+  "save-load",
   "smoke",
   "speed-and-pause",
   "starting-pitcher-selection",
@@ -33,24 +35,6 @@ const NEW_ENGINE_SPECS = [
   "substitution",
   "touch-targets",
 ].map((name) => `**/${name}.spec.ts`);
-
-// Tests in those specs that save a game first. They join once the new engine's games can be saved.
-const NEEDS_SAVES = [
-  /Load Saved Game → load a save → stays on game screen/,
-  /custom team game: scoreboard, log, and saves list/,
-  /import a team via file, start an exhibition game, save it/,
-  /delete button removes a save from the list/,
-  /'Update save' shown instead/,
-  /'Save current game' IS shown after loading/,
-  /a save made in the first moments of a game/,
-  /a game reloaded before its first/,
-  /expands save-slot action button/,
-  // There is no game to come back to without a save.
-  /even when an active game already exists/,
-  /Resume Current Game (returns|is still there|button appears)/,
-  /does not break Resume on return/,
-  /won't affect the current game when navigating from an active game/,
-];
 
 export default defineConfig({
   testDir: "./e2e/tests",
@@ -127,8 +111,12 @@ export default defineConfig({
     {
       name: "new-engine",
       testMatch: NEW_ENGINE_SPECS,
-      // Its games can't be saved yet, and league games stay on today's engine until they can.
-      grepInvert: [/@mobile-only|@iphone-15-only|@flaky|@league/, ...NEEDS_SAVES],
+      // League games stay on today's engine until the new one can keep their results.
+      // A game has one save there, so none is left in the list after deleting it (new-engine.spec.ts).
+      grepInvert: [
+        /@mobile-only|@iphone-15-only|@flaky|@league/,
+        /delete button removes a save from the list/,
+      ],
       // The pictures hold today's play-by-play, which is another game. The rest still counts.
       ignoreSnapshots: true,
       use: {
