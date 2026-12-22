@@ -67,17 +67,19 @@ describe("the hand with the glove", () => {
       const root = new Group();
       const pool = new ActorPool(root, library, [look, look]);
       const camera = overhead();
-      const hands = new Map<string, "L" | "R">();
+      const pitchers = new Map<string, "L" | "R">();
       for (const script of filmGame(seed)) {
         await takeTurn();
         const t = script.duration / 2;
         pool.update(script, t, camera);
         for (const track of script.actors) {
-          const { equipment, playerId, role, throws } = track;
+          const { equipment, playerId, role, team, throws } = track;
           if (equipment.glove === "none" || !playerId) continue;
           const who = `${seed} ${label(script, role, t)} ${playerId}`;
-          const arm = pitcherOf(script, track) ?? hands.get(playerId) ?? throws;
-          hands.set(playerId, arm);
+          // Pitchers keep their arm on the way off. A fielder's may change with the position.
+          const pitches = pitcherOf(script, track);
+          if (pitches) pitchers.set(`${team} ${playerId}`, pitches);
+          const arm = pitchers.get(`${team} ${playerId}`) ?? throws;
           if (throws !== arm) wrong.add(`${who} throws ${throws}, not ${arm}`);
           if (!isShown(track, t)) continue;
           for (const { userData } of drawn(root, track)) {
