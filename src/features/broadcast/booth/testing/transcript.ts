@@ -1,3 +1,4 @@
+import type { BoothBeat, Pacing } from "@blipit/scene3d/timeline/types";
 import type { BoothLine, BoothRequest, CommentaryStyle } from "@feat/broadcast/booth/types";
 import { RATE } from "@feat/broadcast/director/Director";
 import { boothRequests } from "@feat/broadcast/hooks/boothRequests";
@@ -5,7 +6,6 @@ import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { significanceOf } from "@feat/broadcast/timeline/significance";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
-import type { BoothBeat, Pacing } from "@feat/broadcast/timeline/types";
 import { customTeamToPlayerOverrides } from "@feat/customTeams/adapters/customTeamAdapter";
 import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";

@@ -1,9 +1,9 @@
-import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
-import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
-import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
-import { loadCharacterAssets } from "@feat/broadcast/renderer/characters/assets";
-import { sampleActor, sampleBall, toLocal } from "@feat/broadcast/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
+import { REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
+import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
+import { loadCharacterAssets } from "@blipit/scene3d/renderer/characters/assets";
+import { sampleActor, sampleBall, toLocal } from "@blipit/scene3d/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { SkinnedMesh } from "three";
@@ -12,7 +12,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { filmGame, label } from "./games.testHelper";
 
-const FILES = path.resolve(__dirname, "../../../../public/broadcast/characters");
+const FILES = path.resolve(__dirname, "../../../../packages/scene3d/public/broadcast/characters");
 const FULL = { quality: "high", baseUrl: "/" } as const;
 /** Metres of leather that may sink into the ball, and of air that may show around it. */
 const SUNK = 0.005;

@@ -1,4 +1,4 @@
-import type { Attention } from "@feat/broadcast/renderer/seat/gaze";
+import type { Attention } from "@blipit/scene3d/renderer/seat/gaze";
 import { theme } from "@shared/theme";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";

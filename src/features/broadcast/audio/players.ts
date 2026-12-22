@@ -1,6 +1,6 @@
+import type { ActorRole, PlayerCall } from "@blipit/scene3d/timeline/types";
 import type { PlayerVoice } from "@feat/broadcast/timeline/fieldCalls";
 import { voiceOf } from "@feat/broadcast/timeline/fieldCalls";
-import type { ActorRole, PlayerCall } from "@feat/broadcast/timeline/types";
 
 import type { ClipName } from "./clips";
 

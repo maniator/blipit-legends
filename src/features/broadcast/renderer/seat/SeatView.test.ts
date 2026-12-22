@@ -1,3 +1,12 @@
+import { SECTIONS } from "@blipit/scene3d/renderer/ballpark/stands";
+import {
+  DEFAULT_SEAT,
+  eyeAt,
+  FAVORITE_SEATS,
+  SCREEN,
+  seatFor,
+} from "@blipit/scene3d/renderer/seat/seats";
+import { ballToFollow, pitcherToFollow, SeatView } from "@blipit/scene3d/renderer/seat/SeatView";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -5,9 +14,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { playUntil } from "@test/helpers/broadcast";
 
 import { filmGame } from "../../regressions/games.testHelper";
-import { SECTIONS } from "../ballpark/stands";
-import { DEFAULT_SEAT, eyeAt, FAVORITE_SEATS, SCREEN, seatFor } from "./seats";
-import { ballToFollow, pitcherToFollow, SeatView } from "./SeatView";
 
 const pointer = (type: string, x: number, y: number, pointerId = 1) =>
   Object.assign(new Event(type), { clientX: x, clientY: y, pointerId });

@@ -1,4 +1,4 @@
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 
 import type { ClipName } from "./clips";
 import { indexFrom } from "./variety";

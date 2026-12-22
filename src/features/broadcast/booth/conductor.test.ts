@@ -1,10 +1,10 @@
+import type { BoothBeat } from "@blipit/scene3d/timeline/types";
 import type {
   BoothLine,
   BoothRequest,
   CommentaryWriter,
   VoiceEngine,
 } from "@feat/broadcast/booth/types";
-import type { BoothBeat } from "@feat/broadcast/timeline/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createBoothConductor } from "./conductor";

@@ -1,7 +1,7 @@
 import * as React from "react";
 
-import type { EyesChoice } from "@feat/broadcast/renderer/eyes/roles";
-import { ROLE_NAMES } from "@feat/broadcast/renderer/eyes/roles";
+import type { EyesChoice } from "@blipit/scene3d/renderer/eyes/roles";
+import { ROLE_NAMES } from "@blipit/scene3d/renderer/eyes/roles";
 import type { State } from "@feat/gameplay/context/index";
 
 import { eyesFor, eyesGroups, eyesKey, QUICK_EYES } from "../eyesOptions";
