@@ -15,6 +15,7 @@ import { createCommentaryWriter, fitToTime } from "./index";
 import { CONTACT } from "./phrases/contact";
 import { GREAT_PLAY } from "./phrases/greatPlays";
 import * as RES from "./phrases/results";
+import { fill } from "./tokens";
 import { countWords, scoreWords } from "./tokens";
 import { estimateSeconds, spell } from "./words";
 
@@ -308,4 +309,10 @@ describe("calls made once the play is over", () => {
     const banks = [...Object.values(CONTACT), ...Object.values(RES.RESULT)].flat();
     expect(banks.filter((words) => /, \{toward/.test(words))).toEqual([]);
   });
+});
+
+it("says a or an as the word after it asks for", () => {
+  const swings = (pitch: string) => fill("Swings at a {pitch}. A {pitch}!", { pitch });
+  expect(swings("slider")).toBe("Swings at a slider. A slider!");
+  expect(swings("off-speed pitch")).toBe("Swings at an off-speed pitch. An off-speed pitch!");
 });

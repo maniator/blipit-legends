@@ -1,8 +1,8 @@
 import type { VoiceBank } from "./kokoro";
 import { deliveryFor, finish, styleFor, tokenize } from "./kokoro";
-import { VOICE_NAMES, voiceFile } from "./voiceNames";
 import { phonemize } from "./phonemes";
 import type { FromWorker, SpeechJob, ToWorker } from "./protocol";
+import { VOICE_NAMES, voiceFile } from "./voiceNames";
 
 /** Runs Kokoro-82M off the main thread. One line at a time; `synthPool` decides which. */
 

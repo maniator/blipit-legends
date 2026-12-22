@@ -124,5 +124,12 @@ const TOKEN = /\{([\w]+(?::\w+)?)\}/g;
 export const canFill = (template: string, tokens: Tokens): boolean =>
   [...template.matchAll(TOKEN)].every(([, key]) => tokens[key] !== undefined);
 
+/** "A slider", but "an off-speed pitch" and "a one-run lead". */
+const VOWEL = /^(?!one\b|u)[aeio]/i;
+
 export const fill = (template: string, tokens: Tokens): string =>
-  template.replace(TOKEN, (_, key: string) => tokens[key] ?? "");
+  template
+    .replace(/\b([Aa]) (?=\{(\w+)\})/g, (_, article: string, key: string) =>
+      VOWEL.test(tokens[key] ?? "") ? `${article}n ` : `${article} `,
+    )
+    .replace(TOKEN, (_, key: string) => tokens[key] ?? "");

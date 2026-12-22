@@ -4,9 +4,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import type { BoothLine } from "../booth/types";
 import type { AiredBeat } from "../booth/testing/transcript";
 import { airGame, makeNamedMatchup } from "../booth/testing/transcript";
+import type { BoothLine } from "../booth/types";
 import { hasAdvance } from "../booth/writer/advances";
 import { CHASE, GREAT_PLAY } from "../booth/writer/phrases/greatPlays";
 import { buildPlayScript } from "./buildScript";

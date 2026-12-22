@@ -3,7 +3,6 @@
 
 === re_homerun_teeth ===
 # topic:awe # slot:pitch # when:after_homerun
-JIM: Oh my! Oh my goodness! # excited
 WALT: Did you hear that? # excited
 JIM: Hear it? I felt it in my teeth! # excited
 -> DONE
@@ -36,7 +35,7 @@ WALT: Well, I had to tell somebody! # excited
 
 === re_homerun_mustard ===
 # topic:mustard # slot:pitch # when:after_homerun
-WALT: You got mustard on my scorebook! # excited
+WALT: Mustard on my scorebook! # excited
 JIM: Worth it! Worth it! # excited
 WALT: It is not... okay. Yes. Worth it! # excited
 -> DONE
@@ -45,7 +44,6 @@ WALT: It is not... okay. Yes. Worth it! # excited
 # topic:unfair # slot:pitch # when:after_homerun
 JIM: That's not fair. Nobody should get to do that! # excited
 WALT: You're laughing. # excited
-JIM: I know I am! # excited
 -> DONE
 
 === re_homerun_sound ===
