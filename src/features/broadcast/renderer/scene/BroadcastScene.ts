@@ -140,9 +140,14 @@ export class BroadcastScene {
       signal.throwIfAborted();
       onProgress?.(0.9);
       const created = new BroadcastScene(renderer, park, library, options, scene);
-      await created.actors.rehearse(() =>
-        warmUp(renderer, { scene, camera: created.camera, signal }),
-      );
+      await created.actors.rehearse(async () => {
+        const into = created.finish?.exposure ?? null;
+        await warmUp(renderer, { scene, camera: created.camera, into, signal });
+        signal.throwIfAborted();
+        // Shadows, the finish and geometry only get ready by being drawn, so draw them once
+        // behind the loading bar instead of in the first picture of the game.
+        created.render(null, "auto", 0);
+      });
       signal.throwIfAborted();
       onProgress?.(1);
       return created;
