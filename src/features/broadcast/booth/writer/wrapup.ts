@@ -77,12 +77,13 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
     deficit: spell(deficit),
   };
   const star = pickStar(state, winner);
+  const call =
+    deck.draw(BREAK.FINAL, tokens) ??
+    deck.draw(BREAK.FINAL_WINNER, tokens) ??
+    deck.draw(BREAK.FINAL_SCORE, tokens) ??
+    deck.draw(BREAK.FINAL_PLAIN, tokens);
   return [
-    ...pbp(
-      deck.draw(BREAK.FINAL, tokens) ?? deck.draw(BREAK.FINAL_PLAIN, tokens),
-      "engaged",
-      PRIORITY.call,
-    ),
+    ...pbp(call, "engaged", PRIORITY.call),
     ...pbp(deck.draw(BREAK.FINAL_EXTRA, tokens), "engaged", PRIORITY.setup),
     ...color(star && deck.draw(star.bank, star.tokens, { by: "color" }), "engaged", PRIORITY.setup),
     ...color(

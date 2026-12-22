@@ -121,10 +121,18 @@ export const DECISION_REPLY = [
 export const FINAL = [
   "The final score: {winnerBare} {hi}, {loserBare} {lo}.",
   "Your final from the ballpark: {winnerBare} {hi}, {loserBare} {lo}.",
+  "{ifRecorded}{winner} win it! {hi} to {lo}.",
+  "{ifRecorded}And that is your final from the ballpark. {winner} win it! {hi} to {lo}.",
+];
+/** For scores or teams nobody has recorded. The first bank that fits is used. */
+export const FINAL_WINNER = [
+  "{ifRecorded}{winner} win it!",
+  "{ifRecorded}And that is your final from the ballpark. {winner} win it!",
+];
+export const FINAL_SCORE = [
   "{ifRecorded}Your final score: {hi} to {lo}.",
   "{ifRecorded}And that is your final from the ballpark. {hi} to {lo}.",
 ];
-/** For scores nobody has recorded. */
 export const FINAL_PLAIN = ["{ifRecorded}And that is your final from the ballpark."];
 export const FINAL_EXTRA = [
   "It took {innings} innings, but {winner} win{winner:s} it, {hi} to {lo}.",
