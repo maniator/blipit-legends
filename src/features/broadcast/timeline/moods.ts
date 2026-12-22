@@ -25,6 +25,7 @@ const RESULTS: Record<BattedResult | "walk" | "strikeout", number> = {
   sacrifice_fly: 0.1,
   sacrifice_bunt: 0.1,
   fielders_choice: -0.3,
+  reached_on_error: 0.35,
   ground_out: -0.4,
   fly_out: -0.4,
   pop_out: -0.5,

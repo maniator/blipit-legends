@@ -1,3 +1,4 @@
+import { NEUTRAL_WEATHER } from "@feat/gameplay/context/ballInPlay";
 import type {
   ContextValue,
   Handedness,
@@ -5,6 +6,7 @@ import type {
   State,
   TeamCustomPlayerOverrides,
 } from "@feat/gameplay/context/index";
+import { RULES_VERSION } from "@feat/gameplay/context/initialState";
 import type { LogAction } from "@feat/gameplay/context/logReducer";
 import reducerFactory from "@feat/gameplay/context/reducer";
 import { buildResolvedMods } from "@feat/gameplay/context/resolvePlayerMods";
@@ -73,6 +75,13 @@ export const makeState = (overrides: Partial<State> = {}): State => {
       import("@feat/gameplay/context/index").PitcherLogEntry[],
       import("@feat/gameplay/context/index").PitcherLogEntry[],
     ],
+    rulesVersion: RULES_VERSION,
+    weather: NEUTRAL_WEATHER,
+    lastBattedBall: null,
+    errorLog: [],
+    unearnedRunnerIds: [],
+    missedOutRunnerIds: [],
+    missedOuts: 0,
     ...overrides,
     // Derived fields that must be computed after overrides:
     teams,
@@ -127,6 +136,13 @@ export const makeContextValue = (overrides: Partial<ContextValue> = {}): Context
       import("@feat/gameplay/context/index").PitcherLogEntry[],
       import("@feat/gameplay/context/index").PitcherLogEntry[],
     ],
+    rulesVersion: RULES_VERSION,
+    weather: NEUTRAL_WEATHER,
+    lastBattedBall: null,
+    errorLog: [],
+    unearnedRunnerIds: [],
+    missedOutRunnerIds: [],
+    missedOuts: 0,
     resolvedMods: emptyResolvedMods,
     handednessByTeam: overrides.handednessByTeam ?? makeEmptyHandednessByTeam(),
     ...overrides,

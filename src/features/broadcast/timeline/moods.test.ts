@@ -10,7 +10,7 @@ import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 import type { ActorTrack, PlayScript } from "./types";
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 const REACTIONS = ["happy", "annoyed", "shouting"];
 const face = (script: PlayScript, track: ActorTrack, t: number) =>

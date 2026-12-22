@@ -1,7 +1,8 @@
-import type { CharacterSpec } from "@feat/broadcast/renderer/types";
+import type { CharacterSpec, TeamLook } from "@feat/broadcast/renderer/types";
 import { Color } from "three";
 
 import type { Identity } from "./identity";
+import { trait } from "./traits";
 
 /**
  * Base and second color of a surface. `metal` is 0–1. `rough` is for surfaces without a texture;
@@ -21,18 +22,35 @@ export interface Piece {
   mirrored?: boolean;
 }
 
+/** How strongly a club's piping, cuff stripes and pinstripes show, 0 to 1. */
+export type Trimming = readonly [piping: number, cuffs: number, pinstripes: number];
+
 export interface Outfit {
   skin: Piece[];
   kit: Piece[];
   paints: Record<string, Paint>;
+  trimming: Trimming;
 }
 
-const HOME_WHITE = 0xdddcd6;
+const STYLES: readonly Trimming[] = [
+  [1, 1, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+  [1, 0, 0],
+];
+/** Every club keeps one style. Only home whites have pinstripes. */
+export const trimmingOf = (look: TeamLook): Trimming => {
+  const club = `${look.primary}${look.secondary}${look.abbreviation}`;
+  const style = STYLES[Math.floor(trait(club, "uniform-style") * STYLES.length)];
+  return style[2] && !look.home ? [0, 1, 0] : style;
+};
+
+const HOME_WHITE = 0xe9e8e4;
 const ROAD_GRAY = 0x9ea2a7;
 /** Team colors lighter than this would pass for the home whites on a sunny day. */
 const TOO_PALE = 0.3;
 const UMPIRE_SHIRT = 0x1c2230;
-const UMPIRE_SLACKS = 0x5c6066;
+const UMPIRE_SLACKS = 0x4b4e54;
 const BLACK = 0x17181b;
 
 const luminance = (hex: number) => {
@@ -43,14 +61,22 @@ const luminance = (hex: number) => {
 export const parseColor = (value: string, fallback: number): number =>
   /^#?[0-9a-f]{6}$/i.test(value) ? parseInt(value.replace("#", ""), 16) : fallback;
 
-/** Chooses whichever candidate stands out most from the background. */
-export const contrasting = (background: number, ...candidates: number[]): number => {
-  const from = luminance(background);
-  const distance = (c: number) => {
-    const to = luminance(c);
-    return (Math.max(from, to) + 0.05) / (Math.min(from, to) + 0.05);
-  };
-  return candidates.find((c) => distance(c) > 2.2) ?? (from > 0.35 ? BLACK : 0xf5f5f2);
+const contrast = (a: number, b: number): number => {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+};
+const LEGIBLE = 2.2;
+
+/** The first candidate that stands out from the background, or else black or white. */
+export const contrasting = (background: number, ...candidates: number[]): number =>
+  candidates.find((c) => contrast(background, c) > LEGIBLE) ??
+  (luminance(background) > 0.35 ? BLACK : 0xf5f5f2);
+
+/** Letters take the club's first color where it reads well, or else the clearer of its two. */
+export const letterColor = (jersey: number, primary: number, secondary: number): number => {
+  if (contrast(jersey, primary) >= 3) return primary;
+  const clearer = contrast(jersey, primary) > contrast(jersey, secondary) ? primary : secondary;
+  return contrasting(jersey, clearer);
 };
 
 const pair = (part: string): Piece[] => [{ part }, { part, mirrored: true }];
@@ -71,6 +97,7 @@ const pieces = (spec: CharacterSpec, identity: Identity) => {
     { part: "jersey" },
     { part: "collar" },
     { part: "undershirt" },
+    { part: "belt" },
     ...pair("shoe"),
   ];
   kit.push({ part: highSocks ? "pants_high" : "pants" });
@@ -92,29 +119,41 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
   const cloth = umpire ? UMPIRE_SHIRT : spec.look!.home ? HOME_WHITE : road;
   const slacks = umpire ? UMPIRE_SLACKS : spec.look!.home ? HOME_WHITE : ROAD_GRAY;
   const accent = contrasting(primary, secondary, 0xf5f5f2);
-  const trim = umpire ? UMPIRE_SHIRT : contrasting(cloth, primary, secondary, 0xf5f5f2);
+  const trim = umpire ? 0xb9bcc0 : letterColor(cloth, primary, secondary);
   const piping = umpire ? slacks : contrasting(slacks, primary, secondary);
   const sleeve = identity.sleeves === "both" && !umpire;
   const gloves = spec.head === "helmet" && identity.battingGloves && !umpire;
   const bare: Paint = { base: identity.skin, trim: identity.skin };
+
+  const edged = !umpire && trimmingOf(spec.look!)[1] > 0;
+  // Most cleats are black or white; some match the club.
+  const pick = trait(spec.id, "cleats");
+  const cleats = umpire || pick < 0.45 ? BLACK : pick < 0.75 ? primary : 0xe4e4e2;
+  const panel = umpire ? 0x26272a : pick < 0.45 ? 0xe4e4e2 : pick < 0.75 ? 0xe4e4e2 : primary;
+
+  const palm = trait(spec.id, "batting-gloves");
+  const batting = palm < 0.4 ? primary : palm < 0.75 ? BLACK : 0xdededb;
 
   // Rawhide laces take on the color of the leather around them.
   const laces = new Color(identity.leather).lerp(new Color(0xc9a878), 0.3).getHex();
 
   return {
     ...pieces(spec, identity),
+    trimming: umpire ? [0, 1, 0] : trimmingOf(spec.look!),
     paints: {
       arm: sleeve ? { base: primary, trim: primary, covers: true } : bare,
-      hand: gloves ? { base: primary, trim: accent, covers: true } : bare,
+      hand: gloves
+        ? { base: batting, trim: contrasting(batting, secondary, primary), covers: true }
+        : bare,
       jersey: { base: cloth, trim },
-      collar: { base: umpire ? cloth : trim, trim, rough: 0.9 },
+      collar: { base: umpire || !edged ? cloth : trim, trim, rough: 0.9 },
       undershirt: { base: primary, trim: primary, rough: 0.9 },
       pants: { base: slacks, trim: piping },
       belt: { base: umpire ? BLACK : piping, trim: slacks },
       metal: { base: 0xb9bcc0, trim: 0xb9bcc0, metal: 0.9 },
       sock: { base: primary, trim: accent },
-      shoe: { base: BLACK, trim: umpire ? 0x2a2b2e : 0xe8e8e8 },
-      sole: { base: umpire ? BLACK : 0xc9cac8, trim: 0xc9cac8 },
+      shoe: { base: cleats, trim: panel },
+      sole: { base: BLACK, trim: BLACK },
       cap: { base: primary, trim: accent, rough: 0.92 },
       bill: { base: primary, trim: primary, rough: 0.92 },
       button: { base: primary, trim: primary, rough: 0.92 },
@@ -124,6 +163,7 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
       lining: { base: 0x1b1c1f, trim: 0x1b1c1f, rough: 0.95 },
       pad: { base: primary, trim: accent },
       cage: { base: 0x3a3c40, trim: 0x3a3c40, metal: 0.55 },
+      strap: { base: BLACK, trim: BLACK },
       guard: { base: primary, trim: accent, metal: 0 },
       wood: { base: identity.bat, trim: identity.bat < 0x500000 ? 0xd8c7a0 : 0x2b1a10 },
     },

@@ -93,6 +93,25 @@ setManagerModeAllowed(seasonGameId == null || managedTeam !== null);
 
 ---
 
+## Balls in play (`src/features/gameplay/context/ballInPlay/`)
+
+A ball in play is decided by a pure model, then applied to the game:
+
+1. `handleBallInPlay` draws one number from the game's random sequence and calls it `playSeed`.
+2. `buildPlayInput` reads the batter, runners, fielders, weather and situation out of `State`.
+3. `resolveBallInPlay` works out the launch, the flight, who gets to the ball, any error, the throws and where every runner ends up. It returns one `PlayResult`.
+4. `applyPlay` writes that result into `State`. It draws no random numbers.
+
+Rules for changing it:
+
+- New rolls come from a new named stream (`rng("dive:SS")`), so they never disturb other rolls or the rest of the game.
+- Use only `+ - * /` and `Math.sqrt` for physics (`playMath.ts`). Other `Math` functions can differ between browsers, and a seed must play the same game everywhere. A test enforces this.
+- What a player chooses to do goes in `policy.ts`. Whether it works is physics.
+- A change that makes a seed play out differently bumps `RULES_VERSION` in `initialState.ts`.
+- After tuning, run `BALANCE_GAMES=1000 yarn test src/test/calibration/ballInPlayRates.test.ts`. It prints every rate and checks the bands.
+
+`State.lastBattedBall` describes the latest ball in play for anything that shows it. `State.errorLog` holds every error, and `State.weather` the game's temperature and wind.
+
 ## Notification System (Service Worker)
 
 `src/sw.ts` is a **module service worker** registered at `/sw.js` with `{ type: "module" }`. It uses `self.__WB_MANIFEST` (the precache list injected at build time by `vite-plugin-pwa`'s `injectManifest` strategy), implements network-first + cache fallback, and listens for `notificationclick` events, posting `{ type: 'NOTIFICATION_ACTION', action, payload }` to the page.

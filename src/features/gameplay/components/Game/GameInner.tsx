@@ -17,6 +17,7 @@ import LineScore from "@feat/gameplay/components/LineScore";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
 import UmpireCrew from "@feat/gameplay/components/UmpireCrew";
+import { describeWeather, weatherForSeed } from "@feat/gameplay/context/ballInPlay";
 import type { GameAction, State, Strategy } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -49,7 +50,7 @@ import {
 import StatusBanner from "@shared/components/StatusBanner";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
-import { getSeed, reinitSeed, restoreRng, restoreSeed } from "@shared/utils/rng";
+import { getSeed, peekSeed, reinitSeed, restoreRng, restoreSeed } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -427,6 +428,8 @@ const GameInner: React.FunctionComponent<Props> = ({
         gameInstanceId,
       }),
     });
+
+    dispatchLog({ type: "log", payload: describeWeather(weatherForSeed(peekSeed())) });
 
     // Create a new RxDB save for this session (fire-and-forget).
     // currentSeedStr() returns the seed that was already initialized for this

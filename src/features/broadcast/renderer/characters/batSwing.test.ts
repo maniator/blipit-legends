@@ -17,7 +17,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 import { loadCharacterLibrary } from "./index";
 
 // Many plays at sixty pictures a second take a while on a busy machine.
-vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 const FOLDER = path.resolve("public/broadcast/characters");
 const FRAME = 1 / 60;

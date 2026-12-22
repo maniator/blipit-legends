@@ -17,7 +17,8 @@ import type {
   TeamWithRoster,
 } from "@storage/types";
 
-import type { EditorAction, EditorPlayer } from "./editorState";
+import type { EditorAction, EditorBatterPlayer, EditorPlayer } from "./editorState";
+import { hitterBudgetOf } from "./editorState";
 import type { PendingPlayerImport } from "./useImportPlayerFile";
 import { useImportPlayerFile } from "./useImportPlayerFile";
 
@@ -174,6 +175,23 @@ describe("useImportPlayerFile — edit mode (teamId set)", () => {
         expect.objectContaining({ type: "ADD_PLAYER", section: "lineup" }),
       );
     });
+  });
+
+  it("lets a player who keeps their ID keep the glove they came with", async () => {
+    vi.mocked(CustomTeamStore.importPlayer).mockResolvedValue({
+      status: "success",
+      finalLocalId: "p_src",
+    });
+    const batting = { contact: 50, power: 50, speed: 50, stamina: 50, fielding: 90 };
+    const playerJson = makePlayerJson({ batting });
+    _fileContent = playerJson;
+    const { result, dispatch } = renderImportHook({ teamId: "ct_edit" });
+    act(() => result.current("lineup")(makeChangeEvent(playerJson)));
+
+    await waitFor(() => expect(dispatch).toHaveBeenCalled());
+    const { player } = dispatch.mock.calls[0][0] as { player: EditorBatterPlayer };
+    expect(player).toMatchObject({ id: "p_src", fielding: 90 });
+    expect(hitterBudgetOf(player).overCap).toBe(false);
   });
 
   it("dispatches SET_ERROR with owning team name on conflict", async () => {

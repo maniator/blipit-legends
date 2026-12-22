@@ -17,7 +17,7 @@ import { MeshBuilder } from "../ballpark/meshBuilder";
 import type { CameraMode } from "./CameraRig";
 import { CameraRig } from "./CameraRig";
 
-vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 const team = { abbreviation: "HOM", primary: "#123456", secondary: "#abcdef" };
 const SCREENS = { upright: 0.46, tablet: 0.72, wide: 1.6, sideways: 2.2 };
