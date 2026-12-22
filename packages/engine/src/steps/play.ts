@@ -37,7 +37,7 @@ import {
 } from "../physics";
 import type { Dice } from "../random";
 import type { Hands, PlayFact } from "../referee";
-import { forcedTo, isInfieldFly, isPlayOver, running, tickPlay } from "../referee";
+import { endPlay, forcedTo, isInfieldFly, isPlayOver, running, tickPlay } from "../referee";
 import { isHeld, playerSeat } from "./seats";
 import { batterId, batting, fielding, pitcherNow } from "./work";
 
@@ -256,9 +256,12 @@ export const stepPlay = (
 ): boolean => {
   if (play.tick === 0) sample(play);
   if (play.tick % THINK === 0) think(play, held, facts);
-  if (tickPlay(play, hands, dice, facts)) think(play, held, facts);
+  const news = tickPlay(play, hands, dice, facts);
+  const over = isPlayOver(play, facts);
+  if (over) endPlay(play, facts);
+  else if (news) think(play, held, facts);
   sample(play);
-  return isPlayOver(play, facts);
+  return over;
 };
 
 /** Chance of a dropped ball and a wild throw, by fielder. */
@@ -268,7 +271,7 @@ export const handsOf = (game: Game): Hands => {
   for (const spot of FIELD_SPOTS) {
     const id = game.now.teams[def].fielders[spot];
     const sure = 1 - playerOf(game.setup, def, id).ratings.fielding * 0.03;
-    hands.drop[id] = 0.036 * sure;
+    hands.drop[id] = 0.03 * sure;
     hands.wild[id] = 0.022 * sure;
   }
   return hands;

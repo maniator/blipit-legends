@@ -70,6 +70,8 @@ const startHalf = (work: Work): void => {
     missedOuts: 0,
     asked: [FRESH_HALF],
     style: null,
+    order: null,
+    going: null,
   });
   now.bases = [null, null, null];
   let runner: PlayerId | null = null;

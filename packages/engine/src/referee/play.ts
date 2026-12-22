@@ -89,20 +89,27 @@ const lunge = (play: LivePlay, f: FielderNow, facts: PlayFact[]) => {
   }
 };
 
-/** Back to the ground, and up again. A person's order to dive was for one dive. */
+/** An order to dive was for one dive. Anything ordered since then still stands. */
+const endLunge = (play: LivePlay, f: FielderNow) => {
+  f.lunge = null;
+  const isLunge = (intent: { do: string } | undefined) =>
+    intent?.do === "dive" || intent?.do === "leap";
+  if (isLunge(play.control[f.id]?.intent)) delete play.control[f.id];
+  if (isLunge(play.intents[f.id])) delete play.intents[f.id];
+};
+
+/** Back to the ground, and up again. */
 const land = (play: LivePlay, f: FielderNow) => {
   if (!f.lunge) return;
   f.busyUntil = play.tick + Math.round(LUNGE[f.lunge.how].after * TICKS);
-  f.lunge = null;
-  delete play.control[f.id];
-  delete play.intents[f.id];
+  endLunge(play, f);
 };
 
-/** How hard it was to get to this ball. */
-const effortOf = (play: LivePlay, f: FielderNow): Effort => {
+/** How hard it was to get to this ball. Picking one up off the ground is ordinary work. */
+const effortOf = (play: LivePlay, f: FielderNow, inAir: boolean): Effort => {
   if (f.lunge) return f.lunge.how;
   const flatOut = f.speed * ((play.tick - f.busyUntil) / TICKS);
-  return f.ran > 5 && f.ran > 0.9 * flatOut ? "running" : "routine";
+  return inAir && f.ran > 5 && f.ran > 0.9 * flatOut ? "running" : "routine";
 };
 
 const moveFielder = (play: LivePlay, f: FielderNow) => {
@@ -204,7 +211,8 @@ const mistake = (
 };
 
 const gather = (play: LivePlay, f: FielderNow, inAir: boolean, facts: PlayFact[]) => {
-  const effort = play.ball.mode === "batted" ? effortOf(play, f) : (f.lunge?.how ?? "routine");
+  const effort =
+    play.ball.mode === "batted" ? effortOf(play, f, inAir) : (f.lunge?.how ?? "routine");
   land(play, f);
   play.ball = { mode: "held", by: f.id, since: play.tick };
   play.handled.push(f.id);
@@ -259,7 +267,10 @@ const moveBall = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFact[]) =
   if (there)
     for (const f of play.fielders) {
       const far = distance([f.x, f.z], [at.x, at.z]);
-      const reach = f.lunge ? LUNGE[f.lunge.how].reach : ball.mode === "thrown" ? 1.5 : GLOVE;
+      const reach = Math.max(
+        f.lunge ? LUNGE[f.lunge.how].reach : GLOVE,
+        ball.mode === "thrown" ? 1.5 : 0,
+      );
       const top = f.lunge ? LUNGE[f.lunge.how].top : 2.6;
       if (tick >= f.busyUntil && at.height <= top && far < reach && far < least) {
         least = far;
@@ -273,8 +284,8 @@ const moveBall = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFact[]) =
       dice.chance("glove", near.spot, play.errors.length) <
         (hands.drop[near.id] ?? 0) * (inAir ? 0.5 : 1);
     if (!dropped) return gather(play, near, inAir, facts);
-    mistake(play, near.id, "drop", inAir, effortOf(play, near), facts);
-    near.lunge = null;
+    mistake(play, near.id, "drop", inAir, effortOf(play, near, inAir), facts);
+    endLunge(play, near);
     near.busyUntil = tick + 40;
     const angle = dice.chance("bobble", play.errors.length) * 6.283;
     release(play, loosePath(angle, 2 + 3 * dice.chance("kick"), tick, [at.x, at.z]));
@@ -330,6 +341,12 @@ export const tickPlay = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFa
     );
   play.quiet = settled ? play.quiet + 1 : 0;
   return facts.length > before;
+};
+
+/** Whoever is still in the air when a play ends came up empty too. */
+export const endPlay = (play: LivePlay, facts: PlayFact[]): void => {
+  for (const f of play.fielders)
+    if (f.lunge) facts.push({ type: "missed", by: f.id, how: f.lunge.how, tick: play.tick });
 };
 
 /** True once nothing more can happen. A play that ran far too long sends runners to their bags. */

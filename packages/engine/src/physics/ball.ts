@@ -110,7 +110,13 @@ export const battedPath = (launch: Launch, startTick: number): BallPath => {
   const across = launch.speed * cos(angle);
   const fence = fenceAt(dir);
   const ground = { from: HOME, dir, hang: 0, carry: 0, peak: 0, wall: fence - 0.5 };
-  if (launch.angle <= 2) return trace({ ...ground, roll: across * 0.85 }, startTick);
+  const isFoul = Math.abs(launch.spray) > 45;
+  if (launch.angle <= 2)
+    return trace(
+      { ...ground, roll: across * 0.85 },
+      startTick,
+      isFoul ? { tick: startTick + 1, how: "foul" } : null,
+    );
   const hang = ((2 * launch.speed * sin(angle)) / GRAVITY) * 1.08;
   const arc: Arc = {
     ...ground,
@@ -119,11 +125,10 @@ export const battedPath = (launch: Launch, startTick: number): BallPath => {
     carry: across * hang * (1 - 0.0062 * launch.speed),
     roll: across * 0.45,
   };
-  if (Math.abs(launch.spray) > 45)
-    return trace({ ...arc, roll: 0 }, startTick, {
-      tick: startTick + Math.ceil(hang * TICKS),
-      how: "foul",
-    });
+  if (isFoul) {
+    const path = trace({ ...arc, roll: 0 }, startTick);
+    return { ...path, leaves: { tick: startTick + Math.ceil(path.lands), how: "foul" } };
+  }
   if (arc.carry > fence) {
     const seconds = (hang * fence) / arc.carry;
     if (heightAt(arc, seconds) > FENCE_HEIGHT)

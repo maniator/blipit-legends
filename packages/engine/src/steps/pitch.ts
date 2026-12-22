@@ -266,15 +266,12 @@ export const tickLive = (work: Work, phase: At<"live">): void => {
     const { balls, strikes } = now;
     emit(work, { type: "call", call, count: { balls, strikes }, correct: true });
   }
-  const ruling = ruleOnPlay(
-    play,
-    now,
-    setup.rules,
-    batterId(game),
-    count,
-    decided,
-    pitcherNow(game).id,
-  );
+  // A bunt that goes foul is a third strike like any other.
+  const buntedOut = play.over === "foul" && countAfter(now, "foul", play.bunt).ends === "strikeout";
+  const ruling = buntedOut
+    ? strikeout(now, batterId(game), now.teams[fielding(game)].fielders.C, play.tick)
+    : ruleOnPlay(play, now, setup.rules, batterId(game), count, decided, pitcherNow(game).id);
+  if (buntedOut) for (const out of ruling.outs) emit(work, { type: "out", out });
   const steal = stealOf(play, now.going);
   go(work, {
     at: "dead",

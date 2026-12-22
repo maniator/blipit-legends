@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Answer, Game, GameEvent, Order, Setup } from "../contract";
+import type { Answer, Game, GameEvent, Order, OutMade, Setup } from "../contract";
 import { playerOf } from "../people";
 import { battedPath, landingOf, thrownPath } from "../physics";
 import { keepUp, openSaved, saveGame, startRunning, workloads } from "../save";
@@ -399,6 +399,7 @@ describe("a steal or a bunt that hasn't happened yet", () => {
 
 describe("a runner who is going when the ball is caught", () => {
   it("goes back and stays there", () => {
+    let back = 0;
     for (const [seed, spread] of [
       [1, 15],
       [4, 15],
@@ -410,12 +411,16 @@ describe("a runner who is going when the ball is caught", () => {
         if (game.phase.at === "live" && game.phase.play.caught && game.phase.play.going) {
           const { play } = game.phase;
           const runner = play.runners.find((r) => r.id === play.going)!;
-          if (home) expect(play.intents[runner.id]?.do).not.toBe("advance");
+          if (home) {
+            back++;
+            expect(play.intents[runner.id]?.do).not.toBe("advance");
+          }
           home = !runner.mustReturn;
         } else home = false;
         game = advance(game, { until: game.phase.at === "live" ? "tick" : "phase" }).game;
       }
     }
+    expect(back).toBeGreaterThan(0);
   });
 });
 
@@ -555,7 +560,7 @@ describe("a broken save", () => {
 
 describe("a foul pop in a game", () => {
   /** A game with a ball in the air over foul ground, on a 1-1 count. */
-  const popped = (catches: boolean): Game => {
+  const popped = (catches: boolean, strikes = 1, bunt = false): Game => {
     const base = find((g) => g.phase.at === "live" && g.phase.play.start === "contact");
     if (base.phase.at !== "live") throw new Error("Not live");
     const launch = { speed: 28, angle: 60, spray: 60 };
@@ -567,13 +572,13 @@ describe("a foul pop in a game", () => {
     );
     return {
       ...base,
-      now: { ...base.now, balls: 1, strikes: 1 },
+      now: { ...base.now, balls: 1, strikes },
       phase: {
         ...base.phase,
         count: { balls: 1, strikes: 2 },
         play: {
           ...play,
-          ...{ launch, foul: true, infieldFly: false, outs: [], fielders },
+          ...{ bunt, launch, foul: true, infieldFly: false, outs: [], fielders },
           landing: [x, z],
           ball: { mode: "batted", path },
         },
@@ -597,6 +602,21 @@ describe("a foul pop in a game", () => {
       if (!catches) expect([game.now.balls, game.now.strikes]).toEqual([1, 2]);
     }
   });
+
+  it("is strike three on a bunt with two strikes", () => {
+    const { events } = advance(popped(false, 2, true), { until: "pitch" });
+    expect(events.find((e) => e.type === "playOver")).toMatchObject({
+      ruling: { batter: "strikeout" },
+    });
+    expect(types(events).filter((t) => t === "out")).toHaveLength(1);
+  });
+
+  it("never has a fair path, not even along the ground or off the wall", () => {
+    for (const angle of [-20, 0, 2, 5, 20, 40, 70])
+      for (const speed of [15, 30, 45, 52])
+        for (const spray of [-80, -46, 46, 80])
+          expect(battedPath({ speed, angle, spray }, 0).leaves?.how).toBe("foul");
+  });
 });
 
 describe("a runner who takes an extra base", () => {
@@ -609,5 +629,22 @@ describe("a runner who takes an extra base", () => {
     expect(chose.length).toBeGreaterThan(0);
     for (const e of chose)
       expect(e).toMatchObject({ what: "advance", why: { chance: null, instead: "hold" } });
+  });
+});
+
+describe("a sign given to one team", () => {
+  it("is gone when the other team comes up", () => {
+    const base = find((g) => g.phase.at === "dead" && g.now.outs === 2 && g.now.inning === 1);
+    if (base.phase.at !== "dead") throw new Error("Not dead");
+    const outs: OutMade[] = [{ id: "x", how: "tag", credit: [], at: null, tick: 1 }];
+    const ruling = { ...base.phase.ruling, batter: null, outs, runs: [] };
+    const signed: Game = {
+      ...base,
+      now: { ...base.now, order: "bunt" },
+      phase: { ...base.phase, ruling },
+    };
+    const { game } = advance(signed, { until: "phase" });
+    expect(game.now.batting).not.toBe(base.now.batting);
+    expect([game.now.order, game.now.going]).toEqual([null, null]);
   });
 });

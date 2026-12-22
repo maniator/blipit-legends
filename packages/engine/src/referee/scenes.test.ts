@@ -217,12 +217,15 @@ describe("the scorer", () => {
 
   it("gives a hit, not an error, when a chance that took a dive is bobbled", () => {
     const p = play({
-      errors: [{ id: "SS", tick: 60, how: "drop", inAir: true, effort: "dive" }],
-      runners: [done(runner("b", 0), 1)],
-      reached: [reach("b", 1, 205)],
+      firstUp: "CF",
+      fielders: [fielder("CF", 0, -90)],
+      errors: [{ id: "CF", tick: 60, how: "drop", inAir: true, effort: "dive" }],
+      runners: [done(runner("b", 0), 2)],
+      reached: [reach("b", 1, 205), reach("b", 2, 400)],
     });
-    expect(rule(p, situation({})).batter).toBe("single");
-    expect(errorsIn(p, "single")).toEqual([]);
+    // Nor does it cost the batter the second base he took on it.
+    expect(rule(p, situation({})).batter).toBe("double");
+    expect(errorsIn(p, "double")).toEqual([]);
   });
 });
 
@@ -252,6 +255,26 @@ describe("a dive", () => {
       expect.objectContaining({ type: "fielded", by: "SS", inAir: true, effort: "dive" }),
     );
     expect(p.fielders[0]!.busyUntil).toBeGreaterThan(p.tick + 20);
+  });
+
+  it("doesn't undo a throw ordered on the way, and isn't repeated after a drop", () => {
+    const p = dive(1.5);
+    until(p, 32);
+    p.intents.SS = { do: "dive", to: [at.x, at.z] };
+    until(p, 34);
+    p.control.SS = { tick: 34, intent: { do: "throw", to: 2 } };
+    expect(until(p, 45).some((f) => f.type === "fielded")).toBe(true);
+    expect(p.control.SS).toMatchObject({ intent: { do: "throw" } });
+
+    const q = dive(1.5);
+    until(q, 32);
+    q.control.SS = { tick: 32, intent: { do: "dive", to: [at.x, at.z] } };
+    q.intents.SS = q.control.SS.intent;
+    const facts: PlayFact[] = [];
+    while (q.tick < 120) tickPlay(q, { drop: { SS: 9 }, wild: {} }, dice, facts);
+    expect(facts.filter((f) => f.type === "misplayed").length).toBeGreaterThan(0);
+    expect(q.control).toEqual({});
+    expect(q.fielders[0]!.lunge).toBeNull();
   });
 
   it("that comes up empty leaves a trace, is no error, and takes time to get up from", () => {

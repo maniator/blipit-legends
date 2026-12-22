@@ -38,7 +38,7 @@ const judgeBatter = (play: LivePlay, batter: PlayerId, scored: number): BatterRe
   // Nothing beyond first is a hit if an infielder had the ball, or after a mistake.
   const inside =
     play.firstUp !== null && spotOf(play.firstUp) !== "" && !isOutfield(spotOf(play.firstUp));
-  const until = play.errors[0]?.tick ?? Infinity;
+  const until = play.errors.find((e) => e.effort === "routine")?.tick ?? Infinity;
   const earned = inside ? 1 : Math.max(1, bags.filter((r) => r.tick < until).length);
   return HITS[earned] ?? "single";
 };

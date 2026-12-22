@@ -101,7 +101,9 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 
 - `BallPath` is a list of points (tick, x, height, z) with straight lines between them, plus when it lands. A plain arc is sampled every tenth of a second, which is never more than 2 cm off.
 - Foul pop-ups: the call waits until the ball is caught or down (`LivePlay.foul`, `over: "foul"`). Swings don't produce them yet.
-- `Effort` (routine, running, dive, leap) is on every fielded ball and mistake. Only a routine chance can be an error, by rule 9.12, so a bobble on the run is a hit.
+- `Effort` (routine, running, dive, leap) is on every fielded ball and mistake. Only a routine chance can be an error, by rule 9.12, so a fly bobbled on the run is a hit. Picking a ball up off the ground counts as routine.
 - `dive` and `leap` are things a fielder can do. One that comes up empty is a `missed` event, never an error.
 - `playOver` carries the launch and the landing spot.
 - FR-14: a player who does something that isn't routine gives a reason, a chance and the alternative, in a `chose` event. Runners taking an extra base do so already.
+- This change was reviewed, code and game. It found no blocker and nine smaller things: eight are fixed with tests, such as a throw ordered during a dive being lost and a bunt sign that could carry over to the other team. The ninth, unearned runs after a dropped foul fly, is on piece 3's list.
+- After it, 1,000 games are clean, and errors are 0.49 a team per game.
