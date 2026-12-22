@@ -15,7 +15,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { TeamRecord } from "./types";
 
 // ── v0 schema (no activeLeagueIds / autogen) ─────────────────────────────────
-const teamsSchemaV0: RxJsonSchema<Omit<TeamRecord, "activeLeagueIds" | "autogen" | "colors">> = {
+const teamsSchemaV0: RxJsonSchema<
+  Omit<TeamRecord, "activeLeagueIds" | "autogen" | "colors" | "logo">
+> = {
   version: 0,
   primaryKey: "id",
   type: "object",
@@ -209,7 +211,7 @@ describe("teams schema migration: v0 → v1", () => {
       version: 2,
       properties: v2Properties,
     } as unknown as RxJsonSchema<TeamRecord>;
-    const { 3: _toV3, ...v2Strategies } = teamsV1CollectionConfig.migrationStrategies;
+    const { 3: _toV3, 4: _toV4, ...v2Strategies } = teamsV1CollectionConfig.migrationStrategies;
     const name = `${DB_NAME_BASE}_colors`;
     const storage = getRxStorageMemory();
     const team = {
@@ -236,6 +238,43 @@ describe("teams schema migration: v0 → v1", () => {
     const colors = { primary: "#0b2a5b", secondary: "#c8102e" };
     await doc.patch({ colors });
     expect((await after.teams.findOne(team.id).exec())!.toJSON().colors).toEqual(colors);
+    await after.close();
+  });
+
+  it("keeps v3 teams as they are, without a logo, and then accepts one", async () => {
+    const { logo: _, ...v3Properties } = teamsV1CollectionConfig.schema.properties;
+    const v3Schema = {
+      ...teamsV1CollectionConfig.schema,
+      version: 3,
+      properties: v3Properties,
+    } as unknown as RxJsonSchema<TeamRecord>;
+    const { 4: _toV4, ...v3Strategies } = teamsV1CollectionConfig.migrationStrategies;
+    const name = `${DB_NAME_BASE}_logo`;
+    const storage = getRxStorageMemory();
+    const team = {
+      id: "ct_before_logos",
+      schemaVersion: 1,
+      createdAt: "2024-01-01T00:00:00.000Z",
+      updatedAt: "2024-01-01T00:00:00.000Z",
+      name: "Older",
+      nameLowercase: "older",
+      colors: { primary: "#0b2a5b", secondary: "#c8102e" },
+      metadata: {},
+    };
+
+    const before = await createRxDatabase({ name, storage, multiInstance: false });
+    await before.addCollections({
+      teams: { schema: v3Schema, migrationStrategies: v3Strategies },
+    });
+    await before.teams.insert(team);
+    await before.close();
+
+    const after = await createRxDatabase({ name, storage, multiInstance: false });
+    await after.addCollections({ teams: teamsV1CollectionConfig });
+    const doc = (await after.teams.findOne(team.id).exec())!;
+    expect(doc.toJSON()).toEqual(team);
+    await doc.patch({ logo: { mascot: "fox" } });
+    expect((await after.teams.findOne(team.id).exec())!.toJSON().logo).toEqual({ mascot: "fox" });
     await after.close();
   });
 });

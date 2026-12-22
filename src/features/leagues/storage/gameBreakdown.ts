@@ -10,18 +10,23 @@
  */
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { findPitchersOfRecord, type PitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
+import { seasonTeamLogo } from "@feat/leagues/utils/seasonTeamLogo";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
+import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 
 import type { BallgameDb } from "@storage/db";
 import type {
   BatterGameStatRecord,
   CompletedGameRecord,
   PitcherGameStatRecord,
+  TeamRecord,
 } from "@storage/types";
 
 export interface TeamBreakdown {
   names: SeasonTeamNames;
   customTeamId: string;
+  /** What its logo is drawn from. */
+  logo: TeamWithLogo;
   runs: number;
   /** Null when hits were not saved with the game. */
   hits: number | null;
@@ -124,7 +129,8 @@ export async function loadGameBreakdown(
 
   const run = await findCompletedGame(db, game, [away, home], saved);
   const rowsOfRun = { selector: { gameId: run?.id ?? game.id } };
-  const [batterDocs, pitcherDocs] = await Promise.all([
+  const [savedTeams, batterDocs, pitcherDocs] = await Promise.all([
+    db.teams.findByIds([away.customTeamId, home.customTeamId]).exec(),
     db.batterGameStats.find(rowsOfRun).exec(),
     db.pitcherGameStats.find(rowsOfRun).exec(),
   ]);
@@ -136,6 +142,9 @@ export async function loadGameBreakdown(
     return {
       names: seasonTeamNames(team),
       customTeamId: team.customTeamId,
+      logo:
+        (savedTeams.get(team.customTeamId)?.toJSON() as TeamRecord | undefined) ??
+        seasonTeamLogo(team),
       runs: side === 0 ? saved.awayScore : saved.homeScore,
       hits: saved.hits?.[side] ?? null,
       batters: inOrderOf(batters.filter(isOurs), [

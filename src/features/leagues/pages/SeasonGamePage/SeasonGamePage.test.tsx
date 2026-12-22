@@ -56,6 +56,7 @@ const pitcher = (
 const team = (key: string, overrides: Partial<TeamBreakdown>): TeamBreakdown => ({
   names: { full: `${key} Club`, short: key },
   customTeamId: `ct_${key}`,
+  logo: { id: `ct_${key}`, name: `${key} Club` },
   runs: 0,
   hits: 0,
   batters: [],

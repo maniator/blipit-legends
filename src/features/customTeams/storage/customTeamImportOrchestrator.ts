@@ -1,3 +1,4 @@
+import { parseTeamLogo } from "@blipit/league";
 import { appLog } from "@shared/utils/logger";
 import { parseTeamColors } from "@shared/utils/teamColors";
 
@@ -112,13 +113,15 @@ export async function orchestrateTeamImport(
   team: TeamWithRoster,
   rosterSchemaVersion: number,
 ): Promise<void> {
-  const { colors: importedColors, ...withoutColors } = team;
+  const { colors: importedColors, logo: importedLogo, ...withoutLooks } = team;
   const colors = parseTeamColors(importedColors);
+  const logo = parseTeamLogo(importedLogo);
   const teamDoc: TeamWithRoster = {
     // Older export files have no `nameLowercase`; without it the team is hidden from lists.
-    ...withNameLowercase(withoutColors),
+    ...withNameLowercase(withoutLooks),
     // Colors that can't be read are left out, so the team wears its automatic ones.
     ...(colors && { colors }),
+    ...(logo && { logo }),
     roster: { schemaVersion: rosterSchemaVersion, lineup: [], bench: [], pitchers: [] },
   };
   await db.teams.upsert(teamDoc);

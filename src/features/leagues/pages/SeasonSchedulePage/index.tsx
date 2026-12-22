@@ -5,6 +5,7 @@ import { GameActionBtn } from "@feat/leagues/components/styles";
 import TeamName from "@feat/leagues/components/TeamName";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
+import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import {
@@ -12,6 +13,7 @@ import {
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { leagueGamePath } from "@shared/utils/gamePath";
@@ -68,6 +70,8 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     () => new Map(seasonTeams.map((team) => [team.id, seasonTeamNames(team)])),
     [seasonTeams],
   );
+
+  const logos = useSeasonLogos(seasonTeams);
 
   // Which season team ID does the user manage (if any)?
   const userSeasonTeamId = React.useMemo(() => {
@@ -169,10 +173,12 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                       aria-label={`${away.full} ${awayScore}, ${home.full} ${homeScore}. Open the box score`}
                       data-testid={`game-row-${game.id}`}
                     >
+                      <TeamLogo team={logos.get(game.awaySeasonTeamId)} size={24} />
                       <GameRowAway>
                         <TeamName names={away} />
                       </GameRowAway>
                       <span aria-hidden="true">@</span>
+                      <TeamLogo team={logos.get(game.homeSeasonTeamId)} size={24} />
                       <GameRowHome>
                         <TeamName names={home} />
                       </GameRowHome>
@@ -191,10 +197,12 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                 const kept = isPlayable ? keptLeagueGame(game.id) : null;
                 return (
                   <GameRow key={game.id} data-testid={`game-row-${game.id}`}>
+                    <TeamLogo team={logos.get(game.awaySeasonTeamId)} size={24} />
                     <GameRowAway>
                       <TeamName names={away} />
                     </GameRowAway>
                     <span aria-hidden="true">@</span>
+                    <TeamLogo team={logos.get(game.homeSeasonTeamId)} size={24} />
                     <GameRowHome>
                       <TeamName names={home} />
                     </GameRowHome>

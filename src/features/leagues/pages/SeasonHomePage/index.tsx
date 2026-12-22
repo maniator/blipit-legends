@@ -5,9 +5,11 @@ import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/ty
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { leagueGamePath } from "@shared/utils/gamePath";
@@ -166,6 +168,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     [completedGames, seasonTeamIds],
   );
 
+  const logos = useSeasonLogos(seasonTeams);
+
   // Build a lookup map: seasonTeamId → customTeamId → team name from rosterSnapshot
   const teamNameById = React.useMemo(() => {
     const map: Record<string, string> = {};
@@ -223,7 +227,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
       {championName !== null && (
         <ChampionBanner role="status" aria-label="Season champion">
-          🏆 Champion: {championName}
+          <TeamLogo team={logos.get(season.championTeamId ?? "")} size={48} />
+          <span>🏆 Champion: {championName}</span>
         </ChampionBanner>
       )}
 
@@ -275,6 +280,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   title="View team"
                 >
                   <StandingsTd>
+                    <TeamLogo team={logos.get(row.seasonTeamId)} size={28} gap />
                     <StandingsTeamName>{teamNameById[row.seasonTeamId] ?? "—"}</StandingsTeamName>
                   </StandingsTd>
                   <StandingsTd>{row.wins}</StandingsTd>

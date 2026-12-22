@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+
 import type { BoardPlayer, GraphicBoard } from "../graphics/graphic";
 import { SrOnly } from "../shared.styles";
 import type { TeamPair } from "../teamInk";
@@ -50,6 +52,7 @@ const Board: React.FunctionComponent<Props> = ({ board, teams, summary }) => {
         <SrOnly>{summary}</SrOnly>
         {SIDES.map((team) => (
           <TeamRow key={team}>
+            <TeamLogo team={teams[team].logo} size={26} />
             <TeamChip team={team} teams={teams} />
             <Name>{board.teams[team].lead}</Name>
             <Starter>

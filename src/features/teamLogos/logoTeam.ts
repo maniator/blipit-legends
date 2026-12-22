@@ -1,0 +1,20 @@
+import { teamColorsOf } from "@shared/utils/teamColors";
+
+import type { TeamRecord } from "@storage/types";
+
+import type { LogoTeam } from "./art/types";
+
+/** The parts of a saved team that its logo is drawn from. */
+export type TeamWithLogo = Pick<TeamRecord, "id" | "name" | "city" | "colors" | "logo">;
+
+/**
+ * What to draw for a team. The name is the one the app shows: a team's saved nickname can be left
+ * over from a random name that the player typed over.
+ */
+export const logoTeamOf = (team: TeamWithLogo): LogoTeam => ({
+  id: team.id,
+  city: team.city ?? "",
+  nickname: team.name,
+  colors: teamColorsOf(team),
+  mascot: team.logo?.mascot,
+});

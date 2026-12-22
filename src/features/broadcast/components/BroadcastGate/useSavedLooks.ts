@@ -21,9 +21,13 @@ export const useSavedLooks = ([away, home]: readonly [string, string]): SavedLoo
       return Object.fromEntries(
         saved
           .filter(({ id }) => id === away || id === home)
-          .map(({ id, colors, abbreviation }) => [
+          .map(({ id, name, city, colors, logo, abbreviation }) => [
             id,
-            { colors: parseTeamColors(colors), abbreviation: abbreviation?.trim() },
+            {
+              colors: parseTeamColors(colors),
+              abbreviation: abbreviation?.trim(),
+              logo: { id, name, city, colors, logo },
+            },
           ]),
       );
     };

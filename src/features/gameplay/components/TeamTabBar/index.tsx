@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import { TabBtn, Tabs } from "./styles";
@@ -15,6 +16,8 @@ const TeamTabBar: React.FunctionComponent<Props> = ({ teams, activeTeam, onSelec
   const { teams: customTeams } = useCustomTeams();
   const label = (t: string) => resolveTeamLabel(t, customTeams);
 
+  const logoTeam = (id: string) => customTeams.find((team) => team.id === id);
+
   return (
     <Tabs role="tablist" data-testid="team-tab-bar">
       <TabBtn
@@ -25,7 +28,8 @@ const TeamTabBar: React.FunctionComponent<Props> = ({ teams, activeTeam, onSelec
         aria-selected={activeTeam === 0}
         onClick={() => onSelect(0)}
       >
-        ▲ {label(teams[0])}
+        ▲ <TeamLogo team={logoTeam(teams[0])} size={20} gap />
+        {label(teams[0])}
       </TabBtn>
       <TabBtn
         $active={activeTeam === 1}
@@ -35,7 +39,8 @@ const TeamTabBar: React.FunctionComponent<Props> = ({ teams, activeTeam, onSelec
         aria-selected={activeTeam === 1}
         onClick={() => onSelect(1)}
       >
-        ▼ {label(teams[1])}
+        ▼ <TeamLogo team={logoTeam(teams[1])} size={20} gap />
+        {label(teams[1])}
       </TabBtn>
     </Tabs>
   );

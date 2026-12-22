@@ -3,6 +3,7 @@ import * as React from "react";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import { describeWeather } from "@feat/gameplay/context/ballInPlay";
 import { useGameContext } from "@feat/gameplay/context/index";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import { Hit } from "@shared/constants/hitTypes";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 
@@ -118,6 +119,7 @@ const LineScore: React.FunctionComponent = () => {
           {([0, 1] as const).map((team) => (
             <tr key={team}>
               <TeamTd $active={atBat === team} title={fullLabel(team)}>
+                <TeamLogo team={teamDocs[team]} size={20} gap />
                 <TeamMobileLabel>{compactLabel(team)}</TeamMobileLabel>
                 <TeamFullLabel>{fullLabel(team)}</TeamFullLabel>
               </TeamTd>

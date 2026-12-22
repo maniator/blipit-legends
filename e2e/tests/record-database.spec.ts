@@ -7,8 +7,10 @@
  * Record a new file just before a change to what is saved (a schema version, a new collection).
  * Never record over an old one: each file stands for players who last opened the app back then.
  *
+ * The name is the day; a second recording on one day gets a letter, such as 2026-12-22b.
+ *
  *   yarn build
- *   RECORD_DATABASE=2026-12-22 npx playwright test --project=record-database --trace off
+ *   RECORD_DATABASE=2026-12-23 npx playwright test --project=record-database --trace off
  *   yarn vitest run src/test/safetyNet
  *
  * It writes the recording and a test file for it. The first run of that test fails on purpose, after
@@ -75,7 +77,9 @@ async function saveAndSettle(page: Page): Promise<void> {
 test("record the app's database", async ({ page }) => {
   test.setTimeout(10 * 60 * 1000);
   const name = process.env.RECORD_DATABASE!;
-  expect(name, "RECORD_DATABASE must be a date").toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(name, "RECORD_DATABASE must be a date, with a letter for a second one that day").toMatch(
+    /^\d{4}-\d{2}-\d{2}[a-z]?$/,
+  );
   const safetyNet = path.resolve(__dirname, "../../src/test/safetyNet");
   const output = path.join(safetyNet, "databases", `${name}.json`);
   expect(existsSync(output), `${output} exists; old recordings are never replaced`).toBe(false);
@@ -116,9 +120,7 @@ test("record the app's database", async ({ page }) => {
   await saveAndSettle(page);
 
   const databases = await dumpDatabases(page);
-  const epoch = await page.evaluate(() => localStorage.getItem("ballgame:schemaEpoch"));
-  expect(epoch).toBeTruthy();
-  writeFileSync(output, `${JSON.stringify({ epoch, databases })}\n`);
+  writeFileSync(output, `${JSON.stringify({ databases })}\n`);
   writeFileSync(
     path.join(safetyNet, `oldDatabase.${name}.test.ts`),
     `import { describeOldDatabase } from "./describeOldDatabase";\n\ndescribeOldDatabase("${name}");\n`,

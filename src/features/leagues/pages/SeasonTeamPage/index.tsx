@@ -7,15 +7,17 @@ import type {
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import StatusPill from "@shared/components/StatusPill";
 import { useNavigate, useParams } from "react-router";
 
-import { PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
+import { PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading, TeamHeader } from "./styles"; // prettier-ignore
 
 /** A player's name and position, which open the player's stats. */
 const RosterPlayer: React.FunctionComponent<{ id: unknown; name: string; role: string }> = ({
@@ -74,6 +76,8 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     () => seasonTeams.find((t) => t.id === seasonTeamId) ?? null,
     [seasonTeams, seasonTeamId],
   );
+
+  const logos = useSeasonLogos(seasonTeams);
 
   // Build lookup: seasonTeamId → abbreviation from rosterSnapshot
   const abbrById = React.useMemo(() => {
@@ -174,11 +178,16 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
 
-      <PageTitle>{seasonTeamName(teamRecord)}</PageTitle>
-      <RecordLine>
-        {wins}–{losses}
-        {ties > 0 ? `–${ties}` : ""}
-      </RecordLine>
+      <TeamHeader>
+        <TeamLogo team={logos.get(teamRecord.id)} size={88} />
+        <div>
+          <PageTitle>{seasonTeamName(teamRecord)}</PageTitle>
+          <RecordLine>
+            {wins}–{losses}
+            {ties > 0 ? `–${ties}` : ""}
+          </RecordLine>
+        </div>
+      </TeamHeader>
 
       {rosterLineup.length > 0 && (
         <>

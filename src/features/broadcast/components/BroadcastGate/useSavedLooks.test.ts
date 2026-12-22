@@ -16,14 +16,19 @@ beforeEach(() => {
   list.mockReset();
 });
 
-it("finds the colors of the two teams, archived ones included", async () => {
+it("finds the colors and logos of the two teams, archived ones included", async () => {
   list.mockResolvedValue([
-    makeTeam({ id: "ct_a", abbreviation: "EAG", colors }),
+    makeTeam({ id: "ct_a", name: "Eagles", abbreviation: "EAG", colors, logo: { mascot: "fox" } }),
     makeTeam({ id: "ct_other", colors }),
   ]);
   const { result } = renderHook(() => useSavedLooks(["ct_a", "ct_b"]));
   expect(result.current).toBeNull();
-  await waitFor(() => expect(result.current).toEqual({ ct_a: { colors, abbreviation: "EAG" } }));
+  await waitFor(() => expect(Object.keys(result.current ?? {})).toEqual(["ct_a"]));
+  expect(result.current?.ct_a).toMatchObject({
+    colors,
+    abbreviation: "EAG",
+    logo: { id: "ct_a", name: "Eagles", colors, logo: { mascot: "fox" } },
+  });
   expect(list).toHaveBeenCalledWith(expect.objectContaining({ includeArchived: true }));
 });
 

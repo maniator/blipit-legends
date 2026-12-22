@@ -214,6 +214,9 @@ export const NavCardSub = styled.p`
 `;
 
 export const ChampionBanner = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.md};
   background: ${({ theme }) => theme.colors.chipWarnBg};
   border: 1px solid ${({ theme }) => theme.colors.chipWarnBorder};
   border-radius: ${({ theme }) => theme.radii.card};
