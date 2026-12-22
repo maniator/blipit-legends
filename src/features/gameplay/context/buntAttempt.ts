@@ -2,6 +2,7 @@ import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 import { Hit } from "@shared/constants/hitTypes";
 
 import type { DecisionType, OnePitchModifier } from "./decisionTypes";
+import { countUnearnedRuns, runnersGone } from "./earnedRuns";
 import { checkWalkoff } from "./gameOver";
 import type { State } from "./gameStateTypes";
 import { addInningRuns, hitBall } from "./hitBall";
@@ -65,6 +66,12 @@ export const buntAttempt = (
       (entry) => ({
         ...entry,
         runsAllowed: entry.runsAllowed + runsScored,
+        unearnedRuns:
+          (entry.unearnedRuns ?? 0) +
+          countUnearnedRuns(stateWithPitch, {
+            runs: runsScored,
+            scorerIds: runnersGone([null, null, fcOldIds[2]], fcNewRunnerIds),
+          }),
       }),
     );
     const afterFC = addInningRuns(
@@ -110,7 +117,16 @@ export const buntAttempt = (
     const pitcherLogAfterSac = updateActivePitcherLog(
       stateWithPitch.pitcherGameLog ?? [[], []],
       pitchingTeamSac,
-      (entry) => ({ ...entry, runsAllowed: entry.runsAllowed + runsScored }),
+      (entry) => ({
+        ...entry,
+        runsAllowed: entry.runsAllowed + runsScored,
+        unearnedRuns:
+          (entry.unearnedRuns ?? 0) +
+          countUnearnedRuns(stateWithPitch, {
+            runs: runsScored,
+            scorerIds: runnersGone([null, null, sacOldIds[2]], sacNewRunnerIds),
+          }),
+      }),
     );
     const afterBunt = addInningRuns(
       {

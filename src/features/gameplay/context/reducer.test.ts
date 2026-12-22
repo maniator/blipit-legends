@@ -6,6 +6,7 @@ import { Hit } from "@shared/constants/hitTypes";
 import * as rngModule from "@shared/utils/rng";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { mockPlay } from "@test/helpers/ballInPlay";
 import { makeReducer, makeState } from "@test/testHelpers";
 
 import { advanceRunners } from "./advanceRunners";
@@ -36,147 +37,77 @@ const NINE_HOME: [string[], string[]] = [
   ["ph1", "ph2", "ph3", "ph4", "ph5", "ph6", "ph7", "ph8", "ph9"],
 ];
 
-// triple scoring (bug fix)
-describe("hit - triple runner scoring", () => {
-  it("runner on 3rd scores on triple", () => {
-    // line_drive + roll 900 → triple (850–929 range).
-    mockRandom(0.9);
-    const { state, logs } = dispatchAction(
-      makeState({ baseLayout: [0, 0, 1], score: [0, 0] }),
-      "hit",
-      { battedBallType: "line_drive", strategy: "balanced" },
-    );
-    expect(state.score[0]).toBe(1);
-    expect(state.baseLayout[2]).toBe(1);
-    expect(state.baseLayout[0]).toBe(0);
-    expect(logs.some((l) => l.includes("run"))).toBe(true);
-  });
-  it("two runners both score on triple", () => {
-    mockRandom(0.9);
-    const { state, logs } = dispatchAction(
-      makeState({ baseLayout: [1, 1, 0], score: [0, 0] }),
-      "hit",
-      { battedBallType: "line_drive", strategy: "balanced" },
-    );
-    expect(state.score[0]).toBe(2);
-    expect(state.baseLayout[2]).toBe(1);
-    expect(state.baseLayout[0]).toBe(0);
-    expect(logs.some((l) => l.includes("2 runs"))).toBe(true);
-  });
-  it("bases loaded triple scores 3", () => {
-    mockRandom(0.9);
-    const { state } = dispatchAction(makeState({ baseLayout: [1, 1, 1], score: [0, 0] }), "hit", {
-      battedBallType: "line_drive",
-      strategy: "balanced",
-    });
-    expect(state.score[0]).toBe(3);
-    expect(state.baseLayout[2]).toBe(1);
-    expect(state.baseLayout[0]).toBe(0);
-  });
-  it("empty bases triple: batter on 3rd, 0 runs", () => {
-    mockRandom(0.9);
-    const { state } = dispatchAction(makeState({ baseLayout: [0, 0, 0] }), "hit", {
-      battedBallType: "line_drive",
-      strategy: "balanced",
-    });
-    expect(state.score[0]).toBe(0);
-    expect(state.baseLayout[2]).toBe(1);
+const CONTACT_FOR_HIT = {
+  [Hit.Single]: "line_drive",
+  [Hit.Double]: "line_drive",
+  [Hit.Triple]: "line_drive",
+  [Hit.Homerun]: "deep_fly",
+} as const;
+
+/** Dispatches a ball in play that turns into a clean hit of the wanted kind. */
+const dispatchHit = (state: State, hit: keyof typeof CONTACT_FOR_HIT) => {
+  const contact = CONTACT_FOR_HIT[hit];
+  mockPlay(state, { contact, matches: (play) => play.hit === hit && !play.error });
+  return dispatchAction(state, "hit", { battedBallType: contact, strategy: "balanced" });
+};
+
+describe("hit - triple", () => {
+  it.each([
+    { baseLayout: [0, 0, 0], runs: 0 },
+    { baseLayout: [0, 0, 1], runs: 1 },
+    { baseLayout: [1, 1, 0], runs: 2 },
+    { baseLayout: [1, 1, 1], runs: 3 },
+  ] as const)("scores everyone on base: $baseLayout", ({ baseLayout, runs }) => {
+    const { state, logs } = dispatchHit(makeState({ baseLayout: [...baseLayout] }), Hit.Triple);
+    expect(state.score[0]).toBe(runs);
+    expect(state.baseLayout).toEqual([0, 0, 1]);
+    expect(logs.some((l) => /runs? scores?!/.test(l))).toBe(runs > 0);
   });
 });
 
-// double
 describe("hit - double", () => {
-  it("runner on 3rd scores", () => {
-    // line_drive + roll 700 → double (650–849 range).
-    mockRandom(0.7);
-    const { state } = dispatchAction(makeState({ baseLayout: [0, 0, 1] }), "hit", {
-      battedBallType: "line_drive",
-      strategy: "balanced",
-    });
-    expect(state.score[0]).toBe(1);
-    expect(state.baseLayout[1]).toBe(1);
+  it.each([
+    { baseLayout: [0, 0, 1], runs: 1 },
+    { baseLayout: [0, 1, 1], runs: 2 },
+  ] as const)("scores runners from 2nd and 3rd: $baseLayout", ({ baseLayout, runs }) => {
+    const { state } = dispatchHit(makeState({ baseLayout: [...baseLayout] }), Hit.Double);
+    expect(state.score[0]).toBe(runs);
+    expect(state.baseLayout).toEqual([0, 1, 0]);
   });
-  it("runners on 2nd and 3rd both score", () => {
-    mockRandom(0.7);
-    const { state } = dispatchAction(makeState({ baseLayout: [0, 1, 1] }), "hit", {
-      battedBallType: "line_drive",
-      strategy: "balanced",
-    });
-    expect(state.score[0]).toBe(2);
+  it("runner on 1st reaches at least 3rd", () => {
+    const { state } = dispatchHit(makeState({ baseLayout: [1, 0, 0] }), Hit.Double);
+    expect(state.baseLayout[0]).toBe(0);
     expect(state.baseLayout[1]).toBe(1);
-    expect(state.baseLayout[2]).toBe(0);
-  });
-  it("runner on 1st goes to 3rd", () => {
-    // line_drive + roll 700 → double; runner on 1st: scoreChance≈30%, roll 0.5→50 >= 30 → no score.
-    vi.spyOn(rngModule, "random")
-      .mockReturnValueOnce(0.7) // outcome roll: 700 → double
-      .mockReturnValue(0.5); // subsequent rolls: 50 >= 30 → runner stays on base
-    const { state } = dispatchAction(makeState({ baseLayout: [1, 0, 0] }), "hit", {
-      battedBallType: "line_drive",
-      strategy: "balanced",
-    });
-    expect(state.score[0]).toBe(0);
-    expect(state.baseLayout[2]).toBe(1);
-    expect(state.baseLayout[1]).toBe(1);
+    expect(state.score[0] + state.baseLayout[2]).toBe(1);
   });
 });
 
-// single
 describe("hit - single", () => {
-  it("runner on 3rd scores", () => {
-    // line_drive + roll 300 → single (150–649 range).
-    mockRandom(0.3);
-    const { state } = dispatchAction(makeState({ baseLayout: [0, 0, 1] }), "hit", {
-      battedBallType: "line_drive",
-      strategy: "balanced",
-    });
+  it("runner on 3rd scores on a ball to the outfield", () => {
+    const { state } = dispatchHit(makeState({ baseLayout: [0, 0, 1] }), Hit.Single);
     expect(state.score[0]).toBe(1);
-    expect(state.baseLayout[0]).toBe(1);
+    expect(state.baseLayout).toEqual([1, 0, 0]);
   });
-  it("runner on 2nd goes to 3rd", () => {
-    // line_drive + roll 300 → single; runner on 2nd: scoreChance≈60%, roll 0.8→80 >= 60 → no score.
-    vi.spyOn(rngModule, "random")
-      .mockReturnValueOnce(0.3) // outcome roll: 300 → single
-      .mockReturnValue(0.8); // subsequent rolls: 80 >= 60 → runner stays on 2nd → advances to 3rd
-    const { state } = dispatchAction(makeState({ baseLayout: [0, 1, 0] }), "hit", {
-      battedBallType: "line_drive",
-      strategy: "balanced",
-    });
-    expect(state.baseLayout[2]).toBe(1);
-    expect(state.baseLayout[1]).toBe(0);
+  it("runner on 2nd reaches at least 3rd", () => {
+    const { state } = dispatchHit(makeState({ baseLayout: [0, 1, 0] }), Hit.Single);
+    expect(state.baseLayout.slice(0, 2)).toEqual([1, 0]);
+    expect(state.score[0] + state.baseLayout[2]).toBe(1);
   });
-  it("runner on 1st goes to 2nd", () => {
-    // line_drive + roll 300 → single; stretch check: chance≈28%, roll 0.8→80 >= 28 → no stretch.
-    vi.spyOn(rngModule, "random")
-      .mockReturnValueOnce(0.3) // outcome roll: 300 → single
-      .mockReturnValue(0.8); // subsequent rolls: 80 >= 28 → no stretch to 3rd
-    const { state } = dispatchAction(makeState({ baseLayout: [1, 0, 0] }), "hit", {
-      battedBallType: "line_drive",
-      strategy: "balanced",
-    });
-    expect(state.baseLayout[1]).toBe(1);
+  it("runner on 1st moves up and stays ahead of the batter", () => {
+    const { state } = dispatchHit(makeState({ baseLayout: [1, 0, 0] }), Hit.Single);
     expect(state.baseLayout[0]).toBe(1);
+    expect(state.baseLayout[1] + state.baseLayout[2]).toBe(1);
   });
 });
 
-// home run
 describe("hit - home run", () => {
   it("grand slam scores 4", () => {
-    // deep_fly + roll 800 → HR (770–999 range).
-    mockRandom(0.8);
-    const { state } = dispatchAction(makeState({ baseLayout: [1, 1, 1] }), "hit", {
-      battedBallType: "deep_fly",
-      strategy: "balanced",
-    });
+    const { state } = dispatchHit(makeState({ baseLayout: [1, 1, 1] }), Hit.Homerun);
     expect(state.score[0]).toBe(4);
     expect(state.baseLayout).toEqual([0, 0, 0]);
   });
-  it("solo HR scores 1", () => {
-    mockRandom(0.8);
-    const { state } = dispatchAction(makeState({ score: [3, 2] }), "hit", {
-      battedBallType: "deep_fly",
-      strategy: "balanced",
-    });
+  it("solo home run scores 1", () => {
+    const { state } = dispatchHit(makeState({ score: [3, 2] }), Hit.Homerun);
     expect(state.score[0]).toBe(4);
   });
 });
@@ -313,17 +244,18 @@ describe("steal_attempt", () => {
     expect(state.baseLayout[2]).toBe(1);
   });
   it("a caught stealing plus a double play credits the pitcher with a full inning", () => {
-    vi.spyOn(rngModule, "random").mockReturnValue(0); // roll 0 → double play
     const { reducer } = makeReducer();
     const start = makeState({ baseLayout: [1, 0, 0], outs: 0 });
     const caught = reducer(
       { ...start, pitcherGameLog: [[], [createPitcherLogEntry(1, "p1", start)]] },
       { type: "steal_attempt", payload: { base: 0, successPct: 0 } },
     );
-    const end = reducer(
-      { ...caught, baseLayout: [1, 0, 0] },
-      { type: "hit", payload: { battedBallType: "weak_grounder" } },
-    );
+    const withRunner: State = { ...caught, baseLayout: [1, 0, 0] };
+    mockPlay(withRunner, {
+      contact: "weak_grounder",
+      matches: (play) => play.outcome === "double_play",
+    });
+    const end = reducer(withRunner, { type: "hit", payload: { battedBallType: "weak_grounder" } });
     expect(end.atBat).toBe(1); // three outs: the half-inning is over
     expect(end.pitcherGameLog[1][0]).toMatchObject({ outsPitched: 3, battersFaced: 1 });
   });
@@ -370,24 +302,34 @@ describe("steal_attempt", () => {
     expect(state.batterIndex[0]).toBe(4);
   });
   it("double play still resets the count and moves to the next batter", () => {
-    vi.spyOn(rngModule, "random").mockReturnValue(0); // roll 0 → double play
-    const { state } = dispatchAction(
-      makeState({ baseLayout: [1, 0, 0], outs: 0, balls: 2, strikes: 1, batterIndex: [4, 0] }),
-      "hit",
-      { battedBallType: "weak_grounder" },
-    );
+    const start = makeState({
+      baseLayout: [1, 0, 0],
+      balls: 2,
+      strikes: 1,
+      batterIndex: [4, 0],
+    });
+    mockPlay(start, {
+      contact: "weak_grounder",
+      matches: (play) => play.outcome === "double_play",
+    });
+    const { state } = dispatchAction(start, "hit", { battedBallType: "weak_grounder" });
     expect(state.outs).toBe(2);
     expect(state.balls).toBe(0);
     expect(state.strikes).toBe(0);
     expect(state.batterIndex[0]).toBe(5);
   });
   it("fielder's choice resets the count and moves to the next batter", () => {
-    vi.spyOn(rngModule, "random").mockReturnValue(0.6); // ground out, no double play
-    const { state, logs } = dispatchAction(
-      makeState({ baseLayout: [1, 0, 0], outs: 0, balls: 2, strikes: 1, batterIndex: [4, 0] }),
-      "hit",
-      { battedBallType: "weak_grounder" },
-    );
+    const start = makeState({
+      baseLayout: [1, 0, 0],
+      balls: 2,
+      strikes: 1,
+      batterIndex: [4, 0],
+    });
+    mockPlay(start, {
+      contact: "weak_grounder",
+      matches: (play) => play.outcome === "fielders_choice",
+    });
+    const { state, logs } = dispatchAction(start, "hit", { battedBallType: "weak_grounder" });
     expect(logs.some((l) => l.includes("fielder's choice"))).toBe(true);
     expect(state).toMatchObject({ outs: 1, balls: 0, strikes: 0, batterIndex: [5, 0] });
   });
@@ -512,12 +454,9 @@ describe("game-over", () => {
     expect(state.gameOver).toBe(false);
   });
   it("walk-off: home team takes lead in bottom 9th", () => {
-    // line_drive + roll 300 → single; runner on 3rd scores → walk-off.
-    mockRandom(0.3);
-    const { state, logs } = dispatchAction(
+    const { state, logs } = dispatchHit(
       makeState({ atBat: 1, inning: 9, score: [2, 2], baseLayout: [0, 0, 1] }),
-      "hit",
-      { battedBallType: "line_drive", strategy: "balanced" },
+      Hit.Single,
     );
     expect(state.score[1]).toBe(3);
     expect(state.gameOver).toBe(true);
@@ -785,12 +724,9 @@ describe("detectDecision", () => {
 describe("pitchKey", () => {
   it("starts at 0", () => expect(makeState().pitchKey).toBe(0));
   it("hit increments pitchKey", () => {
-    // line_drive + roll 300 → single; pitchKey bumped inside handleBallInPlay.
-    vi.spyOn(rngModule, "random").mockReturnValueOnce(0.3).mockReturnValue(0.8);
-    const { state } = dispatchAction(makeState({ pitchKey: 3 }), "hit", {
-      battedBallType: "line_drive",
-    });
-    expect(state.pitchKey).toBeGreaterThan(3);
+    const { state } = dispatchHit(makeState({ pitchKey: 3 }), Hit.Single);
+    expect(state.pitchKey).toBe(4);
+    expect(state.lastBattedBall?.pitchKey).toBe(3);
   });
   it("strike increments pitchKey", () => {
     expect(
@@ -835,16 +771,20 @@ describe("advanceRunners – invalid hit type", () => {
   });
 });
 
-// Lines 129-135: pop_up is always an out regardless of strategy (power conversion is in pitch dispatch)
-describe("hit – pop_up always produces an out", () => {
-  it("battedBallType pop_up → batter is out (no random roll needed)", () => {
-    // No mock needed — pop_up short-circuits before getRandomInt.
-    const { state, logs } = dispatchAction(makeState({ score: [0, 0] }), "hit", {
+describe("hit – pop_up", () => {
+  it("is an out when someone gets under it, whatever the strategy", () => {
+    const start = makeState();
+    mockPlay(start, {
+      contact: "pop_up",
+      strategy: "power",
+      matches: (play) => play.outcome === "fly_out",
+    });
+    const { state, logs } = dispatchAction(start, "hit", {
       battedBallType: "pop_up",
       strategy: "power",
     });
     expect(state.outs).toBe(1);
-    expect(logs.some((l) => /popped it up/i.test(l))).toBe(true);
+    expect(logs.some((l) => /pop-up/i.test(l))).toBe(true);
   });
 });
 
@@ -1298,7 +1238,6 @@ describe("pinch_hitter decision", () => {
   });
 
   it("pinchHitterStrategy cleared after hit ends at-bat", () => {
-    // pop_up always produces an out — no random mock needed.
     const { state } = dispatchAction(makeState({ pinchHitterStrategy: "power" }), "hit", {
       battedBallType: "pop_up",
       strategy: "balanced",
@@ -1391,27 +1330,26 @@ describe("defensive_shift decision", () => {
     expect(state.defensiveShiftOffered).toBe(false);
   });
 
-  it("defensive shift raises ground-out rate for hard grounders", () => {
-    // hard_grounder: base threshold 500; shift boost +100 = 600.
-    // roll=550 → without shift: 550 >= 500 → single. With shift: 550 < 600 → ground out.
-    vi.spyOn(rngModule, "random").mockReturnValue(0.55);
-    const { state: shiftOn, logs: logsOn } = dispatchAction(
-      makeState({ defensiveShift: true }),
-      "hit",
-      { battedBallType: "hard_grounder", strategy: "balanced" },
-    );
-    expect(shiftOn.outs).toBe(1);
-    expect(logsOn.some((l) => /out at first|fielder.s choice|double play/i.test(l))).toBe(true);
-  });
-
-  it("without defensive shift, same random does NOT produce a ground out", () => {
-    // Without shift: threshold 500. roll=550 → 550 >= 500 → single.
-    vi.spyOn(rngModule, "random").mockReturnValue(0.55);
-    const { state: shiftOff } = dispatchAction(makeState({ defensiveShift: false }), "hit", {
-      battedBallType: "hard_grounder",
-      strategy: "balanced",
-    });
-    expect(shiftOff.outs).toBe(0);
+  it("defensive shift takes hits away from a pull hitter's ground balls", () => {
+    const hits = (defensiveShift: boolean): number => {
+      let count = 0;
+      for (let i = 0; i < 1500; i++) {
+        mockRandom((i + 0.5) / 1500);
+        const start = makeState({
+          defensiveShift,
+          lineupOrder: [["slugger"], []],
+          handednessByTeam: [{ slugger: "L" }, {}],
+          playerOverrides: [{ slugger: { powerMod: 20 as ModPreset } }, {}],
+        });
+        const { state } = dispatchAction(start, "hit", {
+          battedBallType: "hard_grounder",
+          strategy: "balanced",
+        });
+        count += state.playLog.length;
+      }
+      return count;
+    };
+    expect(hits(true)).toBeLessThan(hits(false) * 0.92);
   });
 
   it("defensiveShiftOffered persists across batters in the same half-inning (no re-prompt)", () => {
@@ -1444,12 +1382,9 @@ describe("defensive_shift decision", () => {
   });
 
   it("defensiveShift persists after hit ends at-bat (shift stays for half-inning)", () => {
-    // line_drive + roll 300 → single; shift is preserved in state after at-bat.
-    vi.spyOn(rngModule, "random").mockReturnValueOnce(0.3).mockReturnValue(0.8);
-    const { state } = dispatchAction(
+    const { state } = dispatchHit(
       makeState({ defensiveShift: true, defensiveShiftOffered: true }),
-      "hit",
-      { battedBallType: "line_drive", strategy: "balanced" },
+      Hit.Single,
     );
     expect(state.defensiveShift).toBe(true);
     expect(state.defensiveShiftOffered).toBe(true);
@@ -1608,12 +1543,7 @@ describe("restore_game — RBI backfill for older saves", () => {
 
 describe("root reducer — routing and orchestration", () => {
   it("delegates sim action (hit) to handleSimAction", () => {
-    // deep_fly + roll 800 → HR (770–999); solo HR scores 1.
-    mockRandom(0.8);
-    const { state } = dispatchAction(makeState({ score: [0, 0] }), "hit", {
-      battedBallType: "deep_fly",
-      strategy: "balanced",
-    });
+    const { state } = dispatchHit(makeState({ score: [0, 0] }), Hit.Homerun);
     expect(state.score[0]).toBe(1); // solo HR scored → sim handler ran
   });
 
@@ -1921,16 +1851,11 @@ describe("save → load → save round-trip scenarios", () => {
   });
 
   it("load in-progress → play a hit → state reflects new hit", () => {
-    // line_drive + roll 300 → single; 0.8 suppresses stretch-to-3rd.
-    vi.spyOn(rngModule, "random").mockReturnValueOnce(0.3).mockReturnValue(0.8);
     const savedState = makeState({ inning: 5, score: [2, 1], pitchKey: 20 });
     const { state: loaded } = dispatchAction(makeState(), "restore_game", savedState);
     expect(loaded.inning).toBe(5);
     // Play a hit from the loaded state
-    const { state: afterHit } = dispatchAction(loaded, "hit", {
-      battedBallType: "line_drive",
-      strategy: "balanced",
-    });
+    const { state: afterHit } = dispatchHit(loaded, Hit.Single);
     expect(afterHit.score[0]).toBeGreaterThanOrEqual(loaded.score[0]);
     expect(afterHit.pitchKey).toBeGreaterThan(loaded.pitchKey);
   });

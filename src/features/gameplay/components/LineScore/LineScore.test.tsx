@@ -244,3 +244,34 @@ describe("LineScore — BSO accessibility (F5)", () => {
     expect(screen.getByText("Count: 2 balls, 1 strike, 0 outs")).toBeInTheDocument();
   });
 });
+
+describe("LineScore — errors and weather", () => {
+  it("shows each team's own fielding errors, zeros included", () => {
+    const error = { inning: 1, playerId: "p1", position: "SS", kind: "bobble" } as const;
+    renderWithContext(
+      <LineScore />,
+      makeContextValue({
+        errorLog: [
+          { ...error, team: 1 },
+          { ...error, team: 1 },
+        ],
+      }),
+    );
+    expect(screen.getByRole("columnheader", { name: "Errors" })).toHaveTextContent("E");
+    const errorsByRow = screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => row.lastElementChild?.textContent);
+    expect(errorsByRow).toEqual(["0", "2"]);
+  });
+
+  it("shows the weather", () => {
+    renderWithContext(
+      <LineScore />,
+      makeContextValue({ weather: { temperatureF: 82, windMph: 9, windTowardDeg: 0 } }),
+    );
+    expect(screen.getByTestId("weather")).toHaveTextContent(
+      "Warm, 82 degrees, wind blowing out to center.",
+    );
+  });
+});

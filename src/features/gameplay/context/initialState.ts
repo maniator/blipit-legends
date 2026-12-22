@@ -1,9 +1,14 @@
 import { generateGameInstanceId } from "@storage/generateId";
 
-import type { PitcherLogEntry, PlayLogEntry } from "./gameLogTypes";
+import { NEUTRAL_WEATHER } from "./ballInPlay";
+import type { ErrorEntry, PitcherLogEntry, PlayLogEntry } from "./gameLogTypes";
 import type { State } from "./gameStateTypes";
 import type { Handedness, ResolvedPlayerMods, TeamCustomPlayerOverrides } from "./playerTypes";
 import { buildResolvedMods } from "./resolvePlayerMods";
+
+/** Bump when a change to the simulation makes the same seed play a different game. */
+export const RULES_VERSION = 2;
+const RULES_BEFORE_BALL_LOCATIONS = 1;
 
 /** Fallback team names used when a very old save is missing the `teams` field. */
 const FALLBACK_TEAMS: [string, string] = ["Away", "Home"];
@@ -58,6 +63,12 @@ export const createFreshGameState = (
   ],
   handednessByTeam: [{}, {}] as [Record<string, Handedness>, Record<string, Handedness>],
   pitcherGameLog: [[], []] as [PitcherLogEntry[], PitcherLogEntry[]],
+  rulesVersion: RULES_VERSION,
+  weather: NEUTRAL_WEATHER,
+  lastBattedBall: null,
+  errorLog: [] as ErrorEntry[],
+  unearnedRunnerIds: [] as string[],
+  missedOuts: 0,
 });
 
 /**
@@ -137,5 +148,11 @@ export const backfillRestoredState = (restored: State): State => {
         : [buildResolvedMods(base.playerOverrides[0]), buildResolvedMods(base.playerOverrides[1])],
     handednessByTeam: base.handednessByTeam ?? [{}, {}],
     pitcherGameLog: base.pitcherGameLog ?? [[], []],
+    rulesVersion: restored.rulesVersion ?? RULES_BEFORE_BALL_LOCATIONS,
+    weather: base.weather ?? NEUTRAL_WEATHER,
+    lastBattedBall: base.lastBattedBall ?? null,
+    errorLog: base.errorLog ?? [],
+    unearnedRunnerIds: base.unearnedRunnerIds ?? [],
+    missedOuts: base.missedOuts ?? 0,
   };
 };

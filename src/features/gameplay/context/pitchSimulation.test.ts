@@ -9,6 +9,7 @@
  *   - Integration: identical inputs always produce identical outputs (determinism)
  */
 
+import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -321,42 +322,40 @@ describe("resolveBattedBallType", () => {
   // Medium contact: 20 ≤ contactRoll < 55
   // Weak contact: contactRoll ≥ 55
 
-  describe("hard contact (contactRoll < 20)", () => {
-    it("typeRoll < 40 → deep_fly", () => {
-      expect(resolveBattedBallType(0, 10)).toBe("deep_fly");
+  describe("batted ball types by contact quality", () => {
+    it.each([
+      // Hard contact
+      [0, 0, "deep_fly"],
+      [0, 41, "deep_fly"],
+      [0, 42, "line_drive"],
+      [0, 74, "line_drive"],
+      [0, 75, "hard_grounder"],
+      // Medium contact
+      [40, 0, "medium_fly"],
+      [40, 24, "medium_fly"],
+      [40, 25, "line_drive"],
+      [40, 52, "line_drive"],
+      [40, 53, "hard_grounder"],
+      [40, 73, "hard_grounder"],
+      [40, 74, "weak_grounder"],
+      // Weak contact
+      [80, 0, "pop_up"],
+      [80, 23, "pop_up"],
+      [80, 24, "medium_fly"],
+      [80, 33, "medium_fly"],
+      [80, 34, "line_drive"],
+      [80, 45, "line_drive"],
+      [80, 46, "weak_grounder"],
+    ] as const)("contactRoll %i, typeRoll %i → %s", (contactRoll, typeRoll, expected) => {
+      expect(resolveBattedBallType(contactRoll, typeRoll)).toBe(expected);
     });
-    it("typeRoll 40–74 → line_drive", () => {
-      expect(resolveBattedBallType(0, 50)).toBe("line_drive");
-    });
-    it("typeRoll ≥ 75 → hard_grounder", () => {
-      expect(resolveBattedBallType(0, 80)).toBe("hard_grounder");
-    });
-  });
 
-  describe("medium contact (20 ≤ contactRoll < 55)", () => {
-    it("typeRoll < 35 → medium_fly", () => {
-      expect(resolveBattedBallType(40, 10)).toBe("medium_fly");
-    });
-    it("typeRoll 35–54 → hard_grounder", () => {
-      expect(resolveBattedBallType(40, 40)).toBe("hard_grounder");
-    });
-    it("typeRoll 55–74 → line_drive", () => {
-      expect(resolveBattedBallType(40, 60)).toBe("line_drive");
-    });
-    it("typeRoll ≥ 75 → weak_grounder", () => {
-      expect(resolveBattedBallType(40, 80)).toBe("weak_grounder");
-    });
-  });
-
-  describe("weak contact (contactRoll ≥ 55)", () => {
-    it("typeRoll < 35 → pop_up", () => {
-      expect(resolveBattedBallType(80, 10)).toBe("pop_up");
-    });
-    it("typeRoll 35–79 → weak_grounder", () => {
-      expect(resolveBattedBallType(80, 50)).toBe("weak_grounder");
-    });
-    it("typeRoll ≥ 80 → medium_fly", () => {
-      expect(resolveBattedBallType(80, 85)).toBe("medium_fly");
+    it("low pitches bring more grounders than high ones", () => {
+      const grounders = (pitchType: PitchType): number =>
+        Array.from({ length: 100 }, (_, roll) =>
+          resolveBattedBallType(40, roll, { pitchType }),
+        ).filter((type) => type.endsWith("grounder")).length;
+      expect(grounders("curveball")).toBeGreaterThan(grounders("fastball"));
     });
   });
 
@@ -385,16 +384,16 @@ describe("resolveBattedBallType", () => {
     });
 
     it("power + medium contact + typeRoll ≥ 15 → no boost (normal medium outcome)", () => {
-      // typeRoll=20 ≥ 15 → powerBoost is false → medium → typeRoll=20 < 35 → medium_fly
+      // typeRoll=20 ≥ 15 → powerBoost is false → medium → typeRoll=20 < 25 → medium_fly
       expect(resolveBattedBallType(40, 20, { strategy: "power" })).toBe("medium_fly");
     });
   });
 
   describe("pitcher stats affect contact quality", () => {
     it("high pitcher velocity reduces hard contact threshold (contact quality suppressed)", () => {
-      // No mods: hardThreshold=20; contactRoll=17 < 20 → hard → typeRoll=10 < 40 → deep_fly
+      // No mods: hardThreshold=20; contactRoll=17 < 20 → hard → typeRoll=10 < 42 → deep_fly
       // velocityMod=20, movementMod=20: hardThreshold = max(10, 20 - round(40/10)) = 16
-      //   contactRoll=17 ≥ 16 → medium → typeRoll=10 < 35 → medium_fly
+      //   contactRoll=17 ≥ 16 → medium → typeRoll=10 < 25 → medium_fly
       expect(resolveBattedBallType(17, 10)).toBe("deep_fly");
       expect(
         resolveBattedBallType(17, 10, { pitcherVelocityMod: 20, pitcherMovementMod: 20 }),
@@ -404,8 +403,8 @@ describe("resolveBattedBallType", () => {
 
   describe("pitcher fatigue increases hard contact (batted ball quality rises)", () => {
     it("tired pitcher: contactRoll=21 becomes hard (was medium with fresh pitcher)", () => {
-      // fatigueFactor=1.0: hardThreshold=20; 21 ≥ 20 → medium → typeRoll=10 < 35 → medium_fly
-      // fatigueFactor=1.4: hardThreshold=20+round(0.4*10)=24; 21 < 24 → hard → typeRoll=10 < 40 → deep_fly
+      // fatigueFactor=1.0: hardThreshold=20; 21 ≥ 20 → medium → typeRoll=10 < 25 → medium_fly
+      // fatigueFactor=1.4: hardThreshold=20+round(0.4*10)=24; 21 < 24 → hard → typeRoll=10 < 42 → deep_fly
       const freshResult = resolveBattedBallType(21, 10, { fatigueFactor: 1.0 });
       const tiredResult = resolveBattedBallType(21, 10, { fatigueFactor: 1.4 });
       expect(freshResult).toBe("medium_fly");

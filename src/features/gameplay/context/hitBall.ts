@@ -1,9 +1,13 @@
 import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 import { Hit } from "@shared/constants/hitTypes";
+import { random } from "@shared/utils/rng";
 import { generateRoster } from "@shared/utils/roster";
 
 import { advanceRunners } from "./advanceRunners";
+import type { HitPitch, PlayResult } from "./ballInPlay";
+import { buildPlayInput, describePlay, resolveBallInPlay, toBattedBallRecord } from "./ballInPlay";
 import type { DecisionType, OnePitchModifier } from "./decisionTypes";
+import { countUnearnedRuns, runnersGone } from "./earnedRuns";
 import type { PlayLogEntry } from "./gameLogTypes";
 import type { State } from "./gameStateTypes";
 import { updateActivePitcherLog } from "./pitcherLog";
@@ -14,6 +18,7 @@ import {
   incrementPitcherFatigue,
   nextBatter,
   playerOut,
+  reachOnError,
 } from "./playerOut";
 import type { Strategy } from "./playerTypes";
 import { resolveBatterPlayerId } from "./resolveBatterPlayerId";
@@ -110,6 +115,12 @@ const handleGrounder = (state: State, log: (msg: string) => void, pitchKey: numb
         ? updateActivePitcherLog(state.pitcherGameLog ?? [[], []], pitchingTeam, (entry) => ({
             ...entry,
             runsAllowed: entry.runsAllowed + runsScored,
+            unearnedRuns:
+              (entry.unearnedRuns ?? 0) +
+              countUnearnedRuns(state, {
+                runs: runsScored,
+                scorerIds: runnersGone([null, null, oldRunnerIds[2]], fcRunnerIds),
+              }),
           }))
         : state.pitcherGameLog;
     const afterRuns = addInningRuns(
@@ -139,99 +150,51 @@ export const addInningRuns = (state: State, runs: number): State => {
   return { ...state, inningRuns: newInningRuns };
 };
 
-/** Options for `handleFlyOut`. */
-interface FlyOutOptions {
-  /** Base probability (0–100) that a runner on 3rd tags up and scores. */
-  sacFlyPct: number;
-  /**
-   * Base probability (0–100) that a runner on 2nd tags up to 3rd.
-   * Defaults to 0 (disabled). Only applies when 3rd is empty after any sac fly.
-   */
-  tagUp2ndPct?: number;
-}
-
 /**
- * Handle a fly ball caught for an out, applying sacrifice fly and tag-up
- * opportunities for base runners before recording the batter's out.
- *
- *   - Runner on 3rd (< 2 outs): probabilistic sacrifice fly; runner speed adjusts success.
- *   - Runner on 2nd (< 2 outs, 3rd now empty): probabilistic tag-up to 3rd.
- *   - Batter: always recorded as out.
+ * Records a hit or walk in the books and brings up the next batter. The runners
+ * have already moved and the runs are already on the board.
  */
-const handleFlyOut = (
+const completeHit = (
   state: State,
-  log: (msg: string) => void,
-  pitchKey: number,
-  { sacFlyPct, tagUp2ndPct = 0 }: FlyOutOptions,
+  { type, runs, rbi }: { type: Hit; runs: number; rbi: number },
 ): State => {
-  const pitchingTeam = (1 - (state.atBat as number)) as 0 | 1;
-  let s = state;
-  let didSacFly = false;
+  const battingTeam = state.atBat;
+  const pitchingTeam = (1 - battingTeam) as 0 | 1;
+  const batterSlotIdx = state.batterIndex[battingTeam];
+  const playerId = resolveBatterPlayerId(state, battingTeam, batterSlotIdx);
+  const batterName =
+    state.playerOverrides[battingTeam]?.[playerId]?.nickname?.trim() ||
+    generateRoster(state.teams[battingTeam]).batters.find((p) => p.id === playerId)?.name;
+  const playEntry: PlayLogEntry = {
+    inning: state.inning,
+    half: battingTeam,
+    batterNum: batterSlotIdx + 1,
+    playerId,
+    ...(batterName ? { batterName } : {}),
+    team: battingTeam,
+    event: type,
+    runs,
+    rbi,
+  };
 
-  // Sacrifice fly: runner on 3rd tags and scores after the catch (< 2 outs only).
-  if (s.baseLayout[2] && s.outs < 2) {
-    const speedMod = getSpeedMod(s, s.baseRunnerIds?.[2]);
-    const effectivePct = Math.max(20, Math.min(95, sacFlyPct + Math.round(speedMod)));
-    if (getRandomInt(100) < effectivePct) {
-      log("Runner tags up from third — sacrifice fly! One run scores.");
-      const newScore: [number, number] = [s.score[0], s.score[1]];
-      newScore[s.atBat] += 1;
-      const newRunnerIds = [...(s.baseRunnerIds ?? [null, null, null])] as [
-        string | null,
-        string | null,
-        string | null,
-      ];
-      newRunnerIds[2] = null;
-      s = addInningRuns(
-        {
-          ...s,
-          score: newScore,
-          baseLayout: [s.baseLayout[0], s.baseLayout[1], 0] as [number, number, number],
-          baseRunnerIds: newRunnerIds,
-        },
-        1,
-      );
-      // Credit the run as allowed by the active pitcher.
-      s = {
-        ...s,
-        pitcherGameLog: updateActivePitcherLog(
-          s.pitcherGameLog ?? [[], []],
-          pitchingTeam,
-          (entry) => ({ ...entry, runsAllowed: entry.runsAllowed + 1 }),
-        ),
-      };
-      didSacFly = true;
-    }
-  }
-
-  // Tag-up from 2nd: only when 3rd is now empty and < 2 outs.
-  if (tagUp2ndPct > 0 && s.baseLayout[1] && !s.baseLayout[2] && s.outs < 2) {
-    const speedMod = getSpeedMod(s, s.baseRunnerIds?.[1]);
-    const effectivePct = Math.max(10, Math.min(70, tagUp2ndPct + Math.round(speedMod)));
-    if (getRandomInt(100) < effectivePct) {
-      log("Runner tags up from second to third!");
-      const newRunnerIds = [...(s.baseRunnerIds ?? [null, null, null])] as [
-        string | null,
-        string | null,
-        string | null,
-      ];
-      newRunnerIds[2] = newRunnerIds[1];
-      newRunnerIds[1] = null;
-      s = {
-        ...s,
-        baseLayout: [s.baseLayout[0], 0, 1] as [number, number, number],
-        baseRunnerIds: newRunnerIds,
-      };
-    }
-  }
-
-  // Batter is out; at-bat is complete.
-  // Sacrifice fly: counts as PA but not AB; batter earns 1 RBI.
-  return playerOut(
-    { ...s, pitchKey, hitType: undefined },
-    log,
-    true,
-    didSacFly ? { isSacFly: true, rbi: 1 } : {},
+  const isWalk = type === Hit.Walk;
+  const logged: State = {
+    ...state,
+    playLog: [...state.playLog, playEntry],
+    pitcherGameLog: updateActivePitcherLog(
+      state.pitcherGameLog ?? [[], []],
+      pitchingTeam,
+      (entry) => ({
+        ...entry,
+        hitsAllowed: entry.hitsAllowed + (isWalk ? 0 : 1),
+        walksAllowed: entry.walksAllowed + (isWalk ? 1 : 0),
+        homersAllowed: entry.homersAllowed + (type === Hit.Homerun ? 1 : 0),
+        battersFaced: entry.battersFaced + 1,
+      }),
+    ),
+  };
+  return nextBatter(
+    incrementBatterPlateAppearances(incrementPitcherFatigue(logged), battingTeam, playerId),
   );
 };
 
@@ -356,40 +319,10 @@ const processConfirmedHit = (
     finalRunnerIds[batterBase] = playerId;
   }
 
-  // Record this at-bat in the play log (batter reached base).
-  const batterNum = batterSlotIdx + 1;
-  const overrideNickname = base.playerOverrides[battingTeam]?.[playerId]?.nickname?.trim();
-  const batterName: string | undefined =
-    (overrideNickname && overrideNickname.length > 0 ? overrideNickname : undefined) ??
-    generateRoster(base.teams[battingTeam]).batters.find((p) => p.id === playerId)?.name;
-  const playEntry: PlayLogEntry = {
-    inning: base.inning,
-    half: battingTeam,
-    batterNum,
-    playerId,
-    ...(batterName ? { batterName } : {}),
-    team: battingTeam,
-    event: type,
+  const unearnedRuns = countUnearnedRuns(base, {
     runs: totalRuns,
-    rbi: totalRuns,
-  };
-
-  // Update pitcher log: increment hits/walks/homers/runs/battersFaced for pitching team.
-  const isWalk = type === Hit.Walk;
-  const isHomer = type === Hit.Homerun;
-  const pitcherLogAfterHit = updateActivePitcherLog(
-    base.pitcherGameLog ?? [[], []],
-    pitchingTeam,
-    (entry) => ({
-      ...entry,
-      hitsAllowed: entry.hitsAllowed + (isWalk ? 0 : 1),
-      walksAllowed: entry.walksAllowed + (isWalk ? 1 : 0),
-      homersAllowed: entry.homersAllowed + (isHomer ? 1 : 0),
-      runsAllowed: entry.runsAllowed + totalRuns,
-      battersFaced: entry.battersFaced + 1,
-    }),
-  );
-
+    scorerIds: runnersGone(currentRunnerIds, finalRunnerIds),
+  });
   const withRuns = addInningRuns(
     {
       ...base,
@@ -397,149 +330,157 @@ const processConfirmedHit = (
       score: newScore,
       hitType: type,
       baseRunnerIds: finalRunnerIds,
-      pitcherGameLog: pitcherLogAfterHit,
+      pitcherGameLog: updateActivePitcherLog(
+        base.pitcherGameLog ?? [[], []],
+        pitchingTeam,
+        (entry) => ({
+          ...entry,
+          runsAllowed: entry.runsAllowed + totalRuns,
+          unearnedRuns: (entry.unearnedRuns ?? 0) + unearnedRuns,
+        }),
+      ),
     },
     totalRuns,
   );
-
-  // Increment pitcher fatigue: batter reached base (hit or walk) — at-bat complete.
-  const withFatigue = incrementPitcherFatigue(withRuns);
-
-  // Increment batter plate appearances: at-bat completed with a hit or walk.
-  const withBatterWorkload = playerId
-    ? incrementBatterPlateAppearances(withFatigue, battingTeam, playerId)
-    : withFatigue;
-
-  // nextBatter: batter reached base, rotate lineup to next batter.
-  return nextBatter({
-    ...withBatterWorkload,
-    playLog: [...base.playLog, playEntry],
-  });
+  return completeHit(withRuns, { type, runs: totalRuns, rbi: totalRuns });
 };
 
 /** Options for `handleBallInPlay`. */
 export interface HandleBallInPlayOptions {
   /** Batter's active strategy. Defaults to `"balanced"`. */
   strategy?: Strategy;
+  /** The pitch that was hit. Without it the ball flies as if from an average pitch. */
+  pitch?: HitPitch;
 }
 
+type Bases = [number, number, number];
+type BaseIds = [string | null, string | null, string | null];
+
+/** Display name of any player on either team, when the roster knows one. */
+const lookUpName = (state: State, playerId: string): string | undefined =>
+  state.playerOverrides?.[0]?.[playerId]?.nickname?.trim() ||
+  state.playerOverrides?.[1]?.[playerId]?.nickname?.trim() ||
+  undefined;
+
 /**
- * Process a ball put in play from a batted-ball type.
+ * Applies a decided ball in play to the game: moves the runners, scores the runs,
+ * and records the hit, the outs or the error. Takes no random numbers.
  *
- * This is the authoritative contact-resolution path.  It receives the
- * batted-ball type already determined by `resolveBattedBallType()` in
- * `pitchSimulation.ts` and maps it to a final ball-in-play result:
+ * `state` must still have the pitch key from before the pitch.
+ */
+export const applyPlay = (
+  state: State,
+  play: PlayResult,
+  { contact, log }: { contact: BattedBallType; log: (msg: string) => void },
+): State => {
+  const battingTeam = state.atBat;
+  const pitchingTeam = (1 - battingTeam) as 0 | 1;
+  const slotIdx = state.batterIndex[battingTeam];
+  const batterId = resolveBatterPlayerId(state, battingTeam, slotIdx);
+
+  for (const line of describePlay(play, (id) => lookUpName(state, id))) log(line);
+
+  const baseLayout: Bases = [0, 0, 0];
+  const baseRunnerIds: BaseIds = [null, null, null];
+  const scorerIds: string[] = [];
+  let runs = 0;
+  for (const { id, from, to } of play.moves) {
+    if (to === "out") continue;
+    if (to === 4) {
+      runs++;
+      if (id !== null && !play.unearnedFrom.includes(from)) scorerIds.push(id);
+    } else {
+      baseLayout[to - 1] = 1;
+      baseRunnerIds[to - 1] = id;
+    }
+  }
+  if (runs > 0) log(runs === 1 ? "One run scores!" : `${runs} runs score!`);
+
+  const outsWereMissed = state.outs + (state.missedOuts ?? 0) >= 3;
+  const unearnedRuns = outsWereMissed
+    ? runs
+    : play.unearnedFrom.length + countUnearnedRuns(state, { runs, scorerIds });
+
+  // Runs from here on are unearned if the runner should not have been on base. A batter
+  // who reaches while that runner is forced out takes over the status.
+  const forcedOutId = play.moves.find((m) => m.to === "out" && m.from !== 0)?.id;
+  const tainted = state.unearnedRunnerIds ?? [];
+  const inheritsStatus =
+    play.outcome === "fielders_choice" && forcedOutId != null && tainted.includes(forcedOutId);
+  const batterIsUnearned = play.outcome === "reached_on_error" || inheritsStatus;
+
+  const score: [number, number] = [...state.score];
+  score[battingTeam] += runs;
+  const moved = addInningRuns(
+    {
+      ...state,
+      balls: 0,
+      strikes: 0,
+      pendingDecision: null,
+      onePitchModifier: null,
+      pinchHitterStrategy: null,
+      pitchKey: (state.pitchKey ?? 0) + 1,
+      hitType: play.hit ?? undefined,
+      baseLayout,
+      baseRunnerIds,
+      score,
+      lastBattedBall: toBattedBallRecord(play, { contact, pitchKey: state.pitchKey ?? 0 }),
+      unearnedRunnerIds: batterIsUnearned ? [...tainted, batterId] : tainted,
+      missedOuts: (state.missedOuts ?? 0) + play.outsLost,
+      errorLog: play.error
+        ? [
+            ...(state.errorLog ?? []),
+            {
+              inning: state.inning,
+              team: pitchingTeam,
+              playerId: play.error.playerId,
+              position: play.error.position,
+              kind: play.error.kind,
+            },
+          ]
+        : (state.errorLog ?? []),
+      pitcherGameLog: updateActivePitcherLog(
+        state.pitcherGameLog ?? [[], []],
+        pitchingTeam,
+        (entry) => ({
+          ...entry,
+          runsAllowed: entry.runsAllowed + runs,
+          unearnedRuns: (entry.unearnedRuns ?? 0) + unearnedRuns,
+        }),
+      ),
+    },
+    runs,
+  );
+
+  if (play.hit !== null) {
+    return completeHit(moved, { type: play.hit, runs, rbi: play.rbi });
+  }
+  const credit = { rbi: play.rbi, isSacFly: play.isSacFly };
+  if (play.outsRecorded === 0) return reachOnError(moved, credit);
+
+  let next = moved;
+  for (let out = 1; out < play.outsRecorded; out++) next = playerOut(next, log);
+  return playerOut(next, log, true, credit);
+};
+
+/**
+ * Resolves a ball in play from its contact type.
  *
- *   pop_up        → always out (pop-up, runners hold under infield fly rule)
- *   weak_grounder → 65% ground out (FC / DP if runner on 1st), 35% infield single
- *   hard_grounder → 50% ground out (FC / DP if runner on 1st), 50% single through infield
- *   line_drive    → 20% liner caught (sac fly eligible), 80% hit (Single → HR spread)
- *   medium_fly    → 70% fly out (sac fly + tag-up eligible), 30% hit (Single or Double)
- *   deep_fly      → 35% warning-track out (sac fly + tag-up eligible), 65% hit (Double → HR)
+ * Takes exactly one number from the game's random sequence. The ball-in-play model
+ * turns it into where the ball goes, who fields it and who is safe, and `applyPlay`
+ * writes that into the game.
  */
 export const handleBallInPlay = (
   battedBallType: BattedBallType,
   state: State,
   log: (msg: string) => void,
-  { strategy = "balanced" }: HandleBallInPlayOptions = {},
+  { strategy = "balanced", pitch }: HandleBallInPlayOptions = {},
 ): State => {
-  const pitchKey = (state.pitchKey ?? 0) + 1;
-  const base = {
-    ...state,
-    balls: 0,
-    strikes: 0,
-    pendingDecision: null as DecisionType | null,
-    onePitchModifier: null as OnePitchModifier,
-    pinchHitterStrategy: null as Strategy | null,
-    pitchKey,
-  };
-
-  // Pop-up: batter is out; runners hold (infield fly rule — no sac fly or tag-up).
-  if (battedBallType === "pop_up") {
-    log("Popped it up — that's an out.");
-    return playerOut({ ...state, pitchKey, hitType: undefined }, log, true);
-  }
-
-  // One random roll (0–999) determines the ball-in-play result for all other types.
-  const roll = getRandomInt(1000);
-
-  // Defensive shift raises the ground-out threshold for grounders (shifted infield covers more).
-  const shiftBoost = (state.defensiveShift ?? false) ? 100 : 0;
-
-  // HR threshold for deep_fly shifts with strategy via stratMod(strategy, "homerun"):
-  //   power  (1.6) → shift = -(0.6 * 50) = -30 → hrThreshold = 740  (more HRs)
-  //   contact (0.7) → shift = +(0.3 * 50) = +15 → hrThreshold = 785  (fewer HRs)
-  //   balanced (1.0) → shift = 0 → hrThreshold = 770  (default)
-  const hrThreshold = Math.max(
-    720,
-    Math.min(820, 770 - Math.round((stratMod(strategy, "homerun") - 1.0) * 50)),
+  const playSeed = Math.floor(random() * 4294967296);
+  const play = resolveBallInPlay(
+    buildPlayInput(state, { contact: battedBallType, strategy, pitch, playSeed }),
   );
-
-  switch (battedBallType) {
-    case "weak_grounder":
-      // 65% ground out (may produce FC or DP if runner on 1st); +10% with defensive shift.
-      if (roll < 650 + shiftBoost) return handleGrounder(state, log, pitchKey);
-      log("Tapper sneaks through — infield single!");
-      return processConfirmedHit(Hit.Single, base, log, strategy);
-
-    case "hard_grounder":
-      // 50% ground out (may produce FC or DP if runner on 1st); +10% with defensive shift.
-      if (roll < 500 + shiftBoost) return handleGrounder(state, log, pitchKey);
-      log("Sharp grounder finds a hole — single!");
-      return processConfirmedHit(Hit.Single, base, log, strategy);
-
-    case "line_drive":
-      // 20% liner caught (sac fly: 40%, tag-up from 2nd: 10%); 80% hit spread.
-      if (roll < 200) {
-        log("Line drive — snagged for the out!");
-        return handleFlyOut(state, log, pitchKey, { sacFlyPct: 40, tagUp2ndPct: 10 });
-      }
-      if (roll < 650) {
-        log(HIT_CALLOUTS[Hit.Single]);
-        return processConfirmedHit(Hit.Single, base, log, strategy);
-      }
-      if (roll < 850) {
-        log(HIT_CALLOUTS[Hit.Double]);
-        return processConfirmedHit(Hit.Double, base, log, strategy);
-      }
-      if (roll < 930) {
-        log(HIT_CALLOUTS[Hit.Triple]);
-        return processConfirmedHit(Hit.Triple, base, log, strategy);
-      }
-      log(HIT_CALLOUTS[Hit.Homerun]);
-      return processConfirmedHit(Hit.Homerun, base, log, strategy);
-
-    case "medium_fly":
-      // 70% fly out (sac fly: 65%, tag-up from 2nd: 20%); 30% hit: Single (18%), Double (12%).
-      if (roll < 700) {
-        log("Fly ball — caught for the out.");
-        return handleFlyOut(state, log, pitchKey, { sacFlyPct: 65, tagUp2ndPct: 20 });
-      }
-      if (roll < 880) {
-        log(HIT_CALLOUTS[Hit.Single]);
-        return processConfirmedHit(Hit.Single, base, log, strategy);
-      }
-      log(HIT_CALLOUTS[Hit.Double]);
-      return processConfirmedHit(Hit.Double, base, log, strategy);
-
-    case "deep_fly":
-      // 35% warning-track out (sac fly: 80%, tag-up from 2nd: 35%); 65% hit spread.
-      // HR threshold shifts by strategy: power → more HRs; contact → fewer HRs.
-      if (roll < 350) {
-        log("Long fly ball — hauled in at the warning track.");
-        return handleFlyOut(state, log, pitchKey, { sacFlyPct: 80, tagUp2ndPct: 35 });
-      }
-      if (roll < 650) {
-        log(HIT_CALLOUTS[Hit.Double]);
-        return processConfirmedHit(Hit.Double, base, log, strategy);
-      }
-      if (roll < hrThreshold) {
-        log(HIT_CALLOUTS[Hit.Triple]);
-        return processConfirmedHit(Hit.Triple, base, log, strategy);
-      }
-      log(HIT_CALLOUTS[Hit.Homerun]);
-      return processConfirmedHit(Hit.Homerun, base, log, strategy);
-  }
+  return applyPlay(state, play, { contact: battedBallType, log });
 };
 
 /**

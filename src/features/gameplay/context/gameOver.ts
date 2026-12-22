@@ -29,6 +29,8 @@ export const nextHalfInning = (state: State, log: (msg: string) => void): State 
     pinchHitterStrategy: null as Strategy | null,
     defensiveShift: false,
     defensiveShiftOffered: false,
+    unearnedRunnerIds: [] as string[],
+    missedOuts: 0,
   };
   let newHalfInning: 0 | 1 = newState.atBat + 1 > 1 ? 0 : ((newState.atBat + 1) as 0 | 1);
   let newInning = newState.inning;

@@ -211,6 +211,8 @@ export const handleDecisionsAction = (
           pitcherBattersFaced: newBattersFaced,
           pitcherPitchCount: newPitchCount,
           pitcherGameLog: newPitcherGameLog,
+          // A reliever gets no credit for outs that errors cost before coming in.
+          missedOuts: teamIdx === state.atBat ? state.missedOuts : 0,
         };
       }
 

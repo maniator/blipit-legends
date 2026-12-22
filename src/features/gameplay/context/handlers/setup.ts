@@ -1,3 +1,6 @@
+import { peekSeed } from "@shared/utils/rng";
+
+import { weatherForSeed } from "../ballInPlay";
 import type { PitcherLogEntry } from "../gameLogTypes";
 import type { GameAction, State } from "../gameStateTypes";
 import { createPitcherLogEntry, pushPitcherLogEntry } from "../pitcherLog";
@@ -39,7 +42,7 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
             startingPitcherIdx?: [number | null, number | null];
           };
       if (Array.isArray(p)) {
-        return { ...state, teams: p, teamLabels: p };
+        return { ...state, teams: p, teamLabels: p, weather: weatherForSeed(peekSeed()) };
       }
       let lineupPositions: [string[], string[]] = state.lineupPositions;
       if (p.lineupOrder && p.playerOverrides) {
@@ -138,6 +141,7 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
         resolvedMods: newResolvedMods,
         handednessByTeam: newHandednessByTeam,
         pitcherGameLog: newPitcherGameLog,
+        weather: weatherForSeed(peekSeed()),
       };
     }
     default:
