@@ -46,7 +46,7 @@ it("knows the teams and cities that the game makes up, and tells who leads and w
     ...NICKNAMES.flatMap((name) =>
       ["lead it", "win it", "are coming to bat"].map((does) => `The ${name} ${does}.`),
     ),
-    ...CITIES.map((city) => `It's baseball in ${city}.`),
+    ...[...CITIES, "St. Louis", "New York"].map((city) => `It's baseball in ${city}.`),
   ];
   expect(lines.filter((text) => !says(text))).toEqual([]);
 });
