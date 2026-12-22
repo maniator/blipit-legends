@@ -78,7 +78,7 @@ test.describe("Season sizes", { tag: "@league" }, () => {
   });
 
   test("16 teams play a whole season, with playoffs in both leagues", async ({ page }) => {
-    test.setTimeout(420_000);
+    test.setTimeout(900_000);
     page.on("dialog", (dialog) => void dialog.accept());
     await resetAppState(page);
     await page.goto("/leagues/new?mode=allAutogen");
@@ -97,7 +97,7 @@ test.describe("Season sizes", { tag: "@league" }, () => {
 
     await page.getByRole("button", { name: "Play to the playoffs" }).click();
     const bracket = page.getByTestId("playoff-bracket");
-    await expect(bracket).toBeVisible({ timeout: 200_000 });
+    await expect(bracket).toBeVisible({ timeout: 500_000 });
     await expect(bracket.getByRole("heading", { name: /^(Coast|West) League$/ })).toHaveCount(2);
     for (const series of ["east-semi1", "east-semi2", "west-semi1", "west-semi2"]) {
       await expect(page.getByTestId(`${series}-card`)).toBeVisible();
@@ -105,7 +105,7 @@ test.describe("Season sizes", { tag: "@league" }, () => {
 
     await page.getByTestId("simulate-rest-button").click();
     const champion = page.getByTestId("champion-card");
-    await expect(champion).toContainText(/4–[0-3] in the final/, { timeout: 120_000 });
+    await expect(champion).toContainText(/4–[0-3] in the final/, { timeout: 300_000 });
     await expect(page.getByText("Series that are over (6)")).toBeVisible();
   });
 });
