@@ -1,5 +1,7 @@
 # Settings IA Spec — `/settings` Route
 
+> **Older than the 3D settings.** Update it before building. Story 23.9 in [epics.md](../_bmad-output/planning-artifacts/epics.md).
+
 > **Spec type:** Design Spec (Mode 2) + IA Audit (Mode 1)
 > **Related:** PR #237, followup item #233-F4
 > **Owner:** `@ux-design-lead`

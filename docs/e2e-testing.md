@@ -123,7 +123,8 @@ When an intentional UI change requires new baselines, you have two options:
 
 **Option 2 — Use the `update-visual-snapshots` GitHub Actions workflow:**
 
-- It fires **automatically** on every push to a pull request into `master` (not without one, and not while it has a merge conflict).
+- It fires **automatically** on every push to a pull request into `master` that changes screens, styles, the help site or the visual tests (the list is `paths` in the workflow). Not without a pull request, and not while it has a merge conflict.
+- A screen can also change through other code, such as a rule of the game or a text in a plain `.ts` file. `playwright-e2e` then fails on the picture. If the new look is right, start the workflow by hand.
 - For manual control: **Actions → "Update Visual Snapshots" → Run workflow → select your branch → Run workflow**.
 - The workflow runs inside the same Playwright container as CI, regenerates all snapshot PNGs, and commits them back to your branch (without `[skip ci]`), so `playwright-e2e.yml` runs against the updated baselines on that commit.
 
@@ -131,7 +132,7 @@ Do **not** regenerate snapshots unless you are intentionally changing a visual.
 
 ### Workflow sequencing for snapshot changes
 
-When you push a commit that changes the app or its tests, **two things happen**:
+When you push a commit that changes how the app looks, **two things happen**:
 
 1. `update-visual-snapshots` fires (auto-trigger), regenerates PNGs in the CI container, and commits them back to the branch.
 2. `playwright-e2e` fires against the _original_ commit — this run may fail if the new test has no baseline yet.
@@ -151,12 +152,14 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 `.github/workflows/update-visual-snapshots.yml` — snapshot regeneration workflow (auto-triggers on pull requests into `master`):
 
 - Runs inside the **same** `mcr.microsoft.com/playwright:v1.58.2-noble` container as `playwright-e2e.yml`.
-- **Auto-trigger:** every push to a pull request into `master` (not without one, and not while it has a merge conflict).
+- **Auto-trigger:** every push to a pull request into `master` that can change how a screen looks (`paths` in the workflow); not without a pull request, and not while it has a merge conflict.
 - **Manual trigger:** Actions → "Update Visual Snapshots" → Run workflow → select branch.
 - Commits updated PNGs back to the branch; the commit triggers `playwright-e2e` to validate them.
 - Concurrency group: cancels stale queued runs when a newer push arrives. `playwright-e2e`, `ci` and `lint` do the same per pull request; every push to `master` keeps its own `ci` and `lint` run.
 
 Pull requests start these workflows only while they point at `master`. A pull request stacked on another branch runs nothing until its base is `master` and it then gets a push, or is closed and reopened. Changing the base alone starts nothing, and the pull request stays blocked until the required checks have run. The workflows must not listen for `edited`: a title or description edit then adds an empty run for the same commit, and GitHub blocks the merge although every required check has passed.
+
+A pull request that changes only documents runs `lint`, which checks their formatting. The `ci` and `playwright-e2e` jobs still start and pass, because GitHub blocks a merge while a required check hasn't reported, but they skip the tests and the build. `scripts/docs-only.mjs` decides, over the whole pull request. Markdown inside `src/`, `packages/`, `public/` and `help-site/` doesn't count as a document, nor does `docs/broadcast/assets.md`, which a unit test reads. `master` always runs everything.
 
 ---
 
