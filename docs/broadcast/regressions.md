@@ -75,6 +75,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                         |
 | Changing quality during a play gives it away            | `hooks/useHeldBack`                                  |
 | Players walk through or stand inside each other         | `timeline/keepApart`                                 |
+| Big screen makes watching from a seat choppy            | `renderer/seat/LiveFeed`, `ballpark/crowd/crowd`     |
 
 ## Only a person can judge
 
