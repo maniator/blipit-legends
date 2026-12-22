@@ -59,6 +59,7 @@ Still to be added to that list, once [#374](https://github.com/maniator/blipit-l
 - A reload, also for a new version of the app, comes back to the same pitch, with an open decision still open (story 16.15).
 
 Idea, not decided: allow another manager decision in the same at-bat after a successful steal.
+- In a Mixed season, a generated team can get the same nickname or abbreviation as one of the player's own teams, which look alike on a phone's schedule. Let the next version of the team generator (19.15) skip the words those teams use.
 
 ## Usage reports
 
