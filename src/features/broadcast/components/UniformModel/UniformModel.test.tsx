@@ -55,9 +55,13 @@ describe("UniformModel", () => {
   });
 
   it("offers to try again when the graphics card drops the picture", async () => {
-    const { container } = render(<UniformModel {...team} />);
+    const { container, rerender } = render(<UniformModel {...team} />);
     await waitFor(() => expect(scene.dress).toHaveBeenCalled());
     fireEvent(container.querySelector("canvas")!, new Event("webglcontextlost"));
+    // Picking another color must not bring back an empty picture.
+    rerender(<UniformModel {...team} abbreviation="NEW" />);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(scene.dress).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 

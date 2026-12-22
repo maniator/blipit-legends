@@ -40,9 +40,11 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     const surface = document.createElement("canvas");
     host.append(surface);
     // Without its graphics card the picture stays blank for good. Closing it isn't a failure.
-    surface.addEventListener("webglcontextlost", () => setStatus("failed"), {
-      signal: abort.signal,
-    });
+    const lose = () => {
+      setScene(null);
+      setStatus("failed");
+    };
+    surface.addEventListener("webglcontextlost", lose, { signal: abort.signal });
     const observer = new ResizeObserver(() =>
       created?.resize(surface.clientWidth, surface.clientHeight),
     );
