@@ -218,7 +218,7 @@ export const getMotionExit = (name: MotionName, params: MotionParams): MotionExi
   const { clip, contact } = clipFor(name, params, target);
   const exit = clip.exit ?? { x: 0, z: 0, yaw: 0 };
   let { x, z } = exit;
-  if (target && contact && (clip.reach?.with === "footR" || clip.reach?.with === "handL")) {
+  if (target && contact && clip.reach && clip.reach.with !== "bat") {
     const delta = sub(target, contact);
     const limit = Math.min(1, 0.6 / Math.max(1e-6, length(delta)));
     x += delta[0] * limit;

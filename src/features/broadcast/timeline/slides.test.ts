@@ -1,12 +1,13 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import { legBends, momentOf } from "@feat/broadcast/motion/testProbe";
-import { describe, expect, it } from "vitest";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { chooseSlide, isSlide, slidesWith } from "./baserunning";
+import { chooseSlide, isSlide, slidesAgainst, slidesWith } from "./baserunning";
 import { buildPlayScript } from "./buildScript";
 import { cosmeticFor } from "./cosmetic";
 import type { Bag } from "./fielding";
@@ -14,7 +15,10 @@ import { bagSpot } from "./fielding";
 import { sampleActor, toWorld } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
+import type { ActorTrack, PlayScript } from "./types";
 
+type Pacing = "realistic" | "brisk" | "fast";
+type SlideName = (typeof SLIDES)[number];
 const SLIDES = ["slide_feet", "slide_popup", "slide_hook", "slide_head"] as const;
 const near = (a: GroundPoint, b: GroundPoint): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -44,16 +48,14 @@ describe.each(SLIDES)("%s", (slide) => {
   });
 });
 
-describe("which slide", () => {
-  const picked = (to: Bag, against: "steal" | "throw" | "force", hooks = true) =>
-    new Set(
-      Array.from({ length: 200 }, (_, i) =>
-        chooseSlide({ to, against, hooks }, cosmeticFor(`${i}`)),
-      ),
-    );
+const picked = (to: Bag, against: "steal" | "throw" | "force", hooks = true) =>
+  new Set(
+    Array.from({ length: 200 }, (_, i) => chooseSlide({ to, against, hooks }, cosmeticFor(`${i}`))),
+  );
 
+describe("which slide", () => {
   it("depends on the play", () => {
-    expect(picked(1, "force")).toEqual(new Set(["slide_feet", "slide_popup"]));
+    expect(picked(1, "force")).toEqual(new Set(["slide_feet"]));
     expect(picked(1, "steal")).toEqual(new Set(["slide_head", "slide_hook", "slide_feet"]));
     expect(picked(2, "throw")).toEqual(new Set(SLIDES));
     expect(picked(3, "throw")).toEqual(new Set(["slide_head", "slide_hook", "slide_feet"]));
@@ -66,27 +68,129 @@ describe("which slide", () => {
   });
 });
 
-it("every slide of a few games gets a foot or a hand to its bag on time", async () => {
-  const seen = new Set<string>();
-  for (const seed of [42, 3, 7]) {
-    let stage: Stage | null = null;
-    for (const event of playGame(seed).events) {
-      await takeTurn();
-      const script = buildPlayScript(event, { stage, pacing: "realistic" });
-      stage = stageAfter(script);
-      for (const track of script.actors)
-        for (const { motion, t0, offset, params } of track.segments) {
-          if (!isSlide(motion) || !/^(batter|runner_)/.test(track.role)) continue;
-          seen.add(motion);
-          const { pose, root, scale } = sampleActor(
+describe("what a runner is up against", () => {
+  it("is a force only with every base behind them taken", () => {
+    expect(slidesAgainst({ from: 0, to: 1 }, [1, 0, 0])).toBe("force");
+    expect(slidesAgainst({ from: 1, to: 2 }, [1, 1, 0])).toBe("force");
+    expect(slidesAgainst({ from: 1, to: 2 }, [0, 1, 0])).toBe("throw");
+    expect(slidesAgainst({ from: 0, to: 2 }, [1, 0, 0])).toBe("throw");
+    expect(slidesAgainst({ from: 2, to: 3 }, [1, 0, 1])).toBe("throw");
+    expect(slidesAgainst({ from: "batter", to: 1 }, [0, 0, 0])).toBe("throw");
+  });
+});
+
+interface Seen {
+  id: string;
+  slide: SlideName;
+  touch: number;
+  script: PlayScript;
+  track: ActorTrack;
+  event: PlayEvent;
+}
+
+const slidesOf = async (seed: number, pacing: Pacing): Promise<Seen[]> => {
+  const seen: Seen[] = [];
+  let stage: Stage | null = null;
+  for (const event of playGame(seed).events) {
+    await takeTurn();
+    const script = buildPlayScript(event, { stage, pacing });
+    stage = stageAfter(script);
+    for (const track of script.actors)
+      for (const { motion, t0, offset } of track.segments)
+        if (isSlide(motion) && /^(batter|runner_)/.test(track.role))
+          seen.push({
+            id: `#${event.seq} ${track.role}`,
+            slide: motion,
+            touch: t0 - offset + getMotionInfo(motion).markers.touch!,
+            script,
             track,
-            t0 - offset + getMotionInfo(motion).markers.touch!,
-          );
-          const [x, , z] = toWorld(root, scale, pose[slidesWith(motion, params.side)]);
-          const away = Math.min(...([1, 2, 3] as const).map((bag) => near([x, z], bagSpot(bag))));
-          expect(away, `#${event.seq} ${track.role} ${motion}`).toBeLessThan(0.42);
-        }
-    }
+            event,
+          });
   }
-  expect(seen.size).toBeGreaterThan(2);
-}, 60_000);
+  return seen;
+};
+
+const limbAt = ({ track, slide }: Seen, t: number): [number, number, number] => {
+  const { pose, root, scale } = sampleActor(track, t);
+  const side = track.segments.find(({ motion }) => motion === slide)!.params.side;
+  return toWorld(root, scale, pose[slidesWith(slide, side)]) as [number, number, number];
+};
+/** From the middle of a drawn bag; first and third lie wholly inside the lines. */
+const DRAWN: readonly GroundPoint[] = [
+  bagSpot(1),
+  [bagSpot(2)[0] + 0.323, bagSpot(2)[1]],
+  bagSpot(3),
+];
+const offBagBy = ([x, , z]: readonly number[]): number =>
+  Math.min(...DRAWN.map((bag) => near([x, z], bag)));
+
+describe("slides in whole games", () => {
+  let realistic: Seen[];
+  /** How many of them are from the first game. */
+  let first = 0;
+  beforeAll(async () => {
+    realistic = await slidesOf(42, "realistic");
+    first = realistic.length;
+    for (const seed of [3, 7]) realistic.push(...(await slidesOf(seed, "realistic")));
+  }, 60_000);
+
+  it("get a foot or a hand to the bag and keep it there through the tag and the call", () => {
+    expect(new Set(realistic.map(({ slide }) => slide)).size).toBeGreaterThan(2);
+    for (const seen of realistic) {
+      const until = seen.event.kind === "steal" ? seen.script.revealAt - 0.15 : seen.touch + 0.5;
+      for (let t = seen.touch; t < Math.min(until, seen.touch + 0.95); t += 0.05)
+        expect(offBagBy(limbAt(seen, t)), `${seen.id} ${seen.slide} at ${t}`).toBeLessThan(0.33);
+    }
+  });
+
+  it("are tagged on whatever reached for the bag", () => {
+    const steals = realistic.filter(({ event }) => event.kind === "steal");
+    expect(steals.some(({ slide }) => slide === "slide_head")).toBe(true);
+    for (const seen of steals) {
+      const tag = seen.script.actors
+        .flatMap((track) => track.segments.map((segment) => ({ track, segment })))
+        .find(({ segment }) => segment.motion === "field_tag")!;
+      const { t0, offset, params } = tag.segment;
+      const t = t0 - offset + getMotionInfo("field_tag").markers.touch!;
+      const { pose, root, scale } = sampleActor(tag.track, t);
+      const glove = toWorld(root, scale, params.side === "R" ? pose.handL : pose.handR);
+      const limb = limbAt(seen, t);
+      const apart = Math.hypot(...glove.map((v, i) => v - limb[i]));
+      expect(apart, `${seen.id} ${seen.slide}`).toBeLessThan(0.45);
+    }
+  });
+
+  it("say nothing about the call", () => {
+    for (const { event, slide, track } of realistic) {
+      if (event.kind !== "pitch") continue;
+      const from = track.role === "batter" ? "batter" : ((Number(track.role.at(-1)) - 1) as Bag);
+      const { to, outAt } = event.moves.find((move) => move.from === from)!;
+      const bag = (to === "out" ? outAt : to === "home" ? 3 : to) as Bag;
+      const caught = /fly|line_out|pop_out/.test(event.result ?? "");
+      const against = caught ? "throw" : slidesAgainst({ from, to: bag }, event.before.baseLayout);
+      expect(picked(bag, against)).toContain(slide);
+    }
+  });
+
+  it("leave nobody short of the bag when the next play begins during one", () => {
+    for (const { script, touch, track, id } of realistic) {
+      const { at } = stageAfter(script, touch + 0.3).players.find((p) => p.role === track.role)!;
+      expect(offBagBy([at[0], 0, at[1]]), id).toBeLessThan(1.4);
+    }
+  });
+
+  it("are the same at every speed", async () => {
+    for (const pacing of ["brisk", "fast"] as const) {
+      const quick = await slidesOf(42, pacing);
+      let same = 0;
+      for (const seen of quick) {
+        const slow = realistic.slice(0, first).find(({ id }) => id === seen.id);
+        if (slow && seen.event.kind !== "steal") {
+          same += 1;
+          expect(seen.slide, seen.id).toBe(slow.slide);
+        }
+      }
+      expect(same).toBeGreaterThan(2);
+    }
+  }, 60_000);
+});

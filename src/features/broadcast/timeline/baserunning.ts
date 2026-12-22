@@ -37,23 +37,38 @@ export interface Run {
   finish: "through" | "slide" | "stop" | "round";
   /** Speed carried in from a break, m/s. */
   speed?: number;
-  /** What a slide is up against; a safe one with nobody to tag it when left out. */
-  against?: SlideAgainst;
+  /** What a slide is up against, and where its variety comes from. */
+  slide?: { against: SlideAgainst; vary: Cosmetic };
 }
 
-/** `steal`: a tag right at the bag. `throw`: a tag that may come late. `force`: a foot on the bag. */
+/**
+ * `steal`: a tag right at the bag. `throw`: a tag that may come late. `force`: a foot on the bag.
+ * It never says whether the runner is safe: the slide comes before the call.
+ */
 export type SlideAgainst = "steal" | "throw" | "force";
+
+/** What a runner heading for a bag on a batted ball knows as the ball is hit. */
+export const slidesAgainst = (
+  { from, to }: { from: Bag | "batter"; to: Bag },
+  occupied: readonly unknown[],
+): SlideAgainst => {
+  if (from === "batter") return to === 0 ? "force" : "throw";
+  const pushed = occupied.slice(0, from).every(Boolean);
+  return pushed && to === from + 1 ? "force" : "throw";
+};
+
 type Slide = Extract<MotionName, `slide_${string}`>;
 export const isSlide = (motion: MotionName): motion is Slide => motion.startsWith("slide_");
 
 /** The slide a runner picks. Only the picture depends on it: they arrive at the same moment. */
 export const chooseSlide = (
-  { to, against, hooks }: { to: Bag; against?: SlideAgainst; hooks: boolean },
+  { to, against, hooks }: { to: Bag; against: SlideAgainst; hooks: boolean },
   vary: Cosmetic,
 ): Slide => {
   const roll = vary.next();
-  // Nobody dives into a fielder's spikes on a double play, and there is no tag to get round.
-  if (against === "force") return roll < 0.75 ? "slide_feet" : "slide_popup";
+  // Nobody dives into a fielder's spikes on a double play or pops up in front of the throw, and
+  // there is no tag to get round.
+  if (against === "force") return "slide_feet";
   if (to === 3) {
     // Over the plate and past it: nothing to stop at and nothing to pop up from.
     if (hooks && roll < 0.4) return "slide_hook";
@@ -75,13 +90,22 @@ export const slidesWith = (slide: Slide, side: "L" | "R") => {
   return left === (slide === "slide_hook") ? "footL" : "footR";
 };
 
+/** Where a slide meets a bag. Third lies wholly inside the line, so its near edge is farther in. */
+const slideEdge = (to: Bag): GroundPoint => {
+  const [x, z] = outerEdge(to);
+  return to === 2 ? [x + 0.24, z] : [x, z];
+};
+
 /** Runs the bases, touching each one, and arrives exactly on time. */
 export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void => {
   const { from, to, start, arrive, finish, speed } = run;
   const actor = draft.get(role);
   const bags = bagsBetween(from, to);
   if (!bags.length) return;
-  const via = [...bags.slice(0, -1).map(bagSpot), outerEdge(to)];
+  const via = [
+    ...bags.slice(0, -1).map(bagSpot),
+    finish === "slide" ? slideEdge(to) : outerEdge(to),
+  ];
   const bag = via[via.length - 1];
   const before = via.length > 1 ? via[via.length - 2] : actor.where(start).at;
   const heading = yawToward(before, bag);
@@ -148,17 +172,16 @@ const slideInto = (
     via,
     heading,
     speed,
-    against,
+    slide: { against, vary } = {
+      against: "throw",
+      vary: cosmeticFor(`slide:${actor.track.playerId}`),
+    },
   }: Run & { via: GroundPoint[]; heading: number },
 ): void => {
   const bag = via[via.length - 1];
   const point: Vec3 = [bag[0], 0.08, bag[1]];
-  const { side, track } = actor;
   // The hook goes by on the right-hander's right, which is the side away from the tag at every bag.
-  const slide = chooseSlide(
-    { to, against, hooks: side === "R" },
-    cosmeticFor(`slide:${track.playerId}:${arrive.toFixed(3)}`),
-  );
+  const slide = chooseSlide({ to, against, hooks: actor.side === "R" }, vary);
   const takeoff = actor.spotFor(slide, "touch", point, heading);
   const lead = getMotionInfo(slide).markers.touch ?? 0.7;
   const t1 = arrive - lead;

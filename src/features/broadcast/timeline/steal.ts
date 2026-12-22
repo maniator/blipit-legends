@@ -65,7 +65,7 @@ export const playSteal = (
     arrive,
     finish: "slide",
     speed: 7,
-    against: "steal",
+    slide: { against: "steal", vary },
   });
   draft.throwTo({
     from: "C",

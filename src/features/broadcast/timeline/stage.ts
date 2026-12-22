@@ -15,7 +15,7 @@ import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlaye
 
 import type { ActorOptions } from "./actorDraft";
 import { battingSide, defenseOf, pitchingHand, throwingHand } from "./cast";
-import { sampleActor } from "./sampling";
+import { sampleActor, toWorld } from "./sampling";
 import type { ActorRole, ActorTrack, PlayScript } from "./types";
 
 /** Who was where when the previous script ended, so the next one starts from there. */
@@ -36,13 +36,19 @@ export interface Stage {
   holder: ActorRole | null;
 }
 
+/** Farther than this from the root, metres, a body is not just leaning. */
+const CARRIED = 0.8;
+
 export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
   const players = script.actors.flatMap((track): StagePlayer[] => {
     // Coaches keep to their boxes, so nobody has to bring them back.
     if (track.team === null || track.visible[1] <= t || track.role.startsWith("coach_")) return [];
-    const { root, hasBat } = sampleActor(track, t);
+    const { root, pose, scale, hasBat } = sampleActor(track, t);
     const { role, team, playerId, throws, equipment } = track;
-    const { at, yaw } = root;
+    const { yaw } = root;
+    // A slide carries the body away from its root, and a quick script can end in the middle of one.
+    const [x, , z] = toWorld(root, scale, pose.pelvis);
+    const at: GroundPoint = distance([x, z], root.at) > CARRIED ? [x, z] : root.at;
     return [{ role, team, playerId, throws, equipment, at, yaw, hasBat }];
   });
   const last = script.ball[script.ball.length - 1];

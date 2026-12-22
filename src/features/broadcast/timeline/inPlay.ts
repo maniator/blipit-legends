@@ -5,10 +5,19 @@ import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
 import { throwTime } from "./ballistics";
 import type { Run } from "./baserunning";
-import { besideBag, bluff, headIn, naturalArrival, runBases, settleOnBag } from "./baserunning";
+import {
+  besideBag,
+  bluff,
+  headIn,
+  naturalArrival,
+  runBases,
+  settleOnBag,
+  slidesAgainst,
+} from "./baserunning";
 import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
 import type { Cosmetic } from "./cosmetic";
+import { cosmeticFor } from "./cosmetic";
 import type { Bag } from "./fielding";
 import {
   bagSpot,
@@ -106,7 +115,6 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       bag,
       arrive: beaten,
       finish: bag === 0 ? "through" : "slide",
-      against: "force",
     });
     callIt(draft, umpireAt(bag), arrive + 0.45, "out");
     settledAt = Math.max(settledAt, arrive + 0.4);
@@ -115,10 +123,19 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
   return { settledAt };
 };
 
+/** The same for runners who will be safe and who will be out, so a slide gives nothing away. */
+const slideFor = ({ event }: PlayContext, { from }: RunnerMove, to: Bag): Run["slide"] => ({
+  // Once the ball is caught nobody is forced anywhere.
+  against: CAUGHT.has(event.result ?? "")
+    ? "throw"
+    : slidesAgainst({ from, to }, event.before.baseLayout),
+  vary: cosmeticFor(`slide:${event.before.gameInstanceId ?? ""}:${event.seq}:${from}`),
+});
+
 const runTo = (
   ctx: PlayContext,
   move: RunnerMove,
-  { bag, arrive, finish, against }: Pick<Run, "arrive" | "finish" | "against"> & { bag: Bag },
+  { bag, arrive, finish }: Pick<Run, "arrive" | "finish"> & { bag: Bag },
 ): void => {
   const batter = move.from === "batter";
   runBases(ctx.draft, roleOf(move), {
@@ -127,7 +144,7 @@ const runTo = (
     start: batter ? leaveBox(ctx) : ctx.contactAt + 0.22,
     arrive,
     finish,
-    against,
+    slide: slideFor(ctx, move, bag),
     speed: batter ? OUT_OF_BOX : undefined,
   });
 };
@@ -199,11 +216,11 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
         start,
         arrive: runner.arrive,
         finish: finishFor(runner, { close: runner === close, plan }),
-        against: "throw",
+        slide: slideFor(ctx, runner.move, runner.bag),
       });
     } else {
       const finish = finishFor(runner, { close: runner === close, plan });
-      runTo(ctx, runner.move, { bag: runner.bag, arrive: runner.arrive, finish, against: "throw" });
+      runTo(ctx, runner.move, { bag: runner.bag, arrive: runner.arrive, finish });
     }
     if (
       runner === close ||
@@ -214,7 +231,13 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
     )
       callIt(draft, umpireAt(runner.bag), runner.arrive + 0.5, "safe");
     settledAt = Math.max(settledAt, runner.arrive + 0.15);
-    if (runner.bag === 3) headIn(draft, role, { t: runner.arrive + 1.6, team, jog: true });
+    if (runner.bag === 3)
+      headIn(draft, role, {
+        // Nobody gets up from a slide before it is over.
+        t: runner.arrive + (runner === close ? 1.85 : 1.6),
+        team,
+        jog: true,
+      });
     else settleOnBag(draft, role, runner.bag, runner.arrive + 2.1);
   }
   return { settledAt };
