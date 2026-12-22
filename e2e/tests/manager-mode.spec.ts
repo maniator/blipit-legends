@@ -129,7 +129,8 @@ test.describe("Manager Mode", () => {
       const panel = page.getByTestId("manager-decision-panel");
       await expect(panel).toBeVisible({ timeout: 10_000 });
       // Stops the ten-second countdown, so that every size sees the same decision.
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+      // The clock runs on until it is told to stop, which takes a slow machine a while.
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
 
       for (const [width, height] of PHONES) {
         await test.step(`${width}x${height}`, async () => {
@@ -157,7 +158,8 @@ test.describe("Manager Mode", () => {
     await page.clock.install();
     await importDecision(page, TIRED_BATTER);
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    // The clock runs on until it is told to stop, which takes a slow machine a while.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.getByRole("button", { name: /Substitution/ }).click();
     const controls = page.getByTestId("substitution-panel").locator("button, select");
     await expect(controls.first()).toBeVisible();
