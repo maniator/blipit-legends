@@ -8,8 +8,7 @@ import type { PartGeometry } from "./assets";
 /** Corners around half of it: front and back are painted apart. */
 const HALF = 10;
 /**
- * A 33.5 inch wooden bat: metres up from the middle of the bottom hand, and radius. A row that
- * is given twice in one place makes a sharp edge.
+ * A 33.5 inch wooden bat: metres up from the middle of the bottom hand, and radius.
  */
 export const BAT_PROFILE = [
   [-0.075, 0], [-0.075, 0.014], [-0.0742, 0.0195], [-0.072, 0.0232], [-0.0685, 0.0247],

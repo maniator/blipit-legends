@@ -13,7 +13,7 @@ import {
   type Torso,
 } from "./bodyShape";
 import { shoulderOf } from "./frame";
-import { REST_HANDS, REST_SKELETON, type Side } from "./skeleton";
+import { LOOSE_GRIP, REST_HANDS, REST_SKELETON, type Side } from "./skeleton";
 import { solveJoint, solveTorso } from "./solver";
 import type { BodyPose, Quat } from "./types";
 import {
@@ -21,7 +21,6 @@ import {
   addScaled,
   alignFrame,
   axisAngle,
-  clamp,
   cross,
   DEG,
   length,
@@ -71,6 +70,16 @@ const MOST = 0.35;
 const FINGERS = sub(REST_SKELETON.bones.fingers_l.position, REST_SKELETON.bones.hand_l.position);
 const CURL_AXIS = normalize(cross(REST_HANDS.l.direction, REST_HANDS.l.palm));
 
+/**
+ * How far around the knuckles fingertips are, for the fingers `scripts/broadcast/characters/grip.py`
+ * makes: seen from there, hanging loose and in a fist.
+ */
+const [LOOSE_CURL, FIST_CURL] = [54 * DEG, 125 * DEG];
+const curlOf = (grip: number): number =>
+  grip < LOOSE_GRIP
+    ? (max(0, grip) / LOOSE_GRIP) * LOOSE_CURL
+    : lerp(LOOSE_CURL, FIST_CURL, (min(1, grip) - LOOSE_GRIP) / (1 - LOOSE_GRIP));
+
 /** Points on the outside of a hand or glove from its wrist, turned as the hand is. */
 const handPoints = (pose: BodyPose, side: Side, wear: HandWear): Vec3[] => {
   const left = side === "l";
@@ -81,7 +90,7 @@ const handPoints = (pose: BodyPose, side: Side, wear: HandWear): Vec3[] => {
     left ? pose.handDirL : pose.handDirR,
     left ? pose.palmL : pose.palmR,
   );
-  const curl = axisAngle(CURL_AXIS, clamp(left ? pose.gripL : pose.gripR, 0, 1) * 80 * DEG);
+  const curl = axisAngle(CURL_AXIS, curlOf(left ? pose.gripL : pose.gripR));
   const { solid, fingers } = OUTLINE.hands[wear];
   const all = [
     ...(solid as unknown as Vec3[]),

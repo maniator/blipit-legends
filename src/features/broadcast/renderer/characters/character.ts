@@ -27,13 +27,14 @@ import {
   STROLL,
 } from "./clearance";
 import { createDecals, decalInks } from "./decals";
+import { EasedHold } from "./easedHold";
 import { EXPRESSIONS, LivingFace } from "./expression";
 import { lipsOf } from "./habits/lips";
 import { MouthProps } from "./habits/MouthProps";
 import type { Identity } from "./identity";
 import { createKitMaterial } from "./kitMaterial";
 import { createOutfit } from "./outfit";
-import { CharacterRig } from "./rig";
+import { CharacterRig, type Hold } from "./rig";
 import { createSkinMaterial } from "./skinMaterial";
 import { trait } from "./traits";
 import { HAT_GAP } from "./tuck";
@@ -197,11 +198,12 @@ export const createCharacter = (
     clearOfLeg(along, grip, posed, outward);
   };
 
-  /** Closes a hand on the handle that runs through `grip` along `along`, if it is there. */
-  const closeHand = (side: "l" | "r", rotation: Quaternion) => {
+  const holds = { l: new EasedHold(), r: new EasedHold() };
+  /** How a hand is on the handle that runs through `grip` along `along`; null if it is not. */
+  const holdOf = (side: "l" | "r", rotation: Quaternion): Hold | null => {
     middle.copy(GRIPS[side]).applyQuaternion(rotation).add(at[side]).sub(grip);
     const up = middle.dot(along);
-    if (up < HANDLE[0] || up > HANDLE[1]) return;
+    if (up < HANDLE[0] || up > HANDLE[1]) return null;
     const apart = middle.addScaledVector(along, -up).length();
     const [on, off] = ON_HANDLE;
     const share = 1 - Math.min(1, Math.max(0, (apart - on) / (off - on)));
@@ -210,7 +212,7 @@ export const createCharacter = (
       .set(...direction)
       .applyQuaternion(rotation)
       .dot(along);
-    rig.hold(side, { lean: MathUtils.radToDeg(Math.asin(MathUtils.clamp(reach, -1, 1))), share });
+    return { lean: MathUtils.radToDeg(Math.asin(MathUtils.clamp(reach, -1, 1))), share };
   };
 
   const living = new LivingFace(spec.id);
@@ -247,6 +249,7 @@ export const createCharacter = (
       if (!direction) {
         if (bat) bat.visible = false;
         aside.reset();
+        for (const side of ["l", "r"] as const) rig.hold(side, holds[side].toward(null, carry));
         return;
       }
       if (!bat) {
@@ -278,9 +281,9 @@ export const createCharacter = (
       if (along.y < 0 && (carry?.pace ?? 0) < STROLL[1]) keepClear(bottom);
       aside.ease(along.sub(asked), carry);
       along.add(asked).normalize();
-      closeHand(bottom, handTurn);
+      rig.hold(bottom, holds[bottom].toward(holdOf(bottom, handTurn), carry));
       const other = bottom === "l" ? "r" : "l";
-      closeHand(other, locate(other, turn));
+      rig.hold(other, holds[other].toward(holdOf(other, locate(other, turn)), carry));
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
     },

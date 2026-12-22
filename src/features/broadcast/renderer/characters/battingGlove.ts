@@ -1,6 +1,7 @@
 import REST from "@feat/broadcast/motion/skeletonRest.json";
 
 import type { PartGeometry } from "./assets";
+import { RIG_BONES } from "./rig";
 
 /**
  * A batting glove is painted on the bare hand, whose model ends in a ragged line at the wrist. This
@@ -24,11 +25,13 @@ const MEASURED = [
 /** Rows of the band: metres past the wrist joint, share of the second outline, metres off the skin. */
 const ROWS = [
   [-0.02, 0, -0.001],
-  [-0.02, 0, 0.0045],
+  [-0.02, 0, 0.0055],
   [-0.004, 0.2, 0.0038],
-  [0.008, 0.8, 0.0026],
-  [0.012, 1, -0.002],
+  [0.0085, 0.8, 0.0034],
+  [0.0105, 0.95, -0.004],
 ] as const;
+
+const FINGER = /^(thumb|index|middle|ring|pinky|fingers)/;
 
 const cuffs = new WeakMap<PartGeometry, PartGeometry>();
 
@@ -74,6 +77,12 @@ export const withCuff = (hand: PartGeometry): PartGeometry => {
   const centred = wrist.map(([ahead, x, y]) => [ahead, x - middle[0], y - middle[1]]);
   const [end, far] = MEASURED.map((range) => outline(centred, range));
 
+  // A band around the wrist stays where it is when the thumb or a finger moves.
+  const moving = seen.map((_, i) =>
+    [0, 1, 2, 3].some(
+      (k) => hand.skinWeight[i * 4 + k] > 0 && FINGER.test(RIG_BONES[hand.skinIndex[i * 4 + k]]),
+    ),
+  );
   const extra = ROWS.length * SECTORS;
   const grow = <T extends Float32Array | Uint8Array | Uint16Array>(from: T, size: number): T => {
     const out = new (from.constructor as new (n: number) => T)((count + extra) * size);
@@ -101,6 +110,7 @@ export const withCuff = (hand: PartGeometry): PartGeometry => {
       let nearest = 0;
       let least = Infinity;
       seen.forEach((p, n) => {
+        if (moving[n]) return;
         const apart = Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]);
         if (apart < least) [least, nearest] = [apart, n];
       });

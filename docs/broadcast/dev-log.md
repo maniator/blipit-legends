@@ -5,10 +5,10 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 ## 2026-12-22 — Hands on the bat
 
 - Naftali saw fingers "all over the place" on the bat, a free hand that "looks broken", an index and a little finger that did not wrap, and bats going through hips. The old fit bent each finger by its own odd amount: one middle joint 28°, the next 81°, up to 14 mm from the handle.
-- `scripts/broadcast/characters/grip.py` now lays the skin of every finger against the handle for four angles between handle and hand, and brings every tip past half way around it. The game goes from one to the next as a swing turns the bat in the hands (`rig.hold`). Hands that hold nothing hang in one relaxed curl, for everybody on the field.
+- `scripts/broadcast/characters/grip.py` now lays the skin of every finger against the handle for four angles between handle and hand, and brings every tip about half way around it or further. Fingers take an eighth of a second to close or let go. The game goes from one to the next as a swing turns the bat in the hands (`rig.hold`). Hands that hold nothing hang in one relaxed curl, for everybody on the field.
 - A bat carried in one hand lies across the palm. Runners hold it up in front, and dejected hitters let it hang beside the leg. Before, it went up to 7 cm into a runner's legs in about a third of the pictures.
 - Batting gloves end in a cuff with a straight edge. The bat is round and has a proper knob; the file had eight ragged corners left of it. The dropped bat uses the same outline.
-- Hair showed as black specks on helmets, because the picture began 30 cm from a camera that films from 60 m, and depth was too coarse to tell the two apart. It now begins at a twentieth of the way (`renderer/scene/nearPlane.ts`).
+- Hair showed as black specks on helmets, because the picture began 30 cm from a camera that films from 60 m, and depth was too coarse to tell the two apart. It now begins at a twentieth of the way, 2.5 m at most (`renderer/scene/nearPlane.ts`).
 - Held there by `renderer/characters/hands.test.ts`, `renderer/characters/turnedBat.test.ts`, `motion/closeOnBat.test.ts`, `regressions/ownBat.test.ts` and `renderer/scene/nearPlane.test.ts`.
 - Adds 1.4 KB of finger angles to the compressed 3D code, and nothing else to download. Real phones not tried.
 

@@ -1,3 +1,4 @@
+import { LOOSE_GRIP as LOOSE } from "@feat/broadcast/motion/skeleton";
 import skeletonRest from "@feat/broadcast/motion/skeletonRest.json";
 import {
   type BoneName,
@@ -81,8 +82,6 @@ export interface Hold {
 const DEGREES = Math.PI / 180;
 /** How far the pose turns the knuckles and the thumb when a hand is closed. */
 const FULL_GRIP: Record<string, number> = { fingers: 80 * DEGREES, thumb: 30 * DEGREES };
-/** The grip at which a hand hangs loose. */
-const LOOSE = 0.45;
 const LEANS: readonly number[] = rig.leans;
 
 const quaternion = (values: readonly number[]): Quaternion => new Quaternion().fromArray(values);

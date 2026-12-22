@@ -1,4 +1,4 @@
-import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
+import { getMotionInfo, REST_SKELETON, sampleMotion, solvePose } from "@feat/broadcast/motion";
 import { paceOf } from "@feat/broadcast/renderer/scene/ActorPool";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { bottomHand, sampleActor } from "@feat/broadcast/timeline/sampling";
@@ -78,6 +78,80 @@ it("carries the bat without flicking it from side to side, on the biggest hitter
       character.dispose();
     }
   }
+  // Not many are left: arms now keep a carried bat clear by themselves.
   expect(turned).toBeGreaterThan(15);
   expect(jumps).toEqual([]);
+});
+
+/** Degrees that a finger joint may turn from one picture to the next. */
+const FASTEST = 14;
+const FINGER = /^(thumb|index|middle|ring|pinky)_\d_[lr]$/;
+
+/** Every finger joint of a character whose turn since the last picture is too fast. */
+const fingerWatch = (root: Object3D) => {
+  const joints: { bone: Object3D; before: Quaternion | null }[] = [];
+  root.traverse((bone) => FINGER.test(bone.name) && joints.push({ bone, before: null }));
+  return (): string[] =>
+    joints.flatMap((joint) => {
+      const turned = joint.before
+        ? (joint.before.angleTo(joint.bone.quaternion) * 180) / Math.PI
+        : 0;
+      joint.before = joint.bone.quaternion.clone();
+      return turned > FASTEST ? [`${joint.bone.name} ${turned.toFixed(0)}`] : [];
+    });
+};
+
+const hitter = (throws: "L" | "R") =>
+  library.create({
+    id: "hitter", role: "batter", team: "home", throws, physique: BIG, head: "helmet",
+  } as unknown as Parameters<typeof library.create>[0]); // prettier-ignore
+
+it("opens and closes the fingers without a snap, the bat dropped, thrown aside or let go", async () => {
+  let stage: Stage | null = null;
+  const snaps: string[] = [];
+  let [drops, swings] = [0, 0];
+  for (const event of (playGame(42).events as PlayEvent[]).slice(0, 160)) {
+    const script = buildPlayScript(event, { stage, pacing: "realistic" });
+    stage = stageAfter(script);
+    const track = (script.actors as ActorTrack[]).find(({ role }) => role === "batter");
+    const until = track?.equipment.batUntil;
+    if (!track || until === undefined) continue;
+    const swing = track.segments.find(({ motion }) => motion === "bat_swing");
+    const windows: [number, number][] = [];
+    if (until < script.duration) windows.push([until - 0.2, until + 0.4]);
+    // The top hand comes off late in a swing or while recovering from it.
+    if (swing && swings++ < 12) windows.push([swing.t0, swing.t1 + 1.2]);
+    if (until < script.duration) drops++;
+    await takeTurn();
+    for (const [from, to] of windows) {
+      const character = hitter(track.throws);
+      const watch = fingerWatch(character.object);
+      for (let t = from; t < Math.min(to, script.duration); t += FRAME) {
+        const { pose, hasBat } = sampleActor(track, t);
+        character.applyPose(solvePose(pose, REST_SKELETON));
+        const carry = { time: t, pace: hasBat ? paceOf(track, t) : 0 };
+        character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
+        for (const snap of watch()) snaps.push(`#${event.seq} ${snap} at ${t.toFixed(2)}`);
+      }
+      character.dispose();
+    }
+  }
+  expect(drops).toBeGreaterThan(10);
+  expect(swings).toBeGreaterThan(10);
+  expect(snaps).toEqual([]);
+});
+
+it.each(["R", "L"] as const)("slides the top hand up for a bunt without a snap, %s", (side) => {
+  const { duration } = getMotionInfo("bat_bunt");
+  const character = hitter(side);
+  const watch = fingerWatch(character.object);
+  const snaps: string[] = [];
+  for (let t = 0; t < duration; t += FRAME) {
+    const pose = sampleMotion("bat_bunt", t, { side });
+    character.applyPose(solvePose(pose, REST_SKELETON));
+    character.setBat(pose.batDir, side === "R" ? "l" : "r", { time: t, pace: 0 });
+    for (const snap of watch()) snaps.push(`${snap} at ${t.toFixed(2)}`);
+  }
+  character.dispose();
+  expect(snaps).toEqual([]);
 });

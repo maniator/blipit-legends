@@ -23,10 +23,10 @@ ROUND = 215 * DEGREE
 WRAP = 8
 # Bends in degrees: knuckle, middle joint, last joint.
 EASY = {"index": (25, 65, 34), "middle": (30, 75, 38), "ring": (30, 78, 38), "pinky": (25, 75, 38)}
-LOOSE = {"index": (24, 34, 20), "middle": (28, 36, 22), "ring": (28, 38, 22), "pinky": (28, 36, 24)}
+LOOSE = {"index": (24, 34, 20), "middle": (28, 36, 22), "ring": (30, 39, 22), "pinky": (34, 40, 24)}
 FIST = {"index": (68, 88, 48), "middle": (68, 90, 48), "ring": (66, 88, 46), "pinky": (62, 84, 44)}
 # Sideways, in degrees toward the thumb: the avatars stand with their fingers spread.
-GATHER = {"index": -10, "middle": -4, "ring": 2, "pinky": 8}
+GATHER = {"index": -10, "middle": -4, "ring": 3, "pinky": 14}
 
 
 def frame(x, y):
