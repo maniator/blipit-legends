@@ -1,8 +1,7 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import type { Physique } from "@feat/broadcast/motion/physique";
 import type { MotionName, MotionParams } from "@feat/broadcast/motion/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
-
-import type { Physique } from "./physique";
 
 /**
  * A play script is the single timeline that every presentation system reads: actors, ball,
@@ -151,6 +150,10 @@ export type OrganPiece =
 /** What the booth is being invited to talk about; the booth decides whether to. */
 export type BoothBeat =
   | "welcome"
+  /** The introductions before the first pitch. */
+  | "starters"
+  | "lineup_away"
+  | "lineup_home"
   | "matchup"
   | "between_pitches"
   | "windup"
@@ -227,8 +230,14 @@ export interface BattedDirection {
   fielder: ActorRole | null;
 }
 
-export interface PlayScript {
-  event: PlayEvent;
+/** What drawing a play has to know about it. The game's own events say more. */
+export type PlayFacts = { seq: number; battingTeam: 0 | 1 } & (
+  | { kind: "pitch" | "steal" | "defensive_shift" | "session" }
+  | { kind: "pitching_change" | "pinch_hitter" | "pinch_runner"; outId: string }
+);
+
+export interface PlayScript<Event extends PlayFacts = PlayEvent> {
+  event: Event;
   /** Seconds at natural speed. */
   duration: number;
   /** First moment the outcome may be known. */
@@ -247,6 +256,16 @@ export interface PlayScript {
   shots: Shot[];
   /** Where a batted ball goes; null when nothing was put in play. */
   hit: BattedDirection | null;
+  /** Only before the first pitch: what is up on the screen from when on. */
+  boards?: readonly PregameMoment[];
+}
+
+/** The matchup with its starting pitchers, or a batting order. `page` is the three hitters whose turn it is. */
+export type PregameBoard = { kind: "title" } | { kind: "lineup"; team: 0 | 1; page: number };
+
+export interface PregameMoment {
+  t: number;
+  board: PregameBoard | null;
 }
 
 /** How much of the ceremony between and around plays is kept. */

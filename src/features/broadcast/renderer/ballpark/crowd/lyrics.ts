@@ -1,12 +1,10 @@
-import { STRETCH } from "@feat/broadcast/audio/organ/repertoire/ceremony";
-
 /**
  * Mouth shapes for "Take Me Out to the Ball Game" (Norworth and Von Tilzer, 1908, public domain),
  * one per sung syllable, in time with the organ.
  */
 
-/** The stretch tune, so bodies and mouths keep time with the organ. */
-export const SONG = { bpm: STRETCH[0]!.bpm, meter: 3, bars: 32 } as const;
+/** The stretch tune. A test holds it to what the organ plays, so bodies and mouths keep time. */
+export const SONG = { bpm: 156, meter: 3, bars: 32 } as const;
 export const SONG_SECONDS = (SONG.bars * SONG.meter * 60) / SONG.bpm;
 
 /** Seconds into the song of every clap: the second and third beats of each bar. */

@@ -14,6 +14,10 @@ export interface EngineGameApp {
   setup: GameSaveSetup;
   /** The state that the screens show. It is stored with the game, so the two always agree. */
   view: State;
+  /** The id of the old engine's game that this one goes on from. */
+  carriedFrom?: string;
+  /** When that game had last been saved, as long as it may still have to be deleted. */
+  carriedAt?: number;
 }
 
 export interface EngineGameBody {
