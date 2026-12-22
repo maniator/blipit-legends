@@ -76,6 +76,20 @@ export const PINCH_HITTER_COLOR = [
   "Coming in cold off the bench. I'd be swinging early.",
   "Fresh legs, fresh eyes. {pitcher} hasn't seen this bat today.",
 ];
+export const PINCH_RUNNER = [
+  "We've got a pinch-runner. {inFull} will run for {out}.",
+  "{team} go{team:es} to the bench for some speed. {inFull}, running for {out}.",
+  "{out} is coming out of the game. {inFull} will run.",
+  "{inFull} will pinch-run.",
+  "{inShort} will pinch-run.",
+  "{ifUnnamed}{team} go{team:es} to the bench for a pinch-runner.",
+  "We've got a pinch-runner.",
+];
+export const PINCH_RUNNER_COLOR = [
+  "Fresh legs, Walt. That can be the difference between a close play and a run.",
+  "You don't make that move to stand still. {pitcher} has to keep an eye on that runner now.",
+  "It costs you a bat later on, but this is when you want the speed.",
+];
 export const SHIFT_ON = [
   "The defense is on the move. {field} {field:are} putting on the shift.",
   "{field} shift{field:s} the defense for {batter}.",

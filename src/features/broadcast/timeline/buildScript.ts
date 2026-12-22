@@ -3,7 +3,7 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { assemble } from "./assemble";
 import { awardFirst, playFoul, playTaken } from "./atBatEnd";
 import { fillBench } from "./bench";
-import { changePitcher, holdStage, pinchHit, shiftDefense } from "./ceremony";
+import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ceremony";
 import { postCoaches } from "./coaches";
 import { cosmeticFor } from "./cosmetic";
 import { directBuildUp, directContact, directResult, showFeeling } from "./direction";
@@ -60,13 +60,16 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
         ? changePitcher(draft, event, pacing)
         : event.kind === "pinch_hitter"
           ? pinchHit(draft, event, pacing)
-          : event.kind === "defensive_shift"
-            ? shiftDefense(draft, event, pacing)
-            : 0.5;
+          : event.kind === "pinch_runner"
+            ? pinchRun(draft, event, pacing)
+            : event.kind === "defensive_shift"
+              ? shiftDefense(draft, event, pacing)
+              : 0.5;
     draft.quiet.push([0, seconds]);
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);
-    if (event.kind === "pinch_hitter") fillBench(draft, event, stage);
+    if (event.kind === "pinch_hitter" || event.kind === "pinch_runner")
+      fillBench(draft, event, stage);
     return draft.finish(event, seconds);
   }
 

@@ -19,6 +19,12 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - No download added. Nothing animates opacity or transform.
 - Reviewed with the BMAD code review (three independent reviewers) and a game review as designer, player and QA. The points above about manager moves came from it, as did "Mid 3" in the line score, wider columns for extra innings and as much of the first name as tells two namesakes apart. A second game review, by the game review skill, found lineups cut off on upright tablets; positions now show on wide screens only, so names fit. Left for later: starters' ERA on phones, the dugout shot matching the lineup shown, and Skip clearing the opening without the first pitch.
 
+## 2026-12-22 — Pinch runners
+
+- Replacing the player on a base is now its own play event, `pinch_runner`, with the base. It was reported as a pinch hitter, so the card said "Now batting" and someone walked out with a bat.
+- The new runner jogs from the dugout to the bag, the old one makes room and jogs off, and the card names both and the base. Brisk and Fast pick the runner up part of the way out.
+- The booth has its own words for it. They are not recorded yet, so with the recorded announcers the change is shown without a call.
+
 ## 2026-12-21 — Review findings and lighter ballpark
 
 - Long hits cut to the outfielder; the lens no longer snaps; walks reach first at Fast; fielders follow the ball and stand down.

@@ -1,0 +1,128 @@
+import { distance, dugoutSpot } from "@feat/broadcast/field/geometry";
+import type { PinchRunnerEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
+import { withPlayEvents } from "@feat/gameplay/context/playEvents";
+import reducerFactory from "@feat/gameplay/context/reducer";
+import { describe, expect, it } from "vitest";
+
+import { playGame } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
+
+import { besideBag } from "./baserunning";
+import { buildPlayScript } from "./buildScript";
+import { sampleRoot } from "./sampling";
+import type { Stage } from "./stage";
+import { leadOff, stageAfter } from "./stage";
+import type { ActorTrack, PlayScript } from "./types";
+
+const PACES = ["realistic", "brisk", "fast"] as const;
+const step = withPlayEvents(reducerFactory(() => {}));
+
+/** What the engine reports when a manager runs for whoever is on this base. */
+const runFor = (event: PlayEvent, base: 0 | 1 | 2): PlayEvent | null => {
+  const game = event.after;
+  const team = game.atBat;
+  const id = game.baseLayout[base] ? game.baseRunnerIds?.[base] : null;
+  const lineupIdx = id ? game.lineupOrder[team].indexOf(id) : -1;
+  if (lineupIdx < 0 || game.gameOver) return null;
+  const payload = {
+    teamIdx: team,
+    kind: "batter" as const,
+    lineupIdx,
+    benchPlayerId: game.rosterBench[team][0],
+  };
+  const sim = { game, events: [], nextSeq: event.seq + 1 };
+  return step(sim, { type: "make_substitution", payload }).events.at(-1) ?? null;
+};
+
+interface Change {
+  before: PlayEvent;
+  event: PinchRunnerEvent;
+  next: PlayEvent;
+}
+
+/** A few pinch runners for each base and each side, after different plays. */
+const changes: Change[] = [];
+for (const seed of [2, 5, 42]) {
+  const { events } = playGame(seed);
+  events.forEach((before, i) => {
+    for (const base of [0, 1, 2] as const) {
+      const event = runFor(before, base);
+      const alike = changes.filter(
+        (c) => c.event.base === base && c.event.team === event?.battingTeam,
+      );
+      if (event?.kind !== "pinch_runner" || !events[i + 1] || alike.length >= 5) continue;
+      // Different plays leave the old runner in different places.
+      if (alike.some((c) => events.includes(c.before) && events.indexOf(c.before) > i - 9))
+        continue;
+      changes.push({ before, event, next: events[i + 1] });
+    }
+  });
+}
+
+const who = (script: PlayScript, id: string): ActorTrack =>
+  script.actors.find(({ playerId }) => playerId === id)!;
+const nameOf = ({ event }: Change) => `#${event.seq} base ${event.base} team ${event.team}`;
+const film = (change: Change, pacing: (typeof PACES)[number], alone = false) => {
+  const stage: Stage | null = alone
+    ? null
+    : stageAfter(buildPlayScript(change.before, { stage: null, pacing }));
+  return buildPlayScript(change.event, { stage, pacing });
+};
+
+describe.each(PACES)("a pinch runner, %s", (pacing) => {
+  it("comes from the dugout to the base, and the old runner makes room", async () => {
+    expect(new Set(changes.map(({ event }) => `${event.team}${event.base}`)).size).toBe(6);
+    for (const change of changes) {
+      await takeTurn();
+      for (const alone of [true, false]) {
+        const { event } = change;
+        const script = film(change, pacing, alone);
+        const [fresh, old] = [who(script, event.inId), who(script, event.outId)];
+        const { duration } = script;
+        const end = sampleRoot(fresh, duration).at;
+        const label = `${nameOf(change)} ${alone}`;
+        const near = Math.min(
+          distance(end, besideBag(event.base)),
+          distance(end, leadOff(event.base).at),
+        );
+        expect(near, label).toBeLessThan(2.6);
+        if (pacing === "realistic")
+          expect(distance(sampleRoot(fresh, 0).at, dugoutSpot(event.team)), label).toBeLessThan(5);
+        const start = sampleRoot(old, 0).at;
+        const left = distance(sampleRoot(old, duration).at, start);
+        expect(left, label).toBeGreaterThan(pacing === "realistic" ? 0.8 : 0);
+        for (let t = 0; t < duration; t += 0.05) {
+          const [a, b] = [sampleRoot(fresh, t), sampleRoot(old, t)];
+          expect(distance(a.at, b.at), `${label} at ${t.toFixed(2)}`).toBeGreaterThan(0.8);
+          expect(a.speed, label).toBeLessThan(7);
+        }
+      }
+    }
+  });
+
+  it("is on that base for the next pitch, and the old runner is gone", async () => {
+    for (const change of changes) {
+      await takeTurn();
+      const { event, next } = change;
+      if (next.kind !== "pitch") continue;
+      const swap = (ids: (string | null)[] | undefined) =>
+        ids?.map((id) => (id === event.outId ? event.inId : id));
+      const before = { ...next.before, baseRunnerIds: swap(next.before.baseRunnerIds) };
+      const pitch = { ...next, before: before as typeof next.before };
+      const script = buildPlayScript(pitch, { stage: stageAfter(film(change, pacing)), pacing });
+      const runner = who(script, event.inId);
+      expect(runner.role, nameOf(change)).toBe(`runner_${event.base + 1}`);
+      const jump = distance(
+        sampleRoot(runner, 0).at,
+        sampleRoot(who(film(change, pacing), event.inId), 1e3).at,
+      );
+      expect(jump, nameOf(change)).toBeLessThan(0.5);
+    }
+  });
+
+  it("keeps the picture on the new runner", () => {
+    const { shots, revealAt, duration } = film(changes[0], pacing);
+    expect(shots.every(({ subject }) => subject === "relief")).toBe(true);
+    expect(revealAt).toBeLessThan(duration);
+  });
+});

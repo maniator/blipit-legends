@@ -1,6 +1,7 @@
 import { benchSpot } from "@feat/broadcast/field/geometry";
 import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import { throwingHand } from "./cast";
@@ -63,7 +64,7 @@ export const fillBench = (
   const shots = [...draft.shots].sort((a, b) => a.t - b.t);
   const busy = new Set([...draft.actors.values()].map(({ track }) => track.playerId));
   stage?.players.forEach(({ role, playerId }) => role.startsWith("bench_") || busy.add(playerId));
-  if (event.kind === "pinch_hitter") busy.add(event.inId).add(event.outId);
+  if (isSubstitution(event)) busy.add(event.inId).add(event.outId);
 
   for (const team of [AWAY, HOME] as const) {
     const visits = shots.filter((shot) => seenIn(shot, before.atBat).includes(team));

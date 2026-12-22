@@ -259,6 +259,10 @@ test.describe("3D substitutions", { tag: "@desktop-only" }, () => {
       await expect(send).toBeEnabled({ timeout: 60_000 });
       await send.click();
       await expect(panel).toHaveCount(0);
+      const card = page.getByTestId("broadcast-graphic");
+      await expect(card).toContainText("Pinch runner", { timeout: 30_000 });
+      await expect(card).toContainText("Now running");
+      await expect(card).toContainText("Torres at second");
       await page.getByRole("button", { name: "Substitution", exact: true }).click();
       await expect(runner).toContainText("2nd: K. Patel", { timeout: 30_000 });
     });

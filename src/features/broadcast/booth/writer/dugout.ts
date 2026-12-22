@@ -2,6 +2,7 @@ import type { BoothLine } from "@feat/broadcast/booth/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { ShiftEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
 
+import type { Moment } from "./banter/parse";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
@@ -52,6 +53,24 @@ const HANDOVER = 1;
 /** Somebody who came off the bench to hit is not "the first baseman" on that trip. */
 export const pinchHitter = (id: string): string => `pinch:${id}`;
 
+const MOVES: Record<
+  SubstitutionEvent["kind"],
+  { news: string[]; view: string[]; moment: Moment | null }
+> = {
+  pitching_change: {
+    news: BREAK.PITCHING_CHANGE,
+    view: BREAK.PITCHING_CHANGE_COLOR,
+    moment: "after_pitching_change",
+  },
+  pinch_hitter: {
+    news: BREAK.PINCH_HITTER,
+    view: BREAK.PINCH_HITTER_COLOR,
+    moment: "after_pinch_hitter",
+  },
+  // Nobody has written an exchange about pinch runners yet.
+  pinch_runner: { news: BREAK.PINCH_RUNNER, view: BREAK.PINCH_RUNNER_COLOR, moment: null },
+};
+
 export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[] => {
   const { deck } = booth;
   const { team, inId, outId, before } = event;
@@ -59,7 +78,7 @@ export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[
   const incoming = spokenPlayer(event.after, team, inId);
   const outgoing = spokenPlayer(before, team, outId);
   const pitching = event.kind === "pitching_change";
-  if (!pitching) deck.tell(pinchHitter(inId));
+  if (event.kind === "pinch_hitter") deck.tell(pinchHitter(inId));
   const tokens: Tokens = {
     ...viewTokens(buildView(event.after)),
     ...teamTokens("team", spokenTeam(before.teamLabels[team])),
@@ -70,19 +89,13 @@ export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[
     thrown: ks && ks.pitchesThrown > 1 ? spell(ks.pitchesThrown) : undefined,
     ks: ks && ks.strikeoutsRecorded > 0 ? plural(ks.strikeoutsRecorded, "strikeout") : undefined,
   };
-  const news = pitching ? BREAK.PITCHING_CHANGE : BREAK.PINCH_HITTER;
-  const view = pitching ? BREAK.PITCHING_CHANGE_COLOR : BREAK.PINCH_HITTER_COLOR;
+  const { news, view, moment } = MOVES[event.kind];
   const call = pbp(
     deck.draw(news, tokens, { maxSeconds: booth.available - HANDOVER }),
     "engaged",
     PRIORITY.call,
   );
-  const talk = react(
-    booth,
-    pitching ? "after_pitching_change" : "after_pinch_hitter",
-    {},
-    secondsFor(call),
-  );
+  const talk = moment ? react(booth, moment, {}, secondsFor(call)) : [];
   if (talk.length) return [...call, ...talk];
   return [
     ...call,
