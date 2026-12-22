@@ -182,7 +182,6 @@ export const TransportSlot = styled.div<{
   $idle: boolean;
   $deciding: boolean;
   $covered: boolean;
-  $still: boolean;
 }>`
   grid-area: transport;
   display: flex;
@@ -190,7 +189,7 @@ export const TransportSlot = styled.div<{
   gap: ${({ theme }) => theme.spacing.sm};
   min-width: 0;
   opacity: ${({ $idle }) => ($idle ? 0 : 1)};
-  transition: ${({ $still }) => ($still ? "none" : "opacity 0.3s")};
+  /* At once: fading opacity over the 3D picture freezes it (see GraphicCard/styles.ts). */
 
   && > * {
     pointer-events: ${({ $idle }) => ($idle ? "none" : "auto")};
