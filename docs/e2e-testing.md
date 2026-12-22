@@ -77,6 +77,7 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 | `waitForPicture(page)`                          | Wait until the ballpark and players have loaded                                                                                                                       |
 | `loadDecision(page, decision?, { editState }?)` | Load a save that is waiting on a manager decision                                                                                                                     |
 | `fastForward(page, speed?)`                     | Speed up the page clock and skip drawing, to play complete games. Frames are capped at 100 ms of game time, screenshots are blank, and decision countdowns shrink too |
+| `setClockSpeed(page, speed)`                    | Change the speed `fastForward` set, for example back to 1 to press buttons that hide by themselves                                                                    |
 
 `e2e/utils/helpers.network.ts` exports a `test` whose `cable` fixture cuts the connection to the site (`unplug`, `plugIn`). Use it with `context.setOffline(true)`, which tells the page but, in Chrome 145, soon stops applying to the service worker.
 
@@ -102,6 +103,10 @@ All stable test selectors added to the app:
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `slot-seed`, `export-save-button`, `delete-save-button`, `import-save-file-input`, `import-error`
 
 **Leagues hub (`/leagues`):** `leagues-hub`, `abandon-season-button`, `confirm-abandon-season`
+
+**Season schedule (`/leagues/:seasonId/schedule`):** `season-schedule`, `game-row-<season game id>` (a link once the game is finished), `play-game-<id>`, `watch-game-<id>`
+
+**League box score (`/leagues/:seasonId/games/:seasonGameId`):** `season-game`, `box-line-score`, `pitcher-results`, `final-score` (only without a line score), `missing-<part>`
 
 **Help (`/help/`, a static site):** use roles and names, not test ids. In the game: `instructions-modal`, `instructions-frame` (use `page.frameLocator`), `instructions-close-button`; unknown pages: `help-not-found`
 

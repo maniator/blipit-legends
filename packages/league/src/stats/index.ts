@@ -1,5 +1,6 @@
 export {
   careerBattingTotals,
+  rowsOfSeason,
   summarizeCareer,
   totalBattingByPlayer,
   totalPitchingByPlayer,

@@ -1,0 +1,179 @@
+/**
+ * Reads everything that was saved about one finished league game, for its breakdown page.
+ *
+ * What exists depends on how old the game is:
+ * - Games finished since 2026-12-22, skipped, watched or managed: the line score, hits, and a row
+ *   for every batter and pitcher under the season game's id.
+ * - Older watched and managed games: the score, and player rows under the id of that run.
+ * - Older skipped games: only a score, which was drawn at random.
+ * Nothing is filled in: what was not saved comes back as null or an empty list.
+ */
+import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
+import { findPitchersOfRecord, type PitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
+import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
+
+import type { BallgameDb } from "@storage/db";
+import type {
+  BatterGameStatRecord,
+  CompletedGameRecord,
+  PitcherGameStatRecord,
+} from "@storage/types";
+
+export interface TeamBreakdown {
+  names: SeasonTeamNames;
+  customTeamId: string;
+  runs: number;
+  /** Null when hits were not saved with the game. */
+  hits: number | null;
+  /** In lineup order, substitutes last. */
+  batters: BatterGameStatRecord[];
+  /** In the order they pitched when that was saved, otherwise in roster order. */
+  pitchers: PitcherGameStatRecord[];
+}
+
+/** Why a game has less to show than its final score suggests. */
+export type MissingPart =
+  /** An older skipped game: its score was drawn at random and nobody played it. */
+  | "never-played"
+  /** One team no longer existed, so the other won 9-0. */
+  | "forfeit"
+  | "line-score"
+  | "player-stats";
+
+export interface GameBreakdown {
+  gameDay: number;
+  innings: number | null;
+  /** Runs in each inning. A pair, like every pair here, is [away, home]. */
+  lineScore: [number[], number[]] | null;
+  teams: [TeamBreakdown, TeamBreakdown];
+  pitchersOfRecord: PitchersOfRecord | null;
+  missing: MissingPart[];
+}
+
+interface SavedBoxscore {
+  homeScore: number;
+  awayScore: number;
+  innings?: number;
+  lineScore?: [number[], number[]];
+  hits?: [number, number];
+  pitchers?: [string[], string[]];
+}
+
+/** The final score of a finished game, or null while there is none. */
+export const finalScoreOf = ({
+  status,
+  boxscore,
+}: Pick<SeasonGameRecord, "status" | "boxscore">): SavedBoxscore | null =>
+  status === "completed" &&
+  typeof boxscore?.homeScore === "number" &&
+  typeof boxscore.awayScore === "number"
+    ? (boxscore as unknown as SavedBoxscore)
+    : null;
+
+/** Puts rows in the order of `playerIds`. Players who aren't listed come last. */
+const inOrderOf = <Row extends { playerId: string }>(rows: Row[], playerIds: string[]): Row[] => {
+  const rank = new Map(playerIds.map((id, index) => [id, index]));
+  const rankOf = ({ playerId }: Row) => rank.get(playerId) ?? playerIds.length;
+  return [...rows].sort((a, b) => rankOf(a) - rankOf(b));
+};
+
+const playerIdsOf = ({ rosterSnapshot }: SeasonTeamRecord, group: string): string[] => {
+  const players = rosterSnapshot[group];
+  return Array.isArray(players) ? players.map((player: { id: string }) => player.id) : [];
+};
+
+/** The saved run of a game: under its own id, or, before 2026-12-22, under the id of that run. */
+async function findCompletedGame(
+  db: BallgameDb,
+  game: SeasonGameRecord,
+  [away, home]: [SeasonTeamRecord, SeasonTeamRecord],
+  { awayScore, homeScore }: SavedBoxscore,
+): Promise<CompletedGameRecord | null> {
+  const ownRun = await db.completedGames.findOne(game.id).exec();
+  if (ownRun) return ownRun.toJSON() as CompletedGameRecord;
+  const sameTeams = await db.completedGames
+    .find({ selector: { homeTeamId: home.customTeamId, awayTeamId: away.customTeamId } })
+    .exec();
+  const olderRun = sameTeams.find(
+    (run) =>
+      run.seed === game.derivedSeed && run.homeScore === homeScore && run.awayScore === awayScore,
+  );
+  return olderRun ? (olderRun.toJSON() as CompletedGameRecord) : null;
+}
+
+/** Older runs counted the inning after the last out, which was never played, if the visitors won. */
+const inningsOfOlderRun = ({ innings, homeScore, awayScore }: CompletedGameRecord): number =>
+  awayScore > homeScore ? innings - 1 : innings;
+
+/** @returns Null when the game doesn't exist or isn't finished. */
+export async function loadGameBreakdown(
+  db: BallgameDb,
+  seasonGameId: string,
+): Promise<GameBreakdown | null> {
+  const gameDoc = await db.seasonGames.findOne(seasonGameId).exec();
+  const game = gameDoc?.toJSON() as SeasonGameRecord | undefined;
+  const saved = game && finalScoreOf(game);
+  if (!game || !saved) return null;
+
+  const teamDocs = await db.seasonTeams
+    .findByIds([game.awaySeasonTeamId, game.homeSeasonTeamId])
+    .exec();
+  const away = teamDocs.get(game.awaySeasonTeamId)?.toJSON() as SeasonTeamRecord | undefined;
+  const home = teamDocs.get(game.homeSeasonTeamId)?.toJSON() as SeasonTeamRecord | undefined;
+  if (!away || !home) return null;
+
+  const run = await findCompletedGame(db, game, [away, home], saved);
+  const rowsOfRun = { selector: { gameId: run?.id ?? game.id } };
+  const [batterDocs, pitcherDocs] = await Promise.all([
+    db.batterGameStats.find(rowsOfRun).exec(),
+    db.pitcherGameStats.find(rowsOfRun).exec(),
+  ]);
+  const batters = batterDocs.map((doc) => doc.toJSON() as BatterGameStatRecord);
+  const pitchers = pitcherDocs.map((doc) => doc.toJSON() as PitcherGameStatRecord);
+
+  const breakDown = (team: SeasonTeamRecord, side: 0 | 1): TeamBreakdown => {
+    const isOurs = ({ teamId }: { teamId: string }) => teamId === team.customTeamId;
+    return {
+      names: seasonTeamNames(team),
+      customTeamId: team.customTeamId,
+      runs: side === 0 ? saved.awayScore : saved.homeScore,
+      hits: saved.hits?.[side] ?? null,
+      batters: inOrderOf(batters.filter(isOurs), [
+        ...playerIdsOf(team, "lineup"),
+        ...playerIdsOf(team, "bench"),
+      ]),
+      pitchers: inOrderOf(
+        pitchers.filter(isOurs),
+        saved.pitchers?.[side] ?? playerIdsOf(team, "pitchers"),
+      ),
+    };
+  };
+  const teams: GameBreakdown["teams"] = [breakDown(away, 0), breakDown(home, 1)];
+
+  const isForfeit = saved.lineScore?.[0].length === 0;
+  const lineScore = saved.lineScore && !isForfeit ? saved.lineScore : null;
+  const hasStats = teams.every((team) => team.batters.length > 0 && team.pitchers.length > 0);
+  // Before skipped games were played, they left a run without a random number position.
+  const wasNeverPlayed = !isForfeit && !lineScore && !hasStats && run?.rngState === null;
+
+  const missing: MissingPart[] = [];
+  if (isForfeit) missing.push("forfeit");
+  else if (wasNeverPlayed) missing.push("never-played");
+  else {
+    if (!lineScore) missing.push("line-score");
+    if (!hasStats) missing.push("player-stats");
+  }
+
+  return {
+    gameDay: game.gameDay,
+    innings:
+      isForfeit || wasNeverPlayed ? null : (saved.innings ?? (run ? inningsOfOlderRun(run) : null)),
+    lineScore,
+    teams,
+    pitchersOfRecord:
+      lineScore && hasStats
+        ? findPitchersOfRecord({ lineScore, pitchers: [teams[0].pitchers, teams[1].pitchers] })
+        : null,
+    missing,
+  };
+}

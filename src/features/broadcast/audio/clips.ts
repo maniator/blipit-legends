@@ -63,6 +63,11 @@ export const CLIP_NAMES = [
   "pa_stretch",
   "pa_pitching_change",
   "pa_postgame",
+  "tv_break",
+  "walkup_rock",
+  "walkup_hiphop",
+  "walkup_salsa",
+  "walkup_blues",
 ] as const;
 export type ClipName = (typeof CLIP_NAMES)[number];
 
