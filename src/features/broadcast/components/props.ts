@@ -119,6 +119,8 @@ export interface BroadcastOverlayProps {
   replay: ReplayControls | null;
   /** The broadcast is showing a play again by itself; the usual controls stay. */
   autoReplay?: boolean;
+  /** One is on its way, with the wipe already crossing the picture. */
+  replayComing?: boolean;
   fullscreen: FullscreenControls;
   /** Null where the browser cannot float the game. */
   floating: FloatingControls | null;

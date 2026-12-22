@@ -54,6 +54,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   playback,
   replay,
   autoReplay = false,
+  replayComing = false,
   fullscreen,
   floating,
   picture,
@@ -159,15 +160,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     escape: panel ? () => setPanel(null) : null,
   });
 
-  const controlsIdle = useIdleControls(
-    overlayRef,
-    playback.paused ||
-      replaying ||
-      deciding ||
-      panel !== null ||
-      state.gameOver ||
-      settings.watching === "radio",
-  );
+  const onRadio = settings.watching === "radio";
+  const { idle: controlsIdle, dismissed } = useIdleControls(overlayRef, {
+    held: playback.paused || replaying || state.gameOver,
+    locked: deciding || panel !== null || onRadio,
+    tapEndsReplay: autoReplay || replayComing,
+  });
 
   const extras = [
     ...more,
@@ -309,7 +307,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             )}
         </TransportSlot>
         {seat && !replaying && !deciding && panel === null && (
-          <SeatBar seat={seat} idle={controlsIdle} onChangeSeat={() => togglePanel("seat")} />
+          <SeatBar
+            seat={seat}
+            idle={controlsIdle}
+            dismissed={dismissed}
+            onChangeSeat={() => togglePanel("seat")}
+          />
         )}
       </Frame>
     </Stage>

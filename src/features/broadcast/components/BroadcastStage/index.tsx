@@ -385,6 +385,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             }}
             replay={replay}
             autoReplay={autoReplay}
+            replayComing={show.replayComing}
             fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
             floating={
               floating.supported && !onRadio

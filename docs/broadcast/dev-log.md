@@ -2,6 +2,14 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Tap to show or hide the controls
+
+- A tap or click on the picture hides the playback and view buttons at once, and another brings them back, on television, in a seat and in free view. Before, it only brought them back.
+- The score, cards, captions, waiting decisions and open panels never leave with a tap. Dragging, scrolling and pinching are no taps, and leave the buttons as they are.
+- Paused, the buttons still never leave by themselves, but a tap hides them.
+- The change comes with the click, after the finger is up, so a tap never presses a button that has just appeared.
+- A tap during an automatic replay goes back to live, as before, and hides nothing.
+
 ## 2026-12-22 — Swings that match measured hitters
 
 - The swing was compared with twelve adult hitters measured by Escamilla and others ("A comparison of age level on baseball hitting kinematics", Journal of Applied Biomechanics, 2009). Ours had a soft front leg, a back leg that hardly drove, bent arms at contact, a slow bat and a stop at the end.
