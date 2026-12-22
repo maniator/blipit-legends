@@ -148,10 +148,13 @@ const WITH_UMPIRE = 0.88;
 
 const FRAMES: Record<ShotKind, Frame> = {
   center_field: pitching,
-  plate_zone: ({ upright }) => ({
+  // Tall enough for pitches in the dirt and over the head. A phone is too narrow for the zone in
+  // the middle and the hitter beside it, so they share the picture.
+  plate_zone: ({ upright, focus }) => ({
     position: STATIONS.tight_center,
-    target: [0, 0.95, CONTACT_Z],
-    span: upright ? [1.5, 2.1] : [3.2, 1.9],
+    target: upright ? [(focus?.[0] ?? 0) * 0.32, 0.75, CONTACT_Z] : [0, 0.88, CONTACT_Z],
+    span: upright ? [1.6, 2.1] : [2.8, 1.7],
+    whole: upright,
   }),
   behind_plate: fixed([1.6, 3.6, 13.5], [0, 1.3, -14], [13, 9]),
   behind_pitcher: fixed([1.9, 2.6, -26.5], [0, 1.05, 0], [6.5, 4.6]),

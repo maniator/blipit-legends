@@ -29,6 +29,8 @@ import { type Focus, focusFor } from "../finish/focus";
 import { PictureFinish } from "../finish/PictureFinish";
 import { LiveFeed } from "../seat/LiveFeed";
 import { SeatView } from "../seat/SeatView";
+import { zoneShow } from "../zone/zoneShow";
+import { ZoneView } from "../zone/ZoneView";
 import { ActorPool, SETTING_UP } from "./ActorPool";
 import { BallView } from "./BallView";
 import { comingDown, outOfSight } from "./comingDown";
@@ -103,6 +105,7 @@ export class BroadcastScene {
   private readonly ball: BallView;
   private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
+  private readonly zone: ZoneView;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
   private readonly finish: PictureFinish | null;
@@ -132,6 +135,7 @@ export class BroadcastScene {
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene);
+    this.zone = new ZoneView(scene);
     this.actors = new ActorPool(
       scene,
       library,
@@ -369,6 +373,8 @@ export class BroadcastScene {
     this.renderer.shadowMap.autoUpdate = !filmed;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     this.renderer.shadowMap.autoUpdate = true;
+    const show = frame && zoneShow(frame, { mode: seated ? null : shot, calm: this.calm });
+    if (show) this.zone.draw(this.renderer, this.camera, show);
     if (frame) this.portraits.watch(frame, this.camera);
   }
 
@@ -413,6 +419,7 @@ export class BroadcastScene {
     this.ball.dispose();
     this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
+    this.zone.dispose();
     this.finish?.dispose();
     this.library.dispose();
     this.park.dispose();

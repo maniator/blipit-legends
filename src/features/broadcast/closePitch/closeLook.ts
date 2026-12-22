@@ -1,5 +1,4 @@
 import type { PlateSpot } from "@blipit/engine";
-import type { PitchSpot } from "@feat/broadcast/booth/writer/context";
 import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
 import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 
@@ -20,7 +19,7 @@ export interface CloseLook {
   /** What it was. */
   truth: "strike" | "ball";
   /** The edge it was nearest to, or the side it missed on. */
-  edge: Exclude<PitchSpot, "middle">;
+  edge: "low" | "high" | "inside" | "outside";
   /** How far outside the zone, in half zones; negative inside it. */
   off: number;
   walt: Impression;

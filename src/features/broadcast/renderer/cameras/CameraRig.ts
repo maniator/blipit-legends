@@ -1,4 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript, Shot, ShotKind } from "@feat/broadcast/timeline/types";
 import type { PerspectiveCamera } from "three";
 
@@ -20,9 +21,14 @@ interface View {
 }
 
 /** A clip's own camera, set up for the moment the clip starts. */
-const clipShot = ({ shot, time, elapsed = time }: View): Shot | null =>
+const clipShot = ({ script, shot, time, elapsed = time }: View): Shot | null => {
+  if (!shot) return null;
   // Rounded, or the start would creep with every frame and look like a new shot.
-  shot ? { ...shot, t: Math.round((time - elapsed) * 1000) / 1000 } : null;
+  const t = Math.round((time - elapsed) * 1000) / 1000;
+  const batter = shot.kind === "plate_zone" && script.actors.find(({ role }) => role === "batter");
+  // Which side of the plate the hitter is on decides where the zone goes in the picture.
+  return batter ? { ...shot, t, focus: sampleRoot(batter, t).at } : { ...shot, t };
+};
 
 const REPLAY_ANGLES: ShotKind[] = ["behind_plate", "infield_action", "infield_high"];
 /** Seconds a camera that stays on air takes to come back to the next pitch. */
@@ -52,13 +58,14 @@ const wander = (time: number, seed: number): readonly [x: number, y: number, zoo
   Math.sin(time * 0.41 + seed * 0.6),
 ];
 
-const shotAt = ({ script, time }: View): Shot => {
-  let current: Shot = script.shots[0] ?? { t: 0, kind: "center_field", subject: null };
-  for (const shot of script.shots) {
-    if (shot.t > time) break;
-    current = shot;
+/** The picture a script has on the air at `time`, and when the next one replaces it. */
+export const onAir = (script: PlayScript, time: number): { shot: Shot; until: number } => {
+  let shot: Shot = script.shots[0] ?? { t: 0, kind: "center_field", subject: null };
+  for (const next of script.shots) {
+    if (next.t > time) break;
+    shot = next;
   }
-  return current;
+  return { shot, until: script.shots.find(({ t }) => t > shot.t)?.t ?? Infinity };
 };
 
 /** Cuts between shots and follows smoothly within one. */
@@ -85,7 +92,8 @@ export class CameraRig {
     if (mode === "free") return;
     const { script, time, replaying } = view;
     const own = mode === "auto" ? clipShot(view) : null;
-    const directed = own ?? shotAt(view);
+    const live = onAir(script, time);
+    const directed = own ?? live.shot;
     const directing = own !== null || (mode === "auto" && !replaying);
     let { kind } = directed;
     if (mode !== "auto") kind = mode;
@@ -94,9 +102,8 @@ export class CameraRig {
     const shot: Shot = directing ? directed : { t: directed.t, kind, subject: "ball" };
 
     const upright = this.camera.aspect < 0.85;
-    const next = script.shots.find(({ t }) => t > directed.t)?.t ?? Infinity;
     // A clip ends where it ends, whatever was on the air when.
-    const until = own ? (view.until ?? Infinity) : directing ? next : Infinity;
+    const until = own ? (view.until ?? Infinity) : directing ? live.until : Infinity;
     const assignment = {
       script,
       shot,
