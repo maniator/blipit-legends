@@ -7,6 +7,7 @@
  */
 import "fake-indexeddb/auto";
 
+import { seasonsOfSameLeague } from "@blipit/league";
 import { _resetLockCacheForTests } from "@feat/customTeams/storage/customTeamStore";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +16,7 @@ import type { BallgameDb } from "@storage/db";
 import { createTestDb } from "@test/helpers/db";
 
 import { makeLeagueStore } from "./leagueStore";
+import type { SeasonRecord } from "./types";
 
 vi.mock("@feat/league/sim/runHeadlessGame", () => ({
   runHeadlessGame: vi.fn(),
@@ -200,6 +202,141 @@ describe("createSeason", () => {
       .find({ selector: { seasonId: season.id } })
       .exec();
     expect(pitcherStates).toHaveLength(8);
+  });
+});
+
+describe("playNextSeason", () => {
+  const TEAM_IDS = Array.from({ length: 8 }, (_, i) => `ct_next${i}`);
+
+  const endSeason = async (id: string, status: "complete" | "abandoned" = "complete") => {
+    const doc = await db.seasons.findOne(id).exec();
+    await doc!.patch({ status, completedAt: 5 });
+  };
+
+  /** A finished first season with a managed team. */
+  const playFirstSeason = async () => {
+    for (const id of TEAM_IDS) {
+      await insertTeam(db, id, `Team ${id}`);
+      await insertTeamPlayerFixtures(db, id);
+    }
+    const first = await store.createSeason({
+      ...makeSeasonInput(TEAM_IDS),
+      name: "Coast League",
+      userCustomTeamId: TEAM_IDS[3],
+    });
+    await endSeason(first.id);
+    return first;
+  };
+
+  it("starts a new season with the same teams, managed team and rules", async () => {
+    const first = await playFirstSeason();
+
+    const second = await store.playNextSeason(first.id);
+
+    expect(second).toMatchObject({
+      name: "Coast League · Season 2",
+      status: "active",
+      preset: first.preset,
+      seasonLength: first.seasonLength,
+      leagues: first.leagues,
+      userCustomTeamId: TEAM_IDS[3],
+      currentGameDay: 0,
+    });
+    expect(second.id).not.toBe(first.id);
+    expect(second.masterSeed).not.toBe(first.masterSeed);
+    const teams = await store.getSeasonTeams(second.id);
+    expect(teams.map(({ customTeamId }) => customTeamId).sort()).toEqual(TEAM_IDS);
+    expect(await store.getSeasonGames(second.id, "scheduled")).toHaveLength(56);
+  });
+
+  it("leaves the finished season as it was", async () => {
+    const first = await playFirstSeason();
+    const before = (await db.seasons.findOne(first.id).exec())!.toJSON();
+
+    await store.playNextSeason(first.id);
+
+    expect((await db.seasons.findOne(first.id).exec())!.toJSON()).toEqual(before);
+    expect(await store.getSeasonGames(first.id)).toHaveLength(56);
+  });
+
+  it("takes the rosters as they are now", async () => {
+    const first = await playFirstSeason();
+    const player = await db.players.findOne(`${TEAM_IDS[0]}_lineup_1`).exec();
+    await player!.patch({ name: "New Center Fielder" });
+
+    const second = await store.playNextSeason(first.id);
+
+    const lineupName = async (seasonId: string) => {
+      const team = (await store.getSeasonTeams(seasonId)).find(
+        ({ customTeamId }) => customTeamId === TEAM_IDS[0],
+      );
+      return (team!.rosterSnapshot as { lineup: { name: string }[] }).lineup[0].name;
+    };
+    expect(await lineupName(second.id)).toBe("New Center Fielder");
+    expect(await lineupName(first.id)).toBe(`${TEAM_IDS[0]} Batter`);
+  });
+
+  it("goes on from the latest season, also when an earlier one is asked for", async () => {
+    const first = await playFirstSeason();
+    const second = await store.playNextSeason(first.id);
+    await endSeason(second.id);
+
+    const third = await store.playNextSeason(first.id);
+
+    expect(third.name).toBe("Coast League · Season 3");
+    const seasons = (await db.seasons.find().exec()).map((d) => d.toJSON() as SeasonRecord);
+    expect(seasonsOfSameLeague(first, seasons).map(({ id }) => id)).toEqual([
+      first.id,
+      second.id,
+      third.id,
+    ]);
+  });
+
+  it("starts season 2 again after it was abandoned", async () => {
+    const first = await playFirstSeason();
+    const abandoned = await store.playNextSeason(first.id);
+    await endSeason(abandoned.id, "abandoned");
+
+    const again = await store.playNextSeason(abandoned.id);
+
+    expect(again.name).toBe("Coast League · Season 2");
+  });
+
+  it("starts only one season when asked twice at once", async () => {
+    const first = await playFirstSeason();
+
+    const results = await Promise.allSettled([
+      store.playNextSeason(first.id),
+      store.playNextSeason(first.id),
+    ]);
+
+    expect(results.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
+    expect(await db.seasons.find({ selector: { status: "active" } }).exec()).toHaveLength(1);
+  });
+
+  it("names the deleted teams and starts nothing", async () => {
+    const first = await playFirstSeason();
+    await (await db.teams.findOne(TEAM_IDS[2]).exec())!.remove();
+
+    await expect(store.playNextSeason(first.id)).rejects.toThrow(`Team ${TEAM_IDS[2]}`);
+
+    expect(await db.seasons.find().exec()).toHaveLength(1);
+    expect(await db.seasonTeams.find().exec()).toHaveLength(8);
+  });
+
+  it("refuses a season that is still being played or doesn't exist", async () => {
+    const first = await playFirstSeason();
+    const second = await store.playNextSeason(first.id);
+
+    await expect(store.playNextSeason(second.id)).rejects.toThrow("active season");
+    await expect(store.playNextSeason("s_gone")).rejects.toThrow("no longer exists");
+  });
+
+  it("refuses to go on from a league that never finished a season", async () => {
+    const first = await playFirstSeason();
+    await endSeason(first.id, "abandoned");
+
+    await expect(store.playNextSeason(first.id)).rejects.toThrow("Finish this season");
   });
 });
 
