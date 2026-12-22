@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BallgameDb } from "@storage/db";
 import { createTestDb } from "@test/helpers/db";
 
-import { type EngineGameStoreApi, makeEngineGameStore } from "./engineGameStore";
+import { type EngineGameStoreApi, type KeepResult, makeEngineGameStore } from "./engineGameStore";
 import { engineEventsCollectionConfig, engineGamesCollectionConfig } from "./schema";
 import type { EngineGameRecord } from "./types";
 
@@ -38,6 +38,9 @@ const reopen = async (store: EngineGameStoreApi, id: string): Promise<Running> =
   return opened.running;
 };
 
+const KEPT = { stored: true, unstored: [] } as const satisfies KeepResult;
+const refused = (why: string) => ({ stored: false, why });
+
 let db: BallgameDb;
 let store: EngineGameStoreApi;
 
@@ -57,7 +60,7 @@ const change = async (id: string, patch: Partial<EngineGameRecord>) => {
 
 describe("a game on the new engine", () => {
   it("ends the same when it is closed and reopened again and again", async () => {
-    const neverLeft = await playOn({ ...store, keep: async () => true }, start());
+    const neverLeft = await playOn({ ...store, keep: async () => KEPT }, start());
 
     await store.create({ running: start() });
     let running = await reopen(store, "test-1");
@@ -94,11 +97,11 @@ describe("a game on the new engine", () => {
     await store.create({ running: start() });
     const early = pitch(start());
     const late = await playOn(store, early, ({ book }) => book.next > 50);
-    expect(await store.keep(early)).toBe(false);
+    expect(await store.keep(early)).toEqual(refused("newer"));
     expect((await reopen(store, "test-1")).book).toEqual(late.book);
 
     await playOn(store, late);
-    expect(await store.keep(late)).toBe(false);
+    expect(await store.keep(late)).toEqual(refused("over"));
     expect((await store.read("test-1"))?.status).toBe("final");
   }, 30_000);
 
@@ -108,7 +111,7 @@ describe("a game on the new engine", () => {
     expect(await db.engineEvents.find().exec()).not.toEqual([]);
 
     await store.remove("test-1");
-    expect(await store.keep(pitch(running))).toBe(false);
+    expect(await store.keep(pitch(running))).toEqual(refused("missing"));
 
     expect(await store.open("test-1")).toEqual({ ok: false, why: "missing" });
     expect(await db.engineGames.find().exec()).toEqual([]);
@@ -124,13 +127,44 @@ describe("a game on the new engine", () => {
     const newer = { format: 99, body: { ...body, game: { ...body.game, format: 99 } } };
     await change("test-1", newer);
     expect(await store.open("test-1")).toEqual({ ok: false, why: "newer" });
-    expect(await store.keep(pitch(start()))).toBe(false);
+    expect(await store.keep(pitch(start()))).toEqual(refused("newer"));
     expect(await store.read("test-1")).toMatchObject(newer);
 
     const damaged = { format: 1, body: { ...body, game: { ...body.game, setup: {} } } };
     await change("test-1", damaged as unknown as Partial<EngineGameRecord>);
     expect(await store.open("test-1")).toEqual({ ok: false, why: "damaged" });
     expect((await store.read("test-1"))?.body.game.setup).toEqual({});
+  });
+
+  it("can be deleted when it can't be opened", async () => {
+    await store.create({ running: start() });
+    await playOn(store, start(), ({ book }) => book.innings >= 2);
+    await change("test-1", { body: { game: {}, app: {} } } as unknown as Partial<EngineGameRecord>);
+    await store.remove("test-1");
+    expect(await store.open("test-1")).toEqual({ ok: false, why: "missing" });
+    expect(await store.readHalves("test-1")).toEqual([]);
+  });
+
+  it("that is over in a newer app isn't settled here", async () => {
+    await store.create({ running: start() });
+    await change("test-1", { format: 99, status: "final" });
+    await store.settle("test-1");
+    expect((await store.read("test-1"))?.status).toBe("final");
+  });
+
+  it("leaves no events when it is deleted in the middle of a save", async () => {
+    await store.create({ running: start() });
+    const states: Running[] = [start()];
+    while (states.at(-1)!.closed.length === 0) states.push(pitch(states.at(-1)!));
+    const { engineEvents } = db;
+    const write = engineEvents.storageInstance.bulkWrite.bind(engineEvents.storageInstance);
+    vi.spyOn(engineEvents.storageInstance, "bulkWrite").mockImplementationOnce(async (...args) => {
+      await store.remove("test-1");
+      return write(...args);
+    });
+
+    expect(await store.keep(states.at(-1)!)).toEqual(refused("missing"));
+    expect(await store.readHalves("test-1")).toEqual([]);
   });
 });
 
@@ -139,7 +173,7 @@ describe("the events of a game", () => {
     await store.create({ running: start() });
     const { book } = await playOn(store, start());
     const record = (await store.read("test-1"))!;
-    const halves = await store.readHalves(record);
+    const halves = await store.readHalves("test-1");
     expect(halves.slice(0, 3).map(({ id }) => id)).toEqual([
       "test-1:1:0",
       "test-1:1:1",
@@ -150,7 +184,28 @@ describe("the events of a game", () => {
 
     await store.settle("test-1");
     expect(await store.read("test-1")).toMatchObject({ status: "settled", body: record.body });
-    expect(await store.readHalves(record)).toEqual([]);
+    expect(await store.readHalves("test-1")).toEqual([]);
+    // Deleted rows stay on the disk, so they must be small.
+    const ids = halves.map(({ id }) => id);
+    const rows = await db.engineEvents.storageInstance.findDocumentsById(ids, true);
+    expect(rows).toHaveLength(ids.length);
+    expect(rows.every(({ _deleted, events }) => _deleted && events.length === 0)).toBe(true);
+    await store.remove("test-1");
+    const [row] = await db.engineGames.storageInstance.findDocumentsById(["test-1"], true);
+    expect(row).toMatchObject({ _deleted: true, body: {} });
+    expect(row.body).toEqual({});
+  }, 30_000);
+
+  it("go the next time when settling was cut short", async () => {
+    await store.create({ running: start() });
+    await playOn(store, start());
+    const { storageInstance } = db.engineEvents;
+    vi.spyOn(storageInstance, "bulkWrite").mockRejectedValueOnce(new Error("closed"));
+    await expect(store.settle("test-1")).rejects.toThrow("closed");
+    expect(await store.readHalves("test-1")).not.toEqual([]);
+
+    await store.settle("test-1");
+    expect(await store.readHalves("test-1")).toEqual([]);
   }, 30_000);
 
   it("stay when they don't match the box score", async () => {
@@ -162,7 +217,8 @@ describe("the events of a game", () => {
 
     await store.settle("test-1");
     expect((await store.read("test-1"))?.status).toBe("settled");
-    expect(await store.readHalves(record)).not.toEqual([]);
+    await store.settle("test-1");
+    expect(await store.readHalves("test-1")).not.toEqual([]);
     expect(log).toHaveBeenCalled();
   }, 30_000);
 
@@ -174,6 +230,31 @@ describe("the events of a game", () => {
     expect(await db.engineEvents.find().exec()).not.toEqual([]);
   });
 
+  it("are stored before the game goes on without them", async () => {
+    await store.create({ running: start() });
+    let running = start();
+    while (running.closed.length === 0) running = pitch(running);
+    vi.spyOn(db.engineGames.storageInstance, "bulkWrite").mockRejectedValueOnce(
+      new Error("closed"),
+    );
+    await expect(store.keep(running)).rejects.toThrow("closed");
+    expect(await store.readHalves("test-1")).toHaveLength(1);
+  });
+
+  it("come back to be tried again when they can't be stored, also those of the last one", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await store.create({ running: start() });
+    const end = await playOn({ ...store, keep: async () => KEPT }, start());
+    expect(end.closed).toHaveLength(1);
+    const { storageInstance } = db.engineEvents;
+    vi.spyOn(storageInstance, "bulkWrite").mockRejectedValueOnce(new Error("full"));
+    expect(await store.keep(end)).toEqual({ stored: true, unstored: end.closed });
+    expect((await store.read("test-1"))?.status).toBe("final");
+
+    expect(await store.keep(end)).toEqual(KEPT);
+    expect(await store.readHalves("test-1")).toHaveLength(1);
+  }, 30_000);
+
   it("that can't be stored don't keep the game from being stored", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(db.engineEvents.storageInstance, "bulkWrite").mockRejectedValue(new Error("full"));
@@ -184,7 +265,7 @@ describe("the events of a game", () => {
 });
 
 describe("a device that is full", () => {
-  it("keeps the last good save, whichever write it refuses", async () => {
+  it("keeps the last good save", async () => {
     await store.create({ running: start() });
     const good = await playOn(store, start(), ({ book }) => book.next > 50);
     const write = vi.spyOn(db.engineGames.storageInstance, "bulkWrite");
@@ -194,7 +275,7 @@ describe("a device that is full", () => {
     await expect(store.keep(next)).rejects.toThrow("full");
     expect((await reopen(store, "test-1")).book).toEqual(good.book);
 
-    expect(await store.keep(next)).toBe(true);
+    expect(await store.keep(next)).toEqual(KEPT);
     expect((await reopen(store, "test-1")).book).toEqual(next.book);
   });
 });
@@ -231,14 +312,27 @@ describe("a second tab", () => {
     );
     try {
       await first.create({ running: start() });
+      expect(await second.create({ running: start() })).toBe(false);
       await second.open("test-1");
       const left = await playOn(first, start(), ({ book }) => book.innings >= 2);
 
       const resumed = await reopen(second, "test-1");
       expect(resumed.book).toEqual(left.book);
       const next = pitch(resumed);
-      expect(await second.keep(next)).toBe(true);
+      expect(await second.keep(next)).toEqual(KEPT);
       expect((await reopen(first, "test-1")).book).toEqual(next.book);
+
+      // Writes at the same moment both arrive.
+      const [games] = tabs.map((tab) => tab.engineGames as BallgameDb["engineGames"]);
+      const { storageInstance } = games;
+      const write = storageInstance.bulkWrite.bind(storageInstance);
+      const later = pitch(next);
+      vi.spyOn(storageInstance, "bulkWrite").mockImplementationOnce(async (...args) => {
+        await second.keep(next);
+        return write(...args);
+      });
+      expect(await first.keep(later)).toEqual(KEPT);
+      expect((await reopen(second, "test-1")).book).toEqual(later.book);
     } finally {
       await Promise.all(tabs.map((tab) => tab.close()));
     }

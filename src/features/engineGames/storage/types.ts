@@ -8,6 +8,8 @@ export interface EngineGameBody {
   game: SavedGame;
   /** What the app needs for this game and the engine doesn't hold. Copied at the first pitch. */
   app: Record<string, unknown>;
+  /** The events didn't match the box score, so they weren't deleted when the game was settled. */
+  eventsKept?: true;
 }
 
 /** One game on the new engine, from the first pitch to the final result. */

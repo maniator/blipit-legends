@@ -1,5 +1,7 @@
 import {
   fillObjectDataBeforeInsert,
+  normalizeMangoQuery,
+  prepareQuery,
   type RxCollection,
   type RxDocumentData,
   writeSingle,
@@ -16,6 +18,19 @@ const readAll = async <T>(collection: RxCollection<T>, ids: string[]) =>
 /** The documents with these ids that exist, in no particular order. */
 export async function readStoredDocs<T>(collection: RxCollection<T>, ids: string[]): Promise<T[]> {
   return (await readAll(collection, ids)).filter(({ _deleted }) => !_deleted);
+}
+
+/** The documents that match, as they are on the disk. */
+export async function findStoredDocs<T>(
+  collection: RxCollection<T>,
+  selector: Partial<Record<keyof T & string, string | number>>,
+): Promise<T[]> {
+  const schema = collection.schema.jsonSchema;
+  const mango = { selector: { ...selector, _deleted: false } } as Parameters<
+    typeof normalizeMangoQuery<T>
+  >[1];
+  const query = prepareQuery(schema, normalizeMangoQuery(schema, mango));
+  return (await collection.storageInstance.query(query)).documents;
 }
 
 const MAX_ATTEMPTS = 5;
@@ -61,9 +76,16 @@ export function writeStoredDoc<T>(
   });
 }
 
-/** Deletes a document if it is there. */
-export function removeStoredDoc<T>(collection: RxCollection<T>, id: string): Promise<boolean> {
+/**
+ * Deletes a document if it is there. RxDB keeps deleted documents on the disk with everything in
+ * them, so `emptied` replaces the fields that take up space.
+ */
+export function removeStoredDoc<T>(
+  collection: RxCollection<T>,
+  id: string,
+  emptied: Partial<T>,
+): Promise<boolean> {
   return replaceStored(collection, id, (previous) =>
-    previous && !previous._deleted ? { ...previous, _deleted: true } : null,
+    previous && !previous._deleted ? { ...previous, ...emptied, _deleted: true } : null,
   );
 }

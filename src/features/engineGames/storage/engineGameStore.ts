@@ -6,6 +6,7 @@
  * between, the half inning is played on from the last save and its events are written again.
  */
 import {
+  type ClosedHalf,
   openBook,
   openSaved,
   type Running,
@@ -18,13 +19,28 @@ import { appLog } from "@shared/utils/logger";
 import { deepEqual } from "rxdb";
 
 import { type BallgameDb, getDb } from "@storage/db";
-import { readStoredDocs, removeStoredDoc, writeStoredDoc } from "@storage/storedDocs";
+import {
+  findStoredDocs,
+  readStoredDocs,
+  removeStoredDoc,
+  writeStoredDoc,
+} from "@storage/storedDocs";
 
 import type { EngineEventsRecord, EngineGameBody, EngineGameRecord } from "./types";
 
 export type OpenedEngineGame =
   | { ok: true; running: Running; seasonGameId: string | null; app: EngineGameBody["app"] }
   | { ok: false; why: "missing" | "newer" | "finished" | "damaged" };
+
+/**
+ * Why a game was not stored: it was deleted, it is over, or what is stored is newer, by this game's
+ * own count or because a newer version of the app wrote it.
+ */
+export type NotKept = "missing" | "over" | "newer";
+
+export type KeepResult =
+  /** `unstored` are the half innings that could not be stored. Hand them in again. */
+  { stored: true; unstored: ClosedHalf[] } | { stored: false; why: NotKept };
 
 export interface NewEngineGame {
   running: Running;
@@ -35,15 +51,15 @@ export interface NewEngineGame {
 const halfId = (gameId: string, inning: number, batting: number): string =>
   `${gameId}:${inning}:${batting}`;
 
-/** The ids of every half inning that the game can have events of, in the order they are played. */
-const halfIds = ({ id, body }: EngineGameRecord): string[] => {
-  const innings = Math.max(body.game.book.innings, body.game.book.now.inning);
-  return Array.from({ length: innings * 2 }, (_, i) => halfId(id, Math.floor(i / 2) + 1, i % 2));
+/** Why `game` may not replace what is stored, or null when it may. */
+const reasonNotTo = (stored: EngineGameRecord | undefined, game: SavedGame): NotKept | null => {
+  if (!stored) return "missing";
+  if (stored.format > SAVE_FORMAT) return "newer";
+  const { next } = stored.body.game.book;
+  if (stored.status === "live") return next > game.book.next ? "newer" : null;
+  // The end may be handed in again, for half innings that could not be stored with it.
+  return stored.status === "final" && next === game.book.next ? null : "over";
 };
-
-/** Whether this version of the app may write to the game. A newer one's games are left alone. */
-const isOpenHere = ({ status, format }: EngineGameRecord): boolean =>
-  status === "live" && format <= SAVE_FORMAT;
 
 const withGame = (record: EngineGameRecord, game: SavedGame): EngineGameRecord => ({
   ...record,
@@ -57,15 +73,17 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
   const read = async (id: string): Promise<EngineGameRecord | undefined> =>
     (await readStoredDocs((await getDbFn()).engineGames, [id]))[0];
 
-  const readHalves = async (record: EngineGameRecord): Promise<EngineEventsRecord[]> => {
-    const ids = halfIds(record);
-    const halves = await readStoredDocs((await getDbFn()).engineEvents, ids);
-    return halves.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-  };
+  /** The stored half innings of a game, in the order they were played. */
+  const readHalves = async (gameId: string): Promise<EngineEventsRecord[]> =>
+    (await findStoredDocs((await getDbFn()).engineEvents, { gameId })).sort(
+      (a, b) => a.inning - b.inning || a.batting - b.batting,
+    );
 
-  const removeHalves = async (record: EngineGameRecord): Promise<void> => {
+  const removeHalves = async (gameId: string): Promise<void> => {
     const { engineEvents } = await getDbFn();
-    for (const id of halfIds(record)) await removeStoredDoc(engineEvents, id);
+    for (const { id } of await readHalves(gameId)) {
+      await removeStoredDoc(engineEvents, id, { events: [] });
+    }
   };
 
   /**
@@ -97,32 +115,36 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
     );
   };
 
-  /**
-   * Stores where a game stands now, with the half innings that ended since the last time.
-   * @returns False when there is nothing to update: the game was deleted or is already over, or
-   * what is stored is newer.
-   */
-  const keep = async (running: Running): Promise<boolean> => {
+  /** Stores where a game stands now, with the half innings that ended since the last time. */
+  const keep = async (running: Running): Promise<KeepResult> => {
     const { gameId } = running.game.setup;
     const { engineGames, engineEvents } = await getDbFn();
-    const stored = await read(gameId);
-    if (!stored || !isOpenHere(stored)) return false;
-
     const game = saveGame(running);
-    for (const { inning, batting, events } of running.closed) {
+    const refused = reasonNotTo(await read(gameId), game);
+    if (refused) return { stored: false, why: refused };
+
+    const unstored: ClosedHalf[] = [];
+    for (const half of running.closed) {
+      const { inning, batting, events } = half;
       const id = halfId(gameId, inning, batting);
       try {
         await writeStoredDoc(engineEvents, id, () => ({ id, gameId, inning, batting, events }));
       } catch (err) {
         // A page of history can go missing, but never the game.
         appLog.warn(`[engineGameStore] could not store the events of ${id}:`, err);
+        unstored.push(half);
       }
     }
-    return writeStoredDoc<EngineGameRecord>(engineGames, gameId, (now) =>
-      now && isOpenHere(now) && now.body.game.book.next <= game.book.next
-        ? withGame(now, game)
-        : null,
-    );
+
+    let why: NotKept | null = null;
+    await writeStoredDoc<EngineGameRecord>(engineGames, gameId, (now) => {
+      why = reasonNotTo(now, game);
+      return now && !why ? withGame(now, game) : null;
+    });
+    if (!why) return { stored: true, unstored };
+    // It was deleted meanwhile, so nothing else would ever delete these.
+    if (why === "missing") await removeHalves(gameId);
+    return { stored: false, why };
   };
 
   /** Opens a stored game to play on. Never changes it, also when it can't be opened. */
@@ -142,7 +164,7 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
   /** Whether the events tell the same game as its box score. */
   const matchesItsEvents = async (record: EngineGameRecord): Promise<boolean> => {
     const { setup, book, current } = record.body.game;
-    const halves = await readHalves(record);
+    const halves = await readHalves(record.id);
     try {
       const events = [...halves.flatMap((half) => half.events), ...current];
       return deepEqual(writeBook(openBook(setup), events), book);
@@ -155,26 +177,32 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
   /**
    * Marks a final game as settled, once everything that follows from it is stored. The events are
    * then deleted, because the box score says the same in a tenth of the space. They stay when it
-   * doesn't.
+   * doesn't. Safe to call again, which finishes what was cut short.
    */
   const settle = async (id: string): Promise<void> => {
+    const { engineGames } = await getDbFn();
     const record = await read(id);
-    if (record?.status !== "final") return;
-    const matches = await matchesItsEvents(record);
-    await writeStoredDoc<EngineGameRecord>((await getDbFn()).engineGames, id, (now) =>
-      now ? { ...now, status: "settled", updated: Date.now() } : null,
-    );
-    if (matches) await removeHalves(record);
-    else appLog.warn(`[engineGameStore] the events of ${id} don't match its box score; kept.`);
+    if (!record || record.status === "live" || record.format > SAVE_FORMAT) return;
+    if (record.status === "final") {
+      const matches = await matchesItsEvents(record);
+      if (!matches) {
+        appLog.warn(`[engineGameStore] the events of ${id} don't match its box score; kept.`);
+      }
+      await writeStoredDoc<EngineGameRecord>(engineGames, id, (now) => {
+        if (now?.status !== "final") return null;
+        const body = matches ? now.body : { ...now.body, eventsKept: true as const };
+        return { ...now, body, status: "settled", updated: Date.now() };
+      });
+    }
+    const settled = await read(id);
+    if (settled?.status === "settled" && !settled.body.eventsKept) await removeHalves(id);
   };
 
-  /** Deletes a game and its events. */
+  /** Deletes a game and its events, also when this version of the app can't open it. */
   const remove = async (id: string): Promise<void> => {
-    const record = await read(id);
-    if (!record) return;
-    // The game goes last: it says which events there are.
-    await removeHalves(record);
-    await removeStoredDoc((await getDbFn()).engineGames, id);
+    await removeHalves(id);
+    const emptied = { body: {} } as Partial<EngineGameRecord>;
+    await removeStoredDoc((await getDbFn()).engineGames, id, emptied);
   };
 
   return { create, keep, open, read, readHalves, settle, remove };

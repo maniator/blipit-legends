@@ -2,19 +2,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { claimGame } from "./claimGame";
 
-type Task = (lock: object | null) => unknown;
-
 /** The part of the Web Locks API that is used, for one browser with several tabs. */
 const stubLocks = () => {
-  const held = new Set<string>();
-  const request = async (name: string, _options: object, task: Task) => {
-    if (held.has(name)) return task(null);
-    held.add(name);
-    try {
-      return await task({ name });
-    } finally {
-      held.delete(name);
-    }
+  const lines = new Map<string, Promise<unknown>>();
+  const request = (name: string, { signal }: { signal: AbortSignal }, task: () => unknown) => {
+    const turn = (lines.get(name) ?? Promise.resolve()).then(async () => {
+      // Real browsers take a moment to free a lock.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (!signal.aborted) await task();
+    });
+    lines.set(name, turn);
+    const aborted = new Promise((_, reject) => {
+      signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    });
+    return Promise.race([turn, aborted]);
   };
   vi.stubGlobal("navigator", { locks: { request } });
 };
@@ -28,14 +29,29 @@ describe("claimGame", () => {
     expect(first).not.toBeNull();
     expect(await claimGame("a")).toBeNull();
     expect(await claimGame("b")).not.toBeNull();
+  });
 
-    first!.release();
-    await new Promise((resolve) => setTimeout(resolve));
-    expect(await claimGame("a")).not.toBeNull();
+  it("can be claimed again right after it was released, and while it is being released", async () => {
+    stubLocks();
+    const first = await claimGame("a");
+    await first!.release();
+    const second = await claimGame("a");
+    expect(second).not.toBeNull();
+
+    const third = claimGame("a");
+    void second!.release();
+    expect(await third).not.toBeNull();
   });
 
   it("lets a game be played where the browser can't tell", async () => {
     vi.stubGlobal("navigator", {});
-    expect(await claimGame("a")).not.toBeNull();
+    const claim = await claimGame("a");
+    await claim!.release();
+  });
+
+  it("passes on any other failure", async () => {
+    const request = () => Promise.reject(new Error("no locks here"));
+    vi.stubGlobal("navigator", { locks: { request } });
+    await expect(claimGame("a")).rejects.toThrow("no locks here");
   });
 });
