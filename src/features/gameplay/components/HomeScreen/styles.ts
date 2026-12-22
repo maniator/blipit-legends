@@ -11,8 +11,8 @@ export const HomeContainer = styled.div`
     calc(${({ theme }) => theme.spacing.xxxl} + ${({ theme }) => theme.sizes.bottomBar});
   gap: ${({ theme }) => theme.spacing.lg};
 
-  /* Compact layout for short non-mobile viewports (e.g. 1280×720) so the
-     Contact button clears the fixed audio bar at the bottom of the fold. */
+  /* Compact layout for short non-mobile viewports (e.g. 1280×720) so more
+     of the menu shows above the fixed audio bar. */
   ${mq.shortNotMobile} {
     padding-top: ${({ theme }) => theme.spacing.xs};
     padding-bottom: calc(

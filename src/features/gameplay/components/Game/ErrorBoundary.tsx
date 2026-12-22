@@ -70,7 +70,8 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
   static getDerivedStateFromError(err: unknown): State {
     return {
       hasError: true,
-      message: err instanceof Error ? err.message : String(err),
+      // Some code sets a message that is not text.
+      message: String(err instanceof Error ? err.message : err),
       isChunkLoad: isChunkLoadError(err),
     };
   }

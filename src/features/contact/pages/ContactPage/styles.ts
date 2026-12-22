@@ -34,6 +34,9 @@ export const SubTitle = styled.h2`
 `;
 
 export const ContactLink = styled.a`
+  display: inline-flex;
+  align-items: center;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   color: ${({ theme }) => theme.colors.textLink};
   font-size: ${({ theme }) => theme.fontSizes.xl};
   font-weight: bold;

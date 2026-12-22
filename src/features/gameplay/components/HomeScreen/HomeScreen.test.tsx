@@ -157,6 +157,18 @@ describe("HomeScreen", () => {
     expect(link).toHaveAttribute("target", "_blank");
   });
 
+  it("opens the contact page instead of GitHub when offline", () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const onContact = vi.fn();
+    render(
+      <HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} onContact={onContact} />,
+    );
+    const stayed = !fireEvent.click(screen.getByTestId("home-report-link"));
+    onLine.mockRestore();
+    expect(stayed).toBe(true);
+    expect(onContact).toHaveBeenCalledOnce();
+  });
+
   it("calls onContact when the email button is clicked", () => {
     const onContact = vi.fn();
     render(

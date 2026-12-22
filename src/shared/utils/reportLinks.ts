@@ -7,24 +7,16 @@ export const ISSUE_FORMS_URL = `${NEW_ISSUE_URL}/choose`;
 
 export type IssueForm = "bug_report.yml" | "wrong_play.yml" | "feature_request.yml";
 
-const EMAIL_SUBJECT = "Bug report – BlipIt Baseball Legends";
-const EMAIL_BODY = `**Describe the bug**
-A clear and concise description of what the bug is.
+const EMAIL_SUBJECT = "BlipIt Baseball Legends";
+const EMAIL_BODY = `What happened, or what is your idea?
 
-**To Reproduce**
-Steps to reproduce the behavior:
 
-1. Go to '...'
-2. Click on '....'
-3. See error
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+If something went wrong, what were you doing right before?
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
 
-**Environment (auto-filled)**`;
+
+Filled in by the game:`;
 
 /** An error message can be long, and GitHub refuses links that are too long. */
 const MAX_ERROR_LENGTH = 300;

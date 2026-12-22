@@ -125,12 +125,10 @@ describe("ContactPage", () => {
     const href = emailLink.getAttribute("href") ?? "";
     const decoded = decodeURIComponent(href);
     expect(decoded).toContain("mailto:naftali@lubin.dev");
-    expect(decoded).toContain("Bug report");
+    expect(decoded).toContain("subject=BlipIt Baseball Legends");
     expect(decoded).toContain("Browser/UA:");
     expect(decoded).toContain("URL:");
-    expect(decoded).toContain("**Describe the bug**");
-    expect(decoded).toContain("**To Reproduce**");
-    expect(decoded).toContain("**Expected behavior**");
+    expect(decoded).toContain("What happened, or what is your idea?");
   });
 
   it("fills in the problem code when the data can't be upgraded", () => {

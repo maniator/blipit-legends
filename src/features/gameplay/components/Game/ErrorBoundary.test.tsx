@@ -118,6 +118,18 @@ describe("ErrorBoundary", () => {
       expect(screen.getByRole("button", { name: /hard reload/i })).toBeTruthy();
     });
 
+    it("still shows when the error's message is not text", () => {
+      const ThrowNumber = () => {
+        throw Object.assign(new Error(), { message: 5 });
+      };
+      render(
+        <ErrorBoundary>
+          <ThrowNumber />
+        </ErrorBoundary>,
+      );
+      expectReportLinks("5");
+    });
+
     it("links straight to the GitHub form and to email for persistent errors", () => {
       render(
         <ErrorBoundary>

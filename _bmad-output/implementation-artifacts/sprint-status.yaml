@@ -770,7 +770,7 @@ development_status:
   21-8-report-forms-on-github:
     status: in-progress
     priority: P2
-    description: "Story 21.8: Forms and direct links are built"
+    description: "Story 21.8: PR 413"
 
   epic-21-retrospective:
     status: optional

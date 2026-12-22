@@ -127,6 +127,12 @@ const HomeScreen: React.FunctionComponent<Props> = ({
             href={ISSUE_FORMS_URL}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={(event) => {
+              if (navigator.onLine) return;
+              // GitHub can't open, but the contact page can.
+              event.preventDefault();
+              onContact();
+            }}
             data-testid="home-report-link"
           >
             Report a bug or idea
