@@ -159,7 +159,9 @@ const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
     now.bases.every((r) => r === null || typeof r.id === "string") &&
     now.score.every(Number.isFinite) &&
     isWholePhase(phase) &&
-    [held, waiting, now.asked, current, book.plays, book.decisions].every(Array.isArray) &&
+    [held, waiting, now.asked, now.thrown, current, book.plays, book.decisions].every(
+      Array.isArray,
+    ) &&
     book.teams.every((team) => Array.isArray(team.mound) && isObject(team.batters)) &&
     // The book and the game are saved together, so they must have counted the same events.
     Number.isInteger(nextEvent) &&

@@ -1,20 +1,6 @@
-import type {
-  Hand,
-  Launch,
-  PitchFlight,
-  PitchPlan,
-  PlateSpot,
-  Ratings,
-  Strategy,
-  SwingAnswer,
-} from "../contract";
-import { clamp, exp, hypot } from "../math";
+import type { Hand, PitchFlight, PitchPlan, PlateSpot, Ratings, SeenPitch } from "../contract";
+import { clamp, keep } from "../math";
 import type { Dice } from "../random";
-
-/*
- * A simple pitch, swing and call. Piece 2 ("pitch, swing and call") replaces what is inside
- * these three functions; the rest of the engine only uses their inputs and outputs.
- */
 
 const TYPICAL_SPEED = { fastball: 42, curveball: 35, slider: 37.5, changeup: 37.5 };
 /** Seconds from the first move to the release. */
@@ -24,6 +10,16 @@ export const WINDUP = 0.9;
 export const freshness = (pitches: number, stamina: number): number =>
   clamp(1 - Math.max(0, pitches - 70 - stamina * 1.5) * 0.008, 0.6, 1);
 
+/** How far a pitch ends up from where it was aimed, for an average pitcher. */
+const SCATTER = { x: 0.62, y: 0.62 };
+/** How much higher than it ends up a pitch looks on the way in, and how hard it is to read. */
+const LOOK = {
+  fastball: { drop: -0.04, blur: 0.27 },
+  slider: { drop: 0.12, blur: 0.36 },
+  curveball: { drop: 0.16, blur: 0.36 },
+  changeup: { drop: 0.12, blur: 0.34 },
+};
+
 export const throwPitch = (
   plan: PitchPlan,
   pitcher: Ratings,
@@ -31,108 +27,60 @@ export const throwPitch = (
   fresh: number,
   dice: Dice,
 ): PitchFlight => {
-  const speed =
+  const speed = keep(
     TYPICAL_SPEED[plan.kind] * (0.94 + 0.06 * fresh) * (1 + pitcher.velocity * 0.002) +
-    dice.normal("speed") * 0.6;
-  const wide = 0.66 * (1 - pitcher.control * 0.012) * (1.6 - 0.6 * fresh);
+      dice.normal("speed") * 0.6,
+    3,
+  );
+  const wide = (1 - pitcher.control * 0.006) * (1.6 - 0.6 * fresh);
   const spot = {
-    x: plan.target.x + dice.normal("missX") * wide,
-    y: plan.target.y + dice.normal("missY") * wide,
+    x: keep(plan.target.x + dice.normal("missX") * SCATTER.x * wide, 4),
+    y: keep(plan.target.y + dice.normal("missY") * SCATTER.y * wide, 4),
   };
-  const fooled =
-    (plan.kind === "fastball" ? 0.36 : 0.52) *
-    (1 + pitcher.movement * 0.012) *
-    (1 - batter.contact * 0.012);
+  const { drop, blur } = LOOK[plan.kind];
+  const break_ = 1 + pitcher.movement * 0.0125;
+  const fooled = blur * break_ * (1 - batter.contact * 0.009);
   return {
     kind: plan.kind,
     speed,
-    arrives: 17 / speed,
+    arrives: keep(17 / speed, 4),
     spot,
     seen: {
-      x: spot.x + dice.normal("seenX") * fooled,
-      y: spot.y + dice.normal("seenY") * fooled,
+      x: keep(spot.x + dice.normal("seenX") * fooled, 4),
+      y: keep(spot.y + drop * break_ + dice.normal("seenY") * fooled, 4),
     },
   };
 };
 
-/** The batter's guess of when the ball gets there; off-speed pitches fool it more. */
-export const guessArrival = (flight: PitchFlight, batter: Ratings, dice: Dice): number =>
-  flight.arrives +
-  dice.normal("timing") *
-    (flight.kind === "fastball" ? 0.0125 : 0.0165) *
-    (1 - batter.contact * 0.012);
+/** How far the last pitch pulls a batter's timing toward its own speed. */
+const LEAN = 0.08;
+/** Seconds a batter's timing is off, for a pitch of ordinary speed. */
+const TIMING = { fastball: 0.0136, slider: 0.0142, curveball: 0.0152, changeup: 0.0152 };
 
-export type SwingResult = { hit: "miss" } | { hit: "foul" } | { hit: "fair"; launch: Launch };
-
-const POWER: Record<Strategy, number> = {
-  balanced: 0,
-  aggressive: 0.5,
-  patient: 0,
-  contact: -1.5,
-  power: 2,
-};
-
-/** Contact follows from when and where the bat came through, never from a hit-or-out roll. */
-export const swingAt = (
+/**
+ * The batter's guess of when the ball gets there. Harder pitches leave less time to judge, and a
+ * batter who has just seen a fastball is early on a changeup.
+ */
+export const guessArrival = (
   flight: PitchFlight,
-  swing: Extract<SwingAnswer, { swing: true }>,
   batter: Ratings,
-  side: Hand,
-  strategy: Strategy,
+  before: readonly SeenPitch[],
   dice: Dice,
-): SwingResult => {
-  const late = swing.at - flight.arrives;
-  const above = swing.aim.y - flight.spot.y;
-  const beside = swing.aim.x - flight.spot.x;
-  const off = hypot(late / 0.021, hypot(above / 0.86, beside / 1.25));
-  if (off > 1.14) return { hit: "miss" };
-  // Only a piece of it.
-  if (off > 0.94) return { hit: "foul" };
-  const square = 1 - off * off;
-  const pull = side === "R" ? -1 : 1;
-  const spray = pull * (-late * 4600 + 6) + dice.normal("spray") * 13;
-  // A bat over the ball drives it down, a bat under it lifts it.
-  const angle = 12 - above * 60 + dice.normal("angle") * 11;
-  const speed = clamp(
-    23.5 + 18 * square + batter.power * 0.12 + POWER[strategy] + dice.normal("exit") * 3,
-    12,
-    53,
+): number => {
+  const typical = TYPICAL_SPEED[flight.kind];
+  const last = before[before.length - 1];
+  const lean = last ? 17 / TYPICAL_SPEED[last.kind] - 17 / typical : 0;
+  const hard = (flight.speed / typical) ** 4;
+  return (
+    flight.arrives +
+    lean * LEAN +
+    dice.normal("timing") * TIMING[flight.kind] * hard * (1 - batter.contact * 0.009)
   );
-  if (Math.abs(spray) > 45 || angle > 72 || angle < -55) return { hit: "foul" };
-  return { hit: "fair", launch: { speed, angle, spray } };
 };
 
-export const buntAt = (flight: PitchFlight, batter: Ratings, dice: Dice): SwingResult => {
-  const reach = hypot(flight.spot.x, flight.spot.y);
-  const roll = dice.chance("bunt") + Math.max(0, reach - 1) * 0.4 - batter.contact * 0.005;
-  if (roll > 0.92) return { hit: "miss" };
-  if (roll > 0.68) return { hit: "foul" };
-  return {
-    hit: "fair",
-    launch: {
-      speed: 11 + dice.normal("exit") * 2,
-      angle: roll > 0.62 ? 50 : -20,
-      spray: dice.chance("spray") < 0.5 ? -32 : 32,
-    },
-  };
-};
-
-export const isStrike = (spot: PlateSpot): boolean =>
-  Math.abs(spot.x) <= 1 && Math.abs(spot.y) <= 1;
-/** How far a pitch is from the edge of the zone, inside or out. */
-const fromEdge = (spot: PlateSpot): number => {
-  const x = Math.abs(spot.x) - 1;
-  const y = Math.abs(spot.y) - 1;
-  return x > 0 && y > 0 ? hypot(x, y) : Math.abs(Math.max(x, y));
-};
-/** The umpire sees it right more often the farther it is from the edge. */
-export const umpireSeesStrike = (spot: PlateSpot, dice: Dice): boolean => {
-  const wrong = dice.chance("umpire") < 0.45 * exp(-fromEdge(spot) / 0.13);
-  return isStrike(spot) !== wrong;
-};
 /** A pitch far enough inside to touch the batter. Positive x is first base side. */
 export const hitsBatter = (spot: PlateSpot, side: Hand): boolean =>
-  (side === "R" ? -spot.x : spot.x) > 2.55 && Math.abs(spot.y) < 1.8;
+  (side === "R" ? -spot.x : spot.x) > 2.18 && Math.abs(spot.y) < 2.2;
 /** Chance that the catcher doesn't hold on to it. */
 export const getsAway = (spot: PlateSpot, catcher: Ratings): number =>
   (spot.y < -1.7 ? 0.12 : 0.0025) * (1 - catcher.fielding * 0.02);

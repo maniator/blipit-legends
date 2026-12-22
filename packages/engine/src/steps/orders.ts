@@ -60,6 +60,7 @@ export const bringIn = (
     // Signs and styles were for the batter who left.
     game.now.style = null;
     game.now.order = null;
+    game.now.thrown = [];
   }
   emit(work, {
     type: "changed",
@@ -99,8 +100,12 @@ export const changePitcher = (
     if (slot >= 0) team.batting[slot] = on;
     team.used.push(out);
     takeOverRunner(game, out, on);
-    if (side === batting(game) && slot === team.up) game.now.style = game.now.order = null;
+    if (side === batting(game) && slot === team.up) {
+      game.now.style = game.now.order = null;
+      game.now.thrown = [];
+    }
   }
+  if (side === fielding(game)) game.now.thrown = [];
   if (side === fielding(game) && game.now.going) {
     // The chance was for the arm that has just left.
     game.now.going = null;

@@ -67,11 +67,23 @@ export const choosePitch = (work: Work, answer: AskMap["pitch"]["answer"] | null
       return;
     }
     const d = dice(game);
-    plan = pitcherBrain(game.now, pitcher.ratings, {
-      kind: d.chance("kind"),
-      side: d.chance("side"),
-      height: d.chance("height"),
-    });
+    const { balls, strikes, thrown } = game.now;
+    plan = pitcherBrain(
+      {
+        balls,
+        strikes,
+        thrown,
+        throws: pitcher.throws,
+        bats: batSide(batterNow(game), pitcher),
+        ratings: pitcher.ratings,
+      },
+      {
+        kind: d.chance("kind"),
+        plan: d.chance("plan"),
+        side: d.chance("side"),
+        height: d.chance("height"),
+      },
+    );
   }
   go(work, { at: "delivery", plan });
 };
@@ -131,8 +143,9 @@ export const chooseSwing = (
     }
     const d = dice(game);
     const strategy = now.style ?? now.teams[batting(game)].strategy;
-    const timing = guessArrival(flight, battingRatings(batter), d);
-    swing = batterBrain(context, strategy, timing, d.normal("eager"));
+    const ratings = battingRatings(batter);
+    const timing = guessArrival(flight, ratings, now.thrown, d);
+    swing = batterBrain(context, strategy, timing, d.chance("eager"), ratings.contact);
   }
   go(work, { at: "plate", flight, swing, bunt: swing.swing === "bunt" });
 };
@@ -176,7 +189,7 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
       say("hitBatter");
       return dead(awardFirst(now, batter.id, pitcher.id, "hitByPitch"));
     }
-    const strike = umpireSeesStrike(flight.spot, d);
+    const strike = umpireSeesStrike(flight.spot, game.setup.umpires?.plate, d);
     call = strike ? "calledStrike" : "ball";
     say(call, strike === isStrike(flight.spot));
   } else {
@@ -185,8 +198,13 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
     const result =
       swing.swing === "bunt"
         ? buntAt(flight, ratings, d)
-        : swingAt(flight, swing, ratings, side, strategy, d);
-    if (result.hit === "fair") {
+        : swingAt(
+            flight,
+            swing,
+            { batter: ratings, side, strategy, strikes, protect: now.order === "protect" },
+            d,
+          );
+    if (result.hit === "ball") {
       const { launch } = result;
       // In foul ground it is a foul or an out, and nobody knows which until it comes down.
       const foul = Math.abs(launch.spray) > 45;

@@ -107,3 +107,27 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 - FR-14: a player who does something that isn't routine gives a reason, a chance and the alternative, in a `chose` event. Runners taking an extra base do so already.
 - This change was reviewed, code and game. It found no blocker and nine smaller things: eight are fixed with tests, such as a throw ordered during a dive being lost and a bunt sign that could carry over to the other team. The ninth, unearned runs after a dropped foul fly, is on piece 3's list.
 - After it, 1,000 games are clean, and errors are 0.49 a team per game.
+
+## Piece 2: pitch, swing and call, 2026-12-22
+
+- The pitcher picks a pitch and a target by the count, the batter's side and what this batter has already seen. The ball then misses the target by an amount that depends on control and tiredness. The batter judges where it will cross and when, from a look that a good breaking ball spoils, and swings at what he thinks he sees. Contact, a foul, a miss and how the ball leaves the bat all come from how far off the bat was.
+- `Situation.thrown` is new, agreed with "Replace the game engine": the pitches this batter has seen from this pitcher. It is empty again for a pinch hitter or a new pitcher in the middle of a count.
+- A foul 25 degrees up or more, and no more than 100 degrees from center, is a `Launch` past the foul line, so that a fielder can catch it. Asked for by "Build fielding in new engine".
+- Umpires: each misses at their own rate and has a tight, average or wide zone. Misses happen at the edges.
+- Protect gives up power for contact. So does everyone with two strikes, but much less.
+- The computer runs on a pitch that suits it, not on the first one. The rule uses the count and how far above its threshold the chance is, and no dice.
+- Numbers of a pitch and a hit are rounded where they are made (4 decimals or fewer). It saves about 3 KB in the middle of a long inning.
+- The limit on the live game record went from 80 to 100 KB. One game in 120 reached 84 KB, in an inning of 245 events.
+
+Measured over 1,000 games each. Runs and averages wait for piece 3.
+
+| Teams     | Strikeouts | Looking | Walks | Home runs | Called strikes | Umpire misses | Pitches per batter |
+| --------- | ---------- | ------- | ----- | --------- | -------------- | ------------- | ------------------ |
+| Average   | 22.4%      | 23.9%   | 8.5%  | 1.17      | 30.9%          | 7.0%          | 3.83               |
+| Starter   | 21.5%      | 23.7%   | 8.5%  | 1.16      | 30.6%          | 7.0%          | 3.82               |
+| Generated | 22.7%      | 22.7%   | 8.6%  | 1.05      | 30.5%          | 7.0%          | 3.83               |
+| Strong    | 22.6%      | 25.6%   | 8.2%  | 1.40      | 32.0%          | 7.4%          | 3.83               |
+
+Strong teams hit more home runs than the majors because their hitters are better than their pitchers.
+
+Games won against the same team playing Balanced, 2,400 each: Patient 53.1%, Power 49.9%, Contact 49.5%, Aggressive 49.4%.
