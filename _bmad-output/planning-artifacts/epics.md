@@ -922,7 +922,7 @@ The owner on 2026-12-22: "Can you also have a swarm redesign iconography and the
 
 The owner on 2026-12-22: "we should make issue templates for GitHub than can be linked to instead of the current 'create GitHub issue' link", and Contact should open GitHub in a new tab instead of the contact page.
 
-- **Done when:** GitHub has a form for something broken, one for a play or call that looks wrong, and one for an idea. The home screen and the crash screen lead straight to them in a new tab. Players without a GitHub account can still send an email.
+- **Done when:** GitHub has a form for something broken, one for a play or call that looks wrong, and one for an idea. The home screen and the crash screen lead straight to them in a new tab. The report page keeps the email address, at the end, for players without a GitHub account.
 - **Pull request:** [#413](https://github.com/maniator/blipit-legends/pull/413)
 
 ## Epic 22: Project tools and older open work

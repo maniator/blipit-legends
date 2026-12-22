@@ -38,6 +38,14 @@ describe("ContactPage", () => {
     expect(emailLink).toHaveAttribute("href", expect.stringContaining("body="));
   });
 
+  it("puts email last, after the GitHub forms", () => {
+    renderPage();
+
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(4);
+    expect(links.at(-1)).toBe(screen.getByTestId("contact-page-email-link"));
+  });
+
   describe("GitHub forms", () => {
     const formUrl = (testId: string) => new URL(screen.getByTestId(testId).getAttribute("href")!);
 

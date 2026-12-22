@@ -3,7 +3,7 @@ import * as React from "react";
 import InstalledAppOffer from "@feat/broadcast/components/InstalledAppOffer";
 import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 
-import { Attribution, AttributionLink, GhostLink, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, QuietTextBtn, SecondaryBtn, SecondaryQuietBtn, SectionLabel } from "./styles"; // prettier-ignore
+import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, SecondaryBtn, SecondaryQuietBtn, SectionLabel } from "./styles"; // prettier-ignore
 
 type Props = {
   onNewGame: () => void;
@@ -15,7 +15,7 @@ type Props = {
   onHelp?: () => void;
   /** When provided, shows a "Career Stats" button. */
   onCareerStats?: () => void;
-  /** Opens the contact page, for reports by email. When provided, the menu ends with report links. */
+  /** Opens the contact page. When provided, the menu ends with a report link, which uses it offline. */
   onContact?: () => void;
   /** Active season ID — when set, shows a Continue banner instead of the teaser. */
   activeSeasonId?: string | null;
@@ -123,7 +123,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
       {onContact && (
         <>
           <MenuDivider />
-          <GhostLink
+          <QuietLinkBtn
             href={ISSUE_FORMS_URL}
             target="_blank"
             rel="noopener noreferrer"
@@ -136,10 +136,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
             data-testid="home-report-link"
           >
             Report a bug or idea
-          </GhostLink>
-          <QuietTextBtn onClick={onContact} data-testid="home-contact-button">
-            No GitHub account? Email me
-          </QuietTextBtn>
+          </QuietLinkBtn>
         </>
       )}
     </MenuGroup>

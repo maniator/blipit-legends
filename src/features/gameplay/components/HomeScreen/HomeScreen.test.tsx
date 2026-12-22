@@ -139,9 +139,8 @@ describe("HomeScreen", () => {
     expect(careerIndex).toBeLessThan(manageIndex);
   });
 
-  it("does NOT show the report links when onContact is not provided", () => {
+  it("does NOT show the report link when onContact is not provided", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
-    expect(screen.queryByTestId("home-contact-button")).not.toBeInTheDocument();
     expect(screen.queryByTestId("home-report-link")).not.toBeInTheDocument();
   });
 
@@ -167,15 +166,6 @@ describe("HomeScreen", () => {
     onLine.mockRestore();
     expect(stayed).toBe(true);
     expect(onContact).toHaveBeenCalledOnce();
-  });
-
-  it("calls onContact when the email button is clicked", () => {
-    const onContact = vi.fn();
-    render(
-      <HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} onContact={onContact} />,
-    );
-    fireEvent.click(screen.getByTestId("home-contact-button"));
-    expect(onContact).toHaveBeenCalled();
   });
 
   it("shows creator attribution link", () => {

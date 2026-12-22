@@ -1,4 +1,5 @@
 import { mq } from "@shared/utils/mediaQueries";
+import type * as React from "react";
 import styled from "styled-components";
 
 export const HomeContainer = styled.div`
@@ -146,54 +147,14 @@ export const SecondaryQuietBtn = styled(SecondaryBtn)`
   }
 `;
 
-/** Muted link that looks like a button, for low-priority actions like reporting a bug. */
-export const GhostLink = styled.a`
+/** A link that looks like the quiet menu button. */
+export const QuietLinkBtn = styled(SecondaryQuietBtn).attrs({ as: "a" })<
+  React.AnchorHTMLAttributes<HTMLAnchorElement>
+>`
   display: flex;
   align-items: center;
   justify-content: center;
   text-decoration: none;
-  background: transparent;
-  color: ${({ theme }) => theme.colors.textHint};
-  border: 1px solid ${({ theme }) => theme.colors.borderSubtle};
-  border-radius: ${({ theme }) => theme.radii.md};
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.xl};
-  font-size: ${({ theme }) => theme.fontSizes.sub};
-  font-family: inherit;
-  cursor: pointer;
-  min-height: ${({ theme }) => theme.sizes.btnLg};
-  text-align: center;
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.textFaint};
-    border-color: ${({ theme }) => theme.colors.borderPanel};
-    background: ${({ theme }) => theme.colors.bgSubtle};
-  }
-
-  &:active {
-    background: ${({ theme }) => theme.colors.bgGameDeep};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-  }
-`;
-
-/** Small text button under a menu item, for its less common alternative. */
-export const QuietTextBtn = styled.button`
-  background: none;
-  border: none;
-  color: ${({ theme }) => theme.colors.textHint};
-  cursor: pointer;
-  font-family: inherit;
-  font-size: ${({ theme }) => theme.fontSizes.sub};
-  min-height: ${({ theme }) => theme.sizes.btnLg};
-  text-decoration: underline;
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-  }
 `;
 
 /** Thin rule that visually separates utility actions from main nav buttons. */
