@@ -79,6 +79,12 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Players walk through or stand inside each other         | `timeline/keepApart`                                 |
 | Big screen makes watching from a seat choppy            | `renderer/seat/LiveFeed`, `ballpark/crowd/crowd`     |
 | Coaches without names, teammates in the same number     | `renderer/scene/shirts`                              |
+| Fans' legs and backs go through seats                   | `renderer/ballpark/crowd/seated`                     |
+| Fans' hands hover, claps miss, phones held oddly        | `renderer/ballpark/crowd/seated`, `crowd/joined`     |
+| A viewer sits inside a fan                              | `renderer/ballpark/crowd/clearance`                  |
+| The same face three times near a seat                   | `renderer/ballpark/crowd/neighbours`                 |
+| Eyes in a seat zoom like a telescope                    | `renderer/seat/SeatView`                             |
+| A dropped bat after a walk is followed as a hit         | `renderer/seat/SeatView`                             |
 
 ## Only a person can judge
 

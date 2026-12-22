@@ -3,6 +3,7 @@ import * as React from "react";
 import { playName, track } from "@feat/broadcast/analytics/events";
 import { useBroadcastAnalytics } from "@feat/broadcast/analytics/useBroadcastAnalytics";
 import { useStuckReport } from "@feat/broadcast/analytics/useStuckReport";
+import Binoculars from "@feat/broadcast/components/Binoculars";
 import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
 import { highlightsRow } from "@feat/broadcast/components/highlightsRow";
 import MatchupStrip from "@feat/broadcast/components/MatchupStrip";
@@ -406,6 +407,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             game={shown.teamLabels ?? shown.teams}
           />
         )}
+        {status.phase === "ready" && seated && <Binoculars view={status.scene.seat} />}
         {status.phase === "ready" && !reducedMotion && <ReplayWipe show={show} home={looks[1]} />}
         {ready && (
           <BroadcastOverlay

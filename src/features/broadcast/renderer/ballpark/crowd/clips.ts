@@ -99,7 +99,7 @@ export const CLIPS = {
   crossed: sitting("sit_crossed"),
   forward: sitting("sit_forward"),
   folded: sitting("sit_arms_folded"),
-  armOver: sitting("sit_arm_over"),
+  knees: sitting("sit_knees"),
   drink: sitting(
     "sit_cup",
     (t) => reach("sit_cup", "sit_drink", t, 5.5, 1.3, hold("sit_cup", "cup", t % 5.5 > 2.7)),

@@ -48,27 +48,31 @@ def _dome(skull, edge, thickness, size, crown_lean=-0.12):
     return skull.centre + d * radius[:, None], _grid(rows, cols), around.reshape(-1), frac.reshape(-1)
 
 
+def cap_edge(around):
+    """How far down a cap reaches, in radians from the crown."""
+    return 1.24 + 0.14 * (np.abs(around) / np.pi) ** 1.5
+
+
 def cap(skull, s, size):
-    edge = lambda around: 1.24 + 0.14 * (np.abs(around) / np.pi) ** 1.5
     thick = lambda around, frac: (0.013 + 0.016 * np.cos(frac * np.pi / 2)) * s
-    p, t, around, frac = _dome(skull, edge, thick, size, crown_lean=0.05)
+    p, t, _, _ = _dome(skull, cap_edge, thick, size, crown_lean=0.05)
     return p, t
 
 
-def brim(cap_points, skull, s, size):
-    """Curved bill starting on the cap's front edge."""
+def brim(skull, s, size):
+    """Curved bill that grows out of the cap's edge and runs back into it beside the temples."""
     rows, cols = size
-    a = np.linspace(-0.95, 0.95, cols)
-    f = np.linspace(0, 1, rows)
-    front = cap_points[len(cap_points) * 2 // 3 :]
-    base_y = front[front[:, 2] > front[:, 2].max() - 0.012 * s, 1].min() + 0.004 * s
+    half = 0.98
+    a = np.linspace(-half, half, cols)
+    d = _directions(a, cap_edge(a) - 0.02)
+    # Just inside the cloth of the cap, so that no skin shows between the two.
+    root = skull.centre + d * (skull.reach(d) + 0.011 * s)[:, None]
+    length = 0.074 * s * np.cos(a / half * np.pi / 2) ** 0.55
     points = []
-    for depth in f:
-        d = _directions(a, np.full(cols, 1.24))
-        root = skull.centre + d * (skull.reach(d) + 0.011 * s)[:, None]
+    for depth in np.linspace(0, 1, rows):
         out = root.copy()
-        out[:, 1] = base_y - 0.024 * s * (a / 0.95) ** 2 - depth * 0.034 * s
-        out[:, 2] += depth * 0.088 * s * np.cos(a * 1.2)
+        out[:, 2] += depth * length
+        out[:, 1] -= depth * length * (0.2 + 0.35 * (a / half) ** 2)
         points.append(out)
     p = np.concatenate(points)
     p = np.concatenate([p, p - [0, 0.004 * s, 0]])
@@ -147,13 +151,13 @@ def hand_props(joints, s, fine):
     palm = np.cross(across, along)
     palm /= np.linalg.norm(palm)
     thumbward = across / np.linalg.norm(across)
-    grip = knuckle + palm * 0.045 * s
+    grip = knuckle + palm * 0.05 * s
     yield "cup", _cylinder(grip + thumbward * 0.03, 0.03, 0.043, 0.13, thumbward), "hand_r"
     # Phone: a slab whose face lies along the palm.
     p, t = box(np.zeros(3), np.array([0.037, 0.076, 0.005]))
     basis = np.stack([along, thumbward, np.cross(along, thumbward)], axis=1)
-    yield "phone", (p @ basis.T + grip - palm * 0.012, outward(p, t)), "hand_r"
-    yield "snack", _cylinder(knuckle + along * 0.04 + palm * 0.02, 0.016, 0.016, 0.14, thumbward + along * 0.2, 7), "hand_r"
+    yield "phone", (p @ basis.T + grip + along * 0.014 * s - palm * 0.022 * s, outward(p, t)), "hand_r"
+    yield "snack", _cylinder(knuckle + along * 0.014 * s + palm * 0.034 * s, 0.017, 0.017, 0.15, thumbward, 7), "hand_r"
     yield "finger", _foam_finger(knuckle - along * 0.06, thumbward, along, np.cross(thumbward, along), fine), "hand_r"
 
 
