@@ -44,7 +44,11 @@ const EVERYBODY: [string, CharacterSpec, number][] = [
   ["big first baseman", { ...player, glove: "field", physique: big }, CAP],
   ["slim shortstop", { ...player, glove: "field", physique: slim }, CAP],
   ["batter, flap on the left ear", { ...player, head: "helmet" }, HELMET],
-  ["batter, flap on the right ear", { ...player, look: away, head: "helmet", throws: "L" }, HELMET],
+  [
+    "batter, flap on the right ear",
+    { ...player, look: away, head: "helmet", earFlap: "r" },
+    HELMET,
+  ],
   ["catcher", { ...player, head: "mask", glove: "mitt", catcherGear: true }, CATCHER],
   ["coach", { ...player, id: "coach", kind: "coach" }, CAP],
   ["field umpire", umpire, CAP],

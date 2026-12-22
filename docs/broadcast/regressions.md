@@ -16,6 +16,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | ------------------------------------------------------- | ---------------------------------------------------- |
 | Pitch and mitt not where the game says it went          | `regressions/pitchLocation`                          |
 | Ear guard of a left-handed hitter on the wrong ear      | `regressions/helmets`                                |
+| Left-handed reliever with the glove on his left hand    | `regressions/gloveHand`                              |
 | Pitcher throws toward second                            | `regressions/pitching`, `timeline/facing`            |
 | Pitches, throws and the crouch look keyed by hand       | `regressions/throwing`                               |
 | Backhand drops to a knee; side steps cross the feet     | `regressions/sidesteps`                              |

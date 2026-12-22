@@ -38,7 +38,10 @@ const REFERENCE_LENS = Math.tan((25 * Math.PI) / 180);
 
 const keyOf = (track: ActorTrack): string => {
   const { head, glove, earFlap } = track.equipment;
-  return [track.team ?? "ump", track.playerId ?? track.role, head, glove, earFlap].join(":");
+  // The glove is built onto one hand. Without one, either hand is the same person.
+  const gloved = glove !== "none" && track.throws;
+  const own = track.playerId ?? track.role;
+  return [track.team ?? "ump", own, head, glove, earFlap, gloved].join(":");
 };
 
 /** Metres a second over the ground, measured across a moment so that it changes smoothly. */
