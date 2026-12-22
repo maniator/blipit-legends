@@ -141,10 +141,10 @@ export const tuckUnder = (
 };
 
 /** The skin of a head goes down behind the jersey's buttons: from here on it leans back … */
-const CHEST = 1.48;
+const CHEST = 1.49;
 const CHEST_FADE = 0.05;
 /** … this far, so that no shirt shows it. Shirts of slim people lie closer still. */
-const CHEST_BACK = 0.012;
+const CHEST_BACK = 0.018;
 const SLIM_BACK = 0.012;
 
 /** Keeps the skin below the collar behind the shirt. */

@@ -43,6 +43,16 @@ describe("a ballplayer's frame", () => {
     expect(wider("pants", 0, 0.1, 0.13)).toBeLessThan(1.03);
   });
 
+  it("narrows the waist below a broad chest, less so on heavy players", () => {
+    const jersey = near("jersey");
+    const taper = (heavy: number) => {
+      const { position } = applyShapes(jersey, { heavy });
+      return spread(position, 2, 1.3, 1.4) / spread(position, 2, 1.12, 1.18);
+    };
+    expect(taper(0)).toBeGreaterThan(1.1);
+    expect(taper(1)).toBeLessThan(taper(0));
+  });
+
   it("leaves heads, hats, hands and shoes alone", () => {
     for (const name of ["cap", "helmet", "hand", "shoe", "bat"]) {
       const { position } = applyShapes(near(name), { heavy: 0, lean: 0, power: 0 });

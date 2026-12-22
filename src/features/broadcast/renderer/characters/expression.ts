@@ -28,12 +28,13 @@ type Face = Partial<Record<Expression, number>>;
 const MOODS: Record<Mood, Face> = {
   calm: {},
   focused: { brow_down: 0.8, squint: 0.65, press: 0.45 },
-  // The avatars' own smile only widens the mouth. The reverse of a frown lifts its corners, and a
-  // little of the wince's raised lip shows teeth.
-  happy: { smile: 1.7, frown: -1.8, wince: 0.6, squint: 1, open: 0.2, brow_up: 0.15 },
+  // The avatars' own smile only widens the mouth; the reverse of a frown lifts its corners. The lips
+  // stay shut: every attempt at showing teeth looked pasted on.
+  // An open mouth is a black hole, so even a shout barely parts them.
+  happy: { smile: 0.8, frown: -1, squint: 0.6, brow_up: 0.1 },
   annoyed: { brow_down: 1.1, frown: 0.9, press: 0.5, squint: 0.35, wince: 0.4 },
   tired: { open: 0.32, brow_up: 0.5, squint: 0.2 },
-  shouting: { open: 0.6, smile: 1.4, frown: -1.8, wince: 0.7, brow_up: 0.25, squint: 0.9 },
+  shouting: { open: 0.16, smile: 0.9, frown: -1, brow_up: 0.25, squint: 0.6 },
 };
 
 /** Angle, in radians, at which an eye shape is fully used. */

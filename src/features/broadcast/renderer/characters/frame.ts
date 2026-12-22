@@ -25,6 +25,16 @@ const TRUNK: Record<"side" | "front" | "back", Profile> = {
   front: [[0.9, 0.05], [1.1, 0.08], [1.35, 0.1], [1.5, 0]],
   back: [[0.82, 0.22], [0.95, 0.24], [1.1, 0.08], [1.35, 0.14], [1.5, 0.06], [1.56, 0]],
 };
+/**
+ * The jersey was draped on a straight body, so it hung like a box. An athlete's narrows to the
+ * waist from a broad chest.
+ */
+// prettier-ignore
+const TAPER: Record<"side" | "front" | "back", Profile> = {
+  side: [[0.97, 0], [1.06, -0.1], [1.16, -0.12], [1.28, -0.03], [1.37, 0.04], [1.45, 0.02], [1.5, 0]],
+  front: [[0.98, 0], [1.05, -0.17], [1.15, -0.17], [1.27, -0.05], [1.36, 0.03], [1.46, 0]],
+  back: [[1, 0], [1.13, -0.08], [1.24, 0]],
+};
 /** Legs have each other in the way, so they grow less toward the middle. */
 const INWARD = 0.45;
 
@@ -97,12 +107,21 @@ const pushFrom = (region: string, point: readonly number[]): readonly number[] =
   return leg && push[0] < 0 ? [push[0] * INWARD * room, push[1], push[2]] : push;
 };
 
-const offsets = new WeakMap<PartGeometry, Float32Array>();
+const taperFrom = (region: string, [x, y, z]: readonly number[]): readonly number[] => {
+  if (region !== "trunk") return [0, 0, 0];
+  const deep = z - SPINE_Z;
+  return [x * at(TAPER.side, y), 0, deep * at(deep > 0 ? TAPER.front : TAPER.back, y)];
+};
 
-/** Where every vertex of a part goes when its wearer has a ballplayer's frame. */
-export const ballplayerOffsets = (part: PartGeometry): Float32Array => {
-  const known = offsets.get(part);
-  if (known) return known;
+type Push = typeof pushFrom;
+const known = new Map<Push, WeakMap<PartGeometry, Float32Array>>([
+  [pushFrom, new WeakMap()],
+  [taperFrom, new WeakMap()],
+]);
+
+const offsetsOf = (part: PartGeometry, from: Push): Float32Array => {
+  const kept = known.get(from)!.get(part);
+  if (kept) return kept;
   const out = new Float32Array(part.count * 3);
   for (let i = 0; i < part.count; i++) {
     const [x, y, z] = part.position.subarray(i * 3, i * 3 + 3);
@@ -112,16 +131,25 @@ export const ballplayerOffsets = (part: PartGeometry): Float32Array => {
       const region = REGIONS[part.skinIndex[i * 4 + k]];
       const weight = part.skinWeight[i * 4 + k] / total;
       if (!region || !weight) continue;
-      const push = pushFrom(region, [x * side, y, z]);
+      const push = from(region, [x * side, y, z]);
       out[i * 3] += push[0] * side * weight;
       out[i * 3 + 1] += push[1] * weight;
       out[i * 3 + 2] += push[2] * weight;
     }
   }
-  offsets.set(part, out);
+  known.get(from)!.set(part, out);
   return out;
 };
+
+/** Where every vertex of a part goes when its wearer has a ballplayer's frame. */
+export const ballplayerOffsets = (part: PartGeometry): Float32Array => offsetsOf(part, pushFrom);
+/** The same for an athlete's waist. */
+export const waistOffsets = (part: PartGeometry): Float32Array => offsetsOf(part, taperFrom);
 
 /** How much of that frame someone has: 1 is an ordinary big leaguer. */
 export const frameOf = ({ heavy = 0, lean = 0, power = 0 }: Readonly<Record<string, number>>) =>
   0.85 + 0.6 * power + 0.75 * heavy - 0.55 * lean;
+
+/** How much of that waist: heavy players fill their jerseys. */
+export const waistOf = ({ heavy = 0, power = 0 }: Readonly<Record<string, number>>) =>
+  Math.max(0, 1 + 0.25 * power - 1.7 * heavy);

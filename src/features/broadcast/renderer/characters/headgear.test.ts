@@ -8,6 +8,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 import { makeState } from "@test/testHelpers";
 
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
+import { settleHead } from "./head";
 import { applyShapes } from "./shape";
 import { ABOVE_EARS, HAT_GAP, HatLining, SKULL, tuckChest, tuckUnder } from "./tuck";
 
@@ -154,7 +155,7 @@ it("keeps the skin of every neck behind the shirt, on slim players too", () => {
     const shirt = applyShapes(jersey, { lean }).position;
     for (const [face, { heads }] of assets.faces) {
       const head = heads.get("near")!;
-      const skin = tuckChest(applyShapes(head, { lean }).position, lean);
+      const skin = settleHead(tuckChest(applyShapes(head, { lean }).position, lean));
       let least = Infinity;
       for (let i = 0; i < skin.length; i += 3) {
         const [x, y, z] = skin.subarray(i, i + 3);
