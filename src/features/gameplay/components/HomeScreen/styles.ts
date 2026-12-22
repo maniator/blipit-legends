@@ -59,7 +59,7 @@ export const HomeSubtitle = styled.p`
   color: ${({ theme }) => theme.colors.textSubdued};
   font-size: ${({ theme }) => theme.fontSizes.body};
   margin: 0;
-  max-width: 420px;
+  max-width: 600px;
   line-height: 1.4;
   text-wrap: balance;
   text-align: center;

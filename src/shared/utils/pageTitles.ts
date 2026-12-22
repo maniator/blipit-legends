@@ -9,7 +9,7 @@ const GAME = "BlipIt Baseball Legends";
  * player. The home page and any route missing here keep the title of index.html.
  */
 export const PAGE_TITLES: Record<string, string> = {
-  "/game": "Play Ball!",
+  "/game": "Exhibition Game",
   "/game/league/:seasonGameId": "League Game",
   "/exhibition/new": "New Exhibition Game",
   "/teams": "Manage Teams",
@@ -22,6 +22,7 @@ export const PAGE_TITLES: Record<string, string> = {
   "/stats/:teamId": "Career Stats",
   "/stats/:teamId/players/:playerId": "Player Stats",
   "/stats/players/:playerId": "Player Stats",
+  "/help/*": "Help Page Not Found",
   "/leagues": "Leagues",
   "/leagues/new": "New Season",
   "/leagues/:seasonId": "Season",

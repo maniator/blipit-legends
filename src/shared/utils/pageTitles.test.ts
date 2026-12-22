@@ -49,8 +49,8 @@ it("doesn't keep the last page's title on a page without one", async () => {
 
 it("has a title for every page of the app", () => {
   const source = readFileSync(path.resolve(__dirname, "../../router.tsx"), "utf8");
-  const routes = [...source.matchAll(/\bpath: "([^"*]+)"/g)].map(([, route]) => `/${route}`);
-  // It only sends people on.
-  const pages = routes.filter((route) => route !== "/career-stats");
+  const routes = [...source.matchAll(/\bpath: "([^"]+)"/g)].map(([, route]) => `/${route}`);
+  // These only send people on.
+  const pages = routes.filter((route) => route !== "/career-stats" && route !== "/*");
   expect(Object.keys(PAGE_TITLES).sort()).toEqual(pages.sort());
 });

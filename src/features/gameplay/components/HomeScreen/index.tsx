@@ -46,10 +46,8 @@ const HomeScreen: React.FunctionComponent<Props> = ({
     <HomeLogo>
       <img src="/images/logo.svg" width={867} height={722} alt="BlipIt Baseball Legends" />
     </HomeLogo>
-    {/* Also in src/index.html, for readers that run no scripts. */}
     <HomeSubtitle>
-      Watch a baseball game that plays itself, pitch by pitch, or step in as manager and make the
-      calls. Free in your browser, no download.
+      Watch baseball that plays itself, or step in and manage. Free, no download.
     </HomeSubtitle>
     <InstalledAppOffer />
 

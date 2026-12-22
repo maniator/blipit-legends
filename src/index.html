@@ -65,10 +65,7 @@
             }
           },
           {
-            "@type": [
-              "VideoGame",
-              "WebApplication"
-            ],
+            "@type": "VideoGame",
             "@id": "https://blipit.net/#game",
             "url": "https://blipit.net/",
             "name": "BlipIt Baseball Legends",
@@ -107,6 +104,16 @@
       }
     </script>
 
+    <!-- The game's screens don't scroll as a page, but the text for readers without scripts must. -->
+    <noscript>
+      <style>
+        body {
+          overflow: auto !important;
+          padding: 16px !important;
+        }
+      </style>
+    </noscript>
+
     <!-- PWA / Mobile -->
     <meta name="theme-color" content="#08221f" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -123,7 +130,7 @@
   </head>
   <body>
     <div id="game"></div>
-    <!-- For readers that run no scripts, such as many AI assistants. The home screen says the same. -->
+    <!-- For readers that run no scripts, such as many AI assistants. The home screen says it shorter. -->
     <noscript>
       <h1>BlipIt Baseball Legends</h1>
       <p>
@@ -140,7 +147,7 @@
         <li><a href="/help/manager-mode/">Manager Mode</a></li>
         <li><a href="/help/leagues/">League Mode</a></li>
       </ul>
-      <p><a href="https://gumlark.com">A Gumlark game</a></p>
+      <p><a href="https://gumlark.com/?utm_source=blipit">A Gumlark game</a></p>
     </noscript>
     <script type="module" src="index.tsx"></script>
   </body>
