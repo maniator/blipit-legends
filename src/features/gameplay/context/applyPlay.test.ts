@@ -278,6 +278,30 @@ describe("applyPlay — errors and earned runs", () => {
     expect(pitcher).toMatchObject({ runsAllowed: 1, unearnedRuns: 1 });
   });
 
+  it("the defense gets its missed out back when it retires that runner on a double play", () => {
+    const state = makeGame({
+      missedOuts: 1,
+      baseLayout: [1, 0, 0],
+      baseRunnerIds: ["b9", null, null],
+      unearnedRunnerIds: ["b9"],
+    });
+    const { next } = apply(state, {
+      outcome: "double_play",
+      moves: [
+        { id: "b9", from: 1, to: "out" },
+        { id: "b1", from: 0, to: "out" },
+      ],
+    });
+    expect(next).toMatchObject({ outs: 2, missedOuts: 0 });
+    const { pitcher } = apply(next, {
+      outcome: "home_run",
+      hit: Hit.Homerun,
+      moves: [{ id: "b2", from: 0, to: 4 }],
+      fielded: null,
+    });
+    expect(pitcher).toMatchObject({ runsAllowed: 1, unearnedRuns: 0 });
+  });
+
   it("the next half-inning starts clean", () => {
     const { next } = apply(makeGame({ outs: 2, missedOuts: 1, unearnedRunnerIds: ["b9"] }), {});
     expect(next).toMatchObject({ atBat: 1, missedOuts: 0, unearnedRunnerIds: [] });

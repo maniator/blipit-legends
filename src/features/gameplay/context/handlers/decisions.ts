@@ -84,7 +84,7 @@ export const handleDecisionsAction = (
       }
       const fieldingTeam = state.teamLabels[(1 - (state.atBat as number)) as 0 | 1];
       if (shiftOn)
-        log(`${fieldingTeam} manager: Defensive shift deployed — outfield repositioned.`);
+        log(`${fieldingTeam} manager: Defensive shift on. The infield moves to the pull side.`);
       else log(`${fieldingTeam} manager: Normal alignment restored.`);
       const result = {
         ...state,

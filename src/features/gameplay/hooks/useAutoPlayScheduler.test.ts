@@ -1,6 +1,8 @@
+import * as React from "react";
+
 import * as announceModule from "@feat/gameplay/utils/announce";
 import * as loggerModule from "@shared/utils/logger";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useAutoPlayScheduler } from "./useAutoPlayScheduler";
@@ -376,5 +378,46 @@ describe("paused parameter", () => {
 
     vi.advanceTimersByTime(200);
     expect(handlePitch).toHaveBeenCalled();
+  });
+
+  it("throws one pitch per ready period even when timers fire before React gets to render", () => {
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const pitchedFrom: number[] = [];
+    let release = () => {};
+    const { unmount } = renderHook(() => {
+      const [pitches, setPitches] = React.useState(0);
+      const [shown, setShown] = React.useState(0);
+      release = () => setShown(pitches);
+      useAutoPlayScheduler({
+        gameStarted: true,
+        pendingDecision: null,
+        managerMode: false,
+        gameOver: false,
+        muted: false,
+        speed: 60,
+        paused: shown < pitches,
+        handlePitch: () => {
+          pitchedFrom.push(pitches);
+          setPitches(pitches + 1);
+        },
+        inning: 1,
+        atBat: 0,
+      });
+    });
+
+    // Outside act, React schedules its work and does it later, as in a browser that is behind.
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      vi.advanceTimersByTime(600);
+      expect(pitchedFrom).toEqual([0]);
+      env.IS_REACT_ACT_ENVIRONMENT = true;
+      act(() => release());
+      env.IS_REACT_ACT_ENVIRONMENT = false;
+      vi.advanceTimersByTime(600);
+      expect(pitchedFrom).toEqual([0, 1]);
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = true;
+      unmount();
+    }
   });
 });

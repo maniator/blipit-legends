@@ -1,0 +1,309 @@
+import type { BoothLine, Energy } from "@feat/broadcast/booth/types";
+import type { State } from "@feat/gameplay/context/index";
+import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+
+import type { BattedBall, Booth, PitchSpot } from "./context";
+import { pbp, PRIORITY } from "./context";
+import { positionWord, spokenPlayer } from "./names";
+import { CONTACT, FLIGHT_RADIO } from "./phrases/contact";
+import * as PITCH from "./phrases/pitches";
+import * as RES from "./phrases/results";
+import type { Tokens } from "./tokens";
+import { countWords, flag, viewTokens } from "./tokens";
+import type { BoothView } from "./view";
+import { buildView } from "./view";
+import { listOf, spell } from "./words";
+
+type Contact = NonNullable<PitchEvent["contact"]>;
+
+const TOWARD: Record<BattedBall["toward"], { field: string; side: string; chaser: string }> = {
+  left: { field: "to left field", side: "to the left side", chaser: "the left fielder" },
+  left_center: { field: "to left-center", side: "to the left side", chaser: "the center fielder" },
+  center: { field: "to center field", side: "up the middle", chaser: "the center fielder" },
+  right_center: {
+    field: "to right-center",
+    side: "to the right side",
+    chaser: "the center fielder",
+  },
+  right: { field: "to right field", side: "to the right side", chaser: "the right fielder" },
+};
+/** The third out has its own lines. */
+const OUT_NUMBER = ["", "one out", "two down", ""];
+const BASE = ["first", "second", "third"] as const;
+
+const fielderName = (booth: Booth, view: BoothView, ball?: BattedBall): string | undefined => {
+  const role = ball?.fielder;
+  const position = role ? positionWord(role) : undefined;
+  if (!role || !position) return undefined;
+  const slot = view.state.lineupPositions[view.fielding]?.indexOf(role) ?? -1;
+  const id = role === "P" ? view.pitcherId : view.state.lineupOrder[view.fielding]?.[slot];
+  const player = id ? spokenPlayer(view.state, view.fielding, id) : null;
+  if (!player?.named) return `the ${position}`;
+  const introduce = booth.style === "radio" || booth.deck.roll("fielder") < 0.4;
+  return introduce ? `the ${position} ${player.short}` : player.short;
+};
+
+const ballTokens = (ball?: BattedBall): Tokens => ({
+  toward: ball && TOWARD[ball.toward].field,
+  towardSide: ball && TOWARD[ball.toward].side,
+  ifGap: flag(ball?.toward === "left_center" || ball?.toward === "right_center"),
+});
+
+/** The ball is off the bat. Takes no outcome on purpose, so it cannot give one away. */
+export const contact = (
+  booth: Booth,
+  presented: State,
+  kind: Contact,
+  ball?: BattedBall,
+): BoothLine[] => {
+  const view = buildView(presented);
+  const tokens = {
+    ...viewTokens(view),
+    ...ballTokens(ball),
+    // Outfielder in the ball's path, whoever ends up with it.
+    fielder: ball && TOWARD[ball.toward].chaser,
+  };
+  const energy: Energy =
+    kind === "deep_fly" ? "excited" : kind === "line_drive" ? "excited" : "engaged";
+  const call = booth.deck.draw(CONTACT[kind], tokens, { maxSeconds: booth.available });
+  const flight =
+    booth.style === "radio" && booth.available > 4
+      ? booth.deck.draw(FLIGHT_RADIO[kind] ?? [], tokens)
+      : null;
+  return pbp(flight ? `${call} ${flight}` : call, energy, PRIORITY.call);
+};
+
+/** The hitter's view of the game just after the play, before sides change. */
+export const settledState = (event: PitchEvent | StealEvent): State => {
+  const { before, after } = event;
+  if (event.kind === "steal" && !event.endsHalf) return after;
+  return {
+    ...after,
+    inning: before.inning,
+    atBat: before.atBat,
+    batterIndex: before.batterIndex,
+    outs: Math.min(3, before.outs + event.outs),
+  };
+};
+
+const countCall = (booth: Booth, event: PitchEvent, tokens: Tokens): BoothLine[] => {
+  const { deck, style } = booth;
+  const { before, after, outcome } = event;
+  const radio = style === "radio";
+  const full = after.balls === 3 && after.strikes === 2;
+  const tense = after.balls === 3 || after.strikes === 2;
+  const quiet = !radio && !tense && deck.roll("quiet") < (outcome === "ball" ? 0.45 : 0.25);
+  if (quiet) return [];
+  const [plain, extra] =
+    outcome === "ball"
+      ? [PITCH.BALL, PITCH.BALL_RADIO]
+      : outcome === "foul"
+        ? [PITCH.FOUL, PITCH.FOUL_RADIO]
+        : outcome === "called_strike"
+          ? [PITCH.CALLED, PITCH.CALLED_RADIO]
+          : [PITCH.WHIFF, PITCH.WHIFF_RADIO];
+  const same = before.balls === after.balls && before.strikes === after.strikes;
+  const bank = full && !same ? PITCH.FULL_COUNT : radio ? [...plain, ...extra] : plain;
+  const text = deck.draw(
+    bank,
+    {
+      ...tokens,
+      count: countWords(after.balls, after.strikes),
+      ballNumber: spell(after.balls),
+      strikeNumber: spell(after.strikes),
+      ifSame: flag(same),
+    },
+    { maxSeconds: booth.available },
+  );
+  return pbp(text, full ? "engaged" : "calm", PRIORITY.call);
+};
+
+/** When we know who scored, say who. */
+const bySpecifics = (bank: readonly string[], tokens: Tokens): readonly string[] =>
+  tokens.scorer || tokens.scorers ? bank.filter((t) => t.includes("{scorer")) : bank;
+
+const scoringLines = (booth: Booth, event: PitchEvent, tokens: Tokens): BoothLine[] => {
+  const { deck } = booth;
+  const { before, after, battingTeam: team, runs } = event;
+  const other = (1 - team) as 0 | 1;
+  const wasBy = before.score[team] - before.score[other];
+  const isBy = after.score[team] - after.score[other];
+  const homer = event.result === "homerun";
+  const lines: BoothLine[] = [];
+  if (homer && runs < 4) {
+    lines.push(
+      ...pbp(deck.draw(RES.HOMER_SIZE[runs === 1 ? "one" : "many"], tokens), "excited", 7),
+    );
+  } else if (!homer && event.result !== "sacrifice_fly") {
+    lines.push(
+      ...pbp(
+        deck.draw(bySpecifics(RES.SCORING[runs === 1 ? "one" : "many"], tokens), tokens),
+        "excited",
+        9,
+      ),
+    );
+  }
+  const first = before.score[0] + before.score[1] === 0;
+  const bank =
+    isBy === 0
+      ? RES.SWING_OF_SCORE.tied
+      : wasBy <= 0 && isBy > 0
+        ? first && before.inning <= 5
+          ? [...RES.SWING_OF_SCORE.first, ...RES.SWING_OF_SCORE.ahead]
+          : RES.SWING_OF_SCORE.ahead
+        : RES.SWING_OF_SCORE.plain;
+  const swing = isBy === 0 || (wasBy <= 0 && isBy > 0);
+  lines.push(...pbp(deck.draw(bank, tokens), swing ? "excited" : "engaged", PRIORITY.score));
+  return lines;
+};
+
+const finalCall = (booth: Booth, event: PitchEvent | StealEvent, tokens: Tokens): BoothLine[] => {
+  const winner = event.after.score[0] > event.after.score[1] ? "away" : "home";
+  const t: Tokens = { ...tokens };
+  for (const [key, value] of Object.entries(tokens)) {
+    if (key === winner || key.startsWith(`${winner}:`)) t[key.replace(winner, "winner")] = value;
+  }
+  return pbp(booth.deck.draw(RES.FINAL_OUT, t), "electric", PRIORITY.score);
+};
+
+const pitchTokens = (
+  booth: Booth,
+  view: BoothView,
+  event: PitchEvent,
+  ball?: BattedBall,
+  spot?: PitchSpot,
+): Tokens => {
+  const words = event.pitchType ? PITCH.PITCH_WORDS[event.pitchType] : [];
+  const scored = event.moves.filter((m) => m.to === "home" && m.from !== "batter");
+  const known = scored.flatMap((m) =>
+    m.playerId ? [spokenPlayer(view.state, view.batting, m.playerId).short] : [],
+  );
+  const complete = known.length === scored.length;
+  const grounder = event.contact === "weak_grounder" || event.contact === "hard_grounder";
+  const left = event.moves.filter((m) => typeof m.to === "number").length;
+  // "The first baseman to first" is not a throw.
+  const fielder =
+    event.result === "ground_out" && (ball?.fielder === "1B" || ball?.fielder === "batter")
+      ? undefined
+      : fielderName(booth, view, ball);
+  return {
+    ...viewTokens(view),
+    ...ballTokens(ball),
+    fielder,
+    pitch: words[Math.floor(booth.deck.roll("pitch") * words.length)],
+    outNumber: OUT_NUMBER[view.state.outs] || undefined,
+    runs: spell(event.runs),
+    scorer: complete && known.length === 1 ? known[0] : undefined,
+    scorers: complete && known.length > 1 ? listOf(known) : undefined,
+    left: left > 0 ? spell(left) : undefined,
+    tiedAt: spell(view.state.score[0]),
+    ifGround: flag(grounder),
+    ifAir: flag(!grounder && event.contact !== "bunt"),
+    ifLow: flag(spot === "low"),
+    ifHigh: flag(spot === "high"),
+    ifInside: flag(spot === "inside"),
+    ifOutside: flag(spot === "outside"),
+    ifMiddle: flag(spot === "middle"),
+    ifCorner: flag(spot !== undefined && spot !== "middle"),
+  };
+};
+
+const outcomeBank = (event: PitchEvent): readonly string[] => {
+  const { result, outcome, endsGame, runs } = event;
+  const walkOff = endsGame && event.battingTeam === 1 && runs > 0;
+  if (walkOff) return result === "homerun" ? RES.WALK_OFF_HOMER : RES.WALK_OFF;
+  if (result === "walk") {
+    if (outcome === "intentional_walk") return PITCH.INTENTIONAL_WALK;
+    return runs > 0 ? PITCH.WALK_FORCES_RUN : PITCH.WALK;
+  }
+  if (result === "strikeout") {
+    if (outcome === "called_strike") return PITCH.STRIKEOUT_LOOKING;
+    return event.swung ? PITCH.STRIKEOUT_SWINGING : PITCH.STRIKEOUT_BUNT;
+  }
+  if (result === "homerun" && runs === 4) return RES.GRAND_SLAM;
+  return RES.RESULT[result!];
+};
+
+const callEnergy = (event: PitchEvent): Energy => {
+  const { result, runs, endsGame, before, after, battingTeam: team } = event;
+  const other = (1 - team) as 0 | 1;
+  const swing =
+    runs > 0 &&
+    before.score[team] <= before.score[other] &&
+    after.score[team] >= after.score[other];
+  if (result === "homerun" || (endsGame && runs > 0)) return "electric";
+  if (result === "triple" || (swing && before.inning >= 7)) return "electric";
+  if (result === "double_play" || result === "double" || runs > 0) return "excited";
+  if (result === "strikeout") return after.outs === 0 || before.inning >= 7 ? "excited" : "engaged";
+  if (result === "single" || result === "line_out") return "engaged";
+  return "calm";
+};
+
+export const pitchResult = (
+  booth: Booth,
+  event: PitchEvent,
+  ball?: BattedBall,
+  spot?: PitchSpot,
+): BoothLine[] => {
+  const view = buildView(settledState(event));
+  const tokens = pitchTokens(booth, view, event, ball, spot);
+  if (!event.result) return countCall(booth, event, tokens);
+
+  const { deck, available } = booth;
+  const energy = callEnergy(event);
+  const lines = pbp(
+    deck.draw(outcomeBank(event), tokens, { maxSeconds: available }),
+    energy,
+    PRIORITY.call,
+  );
+  const walkOff = event.endsGame && event.battingTeam === 1 && event.runs > 0;
+  if (walkOff) return lines;
+  if (event.runs > 0) {
+    booth.sinceReset = 0;
+    lines.push(...scoringLines(booth, event, tokens));
+  }
+  if (event.endsGame) return [...lines, ...finalCall(booth, event, tokens)];
+  if (event.endsHalf) {
+    const bank = tokens.left
+      ? [...RES.LAST_OUT.stranded, ...RES.LAST_OUT.retired]
+      : RES.LAST_OUT.retired;
+    lines.push(...pbp(deck.draw(bank, tokens), "engaged", PRIORITY.setup - 1));
+  }
+  return lines;
+};
+
+export const stealResult = (booth: Booth, event: StealEvent): BoothLine[] => {
+  const view = buildView(settledState(event));
+  const move = event.moves.find((m) => (event.success ? m.to !== m.from : m.to === "out"));
+  const target = event.success ? move?.to : move?.outAt;
+  // Nobody steals home, so the base is always one of the three with a name.
+  const runner = move?.playerId
+    ? spokenPlayer(view.state, view.batting, move.playerId).short
+    : "the runner";
+  const tokens: Tokens = {
+    ...viewTokens(view),
+    runner,
+    base: typeof target === "number" && target !== 3 ? BASE[target] : undefined,
+    outNumber: OUT_NUMBER[event.before.outs + event.outs] || undefined,
+  };
+  const bank = event.success ? RES.STEAL.safe : RES.STEAL.out;
+  const lines = pbp(
+    booth.deck.draw(bank, tokens, { maxSeconds: booth.available }),
+    "excited",
+    PRIORITY.call,
+  );
+  if (event.endsGame) return [...lines, ...finalCall(booth, event, tokens)];
+  if (event.endsHalf) {
+    lines.push(
+      ...pbp(booth.deck.draw(RES.LAST_OUT.retired, tokens), "engaged", PRIORITY.setup - 1),
+    );
+  }
+  return lines;
+};
+
+/** Runner breaks: everyone can see it, nobody knows how it ends. */
+export const runnerGoes = (booth: Booth): BoothLine[] =>
+  pbp(booth.deck.draw(RES.STEAL.go, {}, { maxSeconds: booth.available }), "excited", PRIORITY.call);
+
+export const reactionTokens = (booth: Booth, event: PitchEvent): Tokens =>
+  pitchTokens(booth, buildView(settledState(event)), event);

@@ -1,5 +1,5 @@
 import type { FieldPosition } from "./field";
-import { fieldDirection, isWarningTrack } from "./field";
+import { fieldDirection, isOutfielder, isWarningTrack } from "./field";
 import type { PlayResult } from "./resolveBallInPlay";
 
 /** Finishes "Grounder to ...". */
@@ -36,7 +36,9 @@ const midSentence = (name: string): string =>
 
 /** What kind of ball it was, for example "Line drive". */
 const ballWord = ({ launch, flight, fielded }: PlayResult): string => {
-  if (launch.launchAngle < 7 && !fielded?.caught)
+  // A low liner that an infielder picks up has bounced, so nobody would call it a line drive.
+  const bounced = fielded && !fielded.caught && !isOutfielder(fielded.fielder.position);
+  if (!fielded?.caught && launch.launchAngle < (bounced ? 24 : 7))
     return launch.exitVelocityMph > 90 ? "Hard grounder" : "Grounder";
   if (launch.launchAngle < 24) return "Line drive";
   if (launch.launchAngle >= 50) return "Pop-up";
@@ -45,8 +47,9 @@ const ballWord = ({ launch, flight, fielded }: PlayResult): string => {
 
 /** Tag-ups on a fly out. A run is announced on its own line. */
 const tagUpLines = ({ moves, isSacFly }: PlayResult): string[] => {
-  if (isSacFly) return ["Sacrifice fly."];
-  return moves.some((m) => m.from === 2 && m.to === 3) ? ["The runner tags and takes third."] : [];
+  const takesThird = moves.some((m) => m.from === 2 && m.to === 3);
+  if (isSacFly) return [`Sacrifice fly.${takesThird ? " The other runner takes third." : ""}`];
+  return takesThird ? ["The runner tags and takes third."] : [];
 };
 
 /** A runner who took two bases on a single. A run is announced on its own line. */
@@ -161,6 +164,8 @@ export const describePlay = (
     }
   } else if (dive) {
     lines.push(`Diving stop by ${midSentence(who)}, but the batter beats it out. Infield single!`);
+  } else if (launch.launchAngle >= 24) {
+    lines.push(`${ball} drops in near ${to}. Base hit!`);
   } else {
     lines.push(
       play.plays.length > 0 && play.plays[0].margin > -0.5
@@ -169,6 +174,9 @@ export const describePlay = (
     );
   }
   if (!play.error) lines.push(...extraBaseLines(play, bases));
-  if (play.error) lines.push(`${who} misplays it! Error, and everyone moves up.`);
+  if (play.error) {
+    const whoMoves = play.moves.length > 1 ? "everyone moves up" : "the batter takes another base";
+    lines.push(`${who} misplays it! Error, and ${whoMoves}.`);
+  }
   return lines;
 };

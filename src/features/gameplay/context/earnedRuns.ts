@@ -45,6 +45,16 @@ export const passUnearnedStatus = (
     : unearned;
 };
 
+/**
+ * Missed outs still owed after runners were put out. An error lets a batter on who
+ * should have been out, so once that runner is out the defense has its out back.
+ */
+export const missedOutsAfter = (state: State, retiredIds: Array<string | null>): number => {
+  const unearned = state.unearnedRunnerIds ?? [];
+  const regained = retiredIds.filter((id) => id !== null && unearned.includes(id)).length;
+  return Math.max(0, (state.missedOuts ?? 0) - regained);
+};
+
 /** Forgets runners who have left the bases, so their next time on starts clean. */
 export const pruneUnearnedRunners = (state: State): string[] =>
   (state.unearnedRunnerIds ?? []).filter((id) => state.baseRunnerIds?.includes(id));

@@ -1,0 +1,297 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createStadiumAudio } from ".";
+import { FakeAudioContext } from "./fakeAudio.testHelper";
+import type { StadiumAudio } from "./types";
+
+/** Vendors, fans and whistles come and go on their own. */
+const LIFE = /^(fan|vendor|scatter|whistle)_/;
+
+const settle = async () => {
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+};
+
+describe("createStadiumAudio", () => {
+  let audio: StadiumAudio;
+  const context = () => FakeAudioContext.latest!;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    FakeAudioContext.latest = null;
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    vi.stubGlobal("fetch", (url: string) =>
+      Promise.resolve({
+        ok: true,
+        arrayBuffer: () => Promise.resolve({ name: /([^/]+)\.mp3$/.exec(url)![1] }),
+      }),
+    );
+    audio = createStadiumAudio({ identity: "Mesa Foxes" });
+  });
+  afterEach(() => {
+    audio.dispose();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const unlock = async () => {
+    await audio.unlock();
+    await settle();
+    return context();
+  };
+
+  it("is silent and harmless before a gesture", () => {
+    audio.playSound("bat_solid", [0, 1, 0], 1);
+    audio.playUmpire("strike");
+    audio.playCrowd("cheer", 1, 1);
+    audio.setPaused(true);
+    audio.setPaused(false);
+    audio.fadeOrgan(1);
+    audio.flush();
+    expect(audio.playOrgan("run", { maxDuration: 10 })).toBe(0);
+    expect(audio.boothInput()).toBeNull();
+    expect(FakeAudioContext.latest).toBeNull();
+  });
+
+  it("survives a browser without Web Audio", async () => {
+    vi.stubGlobal("AudioContext", undefined);
+    await expect(audio.unlock()).resolves.toBeUndefined();
+    expect(audio.playOrgan("run", { maxDuration: 10 })).toBe(0);
+  });
+
+  it("keeps working when the clips cannot be downloaded", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+    const ctx = await unlock();
+    audio.playCrowd("cheer", 1, 1);
+    audio.playUmpire("out");
+    expect(ctx.sounding()).toEqual([]);
+    expect(audio.playOrgan("run", { maxDuration: 10 })).toBeGreaterThan(1);
+  });
+
+  it("starts the crowd hum once and offers the booth an input", async () => {
+    const ctx = await unlock();
+    await unlock();
+    expect(
+      ctx
+        .sounding()
+        .filter((name) => !LIFE.test(name))
+        .sort(),
+    ).toEqual(["bed_high", "bed_low"]);
+    expect(audio.boothInput()).not.toBeNull();
+  });
+
+  it("fills the time between pitches, and stops when the crowd is muted", async () => {
+    const ctx = await unlock();
+    const moments = () =>
+      ctx.nodes.filter((node) => LIFE.test(node.buffer?.name ?? "") && node.startedAt !== null);
+    ctx.advance(60);
+    const starts = moments().map((node) => node.startedAt!);
+    expect(starts.length).toBeGreaterThan(10);
+    const gaps = starts.slice(1).map((at, i) => at - starts[i]);
+    expect(Math.max(...gaps)).toBeLessThan(9);
+    audio.setVolume("crowd", 0);
+    ctx.advance(1);
+    const before = moments().length;
+    ctx.advance(60);
+    expect(moments().length).toBe(before);
+    expect(ctx.sounding()).toEqual([]);
+    audio.setVolume("crowd", 1);
+    ctx.advance(20);
+    expect(moments().length).toBeGreaterThan(before);
+  });
+
+  it("schedules nothing on a channel at 0", async () => {
+    (["crowd", "effects", "music", "pa"] as const).forEach((channel) =>
+      audio.setVolume(channel, 0),
+    );
+    const ctx = await unlock();
+    audio.playCrowd("roar", 1, 1);
+    audio.playSound("bat_solid", null, 1);
+    audio.playUmpire("strike");
+    expect(audio.playOrgan("pregame", { maxDuration: 30 })).toBe(0);
+    expect(ctx.sounding()).toEqual([]);
+    expect(ctx.keysBetween(0, 99)).toBe(0);
+  });
+
+  it("stops the organ and its clapping when music is muted, and leaves the crowd alone", async () => {
+    const ctx = await unlock();
+    audio.playOrgan("clap", { maxDuration: 12 });
+    expect(ctx.sounding().some((name) => name.startsWith("clap_"))).toBe(true);
+    audio.setVolume("music", 0);
+    ctx.advance(0.5);
+    expect(
+      ctx
+        .sounding()
+        .filter((name) => !LIFE.test(name))
+        .sort(),
+    ).toEqual(["bed_high", "bed_low"]);
+  });
+
+  it("freezes the clock on pause and carries on from the same place", async () => {
+    const ctx = await unlock();
+    audio.playOrgan("half_inning", { maxDuration: 30 });
+    audio.setPaused(true);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(ctx.state).toBe("suspended");
+    audio.setPaused(false);
+    await settle();
+    expect(ctx.state).toBe("running");
+    ctx.advance(12);
+    expect(ctx.keysBetween(10, 14)).toBeGreaterThan(5);
+  });
+
+  it("does not freeze after a pause that was undone at once", async () => {
+    const ctx = await unlock();
+    audio.setPaused(true);
+    audio.setPaused(false);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(ctx.state).toBe("running");
+  });
+
+  it("stays paused when unlocked while paused", async () => {
+    audio.setPaused(true);
+    expect((await unlock()).state).toBe("suspended");
+  });
+
+  it("flush silences one-shots, music and later notes but not the hum", async () => {
+    const ctx = await unlock();
+    audio.playCrowd("roar", 1, 1);
+    audio.playUmpire("strikeout");
+    audio.playOrgan("stretch", { maxDuration: 45 });
+    ctx.advance(6);
+    audio.flush();
+    ctx.advance(1);
+    expect(
+      ctx
+        .sounding()
+        .filter((name) => !LIFE.test(name))
+        .sort(),
+    ).toEqual(["bed_high", "bed_low"]);
+    const from = ctx.currentTime;
+    ctx.advance(30);
+    expect(ctx.keysBetween(from + 5, from + 30)).toBe(0);
+  });
+
+  it("announces the stretch before the organ comes in, within the time allowed", async () => {
+    const ctx = await unlock();
+    const seconds = audio.playOrgan("stretch", { maxDuration: 45 });
+    expect(seconds).toBeLessThanOrEqual(45);
+    expect(ctx.sounding()).toContain("pa_stretch");
+    expect(ctx.sounding()).toContain("singalong");
+    expect(ctx.keysBetween(0, 5)).toBe(0);
+    expect(ctx.keysBetween(5, 9)).toBeGreaterThan(5);
+  });
+
+  it("drops the announcement rather than the music when time is short", async () => {
+    const ctx = await unlock();
+    const seconds = audio.playOrgan("pitching_change", { maxDuration: 9 });
+    expect(ctx.sounding()).not.toContain("pa_pitching_change");
+    expect(seconds).toBeGreaterThan(0);
+    expect(seconds).toBeLessThanOrEqual(9);
+  });
+
+  it("splits the crowd by who benefited", async () => {
+    const ctx = await unlock();
+    audio.playCrowd("cheer", 0.8, 1);
+    expect(ctx.sounding()).not.toContain("groan_1");
+    ctx.advance(1);
+    audio.playCrowd("cheer", 0.8, 0);
+    expect(ctx.sounding()).toContain("groan_1");
+  });
+
+  it("places field sounds around the camera in 3D and plainly in Classic", async () => {
+    const ctx = await unlock();
+    const panners = () => ctx.nodes.filter((node) => node.kind === "panner").length;
+    audio.playSound("glove_catch", [10, 1, -20], 1);
+    expect(panners()).toBe(0);
+    audio.setListener({ position: [6, 9, -125], forward: [0, 0, 1] });
+    expect(ctx.sounding()).toContain("dugout");
+    const before = panners();
+    ctx.advance(1);
+    audio.playSound("glove_catch", [10, 1, -20], 1);
+    expect(panners()).toBe(before + 1);
+    audio.setListener(null);
+    expect(ctx.sounding()).not.toContain("dugout");
+  });
+
+  describe("when cues arrive late and bunched", () => {
+    const reactions = (ctx: FakeAudioContext) =>
+      ctx.sounding().filter((name) => !name.startsWith("bed_") && !LIFE.test(name));
+
+    it("hears one moment once", async () => {
+      const ctx = await unlock();
+      for (let i = 0; i < 10; i++) audio.playCrowd("cheer", 1, 1);
+      expect(reactions(ctx)).toHaveLength(1);
+    });
+
+    it("never lets the crowd or the umpire pile up", async () => {
+      const ctx = await unlock();
+      const kinds = ["cheer", "roar", "applause", "groan", "gasp", "boo", "anticipate"] as const;
+      const calls = ["ball", "strike", "foul", "out", "safe"] as const;
+      kinds.forEach((kind) => audio.playCrowd(kind, 1, null));
+      calls.forEach((call) => audio.playUmpire(call));
+      ctx.advance(0.7);
+      const left = reactions(ctx);
+      expect(left.filter((name) => name.startsWith("ump_"))).toEqual(["ump_safe_1"]);
+      expect(left.length).toBeLessThanOrEqual(5);
+    });
+
+    it("drops cues sent while paused instead of saving them up", async () => {
+      const ctx = await unlock();
+      audio.setPaused(true);
+      await vi.advanceTimersByTimeAsync(200);
+      audio.playCrowd("roar", 1, 1);
+      audio.playUmpire("out");
+      expect(audio.playOrgan("run", { maxDuration: 9 })).toBe(0);
+      audio.setPaused(false);
+      audio.playSound("bat_solid", null, 1);
+      await settle();
+      expect(reactions(ctx)).toEqual([]);
+      audio.playCrowd("cheer", 1, 1);
+      expect(reactions(ctx)).toEqual(["cheer_1"]);
+    });
+
+    it("drops cues while the browser holds the clock", async () => {
+      const ctx = await unlock();
+      ctx.state = "interrupted";
+      await vi.advanceTimersByTimeAsync(1000);
+      audio.playCrowd("roar", 1, 1);
+      expect(reactions(ctx)).toEqual([]);
+    });
+
+    it("plays the next play cleanly right after a skip", async () => {
+      const ctx = await unlock();
+      audio.playCrowd("roar", 1, 1);
+      audio.playOrgan("homerun", { maxDuration: 12 });
+      audio.flush();
+      ctx.advance(0.01);
+      audio.playOrgan("at_bat", { maxDuration: 6 });
+      audio.playUmpire("strike");
+      ctx.advance(0.5);
+      expect(reactions(ctx)).toEqual(["ump_strike_1"]);
+      expect(ctx.keysBetween(0.4, 3)).toBeGreaterThan(3);
+    });
+
+    it("skips organ notes missed during a stall", async () => {
+      const ctx = await unlock();
+      audio.playOrgan("half_inning", { maxDuration: 40 });
+      const prompt = ctx.nodes.filter((node) => node.kind === "constant").at(-1)!;
+      ctx.currentTime = 7;
+      prompt.ended = true;
+      prompt.onended?.();
+      const cluster = ctx.nodes.filter(
+        (node) => node.kind === "oscillator" && node.startedAt! >= 6.99 && node.startedAt! < 7.01,
+      );
+      expect(cluster.length).toBeLessThan(8);
+      ctx.advance(8);
+      expect(ctx.keysBetween(9, 12)).toBeGreaterThan(5);
+    });
+  });
+
+  it("closes the context for good on dispose", async () => {
+    const ctx = await unlock();
+    audio.dispose();
+    expect(ctx.state).toBe("closed");
+    await audio.unlock();
+    expect(context()).toBe(ctx);
+  });
+});

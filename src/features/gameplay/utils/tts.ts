@@ -23,6 +23,8 @@ const pickVoice = (): void => {
 pickVoice();
 synth?.addEventListener?.("voiceschanged", pickVoice);
 
+let _suppressed = false;
+
 const BATCH_DELAY = 50;
 let _pendingMessages: string[] = [];
 let _batchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -72,7 +74,7 @@ export const announce = (
   message: string,
   opts?: { preprocessor?: (text: string) => string },
 ): void => {
-  if (_speechVolume === 0) return;
+  if (_speechVolume === 0 || _suppressed) return;
   const processed = opts?.preprocessor ? opts.preprocessor(message) : message;
   _pendingMessages.push(processed);
   if (_batchTimer !== null) clearTimeout(_batchTimer);
@@ -86,6 +88,12 @@ export const cancelAnnouncements = (): void => {
   }
   _pendingMessages = [];
   synth?.cancel?.();
+};
+
+/** Silences the Classic announcer while a broadcast booth is calling the game. */
+export const setAnnouncementsSuppressed = (suppressed: boolean): void => {
+  _suppressed = suppressed;
+  if (suppressed) cancelAnnouncements();
 };
 
 /** Set the TTS speech rate. Call this when the autoplay speed changes.

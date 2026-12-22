@@ -16,12 +16,18 @@ import { CountdownFill, CountdownLabel, CountdownRow, CountdownTrack, Panel } fr
 
 type Props = {
   strategy: Strategy;
+  /** Freezes the auto-skip timer while the decision cannot be seen or play is paused. */
+  countdownPaused?: boolean;
 };
 
-const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
+const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaused = false }) => {
   const game = useGameContext();
   const { dispatch, gameInstanceId, pendingDecision, pitchKey } = game;
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
+
+  // Read by the interval so that pausing does not restart the decision effect (and its chime).
+  const countdownPausedRef = React.useRef(countdownPaused);
+  countdownPausedRef.current = countdownPaused;
 
   // Keep refs current so the SW message handler (registered once) always reads
   // the latest values without being torn down and re-added every pitch.
@@ -148,6 +154,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
     document.addEventListener("visibilitychange", handleVisibility);
 
     const id = setInterval(() => {
+      if (countdownPausedRef.current) return;
       setSecondsLeft((s) => {
         if (s <= 1) {
           dispatch({ type: "skip_decision" });
@@ -189,7 +196,9 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
         >
           <CountdownFill $pct={pct} />
         </CountdownTrack>
-        <CountdownLabel>auto-skip {secondsLeft}s</CountdownLabel>
+        <CountdownLabel>
+          {countdownPaused ? "timer paused" : `auto-skip ${secondsLeft}s`}
+        </CountdownLabel>
       </CountdownRow>
     </Panel>
   );

@@ -9,7 +9,7 @@ import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlaye
 const LINEUP_SIZE = 9;
 const BATTERS_IN_A_SHORT_INNING = 3;
 
-/** Which side the next three batters hit from, for example "left, right, right". */
+/** Which side the next three batters hit from, for example "L, R, R". */
 export const describeDueUpSides = (state: State): string => {
   const batting = state.atBat;
   const pitching = (1 - batting) as 0 | 1;
@@ -21,6 +21,6 @@ export const describeDueUpSides = (state: State): string => {
     const slot = (state.batterIndex[batting] + ahead) % LINEUP_SIZE;
     const batterId = resolveBatterPlayerId(state, batting, slot);
     const hand = resolvePlayerHandedness(state.handednessByTeam?.[batting]?.[batterId], batterId);
-    return resolveEffectiveBatterSide(hand, pitcherHand) === "L" ? "left" : "right";
+    return resolveEffectiveBatterSide(hand, pitcherHand) === "L" ? "L" : "R";
   }).join(", ");
 };

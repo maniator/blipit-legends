@@ -112,6 +112,17 @@ describe("GameControls", () => {
     expect(screen.queryByRole("checkbox", { name: /manager mode/i })).not.toBeInTheDocument();
   });
 
+  it("asks a spectator for no decision, whatever another tab has set", async () => {
+    localStorage.setItem("managerMode", "true");
+    const ctx = makeContextValue({ pendingDecision: { kind: "bunt" } });
+    const { unmount } = renderWithContext(<GameControls gameStarted />, ctx);
+    expect(await screen.findByTestId("manager-decision-panel")).toBeInTheDocument();
+    unmount();
+    renderWithContext(<GameControls gameStarted managerModeAllowed={false} />, ctx);
+    expect(screen.queryByTestId("manager-decision-panel")).not.toBeInTheDocument();
+    expect(localStorage.getItem("managerMode")).toBe("true");
+  });
+
   it("shows Decision Tuning toggle in spectator mode (managerModeAllowed=false, gameStarted=true)", () => {
     renderWithContext(<GameControls gameStarted managerModeAllowed={false} />);
     expect(screen.getByTestId("manager-decision-tuning-toggle")).toBeInTheDocument();

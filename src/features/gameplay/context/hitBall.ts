@@ -7,7 +7,7 @@ import { advanceRunners } from "./advanceRunners";
 import type { HitPitch, PlayResult } from "./ballInPlay";
 import { buildPlayInput, describePlay, resolveBallInPlay, toBattedBallRecord } from "./ballInPlay";
 import type { DecisionType, OnePitchModifier } from "./decisionTypes";
-import { countUnearnedRuns, passUnearnedStatus, runnersGone } from "./earnedRuns";
+import { countUnearnedRuns, missedOutsAfter, passUnearnedStatus, runnersGone } from "./earnedRuns";
 import type { PlayLogEntry } from "./gameLogTypes";
 import type { State } from "./gameStateTypes";
 import { updateActivePitcherLog } from "./pitcherLog";
@@ -88,7 +88,12 @@ const handleGrounder = (state: State, log: (msg: string) => void, pitchKey: numb
       dpRunnerIds[0] = null;
       // First out: runner from 1st forced out at 2nd (no lineup advance yet).
       const afterFirst = playerOut(
-        { ...groundedState, baseLayout: dpBase, baseRunnerIds: dpRunnerIds },
+        {
+          ...groundedState,
+          baseLayout: dpBase,
+          baseRunnerIds: dpRunnerIds,
+          missedOuts: missedOutsAfter(state, [state.baseRunnerIds?.[0] ?? null]),
+        },
         log,
       );
       // Second out: batter thrown out at 1st, at-bat is over (advance lineup).
@@ -401,10 +406,17 @@ export const applyPlay = (
   }
   if (runs > 0) log(runs === 1 ? "One run scores!" : `${runs} runs score!`);
 
+  // A batter who replaces a runner on a fielder's choice takes over the missed out too.
+  const retiredRunnerIds =
+    play.outcome === "fielders_choice"
+      ? []
+      : play.moves.filter((m) => m.to === "out" && m.from !== 0).map((m) => m.id);
+  const missedOuts = missedOutsAfter(state, retiredRunnerIds);
   const outsOnPlay = play.outsRecorded + play.outsLost;
   const unearnedRuns = Math.min(
     runs,
-    play.unearnedFrom.length + countUnearnedRuns(state, { runs, scorerIds, outsOnPlay }),
+    play.unearnedFrom.length +
+      countUnearnedRuns({ ...state, missedOuts }, { runs, scorerIds, outsOnPlay }),
   );
 
   // Runs from here on are unearned if the runner should not have been on base. A batter
@@ -433,7 +445,7 @@ export const applyPlay = (
       score,
       lastBattedBall: toBattedBallRecord(play, { contact, pitchKey: state.pitchKey ?? 0 }),
       unearnedRunnerIds,
-      missedOuts: (state.missedOuts ?? 0) + play.outsLost,
+      missedOuts: missedOuts + play.outsLost,
       errorLog: play.error
         ? [
             ...(state.errorLog ?? []),

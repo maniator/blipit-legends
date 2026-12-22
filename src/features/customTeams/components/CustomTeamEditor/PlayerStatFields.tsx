@@ -165,8 +165,8 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
       {renderRow("Fielding", fielding, fieldingId, (n) => ({ fielding: n }), false)}
       <FieldHint>
         {isEstimate && "Estimated for this player. Move the slider to change it. "}
-        Higher means more range and fewer errors. It matters most at shortstop, second and center
-        field, and not at all for a DH. It doesn&apos;t count toward the cap.
+        Higher means more range and fewer errors. It matters most at shortstop, third and second,
+        and not at all for a DH. It doesn&apos;t count toward the cap.
       </FieldHint>
     </>
   );

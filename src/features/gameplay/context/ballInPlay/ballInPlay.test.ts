@@ -11,7 +11,7 @@ import type { BattedBallType } from "../pitchSimulation";
 import type { DefenderInput, Fielder } from "./defense";
 import { baseRunningTime, runningTime, setDefense, sprintSpeed } from "./defense";
 import { describePlay } from "./describePlay";
-import { distanceToBase, FIELD_POSITIONS, startingSpot } from "./field";
+import { distanceToBase, FIELD_POSITIONS, isWarningTrack, startingSpot } from "./field";
 import { flyBall } from "./flight";
 import type { LaunchOptions } from "./launch";
 import { launchBall } from "./launch";
@@ -387,6 +387,25 @@ describe("scoring rules", () => {
     expect(never({ runners: bases(2, 3) })).toBe(0);
   });
 
+  it("only a ball that reaches the warning track can hop the wall", () => {
+    const hops = playMany({}, ["line_drive", "deep_fly"], 6000).filter((p) => p.groundRule);
+    expect(hops.length).toBeGreaterThan(5);
+    for (const { fielded, launch } of hops) {
+      const { x, y } = fielded!.spot;
+      expect(isWarningTrack(launch.angle, Math.hypot(x, y))).toBe(true);
+    }
+  });
+
+  it("a first baseman who takes it to the bag alone never throws it away", () => {
+    const throws = playMany({ defense: makeDefense({ fielding: 0 }) }, ["hard_grounder"], 6000)
+      .filter((p) => p.error?.kind === "throw")
+      .map((p) => p.fielded!);
+    expect(throws.length).toBeGreaterThan(20);
+    for (const { fielder, spot } of throws) {
+      if (fielder.position === "1B") expect(distanceToBase(spot, 1)).toBeGreaterThan(8);
+    }
+  });
+
   it("ground-rule double: everyone gets exactly two bases", () => {
     const play = find({ runners: bases(1) }, ["line_drive", "deep_fly"], (p) => p.groundRule);
     expect(play.hit).toBe(Hit.Double);
@@ -476,6 +495,26 @@ describe("the call", () => {
     );
     expect(sayFor(from(2), (p) => took(p, "fly_out", 3))).toMatch(/tags and takes third/);
     expect(sayFor(from(3), (p) => took(p, "fly_out", 4))).toBe("Sacrifice fly.");
+    const both = { runners: [...from(3).runners, { id: "r2", from: 2 as const, sprint: 29 }] };
+    expect(sayFor(both, (p) => took(p, "fly_out", 4) && p.moves[1].to === 3)).toMatch(
+      /other runner takes third/,
+    );
+  });
+
+  it("calls a ball what a fan would", () => {
+    const plays = playMany({}, CONTACTS, 6000);
+    const say = (wanted: (p: PlayResult) => boolean) =>
+      plays.filter(wanted).map((p) => describePlay(p, nameOf).join(" "));
+    const infield = (p: PlayResult) => !p.fielded?.fielder.position.endsWith("F");
+    const groundOuts = say((p) => p.outcome === "ground_out");
+    expect(groundOuts.length).toBeGreaterThan(100);
+    expect(groundOuts.filter((line) => /line drive/i.test(line))).toEqual([]);
+    const bloops = say((p) => p.outcome === "hit" && infield(p) && p.launch.launchAngle >= 24);
+    expect(bloops.length).toBeGreaterThan(0);
+    expect(bloops.filter((line) => /infield single/i.test(line))).toEqual([]);
+    const alone = say((p) => p.outcome === "hit" && p.error !== null);
+    expect(alone.length).toBeGreaterThan(0);
+    expect(alone.filter((line) => /everyone/.test(line))).toEqual([]);
   });
 
   it("names the base where the lead runner is out", () => {
@@ -556,7 +595,15 @@ describe("reading the game", () => {
       lineupOrder: [[], ids],
       lineupPositions: [[], LINEUP_POSITIONS],
       rosterPitchers: [[], ["ace"]],
-      playerOverrides: [{}, { "home-SS": { fielding: 90 }, "home-3B": { fielding: 30 } }],
+      playerOverrides: [
+        {},
+        {
+          "home-SS": { fielding: 90 },
+          "home-3B": { fielding: 30 },
+          "home-LF": { fielding: 60, position: "C" },
+          "home-RF": { fielding: 60 },
+        },
+      ],
     });
     const { defense } = buildPlayInput(state, {
       contact: "line_drive",
@@ -567,6 +614,8 @@ describe("reading the game", () => {
     expect(at("P").playerId).toBe("ace");
     expect(at("SS").playerId).toBe("home-SS");
     expect(at("SS").glove).toBeGreaterThan(at("3B").glove);
+    // The left fielder is a catcher by trade.
+    expect(at("LF").glove).toBeLessThan(at("RF").glove);
     expect(distanceToBase(at("1B").spot, 1)).toBeLessThan(30);
   });
 });

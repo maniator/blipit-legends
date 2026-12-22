@@ -378,7 +378,7 @@ describe("DecisionButtons", () => {
           onDispatch={noop}
         />,
       );
-      expect(screen.getByText(/shift the infield this half-inning/i)).toBeTruthy();
+      expect(screen.getByText(/shift the infield/i)).toBeTruthy();
       expect(screen.getByRole("button", { name: /shift on/i })).toBeTruthy();
       expect(screen.getByRole("button", { name: /normal alignment/i })).toBeTruthy();
       expect(screen.getByRole("button", { name: /skip/i })).toBeTruthy();
@@ -389,14 +389,12 @@ describe("DecisionButtons", () => {
         <DecisionButtons
           pendingDecision={decision}
           strategy="balanced"
-          dueUpSides="left, right, left"
+          dueUpSides="L, R, L"
           onSkip={noop}
           onDispatch={noop}
         />,
       );
-      expect(
-        screen.getByText(/helps against left-handed.*due up: left, right, left/i),
-      ).toBeTruthy();
+      expect(screen.getByText(/helps against lefties only.*due up: L, R, L/i)).toBeTruthy();
     });
 
     it("calls onDispatch with set_defensive_shift true on Shift On click", async () => {

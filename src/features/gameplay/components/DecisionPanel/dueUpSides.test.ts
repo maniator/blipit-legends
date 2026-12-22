@@ -12,6 +12,6 @@ describe("describeDueUpSides", () => {
       rosterPitchers: [[], ["ace"]],
       handednessByTeam: [{ h: "L", i: "R", a: "S" }, { ace: "R" }],
     });
-    expect(describeDueUpSides(state)).toBe("left, right, left");
+    expect(describeDueUpSides(state)).toBe("L, R, L");
   });
 });

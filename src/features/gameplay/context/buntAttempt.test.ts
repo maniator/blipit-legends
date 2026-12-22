@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeLogs, makeState } from "@test/testHelpers";
 
 import { buntAttempt } from "./buntAttempt";
+import { createPitcherLogEntry } from "./pitcherLog";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -52,6 +53,33 @@ describe("buntAttempt — fielder's choice", () => {
     expect(next.baseRunnerIds[0]).toBe("b1");
     expect(next.unearnedRunnerIds).toEqual(["b1"]);
   });
+
+  it.each([
+    ["fielder's choice from first", 0.15, [1, 0, 1], ["b9", null, "b8"]],
+    ["fielder's choice from second", 0.15, [0, 1, 1], [null, "b9", "b8"]],
+    ["sacrifice", 0.4, [0, 0, 1], [null, null, "b8"]],
+  ] as const)(
+    "a run on a %s that should have ended the inning is unearned",
+    (_play, roll, bases, runnerIds) => {
+      vi.spyOn(rngModule, "random").mockReturnValueOnce(roll);
+      const { log } = makeLogs();
+      const state = makeState({
+        outs: 1,
+        missedOuts: 1,
+        baseLayout: [...bases],
+        baseRunnerIds: [...runnerIds],
+        unearnedRunnerIds: ["b9"],
+        lineupOrder: [["b1"], []],
+        rosterPitchers: [[], ["ace"]],
+      });
+      const next = buntAttempt(
+        { ...state, pitcherGameLog: [[], [createPitcherLogEntry(1, "ace", state)]] },
+        log,
+      );
+      expect(next.pitcherGameLog[1][0]).toMatchObject({ runsAllowed: 1, unearnedRuns: 1 });
+      if (roll === 0.15) expect(next.unearnedRunnerIds).toContain("b1");
+    },
+  );
 
   it("FC: runner on 1st + 3rd — 3rd scores, batter safe", () => {
     vi.spyOn(rngModule, "random").mockReturnValueOnce(0.15);
