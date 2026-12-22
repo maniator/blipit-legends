@@ -34,8 +34,7 @@ const onHat = (y: number, z: number, slope: number) => {
   const out = new Vector3(0, slope, -1).normalize();
   return { center: new Vector3(0, y, z), out, up: new Vector3(1, 0, 0).cross(out) };
 };
-const HALF_COLOR = [2 / 3, 0, 1 / 3, 0.5] as const;
-const FULL_COLOR = [2 / 3, 0.5, 1 / 3, 0.5] as const;
+const SMALL = [2 / 3, 0, 1 / 3, 0.5] as const;
 
 /** By the number that a vertex carries, less one. Hats grow by a twentieth with the head. */
 export const PLACEMENTS: readonly Placement[] = [
@@ -47,9 +46,9 @@ export const PLACEMENTS: readonly Placement[] = [
     depth: -0.015,
     at: [0, 0, 2 / 3, 1],
   },
-  { size: 0.031, ...onHat(1.7495, -0.056, 0.05), depth: -0.03, at: HALF_COLOR },
-  { size: 0.043, ...onHat(1.752, -0.081, 0), depth: -0.03, at: FULL_COLOR },
-  { size: 0.04, ...onHat(1.752, -0.0625, 0.05), depth: -0.03, at: FULL_COLOR },
+  { size: 0.031, ...onHat(1.7495, -0.056, 0.05), depth: -0.03, at: SMALL },
+  { size: 0.043, ...onHat(1.752, -0.081, 0), depth: -0.03, at: SMALL },
+  { size: 0.04, ...onHat(1.752, -0.0625, 0.05), depth: -0.03, at: SMALL },
 ];
 
 const WEARS: Readonly<Record<string, number>> = {

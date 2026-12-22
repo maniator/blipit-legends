@@ -1,9 +1,11 @@
+import REST from "@feat/broadcast/motion/skeletonRest.json";
 import type { CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/types";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   type Matrix4,
   type MeshStandardMaterial,
+  ShaderLib,
   type SkinnedMesh,
   Texture,
   TextureLoader,
@@ -142,9 +144,20 @@ const spotsOf = (spec: CharacterSpec, metres: number): Spot[] => {
   return spots;
 };
 
+const TO_SHOULDER = new Vector3()
+  .fromArray(REST.bones.upperarm_r.position)
+  .sub(new Vector3().fromArray(REST.bones.lowerarm_r.position))
+  .normalize();
+/** Away from the body and up, for a patch as somebody would sew it on. */
+const FACES = {
+  sleeve: [new Vector3(0, 0, 1).cross(TO_SHOULDER).normalize(), TO_SHOULDER],
+  hat: [new Vector3(0, 0, -1), new Vector3(0, 1, 0)],
+} as const;
+
 /** How much one tile's width and height measure on the person, and whether it reads the right way. */
 const measured = (spots: Spot[], mark: number) => {
-  const { out, up } = PLACEMENTS[mark - 1];
+  // Not from the placement itself, or one that is upside down would agree with itself.
+  const [out, up] = FACES[mark === SLEEVE ? "sleeve" : "hat"];
   // Someone who looks straight at it sees this direction to the right.
   const right = out.clone().negate().cross(up);
   const slope = (on: (s: Spot) => number, along: Vector3) => {
@@ -227,6 +240,23 @@ describe("the league's mark", () => {
     expect(markAt("cap", "bill", -1)).toBe(0);
     expect(markAt("helmet", "lining", -1)).toBe(0);
     expect(markAt("helmet", "helmet", 1), "inside of the shell").toBe(0);
+  });
+
+  it("shows the round patch on sleeves and the bare one on hats, the right way round", () => {
+    const [sleeve, ...hats] = PLACEMENTS.map(({ at }) => at);
+    expect(sleeve).toEqual([0, 0, 2 / 3, 1]);
+    for (const at of hats) expect(at).toEqual([2 / 3, 0, 1 / 3, 0.5]);
+    const drawn: string[] = [];
+    library.create(player).object.traverse((o) => {
+      const material = (o as SkinnedMesh).material as MeshStandardMaterial | undefined;
+      const { vertexShader, fragmentShader } = ShaderLib.standard;
+      const shader = { uniforms: {}, vertexShader, fragmentShader };
+      material?.onBeforeCompile(shader as never, null as never);
+      if ("leagueMark" in shader.uniforms) drawn.push(shader.fragmentShader);
+    });
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn[0]).toContain("vec2( on.x + 0.5, 0.5 - on.y ) * area.zw");
+    expect(drawn[0]).toContain("mix( diffuseColor.rgb, mark.rgb, mark.a )");
   });
 
   it("is one small file that everybody shares", () => {

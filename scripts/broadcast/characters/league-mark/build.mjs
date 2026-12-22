@@ -13,8 +13,7 @@ const HEIGHT = 256;
 const MARGIN = 4;
 const TILES = [
   { file: "sleeve-patch", left: 0, top: 0, size: 256 },
-  { file: "cap-two-color", left: 256, top: 0, size: 128 },
-  { file: "cap-full-color", left: 256, top: 128, size: 128 },
+  { file: "cap-full-color", left: 256, top: 0, size: 128 },
 ];
 
 const layers = await Promise.all(

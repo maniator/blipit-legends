@@ -133,15 +133,16 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
   detail.r *= 1.0 - 0.8 * sewn * ( 1.0 - sewn );
   detail.b = mix( detail.b, min( detail.b, 0.78 ), sewn );
 }
-{
-  // The league's mark: embroidered on sleeves and caps, a sticker on helmets.
+// The league's mark: embroidered on sleeves and caps, a sticker on helmets.
+vec3 acrossX = dFdx( vRest.xyz ), acrossY = dFdy( vRest.xyz );
+if ( vMark > 0.5 ) {
   int worn = clamp( int( vMark + 0.5 ) - 1, 0, ${PLACEMENTS.length - 1} );
   vec3 on = ( markFrames[ worn ] * vec4( vRest.xyz, 1.0 ) ).xyz;
   vec4 area = markRects[ worn ];
   vec2 at = area.xy + vec2( on.x + 0.5, 0.5 - on.y ) * area.zw;
   // Neighbouring pixels may wear another mark, so the detail level follows the cloth itself.
-  vec2 dx = ( markFrames[ worn ] * vec4( dFdx( vRest.xyz ), 0.0 ) ).xy;
-  vec2 dy = ( markFrames[ worn ] * vec4( dFdy( vRest.xyz ), 0.0 ) ).xy;
+  vec2 dx = ( markFrames[ worn ] * vec4( acrossX, 0.0 ) ).xy;
+  vec2 dy = ( markFrames[ worn ] * vec4( acrossY, 0.0 ) ).xy;
   vec4 mark = textureGrad( leagueMark, vec2( at.x, 1.0 - at.y ), dx * area.zw, dy * area.zw );
   // Triangles that lead from the outside of a hat to its inside show none.
   float shown = step( abs( vMark - float( worn + 1 ) ), 0.02 ) * step( markDepths[ worn ], on.z );
@@ -151,7 +152,7 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
   // Satin stitches lie side by side; seen only from close by.
   vec2 stitch = vec2( on.x + on.y, on.x - on.y ) * 62.0;
   float silk = sin( stitch.x * 6.2832 ) * ( 0.7 + 0.3 * sin( stitch.y * 1.6 ) );
-  silk *= sewn * clamp( 1.0 - 1.6 * fwidth( stitch.x ), 0.0, 1.0 );
+  silk *= sewn * clamp( 1.0 - 1.6 * 62.0 * ( abs( dx.x + dx.y ) + abs( dy.x + dy.y ) ), 0.0, 1.0 );
   float edge = 4.0 * mark.a * ( 1.0 - mark.a );
   diffuseColor.rgb = mix( diffuseColor.rgb, mark.rgb, mark.a );
   detail.r = mix( detail.r, ( vMark < 1.5 ? mix( detail.r, 1.0, 0.4 ) : 1.0 ) * ( 0.96 + 0.09 * silk ), mark.a );
