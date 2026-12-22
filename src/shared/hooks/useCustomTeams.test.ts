@@ -16,7 +16,10 @@ vi.mock("@feat/customTeams/storage/customTeamStore", () => {
   return { CustomTeamStore: mockStore };
 });
 
+vi.mock("@shared/hooks/useSeedDemoTeams", () => ({ onDemoTeamsSeeded: vi.fn(() => () => {}) }));
+
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { onDemoTeamsSeeded } from "@shared/hooks/useSeedDemoTeams";
 import { appLog } from "@shared/utils/logger";
 
 import { useCustomTeams } from "./useCustomTeams";
@@ -145,6 +148,21 @@ describe("useCustomTeams", () => {
 
     await waitFor(() => expect(result.current.teams).toHaveLength(1));
     expect(result.current.teams[0].name).toBe("Refreshed");
+  });
+
+  it("shows the starter teams as soon as the first launch has added them", async () => {
+    let teamsAreAdded = () => {};
+    vi.mocked(onDemoTeamsSeeded).mockImplementation((listener) => {
+      teamsAreAdded = listener;
+      return () => {};
+    });
+    mockStore.listCustomTeams.mockResolvedValueOnce([]).mockResolvedValue([makeTeam("t1")]);
+    const { result } = renderHook(() => useCustomTeams());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => teamsAreAdded());
+
+    await waitFor(() => expect(result.current.teams).toHaveLength(1));
   });
 
   it("ignores state updates after unmount (no cancelled-effect leak)", async () => {

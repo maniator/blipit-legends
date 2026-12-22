@@ -6,6 +6,7 @@ import type { ParkDesign } from "./design";
 import { BULLPEN, DUGOUT, dugoutCentre, fenceAt, offsetPoint, stops, wallAt } from "./layout";
 import type { MeshBuilder, Point } from "./meshBuilder";
 import { rowPath } from "./stands";
+import { choose, pick, seedOf } from "./variety";
 
 /** Field-level dugouts with benches, racks and railings, and the two bullpens. */
 
@@ -28,6 +29,57 @@ const facing = (u: number): number => {
   return Math.atan2(-w.nx, -w.nz);
 };
 
+const HELMET = [[0.115, 0], [0.13, 0.06], [0.125, 0.12], [0.09, 0.18], [0.03, 0.205], [0, 0.205]] as const; // prettier-ignore
+
+/** Half a season of clutter for one stretch of bench: helmets, gloves, bags, towels and bottles. */
+const stow = (mid: number, back: number, yaw: number, look: TeamLook, parts: Parts): void => {
+  const { painted } = parts;
+  const p = (channel: number): number => pick(seedOf(look.abbreviation), Math.round(mid * 10), channel); // prettier-ignore
+  [-0.55, -0.18, 0.2, 0.56].forEach((x, i) => {
+    const spot = mid + x + (p(i) - 0.5) * 0.12;
+    const shelf = back - 0.17;
+    if (p(i + 10) < 0.7) painted.turned(at(spot, shelf, 1.49), HELMET, look.primary);
+    else painted.box(at(spot, shelf, 1.49), [0.13, 0.07, 0.1], yaw + p(i), "#6b4427");
+    if (p(i + 20) < 0.5)
+      painted.box(
+        at(spot, shelf, 1.84),
+        [0.14, 0.05 + p(i + 30) * 0.08, 0.12],
+        yaw,
+        choose(["#e6e4de", "#2a2d31", look.secondary, "#8f9296"], p(i + 40)),
+      );
+  });
+  if (p(50) < 0.6) {
+    // An equipment bag on the floor, slumped against the bench.
+    const spot = at(mid + (p(51) - 0.5) * 0.7, back - 0.98, 0.012);
+    painted.box(spot, [0.38, 0.13, 0.15], yaw + (p(52) - 0.5) * 0.5, "#1c1e22");
+    painted.box([spot[0], 0.27, spot[2]], [0.3, 0.02, 0.1], yaw + (p(52) - 0.5) * 0.5, look.primary); // prettier-ignore
+  }
+  if (p(53) < 0.55)
+    painted.box(at(mid + p(54) - 0.5, back - 0.37, 0.7), [0.16, 0.12, 0.035], yaw, "#dcdad4");
+  for (let i = 0; i < 3; i++)
+    if (p(60 + i) < 0.6)
+      painted.turned(
+        at(mid + (p(63 + i) - 0.5) * 1.4, back - 1.05 + p(66 + i) * 0.2, 0.012),
+        [[0.033, 0], [0.033, 0.15], [0.012, 0.19], [0.012, 0.22], [0, 0.22]], // prettier-ignore
+        choose(["#c9d7de", "#d9642c", "#9fb7c4"], p(69 + i)),
+        6,
+      );
+};
+
+/** Two big drink coolers on a table, with stacks of paper cups. */
+const drinks = (u: number, out: number, { painted, metal }: Parts): void => {
+  painted.box(at(u, out, 0.7), [0.55, 0.02, 0.27], facing(u), "#d3d0c8");
+  for (const side of [-0.48, 0.48])
+    metal.box(at(u + side, out, 0), [0.025, 0.35, 0.22], facing(u), "#3a3f41");
+  for (const side of [-0.27, 0.2]) {
+    const base = at(u + side, out, 0.74);
+    painted.turned(base, [[0.17, 0], [0.19, 0.08], [0.19, 0.42]], "#d96a1e", 12); // prettier-ignore
+    painted.turned([base[0], 1.16, base[2]], [[0.2, 0], [0.2, 0.06], [0.05, 0.09], [0, 0.09]], "#ecebe6", 12); // prettier-ignore
+  }
+  for (const side of [0.42, 0.49])
+    painted.turned(at(u + side, out - 0.12, 0.74), [[0.03, 0], [0.04, 0.3], [0, 0.3]], "#efeeea", 8); // prettier-ignore
+};
+
 const dugout = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign): void => {
   const centre = dugoutCentre(team);
   const from = centre - DUGOUT.length / 2;
@@ -35,7 +87,13 @@ const dugout = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign): 
   const { front, back, roof } = DUGOUT;
   const { masonry, painted, metal, glow } = parts;
   masonry.strip(path(from, to, front, 0.012), path(from, to, back, 0.012), "#5b5e5c");
-  masonry.strip(path(from, to, back, 0), path(from, to, back, roof), shade(look.primary, 0.75));
+  masonry.strip(path(from, to, back, 0), path(from, to, back, roof), "#4b5257");
+  // Padding along the back, in the club colour.
+  painted.strip(
+    path(from, to, back - 0.04, 0.5),
+    path(from, to, back - 0.04, 1.2),
+    shade(look.primary, 0.6),
+  );
   masonry.quad(
     at(from, front, 0),
     at(from, back, 0),
@@ -87,8 +145,7 @@ const dugout = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign): 
     metal.box(at(mid, back - 0.6, 0), [0.04, 0.2, 0.18], yawAt(mid), "#3a3f41");
     painted.box(at(mid, back - 0.16, 1.45), [0.78, 0.02, 0.16], yawAt(mid), "#d8d5cc");
     painted.box(at(mid, back - 0.16, 1.8), [0.78, 0.02, 0.16], yawAt(mid), "#d8d5cc");
-    painted.box(at(mid - 0.35, back - 0.16, 1.49), [0.12, 0.09, 0.13], yawAt(mid), look.primary);
-    painted.box(at(mid + 0.3, back - 0.16, 1.49), [0.12, 0.09, 0.13], yawAt(mid), look.primary);
+    stow(mid, back, yawAt(mid), look, parts);
     glow.box(at(mid, 0.4, roof - 0.07), [0.55, 0.02, 0.07], yawAt(mid), "#ffeccb");
   }
   const rack = to - 1.7;
@@ -101,7 +158,8 @@ const dugout = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign): 
       i % 3 ? "#c89a5b" : "#2a211b",
     );
   }
-  painted.box(at(from + 0.6, back - 0.5, 0.6), [0.2, 0.28, 0.2], yawAt(from + 0.6), "#e08a2b");
+  drinks(from + 0.9, back - 0.45, parts);
+  drinks(to - 3.1, back - 0.4, parts);
   // Padded rail with openings at both ends for players to pass through.
   const rail = [...stops(from + 2.6, to - 2.6, 1.9)];
   rail.forEach((u, i) => {
@@ -109,7 +167,15 @@ const dugout = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign): 
     const next = rail[i + 1];
     if (next === undefined) return;
     metal.beam(at(u, front, 0.5), at(next, front, 0.5), 0.04, design.steel);
-    metal.beam(at(u, front, 1.02), at(next, front, 1.02), 0.13, shade(look.primary, 0.85));
+    metal.beam(at(u, front, 1.02), at(next, front, 1.02), 0.13, shade(look.primary, 0.5));
+    // Chain guards the players from foul balls.
+    for (let k = 1; k < 9; k++)
+      metal.beam(
+        at(u + ((next - u) * k) / 9, front, 0.04),
+        at(u + ((next - u) * k) / 9, front, 0.98),
+        0.012,
+        "#5c6366",
+      );
   });
   for (const u of stops(from + 0.4, to - 0.4, 5.4)) {
     metal.beam(at(u, front - 0.1, 0), at(u, front - 0.1, roof), 0.12, design.steel);

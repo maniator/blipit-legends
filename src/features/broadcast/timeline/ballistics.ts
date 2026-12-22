@@ -40,6 +40,36 @@ export const flightPosition = (seg: Flight, t: number): Vec3 => {
   }) as unknown as Vec3;
 };
 
+/** Where a flight has to end so that it passes `through.at` on the way. */
+export const flightThrough = ({
+  t0,
+  t1,
+  from,
+  through,
+  spin = NO_BREAK,
+}: {
+  t0: number;
+  t1: number;
+  from: Vec3;
+  through: { t: number; at: Vec3 };
+  spin?: Vec3;
+}): Vec3 => {
+  const { accel } = flight(t0, t1, from, from, spin);
+  const [d, s] = [t1 - t0, through.t - t0];
+  return [0, 1, 2].map(
+    (i) => from[i] + ((through.at[i] - from[i] + 0.5 * accel[i] * s * (d - s)) * d) / s,
+  ) as unknown as Vec3;
+};
+
+/** When a flight comes down to this height, or null if it is still above it at the end. */
+export const flightReaches = (seg: Flight, height: number): number | null => {
+  if (seg.to[1] >= height) return null;
+  const fall = 0.5 * seg.accel[1];
+  const [, rise] = flightVelocity(seg, seg.t0);
+  const above = seg.from[1] - height;
+  return seg.t0 + (-rise - Math.sqrt(rise * rise - 4 * fall * above)) / (2 * fall);
+};
+
 /**
  * Hops from the first landing to where the ball is picked up. Each hop is shorter and lower
  * than the last; horizontal speed only ever decreases.

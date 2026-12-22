@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { openVisit, visitFailed } from "@feat/broadcast/analytics/visit";
 import { failureReason, whyFailed } from "@feat/broadcast/downloadProblem";
+import { fetchCode } from "@feat/broadcast/offline/fetchCode";
 
 import type BroadcastStage from "../BroadcastStage";
 
@@ -40,14 +41,16 @@ const BroadcastGate: React.FunctionComponent<Props> = (props) => {
   React.useEffect(() => {
     let wanted = true;
     const leave = openVisit();
-    import("../BroadcastStage").then(
-      (module) => wanted && setLoaded(() => module.default),
-      (error: unknown) => {
-        if (!wanted) return;
-        visitFailed(failureReason(error));
-        report.current(whyFailed(error));
-      },
-    );
+    fetchCode()
+      .then(() => import("../BroadcastStage"))
+      .then(
+        (module) => wanted && setLoaded(() => module.default),
+        (error: unknown) => {
+          if (!wanted) return;
+          visitFailed(failureReason(error));
+          report.current(whyFailed(error));
+        },
+      );
     return () => {
       wanted = false;
       leave();

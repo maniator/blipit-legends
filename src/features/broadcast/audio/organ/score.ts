@@ -33,6 +33,8 @@ export interface Tune {
   shout?: "hey" | "charge";
   /** The crowd has a recorded part, so it is always played in the written key and tempo. */
   sung?: boolean;
+  /** A complete phrase of a few seconds, heard once and only when no longer tune fits. */
+  brief?: boolean;
 }
 
 export type OrganPart = "lead" | "chord" | "bass";
