@@ -86,11 +86,12 @@ await page.addInitScript(
   ([quality, timeOfDay, seed]) => {
     // The broadcast varies its cameras and timing by the game's random id. Give the same seed the
     // same id, so that filming a play again closer shows the same play.
-    // Each length has its own row of numbers, so it doesn't matter who asks for which first.
+    // Each length has its own row of numbers, so it doesn't matter who asks for which first. Once
+    // the game starts the rows stand still, as React may ask for its id more than once.
     const start = [...seed].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7);
     const states = {};
     crypto.getRandomValues = (bytes) => {
-      let state = states[bytes.length] ?? start;
+      let state = (!window.filmStarted && states[bytes.length]) || start;
       for (let i = 0; i < bytes.length; i++) {
         state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
         bytes[i] = state >>> 8;
@@ -107,6 +108,9 @@ await page.addInitScript(
   [opts.quality, opts.time, opts.seed],
 );
 await openSetup(page, opts.url, opts.seed);
+await page.evaluate(() => {
+  window.filmStarted = true;
+});
 await page.getByTestId("play-ball-button").click({ timeout: 60_000 });
 await page.waitForFunction(() => Boolean(window.broadcastDebug), null, { timeout: 180_000 });
 
