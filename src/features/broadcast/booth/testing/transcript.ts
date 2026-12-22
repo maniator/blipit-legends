@@ -1,5 +1,11 @@
 import type { BoothLine, BoothRequest, CommentaryStyle } from "@feat/broadcast/booth/types";
-import type { BoothBeat } from "@feat/broadcast/timeline/types";
+import { RATE } from "@feat/broadcast/director/Director";
+import { boothRequests } from "@feat/broadcast/hooks/boothRequests";
+import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
+import { significanceOf } from "@feat/broadcast/timeline/significance";
+import type { Stage } from "@feat/broadcast/timeline/stage";
+import { stageAfter } from "@feat/broadcast/timeline/stage";
+import type { BoothBeat, Pacing } from "@feat/broadcast/timeline/types";
 import { customTeamToPlayerOverrides } from "@feat/customTeams/adapters/customTeamAdapter";
 import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
@@ -56,19 +62,17 @@ const TIME: Record<BoothBeat, number> = {
   final: 25,
 };
 
-const significanceOf = (event: PlayEvent): number => {
-  if (event.kind !== "pitch" || !event.result) return 0;
-  return Math.min(1, event.runs * 0.3 + (event.result === "homerun" ? 0.5 : 0.1));
-};
+const isMove = ({ kind }: PlayEvent) => kind === "pitching_change" || kind === "pinch_hitter";
 
 /** Beats the director raises for one play, in the order they air. */
 export const beatsFor = (event: PlayEvent, newBatter: boolean): BoothBeat[] => {
   if (event.kind === "session") return ["welcome"];
-  if (event.kind === "defensive_shift") return ["decision"];
-  if (event.kind !== "pitch" && event.kind !== "steal") return ["substitution"];
+  if (event.kind !== "pitch" && event.kind !== "steal") return ["result"];
   const beats: BoothBeat[] = [newBatter ? "matchup" : "between_pitches", "windup"];
   if (event.kind === "steal" || event.contact) beats.push("contact");
-  beats.push("result", "aftermath");
+  beats.push("result");
+  const reacts = event.runs === 0 || (event.kind === "pitch" && event.result === "homerun");
+  if (reacts && significanceOf(event) >= 0.25) beats.push("aftermath");
   if (event.endsGame) beats.push("final");
   else if (event.endsHalf) {
     beats.push("half_break");
@@ -111,12 +115,12 @@ export const narrate = (
     lastBatter = event.kind === "pitch" && event.result ? "" : at;
     let revealed = false;
     for (const beat of beats) {
-      if (beat === "result" || beat === "substitution" || beat === "decision") revealed = true;
+      if (beat === "result") revealed = true;
       const request: BoothRequest = {
         beat,
         event,
         presented: revealed ? event.after : event.before,
-        available: TIME[beat] * pace,
+        available: (isMove(event) ? TIME.substitution : TIME[beat]) * pace,
         style,
         significance: significanceOf(event),
         ...(withBall ? { ball: ballFor(event) } : {}),
@@ -127,9 +131,37 @@ export const narrate = (
   return out;
 };
 
+/** What the booth says over the real pictures: the beats and the time the 3D view gives it. */
+export const airGame = (
+  events: PlayEvent[],
+  initial: State,
+  {
+    style = "television",
+    pacing = "realistic",
+  }: { style?: CommentaryStyle; pacing?: Exclude<Pacing, "instant"> } = {},
+): SpokenBeat[] => {
+  const writer = createCommentaryWriter();
+  writer.reset(initial);
+  let stage: Stage | null = null;
+  return events.flatMap((event) => {
+    const script = buildPlayScript(event, { stage, pacing });
+    stage = stageAfter(script);
+    return boothRequests(script, { style, rate: RATE[pacing] }).map((request) => ({
+      beat: request.beat,
+      event,
+      request,
+      lines: writer.write(request),
+    }));
+  });
+};
+
 export const asScript = (beats: SpokenBeat[]): string =>
   beats
     .flatMap(({ beat, lines }) =>
       lines.map((l) => `${l.speaker === "color" ? "JOSIE" : "WALT "} [${beat}] ${l.text}`),
     )
     .join("\n");
+
+/** What a call sounds like when somebody has scored. */
+export const RUN_WORDS =
+  /\b(scores?|runs?|homer|shot|slam|gone|in comes?|brings? (in|home)|tied|ties|lead|in front|on the board|strikes? first|coming home)\b/i;

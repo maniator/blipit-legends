@@ -12,7 +12,7 @@ import type { Tokens } from "./tokens";
 import { countWords, flag, viewTokens } from "./tokens";
 import type { BoothView } from "./view";
 import { buildView } from "./view";
-import { listOf, spell } from "./words";
+import { listOf, secondsFor, spell } from "./words";
 
 type Contact = NonNullable<PitchEvent["contact"]>;
 
@@ -118,11 +118,28 @@ const countCall = (booth: Booth, event: PitchEvent, tokens: Tokens): BoothLine[]
   return pbp(text, full ? "engaged" : "calm", PRIORITY.call);
 };
 
-/** When we know who scored, say who. */
-const bySpecifics = (bank: readonly string[], tokens: Tokens): readonly string[] =>
-  tokens.scorer || tokens.scorers ? bank.filter((t) => t.includes("{scorer")) : bank;
+/** Says who scored if that is known and there is time for the names. */
+const whoScored = (
+  { deck }: Booth,
+  bank: readonly string[],
+  tokens: Tokens,
+  maxSeconds: number,
+): string | null =>
+  deck.draw(
+    bank.filter((t) => t.includes("{scorer")),
+    tokens,
+    { maxSeconds, strict: true },
+  ) ?? deck.draw(bank, tokens, { maxSeconds });
 
-const scoringLines = (booth: Booth, event: PitchEvent, tokens: Tokens): BoothLine[] => {
+/** Time kept free for saying that a run came in. */
+const RUN_SECONDS = 1.6;
+
+const scoringLines = (
+  booth: Booth,
+  event: PitchEvent,
+  tokens: Tokens,
+  seconds: number,
+): BoothLine[] => {
   const { deck } = booth;
   const { before, after, battingTeam: team, runs } = event;
   const other = (1 - team) as 0 | 1;
@@ -137,9 +154,9 @@ const scoringLines = (booth: Booth, event: PitchEvent, tokens: Tokens): BoothLin
   } else if (!homer && event.result !== "sacrifice_fly") {
     lines.push(
       ...pbp(
-        deck.draw(bySpecifics(RES.SCORING[runs === 1 ? "one" : "many"], tokens), tokens),
+        whoScored(booth, RES.SCORING[runs === 1 ? "one" : "many"], tokens, seconds),
         "excited",
-        9,
+        PRIORITY.run,
       ),
     );
   }
@@ -251,16 +268,18 @@ export const pitchResult = (
 
   const { deck, available } = booth;
   const energy = callEnergy(event);
+  const walkOff = event.endsGame && event.battingTeam === 1 && event.runs > 0;
+  // The shorter the time, the shorter the call, so that the run is always mentioned.
+  const forTheRun = event.runs > 0 && !walkOff && event.result !== "homerun" ? RUN_SECONDS : 0;
   const lines = pbp(
-    deck.draw(outcomeBank(event), tokens, { maxSeconds: available }),
+    deck.draw(outcomeBank(event), tokens, { maxSeconds: available - forTheRun }),
     energy,
     PRIORITY.call,
   );
-  const walkOff = event.endsGame && event.battingTeam === 1 && event.runs > 0;
   if (walkOff) return lines;
   if (event.runs > 0) {
     booth.sinceReset = 0;
-    lines.push(...scoringLines(booth, event, tokens));
+    lines.push(...scoringLines(booth, event, tokens, available - secondsFor(lines)));
   }
   if (event.endsGame) return [...lines, ...finalCall(booth, event, tokens)];
   if (event.endsHalf) {

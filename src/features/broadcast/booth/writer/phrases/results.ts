@@ -21,12 +21,14 @@ export const RESULT: Record<BattedResult, string[]> = {
     "Double for {batter}!",
     "{ifGap}Into the gap, and {batter} has a stand-up double!",
     "{batter} doubles, {toward}!",
+    "A double!",
   ],
   triple: [
     "{batter} is on the way to third, and in there with a triple!",
     "Three bases! {batter} has a triple!",
     "It's rolling, and {batter} is going to make third! A triple!",
     "{batter} turns second, slides into third! Triple!",
+    "It's a triple!",
   ],
   homerun: [
     "And that ball is gone! Home run, {batter}!",

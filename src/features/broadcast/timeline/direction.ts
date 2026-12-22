@@ -156,6 +156,7 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   draft.cue({ t: t + (announced ? PA_CHANGE_SECONDS : 0.05), kind: "booth", beat: "result" });
   if (event.kind !== "pitch" && event.kind !== "steal") return;
   const big = draft.significance;
+  const homer = event.kind === "pitch" && event.result === "homerun";
   const offense = event.battingTeam;
   const defense = (1 - offense) as 0 | 1;
   const good = event.kind === "steal" ? event.success : event.outs === 0 && event.result !== null;
@@ -180,7 +181,10 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
       draft.cue({ t: t + 1, kind: "organ", piece: "strikeout", maxDuration: 4 });
     else if (event.runs > 0) draft.cue({ t: t + 1, kind: "organ", piece: "run", maxDuration: 6 });
   }
-  if (big >= 0.25) draft.cue({ t: t + 3, kind: "booth", beat: "aftermath" });
+  // A run needs the time for who scored and what the score is. After a home run there is plenty.
+  const runs = event.runs > 0;
+  if (big >= 0.25 && (!runs || homer))
+    draft.cue({ t: t + (runs ? 7 : 3), kind: "booth", beat: "aftermath" });
 };
 
 /** Seconds a face is on the air. */
