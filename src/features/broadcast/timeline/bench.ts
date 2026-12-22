@@ -262,8 +262,11 @@ export const fillBench = (
       if (playerId === undefined) return null;
       const mate = playerId ? mates.get(playerId) : undefined;
       if (mate) {
-        // Sits here until it is time to run out and celebrate.
-        mate.track.visible = [Math.min(from, mate.track.visible[0]), mate.track.visible[1]];
+        // Sits here until it is time to run out and celebrate. Whoever was still in the clubhouse
+        // is not here all at once: that would show, and tell what is about to happen.
+        const inside = follow && !follow.players.some((one) => one.playerId === playerId);
+        const [since, gone] = mate.track.visible;
+        if (!inside) mate.track.visible = [Math.min(from, since), gone];
         return null;
       }
       const role = `bench_${team * SEATS + i}` as ActorRole;
