@@ -107,5 +107,11 @@ export async function applySeasonGameResult(
   }
 
   // ── Step 4: Crown the champion if that was the season's last game ─────────
-  await completeSeasonIfFinished(db, gameDoc.seasonId);
+  // The result is already saved, so a failure here must not fail the game: the next
+  // advance or simulated day completes the season instead.
+  try {
+    await completeSeasonIfFinished(db, gameDoc.seasonId);
+  } catch (err) {
+    appLog.warn("[applySeasonGameResult] could not complete the season:", err);
+  }
 }

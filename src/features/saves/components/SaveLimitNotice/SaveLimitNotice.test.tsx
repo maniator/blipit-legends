@@ -1,40 +1,68 @@
+import "fake-indexeddb/auto";
+
 import * as React from "react";
 
-import { SaveStore } from "@feat/saves/storage/saveStore";
-import { act, render, screen } from "@testing-library/react";
+import { makeSaveStore } from "@feat/saves/storage/saveStore";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { SaveRecord } from "@storage/types";
+import { type BallgameDb, getDb } from "@storage/db";
+import type { GameSetup } from "@storage/types";
+import { createTestDb } from "@test/helpers/db";
 
 import SaveLimitNotice from "./index";
 
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: () => ({ teams: [] }) }));
+vi.mock("@storage/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@storage/db")>()),
+  getDb: vi.fn(),
+}));
 
-const save = (name: string, updatedAt: number) => ({ id: name, name, updatedAt }) as SaveRecord;
+const setup = { homeTeamId: "h", awayTeamId: "a", seed: "s", setup: {} } as unknown as GameSetup;
 
-const renderWith = async (saves: SaveRecord[]) => {
-  vi.spyOn(SaveStore, "listSaves").mockResolvedValue(saves);
-  const onOpenSaves = vi.fn();
-  await act(async () => {
-    render(<SaveLimitNotice onOpenSaves={onOpenSaves} />);
-  });
-  return onOpenSaves;
+let db: BallgameDb;
+
+/** Creates a save last played at the given time. */
+const addSave = async (name: string, updatedAt: number) => {
+  const id = await makeSaveStore(() => Promise.resolve(db)).createSave(setup, { name });
+  await db.saves.findOne(id).patch({ updatedAt });
+  return id;
 };
 
-afterEach(() => vi.restoreAllMocks());
+beforeEach(async () => {
+  db = await createTestDb(getRxStorageMemory());
+  vi.mocked(getDb).mockResolvedValue(db);
+});
+
+afterEach(() => db.close());
 
 describe("SaveLimitNotice", () => {
-  it("stays hidden while there is room for another save", async () => {
-    await renderWith([save("Newer", 2), save("Older", 1)]);
+  it("appears only once another save would delete one, and opens the saves", async () => {
+    await addSave("Oldest", 1);
+    await addSave("Middle", 2);
+    const onOpenSaves = vi.fn();
+    render(<SaveLimitNotice onOpenSaves={onOpenSaves} />);
+    await waitFor(() => expect(getDb).toHaveBeenCalled());
     expect(screen.queryByTestId("save-limit-notice")).not.toBeInTheDocument();
-  });
 
-  it("names the save that the next game deletes, and opens the saves", async () => {
-    const onOpenSaves = await renderWith([save("Newest", 3), save("Middle", 2), save("Oldest", 1)]);
+    await addSave("Newest", 3);
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/Starting this game deletes Oldest/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Starting this game deletes Oldest/);
     await userEvent.click(screen.getByTestId("save-limit-open-saves"));
     expect(onOpenSaves).toHaveBeenCalled();
+  });
+
+  it("names the right save when the game just left is saved late", async () => {
+    const justPlayed = await addSave("Just played", 1);
+    await addSave("Second", 2);
+    await addSave("Third", 3);
+    render(<SaveLimitNotice onOpenSaves={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/deletes Just played/);
+
+    await db.saves.findOne(justPlayed).patch({ updatedAt: 4 });
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/deletes Second/));
   });
 });

@@ -16,16 +16,19 @@ import type { BallgameDb } from "@storage/db";
  * @returns Whether the season has no games left to play.
  */
 export async function completeSeasonIfFinished(db: BallgameDb, seasonId: string): Promise<boolean> {
-  const gameDocs = await db.seasonGames.find({ selector: { seasonId } }).exec();
-  const games = gameDocs.map((d) => d.toJSON() as unknown as SeasonGameRecord);
-  if (games.some((g) => g.status === "scheduled" || g.status === "in_progress")) return false;
+  // Called after every game, so look for one unplayed game before loading them all.
+  const pending = await db.seasonGames
+    .findOne({ selector: { seasonId, status: { $in: ["scheduled", "in_progress"] } } })
+    .exec();
+  if (pending) return false;
 
   const seasonDoc = await db.seasons.findOne(seasonId).exec();
   if (seasonDoc?.status !== "active") return true;
 
+  const gameDocs = await db.seasonGames.find({ selector: { seasonId } }).exec();
   const teamDocs = await db.seasonTeams.find({ selector: { seasonId } }).exec();
   const standings = deriveStandings(
-    games,
+    gameDocs.map((d) => d.toJSON() as unknown as SeasonGameRecord),
     teamDocs.map((d) => d.id),
   );
   await seasonDoc.patch({

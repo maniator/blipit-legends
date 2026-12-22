@@ -369,7 +369,15 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
       trimmedPosition === "SP" || trimmedPosition === "RP" || trimmedPosition === "SP/RP"
         ? trimmedPosition
         : undefined;
-    const normalizedPitchingRole = p.pitchingRole ?? pitcherRoleFromPosition ?? "SP/RP";
+    // Teams saved before the role followed the position can hold an outright contradiction
+    // (a reliever with the starter role). The position is what the user chose, so it wins.
+    const contradictsPosition =
+      pitcherRoleFromPosition !== undefined &&
+      p.pitchingRole !== "SP/RP" &&
+      p.pitchingRole !== pitcherRoleFromPosition;
+    const normalizedPitchingRole = contradictsPosition
+      ? pitcherRoleFromPosition
+      : (p.pitchingRole ?? "SP/RP");
 
     if (p.velocity === undefined || p.control === undefined || p.movement === undefined) {
       throw new Error("Pitcher is missing pitching stats.");

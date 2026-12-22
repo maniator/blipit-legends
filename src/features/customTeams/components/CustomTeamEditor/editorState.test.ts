@@ -730,6 +730,31 @@ describe("editorReducer — additional cases", () => {
     expect(next.pitchers[0].pitchingRole).toBe("SP/RP");
   });
 
+  it.each([
+    { position: "RP", saved: "SP", expected: "RP" },
+    { position: "SP", saved: "RP", expected: "SP" },
+    { position: "RP", saved: "SP/RP", expected: "SP/RP" },
+  ])(
+    "saves a $position holding the old role $saved as $expected",
+    ({ position, saved, expected }) => {
+      const pitchers = [
+        {
+          id: "p1",
+          name: "Pat",
+          role: "pitcher",
+          position,
+          pitchingRole: saved,
+          handedness: "R",
+          velocity: 50,
+          control: 50,
+          movement: 50,
+        },
+      ] as EditorPitcherPlayer[];
+      const input = editorStateToCreateInput({ ...initEditorState(), pitchers });
+      expect(input.roster.pitchers?.[0].pitchingRole).toBe(expected);
+    },
+  );
+
   it("MOVE_DOWN at last index is a no-op", () => {
     const p1 = makePlayer("A");
     const state = { ...initEditorState(), lineup: [p1] };

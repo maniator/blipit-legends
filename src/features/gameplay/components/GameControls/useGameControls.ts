@@ -135,6 +135,16 @@ export const useGameControls = ({
     decisionValues,
   });
 
+  // A walk is the fielding team's choice. Drop the question if it reaches the manager of
+  // the team at bat: older saves can hold one, and the managed team can be switched.
+  const asksToWalkOwnBatter =
+    (pendingDecision?.kind === "ibb" || pendingDecision?.kind === "ibb_or_steal") &&
+    safeManagerMode &&
+    atBat === safeManagedTeam;
+  React.useEffect(() => {
+    if (asksToWalkOwnBatter) dispatch({ type: "skip_decision" });
+  }, [asksToWalkOwnBatter, dispatch]);
+
   useAutoPlayScheduler({
     gameStarted,
     pendingDecision,

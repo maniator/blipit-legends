@@ -3,10 +3,10 @@ import * as React from "react";
 import { resolveCustomIdsInString } from "@feat/customTeams/adapters/customTeamAdapter";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
 import { MAX_SAVES, saveToReplace } from "@feat/saves/storage/saveLimit";
-import { SaveStore } from "@feat/saves/storage/saveStore";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
 
+import { getDb } from "@storage/db";
 import { formatSaveDate } from "@storage/saveIO";
 import type { SaveRecord } from "@storage/types";
 
@@ -25,14 +25,22 @@ const SaveLimitNotice: React.FunctionComponent<Props> = ({ onOpenSaves }) => {
   const { teams } = useCustomTeams();
 
   React.useEffect(() => {
+    // Live, because a game just left may still be writing its save when this mounts.
     let cancelled = false;
-    SaveStore.listSaves()
-      .then((saves) => {
-        if (!cancelled) setOldest(saveToReplace(saves));
+    let subscription: { unsubscribe: () => void } | undefined;
+    getDb()
+      .then((db) => {
+        if (cancelled) return;
+        subscription = db.saves
+          .find()
+          .$.subscribe((docs) =>
+            setOldest(saveToReplace(docs.map((d) => d.toJSON() as unknown as SaveRecord))),
+          );
       })
       .catch((err: unknown) => appLog.warn("[SaveLimitNotice] could not read saves:", err));
     return () => {
       cancelled = true;
+      subscription?.unsubscribe();
     };
   }, []);
 

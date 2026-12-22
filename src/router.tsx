@@ -107,6 +107,19 @@ function GameRoute() {
 }
 
 /**
+ * Resets league games left in progress by an interrupted simulation, so the advance
+ * button never sees a stuck one. A failure must not take the page down.
+ */
+const resetStaleGamesLoader = async (): Promise<null> => {
+  try {
+    await resetStaleInProgressGames();
+  } catch (err) {
+    appLog.warn("[leagues loader] resetStaleInProgressGames failed:", err);
+  }
+  return null;
+};
+
+/**
  * Application data router.
  *
  * Route tree:
@@ -212,17 +225,7 @@ export const router = createBrowserRouter([
           },
           {
             path: "leagues",
-            loader: async () => {
-              // Reset any stale in_progress games before the hub renders its
-              // "Continue" CTA — ensures the advance button never sees a stuck row.
-              // Swallow errors so a DB-init failure doesn't crash the /leagues route.
-              try {
-                await resetStaleInProgressGames();
-              } catch (err) {
-                appLog.warn("[leagues loader] resetStaleInProgressGames failed:", err);
-              }
-              return null;
-            },
+            loader: resetStaleGamesLoader,
             element: (
               <React.Suspense fallback={null}>
                 <LeaguesHubPage />
@@ -239,6 +242,7 @@ export const router = createBrowserRouter([
           },
           {
             path: "leagues/:seasonId",
+            loader: resetStaleGamesLoader,
             element: (
               <React.Suspense fallback={null}>
                 <SeasonHomePage />

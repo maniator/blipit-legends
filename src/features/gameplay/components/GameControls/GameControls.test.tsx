@@ -92,6 +92,28 @@ describe("GameControls", () => {
     expect(vi.mocked(useGameRefs).mock.lastCall?.[0].loadCount).toBe(1);
   });
 
+  it.each([
+    { kind: "ibb" as const, managed: "0", skipped: true },
+    { kind: "ibb_or_steal" as const, managed: "0", skipped: true },
+    { kind: "ibb" as const, managed: "1", skipped: false },
+  ])(
+    "team $managed managed, team 0 at bat: open $kind prompt dropped = $skipped",
+    ({ kind, managed, skipped }) => {
+      localStorage.setItem("managerMode", "true");
+      localStorage.setItem("managedTeam", managed);
+      const pendingDecision = (
+        kind === "ibb" ? { kind } : { kind, base: 0, successPct: 80 }
+      ) as ContextValue["pendingDecision"];
+      const dispatch = vi.fn();
+      renderWithContext(
+        <GameControls gameStarted />,
+        makeContextValue({ atBat: 0, pendingDecision, dispatch }),
+      );
+      const skips = dispatch.mock.calls.filter(([action]) => action.type === "skip_decision");
+      expect(skips).toHaveLength(skipped ? 1 : 0);
+    },
+  );
+
   it("does NOT show Batter Up button (removed in favor of Play ball dialog)", () => {
     renderWithContext(<GameControls />, makeContextValue({ gameOver: false }));
     expect(screen.queryByRole("button", { name: /batter up/i })).not.toBeInTheDocument();

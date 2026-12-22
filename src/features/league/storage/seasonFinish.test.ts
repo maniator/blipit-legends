@@ -149,4 +149,18 @@ describe("season finish", () => {
 
     expect((await readSeason()).status).toBe("abandoned");
   });
+
+  it("keeps the result when completing the season fails", async () => {
+    await addGame("sg_1", 0, A, B);
+    vi.spyOn(db.seasonTeams, "find").mockImplementation(() => {
+      throw new Error("db down");
+    });
+
+    await expect(
+      applySeasonGameResult(db, "sg_1", { homeScore: 4, awayScore: 0 }),
+    ).resolves.toBeUndefined();
+
+    expect((await db.seasonGames.findOne("sg_1").exec())?.status).toBe("completed");
+    vi.restoreAllMocks();
+  });
 });
