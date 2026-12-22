@@ -2,7 +2,7 @@ import { batterSpot, distance } from "@feat/broadcast/field/geometry";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import { flight } from "./ballistics";
-import { headIn, settleOnBag } from "./baserunning";
+import { headIn, PAST_HOME, settleOnBag } from "./baserunning";
 import { callIt } from "./calls";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
@@ -29,7 +29,6 @@ export const awardFirst = (
   else {
     draft.shot({ t: t + 0.3, kind: "player_close", subject: "batter" });
     draft.shot({ t: t + 3.4, kind: "runner", subject: lead ? "runner_3" : "batter" });
-    if (lead) draft.shot({ t: t + 7, kind: "runner", subject: "batter" });
   }
   batter.track.equipment.batUntil = t + 0.5;
   draft.sound(t + 0.8, "bat_drop", [0.8, 0, 0.3], 0.3);
@@ -41,12 +40,19 @@ export const awardFirst = (
     const bag: Bag = move.to === "home" ? 3 : move.to;
     const actor = draft.get(role);
     const start = t + (role === "batter" ? 0.6 : 0.3);
-    const arrive = start + distance(actor.where(start).at, bagSpot(bag)) / speed;
-    if (role === "batter" && !hurried)
-      actor.go({ t0: start, t1: arrive, via: [bagSpot(bag)], gait: "jog" });
-    else actor.go({ t0: start, t1: arrive, via: [bagSpot(bag)] });
-    if (bag === 3) headIn(draft, role, { t: arrive + 0.2, team: event.battingTeam });
+    // Over the plate and on, not to a halt on it.
+    const via = bag === 3 ? [bagSpot(bag), PAST_HOME[0]] : [bagSpot(bag)];
+    const metres = via.reduce(
+      (sum, to, i) => sum + distance(i ? via[i - 1] : actor.where(start).at, to),
+      0,
+    );
+    const arrive = start + metres / speed;
+    if (role === "batter" && !hurried) actor.go({ t0: start, t1: arrive, via, gait: "jog" });
+    else actor.go({ t0: start, t1: arrive, via, carry: bag === 3 });
+    if (bag === 3) headIn(draft, role, { t: arrive, team: event.battingTeam });
     else settleOnBag(draft, role, bag, arrive);
+    // The picture stays on a run until it is in.
+    if (bag === 3 && !hurried) draft.shot({ t: arrive + 0.6, kind: "runner", subject: "batter" });
     last = Math.max(last, arrive);
   }
   return last;
@@ -92,9 +98,10 @@ export const playTaken = (
       : hurried
         ? calledAt + 0.5
         : batter.play("bat_step_out", calledAt + 0.3, "bat_rest");
-    const end = batter.play("dejected", from);
+    const end = batter.play("dejected", from, "stand", 3.2);
     headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
-    if (event.endsHalf || vary.chance(0.25)) draft.get("P").play("celebrate", calledAt + 0.6);
+    if (event.endsHalf || vary.chance(0.25))
+      draft.get("P").play("celebrate", calledAt + 0.6, "stand", 2.4);
     if (hurried) return calledAt + 2;
     // Stay with the hitter for the walk back, then the next one comes up.
     // Head down first; the face shows once they look up and leave.

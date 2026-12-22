@@ -7,6 +7,7 @@
  *
  * `plays.json` is an array of `PlayScript`. `--close` is role, degrees from the way they face,
  * metres, lens height, target height and field of view; without it the broadcast's cameras film.
+ * `--sound file.webm` also records the stadium at normal speed; `--fps 0` records only that.
  * Runs on software rendering when no GPU is present, so it is slow and says nothing about speed.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -28,6 +29,7 @@ const { values } = parseArgs({
     close: { type: "string" },
     size: text("960x540"),
     quality: text("medium"),
+    sound: { type: "string" },
   },
 });
 const plays = JSON.parse(readFileSync(values.scripts, "utf8"));
@@ -57,7 +59,16 @@ try {
   );
   await page.evaluate((all) => void (window.script = all), script);
   const [from, to, fps] = [values.from, values.to, values.fps].map(Number);
-  const count = Math.round((to - from) * fps) + 1;
+  if (values.sound) {
+    const sound = await page.evaluate(
+      ([a, b]) => window.plays.sound(window.script, a, b),
+      [from, to],
+    );
+    writeFileSync(values.sound, Buffer.from(sound, "base64"));
+  }
+  // Fans who were already on their feet still are.
+  await page.evaluate(([t]) => window.plays.hear(window.script, t - 8, t - 0.01), [from]);
+  const count = fps ? Math.round((to - from) * fps) + 1 : 0;
   for (let i = 0; i < count; i += 1) {
     const image = await page.evaluate(
       ([t, dt, shot]) => window.plays.frame(window.script, t, dt, shot),

@@ -1,5 +1,5 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { dugoutSpot } from "@feat/broadcast/field/geometry";
+import { dugoutSpot, HOME } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
 import type { FigureSize, ShotKind } from "@feat/broadcast/timeline/types";
 
@@ -194,6 +194,24 @@ const FRAMES: Record<ShotKind, Frame> = {
   pitcher_profile: (context) => figure("low_first", context, { size: "full" }),
   player_close: (context) => figure("low_home", context),
   face_close: (context) => figure("low_home", context, { size: "face" }),
+  // People celebrating at a base or in front of a dugout, or one of them, from across the field.
+  gathering: ({ subject, focus, station }) => {
+    const [x, z] = focus ?? HOME;
+    return {
+      position: across(x < 0 ? "low_first" : "low_third", station),
+      target: above(subject ?? [x, 0, z], 1.25),
+      span: subject ? [5.6, 3.3] : [8.4, 4.4],
+    };
+  },
+  // Whoever comes down a line of teammates.
+  greeting: ({ subject, focus, station }) => {
+    const [x, z] = focus ?? HOME;
+    return {
+      position: across(x < 0 ? "low_first" : "low_third", station),
+      target: above(subject ?? [x, 0, z], 1.2),
+      span: [7.2, 3.8],
+    };
+  },
   // Upright screens have height to spare: fill it with stands and field instead of sky.
   scoreboard: ({ upright }) => ({
     position: [6, 7, -24],

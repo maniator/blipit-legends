@@ -1,13 +1,24 @@
 import type { DefensivePosition, GroundPoint } from "@feat/broadcast/field/geometry";
-import { DEFENSIVE_POSITIONS, distance, yawToward } from "@feat/broadcast/field/geometry";
+import { DEFENSIVE_POSITIONS, distance } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
+import type { ActorDraft } from "./actorDraft";
 import { throwTime } from "./ballistics";
-import { besideBag, bluff, headIn, naturalArrival, runBases, settleOnBag } from "./baserunning";
+import type { Finish } from "./baserunning";
+import {
+  besideBag,
+  bluff,
+  headIn,
+  naturalArrival,
+  runBases,
+  SCORED,
+  settleOnBag,
+} from "./baserunning";
 import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
 import { callAtBag, callCatch, callFair } from "./calls";
+import { celebrateHomeRun } from "./celebration";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import {
@@ -21,7 +32,10 @@ import {
 } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
-import type { ActorRole } from "./types";
+import type { Stage } from "./stage";
+import type { ActorRole, Pacing } from "./types";
+
+type Shown = Exclude<Pacing, "instant">;
 
 const roleOf = (move: RunnerMove): ActorRole =>
   move.from === "batter" ? "batter" : `runner_${(move.from + 1) as 1 | 2 | 3}`;
@@ -40,6 +54,8 @@ interface PlayContext {
   plan: BattedPlan;
   contactAt: number;
   vary: Cosmetic;
+  stage: Stage | null;
+  pacing: Shown;
 }
 
 /** Seconds after contact that the umpires know where the play will be. */
@@ -125,11 +141,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
 const runTo = (
   ctx: PlayContext,
   move: RunnerMove,
-  {
-    bag,
-    arrive,
-    finish,
-  }: { bag: Bag; arrive: number; finish: "through" | "slide" | "stop" | "round" },
+  { bag, arrive, finish }: { bag: Bag; arrive: number; finish: Finish },
 ): void => {
   const batter = move.from === "batter";
   runBases(ctx.draft, roleOf(move), {
@@ -146,14 +158,29 @@ const runTo = (
 const finishFor = (
   { bag }: { bag: Bag },
   { close, plan }: { close: boolean; plan: BattedPlan },
-): "through" | "slide" | "stop" | "round" => {
+): Finish => {
   if (bag === 0) return plan.fielder.endsWith("F") ? "round" : "through";
   if (close) return "slide";
-  return bag === 3 ? "stop" : "round";
+  return bag === 3 ? "score" : "round";
+};
+
+/** The run that ends the game in the home half, or null if none does. */
+const winningRun = (
+  { endsGame, battingTeam: team, before }: PitchEvent,
+  moving: readonly { bag: Bag; arrive: number; move: RunnerMove }[],
+): { arrive: number; move: RunnerMove } | null => {
+  const needed = before.score[1 - team] - before.score[team] + 1;
+  const scoring = moving.filter(({ bag }) => bag === 3);
+  if (!endsGame || needed < 1) return null;
+  return scoring.sort((a, b) => a.arrive - b.arrive)[needed - 1] ?? null;
 };
 
 /** Safe runners move up; a late throw makes the last one close when the ball is near. */
-const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null): Outcome => {
+const advanceSafely = (
+  ctx: PlayContext,
+  caughtAt: number,
+  freeAt: number | null,
+): Outcome & { wonAt: number | null } => {
   const { draft, event, plan, contactAt, vary } = ctx;
   const { battingTeam: team } = event;
   const tagUp = CAUGHT.has(event.result ?? "");
@@ -167,14 +194,21 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
       return { move, bag, from, arrive: naturalArrival(from, bag, start), stays: from === bag };
     });
   const moving = safe.filter((s) => !s.stays);
+  const won = winningRun(event, moving);
+  const wonAt = won?.arrive ?? null;
+  if (won) draft.wonBy = roleOf(won.move);
   // The throw goes after the lead runner it could plausibly get.
   const target = moving
-    .filter((s) => s.arrive > (freeAt ?? 0) - 1)
+    .filter((s) => s.arrive > (freeAt ?? 0) - 1 && (wonAt === null || s.bag === 3))
     .sort((a, b) => b.bag - a.bag)[0];
   let close: typeof target | undefined;
   let thrown = 0;
   // An infielder with nobody to throw out just holds the ball.
-  if (freeAt !== null && plan.fielded && (target || plan.fielder.endsWith("F"))) {
+  if (
+    freeAt !== null &&
+    plan.fielded &&
+    (target || (plan.fielder.endsWith("F") && wonAt === null))
+  ) {
     const bag: Bag = target?.bag ?? 1;
     const cover = coverFor(bag, plan.fielder);
     const from = draft.get(plan.fielder).where(freeAt).at;
@@ -233,10 +267,12 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
       runTo(ctx, runner.move, { bag: runner.bag, arrive: runner.arrive, finish });
     }
     settledAt = Math.max(settledAt, runner.arrive + 0.15);
-    if (runner.bag === 3) headIn(draft, role, { t: runner.arrive + 1.6, team, jog: true });
-    else settleOnBag(draft, role, runner.bag, runner.arrive + 2.1);
+    if (runner.bag === 3) {
+      // Nobody goes in after the run that wins it: they turn round for the hitter.
+      if (!draft.wonBy) headIn(draft, role, { t: runner.arrive + SCORED, team, jog: true });
+    } else settleOnBag(draft, role, runner.bag, runner.arrive + 2.1);
   }
-  return { settledAt };
+  return { settledAt, wonAt };
 };
 
 const TROT = 5.1;
@@ -245,9 +281,12 @@ const QUICK_TROT = 7;
 
 /** Everybody scores at a trot, in order, and is met at the plate. */
 const roundTheBases = (ctx: PlayContext): number => {
-  const { draft, event, contactAt } = ctx;
+  const { draft, event, contactAt, stage, pacing } = ctx;
+  const met = pacing !== "fast" || event.endsGame;
   let last = contactAt;
-  event.moves.forEach((move, i) => {
+  let hitterHome = contactAt;
+  const runners: { actor: ActorDraft; home: number }[] = [];
+  event.moves.forEach((move) => {
     const role = roleOf(move);
     const batter = move.from === "batter";
     const legs = batter ? 4 : 3 - (move.from as number);
@@ -259,24 +298,16 @@ const roundTheBases = (ctx: PlayContext): number => {
       to: 3,
       start,
       arrive,
-      finish: "stop",
+      finish: met ? "stop" : "score",
       speed: batter ? OUT_OF_BOX : undefined,
     });
+    if (!met) headIn(draft, role, { t: arrive + SCORED, team: event.battingTeam, jog: true });
     last = Math.max(last, arrive);
-    const wait: GroundPoint = [2 + i * 0.9, 1.6 + i * 0.4];
-    if (batter) {
-      const end = actor.play("celebrate", arrive + 0.1);
-      headIn(draft, role, { t: end, team: event.battingTeam, jog: true });
-    } else {
-      actor.go({ t0: arrive + 0.2, t1: arrive + 1.8, via: [wait], yaw: yawToward(wait, [0, 0]) });
-    }
+    if (batter) hitterHome = arrive;
+    else runners.push({ actor, home: arrive });
   });
-  for (const move of event.moves) {
-    if (move.from === "batter") continue;
-    const end = draft.get(roleOf(move)).play("high_five", last + 0.4);
-    headIn(draft, roleOf(move), { t: end, team: event.battingTeam, jog: true });
-  }
-  return last;
+  if (!met) return last;
+  return celebrateHomeRun(draft, event, { runners, home: hitterHome, stage, pacing });
 };
 
 /** How a swing finishes: -1 for a ball on the ground, 1 for one in the air. */
@@ -292,7 +323,12 @@ const LOFT: Partial<Record<NonNullable<PitchEvent["contact"]>, number>> = {
 export const playBall = (
   draft: ScriptDraft,
   event: PitchEvent,
-  { delivery, vary, hurried }: { delivery: Delivery; vary: Cosmetic; hurried: boolean },
+  {
+    delivery,
+    vary,
+    stage,
+    pacing,
+  }: { delivery: Delivery; vary: Cosmetic; stage: Stage | null; pacing: Shown },
 ): number => {
   const contactAt = delivery.cross;
   const spots = Object.fromEntries(
@@ -312,7 +348,7 @@ export const playBall = (
     loft: LOFT[event.contact ?? "bunt"] ?? 0,
   });
   draft.hit = { toward: directionOf(plan.angle), fielder: plan.fielder };
-  const ctx: PlayContext = { draft, event, plan, contactAt, vary };
+  const ctx: PlayContext = { draft, event, plan, contactAt, vary, stage, pacing };
 
   const weak = event.contact === "weak_grounder" || event.contact === "pop_up";
   const sound = event.contact === "bunt" ? "bat_bunt" : weak ? "bat_weak" : "bat_solid";
@@ -323,7 +359,7 @@ export const playBall = (
     draft.revealAt = plan.clears ?? contactAt + 4;
     draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.5];
     const home = roundTheBases(ctx);
-    return hurried ? Math.min(home, draft.revealAt + QUICK_TROT) : home;
+    return pacing === "fast" ? Math.min(home, draft.revealAt + QUICK_TROT) : home;
   }
 
   const bags = event.moves.flatMap((m): Bag[] =>
@@ -365,6 +401,9 @@ export const playBall = (
   const freeAt = retired ? null : quickestRelease(caughtAt, plan.fielded!.motion) + 0.2;
   const safe = advanceSafely(ctx, caughtAt, freeAt);
   draft.revealAt = Math.max(outs.settledAt, safe.settledAt, event.outs > 0 ? caughtAt + 0.15 : 0);
+  // A game is won when the run scores, wherever everybody else is by then.
+  const won = event.outs === 0 && safe.wonAt !== null;
+  if (won) draft.revealAt = Math.min(draft.revealAt, safe.wonAt! + 0.1);
   draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.2];
   return Math.max(draft.revealAt + 1, caughtAt + 1.2, draft.call?.until ?? 0);
 };

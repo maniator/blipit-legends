@@ -29,6 +29,8 @@ export type ActorRole =
   | `exit_${number}`
   /** Teammates in the dugout, present only while a camera is on them. */
   | `bench_${number}`
+  /** Teammates who come out of the dugout to celebrate. */
+  | `mate_${number}`
   /** Base coaches of the side at bat. */
   | "coach_first"
   | "coach_third"
@@ -57,9 +59,12 @@ export interface ActorSegment {
 export interface ReachConstraint {
   t: number;
   hand: "glove" | "throwing";
-  target: Vec3;
+  /** Null for a gesture that touches nothing. */
+  target: Vec3 | null;
   /** Seconds of ease on either side. */
   ease: number;
+  /** A greeting whose arm movement goes with it, for somebody who is walking meanwhile. */
+  like?: "high_five" | "handshake";
 }
 
 export interface ActorTrack {
@@ -177,6 +182,9 @@ export type ShotKind =
   | "scoreboard"
   | "skyline"
   | "mound_visit"
+  /** Low, from the infield side of `focus`: people celebrating, or `subject` among them. */
+  | "gathering"
+  | "greeting"
   /** Pitcher and the runner on first in one picture. */
   | "holding_runner";
 

@@ -52,8 +52,10 @@ const AWAY = 0;
 const HOME = 1;
 
 /** Whose dugout a picture shows, if any. Home uses the first-base side. */
-const seenIn = ({ kind }: Shot, batting: 0 | 1): readonly (0 | 1)[] => {
+const seenIn = ({ kind, focus }: Shot, batting: 0 | 1): readonly (0 | 1)[] => {
   if (kind === "dugout") return [batting];
+  if ((kind === "gathering" || kind === "greeting") && Math.abs(focus?.[0] ?? 0) > 5)
+    return [focus![0] < 0 ? AWAY : HOME];
   if (kind === "first_base_side") return [AWAY];
   if (kind === "third_base_side") return [HOME];
   return kind === "batter_close" || kind === "face_close" || kind === "player_close"
