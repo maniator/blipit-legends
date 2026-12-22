@@ -70,6 +70,8 @@ export interface EditorState {
   lineup: EditorBatterPlayer[];
   bench: EditorBatterPlayer[];
   pitchers: EditorPitcherPlayer[];
+  /** Set once any player was added. An imported one is in the database before the user saves. */
+  playerAdded?: boolean;
   error: string;
 }
 
@@ -121,7 +123,12 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...state, [action.section]: list, error: "" };
     }
     case "ADD_PLAYER":
-      return { ...state, [action.section]: [...state[action.section], action.player], error: "" };
+      return {
+        ...state,
+        [action.section]: [...state[action.section], action.player],
+        playerAdded: true,
+        error: "",
+      };
     case "REMOVE_PLAYER": {
       const list = (state[action.section] as EditorPlayer[]).filter((_, i) => i !== action.index);
       return { ...state, [action.section]: list, error: "" };

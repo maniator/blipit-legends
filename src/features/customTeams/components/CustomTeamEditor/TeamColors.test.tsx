@@ -9,6 +9,7 @@ import type { TeamWithRoster } from "@storage/types";
 import { makeTeam } from "@test/helpers/customTeams";
 
 import { generateDefaultCustomTeamDraft } from "../../generation/generateDefaultTeam";
+import { CustomTeamLockedError } from "../../storage/errors";
 import { editorReducer, editorStateToCreateInput, initEditorState } from "./editorState";
 import CustomTeamEditor from "./index";
 
@@ -59,7 +60,9 @@ describe("team colors in the editor", () => {
     show(team);
     expect(swatch("main", "Crimson").checked).toBe(true);
     expect(swatch("accent", "Black").checked).toBe(true);
-    expect(screen.queryByTestId("custom-team-colors-reset")).toBeNull();
+    expect(screen.getByTestId("custom-team-colors-reset").getAttribute("aria-disabled")).toBe(
+      "true",
+    );
   });
 
   it("starts on the saved colors", () => {
@@ -113,6 +116,33 @@ describe("team colors in the editor", () => {
     expect(Object.keys(updateTeam.mock.calls[0][1])).toEqual(["colors"]);
   });
 
+  it("does not count a pick that was undone", async () => {
+    show(team);
+    fireEvent.click(swatch("main", "Teal"));
+    fireEvent.click(swatch("main", "Crimson"));
+    await save();
+    expect(Object.keys(updateTeam.mock.calls[0][1])).toEqual(["roster"]);
+  });
+
+  it("saves the roster after a player was added and removed again", async () => {
+    show(team);
+    const removeButtons = () => screen.getAllByRole("button", { name: "Remove player" });
+    const count = removeButtons().length;
+    fireEvent.click(screen.getByTestId("custom-team-add-pitcher-button"));
+    fireEvent.click(removeButtons().at(-1)!);
+    expect(removeButtons()).toHaveLength(count);
+    fireEvent.click(swatch("main", "Teal"));
+    await save();
+    expect(Object.keys(updateTeam.mock.calls[0][1])).toEqual(["colors", "roster"]);
+  });
+
+  it("explains in plain words why a locked team's roster was not saved", async () => {
+    updateTeam.mockRejectedValue(new CustomTeamLockedError("ct_a"));
+    show(team);
+    await save();
+    expect(screen.getByRole("alert").textContent).toContain("change only its colors");
+  });
+
   it("does not save colors that nobody picked", async () => {
     show(team);
     await save();
@@ -131,14 +161,16 @@ describe("team colors in the editor", () => {
     show({ ...team, colors: { primary: "#4b2a7b", secondary: "#ffd700" } });
     fireEvent.click(screen.getByTestId("custom-team-colors-reset"));
     expect(swatch("main", "Crimson").checked).toBe(true);
-    expect(screen.queryByTestId("custom-team-colors-reset")).toBeNull();
+    expect(screen.getByTestId("custom-team-colors-reset").getAttribute("aria-disabled")).toBe(
+      "true",
+    );
   });
 
-  it("warns when the two colors look alike", () => {
-    show(team);
-    expect(screen.queryByText(/look alike/)).toBeNull();
-    fireEvent.click(swatch("accent", "Crimson"));
-    expect(screen.getByText(/look alike/)).toBeTruthy();
+  it.each(["Crimson", "Forest green"])("says when a %s accent can't be read", (accent) => {
+    show({ ...team, colors: { primary: "#9d1c2b", secondary: "#f0b323" } });
+    expect(screen.queryByText(/hard to read/)).toBeNull();
+    fireEvent.click(swatch("accent", accent));
+    expect(screen.getByText(/hard to read/)).toBeTruthy();
   });
 
   it("creates a new team under the id whose automatic colors it showed", async () => {

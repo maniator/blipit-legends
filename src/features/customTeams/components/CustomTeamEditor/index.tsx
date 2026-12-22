@@ -1,7 +1,9 @@
 import * as React from "react";
 
 import { closestCenter, DndContext } from "@dnd-kit/core";
+import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
+import { teamColorsOf } from "@shared/utils/teamColors";
 
 import { generateTeamId } from "@storage/generateId";
 import type { TeamWithRoster } from "@storage/types";
@@ -27,6 +29,12 @@ type Props = {
   team?: TeamWithRoster;
   onSave: (id: string) => void;
   onCancel: () => void;
+};
+
+const saveErrorText = (error: unknown): string => {
+  if (error instanceof CustomTeamLockedError)
+    return "This team is in an active season, so its roster can't change. To change only its colors, reopen the team and pick them again.";
+  return error instanceof Error ? error.message : "Save failed.";
 };
 
 const rosterText = ({ lineup, bench, pitchers }: EditorState): string =>
@@ -95,9 +103,12 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
 
   const handleSave = async () => {
     const saved = initialState.current;
-    const colorsChanged = state.colors !== saved.colors;
-    // Compared by content, so an edit that was undone doesn't count.
-    const rosterChanged = rosterText(state) !== rosterText(saved);
+    const shown = teamColorsOf({ id: teamId, colors: state.colors });
+    const before = teamColorsOf({ id: teamId, colors: saved.colors });
+    const colorsChanged = shown.primary !== before.primary || shown.secondary !== before.secondary;
+    // Compared by content, so an edit that was undone doesn't count. Adding a player always does:
+    // removing an imported one again still has to reach the database.
+    const rosterChanged = state.playerAdded || rosterText(state) !== rosterText(saved);
     // Saving colors alone leaves the roster out. A team in an active season, or an imported one
     // with roster problems, can then still change its colors.
     const onlyColors = isEditMode && colorsChanged && !rosterChanged;
@@ -123,7 +134,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
         onSave(id);
       }
     } catch (e) {
-      dispatch({ type: "SET_ERROR", error: e instanceof Error ? e.message : "Save failed." });
+      dispatch({ type: "SET_ERROR", error: saveErrorText(e) });
       setTimeout(() => {
         errorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         errorRef.current?.focus();

@@ -2,9 +2,9 @@ import * as React from "react";
 
 import {
   autoTeamColors,
-  colorsLookAlike,
   TEAM_COLOR_OPTIONS,
   teamColorsOf,
+  uniformColors,
 } from "@shared/utils/teamColors";
 
 import type { TeamColors } from "@storage/types";
@@ -80,6 +80,11 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, stat
   const automatic = autoTeamColors(teamId);
   const isAutomatic =
     colors.primary === automatic.primary && colors.secondary === automatic.secondary;
+  const home = uniformColors(colors, "home");
+  const road = uniformColors(colors, "road");
+  const accentShows =
+    colors.primary !== colors.secondary &&
+    [home.capLetter, home.lettering, road.lettering].includes(colors.secondary);
   const setColors = (change: Partial<TeamColors>) =>
     dispatch({ type: "SET_COLORS", colors: { ...colors, ...change } });
 
@@ -100,20 +105,19 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, stat
         onChange={(secondary) => setColors({ secondary })}
       />
       <FieldHint role="status">
-        {colorsLookAlike(colors.primary, colors.secondary) &&
-          "These two colors look alike, so the accent will be hard to see."}
+        {!accentShows &&
+          "This accent is hard to read on the main color, so the letters are white or black instead."}
       </FieldHint>
-      {!isAutomatic && (
-        <ResetRow>
-          <GenerateBtn
-            type="button"
-            onClick={() => setColors(automatic)}
-            data-testid="custom-team-colors-reset"
-          >
-            Use automatic colors
-          </GenerateBtn>
-        </ResetRow>
-      )}
+      <ResetRow>
+        <GenerateBtn
+          type="button"
+          aria-disabled={isAutomatic}
+          onClick={() => !isAutomatic && setColors(automatic)}
+          data-testid="custom-team-colors-reset"
+        >
+          Use automatic colors
+        </GenerateBtn>
+      </ResetRow>
     </FormSection>
   );
 };
