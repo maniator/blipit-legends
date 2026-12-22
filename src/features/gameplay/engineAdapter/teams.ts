@@ -1,0 +1,88 @@
+import type { LineupSpot, Player, Setup, TeamSheet, Weather } from "@blipit/engine";
+import type { Weather as GameWeather } from "@feat/gameplay/context/ballInPlay";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
+import {
+  resolvePitcherHandedness,
+  resolvePlayerHandedness,
+} from "@feat/gameplay/context/handednessMatchup";
+import type { PlayerCustomization } from "@feat/gameplay/context/playerTypes";
+import { ZERO_MODS } from "@feat/gameplay/context/resolvePlayerMods";
+import { AVERAGE_FIELDING, estimatedFielding } from "@shared/utils/fielding";
+
+export type Side = 0 | 1;
+export const SIDES = [0, 1] as const;
+
+export const nameOf = (state: State, side: Side, id: string): string =>
+  state.playerOverrides[side][id]?.nickname ?? id.slice(0, 8);
+
+/** Only a pitcher marked as a starter may not come in from the bullpen. */
+const canRelieve = (player: PlayerCustomization | undefined): boolean =>
+  player?.pitchingRole !== "SP";
+
+/** From 0-100 to the scale that the engine's fielding is tuned on, where 0 is average. */
+const gloveRating = (fielding: number): number => (fielding - AVERAGE_FIELDING) / 3;
+
+const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Player => {
+  const hand = state.handednessByTeam[side][id];
+  const mods = state.resolvedMods[side][id] ?? ZERO_MODS;
+  return {
+    id,
+    name: nameOf(state, side, id),
+    bats: resolvePlayerHandedness(hand, id),
+    // The editor has one hand per player. Fielders who bat left mostly throw right.
+    throws: pitches ? resolvePitcherHandedness(hand, id) : "R",
+    ratings: {
+      contact: mods.contactMod,
+      power: mods.powerMod,
+      speed: mods.speedMod,
+      stamina: mods.staminaMod,
+      velocity: mods.velocityMod,
+      control: mods.controlMod,
+      movement: mods.movementMod,
+      fielding: gloveRating(state.playerOverrides[side][id]?.fielding ?? estimatedFielding(id)),
+    },
+  };
+};
+
+const sheetFrom = (state: State, side: Side): TeamSheet => {
+  const lineup = state.lineupOrder[side];
+  const bench = state.rosterBench[side];
+  const pitchers = state.rosterPitchers[side];
+  const startingPitcher = pitchers[state.activePitcherIdx[side]];
+  const hitters = [...lineup, ...bench].map((id) => playerFrom(state, side, id, false));
+  const arms = pitchers.map((id) => playerFrom(state, side, id, true));
+  return {
+    id: state.teams[side],
+    name: state.teamLabels[side],
+    players: Object.fromEntries([...hitters, ...arms].map((player) => [player.id, player])),
+    lineup: lineup.map((id, i) => ({ id, spot: state.lineupPositions[side][i] as LineupSpot })),
+    startingPitcher,
+    bench,
+    bullpen: pitchers.filter(
+      (id) => id !== startingPitcher && canRelieve(state.playerOverrides[side][id]),
+    ),
+  };
+};
+
+const METRES_A_SECOND = 0.44704;
+
+/** The same wind and temperature that the play-by-play announces, in the engine's units. */
+const weatherFrom = ({ temperatureF, windMph, windTowardDeg }: GameWeather): Weather => {
+  const speed = windMph * METRES_A_SECOND;
+  const toward = (windTowardDeg * Math.PI) / 180;
+  return {
+    wind: [Math.sin(toward) * speed, -Math.cos(toward) * speed],
+    celsius: ((temperatureF - 32) * 5) / 9,
+  };
+};
+
+/** What the engine needs to know before the first pitch, from the state that `setTeams` made. */
+export const setupFrom = (state: State, seed: number): Setup => ({
+  gameId: state.gameInstanceId ?? "",
+  seed,
+  teams: [sheetFrom(state, 0), sheetFrom(state, 1)],
+  rules: { innings: 9, extraInningRunner: true },
+  umpires: state.umpires,
+  ...(state.weather && { weather: weatherFrom(state.weather) }),
+  tracks: false,
+});

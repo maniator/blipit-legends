@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { takeTurn } from "../../takeTurn";
 import type { Answer, Game, GameEvent, Order, OutMade, Setup } from "../contract";
-import { playerOf } from "../people";
+import { battingRatings, playerOf } from "../people";
 import { battedPath, landingOf, thrownPath } from "../physics";
 import { keepUp, openSaved, saveGame, startRunning, workloads } from "../save";
 import { playGame, problemsIn, testSetup } from "../testing";
 import { stealChance } from "./forecast";
 import { advance, createGame } from "./index";
+import { NO_STEAL } from "./seats";
 
 /* One test for each bug that the reviews of the first version found. */
 
@@ -114,11 +115,130 @@ describe("an open prompt", () => {
     expect(next.events).toContainEqual(expect.objectContaining({ type: "changed", as: "run" }));
     expect(next.game.now.bases.some((r) => r?.id === on)).toBe(true);
     expect(next.game.open?.context).toMatchObject({ runner: on });
+    expect(next.events.filter((e) => e.type === "asked")).toHaveLength(1);
     // Told to go and then replaced: the order was for the first runner.
     const going = advance(game, { answer: yes(game, "go"), until: "phase" }).game;
     const told: Game = { ...going, phase: { at: "between" } };
     const after = advance(told, { orders: [swap], until: "pitch" });
     expect(after.events.some((e) => e.type === "going" && e.runner === runner)).toBe(false);
+  });
+});
+
+describe("a steal that wasn't worth asking about", () => {
+  const settle = (side: 0 | 1, stealAt: number): Order => ({
+    do: "settings",
+    side,
+    value: { stealAt, pinchHitter: false, bunt: false },
+  });
+  /** Someone on first, and a manager who only wants to hear about a sure thing. */
+  const quiet = (): Game => {
+    const game = find(
+      ({ phase, now }) =>
+        phase.at === "set" && now.outs < 2 && now.bases[0] !== null && now.bases[1] === null,
+      { orders: [...seats, settle(0, 1), settle(1, 1)] },
+    );
+    // Between two pitches of the same at-bat.
+    return { ...game, phase: { at: "between" } };
+  };
+
+  it("is asked in the same at-bat once the manager wants to hear about it", () => {
+    const game = quiet();
+    expect(advance(game, { until: "phase" }).game.open).toBeNull();
+    const orders = [settle(game.now.batting, 0)];
+    expect(advance(game, { orders, until: "phase" }).game.open?.kind).toBe("steal");
+  });
+
+  it("is not asked again after an answer, whatever the settings", () => {
+    const orders = [settle(0, 0), settle(1, 0)];
+    const held = advance(quiet(), { orders, until: "phase" }).game;
+    const { game } = advance(held, { answer: yes(held, "hold"), until: "phase" });
+    const later: Game = { ...game, phase: { at: "between" } };
+    const again = advance(later, { orders: [settle(game.now.batting, 0.1)], until: "phase" });
+    expect(again.game.open).toBeNull();
+  });
+
+  it("is asked once a person takes over from a computer that found it not worth it", () => {
+    const asks: Order[] = ([0, 1] as const).map((side) => ({
+      do: "settings",
+      side,
+      value: { stealAt: 0, computerStealAt: 0, pinchHitter: false, bunt: false },
+    }));
+    const wanted = ({ phase, now }: Game) =>
+      phase.at === "set" &&
+      now.outs < 2 &&
+      now.bases[0] !== null &&
+      now.bases[1] === null &&
+      !now.asked.includes("steal");
+    // The computer doesn't run in a game that is decided.
+    const game = find(wanted, { orders: asks, spread: 20 });
+    const between: Game = { ...game, phase: { at: "between" } };
+    expect(advance(between, { until: "phase" }).game.open).toBeNull();
+    const { open } = advance(between, { orders: seats, until: "phase" }).game;
+    expect(open?.kind).toBe("steal");
+  });
+
+  it("stays open for a pinch runner with too small a chance to be asked about", () => {
+    const orders = [settle(0, 0), settle(1, 0)];
+    const { game } = advance(quiet(), { orders, until: "phase" });
+    const side = game.now.batting;
+    const { runner } = game.open!.context as { runner: string };
+    const on = game.now.teams[side].bench[0]!;
+    const next = advance(game, {
+      orders: [settle(side, 1), { do: "substitute", side, out: runner, in: on }],
+      until: "now",
+    });
+    expect(next.game.open?.context).toMatchObject({ runner: on });
+  });
+
+  it("is looked at again when a wild pitch moves the runner up", () => {
+    const wanted: Order[] = [...seats, settle(0, 1), settle(1, 1)];
+    // The runner on first takes second while the batter's turn goes on.
+    const game = find(
+      ({ phase, now }) =>
+        phase.at === "dead" &&
+        phase.ruling.batter === null &&
+        now.asked.includes(NO_STEAL) &&
+        now.outs + phase.ruling.outs.length < 2 &&
+        now.bases[0] !== null &&
+        phase.ruling.bases[1]?.id === now.bases[0].id &&
+        phase.ruling.bases[2] === null,
+      { orders: wanted },
+    );
+    const ruled = advance(game, { until: "phase" }).game;
+    expect(ruled.now.asked).not.toContain(NO_STEAL);
+  });
+});
+
+describe("a hitter's turns at bat", () => {
+  it("wear them out from the fourth on, later with stamina, and only so far", () => {
+    const { setup } = createGame(testSetup(1));
+    const [player] = Object.values(setup.teams[0].players);
+    const lost = (turns: number, stamina = 0) => {
+      const one = { ...player!, ratings: { ...player!.ratings, contact: 0, power: 0, stamina } };
+      const { contact, power } = battingRatings(one, turns);
+      return [contact, power];
+    };
+    expect(lost(3)).toEqual([0, 0]);
+    expect(lost(4)).toEqual([-1, -1]);
+    expect(lost(6)).toEqual([-4, -2]);
+    expect(lost(4, 10)).toEqual([0, 0]);
+    expect(lost(3, -10)).toEqual([-1, -1]);
+    expect(lost(40)).toEqual([-10, -6]);
+  });
+
+  it("count when the computer weighs a pinch hitter", () => {
+    const sends = (game: Game) =>
+      advance(game, { until: "phase" }).events.some((e) => e.type === "changed" && e.as === "bat");
+    const worn = (game: Game): Game => {
+      const { batting, teams } = game.now;
+      const { batting: order, up, turns } = teams[batting];
+      const later = { ...teams[batting], turns: { ...turns, [order[up]!]: 12 } };
+      const both = batting === 0 ? ([later, teams[1]] as const) : ([teams[0], later] as const);
+      return { ...game, now: { ...game.now, teams: [...both] } };
+    };
+    // Somebody the computer leaves in, and would take out for being worn out and nothing else.
+    const game = find((g) => !sends(g) && sends(worn(g)));
+    expect(game.now.inning).toBeGreaterThanOrEqual(7);
   });
 });
 
@@ -660,5 +780,126 @@ describe("a sign given to one team", () => {
     const { game } = advance(signed, { until: "phase" });
     expect(game.now.batting).not.toBe(base.now.batting);
     expect([game.now.order, game.now.going]).toEqual([null, null]);
+  });
+});
+
+describe("stopping at now", () => {
+  it("makes several substitutions between two pitches, with no pitch in between", () => {
+    const game = find(
+      (g) => g.phase.at === "between" && g.now.pitchNo > 5 && g.now.bases[0] !== null,
+    );
+    const side = game.now.batting;
+    const { batting: order, up, bench } = game.now.teams[side];
+    const swap = (out: string, on: string): Order => ({ do: "substitute", side, out, in: on });
+    const orders = [
+      swap(order[up]!, bench[0]!),
+      swap(game.now.bases[0]!.id, bench[1]!),
+      swap(order[(up + 1) % 9]!, bench[2]!),
+    ];
+    let next = game;
+    for (const one of orders) {
+      const step = advance(next, { orders: [one], until: "now" });
+      expect(types(step.events)).toEqual(["changed", "ordered"]);
+      next = step.game;
+    }
+    expect(next.now.teams[side].batting).toEqual(expect.arrayContaining(bench.slice(0, 3)));
+    expect(next.phase).toEqual({ at: "between" });
+    expect(next.now.pitchNo).toBe(game.now.pitchNo);
+    // One at a time or all together, the game is the same.
+    const together = advance(game, { orders, until: "final" });
+    expect(advance(next, { until: "final" }).game).toEqual(together.game);
+  });
+
+  it("anywhere in a game changes nothing", () => {
+    const setup = testSetup(14, { spread: 20 });
+    let game = createGame(setup);
+    while (game.phase.at !== "final") {
+      const still = advance(game, { until: "now" });
+      expect(still).toEqual({ game, events: [] });
+      game = advance(still.game, { until: "phase" }).game;
+    }
+    expect(game).toEqual(playGame(setup).game);
+  });
+
+  it.each([
+    ["pitch", "set", { kind: "curveball", target: { x: 0.4, y: -0.9 } }],
+    ["swing", "flight", { swing: true, at: 0.42, aim: { x: 0, y: 0 } }],
+  ])("keeps the %s a person chose, in a save too", (kind, phase, value) => {
+    const { teams } = testSetup(1);
+    const people = teams.flatMap(({ players }, side) =>
+      Object.keys(players).map(
+        (id): Order => ({ do: "takeSeat", seat: { side: side as 0 | 1, role: "player", id } }),
+      ),
+    );
+    let running = startRunning(createGame(testSetup(1)));
+    let give = people;
+    while (running.game.open?.kind !== kind) {
+      const { open } = running.game;
+      const answer: Answer | undefined = open ? { question: open.id, by: "skip" } : undefined;
+      running = keepUp(running, advance(running.game, { answer, orders: give, until: "phase" }));
+      give = [];
+    }
+    const answer = yes(running.game, value);
+    const direct = keepUp(running, advance(running.game, { answer, until: "phase" }));
+    const kept = keepUp(running, advance(running.game, { answer, until: "now" }));
+    expect(kept.game).toMatchObject({ phase: { at: phase }, open: null, chosen: value });
+    const opened = openSaved(JSON.parse(JSON.stringify(saveGame(kept))));
+    if (!opened.ok) throw new Error(opened.why);
+    const later = keepUp(opened.running, advance(opened.running.game, { until: "phase" }));
+    expect(later.game).toEqual(direct.game);
+    expect(later.book).toEqual(direct.book);
+    expect(later.game.chosen).toBeNull();
+  });
+
+  it("leaves an order that needs a dead ball waiting while it is live", () => {
+    const game = find((g) => g.phase.at === "live");
+    const side = game.now.batting === 0 ? 1 : 0;
+    const order: Order = { do: "changePitcher", side, in: game.now.teams[side].bullpen[0]! };
+    const next = advance(game, { orders: [order], until: "now" });
+    expect(next.events).toEqual([]);
+    expect(next.game.waiting).toEqual([order]);
+  });
+});
+
+describe("a pinch hitter sent up with a style", () => {
+  const onlyBats: Order[] = [
+    ...seats,
+    ...([0, 1] as const).map(
+      (side): Order => ({ do: "settings", side, value: { steal: false, intentionalWalk: false } }),
+    ),
+  ];
+  const question = () => find((g) => g.open?.kind === "pinchHitter", { orders: onlyBats });
+
+  it("bats that way, in a save too, and the next batter doesn't", () => {
+    const game = question();
+    const side = game.now.batting;
+    const send = game.now.teams[side].bench[0]!;
+    const value = { send, style: "power" };
+    const fresh = startRunning(game);
+    // The game was found halfway, so its book starts there too.
+    const running = { ...fresh, book: { ...fresh.book, next: game.nextEvent } };
+    const sent = keepUp(running, advance(game, { answer: yes(game, value), until: "now" }));
+    expect(sent.current).toContainEqual(expect.objectContaining({ type: "decided", value }));
+    const opened = openSaved(JSON.parse(JSON.stringify(saveGame(sent))));
+    if (!opened.ok) throw new Error(opened.why);
+    let { game: next } = opened.running;
+    const { up, batting: order } = next.now.teams[side];
+    expect(order[up]).toBe(send);
+    while (next.now.teams[side].up === up) {
+      expect(next.now.style).toBe("power");
+      const answer: Answer | undefined = next.open
+        ? { question: next.open.id, by: "skip" }
+        : undefined;
+      next = advance(next, { answer, until: "pitch" }).game;
+    }
+    expect(next.now.style).toBeNull();
+  });
+
+  it("is refused when nobody bats that way", () => {
+    const game = question();
+    const send = game.now.teams[game.now.batting].bench[0]!;
+    const next = advance(game, { answer: yes(game, { send, style: "wild" }), until: "now" });
+    expect(next.events).toMatchObject([{ type: "refused", reason: "notAnOption" }]);
+    expect(next.game.open).toEqual(game.open);
   });
 });
