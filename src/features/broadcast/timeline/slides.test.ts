@@ -208,6 +208,16 @@ const DRAWN: readonly GroundPoint[] = [
 const offBagBy = ([x, , z]: readonly number[]): number =>
   Math.min(...DRAWN.map((bag) => near([x, z], bag)));
 
+/** A bag is a square standing on a corner: metres from its middle to its sides, and a shoe's edge. */
+const HALF_BAG = 0.2286 + 0.01;
+const besideBagBy = ([x, , z]: readonly number[]): number =>
+  Math.min(
+    ...DRAWN.map(([bx, bz]) => {
+      const [dx, dz] = [x - bx, z - bz];
+      return Math.max(Math.abs(dx + dz), Math.abs(dx - dz)) / Math.SQRT2;
+    }),
+  );
+
 describe("slides in whole games", () => {
   let realistic: Seen[];
   /** How many of them are from the first game. */
@@ -224,6 +234,20 @@ describe("slides in whole games", () => {
       const until = seen.event.kind === "steal" ? seen.script.revealAt - 0.15 : seen.touch + 0.5;
       for (let t = seen.touch; t < Math.min(until, seen.touch + 0.95); t += 0.05)
         expect(reachesBy(seen, t), `${seen.id} ${seen.slide} at ${t}`).toBeLessThan(0.35);
+    }
+  });
+
+  it("keep the toe that hooks the bag on the bag until the call", () => {
+    const hooks = realistic.filter(({ slide }) => slide === "slide_hook");
+    expect(hooks.length).toBeGreaterThan(1);
+    for (const { id, touch, track } of hooks) {
+      const { side } = track.segments.find(({ motion }) => motion === "slide_hook")!.params;
+      for (let t = touch; t < touch + 0.9; t += 0.05) {
+        const { pose, root, scale } = sampleActor(track, t);
+        const toe = toWorld(root, scale, solePoint(pose, side === "L" ? "r" : "l"));
+        expect(besideBagBy(toe), `${id} ${(t - touch).toFixed(2)} s on`).toBeLessThan(HALF_BAG);
+        expect(toe[1], `${id} ${(t - touch).toFixed(2)} s on, height`).toBeLessThan(0.11);
+      }
     }
   });
 
