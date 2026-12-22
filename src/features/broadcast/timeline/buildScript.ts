@@ -5,7 +5,7 @@ import { awardFirst, playFoul, playTaken } from "./atBatEnd";
 import { fillBench } from "./bench";
 import { celebrateWin } from "./celebration";
 import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ceremony";
-import { postCoaches } from "./coaches";
+import { keepCoaches, postCoaches } from "./coaches";
 import { cosmeticFor } from "./cosmetic";
 import { directBuildUp, directContact, directResult, showFeeling } from "./direction";
 import { withFieldCalls } from "./fieldCalls";
@@ -15,6 +15,7 @@ import type { Delivery } from "./pitchSequence";
 import { deliver, returnToPitcher, swingAt } from "./pitchSequence";
 import { ScriptDraft } from "./scriptDraft";
 import { significanceOf } from "./significance";
+import { skipsAhead } from "./skipsAhead";
 import type { Stage } from "./stage";
 import { playSteal } from "./steal";
 import type { Pacing, PlayScript } from "./types";
@@ -50,8 +51,7 @@ const keyOf = (event: PlayEvent): string => {
   ].join(":");
 };
 
-/** Turns one typed event into the complete, synchronized picture of it. Pure. */
-export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlayScript => {
+const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const { stage, pacing, fromStands = false } = options;
   const bench = (over: number) => ({ stage, throughout: fromStands ? over : null });
   const draft = new ScriptDraft(event.before);
@@ -70,7 +70,8 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
             : event.kind === "defensive_shift"
               ? shiftDefense(draft, event, pacing)
               : 0.5;
-    addUmpires(draft, stage, seconds);
+    if (!stage || stage.coaches === event.battingTeam) keepCoaches(draft, event.battingTeam);
+    addUmpires(draft, stage, { ready: seconds, edits: pacing !== "realistic" });
     draft.quiet.push([0, seconds]);
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);
@@ -79,6 +80,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     return draft.finish(event, seconds);
   }
 
+  const edits = pacing !== "realistic";
   const vary = cosmeticFor(keyOf(event));
   const assembly = assemble(draft, event.before, { stage, pacing });
   if (event.kind === "pitch" && event.outcome === "intentional_walk") {
@@ -87,6 +89,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.revealAt = t;
     draft.shot({ t: 0, kind: "wide", subject: null });
     const end = awardFirst(draft, event, { t, hurried: pacing === "fast" });
+    postCoaches(draft, event, { ...assembly, stage, edits, contactAt: null, over: end });
     directResult(draft, event, pacing);
     if (fromStands) fillBench(draft, event, bench(end));
     return draft.finish(event, end);
@@ -109,7 +112,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event, pacing));
   const contactAt = event.kind === "pitch" && event.outcome === "in_play" ? delivery.cross : null;
   // Before a celebration is planned, so that nobody runs through them.
-  postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });
+  postCoaches(draft, event, { ...assembly, stage, edits, contactAt, over: deadAt });
   if (event.endsGame) over = celebrateWin(draft, event, { over, pacing, stage });
   else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
   // A ball over the fence or a runner safe at the bag leaves nothing to crouch for.
@@ -125,6 +128,14 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   const script = draft.finish(event, duration);
   // At high speed a shout would still be going on in the next play.
   return pacing === "fast" ? script : withFieldCalls(script);
+};
+
+/** Turns one typed event into the complete, synchronized picture of it. Pure. */
+export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlayScript => {
+  const script = plan(event, options);
+  const { stage, fromStands } = options;
+  // From a seat there is no other picture to cut to.
+  return fromStands && skipsAhead(stage, script) ? { ...script, skips: true } : script;
 };
 
 const act = (

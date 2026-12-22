@@ -9,6 +9,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import { isSlide } from "../baserunning";
 import { buildPlayScript } from "../buildScript";
+import { isBelow } from "../dugoutWay";
 import { handPoint, sampleActor, sampleBall, sampleRoot } from "../sampling";
 import type { Stage } from "../stage";
 import { stageAfter } from "../stage";
@@ -392,6 +393,8 @@ describe("celebrations", () => {
       ).toBe(false);
       for (const track of losing) {
         const end = Math.min(track.visible[1], 200) - 0.01;
+        // Or already on the way to the clubhouse.
+        if (isBelow(at(track, end), track.team!)) continue;
         // To their seats, or just inside either opening when somebody was out before the last one.
         const [spot, his] = [at(track, end), track.team!];
         const metres = Math.min(

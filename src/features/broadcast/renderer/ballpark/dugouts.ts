@@ -80,6 +80,17 @@ const drinks = (u: number, out: number, { painted, metal }: Parts): void => {
     painted.turned(at(u + side, out - 0.12, 0.74), [[0.03, 0], [0.04, 0.3], [0, 0.3]], "#efeeea", 8); // prettier-ignore
 };
 
+/** The way to the clubhouse at either end of the back wall: people walk into the dark and are gone. */
+const DOORWAY = { fromEnd: 0.47, width: 0.84, height: 2.12 } as const;
+const doorway = (u: number, { masonry, painted }: Parts, design: ParkDesign): void => {
+  const out = DUGOUT.back - 0.06;
+  const [a, b] = [u - DOORWAY.width / 2, u + DOORWAY.width / 2];
+  masonry.strip(path(a, b, out, 0.013), path(a, b, out, DOORWAY.height), "#08090a");
+  painted.box(at(u, out, DOORWAY.height), [DOORWAY.width / 2, 0.05, 0.03], facing(u), design.steel);
+  for (const side of [a, b])
+    painted.box(at(side, out, 0), [0.03, DOORWAY.height / 2, 0.03], facing(side), design.steel);
+};
+
 const dugout = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign): void => {
   const centre = dugoutCentre(team);
   const from = centre - DUGOUT.length / 2;
@@ -94,6 +105,7 @@ const dugout = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign): 
     path(from, to, back - 0.04, 1.2),
     shade(look.primary, 0.6),
   );
+  for (const u of [from + DOORWAY.fromEnd, to - DOORWAY.fromEnd]) doorway(u, parts, design);
   masonry.quad(
     at(from, front, 0),
     at(from, back, 0),
@@ -138,7 +150,7 @@ const dugout = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign): 
   }
   // Bench with a back, cubbies above it, and a bat rack by the steps.
   const yawAt = facing;
-  for (const u of stops(from + 1.2, to - 3.2, 1.6).slice(0, -1)) {
+  for (const u of stops(from + 2.2, to - 3.2, 1.6).slice(0, -1)) {
     const mid = u + 0.75;
     painted.box(at(mid, back - 0.62, 0.4), [0.8, 0.03, 0.2], yawAt(mid), "#9b7148");
     painted.box(at(mid, back - 0.36, 0.55), [0.8, 0.17, 0.02], yawAt(mid), "#9b7148");
@@ -158,7 +170,7 @@ const dugout = (team: 0 | 1, look: TeamLook, parts: Parts, design: ParkDesign): 
       i % 3 ? "#c89a5b" : "#2a211b",
     );
   }
-  drinks(from + 0.9, back - 0.45, parts);
+  drinks(from + 1.5, back - 0.45, parts);
   drinks(to - 3.1, back - 0.4, parts);
   // Padded rail with openings at both ends for players to pass through.
   const rail = [...stops(from + 2.6, to - 2.6, 1.9)];

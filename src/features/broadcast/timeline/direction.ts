@@ -6,7 +6,7 @@ import { showCall } from "./calls";
 import type { Cosmetic } from "./cosmetic";
 import { cosmeticFor } from "./cosmetic";
 import type { Occasion } from "./coverage";
-import { coverContact, coverTrot, coverWait } from "./coverage";
+import { coverContact, coverTrot, coverWait, crowdLook } from "./coverage";
 import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 import type { CrowdReaction, OrganPiece, Pacing } from "./types";
@@ -42,7 +42,10 @@ export const directBuildUp = (
         : "break";
   // The crew's own choices, so that cutting differently never changes what the players do.
   const cuts = cosmeticFor(`cuts:${vary.next()}`);
-  const looks = coverWait(before, { occasion, seconds: live, vary: cuts });
+  const { edited, after } = assembly;
+  const looks = coverWait(before, { occasion, seconds: live, vary: cuts, away: edited });
+  // From one picture to the same one, a jump would show.
+  if (edited && looks[0].kind === after) looks[0] = crowdLook(cuts);
   // Nobody cuts to a metronome.
   const shares = looks.map(() => cuts.range(0.75, 1.25));
   const whole = shares.reduce((sum, share) => sum + share, 0);

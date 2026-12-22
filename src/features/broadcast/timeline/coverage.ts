@@ -35,7 +35,10 @@ const SECTIONS: readonly GroundPoint[] = [
 ];
 
 const look = (kind: ShotKind, subject: Look["subject"] = null): Look => ({ kind, subject });
-const crowdLook = (vary: Cosmetic): Look => ({ ...look("crowd"), focus: vary.pick(SECTIONS) });
+export const crowdLook = (vary: Cosmetic): Look => ({
+  ...look("crowd"),
+  focus: vary.pick(SECTIONS),
+});
 const closeOn = (role: ActorRole): Look => look("player_close", role);
 const runnerOn = (base: 0 | 1 | 2): ActorRole => `runner_${(base + 1) as 1 | 2 | 3}`;
 
@@ -70,8 +73,10 @@ const TIRED = 0.3;
 export type Occasion = "break" | "new_batter" | "between_pitches" | "stretch";
 
 /** Back from a break: where we are, how it looks tonight, then the two people it is about. */
-const coverBreak = (vary: Cosmetic, room: number): Look[] => {
-  const opening = look(vary.pick(["overview", "skyline", "scoreboard", "wide"]));
+const coverBreak = (vary: Cosmetic, { room, away }: { room: number; away: boolean }): Look[] => {
+  const opening = look(
+    vary.pick(away ? ["skyline", "scoreboard"] : ["overview", "skyline", "scoreboard", "wide"]),
+  );
   if (room < 3) return [opening];
   const between = shuffle(vary, [crowdLook(vary), look("dugout"), closeOn("SS")], room - 3);
   const batter: Look = { ...look("batter_close", "batter"), opens: true };
@@ -102,7 +107,18 @@ const apart = (looks: Look[]): Look[] => {
  */
 export const coverWait = (
   state: State,
-  { occasion, seconds, vary }: { occasion: Occasion; seconds: number; vary: Cosmetic },
+  {
+    occasion,
+    seconds,
+    vary,
+    away = false,
+  }: {
+    occasion: Occasion;
+    seconds: number;
+    vary: Cosmetic;
+    /** People are not where they were: start with a picture that has none of them in it. */
+    away?: boolean;
+  },
 ): Look[] => {
   const crew = crewFor(state);
   const room = Math.max(1, Math.round(seconds / crew.patience));
@@ -111,9 +127,10 @@ export const coverWait = (
     const middle = [crowdLook(vary), look("dugout"), crowdLook(vary), look("wide")];
     const others = [...middle, look("skyline"), look("scoreboard")];
     const tour = apart(shuffle(vary, others, room - 2));
-    return [look("overview"), ...tour, look("pitcher_close", "P")].slice(-Math.max(1, room));
+    const whole = [look("overview"), ...tour, look("pitcher_close", "P")];
+    return away ? [look("skyline"), ...whole.slice(1).slice(1 - room)] : whole.slice(-room);
   }
-  if (occasion === "break") return coverBreak(vary, room);
+  if (occasion === "break") return coverBreak(vary, { room, away });
 
   const size = isTense(state) ? "face" : "waist";
   const pitcher: Look = vary.chance(0.75)

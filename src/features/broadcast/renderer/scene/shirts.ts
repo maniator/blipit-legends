@@ -30,7 +30,8 @@ const DUGOUT: Readonly<Record<number, StaffRole>> = {
   7: "manager",
 };
 
-const staffRole = (role: ActorTrack["role"]): StaffRole | undefined => {
+const staffRole = (role: ActorTrack["role"] | undefined): StaffRole | undefined => {
+  if (!role) return undefined;
   if (role === "coach_first") return "first_base_coach";
   if (role === "coach_third") return "third_base_coach";
   const seat = seatIn(role);
@@ -87,7 +88,8 @@ export class Shirts {
     // Umpires have nothing on their backs.
     if (team === null) return { jerseyName: "", jerseyNumber: "" };
     const club = this.clubOf(event.before, team);
-    const post = playerId ? undefined : staffRole(role);
+    const own = playerId ? undefined : role;
+    const post = staffRole(role.startsWith("coach_off_") ? (playerId as typeof role) : own);
     const nameIn = (state: State) =>
       playerId ? state.playerOverrides?.[team]?.[playerId]?.nickname : undefined;
     const { name, number } = post

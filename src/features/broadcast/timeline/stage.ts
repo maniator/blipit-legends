@@ -17,7 +17,7 @@ import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlaye
 import type { ActorOptions } from "./actorDraft";
 import { battingSide, defenseOf, helmetOf, pitchingHand, throwingHand } from "./cast";
 import { sampleActor, sampleRoot, toWorld } from "./sampling";
-import type { ActorRole, ActorTrack, PlayScript } from "./types";
+import type { ActorRole, ActorTrack, PlayScript, ShotKind } from "./types";
 
 /** Who was where when the previous script ended, so the next one starts from there. */
 export interface StagePlayer {
@@ -35,6 +35,10 @@ export interface Stage {
   players: StagePlayer[];
   /** Umpires who have left their posts for a play. */
   umpires?: { role: ActorRole; at: GroundPoint; yaw: number }[];
+  /** Whose coaches are in their boxes: nobody's between two halves, until the next one starts. */
+  coaches?: 0 | 1;
+  /** The last picture on the air. */
+  shot?: ShotKind;
   /** Who has the ball, if anyone does. */
   holder: ActorRole | null;
   /** The play ended with the umpire ringing someone up. */
@@ -44,12 +48,22 @@ export interface Stage {
 /** Farther than this from the root, metres, a body is not just leaning. */
 const CARRIED = 0.8;
 
+/** The next side's coaches take the names of the posts, so whoever goes in has another. */
+const leavingCoach = ({ role }: ActorTrack): Pick<StagePlayer, "role" | "playerId"> | null => {
+  if (role !== "coach_first" && role !== "coach_third") return null;
+  return { role: role === "coach_first" ? "coach_off_first" : "coach_off_third", playerId: role };
+};
+
 export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
+  const { event } = script;
+  const halfOver = "endsHalf" in event && event.endsHalf;
   const players = script.actors.flatMap((track): StagePlayer[] => {
-    // Coaches keep to their boxes, so nobody has to bring them back.
-    if (track.team === null || track.visible[1] <= t || track.role.startsWith("coach_")) return [];
+    if (track.team === null || track.visible[1] <= t) return [];
     const { root, pose, scale, hasBat } = sampleActor(track, t);
-    const { role, team, playerId, throws, equipment } = track;
+    const { role, playerId } = (halfOver && leavingCoach(track)) || track;
+    // Coaches keep to their boxes, so nobody has to bring them back.
+    if (role === "coach_first" || role === "coach_third") return [];
+    const { team, throws, equipment } = track;
     const { yaw } = root;
     // A slide carries the body away from its root, and a quick script can end in the middle of one.
     const [x, , z] = toWorld(root, scale, pose.pelvis);
@@ -64,7 +78,15 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     });
   const last = script.ball[script.ball.length - 1];
   const strikeout = script.cues.some((cue) => cue.kind === "umpire" && cue.call === "strikeout");
-  return { players, umpires, holder: last?.kind === "held" ? last.by : null, strikeout };
+  const posted = halfOver ? undefined : script.actors.find(({ role }) => role === "coach_first");
+  return {
+    players,
+    umpires,
+    coaches: posted?.team ?? undefined,
+    shot: script.shots.filter((shot) => shot.t <= t).pop()?.kind,
+    holder: last?.kind === "held" ? last.by : null,
+    strikeout,
+  };
 };
 
 const LEAD: readonly number[] = [3.4, 4.2, 3];
@@ -211,7 +233,8 @@ export const matchStage = (
   for (const member of cast) {
     if (origins.has(member.role) || !member.role.startsWith("runner")) continue;
     const near = [...free]
-      .filter((p) => p.team === member.team && distance(p.at, member.at) < 9)
+      .filter((p) => p.team === member.team && !(p.playerId && member.playerId))
+      .filter((p) => distance(p.at, member.at) < 9)
       .sort((a, b) => distance(a.at, member.at) - distance(b.at, member.at));
     take(member.role, near[0]);
   }

@@ -91,6 +91,22 @@ export const dugoutDoor = (
   };
 };
 
+/**
+ * The way to the clubhouse: a doorway in the back wall at either end of the dugout. From the free
+ * floor in front of it to behind the wall, where nobody can see anyone.
+ */
+export const dugoutTunnel = (
+  team: 0 | 1,
+  door: "plate" | "outfield",
+): { before: GroundPoint; hidden: GroundPoint } => {
+  const side = team === 1 ? 1 : -1;
+  const [near, far] =
+    door === "plate"
+      ? ([[19.11, 9.31], [20.06, 10.2]] as const)
+      : ([[30.32, -2.28], [31.27, -1.39]] as const); // prettier-ignore
+  return { before: [side * near[0], near[1]], hidden: [side * far[0], far[1]] };
+};
+
 /** A place on the dugout bench or at its rail; `seat` counts metres from the middle. */
 export const benchSpot = (
   team: 0 | 1,

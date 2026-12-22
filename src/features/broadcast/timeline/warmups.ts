@@ -504,7 +504,7 @@ const longToss = (
 /* ---------------------------------------------------------------- all of it */
 
 /** Seconds a coach needs to be clear of the pitcher's line, either side of being on it. */
-const STEPS_CLEAR = 0.9;
+const STEPS_CLEAR = 1.2;
 const SHIFTS = [0, 0.5, 1, 1.5, 2];
 
 /** Spreads the pitches over the time there is, with nobody between the mound and the plate. */

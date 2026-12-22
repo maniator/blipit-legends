@@ -11,10 +11,11 @@ import { throwingHand } from "./cast";
 import { chatter } from "./chatter";
 import { cosmeticFor } from "./cosmetic";
 import { deliveryOf } from "./delivery";
+import { alongBench, isBelow, wayOut } from "./dugoutWay";
 import { fortune } from "./moods";
-import { offsetBy } from "./route";
+import { offsetBy, routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
-import type { Stage } from "./stage";
+import type { Stage, StagePlayer } from "./stage";
 import type { ActorRole, Shot } from "./types";
 
 type Posture = "sit_bench" | "stand" | "rail_lean";
@@ -40,8 +41,8 @@ export const PLAYER_FACES = 20;
 const FROM_RAIL = 0.33;
 /** Metres anyone may be away from the exact place. */
 const LOOSE = 0.09;
-/** Longest anyone stays drawn after the last picture that shows them. */
-const LINGER = 6;
+/** Longest anyone talks on after the last cut to them. */
+const SAY = 6;
 /** Seconds after the news before anyone in the dugout chats again. */
 const SUNK_IN = 5;
 
@@ -68,9 +69,8 @@ const seenIn = ({ kind, focus }: Shot, batting: 0 | 1): readonly (0 | 1)[] => {
  */
 export const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>): string[] => {
   const known = [
-    ...(team === state.atBat
-      ? Array.from({ length: 9 }, (_, i) => resolveBatterPlayerId(state, team, i))
-      : []),
+    // In the field that leaves the designated hitter.
+    ...Array.from({ length: 9 }, (_, i) => resolveBatterPlayerId(state, team, i)),
     ...(state.rosterBench?.[team] ?? []),
     ...(state.substitutedOut?.[team] ?? []),
   ];
@@ -186,6 +186,34 @@ export const seatsFor = (
   });
 };
 
+/** Seconds between two people who come back from the clubhouse. */
+const SITS_DOWN = 0.9;
+/** Metres from their place at which somebody has not sat down yet. */
+const NOT_THERE = 0.6;
+/** Where somebody who has a place on the bench still is, or null if that is in it. */
+const elsewhere = (
+  { players }: Stage,
+  { role, playerId, at }: { role: ActorRole; playerId: string | null; at: GroundPoint },
+): StagePlayer | "below" | null => {
+  const was = players.find((one) => one.role === role && one.playerId === playerId);
+  if (!was) return "below";
+  return distance(was.at, at) > NOT_THERE ? was : null;
+};
+
+/** In through the doorway at the back and along the dugout to their place. */
+const takeSeat = (actor: ActorDraft, { seat, t }: { seat: number; t: number }): void => {
+  const team = actor.track.team!;
+  const { at, yaw } = seatSpot(team, seat);
+  const from = actor.where(0).at;
+  const via = [
+    ...(isBelow(from, team) ? [wayOut(team, actor.track.role)[1]] : []),
+    alongBench(at, team),
+    at,
+  ];
+  const t1 = t + routeLength([from, ...via]) / 1.5;
+  actor.go({ t0: t, t1, via, yaw, then: seatIdle(seat) });
+};
+
 /**
  * Fills the dugouts with teammates who are not on the field, for as long as a camera may see
  * them. Nobody is animated where no camera looks. Someone still on the way in from the last play
@@ -212,12 +240,24 @@ export const fillBench = (
     if (!visits.length && !always) continue;
     const last = visits[visits.length - 1]?.t ?? 0;
     const next = shots.find(({ t }) => t > last)?.t ?? Infinity;
-    const [from, until] = always ? [0, Infinity] : [visits[0].t, Math.min(next, last + LINGER)];
+    const [from, until] = always ? [0, Infinity] : [visits[0].t, next];
     const happy =
       team === event.battingTeam &&
       event.kind === "pitch" &&
       event.runs > 0 &&
       (always || last > draft.revealAt);
+    // The last picture may have been of this bench, and may go on here.
+    const goesOn = stage?.players.some((p) => p.team === team && p.role.startsWith("bench_"));
+    const follow = always || (from <= 0 && goesOn) ? stage : null;
+    let comers = 0;
+    // Nobody comes out by the doorway while the others are still going in by it.
+    const free = Math.max(
+      0,
+      ...[...draft.actors.values()]
+        .filter(({ track }) => track.team === team && /^(exit|coach_off)_/.test(track.role))
+        .map(({ track }) => track.visible[1])
+        .filter(Number.isFinite),
+    );
     const row = seatsFor(draft, event, { team, stage }).map((playerId, i): ActorDraft | null => {
       if (playerId === undefined) return null;
       const mate = playerId ? mates.get(playerId) : undefined;
@@ -227,23 +267,35 @@ export const fillBench = (
         return null;
       }
       const role = `bench_${team * SEATS + i}` as ActorRole;
+      const seat = seatSpot(team, i);
+      const was = follow ? elsewhere(follow, { role, playerId, at: seat.at }) : null;
+      const start = was === "below" ? { at: wayOut(team, role)[0], yaw: seat.yaw } : was;
       const actor = draft.add({
         role,
         team,
         playerId,
-        ...seatSpot(team, i),
+        at: start?.at ?? seat.at,
+        yaw: start?.yaw ?? seat.yaw,
         side: seatSide(playerId, team, i),
         equipment: { glove: "none", head: "cap" },
-        idle: seatIdle(i),
+        idle: start ? "stand" : seatIdle(i),
       });
       actor.track.visible = [from, until];
+      if (start) {
+        takeSeat(actor, {
+          seat: i,
+          t: isBelow(start.at, team) ? free + SITS_DOWN * (1 + comers) : 0,
+        });
+        comers += 1;
+        return null;
+      }
       return actor;
     });
     const sets = pitcher ? (deliveryOf(pitcher.track)?.set ?? draft.revealAt) : draft.revealAt;
     const hurt =
       (event.kind === "pitch" ? fortune(event) : 0) * (team === event.battingTeam ? 1 : -1) < 0;
     // They stay in their seats after the play, but have talked for long enough.
-    const quiet = throughout ?? until;
+    const quiet = throughout ?? Math.min(until, last + SAY);
     for (const rest of ["sit_bench", "rail_lean"] as const) {
       const pairs = row.filter((_, i) => PLACES[i].rest === rest);
       // They stop to watch the pitch, and take it up again once the play has sunk in.
