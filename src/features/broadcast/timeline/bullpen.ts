@@ -70,6 +70,10 @@ const SEATED = 0.3;
 
 const roleFor = (team: 0 | 1, place: number): PenRole => `pen_${team * PLACES.length + place}`;
 
+/** Bullpen catchers are on the staff, like coaches, and not among the players. */
+export const isPenCatcher = (role: ActorRole): boolean =>
+  role.startsWith("pen_") && Number(role.slice(4)) % PLACES.length >= RELIEVERS;
+
 interface Post extends Placement {
   spot: PenSpot;
   idle: MotionName;
@@ -308,7 +312,7 @@ const takePost = (
 ): { actor: ActorDraft; there: number } => {
   const from = was ?? post;
   const resting = distance(from.at, seat.at) < OFF;
-  const catcher = Number(person.role.slice(4)) % PLACES.length >= RELIEVERS;
+  const catcher = isPenCatcher(person.role);
   const actor = draft.add({
     ...person,
     throws: person.side,

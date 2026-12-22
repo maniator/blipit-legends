@@ -226,9 +226,9 @@ export const createGround = (
   const parts = [
     new Mesh(flatGeometry(), material),
     new Mesh(moundGeometry(), material),
+    new Mesh(basesGeometry(), white),
     new Mesh(penGeometry(0), pens),
     new Mesh(penGeometry(1), pens),
-    new Mesh(basesGeometry(), white),
   ];
   for (const mesh of parts) {
     mesh.receiveShadow = true;
