@@ -45,12 +45,11 @@ JOINTS = ("elbow", "knee", "hip", "shoulder")
 
 
 def widest(part):
-    """Points that must stay, or the hips come out a centimetre narrower than the cloth hangs."""
+    """The widest point of the hips on each side stays, or they come out narrower than the cloth hangs."""
     keep = np.zeros(len(part.v), np.uint8)
     if part.name.startswith("pants"):
-        for low in np.arange(0.86, 0.95, 0.03):
-            band = np.flatnonzero((part.v[:, 1] >= low) & (part.v[:, 1] < low + 0.03))
-            keep[band[[part.v[band, 0].argmin(), part.v[band, 0].argmax()]]] = 1
+        hips = np.flatnonzero((part.v[:, 1] >= 0.86) & (part.v[:, 1] < 1.0))
+        keep[hips[[part.v[hips, 0].argmin(), part.v[hips, 0].argmax()]]] = 1
     return keep
 
 
