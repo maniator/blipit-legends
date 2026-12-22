@@ -192,27 +192,35 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await expect(panel.getByText(/auto-skip/)).toBeInViewport();
   });
 
-  test("the manager panel opens over a waiting decision on every screen", async ({ page }) => {
-    await enter3D(page);
-    await loadDecision(page);
-    const decision = page.getByTestId("manager-decision-panel");
-    await expect(decision).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("button", { name: "Pause", exact: true }).click();
-    const open = page.getByRole("button", { name: "Manager", exact: true });
-    for (const [name, width, height] of SCREENS) {
-      await test.step(name, async () => {
-        await page.setViewportSize({ width, height });
-        await open.click();
-        await expect(page.getByTestId("manager-mode-toggle")).toBeInViewport();
-        // The smallest screens have to scroll the panel to reach this one.
-        const substitution = page.getByRole("button", { name: "Substitution" });
-        await substitution.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
-        await expect(substitution).toBeInViewport({ ratio: 1 });
-        await page.getByRole("button", { name: "Close manager" }).click();
-        await expect(decision).toBeInViewport({ ratio: 0.5 });
-      });
-    }
-  });
+  // Two tests, because one would need most of its time limit even on an idle machine.
+  for (const [half, screens] of [
+    ["smaller", SCREENS.slice(0, 7)],
+    ["larger", SCREENS.slice(7)],
+  ] as const) {
+    test(`the manager panel opens over a waiting decision on the ${half} screens`, async ({
+      page,
+    }) => {
+      await enter3D(page);
+      await loadDecision(page);
+      const decision = page.getByTestId("manager-decision-panel");
+      await expect(decision).toBeVisible({ timeout: 30_000 });
+      await page.getByRole("button", { name: "Pause", exact: true }).click();
+      const open = page.getByRole("button", { name: "Manager", exact: true });
+      for (const [name, width, height] of screens) {
+        await test.step(name, async () => {
+          await page.setViewportSize({ width, height });
+          await open.click();
+          await expect(page.getByTestId("manager-mode-toggle")).toBeInViewport();
+          // The smallest screens have to scroll the panel to reach this one.
+          const substitution = page.getByRole("button", { name: "Substitution" });
+          await substitution.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
+          await expect(substitution).toBeInViewport({ ratio: 1 });
+          await page.getByRole("button", { name: "Close manager" }).click();
+          await expect(decision).toBeInViewport({ ratio: 0.5 });
+        });
+      }
+    });
+  }
 
   test("the scorebug keeps to a corner and cards to a slim strip on every screen", async ({
     page,
