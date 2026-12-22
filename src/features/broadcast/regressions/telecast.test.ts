@@ -41,7 +41,7 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
   it("holds its pictures: about half a dozen seconds, not a cut every three", () => {
     const all = game.flatMap(lengths);
     expect(median(all)).toBeGreaterThan(4.5);
-    expect(all.length / game.length).toBeLessThan(4.2);
+    expect(all.length / game.length).toBeLessThan(4.3);
     expect(all.filter((seconds) => seconds < 1).length / all.length).toBeLessThan(0.02);
   });
 

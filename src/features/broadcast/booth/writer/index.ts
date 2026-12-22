@@ -6,6 +6,7 @@ import type {
   CommentaryWriter,
 } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
 
 import type { ClipLibrary } from "../recorded/library";
 import * as after from "./after";
@@ -84,8 +85,7 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
       return plays.contact(booth, presented, event.contact, request.ball);
     case "result":
       // For anything but a play, the news is the move itself.
-      if (event.kind === "pitching_change" || event.kind === "pinch_hitter")
-        return substitution(booth, event);
+      if (isSubstitution(event)) return substitution(booth, event);
       if (event.kind === "defensive_shift") return decision(booth, event, presented);
       if (event.kind === "steal") return plays.stealResult(booth, event);
       if (event.kind !== "pitch") return [];
@@ -97,8 +97,7 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
     case "aftermath":
       return after.aftermath(booth, event, request.significance);
     case "substitution":
-      if (event.kind !== "pitching_change" && event.kind !== "pinch_hitter") return [];
-      return substitution(booth, event);
+      return isSubstitution(event) ? substitution(booth, event) : [];
     case "decision":
       return decision(booth, event, presented);
     case "half_break":

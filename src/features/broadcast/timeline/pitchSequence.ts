@@ -23,6 +23,10 @@ const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
 /** Depth of the contact plane, just in front of the plate. */
 const CONTACT_Z = -0.5;
 const MITT_Z = 1.15;
+/** Half the thickness of the bat where it meets the ball. */
+const BARREL = 0.031;
+/** How far round the ball, in radians, the bat meets one that is hit straight up or down. */
+const SQUARE_TO = 1.25;
 /** Middle of a mitt that rests on the ground. */
 const LOWEST_MITT = 0.16;
 /** Seconds from the dirt to the mitt; less than this and it is caught before it lands. */
@@ -144,7 +148,7 @@ export const deliver = (
   const path = flight(release, caught, from, end, bend);
   const low = flightReaches(path, LOWEST_MITT);
 
-  draft.hold(Math.max(0, release - lead - 0.9), "P", "throwing");
+  draft.passToHand("P", release, { earliest: release - lead });
   if (low === null) draft.fly(path);
   else {
     // Off the dirt into the mitt; one that would only just land is scooped before it does.
@@ -179,12 +183,19 @@ export const receivePitch = (draft: ScriptDraft, { caught }: Delivery): void => 
 export const swingAt = (
   draft: ScriptDraft,
   { cross, crossing }: Delivery,
-  options: { motion?: "bat_swing" | "bat_bunt"; miss?: number } = {},
+  options: { motion?: "bat_swing" | "bat_bunt"; miss?: number; loft?: number } = {},
 ): number => {
   const batter = draft.get("batter");
   const { root } = batter.frame(cross);
-  const { motion = "bat_swing", miss = 0 } = options;
-  const point: Vec3 = [crossing[0], crossing[1] + miss, crossing[2]];
+  const { motion = "bat_swing", miss = 0, loft = 0 } = options;
+  // Their surfaces meet, not their middles: under a fly ball, behind a liner, over a grounder.
+  const under = loft * SQUARE_TO;
+  const apart = BARREL + BALL_RADIUS;
+  const point: Vec3 = [
+    crossing[0],
+    crossing[1] + miss - Math.sin(under) * apart,
+    crossing[2] + Math.cos(under) * apart,
+  ];
   return batter.sync({
     motion,
     marker: "contact",
@@ -198,6 +209,13 @@ export const swingAt = (
 export const returnToPitcher = (draft: ScriptDraft, release: number): number => {
   const arrive = release + 1;
   draft.get("P").loop("stand", Math.max(0, release - 1));
-  draft.throwTo({ from: "C", to: "P", release, arrive, throwMotion: "field_throw" });
+  draft.throwTo({
+    from: "C",
+    to: "P",
+    release,
+    arrive,
+    throwMotion: "field_toss",
+    catchMotion: "field_catch_chest",
+  });
   return arrive;
 };

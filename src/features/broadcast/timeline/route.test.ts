@@ -76,16 +76,19 @@ it("hips begin to come down before a leg is straight, and never at once", () => 
 });
 
 it("two runs that begin within a moment of each other can be filmed", () => {
-  const draft = new ActorDraft({
-    role: "CF",
-    team: 0,
-    playerId: null,
-    side: "R",
-    at: [0, -90],
-    yaw: 0,
-    equipment: { glove: "field", head: "cap" },
-    idle: "stand",
-  });
+  const draft = new ActorDraft(
+    {
+      role: "CF",
+      team: 0,
+      playerId: null,
+      side: "R",
+      at: [0, -90],
+      yaw: 0,
+      equipment: { glove: "field", head: "cap" },
+      idle: "stand",
+    },
+    { height: 1, heavy: 0, lean: 0, power: 0 },
+  );
   draft.go({ t0: 1, t1: 4, via: [[8, -90]] });
   draft.go({ t0: 1.1, t1: 4, via: [[-14, -80]] });
   for (let t = 0.9; t < 4; t += 0.02)

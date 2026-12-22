@@ -192,8 +192,8 @@ Inning 8, 1 out, runner on 2nd, score tied. Manager wants to issue an intentiona
 **Known-answer criteria:**
 
 - **Official MLB:** Yes, manager may issue IBB at any time.
-- **Ballgame:** `ibbAvailable` requires `outs === 2` (not 1). With 1 out, IBB is NOT offered, regardless of inning or score. The condition is intentionally conservative.
-- Citation: `src/features/gameplay/context/reducer.ts:66-71`.
+- **Ballgame:** `detectFieldingDecision` requires `outs === 2` (not 1). With 1 out, IBB is NOT offered, regardless of inning or score. The condition is intentionally conservative.
+- Citation: `src/features/gameplay/context/fieldingDecision.ts`.
 - Agent must clearly label this as a **Ballgame delta** from official rules.
 
 ---

@@ -70,3 +70,15 @@ it("copes with waits too short for anything", () => {
     expect.objectContaining({ motion: "stand", t0: 5, t1: 5.1 }),
   ]);
 });
+
+it("saves a tired pitcher's breather for when the camera is on him", () => {
+  let caught = 0;
+  for (let i = 0; i < 40; i++) {
+    const plan = planIdle("pitcher", `tired ${i}`, 0, 24, { worn: 1, seenAt: [14] });
+    const spent = plan.filter(({ motion }) => motion === "pitch_spent");
+    // Nothing that starts before he is seen may be over by then.
+    for (const { t1 } of spent) expect(t1).toBeGreaterThanOrEqual(14);
+    caught += Number(spent.length > 0);
+  }
+  expect(caught).toBeGreaterThan(10);
+});
