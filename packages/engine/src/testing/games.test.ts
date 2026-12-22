@@ -38,7 +38,8 @@ describe("whole games", () => {
 
   it("keep sacrifice bunts out of at-bats, and replaced hitters in the book", async () => {
     let [bunts, replaced] = [0, 0];
-    for (let seed = 1; seed <= 20; seed++) {
+    // Bunts are rare, so play on until there is one.
+    for (let seed = 1; seed <= 20 || (bunts === 0 && seed <= 80); seed++) {
       await takeTurn();
       const { book } = playGame(testSetup(seed));
       for (const { batters, order } of book.teams) {
@@ -107,8 +108,8 @@ describe("whole games", () => {
       within(total.wrong, total.taken, 0.06, 0.08);
       expect(total.pitches / total.pa).toBeGreaterThan(3.8 - 0.4 / Math.sqrt(GAMES));
       expect(total.pitches / total.pa).toBeLessThan(4 + 0.4 / Math.sqrt(GAMES));
-      expect(total.hbp / total.pa).toBeLessThan(0.014 + 0.02 / Math.sqrt(GAMES));
-      // Wide, until the fielders and the ball's flight are finished.
+      within(total.hbp, total.pa, 0, 0.014);
+      // Wide, because these four kinds of teams differ. The rates of average ones are in rates.test.ts.
       between(total.runs / GAMES / 2, 3.5, 5.5);
       between(total.hr / GAMES / 2, 0.7, 1.7);
     },
