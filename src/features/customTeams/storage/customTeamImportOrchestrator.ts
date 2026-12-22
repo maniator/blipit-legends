@@ -6,6 +6,7 @@ import type { TeamPlayer, TeamWithRoster, UpdateCustomTeamInput } from "@storage
 
 import { type ImportPlayerResult } from "./customTeamExportBundles";
 import { resolvePlayerConflict } from "./customTeamIdentity";
+import { withNameLowercase } from "./customTeamNameIndex";
 import { removeTeamPlayerRecords, writePlayerRecords } from "./customTeamPlayerDocs";
 import {
   DEFAULT_BATTING_STAMINA,
@@ -110,7 +111,8 @@ export async function orchestrateTeamImport(
   rosterSchemaVersion: number,
 ): Promise<void> {
   const teamDoc: TeamWithRoster = {
-    ...team,
+    // Older export files have no `nameLowercase`; without it the team is hidden from lists.
+    ...withNameLowercase(team),
     roster: { schemaVersion: rosterSchemaVersion, lineup: [], bench: [], pitchers: [] },
   };
   await db.teams.upsert(teamDoc);

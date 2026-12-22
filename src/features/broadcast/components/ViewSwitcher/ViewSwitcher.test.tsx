@@ -16,7 +16,7 @@ describe("ViewSwitcher", () => {
       </ThemeProvider>,
     );
     expect(screen.getByRole("radio", { name: "Classic" })).toBeChecked();
-    fireEvent.click(screen.getByRole("radio", { name: "3D Broadcast" }));
+    fireEvent.click(screen.getByRole("radio", { name: "3D Broadcast (Beta)" }));
     expect(onViewChange).toHaveBeenCalledWith("broadcast");
   });
 
@@ -30,7 +30,7 @@ describe("ViewSwitcher", () => {
     expect(screen.getByRole("group", { name: "Game view" })).toHaveAccessibleDescription(
       "Lost connection.",
     );
-    fireEvent.click(screen.getByRole("radio", { name: "3D Broadcast" }));
+    fireEvent.click(screen.getByRole("radio", { name: "3D Broadcast (Beta)" }));
     expect(onViewChange).toHaveBeenCalledWith("broadcast");
   });
 
@@ -44,7 +44,7 @@ describe("ViewSwitcher", () => {
         />
       </ThemeProvider>,
     );
-    expect(screen.getByRole("radio", { name: "3D Broadcast" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "3D Broadcast (Beta)" })).toBeDisabled();
     expect(screen.getByRole("group", { name: "Game view" })).toHaveAccessibleDescription(
       "This browser does not support WebGL 2.",
     );
