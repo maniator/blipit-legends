@@ -15,11 +15,18 @@ vi.mock("@storage/rawIndexedDb", () => ({
 vi.mock("@storage/saveIO", () => ({ downloadJson: vi.fn() }));
 
 const reload = vi.fn();
+const onUpdate = vi.fn();
+const getRegistration = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  getRegistration.mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "serviceWorker", {
+    configurable: true,
+    value: { getRegistration },
+  });
   vi.stubGlobal("location", { ...window.location, reload });
-  render(<DataUpgradeFailed error={{ code: "DM4" }} />);
+  render(<DataUpgradeFailed error={{ code: "DM4" }} onUpdate={onUpdate} />);
 });
 
 describe("DataUpgradeFailed", () => {
@@ -28,9 +35,17 @@ describe("DataUpgradeFailed", () => {
     expect(screen.getByText(/Problem code: DM4/)).toBeInTheDocument();
   });
 
-  it("reloads the page to try again", () => {
+  it("reloads the page to try again", async () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(reload).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it("switches to a newer version of the app when one is waiting", async () => {
+    getRegistration.mockResolvedValue({ waiting: {} });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await vi.waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("downloads a copy of the data", async () => {

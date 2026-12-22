@@ -42,7 +42,7 @@ import type {
   SeasonTeamRecord,
   TeamRecord,
 } from "./types";
-import { restartUnfinishedUpgrades } from "./unfinishedUpgrades";
+import { NEWER_DATA_CODE, restartUnfinishedUpgrades } from "./unfinishedUpgrades";
 
 export type DbCollections = {
   saves: RxCollection<SaveRecord>;
@@ -164,13 +164,24 @@ export const _resetDbSingletonForTests = async (): Promise<void> => {
  * - DB6: schema hash mismatch (schema changed without bumping version)
  * - COL12: no migration strategy for a version
  * - DM*: a migration failed
+ * - NEWER_DATA: the data was saved by a newer version of the app
  *
  * Other errors (quota exceeded, blocked IndexedDB, etc.) can pass, so they may be retried.
  */
 const isUpgradeFailure = (err: unknown): boolean => {
   if (!err || typeof err !== "object") return false;
   const { code } = err as { code?: unknown };
-  return typeof code === "string" && /^(DB6|COL12|DM\d+)$/.test(code);
+  return code === NEWER_DATA_CODE || (typeof code === "string" && /^(DB6|COL12|DM\d+)$/.test(code));
+};
+
+/**
+ * Opens the database while no other tab does, because two tabs upgrading the same data get in
+ * each other's way. A second tab waits, and then finds the upgrade finished.
+ */
+const openAlone = async (): Promise<BallgameDb> => {
+  const open = () => initDb(getRxStorageDexie());
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  return locks ? await locks.request("ballgame-open-db", open) : open();
 };
 
 /**
@@ -181,7 +192,7 @@ const isUpgradeFailure = (err: unknown): boolean => {
  */
 export const getDb = (): Promise<BallgameDb> => {
   if (!dbPromise) {
-    dbPromise = initDb(getRxStorageDexie()).catch((err: unknown) => {
+    dbPromise = openAlone().catch((err: unknown) => {
       if (isUpgradeFailure(err)) {
         appLog.error("[db] The stored data could not be upgraded; leaving it as it is:", err);
         setUpgradeError(err);

@@ -10,15 +10,18 @@ import { ActionButton, Actions, Details, Text, Title } from "./styles";
 
 interface Props {
   error: unknown;
+  /** Switches to a newer version of the app that is ready to be used, and reloads. */
+  onUpdate: () => void;
 }
 
 type Notice = "copied" | "copy-failed" | "erase-failed";
 
 const NOTICES: Record<Notice, string> = {
-  copied: "The copy was sent to your downloads. Keep it somewhere safe.",
+  copied:
+    "The copy was sent to your downloads. The game can't load it back in yet, so keep your data here too.",
   "copy-failed": "The copy could not be made. Your data is still here, untouched.",
   "erase-failed":
-    "Your data could not be erased completely. Close other tabs with the game open and try again.",
+    "Not everything could be erased. Close other tabs with the game open and try again.",
 };
 
 const reload = () => window.location.reload();
@@ -33,10 +36,18 @@ const describeError = (error: unknown): string => {
  * Takes the place of the app when the data on this device can't be upgraded. The other pages
  * must not show then: they would look empty, as if everything had been lost.
  */
-const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error }) => {
+const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) => {
   const [busy, setBusy] = React.useState(false);
   const [confirmingErase, setConfirmingErase] = React.useState(false);
   const [notice, setNotice] = React.useState<Notice | null>(null);
+
+  const handleRetry = async () => {
+    setBusy(true);
+    // A plain reload would keep running this version while a newer one is waiting.
+    const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
+    if (registration?.waiting) onUpdate();
+    else reload();
+  };
 
   const handleDownload = async () => {
     setBusy(true);
@@ -70,11 +81,16 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error }) => {
       <main>
         <Title>Your data is safe, but it can&apos;t be opened yet</Title>
         <Text>
-          This version of the game could not update the teams, saves, seasons and stats on this
+          This version of the game can&apos;t open the teams, saves, seasons and stats on this
           device. Nothing was deleted. Try again, or come back later: the next version may fix it.
         </Text>
         <Actions>
-          <ActionButton type="button" $variant="primary" onClick={reload} disabled={busy}>
+          <ActionButton
+            type="button"
+            $variant="primary"
+            onClick={() => void handleRetry()}
+            disabled={busy}
+          >
             Try again
           </ActionButton>
           <ActionButton
@@ -92,7 +108,7 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error }) => {
           <>
             <Text role="alert">
               This permanently deletes every team, save, season and stat on this device. It
-              can&apos;t be undone.
+              can&apos;t be undone, and the game can&apos;t load a downloaded copy back in yet.
             </Text>
             <Actions>
               <ActionButton

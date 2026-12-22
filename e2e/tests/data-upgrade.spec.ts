@@ -5,11 +5,12 @@ import { importTeamsFixture, resetAppState } from "../utils/helpers";
 
 /**
  * Turns the teams on this device back into teams of the previous database version, so that the
- * next load has to upgrade them. With `breakOne` the upgrade of one team throws.
+ * next load has to upgrade them. With `breakOne` the upgrade of one team throws, and `copies`
+ * adds that many copies of the first team, to make the upgrade take longer.
  * Returns the ids of all teams.
  */
-const downgradeTeams = (page: Page, { breakOne }: { breakOne: boolean }) =>
-  page.evaluate(async (breakOne) => {
+const downgradeTeams = (page: Page, options: { breakOne?: boolean; copies?: number }) =>
+  page.evaluate(async ({ breakOne = false, copies = 0 }) => {
     const done = <T>(request: IDBRequest<T>) =>
       new Promise<T>((resolve, reject) => {
         request.onsuccess = () => resolve(request.result);
@@ -48,6 +49,17 @@ const downgradeTeams = (page: Page, { breakOne }: { breakOne: boolean }) =>
     const target = await done(opening);
 
     const teams = await done(source.transaction("docs").objectStore("docs").getAll());
+    for (let i = 0; i < copies; i++) {
+      const name = `Copy ${i}`;
+      const _meta = { lwt: teams[0]._meta.lwt + i / 100 };
+      teams.push({
+        ...teams[0],
+        id: `ct_copy_${i}`,
+        name,
+        nameLowercase: name.toLowerCase(),
+        _meta,
+      });
+    }
     const write = target.transaction("docs", "readwrite");
     teams.forEach((team, i) => {
       write.objectStore("docs").put(breakOne && i === 0 ? { ...team, autogen: "broken" } : team);
@@ -59,7 +71,7 @@ const downgradeTeams = (page: Page, { breakOne }: { breakOne: boolean }) =>
     source.close();
     target.close();
     return teams.map((team) => String(team.id)).sort();
-  }, breakOne);
+  }, options);
 
 /** Repairs the team that `downgradeTeams` broke, as an app version with a fix would cope. */
 const repairTeam = (page: Page) =>
@@ -122,14 +134,18 @@ test.describe("Database upgrades", () => {
   });
 
   test("two tabs that upgrade at the same time lose nothing", async ({ page, context }) => {
-    const ids = await downgradeTeams(page, { breakOne: false });
+    const ids = await downgradeTeams(page, { copies: 400 });
     const other = await context.newPage();
 
-    await Promise.all([page.goto("/teams"), other.goto("/teams")]);
-    await expect(teamsShown(other)).toHaveCount(ids.length, { timeout: 15_000 });
+    await page.goto("/teams", { waitUntil: "commit" });
+    await other.goto("/teams", { waitUntil: "commit" });
+    // Neither tab may show an empty list, not even until the next reload.
+    for (const tab of [page, other]) {
+      await expect(teamsShown(tab)).toHaveCount(ids.length, { timeout: 30_000 });
+    }
     await other.close();
     await page.reload();
 
-    await expect(teamsShown(page)).toHaveCount(ids.length, { timeout: 15_000 });
+    await expect(teamsShown(page)).toHaveCount(ids.length, { timeout: 30_000 });
   });
 });

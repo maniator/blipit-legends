@@ -21,23 +21,27 @@ const works: Strategy = (doc) => ({ ...doc, slug: "upgraded" });
 
 const openModules: DbModule[] = [];
 
-const bump = <T extends { schema: { version: number } }>(config: T, strategy?: Strategy): T => {
+const bump = <T extends { schema: { version: number } }>(
+  config: T,
+  [strategy, ...later]: Strategy[] = [],
+): T => {
   if (!strategy) return config;
   const version = config.schema.version + 1;
   const { migrationStrategies } = config as { migrationStrategies?: Record<number, Strategy> };
-  return {
+  const bumped = {
     ...config,
     schema: { ...config.schema, version },
     migrationStrategies: { ...migrationStrategies, [version]: strategy },
   };
+  return bump(bumped, later);
 };
 
 /**
  * Loads the app's database module afresh, as opening the page does. With `teams` or `players`
- * the app is a newer version that upgrades that collection.
+ * the app is a newer version that upgrades that collection, one version for each strategy.
  */
 const loadApp = async (
-  upgrades: { teams?: Strategy; players?: Strategy } = {},
+  upgrades: { teams?: Strategy[]; players?: Strategy[] } = {},
 ): Promise<DbModule> => {
   vi.resetModules();
   vi.doMock(TEAMS_SCHEMA, async (importActual) => {
@@ -136,7 +140,7 @@ afterEach(async () => {
 
 describe("a database upgrade that fails", () => {
   it("keeps every record and says what happened, until the page is reloaded", async () => {
-    const app = await loadApp({ teams: failsOnOneTeam });
+    const app = await loadApp({ teams: [failsOnOneTeam] });
     const listener = vi.fn();
     app.subscribeToDbUpgradeError(listener);
 
@@ -150,34 +154,114 @@ describe("a database upgrade that fails", () => {
 
   it("brings everything back once a version with a working upgrade is opened", async () => {
     for (let visit = 0; visit < 3; visit++) {
-      const broken = await loadApp({ teams: failsOnOneTeam });
+      const broken = await loadApp({ teams: [failsOnOneTeam] });
       await expect(broken.getDb()).rejects.toMatchObject({ code: "DM4" });
       await closeApp(broken);
     }
 
-    const fixed = await loadApp({ teams: works });
+    const fixed = await loadApp({ teams: [works] });
     await expectEverythingBack(fixed);
     expect(fixed.getDbUpgradeError()).toBeNull();
-    // The team that failed was upgraded this time.
-    const team = await (await fixed.getDb()).teams.findOne("ct_30").exec();
-    expect(team?.slug).toBe("upgraded");
+    // The strategy that works was used for every team, not only for the one that failed.
+    const upgraded = await (await fixed.getDb()).teams
+      .find({ selector: { slug: "upgraded" } })
+      .exec();
+    expect(upgraded).toHaveLength(TEAM_COUNT);
   });
 
   it("brings everything back when another collection was upgraded before the failure", async () => {
-    const broken = await loadApp({ teams: failsOnOneTeam, players: (doc) => doc });
+    const broken = await loadApp({ teams: [failsOnOneTeam], players: [(doc) => doc] });
     await expect(broken.getDb()).rejects.toMatchObject({ code: "DM4" });
     await closeApp(broken);
 
-    await expectEverythingBack(await loadApp({ teams: works, players: (doc) => doc }));
+    await expectEverythingBack(await loadApp({ teams: [works], players: [(doc) => doc] }));
+  });
+
+  it("brings everything back when the fix is shipped as the next version", async () => {
+    const broken = await loadApp({ teams: [failsOnOneTeam] });
+    await expect(broken.getDb()).rejects.toMatchObject({ code: "DM4" });
+    await closeApp(broken);
+
+    for (let visit = 0; visit < 2; visit++) {
+      const fixed = await loadApp({ teams: [works, works] });
+      await expectEverythingBack(fixed);
+      await closeApp(fixed);
+    }
+  });
+
+  it("keeps what was changed in the old version after going back to it", async () => {
+    const broken = await loadApp({ teams: [failsOnOneTeam] });
+    await expect(broken.getDb()).rejects.toMatchObject({ code: "DM4" });
+    await closeApp(broken);
+
+    const old = await loadApp();
+    await expectEverythingBack(old);
+    const { teams } = await old.getDb();
+    await (await teams.findOne("ct_1").exec())!.patch({ name: "Renamed" });
+    await (await teams.findOne("ct_2").exec())!.remove();
+    await closeApp(old);
+
+    const fixed = await (await loadApp({ teams: [works] })).getDb();
+    expect(await fixed.teams.count().exec()).toBe(TEAM_COUNT - 1);
+    expect(await fixed.teams.findOne("ct_2").exec()).toBeNull();
+    expect((await fixed.teams.findOne("ct_1").exec())?.name).toBe("Renamed");
+  });
+
+  it("loses nothing when the app closed after copying but before noting it", async () => {
+    const upgraded = await loadApp({ teams: [works] });
+    await expectEverythingBack(upgraded);
+    const internal = (await upgraded.getDb()).internalStore;
+    const old = (await internal.findDocumentsById(["collection|teams-2"], true))[0];
+    const status = (await internal.findDocumentsById(["rx-migration-status|teams-v-3"], false))[0];
+    await internal.bulkWrite(
+      [
+        { previous: old, document: { ...old, _deleted: false } },
+        { previous: status, document: { ...status, data: { ...status.data, status: "RUNNING" } } },
+      ],
+      "test",
+    );
+    await closeApp(upgraded);
+
+    await expectEverythingBack(await loadApp({ teams: [works] }));
+    for (const app of openModules.splice(0)) await closeApp(app);
+    await expectEverythingBack(await loadApp({ teams: [works, works] }));
+  });
+
+  it("says so when the data was already upgraded by a newer version of the app", async () => {
+    const newer = await loadApp({ teams: [works] });
+    await expectEverythingBack(newer);
+    await closeApp(newer);
+
+    const old = await loadApp();
+    await expect(old.getDb()).rejects.toMatchObject({ code: "NEWER_DATA" });
+    expect(old.getDbUpgradeError()).toMatchObject({ code: "NEWER_DATA" });
+    await closeApp(old);
+
+    await expectEverythingBack(await loadApp({ teams: [works] }));
+  });
+
+  it("works in a browser that can't list its databases", async () => {
+    const databases = indexedDB.databases;
+    Reflect.deleteProperty(Object.getPrototypeOf(indexedDB), "databases");
+    try {
+      expect("databases" in indexedDB).toBe(false);
+      const broken = await loadApp({ teams: [failsOnOneTeam] });
+      await expect(broken.getDb()).rejects.toMatchObject({ code: "DM4" });
+      await closeApp(broken);
+      expect(await rawTeamCounts()).toMatchObject({ 2: TEAM_COUNT });
+      await expectEverythingBack(await loadApp({ teams: [works] }));
+    } finally {
+      Object.getPrototypeOf(indexedDB).databases = databases;
+    }
   });
 
   it("stays usable after the upgrade has finished", async () => {
-    const first = await loadApp({ teams: works });
+    const first = await loadApp({ teams: [works] });
     await expectEverythingBack(first);
     await (await (await first.getDb()).teams.findOne("ct_1").exec())!.patch({ name: "Renamed" });
     await closeApp(first);
 
-    const second = await loadApp({ teams: works });
+    const second = await loadApp({ teams: [works] });
     await expectEverythingBack(second);
     expect((await (await second.getDb()).teams.findOne("ct_1").exec())?.name).toBe("Renamed");
   });
@@ -245,5 +329,26 @@ describe("errors that are not a failed upgrade", () => {
     await expectEverythingBack(app);
     expect(app.getDbUpgradeError()).toBeNull();
     vi.doUnmock("@feat/customTeams/storage/customTeamNameIndex");
+  });
+});
+
+describe("erasing everything", () => {
+  it("leaves nothing behind and lets the app start afresh", async () => {
+    const { deleteRawDatabases, listRawDatabases, readRawBackup } = await import("./rawIndexedDb");
+    expect(await listRawDatabases()).not.toEqual([]);
+    vi.spyOn(indexedDB, "deleteDatabase").mockImplementation(() => {
+      // Another tab holds the database open, so the request waits.
+      const request = {} as IDBOpenDBRequest;
+      queueMicrotask(() => request.onblocked?.({} as IDBVersionChangeEvent));
+      return request;
+    });
+
+    await deleteRawDatabases();
+
+    const { databases } = await readRawBackup();
+    expect(Object.values(databases).flatMap((stores) => Object.values(stores).flat())).toEqual([]);
+    vi.restoreAllMocks();
+    const app = await loadApp();
+    expect(await (await app.getDb()).teams.count().exec()).toBe(0);
   });
 });

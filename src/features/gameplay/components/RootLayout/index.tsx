@@ -31,7 +31,11 @@ const RootLayout: React.FunctionComponent = () => {
 
   return (
     <ErrorBoundary>
-      {upgradeError && !isContactRoute ? <DataUpgradeFailed error={upgradeError} /> : <Outlet />}
+      {upgradeError && !isContactRoute ? (
+        <DataUpgradeFailed error={upgradeError} onUpdate={reload} />
+      ) : (
+        <Outlet />
+      )}
       {updateAvailable && <UpdateBanner onDismiss={dismiss} onReload={reload} />}
     </ErrorBoundary>
   );
