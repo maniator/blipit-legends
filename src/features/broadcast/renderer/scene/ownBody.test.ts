@@ -1,7 +1,9 @@
+import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { Group, PerspectiveCamera } from "three";
 import { expect, it, vi } from "vitest";
 
-import { filmGame } from "../../regressions/games.testHelper";
+import { playGame } from "@test/helpers/broadcast";
+
 import type { Character, CharacterLibrary, CharacterSpec, TeamLook } from "../types";
 import { ActorPool } from "./ActorPool";
 
@@ -21,7 +23,9 @@ it("takes the head from the one person the camera looks out of, and gives it bac
   const camera = new PerspectiveCamera(60, 1.78, 0.3, 900);
   camera.position.set(0, 3, 20);
   camera.updateMatrixWorld();
-  const script = filmGame(11).find(({ event }) => event.kind === "pitch")!;
+  // One pitch is enough, so the rest of the game isn't filmed: that takes many times as long.
+  const pitch = playGame(11).events.find(({ kind }) => kind === "pitch")!;
+  const script = buildPlayScript(pitch, { stage: null, pacing: "realistic" });
   while (pool.prepare(script));
   const batter = script.actors.find(({ role }) => role === "batter")!;
   const headless = () =>

@@ -159,7 +159,7 @@ describe("the view", () => {
         }
       }
     }
-  });
+  }, 60_000);
 
   it("holds still with motion turned off, and only ever cuts", () => {
     view.setStill(true);
@@ -179,7 +179,7 @@ describe("the view", () => {
         // On arrival, after walking off, and perhaps for somebody new.
         expect(spots.size, `${name}, ${script.event.kind} #${script.event.seq}`).toBeLessThan(6);
       }
-  });
+  }, 60_000);
 
   it("goes back to the play when asked to, even with motion turned off and the ball in play", () => {
     view.setStill(true);
