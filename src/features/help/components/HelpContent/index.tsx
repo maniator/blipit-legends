@@ -276,8 +276,9 @@ const HelpContent: React.FunctionComponent = () => (
           bunt is ever offered or attempted.
         </Li>
         <Li>
-          <strong>Intentional walk (IBB)</strong> — when on, an IBB is offered late in close games
-          with first base open and two outs.
+          <strong>Intentional walk (IBB)</strong> — when on, you can walk the opposing batter on
+          purpose late in close games, with first base open, a runner in scoring position and two
+          outs. The AI does the same to your batters.
         </Li>
         <Li>
           <strong>Pinch hitter</strong> — when on, pinch-hit candidates are offered late in the game

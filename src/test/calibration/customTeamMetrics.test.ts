@@ -14,6 +14,7 @@ import {
   makeAiStrategyDecision,
   makeAiTacticalDecision,
 } from "@feat/gameplay/context/aiManager";
+import { detectFieldingDecision } from "@feat/gameplay/context/fieldingDecision";
 import type { GameAction, LogAction, State } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import {
@@ -183,18 +184,15 @@ function runGame(awayTeam: FixtureTeam, homeTeam: FixtureTeam, seedStr: string):
     if (state.suppressNextDecision) {
       dispatch({ type: "clear_suppress_decision" });
     } else {
-      const battingDecision = detectDecision(state, aiStrategy, true);
-      if (battingDecision) {
-        const aiAction = makeAiTacticalDecision(state, battingDecision);
+      const decision = detectFieldingDecision(state) ?? detectDecision(state, aiStrategy, true);
+      if (decision) {
+        const aiAction = makeAiTacticalDecision(state, decision);
         if (aiAction.kind === "tactical") {
           dispatch({
             type: aiAction.actionType as GameAction["type"],
             payload: aiAction.payload,
           });
-          if (
-            battingDecision.kind === "pinch_hitter" &&
-            aiAction.actionType === "make_substitution"
-          ) {
+          if (decision.kind === "pinch_hitter" && aiAction.actionType === "make_substitution") {
             dispatch({ type: "set_pinch_hitter_strategy", payload: "contact" });
           }
           if (["steal_attempt", "bunt_attempt", "intentional_walk"].includes(aiAction.actionType)) {
