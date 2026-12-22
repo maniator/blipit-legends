@@ -50,6 +50,9 @@ export const managerStory = (booth: Booth, spare = 0): BoothLine[] => {
 /** Seconds left free after the news of a move, because another often follows at once. */
 const HANDOVER = 1;
 
+/** From this inning on, a man on the bench has been sitting "all game". */
+const LATE = 6;
+
 /** Somebody who came off the bench to hit is not "the first baseman" on that trip. */
 export const pinchHitter = (id: string): string => `pinch:${id}`;
 
@@ -89,6 +92,7 @@ export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[
     ifUnnamed: flag(!incoming.named),
     atBase: event.kind === "pinch_runner" ? BASE_WORDS[event.base] : undefined,
     ifFaster: flag(speedOf(inId) > speedOf(outId)),
+    ifLate: flag(event.inning >= LATE),
     thrown: ks && ks.pitchesThrown > 1 ? spell(ks.pitchesThrown) : undefined,
     ks: ks && ks.strikeoutsRecorded > 0 ? plural(ks.strikeoutsRecorded, "strikeout") : undefined,
   };

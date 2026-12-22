@@ -66,7 +66,7 @@ describe("a move as the broadcast shows it", () => {
 it("calls a pinch runner a runner, never a hitter", () => {
   const initial = makeNamedMatchup(3);
   const said = playGame(3, initial)
-    .events.slice(0, 30)
+    .events.filter(({ after }) => !after.gameOver)
     .map(({ after }, i) => {
       const team = after.atBat;
       const event: PlayEvent = {
@@ -82,9 +82,13 @@ it("calls a pinch runner a runner, never a hitter", () => {
         outId: after.lineupOrder[team][0],
       };
       const lines = narrate([event], after).find(({ beat }) => beat === "result")?.lines ?? [];
-      return lines.map(({ text }) => text).join(" ");
+      return { inning: after.inning, words: lines.map(({ text }) => text).join(" ") };
     });
-  for (const words of said) {
+  // Nobody has sat "all game" in the second inning.
+  const sat = said.filter(({ words }) => words.includes("You sit all game"));
+  expect(sat.length).toBeGreaterThan(0);
+  expect(Math.min(...sat.map(({ inning }) => inning))).toBeGreaterThanOrEqual(6);
+  for (const { words } of said) {
     expect(words).toMatch(/pinch-run|will run|running for/);
     expect(words).not.toMatch(/pinch-hit|bat for|batting for/);
   }

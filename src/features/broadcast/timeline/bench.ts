@@ -94,15 +94,22 @@ const namelessFrom = (state: State, team: 0 | 1): number => {
  */
 const seatPlan = (
   waiting: string[],
-  { state, team, stage }: { state: State; team: 0 | 1; stage: Stage | null },
+  {
+    state,
+    team,
+    stage,
+    leaving,
+  }: { state: State; team: 0 | 1; stage: Stage | null; leaving: string | null },
 ): Seats => {
   const before = Array.from(
     { length: SEATS },
     (_, i) => stage?.players.find(({ role }) => role === `bench_${team * SEATS + i}`)?.playerId,
   );
+  /** Somebody gets up from here in this play, and nobody sits down on them. */
+  const kept = leaving === null ? -1 : before.indexOf(leaving);
   const seated = before.map((id) => (id && waiting.includes(id) ? id : undefined));
   /** Free, and nobody without a name is sitting there in the picture. */
-  const free = (i: number) => seated[i] === undefined && before[i] !== null;
+  const free = (i: number) => seated[i] === undefined && before[i] !== null && i !== kept;
   waitingFor(state, team, new Set()).forEach((id, n) => {
     const usual = FAVOURITES[n % SEATS];
     if (waiting.includes(id) && !seated.includes(id) && free(usual)) seated[usual] = id;
@@ -110,7 +117,9 @@ const seatPlan = (
   const standing = waiting.filter((id) => !seated.includes(id));
   for (const place of FAVOURITES) if (free(place)) seated[place] = standing.shift();
   const from = namelessFrom(state, team);
-  return seated.map((id, i) => id ?? (i < from && before[i] !== null ? undefined : null));
+  return seated.map(
+    (id, i) => id ?? (i === kept || (i < from && before[i] !== null) ? undefined : null),
+  );
 };
 
 /** How someone in this place passes the time. */
@@ -146,7 +155,12 @@ export const seatsFor = (
   stage?.players.forEach(({ role, playerId }) => role.startsWith("bench_") || busy.add(playerId));
   if (isSubstitution(event)) busy.add(event.inId).add(event.outId);
   const state = event.before;
-  return seatPlan(waitingFor(state, team, busy), { state, team, stage });
+  return seatPlan(waitingFor(state, team, busy), {
+    state,
+    team,
+    stage,
+    leaving: event.kind === "pinch_hitter" ? event.inId : null,
+  });
 };
 
 /**

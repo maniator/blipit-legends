@@ -242,15 +242,23 @@ export const bluff = (draft: ScriptDraft, role: ActorRole, base: Bag, t: number)
   actor.go({ t0: t + 2.6, t1, via: [spot], yaw: yawToward(spot, [0, -14]) });
 };
 
+interface HeadIn {
+  t: number;
+  team: 0 | 1;
+  jog?: boolean;
+  /** A point to go through first, to keep out of somebody's way. */
+  by?: GroundPoint;
+}
+
 /** Runner is caught out on the bases or finished scoring: off to the dugout. */
 export const headIn = (
   draft: ScriptDraft,
   role: ActorRole,
-  { t, team, jog = false }: { t: number; team: 0 | 1; jog?: boolean },
+  { t, team, jog = false, by }: HeadIn,
 ): number => {
   const actor = draft.get(role);
   const { at } = actor.where(t);
-  const door = wayHome(at, team, role);
+  const door = by ? [by, ...wayHome(by, team, role)] : wayHome(at, team, role);
   const round = at[0] > 1.5 && at[0] < 6 && at[1] > 0 && at[1] < 2 && door[0][0] < 0;
   const via = round ? [...BEHIND_UMPIRE, ...door] : door;
   const t1 = t + routeLength([at, ...via]) / (jog ? 3.6 : 2);

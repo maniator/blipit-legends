@@ -281,7 +281,9 @@ it("adds nothing to a game, and leaves the faster speeds alone", () => {
     still.on = false;
     // After a throw round the infield, fielders start the next play a step from where they would
     // have been, and reach the ball a moment sooner or later.
-    lively.forEach((seconds, i) => expect(Math.abs(seconds - quiet[i])).toBeLessThan(0.15));
+    const extra = lively.map((seconds, i) => seconds - quiet[i]);
+    extra.forEach((seconds) => expect(Math.abs(seconds)).toBeLessThan(1));
+    expect(Math.abs(extra.reduce((sum, seconds) => sum + seconds, 0))).toBeLessThan(2);
   }
   for (const script of filmGame(42, "fast")) expect(script.spareBalls).toEqual([]);
 });

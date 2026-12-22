@@ -70,6 +70,9 @@ const STEP_LENGTH = 1.1;
 const AIRBORNE = 0.012;
 /** Seconds a foot that is in the air as someone comes to a stop takes to its first spot. */
 const LANDS_WITHIN = 0.26;
+/** Highest such a foot's heel is as the ball of it touches down, and the seconds it then needs. */
+const HEEL_AT_TOUCH = 52 * DEG;
+const HEEL_SETTLES = 0.24;
 /** A foot closer to its new spot than this simply settles there. */
 const NEAR = 0.05;
 /** Seconds a pair of steps needs for a full shift of weight; quicker ones hardly shift it. */
@@ -233,21 +236,29 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
   ];
   if (swing <= 0) return from;
   // The ball of a foot that lands early is down first; its heel follows with the weight.
-  const weight = airborne ? clamp((local - up) / opened, 0, 1) : swing;
-  const heel = smooth((weight - 0.08) / 0.84);
-  if (swing >= 1) return { ...to, pitch: lerp(from.pitch, to.pitch, heel) };
+  // With no time left for that, both are down together.
+  const spare = airborne ? ((opened - down) * (work.seconds ?? Infinity)) / pairs : 0;
+  const stays = clamp(spare / HEEL_SETTLES, 0, 1);
+  const touch = lerp(to.pitch, Math.min(from.pitch, HEEL_AT_TOUCH), stays);
+  const heel = smooth((swing - 0.08) / 0.84);
+  if (swing >= 1) {
+    const weight = stays > 0 ? smooth((local - down) / (opened - down)) : 1;
+    return { ...to, pitch: lerp(touch, to.pitch, weight) };
+  }
   // Up before it goes anywhere, and there before it comes down.
   const k = smooth((swing - 0.08) / 0.84);
   const far = Math.hypot(...sub(to.ball, from.ball));
   const air = Math.sin(Math.PI * swing);
   const ball = mix(from.ball, to.ball, k);
+  // The heel of a foot that comes out of a run is up already.
+  const peels = 1 - stays * clamp(from.pitch / HEEL_AT_TOUCH, 0, 1);
   return {
     ball: [ball[0], ball[1] + (LIFT + LIFT_PER_METRE * far) * air ** 0.8, ball[2]],
     yaw: lerp(from.yaw, to.yaw, k),
     // The heel peels off first; how much depends on how far the foot is going.
     pitch:
-      lerp(from.pitch, to.pitch, heel) +
-      (6 + 26 * Math.min(1, far)) * DEG * Math.sin(Math.PI * Math.min(1, swing * 1.25)),
+      lerp(from.pitch, touch, heel) +
+      peels * (6 + 26 * Math.min(1, far)) * DEG * Math.sin(Math.PI * Math.min(1, swing * 1.25)),
   };
 };
 
