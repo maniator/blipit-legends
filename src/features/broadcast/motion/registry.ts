@@ -14,6 +14,7 @@ import { fieldShuffle } from "./clips/fieldShuffle";
 import * as habits from "./clips/habits";
 import * as liveBall from "./clips/liveBall";
 import * as pitching from "./clips/pitching";
+import * as plunked from "./clips/plunked";
 import * as rail from "./clips/rail";
 import * as running from "./clips/running";
 import type { ClipBuilder } from "./clips/shared";
@@ -105,6 +106,8 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   mound_talk: battery.moundTalk,
   bat_rest: betweenBat.batRest,
   bat_step_out: betweenBat.batStepOut,
+  bat_plunked_high: plunked.batPlunkedHigh,
+  bat_plunked_low: plunked.batPlunkedLow,
   bat_step_in: betweenBat.batStepIn,
   bat_relax: betweenBat.batRelax,
   bat_leave: betweenBat.batLeave,

@@ -1,5 +1,5 @@
 import { ordinal, playerName } from "@feat/broadcast/components/gameFacts";
-import { homeRunTitle, RESULT_TEXT } from "@feat/broadcast/components/graphics/playText";
+import { homeRunTitle, resultText } from "@feat/broadcast/components/graphics/playText";
 import type { ScorebugView } from "@feat/broadcast/components/scorebugView";
 import { scorebugView, thirdOutView } from "@feat/broadcast/components/scorebugView";
 
@@ -27,7 +27,7 @@ const titleOf = (play: Highlight): string => {
         : "Caught stealing"
       : play.result === "homerun"
         ? homeRunTitle(play.runs)
-        : RESULT_TEXT[play.result!];
+        : resultText(play);
   if (!play.endsGame) return title;
   const [away, home] = play.after.score;
   const walkOff = play.battingTeam === 1 && home > away && play.runs > 0;
