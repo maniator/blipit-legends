@@ -44,7 +44,7 @@ const STANCES: readonly Stance[] = [
   // Front foot pulled off the plate, chest showing to the pitcher.
   { wide: 0.4, open: 0.17, hip: 0.83, bend: 27, back: 0.06, hands: [-0.27, 1.25, 0.3], barrel: [-0.22, 0.82, -0.48] }, // prettier-ignore
   // Taller, hands high and the bat nearly upright.
-  { wide: 0.36, open: 0.05, hip: 0.865, bend: 23, back: 0.04, hands: [-0.28, 1.36, 0.3], barrel: [-0.26, 0.9, -0.3] }, // prettier-ignore
+  { wide: 0.36, open: 0.05, hip: 0.865, bend: 23, back: 0.04, hands: [-0.28, 1.34, 0.33], barrel: [-0.2, 0.85, -0.48] }, // prettier-ignore
   // Sitting on the back leg, the bat laid flat behind the head.
   { wide: 0.43, open: 0.02, hip: 0.8, bend: 27, back: 0.1, hands: [-0.31, 1.22, 0.3], barrel: [-0.6, 0.42, -0.66] }, // prettier-ignore
 ];
@@ -151,7 +151,7 @@ export const swing = (
   const nth = Math.round(style * 16) % RECORDED_SWINGS.length;
   const recorded = RECORDED_SWINGS[nth];
   /** The second swing coils less, so its hands go back less far for the same bend in the arm. */
-  const hands = nth === 1 ? 0.02 : -0.025;
+  const hands = nth === 1 ? 0.0 : -0.045;
   /** The recorded trunk, from the load to the end of the follow-through, at a batter's tempo. */
   const trunk = (from: readonly number[], keys: Keys, to: readonly number[], add: Vec3): Keys => {
     const first = keys[0][0];

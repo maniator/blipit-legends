@@ -1,0 +1,180 @@
+import { HOME_MELODY_NOTES } from "@feat/gameplay/utils/homeMusicNotes";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { setAlertVolume, startHomeScreenMusic, stopHomeScreenMusic } from "./announce";
+import { HOME_THEME_WAIT_MS } from "./homeMusic";
+
+const param = () => ({
+  value: 1,
+  setValueAtTime: vi.fn(),
+  linearRampToValueAtTime: vi.fn(),
+  cancelAndHoldAtTime: vi.fn(),
+});
+const makeContext = (state: AudioContextState = "running") => {
+  const source = { buffer: null as unknown, loop: false, connect: vi.fn(), start: vi.fn() };
+  return {
+    source,
+    state,
+    currentTime: 0,
+    destination: {},
+    onstatechange: null as (() => void) | null,
+    createGain: vi.fn(() => ({ connect: vi.fn(), gain: param() })),
+    createOscillator: vi.fn(() => ({
+      connect: vi.fn(),
+      frequency: { value: 0 },
+      start: vi.fn(),
+      stop: vi.fn(),
+    })),
+    createBufferSource: vi.fn(() => source),
+    decodeAudioData: vi.fn().mockResolvedValue("the theme"),
+    resume: vi.fn().mockResolvedValue(undefined),
+    suspend: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined),
+  };
+};
+let ctx: ReturnType<typeof makeContext>;
+const use = (next: ReturnType<typeof makeContext>) => {
+  ctx = next;
+  vi.stubGlobal(
+    "AudioContext",
+    vi.fn(() => ctx),
+  );
+};
+const settle = () => vi.advanceTimersByTimeAsync(0);
+const setHidden = (hidden: boolean) => {
+  vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+  document.dispatchEvent(new Event("visibilitychange"));
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("mp3")));
+  use(makeContext());
+  setAlertVolume(0.7);
+});
+afterEach(() => {
+  stopHomeScreenMusic();
+  setAlertVolume(1);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("recorded main theme", () => {
+  it("plays the recording in a loop, at the music volume", async () => {
+    startHomeScreenMusic();
+    await settle();
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("main-theme"));
+    expect(ctx.source).toMatchObject({ buffer: "the theme", loop: true });
+    expect(ctx.source.start).toHaveBeenCalledOnce();
+    expect(ctx.createOscillator).not.toHaveBeenCalled();
+    const master = ctx.createGain.mock.results[0].value;
+    expect(master.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0.7, expect.any(Number));
+  });
+
+  it.each([
+    ["the device is offline", () => vi.mocked(fetch).mockRejectedValue(new TypeError("offline"))],
+    [
+      "the file is missing",
+      () => vi.mocked(fetch).mockResolvedValue(new Response("", { status: 404 })),
+    ],
+    [
+      "the file can't be read",
+      () => ctx.decodeAudioData.mockRejectedValue(new Error("not a sound")),
+    ],
+  ])("plays the simple version when %s", async (_, breakIt) => {
+    breakIt();
+    startHomeScreenMusic();
+    await settle();
+    expect(ctx.source.start).not.toHaveBeenCalled();
+    expect(ctx.createOscillator).toHaveBeenCalled();
+  });
+
+  it("plays the simple version on a very slow connection", async () => {
+    vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
+    startHomeScreenMusic();
+    await vi.advanceTimersByTimeAsync(HOME_THEME_WAIT_MS - 1);
+    expect(ctx.createOscillator).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ctx.createOscillator).toHaveBeenCalled();
+  });
+
+  it("waits to be seen when it opens in a background tab", async () => {
+    setHidden(true);
+    startHomeScreenMusic();
+    await settle();
+    expect(ctx.suspend).toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    ctx.state = "suspended";
+    setHidden(false);
+    expect(ctx.resume).toHaveBeenCalledOnce();
+    ctx.state = "running";
+    ctx.onstatechange?.();
+    await settle();
+    expect(ctx.source.start).toHaveBeenCalledOnce();
+  });
+
+  it("comes back on a tap when the phone kept the sound stopped", async () => {
+    startHomeScreenMusic();
+    await settle();
+    ctx.state = "suspended";
+    ctx.resume.mockClear();
+    document.dispatchEvent(new Event("click"));
+    expect(ctx.resume).toHaveBeenCalledOnce();
+  });
+
+  it("downloads nothing until the browser lets music play", async () => {
+    use(makeContext("suspended"));
+    startHomeScreenMusic();
+    await settle();
+    expect(fetch).not.toHaveBeenCalled();
+    ctx.state = "running";
+    ctx.onstatechange?.();
+    await settle();
+    expect(ctx.source.start).toHaveBeenCalledOnce();
+  });
+
+  it("stays silent when a game starts, or music is muted, while it loads", async () => {
+    startHomeScreenMusic();
+    stopHomeScreenMusic();
+    await settle();
+    expect(ctx.source.start).not.toHaveBeenCalled();
+    expect(ctx.createOscillator).not.toHaveBeenCalled();
+  });
+
+  it("pauses out of sight and carries on where it was", async () => {
+    startHomeScreenMusic();
+    await settle();
+    setHidden(true);
+    expect(ctx.suspend).toHaveBeenCalledOnce();
+    ctx.resume.mockClear();
+    ctx.state = "suspended";
+    setHidden(false);
+    expect(ctx.resume).toHaveBeenCalledOnce();
+    ctx.state = "running";
+    ctx.onstatechange?.();
+    await settle();
+    expect(ctx.source.start).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the sound alone once it has stopped", async () => {
+    startHomeScreenMusic();
+    await settle();
+    stopHomeScreenMusic();
+    setHidden(true);
+    expect(ctx.suspend).not.toHaveBeenCalled();
+  });
+});
+
+it("the orchestra's score keeps the original tune, note for note", () => {
+  const score = readFileSync("scripts/music/score.py", "utf8");
+  const melody = /^MELODY = \[([\s\S]*?)^\]/m.exec(score)?.[1] ?? "";
+  const played = [...melody.matchAll(/\(([\d.]+), [\d.]+, (\d+)\)/g)].map((note) => [
+    Number(note[1]),
+    Number(note[2]),
+  ]);
+  expect(played).toEqual(
+    HOME_MELODY_NOTES.map(([hz, beat]) => [beat, Math.round(69 + 12 * Math.log2(hz / 440))]),
+  );
+});

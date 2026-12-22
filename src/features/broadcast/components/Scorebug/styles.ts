@@ -105,6 +105,14 @@ export const Cell = styled.div`
   }
 `;
 
+/** "FINAL/10": the only thing beside the score, so it stands between both teams. */
+export const FinalCell = styled(Cell)`
+  ${cq.phone} {
+    grid-row: 1 / -1;
+    padding: 0 ${({ theme }) => theme.spacing.s6};
+  }
+`;
+
 export const Inning = styled.span`
   display: inline-flex;
   align-items: center;
