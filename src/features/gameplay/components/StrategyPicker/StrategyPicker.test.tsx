@@ -1,0 +1,88 @@
+import * as React from "react";
+
+import type { Strategy } from "@feat/gameplay/context/index";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import StrategyPicker from "./index";
+import { STRATEGIES } from "./strategies";
+
+const Game: React.FunctionComponent<{ onChange?: (strategy: Strategy) => void }> = ({
+  onChange,
+}) => {
+  const [strategy, setStrategy] = React.useState<Strategy>("power");
+  return (
+    <StrategyPicker
+      strategy={strategy}
+      onChange={(next) => {
+        onChange?.(next);
+        setStrategy(next);
+      }}
+    />
+  );
+};
+
+const button = () => screen.getByTestId("strategy-button");
+const choice = (name: string) =>
+  within(screen.getByRole("group", { name: "Strategy" })).getByRole("button", { name });
+
+describe("StrategyPicker", () => {
+  it("says what the strategy in use does before it is opened", () => {
+    render(<Game />);
+    expect(button()).toHaveAccessibleName(/^Strategy: Power/);
+    expect(button()).toHaveAccessibleDescription(STRATEGIES[4].effect);
+    expect(button()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+  });
+
+  it("lists every strategy with what it does, starting at the one in use", async () => {
+    render(<Game />);
+    await userEvent.click(button());
+    for (const { name, effect } of STRATEGIES) {
+      expect(choice(name)).toHaveAccessibleDescription(effect);
+      expect(choice(name)).toHaveAttribute("aria-pressed", String(name === "Power"));
+    }
+    expect(choice("Power")).toHaveFocus();
+  });
+
+  it("changes the strategy with one press, closes and gives focus back", async () => {
+    const onChange = vi.fn();
+    render(<Game onChange={onChange} />);
+    await userEvent.click(button());
+    await userEvent.click(choice("Contact"));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("contact");
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(button()).toHaveAccessibleName(/^Strategy: Contact/);
+    expect(button()).toHaveFocus();
+  });
+
+  it("changes nothing while a keyboard only looks through the list", async () => {
+    const onChange = vi.fn();
+    render(<Game onChange={onChange} />);
+    button().focus();
+    await userEvent.keyboard("{Enter}{ArrowUp}{ArrowDown}");
+    await userEvent.tab({ shift: true });
+    expect(choice("Contact")).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Enter}");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("contact");
+  });
+
+  it("closes on Escape without a change, and without closing anything around it", async () => {
+    const onChange = vi.fn();
+    const outside = vi.fn();
+    document.addEventListener("keydown", outside);
+    render(<Game onChange={onChange} />);
+    await userEvent.click(button());
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(button()).toHaveFocus();
+    expect(outside).not.toHaveBeenCalled();
+    // Closed, it leaves the key to the panel.
+    await userEvent.keyboard("{Escape}");
+    expect(outside).toHaveBeenCalledOnce();
+    expect(onChange).not.toHaveBeenCalled();
+    document.removeEventListener("keydown", outside);
+  });
+});

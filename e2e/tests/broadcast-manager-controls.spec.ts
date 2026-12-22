@@ -103,7 +103,8 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
     await openIn(page, "broadcast");
     await loadScenario(page, QUIET);
     const panel = await openManager(page);
-    await panel.getByLabel("Strategy").selectOption("power");
+    await panel.getByTestId("strategy-button").click();
+    await panel.getByRole("button", { name: "Power", exact: true }).click();
     await panel.getByLabel("Team").selectOption({ label: "Locals" });
     await panel.getByTestId("manager-decision-tuning-toggle").click();
     await panel.getByTestId("manager-steal-min-pct-slider").fill("80");
@@ -115,7 +116,7 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
       buntEnabled: false,
     });
     await switchTo(page, "Classic");
-    await expect(page.getByLabel("Strategy")).toHaveValue("power");
+    await expect(page.getByTestId("strategy-button")).toHaveText(/Power/);
     await expect(page.locator("select", { hasText: "VisitorsLocals" })).toHaveValue("1");
   });
 

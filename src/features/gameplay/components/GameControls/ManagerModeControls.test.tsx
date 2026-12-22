@@ -56,9 +56,10 @@ describe("ManagerModeControls", () => {
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 
-  it("shows team and strategy selects when managerMode is true", () => {
+  it("shows the team and strategy pickers when managerMode is true", () => {
     render(<ManagerModeControls {...defaultProps} managerMode={true} />);
-    expect(screen.getAllByRole("combobox").length).toBe(2);
+    expect(screen.getByRole("combobox", { name: "Team" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Strategy: Balanced/ })).toBeTruthy();
   });
 
   it("renders team names in the team selector", () => {
@@ -67,11 +68,20 @@ describe("ManagerModeControls", () => {
     expect(screen.getByText("Red Sox")).toBeTruthy();
   });
 
-  it("renders all 5 strategy options", () => {
-    render(<ManagerModeControls {...defaultProps} managerMode={true} />);
-    ["balanced", "aggressive", "patient", "contact", "power"].forEach((s) =>
-      expect(screen.getByText(new RegExp(s, "i"))).toBeTruthy(),
+  it("offers all 5 strategies", async () => {
+    const onStrategyChange = vi.fn();
+    render(
+      <ManagerModeControls
+        {...defaultProps}
+        managerMode={true}
+        onStrategyChange={onStrategyChange}
+      />,
     );
+    await userEvent.click(screen.getByRole("button", { name: /Strategy: Balanced/ }));
+    for (const name of ["Balanced", "Aggressive", "Patient", "Contact", "Power"])
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Power" }));
+    expect(onStrategyChange).toHaveBeenCalledWith("power");
   });
 
   it("calls onManagerModeChange when checkbox toggled", async () => {

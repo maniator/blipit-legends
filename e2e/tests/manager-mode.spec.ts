@@ -29,10 +29,15 @@ test.describe("Manager Mode", () => {
     await toggle.check();
     await expect(toggle).toBeChecked();
 
-    // Strategy selector should appear (contains "Balanced" option)
-    await expect(page.getByRole("combobox").filter({ hasText: "Balanced" })).toBeVisible({
-      timeout: 5_000,
-    });
+    // The strategy in use, with what it does, and a list that says it for every other one.
+    const strategy = page.getByTestId("strategy-button");
+    await expect(strategy).toHaveText(/Balanced/, { timeout: 5_000 });
+    await expect(strategy).toHaveAccessibleDescription(/\w+ \w+/);
+    await strategy.click();
+    const contact = page.getByRole("button", { name: "Contact", exact: true });
+    await expect(contact).toHaveAccessibleDescription(/\w+ \w+/);
+    await contact.click();
+    await expect(strategy).toHaveText(/Contact/);
   });
 
   test("manager decision panel appears and action can be taken", async ({ page }) => {

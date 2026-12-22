@@ -265,6 +265,7 @@ export const theme = {
     bottomBar: "80px",
     /** Height of the volume bar at the bottom of every page outside a game. */
     volumeBar: "44px",
+    strategyPicker: "480px",
     /** Minimum height for the import/export paste textarea. */
     pasteTextarea: "80px",
     /** Home-screen logo width: desktop, short desktop windows, phones. */

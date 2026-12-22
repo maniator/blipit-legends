@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import StrategyPicker from "@feat/gameplay/components/StrategyPicker";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import SubstitutionPanel from "@feat/gameplay/components/SubstitutionPanel";
 import { useGameContext } from "@feat/gameplay/context/index";
@@ -20,7 +21,7 @@ type Props = {
   gameStarted?: boolean;
   gameOver?: boolean;
   onManagerModeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onStrategyChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  onStrategyChange: (strategy: Strategy) => void;
   onManagedTeamChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   onRequestNotifPermission: () => void;
   onSubstituted?: () => void;
@@ -143,16 +144,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
             <option value={1}>{teams[1]}</option>
           </Select>
         </ToggleLabel>
-        <ToggleLabel>
-          Strategy
-          <Select value={strategy} onChange={onStrategyChange}>
-            <option value="balanced">Balanced</option>
-            <option value="aggressive">Aggressive</option>
-            <option value="patient">Patient</option>
-            <option value="contact">Contact</option>
-            <option value="power">Power</option>
-          </Select>
-        </ToggleLabel>
+        <StrategyPicker strategy={strategy} onChange={onStrategyChange} />
         {gameStarted && !gameOver && (
           <SubstitutionButton
             managedTeam={managedTeam}
