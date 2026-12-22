@@ -26,6 +26,7 @@ GameAction → reducer → State ──────────────► s
 | `src/features/broadcast/field`         | Regulation geometry in metres; no rendering                                                                |
 | `src/features/broadcast/timeline`      | Play scripts and pacing                                                                                    |
 | `src/features/broadcast/director`      | The clock and queue of plays, and which plays get a replay                                                 |
+| `src/features/broadcast/closePitch`    | Which pitches the announcers find close, and their replay with the strike zone                             |
 | `src/features/broadcast/motion`        | Goal-space poses, motions and the inverse-kinematics solver                                                |
 | `src/features/broadcast/renderer`      | three.js scene; lazy-loaded, never fetched by Classic games. The team editor's uniform preview uses it too |
 | `src/features/broadcast/renderer/seat` | Watching from the stands: seats, where a fan looks, live picture for the big screen                        |
