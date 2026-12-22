@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
+import { buildPlayScript } from "./buildScript";
 import { buildLoosening } from "./loosenUp";
 import { sampleActor, sampleBall } from "./sampling";
 import { stageAfter } from "./stage";
@@ -11,10 +12,17 @@ import type { PlayScript } from "./types";
 /** The start of a game, as the player hands it over. */
 const opening = (seed: number): PlayEvent => {
   const { seq, before, inning, battingTeam } = playGame(seed).events[0];
-  return { kind: "session", seq, before, after: before, inning, battingTeam };
+  const state = { ...before, gameInstanceId: `game-${seed}` };
+  return { kind: "session", seq, before: state, after: state, inning, battingTeam };
 };
-const build = (seed: number, seconds = 23): PlayScript =>
-  buildLoosening(opening(seed), { seconds });
+const build = (seed: number, seconds = 23, fromStands = false): PlayScript =>
+  buildLoosening(opening(seed), { seconds, fromStands });
+/** What `role` does at some point between two moments. */
+const doing = ({ actors }: PlayScript, role: string, [from, to]: readonly [number, number]) =>
+  actors
+    .find((actor) => actor.role === role)!
+    .segments.filter(({ t0, t1 }) => t1 > from && t0 < to)
+    .map(({ motion }) => motion);
 
 describe("the teams loosening up before a game", () => {
   it("has both teams out there, each player once, throwing, stretching and running", () => {
@@ -38,12 +46,63 @@ describe("the teams loosening up before a game", () => {
   });
 
   it("ends with the visitors on the way in and the home side still out there", () => {
-    for (const seconds of [23, 11]) {
-      const { players } = stageAfter(build(42, seconds));
+    for (const seconds of [24, 11, 9]) {
+      const script = build(42, seconds);
+      const { players } = stageAfter(script);
       expect(players.filter(({ team }) => team === 1).length).toBe(7);
-      const first = build(42, seconds).actors.find(({ role }) => role === "mate_0")!;
-      const metres = (t: number) => Math.hypot(...sampleActor(first, t).root.at);
-      expect(metres(seconds)).toBeLessThan(metres(0) - 3);
+      const visitors = script.actors.filter(({ role }) => role.startsWith("exit_"));
+      expect(visitors.length).toBe(9);
+      for (const { role, segments } of visitors)
+        expect(
+          segments.map(({ motion }) => motion),
+          `${role} in ${seconds} s`,
+        ).toContain("jog");
+    }
+  });
+
+  it("only turns to a run, a catch or a stretch that is really there to see", () => {
+    for (let seconds = 9; seconds <= 40; seconds += 1) {
+      const script = build(seconds, seconds);
+      script.shots.forEach(({ t, kind, subject }, i) => {
+        const until = script.shots[i + 1]?.t ?? seconds;
+        const what = `${kind} in ${seconds} s`;
+        expect(until - t, what).toBeGreaterThan(2.5);
+        if (kind === "outfield_track") expect(doing(script, subject!, [t, until])).toContain("run");
+        if (kind === "player_close")
+          expect(doing(script, subject!, [t + 0.5, t + 2]), what).toEqual(["idle_stretch"]);
+        if (kind === "runner") {
+          const actor = script.actors.find(({ role }) => role === subject)!;
+          expect(sampleActor(actor, t + 0.2).root.speed, what).toBeGreaterThan(1);
+          expect(actor.visible[1], what).toBeGreaterThanOrEqual(seconds);
+        }
+        if (kind === "throwing_line") {
+          const throws = script.spareBalls
+            .flat()
+            .filter((ball) => ball.kind === "flight" && ball.t1 > t + 0.5 && ball.t0 < until - 0.5);
+          expect(throws.length, what).toBeGreaterThanOrEqual(1);
+        }
+      });
+    }
+  });
+
+  it("gives everybody the hand and the glove they play with", () => {
+    for (const seed of [42, 7, 3, 11, 12]) {
+      const event = opening(seed);
+      const next = buildPlayScript({ ...event }, { pacing: "realistic", stage: null });
+      for (const actor of build(seed).actors.filter(({ team }) => team === 1)) {
+        const fielder = next.actors.find(({ role, team }) => role === actor.role && team === 1);
+        if (fielder) expect(actor.throws, `${seed} ${actor.role}`).toBe(fielder.throws);
+        expect(actor.equipment.glove).toBe("field");
+      }
+    }
+  });
+
+  it("puts the reserves on both benches for somebody in the stands", () => {
+    for (const team of [0, 1]) {
+      const seated = build(42, 24, true).actors.filter(
+        (actor) => actor.team === team && actor.role.startsWith("bench_"),
+      );
+      expect(seated.length).toBeGreaterThan(0);
     }
   });
 
