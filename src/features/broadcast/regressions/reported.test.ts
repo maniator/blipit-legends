@@ -38,6 +38,7 @@ it("lets a pinch hitter get up and out without going through anybody", async () 
   for (const [i, script] of scripts.entries()) {
     const { event } = script;
     if (event.kind !== "pinch_hitter") continue;
+    await takeTurn();
     const sat = scripts[i - 1]?.actors.some(
       ({ role, playerId }) => role.startsWith("bench_") && playerId === event.inId,
     );

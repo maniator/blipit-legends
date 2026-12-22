@@ -4,6 +4,8 @@ import { turnSeconds } from "@feat/broadcast/motion";
 import type { Pacing, PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, expect, it, vi } from "vitest";
 
+import { takeTurn } from "@test/helpers/takeTurn";
+
 import { filmGame } from "../regressions/games.testHelper";
 import { bodyAt, sampleActor, sampleRoot, sampleSpareBall, toWorld, turnBy } from "./sampling";
 import { castFor } from "./stage";
@@ -271,11 +273,13 @@ it("sends the ball round the infield after a strikeout with nobody on", () => {
   }
 });
 
-it("adds nothing to a game, and leaves the faster speeds alone", () => {
+it("adds nothing to a game, and leaves the faster speeds alone", async () => {
   for (const pacing of ["realistic", "brisk", "fast"] as const) {
     const lengths = () => filmGame(42, pacing).map(({ duration }) => duration);
+    await takeTurn();
     const lively = lengths();
     still.on = true;
+    await takeTurn();
     const quiet = lengths();
     still.on = false;
     // After a throw round the infield, fielders start the next play a step from where they would

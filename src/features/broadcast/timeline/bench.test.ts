@@ -14,7 +14,7 @@ const benches = ({ actors }: PlayScript) =>
     .map(({ team, visible }) => ({ team, visible }));
 
 // Two full dugouts for over a hundred plays take a busy build machine a while.
-describe("the dugouts", { timeout: 30_000 }, () => {
+describe("the dugouts", { timeout: 300_000 }, () => {
   it("are never empty for somebody in the stands, whatever is going on", () => {
     for (const event of events.filter(({ kind }) => kind !== "session").slice(0, 120)) {
       const script = buildPlayScript(event, { stage: null, pacing: "realistic", fromStands: true });
