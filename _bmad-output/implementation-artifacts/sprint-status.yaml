@@ -971,7 +971,7 @@ development_status:
     description: "Story 22.8: Once the open 3D pull requests are in"
 
   22-9-posthog-instead-of-google-analytics:
-    status: review
+    status: done
     priority: P2
     description: "Story 22.9: Cookie-free, in BlipIt's own PostHog project"
 
