@@ -101,6 +101,10 @@ export type EditorAction =
   | { type: "SET_COLORS"; colors: TeamColors }
   | { type: "SET_ERROR"; error: string };
 
+/** Generated pitchers are stored with the generic position "P", so their role says which they are. */
+const pitcherPosition = (position: string, role: EditorPitcherPlayer["pitchingRole"]): string =>
+  position === "P" ? (role === "RP" ? "RP" : "SP") : position;
+
 let playerIdCounter = 0;
 export const makePlayerId = (): string => `ep_${Date.now()}_${++playerIdCounter}`;
 
@@ -119,7 +123,17 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "UPDATE_PLAYER": {
       // Use EditorPlayer[] cast so the spread works uniformly across all sections.
       const list = [...(state[action.section] as EditorPlayer[])];
-      list[action.index] = { ...list[action.index], ...action.player } as EditorPlayer;
+      const current = list[action.index];
+      const updated = { ...current, ...action.player } as EditorPlayer;
+      // The role decides who can start or relieve, so it follows a newly chosen position.
+      if (
+        updated.role === "pitcher" &&
+        updated.position !== current.position &&
+        (updated.position === "SP" || updated.position === "RP")
+      ) {
+        updated.pitchingRole = updated.position;
+      }
+      list[action.index] = updated;
       return { ...state, [action.section]: list, error: "" };
     }
     case "ADD_PLAYER":
@@ -212,7 +226,7 @@ const draftPitcherToEditor = (p: GeneratedPlayer): EditorPitcherPlayer => {
     id: p.id,
     name: p.name,
     role: "pitcher",
-    position: p.position ?? "",
+    position: pitcherPosition(p.position ?? "", p.pitchingRole),
     handedness: p.handedness ?? "R",
     velocity: pitching.velocity,
     control: pitching.control,
@@ -245,7 +259,7 @@ const docPitcherToEditor = (p: TeamPitcherPlayer): EditorPitcherPlayer => {
     id: p.id,
     name: p.name,
     role: "pitcher",
-    position: p.position ?? "",
+    position: pitcherPosition(p.position ?? "", p.pitchingRole),
     handedness: p.handedness ?? "R",
     velocity: pitching.velocity,
     control: pitching.control,
@@ -370,20 +384,21 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
   const trimmedPosition = p.position.trim();
 
   if (p.role === "pitcher") {
-    const pitcherRoleFromPosition =
-      trimmedPosition === "SP" || trimmedPosition === "RP" || trimmedPosition === "SP/RP"
-        ? trimmedPosition
-        : undefined;
-    const normalizedPitchingRole = p.pitchingRole ?? pitcherRoleFromPosition ?? "SP/RP";
+    // `position` must be "SP" or "RP" (the only values in PITCHER_POSITION_OPTIONS).
+    // `pitchingRole` is the eligibility field and may additionally be "SP/RP".
+    const knownPosition = pitcherPosition(trimmedPosition, p.pitchingRole);
+    const normalizedPosition = knownPosition === "RP" ? "RP" : "SP";
+    // A reliever holding the starter role was moved before the role followed the position.
+    // The reverse is left alone: generated relievers were stored as "P" and once saved as SP.
+    const normalizedPitchingRole =
+      normalizedPosition === "RP" && p.pitchingRole === "SP"
+        ? "RP"
+        : (p.pitchingRole ??
+          (trimmedPosition === "SP" || trimmedPosition === "RP" ? trimmedPosition : "SP/RP"));
 
     if (p.velocity === undefined || p.control === undefined || p.movement === undefined) {
       throw new Error("Pitcher is missing pitching stats.");
     }
-
-    // `position` must be "SP" or "RP" (the only values in PITCHER_POSITION_OPTIONS).
-    // `pitchingRole` is the eligibility field and may additionally be "SP/RP".
-    const normalizedPosition =
-      trimmedPosition === "SP" || trimmedPosition === "RP" ? trimmedPosition : "SP";
 
     return {
       id: p.id,

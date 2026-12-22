@@ -43,10 +43,10 @@ describe("living faces", () => {
       face.update({ mood: "shouting", intensity: 1, lookAt: null, time }, null);
     face.update({ ...at(10), lookAt: null }, null);
     shout(10.03);
-    expect(face.values.open).toBeLessThan(0.3);
+    expect(face.values.smile).toBeLessThan(0.45);
     for (let t = 10.06; t < 12; t += 0.03) shout(t);
-    expect(face.values.open).toBeGreaterThan(0.7);
+    expect(face.values.smile).toBeGreaterThan(0.8);
     face.update({ ...at(0), lookAt: null }, null);
-    expect(face.values.open).toBeGreaterThan(0.5);
+    expect(face.values.smile).toBeGreaterThan(0.6);
   });
 });

@@ -2,7 +2,7 @@ import styled from "styled-components";
 
 import { cq } from "../containerQueries";
 
-/** Top right, clear of the scorebug; on narrow stages one row further down. */
+/** Top right, opposite the scorebug; on narrow stages a row of its own above the controls. */
 export const Bar = styled.div`
   position: absolute;
   top: max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-top));
@@ -11,7 +11,9 @@ export const Bar = styled.div`
   gap: ${({ theme }) => theme.spacing.sm};
 
   ${cq.narrow} {
-    top: calc(max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-top)) + 54px);
-    right: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right));
+    position: static;
+    order: -1;
+    flex: 1 0 100%;
+    justify-content: center;
   }
 `;

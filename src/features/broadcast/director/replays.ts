@@ -52,8 +52,7 @@ const atTheBag = (script: PlayScript, subject: ActorRole): Clip =>
 const slides = ({ actors }: PlayScript, who: ActorRole): boolean =>
   actors.some(
     ({ role, segments }) =>
-      role === who &&
-      segments.some(({ motion }) => motion === "slide_feet" || motion === "slide_head"),
+      role === who && segments.some(({ motion }) => motion.startsWith("slide_")),
   );
 
 const clipsOf = (script: PlayScript): Clip[] => {

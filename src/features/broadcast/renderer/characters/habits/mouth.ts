@@ -1,10 +1,18 @@
 import type { FaceCue, MouthAct, MouthHabit } from "@feat/broadcast/renderer/types";
 
-import { trait } from "../identity";
+import { trait } from "../traits";
 
 /** Lips and jaw for gum, seeds, spitting and talk. Pure: the same moment is always the same. */
 
-export type MouthShape = "open" | "chew" | "press" | "smile" | "squint";
+export type MouthShape =
+  | "open"
+  | "chew"
+  | "press"
+  | "smile"
+  | "frown"
+  | "pucker"
+  | "puff"
+  | "squint";
 type Mouth = Partial<Record<MouthShape, number>>;
 
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
@@ -26,13 +34,17 @@ const bubble = (act: MouthAct): Mouth => {
   const lips = smooth(0, 0.3, at) * (1 - smooth(seconds, seconds + POP, at));
   const pulledIn =
     smooth(seconds, seconds + 0.1, at) * (1 - smooth(seconds + 0.3, seconds + 0.6, at));
-  return { press: 0.7 * lips, open: 0.3 * pulledIn };
+  return { pucker: 0.85 * lips, puff: 0.3 * lips * wave(at * 0.9), open: 0.3 * pulledIn };
 };
 
 const spit = ({ at }: MouthAct, size: number): Mouth => {
   const lips = smooth(-0.45, -0.12, at) * (1 - smooth(0.06, 0.25, at));
-  const after = smooth(0.1, 0.3, at) * (1 - smooth(0.5, 0.9, at));
-  return { press: Math.max(size * lips, 0.5 * after) };
+  const push = smooth(-0.3, -0.04, at) * (1 - smooth(-0.02, 0.06, at));
+  return {
+    pucker: size * lips,
+    puff: 0.55 * size * push,
+    press: 0.5 * smooth(0.1, 0.3, at) * (1 - smooth(0.5, 0.9, at)),
+  };
 };
 
 /** Syllables of uneven weight, in phrases with a breath between them. */
@@ -43,14 +55,21 @@ const talk = (id: string, { at }: MouthAct): Mouth => {
   const weight = 0.35 + 0.65 * trait(id, `word:${Math.floor(beat)}`);
   const syllable = Math.sin((beat % 1) * Math.PI);
   return {
-    open: phrase * weight * syllable * 0.55,
+    open: phrase * weight * syllable * 0.28,
+    pucker: phrase * (trait(id, `round:${Math.floor(beat)}`) > 0.7 ? 0.45 : 0) * syllable,
     smile: 0.18 * phrase,
   };
 };
 
+/** With the lips almost shut, like every smile here: an open mouth is a black hole. */
 const laugh = ({ at, seconds }: MouthAct): Mouth => {
   const much = smooth(0.3, 1.2, at) * (1 - smooth(seconds - 2.5, seconds - 0.6, at));
-  return { smile: 1.5 * much, squint: 0.6 * much, open: much * (0.22 + 0.2 * wave(at * 4.1)) };
+  return {
+    smile: 0.9 * much,
+    frown: -much,
+    squint: 0.6 * much,
+    open: much * (0.06 + 0.1 * wave(at * 4.1)),
+  };
 };
 
 /** Gum is worked slowly and wide, for a while at a time; seeds are cracked in quick small bites. */

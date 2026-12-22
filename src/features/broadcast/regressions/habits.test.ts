@@ -1,7 +1,6 @@
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
 import type { MouthAct } from "@feat/broadcast/renderer/types";
-import { heightScaleOf } from "@feat/broadcast/timeline/cosmetic";
 import { deliveryOf } from "@feat/broadcast/timeline/delivery";
 import { faceFor, fortune } from "@feat/broadcast/timeline/moods";
 import { chewOf, mouthFor } from "@feat/broadcast/timeline/mouths";
@@ -213,7 +212,7 @@ it("keeps the hands of whoever leans there on the rail", () => {
     const t = (s.t0 + Math.min(s.t1, s.t0 + 8)) / 2;
     const { hand_l, hand_r } = jointsOf(sampleActor(track, t).pose);
     for (const hand of [hand_l, hand_r]) {
-      const height = hand[1] * heightScaleOf(track.playerId);
+      const height = hand[1] * track.physique.height;
       expect(height).toBeGreaterThan(1.08);
       expect(height).toBeLessThan(1.26);
     }

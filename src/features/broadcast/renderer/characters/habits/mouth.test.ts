@@ -1,10 +1,15 @@
+import skeletonRest from "@feat/broadcast/motion/skeletonRest.json";
 import type { MouthAct, MouthHabit } from "@feat/broadcast/renderer/types";
 import { Bone, Group, type Mesh, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
+import type { PartGeometry } from "../assets";
+import { settleHead } from "../head";
+import { lipsOf } from "./lips";
 import { bubbleSize, mouthAt } from "./mouth";
 import { MouthProps } from "./MouthProps";
 
+const joint = new Vector3(...skeletonRest.bones.head.position);
 const calm = (time: number) => ({ mood: "calm", intensity: 0, time }) as const;
 const jaw = (id: string, habit: MouthHabit, time: number) =>
   mouthAt(id, habit, calm(time)).shapes.open ?? 0;
@@ -19,11 +24,11 @@ describe("mouths", () => {
     expect(sizes[4]).toBe(0);
   });
 
-  it("presses the lips together for a spit just before it leaves", () => {
+  it("purses the lips for a spit just before it leaves", () => {
     const at = (moment: number) =>
       mouthAt("ann", { chewing: null, act: { kind: "spit", at: moment, seconds: 1 } }, calm(5));
-    expect(at(-0.05).shapes.press).toBeGreaterThan(0.8);
-    expect(at(1).shapes.press).toBeLessThan(0.05);
+    expect(at(-0.05).shapes.pucker).toBeGreaterThan(0.8);
+    expect(at(0.5).shapes.pucker).toBeLessThan(0.05);
     expect(at(-1).takes).toBe(0);
   });
 
@@ -81,4 +86,19 @@ describe("what leaves the mouth", () => {
     expect(head.children).toEqual([]);
     expect(body.children).toEqual([head]);
   });
+});
+
+it("finds the lips where the head sits, not where the model files have it", () => {
+  const mouth = new Float32Array([0, 1.66, 0.11]);
+  const head = {
+    position: mouth,
+    shapes: new Map([["pucker", new Float32Array([0, 0, 0.01])]]),
+  } as unknown as PartGeometry;
+  const other = { ...head, position: new Float32Array([0, 1.67, 0.11]) } as PartGeometry;
+  const [, low, front] = settleHead(mouth);
+  const [, high] = settleHead(other.position);
+  const lips = lipsOf(head);
+  expect(lipsOf(other).y - lips.y).toBeCloseTo(high - low, 6);
+  expect(lips.y + joint.y).toBeCloseTo(low, 5);
+  expect(lips.z + joint.z).toBeCloseTo(front + 0.0105, 5);
 });

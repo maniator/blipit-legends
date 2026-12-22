@@ -156,8 +156,17 @@ export const fieldCatchChest: ClipBuilder = () => {
     markers: { catch: c },
     reach: { marker: "catch", with: "glove", before: 0.35, after: 0.45 },
     pelvis: [
-      [c, 0, 0.96, 0.02],
-      [c + 0.12, 0, 0.965, 0],
+      [0.3, 0, 0.945, -0.02],
+      [c, 0, 0.93, 0.02],
+      [c + 0.14, 0, 0.94, -0.03],
+    ],
+    hips: [
+      [c, -4, 9, 0],
+      [c + 0.14, -7, 6, 0],
+    ],
+    chest: [
+      [c, -3, 8, 0],
+      [c + 0.14, -5, 3, 0],
     ],
     look: [
       [0.1, 0, 1.6, 12],

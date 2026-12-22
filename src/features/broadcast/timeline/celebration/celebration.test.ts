@@ -280,7 +280,8 @@ describe("celebrations", () => {
         const until = shots.find(({ t }) => t > hop.t0)?.t ?? Infinity;
         return shot.kind === "gathering" ? sum + Math.min(until, hop.t1) - hop.t0 : sum;
       }, 0);
-      expect(seen).toBeGreaterThan(2.5);
+      // How long he jumps varies a little with his height, which sets his stride on the way in.
+      expect(seen).toBeGreaterThan(2.2);
     }
   });
 
