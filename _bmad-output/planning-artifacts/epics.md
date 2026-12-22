@@ -223,6 +223,13 @@ The owner asked on 2026-12-22 for the BlipIt mark on every player, the way real 
 - **Done when:** Every player, coach and base runner wears it on the right sleeve, at the back of the cap and at the back of the batting helmet, clear on light and dark team colors, by day and at night. The front of caps and helmets and the left sleeve stay free for the team's own logo (21.10). It is our own drawing, and the extra download is written in the pull request.
 - **Pull request:** [#427](https://github.com/maniator/blipit-legends/pull/427)
 
+### Story 12.22: Baseball pants that look sewn
+
+The pants looked crumpled between the legs, and a first try at smoothing them looked molded.
+
+- **Done when:** The legs meet at a seam, folds are soft, and the shoes stay under the hem, standing, pitching, running and in the crouch, by day and at night. `gear.test.ts` measures it.
+- **Pull request:** [#482](https://github.com/maniator/blipit-legends/pull/482)
+
 ## Epic 13: A ballpark and picture that pass for television
 
 The park, light, sound and cameras feel like a real broadcast.
@@ -815,7 +822,7 @@ Checks run small on every change. This runs them at the PRD's sizes, on demand.
 ### Story 18.14: Speed on a real phone
 
 - **Done when:** A page behind the hidden switch times one play, one save, a day of 4 games and a season of 56, and its numbers from a named mid-range phone meet NFR-1 and NFR-2 and are written in the decision log. A first run right after 18.4 may miss the targets; it only has to show how far off we are.
-- **First finding, 2026-12-22:** On a server, a skipped league game takes about 0.6 seconds, against almost nothing on today's engine, so a 16-team season would take five minutes. Half of it is one sum about steals. The aim is 0.15 seconds or less.
+- **First finding, 2026-12-22, before #479:** On a server, a skipped league game takes about 0.6 seconds, against almost nothing on today's engine, so a 16-team season would take five minutes. Half of it is one sum about steals. The aim is 0.15 seconds or less. After #479 a whole game takes about 0.09 seconds on the test machine.
 - **Depends on:** 18.4 for the first run, 18.9 and 18.12 for the final one
 - **Pull request:** [#479](https://github.com/maniator/blipit-legends/pull/479)
 
