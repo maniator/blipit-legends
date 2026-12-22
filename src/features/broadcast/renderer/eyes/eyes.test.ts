@@ -1,15 +1,16 @@
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import { liveFrom } from "@blipit/scene3d/renderer/eyes/attention";
+import { EyesView, lensAt } from "@blipit/scene3d/renderer/eyes/EyesView";
+import { headOf } from "@blipit/scene3d/renderer/eyes/head";
+import { personAt } from "@blipit/scene3d/renderer/eyes/person";
+import type { EyesChoice, EyesRole } from "@blipit/scene3d/renderer/eyes/roles";
+import { contactOf } from "@blipit/scene3d/timeline/contact";
+import { sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { PerspectiveCamera, Vector3 } from "three";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { filmGame, jointsOf } from "../../regressions/games.testHelper";
-import { contactOf } from "../../timeline/contact";
-import { sampleActor, sampleBall, toWorld } from "../../timeline/sampling";
-import { liveFrom } from "./attention";
-import { EyesView, lensAt } from "./EyesView";
-import { headOf } from "./head";
-import { personAt } from "./person";
-import type { EyesChoice, EyesRole } from "./roles";
 
 const role = (name: EyesRole): EyesChoice => ({ kind: "role", role: name });
 const STEP = 1 / 30;

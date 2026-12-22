@@ -1,10 +1,10 @@
-import type { DefensivePosition, GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { BASES, distance, fenceDistance, HOME, yawToward } from "@feat/broadcast/field/geometry";
-import { getMotionPoint, WALL_BEHIND } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import { BASES, distance, fenceDistance, HOME, yawToward } from "@blipit/scene3d/field/geometry";
+import { getMotionPoint, WALL_BEHIND } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { throwTime } from "@blipit/scene3d/timeline/ballistics";
 import type { BattedBallRecord } from "@feat/gameplay/context/ballInPlay/record";
 
-import { throwTime } from "./ballistics";
 import { leadOf, quickestRelease, REACT } from "./handling";
 import { offsetBy } from "./route";
 

@@ -1,11 +1,12 @@
-import { getMotionInfo } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
-import type { MouthAct, MouthHabit } from "@feat/broadcast/renderer/types";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import type { MouthAct, MouthHabit } from "@blipit/scene3d/renderer/types";
+import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
+import { cosmeticFor, personOf } from "@blipit/scene3d/timeline/cosmetic";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorSegment, ActorTrack, ShotKind } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 
-import type { Cosmetic } from "./cosmetic";
-import { cosmeticFor, personOf } from "./cosmetic";
-import { sampleRoot } from "./sampling";
-import type { ActorSegment, ActorTrack, PlayScript, ShotKind } from "./types";
 import { weariness } from "./weariness";
 
 /**

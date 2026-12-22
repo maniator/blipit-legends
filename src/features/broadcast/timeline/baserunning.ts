@@ -1,20 +1,20 @@
-import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { distance, yawToward } from "@feat/broadcast/field/geometry";
-import { getMotionInfo, TAG_BAG } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import { distance, yawToward } from "@blipit/scene3d/field/geometry";
+import { getMotionInfo, TAG_BAG } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import type { ActorRole } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
 import { pullUp } from "./celebration/crossPlate";
-import type { Cosmetic } from "./cosmetic";
-import { cosmeticFor } from "./cosmetic";
 import { wayHome } from "./dugoutWay";
 import type { Bag } from "./fielding";
 import { bagSpot, outerEdge } from "./fielding";
 import { TO_FIRST } from "./recordedPlay";
 import { offsetBy, routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
-import type { ActorRole } from "./types";
 
 /** Seconds, contact to bag. */
 export const FROM_LEAD = 3.75;

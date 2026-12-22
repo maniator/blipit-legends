@@ -5,8 +5,9 @@ import {
   surnameOf,
   teamStaff,
 } from "@blipit/league";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { seatIn } from "@feat/broadcast/timeline/bench";
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { State } from "@feat/gameplay/context/index";
 
 import { squadOf } from "./rosters";

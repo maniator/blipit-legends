@@ -1,11 +1,11 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, dugoutSpot } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance, dugoutSpot } from "@blipit/scene3d/field/geometry";
+import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
+import type { ActorRole } from "@blipit/scene3d/timeline/types";
 
 import { FOREVER } from "../actorDraft";
-import type { Cosmetic } from "../cosmetic";
 import { keepApart } from "../keepApart";
 import type { ScriptDraft } from "../scriptDraft";
-import type { ActorRole } from "../types";
 import { pullUp } from "./crossPlate";
 import { goIn } from "./teammates";
 

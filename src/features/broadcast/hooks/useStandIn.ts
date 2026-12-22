@@ -1,7 +1,7 @@
 import * as React from "react";
 
+import type { EyesChoice } from "@blipit/scene3d/renderer/eyes/roles";
 import { eyesFor, isPlaying } from "@feat/broadcast/components/eyesOptions";
-import type { EyesChoice } from "@feat/broadcast/renderer/eyes/roles";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";

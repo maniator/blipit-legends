@@ -1,5 +1,5 @@
-import { getMotionInfo } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
 
 /** How soon somebody can do something after getting to the ball, or after missing it. */
 

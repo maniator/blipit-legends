@@ -1,3 +1,12 @@
+import { buildBowl } from "@blipit/scene3d/renderer/ballpark/bowl";
+import { designFor } from "@blipit/scene3d/renderer/ballpark/design";
+import { buildDugouts } from "@blipit/scene3d/renderer/ballpark/dugouts";
+import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
+import { MeshBuilder } from "@blipit/scene3d/renderer/ballpark/meshBuilder";
+import type { CameraMode } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import type { ShotKind } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector2 } from "three";
 import { beforeAll, expect, it, vi } from "vitest";
@@ -8,14 +17,6 @@ import { takeTurn } from "@test/helpers/takeTurn";
 import { buildPlayScript } from "../../timeline/buildScript";
 import type { Stage } from "../../timeline/stage";
 import { stageAfter } from "../../timeline/stage";
-import type { PlayScript, ShotKind } from "../../timeline/types";
-import { buildBowl } from "../ballpark/bowl";
-import { designFor } from "../ballpark/design";
-import { buildDugouts } from "../ballpark/dugouts";
-import { distanceToWall } from "../ballpark/layout";
-import { MeshBuilder } from "../ballpark/meshBuilder";
-import type { CameraMode } from "./CameraRig";
-import { CameraRig } from "./CameraRig";
 
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 

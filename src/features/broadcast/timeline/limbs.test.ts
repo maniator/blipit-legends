@@ -1,17 +1,17 @@
-import { BASES, distance, type GroundPoint } from "@feat/broadcast/field/geometry";
-import { solePoint } from "@feat/broadcast/motion/reach";
-import { type LegBends, legBends } from "@feat/broadcast/motion/testProbe";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import { BASES, distance, type GroundPoint } from "@blipit/scene3d/field/geometry";
+import { solePoint } from "@blipit/scene3d/motion/reach";
+import { type LegBends, legBends } from "@blipit/scene3d/motion/testProbe";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
-import { sampleActor, sampleRoot, toWorld } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-import type { ActorTrack } from "./types";
 
 const FRAME = 1 / 30;
 /** There are nine fielders to every runner, and their runs are all alike. */

@@ -1,4 +1,4 @@
-import type { OrganPiece } from "@feat/broadcast/timeline/types";
+import type { OrganPiece } from "@blipit/scene3d/timeline/types";
 import { describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";

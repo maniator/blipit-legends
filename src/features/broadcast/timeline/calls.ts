@@ -1,11 +1,11 @@
-import type { DefensivePosition, GroundPoint } from "@feat/broadcast/field/geometry";
-import { DEFENSIVE_POSITIONS, distance, SECOND, yawToward } from "@feat/broadcast/field/geometry";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import type { DefensivePosition, GroundPoint } from "@blipit/scene3d/field/geometry";
+import { DEFENSIVE_POSITIONS, distance, SECOND, yawToward } from "@blipit/scene3d/field/geometry";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import type { ActorRole, ShotKind, UmpireCall } from "@blipit/scene3d/timeline/types";
 
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
 import type { ScriptDraft } from "./scriptDraft";
-import type { ActorRole, ShotKind, UmpireCall } from "./types";
 
 /** Umpires: who has the call, where they see it from, and the signal that goes with the voice. */
 
