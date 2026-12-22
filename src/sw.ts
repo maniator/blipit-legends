@@ -65,7 +65,10 @@ cleanupOutdatedCaches();
 // ---------------------------------------------------------------------------
 // License texts opened from the credits page are files, not pages of the app.
 registerRoute(
-  new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: [/^\/broadcast\//] }),
+  new NavigationRoute(createHandlerBoundToURL("/index.html"), {
+    // Nor is a site map or a missing file, as in vercel.json.
+    denylist: [/^\/broadcast\//, /\.(?:ico|json|txt|xml)$/],
+  }),
 );
 
 // ---------------------------------------------------------------------------

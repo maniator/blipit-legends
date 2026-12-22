@@ -11,6 +11,7 @@ import { startRecordingIfAllowed } from "@feat/recording/recording";
 import StudioIntro from "@shared/components/StudioIntro";
 import { theme } from "@shared/theme";
 import { appLog } from "@shared/utils/logger";
+import { titlePages } from "@shared/utils/pageTitles";
 import { reportPages } from "@shared/utils/reportPages";
 import { initSeed } from "@shared/utils/rng";
 import { Analytics } from "@vercel/analytics/react";
@@ -23,6 +24,7 @@ followEngineLink();
 initSeed();
 reportPages(router);
 startRecordingIfAllowed();
+titlePages(router);
 
 /** Whoever saved 3D for offline gets its newer files too, once the page has settled. */
 const UPDATE_DELAY_MS = 15_000;

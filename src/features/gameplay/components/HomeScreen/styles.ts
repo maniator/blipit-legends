@@ -134,7 +134,7 @@ export const SecondaryBtn = styled.button`
   }
 `;
 
-export const SecondaryQuietBtn = styled(SecondaryBtn)`
+const SecondaryQuietBtn = styled(SecondaryBtn)`
   color: ${({ theme }) => theme.colors.textSecondaryLink};
   border-color: ${({ theme }) => theme.colors.borderPanel};
   background: ${({ theme }) => theme.colors.bgSubtle};
@@ -157,6 +157,7 @@ export const QuietLinkBtn = styled(SecondaryQuietBtn).attrs({ as: "a" })<
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 0.25em;
   text-decoration: none;
 `;
 

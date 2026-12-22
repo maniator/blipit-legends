@@ -997,6 +997,15 @@ development_status:
     priority: P2
     description: "Story 22.12: Uncaught errors in PostHog, without names"
 
+  22-13-search-engines-find-blipit-and-its-help:
+    status: in-progress
+    priority: P1
+    description: "Story 22.13: PR 487"
+
+  22-14-see-which-visits-come-from-search:
+    status: done
+    description: "Story 22.14: Three charts on the PostHog dashboard, no code"
+
   epic-22-retrospective:
     status: optional
     description: "Epic 22 retrospective"
