@@ -1,4 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { groundHeight } from "@feat/broadcast/field/ground";
 import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript, Shot } from "@feat/broadcast/timeline/types";
 
@@ -78,7 +79,7 @@ const contextAt = (
   return {
     subject: shot.subject === "ball" ? ball : body ? [body[0], 0.9, body[2]] : null,
     person: Boolean(body),
-    hips: body?.[1],
+    hips: body ? body[1] - groundHeight(body[0], body[2]) : undefined,
     subjectYaw: actor ? sampleActor(actor, shot.t + SETTLES).root.yaw : 0,
     ball,
     ballLive: time > contact + 0.15 && until > contact + WORTH_FOLLOWING,

@@ -1,5 +1,6 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { dugoutSpot } from "@feat/broadcast/field/geometry";
+import { groundHeight } from "@feat/broadcast/field/ground";
 import type { FigureSize, ShotKind } from "@feat/broadcast/timeline/types";
 
 import type { Station } from "./stations";
@@ -74,7 +75,7 @@ const FIGURES: Record<FigureSize, readonly [tall: number, middle: number]> = {
 const UPRIGHT_FIGURES: typeof FIGURES = {
   full: [2.5, 1.05],
   waist: [1.35, 1.38],
-  face: [1.05, 1.5],
+  face: [1.14, 1.46],
 };
 
 /** One person through a long lens, with a little more room on the side they look toward. */
@@ -91,13 +92,15 @@ const figure = (
   const [wideTall, wideMiddle] = sizes.full;
   const height = tall * (wideTall / tall) ** opening;
   // Crouching and sitting bring the head down by more than the hips, relative to the ground.
-  const y = mix(middle, wideMiddle, opening) - Math.max(0, STANDING - hips) * 1.05;
+  const down = Math.max(0, STANDING - hips) * 1.05;
+  // A pitcher stands ten inches above everybody else.
+  const y = groundHeight(at[0], at[2]) + mix(middle, wideMiddle, opening) - down;
   // Room to look into, along the picture and never toward the camera.
   const [dx, dz] = [at[0] - position[0], at[2] - position[2]];
   const metres = Math.hypot(dx, dz);
   const [rx, rz] = [-dz / metres, dx / metres];
   const looks = Math.sin(subjectYaw) * rx + Math.cos(subjectYaw) * rz;
-  const room = looks * height * (upright ? 0.04 : 0.12);
+  const room = looks * Math.min(height, FIGURES.waist[0]) * (upright ? 0.04 : 0.12);
   return {
     position,
     target: [at[0] + rx * room, Math.max(0.5, y), at[2] + rz * room],
@@ -110,8 +113,9 @@ const chase = (
   usual: Station,
   { subject, person, upright, station }: ShotContext,
   [width, height]: Framing["span"],
+  closer = 0.62,
 ): Framing => {
-  const k = (upright ? 0.85 : 1) * (person ? 0.62 : 1);
+  const k = (upright ? 0.85 : 1) * (person ? closer : 1);
   return follow(STATIONS[station ?? usual], subject ?? MOUND, [width * k, height * k]);
 };
 
@@ -173,7 +177,8 @@ const FRAMES: Record<ShotKind, Frame> = {
     };
   },
   outfield_high: (context) => chase("high_first", context, [15, 9]),
-  infield_high: (context) => chase("high_first", context, [13, 8]),
+  // On a person it is the replay of a play at a base, where the tag has to be seen.
+  infield_high: (context) => chase("high_first", context, [13, 8], 0.46),
   first_base_side: () => ({
     position: STATIONS.low_first,
     target: [0, 1.15, 0.5],

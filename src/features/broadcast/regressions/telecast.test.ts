@@ -1,7 +1,9 @@
+import { groundHeight } from "@feat/broadcast/field/ground";
 import { distanceToWall } from "@feat/broadcast/renderer/ballpark/layout";
 import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
+import { sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
-import { PerspectiveCamera } from "three";
+import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
@@ -81,5 +83,34 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
     }
     expect(onTheGrass).toEqual([]);
     expect(frozen).toEqual([]);
+  });
+
+  it.each(SCREENS)("cuts nobody's head off in a close-up (%s)", async (_, aspect) => {
+    const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
+    const cut: string[] = [];
+    let looks = 0;
+    for (const script of game.slice(0, 120)) {
+      await takeTurn();
+      const seconds = lengths(script);
+      script.shots.forEach((shot, i) => {
+        const subject = script.actors.find(({ role }) => role === shot.subject);
+        if (!subject || !shot.kind.match(/_close|profile/) || seconds[i] < 2) return;
+        const rig = new CameraRig(camera);
+        for (const after of [0.5, seconds[i] - 0.3]) {
+          const time = shot.t + after;
+          rig.update({ script, time, replaying: false }, "auto", 0.3);
+          camera.updateMatrixWorld();
+          const { root, scale, pose } = sampleActor(subject, time);
+          const [x, y, z] = toWorld(root, scale, pose.pelvis);
+          // Bent over, the head is lower than this.
+          if (y - groundHeight(x, z) < 0.88) continue;
+          looks++;
+          if (new Vector3(x, y + 0.86 * scale, z).project(camera).y > 1)
+            cut.push(`${shot.kind} ${shot.subject} ${script.event.seq} at ${time.toFixed(1)}`);
+        }
+      });
+    }
+    expect(looks).toBeGreaterThan(80);
+    expect(cut).toEqual([]);
   });
 });
