@@ -143,7 +143,7 @@ export const linesAskedWhileAway = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as VoiceWindow).__voices.askedWhileAway);
 
 export interface StudioOptions {
-  /** How long a line takes to make, as a share of how long it plays. Over 0.6 is too slow. */
+  /** How long a line takes to make, as a share of how long it plays. Over 0.7 is too slow. */
   effort?: number;
   /** "never" starts and then says nothing more; "crashes" cannot start at all. */
   starts?: "normally" | "never" | "crashes";

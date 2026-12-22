@@ -56,6 +56,36 @@ test.describe("Stuck games", () => {
     });
   }
 
+  test("a game reloaded before its first save is written starts again", async ({ page }) => {
+    // Until the reload no save can be written, as on a slow phone that has not come to it yet.
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("savesWork")) return;
+      const { transaction } = IDBDatabase.prototype;
+      IDBDatabase.prototype.transaction = function (stores, mode, options) {
+        if (mode === "readwrite" && /saves/.test(this.name) && location.pathname === "/game") {
+          throw new Error("not yet");
+        }
+        return transaction.call(this, stores, mode, options);
+      };
+    });
+    await startGameViaPlayBall(page, { seed: "early-reload" });
+    const teams = await teamNames(page);
+    await page.evaluate(() => sessionStorage.setItem("savesWork", "1"));
+
+    await page.reload();
+
+    await expect.poll(() => teamNames(page)).toEqual(teams);
+    await expect(page.getByTestId("no-game-new-game-button")).toHaveCount(0);
+    // It is saved now, so another reload continues it.
+    await expect
+      .poll(() => page.evaluate(() => sessionStorage.getItem("gameBeingSaved")), {
+        timeout: 15_000,
+      })
+      .toBeNull();
+    await page.reload();
+    await expect.poll(() => teamNames(page)).toEqual(teams);
+  });
+
   test("a season game continues after the page is reloaded", async ({ page }) => {
     await createMixedManagedSeason(page);
     await page.getByTestId("simulate-day-button").click();

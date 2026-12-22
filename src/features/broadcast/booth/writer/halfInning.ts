@@ -36,13 +36,16 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
   const order = presented.lineupOrder[next];
   const due = [0, 1, 2].map((i) => {
     const id = order[(presented.batterIndex[next] + i) % Math.max(1, order.length)];
-    return id ? spokenPlayer(presented, next, id).short : "";
+    return id ? spokenPlayer(presented, next, id) : null;
   });
   const quiet = runs === 0 && reached.length === 0 && inning <= 9;
   const recap = runs > 0 ? BREAK.HALF_RUNS : quiet ? BREAK.HALF_IN_ORDER : BREAK.HALF_EMPTY;
   const ahead: Tokens = {
     next: spokenTeam(presented.teamLabels[next]).short,
-    due: due.every(Boolean) ? `${due[0]}, ${due[1]}, and ${due[2]}` : undefined,
+    due: due.every(Boolean)
+      ? `${due[0]?.short}, ${due[1]?.short}, and ${due[2]?.short}`
+      : undefined,
+    firstUp: due[0]?.last,
   };
   const score = pbp(deck.draw(BREAK.LINE_AT_BREAK, tokens), "engaged", PRIORITY.score);
   const half: Moment[] = [

@@ -278,9 +278,7 @@ const GameControls: React.FunctionComponent<Props> = ({
               onToggleAnnouncementMute={handleToggleAnnouncementMute}
               onToggleAlertMute={handleToggleAlertMute}
             />
-            {gameStarted && managerModeAllowed && (
-              <ManagerModeControls {...managerControls} substitutionSheet />
-            )}
+            {gameStarted && managerModeAllowed && <ManagerModeControls {...managerControls} />}
             {gameStarted && <ManagerDecisionValuesPanel {...tuning} />}
           </AutoPlayGroup>
         )}
