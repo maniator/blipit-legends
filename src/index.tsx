@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 
 import { followEngineLink } from "@feat/gameplay/engineAdapter/switch";
 import { moveOldGames } from "@feat/gameplay/utils/moveOldGames";
+import StudioIntro from "@shared/components/StudioIntro";
 import { theme } from "@shared/theme";
 import { appLog } from "@shared/utils/logger";
 import { reportPages } from "@shared/utils/reportPages";
@@ -36,6 +37,7 @@ window.setTimeout(() => {
 
 createRoot(document.getElementById("game")!).render(
   <ThemeProvider theme={theme}>
+    <StudioIntro />
     <RouterProvider router={router} />
     {__IS_VERCEL_BUILD__ && <Analytics />}
   </ThemeProvider>,
