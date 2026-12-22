@@ -685,13 +685,13 @@ development_status:
 
   19-3-the-final:
     status: backlog
-    priority: P2
-    description: "Story 19.3: After 18.17, 19.2 and 19.16"
+    priority: P1
+    description: "Story 19.3: Next, after the ties of 19.15. Doesn't wait for the new engine"
 
   19-4-bigger-leagues-and-full-playoffs:
-    status: backlog
-    priority: P3
-    description: "Story 19.4: After 19.3"
+    status: in-progress
+    priority: P1
+    description: "Story 19.4: Longer seasons and 16 teams have started; the playoffs come after 19.3"
 
   19-5-your-roster-matters:
     status: backlog
@@ -743,9 +743,9 @@ development_status:
     description: "Story 19.14: After 19.13"
 
   19-15-new-season-rules:
-    status: backlog
-    priority: P2
-    description: "Story 19.15: After 18.9 and 18.12"
+    status: in-progress
+    priority: P1
+    description: "Story 19.15: Even home games and ties now; rest and pitchers who bat after 18.9 and 18.12"
 
   19-16-season-health-in-usage-reports:
     status: backlog

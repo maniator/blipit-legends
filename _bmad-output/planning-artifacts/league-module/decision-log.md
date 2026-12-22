@@ -1,6 +1,6 @@
 # Decision log: teams, saves, leagues and stats
 
-Every decision behind [the requirements](prd.md), with its reason. All on 2026-12-21, Eastern time. "Party" is the swarm Naftali asked for: Winston (architect), Link (developer), Buck (baseball), Samus (game designer), John (product manager) and the Edge Case Hunter, in two rounds.
+Every decision behind [the requirements](prd.md), with its reason. All on 2026-12-21 unless a row says otherwise, Eastern time. "Party" is the swarm Naftali asked for: Winston (architect), Link (developer), Buck (baseball), Samus (game designer), John (product manager) and the Edge Case Hunter, in two rounds.
 
 ## From Naftali
 
