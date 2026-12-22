@@ -2,7 +2,7 @@
 
 **Sprint:** Sprint 2  
 **Epic:** F8 — Focus Indicator on Home Navigation  
-**Status:** planned  
+**Status:** ready-for-dev  
 **Owner:** Amelia (impl) → Sally (sign-off)  
 **Effort:** S  
 **WCAG:** 2.4.7 "Focus Visible" Level AA; 2.4.11 "Focus Appearance" Level AA (WCAG 2.2)

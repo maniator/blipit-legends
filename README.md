@@ -155,9 +155,9 @@ yarn test:coverage      # with coverage report (90 % lines/functions/statements,
 ### E2E tests (Playwright)
 
 End-to-end tests live in `e2e/` and cover the highest-risk user flows across
-**7 browser / device projects**: a dedicated `determinism` project (desktop
-Chromium) plus `desktop`, `tablet`, `iphone-15-pro-max`, `iphone-15`,
-`pixel-7`, and `pixel-5`.
+**8 browser / device projects**: a dedicated `determinism` project (desktop
+Chromium), `broadcast` (the 3D specs, desktop Chromium), plus `desktop`, `tablet`,
+`iphone-15-pro-max`, `iphone-15`, `pixel-7`, and `pixel-5`.
 
 ```bash
 yarn test:e2e                       # build + run all E2E tests headlessly
@@ -212,7 +212,7 @@ Consult it before adding or changing any UI element — it covers:
 | Styling      | styled-components v6 + SASS       |
 | Bundler      | Vite v7                           |
 | Unit testing | Vitest + Testing Library          |
-| E2E testing  | Playwright (7 device projects)    |
+| E2E testing  | Playwright (8 projects)           |
 | Speech       | Web Speech API                    |
 | Audio        | Web Audio API                     |
 | Randomness   | Seeded PRNG (mulberry32)          |

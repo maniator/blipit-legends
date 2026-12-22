@@ -85,7 +85,7 @@ export const loadDecision = async (
  * frames jump over short waits, and hid a bug that froze real games. Frames run back to back
  * instead of 60 times a second to make up for it.
  *
- * Timers under 200 ms keep their real length: they wait for the page to catch up, and shortening
+ * Timeouts under 200 ms keep their real length: they wait for the page to catch up, and shortening
  * them makes the scheduler see states no viewer could. Screenshots are blank, and a decision's
  * ten-second countdown shrinks too, so answer decisions from inside the page.
  */
@@ -105,6 +105,7 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
     // Ids far above the browser's own, which short timers still use.
     let nextId = 1e9;
     let frames = new Map<number, FrameRequestCallback>();
+    let running = new Map<number, FrameRequestCallback>();
     const timers = new Map<number, { due: number; every: number | null; run: () => void }>();
     const wait = (run: TimerHandler, ms: number, rest: unknown[], repeat: boolean): number => {
       const call = () => (run as (...args: unknown[]) => void)(...rest);
@@ -123,7 +124,18 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
       frames.set(++nextId, run);
       return nextId;
     };
-    window.cancelAnimationFrame = (id) => void frames.delete(id);
+    window.cancelAnimationFrame = (id) => {
+      frames.delete(id);
+      running.delete(id);
+    };
+    /** Like the browser, one failing callback must not cost the others their turn. */
+    const safely = (run: () => void) => {
+      try {
+        run();
+      } catch (error) {
+        reportError(error);
+      }
+    };
 
     const channel = new MessageChannel();
     const again = () => channel.port2.postMessage(null);
@@ -133,15 +145,15 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
       const elapsed = now() - real;
       real += elapsed;
       clock += Math.min(elapsed * k, LONGEST_FRAME);
-      for (const [id, timer] of [...timers]) {
+      for (const [id, timer] of [...timers].sort((a, b) => a[1].due - b[1].due)) {
         if (timer.due > clock || !timers.has(id)) continue;
         if (timer.every === null) timers.delete(id);
         else timer.due = clock + timer.every;
-        timer.run();
+        safely(timer.run);
       }
-      const due = frames;
+      running = frames;
       frames = new Map();
-      due.forEach((run) => run(clock));
+      for (const [id, run] of [...running]) if (running.has(id)) safely(() => run(clock));
     };
     again();
 
