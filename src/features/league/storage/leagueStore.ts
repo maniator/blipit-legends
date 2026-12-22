@@ -8,7 +8,7 @@
  * Follow the `buildStore(getDbFn)` / singleton pattern from saveStore and
  * customTeamStore so tests can inject an in-memory DB via `makeLeagueStore`.
  */
-import { CURRENT_RULESET_VERSION, SPRINT_SCHEDULE } from "@blipit/league";
+import { CURRENT_RULESET_VERSION, findSeasonFormat } from "@blipit/league";
 import { populateRoster } from "@feat/customTeams/storage/customTeamRosterPersistence";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateLeagueTeams";
@@ -52,8 +52,8 @@ import type { TeamRecord } from "@storage/types";
 export interface CreateSeasonInput {
   name: string;
   masterSeed: string;
-  preset: "mini";
-  seasonLength: "sprint";
+  preset: SeasonRecord["preset"];
+  seasonLength: SeasonRecord["seasonLength"];
   leagues: Array<{
     id: string;
     name: string;
@@ -71,6 +71,8 @@ export interface QuickStartInput {
   seasonName?: string;
   /** Optional explicit seed for autogen team generation. Defaults to fnv1a(masterSeed+":autogen:qs"). */
   autogenSeed?: string;
+  /** Left out, a short season of eight teams. */
+  format?: Pick<SeasonRecord, "preset" | "seasonLength">;
   autogenOptions: {
     count: number;
     theme: AutogenTheme;
@@ -108,23 +110,6 @@ export interface SimulateNextDayResult {
 // ---------------------------------------------------------------------------
 
 type GetDb = () => Promise<BallgameDb>;
-
-/**
- * Resolves schedule parameters from a preset + seasonLength combination.
- * Throws for unknown combinations so any new preset/length forces an explicit
- * decision here rather than silently generating a bad schedule.
- */
-function resolveScheduleParams(
-  preset: CreateSeasonInput["preset"],
-  seasonLength: CreateSeasonInput["seasonLength"],
-): { gamesPerTeam: number; seriesLength: number } {
-  if (preset === "mini" && seasonLength === "sprint") {
-    return SPRINT_SCHEDULE;
-  }
-  throw new Error(
-    `[leagueStore] Unsupported preset/seasonLength combination: ${preset}/${seasonLength}`,
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Store factory
@@ -174,7 +159,9 @@ function buildStore(getDbFn: GetDb) {
     async createSeason(input: CreateSeasonInput): Promise<SeasonRecord> {
       const db = await getDbFn();
       const { name, masterSeed, preset, seasonLength, leagues, userCustomTeamId } = input;
-      const { gamesPerTeam, seriesLength } = resolveScheduleParams(preset, seasonLength);
+      const format = findSeasonFormat(preset, seasonLength);
+      if (!format) throw new Error(`Unsupported season: ${preset}/${seasonLength}`);
+      const { gamesPerTeam, seriesLength } = format;
 
       const allCustomTeamIds = leagues.flatMap((l) => l.teamIds);
       const storedIds = await storedTeamIds(db, allCustomTeamIds);
@@ -332,6 +319,7 @@ function buildStore(getDbFn: GetDb) {
     async quickStart(input: QuickStartInput): Promise<SeasonRecord> {
       const { masterSeed, dhEnabled, autogenOptions, autogenSeed, seasonName, managedTeamIndex } =
         input;
+      const format = input.format ?? { preset: "mini", seasonLength: "sprint" };
       const db = await getDbFn();
 
       // Use the caller-supplied autogenSeed when provided; otherwise derive a
@@ -349,8 +337,7 @@ function buildStore(getDbFn: GetDb) {
       return store.createSeason({
         name: seasonNameOr(seasonName, QUICK_START_SEASON_NAME),
         masterSeed,
-        preset: "mini",
-        seasonLength: "sprint",
+        ...format,
         leagues: [
           {
             id: leagueId,

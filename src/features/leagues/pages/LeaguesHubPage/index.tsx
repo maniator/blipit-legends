@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
-import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
+import { getTotalGameDays, seasonFormatText } from "@feat/leagues/utils/seasonPresets";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { appLog } from "@shared/utils/logger";
@@ -239,9 +239,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
             data-testid="hub-continue-card"
           >
             <ContinueTitle>{progressText}</ContinueTitle>
-            <ContinueSub id={progressId}>
-              {activeSeason.preset} · {activeSeason.seasonLength} season
-            </ContinueSub>
+            <ContinueSub id={progressId}>{seasonFormatText(activeSeason)}</ContinueSub>
           </ContinueCard>
 
           <SectionCard>
