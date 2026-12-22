@@ -17,7 +17,8 @@ export const boothRequests = (
       available: Math.max(0, until - t) / rate,
       style,
       significance,
-      ...(hit && beat !== "windup" ? { ball: hit } : {}),
+      // How the out was made is not known before it is.
+      ...(hit && beat !== "windup" ? { ball: t < revealAt ? { ...hit, great: null } : hit } : {}),
     };
   });
 };

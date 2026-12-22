@@ -1,11 +1,13 @@
 import type { BoothLine, Energy } from "@feat/broadcast/booth/types";
+import type { GreatPlay } from "@feat/broadcast/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { BattedBall, Booth, PitchSpot } from "./context";
-import { asItHappens, pbp, PRIORITY } from "./context";
+import { asItHappens, pbp, PRIORITY, reply } from "./context";
 import { positionWord, spokenPlayer } from "./names";
 import { CONTACT, FLIGHT_RADIO } from "./phrases/contact";
+import { CHASE, GREAT_PLAY } from "./phrases/greatPlays";
 import * as PITCH from "./phrases/pitches";
 import * as RES from "./phrases/results";
 import type { Tokens } from "./tokens";
@@ -27,6 +29,8 @@ const TOWARD: Record<BattedBall["toward"], { field: string; side: string; chaser
   },
   right: { field: "to right field", side: "to the right side", chaser: "the right fielder" },
 };
+/** How often he follows the fielder too, when somebody has to run for it. */
+const CHASE_SHARE = 0.6;
 /** The third out has its own lines. */
 const OUT_NUMBER = ["", "one out", "two down", ""];
 const BASE = ["first", "second", "third"] as const;
@@ -70,7 +74,12 @@ export const contact = (
     booth.style === "radio" && booth.available > 4
       ? booth.deck.draw(FLIGHT_RADIO[kind] ?? [], tokens)
       : null;
-  return asItHappens(pbp(flight ? `${call} ${flight}` : call, energy, PRIORITY.call));
+  const lines = asItHappens(pbp(flight ? `${call} ${flight}` : call, energy, PRIORITY.call));
+  const left = booth.available - secondsFor(lines) - 0.3;
+  if (!lines.length || !ball?.chased || flight || booth.deck.roll("chase") > CHASE_SHARE)
+    return lines;
+  const chase = booth.deck.draw(CHASE, tokens, { maxSeconds: left, strict: true });
+  return [...lines, ...reply(pbp(chase, "excited", PRIORITY.call))];
 };
 
 /** The hitter's view of the game just after the play, before sides change. */
@@ -232,7 +241,7 @@ const pitchTokens = (
   };
 };
 
-const outcomeBank = (event: PitchEvent): readonly string[] => {
+const outcomeBank = (event: PitchEvent, great?: GreatPlay | null): readonly string[] => {
   const { result, outcome, endsGame, runs } = event;
   const walkOff = endsGame && event.battingTeam === 1 && runs > 0;
   if (walkOff) return result === "homerun" ? RES.WALK_OFF_HOMER : RES.WALK_OFF;
@@ -245,6 +254,8 @@ const outcomeBank = (event: PitchEvent): readonly string[] => {
     return event.swung ? PITCH.STRIKEOUT_SWINGING : PITCH.STRIKEOUT_BUNT;
   }
   if (result === "homerun" && runs === 4) return RES.GRAND_SLAM;
+  // With a run in, who scored matters more than the catch.
+  if (great && runs === 0) return GREAT_PLAY[great];
   return RES.RESULT[result!];
 };
 
@@ -278,7 +289,7 @@ export const pitchResult = (
   if (!event.result) return countCall(booth, event, tokens);
 
   const { deck, available } = booth;
-  const energy = callEnergy(event);
+  const energy = ball?.great && event.runs === 0 ? "electric" : callEnergy(event);
   const walkOff = event.endsGame && event.battingTeam === 1 && event.runs > 0;
   const scoring = event.runs > 0 && !walkOff && event.result !== "homerun";
   // Leave room to say that a run came in, and for the score too when it ties the game or
@@ -286,7 +297,7 @@ export const pitchResult = (
   const spare = event.result === "homerun" ? -TROT_SECONDS : 0;
   const room = !scoring ? spare : swings(event) && available > 5 ? RUN_SECONDS + 2.4 : RUN_SECONDS;
   let lines = pbp(
-    deck.draw(outcomeBank(event), tokens, { maxSeconds: available - room }),
+    deck.draw(outcomeBank(event, ball?.great), tokens, { maxSeconds: available - room }),
     energy,
     PRIORITY.call,
   );

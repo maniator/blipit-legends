@@ -95,7 +95,7 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
         plays.pitchResult(booth, event, request.ball, request.pitchSpot),
       );
     case "aftermath":
-      return after.aftermath(booth, event, request.significance);
+      return after.aftermath(booth, event, request.significance, request.ball?.great);
     case "substitution":
       return isSubstitution(event) ? substitution(booth, event) : [];
     case "decision":

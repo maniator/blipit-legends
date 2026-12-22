@@ -34,6 +34,7 @@ import {
   REACT,
   supportPlay,
 } from "./fielding";
+import { GREATNESS, greatPlayOf, isChased } from "./greatPlay";
 import { keepApart } from "./keepApart";
 import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
@@ -423,7 +424,14 @@ export const playBall = (
     pull: (plan.angle * pull) / (Math.PI / 5),
     loft: LOFT[event.contact ?? "bunt"] ?? 0,
   });
-  draft.hit = { toward: directionOf(plan.angle), fielder: plan.fielder };
+  const great = greatPlayOf(event, plan, spots[plan.fielder]);
+  draft.hit = {
+    toward: directionOf(plan.angle),
+    fielder: plan.fielder,
+    chased: isChased(event, plan, spots[plan.fielder]),
+    great,
+  };
+  if (great) draft.significance = Math.max(draft.significance, GREATNESS[great]);
   const ctx: PlayContext = { draft, event, plan, contactAt, vary, stage, pacing };
 
   const weak = event.contact === "weak_grounder" || event.contact === "pop_up";
