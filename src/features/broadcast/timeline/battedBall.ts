@@ -1,4 +1,4 @@
-import type { DefensivePosition, GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
   BALL_RADIUS,
   distance,
@@ -6,17 +6,17 @@ import {
   fenceDistance,
   HOME,
   yawToward,
-} from "@feat/broadcast/field/geometry";
-import { getMotionInfo, getMotionPoint } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
+} from "@blipit/scene3d/field/geometry";
+import { getMotionInfo, getMotionPoint } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { flight, flightPosition, hops } from "@blipit/scene3d/timeline/ballistics";
+import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
+import type { BallSegment, BattedDirection } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
-import { flight, flightPosition, hops } from "./ballistics";
-import type { Cosmetic } from "./cosmetic";
 import { intoTheSeats } from "./intoTheSeats";
 import { offsetBy } from "./route";
-import type { BallSegment, BattedDirection } from "./types";
 
 /**
  * Illustrates where a ball already ruled a hit or an out went. Who fields it and which way it

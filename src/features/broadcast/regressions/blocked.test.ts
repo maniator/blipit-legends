@@ -1,5 +1,5 @@
-import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
-import { bodyAt, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
+import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { bodyAt, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import { PerspectiveCamera } from "three";
 import { expect, it } from "vitest";
 

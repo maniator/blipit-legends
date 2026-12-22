@@ -1,11 +1,11 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { onDeckSpot } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { onDeckSpot } from "@blipit/scene3d/field/geometry";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
 import { assemble, jogIn } from "./assemble";
-import { cosmeticFor } from "./cosmetic";
 import { deliver } from "./pitchSequence";
 import { ScriptDraft } from "./scriptDraft";
 

@@ -31,7 +31,7 @@ describe("documents-only pull requests", () => {
 
   it.each([
     ["src/index.tsx"],
-    ["src/features/broadcast/motion/recorded/LICENSES.md"],
+    ["packages/scene3d/src/motion/recorded/LICENSES.md"],
     ["help-site/src/content/docs/saves.mdx"],
     ["help-site/src/content/docs/README.md"],
     ["packages/engine/src/README.md"],

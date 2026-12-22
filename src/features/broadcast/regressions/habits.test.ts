@@ -1,11 +1,12 @@
-import { getMotionInfo } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
-import type { MouthAct } from "@feat/broadcast/renderer/types";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import type { MouthAct } from "@blipit/scene3d/renderer/types";
+import { sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { deliveryOf } from "@feat/broadcast/timeline/delivery";
 import { faceFor, fortune } from "@feat/broadcast/timeline/moods";
 import { chewOf, mouthFor } from "@feat/broadcast/timeline/mouths";
-import { sampleActor, sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { weariness } from "@feat/broadcast/timeline/weariness";
 import { beforeAll, expect, it } from "vitest";
 
