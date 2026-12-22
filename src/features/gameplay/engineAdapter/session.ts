@@ -23,6 +23,7 @@ import type {
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import { appLog } from "@shared/utils/logger";
 
+import { carryOverGame } from "./carryOverSaves";
 import { ordersFor } from "./choices";
 import { recordChange, recordPlay } from "./history";
 import { beginKeeping, openStored } from "./keeper";
@@ -35,6 +36,7 @@ import {
   shiftLine,
   styleLine,
 } from "./lines";
+import { withNineSpots } from "./lineups";
 import { type NextSwing, nextSwing, pitchNote } from "./pitchNotes";
 import type { Play } from "./play";
 import { changeEvent, pitchEvents, shiftEvent } from "./playEvents";
@@ -323,7 +325,8 @@ const act = (session: Session, action: GameAction): NewGameStep => {
   return teller.finish();
 };
 
-const start = (state: State, seed: number): Session => {
+const start = (teams: State, seed: number): Session => {
+  const state = withNineSpots(teams);
   const running = startRunning(createGame(setupFrom(state, seed)));
   return { running, view: show(state, running), closed: [], notes: [] };
 };
@@ -333,4 +336,5 @@ export const newEngine: NewEngine = {
   act: (game, action) => act(game as Session, action),
   begin: beginKeeping,
   open: openStored,
+  carryOver: carryOverGame,
 };

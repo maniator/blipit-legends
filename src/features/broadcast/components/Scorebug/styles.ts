@@ -234,6 +234,22 @@ export const PitchCount = styled.span`
   font-weight: 700;
 `;
 
+/** Speed and kind of the last pitch, one line under the count on every size of screen. */
+export const PitchLine = styled.p`
+  margin: 0;
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+  border-top: 1px solid ${({ theme }) => theme.colors.borderPanel};
+  color: ${({ theme }) => theme.colors.accentBright};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+
+  ${cq.phone} {
+    padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.xs};
+  }
+`;
+
 export const Runners = styled.ul<{ $open: boolean }>`
   display: ${({ $open }) => ($open ? "grid" : "none")};
   margin: 0;

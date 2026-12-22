@@ -1,3 +1,6 @@
+import { sharedNameReason } from "@blipit/league";
+
+import { plannedDivisions } from "./seasonTeams";
 import { seasonFormatOf, type WizardState } from "./wizardReducer";
 
 // ---------------------------------------------------------------------------
@@ -22,7 +25,7 @@ export function validateWizardState(state: WizardState): string[] {
   const errors: string[] = [];
 
   // Step 1: only formats that exist are offered — always valid.
-  const { teams } = seasonFormatOf(state);
+  const { teams, hasDivisions } = seasonFormatOf(state);
 
   // Step 2: team selection constraints.
   if (state.step >= 2) {
@@ -49,6 +52,12 @@ export function validateWizardState(state: WizardState): string[] {
     }
   }
 
+  // Divisions, after the seed: names that can be told apart.
+  if (hasDivisions && (state.step === 3 || state.step >= 6)) {
+    const sharedName = sharedNameReason(plannedDivisions(state));
+    if (sharedName) errors.push(sharedName);
+  }
+
   // Step 6: the user must say which team they manage, if any.
   if (state.step >= 6) {
     if (state.managedTeam === null) {
@@ -69,6 +78,10 @@ export function validateWizardStep(state: WizardState): string[] {
   return validateWizardState(state).filter((error) => {
     if (state.step === 2) {
       return error.startsWith(ERR_PREFIX_HANDPICK) || error.startsWith(ERR_PREFIX_MIXED);
+    }
+    if (state.step === 3) {
+      // The number of teams too: one may have been deleted since the player chose them.
+      return true;
     }
     if (state.step === 5) {
       return error.startsWith(ERR_PREFIX_SEED);

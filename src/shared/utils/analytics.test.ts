@@ -2,19 +2,19 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 type Analytics = typeof import("./analytics");
 let analytics: Analytics;
-const gtag = vi.fn();
+const report = vi.fn();
 const hide = (hidden: boolean) => vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
 
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.resetModules();
   vi.stubGlobal("requestIdleCallback", undefined);
-  window.gtag = gtag;
+  window.blipitReport = report as unknown as Window["blipitReport"];
   analytics = await import("./analytics");
 });
 afterEach(() => {
-  delete window.gtag;
-  gtag.mockReset();
+  delete window.blipitReport;
+  report.mockReset();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -23,11 +23,11 @@ afterEach(() => {
 it("sends after the current work is done, not during it", () => {
   analytics.sendEvent("one", { count: 1, on: true });
   analytics.sendEvent("two");
-  expect(gtag).not.toHaveBeenCalled();
+  expect(report).not.toHaveBeenCalled();
   vi.runAllTimers();
-  expect(gtag.mock.calls).toEqual([
-    ["event", "one", { count: 1, on: true }],
-    ["event", "two", {}],
+  expect(report.mock.calls).toEqual([
+    ["one", { count: 1, on: true }, "/"],
+    ["two", {}, "/"],
   ]);
 });
 
@@ -36,14 +36,14 @@ it("waits for an idle moment where the browser offers one", () => {
   vi.stubGlobal("requestIdleCallback", idle);
   analytics.sendEvent("one");
   expect(idle).toHaveBeenCalledOnce();
-  expect(gtag).toHaveBeenCalledOnce();
+  expect(report).toHaveBeenCalledOnce();
 });
 
-it("does nothing without Google Analytics or a connection", () => {
+it("does nothing where nothing is reported or without a connection", () => {
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
   analytics.sendEvent("one");
   vi.restoreAllMocks();
-  delete window.gtag;
+  delete window.blipitReport;
   analytics.sendEvent("one");
   expect(vi.getTimerCount()).toBe(0);
 });
@@ -57,27 +57,42 @@ it("never lets names, sentences or broken numbers through", () => {
     view: "classic",
   });
   vi.runAllTimers();
-  expect(gtag).toHaveBeenCalledWith("event", "one", { view: "classic" });
+  expect(report).toHaveBeenCalledWith("one", { view: "classic" }, "/");
 });
 
 it("stops an event that repeats without end, and leaves the others alone", () => {
   for (let i = 0; i < 5000; i++) analytics.sendEvent("loop");
   analytics.sendEvent("other");
   vi.runAllTimers();
-  expect(gtag).toHaveBeenCalledTimes(analytics.MOST_PER_NAME + 1);
+  expect(report).toHaveBeenCalledTimes(analytics.MOST_PER_NAME + 1);
+});
+
+it("says which page is open, also when that page opened offline", () => {
+  analytics.sendPageView("/teams/:teamId/edit");
+  analytics.sendEvent("one");
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  analytics.sendPageView("/game");
+  online.mockReturnValue(true);
+  analytics.sendEvent("two");
+  vi.runAllTimers();
+  expect(report.mock.calls).toEqual([
+    ["$pageview", {}, "/teams/:teamId/edit"],
+    ["one", {}, "/teams/:teamId/edit"],
+    ["two", {}, "/game"],
+  ]);
 });
 
 it("sends at once when the page is being hidden", () => {
   analytics.sendEvent("before");
   hide(true);
   document.dispatchEvent(new Event("visibilitychange"));
-  expect(gtag).toHaveBeenCalledTimes(1);
+  expect(report).toHaveBeenCalledTimes(1);
   analytics.sendEvent("while hidden");
-  expect(gtag).toHaveBeenCalledTimes(2);
+  expect(report).toHaveBeenCalledTimes(2);
 });
 
 it("keeps an analytics error away from the game", () => {
-  gtag.mockImplementation(() => {
+  report.mockImplementation(() => {
     throw new Error("blocked");
   });
   analytics.sendEvent("one");

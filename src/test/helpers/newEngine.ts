@@ -75,6 +75,7 @@ export const makeIdleEngine = (change: Partial<NewEngine> = {}): NewEngine => ({
   act: (game) => ({ game, lines: [], events: [] }),
   begin: ({ view }) => makeIdleKeeper(view.gameInstanceId),
   open: async () => ({ ok: false, why: "missing" }),
+  carryOver: async () => null,
   ...change,
 });
 

@@ -44,18 +44,18 @@ describe("what the new engine is told before the first pitch", () => {
 
   it("puts every other rating on the same scale, unrounded where the team has the numbers", () => {
     const [away, home] = state.playerOverrides;
-    const stats = { contact: 48, power: 87, speed: 60, stamina: 54 };
+    const stats = { contact: 38, power: 77, speed: 45, stamina: 54 };
     const rated = {
       ...state,
       playerOverrides: [{ ...away, A1: { ...away.A1, contactMod: -10, stats } }, home],
     };
     const { ratings } = setupFrom(rated as typeof state, 1).teams[0].players.A1;
-    expect(ratings).toMatchObject({ contact: -4, power: 9, speed: 0, stamina: -2, velocity: 0 });
+    expect(ratings).toMatchObject({ contact: -4, power: 9, speed: 0, stamina: -2 });
   });
 
-  it("reads a preset as points above average when that is all there is", () => {
+  it("reads a preset as points above 60 when that is all there is", () => {
     const { players } = setupFrom(state, 1).teams[0];
     expect(state.playerOverrides[0].A1).toMatchObject({ contactMod: -10 });
-    expect(players.A1.ratings.contact).toBeCloseTo(-10 / 3);
+    expect(players.A1.ratings.contact).toBeCloseTo((60 - 10 - 50) / 3);
   });
 });

@@ -31,6 +31,8 @@ export type ActorRole =
   | `exit_${number}`
   /** Teammates in the dugout, present only while a camera is on them. */
   | `bench_${number}`
+  /** Relievers and catchers in the bullpens, present while somebody may see them. */
+  | `pen_${number}`
   /** Teammates who come out of the dugout to celebrate. */
   | `mate_${number}`
   /** Base coaches of the side at bat. */
@@ -149,6 +151,10 @@ export type OrganPiece =
 /** What the booth is being invited to talk about; the booth decides whether to. */
 export type BoothBeat =
   | "welcome"
+  /** The introductions before the first pitch. */
+  | "starters"
+  | "lineup_away"
+  | "lineup_home"
   | "matchup"
   | "between_pitches"
   | "windup"
@@ -196,6 +202,8 @@ export type ShotKind =
   | "scoreboard"
   | "skyline"
   | "mound_visit"
+  /** From the back wall of the bullpen near `focus`: the mounds, the gate and the field behind. */
+  | "bullpen"
   /** Low, from the infield side of `focus`: people celebrating, or `subject` among them. */
   | "gathering"
   | "greeting"
@@ -229,18 +237,30 @@ export interface PlayScript {
   duration: number;
   /** First moment the outcome may be known. */
   revealAt: number;
+  /** When the pitch gets to the plate, or would have on an intentional walk. Missing without one. */
+  thrownAt?: number;
   /** 0 routine … 1 unforgettable. Drives replay, cinematics and booth energy. */
   significance: number;
   /** Portion worth replaying. */
   highlight: readonly [from: number, to: number];
   actors: ActorTrack[];
   ball: BallSegment[];
-  /** Balls people warm up with between innings. Each is in the picture only while it has a segment. */
+  /** Balls people warm up with, on the field and in the bullpens. Each is in the picture only while it has a segment. */
   spareBalls: BallSegment[][];
   cues: Cue[];
   shots: Shot[];
   /** Where a batted ball goes; null when nothing was put in play. */
   hit: BattedDirection | null;
+  /** Only before the first pitch: what is up on the screen from when on. */
+  boards?: readonly PregameMoment[];
+}
+
+/** The matchup with its starting pitchers, or a batting order. `page` is the three hitters whose turn it is. */
+export type PregameBoard = { kind: "title" } | { kind: "lineup"; team: 0 | 1; page: number };
+
+export interface PregameMoment {
+  t: number;
+  board: PregameBoard | null;
 }
 
 /** How much of the ceremony between and around plays is kept. */

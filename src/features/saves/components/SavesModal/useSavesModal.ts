@@ -232,7 +232,9 @@ export const useSavesModal = ({
     deleteSave,
     exportSave: exportRxdbSave,
     onDeleted: (id) => {
-      if (currentSaveId === id) onSaveIdChange(null);
+      // A game of the old engine can have got another id when it was loaded.
+      const isOnScreen = isNewEngineGame && gameStateRest.gameInstanceId === id;
+      if (currentSaveId === id || isOnScreen) onSaveIdChange(null);
     },
     onError: (msg, err) => log(`${msg}: ${err instanceof Error ? err.message : String(err)}`),
   });

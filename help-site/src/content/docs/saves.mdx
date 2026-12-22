@@ -56,15 +56,27 @@ Teams, saves, seasons and stats live only in this browser, on this device. There
 
 ## Privacy
 
-Your teams, saves, seasons and stats stay on your device. We use Google Analytics and Vercel Analytics to see how the game is used:
+Your teams, saves, seasons and stats stay on your device. We use PostHog and Vercel Analytics to see how the game is used:
 
 - which pages and views people open
 - when games start and finish, and whether Manager Mode or 3D is on
 - how long they watch in 3D, which plays they skip or replay and whether 3D runs smoothly
 - which settings they choose
-- the kind of device and the country
+- when something breaks: the kind of error and where in our code it happened
+- the kind of device, browser and system, the country, and the site or link you came from
 
-Google Analytics uses cookies. We never send player names, team names or saved games.
+We use no cookies, and we never send player names, team names or saved games. If your browser asks sites not to track you, PostHog gets nothing.
+
+### Screen recording
+
+The [home screen](/) asks once whether we may record how you use BlipIt. We record nothing unless you choose **OK**. Then:
+
+- we keep a random ID on your device, so we can tell that you came back
+- we record your screen in BlipIt, and where you tap, click and scroll, to find what goes wrong
+- names and what you type are replaced by stars before anything leaves your device, and the 3D picture is left out. Numbers of up to three digits, such as scores, stay readable
+- PostHog stores the recordings for us
+
+To stop, choose **Change** at the bottom of the home screen, then **No thanks**. That also removes the ID. We ask again after 180 days. If you are under 16, please choose **No thanks**.
 
 ## Read next
 

@@ -63,9 +63,9 @@ function HomeRoute() {
         if (docs.length > 0) {
           const s = docs[0].toJSON() as unknown as SeasonRecord;
           setActiveSeasonId(s.id);
-          const { day, totalDays, isInFinal } = seasonProgressOf(s);
+          const { day, totalDays, playoffs } = seasonProgressOf(s);
           setActiveSeasonLabel(
-            `${s.name} · ${isInFinal ? "the final" : `day ${day} / ${totalDays}`}`,
+            `${s.name} · ${playoffs?.toLowerCase() ?? `day ${day} / ${totalDays}`}`,
           );
         } else {
           setActiveSeasonId(null);
