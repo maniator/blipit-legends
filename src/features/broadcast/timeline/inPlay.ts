@@ -113,6 +113,13 @@ const pivotSpot = (
   return actor.spotFor("field_pivot", "touch", [x, 0, z], yaw);
 };
 
+/** How fast a fielder runs to cover a bag, metres a second, and seconds to get going and stop. */
+const COVERS = 5.6;
+const SETTLES = 0.5;
+
+/** Seconds in which they come round on the bag to face the throw. */
+const COMES_ROUND = 0.7;
+
 /** Fielders retire runners on the bases, one throw after another. */
 const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
   const { draft, event, plan, contactAt } = ctx;
@@ -159,9 +166,17 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       const reachable = breaks + 1.1 + distance(inbound.setsOffFrom(breaks).at, spot) / 5.6;
       const release = Math.max(ready, reachable - throwTime(metres));
       arrive = release + throwTime(metres);
+      // To the bag first, then round to whoever throws, and only then out toward the ball.
+      const toThrow = yawToward(spot, from);
+      const yaw = onward ? squaredBetween(toThrow, yawToward(spot, onward)).yaw : toThrow;
       const pinned = arrive - 0.8;
-      if (distance(inbound.where(pinned).at, spot) > 0.3)
-        inbound.go({ t0: breaks, t1: pinned, via: [spot], then: "field_ready" });
+      const waiting = bag === 0 && !more ? "field_target" : "field_ready";
+      if (distance(inbound.where(pinned).at, spot) > 0.3) {
+        const metres = distance(inbound.setsOffFrom(breaks).at, spot);
+        const t1 = Math.min(pinned, breaks + SETTLES + metres / COVERS);
+        inbound.go({ t0: breaks, t1, via: [spot], then: waiting });
+        inbound.face(t1, yaw, COMES_ROUND);
+      }
       const catchMotion = more
         ? "field_pivot"
         : bag === 0

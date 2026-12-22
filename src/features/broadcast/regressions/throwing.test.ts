@@ -1,16 +1,19 @@
+import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
-import { sampleActor, sampleRoot } from "@feat/broadcast/timeline/sampling";
+import { sampleActor, sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { distance, filmGame, jointsOf, label } from "./games.testHelper";
+import { degreesBetween, distance, filmGame, jointsOf, label } from "./games.testHelper";
 
 const STEP = 1 / 240;
 /** The reference athlete all poses are drawn for, in metres. */
 const TALL = 1.83;
+
+type Segment = ActorTrack["segments"][number];
 
 interface Throw {
   where: string;
@@ -26,6 +29,23 @@ interface Throw {
   stride: number;
   /** Metres the hips travel on after the ball has left. */
   carried: number;
+  /** Degrees the trunk leans toward the glove side as the ball leaves. */
+  over: number;
+  /** Where the glove is as the ball leaves, from the hips (0) to the shoulders (1). */
+  tucked: number;
+  /** The most the trunk leans toward the target after the ball has left, degrees. */
+  bow: number;
+}
+
+/** What only a pitcher does, in metres. */
+interface Delivery {
+  where: string;
+  /** The ball above the field, home plate's level, as it leaves the hand. */
+  height: number;
+  /** The glove above the chin while the front knee is up. */
+  high: number;
+  /** The front foot above the ground halfway from the top of the kick to where it lands. */
+  step: number;
 }
 
 const angle = (a: readonly number[], b: readonly number[]): number => {
@@ -34,30 +54,69 @@ const angle = (a: readonly number[], b: readonly number[]): number => {
 };
 const minus = (a: readonly number[], b: readonly number[]): number[] => a.map((v, i) => v - b[i]);
 
-const measure = (
-  script: PlayScript,
-  track: ActorTrack,
-  { motion, t0, t1 }: ActorTrack["segments"][number],
-): Throw => {
+const measure = (script: PlayScript, track: ActorTrack, { motion, t0, t1 }: Segment): Throw => {
   const release = t0 + (getMotionInfo(motion).markers.release ?? 0);
   const side = track.throws === "L" ? "l" : "r";
   const at = (t: number) => jointsOf(sampleActor(track, t).pose);
   const [before, now, after] = [at(release - STEP), at(release), at(t1 - 0.02)];
   const trunk = minus(now.neck_01, now.pelvis);
+  const leanAt = (t: number): number => {
+    const joints = at(t);
+    const [, y, z] = minus(joints.neck_01, joints.pelvis);
+    return (Math.atan2(z, y) * 180) / Math.PI;
+  };
+  const glove = side === "l" ? "r" : "l";
   const arm = minus(now[`lowerarm_${side}`], now[`upperarm_${side}`]);
   return {
     where: label(script, track.role, release),
     motion,
     side: track.throws,
     hand: distance(now[`hand_${side}`], before[`hand_${side}`]) / STEP,
-    lean: (Math.atan2(trunk[2], trunk[1]) * 180) / Math.PI,
+    lean: leanAt(release),
     raised: 180 - angle(trunk, arm),
     stride: distance(now[side === "l" ? "foot_r" : "foot_l"], at(t0)[`foot_${side}`]) / TALL,
     carried: after.pelvis[2] - now.pelvis[2],
+    // The glove side is to the left, +x, of somebody who throws right.
+    over: ((Math.atan2(trunk[0], trunk[1]) * 180) / Math.PI) * (side === "r" ? 1 : -1),
+    tucked: (now[`hand_${glove}`][1] - now.pelvis[1]) / trunk[1],
+    bow: Math.max(...[0.1, 0.15, 0.2, 0.25, 0.3].map((later) => leanAt(release + later))),
   };
 };
 
+const deliver = (script: PlayScript, track: ActorTrack, { motion, t0 }: Segment): Delivery => {
+  const { release = 0, plant = 0 } = getMotionInfo(motion).markers;
+  const [glove, front] = track.throws === "L" ? ["hand_r", "foot_r"] : ["hand_l", "foot_l"];
+  const at = (t: number) => jointsOf(sampleActor(track, t0 + t).pose) as Record<string, Vec3>;
+  const top = plant - 0.5;
+  const thrown = script.ball.some(
+    ({ kind, t0: from }) => kind === "flight" && Math.abs(from - t0 - release) < 0.01,
+  );
+  const ball = thrown ? sampleBall(script, t0 + release + 0.001) : null;
+  const lifted = Array.from({ length: 20 }, (_, i) => at(top - 0.2 + i * 0.03));
+  return {
+    where: label(script, track.role, t0 + release),
+    height: ball ? ball[1] : NaN,
+    high: Math.max(...lifted.map((joints) => joints[glove][1] - joints.head[1])),
+    step: at((top + plant) / 2)[front][1],
+  };
+};
+
+/** First basemen as they start to stretch. */
+const stretches: { where: string; waited: number; turned: number }[] = [];
+const faceThrow = (script: PlayScript, track: ActorTrack, { t0 }: Segment): void => {
+  const waiting = track.segments.find(
+    (segment) => segment.motion === "field_target" && Math.abs(segment.t1 - t0) < 0.02,
+  );
+  const [before, during] = [t0 - 0.05, t0 + 0.5].map((t) => sampleActor(track, t).root.yaw);
+  stretches.push({
+    where: label(script, track.role, t0),
+    waited: waiting ? t0 - waiting.t0 : 0,
+    turned: Math.abs(degreesBetween(before, during)),
+  });
+};
+
 const throws: Throw[] = [];
+const deliveries: Delivery[] = [];
 const crouches: { where: string; hips: number; knees: number; apart: number; glove: number }[] = [];
 
 beforeAll(async () => {
@@ -71,6 +130,9 @@ beforeAll(async () => {
           const whole = t1 - t0 > getMotionInfo(motion).duration - 0.05;
           if (release !== undefined && whole && /^(pitch|field|catcher)_/.test(motion))
             throws.push(measure(script, track, segment));
+          if (/^pitch_(windup|stretch)$/.test(motion) && whole)
+            deliveries.push(deliver(script, track, segment));
+          if (motion === "field_stretch_first") faceThrow(script, track, segment);
           if (motion === "catcher_crouch" && t1 - t0 > 1.8 && sampleRoot(track, t1).speed === 0) {
             const pose = jointsOf(sampleActor(track, t1 - 0.1).pose);
             const glove = pose[track.throws === "L" ? "hand_r" : "hand_l"];
@@ -100,6 +162,36 @@ it.each(["L", "R"])("%s pitchers stride, lean and raise the elbow like professio
   expect(pitches.filter((t) => outside(t.lean, 20, 45))).toEqual([]);
   expect(pitches.filter((t) => outside(t.raised, 75, 105))).toEqual([]);
   expect(pitches.filter((t) => outside(t.hand, 16, 26))).toEqual([]);
+});
+
+it("pitchers let the ball go as high up as major leaguers do", () => {
+  // 1.76 to 1.83 m on average (Statcast), give or take 15 cm from man to man.
+  const seen = deliveries.filter(({ height }) => !Number.isNaN(height));
+  expect(seen.length).toBeGreaterThan(200);
+  expect(seen.filter(({ height }) => outside(height, 1.6, 2.05))).toEqual([]);
+  const mean = seen.reduce((sum, { height }) => sum + height, 0) / seen.length;
+  expect(outside(mean, 1.72, 1.9)).toBe(false);
+});
+
+it("hard throws lean to the glove side, over a tucked glove, and go on down after the ball", () => {
+  const hard = /^(pitch_windup|pitch_stretch|field_throw)$/;
+  expect(those(hard, ({ over }) => outside(over, 10, 40))).toEqual([]);
+  expect(those(hard, ({ tucked }) => outside(tucked, 0.2, 1))).toEqual([]);
+  expect(those(/^pitch_(windup|stretch)$/, ({ bow }) => bow < 60)).toEqual([]);
+});
+
+it("a pitcher's glove stays below the face and the front foot goes down before it goes out", () => {
+  expect(deliveries.filter(({ high }) => high > 0)).toEqual([]);
+  expect(deliveries.filter(({ step }) => step > 0.4)).toEqual([]);
+});
+
+it("the first baseman has turned to the thrower before stretching", () => {
+  expect(stretches.length).toBeGreaterThan(20);
+  expect(stretches.filter(({ waited, turned }) => waited > 0.75 && turned > 10)).toEqual([]);
+  // Now and then the ball gets there as soon as they do.
+  expect(stretches.filter(({ waited }) => waited > 0.75).length).toBeGreaterThan(
+    stretches.length * 0.6,
+  );
 });
 
 it("the throw carries the pitcher on down the mound", () => {
