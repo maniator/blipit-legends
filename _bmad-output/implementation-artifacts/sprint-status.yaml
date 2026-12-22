@@ -976,7 +976,7 @@ development_status:
   22-11-3d-players-in-their-own-package:
     status: in-progress
     priority: P1
-    description: "Story 22.11: Started, stacked on the open 3D work. No pull request yet"
+    description: "Story 22.11: Draft pull request from claude/project-thread-xuxx4n, on top of batch 8 (483)"
 
   22-8-shared-lists-stop-causing-conflicts:
     status: backlog
@@ -985,12 +985,17 @@ development_status:
 
   22-9-posthog-instead-of-google-analytics:
     status: done
-    description: "Story 22.9: PR 475"
+    description: "Story 22.9: Cookie-free, in BlipIt's own PostHog project"
 
   22-10-ask-before-cookies-and-recordings:
-    status: backlog
+    status: review
     priority: P2
-    description: "Story 22.10: 22.9 is in, so it can start. Off until the owner approves pictures of it"
+    description: "Story 22.10: The owner approved the question and what a recording shows"
+
+  22-12-see-the-errors-players-run-into:
+    status: review
+    priority: P2
+    description: "Story 22.12: Uncaught errors in PostHog, without names"
 
   epic-22-retrospective:
     status: optional

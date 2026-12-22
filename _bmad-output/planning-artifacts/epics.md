@@ -1327,9 +1327,9 @@ The owner asked on 2026-12-22 whether they are kept up to date. They didn't ment
 
 The owner on 2026-12-22: "Which monorepo package will store the skeletons and animations etc? That will be a separate module, ya?" The 3D player models, skeletons and animations, and the code that plays them, move out of the app into a package of their own, apart from the engine and from the screens of 23.7.
 
-It starts as one package. Its name and what exactly goes in, such as the ballpark and the cameras, are decided in its pull request. The owner on the same day: "Add to backlog and stack that work please". So it is built now, on top of the open 3D work.
+It is one package, `packages/scene3d` (`@blipit/scene3d`): players, movements, ballpark, cameras and the big screen, with their models and the scripts that build them. What reads the state of a game stays in the app: turning plays into scripts, and `BroadcastScene` with the seven files around it. The owner on the same day: "Add to backlog and stack that work please". So it is built now, on top of the open 3D work.
 
-- **Merges when:** It breaks none of the open 3D pull requests: each of them is merged first, or is known to merge cleanly after the move.
+- **Merges when:** It breaks none of the open 3D pull requests: each of them is merged first, or comes across with `scripts/broadcast/move/bring.mjs`.
 - **Done when:** The app shows the same 3D as before, checked with the photo booth of 13.9. The package doesn't import from the app, and it changes no game result. The source and license of every model and animation move along, and the credits page still shows them. The package has its own README and docs. 3D is still downloaded only when it is first opened, and works offline after that. The scripts that build the models work from the new place.
 
 ### Story 22.8: Shared lists stop causing conflicts
@@ -1347,9 +1347,16 @@ The owner on 2026-12-22: "Can we add proper posthog analytics to blipit so every
 
 ### Story 22.10: Ask before cookies and recordings
 
-The owner on 2026-12-22 leans towards cookies and recordings, only for players who say yes to a small question. Nothing goes live before they have seen pictures of it.
+The owner wanted cookies and recordings, only for players who say yes to a small question, and approved pictures of both on 2026-12-22.
 
 - **Done when:** Players are asked once and can change their answer later. Without a yes, everything stays as in 22.9. Recordings hide what people type and name. The rules for children have been checked, and the owner has approved the question and what a recording shows.
+- **Depends on:** 22.9
+
+### Story 22.12: See the errors players run into
+
+The owner on 2026-12-22 wants error reporting in PostHog for all of the studio's projects.
+
+- **Done when:** Errors that nothing catches reach PostHog by themselves, with a readable place in the code, and without names or save contents.
 - **Depends on:** 22.9
 
 ## Epic 23: Later, once the current work is in

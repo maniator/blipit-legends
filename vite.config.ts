@@ -33,6 +33,9 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: path.resolve(__dirname, "dist"),
     emptyOutDir: true,
+    // PostHog reads these from the live site to show where in the code an error was. The code is
+    // public anyway, and only an open developer console downloads them.
+    sourcemap: true,
     rollupOptions: {
       output: {
         // Kept in their own folder so the service worker can leave them out of the first install.
@@ -45,6 +48,7 @@ export default defineConfig(({ mode }) => ({
             )
           )
             return "assets/broadcast/[name]-[hash].js";
+          if (has(/\/node_modules\/posthog-js\//)) return "assets/recording/[name]-[hash].js";
           if (has(/\/packages\/engine\/src\//)) return "assets/new-engine/[name]-[hash].js";
           return "assets/[name]-[hash].js";
         },
@@ -112,6 +116,8 @@ export default defineConfig(({ mode }) => ({
           "assets/broadcast/**",
           // The new engine is behind a hidden switch for now, so players don't download it.
           "assets/new-engine/**",
+          // Only for players who say yes to being recorded, and useless offline.
+          "assets/recording/**",
           "**/*.worker-*.js",
           "broadcast/**",
           // Pagefind also writes ready-made search boxes, which the help does not use.

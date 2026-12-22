@@ -17,7 +17,9 @@ const WORKER = /\.worker-[^/]*\.js$/;
 const filesIn = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
-    return entry.isDirectory() ? filesIn(full) : [full];
+    if (entry.isDirectory()) return filesIn(full);
+    // Source maps are for reading error reports, not for playing.
+    return entry.name.endsWith(".map") ? [] : [full];
   });
 
 /** Writes `broadcast/offline.json`: every file to keep on a device so 3D runs without a network. */
