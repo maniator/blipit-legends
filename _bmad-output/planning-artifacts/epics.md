@@ -813,14 +813,16 @@ The final check of release 1. Its safety net, recorded results of today's league
 
 Release 2 of the PRD: LG-22 to LG-25, and the playoff part of LG-7.
 
-- **Depends on:** 18.17 and 19.2, because it is new gameplay, and 19.16, to compare before and after
+The owner on 2026-12-22: "Build all of it now", in parallel with the new engine, because leagues are a module of their own. So it starts from `master` and goes live with today's engine, for new seasons only. League code never knows which engine played a game. Until tired pitchers pitch worse (18.9), only rested starters can be chosen.
+
+- **Depends on:** the tie-breaks and the ruleset version of 19.15, which come before it
 - **Done when:** 200 seasons each end with one champion who won exactly two games of the final. Playoff games stay out of the standings, and older seasons keep their champion. You can choose your starter and see their rest, a final game can be left and resumed, and a finished season's page shows champion, standings and leaders.
 
 ### Story 19.4: Bigger leagues and full playoffs
 
-Release 3 of the PRD. Its numbered requirements come first. It needs two database upgrades.
+Release 3 of the PRD. Its numbered requirements come first. It needs two database upgrades. Started on 2026-12-22 with 19.3, in small parts: 28 and 42 games for eight teams, a four-team playoff with the bracket page, 16 teams in two leagues of two divisions, then playoffs in both leagues.
 
-- **Depends on:** 19.3
+- **Depends on:** nothing for more games and 16 teams; 19.3 for the playoffs; 19.13 (backup) before a database upgrade
 - **Done when:** Every team plays exactly 60 games, 30 at home. Every bracket finishes, ties included. Leaders appear in under a second on a mid-range phone (LG-N4).
 
 ### Story 19.5: Your roster matters
@@ -900,7 +902,7 @@ LG-19 and LG-20. Today's season import, which no screen uses yet, loses the link
 LG-5 and LG-10 to LG-14: starters rotate, relievers rest, home games are even, ties are settled, and with the designated hitter off the pitcher bats. The new version of the team generator also brings more city and team names and fixes "Twirllers"; today's list can't change, because seeds depend on it.
 
 - **In parts:** starters and rest; schedule, ties and designated hitter; the new team generator
-- **Depends on:** 18.9 and 18.12, because rest is tuned on real pitch counts
+- **Depends on:** 18.9 and 18.12 for rest and pitchers who bat, because rest is tuned on real pitch counts. Even home games and ties can start: they come first, before 19.3
 - **Done when:** 1,000 seasons never run out of pitchers, every team has 6 or 8 home games, and two and three-team ties each have a test. In a new season with the designated hitter off, pitchers bat in watched and skipped games. A season saved halfway finishes with its old rules.
 
 ### Story 19.16: Season health in usage reports
@@ -941,6 +943,12 @@ The second half of "Contracts", release 7 of the PRD. A player whose contract en
 Numbers were made up for the 3D picture, so teammates could share one. The owner on 2026-12-22, asked whether to choose them: "Sure! Make them random for existing teams etc and save to DB in next load".
 
 - **Done when:** Every player has a saved number that nobody else on the team wears. Existing teams get theirs the next time the app loads, safe when interrupted or open in two tabs, and players who have one keep it. You can change it in the team editor, which says so when it's taken. Lineups, stats and 3D show it, and season results stay the same. One rule covers every way to join a team: the number stays if it's free there, otherwise the newcomer gets a new one. Tested on recorded databases.
+
+### Story 19.27: Play the next season of a league
+
+The owner on 2026-12-22: "there doesn't seem to be a way to play season 2 with the same league currently?" The start of 19.7, without new rules or a database upgrade.
+
+- **Done when:** A finished season has a "Play season 2" button. It starts a season with the same teams, their rosters as they are now, the same managed team and a new schedule. The seasons of a league know each other, so its page can list past champions. An abandoned season doesn't use up its number, two taps or two tabs start one season, and a deleted team is named instead of leaving a gap.
 
 ## Epic 20: Extra 3D features
 
