@@ -4,6 +4,7 @@ import {
   batterSpot,
   DEFENSIVE_POSITIONS,
   distance,
+  dugoutDoor,
   dugoutSpot,
   FIELDER_SPOTS,
   HOME,
@@ -34,6 +35,8 @@ export interface Stage {
   players: StagePlayer[];
   /** Who has the ball, if anyone does. */
   holder: ActorRole | null;
+  /** The play ended with the umpire ringing someone up. */
+  strikeout?: boolean;
 }
 
 export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
@@ -46,7 +49,8 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     return [{ role, team, playerId, throws, equipment, at, yaw, hasBat }];
   });
   const last = script.ball[script.ball.length - 1];
-  return { players, holder: last?.kind === "held" ? last.by : null };
+  const strikeout = script.cues.some((cue) => cue.kind === "umpire" && cue.call === "strikeout");
+  return { players, holder: last?.kind === "held" ? last.by : null, strikeout };
 };
 
 const LEAD: readonly number[] = [3.4, 4.2, 3];
@@ -201,4 +205,7 @@ export const matchStage = (
 };
 
 export const nearDugout = (player: StagePlayer): boolean =>
-  distance(player.at, dugoutSpot(player.team)) < 2.5;
+  distance(player.at, dugoutSpot(player.team)) < 2.5 ||
+  (["plate", "outfield"] as const).some(
+    (door) => distance(player.at, dugoutDoor(player.team, door).inside) < 1.2,
+  );

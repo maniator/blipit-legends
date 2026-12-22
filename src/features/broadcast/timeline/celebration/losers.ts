@@ -8,8 +8,22 @@ import type { ActorRole } from "../types";
 import { pullUp } from "./crossPlate";
 import { goIn } from "./teammates";
 
-/** Seconds people stand there before they turn for the dugout: the pitcher longest of all. */
-const STARE = { pitcher: [4.2, 5.4], batter: [2.8, 3.8], others: [0.6, 2.4] } as const;
+/**
+ * Seconds people stand there before they turn for the dugout: the pitcher longest of all. Runners
+ * left on base are often the only ones out there to show it.
+ */
+const STARE = {
+  pitcher: [4.2, 5.4],
+  batter: [2.8, 3.8],
+  runner: [1.4, 2.6],
+  others: [0.6, 2.4],
+} as const;
+
+const stareOf = (role: ActorRole): readonly [number, number] => {
+  if (role === "P") return STARE.pitcher;
+  if (role === "batter") return STARE.batter;
+  return role.startsWith("runner") ? STARE.runner : STARE.others;
+};
 
 /** When somebody has let go of the ball, or has had a moment with it in his glove. */
 export const doneWithBall = (draft: ScriptDraft, role: ActorRole): number =>
@@ -47,7 +61,7 @@ export const sulk = (
     const { role, visible, team: his } = actor.track;
     // Whoever is already on the way in keeps going.
     if (his !== team || visible[1] < FOREVER || /^(bench|exit|mate|coach)_/.test(role)) continue;
-    const range = role === "P" ? STARE.pitcher : role === "batter" ? STARE.batter : STARE.others;
+    const range = stareOf(role);
     const t0 = pullUp(
       actor,
       Math.max(

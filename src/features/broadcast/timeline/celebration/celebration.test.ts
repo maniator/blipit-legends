@@ -1,4 +1,4 @@
-import { distance, dugoutSpot, FIRST } from "@feat/broadcast/field/geometry";
+import { distance, dugoutDoor, dugoutSpot, FIRST } from "@feat/broadcast/field/geometry";
 import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
 import { jointPositions } from "@feat/broadcast/motion/solver";
 import type { PlayEvent } from "@feat/gameplay/context/index";
@@ -359,7 +359,14 @@ describe("celebrations", () => {
       ).toBe(false);
       for (const track of losing) {
         const end = Math.min(track.visible[1], 200) - 0.01;
-        expect(distance(at(track, end), dugoutSpot(track.team!)), label(script)).toBeLessThan(2);
+        // To their seats, or just inside either opening when somebody was out before the last one.
+        const [spot, his] = [at(track, end), track.team!];
+        const metres = Math.min(
+          distance(spot, dugoutSpot(his)),
+          distance(spot, dugoutDoor(his, "plate").inside),
+          distance(spot, dugoutDoor(his, "outfield").inside),
+        );
+        expect(metres, `${label(script)} ${track.role}`).toBeLessThan(2);
       }
     }
   });

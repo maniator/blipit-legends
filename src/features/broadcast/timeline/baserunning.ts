@@ -1,10 +1,12 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { distance, dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
+import { distance, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 
 import type { ActorDraft } from "./actorDraft";
+import { wayIn } from "./dugoutWay";
 import type { Bag } from "./fielding";
 import { bagSpot, outerEdge } from "./fielding";
+import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { ActorRole } from "./types";
 
@@ -163,12 +165,11 @@ export const headIn = (
   { t, team, jog = false }: { t: number; team: 0 | 1; jog?: boolean },
 ): number => {
   const actor = draft.get(role);
-  const dugout = dugoutSpot(team);
   const { at } = actor.where(t);
-  const round = at[0] > 1.5 && at[0] < 6 && at[1] > 0 && at[1] < 2 && dugout[0] < 0;
-  const via = round ? [...BEHIND_UMPIRE, dugout] : [dugout];
-  const metres = via.reduce((sum, to, i) => sum + distance(i ? via[i - 1] : at, to), 0);
-  const t1 = t + metres / (jog ? 3.6 : 2);
+  const door = wayIn(team, role);
+  const round = at[0] > 1.5 && at[0] < 6 && at[1] > 0 && at[1] < 2 && door[0][0] < 0;
+  const via = round ? [...BEHIND_UMPIRE, ...door] : door;
+  const t1 = t + routeLength([at, ...via]) / (jog ? 3.6 : 2);
   actor.go({ t0: t, t1, via, from: actor.speedAt(t - 0.02) });
   actor.hide(t1);
   return t1;
