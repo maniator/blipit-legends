@@ -160,7 +160,9 @@ jobs:
   merge-reports:
     name: Merge Playwright reports
     needs: [e2e]
-    if: always()
+    # Also runs when a shard fails, but not after a cancellation: with always(), a replaced
+    # run held up its replacement until this job got a machine.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

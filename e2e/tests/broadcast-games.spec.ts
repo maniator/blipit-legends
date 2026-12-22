@@ -11,9 +11,15 @@ import {
 /**
  * Complete games in 3D, first pitch to final out, on a phone, a tablet and a desktop. Each one
  * must tell exactly the story Classic tells for the same seed, at every speed, watched or managed.
+ *
+ * What these games cannot show: whether a result appeared too early (presentation.test.tsx and
+ * Director.test.ts check that), what the picture looks like, or anything about Safari.
  */
 test.use({ launchOptions: SOFTWARE_3D });
-test.describe.configure({ timeout: 1_200_000 });
+// One retry only: three tries at a game that runs out of time would hold up the whole run.
+test.describe.configure({ timeout: 1_800_000, retries: 1 });
+// The picture is blank here, and recording it slows a game by a third.
+test.use({ video: "off", trace: "off" });
 
 /** What the in-page watcher saw while the game ran. */
 interface Watched {
@@ -24,12 +30,13 @@ interface Watched {
 }
 
 /** Game time without any news. The seventh-inning stretch is the longest real wait, under a minute. */
-const LONGEST_QUIET_MS = 180_000;
+const LONGEST_QUIET_MS = 100_000;
+const STOPPED = "the game stopped moving";
 
 /** Watches the page on every tick, and answers each decision with the next button along. */
 const watchGame = async (page: Page, busy = false): Promise<void> => {
   await page.addInitScript(
-    ([quiet, busy]) => {
+    ([quiet, busy, stopped]) => {
       localStorage.setItem("_e2eNoInningPause", "1");
       const watched: Watched = { problems: [], decisions: [], extras: [] };
       Object.assign(window, { watched });
@@ -45,7 +52,7 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
           .find((element) => element.textContent?.includes(text) && !element.matches(":disabled"))
           ?.click();
       const until = async (ready: () => unknown) => {
-        for (let tries = 0; tries < 400 && !ready(); tries++) {
+        for (let tries = 0; tries < 3000 && !ready(); tries++) {
           await new Promise((done) => setTimeout(done, 10));
         }
         if (!ready()) report(`a wait never ended: ${ready}`);
@@ -85,10 +92,15 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
         asked = waiting;
         const chosen = buttons[watched.decisions.length % buttons.length];
         watched.decisions.push(chosen.textContent ?? "");
+        const answeredAt = performance.now();
         chosen.click();
+        // An answer counts at once. Ten seconds later the game would have passed on it by itself.
+        await until(() => !waiting?.isConnected || !waiting.contains(chosen));
+        if (performance.now() - answeredAt > 5_000) report("a decision ignored its button");
         if (away) {
+          watched.extras.push("Answer in Classic");
           turnTo("label:last-of-type input");
-          await until(() => find("broadcast-stage"));
+          await until(() => find("broadcast-stage")?.dataset.ready === "true");
         }
       };
       let page = "";
@@ -97,14 +109,16 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
       setInterval(() => {
         // Everything that moves the story on shows in the scorebug or the play-by-play.
         const seen = `${find("broadcast-scorebug")?.textContent}${find("play-by-play-log")?.childElementCount}`;
-        if (seen !== page || find("broadcast-final")) {
+        if (seen !== page || find("game-over-banner")) {
           page = seen;
           changed = performance.now();
         }
         const ready = find("broadcast-stage")?.dataset.ready === "true";
-        if (ready && performance.now() - changed > quiet) report("the game stopped moving");
-        if (find("broadcast-stage")?.dataset.ready === "true") {
-          const shown = [0, 1].map((team) => Number(find(`bug-score-${team}`)?.textContent ?? NaN));
+        const playing = ready || find("scoreboard");
+        if (playing && performance.now() - changed > quiet) report(stopped);
+        if (find("broadcast-unavailable")) report("3D gave up");
+        if (ready) {
+          const shown = [0, 1].map((team) => Number(find(`bug-score-${team}`)?.textContent || NaN));
           if (shown.some(Number.isNaN)) report("the scorebug disappeared");
           else {
             if (shown.some((runs, team) => runs < scores[team])) report("a score went down");
@@ -123,7 +137,7 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
         }
       }, 20);
     },
-    [LONGEST_QUIET_MS, busy] as const,
+    [LONGEST_QUIET_MS, busy, STOPPED] as const,
   );
 };
 
@@ -135,22 +149,25 @@ const readLog = (page: Page): Promise<string[]> =>
 
 /** Opens the play-by-play if the page starts with it closed. */
 const openLog = async (page: Page): Promise<void> => {
-  const toggle = page.getByRole("button", { name: /expand play-by-play/i });
-  if (await toggle.isVisible()) await toggle.click();
+  const toggle = page.getByRole("button", { name: /(expand|collapse) play-by-play/i });
+  await expect(toggle).toBeVisible();
+  if (/expand/i.test((await toggle.getAttribute("aria-label")) ?? "")) await toggle.click();
 };
 
-const finishGame = async (page: Page, finished: string): Promise<Watched & { log: string[] }> => {
+/** Plays to the end, or stops at the first problem. Both views end on the same line score. */
+const finishGame = async (page: Page, crashes: string[]) => {
   await openLog(page);
   const readWatched = () =>
     page.evaluate(() => (window as unknown as { watched: Watched }).watched);
-  const final = page.getByTestId(finished).filter({ hasText: "FINAL" });
+  const over = page.getByTestId("game-over-banner");
   await expect(async () => {
-    const stopped = (await readWatched()).problems.includes("the game stopped moving");
-    expect(stopped || (await final.isVisible())).toBe(true);
-  }).toPass({ timeout: 900_000, intervals: [1000] });
+    const failed = crashes.length > 0 || (await readWatched()).problems.length > 0;
+    expect(failed || (await over.isVisible())).toBe(true);
+  }).toPass({ timeout: 1_200_000, intervals: [1000] });
   const watched = await readWatched();
-  expect(watched.problems).toEqual([]);
-  return { ...watched, log: await readLog(page) };
+  expect([...crashes, ...watched.problems]).toEqual([]);
+  const score = await page.getByTestId("scoreboard").innerText();
+  return { ...watched, score, log: await readLog(page) };
 };
 
 const SCREENS = {
@@ -178,6 +195,8 @@ const GAMES: {
   { screen: "phone", pacing: "fast", seed: "seat1", managedTeam: "1", watching: "seat" },
   { screen: "phone", pacing: "fast", seed: "radio1", managedTeam: "0", watching: "radio" },
   { screen: "desktop", pacing: "realistic", seed: "radio2", watching: "radio" },
+  { screen: "desktop", pacing: "instant", seed: "desktop3" },
+  { screen: "phone", pacing: "realistic", seed: "phone3", managedTeam: "1" },
 ];
 
 for (const { screen, pacing, seed, managedTeam, busy = false, watching = "tv" } of GAMES) {
@@ -199,24 +218,29 @@ for (const { screen, pacing, seed, managedTeam, busy = false, watching = "tv" } 
       await page.addInitScript(manager, Boolean(managedTeam));
       await watchGame(page, busy);
       await startGameIn3D(page, setup);
-      const shown = await finishGame(page, "broadcast-final");
+      const shown = await finishGame(page, crashes);
+      await expect(page.getByTestId("broadcast-final")).toBeVisible();
+      // The finished page would go on competing with Classic for the processor.
+      await page.close();
 
       const context = await browser.newContext({ baseURL });
       const classic = await context.newPage();
+      classic.on("pageerror", (error) => crashes.push(`Classic: ${error.message}`));
       await fastForward(classic);
       await classic.addInitScript(manager, Boolean(managedTeam));
       await classic.addInitScript(() => localStorage.setItem("speed", "150"));
       await watchGame(classic, busy);
       await startGameViaPlayBall(classic, setup);
-      const expected = await finishGame(classic, "scoreboard");
+      const expected = await finishGame(classic, crashes);
       await context.close();
 
-      expect(crashes).toEqual([]);
       expect(shown.log.length).toBeGreaterThan(50);
       expect(shown.log).toEqual(expected.log);
       expect(shown.decisions).toEqual(expected.decisions);
-      expect(shown.extras).toEqual(expected.extras);
-      if (busy) expect(shown.extras).toEqual(["Sub In", "Change Pitcher"]);
+      expect(shown.score).toEqual(expected.score);
+      const changes = busy ? ["Sub In", "Change Pitcher"] : [];
+      expect(expected.extras).toEqual(changes);
+      expect(shown.extras).toEqual(busy ? [...changes, "Answer in Classic"] : []);
       if (managedTeam) expect(shown.decisions.length).toBeGreaterThan(0);
     });
   });
