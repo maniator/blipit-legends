@@ -154,7 +154,11 @@ test.describe("Help during a game", () => {
     const report = await opened;
     await expect(report.getByTestId("contact-page-issue-link")).toBeVisible();
     const closed = report.waitForEvent("close");
-    await report.getByTestId("contact-page-back-button").click();
+    // The page can be gone before the click reports back, which is an error of its own.
+    await report
+      .getByTestId("contact-page-back-button")
+      .click()
+      .catch(() => {});
     await closed;
 
     await expect(page).toHaveURL(/\/game$/);
