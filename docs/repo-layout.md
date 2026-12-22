@@ -280,6 +280,7 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     │           ├── homeMusic.ts        # Home screen looping background music
     │           ├── homeMusicNotes.ts   # The theme's notes, and its simple built-in version
     │           ├── homeTheme.ts        # Loads and plays the recorded theme (assets/main-theme.mp3, built by scripts/music/)
+    │           ├── themePlace.ts       # How far the theme got, for the next page to carry on (app and help site)
     │           └── tts.ts              # Web Speech API: announce, cancelAnnouncements, setSpeechRate, isSpeechPending
     ├── shared/                     # Genuinely cross-feature utilities (2+ unrelated features)
     │   ├── components/PageLayout/
