@@ -7,13 +7,13 @@ import type { Strategy } from "@feat/gameplay/context/playerTypes";
 /** The engine works with exact chances; the screens show whole percents. */
 export const percent = (chance: number): number => Math.round(chance * 100);
 
+/** Ranked as today's game ranks them. The engine's own order is for the computer's choice. */
 const pinchHitters = (view: State, { context }: QuestionOf<"pinchHitter">): DecisionType => {
   const shown = describePinchHitters(view);
-  // The engine knows who suits this pitcher best, so its order counts.
-  const candidates = shown.candidates
-    .filter(({ id }) => context.bench.includes(id))
-    .sort((a, b) => context.bench.indexOf(a.id) - context.bench.indexOf(b.id));
-  return { ...shown, candidates };
+  return {
+    ...shown,
+    candidates: shown.candidates.filter(({ id }) => context.bench.includes(id)),
+  };
 };
 
 /** The engine's question as the decision panel and the notifications know it. */

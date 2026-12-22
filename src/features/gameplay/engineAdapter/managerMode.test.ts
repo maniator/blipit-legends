@@ -1,4 +1,4 @@
-import type { Situation } from "@blipit/engine";
+import { advance, type Situation } from "@blipit/engine";
 import type { State } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
@@ -97,13 +97,13 @@ describe("prompts", () => {
 
   it("1, same: an offer that wasn't worth making is made once the threshold is lowered", () => {
     const game = midGame(stealSpot, true);
-    const { batterIndex } = game.view();
     expect(
       kind(game.pitch({ ...VISITORS, decisionValues: settings({ stealMinOfferPct: 99 }) })),
     ).toBe(null);
+    // The same at-bat, one pitch later.
     game.arrange((now) => {
-      now.bases = [runner("A1"), null, null];
-      now.teams[0].up = batterIndex[0];
+      stealSpot(now);
+      Object.assign(now, { outs: 0, balls: 1, strikes: 0, asked: ["met", "noSteal"] });
     });
     expect(kind(game.pitch(VISITORS))).toBe("steal");
   });
@@ -132,6 +132,24 @@ describe("prompts", () => {
     expect(kind(game.pitch({ ...VISITORS, decisionValues }))).toBe(at.offered ? "bunt" : null);
   });
 
+  it.each([
+    { name: "in the 5th", now: { inning: 5 }, offered: false },
+    { name: "ahead", now: { score: [3, 2] }, offered: false },
+    { name: "tied", now: { score: [2, 2] }, offered: true },
+    { name: "two behind", now: { score: [0, 2] }, offered: true },
+    { name: "three behind", now: { score: [0, 3] }, offered: false },
+    { name: "at 1-1", now: { balls: 1, strikes: 1 }, offered: true },
+    { name: "at 2-0", now: { balls: 2 }, offered: false },
+    { name: "at 1-2", now: { balls: 1, strikes: 2 }, offered: false },
+  ])("3, same: the limits of the bunt prompt: $name, $offered", ({ now: change, offered }) => {
+    const game = midGame((now) => {
+      now.bases[0] = runner("A3");
+      Object.assign(now, { inning: 6 }, change);
+    });
+    const decisionValues = settings({ stealEnabled: false });
+    expect(kind(game.pitch({ ...VISITORS, decisionValues }))).toBe(offered ? "bunt" : null);
+  });
+
   it("3, same: a bunt is played at once", () => {
     const game = midGame((now) => {
       now.inning = 6;
@@ -144,6 +162,26 @@ describe("prompts", () => {
     expect(game.log).toContain("Batter squares to bunt...");
     expect(after.atBatPitches?.at(-1)?.bunt).toBe(true);
     expect(after.decisionLog).toContain(`${pitchKey}:bunt`);
+  });
+
+  it("3: a bunter who pulls the bat back took the pitch", () => {
+    const decisionValues = settings({ stealEnabled: false });
+    let pulledBack = 0;
+    for (let pitchNo = 100; pitchNo < 4000 && pulledBack < 3; pitchNo += 100) {
+      const game = midGame((now) => {
+        Object.assign(now, { inning: 6, pitchNo });
+        now.bases[0] = runner("A3");
+      });
+      const { pitchKey } = game.pitch({ ...VISITORS, decisionValues });
+      const after = game.send({ type: "bunt_attempt", payload: { strategy: "balanced" } });
+      const record = after.atBatPitches?.find((one) => one.pitchKey === pitchKey);
+      if (record?.outcome !== "ball") continue;
+      pulledBack++;
+      expect(record.bunt).toBe(false);
+      expect(record.pitchType).not.toBeNull();
+      expect(game.log).toContain("Batter squares to bunt...");
+    }
+    expect(pulledBack).toBe(3);
   });
 
   it("4, fixed on purpose: a batter told to take on 3-0 never swings", () => {
@@ -200,6 +238,24 @@ describe("prompts", () => {
     expect(after.playLog.at(-1)).toMatchObject({ playerId: "A5", runs: 0 });
   });
 
+  it.each([
+    { name: "in the 6th", now: { inning: 6 }, offered: false },
+    { name: "in the 7th", now: { inning: 7 }, offered: true },
+    { name: "one out", now: { outs: 1 }, offered: false },
+    { name: "batters ahead by one", now: { score: [3, 2] }, offered: true },
+    { name: "batters ahead by two", now: { score: [4, 2] }, offered: false },
+    { name: "batters behind by two", now: { score: [1, 3] }, offered: true },
+    { name: "batters behind by three", now: { score: [0, 3] }, offered: false },
+    { name: "first taken", now: { bases: [runner("A2"), runner("A3"), null] }, offered: false },
+    { name: "nobody on", now: { bases: [null, null, null] }, offered: false },
+  ])("6, same: the limits of the walk prompt: $name, $offered", ({ now: change, offered }) => {
+    const game = midGame((now) => {
+      walkSpot(now);
+      Object.assign(now, change);
+    });
+    expect(kind(game.pitch(HOSTS))).toBe(offered ? "ibb" : null);
+  });
+
   it("7, same: a pinch hitter is offered late, with a runner in scoring position", () => {
     expect(kind(midGame(pinchSpot).pitch(VISITORS))).toBe("pinch_hitter");
     const early = midGame((now) => {
@@ -221,10 +277,8 @@ describe("prompts", () => {
     });
     const asked = game.pitch(VISITORS).pendingDecision;
     if (asked?.kind !== "pinch_hitter") throw new Error("not asked");
-    const { open } = game.session().running.game;
-    const ranked = open?.kind === "pinchHitter" ? open.context.bench : [];
-    expect(asked.candidates.map(({ id }) => id)).toEqual(ranked);
-    expect(new Set(ranked)).toEqual(new Set(["A-bench1", "A-bench2", "A-bench3"]));
+    // As today: the left-hander's edge counts for more than a few points of contact.
+    expect(asked.candidates.map(({ id }) => id)).toEqual(["A-bench2", "A-bench3", "A-bench1"]);
     expect(asked).toMatchObject({
       lineupIdx: 4,
       pitcherHandedness: "R",
@@ -249,10 +303,7 @@ describe("prompts", () => {
       "Visitors: A Bench 2 in for A SS.",
       "Visitors manager: Pinch hitter in — playing contact strategy.",
     ]);
-    expect(after.decisionLog).toEqual([
-      `${pitchKey}:pinch:contact`,
-      `${pitchKey}:sub:bat:A5:A-bench2`,
-    ]);
+    expect(after.decisionLog).toEqual([`${pitchKey}:pinch:contact`]);
     expect(game.events().at(-1)).toMatchObject({ kind: "pinch_hitter", inId: "A-bench2" });
   });
 
@@ -625,6 +676,59 @@ describe("computer manager", () => {
     for (let seed = 2; seed < 12; seed++) expect(play(seed)).toEqual(first);
   });
 
+  it.each([
+    {
+      name: "bunts",
+      off: { stealEnabled: false, pinchHitterEnabled: false },
+      spot: (now: Situation) => {
+        lateAndClose(now);
+        now.bases[0] = runner("A9");
+        now.teams[0].up = 0;
+      },
+      logged: "bunt",
+      told: ["Batter squares to bunt...", "The manager: sacrifice bunt in close late game."],
+    },
+    {
+      name: "walks a dangerous batter",
+      off: {},
+      spot: (now: Situation) => {
+        lateAndClose(now);
+        Object.assign(now, { outs: 2, score: [3, 2] });
+        now.bases[1] = runner("A3");
+      },
+      logged: "ibb",
+      told: [
+        "Hosts manager issues an intentional walk.",
+        "The manager: intentional walk — set up the force out.",
+      ],
+    },
+    {
+      name: "shifts",
+      off: { defensiveShiftEnabled: true },
+      spot: () => {},
+      logged: "shift:on",
+      told: [
+        "Hosts manager: Defensive shift deployed — outfield repositioned.",
+        "The manager: defensive shift deployed.",
+      ],
+    },
+    {
+      name: "protects the plate",
+      off: {},
+      spot: (now: Situation) => {
+        now.strikes = 2;
+      },
+      logged: "protect",
+      told: [],
+    },
+  ])("35 and 39, same: the computer $name", ({ off, spot, logged, told }) => {
+    const game = midGame(spot);
+    const { pitchKey } = game.view();
+    const after = game.pitch({ decisionValues: settings(off) });
+    expect(after.decisionLog).toContain(`${pitchKey}:${logged}:computer`);
+    expect(game.log).toEqual(expect.arrayContaining(told));
+  });
+
   it("35, reported: the computer never sends a pinch hitter up and then has them bunt", () => {
     let sent = 0;
     const decisionValues = settings({ stealEnabled: false });
@@ -686,6 +790,28 @@ describe("computer manager", () => {
     const turns = batterPlateAppearances.flatMap((team) => Object.values(team));
     expect(Math.max(...turns)).toBeGreaterThan(0);
   });
+
+  it("37, same: a tired hitter misses more, and a tired pitcher throws slower", () => {
+    const game = midGame();
+    const pitchesWith = (turns: number, pitches: number) => {
+      let [misses, flight] = [0, 0];
+      for (let pitchNo = 1; pitchNo <= 1000; pitchNo++) {
+        const from = structuredClone(game.session().running.game);
+        from.now.pitchNo = pitchNo;
+        from.now.teams[0].turns = { A5: turns };
+        from.now.teams[1].pitches = pitches;
+        for (const e of advance(from, { until: "pitch" }).events) {
+          if (e.type === "pitch") flight += e.flight.arrives;
+          if (e.type === "call" && e.call === "swingingStrike") misses++;
+        }
+      }
+      return { misses, flight };
+    };
+    const fresh = pitchesWith(0, 0);
+    expect(pitchesWith(3, 0)).toEqual(fresh);
+    expect(pitchesWith(11, 0).misses).toBeGreaterThan(fresh.misses);
+    expect(pitchesWith(0, 120).flight).toBeGreaterThan(fresh.flight);
+  }, 30_000);
 });
 
 describe("records", () => {

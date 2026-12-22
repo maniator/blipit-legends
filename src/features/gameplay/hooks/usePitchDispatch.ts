@@ -52,7 +52,7 @@ export const usePitchDispatch = ({
   // The settings are a new object on every render; only their contents matter.
   const chosen = JSON.stringify({ managerMode, managedTeam, strategy, decisionValues });
   const choices = React.useMemo(() => JSON.parse(chosen) as ManagerChoices, [chosen]);
-  // The new engine is told at once, so that a question that no longer applies goes away.
+  // The new engine is told at once, so that a question to a manager who just left goes away.
   React.useEffect(() => {
     if (isNewEngineGame) dispatch(applyChoices(choices));
   }, [isNewEngineGame, gameInstanceId, choices, dispatch]);

@@ -205,7 +205,7 @@ export const playLines = (play: Play, before: State): string[] => {
     lines.push(`${team} manager issues an intentional walk.`, ...runsLine(ruling.runs.length));
   } else {
     if (play.goingFrom !== null) lines.push(`Steal attempt from ${BASES[play.goingFrom]}...`);
-    if (play.bunt) lines.push("Batter squares to bunt...");
+    if (play.squared) lines.push("Batter squares to bunt...");
     const count = countLine(play, before);
     if (count) lines.push(count);
     lines.push(...(play.call === "inPlay" ? battedLines(play, before) : baseLines(play, before)));

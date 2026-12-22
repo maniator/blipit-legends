@@ -9,7 +9,9 @@ export interface Play {
   /** Null for an intentional walk, which needs no pitch. */
   pitch: EventOf<"pitch"> | null;
   call: Call | null;
-  /** The batter was told to bunt, and got the ball in play or fouled it off. */
+  /** The batter was told to bunt and squared, whether or not they went for this pitch. */
+  squared: boolean;
+  /** They went for it, instead of pulling the bat back. */
   bunt: boolean;
   /** Base a runner left with the pitch. */
   goingFrom: 0 | 1 | null;

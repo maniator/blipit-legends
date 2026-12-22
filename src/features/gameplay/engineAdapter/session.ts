@@ -80,6 +80,16 @@ const decisionEntry = ({ kind, by, value, chance }: Decided, now: Situation): st
   }
 };
 
+/** Today's game says nothing on screen about a move that can't be made, so this doesn't either. */
+const refuse = (reason: string, move: unknown): void =>
+  appLog.warn(`Not possible on the new engine (${reason}):`, move);
+
+const accepted = ({ events }: Advance): boolean => {
+  const refusal = events.find((e) => e.type === "refused");
+  if (refusal) refuse(refusal.reason, refusal.order);
+  return !refusal;
+};
+
 /** Plays a game on and keeps the screens' state, the play-by-play and the events in step. */
 class Teller {
   private running: Running;
@@ -90,6 +100,8 @@ class Teller {
   private reasons: string[] = [];
   /** Lines about a pinch hitter that follow the one with the names. */
   private afterChange: string[] = [];
+  /** Sent up by an answer that is in the decision log already. */
+  private sent: string | null = null;
   private told = false;
 
   constructor(private readonly from: Session) {
@@ -117,7 +129,9 @@ class Teller {
   }
 
   answer(answer: Answer): void {
-    this.tell(advance(this.game, { answer, until: "now" }));
+    const result = advance(this.game, { answer, until: "now" });
+    if (!accepted(result)) return;
+    this.tell(result);
   }
 
   /** Gives orders. If the engine can't take one, nothing changes. */
@@ -125,12 +139,7 @@ class Teller {
     if (orders.length === 0) return;
     const wasAsked = this.game.open !== null;
     const result = advance(this.game, { orders, until: "now" });
-    const refusal = result.events.find((e) => e.type === "refused");
-    if (refusal) {
-      // Today's game says nothing on screen about a move that can't be made either.
-      appLog.warn(`The new engine refused an order (${refusal.reason}):`, refusal.order);
-      return;
-    }
+    if (!accepted(result)) return;
     // Someone else is up or on base now: whatever was asked is worked out for them at once.
     const again = wasAsked && !result.game.open ? advance(result.game, { until: "phase" }) : null;
     this.tell(
@@ -141,8 +150,8 @@ class Teller {
   private tell(result: Advance): void {
     this.told = true;
     const shown = this.view.pendingDecision;
-    const { goingFrom, bunt } = this.signs();
-    const play: Omit<Play, "over"> = { pitch: null, call: null, bunt, goingFrom, misplayed: [] };
+    const signs = this.signs();
+    const play: Omit<Play, "over" | "bunt"> = { pitch: null, call: null, ...signs, misplayed: [] };
     let over: Play["over"] | null = null;
     const ending: string[] = [];
     for (const e of result.events) {
@@ -161,7 +170,8 @@ class Teller {
       this.view = withDecision(show(before, this.running), this.game, shown);
       return;
     }
-    const whole: Play = { ...play, over };
+    const pulledBack = ["ball", "calledStrike", "hitBatter"].includes(play.call ?? "");
+    const whole: Play = { ...play, bunt: play.squared && !pulledBack, over };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
     this.lines.push(...playLines(whole, before), ...ending, ...this.reasons);
     this.reasons = [];
@@ -169,10 +179,10 @@ class Teller {
   }
 
   /** What the next pitch was ordered to be. The engine forgets it once the play is over. */
-  private signs(): Pick<Play, "goingFrom" | "bunt"> {
+  private signs(): Pick<Play, "goingFrom" | "squared"> {
     const { order, going, bases } = this.game.now;
     const from = going === null ? -1 : bases.findIndex((runner) => runner?.id === going);
-    return { bunt: order === "bunt", goingFrom: from < 0 ? null : (from as 0 | 1) };
+    return { squared: order === "bunt", goingFrom: from < 0 ? null : (from as 0 | 1) };
   }
 
   private decided(e: Decided, now: Situation): void {
@@ -194,6 +204,7 @@ class Teller {
       const { send, style } = value as { send?: string; style?: Strategy };
       const line = styleLine(view, seat.side, style ?? now.teams[seat.side].strategy);
       // The new batter is named first, by the change that comes next.
+      this.sent = send ?? null;
       if (send) this.afterChange = [...(style || why ? [line] : []), ...(why ? [why] : [])];
       else this.lines.push(line);
       return;
@@ -205,9 +216,11 @@ class Teller {
     const before = this.view;
     const entry = `${before.pitchKey}:sub:${e.as}:${e.out}:${e.in}`;
     const by = e.by === "computer" ? ":computer" : "";
+    const logged = this.sent === e.in;
+    this.sent = null;
     this.view = {
       ...recordChange(before, e),
-      decisionLog: [...before.decisionLog, `${entry}${by}`],
+      decisionLog: logged ? before.decisionLog : [...before.decisionLog, `${entry}${by}`],
     };
     this.lines.push(
       changeLine(e, before, now.teams[e.side].settings.quickHook),
@@ -232,17 +245,18 @@ const substitute = (teller: Teller, { view }: Session, change: Substitution): vo
   const { teamIdx: side, kind, lineupIdx = -1, benchPlayerId, pitcherIdx = -1, runnerId } = change;
   if (kind === "pitcher") {
     const pitcher = view.rosterPitchers[side][pitcherIdx];
-    if (pitcher) teller.order([{ do: "changePitcher", side, in: pitcher }]);
+    if (!pitcher) return refuse("no such pitcher", change);
+    teller.order([{ do: "changePitcher", side, in: pitcher }]);
     return;
   }
   const out = view.lineupOrder[side][lineupIdx];
-  if (!out || !benchPlayerId) return;
+  if (!out || !benchPlayerId) return refuse("no such player", change);
   // Meant for a runner who is no longer there.
   if (runnerId && (runnerId !== out || view.atBat !== side || !view.baseRunnerIds.includes(out)))
-    return;
+    return refuse("the runner is gone", change);
   const { open } = teller.game;
   if (open?.kind === "pinchHitter" && open.seat.side === side && open.context.batter === out) {
-    if (!open.context.bench.includes(benchPlayerId)) return;
+    if (!open.context.bench.includes(benchPlayerId)) return refuse("not on the bench", change);
     // The prompt sends a hitter up for contact; the lineup panel leaves the style alone.
     const style = "strategy" in change ? {} : { style: "contact" as const };
     teller.answer({ question: open.id, by: "person", value: { send: benchPlayerId, ...style } });
