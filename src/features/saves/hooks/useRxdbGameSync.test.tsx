@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { ContextValue, GameAction } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { NewEngineGameContext } from "@feat/gameplay/context/newEngine";
 import { forgetLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import * as saveStoreModule from "@feat/saves/storage/saveStore";
 import {
@@ -65,6 +66,51 @@ describe("useRxdbGameSync", () => {
     });
     renderSync(makeRefs(null), { gameOver: true });
     expect(readStartedGame()).toBeNull();
+  });
+
+  it("drops a new-engine game's moves instead of adding them to a save", () => {
+    const refs = makeRefs();
+    const ctx = { current: makeContextValue({ pitchKey: 1, inning: 1 }) };
+    const { rerender } = renderHook(
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <GameContext.Provider value={ctx.current}>
+            <NewEngineGameContext.Provider value={true}>{children}</NewEngineGameContext.Provider>
+          </GameContext.Provider>
+        ),
+      },
+    );
+    refs.actionBufferRef.current.push({ type: "new_engine_pitch" });
+    ctx.current = makeContextValue({ pitchKey: 2, inning: 1 });
+    rerender();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(saveStoreModule.SaveStore.updateProgress).not.toHaveBeenCalled();
+    expect(refs.actionBufferRef.current).toEqual([]);
+    expect(saveStoreModule.SaveStore.appendEvents).not.toHaveBeenCalled();
+  });
+
+  it("doesn't add a new-engine game's last moves to the save that is loaded after it", () => {
+    const refs = makeRefs(null);
+    const now = { onNew: true, ctx: makeContextValue({ pitchKey: 1 }) };
+    const { rerender } = renderHook(
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <GameContext.Provider value={now.ctx}>
+            <NewEngineGameContext.Provider value={now.onNew}>
+              {children}
+            </NewEngineGameContext.Provider>
+          </GameContext.Provider>
+        ),
+      },
+    );
+    refs.actionBufferRef.current.push({ type: "skip_decision" });
+    refs.rxSaveIdRef.current = "save_1";
+    Object.assign(now, { onNew: false, ctx: makeContextValue({ pitchKey: 40 }) });
+    rerender();
+    expect(saveStoreModule.SaveStore.appendEvents).not.toHaveBeenCalled();
+    expect(refs.actionBufferRef.current).toEqual([]);
   });
 
   it("does not flush on initial render", () => {
@@ -246,6 +292,7 @@ describe("useRxdbGameSync", () => {
         inningSnapshot: { inning: 1, atBat: 1 },
         stateSnapshot: expect.objectContaining({ rngState: 42 }),
       }),
+      { unlessAhead: true },
     );
   });
 
@@ -325,6 +372,7 @@ describe("useRxdbGameSync", () => {
         scoreSnapshot: { away: 3, home: 2 },
         stateSnapshot: expect.objectContaining({ rngState: 42 }),
       }),
+      { unlessAhead: true },
     );
   });
 
@@ -353,7 +401,11 @@ describe("useRxdbGameSync", () => {
     let ctx = makeContextValue({ gameOver: false });
     const { rerender } = renderHook(
       () =>
-        useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup, wasAlreadyFinalOnLoad: true }),
+        useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, {
+          gameShown: true,
+          setup,
+          wasAlreadyFinalOnLoad: true,
+        }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -415,6 +467,7 @@ describe("useRxdbGameSync", () => {
       "save_1",
       10,
       expect.objectContaining({ scoreSnapshot: { away: 3, home: 2 } }),
+      { unlessAhead: true },
     );
   });
 
@@ -447,6 +500,7 @@ describe("useRxdbGameSync", () => {
         inningSnapshot: { inning: 3, atBat: 0 },
         stateSnapshot: expect.objectContaining({ rngState: 42 }),
       }),
+      { unlessAhead: true },
     );
   });
 
@@ -499,6 +553,7 @@ describe("useRxdbGameSync", () => {
       "save_1",
       21,
       expect.objectContaining({ scoreSnapshot: expect.any(Object) }),
+      { unlessAhead: true },
     );
   });
 

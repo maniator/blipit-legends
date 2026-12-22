@@ -3,6 +3,7 @@ import * as React from "react";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { leagueGamePath } from "@shared/utils/gamePath";
@@ -149,6 +150,9 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                 const isUserHome = userSeasonTeamId === game.homeSeasonTeamId;
                 const isUserAway = userSeasonTeamId === game.awaySeasonTeamId;
                 const isUserGame = isUserHome || isUserAway;
+                const isPlayable =
+                  season.status === "active" && game.gameDay === season.currentGameDay;
+                const kept = isPlayable ? keptLeagueGame(game.id) : null;
                 return (
                   <GameRow key={game.id} data-testid={`game-row-${game.id}`}>
                     <GameRowAway>{awayAbbrev}</GameRowAway>
@@ -158,10 +162,14 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                       <GameRowResult>
                         {awayScore}–{homeScore}
                       </GameRowResult>
-                    ) : season.status === "active" && game.gameDay === season.currentGameDay ? (
+                    ) : isPlayable ? (
                       <>
                         <GameRowStatus $status={game.status}>
-                          {game.status === "in_progress" ? "Live" : "—"}
+                          {game.status === "in_progress"
+                            ? "Live"
+                            : kept
+                              ? `${kept.score.join("–")}, inning ${kept.inning}`
+                              : "—"}
                         </GameRowStatus>
                         <GameRowActions>
                           {isUserGame && (
@@ -170,9 +178,9 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                               $variant="primary"
                               onClick={() => openGame(game.id, "manage")}
                               data-testid={`play-game-${game.id}`}
-                              aria-label={`Play ${awayAbbrev} @ ${homeAbbrev} in Manager Mode`}
+                              aria-label={`${kept?.choice === "manage" ? "Continue" : "Play"} ${awayAbbrev} @ ${homeAbbrev} in Manager Mode`}
                             >
-                              ▶ Play
+                              {kept?.choice === "manage" ? "▶ Continue" : "▶ Play"}
                             </GameActionBtn>
                           )}
                           <GameActionBtn
@@ -180,9 +188,9 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                             $variant="secondary"
                             onClick={() => openGame(game.id, "watch")}
                             data-testid={`watch-game-${game.id}`}
-                            aria-label={`Watch ${awayAbbrev} @ ${homeAbbrev}`}
+                            aria-label={`${kept?.choice === "watch" ? "Continue watching" : "Watch"} ${awayAbbrev} @ ${homeAbbrev}`}
                           >
-                            👁 Watch
+                            {kept?.choice === "watch" ? "👁 Continue" : "👁 Watch"}
                           </GameActionBtn>
                         </GameRowActions>
                       </>

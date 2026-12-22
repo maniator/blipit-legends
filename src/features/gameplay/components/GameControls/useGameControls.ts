@@ -45,13 +45,7 @@ export const useGameControls = ({
   playsUnseen?: boolean;
 } = {}) => {
   const { dispatch, dispatchLog, log: _log, ...currentState }: ContextValue = useGameContext();
-  const {
-    pendingDecision,
-    teams,
-    inning,
-    atBat,
-    gameOver,
-  } = currentState;
+  const { pendingDecision, teams, inning, atBat, gameOver } = currentState;
 
   const [speed, setSpeed] = useLocalStorage("speed", SPEED_NORMAL);
   const [announcementVolume, setAnnouncementVolumeState] = useLocalStorage("announcementVolume", 1);

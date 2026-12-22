@@ -6,7 +6,7 @@ import { createMixedManagedSeason, resetAppState, startGameViaPlayBall } from ".
 /** Where the page keeps the game when it goes away: a league game in one place, others in another. */
 const KEPT = `(() => {
   const kept = JSON.parse(
-    sessionStorage.getItem("gameLeft") ?? localStorage.getItem("seasonGameInProgress") ?? "null",
+    sessionStorage.getItem("gameLeft") ?? localStorage.getItem("seasonGameInProgress:" + localStorage.getItem("seasonGameWasLast")) ?? "null",
   );
   return kept && { snapshot: kept.stateSnapshot, setup: kept.setup };
 })()`;

@@ -2,6 +2,13 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Feet that follow the shin
+
+- Reported by the owner about the slides: "look like their feet broke". A pose gave a foot in the air the angle it would have on the ground, so it bent up to 74° in a dive and lay twisted by up to 109° under the runner in the other slides.
+- A pose can now say how loose a foot is (`footLoose`): a loose foot hangs from its shin with the toes pointed. Used in the four slides and the fielder's dive, and carried along by the steps and push-offs that place feet.
+- The resting legs lie on the dirt, and the toe that hooks the bag stays on it until the call.
+- Tests: ankle limits, shoes out of the ground and the hooking toe in `timeline/slides.test.ts`; the dive, alone and in whole games, in `timeline/dives.test.ts`.
+
 ## 2026-12-22 — Swings that match measured hitters
 
 - The swing was compared with twelve adult hitters measured by Escamilla and others ("A comparison of age level on baseball hitting kinematics", Journal of Applied Biomechanics, 2009). Ours had a soft front leg, a back leg that hardly drove, bent arms at contact, a slow bat and a stop at the end.
@@ -9,7 +16,8 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - The bat slows down gradually and ends over the front shoulder, behind the back. A third of hitters let the top hand go while the bat is still moving, and run or recover from there.
 - After a miss the body starts to unwind as the bat comes to rest. It used to hold the finish for about half a second.
 - A hitter who takes the pitch strides the same way as one who swings, to within 3 cm, so the stride doesn't give the decision away.
-- The hands sit closer together on the handle.
+- Both wrists stay straight while a hitter waits, loads and starts the swing. The lower one was bent 44° and the upper one 65° in the stance, because every hand on the bat was pulled down and away from its forearm. That pull now only acts when the bat runs nearly along the forearm, where the wrist would otherwise flip.
+- The bat no longer cuts into the helmet or the shirt while a hitter loosens up, twists or resets between pitches. It goes round in front of the face instead.
 - Found by tests over whole games on the way: a pitcher who covered first started again from the rubber and twisted, and a hitter on a home run trotted through the edge of the first baseman. The pitcher now sets off once, and infielders step back for a trot.
 - The practice swing beside the box no longer lengthens breaks between innings: 29.0 s to 26.9 s on average over a simulated game. It shows only when there is time for it.
 - The paper's numbers are used as limits in a test; none of its text, pictures or data files are included. No download added.

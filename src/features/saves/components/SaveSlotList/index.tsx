@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { isLeagueSave } from "@feat/leagues/utils/leagueSave";
+
 import { formatSaveDate } from "@storage/saveIO";
 import type { SaveRecord } from "@storage/types";
 
@@ -35,6 +37,7 @@ const SaveSlotList: React.FunctionComponent<Props> = ({
             <SaveInfo>
               <SaveName title={displayName}>{displayName}</SaveName>
               <SaveDate data-testid="slot-date">{formatSaveDate(s.updatedAt)}</SaveDate>
+              {isLeagueSave(s) && <SaveDate data-testid="slot-league">League game</SaveDate>}
               <SaveDate data-testid="slot-seed">Seed: {s.seed}</SaveDate>
             </SaveInfo>
             <SaveActions>

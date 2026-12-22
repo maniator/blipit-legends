@@ -108,3 +108,15 @@ export async function createMixedManagedSeason(
   await expect(page).toHaveURL(/\/leagues\/[^/]+$/, { timeout: 20_000 });
   await expect(page.getByTestId("season-home")).toBeVisible({ timeout: 15_000 });
 }
+
+/**
+ * The pitch a kept league game is at, after asking the page to keep it now. Without an id, that
+ * of the league game played last. -1 when it isn't kept.
+ */
+export const pitchesKept = (page: Page, seasonGameId?: string): Promise<number> =>
+  page.evaluate((id) => {
+    window.dispatchEvent(new Event("pagehide"));
+    const key = `seasonGameInProgress:${id ?? localStorage.getItem("seasonGameWasLast")}`;
+    const kept = JSON.parse(localStorage.getItem(key) ?? "null");
+    return Number(kept?.stateSnapshot.state.pitchKey ?? -1);
+  }, seasonGameId);

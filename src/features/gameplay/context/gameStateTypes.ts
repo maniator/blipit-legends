@@ -158,6 +158,11 @@ export interface State {
    * Absent only on states built without it, such as older saves before backfill.
    */
   atBatPitches?: PitchRecord[];
+  /**
+   * Everyone who held each batting slot, first one first, so that a hitter who was replaced stays
+   * in the batting stats. Set by the new engine only. [away, home]
+   */
+  slotHistory?: [string[][], string[][]];
 }
 
 export interface ContextValue extends State {

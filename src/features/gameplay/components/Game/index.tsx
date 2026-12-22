@@ -3,6 +3,8 @@ import * as React from "react";
 import { resolveCustomIdsInString } from "@feat/customTeams/adapters/customTeamAdapter";
 import type { GameAction } from "@feat/gameplay/context/index";
 import { GameProviderWrapper } from "@feat/gameplay/context/index";
+import type { NewEngine } from "@feat/gameplay/context/newEngine";
+import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
 import { cancelAnnouncements } from "@feat/gameplay/utils/announce";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
@@ -50,6 +52,20 @@ const Game: React.FunctionComponent<Props> = ({
   const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
+  // The new engine is only downloaded where it is switched on. Undefined while that takes.
+  const [newEngine, setNewEngine] = React.useState<NewEngine | null | undefined>(() =>
+    isNewEngineOn() ? undefined : null,
+  );
+  React.useEffect(() => {
+    if (newEngine !== undefined) return;
+    import("@feat/gameplay/engineAdapter")
+      .then((loaded) => setNewEngine(loaded.newEngine))
+      .catch((err: unknown) => {
+        appLog.error("The new engine could not be loaded, so today's engine plays:", err);
+        setNewEngine(null);
+      });
+  }, [newEngine]);
+
   // Cancel any in-flight TTS when the game page unmounts (e.g. user navigates away).
   React.useEffect(() => {
     return () => {
@@ -75,7 +91,7 @@ const Game: React.FunctionComponent<Props> = ({
     actionBufferRef.current.push(action);
   }, []);
 
-  if (!db) return <LoadingScreen>Loading game…</LoadingScreen>;
+  if (!db || newEngine === undefined) return <LoadingScreen>Loading game…</LoadingScreen>;
 
   return (
     <RxDatabaseProvider
@@ -85,7 +101,11 @@ const Game: React.FunctionComponent<Props> = ({
       // align with our concrete BallgameDb type without explicit coercion.
       database={db as unknown as Parameters<typeof RxDatabaseProvider>[0]["database"]}
     >
-      <GameProviderWrapper onDispatch={onDispatch} announcePreprocessor={announcePreprocessor}>
+      <GameProviderWrapper
+        onDispatch={onDispatch}
+        announcePreprocessor={announcePreprocessor}
+        newEngine={newEngine}
+      >
         <GameInner
           actionBufferRef={actionBufferRef}
           onBackToHome={onBackToHome}
