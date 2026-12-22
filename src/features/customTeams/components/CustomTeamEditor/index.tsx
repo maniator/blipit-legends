@@ -3,6 +3,7 @@ import * as React from "react";
 import { closestCenter, DndContext } from "@dnd-kit/core";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
+import { generateTeamId } from "@storage/generateId";
 import type { TeamWithRoster } from "@storage/types";
 
 import {
@@ -13,6 +14,7 @@ import {
 } from "./editorState";
 import { BenchFormSection, LineupFormSection, PitchersSection } from "./RosterSections";
 import { ButtonRow, CancelBtn, EditorContainer, EditorTitle, ErrorMsg, SaveBtn } from "./styles";
+import { TeamColorsSection } from "./TeamColorsSection";
 import { TeamInfoSection } from "./TeamInfoSection";
 import { useEditorDragHandlers } from "./useEditorDragHandlers";
 import type { PendingPlayerImport } from "./useImportPlayerFile";
@@ -28,8 +30,13 @@ type Props = {
 
 const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCancel }) => {
   const [state, dispatch] = React.useReducer(editorReducer, team, initEditorState);
+  const initialState = React.useRef(state);
   const { createTeam, updateTeam, teams: allTeams } = useCustomTeams();
   const errorRef = React.useRef<HTMLParagraphElement>(null);
+
+  // A new team gets its id up front, because its automatic colors come from it.
+  const [newTeamId] = React.useState(generateTeamId);
+  const teamId = team?.id ?? newTeamId;
 
   const isEditMode = !!team;
   const existingPlayerIds = React.useMemo(
@@ -95,10 +102,20 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     try {
       const input = editorStateToCreateInput(state);
       if (team) {
-        await updateTeam(team.id, { roster: input.roster });
+        const saved = initialState.current;
+        const colorsChanged = state.colors !== saved.colors;
+        const rosterChanged =
+          state.lineup !== saved.lineup ||
+          state.bench !== saved.bench ||
+          state.pitchers !== saved.pitchers;
+        await updateTeam(team.id, {
+          ...(colorsChanged && { colors: input.colors }),
+          // Leaving an untouched roster out lets a team in an active season change its colors.
+          ...((rosterChanged || !colorsChanged) && { roster: input.roster }),
+        });
         onSave(team.id);
       } else {
-        const id = await createTeam(input);
+        const id = await createTeam(input, { id: newTeamId });
         onSave(id);
       }
     } catch (e) {
@@ -115,6 +132,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
       <EditorTitle>{team ? "Edit Team" : "Create Team"}</EditorTitle>
 
       <TeamInfoSection state={state} isEditMode={isEditMode} dispatch={dispatch} />
+      <TeamColorsSection teamId={teamId} state={state} dispatch={dispatch} />
 
       {state.error && (
         <ErrorMsg

@@ -1,6 +1,8 @@
 import * as React from "react";
 
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
+import TeamColorChip from "@feat/customTeams/components/TeamColorChip";
+import { teamColorsOf } from "@shared/utils/teamColors";
 
 import type { TeamWithRoster } from "@storage/types";
 
@@ -35,7 +37,10 @@ const TeamListItem: React.FunctionComponent<Props> = ({
   return (
     <TeamListItemCard data-testid="custom-team-list-item">
       <TeamInfo>
-        <TeamName>{displayName}</TeamName>
+        <TeamName>
+          <TeamColorChip colors={teamColorsOf(team)} />
+          {displayName}
+        </TeamName>
         <TeamMeta>
           {lineupCount} batters · {pitcherCount} pitchers · {benchCount} bench
         </TeamMeta>

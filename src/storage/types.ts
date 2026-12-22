@@ -21,6 +21,7 @@ export type {
   PitcherPlayerRecord,
   PlayerRecord,
   TeamBatterPlayer,
+  TeamColors,
   TeamPitcherPlayer,
   TeamPlayer,
   TeamPlayerBatting,

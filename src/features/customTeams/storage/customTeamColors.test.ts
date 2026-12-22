@@ -1,0 +1,114 @@
+import "fake-indexeddb/auto";
+
+import { autoTeamColors } from "@shared/utils/teamColors";
+import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import type { BallgameDb } from "@storage/db";
+import type { CreateCustomTeamInput, TeamColors } from "@storage/types";
+import { makePlayer, makeTeam } from "@test/helpers/customTeams";
+import { createTestDb } from "@test/helpers/db";
+
+import { makeCustomTeamStore } from "./customTeamStore";
+import { exportCustomTeams } from "./customTeamTeamBundle";
+import { CustomTeamLockedError } from "./errors";
+
+const COLORS = { primary: "#4b2a7b", secondary: "#ffd700" };
+
+const input = (colors?: TeamColors): CreateCustomTeamInput => ({
+  name: "Comets",
+  roster: { lineup: [makePlayer()] },
+  ...(colors && { colors }),
+});
+
+let db: BallgameDb;
+let store: ReturnType<typeof makeCustomTeamStore>;
+
+beforeEach(async () => {
+  db = await createTestDb(getRxStorageMemory());
+  store = makeCustomTeamStore(() => Promise.resolve(db));
+});
+
+afterEach(async () => {
+  await db.close();
+});
+
+const lockInSeason = (teamId: string) =>
+  db.seasons.insert({
+    id: "s_colors",
+    name: "Active Season",
+    status: "active",
+    createdAt: 0,
+    preset: "mini",
+    seasonLength: "sprint",
+    masterSeed: "ms_test",
+    leagues: [{ id: "lg_test", name: "Test League", teamIds: [teamId], dhEnabled: false }],
+    currentGameDay: 0,
+    rulesetVersion: 1,
+  });
+
+describe("team colors in the store", () => {
+  it("saves colors with a new team", async () => {
+    const id = await store.createCustomTeam(input(COLORS));
+    expect((await store.getCustomTeam(id))?.colors).toEqual(COLORS);
+  });
+
+  it("leaves colors out when none were picked", async () => {
+    const id = await store.createCustomTeam(input());
+    expect((await store.getCustomTeam(id))?.colors).toBeUndefined();
+  });
+
+  it("changes colors without touching the roster", async () => {
+    const id = await store.createCustomTeam(input());
+    const before = await store.getCustomTeam(id);
+    await store.updateCustomTeam(id, { colors: COLORS });
+    const after = await store.getCustomTeam(id);
+    expect(after?.colors).toEqual(COLORS);
+    expect(after?.roster).toEqual(before?.roster);
+    expect(after?.fingerprint).toBe(before?.fingerprint);
+  });
+
+  it("rejects something that isn't a color", async () => {
+    await expect(
+      store.createCustomTeam(input({ primary: "red", secondary: "#ffffff" })),
+    ).rejects.toThrow("Team colors");
+  });
+
+  it("lets a team in an active season change its colors but nothing else", async () => {
+    const id = await store.createCustomTeam(input());
+    await lockInSeason(id);
+    await store.updateCustomTeam(id, { colors: COLORS });
+    expect((await store.getCustomTeam(id))?.colors).toEqual(COLORS);
+    await expect(store.updateCustomTeam(id, { colors: COLORS, city: "Reno" })).rejects.toThrow(
+      CustomTeamLockedError,
+    );
+    await expect(store.updateCustomTeam(id, {})).rejects.toThrow(CustomTeamLockedError);
+  });
+});
+
+describe("team colors in exported files", () => {
+  it("survive an export and import", async () => {
+    await store.importCustomTeams(exportCustomTeams([makeTeam({ id: "ct_in", colors: COLORS })]));
+    expect((await store.getCustomTeam("ct_in"))?.colors).toEqual(COLORS);
+  });
+
+  it("are ignored when they can't be read", async () => {
+    const colors = { primary: "url(x)", secondary: "#ffffff" };
+    await store.importCustomTeams(exportCustomTeams([makeTeam({ id: "ct_in", colors })]));
+    const team = await store.getCustomTeam("ct_in");
+    expect(team?.id).toBe("ct_in");
+    expect(team?.colors).toBeUndefined();
+  });
+
+  it("stay the same when an imported team needs a new id", async () => {
+    await store.createCustomTeam(input(), { id: "ct_in" });
+    const result = await store.importCustomTeams(
+      exportCustomTeams([makeTeam({ id: "ct_in", name: "Rockets" })]),
+      { allowDuplicatePlayers: true },
+    );
+    expect(result.teams[0].id).not.toBe("ct_in");
+    expect((await store.getCustomTeam(result.teams[0].id))?.colors).toEqual(
+      autoTeamColors("ct_in"),
+    );
+  });
+});

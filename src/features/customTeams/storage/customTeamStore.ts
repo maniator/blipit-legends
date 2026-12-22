@@ -34,6 +34,7 @@ import { populateRoster } from "./customTeamRosterPersistence";
 import {
   buildRoster,
   requireNonEmpty,
+  requireTeamColors,
   ROSTER_SCHEMA_VERSION,
   sanitizeAbbreviation,
 } from "./customTeamSanitizers";
@@ -210,7 +211,8 @@ function buildStore(getDbFn: GetDb) {
      * Updates an existing custom team.
      * Only provided fields are changed; omitted fields keep their current values.
      * Throws `CustomTeamLockedError` if the team is enrolled in an active season
-     * unless a valid `SanctionedWriteContext` is provided.
+     * unless a valid `SanctionedWriteContext` is provided. Changing only the colors is always
+     * allowed, because they have no effect on the season.
      */
     async updateCustomTeam(
       id: string,
@@ -222,7 +224,8 @@ function buildStore(getDbFn: GetDb) {
       if (!doc) throw new Error(`Custom team not found: ${id}`);
 
       // Enforce the roster-edit lock for teams in active seasons.
-      await assertTeamNotLocked(db, id, ctx);
+      const onlyColors = Object.keys(updates).join() === "colors";
+      if (!onlyColors) await assertTeamNotLocked(db, id, ctx);
 
       const patch: Partial<TeamRecord> = {
         updatedAt: new Date().toISOString(),
@@ -249,6 +252,7 @@ function buildStore(getDbFn: GetDb) {
       if (updates.nickname !== undefined) patch.nickname = updates.nickname;
       if (updates.city !== undefined) patch.city = updates.city;
       if (updates.slug !== undefined) patch.slug = updates.slug;
+      if (updates.colors !== undefined) patch.colors = requireTeamColors(updates.colors);
       if (updates.statsProfile !== undefined) patch.statsProfile = updates.statsProfile;
       if (updates.autogen !== undefined) patch.autogen = updates.autogen;
 
