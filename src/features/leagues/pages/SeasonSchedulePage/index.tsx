@@ -6,6 +6,7 @@ import TeamName from "@feat/leagues/components/TeamName";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
+import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import {
   type GameBreakdownLocationState,
   gameBreakdownPath,
@@ -185,6 +186,9 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                 const isUserHome = userSeasonTeamId === game.homeSeasonTeamId;
                 const isUserAway = userSeasonTeamId === game.awaySeasonTeamId;
                 const isUserGame = isUserHome || isUserAway;
+                const isPlayable =
+                  season.status === "active" && game.gameDay === season.currentGameDay;
+                const kept = isPlayable ? keptLeagueGame(game.id) : null;
                 return (
                   <GameRow key={game.id} data-testid={`game-row-${game.id}`}>
                     <GameRowAway>
@@ -194,10 +198,14 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                     <GameRowHome>
                       <TeamName names={home} />
                     </GameRowHome>
-                    {season.status === "active" && game.gameDay === season.currentGameDay ? (
+                    {isPlayable ? (
                       <>
                         <GameRowStatus $status={game.status}>
-                          {game.status === "in_progress" ? "Live" : "—"}
+                          {game.status === "in_progress"
+                            ? "Live"
+                            : kept
+                              ? `${kept.score.join("–")}, inning ${kept.inning}`
+                              : "—"}
                         </GameRowStatus>
                         <GameRowActions>
                           {isUserGame && (
@@ -206,9 +214,9 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                               $variant="primary"
                               onClick={() => openGame(game.id, "manage")}
                               data-testid={`play-game-${game.id}`}
-                              aria-label={`Play ${away.full} @ ${home.full} in Manager Mode`}
+                              aria-label={`${kept?.choice === "manage" ? "Continue" : "Play"} ${away.full} @ ${home.full} in Manager Mode`}
                             >
-                              ▶ Play
+                              {kept?.choice === "manage" ? "▶ Continue" : "▶ Play"}
                             </GameActionBtn>
                           )}
                           <GameActionBtn
@@ -216,9 +224,9 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                             $variant="secondary"
                             onClick={() => openGame(game.id, "watch")}
                             data-testid={`watch-game-${game.id}`}
-                            aria-label={`Watch ${away.full} @ ${home.full}`}
+                            aria-label={`${kept?.choice === "watch" ? "Continue watching" : "Watch"} ${away.full} @ ${home.full}`}
                           >
-                            👁 Watch
+                            {kept?.choice === "watch" ? "👁 Continue" : "👁 Watch"}
                           </GameActionBtn>
                         </GameRowActions>
                       </>
