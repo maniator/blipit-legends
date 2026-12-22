@@ -1,17 +1,28 @@
+import { RIG_BONES } from "./rig";
+
 /**
  * How trousers follow the legs around the hips. In the model files the cloth goes from the pelvis to
- * the thigh within a few centimetres, so that in a batting stance the hip stood out like a shelf and
- * the thigh stuck up over the belt. Here those weights are spread out over the cloth, the way heat
- * spreads, so that it bends in a curve. Distances are real ones, which keeps the levels of detail
- * alike.
+ * the thigh within a few centimetres, or lies on one and the other by turns, so that in a batting
+ * stance the hip stood out like a shelf and the cloth between the legs looked torn. Here the cloth
+ * first gets a clean division, pelvis above and a leg on either side below, and that is then spread
+ * out the way heat spreads, so that it bends in a curve. Distances are real ones, which keeps the
+ * levels of detail alike.
  */
 
 const TROUSERS: ReadonlySet<string> = new Set(["pants", "pants_high"]);
+const ABOVE: ReadonlySet<string> = new Set(["belt", "jersey"]);
 
 /** How far a weight spreads along the cloth, in metres. */
 const SPREAD = 0.09;
-/** Heights in metres: nothing moves at the knee, everything between, nothing at the belt. */
-const [KNEE, THIGH, HIP, BELT] = [0.62, 0.72, 1.0, 1.06];
+/** Heights in metres: below the first the knee's own weights stay, from the second on ours count. */
+const [KNEE, THIGH] = [0.62, 0.72];
+/** The waistband stays on the pelvis: the spreading fades out between these heights. */
+const [HIP, BELT] = [1.0, 1.06];
+/** Above the waistband a jersey gets its own weights back, all of them by the lowest ribs. */
+const [WAIST, RIBS] = [1.06, 1.26];
+/** The division runs from the crotch outward and up to the hip joints. */
+const CROTCH = 0.85;
+const RISE = 0.3;
 /** Shorter edges count as this long, so that no place takes more than 0.8 from its neighbors. */
 const SHORTEST = 0.02;
 const STEP = 0.2 * SHORTEST ** 2;
@@ -69,8 +80,8 @@ const spotsOf = (part: Skinned, place: Uint16Array, places: number): Spots => {
   const [spots, own, start, neighbor, share]: number[][] = [[], [], [0], [], []];
   near.forEach((others, p) => {
     const [x, y, z] = at(p);
-    const free = ramp(y, KNEE, THIGH) * (1 - ramp(y, HIP, BELT));
-    if (!free || !others.size) return;
+    const free = 1 - ramp(y, HIP, BELT);
+    if (y < KNEE || !free || !others.size) return;
     const pull = Array.from(others, (other) => {
       const [ox, oy, oz] = at(other);
       const apart = (x - ox) ** 2 + (y - oy) ** 2 + (z - oz) ** 2;
@@ -110,39 +121,85 @@ const spread = (weights: Float32Array<ArrayBuffer>, spots: Spots): Float32Array 
   return now;
 };
 
-/** The part with its weights spread out around the hips; anything but trousers stays as it is. */
+const bone = (name: string) => RIG_BONES.indexOf(name);
+const PELVIS = bone("pelvis");
+const LEGS = [
+  { hip: bone("hip_l"), thigh: bone("thigh_l") },
+  { hip: bone("hip_r"), thigh: bone("thigh_r") },
+] as const;
+const OURS: ReadonlySet<number> = new Set([
+  PELVIS,
+  bone("spine_01"),
+  ...LEGS.flatMap((leg) => [leg.hip, leg.thigh]),
+]);
+
+/** Gives a vertex these bones. It holds four: the largest ones, made whole again. */
+const settle = (part: Skinned, i: number, carried: ReadonlyMap<number, number>): void => {
+  const kept = [...carried].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const sum = kept.reduce((all, [, weight]) => all + weight, 0);
+  if (!sum) return;
+  for (let k = 0; k < 4; k++) {
+    const [index, weight] = kept[k] ?? [PELVIS, 0];
+    part.skinIndex[i * 4 + k] = index;
+    part.skinWeight[i * 4 + k] = weight / sum;
+  }
+};
+
+/** Holds the bottom of a jersey, and the belt, to the pelvis like the waistband they lie against. */
+const holdWaist = <T extends Skinned>(part: T): T => {
+  const held = { ...part, skinIndex: part.skinIndex.slice(), skinWeight: part.skinWeight.slice() };
+  for (let i = 0; i < part.count; i++) {
+    const free = ramp(part.position[i * 3 + 1], WAIST, RIBS);
+    if (free === 1) continue;
+    const carried = new Map([[PELVIS, 1 - free]]);
+    for (let k = i * 4; k < i * 4 + 4; k++)
+      carried.set(
+        part.skinIndex[k],
+        (carried.get(part.skinIndex[k]) ?? 0) + free * part.skinWeight[k],
+      );
+    settle(held, i, carried);
+  }
+  return held;
+};
+
+/** The part with its weights set right around the hips; heads, hands and the like stay as they are. */
 export const easeHips = <T extends Skinned>(name: string, part: T): T => {
+  if (ABOVE.has(name)) return holdWaist(part);
   if (!TROUSERS.has(name)) return part;
   const { place, places } = placesOf(part);
   const spots = spotsOf(part, place, places);
-  const bones = [...new Set(part.skinIndex)];
-  const weights = bones.map((bone) => {
-    const now = new Float32Array(places);
+  // How much of each place goes with the left leg, and with the right one; the rest is the pelvis's.
+  const legs = [1, -1].map((side) => {
+    const share = new Float32Array(places);
     for (let i = 0; i < part.count; i++) {
-      let weight = 0;
-      for (let k = i * 4; k < i * 4 + 4; k++)
-        if (part.skinIndex[k] === bone) weight += part.skinWeight[k];
-      now[place[i]] = weight;
+      const [x, y] = part.position.subarray(i * 3);
+      share[place[i]] = Math.sign(x) === side && y < CROTCH + RISE * Math.abs(x) ? 1 : 0;
     }
-    return spread(now, spots);
+    return spread(share, spots);
   });
 
-  const skinIndex = part.skinIndex.slice();
-  const skinWeight = part.skinWeight.slice();
-  const changed = new Set(spots.place);
+  const eased = { ...part, skinIndex: part.skinIndex.slice(), skinWeight: part.skinWeight.slice() };
   for (let i = 0; i < part.count; i++) {
-    if (!changed.has(place[i])) continue;
-    // A vertex holds four bones: the largest ones, made whole again.
-    const kept = bones
-      .map((bone, b) => ({ bone, weight: weights[b][place[i]] }))
-      .sort((a, b) => b.weight - a.weight)
-      .slice(0, 4);
-    const sum = kept.reduce((all, { weight }) => all + weight, 0);
-    if (!sum) continue;
-    kept.forEach(({ bone, weight }, k) => {
-      skinIndex[i * 4 + k] = bone;
-      skinWeight[i * 4 + k] = weight / sum;
+    const mix = ramp(part.position[i * 3 + 1], KNEE, THIGH);
+    if (!mix) continue;
+    const carried = new Map<number, number>();
+    const carry = (index: number, weight: number) =>
+      carried.set(index, (carried.get(index) ?? 0) + weight);
+    let ours = 0;
+    for (let k = i * 4; k < i * 4 + 4; k++) {
+      const [index, weight] = [part.skinIndex[k], part.skinWeight[k]];
+      if (OURS.has(index)) ours += weight * mix;
+      carry(index, OURS.has(index) ? weight * (1 - mix) : weight);
+    }
+    const [left, right] = legs.map((share) => share[place[i]]);
+    const pelvis = 1 - left - right;
+    // The hip bone turns half as far as the thigh, so it takes the places in between.
+    carry(PELVIS, ours * pelvis ** 2);
+    [left, right].forEach((share, side) => {
+      carry(LEGS[side].hip, ours * 2 * pelvis * share);
+      carry(LEGS[side].thigh, ours * share * (left + right));
     });
+    settle(eased, i, carried);
   }
-  return { ...part, skinIndex, skinWeight };
+  return eased;
 };

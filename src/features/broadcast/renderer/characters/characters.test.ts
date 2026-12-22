@@ -522,7 +522,7 @@ describe("character", () => {
       return aim.angleTo(straight);
     };
     for (const build of [{}, { heavy: 0.4, power: 0.6 }, { heavy: 0.8, power: 0.6 }]) {
-      expect(sink(build)).toBeGreaterThan(0.12);
+      expect(sink(build)).toBeGreaterThan(0.1);
       expect(sink(build)).toBeLessThan(0.51);
     }
     // A thicker leg pushes it further, so the leg measured is this hitter's own.

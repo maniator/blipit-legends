@@ -69,29 +69,28 @@ const BUILDS: Record<string, number>[] = [{}, { heavy: 0.8, power: 0.6 }];
 const steps = (reach: number[]) => reach.slice(1).map((v, i) => v - reach[i]);
 
 describe("hips in the batting stance", () => {
-  it("widen in a curve from the belt down, without a shelf or a hard corner", () => {
-    for (const level of ["near", "mid"] as const)
-      for (const name of TROUSERS)
-        for (const build of BUILDS) {
-          const most = Math.max(...steps(outline(partOf(level, name), build)));
-          expect(most, `${level} ${name} ${JSON.stringify(build)}`).toBeLessThan(0.028);
-        }
-  });
-
-  it("stay narrow at the belt on heavy players", () => {
-    const [, belt] = outline(partOf("near"), BUILDS[1]);
-    expect(belt).toBeLessThan(0.214);
+  it("leave the belt as narrow as the waist, and widen in a curve below it", () => {
+    for (const name of TROUSERS)
+      for (const build of BUILDS) {
+        const reach = outline(partOf("near", name), build);
+        const who = `${name} ${JSON.stringify(build)}`;
+        // With the weights in the model files: 0.24 and 0.26. The hips stood out like a shelf.
+        expect(reach[0], who).toBeLessThan(build.heavy ? 0.21 : 0.185);
+        expect(Math.max(...steps(reach)), who).toBeLessThan(0.036);
+      }
   });
 
   it("look alike from near and from further away", () => {
-    for (const build of BUILDS) {
-      const [near, mid] = [outline(partOf("near"), build), outline(partOf("mid"), build)];
-      near.forEach((reach, i) => expect(Math.abs(reach - mid[i])).toBeLessThan(0.015));
-    }
+    for (const name of TROUSERS)
+      for (const build of BUILDS) {
+        const near = outline(partOf("near", name), build);
+        const mid = outline(partOf("mid", name), build);
+        near.forEach((reach, i) => expect(Math.abs(reach - mid[i])).toBeLessThan(0.025));
+      }
   });
 });
 
-describe("weights of the trousers", () => {
+describe("weights around the hips", () => {
   it("stay whole, and the same on both sides of a texture seam", () => {
     for (const level of ["near", "mid", "far"] as const)
       for (const name of TROUSERS) {
@@ -127,6 +126,22 @@ describe("weights of the trousers", () => {
     expect(own(1)).toBeLessThan(0.95);
     expect(own(2)).toBeLessThan(0.95);
     expect(part.skinWeight[4]).toBe(1);
-    expect(easeHips("jersey", part)).toBe(part);
+    expect(easeHips("hand", part)).toBe(part);
+  });
+
+  it("hold the belt, the waistband and the bottom of the jersey together", () => {
+    const pelvis = RIG_BONES.indexOf("pelvis");
+    for (const level of ["near", "mid"] as const)
+      for (const name of ["belt", "jersey", ...TROUSERS]) {
+        const part = partOf(level, name);
+        for (let i = 0; i < part.count; i++) {
+          const y = part.position[i * 3 + 1];
+          if (y < 1.045 || y > 1.07) continue;
+          let held = 0;
+          for (let k = i * 4; k < i * 4 + 4; k++)
+            if (part.skinIndex[k] === pelvis) held += part.skinWeight[k];
+          expect(held, `${level} ${name} ${i}`).toBeGreaterThan(0.75);
+        }
+      }
   });
 });

@@ -12,7 +12,7 @@ type Profile = readonly (readonly [at: number, gain: number])[];
  */
 // prettier-ignore
 const LIMBS: Record<string, { from: string; to: string; gain: Profile }> = {
-  thigh: { from: "thigh_l", to: "calf_l", gain: [[-0.1, 0.06], [0.2, 0.1], [0.45, 0.15], [0.8, 0.1], [1, 0.07]] },
+  thigh: { from: "thigh_l", to: "calf_l", gain: [[-0.1, -0.03], [0.2, 0.04], [0.45, 0.15], [0.8, 0.1], [1, 0.07]] },
   calf: { from: "calf_l", to: "foot_l", gain: [[0, 0.07], [0.3, 0.15], [0.7, 0.07], [0.95, 0]] },
   upperarm: { from: "upperarm_l", to: "lowerarm_l", gain: [[0, 0.1], [0.45, 0.17], [1, 0.12]] },
   lowerarm: { from: "lowerarm_l", to: "hand_l", gain: [[0, 0.12], [0.25, 0.2], [0.6, 0.13], [0.95, 0]] },
@@ -21,7 +21,7 @@ const LIMBS: Record<string, { from: string; to: string; gain: Profile }> = {
 /** The trunk, by height in metres: sideways, forward and backward. */
 // prettier-ignore
 const TRUNK: Record<"side" | "front" | "back", Profile> = {
-  side: [[0.85, 0.05], [0.97, 0.06], [1.1, 0.07], [1.3, 0.11], [1.45, 0.08], [1.55, 0]],
+  side: [[0.85, -0.03], [0.97, 0], [1.1, 0.07], [1.3, 0.11], [1.45, 0.08], [1.55, 0]],
   front: [[0.9, 0.05], [1.1, 0.08], [1.35, 0.1], [1.5, 0]],
   back: [[0.82, 0.22], [0.95, 0.24], [1.1, 0.08], [1.35, 0.14], [1.5, 0.06], [1.56, 0]],
 };
