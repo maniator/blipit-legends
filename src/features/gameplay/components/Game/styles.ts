@@ -71,10 +71,14 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
     overflow: hidden;
     padding: ${({ theme }) => theme.spacing.lg};
   }
+  /* Too short for all the controls at once. */
+  ${mq.phoneLandscape} {
+    overflow-y: auto;
+  }
 
   ${mq.mobile} {
     height: 100dvh;
-    overflow: hidden;
+    overflow: hidden auto;
     overflow-anchor: none;
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
     padding-bottom: calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
@@ -129,32 +133,6 @@ export const LoadingScreen = styled.p`
   text-align: center;
   margin: ${({ theme }) => theme.spacing.s48} auto;
   font-family: monospace;
-`;
-
-export const DbResetNotice = styled.div`
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 9999;
-  background: ${({ theme }) => theme.colors.bgWarn};
-  color: ${({ theme }) => theme.colors.textPrimary};
-  padding: ${({ theme }) => theme.spacing.s10} ${({ theme }) => theme.spacing.lg};
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing.md};
-  font-size: ${({ theme }) => theme.fontSizes.subLg};
-
-  button {
-    background: none;
-    border: 1px solid ${({ theme }) => theme.colors.borderWhiteAlpha};
-    color: ${({ theme }) => theme.colors.textPrimary};
-    cursor: pointer;
-    padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.sm};
-    border-radius: ${({ theme }) => theme.radii.sm};
-    font-size: ${({ theme }) => theme.fontSizes.bodyLg};
-  }
 `;
 
 /**

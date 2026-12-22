@@ -94,6 +94,8 @@ yarn build         # Production build to dist/
 | High-value change engineering sign-off                   | `bmad-agent-architect` (Winston)                                                   | CR                    |
 | Story implementation, feature coding                     | `bmad-agent-dev` (Amelia)                                                          | —                     |
 | Code review on any change                                | `bmad-code-review` skill + `bmad-party-mode` skill (both mandatory, in that order) | —                     |
+| Game review (play it; look, feel and baseball)           | `blipit-game-review` skill, not run by the author                                  | —                     |
+| One reviewer's view (TV director, umpire, players, fans) | see `.agents/skills/blipit-game-review/references/reviewers.md`                    | —                     |
 | Simulation correctness bug (broken/impossible state)     | `bmad-agent-dev` (Amelia)                                                          | SC                    |
 | RxDB schema change, migration                            | `bmad-agent-dev` (Amelia)                                                          | RX                    |
 | Safe refactor (behavior-preserving)                      | `bmad-agent-dev` (Amelia)                                                          | SR                    |

@@ -1,3 +1,4 @@
+import { contactOf } from "@feat/broadcast/timeline/contact";
 import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
 import type { ActorRole, Pacing, PlayScript, Shot } from "@feat/broadcast/timeline/types";
 
@@ -24,9 +25,6 @@ export interface ReplayOptions {
   /** A manager decision waits for an answer. */
   deciding: boolean;
 }
-
-const contactOf = ({ cues }: PlayScript): number | null =>
-  cues.find((cue) => cue.kind === "sound" && cue.sound.startsWith("bat_"))?.t ?? null;
 
 const clip = (
   script: PlayScript,
@@ -75,7 +73,7 @@ const clipsOf = (script: PlayScript): Clip[] => {
         shot: BATTER,
       }),
     ];
-  if (contact === null) return [];
+  if (contact === Infinity) return [];
   if (event.result === "homerun")
     return [
       swing(script, contact),

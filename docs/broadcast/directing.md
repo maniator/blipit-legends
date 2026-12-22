@@ -46,7 +46,11 @@ of more than one and a half picture heights.
 - With a runner on second, the first pitch to a batter opens wide enough to include him.
 - Between pitches a picture lasts four seconds or more, and leaves pitcher and batter only for a
   reason: a runner, the dugout, a tense face.
-- On contact, high home follows the ball; then the fielder going after it; then the runner.
+- On contact, high home follows the ball; then the fielder going after it until he has it; then
+  the runner.
+- The cut to the fielder goes by how long the ball stays up, which everybody can see, and never by
+  how the play ends. A cut that only came on hits would give them away.
+- The camera on a pitch does not move before bat meets ball, not even on a foul.
 - After an out, the fielder who made it.
 - Never two crowd pictures in a row.
 
@@ -54,10 +58,11 @@ of more than one and a half picture heights.
 
 `director/replays.ts` picks the plays, `director/Director.ts` shows them. Home runs, extra-base
 hits, steals, big outs and some strikeouts come back in slow motion from a camera that was not on
-the air. A band in the home team's colors covers the cut.
+the air, nor right beside it. Plays at first and third are seen from across the field, because the
+net in front of the near seats would cut through the picture. A band in the home team's colors covers the cut.
 
 They never run while a manager has to decide, at Fast or Instant, in a camera the viewer picked,
-or for the end of the game. Any press ends one, and still does what it normally does. "Show replays
+while the page is hidden, or for the end of the game. Any press ends one, and still does what it normally does. "Show replays
 automatically" in the settings turns them off.
 
 ## What keeps it this way

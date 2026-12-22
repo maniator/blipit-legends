@@ -1,9 +1,11 @@
+import { sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { filmGame } from "../regressions/games.testHelper";
-import { castScript, castShot } from "../renderer/cameras/casting";
+import { castPlanned, castReplay } from "../renderer/cameras/casting";
+import { STATIONS } from "../renderer/cameras/stations";
 import type { DirectorListener } from "./Director";
 import { Director, REPLAY_COMES_IN } from "./Director";
 import { replaysFor } from "./replays";
@@ -41,15 +43,30 @@ describe("Plays shown again by themselves", () => {
         expect(from).toBeGreaterThanOrEqual(0);
         expect(to).toBeLessThanOrEqual(script.duration);
         expect(to).toBeGreaterThan(from);
-        const onAir = script.shots.findLastIndex(({ t }) => t <= (from + to) / 2);
-        const again = castShot(script, { t: from, ...shot! }, { until: to });
-        const sameView =
-          script.shots[onAir].kind === shot!.kind &&
-          script.shots[onAir].subject === shot!.subject &&
-          castScript(script)[onAir] === again;
-        expect(sameView, `#${script.event.seq} ${shot!.kind}`).toBe(false);
+        const name = `#${script.event.seq} ${shot!.kind}`;
+        const again = castReplay(script, { t: from, ...shot! }, to)!;
+        script.shots.forEach(({ t }, i) => {
+          const live = castPlanned(script, i);
+          if (!live || t >= to || (script.shots[i + 1]?.t ?? Infinity) <= from) return;
+          const metres = Math.hypot(...STATIONS[live].map((v, k) => v - STATIONS[again][k]));
+          expect(metres, `${name}: ${again} after ${live}`).toBeGreaterThan(8);
+        });
       }
     }
+  });
+
+  it("look down on a base from across the field, clear of the net in front of the seats", () => {
+    let bases = 0;
+    for (const script of [...big, ...filmGame(11), ...filmGame(3)])
+      for (const { from, to, shot } of replaysFor(script, LIKE_TV) ?? []) {
+        if (shot!.kind !== "infield_high" || shot!.subject === "ball") continue;
+        const { at } = sampleRoot(script.actors.find(({ role }) => role === shot!.subject)!, to);
+        if (Math.abs(at[0]) < 10) continue;
+        bases++;
+        const [x] = STATIONS[castReplay(script, { t: from, ...shot! }, to)!];
+        expect(Math.sign(x)).toBe(-Math.sign(at[0]));
+      }
+    expect(bases).toBeGreaterThan(0);
   });
 
   it("are left out at Fast and Instant, on request, and while a manager has to decide", () => {
@@ -163,6 +180,22 @@ describe("The director's automatic replays", () => {
     bring(director);
     director.setPacing(pacing);
     expect(director.snapshot()).toMatchObject({ replaying: false, replayComing: false });
+  });
+
+  it("ends when the game is paused, even halfway through its wipe", () => {
+    const { director } = afterBigPlay();
+    director.setPaused(true);
+    expect(director.snapshot()).toMatchObject({ replaying: false, replayComing: false });
+  });
+
+  it("is all that a skip ends: the play waiting behind it is still shown", () => {
+    const { director, next } = afterBigPlay();
+    bring(director);
+    director.enqueue([next]);
+    director.skip();
+    director.advance(0.05);
+    expect(director.frame()?.script.event).toBe(next);
+    expect(director.snapshot().settled).toBe(false);
   });
 
   it("is skipped by a skip, and does not silence the announcers", () => {

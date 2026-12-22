@@ -230,7 +230,7 @@ export const createFences = (
   for (const u of stops(from, to, 9))
     metal.beam(at(u, 0.2, 0), at(u, 0.2, NET_HEIGHT), 0.07, "#24292b");
   const rope = span(from, to, 0.2, NET_HEIGHT, 3);
-  rope.slice(1).forEach((p, i) => metal.beam(rope[i]!, p, 0.03, "#24292b"));
+  rope.slice(1).forEach((p, i) => metal.beam(rope[i]!, p, 0.012, "#24292b"));
   for (const [a, b] of pens) {
     const top = span(a, b, 0, FENCE_HEIGHT);
     top.slice(1).forEach((p, i) => metal.beam(top[i]!, p, 0.07, "#e8c22e"));

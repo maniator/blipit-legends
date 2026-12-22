@@ -204,7 +204,8 @@ const FRAMES: Record<ShotKind, Frame> = {
     const [x, z] = focus ?? dugoutSpot(battingTeam);
     return {
       position: across("high_home", station),
-      target: [x * 1.12, 3.4, z * 1.12],
+      // Above the wall and the dugout roofs, so that people fill the picture.
+      target: [x * 1.12, 5.3, z * 1.12],
       span: [8.5, 4.8],
     };
   },

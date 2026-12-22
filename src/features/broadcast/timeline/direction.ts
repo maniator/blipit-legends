@@ -102,8 +102,29 @@ const boothOpening = (kind: Assembly["kind"]) => {
   return kind === "new_batter" ? ("matchup" as const) : ("between_pitches" as const);
 };
 
-/** Seconds after contact to look at the outfielder, and before a home run lands to look away. */
-const CHASE = { after: 2.4, leaves: 1.1 };
+/**
+ * Seconds after contact to look at the outfielder, and the least that look must last while the
+ * ball is still up.
+ */
+const CHASE = { after: 2.4, atLeast: 1.3 };
+
+/** When a batted ball first comes down, clears the wall or is caught, and when somebody has it. */
+const flightOf = ({ ball, revealAt }: ScriptDraft, contactAt: number) => {
+  const hit = ball.find(({ kind, t0 }) => kind === "flight" && t0 >= contactAt - 0.01);
+  const held = ball.find(({ kind, t0 }) => kind === "held" && t0 > contactAt);
+  return { down: Math.min(hit?.t1 ?? contactAt, revealAt), gathered: held?.t0 ?? null };
+};
+
+/**
+ * When to go to whoever is after a ball hit past the infield, or null to stay with the ball. It
+ * goes by what everybody can see, how long the ball stays up, and never by how the play ends: a
+ * cut that only came on hits would give them away.
+ */
+const chaseAt = (contactAt: number, down: number, caught: boolean): number | null => {
+  const t = contactAt + CHASE.after;
+  if (down >= t + CHASE.atLeast) return t;
+  return caught ? null : Math.max(t, down + 0.3);
+};
 
 /** Follow the ball once it is hit. */
 export const directContact = (
@@ -117,23 +138,22 @@ export const directContact = (
   draft.shot({ t: contactAt + 0.32, kind: cover, subject: "ball" });
   // Late in a fly ball the story is whoever is running under it.
   const under = draft.hit?.fielder;
-  const flight = draft.revealAt - contactAt;
-  if (event.result === "fly_out" && deep && under && flight > 3)
-    draft.shot({ t: draft.revealAt - 1.9, kind: cover, subject: under });
-  if (event.result !== "fly_out" && deep && under?.endsWith("F") && flight > CHASE.after + 1.5) {
+  const { down, gathered } = flightOf(draft, contactAt);
+  const chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
+  if (under && chase !== null && draft.revealAt > chase + 1) {
     // Past the infield there is only grass around the ball: show who is going after it.
-    draft.shot({ t: contactAt + CHASE.after, kind: "outfield_high", subject: under });
-    if (event.result === "homerun")
-      draft.shot({ t: draft.revealAt - CHASE.leaves, kind: cover, subject: "ball" });
+    draft.shot({ t: chase, kind: "outfield_high", subject: under });
+    // Over the wall it goes: where does it land?
+    if (event.result === "homerun") draft.shot({ t: draft.revealAt, kind: cover, subject: "ball" });
   }
   // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing. A triple
   // is about whether he keeps going, so it stays with him from second base on.
-  if (event.result === "double" || event.result === "triple")
-    draft.shot({
-      t: Math.max(contactAt + 2.4, draft.revealAt - (event.result === "triple" ? 5 : 2.2)),
-      kind: "runner",
-      subject: "batter",
-    });
+  if (event.result === "double" || event.result === "triple") {
+    const race = draft.revealAt - (event.result === "triple" ? 5 : 2.2);
+    // Not before the ball is picked up, if that leaves time for the race to the bag.
+    const picked = Math.min(draft.revealAt - 1.6, (gathered ?? race) + 0.5);
+    draft.shot({ t: Math.max(down + 0.3, race, picked), kind: "runner", subject: "batter" });
+  }
   // Once the ball is on its way back in, the question is whether the hitter tries for more.
   if (event.result === "single" && deep)
     draft.shot({
@@ -163,6 +183,7 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   draft.cue({ t: t + (announced ? PA_CHANGE_SECONDS : 0.05), kind: "booth", beat: "result" });
   if (event.kind !== "pitch" && event.kind !== "steal") return;
   const big = draft.significance;
+  const homer = event.kind === "pitch" && event.result === "homerun";
   const offense = event.battingTeam;
   const defense = (1 - offense) as 0 | 1;
   const good = event.kind === "steal" ? event.success : event.outs === 0 && event.result !== null;
@@ -187,7 +208,10 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
       draft.cue({ t: t + 1, kind: "organ", piece: "strikeout", maxDuration: 4 });
     else if (event.runs > 0) draft.cue({ t: t + 1, kind: "organ", piece: "run", maxDuration: 6 });
   }
-  if (big >= 0.25) draft.cue({ t: t + 3, kind: "booth", beat: "aftermath" });
+  // A run needs the time for who scored and what the score is. After a home run there is plenty.
+  const runs = event.runs > 0;
+  if (big >= 0.25 && (!runs || homer))
+    draft.cue({ t: t + (runs && pacing !== "fast" ? 7 : 3), kind: "booth", beat: "aftermath" });
 };
 
 /** Seconds a face is on the air. */

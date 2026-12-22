@@ -10,18 +10,14 @@ import type {
 } from "@feat/broadcast/renderer/types";
 import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { CrowdReaction, PlayScript, Shot } from "@feat/broadcast/timeline/types";
-import {
-  ACESFilmicToneMapping,
-  PCFSoftShadowMap,
-  PerspectiveCamera,
-  Scene,
-  WebGLRenderer,
-} from "three";
+import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
 import type { CameraMode } from "../cameras/CameraRig";
 import { CameraRig } from "../cameras/CameraRig";
 import { FreeCamera } from "../cameras/FreeCamera";
-import { focusFor, PictureFinish } from "../finish/PictureFinish";
+import { loadFilm } from "../finish/filmCurve";
+import { type Focus, focusFor } from "../finish/focus";
+import { PictureFinish } from "../finish/PictureFinish";
 import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
 import { FrameGovernor } from "./FrameGovernor";
@@ -79,6 +75,7 @@ export class BroadcastScene {
   private readonly governor: FrameGovernor;
   private readonly finish: PictureFinish | null;
   private free: FreeCamera | null = null;
+  private calm: boolean;
   private clock = 0;
   private size: readonly [number, number] | null = null;
   private resized = false;
@@ -104,6 +101,8 @@ export class BroadcastScene {
     this.camera.lookAt(0, 0, -42);
     this.camera.fov = 48;
     this.camera.updateProjectionMatrix();
+    this.calm = options.reducedMotion;
+    this.rig.steady = options.reducedMotion;
     park.setReducedMotion(options.reducedMotion);
   }
 
@@ -115,14 +114,13 @@ export class BroadcastScene {
       antialias: quality === "low",
       powerPreference: "high-performance",
     });
-    // Compresses bright sun the way film does; without it whites clip and shadows turn grey.
-    renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1;
+    loadFilm(renderer);
     renderer.shadowMap.enabled = quality !== "low";
     renderer.shadowMap.type = PCFSoftShadowMap;
     const scene = new Scene();
     let park: Ballpark | null = null;
     let library: CharacterLibrary | null = null;
+    let created: BroadcastScene | null = null;
     try {
       const { looks: teams, timeOfDay, identity, baseUrl } = options;
       const people = parts.loadCharacterLibrary
@@ -142,19 +140,42 @@ export class BroadcastScene {
       ]);
       signal.throwIfAborted();
       onProgress?.(0.9);
-      const created = new BroadcastScene(renderer, park, library, options, scene);
-      await created.actors.rehearse(() =>
-        warmUp(renderer, { scene, camera: created.camera, signal }),
-      );
+      const opened = new BroadcastScene(renderer, park, library, options, scene);
+      created = opened;
+      await opened.actors.rehearse(async () => {
+        const into = opened.finish?.exposure ?? null;
+        await warmUp(renderer, { scene, camera: opened.camera, into, signal });
+        signal.throwIfAborted();
+        opened.rehearse();
+      });
       signal.throwIfAborted();
       onProgress?.(1);
-      return created;
+      return opened;
     } catch (error) {
-      park?.dispose();
-      library?.dispose();
-      renderer.dispose();
+      if (created) created.dispose();
+      else {
+        park?.dispose();
+        library?.dispose();
+        renderer.dispose();
+      }
       throw error;
     }
+  }
+
+  /**
+   * Draws one picture behind the loading bar. Shadows, the finish and geometry only get ready by
+   * being drawn, and doing it now keeps that work out of the first picture of the game.
+   */
+  private rehearse(): void {
+    const { clientWidth, clientHeight } = this.options.canvas;
+    this.resize(clientWidth, clientHeight);
+    this.applySize();
+    this.park.update(this.clock, 0, this.camera);
+    // A soft background takes a pass of its own, so ask for one.
+    this.draw({ metres: this.rig.metres, blur: 1 }, 0);
+    // The stand-ins are not part of the show.
+    this.renderer.setRenderTarget(null);
+    this.renderer.clear();
   }
 
   private handleLost = (event: Event): void => {
@@ -196,6 +217,8 @@ export class BroadcastScene {
   }
 
   setReducedMotion(reduced: boolean): void {
+    this.calm = reduced;
+    this.rig.steady = reduced;
     this.park.setReducedMotion(reduced);
   }
 
@@ -236,14 +259,17 @@ export class BroadcastScene {
       this.ball.update(sampleBall(frame.script, frame.time), held, this.camera);
     }
     this.park.update(this.clock, dt, this.camera);
-    this.renderer.info.reset();
-    if (!this.finish) {
-      this.renderer.render(this.scene, this.camera);
-      return;
-    }
     const focus = focusFor(this.rig.metres, this.camera.fov);
     // Whoever flies the camera decides what to look at, so nothing is left soft.
-    this.finish.render(this.scene, this.camera, this.free ? { ...focus, strength: 0 } : focus);
+    // Nor does it streak, and neither for viewers who asked for less motion.
+    this.draw(this.free ? { ...focus, blur: 0 } : focus, this.free || this.calm ? 0 : dt);
+  }
+
+  private draw(focus: Focus, dt: number): void {
+    const { scene, camera } = this;
+    this.renderer.info.reset();
+    if (this.finish) this.finish.render({ scene, camera, focus, dt });
+    else this.renderer.render(scene, camera);
   }
 
   /** Real frame durations in, resolution changes out. */

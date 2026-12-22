@@ -78,6 +78,9 @@ export const getSeed = (): number | null => {
   return seed;
 };
 
+/** The current seed, or null if none is set. Unlike `getSeed()`, never starts a new generator. */
+export const peekSeed = (): number | null => seed;
+
 export const random = (): number => {
   if (!rng) {
     initSeed();

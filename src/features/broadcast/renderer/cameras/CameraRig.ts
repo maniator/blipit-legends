@@ -64,6 +64,11 @@ export class CameraRig {
   /** How far the aim still is from where it should be, after a jump in what it follows. */
   private drift = [0, 0, 0, 0];
   private returning = 0;
+  /** Seconds this camera's operator has been holding it, across plays but not across pauses. */
+  private held = 0;
+  private last: { script: PlayScript; time: number } | null = null;
+  /** For viewers who asked for less motion. */
+  steady = false;
   /** Distance to what the shot is about, for focusing the lens. */
   metres = 40;
 
@@ -78,7 +83,8 @@ export class CameraRig {
     let { kind } = directed;
     if (mode !== "auto") kind = mode;
     else if (!directing) kind = REPLAY_ANGLES[script.event.seq % REPLAY_ANGLES.length];
-    const shot: Shot = directing ? directed : { ...directed, kind, subject: "ball" };
+    // Someone else's idea of a close-up or a slow push says nothing about this camera.
+    const shot: Shot = directing ? directed : { t: directed.t, kind, subject: "ball" };
 
     const upright = this.camera.aspect < 0.85;
     const until = script.shots.find(({ t }) => t > directed.t)?.t ?? Infinity;
@@ -88,6 +94,7 @@ export class CameraRig {
       until: directing && !own ? until : Infinity,
       upright,
       fresh: directing,
+      again: replaying,
     };
     const handover = !this.operator?.serves(assignment);
     if (!this.operator || handover) this.operator = new Operator(assignment);
@@ -113,7 +120,9 @@ export class CameraRig {
 
     const [x, y, z] = this.aim;
     const loose = LOCKED.has(kind) ? WANDER.locked : WANDER.hand;
-    const [aside, up, zoom] = wander(time, script.event.seq + kind.length);
+    if (this.last?.script !== script || this.last.time !== time) this.held += dt;
+    this.last = { script, time };
+    const [aside, up, zoom] = this.steady ? [0, 0, 0] : wander(this.held, kind.length);
     const fov = this.aim[3] * (1 + zoom * WANDER.breath * (loose / WANDER.hand));
     const [dx, dz] = [x - position[0], z - position[2]];
     const ground = Math.max(1e-3, Math.hypot(dx, dz));

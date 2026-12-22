@@ -6,7 +6,13 @@ import OfflineSection from "../OfflineSection";
 import type { AlertControls, PictureControls, VoiceControls } from "../props";
 import QualityField from "../QualityField";
 import type { BroadcastSettings } from "../settings";
-import { CAMERA_OPTIONS, CHANNELS, PACING_OPTIONS, TIME_OPTIONS } from "../settings";
+import {
+  CAMERA_OPTIONS,
+  CHANNELS,
+  effectiveVolume,
+  PACING_OPTIONS,
+  TIME_OPTIONS,
+} from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
 import VoicePackSection from "../VoicePackSection";
 import { Channel, Check, Field, Group, GroupTitle, Keys } from "./styles";
@@ -72,7 +78,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
         <GroupTitle>Commentary</GroupTitle>
         <AnnouncerField settings={settings} onChange={onChange} />
         {toggle("captions", "Captions")}
-        <VoicePackSection voice={voice} />
+        <VoicePackSection voice={{ ...voice, muted: effectiveVolume(settings, "booth") === 0 }} />
       </Group>
       <Group>
         <GroupTitle>Broadcast</GroupTitle>

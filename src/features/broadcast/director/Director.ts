@@ -413,8 +413,9 @@ export class Director {
     this.reveal(script);
   }
 
-  /** Ends the current play at once; its outcome becomes public. */
+  /** Ends the current play at once; its outcome becomes public. A replay of its own goes first. */
   skip(): void {
+    if (this.dropAutoReplay()) return;
     this.coming = null;
     if (this.replayState) this.endReplay();
     if (this.playing) this.skipCurrent();
@@ -423,6 +424,8 @@ export class Director {
 
   setPaused(paused: boolean): void {
     if (paused !== this.paused) this.replayPaused = paused;
+    // Pausing is for looking at the game, not at a replay or at half of its wipe.
+    if (paused) this.dropAutoReplay();
     this.paused = paused;
     this.revealManagerMoves();
     this.publish();

@@ -1,5 +1,8 @@
 import * as React from "react";
 
+import { playName, track } from "@feat/broadcast/analytics/events";
+import { useBroadcastAnalytics } from "@feat/broadcast/analytics/useBroadcastAnalytics";
+import { useStuckReport } from "@feat/broadcast/analytics/useStuckReport";
 import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
 import MatchupStrip from "@feat/broadcast/components/MatchupStrip";
 import type {
@@ -15,6 +18,7 @@ import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { Director } from "@feat/broadcast/director/Director";
 import { replaysFor } from "@feat/broadcast/director/replays";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
+import { useAutoReplay } from "@feat/broadcast/hooks/useAutoReplay";
 import {
   autoQuality,
   useBroadcastLoop,
@@ -87,12 +91,6 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   soundRef.current = sound;
   const deciding = live.pendingDecision !== null;
   const replayOptions = React.useRef({ pacing: settings.pacing, enabled: false, deciding });
-  replayOptions.current = {
-    pacing: settings.pacing,
-    // Someone who picked their own camera keeps it.
-    enabled: settings.replays && settings.camera === "auto",
-    deciding,
-  };
   const [director] = React.useState(() => {
     const seq = events[events.length - 1]?.seq ?? 0;
     const created = new Director(
@@ -164,33 +162,6 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
   React.useEffect(() => director.setPaused(paused), [director, paused]);
 
-  // Nothing holds up a manager, and nobody has to sit through a replay they did not ask for.
-  const autoReplay = show.clip?.kind === "auto";
-  const showingAgain = autoReplay || show.replayComing;
-  const wanted = replayOptions.current.enabled && !deciding;
-  React.useEffect(() => {
-    if (!wanted) director.dropAutoReplay();
-  }, [director, wanted, showingAgain]);
-  /** The press now under way took the picture back to live. */
-  const endedReplay = React.useRef(false);
-  React.useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    const press = () => {
-      endedReplay.current = director.dropAutoReplay();
-    };
-    stage.addEventListener("pointerdown", press, true);
-    window.addEventListener("keydown", press, true);
-    return () => {
-      stage.removeEventListener("pointerdown", press, true);
-      window.removeEventListener("keydown", press, true);
-    };
-  }, [director]);
-  // "Next play" during a replay means the next play, not the one after it.
-  const skip = () => {
-    if (!endedReplay.current) director.skip();
-    endedReplay.current = false;
-  };
   React.useEffect(() => {
     if (status.phase === "failed") onUnavailable(status.reason);
   }, [status, onUnavailable]);
@@ -208,9 +179,55 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     onPausedChange,
   });
 
+  const last = events[events.length - 1];
+  const countFrame = useBroadcastAnalytics({
+    settings,
+    status,
+    fullScreen: fullscreen.active,
+    popOut: floating.active,
+    paused,
+    managing: manager.controls?.managerMode === true,
+    gameOver: shown.gameOver,
+    // A finished game loaded from a save was not watched here.
+    finalPlay: shown.gameOver && last && "endsGame" in last && last.endsGame ? last.seq : null,
+  });
+  useStuckReport({
+    show,
+    last,
+    // Spectators have no manager controls, and their game starts by itself.
+    started: manager.controls?.gameStarted ?? true,
+    popOut: floating.active,
+    waitingForSomeone:
+      !ready ||
+      paused ||
+      (live.gameOver && show.settled) ||
+      !!live.pendingDecision ||
+      gate?.held === true,
+  });
+  const reportMoment = (moment: "skip" | "replay") => {
+    const script = director.frame()?.script;
+    if (script) track("broadcast_moment", { moment, play: playName(script.event) });
+  };
+
+  const hidden = useDocumentHidden();
+  const unseen = hidden && !floating.active;
+  replayOptions.current = {
+    pacing: settings.pacing,
+    // Someone who picked their own camera keeps it, and a page nobody sees must not wait for one.
+    enabled: settings.replays && settings.camera === "auto" && !unseen,
+    deciding,
+  };
+  const { autoReplay, skip } = useAutoReplay({
+    director,
+    show,
+    stage: stageRef,
+    wanted: replayOptions.current.enabled && !deciding,
+    onSkip: () => reportMoment("skip"),
+  });
+
   // While only the floating window can be seen, draw no more than it shows.
   const { size: floatingSize } = floating;
-  const onlyFloating = useDocumentHidden() && floating.active;
+  const onlyFloating = hidden && floating.active;
   React.useEffect(() => {
     const element = stageRef.current;
     if (!element || status.phase !== "ready") return;
@@ -252,6 +269,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     camera: settings.camera,
     floating: floating.active,
     onFrame: (scene) => {
+      countFrame();
       if (status.phase === "ready") floating.paint(status.canvas);
       const { position } = scene.camera;
       const forward = scene.camera.getWorldDirection(position.clone());
@@ -306,7 +324,12 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               paused,
               onPausedChange,
               onSkip: show.canSkip || autoReplay ? skip : null,
-              onReplay: show.canReplay ? () => director.startReplay() : null,
+              onReplay: show.canReplay
+                ? () => {
+                    director.startReplay();
+                    reportMoment("replay");
+                  }
+                : null,
               unfolding: show.unfolding,
             }}
             replay={replay}

@@ -1,9 +1,10 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
+import { contactOf } from "@feat/broadcast/timeline/contact";
 import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript, Shot } from "@feat/broadcast/timeline/types";
 
-import { castScript, castShot } from "./casting";
+import { castPlanned, castReplay } from "./casting";
 import type { Framing, ShotContext } from "./shots";
 import { frameShot } from "./shots";
 import type { Station } from "./stations";
@@ -19,6 +20,8 @@ const BEHIND = 0.6;
 const AHEAD = 0.75;
 /** Samples sit at fixed moments, so each is worked out once and none ever pops in or out. */
 const EVERY = 0.1;
+/** Seconds after contact until an operator is on top of the play. */
+const CATCHES_UP = 3;
 /** Close cameras set up for where a player is about to face and then hold that side. */
 const SETTLES = 1.2;
 /** Picture heights a second the view may slide by before the lens opens up. */
@@ -28,17 +31,6 @@ const PUSH = { wait: 0.7, takes: 2.6 };
 /** A camera with less time than this left after contact holds its picture and lets the cut come. */
 const WORTH_FOLLOWING = 1;
 
-const contactTimes = new WeakMap<PlayScript, number>();
-/** Last moment the ball leaves the bat, if it does, so cameras know when to follow it. */
-const contactTime = (script: PlayScript): number => {
-  let at = contactTimes.get(script);
-  if (at === undefined) {
-    const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"));
-    contactTimes.set(script, (at = contact ? contact.t : Infinity));
-  }
-  return at;
-};
-
 export interface Assignment {
   script: PlayScript;
   shot: Shot;
@@ -47,11 +39,13 @@ export interface Assignment {
   upright: boolean;
   /** Cut to at `shot.t`: nothing before that moment is this camera's business. */
   fresh: boolean;
+  /** Seen before, so everybody knows what is coming. */
+  again: boolean;
 }
 
 /** Where the ball is, or was last seen: a foul in the seats is gone but the camera stays with it. */
 const ballAt = (script: PlayScript, time: number): Vec3 | null => {
-  const contact = contactTime(script);
+  const contact = contactOf(script);
   for (let t = time; t > contact; t -= EVERY) {
     const ball = sampleBall(script, t);
     if (ball) return ball;
@@ -71,7 +65,7 @@ const contextAt = (
   { time, station }: { time: number; station: Station | undefined },
 ): ShotContext => {
   const ball = ballAt(script, time);
-  const contact = contactTime(script);
+  const contact = contactOf(script);
   const actor = script.actors.find((a) => a.role === shot.subject);
   // The body, not the spot it is planned from: a batter stepping out leaves that behind.
   const frame = actor && sampleActor(actor, time);
@@ -100,7 +94,7 @@ export class Operator {
   constructor(private readonly assignment: Assignment) {
     const { script, shot, until, fresh } = assignment;
     const planned = fresh ? script.shots.indexOf(shot) : -1;
-    this.station = planned >= 0 ? castScript(script)[planned] : castShot(script, shot, { until });
+    this.station = planned >= 0 ? castPlanned(script, planned) : castReplay(script, shot, until);
   }
 
   private framing(sample: number): Framing {
@@ -116,8 +110,24 @@ export class Operator {
     return framing;
   }
 
+  /**
+   * The moment an operator is working toward. They read a play as it comes, but nobody knows that
+   * a ball will be hit, let alone where: a camera on the pitch waits for contact and then catches
+   * up. Moving any sooner would tell the viewer.
+   */
+  private reading(now: number): number {
+    const { script, shot, again } = this.assignment;
+    const contact = contactOf(script);
+    if (again || shot.t >= contact || script.actors.some(({ role }) => role === shot.subject))
+      return now;
+    if (now <= contact) return Math.min(now, contact - AHEAD);
+    const k = Math.min(1, (now - contact) / CATCHES_UP);
+    return now - AHEAD * (1 - k * k * (3 - 2 * k));
+  }
+
   /** What the camera shows at `time`, with its moves eased. */
-  at(time: number): Framing {
+  at(now: number): Framing {
+    const time = this.reading(now);
     const { shot, until, fresh } = this.assignment;
     // What comes after the cut is the next camera's business.
     const last = Math.max(Math.floor(time / EVERY), Math.ceil(until / EVERY) - 1);
@@ -152,7 +162,7 @@ export class Operator {
   }
 
   /** Still the right operator for this assignment. */
-  serves({ script, shot, upright, fresh }: Assignment): boolean {
+  serves({ script, shot, upright, fresh, again }: Assignment): boolean {
     const mine = this.assignment;
     return (
       mine.script === script &&
@@ -160,7 +170,8 @@ export class Operator {
       mine.shot.kind === shot.kind &&
       mine.shot.subject === shot.subject &&
       mine.upright === upright &&
-      mine.fresh === fresh
+      mine.fresh === fresh &&
+      mine.again === again
     );
   }
 }

@@ -1,6 +1,6 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
 import { dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
-import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
+import { sampleActor, sampleBall, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript, Shot } from "@feat/broadcast/timeline/types";
 
 import type { Station } from "./stations";
@@ -26,7 +26,20 @@ const NEXT_DOOR = 25;
 /** From the wells, walls hide the seats beyond these: behind the plate and in the outfield. */
 const FROM_THE_WELLS = { nearest: 15, farthest: -60 };
 
-const COST = { blocked: 9, turned: 1, order: 0.12, again: 0.7, askew: 5, sameSide: 0.5 };
+const COST = {
+  blocked: 9,
+  turned: 1,
+  order: 0.12,
+  again: 0.7,
+  askew: 5,
+  sameSide: 0.5,
+  /** A replay from the camera that had it live, or from right beside it. */
+  seen: 6,
+  /** Looking down on a base through the top edge of the net in front of the camera. */
+  throughNet: 12,
+};
+/** Metres between two cameras that show the same picture. */
+const BESIDE = 8;
 
 const angleBetween = (a: number, b: number): number =>
   Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -47,8 +60,15 @@ const looksAt = (script: PlayScript, shot: Shot, until: number): Look[] => {
   for (let i = 0; i < LOOKS; i++) {
     const t = shot.t + (Math.max(0, end - shot.t) * (i + 0.5)) / LOOKS;
     const bodies = script.actors
-      .filter(({ visible }) => t >= visible[0] && t <= visible[1])
+      // People on a bench are in nobody's way.
+      .filter(({ role, visible }) => {
+        const away = role.startsWith("bench_") && role !== shot.subject;
+        return !away && t >= visible[0] && t <= visible[1];
+      })
       .map((track) => {
+        // Where the person the shot is about really stands, stepping out and all. For everyone
+        // else the spot will do, which is many times quicker to find.
+        if (track !== subject) return { track, at: sampleRoot(track, t).at, yaw: 0 };
         const { root, scale, pose } = sampleActor(track, t);
         const [x, , z] = toWorld(root, scale, pose.pelvis);
         return { track, at: [x, z] as const, yaw: root.yaw };
@@ -57,9 +77,7 @@ const looksAt = (script: PlayScript, shot: Shot, until: number): Look[] => {
     const ball = shot.subject === "ball" ? sampleBall(script, t) : null;
     const at = mine?.at ?? (ball ? ([ball[0], ball[2]] as const) : place);
     if (!at) continue;
-    const others = bodies
-      .filter(({ track }) => track !== subject && !track.role.startsWith("bench_"))
-      .map((body) => body.at);
+    const others = bodies.filter(({ track }) => track !== subject).map((body) => body.at);
     looks.push({ at, yaw: mine ? mine.yaw : null, others });
   }
   return looks;
@@ -87,14 +105,23 @@ export const blockedShare = (
   return hidden.length / looks.length;
 };
 
-const costOf = (
-  station: Station,
-  shot: Shot,
-  { looks, order, previous }: { looks: Look[]; order: number; previous: Station | null },
-): number => {
+interface Bench {
+  looks: Look[];
+  /** Place in the list of cameras for this kind of picture. */
+  order: number;
+  previous: Station | null;
+  /** Cameras that already showed this moment live. */
+  live: readonly Station[];
+}
+
+const apart = (a: Station, b: Station): number =>
+  Math.hypot(...STATIONS[a].map((v, axis) => v - STATIONS[b][axis]));
+
+const costOf = (station: Station, shot: Shot, { looks, order, previous, live }: Bench): number => {
   const [cx, , cz] = STATIONS[station];
   const place = shot.kind === "crowd" || shot.kind === "dugout";
   let cost = order * COST.order + (station === previous ? COST.again : 0);
+  if (live.some((other) => apart(other, station) < BESIDE)) cost += COST.seen;
   // A player passing in front of the stands only adds depth.
   if (shot.kind !== "crowd")
     cost += COST.blocked * blockedShare(station, looks, place ? GROUP : IN_THE_WAY);
@@ -115,7 +142,10 @@ const costOf = (
       cost += COST.askew * share * (near || hidden ? 2 : Math.max(0, 0.6 - into));
     }
     // From across the field, a fielder coming in and throwing faces the camera.
-    if (station.startsWith("high_") && at[0] * cx > 0) cost += COST.sameSide * share;
+    if (station.startsWith("high_") && at[0] * cx > 0) {
+      const corner = shot.kind === "infield_high" && Math.abs(at[0]) > 10;
+      cost += (corner ? COST.throughNet : COST.sameSide) * share;
+    }
   }
   return cost;
 };
@@ -124,30 +154,44 @@ const costOf = (
 export const castShot = (
   script: PlayScript,
   shot: Shot,
-  { until, previous = null }: { until: number; previous?: Station | null },
+  {
+    until,
+    previous = null,
+    live = [],
+  }: { until: number; previous?: Station | null; live?: readonly Station[] },
 ): Station | undefined => {
   const cameras = CAMERAS[shot.kind];
   if (!cameras || cameras.length === 1) return cameras?.[0];
   const looks = looksAt(script, shot, until);
-  const costs = cameras.map((station, order) => costOf(station, shot, { looks, order, previous }));
+  const costs = cameras.map((station, order) =>
+    costOf(station, shot, { looks, order, previous, live }),
+  );
   return cameras[costs.indexOf(Math.min(...costs))];
 };
 
 const plans = new WeakMap<PlayScript, (Station | undefined)[]>();
 
-/** The cameras of a whole script, one for each of its shots. */
-export const castScript = (script: PlayScript): readonly (Station | undefined)[] => {
+/**
+ * The camera of one of a script's own shots. Cast as the play gets there, so that the start of a
+ * play does not have to wait for all of them.
+ */
+export const castPlanned = (script: PlayScript, index: number): Station | undefined => {
   let plan = plans.get(script);
-  if (!plan) {
-    plan = [];
-    let previous: Station | null = null;
-    for (const [i, shot] of script.shots.entries()) {
-      const until = script.shots[i + 1]?.t ?? script.duration;
-      const station = castShot(script, shot, { until, previous });
-      plan.push(station);
-      previous = station ?? null;
-    }
-    plans.set(script, plan);
+  if (!plan) plans.set(script, (plan = []));
+  while (plan.length <= index) {
+    const i = plan.length;
+    const until = script.shots[i + 1]?.t ?? script.duration;
+    plan.push(castShot(script, script.shots[i], { until, previous: plan[i - 1] ?? null }));
   }
-  return plan;
+  return plan[index];
+};
+
+/** The camera for a moment seen again: somewhere other than where it was seen from live. */
+export const castReplay = (script: PlayScript, shot: Shot, until: number): Station | undefined => {
+  const live = script.shots.flatMap(({ t }, i) =>
+    t < until && (script.shots[i + 1]?.t ?? Infinity) > shot.t
+      ? (castPlanned(script, i) ?? [])
+      : [],
+  );
+  return castShot(script, shot, { until, live });
 };

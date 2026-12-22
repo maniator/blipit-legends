@@ -1,8 +1,10 @@
 import { groundHeight } from "@feat/broadcast/field/ground";
 import { distanceToWall } from "@feat/broadcast/renderer/ballpark/layout";
 import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
+import { contactOf } from "@feat/broadcast/timeline/contact";
 import { sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { Quaternion } from "three";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -51,6 +53,76 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
       return onAir?.kind !== "center_field";
     });
     expect(elsewhere.map(({ event }) => event.seq)).toEqual([]);
+  });
+
+  it("follows balls that stay up alike, whether they are caught, drop in or leave the park", () => {
+    const seen = new Map<string, Set<string>>();
+    for (const script of pitches) {
+      const { event, shots, ball, hit, revealAt } = script;
+      if (event.kind !== "pitch" || !event.result || !hit?.fielder?.endsWith("F")) continue;
+      const contact = contactOf(script);
+      const flight = ball.find(({ kind, t0 }) => kind === "flight" && t0 >= contact - 0.01)!;
+      const down = Math.min(flight.t1, revealAt) - contact;
+      if (down < 3.75) continue;
+      const cut = shots
+        .filter(({ t }) => t > contact && t < contact + down - 0.05)
+        .map(({ t, kind, subject }) => {
+          const who = subject === hit.fielder ? "fielder" : subject;
+          return `${(t - contact).toFixed(1)} ${kind} ${who}`;
+        });
+      const key = cut.join(", ");
+      seen.set(key, (seen.get(key) ?? new Set()).add(event.result));
+    }
+    expect([...seen.keys()]).toHaveLength(1);
+    expect([...seen.values()][0].size).toBeGreaterThan(1);
+  });
+
+  it("does not know that a ball will be hit before it is", () => {
+    const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
+    const early: string[] = [];
+    let fouls = 0;
+    for (const script of pitches) {
+      const contact = contactOf(script);
+      if (contact === Infinity) continue;
+      fouls++;
+      const rig = new CameraRig(camera);
+      rig.steady = true;
+      const lens = [0.6, 0].map((before) => {
+        rig.update({ script, time: contact - before, replaying: false }, "center_field", 0.3);
+        return camera.fov;
+      });
+      if (Math.abs(lens[1] / lens[0] - 1) > 0.002) early.push(`${script.event.seq}: ${lens}`);
+      const auto = new CameraRig(camera);
+      auto.steady = true;
+      const turns = [0.6, 0].map((before) => {
+        auto.update({ script, time: contact - before, replaying: false }, "auto", 0.3);
+        return camera.quaternion.clone();
+      });
+      if (turns[0].angleTo(turns[1]) > 0.0005) early.push(`${script.event.seq} turned`);
+    }
+    expect(fouls).toBeGreaterThan(20);
+    expect(early).toEqual([]);
+  });
+
+  it("holds a camera the viewer picked through the pitch and from play to play", () => {
+    const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
+    const restless: string[] = [];
+    for (const mode of ["center_field", "wide"] as const) {
+      const rig = new CameraRig(camera);
+      let last: { fov: number; turn: Quaternion } | null = null;
+      for (const script of game.slice(0, 60)) {
+        for (let time = 0; time < 2; time += 1 / 30) {
+          rig.update({ script, time, replaying: false }, mode, 1 / 30);
+          const now = { fov: camera.fov, turn: camera.quaternion.clone() };
+          const moved = last && now.turn.angleTo(last.turn) / ((now.fov * Math.PI) / 180);
+          // After the last play the lens may still be on its way back from a ball.
+          if (time > 0 || mode === "wide")
+            if (moved && moved > 0.004) restless.push(`${mode} ${script.event.seq} ${moved}`);
+          last = now;
+        }
+      }
+    }
+    expect(restless.slice(0, 5)).toEqual([]);
   });
 
   it("never shows the crowd twice in a row", () => {

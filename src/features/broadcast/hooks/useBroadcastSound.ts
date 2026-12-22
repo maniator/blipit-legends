@@ -95,6 +95,14 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
           if (inUse === engine) setVoice(kind);
           setVoiceReason(reason);
         },
+        betweenPlays: (takeOver) => {
+          if (inUse !== engine || !started.current) takeOver();
+          else
+            nextVoice.current = () => {
+              nextVoice.current = null;
+              takeOver();
+            };
+        },
       });
       return engine;
     };
