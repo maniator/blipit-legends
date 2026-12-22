@@ -3,7 +3,7 @@
  * else, and when it is blocked or the device is offline, this does nothing.
  *
  * Never send anything a person typed or named: no players, teams, saves or seeds. Describe each
- * event in a typed list such as `@feat/broadcast/analytics/events` instead of calling this.
+ * event with fixed codes, and list it in docs/analytics.md.
  */
 export type EventValue = string | number | boolean;
 export type EventParams = Record<string, EventValue>;

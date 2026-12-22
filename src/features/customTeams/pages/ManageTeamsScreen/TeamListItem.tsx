@@ -6,10 +6,20 @@ import { teamColorsOf } from "@shared/utils/teamColors";
 
 import type { TeamWithRoster } from "@storage/types";
 
-import { ActionBtn, TeamActions, TeamInfo, TeamListItemCard, TeamMeta, TeamName } from "./styles";
+import {
+  ActionBtn,
+  ErrorMessage,
+  TeamActions,
+  TeamInfo,
+  TeamListItemCard,
+  TeamMeta,
+  TeamName,
+} from "./styles";
 
 type Props = {
   team: TeamWithRoster;
+  /** Why the last attempt to delete this team failed. */
+  deleteError?: string;
   onCareerStats: (id: string) => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
@@ -18,6 +28,7 @@ type Props = {
 
 const TeamListItem: React.FunctionComponent<Props> = ({
   team,
+  deleteError,
   onCareerStats,
   onEdit,
   onDelete,
@@ -44,6 +55,11 @@ const TeamListItem: React.FunctionComponent<Props> = ({
         <TeamMeta>
           {lineupCount} batters · {pitcherCount} pitchers · {benchCount} bench
         </TeamMeta>
+        {deleteError && (
+          <ErrorMessage role="alert" data-testid="delete-team-error">
+            {deleteError}
+          </ErrorMessage>
+        )}
       </TeamInfo>
       <TeamActions>
         <ActionBtn

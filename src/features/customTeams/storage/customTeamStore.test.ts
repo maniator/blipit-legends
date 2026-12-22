@@ -64,11 +64,14 @@ describe("customTeamStore lock — active season guard", () => {
     );
   });
 
-  it("includes the teamId in the error message", async () => {
+  it("names the team and says in plain words what to do", async () => {
     const teamId = await store.createCustomTeam(makeTeamInput("Another Team"));
     await insertActiveSeason(teamId);
 
-    await expect(store.updateCustomTeam(teamId, { name: "Changed" })).rejects.toThrow(teamId);
+    await expect(store.updateCustomTeam(teamId, { name: "Changed" })).rejects.toMatchObject({
+      teamId,
+      message: "This team is playing in your active season. Finish or abandon the season first.",
+    });
   });
 
   it("write succeeds when SANCTIONED_WRITE_CTX is passed", async () => {

@@ -24,7 +24,8 @@ SAME = {"homerun": "home run", "ok": "okay", "0h": "oh", "whoo": "woo", "o": "oh
 
 ALIKE = {"owen won": "oh and one", "owing to": "oh and two", "send foul": "sent foul",
          "scent foul": "sent foul", "outta": "out of", "missus": "misses",
-         "o1": "oh one", "o2": "oh two"}
+         "o1": "oh one", "o2": "oh two",
+         "comes wynn": "comes nguyen", "right is next": "wright is next", "here's zealus": "here's ellis"}
 
 
 def words_of(text):

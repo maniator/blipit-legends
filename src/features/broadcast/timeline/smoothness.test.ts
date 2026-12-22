@@ -92,10 +92,9 @@ describe("leaning", () => {
     const [straight, turning] = [runner(), runner()];
     for (const draft of [straight, turning])
       draft.go({ t0: 0, t1: 4, via: [[0, -12]], carry: true });
-    turning.track.path = turning.track.path.map((key) => ({ ...key, yaw: key.t * 0.5 }));
-    // Arms and stride do their own small share.
+    turning.track.path = turning.track.path.map((key) => ({ ...key, yaw: key.t * 1.5 }));
     for (let t = 1; t < 3; t += 0.05)
-      expect(Math.abs(leaning(turning.track, t) - leaning(straight.track, t))).toBeLessThan(0.04);
+      expect(Math.abs(leaning(turning.track, t) - leaning(straight.track, t))).toBeLessThan(0.001);
   });
 });
 
@@ -118,6 +117,69 @@ it("someone who has to turn round goes one way round, not back and forth", () =>
     expect(back).toEqual([]);
   }
 });
+
+/** What a viewer sees of someone, in the world: hips, which way they face, hands and soles. */
+const outline = (track: ActorTrack, t: number): Vec3[] => {
+  const { pose, root, scale } = sampleActor(track, t);
+  const facing = root.yaw + pose.pelvisRot[0];
+  // Thirty centimetres from the middle, two centimetres are four degrees.
+  const hips: Vec3 = [pose.pelvis[0], pose.pelvis[1], pose.pelvis[2]];
+  const middle = toWorld(root, scale, hips);
+  return [
+    middle,
+    [middle[0] + 0.3 * Math.sin(facing), middle[1], middle[2] + 0.3 * Math.cos(facing)],
+    ...[pose.handL, pose.handR, solePoint(pose, "l"), solePoint(pose, "r")].map((p) =>
+      toWorld(root, scale, p),
+    ),
+  ];
+};
+const apart = (a: Vec3[], b: Vec3[]): number => Math.max(...a.map((p, i) => size(minus(p, b[i]))));
+
+/** Moments at which part of a body is in two places at once, more than two centimetres apart. */
+const jumpsOf = (track: ActorTrack, until: number): string[] => {
+  const jumps: string[] = [];
+  const end = Math.min(until, track.visible[1]);
+  let [t0, was] = [track.visible[0], outline(track, track.visible[0])];
+  for (let t1 = t0 + FRAME; t1 < end; t1 += FRAME) {
+    const now = outline(track, t1);
+    let [lo, a, hi, b] = [t0, was, t1, now];
+    // Halve the frame, always keeping the half with more movement in it.
+    while (hi - lo > 1e-4 && apart(a, b) > 0.02) {
+      const mid = (lo + hi) / 2;
+      const m = outline(track, mid);
+      if (apart(a, m) > apart(m, b)) [hi, b] = [mid, m];
+      else [lo, a] = [mid, m];
+    }
+    if (hi - lo <= 1e-4 && apart(a, b) > 0.02) {
+      const { motion } = track.segments.filter((s) => s.t0 <= hi).pop()!;
+      const parts = a.map((p, i) => (size(minus(p, b[i])) * 100).toFixed(0)).join(" ");
+      jumps.push(`${track.role} ${motion} at ${hi.toFixed(3)}, cm: ${parts}`);
+    }
+    [t0, was] = [t1, now];
+  }
+  return jumps;
+};
+
+it.each([
+  [5, "fast", 42, 66],
+  [5, "brisk", 2, 19],
+  [7, "realistic", 70, 80],
+] as const)(
+  "nobody is in two places at once, game %i, %s",
+  async (seed, pacing, first, last) => {
+    const jumps: string[] = [];
+    let stage: Stage | null = null;
+    for (const event of playGame(seed).events.slice(first, last)) {
+      await takeTurn();
+      const script = buildPlayScript(event, { stage, pacing });
+      stage = stageAfter(script);
+      for (const track of script.actors)
+        jumps.push(...jumpsOf(track, script.duration).map((jump) => `#${event.seq} ${jump}`));
+    }
+    expect(jumps).toEqual([]);
+  },
+  120_000,
+);
 
 interface Trouble {
   frames: number;

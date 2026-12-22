@@ -35,7 +35,13 @@ self.addEventListener("message", (event) => {
 // Precache all build output entries injected by vite-plugin-pwa and wire up
 // cache-first routing for those entries.
 // ---------------------------------------------------------------------------
-precacheAndRoute(self.__WB_MANIFEST);
+precacheAndRoute(self.__WB_MANIFEST, {
+  // Help addresses may carry a query, such as a share tag or the timestamp its search adds.
+  urlManipulation: ({ url }) =>
+    url.pathname.startsWith("/help/")
+      ? [new URL(url.pathname.replace(/\/$/, "/index.html"), url)]
+      : [],
+});
 
 // Remove outdated Workbox precache entries (e.g., stale revision hashes from
 // previous builds). This only cleans up Workbox-managed caches; legacy
