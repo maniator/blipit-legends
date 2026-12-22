@@ -1,5 +1,6 @@
+import { mq } from "@shared/utils/mediaQueries";
 import { Link } from "react-router";
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
 export const TeamHeader = styled.header`
   display: flex;
@@ -41,6 +42,11 @@ export const PitcherRow = styled.li`
   color: ${({ theme }) => theme.colors.textBody};
   min-height: ${({ theme }) => theme.sizes.btnLg};
 
+  /* A mouse doesn't need a row as tall as a thumb does. */
+  ${mq.canHover} {
+    min-height: ${({ theme }) => theme.sizes.inputSm};
+  }
+
   &:last-child {
     border-bottom: none;
   }
@@ -50,20 +56,30 @@ export const PitcherName = styled.span`
   flex: 1;
 `;
 
+const underlinedLink = css`
+  text-decoration: underline;
+  text-decoration-color: ${({ theme }) => theme.colors.textHint};
+  text-underline-offset: 4px;
+`;
+
+const focusOutline = css`
+  outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+  outline-offset: 2px;
+  border-radius: ${({ theme }) => theme.radii.sm};
+`;
+
 /** Fills the row up to the status pill, so that a thumb can't miss the name. */
 export const PlayerLink = styled(Link)`
   flex: 1;
+  align-self: stretch;
   display: flex;
   align-items: center;
   min-width: 0;
-  min-height: ${({ theme }) => theme.sizes.btnLg};
   color: ${({ theme }) => theme.colors.textLink};
   text-decoration: none;
 
   ${PitcherName} {
-    text-decoration: underline;
-    text-decoration-color: ${({ theme }) => theme.colors.textHint};
-    text-underline-offset: 4px;
+    ${underlinedLink}
   }
 
   &:hover ${PitcherName} {
@@ -71,9 +87,7 @@ export const PlayerLink = styled(Link)`
   }
 
   &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-    border-radius: ${({ theme }) => theme.radii.sm};
+    ${focusOutline}
   }
 `;
 
@@ -90,25 +104,9 @@ export const ResultsTable = styled.table`
   margin-bottom: ${({ theme }) => theme.spacing.xl};
 `;
 
-export const ResultsTh = styled.th`
-  text-align: left;
-  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
-  color: ${({ theme }) => theme.colors.textHint};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  font-weight: 600;
-  border-bottom: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
-
-  &:not(:first-child) {
-    text-align: center;
-  }
-`;
-
-export const ResultsTd = styled.td`
-  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
-  color: ${({ theme }) => theme.colors.textBody};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
-
-  &:not(:first-child) {
+/** The day and the opponent start at the left, the result ends at the right. */
+const resultsColumn = css`
+  &:nth-child(3) {
     text-align: center;
   }
 
@@ -117,9 +115,65 @@ export const ResultsTd = styled.td`
   }
 `;
 
-export const ResultsTr = styled.tr`
+export const ResultsTh = styled.th`
+  text-align: left;
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+  color: ${({ theme }) => theme.colors.textHint};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  font-weight: 600;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
+
+  ${resultsColumn}
+`;
+
+export const ResultsTd = styled.td`
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+  color: ${({ theme }) => theme.colors.textBody};
+  border-bottom: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
+
+  ${resultsColumn}
+`;
+
+export const ResultsTr = styled.tr<{ $opens: boolean }>`
+  /* Holds the link that fills the row. Safari ignores "position: relative" on a table row, and every
+     tap would open the last game. */
+  transform: translate(0);
+  height: ${({ theme }) => theme.sizes.btnLg};
+
+  ${mq.canHover} {
+    height: ${({ theme }) => theme.sizes.inputSm};
+  }
+
+  &:hover {
+    background: ${({ $opens, theme }) => ($opens ? theme.colors.bgSurface : "none")};
+  }
+
   &:last-child td {
     border-bottom: none;
+  }
+`;
+
+/** The opponent's name. The whole row opens the game's box score. */
+export const GameLink = styled(Link)`
+  color: ${({ theme }) => theme.colors.textLink};
+  ${underlinedLink}
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::after {
+    ${focusOutline}
   }
 `;
 

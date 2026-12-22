@@ -11,7 +11,7 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
 
 ```
 /
-├── .github/                        # GitHub config (copilot-instructions.md, workflows/)
+├── .github/                        # GitHub config (copilot-instructions.md, ISSUE_TEMPLATE/, workflows/)
 ├── .yarn/                          # Yarn releases
 ├── .yarnrc.yml                     # Yarn Berry config (nodeLinker: node-modules)
 ├── .gitignore
@@ -35,15 +35,18 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
 │           └── base/               # Hash and seeded numbers
 ├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
-│   ├── manifest.webmanifest        # PWA manifest: name "Ballgame", icons, theme_color #000000
+│   ├── manifest.webmanifest        # What an installed app is called, its icons and splash color
 │   ├── broadcast/                  # 3D Broadcast models, sounds and recorded announcers; sources in docs/broadcast/assets.md
-│   ├── og-image.png                # OG / Twitter card image (stable URL: /og-image.png)
-│   └── images/
-│       ├── blipit.svg              # SVG app icon (lossless wrapper around the 512 PNG)
-│       ├── blipit-192.png          # PWA icon 192×192
-│       ├── blipit-512.png          # PWA icon 512×512 / maskable
-│       ├── blipit-180.png          # Apple touch icon 180×180
-│       └── blipit-32.png           # Fallback favicon 32×32
+│   ├── share.png                   # Picture shown with a shared link, 1200×630
+│   └── images/                     # PNGs are drawn from scripts/brand/ by `yarn brand:icons`
+│       ├── logo.svg                # Home screen logo
+│       ├── logo-mark.svg, logo-mark-white.svg  # The mark alone, for 3D replays
+│       ├── favicon.svg, favicon-32.png
+│       ├── icon-192.png, icon-512.png    # Installed app
+│       ├── icon-maskable-512.png   # Installed app on Android, which cuts its own shape
+│       ├── icon-monochrome-512.png # Android's one-color themed icons
+│       ├── apple-touch-icon.png    # iPhone and iPad home screen, 180×180
+│       └── notification-badge.png  # Android's status bar
 ├── dist/                           # Build output (gitignored)
 ├── e2e/                            # Playwright E2E tests
 │   ├── fixtures/
@@ -296,6 +299,7 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     │           ├── homeMusic.ts        # Home screen looping background music
     │           ├── homeMusicNotes.ts   # The theme's notes, and its simple built-in version
     │           ├── homeTheme.ts        # Loads and plays the recorded theme (assets/main-theme.mp3, built by scripts/music/)
+    │           ├── themePlace.ts       # How far the theme got, for the next page to carry on (app and help site)
     │           └── tts.ts              # Web Speech API: announce, cancelAnnouncements, setSpeechRate, isSpeechPending
     ├── shared/                     # Genuinely cross-feature utilities (2+ unrelated features)
     │   ├── components/PageLayout/

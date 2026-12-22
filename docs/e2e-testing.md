@@ -156,6 +156,13 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 
 `.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. `broadcast.spec.ts` draws the full picture and runs on one of GitHub's Macs, which have graphics; the rest run on Linux. See `e2e/README.md`.
 
+`.github/workflows/photo-booth.yml` — on a pull request that can change how 3D looks, draws ten fixed pictures (players in poses, bat, glove, ballpark, scoreboard, fans) before and after it, and links them in one comment for a person to compare. Not a required check. It fails only when a picture is blank, its player or the park is missing, or a file or shader doesn't load, never because something looks different.
+
+- Run it yourself with `node scripts/broadcast/booth/shoot.mjs` (compares with where the branch left `origin/master`; about two minutes without a graphics card). Set `CHROMIUM_PATH` to use another Chromium. Add names, such as `batter hands`, for only those pictures.
+- No pictures are stored. Two machines never draw quite the same picture, so both versions are drawn on the same one.
+- Both versions use the installed packages, so an upgrade of `three` shows no change here. The cartoons on the big screen aren't in the pictures either.
+- A new picture is one more entry in `PICTURES` in `scripts/broadcast/booth/main.ts`.
+
 `.github/workflows/update-visual-snapshots.yml` — snapshot regeneration workflow (auto-triggers on pull requests into `master`):
 
 - Runs inside the **same** `mcr.microsoft.com/playwright:v1.58.2-noble` container as `playwright-e2e.yml`.

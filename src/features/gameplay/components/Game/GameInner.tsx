@@ -30,6 +30,7 @@ import {
 import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { PresentationProvider } from "@feat/gameplay/context/presentation";
 import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
+import { useTellGameMoment } from "@feat/gameplay/hooks/useTellGameMoment";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress";
@@ -44,6 +45,7 @@ import { isLeagueCopy, leagueCopyId, leagueGameIdOfSave } from "@feat/leagues/ut
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
 import { type GameProgress, useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
+import { forgetLeftGame, type LeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import {
   forgetStartedGame,
@@ -51,6 +53,7 @@ import {
   readStartedGame,
   type StartedGame,
 } from "@feat/saves/storage/startedGame";
+import Icon from "@shared/components/Icon";
 import StatusBanner from "@shared/components/StatusBanner";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
@@ -108,8 +111,14 @@ const maybeShowStealClampToast = (
 const canResume = (save: SaveRecord): boolean =>
   save.stateSnapshot != null && leagueGameIdOfSave(save) === null;
 
-/** Finds the best save to auto-resume: prefer seed+snapshot match, fallback to any snapshot. */
-const findMatchedSave = (saves: SaveRecord[]): SaveRecord | null => {
+/**
+ * Finds the game to continue: the one this tab was playing, else a seed+snapshot match, else any
+ * snapshot.
+ */
+const findMatchedSave = (saves: SaveRecord[], left: LeftGame | null): ResumableGame | null => {
+  const leftSave = left && saves.find(({ id }) => id === left.id);
+  // The save is only ahead when the game went on somewhere else.
+  if (leftSave) return leftSave.progressIdx > left.progressIdx ? leftSave : left;
   const currentSeed = getSeed()?.toString(36);
   let anySnapshot: SaveRecord | null = null;
   for (const s of saves) {
@@ -144,6 +153,14 @@ const keepAsLeagueCopy = (save: SaveRecord) => {
 
 /** What it takes to continue a game: a save, or a season game with an empty id. */
 type ResumableGame = Pick<SaveRecord, "id" | "seed" | "setup" | "stateSnapshot">;
+
+/** Sits below the presentation provider, where a half-inning ends when the viewer sees it end. */
+const GameMomentTeller: React.FunctionComponent<{
+  game: Parameters<typeof useTellGameMoment>[0];
+}> = ({ game }) => {
+  useTellGameMoment(game);
+  return null;
+};
 
 interface Props {
   /** Shared buffer populated by GameProviderWrapper's onDispatch callback. */
@@ -239,7 +256,18 @@ const GameInner: React.FunctionComponent<Props> = ({
   // Prevents useGameHistorySync from re-committing stats for a completed game.
   const [wasAlreadyFinalOnLoad, setWasAlreadyFinalOnLoad] = React.useState(false);
 
+  const management = {
+    strategy,
+    managerMode,
+    managedTeam: managerModeAllowed ? managedTeam : null,
+    decisionValues: currentDecisionValues,
+  };
   const { captureProgress } = useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
+    gameShown: gameActive,
+    setup: {
+      ...management,
+      ...(seasonGameIdRef.current && { seasonGameId: seasonGameIdRef.current }),
+    },
     wasAlreadyFinalOnLoad,
   });
   // The started game whose save is still being made. If another game takes its place first,
@@ -247,6 +275,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   const gameBeingSavedRef = React.useRef<{ leftAt?: GameProgress } | null>(null);
   const leaveGameBeingSaved = React.useCallback(() => {
     forgetStartedGame();
+    forgetLeftGame();
     if (!gameBeingSavedRef.current) return;
     gameBeingSavedRef.current.leftAt = captureProgress();
     gameBeingSavedRef.current = null;
@@ -256,16 +285,7 @@ const GameInner: React.FunctionComponent<Props> = ({
 
   const { isCommitting } = useGameHistorySync(rxSaveIdRef, wasAlreadyFinalOnLoad, seasonGameIdRef);
   useSeasonGameSync(seasonGameIdRef);
-  useSeasonGameProgress(
-    seasonGameIdRef,
-    {
-      strategy,
-      managerMode,
-      managedTeam: managerModeAllowed ? managedTeam : null,
-      decisionValues: currentDecisionValues,
-    },
-    gameKey,
-  );
+  useSeasonGameProgress(seasonGameIdRef, management, gameKey);
   useGameFinishedReport({
     gameActive,
     gameOver,
@@ -308,12 +328,16 @@ const GameInner: React.FunctionComponent<Props> = ({
     pendingGameSetup != null || pendingLoadSave != null || startedGame != null,
   );
   const [rxAutoSave, setRxAutoSave] = React.useState<ResumableGame | null>(null);
+  // Where this tab's game stood when the page was reloaded or left, ahead of what its save holds.
+  const [leftGame] = React.useState(() => (restoredRef.current ? null : readLeftGame()));
   // Set once it is certain that there is no game to show: a reload with nothing to continue, or
   // a save that was never filled in.
   const [nothingToContinue, setNothingToContinue] = React.useState(false);
 
   // After a reload the last game continues. If that was a season game, no save replaces it.
-  const [seasonGameLeft] = React.useState(() => (restoredRef.current ? null : lastSeasonGameId()));
+  const [seasonGameLeft] = React.useState(() =>
+    restoredRef.current || leftGame !== null ? null : lastSeasonGameId(),
+  );
   React.useEffect(() => {
     if (restoredRef.current) return;
     let cancelled = false;
@@ -321,7 +345,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     const findGame = async (): Promise<ResumableGame | "saved" | null> => {
       if (seasonGameLeft === null) {
         const all = await SaveStore.listSaves();
-        return all.some(canResume) ? "saved" : null;
+        return all.some((save) => canResume(save) || save.id === leftGame?.id) ? "saved" : null;
       }
       const open = progress !== null && (await isSeasonGameOpen(progress.setup.seasonGameId));
       return open ? { ...progress, id: "" } : null;
@@ -344,15 +368,15 @@ const GameInner: React.FunctionComponent<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [seasonGameLeft]);
+  }, [seasonGameLeft, leftGame]);
 
   React.useEffect(() => {
     if (restoredRef.current || seasonGameLeft !== null) return;
-    const matched = findMatchedSave(saves);
+    const matched = findMatchedSave(saves, leftGame);
     if (!matched) return;
     restoredRef.current = true;
     setRxAutoSave(matched);
-  }, [saves, seasonGameLeft]);
+  }, [saves, seasonGameLeft, leftGame]);
 
   // Restore state from the RxDB save as soon as it is loaded and auto-activate the session.
   // Guard against double-dispatch if customTeams updates after the initial restore.
@@ -726,6 +750,7 @@ const GameInner: React.FunctionComponent<Props> = ({
 
   return (
     <PresentationProvider active={inBroadcast} instant={broadcastSettings.pacing === "instant"}>
+      <GameMomentTeller game={gameActive ? "playing" : nothingToContinue ? "none" : "opening"} />
       {noGame && (
         <StatusBanner
           variant="info"
@@ -754,7 +779,7 @@ const GameInner: React.FunctionComponent<Props> = ({
             aria-label="Dismiss steal threshold notice"
             onClick={() => setShowStealClampToast(false)}
           >
-            ×
+            <Icon name="close" />
           </button>
         </StealClampNotice>
       )}

@@ -89,4 +89,13 @@ describe("useVolumeControls", () => {
     });
     expect(result.current.announcementVolume).toBe(1);
   });
+
+  it("notices music muted in the help when the browser brings this page back", () => {
+    const { result } = renderHook(() => useVolumeControls());
+    localStorage.setItem("alertVolume", "0");
+    act(() => {
+      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    });
+    expect(result.current.alertVolume).toBe(0);
+  });
 });

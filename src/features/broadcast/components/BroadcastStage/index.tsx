@@ -15,7 +15,7 @@ import type {
 import RadioScreen from "@feat/broadcast/components/RadioScreen";
 import ReplayWipe from "@feat/broadcast/components/ReplayWipe";
 import { scorebugView } from "@feat/broadcast/components/scorebugView";
-import { playsAsRadio, useBroadcastSettings } from "@feat/broadcast/components/settings";
+import { isInPark, playsAsRadio, useBroadcastSettings } from "@feat/broadcast/components/settings";
 import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden";
 import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { usePlaysUnseen } from "@feat/broadcast/components/usePlaysUnseen";
@@ -33,6 +33,7 @@ import {
 } from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import { useHeldBack } from "@feat/broadcast/hooks/useHeldBack";
+import { useStandIn } from "@feat/broadcast/hooks/useStandIn";
 import { lockScreenText } from "@feat/broadcast/lockScreen/lockScreenText";
 import { useLockScreen } from "@feat/broadcast/lockScreen/useLockScreen";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
@@ -138,7 +139,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       },
       seq,
     );
-    created.setFromStands(settings.watching === "seat");
+    created.setFromStands(isInPark(settings.watching));
     const { inning, atBat: battingTeam } = live;
     created.standBy({ kind: "session", seq, before: live, after: live, inning, battingTeam });
     return created;
@@ -154,6 +155,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     state: currentState,
     reducedMotion,
     laundry,
+    shirtNumbers: Object.fromEntries(
+      Object.entries(savedLooks).map(([id, { numbers }]) => [id, numbers]),
+    ),
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
 
@@ -185,6 +189,15 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     // By value: any other setting makes a new, equal seat, and must not reset the view.
   }, [status, watching, section, row, place]);
 
+  const inside = status.phase === "ready" && watching === "eyes";
+  // By value, like the seat.
+  const standIn = useStandIn(shown, events, settings.eyes);
+  const eyes = JSON.stringify(standIn);
+  React.useEffect(() => {
+    if (status.phase === "ready")
+      status.scene.eyes.choose(watching === "eyes" ? JSON.parse(eyes) : null);
+  }, [status, watching, eyes]);
+
   const seen = React.useRef(events[events.length - 1]?.seq ?? 0);
   React.useEffect(() => {
     const fresh = events.filter((event) => event.seq > seen.current);
@@ -194,7 +207,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [director, events]);
 
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
-  React.useEffect(() => director.setFromStands(watching === "seat"), [director, watching]);
+  React.useEffect(() => director.setFromStands(isInPark(watching)), [director, watching]);
   React.useEffect(() => director.setPaused(paused), [director, paused]);
 
   React.useEffect(() => {
@@ -363,7 +376,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const playHighlights = () => {
     // A game skipped to its end while paused would leave the stadium silent.
     onPausedChange(false);
-    director.playClips(buildReel(bestPlays.plays, watching === "seat"), "highlights");
+    director.playClips(buildReel(bestPlays.plays, isInPark(watching)), "highlights");
   };
   const watchHighlights = canWatchHighlights ? playHighlights : null;
   const replay: ReplayControls | null =
@@ -458,6 +471,17 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
                     onLook: (at) => status.scene.seat.look(at),
                     attention: status.scene.seat.attention,
                     subscribe: status.scene.seat.subscribe,
+                  }
+                : null
+            }
+            eyes={
+              inside
+                ? {
+                    onCover: (covered) => status.scene.eyes.setCovered(covered),
+                    onFollow: () => status.scene.eyes.look("play"),
+                    attention: status.scene.eyes.attention,
+                    choice: standIn,
+                    subscribe: status.scene.eyes.subscribe,
                   }
                 : null
             }

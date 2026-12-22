@@ -1,6 +1,6 @@
-import type { BallPath, BallPoint, GroundSpot, Launch } from "../contract";
-import { cos, hypot, keep, radians, sin } from "../math";
-import { FENCE_HEIGHT, fenceAt, HOME } from "./field";
+import type { Bag, BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
+import { clamp, cos, hypot, keep, radians, sin } from "../math";
+import { intoWall, isFair, roomAt, wallHeight } from "./field";
 
 export const TICKS = 50;
 const GRAVITY = 9.81;
@@ -9,7 +9,7 @@ const FRICTION = 5;
 /** Ticks between two points of a path. The ball is never more than 2 cm off a true arc. */
 const STEP = 5;
 
-/** One plain arc along a line, and the roll after it. */
+/** A thrown or loose ball: one plain arc along a line, and the roll after it. */
 interface Arc {
   from: GroundSpot;
   /** Unit direction along the ground. */
@@ -41,7 +41,7 @@ const goneAt = (arc: Arc, seconds: number): number => {
 
 const millimetres = (metres: number): number => keep(metres, 3);
 
-const trace = (arc: Arc, startTick: number, leaves: BallPath["leaves"] = null): BallPath => {
+const trace = (arc: Arc, startTick: number): BallPath => {
   const { from, dir, hang, carry, wall } = arc;
   const down = hang * TICKS;
   // Off the wall is as good as off the ground.
@@ -63,7 +63,7 @@ const trace = (arc: Arc, startTick: number, leaves: BallPath["leaves"] = null): 
     ]);
     if (gone >= wall && tick >= down) break;
   }
-  return { startTick, points, lands, leaves };
+  return { startTick, points, lands, leaves: null };
 };
 
 /** Where the ball is, `tick` counted from the start of the play. */
@@ -102,54 +102,144 @@ export const landingOf = (path: BallPath): GroundSpot => {
 export const restTick = (path: BallPath): number =>
   path.startTick + Math.ceil(path.points[path.points.length - 1]![0]);
 
-/** A batted ball. A plain stand-in for real flight, good enough to field; piece 3 replaces it. */
-export const battedPath = (launch: Launch, startTick: number): BallPath => {
+/*
+ * A batted ball: air, lift from backspin, wind and temperature, then hops and a roll, and
+ * whatever wall it meets. The numbers for drag, lift and the grass come from the fielding of the
+ * game before this one, where they gave major-league hits and home runs.
+ */
+const DRAG = 0.00623;
+/** Lift at 28 degrees or higher. Flatter balls carry less of it. */
+const LIFT = 0.00312;
+/** Metres a second lost every second by a hit ball on the grass, hopping or rolling. */
+const GRASS = 4.2;
+/** Share of its speed downward that a ball keeps in a hop. */
+const HOP = 0.4;
+/** Share of its speed that a ball keeps when it comes back off a wall. */
+const WALL = 0.38;
+const MILD = 22.2;
+const FROM_ZERO = 273.15;
+/** Steps a second when a flight is worked out. */
+const FINE = 100;
+const LONGEST_FLIGHT = 14 * FINE;
+
+export const battedPath = (launch: Launch, startTick: number, weather?: Weather): BallPath => {
   const angle = radians(launch.angle);
   const spray = radians(launch.spray);
-  const dir: GroundSpot = [sin(spray), -cos(spray)];
   const across = launch.speed * cos(angle);
-  const fence = fenceAt(dir);
-  const ground = { from: HOME, dir, hang: 0, carry: 0, peak: 0, wall: fence - 0.5 };
-  const isFoul = Math.abs(launch.spray) > 45;
-  if (launch.angle <= 2)
-    return trace(
-      { ...ground, roll: across * 0.85 },
-      startTick,
-      isFoul ? { tick: startTick + 1, how: "foul" } : null,
-    );
-  // Drag shortens a flight and backspin holds it up, both more for a hard, high ball. Fitted to
-  // within 4 m and a tenth of a second of today's game, which steps through the air.
-  const { speed } = launch;
-  const steep = speed * sin(angle);
-  const inVacuum = (2 * steep) / GRAVITY;
-  const hang = (inVacuum * 1.1) / (1 - 0.006 * speed + 0.013 * steep);
-  const arc: Arc = {
-    ...ground,
-    hang,
-    peak: (GRAVITY * hang * hang) / 8,
-    carry: (across * inVacuum * 1.6) / (1 + 0.0035 * speed + 0.057 * steep),
-    roll: across * 0.45,
+  let [x, h, z] = [0, 0.9, 0];
+  let [vx, vh, vz] = [across * sin(spray), launch.speed * sin(angle), -across * cos(spray)];
+  const [windX, windZ] = weather?.wind ?? [0, 0];
+  // Warm air is thinner, so it holds the ball back less.
+  const density = (MILD + FROM_ZERO) / ((weather?.celsius ?? MILD) + FROM_ZERO);
+  const drag = DRAG * density;
+  const lift = LIFT * density * clamp(launch.angle / 28, -0.4, 1);
+
+  const points: BallPoint[] = [[0, 0, 0.9, 0]];
+  let lands: number | null = null;
+  let leaves: BallPath["leaves"] = null;
+  const mark = (tick: number) => {
+    if (tick > points[points.length - 1]![0])
+      points.push([tick, millimetres(x), millimetres(h), millimetres(z)]);
   };
-  if (isFoul) {
-    const path = trace({ ...arc, roll: 0 }, startTick);
-    return { ...path, leaves: { tick: startTick + Math.ceil(path.lands), how: "foul" } };
+  const leave = (tick: number, how: "fence" | "bounce" | "foul") => {
+    leaves ??= { tick: startTick + Math.ceil(tick), how };
+  };
+
+  for (let step = 1; step <= LONGEST_FLIGHT; step++) {
+    const tick = (step * TICKS) / FINE;
+    if (lands === null) {
+      // Wind barely reaches a ball near the ground.
+      const share = clamp(h / 12, 0, 1);
+      const [rx, rz] = [vx - windX * share, vz - windZ * share];
+      const flat = hypot(rx, rz);
+      const speed = hypot(flat, vh);
+      const up = flat > 0 ? (lift * speed * vh) / flat : 0;
+      vx -= (drag * speed + up) * (rx / FINE);
+      vz -= (drag * speed + up) * (rz / FINE);
+      vh += (lift * speed * flat - drag * speed * vh - GRAVITY) / FINE;
+    } else {
+      const speed = hypot(vx, vz);
+      const left = Math.max(0, speed - GRASS / FINE);
+      if (speed > 0) [vx, vz] = [(vx * left) / speed, (vz * left) / speed];
+      if (h > 0 || vh > 0) vh -= GRAVITY / FINE;
+    }
+    x += vx / FINE;
+    h += vh / FINE;
+    z += vz / FINE;
+
+    if (hypot(x, z) > (isFair([x, z]) ? 100 : 15) && roomAt([x, z]) <= 0) {
+      const how = !isFair([x, z]) && lands === null ? "foul" : lands === null ? "fence" : "bounce";
+      if (h > wallHeight([x, z])) {
+        mark(tick);
+        leave(tick, how);
+        // The rest of the way down, for the picture.
+        while (h > 0 && how !== "bounce") {
+          step++;
+          vh -= GRAVITY / FINE;
+          x += (vx *= 0.995) / FINE;
+          z += (vz *= 0.995) / FINE;
+          h = Math.max(0, h + vh / FINE);
+          if (step % (STEP * (FINE / TICKS)) === 0 || h === 0) mark((step * TICKS) / FINE);
+        }
+        lands ??= points[points.length - 1]![0];
+        break;
+      }
+      // Back off the wall, and no longer a catch.
+      const [nx, nz] = intoWall([x, z]);
+      const into = vx * nx + vz * nz;
+      if (into > 0) {
+        vx = (vx - 2 * into * nx) * WALL;
+        vz = (vz - 2 * into * nz) * WALL;
+      }
+      const back = roomAt([x, z]) - 0.05;
+      x += nx * back;
+      z += nz * back;
+      mark(tick);
+      if (lands === null) {
+        lands = tick;
+        if (!isFair([x, z])) leave(tick, "foul");
+      }
+    }
+    if (h <= 0 && vh < 0) {
+      h = 0;
+      if (lands === null) {
+        lands = tick;
+        // A flat ball keeps most of its speed, a steep one hops and stops.
+        const flat = hypot(vx, vz);
+        const total = hypot(flat, vh);
+        const keeps = total > 0 ? 0.75 * (flat / total) * (flat / total) : 0;
+        vx *= keeps;
+        vz *= keeps;
+        // Nothing bends once it is down, so a ball that lands fair rolls fair.
+        if (!isFair([x, z])) leave(tick, "foul");
+      }
+      vh *= -HOP;
+      if (vh < 0.7) vh = 0;
+      mark(tick);
+    }
+    if (vh === 0 && h === 0 && hypot(vx, vz) === 0) {
+      mark(tick);
+      break;
+    }
+    if (step % (STEP * (FINE / TICKS)) === 0) mark(tick);
   }
-  if (arc.carry > fence) {
-    const seconds = (hang * fence) / arc.carry;
-    if (heightAt(arc, seconds) > FENCE_HEIGHT)
-      return trace({ ...arc, wall: arc.carry }, startTick, {
-        tick: startTick + Math.ceil(seconds * TICKS),
-        how: "fence",
-      });
-    // Off the wall: it drops at the foot of it.
-    return trace({ ...arc, roll: 0 }, startTick);
-  }
-  if (arc.carry > fence - 2 && arc.roll > 6)
-    return trace(arc, startTick, {
-      tick: startTick + Math.ceil(hang * TICKS) + 10,
-      how: "bounce",
-    });
-  return trace(arc, startTick);
+  return { startTick, points, lands: lands ?? points[points.length - 1]![0], leaves };
+};
+
+/** Metres beyond which a relay man comes out for an outfielder's throw, and gets it unless it goes home. */
+export const LONG_THROW = 72;
+/** With a play at the plate they let it fly from farther out. */
+export const relayFrom = (bag: Bag): number => (bag === 4 ? 92 : LONG_THROW);
+/** Seconds a throw is in the air. A long one loses speed. */
+export const throwTime = (far: number, arm: number): number =>
+  (far / arm) * (1 + Math.max(0, far - 55) * 0.004);
+
+/** Metres a ball can go in a direction before it reaches the wall. */
+const roomAhead = (from: GroundSpot, dir: GroundSpot, most: number): number => {
+  for (let gone = 0; gone < most; gone += 0.5)
+    if (roomAt([from[0] + dir[0] * gone, from[1] + dir[1] * gone]) < 0.3)
+      return Math.max(0, gone - 0.5);
+  return most;
 };
 
 /** A throw at chest height. `offLine` is how far beside the target it goes, in metres. */
@@ -167,16 +257,17 @@ export const thrownPath = (
   const aimX = dx / far - (dz / far) * (offLine / far);
   const aimZ = dz / far + (dx / far) * (offLine / far);
   const length = hypot(aimX, aimZ);
-  const hang = far / speed;
+  const hang = throwTime(far, speed);
+  const dir: GroundSpot = [aimX / length, aimZ / length];
   return trace(
     {
       from,
-      dir: [aimX / length, aimZ / length],
+      dir,
       hang,
       carry: far,
       peak: (GRAVITY * hang * hang) / 8,
       roll: 12,
-      wall: far + 14,
+      wall: Math.max(far, roomAhead(from, dir, far + 14)),
     },
     startTick,
   );
@@ -188,8 +279,8 @@ export const loosePath = (
   speed: number,
   startTick: number,
   from: GroundSpot = [0, 1.75],
-): BallPath =>
-  trace(
-    { from, dir: [sin(side), cos(side)], hang: 0, carry: 0, peak: 0, roll: speed, wall: 14 },
-    startTick,
-  );
+): BallPath => {
+  const dir: GroundSpot = [sin(side), cos(side)];
+  const wall = roomAhead(from, dir, 14);
+  return trace({ from, dir, hang: 0, carry: 0, peak: 0, roll: speed, wall }, startTick);
+};

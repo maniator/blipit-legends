@@ -170,4 +170,6 @@ new save made / half-inning / gameOver / manual save / going to another page of 
 
 **Writes to saves take turns** (`inTurn` in `saveStore.ts`), and what plays or settles season games writes through `patchStored` (`seasonLock.ts`). Don't use RxDB's incremental writes (`incrementalPatch`, `incrementalRemove`): after one failed write, that collection's incremental queue never runs again.
 
+**When the page may be going away** (`pagehide`, a hidden tab, or another screen of the app), `useRxdbGameSync` saves the exact position twice: in the save, and in `sessionStorage` under `gameLeft` (`leftGame.ts`), because a page that reloads may not live long enough for the database write. `GameInner` continues from `gameLeft` unless that game's save is further along or gone. Every write also stores the current `setup`, so changes to strategy and Manager Mode survive.
+
 **Until the first save is written**, a started game is kept in `sessionStorage` under `gameBeingSaved` (`startedGame.ts`): its save id, `gameInstanceId`, setup and seed. A reload in that moment starts the same game again, with the same save and the same career stats id. `updateProgress` clears it with the first `stateSnapshot`; the end of the game, New Game and loading another save clear it too. A game that is left while its save is still being made is saved as it stood when it was left.

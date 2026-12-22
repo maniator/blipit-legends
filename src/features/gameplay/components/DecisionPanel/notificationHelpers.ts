@@ -1,7 +1,7 @@
 import type { DecisionType } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 
-import { NOTIF_TAG } from "./constants";
+import { NOTIF_BADGE, NOTIF_ICON, NOTIF_TAG } from "./constants";
 
 export interface ServiceWorkerNotificationOptions extends NotificationOptions {
   actions?: { action: string; title: string }[];
@@ -47,52 +47,52 @@ export const getNotificationActions = (d: DecisionType): { action: string; title
   switch (d.kind) {
     case "steal":
       return [
-        { action: "steal", title: "⚾ Yes, steal!" },
-        { action: "skip", title: "⏭ Skip" },
+        { action: "steal", title: "Yes, steal!" },
+        { action: "skip", title: "Skip" },
       ];
     case "bunt":
       return [
-        { action: "bunt", title: "✅ Bunt!" },
-        { action: "skip", title: "⏭ Skip" },
+        { action: "bunt", title: "Bunt!" },
+        { action: "skip", title: "Skip" },
       ];
     case "count30":
       return [
-        { action: "take", title: "🤚 Take" },
-        { action: "swing", title: "⚾ Swing" },
+        { action: "take", title: "Take" },
+        { action: "swing", title: "Swing" },
       ];
     case "count02":
       return [
-        { action: "protect", title: "🛡 Protect" },
-        { action: "normal", title: "⚾ Normal" },
+        { action: "protect", title: "Protect" },
+        { action: "normal", title: "Normal" },
       ];
     case "ibb":
       return [
-        { action: "ibb", title: "✅ Walk Them" },
-        { action: "skip", title: "⏭ Skip" },
+        { action: "ibb", title: "Walk Them" },
+        { action: "skip", title: "Skip" },
       ];
     case "ibb_or_steal":
       return [
-        { action: "ibb", title: "🥾 Walk Them" },
-        { action: "steal", title: `⚡ Steal! (${(d as { successPct: number }).successPct}%)` },
-        { action: "skip", title: "⏭ Skip" },
+        { action: "ibb", title: "Walk Them" },
+        { action: "steal", title: `Steal! (${(d as { successPct: number }).successPct}%)` },
+        { action: "skip", title: "Skip" },
       ];
     case "pinch_hitter":
       return [
-        { action: "ph_contact", title: "🎯 Contact" },
-        { action: "ph_patient", title: "👀 Patient" },
-        { action: "ph_power", title: "💪 Power" },
-        { action: "ph_aggressive", title: "🔥 Aggressive" },
-        { action: "ph_balanced", title: "⚖️ Balanced" },
-        { action: "skip", title: "⏭ Skip" },
+        { action: "ph_contact", title: "Contact" },
+        { action: "ph_patient", title: "Patient" },
+        { action: "ph_power", title: "Power" },
+        { action: "ph_aggressive", title: "Aggressive" },
+        { action: "ph_balanced", title: "Balanced" },
+        { action: "skip", title: "Skip" },
       ];
     case "defensive_shift":
       return [
-        { action: "shift_on", title: "📐 Shift On" },
-        { action: "shift_off", title: "🏟 Normal" },
-        { action: "skip", title: "⏭ Skip" },
+        { action: "shift_on", title: "Shift On" },
+        { action: "shift_off", title: "Normal" },
+        { action: "skip", title: "Skip" },
       ];
     default:
-      return [{ action: "skip", title: "⏭ Skip" }];
+      return [{ action: "skip", title: "Skip" }];
   }
 };
 
@@ -111,7 +111,7 @@ export const showManagerNotification = (
     return;
   }
 
-  const title = "⚾ Your turn, Manager!";
+  const title = "Your turn, Manager!";
   const body = getNotificationBody(d);
 
   if ("serviceWorker" in navigator) {
@@ -121,6 +121,8 @@ export const showManagerNotification = (
         appLog.log("SW ready — calling reg.showNotification");
         return reg.showNotification(title, {
           body,
+          icon: NOTIF_ICON,
+          badge: NOTIF_BADGE,
           tag: NOTIF_TAG,
           actions: getNotificationActions(d),
           data: { decision: d, ...metadata } satisfies ManagerNotificationData,
@@ -131,7 +133,7 @@ export const showManagerNotification = (
       .catch((err) => {
         appLog.error("SW showNotification failed:", err, "— falling back to plain Notification");
         try {
-          new Notification(title, { body, tag: NOTIF_TAG });
+          new Notification(title, { body, icon: NOTIF_ICON, tag: NOTIF_TAG });
           appLog.log("plain Notification fallback sent");
         } catch (e) {
           appLog.error("plain Notification fallback also failed:", e);
@@ -140,7 +142,7 @@ export const showManagerNotification = (
   } else {
     appLog.log("showManagerNotification — no SW support, using plain Notification");
     try {
-      new Notification(title, { body });
+      new Notification(title, { body, icon: NOTIF_ICON });
       appLog.log("plain Notification sent");
     } catch (e) {
       appLog.error("plain Notification failed:", e);

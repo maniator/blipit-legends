@@ -1,4 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { silentRecording } from "./backgroundPlayer";
@@ -38,7 +40,7 @@ class FakeAudio extends EventTarget {
 
 const handlers: Record<string, (() => void) | null> = {};
 const media = {
-  metadata: null as { title: string; artist: string } | null,
+  metadata: null as { title: string; artist: string; artwork: { src: string }[] } | null,
   playbackState: "none",
   setActionHandler: (action: string, handler: (() => void) | null) => {
     handlers[action] = handler;
@@ -106,6 +108,15 @@ describe("useLockScreen", () => {
     expect(media.metadata).toMatchObject({ title: text.title, artist: text.detail });
     await change({ text: { ...text, detail: "Your call: bunt?" } });
     expect(media.metadata).toMatchObject({ title: text.title, artist: "Your call: bunt?" });
+  });
+
+  it("shows pictures that are really there", () => {
+    listen();
+    const pictures = media.metadata!.artwork.map(({ src }) =>
+      path.resolve(__dirname, "../../../../public", `.${src}`),
+    );
+    expect(pictures).toHaveLength(2);
+    expect(pictures.filter((file) => !existsSync(file))).toEqual([]);
   });
 
   it("pauses and plays the game from the lock screen", async () => {

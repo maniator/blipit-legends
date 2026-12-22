@@ -56,6 +56,7 @@ export const CountdownLabel = styled.span`
 // ── Decision button variants ─────────────────────────────────────────────────
 
 export const ActionButton = styled.button`
+  --icon-accent: currentColor;
   background: ${({ theme }) => theme.colors.accentPrimary};
   color: ${({ theme }) => theme.colors.btnPrimaryText};
   padding: ${({ theme }) => theme.spacing.s7} ${({ theme }) => theme.spacing.s14};

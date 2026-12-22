@@ -2,7 +2,14 @@
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
     "test": {
-      "inputs": ["src/**", "package.json", "tsconfig.json", "vitest.config.ts", "vitest.setup.ts"],
+      "inputs": [
+        "src/**",
+        "package.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "vitest.setup.ts",
+        "takeTurn.ts"
+      ],
       "env": ["ENGINE_GAMES"],
       "outputs": ["coverage/**"]
     },

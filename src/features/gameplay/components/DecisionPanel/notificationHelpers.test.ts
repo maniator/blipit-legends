@@ -46,40 +46,40 @@ describe("getNotificationActions", () => {
   it("returns steal actions", () => {
     const actions = getNotificationActions({ kind: "steal", base: 0, successPct: 50 });
     expect(actions).toEqual([
-      { action: "steal", title: "⚾ Yes, steal!" },
-      { action: "skip", title: "⏭ Skip" },
+      { action: "steal", title: "Yes, steal!" },
+      { action: "skip", title: "Skip" },
     ]);
   });
 
   it("returns bunt actions", () => {
     const actions = getNotificationActions({ kind: "bunt" });
     expect(actions).toEqual([
-      { action: "bunt", title: "✅ Bunt!" },
-      { action: "skip", title: "⏭ Skip" },
+      { action: "bunt", title: "Bunt!" },
+      { action: "skip", title: "Skip" },
     ]);
   });
 
   it("returns count30 actions", () => {
     const actions = getNotificationActions({ kind: "count30" });
     expect(actions).toEqual([
-      { action: "take", title: "🤚 Take" },
-      { action: "swing", title: "⚾ Swing" },
+      { action: "take", title: "Take" },
+      { action: "swing", title: "Swing" },
     ]);
   });
 
   it("returns count02 actions", () => {
     const actions = getNotificationActions({ kind: "count02" });
     expect(actions).toEqual([
-      { action: "protect", title: "🛡 Protect" },
-      { action: "normal", title: "⚾ Normal" },
+      { action: "protect", title: "Protect" },
+      { action: "normal", title: "Normal" },
     ]);
   });
 
   it("returns ibb actions", () => {
     const actions = getNotificationActions({ kind: "ibb" });
     expect(actions).toEqual([
-      { action: "ibb", title: "✅ Walk Them" },
-      { action: "skip", title: "⏭ Skip" },
+      { action: "ibb", title: "Walk Them" },
+      { action: "skip", title: "Skip" },
     ]);
   });
 });
@@ -111,11 +111,13 @@ describe("showManagerNotification", () => {
     showManagerNotification({ kind: "bunt" }, { pitchKey: 0 });
     await new Promise((r) => setTimeout(r, 10));
     expect(showNotification).toHaveBeenCalledWith(
-      "⚾ Your turn, Manager!",
+      "Your turn, Manager!",
       expect.objectContaining({
         body: "Sacrifice bunt opportunity",
         data: { decision: { kind: "bunt" }, pitchKey: 0 },
         tag: "manager-decision",
+        icon: "/images/icon-192.png",
+        badge: "/images/notification-badge.png",
       }),
     );
   });
@@ -186,21 +188,21 @@ describe("getNotificationActions – new decision types", () => {
       lineupIdx: 0,
     });
     expect(actions).toEqual([
-      { action: "ph_contact", title: "🎯 Contact" },
-      { action: "ph_patient", title: "👀 Patient" },
-      { action: "ph_power", title: "💪 Power" },
-      { action: "ph_aggressive", title: "🔥 Aggressive" },
-      { action: "ph_balanced", title: "⚖️ Balanced" },
-      { action: "skip", title: "⏭ Skip" },
+      { action: "ph_contact", title: "Contact" },
+      { action: "ph_patient", title: "Patient" },
+      { action: "ph_power", title: "Power" },
+      { action: "ph_aggressive", title: "Aggressive" },
+      { action: "ph_balanced", title: "Balanced" },
+      { action: "skip", title: "Skip" },
     ]);
   });
 
   it("returns defensive_shift actions with shift_on, shift_off, and skip", () => {
     const actions = getNotificationActions({ kind: "defensive_shift" });
     expect(actions).toEqual([
-      { action: "shift_on", title: "📐 Shift On" },
-      { action: "shift_off", title: "🏟 Normal" },
-      { action: "skip", title: "⏭ Skip" },
+      { action: "shift_on", title: "Shift On" },
+      { action: "shift_off", title: "Normal" },
+      { action: "skip", title: "Skip" },
     ]);
   });
 });

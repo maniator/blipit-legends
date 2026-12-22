@@ -6,7 +6,6 @@ import type {
   CharacterSpec,
   TeamLook,
 } from "@feat/broadcast/renderer/types";
-import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
 import { faceFor } from "@feat/broadcast/timeline/moods";
 import { sampleActor, sampleBall, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
@@ -15,6 +14,7 @@ import { Frustum, Matrix4, Sphere, Vector3 } from "three";
 
 import { Laundry } from "./dirt";
 import { personId } from "./rosters";
+import { Shirts } from "./shirts";
 
 interface Entry {
   character: Character;
@@ -46,6 +46,13 @@ export const paceOf = (track: ActorTrack, time: number): number => {
   return Math.hypot(to[0] - from[0], to[1] - from[1]) / PACE_SECONDS;
 };
 
+/** The person whose eyes the camera has. */
+export interface OwnBody {
+  track: ActorTrack;
+  /** Leaves out all of them, and not just the head. */
+  unseen: boolean;
+}
+
 /** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 export class ActorPool {
   private readonly entries = new Map<string, Entry>();
@@ -66,23 +73,19 @@ export class ActorPool {
     private readonly library: CharacterLibrary,
     private readonly looks: readonly [TeamLook, TeamLook],
     private readonly laundry = new Laundry(),
+    private readonly shirts = new Shirts(),
   ) {}
 
   private specFor(track: ActorTrack, script: PlayScript): CharacterSpec {
     const { team, playerId, equipment, throws } = track;
-    const { before, after } = script.event;
-    const find = (state: typeof before): string | undefined =>
-      team !== null && playerId ? state.playerOverrides?.[team]?.[playerId]?.nickname : undefined;
-    const name = find(before) ?? find(after) ?? "";
     const own = playerId ?? track.role;
-    const id = team === null ? `ump:${own}` : personId(before, team, own);
+    const id = team === null ? `ump:${own}` : personId(script.event.before, team, own);
     return {
       id,
       physique: track.physique,
       kind: team === null ? "umpire" : track.role.startsWith("coach_") ? "coach" : "player",
       look: team === null ? null : this.looks[team],
-      jerseyName: name.split(/\s+/).pop()?.toUpperCase() ?? "",
-      jerseyNumber: String(1 + Math.floor(cosmeticFor(`number:${id}`).next() * 68)),
+      ...this.shirts.wornBy(track, script),
       head: equipment.head,
       glove: equipment.glove,
       throws,
@@ -151,8 +154,16 @@ export class ActorPool {
     return missing !== undefined;
   }
 
-  /** `smaller` is how many times smaller than the viewer's this camera's picture is. */
-  update(script: PlayScript, time: number, camera: PerspectiveCamera, smaller = 1): void {
+  /**
+   * `own` is whoever the camera looks out of, whose head or whole body would be in the way.
+   * `smaller` is how many times smaller than the viewer's this camera's picture is.
+   */
+  update(
+    script: PlayScript,
+    time: number,
+    camera: PerspectiveCamera,
+    { own = null, smaller = 1 }: { own?: OwnBody | null; smaller?: number } = {},
+  ): void {
     this.frameNumber++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
@@ -172,10 +183,12 @@ export class ActorPool {
       if (time < SETTING_UP && !this.entries.has(keyOf(track))) continue;
       const entry = this.entryFor(track, script);
       entry.usedAt = this.frameNumber;
+      entry.character.setHeadless?.(track === own?.track);
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
       const distance = this.place(entry.character, track, time, camera, smaller);
-      if (distance < FACES_WITHIN)
+      if (distance < FACES_WITHIN && track !== own?.track)
         entry.character.setFace?.(faceFor(script, track, time, surroundings));
+      if (own?.unseen && track === own.track) entry.character.object.visible = false;
     }
     for (const { character, usedAt } of this.entries.values())
       if (usedAt !== this.frameNumber) character.object.visible = false;

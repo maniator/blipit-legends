@@ -6,6 +6,7 @@
  */
 import { loadLeagueGame } from "@feat/leagues/utils/leagueGame";
 import { leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
+import { forgetLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { forgetStartedGame } from "@feat/saves/storage/startedGame";
 
 import { getDb } from "@storage/db";
@@ -37,8 +38,12 @@ export const keptLeagueGame = (seasonGameId: string): KeptLeagueGame | null => {
   };
 };
 
-/** The league game that a plain "continue" would open, or null if another game was played since. */
+/**
+ * The league game that a plain "continue" would open, or null if another game was played since.
+ * What this tab was playing counts before what another tab played last.
+ */
 export const lastLeagueGameId = (): string | null => {
+  if (readLeftGame() !== null) return null;
   const id = lastSeasonGameId();
   return id !== null && readSeasonGameProgress(id) ? id : null;
 };
@@ -53,8 +58,9 @@ export const continueLeagueGame = (seasonGameId: string): boolean => {
   const kept = readSeasonGameProgress(seasonGameId);
   if (!kept) return false;
   writeSeasonGameProgress(kept);
-  // `Game` would prefer a game that was started and not yet saved.
+  // `Game` would prefer another game that this tab was playing.
   forgetStartedGame();
+  forgetLeftGame();
   return true;
 };
 

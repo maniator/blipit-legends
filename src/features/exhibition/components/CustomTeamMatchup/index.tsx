@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import { theme } from "@shared/theme";
 
 import type { TeamWithRoster } from "@storage/types";
 
@@ -28,7 +29,7 @@ const CustomTeamMatchup: React.FunctionComponent<Props> = ({
     return (
       <FieldGroup>
         <SectionLabel>Custom Teams</SectionLabel>
-        <p style={{ color: "#6680aa", fontSize: "13px", margin: "4px 0 8px" }}>
+        <p style={{ color: theme.colors.textHint, fontSize: "13px", margin: "4px 0 8px" }}>
           No custom teams yet.{" "}
           {onManageTeams && (
             <button
@@ -37,7 +38,7 @@ const CustomTeamMatchup: React.FunctionComponent<Props> = ({
               style={{
                 background: "none",
                 border: "none",
-                color: "aquamarine",
+                color: theme.colors.textLink,
                 cursor: "pointer",
                 fontSize: "13px",
                 padding: 0,
