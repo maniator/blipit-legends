@@ -72,6 +72,11 @@ const BODY = 1.5;
 /** Share of the picture's height the camera may turn before the crowd is chosen again. */
 const TURNED = 0.12;
 const HEAD_HEIGHT = 1.15;
+/**
+ * Share past a limit someone keeps their level of detail. The last of the close-ups sits exactly on
+ * it, and rounding alone would swap their body back and forth as the lens drifts.
+ */
+const KEEP = 0.08;
 /** Seconds after which nobody is still up for a ball that came their way. */
 const FORGOTTEN = 14;
 
@@ -176,6 +181,8 @@ export const createCrowd = ({
   // What everyone was last seen doing, so that only a few have to be worked out each frame.
   const doing = new Float32Array(people.length * FLOATS);
   const doneAt = new Float64Array(people.length).fill(-Infinity);
+  /** The level of detail each person was last drawn at. */
+  const levelOf = new Uint8Array(people.length).fill(LEVELS);
 
   const place = (batch: Batch, i: number, person: Person, time: number, level: number): void => {
     const from = i * FLOATS;
@@ -255,18 +262,25 @@ export const createCrowd = ({
     for (const levels of seated) for (const batch of levels) if (batch) batch.count = 0;
     for (const { id, pixels } of visible) {
       const { start, count } = ranges[id]!;
-      const coarse = pixels > middle ? 1 : pixels > far ? 2 : 3;
+      const distant = pixels < far * (1 - KEEP);
       for (let i = start; i < start + count; i++) {
         const person = people[i]!;
         const { x, y, z } = person.seat;
-        if (!inPicture(x, y, z) || away.has(i)) continue;
-        let level = coarse;
-        if (coarse < 3) {
-          const own = zoom / Math.max(0.5, Math.hypot(x - eye.x, y + 0.8 - eye.y, z - eye.z));
-          level = zoom / own < limit ? 0 : own > middle ? 1 : own > far ? 2 : 3;
+        if (!inPicture(x, y, z) || away.has(i)) {
+          levelOf[i] = LEVELS;
+          continue;
+        }
+        let level = 3;
+        if (!distant) {
+          const metres = Math.max(0.5, Math.hypot(x - eye.x, y + 0.8 - eye.y, z - eye.z));
+          const last = levelOf[i]!;
+          const within = (k: number, edge: number): boolean =>
+            metres < edge * (last <= k ? 1 + KEEP : 1);
+          level = within(0, limit) ? 0 : within(1, zoom / middle) ? 1 : within(2, zoom / far) ? 2 : 3; // prettier-ignore
         }
         const levels = seated[person.body]!;
         if (level === 0 && levels[0]!.count >= levels[0]!.capacity) level = 1;
+        levelOf[i] = level;
         shown[level]!++;
         place(levels[level]!, i, person, time, level);
       }

@@ -126,6 +126,33 @@ describe("createCrowd", () => {
     fresh.dispose();
   });
 
+  it("never swaps anyone's body back and forth while the lens drifts", () => {
+    const crowd = open("high");
+    const bodies = (): Map<number, number> => {
+      const of = new Map<number, number>();
+      crowd.group.children.forEach((child, batch) => {
+        const g = (child as Mesh).geometry as InstancedBufferGeometry;
+        const pose = g.getAttribute("pose") as unknown as { data: { array: Float32Array; stride: number } }; // prettier-ignore
+        for (let i = 0; i < g.instanceCount; i++)
+          of.set(pose.data.array[i * pose.data.stride]!, batch);
+      });
+      return of;
+    };
+    // The lens drifts, as it does in every shot. More people are near than get the best bodies.
+    const swaps = new Map<number, number>();
+    let before = new Map<number, number>();
+    for (let k = 0; k < 40; k++) {
+      crowd.update(5 + k / 20, cameraAt([k * 0.0007 - 4, 2, -1], [-14, 4, 2], 14 - k * 0.0013));
+      const now = bodies();
+      for (const [who, body] of now)
+        if ((before.get(who) ?? body) !== body) swaps.set(who, (swaps.get(who) ?? 0) + 1);
+      before = now;
+    }
+    // Coming closer may change someone's body once; it must not go back again.
+    expect([...swaps].filter(([, times]) => times > 1)).toEqual([]);
+    crowd.dispose();
+  });
+
   it("gives every geometry a normal attribute, or three.js would shade it flat", () => {
     const crowd = open("low");
     for (const mesh of crowd.group.children) {
