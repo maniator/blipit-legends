@@ -86,6 +86,13 @@ afterEach(async () => {
 });
 
 describe("SaveStore.createSave", () => {
+  it("keeps the save a game already has when the game is started again", async () => {
+    const id = await store.createSave(makeSetup(), { id: "save_again" });
+    expect(id).toBe("save_again");
+    await expect(store.createSave(makeSetup(), { id })).resolves.toBe(id);
+    expect(await store.listSaves()).toHaveLength(1);
+  });
+
   it("returns a string saveId", async () => {
     const id = await store.createSave(makeSetup());
     expect(typeof id).toBe("string");

@@ -107,10 +107,12 @@ function buildStore(getDbFn: GetDb) {
      * Team IDs are stored as provided and validated on import by DB existence checks.
      * GameInner sources these from customTeamToGameId() which returns team.id directly.
      */
-    async createSave(setup: GameSetup, meta?: { name?: string }): Promise<string> {
+    async createSave(setup: GameSetup, meta?: { name?: string; id?: string }): Promise<string> {
       const db = await getDbFn();
       const now = Date.now();
-      const id = generateSaveId();
+      const id = meta?.id ?? generateSaveId();
+      // A game that is started again after a reload keeps the save it may already have.
+      if (meta?.id && (await db.saves.findOne(id).exec())) return id;
 
       // Enforce max-saves rule: evict the oldest save before inserting a new one.
       const allSaves = await db.saves.find({ sort: [{ updatedAt: "asc" }] }).exec();
