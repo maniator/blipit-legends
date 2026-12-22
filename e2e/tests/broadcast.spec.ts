@@ -395,4 +395,30 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       .poll(() => page.evaluate(() => localStorage.getItem("gameView")))
       .toBe('"broadcast"');
   });
+
+  for (const during of ["the game", "loading"]) {
+    test(`losing the graphics during ${during} goes on in Classic`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args) {
+          const context = Reflect.apply(get, this, args);
+          // Only the picture's canvas is on the page; the check for WebGL uses a loose one.
+          if (this.isConnected && args[0] === "webgl2") Object.assign(window, { picture: context });
+          return context;
+        } as typeof get;
+      });
+      await enter3D(page);
+      if (during === "the game") await startGameIn3D(page);
+      else await startGameViaPlayBall(page);
+      await page.waitForFunction(() => "picture" in window);
+      await page.evaluate(() => {
+        const { picture } = window as unknown as { picture: WebGL2RenderingContext };
+        picture.getExtension("WEBGL_lose_context")!.loseContext();
+      });
+      await expect(page.getByTestId("scoreboard")).toBeVisible();
+      await expect(page.getByText(/3D Broadcast stopped working/)).toBeVisible();
+      await page.getByRole("radio", { name: /3D/ }).check({ force: true });
+      await waitForPicture(page);
+    });
+  }
 });

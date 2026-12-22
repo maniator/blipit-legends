@@ -117,6 +117,18 @@ export class BroadcastScene {
     renderer.toneMappingExposure = 1;
     renderer.shadowMap.enabled = quality !== "low";
     renderer.shadowMap.type = PCFSoftShadowMap;
+    let lost = false;
+    // Loading takes seconds, and a phone short of memory takes the graphics away just then.
+    const noticeLoss = (event: Event) => {
+      event.preventDefault();
+      lost = true;
+      options.onContextLost();
+    };
+    canvas.addEventListener("webglcontextlost", noticeLoss);
+    const goOn = () => {
+      signal.throwIfAborted();
+      if (lost) throw new Error("WebGL context lost");
+    };
     const scene = new Scene();
     let park: Ballpark | null = null;
     let library: CharacterLibrary | null = null;
@@ -137,13 +149,13 @@ export class BroadcastScene {
         parts.createBallpark({ scene, renderer, quality, timeOfDay, teams, identity, baseUrl }),
         people,
       ]);
-      signal.throwIfAborted();
+      goOn();
       onProgress?.(0.9);
       const created = new BroadcastScene(renderer, park, library, options, scene);
       await created.actors.rehearse(() =>
         warmUp(renderer, { scene, camera: created.camera, signal }),
       );
-      signal.throwIfAborted();
+      goOn();
       onProgress?.(1);
       return created;
     } catch (error) {
@@ -151,6 +163,8 @@ export class BroadcastScene {
       library?.dispose();
       renderer.dispose();
       throw error;
+    } finally {
+      canvas.removeEventListener("webglcontextlost", noticeLoss);
     }
   }
 
