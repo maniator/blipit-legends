@@ -9,6 +9,7 @@ import { buildPlayScript } from "./buildScript";
 import { sampleActor, sampleRoot } from "./sampling";
 import type { Stage } from "./stage";
 import { castFor, stageAfter } from "./stage";
+import { CLOSE_ENOUGH } from "./warmups";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -49,7 +50,10 @@ it.each(["realistic", "brisk", "fast"] as const)(
             continue;
           }
           const metres = distance(sampleActor(track, t).root.at, post.at);
-          if (metres > 0.45) note(`${track.role} is ${metres.toFixed(1)} m from their post`);
+          // A fielder this near is where they want to be; the others have marks to stand on.
+          const mark = /^(P$|C$|batter|runner)/.test(track.role);
+          if (metres > (mark ? 0.45 : CLOSE_ENOUGH))
+            note(`${track.role} is ${metres.toFixed(1)} m from their post`);
           const doing = track.segments.filter((s) => s.t0 <= t).slice(-1)[0].motion;
           if (TRAVELLING.has(doing)) note(`${track.role} is still moving`);
         }

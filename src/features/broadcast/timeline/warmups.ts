@@ -89,8 +89,14 @@ const settle = (draft: ScriptDraft, role: ActorRole, post: Post, from: number): 
   const actor = draft.get(role);
   const t0 = Math.max(from, actor.idleFrom);
   const metres = distance(actor.where(t0).at, post.at);
-  if (metres < (role === "P" || role === "C" ? EXACT : CLOSE_ENOUGH)) actor.face(t0, post.yaw);
-  else actor.go({ t0, t1: t0 + walkBack(metres), via: [post.at], yaw: post.yaw });
+  const marked = role === "P" || role === "C";
+  if (metres < (marked ? EXACT : CLOSE_ENOUGH)) {
+    actor.face(t0, post.yaw);
+    return;
+  }
+  // Round first and then off, on the feet and not on the spot.
+  const off = marked ? t0 : actor.face(t0, post.at);
+  actor.go({ t0: off, t1: off + walkBack(metres), via: [post.at], yaw: post.yaw });
 };
 
 /** A turn right round takes this long, and whoever catches or throws has to have made it. */
@@ -366,8 +372,8 @@ const rollGrounders = (
     const rolling = LANDS_AFTER + Math.max(6, metres - 6) / ROLL;
     const release = Math.max(free + 1.6, draft.get(role).idleFrom + TURNED_BEFORE - rolling) + wait;
     const fielded = release + rolling;
-    // Up and throwing in one movement.
-    const back = fielded + 1.15;
+    // Up with the ball, and then the throw.
+    const back = fielded + 1.45;
     return { role, release, fielded, back, arrive: back + metres / 26 };
   };
   for (;;) {
