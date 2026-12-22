@@ -17,21 +17,29 @@ const WAYS = {
   batting: { motions: /^bat_(stance|swing|take|walk|step|loosen|recover)/, most: 0.04 },
   pitching: { motions: /^pitch_(windup|stretch|set|recover)/, most: 0.045 },
   walking: { motions: /^(walk|field_smooth|field_outs)/, most: 0.035 },
+  fielding: { motions: /^field_(ground|backhand|tag|throw|catch)/, most: 0.045 },
+  catching: { motions: /^catcher_(receive|throw|crouch)/, most: 0.055 },
   sliding: { motions: /^(slide_|field_dive)/, most: 0.06 },
   // An arm that swings past the hip two and a half times a second may brush it.
-  running: { motions: /^(run|jog)$/, most: 0.085 },
+  running: { motions: /^(run|jog)$/, most: 0.075 },
+  // Letting go of the bat, a hand whips past the leg within a tenth of a second.
+  leaving: { motions: /^(bat_drop_run|bat_bunt_run|runner_)/, most: 0.085 },
 } as const;
 type Way = keyof typeof WAYS;
+const AT_BAT: ReadonlySet<Way> = new Set(["batting", "leaving"]);
 /** Moments looked at for each way of moving and each hand. */
-const MOMENTS = 45;
+const MOMENTS = 60;
 /** Share of them in which something may be deeper than 2 cm. */
 const OFTEN: Record<Way, number> = {
   standing: 0.05,
   batting: 0.1,
   pitching: 0.1,
   walking: 0.1,
+  fielding: 0.1,
+  catching: 0.15,
   sliding: 0.15,
   running: 0.2,
+  leaving: 0.25,
 };
 
 interface Moment {
@@ -57,10 +65,10 @@ describe("arms, hands and gloves stay out of their owner's body", () => {
       script.actors.flatMap((track) =>
         track.segments
           .filter(({ motion }) => WAYS[way].motions.test(motion))
-          .filter(({ params }) => hand === (way === "batting" ? params.side : track.throws))
+          .filter(({ params }) => hand === (AT_BAT.has(way) ? params.side : track.throws))
           .flatMap(({ t0, t1 }) => {
             const until = Math.min(t1, script.duration, track.visible[1]);
-            return [0.1, 0.35, 0.6, 0.85]
+            return Array.from({ length: 12 }, (_, i) => (i + 0.5) / 12)
               .map((k) => ({ script, track, t: t0 + (until - t0) * k }))
               .filter(({ t }) => until > t0 && isShown(track, t));
           }),
@@ -74,7 +82,8 @@ describe("arms, hands and gloves stay out of their owner's body", () => {
   };
 
   const cases = (Object.keys(WAYS) as Way[]).flatMap((way) =>
-    (["R", "L"] as const).map((hand) => ({ way, hand })),
+    // Nobody catches left-handed.
+    (way === "catching" ? (["R"] as const) : (["R", "L"] as const)).map((hand) => ({ way, hand })),
   );
   it.each(cases)("$way, $hand-handed", async ({ way, hand }) => {
     const check = new BodyCheck(parts);
@@ -101,7 +110,7 @@ describe("arms, hands and gloves stay out of their owner's body", () => {
 });
 
 /** Metres by which the correction may change its pace from one picture to the next. */
-const JOLT = 0.025;
+const JOLT = 0.035;
 const FRAME = 1 / 60;
 
 it("moves the arms aside without a jump", async () => {

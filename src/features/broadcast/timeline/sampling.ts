@@ -676,13 +676,13 @@ export const bodyAt = (track: ActorTrack, t: number): BodyPose => {
 };
 
 /** Seconds between the moments at which the way out of someone's own body is worked out. */
-const LOOKS = 1 / 12;
+const LOOKS = 1 / 20;
 interface Looks {
   asked: Map<number, ArmShift>;
   kept: Map<number, ArmShift>;
 }
 /** Enough for somebody who is seen moving; anything older is worked out again if it is needed. */
-const REMEMBERED = 48;
+const REMEMBERED = 64;
 const remember = (known: Map<number, ArmShift>, look: number, shift: ArmShift): ArmShift => {
   if (known.size >= REMEMBERED) known.clear();
   known.set(look, shift);

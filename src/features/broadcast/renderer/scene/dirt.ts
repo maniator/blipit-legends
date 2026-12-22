@@ -40,16 +40,19 @@ interface Mark extends Dirt {
 export class Laundry {
   /** Everyone's marks, by play. */
   private readonly players = new Map<string, Map<number, Mark[]>>();
+  private game: string | undefined;
   private seen = -1;
   private innings = 0;
 
   /** Notes what a play does to the uniforms in it. Seeing it again adds nothing. */
   watch(script: PlayScript): void {
-    const { seq, kind } = script.event;
+    const { seq, before } = script.event;
     const innings = inningsAt(script);
-    if (seq > this.seen) {
-      // Another game was loaded.
-      if (kind === "session" || innings < this.innings) this.players.clear();
+    const another = before.gameInstanceId !== this.game;
+    if (another || seq > this.seen) {
+      // Another game was loaded, or an earlier moment of this one.
+      if (another || innings < this.innings) this.players.clear();
+      this.game = before.gameInstanceId;
       this.seen = seq;
       this.innings = innings;
     }

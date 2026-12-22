@@ -1,5 +1,5 @@
 import type { Dirt } from "@feat/broadcast/renderer/types";
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { filmGame } from "../../regressions/games.testHelper";
@@ -83,12 +83,16 @@ describe("dirt on uniforms", () => {
     const script = scripts.find(({ actors }) =>
       actors.some((t) => t.playerId && t.segments.some(({ motion }) => FALLS.includes(motion))),
     )!;
-    const track = script.actors.find((t) => t.segments.some((s) => FALLS.includes(s.motion)))!;
+    const track = script.actors.find(
+      (t) => t.playerId && t.segments.some((s) => FALLS.includes(s.motion)),
+    )!;
     for (let t = 0; t < script.duration; t += 1 / 60) {
       const [from, to] = [t, t + 1 / 60].map((at) => total(laundry.dirtOf(script, track, at)));
       const step = to - from;
       expect(step).toBeLessThan(0.04);
     }
+    const [before, after] = [0, script.duration].map((at) => laundry.dirtOf(script, track, at));
+    expect(total(after) - total(before)).toBeGreaterThan(0.5);
   });
 
   it("sends a late substitute in clean, and one who changes jobs keeps the old clay", () => {
@@ -103,7 +107,11 @@ describe("dirt on uniforms", () => {
     expect(dirtAt(laundry, subbed, "C")).toBe(0);
     const regular = new Laundry();
     scripts.slice(0, late + 1).forEach((script) => regular.watch(script));
-    expect(dirtAt(regular, scripts[late], "C")).toBeGreaterThan(0.15);
+    const clay = dirtAt(regular, scripts[late], "C");
+    expect(clay).toBeGreaterThan(0.15);
+    const catcher = scripts[late].actors.find(({ role }) => role === "C")!;
+    const atFirst: ActorTrack = { ...catcher, role: "1B" };
+    expect(total(regular.dirtOf(scripts[late], atFirst, 0))).toBe(clay);
   });
 
   it("starts everybody clean, and leaves those clean who never went down", () => {
@@ -124,15 +132,23 @@ describe("dirt on uniforms", () => {
     expect(spotless).toBeGreaterThan(0);
   });
 
-  it("starts over when another game is loaded", () => {
+  it("starts over when another game is loaded, and only then", () => {
     const laundry = new Laundry();
     scripts.forEach((script) => laundry.watch(script));
-    const [first] = scripts;
-    const seq = scripts.at(-1)!.event.seq + 1;
-    const other: PlayScript = { ...first, event: { ...first.event, kind: "session", seq } };
+    const last = scripts.at(-1)!;
+    const dirty = (script: PlayScript) =>
+      script.actors.some((track) => total(laundry.dirtOf(script, track, 0)) > 0);
+    // The picture that stands in for a play that could not be shown is a session event too.
+    const pause: PlayScript = {
+      ...last,
+      event: { ...last.event, kind: "session", seq: last.event.seq + 1 } as PlayScript["event"],
+    };
+    laundry.watch(pause);
+    expect(dirty(pause)).toBe(true);
+    // The same teams in the same inning, opened from the saved games.
+    const before = { ...last.event.before, gameInstanceId: "another-game" };
+    const other: PlayScript = { ...last, actors: [], event: { ...last.event, before } };
     laundry.watch(other);
-    expect(other.actors.map((track) => total(laundry.dirtOf(other, track, 0)))).toEqual(
-      other.actors.map(() => 0),
-    );
+    expect(dirty({ ...last, event: { ...last.event, before, seq: 9999 } })).toBe(false);
   });
 });
