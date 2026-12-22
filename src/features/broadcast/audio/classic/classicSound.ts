@@ -3,6 +3,7 @@ import { createStadiumAudio } from "@feat/broadcast/audio/stadiumAudio";
 import { excitementOf } from "@feat/broadcast/components/BroadcastStage/excitement";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { appLog } from "@shared/utils/logger";
 
 import type { ClassicPace } from "./classicCues";
 import { classicCues } from "./classicCues";
@@ -49,7 +50,9 @@ export const createClassicSound = (options: { identity: string; game: string }):
   audio.setVolume("pa", 0);
   let holdsUntil = 0;
   return {
-    unlock: () => void audio.unlock(),
+    unlock: () => {
+      audio.unlock().catch((error) => appLog.warn("Stadium sound could not start:", error));
+    },
     setVolumes: ({ crowd, music }) => {
       audio.setVolume("crowd", crowd);
       audio.setVolume("music", music);
