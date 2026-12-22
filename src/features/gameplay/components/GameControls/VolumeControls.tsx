@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import type { CrowdVolume } from "@feat/gameplay/hooks/useCrowdVolume";
+
 import { RangeInput, VolumeIcon, VolumeRow } from "./styles";
 
 type Props = {
@@ -9,6 +11,8 @@ type Props = {
   onAlertVolumeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onToggleAnnouncementMute: () => void;
   onToggleAlertMute: () => void;
+  /** Crowd sound belongs to a game in the Classic view; elsewhere there is nothing to set. */
+  crowd?: CrowdVolume;
 };
 
 const VolumeControls: React.FunctionComponent<Props> = ({
@@ -18,6 +22,7 @@ const VolumeControls: React.FunctionComponent<Props> = ({
   onAlertVolumeChange,
   onToggleAnnouncementMute,
   onToggleAlertMute,
+  crowd,
 }) => (
   <>
     <VolumeRow>
@@ -58,6 +63,27 @@ const VolumeControls: React.FunctionComponent<Props> = ({
         aria-label="Music volume"
       />
     </VolumeRow>
+    {crowd && (
+      <VolumeRow>
+        <VolumeIcon
+          type="button"
+          onClick={crowd.onToggle}
+          title={crowd.volume === 0 ? "Turn on crowd" : "Mute crowd"}
+          aria-label={crowd.volume === 0 ? "Turn on crowd" : "Mute crowd"}
+        >
+          {crowd.volume === 0 ? "🔇" : "👏"}
+        </VolumeIcon>
+        <RangeInput
+          type="range"
+          min="0"
+          max="1"
+          step="0.05"
+          value={crowd.volume}
+          onChange={crowd.onChange}
+          aria-label="Crowd volume"
+        />
+      </VolumeRow>
+    )}
   </>
 );
 

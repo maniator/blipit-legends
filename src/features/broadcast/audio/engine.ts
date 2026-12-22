@@ -35,6 +35,8 @@ export interface EngineOptions {
   /** Varies the organ program between games at the same park. */
   game?: string;
   fetcher: FetchClip;
+  /** See `clips` in `CreateStadiumAudio`. */
+  only?: readonly ClipName[];
   /** Offline rendering schedules the organ and the stands in one piece. */
   chunkSeconds?: number;
   /** See `StadiumAudio.onMusic`. */
@@ -73,7 +75,7 @@ const REACTION_HANDOVER = 0.5;
 const VOICE_HANDOVER = 0.06;
 
 export const createEngine = (options: EngineOptions): Engine => {
-  const { ctx, identity, game = "", fetcher, chunkSeconds, onMusic } = options;
+  const { ctx, identity, game = "", fetcher, only, chunkSeconds, onMusic } = options;
   const house = createOrganIdentity(identity);
   const mixer = createMixer(ctx, house.hall);
   const clips = createClipLibrary(ctx, fetcher);
@@ -117,6 +119,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   let numbers = 0;
   let onAir = true;
   let loaded = false;
+  let asked = false;
   let disposed = false;
   const calls = new Map<UmpireCall, number>();
   /** One umpire has one voice, so a new call replaces the last. */
@@ -152,24 +155,31 @@ export const createEngine = (options: EngineOptions): Engine => {
     return tuneEnds - ctx.currentTime;
   };
 
+  const load = async (): Promise<void> => {
+    asked = true;
+    if (only && volumes.crowd === 0) return;
+    // The hum first, since silence is what people notice.
+    await clips.load(["bed_low", "bed_high"]);
+    if (!disposed) crowd.refresh();
+    await clips.load(only ?? CLIP_NAMES);
+    if (only || disposed) return;
+    loaded = true;
+    dugout.refresh();
+    life.setRunning(volumes.crowd > 0);
+  };
+
   return {
     booth: mixer.inputs.booth,
     setOpen: mixer.setMasterOpen,
-    load: async () => {
-      // The hum first, since silence is what people notice.
-      await clips.load(["bed_low", "bed_high"]);
-      crowd.refresh();
-      await clips.load(CLIP_NAMES);
-      loaded = true;
-      dugout.refresh();
-      if (!disposed) life.setRunning(volumes.crowd > 0);
-    },
+    setDucked: mixer.setDucked,
+    load,
     setVolume: (channel, volume) => {
       volumes[channel] = volume;
       mixer.setVolume(channel, volume);
       if (channel === "crowd") {
         crowd.setAudible(volume > 0);
         if (loaded) life.setRunning(volume > 0);
+        if (only && asked && volume > 0) void load();
         if (volume === 0) reactions.flush(SKIP_FADE);
       }
       if (channel === "effects") dugout.setAudible(volume > 0);

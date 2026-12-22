@@ -10,6 +10,8 @@ import {
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler";
 import { useAway } from "@feat/gameplay/hooks/useAway";
+import { useClassicStadiumSound } from "@feat/gameplay/hooks/useClassicStadiumSound";
+import { useCrowdVolume } from "@feat/gameplay/hooks/useCrowdVolume";
 import { useGameAudio } from "@feat/gameplay/hooks/useGameAudio";
 import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
@@ -61,6 +63,7 @@ export const useGameControls = ({
   const [speed, setSpeed] = useLocalStorage("speed", SPEED_NORMAL);
   const [announcementVolume, setAnnouncementVolumeState] = useLocalStorage("announcementVolume", 1);
   const [alertVolume, setAlertVolumeState] = useLocalStorage("alertVolume", 1);
+  const crowd = useCrowdVolume();
   const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
   const [managedTeam, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
@@ -167,7 +170,20 @@ export const useGameControls = ({
   React.useEffect(() => stopTune, []);
 
   const userLost = safeManagerMode && score[safeManagedTeam] < score[1 - safeManagedTeam];
-  useGameAudio(inning, atBat, gameOver, dispatchLog, { enabled: !broadcasting, userLost });
+  const hasOrgan = useClassicStadiumSound({
+    active: gameStarted && !broadcasting,
+    state: currentState,
+    paused,
+    speed: safeSpeed,
+    managedTeam: safeManagerMode ? safeManagedTeam : null,
+    crowdVolume: crowd.volume,
+    organVolume: safeAlertVolume,
+    deciding: pendingDecision !== null && safeManagerMode,
+  });
+  useGameAudio(inning, atBat, gameOver, dispatchLog, {
+    enabled: !broadcasting && !hasOrgan,
+    userLost,
+  });
 
   const handlePitch = usePitchDispatch({
     dispatch,
@@ -244,6 +260,7 @@ export const useGameControls = ({
     setPaused,
     announcementVolume: safeAnnouncementVolume,
     alertVolume: safeAlertVolume,
+    crowd,
     managerMode: safeManagerMode,
     setManagerMode,
     strategy: safeStrategy,

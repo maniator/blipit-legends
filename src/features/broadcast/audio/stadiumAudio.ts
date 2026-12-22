@@ -25,7 +25,7 @@ const openContext = (): AudioContext | null => {
  * Stadium sound for Classic and 3D. Browsers allow no audio before a gesture, so everything is
  * remembered until `unlock` and one-shots before it are simply not heard.
  */
-export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
+export const createStadiumAudio: CreateStadiumAudio = ({ identity, game, clips }) => {
   let ctx: AudioContext | null = null;
   let engine: Engine | null = null;
   let paused = false;
@@ -34,6 +34,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
   let listener: Parameters<StadiumAudio["setListener"]>[0] = null;
   let excitement: number | null = null;
   let onAir = true;
+  let ducked = false;
   const volumes = new Map<AudioChannel, number>();
   const musicListeners = new Set<Parameters<StadiumAudio["onMusic"]>[0]>();
 
@@ -70,12 +71,14 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
       ctx,
       identity,
       game,
+      only: clips,
       fetcher: fetchClip,
       onMusic: (music) => musicListeners.forEach((hear) => hear(music)),
     });
     volumes.forEach((volume, channel) => engine?.setVolume(channel, volume));
     engine.setListener(listener);
     engine.setOnAir(onAir);
+    engine.setDucked(ducked);
     if (excitement !== null) engine.setExcitement(excitement);
     if (paused) engine.setOpen(false, 0);
   };
@@ -118,6 +121,11 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
     setOnAir: (next) => {
       onAir = next;
       engine?.setOnAir(next);
+    },
+    setDucked: (next) => {
+      if (next === ducked) return;
+      ducked = next;
+      engine?.setDucked(next);
     },
     setExcitement: (level) => {
       excitement = level;

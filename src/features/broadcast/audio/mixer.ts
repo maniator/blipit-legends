@@ -10,6 +10,8 @@ export interface Mixer {
   setVolume(channel: AudioChannel, volume: number): void;
   /** Somebody sitting in the crowd hears more of it than a broadcast lets through. */
   setAmongCrowd(among: boolean): void;
+  /** Crowd and music step back for a voice from elsewhere. */
+  setDucked(ducked: boolean): void;
   setMasterOpen(open: boolean, seconds: number): void;
   dispose(): void;
 }
@@ -25,6 +27,7 @@ const TRIM: Record<AudioChannel, number> = {
 };
 /** How far each bed drops while the announcers talk. */
 const DUCK = { crowd: 0.42, music: 0.62 };
+const DUCK_SECONDS = 0.15;
 /** And while the stadium announcer does, who has a whole park to talk over. */
 const HUSH = 0.55;
 /** When and where the announcer's voice comes back from the other side of the park. */
@@ -204,6 +207,10 @@ export const createMixer = (ctx: BaseAudioContext, hallSeconds: number): Mixer =
     },
     setAmongCrowd: (among) =>
       void crowdNear.gain.setTargetAtTime(among ? AMONG_CROWD : 1, ctx.currentTime, 0.1),
+    setDucked: (ducked) => {
+      crowdDuck.gain.setTargetAtTime(ducked ? 1 - DUCK.crowd : 1, ctx.currentTime, DUCK_SECONDS);
+      musicDuck.gain.setTargetAtTime(ducked ? 1 - DUCK.music : 1, ctx.currentTime, DUCK_SECONDS);
+    },
     setMasterOpen: (open, seconds) => {
       const now = ctx.currentTime;
       master.gain.cancelScheduledValues(now);

@@ -75,6 +75,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     setPaused,
     announcementVolume,
     alertVolume,
+    crowd,
     managerMode,
     strategy,
     setStrategy,
@@ -291,6 +292,7 @@ const GameControls: React.FunctionComponent<Props> = ({
               onAlertVolumeChange={handleAlertVolumeChange}
               onToggleAnnouncementMute={handleToggleAnnouncementMute}
               onToggleAlertMute={handleToggleAlertMute}
+              crowd={crowd}
             />
             {gameStarted && managerModeAllowed && <ManagerModeControls {...managerControls} />}
             {gameStarted && <ManagerDecisionValuesPanel {...tuning} />}

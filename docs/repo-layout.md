@@ -277,6 +277,8 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     │       │   └── pitchSimulation/    # Pitch simulation modules (battedBall, fatigue, swingDecision, swingOutcome)
     │       ├── hooks/
     │       │   ├── useAutoPlayScheduler.ts  # Speech-gated setTimeout scheduler; pauses on manager decisions
+    │       │   ├── useClassicStadiumSound.ts  # Organ and crowd in the Classic view; loads broadcast/audio/classic on demand
+    │       │   ├── useCrowdVolume.ts   # Crowd volume of the Classic view (localStorage "crowdVolume", off by default)
     │       │   ├── useGameAudio.ts     # Victory fanfare + 7th-inning stretch audio playback
     │       │   ├── useGameRefs.ts      # Tracks skipDecision state to prevent re-offering same decision
     │       │   ├── useHomeScreenMusic.ts  # Background music playback on the Home screen

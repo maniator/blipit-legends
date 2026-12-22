@@ -4,6 +4,7 @@ const GAME_LS_KEYS = [
   "speed",
   "announcementVolume",
   "alertVolume",
+  "crowdVolume",
   "managerMode",
   "strategy",
   "managedTeam",

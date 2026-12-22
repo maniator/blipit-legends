@@ -58,10 +58,10 @@ export const createCrowdPlayer = (options: CrowdPlayerOptions): CrowdPlayer => {
     const { gain, pan = 0, when, target = sounding } = settings;
     const count = counts.get(takes[0]) ?? 0;
     counts.set(takes[0], count + 1);
-    const buffer = clips.get(takes[count % takes.length]);
-    if (!audible || !buffer) return;
+    const arrived = takes.flatMap((take) => clips.get(take) ?? []);
+    if (!audible || !arrived.length) return;
     const source = ctx.createBufferSource();
-    source.buffer = buffer;
+    source.buffer = arrived[count % arrived.length];
     source.playbackRate.value = [1, 0.96, 1.03, 0.985, 1.015][count % 5];
     const panner = ctx.createStereoPanner();
     panner.pan.value = pan;

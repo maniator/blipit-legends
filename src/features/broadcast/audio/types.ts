@@ -6,6 +6,8 @@ import type {
   UmpireCall,
 } from "@feat/broadcast/timeline/types";
 
+import type { ClipName } from "./clips";
+
 export type AudioChannel = "booth" | "crowd" | "effects" | "music" | "pa";
 
 /** What the stands need to clap and sing along. Its clock stops while the broadcast is paused. */
@@ -55,6 +57,8 @@ export interface StadiumAudio {
    * faded or stopped. A tune that plays to its end sends nothing more. Returns the unsubscriber.
    */
   onMusic(listener: (music: CrowdMusic | null) => void): () => void;
+  /** The same step back for a voice that can't be routed here, such as the browser's own. */
+  setDucked(ducked: boolean): void;
   /** Node for synthesized speech; ducks crowd and music while it is sounding. */
   boothInput(): AudioNode | null;
   dispose(): void;
@@ -65,4 +69,9 @@ export type CreateStadiumAudio = (options: {
   identity: string;
   /** Stable text for this matchup, so one park's organist varies the program between games. */
   game?: string;
+  /**
+   * The only recordings to fetch, and only once the crowd is turned up. Whatever needs others is
+   * left out: vendors, players, umpires and the stadium announcer. Everything, when omitted.
+   */
+  clips?: readonly ClipName[];
 }) => StadiumAudio;
