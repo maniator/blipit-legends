@@ -39,13 +39,17 @@ const makeRefs = (saveId: string | null = "save_1") => ({
 const renderSync = (
   refs: ReturnType<typeof makeRefs>,
   ctxOverrides: Partial<ContextValue> = {},
+  gameShown = true,
 ) => {
   const ctx = makeContextValue(ctxOverrides);
-  return renderHook(() => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }), {
-    wrapper: ({ children }: { children: React.ReactNode }) => (
-      <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
-    ),
-  });
+  return renderHook(
+    () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown, setup }),
+    {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
+      ),
+    },
+  );
 };
 
 describe("useRxdbGameSync", () => {
@@ -79,7 +83,7 @@ describe("useRxdbGameSync", () => {
     const refs = makeRefs();
     let ctx = makeContextValue({ pitchKey: 0, inning: 1, atBat: 0, gameOver: false });
     const { rerender } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -102,7 +106,7 @@ describe("useRxdbGameSync", () => {
     const refs = makeRefs(null);
     let ctx = makeContextValue({ pitchKey: 0 });
     const { rerender } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -126,7 +130,7 @@ describe("useRxdbGameSync", () => {
     const refs = makeRefs(null); // saveId not set initially
     let ctx = makeContextValue({ pitchKey: 0 });
     const { rerender } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -163,7 +167,7 @@ describe("useRxdbGameSync", () => {
     const refs = makeRefs();
     let ctx = makeContextValue({ pitchKey: 0 });
     const { rerender } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -190,7 +194,7 @@ describe("useRxdbGameSync", () => {
     const refs = makeRefs();
     let ctx = makeContextValue({ pitchKey: 0 });
     const { rerender } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -216,7 +220,7 @@ describe("useRxdbGameSync", () => {
       score: [2, 1] as [number, number],
     });
     const { rerender } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -249,7 +253,7 @@ describe("useRxdbGameSync", () => {
     const refs = makeRefs();
     let ctx = makeContextValue({ inning: 2, atBat: 0 });
     const { rerender } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -269,7 +273,7 @@ describe("useRxdbGameSync", () => {
     const refs = makeRefs(null);
     let ctx = makeContextValue({ inning: 1, atBat: 0 });
     const { rerender } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -295,7 +299,7 @@ describe("useRxdbGameSync", () => {
       gameOver: false,
     });
     const { rerender } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -328,7 +332,7 @@ describe("useRxdbGameSync", () => {
     const refs = makeRefs(null);
     let ctx = makeContextValue({ gameOver: false });
     const { rerender } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -349,10 +353,7 @@ describe("useRxdbGameSync", () => {
     let ctx = makeContextValue({ gameOver: false });
     const { rerender } = renderHook(
       () =>
-        useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, {
-          setup,
-          wasAlreadyFinalOnLoad: true,
-        }),
+        useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup, wasAlreadyFinalOnLoad: true }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -380,7 +381,11 @@ describe("useRxdbGameSync", () => {
     let wasAlreadyFinalOnLoad = true;
     const { rerender } = renderHook(
       () =>
-        useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup, wasAlreadyFinalOnLoad }),
+        useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, {
+          gameShown: true,
+          setup,
+          wasAlreadyFinalOnLoad,
+        }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -423,7 +428,7 @@ describe("useRxdbGameSync", () => {
       gameOver: false,
     });
     const { unmount } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -449,7 +454,7 @@ describe("useRxdbGameSync", () => {
     const refs = makeRefs(null);
     const ctx = makeContextValue({ pitchKey: 5, inning: 2, atBat: 1 });
     const { unmount } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -470,7 +475,7 @@ describe("useRxdbGameSync", () => {
     const refs = makeRefs();
     let ctx = makeContextValue({ inning: 9, atBat: 1, gameOver: false, pitchKey: 20 });
     const { rerender } = renderHook(
-      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { setup }),
+      () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown: true, setup }),
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -523,7 +528,15 @@ describe("useRxdbGameSync", () => {
         "save_1",
         7,
         expect.objectContaining({ setup: managed }),
+        { unlessAhead: true },
       );
+    });
+
+    it("keeps nothing while the game is still opening, when the state is not the game's", () => {
+      renderSync(makeRefs(), { pitchKey: 0 }, false);
+      window.dispatchEvent(new Event("pagehide"));
+      expect(readLeftGame()).toBeNull();
+      expect(updateProgress).not.toHaveBeenCalled();
     });
 
     it("does nothing when the tab comes back", () => {

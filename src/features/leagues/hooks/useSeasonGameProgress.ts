@@ -29,7 +29,8 @@ export const useSeasonGameProgress = (
   const write = React.useCallback(() => {
     const seasonGameId = seasonGameIdRef.current;
     const { gameState: state, setup: latestSetup } = latestRef.current;
-    if (!seasonGameId || state.gameOver) return;
+    // While the game opens, the state can still be the empty one from before it.
+    if (!seasonGameId || state.gameInstanceId !== seasonGameId || state.gameOver) return;
     writeSeasonGameProgress({
       seed: currentSeedStr(),
       setup: {

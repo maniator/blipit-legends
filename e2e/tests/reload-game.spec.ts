@@ -11,7 +11,10 @@ const KEPT = `(() => {
   return kept && { snapshot: kept.stateSnapshot, setup: kept.setup };
 })()`;
 
-type Kept = { snapshot: { state: { pitchKey: number } }; setup: { strategy: string } } | null;
+type Kept = {
+  snapshot: { state: { pitchKey: number; inning: number; atBat: 0 | 1 } };
+  setup: { strategy: string };
+} | null;
 
 /** The game as it stands, after asking the page to keep it now. */
 const gameNow = (page: Page): Promise<Kept> =>
@@ -19,11 +22,20 @@ const gameNow = (page: Page): Promise<Kept> =>
 
 const pitchNow = async (page: Page) => (await gameNow(page))?.snapshot.state.pitchKey ?? -1;
 
-/** After the first page, no pitch is thrown for a minute, so that the game stands still. */
+/** Milliseconds before the next pitch at the slowest speed in Classic, and in 3D. */
+const SLOW = 1200;
+const IN_3D = 60;
+
+/** After the first page, the next pitch is never thrown, so that the game stands still. */
 const standStillAfterReload = (page: Page) =>
   page.addInitScript(`
     window.keptByLastPage = ${KEPT};
-    if (window.keptByLastPage) localStorage.setItem("speed", "60000");
+    if (window.keptByLastPage) {
+      localStorage.setItem("speed", "${SLOW}");
+      const { setTimeout } = window;
+      window.setTimeout = (run, delay, ...rest) =>
+        delay === ${SLOW} || delay === ${IN_3D} ? 0 : setTimeout(run, delay, ...rest);
+    }
   `);
 
 /** Reloads, and expects the very same game: count, runners, lineups, stats, luck and settings. */
@@ -89,4 +101,34 @@ test.describe("Reloading a game", () => {
       await expect(decisionPanel(page)).toBeVisible({ timeout: 30_000 });
     });
   }
+
+  test("the notice of a new version waits for the end of the half-inning", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("speed", "150"));
+    await resetAppState(page);
+    await startGameViaPlayBall(page, { seed: "reload2" });
+    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(1);
+    const half = async () => {
+      const { inning, atBat } = (await gameNow(page))!.snapshot.state;
+      return `${inning}:${atBat}`;
+    };
+
+    await page.goto("/game?_sw_update=1");
+    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(1);
+    const opened = await half();
+    await expect(page.getByTestId("update-banner")).toBeVisible({ timeout: 60_000 });
+    expect(await half()).not.toBe(opened);
+    await expect(page.getByTestId("update-banner")).toContainText("goes on from the same pitch");
+  });
+
+  test("the notice of a new version steps aside for a decision", async ({ page }) => {
+    await openIn(page, "classic");
+    await loadScenario(page);
+    await expect(decisionPanel(page)).toBeVisible({ timeout: 30_000 });
+    await gameNow(page);
+    await page.goto("/game?_sw_update=1");
+    const skip = decisionPanel(page).getByRole("button", { name: /skip$/i });
+    await expect(skip).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("update-banner")).toHaveCount(0);
+    await skip.click();
+  });
 });

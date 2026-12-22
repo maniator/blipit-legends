@@ -27,7 +27,7 @@ import {
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
 import { PresentationProvider } from "@feat/gameplay/context/presentation";
-import { useHoldUpdateNotice } from "@feat/gameplay/hooks/useHoldUpdateNotice";
+import { useTellGameMoment } from "@feat/gameplay/hooks/useTellGameMoment";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress";
@@ -133,10 +133,10 @@ const resolveInstanceId = ({ id, setup }: Pick<ResumableGame, "id" | "setup">, s
 type ResumableGame = Pick<SaveRecord, "id" | "seed" | "setup" | "stateSnapshot">;
 
 /** Sits below the presentation provider, where a half-inning ends when the viewer sees it end. */
-const UpdateNoticeHold: React.FunctionComponent<{
-  game: Parameters<typeof useHoldUpdateNotice>[0];
+const GameMomentTeller: React.FunctionComponent<{
+  game: Parameters<typeof useTellGameMoment>[0];
 }> = ({ game }) => {
-  useHoldUpdateNotice(game);
+  useTellGameMoment(game);
   return null;
 };
 
@@ -241,6 +241,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     decisionValues: currentDecisionValues,
   };
   const { captureProgress } = useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
+    gameShown: gameActive,
     setup: { ...management, seasonGameId: seasonGameIdRef.current },
     wasAlreadyFinalOnLoad,
   });
@@ -309,7 +310,9 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [nothingToContinue, setNothingToContinue] = React.useState(false);
 
   // After a reload the last game continues. If that was a season game, no save replaces it.
-  const [seasonGameWasLast] = React.useState(() => !restoredRef.current && wasSeasonGameLast());
+  const [seasonGameWasLast] = React.useState(
+    () => !restoredRef.current && leftGame === null && wasSeasonGameLast(),
+  );
   React.useEffect(() => {
     if (restoredRef.current) return;
     let cancelled = false;
@@ -699,7 +702,7 @@ const GameInner: React.FunctionComponent<Props> = ({
 
   return (
     <PresentationProvider active={inBroadcast} instant={broadcastSettings.pacing === "instant"}>
-      <UpdateNoticeHold game={gameActive ? "playing" : nothingToContinue ? "none" : "opening"} />
+      <GameMomentTeller game={gameActive ? "playing" : nothingToContinue ? "none" : "opening"} />
       {noGame && (
         <StatusBanner
           variant="info"

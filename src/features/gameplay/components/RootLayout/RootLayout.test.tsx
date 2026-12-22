@@ -24,7 +24,7 @@ vi.mock("@storage/db", () => ({
 }));
 
 import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
-import { holdUpdateNotice } from "@shared/utils/updateNotice";
+import { setGameMoment } from "@shared/utils/gameMoment";
 
 import { getDbUpgradeError } from "@storage/db";
 
@@ -113,22 +113,28 @@ describe("RootLayout", () => {
     expect(mockReload).toHaveBeenCalledOnce();
   });
 
-  it("waits for a break in the game, and then stays", () => {
+  it("waits for a break in the game, then stays, but never covers a decision", () => {
     mockUseUpdate.mockReturnValue({
       updateAvailable: true,
       dismiss: mockDismiss,
       reload: mockReload,
     });
-    const release = holdUpdateNotice();
     renderLayout("/game");
-    expect(screen.queryByTestId("update-banner")).not.toBeInTheDocument();
-    act(release);
-    expect(screen.getByTestId("update-banner")).toHaveTextContent("goes on from the same pitch");
-    let releaseNext = () => {};
-    act(() => {
-      releaseNext = holdUpdateNotice();
-    });
-    expect(screen.getByTestId("update-banner")).toBeInTheDocument();
-    act(releaseNext);
+    const banner = () => screen.queryByTestId("update-banner");
+    // The game page is still loading and has not told anything.
+    expect(banner()).not.toBeInTheDocument();
+    for (const moment of ["opening", "play", "decision"] as const) {
+      act(() => setGameMoment(moment));
+      expect(banner()).not.toBeInTheDocument();
+    }
+    act(() => setGameMoment("break"));
+    expect(banner()).toHaveTextContent("goes on from the same pitch");
+    act(() => setGameMoment("play"));
+    expect(banner()).toBeInTheDocument();
+    act(() => setGameMoment("decision"));
+    expect(banner()).not.toBeInTheDocument();
+    act(() => setGameMoment("over"));
+    expect(banner()).toHaveTextContent("your game is finished and saved");
+    act(() => setGameMoment(null));
   });
 });

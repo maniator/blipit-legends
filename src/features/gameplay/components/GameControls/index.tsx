@@ -93,7 +93,6 @@ const GameControls: React.FunctionComponent<Props> = ({
     handleToggleAlertMute,
     currentSaveId,
     setCurrentSaveId,
-    notifySaveLoaded,
     pendingDecision,
   } = useGameControls({ gameStarted, managerModeAllowed, playsUnseen });
 
@@ -104,7 +103,6 @@ const GameControls: React.FunctionComponent<Props> = ({
       return;
     }
     onLoadSave?.(slot);
-    notifySaveLoaded();
   };
 
   const { teams: customTeamDocs } = useCustomTeams();

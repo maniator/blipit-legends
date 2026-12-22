@@ -4,6 +4,7 @@
  * The only place where pages ask this. Today one game is kept, in localStorage. Games of the new
  * engine are to be kept in the engineGames collection, one per league game.
  */
+import { forgetLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { forgetStartedGame } from "@feat/saves/storage/startedGame";
 
 import {
@@ -12,9 +13,14 @@ import {
   writeSeasonGameProgress,
 } from "./seasonGameProgress";
 
-/** The league game that a plain "continue" would open, or null if another game was played since. */
+/**
+ * The league game that a plain "continue" would open, or null if another game was played since.
+ * What this tab was playing counts before what another tab played last.
+ */
 export const lastLeagueGameId = (): string | null =>
-  wasSeasonGameLast() ? (readSeasonGameProgress()?.setup.seasonGameId ?? null) : null;
+  readLeftGame() === null && wasSeasonGameLast()
+    ? (readSeasonGameProgress()?.setup.seasonGameId ?? null)
+    : null;
 
 /**
  * Makes this league game the one that `Game` continues when it gets no setup, exactly as it was
@@ -26,7 +32,8 @@ export const continueLeagueGame = (seasonGameId: string): boolean => {
   const kept = readSeasonGameProgress();
   if (kept?.setup.seasonGameId !== seasonGameId) return false;
   writeSeasonGameProgress(kept);
-  // `Game` would prefer a game that was started and not yet saved.
+  // `Game` would prefer another game that this tab was playing.
   forgetStartedGame();
+  forgetLeftGame();
   return true;
 };

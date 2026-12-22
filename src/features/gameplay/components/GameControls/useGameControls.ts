@@ -11,7 +11,6 @@ import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler";
 import { useAway } from "@feat/gameplay/hooks/useAway";
 import { useGameAudio } from "@feat/gameplay/hooks/useGameAudio";
-import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { usePlayerControls } from "@feat/gameplay/hooks/usePlayerControls";
 import { useWakeLock } from "@feat/gameplay/hooks/useWakeLock";
@@ -51,10 +50,7 @@ export const useGameControls = ({
     teams,
     inning,
     atBat,
-    batterIndex,
     gameOver,
-    baseRunnerIds,
-    substitutedOut,
   } = currentState;
 
   const [speed, setSpeed] = useLocalStorage("speed", SPEED_NORMAL);
@@ -75,8 +71,6 @@ export const useGameControls = ({
   const away = useAway() && !playsUnseen;
   const paused = pausedByUser || away;
   const [currentSaveId, setCurrentSaveId] = React.useState<string | null>(null);
-  const [loadCount, setLoadCount] = React.useState(0);
-  const notifySaveLoaded = React.useCallback(() => setLoadCount((n) => n + 1), []);
 
   // Sanitize values read from localStorage — invalid entries are coerced to safe defaults
   // and immediately written back so the bad value is evicted on first render.
@@ -119,16 +113,6 @@ export const useGameControls = ({
     if (gameOver) setPaused(false);
   }, [gameOver]);
 
-  const { skipDecision, newRunner } = useGameRefs({
-    inning,
-    atBat,
-    batterIndex,
-    loadCount,
-    pendingDecision,
-    baseRunnerIds,
-    substitutedOut,
-  });
-
   const awayTeamDoc = useTeamWithRoster(teams[0]);
   const homeTeamDoc = useTeamWithRoster(teams[1]);
 
@@ -167,8 +151,8 @@ export const useGameControls = ({
     managerMode: safeManagerMode,
     strategy: safeStrategy,
     managedTeam: safeManagedTeam,
-    skipDecision,
-    newRunner,
+    skipDecision: currentState.decisionSettled ?? false,
+    newRunner: currentState.stealNotOffered,
     dispatchLog,
     allTeamPitcherRoles,
     decisionValues,
@@ -251,7 +235,6 @@ export const useGameControls = ({
     currentSaveId,
     setCurrentSaveId,
     pendingDecision,
-    notifySaveLoaded,
     ...playerControls,
   };
 };

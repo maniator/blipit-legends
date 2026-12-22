@@ -4,7 +4,6 @@ import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { AWAY_AFTER_MS } from "@feat/gameplay/hooks/useAway";
-import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
 import { cancelAnnouncements, stopTune } from "@feat/gameplay/utils/announce";
 import { decisionHelp } from "@feat/help/helpAddress";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -30,10 +29,6 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   playVictoryFanfare: vi.fn(),
   play7thInningStretch: vi.fn(),
   stopTune: vi.fn(),
-}));
-
-vi.mock("@feat/gameplay/hooks/useGameRefs", () => ({
-  useGameRefs: vi.fn(() => ({ skipDecision: false })),
 }));
 
 vi.mock("@feat/saves/components/SavesModal", () => ({
@@ -88,13 +83,11 @@ describe("GameControls", () => {
     });
   });
 
-  it("loading a save calls onLoadSave and tells decision tracking about the load", async () => {
+  it("loading a save calls onLoadSave", async () => {
     const onLoadSave = vi.fn();
     renderWithContext(<GameControls gameStarted onLoadSave={onLoadSave} />);
-    expect(vi.mocked(useGameRefs).mock.lastCall?.[0].loadCount).toBe(0);
     await userEvent.click(await screen.findByText("Load test save"));
     expect(onLoadSave).toHaveBeenCalledWith({ id: "save_1" });
-    expect(vi.mocked(useGameRefs).mock.lastCall?.[0].loadCount).toBe(1);
   });
 
   it.each([

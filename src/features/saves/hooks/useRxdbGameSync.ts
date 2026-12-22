@@ -34,6 +34,8 @@ export type GameProgress = {
 };
 
 type UseRxdbGameSyncOptions = {
+  /** False until the game that belongs to the save is the one in the context. */
+  gameShown: boolean;
   /** How the game is managed right now, which may differ from how it was started. */
   setup: Omit<GameSaveSetup, "homeTeam" | "awayTeam">;
   /** When true, skips the game-over updateProgress write (save is already FINAL). */
@@ -54,7 +56,7 @@ type UseRxdbGameSyncOptions = {
 export const useRxdbGameSync = (
   rxSaveIdRef: React.MutableRefObject<string | null>,
   actionBufferRef: React.MutableRefObject<GameAction[]>,
-  { setup, wasAlreadyFinalOnLoad = false }: UseRxdbGameSyncOptions,
+  { gameShown, setup, wasAlreadyFinalOnLoad = false }: UseRxdbGameSyncOptions,
 ): { captureProgress: () => GameProgress } => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver } = gameState;
@@ -64,6 +66,8 @@ export const useRxdbGameSync = (
   gameStateRef.current = gameState;
   const setupRef = React.useRef(setup);
   setupRef.current = setup;
+  const gameShownRef = React.useRef(gameShown);
+  gameShownRef.current = gameShown;
 
   // Always-current ref for wasAlreadyFinalOnLoad so the gameOver effect can read
   // the latest value without being in its dependency array.  The value can change
@@ -93,9 +97,9 @@ export const useRxdbGameSync = (
   }, []);
 
   const saveProgress = React.useCallback(
-    (saveId: string, when: string) => {
+    (saveId: string, when: string, options?: { unlessAhead: boolean }) => {
       const { pitchKey: position, summary } = captureProgress();
-      SaveStore.updateProgress(saveId, position, summary).catch((err) => {
+      SaveStore.updateProgress(saveId, position, summary, options).catch((err) => {
         appLog.error(`useRxdbGameSync: failed to update progress (${when}) saveId=${saveId}`, err);
       });
     },
@@ -192,13 +196,14 @@ export const useRxdbGameSync = (
       const saveId = rxSaveIdRef.current;
       // A finished game was saved at the final out. If that write is cut off, the last position
       // before it is played out again, so that the result still counts.
-      if (!saveId || gameStateRef.current.gameOver) return;
+      if (!saveId || !gameShownRef.current || gameStateRef.current.gameOver) return;
       const { pitchKey: progressIdx, summary } = captureProgress();
       const { stateSnapshot, setup: latestSetup } = summary;
       const position = { id: saveId, seed: currentSeedStr(), progressIdx, setup: latestSetup };
       // The position says more than the start of the game does.
       if (keepLeftGame({ ...position, stateSnapshot })) forgetStartedGame(saveId);
-      saveProgress(saveId, "leaving");
+      // An old tab that is only looked at must not undo what was played in another one.
+      saveProgress(saveId, "leaving", { unlessAhead: true });
     };
     const keepIfHidden = () => {
       if (document.visibilityState === "hidden") keepPosition();
