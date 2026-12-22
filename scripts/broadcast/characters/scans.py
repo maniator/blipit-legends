@@ -269,4 +269,9 @@ def synthetic(p, color):
     return np.clip(shade, 0.2, 1), panel * inside, 0.46 + 0.10 * panel
 
 
-SURFACES = {"glove": leather, "shoe": synthetic}
+def sculpted(p, color):
+    """The mitt is not photographed: `mitt.py` stores its shade, trim and roughness in place of a color."""
+    return color.T
+
+
+SURFACES = {"glove": leather, "mitt": sculpted, "shoe": synthetic}
