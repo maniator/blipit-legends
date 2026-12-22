@@ -41,6 +41,7 @@ const gameRow = css`
 
 export const GameRow = styled.div`
   ${gameRow}
+  flex-wrap: wrap;
 `;
 
 /** A finished game. The whole row opens its breakdown. */
@@ -104,5 +105,14 @@ export const GameRowStatus = styled.span<{ $status: "scheduled" | "in_progress" 
 export const GameRowActions = styled.div`
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: ${({ theme }) => theme.spacing.xs};
+`;
+
+export const SimulateError = styled.p.attrs({ role: "alert" })`
+  flex-basis: 100%;
+  margin: 0;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textDanger};
 `;

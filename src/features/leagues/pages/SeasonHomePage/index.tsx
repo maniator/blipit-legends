@@ -8,6 +8,7 @@ import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/S
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
+import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { leagueGamePath } from "@shared/utils/gamePath";
@@ -110,14 +111,9 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     setSimError(null);
     try {
       const simResult = await simulateGame(seasonId, nextGameId);
-      if (simResult.status !== "completed" && simResult.status !== "already_complete") {
-        const reason =
-          simResult.status === "already_claimed"
-            ? "Game is already being simulated by another process."
-            : simResult.status === "season_over"
-              ? "This season was abandoned."
-              : "Game could not be found.";
-        setSimError(reason);
+      const problem = simulationProblem(simResult);
+      if (problem) {
+        setSimError(problem);
         return;
       }
       if (userSeasonTeamId) {
