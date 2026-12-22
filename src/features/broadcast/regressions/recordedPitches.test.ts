@@ -7,7 +7,7 @@ import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampl
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { ActorTrack, BallSegment, PlayScript } from "@feat/broadcast/timeline/types";
-import type { PitchEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, PlayEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
 import { beforeAll, expect, it } from "vitest";
 
 import { playNewEngineGame } from "@test/helpers/newEngineBroadcast";
@@ -30,11 +30,18 @@ interface Shown {
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
 
+const isHit = (event: PlayEvent) => event.kind === "pitch" && event.recorded?.call === "hitBatter";
+
+const games: PlayEvent[][] = [];
 const shown: Shown[] = [];
 beforeAll(async () => {
-  for (const seed of [3, 4]) {
+  // Two games at least, and more until batters have been hit: that is rare.
+  for (let seed = 3; games.length < 2 || games.flat().filter(isHit).length < 2; seed++) {
+    const events = await playNewEngineGame(seed);
+    if (games.length >= 1 && !events.some(isHit)) continue;
+    games.push(events);
     let stage: Stage | null = null;
-    for (const event of await playNewEngineGame(seed)) {
+    for (const event of events) {
       const script = buildPlayScript(event, { stage, pacing: "realistic" });
       stage = stageAfter(script);
       if (event.kind !== "pitch" || !event.recorded) continue;
@@ -240,15 +247,13 @@ it("sends fielders after a foul that stays up over the field", () => {
   }
 });
 
-it("the announcers say that he was hit, and never that he walked", async () => {
+it("the announcers say that he was hit, and never that he walked", () => {
   let told = 0;
-  for (const seed of [3, 4]) {
-    const events = await playNewEngineGame(seed);
+  for (const events of games) {
     for (const style of ["television", "radio"] as const) {
       const beats = narrate(events, events[0].before, { style });
       for (const { event, beat, lines } of beats) {
-        const hit = event.kind === "pitch" && event.recorded?.call === "hitBatter";
-        if (!hit || (beat !== "result" && beat !== "aftermath")) continue;
+        if (!isHit(event) || (beat !== "result" && beat !== "aftermath")) continue;
         const words = lines.map(({ text }) => text).join(" ");
         expect(words).not.toMatch(/ball four|walk|good eye|patient/i);
         if (beat !== "result") continue;
