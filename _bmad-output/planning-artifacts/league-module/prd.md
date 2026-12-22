@@ -392,6 +392,7 @@ Nothing here is dropped without Naftali's say.
 - **24 teams, 120 games each.** Returns when 1,440 games fit the agreed time and size on a mid-range phone.
 - **Managing every team.** Returns when lineups and trades are in, and running two teams adds no extra steps on days you skip.
 - **Minor leagues, if you want them.** Returns when injuries and carry-over are in, so that call-ups have somewhere to come from.
+- **Trades between leagues, and league mergers.** Return when several leagues can run at once and their releases are in: trades (5) for the first, years (6) for the second. Naftali's ideas of December 22, stories 19.36 and 19.37.
 
 ### What changes from the backlog
 

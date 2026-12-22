@@ -97,6 +97,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     pacing: settings.pacing,
     held: playback.paused || replaying || autoReplay,
     unfolding: playback.unfolding,
+    pregame: playback.pregame,
+    underway: playback.onSkip !== null,
     deciding,
   });
 
@@ -192,7 +194,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   const onRadio = settings.watching === "radio";
   const { idle: controlsIdle, dismissed } = useIdleControls(overlayRef, {
-    held: playback.paused || replay !== null || (state.gameOver && highlights === null),
+    held:
+      playback.paused ||
+      replay !== null ||
+      // The way past the introductions stays in sight as long as they last.
+      playback.pregame !== null ||
+      (state.gameOver && highlights === null),
     locked: deciding || panel !== null || onRadio,
     tapEndsReplay: autoReplay || replayComing,
   });

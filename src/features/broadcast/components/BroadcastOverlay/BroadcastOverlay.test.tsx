@@ -2,7 +2,8 @@ import * as React from "react";
 
 import type { ClipView } from "@feat/broadcast/director/Director";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { ContextValue, DecisionType, PlayEvent } from "@feat/gameplay/context/index";
+import type { PregameBoard } from "@feat/broadcast/timeline/types";
+import type { ContextValue, DecisionType, PlayEvent, State } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { theme } from "@shared/theme";
@@ -64,6 +65,7 @@ const setup = (
       onPausedChange: vi.fn(),
       onSkip: vi.fn(),
       onReplay: vi.fn(),
+      pregame: null,
       unfolding: false,
     },
     replay: null,
@@ -236,7 +238,19 @@ describe("opening", () => {
   const card = () => screen.getByTestId("broadcast-graphic");
   const batting = { atBats: 200, hits: 57, homers: 12, rbi: 31 };
 
-  it("presents the teams, both lineups and the first hitter, then clears the picture", async () => {
+  const showing = (board: PregameBoard | null) => ({
+    playback: { ...playback(), pregame: { t: 0, board } },
+  });
+  const playback = () => ({
+    paused: false,
+    onPausedChange: vi.fn(),
+    onSkip: vi.fn(),
+    onReplay: null,
+    pregame: null,
+    unfolding: false,
+  });
+
+  it("presents the teams and both lineups, then the first hitter once the first play is on", async () => {
     const start = makeMatchupState();
     const leadoff = start.lineupOrder[0][0];
     store.getCareerStats.mockResolvedValue({ [leadoff]: batting });
@@ -246,22 +260,35 @@ describe("opening", () => {
         { gameId: "this", outsPitched: 27, earnedRuns: 90, id },
       ]),
     );
-    setup({ ...start, gameInstanceId: "this" });
+    const state = { ...start, gameInstanceId: "this" };
+    const { update } = setup(state, { playback: { ...playback(), onSkip: null } });
     await act(async () => {});
     expect(store.getCareerStats).toHaveBeenCalledWith(expect.arrayContaining([leadoff]), {
       excludeGameId: "this",
     });
+    // The voices are still on their way: nothing may be used up before anyone is on the air.
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(graphicKind()).toBeNull();
+    update(state, showing(null));
+    expect(graphicKind()).toBeNull();
+    update(state, showing({ kind: "title" }));
     expect(graphicKind()).toBe("title");
     expect(card()).toHaveTextContent("Harbor Kites");
     expect(card()).toHaveTextContent("Mesa Foxes");
     expect(card()).toHaveTextContent("Career 3.00 ERA");
-    act(() => vi.advanceTimersByTime(6100));
-    for (const team of ["HBK", "MSA"]) {
+    // It stays until the announcers are done with it.
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(graphicKind()).toBe("title");
+    for (const team of [0, 1] as const) {
+      update(state, showing({ kind: "lineup", team, page: 1 }));
       expect(graphicKind()).toBe("lineup");
-      expect(card()).toHaveTextContent(team);
+      expect(card()).toHaveTextContent(["HBK", "MSA"][team]);
       expect(within(card()).getAllByRole("listitem")).toHaveLength(9);
-      act(() => vi.advanceTimersByTime(5600));
+      expect(within(card()).getByRole("list")).toHaveAttribute("data-reading", "1");
     }
+    update(state, showing(null));
+    expect(graphicKind()).toBeNull();
+    update(state, { playback: playback() });
     expect(graphicKind()).toBe("career");
     expect(card()).toHaveTextContent("Career .285, 12 HR, 31 RBI");
     act(() => vi.advanceTimersByTime(6100));
@@ -275,9 +302,6 @@ describe("opening", () => {
     });
     setup(start);
     await act(async () => {});
-    act(() => vi.advanceTimersByTime(6100));
-    act(() => vi.advanceTimersByTime(5600));
-    act(() => vi.advanceTimersByTime(5600));
     expect(graphicKind()).toBeNull();
   });
 
@@ -288,32 +312,28 @@ describe("opening", () => {
     expect(graphicKind()).toBeNull();
   });
 
-  it("makes way for a manager decision and carries on afterwards", () => {
-    const { update } = setup();
-    act(() => vi.advanceTimersByTime(4000));
-    update({ pendingDecision: { kind: "defensive_shift" } });
-    expect(graphicKind()).toBeNull();
-    act(() => vi.advanceTimersByTime(5000));
-    update({ pendingDecision: null });
-    expect(graphicKind()).toBe("title");
-    act(() => vi.advanceTimersByTime(2100));
-    expect(graphicKind()).toBe("lineup");
-  });
-
-  it("finishes the opening after a manager's move", () => {
+  it("shows a manager's move, then goes on with the new player in the lineup", () => {
     const start = makeMatchupState();
-    const { update } = setup(start);
+    const [out] = start.lineupOrder[0];
+    const [sub] = start.rosterBench[0];
+    const after = {
+      ...start,
+      lineupOrder: [[sub, ...start.lineupOrder[0].slice(1)], start.lineupOrder[1]] as [
+        string[],
+        string[],
+      ],
+      playerOverrides: [{ [sub]: { nickname: "Leo Walsh" } }, {}] as State["playerOverrides"],
+    };
+    const lineup = showing({ kind: "lineup", team: 0, page: 0 });
+    const { update } = setup(start, lineup);
+    expect(card()).not.toHaveTextContent("Walsh");
+    const move = { kind: "pinch_hitter", seq: 1, team: 0, inId: sub, outId: out };
+    const revealed = { ...move, before: start, after } as unknown as PlayEvent;
+    update(after, { ...lineup, revealed });
+    expect(graphicKind()).toBe("roster");
     act(() => vi.advanceTimersByTime(6100));
-    expect(card()).toHaveTextContent("HBK");
-    const shift = { kind: "defensive_shift", seq: 1, team: 1, on: true } as const;
-    update(start, { revealed: { ...shift, before: start, after: start } as PlayEvent });
-    expect(card()).toHaveTextContent("Defensive shift on");
-    act(() => vi.advanceTimersByTime(3600));
-    expect(card()).toHaveTextContent("HBK");
-    act(() => vi.advanceTimersByTime(5600));
-    expect(card()).toHaveTextContent("MSA");
-    act(() => vi.advanceTimersByTime(5600));
-    expect(graphicKind()).toBeNull();
+    expect(graphicKind()).toBe("lineup");
+    expect(card()).toHaveTextContent("Walsh");
   });
 
   it("keeps career numbers for after a decision, and changes a matchup in place", async () => {
@@ -356,7 +376,7 @@ describe("opening", () => {
 
   it("goes on without career numbers when they cannot be read", async () => {
     store.getCareerStats.mockRejectedValue(new Error("no database"));
-    setup();
+    setup({}, showing({ kind: "title" }));
     await act(async () => {});
     expect(graphicKind()).toBe("title");
   });
