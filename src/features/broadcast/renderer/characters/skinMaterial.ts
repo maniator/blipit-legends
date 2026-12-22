@@ -69,13 +69,15 @@ if ( vSheet < 0.5 ) {
   // Blood and sun never color a face evenly.
   diffuseColor.rgb *= 1.0 + bare * blotches * vec3( 0.10, 0.20, 0.20 );
   diffuseColor.rgb *= 1.0 - 0.12 * bare * fine.b;
+  // Pale skin in full sun would burn out to white; ballplayers are tanned.
+  diffuseColor.rgb *= 1.0 - 0.2 * bare * smoothstep( 0.28, 0.62, dot( diffuseColor.rgb, vec3( 0.333 ) ) );
   // Forehead, nose and lips are oilier than cheeks, and pores break the shine up.
   float middle = 1.0 - smoothstep( 0.012, 0.045, abs( vRest.x ) );
   float oily = max( middle * smoothstep( 1.655, 1.68, vRest.y ), smoothstep( 1.735, 1.75, vRest.y ) );
   rough = mix( 0.72, mix( 0.56, 0.43, oily ), bare ) + ( 0.22 * fine.b - 0.16 * blotches ) * bare;
   shine = bare * ( 0.35 + 0.65 * oily );
   // Ears let light through.
-  thin = smoothstep( 0.076, 0.088, abs( vRest.x ) ) * smoothstep( 1.63, 1.65, vRest.y );
+  thin = bare * smoothstep( 0.080, 0.090, abs( vRest.x ) ) * smoothstep( 1.63, 1.65, vRest.y ) * ( 1.0 - smoothstep( 1.722, 1.735, vRest.y ) );
   vec2 fromIris = vNormalMapUv - vec2( ${EYE.x}, ${EYE.y} );
   eyeball = step( ${EYE.left}, vNormalMapUv.x ) * step( vNormalMapUv.x, ${EYE.right} ) * step( vNormalMapUv.y, ${EYE.top} );
   if ( eyeball > 0.5 ) {
@@ -83,6 +85,9 @@ if ( vSheet < 0.5 ) {
     float iris = 1.0 - smoothstep( 0.92, 1.06, r );
     vec3 seen = texture2D( faceMap, vNormalMapUv ).rgb;
     // The photo froze two studio lamps in the iris; the pupil and the real light replace them.
+    // Its lower half is clean, so it stands in for the upper one.
+    vec2 mirrored = vec2( vNormalMapUv.x, ${EYE.y} - abs( fromIris.y ) );
+    seen = mix( seen, min( seen, textureLod( faceMap, mirrored, 0.0 ).rgb * 1.1 ), iris );
     float pupil = 1.0 - smoothstep( 0.30, 0.38, r );
     float glare = max( max( seen.r, seen.g ), seen.b );
     seen = mix( seen, min( seen, vec3( 0.13 ) * seen / max( glare, 0.05 ) + 0.02 ), iris * smoothstep( 0.10, 0.2, glare ) );
@@ -92,6 +97,9 @@ if ( vSheet < 0.5 ) {
     vec3 white = seen * vec3( 0.66, 0.62, 0.60 ) * ( 1.0 - 0.55 * smoothstep( 1.2, 2.9, r ) );
     seen = mix( white, seen, iris );
     seen *= 1.0 - 0.6 * smoothstep( 0.35, 1.25, fromIris.y / ${EYE.iris} );
+    // The bright band of sky between brim and stands, as every wet eye outdoors mirrors it.
+    vec2 spark = ( fromIris / ${EYE.iris} - vec2( 0.22, 0.34 ) ) / vec2( 0.26, 0.15 );
+    seen += 0.85 * ( 1.0 - smoothstep( 0.5, 1.1, length( spark ) ) );
     diffuseColor.rgb = seen;
     rough = 0.08;
     shine = 0.0;
@@ -102,6 +110,7 @@ if ( vSheet < 0.5 ) {
 } else {
   float weight = dot( flesh, vec3( 0.333 ) );
   diffuseColor.rgb = vColor.rgb * mix( flesh, vec3( mix( 1.0, weight, 0.5 ) ), vTrim.a );
+  diffuseColor.rgb *= 1.0 - 0.2 * ( 1.0 - vTrim.a ) * smoothstep( 0.28, 0.62, dot( diffuseColor.rgb, vec3( 0.333 ) ) );
   rough = mix( rough, 0.72, vTrim.a );
 }
 `;
@@ -144,9 +153,9 @@ void RE_Direct_Skin( const in IncidentLight lamp, const in vec3 geometryPosition
   reflectedLight.directSpecular += shine * 0.28 * saturate( facing ) * directLight.color * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, film );
   // Lit grass, dirt and jersey throw light back up, which is what fills a face under a cap.
   float below = 0.6 - 0.4 * dot( geometryNormal, normalize( vUp ) );
-  reflectedLight.directDiffuse += ( vSheet < 0.5 ? 0.24 : 0.08 ) * below * vec3( 1.0, 0.93, 0.80 ) * lamp.color * BRDF_Lambert( material.diffuseColor );
+  reflectedLight.directDiffuse += ( vSheet < 0.5 ? 0.32 : 0.10 ) * below * vec3( 1.0, 0.93, 0.80 ) * lamp.color * BRDF_Lambert( material.diffuseColor );
   if ( eyeball > 0.5 ) return;
-  vec3 wrap = vec3( 0.30, 0.11, 0.06 );
+  vec3 wrap = vec3( 0.20, 0.09, 0.05 );
   vec3 soft = saturate( ( facing + wrap ) / ( ( 1.0 + wrap ) * ( 1.0 + wrap ) ) );
   reflectedLight.directDiffuse += max( soft - saturate( facing ), 0.0 ) * directLight.color * BRDF_Lambert( material.diffuseColor );
   reflectedLight.directDiffuse += thin * saturate( - facing ) * vec3( 0.55, 0.12, 0.05 ) * directLight.color * BRDF_Lambert( vec3( 1.0 ) );
