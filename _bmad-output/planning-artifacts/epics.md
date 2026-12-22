@@ -162,7 +162,7 @@ Players keep apart at the dugout door and on a home run trot, and the catcher's 
 The owner on 2026-12-22: "The hands holding the bat look unnatural with fingers all over the place", and hands still clip through hips, gloves and bats. Later that day: "Still broken finger look", about a batter's free hand.
 
 - **Done when:** Fingers wrap the handle in every stance, for left and right-handed batters, and the ball sits in the pitcher's fingers. An empty hand hangs relaxed. A test fails when a wrist bends past its limit. Over 20 full games, no hand, glove or bat goes deeper into a body than the limits in `ownBody.test.ts`. The owner has seen a new close-up of the stance they sent.
-- **Pull requests:** [#391](https://github.com/maniator/blipit-legends/pull/391), merged: a hand closes only on a ball that is there. [#397](https://github.com/maniator/blipit-legends/pull/397), merged: the wrists and the bat's way round the body. [#388](https://github.com/maniator/blipit-legends/pull/388) for the hips. The fingers follow in their own pull request
+- **Pull requests:** [#391](https://github.com/maniator/blipit-legends/pull/391), merged: a hand closes only on a ball that is there. [#397](https://github.com/maniator/blipit-legends/pull/397), merged: the wrists and the bat's way round the body. [#388](https://github.com/maniator/blipit-legends/pull/388), merged: the hips. The fingers and helmets follow in their own pull request
 
 ### Story 12.14: A catcher's mitt that looks like one
 
@@ -191,6 +191,7 @@ The owner on 2026-12-22: "why do all the players have such large chests and wide
 
 - **Depends on:** the hips of 12.13, because both change the same shapes
 - **Done when:** Chest, waist, hip and thigh widths are measured against photos of real major leaguers, body and clothes apart. Most players look lean and athletic, and a shortstop, a catcher and a slugger differ clearly. A fresh reviewer has compared standing, walking and batting players with real photos. The owner has seen a line-up before and after.
+- **Pull request:** [#434](https://github.com/maniator/blipit-legends/pull/434)
 
 ### Story 12.18: The ear guard faces the pitcher
 
@@ -204,12 +205,20 @@ The owner on 2026-12-22: "need to fix left helmet, no? The ear guard on the wron
 The owner on 2026-12-22: "do the coaches have names? They seem to be the only people without names on shirts."
 
 - **Done when:** Each team's manager and coaches have names and numbers that stay the same from game to game, on their shirts in the club's lettering. No two people on a team, coaches included, wear the same number, checked by a test.
+- **Pull request:** [#416](https://github.com/maniator/blipit-legends/pull/416)
 
 ### Story 12.20: Dives, catches at the wall and tag-ups
 
 In eight full games, 3D showed every diving catch and diving stop the game made as an ordinary one, and nine easy catches as dives. A catch with the back against the wall doesn't exist, and a runner tagging up is easy to miss.
 
 - **Done when:** Tests over whole games find the same dives, missed dives and leaps in 3D as in the game, and no others. There is a full-stretch dive, a catch against the wall and a jump at the wall. The runner tagging up and the throw are in the picture. The owner has seen a clip of all three.
+
+### Story 12.21: The league mark on every uniform
+
+The owner asked on 2026-12-22 for the BlipIt mark on every player, the way real players wear a league logo.
+
+- **Done when:** Every player, coach and base runner wears it on the right sleeve, at the back of the cap and at the back of the batting helmet, clear on light and dark team colors, by day and at night. The front of caps and helmets and the left sleeve stay free for the team's own logo (21.10). It is our own drawing, and the extra download is written in the pull request.
+- **Pull request:** [#427](https://github.com/maniator/blipit-legends/pull/427)
 
 ## Epic 13: A ballpark and picture that pass for television
 
@@ -273,6 +282,7 @@ The owner on 2026-12-22, from the seat by the bullpen: "no one is in it? Where d
 About eight fixed pictures without a game, posted before and after on pull requests that change how 3D looks. The owner said yes on 2026-12-21.
 
 - **Done when:** A pull request that touches `renderer/` gets both sets as a comment. It fails only when something doesn't load or a picture is blank. No reference pictures are stored.
+- **Pull request:** [#423](https://github.com/maniator/blipit-legends/pull/423)
 
 ### Story 13.10: Second television test
 
@@ -306,6 +316,7 @@ Fans were made to be seen from far away, and from a stadium seat (14.3) they are
 The owner on 2026-12-22: "watching the big screen from a seat makes everything choppy". About every fifth frame draws the whole park twice, the second time for the live picture on the screen.
 
 - **Done when:** The pull request gives the drawing cost of a frame before and after. The big screen may update less often, but your own view never waits for it. The owner confirms on their phone that it is smooth, because it can't be measured in the cloud.
+- **Pull request:** [#407](https://github.com/maniator/blipit-legends/pull/407)
 
 ### Story 13.15: Railings wherever a fan could fall
 
@@ -327,6 +338,7 @@ The owner on 2026-12-22: "the logo etc should show on replays etc like a real TV
 
 - **Depends on:** 13.6 and the new logo (21.7)
 - **Done when:** The logo sweeps across the picture into and out of a replay, with the same wipe the highlights use (20.1). A small, see-through one stays in a corner, clear of the score box at every screen size. Both are on TV only, not from a seat or on radio. Reduced motion gets a plain cut, and the sweep doesn't slow the picture on a computer.
+- **Pull request:** [#442](https://github.com/maniator/blipit-legends/pull/442)
 
 ## Epic 14: Broadcast presentation and ways to watch
 
@@ -412,14 +424,14 @@ A small box with a dot for each pitch of the at-bat.
 
 The owner picked a new voice for Josie on 2026-12-22 (sample 19). Of the emotion in sample 20 they said: "Sounds good to me for now. We can always tune more later". So the full recording has started, for both announcers in that style.
 
-- **Done when:** All 53 old Josie lines are recorded again, and the old and new voice are never mixed in a game. Walt's big calls are recorded with the new emotion, and his calls by name for 99 last names. The words and pitch of every recording are checked. The owner has an inning to listen to. Both voices are free and credited as AI.
+- **Done when:** All 53 old Josie lines are recorded again, and the old and new voice are never mixed in a game. No call ends in a cut-off sound: about 250 of the first 1,383 recordings did. Walt's big calls are recorded with the new emotion, and his calls by name for 99 last names. The words and pitch of every recording are checked. The owner has an inning to listen to. Both voices are free and credited as AI.
 
 ### Story 14.13: Music like a real ballpark
 
 The owner asked on 2026-12-22 for more realistic music everywhere, and approved each sample that day:
 
 - **Main theme**, the same tune with a full orchestra, on every page outside a game: in, with [#395](https://github.com/maniator/blipit-legends/pull/395)
-- **Organ** played the way a person would, **TV break music**, and **walk-up songs** where each home batter keeps their own: approved, being put into the 3D game in one pull request
+- **Organ** played the way a person would, **TV break music**, and **walk-up songs** where each home batter keeps their own: in, with [#408](https://github.com/maniator/blipit-legends/pull/408)
 
 The recorded claps and cheers stay as they are. The regular game is 21.5 and 21.6.
 
@@ -431,12 +443,14 @@ The recorded claps and cheers stay as they are. The regular game is 21.5 and 21.
 The owner on 2026-12-22: "radio sounds stop when I leave the app or when I lock the phone". This is on Android, with the recorded announcers. The game's sound never tells the phone that it is media, so the phone silences it.
 
 - **Done when:** Radio goes on with the screen locked and in other apps, until the game ends or it is paused, with play, pause and the score on the lock screen. A manager decision still waits as long as it does today, and the lock screen says so. It stops for a phone call and carries on afterwards. The owner has tried it on their phone, because a test browser can't lock one.
+- **Pull request:** [#412](https://github.com/maniator/blipit-legends/pull/412)
 
 ### Story 14.16: A tap shows or hides the controls
 
 The owner on 2026-12-22: "tap on the 3d screen should hide icons like on YouTube etc, no?" Today a tap only shows them, and they fade by themselves after about four seconds.
 
 - **Done when:** A tap on the picture shows the controls and the next one hides them, on TV, from a seat and with the free camera, tested at phone sizes. Dragging to look around doesn't count as a tap. The score stays. A waiting manager decision or an open panel never disappears, and a tap on a button only presses it. Keyboard and screen reader users still reach everything.
+- **Pull request:** [#411](https://github.com/maniator/blipit-legends/pull/411)
 
 ### Story 14.17: Hear the field from your seat
 
@@ -444,6 +458,14 @@ The owner on 2026-12-22: "I should be able to hear things on the field as well i
 
 - **Depends on:** the music of 14.13, by the same thread
 - **Done when:** From a seat you hear the bat, the ball in the mitt, the umpire and players calling, quieter and later the farther away you sit, under the crowd around you, with the stadium announcer and organ from the speakers. Behind home plate and in the upper deck sound clearly different, and it follows a change of seat. The owner has heard a clip from both.
+- **Pull request:** [#414](https://github.com/maniator/blipit-legends/pull/414)
+
+### Story 14.18: Fielders who call for the ball
+
+14.17 brought the bat, the mitt, the slides and the umpire to your seat. Fielders are still silent: nobody calls "I got it!" under a fly ball.
+
+- **Done when:** The owner has approved a sample first. Fielders call for fly balls that more than one of them could catch, and the one who calls is the one who catches it. You hear it from where you sit, and on TV. It never gives a play away. Voices are free and credited as AI.
+- **Pull request:** [#440](https://github.com/maniator/blipit-legends/pull/440)
 
 ## Epic 15: 3D that is fast, stable and tested
 
@@ -501,9 +523,11 @@ Needs a person with the device. One line each, with device, browser, date and re
 5. A screen reader through one managed at-bat
 6. Sound on real speakers
 7. One season game in 3D from start to finish
+8. Radio with the phone locked, also through a call (14.15)
+9. The big screen from a stadium seat (13.13)
 
 - **Passes when:** The game finishes with no error, no missing sound and no control out of reach.
-- **Done when:** All seven are written under PERF-3 and A11Y-1 in docs/broadcast/requirements.md, and each failure has a story or a line in deferred-work.md.
+- **Done when:** All nine are written under PERF-3 and A11Y-1 in docs/broadcast/requirements.md, and each failure has a story or a line in deferred-work.md.
 
 ### Story 15.8: 94% test coverage of the 3D code
 
@@ -622,6 +646,21 @@ The owner on 2026-12-22: the notice for a new version asked them to reload in th
 
 - **Done when:** After that reload, and any other, the game is on the pitch where it was, in Classic and 3D, exhibition and league, with an open manager decision still open. Each has a test.
 - **Also to try:** letting the notice wait for a break or the end of the game.
+- **Pull request:** [#417](https://github.com/maniator/blipit-legends/pull/417)
+
+### Story 16.16: A first visit starts with two different teams
+
+On a first visit, "Play Ball!" could stay gray, because both sides had the same team until you picked another.
+
+- **Done when:** The home side moves to the second starter team as soon as it arrives, unless you already picked. A test lets the teams arrive one at a time.
+- **Pull request:** [#439](https://github.com/maniator/blipit-legends/pull/439)
+
+### Story 16.17: The home screen still offers your game after a reload
+
+After a reload, the button to go on with a saved exhibition game was gone from the home screen, and only "Load Saved Game" led back. Reported by the owner on 2026-12-22.
+
+- **Done when:** "Resume Current Game" is there after a reload whenever an unfinished game can go on, and opens that game. It stays away for games that are over or deleted.
+- **Pull request:** [#437](https://github.com/maniator/blipit-legends/pull/437)
 
 ## Epic 17: Truer calls, hits and umpires
 
@@ -733,6 +772,8 @@ The rates of 18.2 and 18.3 were measured apart: 18.2 without the new fielders, 1
 
 Starters on generated league teams also stay in too long. In 5,000 games on today's engine they average 7.4 innings and 105 pitches, and 20% of them reach 10 strikeouts. The majors are near 5.25 innings and 5%, figures still to be checked at their source. The main cause is the generator, which gives starters 72 to 90 stamina where the tuning teams have 60. Too few walks add to it. Today's engine isn't tuned for this; the new one hasn't been measured.
 
+Scores are too close as well. Over all 12,148 major league games from 2021 to 2025 (Retrosheet), 28.4% were won by one run, 27.9% by five or more, and 13.2% were shutouts. The new engine, over 758 games on the code of 18.3, had 33.5%, 20.2% and 13.3%.
+
 - **Done when:** Each number in the table under "How real it must be" was read at its source page, with the date noted; 10,000 games between average teams are inside every row; shutouts, blowouts and one-run games have rows in that table too, with a source; stock, starter, generated and strong teams each keep strikeouts and walks in range; innings per start and the share of starts with 10 or more strikeouts have rows too, and generated league teams are inside them; steals are offered to the teams that ship, and each 5-point band with 5,000 tries succeeds within 2 points of its forecast (FR-19).
 - **In parts:** check the source numbers, which can start today; pitch and contact; how long starters last, right after 18.3; fielding; leads, running and steals. Lock each before the next
 - **Depends on:** 18.3, 18.4, 18.11
@@ -792,6 +833,25 @@ LATER. Leftovers of 18.2 and 18.3: height changes reach (FR-11), longer rundowns
 
 - **Done when:** Each has a scene, and 18.12's ranges still hold.
 - **Depends on:** 18.12, and 23.4 for height
+
+### Story 18.20: Home runs taken away at the wall
+
+Outfielders in the new engine run to the fence and leap for a ball that would clear it.
+
+- **Done when:** They leap only for balls they can't catch standing, runners are ready for either result, and the finished play says so, for the play-by-play and 3D.
+- **Pull request:** [#441](https://github.com/maniator/blipit-legends/pull/441)
+
+### Story 18.21: Checked swings, foul tips and kinds of fouls
+
+The owner asked on 2026-12-22. The new engine records no checked swings or foul tips, and most fouls are only "a foul".
+
+- **Done when:** A batter can start a swing and hold up, and the umpire rules on it. A foul tip the catcher holds is a strike and the ball stays live. Every foul says what kind it was and where it went. How often each happens is measured against major league seasons, and strikeouts and walks stay in range. Saves made earlier still open, and a batter told to take never swings.
+
+### Story 18.22: The owner watches a full game on the new engine
+
+A link that turns the new engine on for one phone, and one that turns it off, so that it can be judged before anyone else gets it (18.17).
+
+- **Done when:** The owner can play an exhibition game to the end that way, in 3D and Classic, and sees for each pitch where the batter aimed and how early or late they were. Nothing changes for anybody else.
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -942,11 +1002,25 @@ Numbers were made up for the 3D picture, so teammates could share one. The owner
 
 - **Done when:** Every player has a saved number that nobody else on the team wears. Existing teams get theirs the next time the app loads, safe when interrupted or open in two tabs, and players who have one keep it. You can change it in the team editor, which says so when it's taken. Lineups, stats and 3D show it, and season results stay the same. One rule covers every way to join a team: the number stays if it's free there, otherwise the newcomer gets a new one. Tested on recorded databases.
 
+### Story 19.25: The Balanced end of the parity slider is balanced
+
+Pushed all the way to Balanced, the slider in the league setup made teams less even than in the middle.
+
+- **Done when:** It goes one way, from lopsided to balanced, and its label says what you get. Tests cover the edges of each range.
+- **Pull request:** [#420](https://github.com/maniator/blipit-legends/pull/420)
+
+### Story 19.23: A finished season worth looking back on
+
+The owner on 2026-12-22 wanted the page of a finished season to be exciting, and liked the first pictures.
+
+- **Done when:** It opens with the champion in the team's colors, and shows the title race, the season's leaders, the standings, the best games and past champions of that league. It says plainly how a tie for first was decided. "Play season 2" (19.27) sits there. Deleted teams still show by name.
+
 ### Story 19.22: Simulate one game from the schedule
 
 The owner on 2026-12-22, about the schedule: "shouldn't every game have a watch or simulate button? Why only watch?" Games could only be simulated from the season page, a whole day at a time.
 
 - **Done when:** Every unfinished game of the current day has a Simulate button next to Watch, also the managed team's game. It plays only that game and shows its score in the same row. A game that was left partway is played again only after a question. The last game of a day opens the next day, and the last game of the season crowns the champion. Later days stay closed, because each game decides who is rested for the next.
+- **Pull request:** [#419](https://github.com/maniator/blipit-legends/pull/419)
 
 ## Epic 20: Extra 3D features
 
@@ -1010,13 +1084,14 @@ The first request asked for organ and crowd sound in both Classic and 3D. Only 3
 
 Comes after 14.13 and 21.6, in the same thread. The sound follows what is shown on screen, so that the new engine can feed it later (18.16).
 
-- **Done when:** In Classic you can turn on organ and crowd sound, with their own volume and mute. Nothing downloads until you do, and after that it works offline. Someone has listened to a full Classic game.
+- **Done when:** In Classic you can turn on organ and crowd sound, with their own volume and mute. Nothing downloads until you do, and after that it works offline. Rally music plays only in a real rally. Someone has listened to a full Classic game.
 
 ### Story 21.6: The right tune at the right moment in Classic
 
-Found on 2026-12-22 while working on the music. In the regular game, the seventh-inning song has wrong notes, the win fanfare plays when your team loses, and rally music comes in at the wrong moments.
+Found on 2026-12-22 while working on the music. In the regular game, the seventh-inning song had wrong notes and the win fanfare played when your team lost.
 
-- **Done when:** The stretch song matches its public-domain score note for note. The fanfare plays only when your team wins, and a loss has its own ending or silence. Rally music plays only in a real rally. Each has a test.
+- **Done when:** The stretch song matches its public-domain score note for note. The fanfare plays only when your team wins, and a loss has its own ending or silence. Each has a test.
+- **Pull request:** [#414](https://github.com/maniator/blipit-legends/pull/414)
 
 ### Story 21.7: New logo and icons
 
@@ -1025,6 +1100,28 @@ The owner on 2026-12-22: "Can you also have a swarm redesign iconography and the
 The owner picked "The Legend" the same day.
 
 - **Done when:** The new logo is a true vector, still reads at the smallest app icon size, is original, and replaces the old one everywhere, including the installed app and the help site. Icons keep their labels for screen readers, and `docs/style-guide.md` describes the new set.
+- **Pull request:** [#425](https://github.com/maniator/blipit-legends/pull/425)
+
+### Story 21.11: Walt and Josie call the regular game
+
+The owner asked on 2026-12-22 for the recorded radio announcers in Classic, which uses the browser's own voice.
+
+- **Depends on:** the recordings of 14.12, by the same thread
+- **Done when:** You can choose them in Classic. The next pitch waits for them as it does for the voice today. On quick speeds they make only the short calls, and Instant stays silent. Lines without a recording stay on screen, so two voices never mix in a game. Nothing downloads with the sound off, and the offline set asks first. Manager decisions are still announced, on screen or aloud.
+
+### Story 21.12: The main theme plays on in help
+
+The theme stopped when you opened help from the home screen.
+
+- **Done when:** It carries on from the same spot on every help page and back in the app, with one mute for both. Someone who comes straight to help, or opens it in a game, hears nothing.
+- **Pull request:** [#418](https://github.com/maniator/blipit-legends/pull/418)
+
+### Story 21.13: A link to our other game
+
+One line on the home screen that leads to Verticopolis in a new tab, asked for by the owner on 2026-12-22. The owner sees the wording before it goes in. A studio name for both games is still being picked and isn't part of this.
+
+- **Done when:** The link is on the home screen and clear of the sound controls at every phone size.
+- **Pull request:** [#424](https://github.com/maniator/blipit-legends/pull/424)
 
 ### Story 21.8: Report forms on GitHub
 
