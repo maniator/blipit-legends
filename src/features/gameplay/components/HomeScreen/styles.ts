@@ -222,7 +222,8 @@ export const AttributionLink = styled.a`
   &::before {
     content: "";
     position: absolute;
-    inset: -16px -${({ theme }) => theme.spacing.md} -12px;
+    inset: -${({ theme }) => theme.spacing.lg} -${({ theme }) => theme.spacing.md};
+    bottom: -${({ theme }) => theme.spacing.md};
   }
 
   &:hover {
