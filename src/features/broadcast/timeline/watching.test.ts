@@ -1,13 +1,16 @@
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import { playUntil } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import { sampleActor, sampleBall } from "./sampling";
 
 const INFIELD = new Set(["1B", "2B", "3B", "SS"]);
-const plays = [11, 42].flatMap((seed) => playGame(seed).events);
+const plays = playUntil(11, {
+  wanted: (event) => event.kind === "pitch" && event.result === "homerun" && !event.endsGame,
+  count: 3,
+}).flat();
 const film = (wanted: string): PlayScript[] =>
   plays
     .filter((event) => event.kind === "pitch" && event.result === wanted && !event.endsGame)

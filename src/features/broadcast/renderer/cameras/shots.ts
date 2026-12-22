@@ -40,17 +40,18 @@ const track = (p: Vec3, floor = 1.2): Vec3 => [p[0], Math.min(26, Math.max(floor
  * and opening the lens, so the field and whoever is under the ball stay in the picture.
  */
 const follow = (position: Vec3, ball: Vec3, span: Framing["span"]): Framing => {
-  const height = Math.max(0, ball[1] - 3);
   const metres = Math.hypot(ball[0] - position[0], ball[2] - position[2]);
-  // Never so steep that only sky is left.
-  const highest = position[1] + metres * STEEPEST;
-  const y = Math.max(1.2, Math.min(ball[1], 3 + height * 0.42, highest));
+  const eased = Math.min(ball[1], 3 + Math.max(0, ball[1] - 3) * 0.42);
   // Only as wide as it takes to keep the ball inside the top of the picture.
-  const lift = Math.min(2.4, Math.max(1, (2 * (ball[1] - y) + 3) / span[1]));
-  return { position, target: [ball[0], y, ball[2]], span: [span[0] * lift, span[1] * lift] };
+  const lift = Math.min(2.6, Math.max(1, (2 * (ball[1] - eased) + 3) / span[1]));
+  const tall = span[1] * lift;
+  // Never so steep that sky fills the picture and nobody is left in it.
+  const highest = position[1] + metres * STEEPEST - tall / 2;
+  const y = Math.max(1.2, Math.min(eased, highest));
+  return { position, target: [ball[0], y, ball[2]], span: [span[0] * lift, tall] };
 };
-/** Rise over run of the highest a following camera looks. */
-const STEEPEST = 0.14;
+/** Rise over run, above its own height, of the highest thing a following camera shows. */
+const STEEPEST = 0.045;
 
 /** From the waist up on upright screens, where a whole body leaves the face tiny. */
 const portrait = (at: Vec3, y: number, upright: boolean): Pick<Framing, "target" | "span"> =>

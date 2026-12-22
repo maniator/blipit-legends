@@ -12,7 +12,7 @@ import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { filmGame, label } from "./games.testHelper";
+import { ending, filmGame, filmUntil, label } from "./games.testHelper";
 
 const FRAME = 1 / 30;
 /** Picture heights a second. The reported cameras whipped round at 19. */
@@ -112,10 +112,10 @@ it.each([
   board.dispose();
 });
 
-/** A game with three home runs and dugout shots of both teams. */
+/** Games with a few home runs and dugout shots of both teams. */
 let game: PlayScript[] = [];
-beforeAll(() => {
-  game = filmGame(11);
+beforeAll(async () => {
+  game = await filmUntil(11, { wanted: ending("homerun"), count: 3 });
 }, 60_000);
 
 /** Reported: home run replays pointed at the sky, or at a part of the park without the ball. */

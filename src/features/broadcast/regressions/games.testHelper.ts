@@ -5,21 +5,44 @@ import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { ActorSegment, ActorTrack, Pacing, PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/index";
 
-import { playGame } from "@test/helpers/broadcast";
+import { playGame, playUntil } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
 
-/** Every play of a complete simulated game, each picked up where the one before left off. */
-export const filmGame = (
-  seed: number,
-  pacing: Exclude<Pacing, "instant"> = "realistic",
-): PlayScript[] => {
+/** Every play of a complete game, each picked up where the one before left off. */
+const film = (events: PlayEvent[], pacing: Exclude<Pacing, "instant">): PlayScript[] => {
   let stage: Stage | null = null;
-  return playGame(seed).events.map((event) => {
+  return events.map((event) => {
     const script = buildPlayScript(event, { stage, pacing });
     stage = stageAfter(script);
     return script;
   });
 };
+
+export const filmGame = (
+  seed: number,
+  pacing: Exclude<Pacing, "instant"> = "realistic",
+): PlayScript[] => film(playGame(seed).events, pacing);
+
+/** As many complete games as it takes to show `count` of the plays a test is about. */
+export const filmUntil = async (
+  seed: number,
+  sample: Parameters<typeof playUntil>[1],
+): Promise<PlayScript[]> => {
+  const scripts: PlayScript[] = [];
+  for (const events of playUntil(seed, sample)) {
+    await takeTurn();
+    scripts.push(...film(events, "realistic"));
+  }
+  return scripts;
+};
+
+/** Plays that ended this way. */
+export const ending =
+  (result: string) =>
+  (event: PlayEvent): boolean =>
+    event.kind === "pitch" && event.result === result;
 
 export const isShown = ({ visible }: ActorTrack, t: number): boolean =>
   t >= visible[0] && t <= visible[1];

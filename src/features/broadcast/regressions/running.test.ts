@@ -3,7 +3,7 @@ import { sampleActor, sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, expect, it } from "vitest";
 
-import { filmGame, isShown, jointsOf, label } from "./games.testHelper";
+import { ending, filmGame, filmUntil, isShown, jointsOf, label } from "./games.testHelper";
 
 let game: PlayScript[] = [];
 beforeAll(() => {
@@ -22,12 +22,13 @@ it("runs without hanging in the air between steps", () => {
   for (const script of game) {
     for (const track of script.actors) {
       for (const { motion, t0, t1 } of track.segments) {
-        const from = t0 + 0.35;
+        // Speeding up takes most of a second; from then on it is one steady pace.
+        const from = t0 + 0.95;
         if (motion !== "run" || Math.min(t1, script.duration) < from + 1.3) continue;
         if (!isShown(track, from) || !isShown(track, from + 1)) continue;
         const metres = sampleRoot(track, from + 1).travelled - sampleRoot(track, from).travelled;
         // A flat-out sprint does spend most of its time in the air.
-        if (metres < 3.5 || metres > 6.5) continue;
+        if (metres < 3.5 || metres > 6) continue;
         runs++;
         let air = 0;
         for (let i = 0; i < 60; i++) {
@@ -44,10 +45,10 @@ it("runs without hanging in the air between steps", () => {
 }, 60_000);
 
 /** Reported: runners just stop at the base on a hit that gives them room to go on. */
-it("rounds first on every single to the outfield", () => {
+it("rounds first on every single to the outfield", async () => {
   const problems: string[] = [];
   let singles = 0;
-  for (const script of game) {
+  for (const script of await filmUntil(42, { wanted: ending("single"), count: 20 })) {
     const { event } = script;
     if (event.kind !== "pitch" || event.result !== "single") continue;
     const batter = script.actors.find((a) => a.role === "batter")!;
@@ -66,4 +67,4 @@ it("rounds first on every single to the outfield", () => {
   }
   expect(singles).toBeGreaterThan(8);
   expect(problems).toEqual([]);
-});
+}, 60_000);

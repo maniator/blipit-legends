@@ -168,6 +168,8 @@ describe("buildPlayScript over complete games", () => {
     for (const { script } of all) {
       const { event } = script;
       if ((event.kind !== "pitch" && event.kind !== "steal") || event.endsHalf) continue;
+      // On a walk-off everybody runs to the celebration instead.
+      if (event.endsGame) continue;
       for (const move of event.moves) {
         if (move.to === "out" || move.to === "home") continue;
         const role = move.from === "batter" ? "batter" : `runner_${move.from + 1}`;
@@ -203,10 +205,11 @@ describe("pacing", () => {
   it("shortens the wait between pitches, not the baseball", () => {
     const { events } = playGame(SEEDS[1]);
     const total = (pacing: "realistic" | "brisk" | "fast") =>
-      broadcast(events, pacing).reduce((sum, s) => sum + s.script.duration, 0) / 60;
+      broadcast(events, pacing).reduce((sum, s) => sum + s.script.duration, 0) / events.length;
     const [realistic, brisk, fast] = [total("realistic"), total("brisk"), total("fast")];
     expect(realistic).toBeGreaterThan(brisk);
     expect(brisk).toBeGreaterThan(fast);
-    expect(realistic).toBeLessThan(80);
+    // Seconds for each play, walks and changes of side included: a game takes about 80 minutes.
+    expect(realistic).toBeLessThan(22);
   });
 });

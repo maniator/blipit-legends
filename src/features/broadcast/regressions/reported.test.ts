@@ -7,15 +7,11 @@ import { expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { distance, filmGame, isShown, label } from "./games.testHelper";
+import { distance, ending, filmGame, filmUntil, isShown, label } from "./games.testHelper";
 
 /** Reported: empty dugouts, also behind a pinch hitter walking out. */
 it("shows teammates in the dugout a pinch hitter comes out of", async () => {
-  const scripts: PlayScript[] = [];
-  for (const seed of [11, 42, 777]) {
-    await takeTurn();
-    scripts.push(...filmGame(seed));
-  }
+  const scripts = await filmUntil(42, { wanted: ({ kind }) => kind === "pinch_hitter", count: 6 });
   const visits = scripts
     .filter(({ event }) => event.kind === "pinch_hitter")
     .flatMap((script) =>

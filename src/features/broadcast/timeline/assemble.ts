@@ -238,6 +238,20 @@ const lastPart = (route: GroundPoint[], metres: number): GroundPoint[] => {
   return kept;
 };
 
+/** Metres from the plate that leave the umpire, the catcher and both boxes alone. */
+const ROUND_PLATE = 11;
+
+/** The jog in from the outfield to the on-deck circle, on the near side of the plate. */
+const jogIn = (from: GroundPoint, deck: GroundPoint): GroundPoint[] => {
+  const metres = distance(from, deck);
+  const [dx, dz] = [(deck[0] - from[0]) / metres, (deck[1] - from[1]) / metres];
+  // How far along the straight way the plate is, and how close that way comes to it.
+  const along = -(from[0] * dx + from[1] * dz);
+  const miss = Math.hypot(from[0] + dx * along, from[1] + dz * along);
+  if (along <= 0 || along >= metres || miss >= ROUND_PLATE - 1) return [deck];
+  return [[Math.sign(deck[0]) * 13, -5], deck];
+};
+
 interface WalkUp {
   /** Where a jog in from the outfield ends and the walk begins. */
   jogTo: GroundPoint | null;
@@ -256,7 +270,8 @@ const planWalkUp = (from: GroundPoint, post: CastMember, seconds: number): WalkU
   const reach = Math.max(0.5, walking) * WALK;
   if (routeLength(route) > reach) return { jogTo: null, route: lastPart(route, reach), stops };
   const spare = walking - routeLength(route) / WALK;
-  if (jogTo && spare < strollSeconds(distance(from, jogTo))) return { jogTo: null, route, stops };
+  if (jogTo && spare < strollSeconds(routeLength([from, ...jogIn(from, jogTo)])))
+    return { jogTo: null, route, stops };
   return { jogTo, route, stops };
 };
 
@@ -264,7 +279,7 @@ const planWalkUp = (from: GroundPoint, post: CastMember, seconds: number): WalkU
 const walkUpSeconds = (from: GroundPoint, post: CastMember): number => {
   const { jogTo, route } = planWalkUp(from, post, Infinity);
   // Corners are rounded wide, which adds a little to the way.
-  const jog = jogTo ? strollSeconds(distance(from, jogTo)) : 0;
+  const jog = jogTo ? strollSeconds(routeLength([from, ...jogIn(from, jogTo)])) : 0;
   return jog + walkSeconds(routeLength(route) * 1.03) + STEP_IN + 0.1;
 };
 
@@ -316,8 +331,9 @@ const comeToBat = (
   let t0 = start;
   if (jogTo) {
     const from = batter.where(start).at;
-    t0 += strollSeconds(distance(from, jogTo));
-    batter.go({ t0: start, t1: t0, via: [jogTo], then: "bat_rest" });
+    const way = jogIn(from, jogTo);
+    t0 += strollSeconds(routeLength([from, ...way]));
+    batter.go({ t0: start, t1: t0, via: way, then: "bat_rest" });
   }
   const latest = deadline - (stops ? STEP_IN : 0);
   const t1 = Math.min(latest, t0 + walkSeconds(routeLength(route)));
@@ -380,10 +396,13 @@ export const assemble = (
         ? source
         : plan.route[0]
       : editedStart(source, member.at, deadline - start);
+    // Picked up along the way, someone is already facing where they go.
+    const cutTo = distance(source, at) > 0.3;
+    const heading = yawToward(at, plan && !plan.jogTo ? plan.route[1] : member.at);
     const actor = draft.add({
       ...member,
       at,
-      yaw: origin?.yaw ?? (inPlace ? member.yaw : yawToward(at, member.at)),
+      yaw: (cutTo ? null : origin?.yaw) ?? (inPlace ? member.yaw : heading),
       idle: staying && distance(at, member.at) < 0.3 ? "bat_stance" : "stand",
     });
     if (staying) resetInBox(actor, member, { from: start + 0.5, until: deadline, vary });
