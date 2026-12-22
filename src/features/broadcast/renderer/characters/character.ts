@@ -75,7 +75,7 @@ const GRIPS = { l: gripOffset("l"), r: gripOffset("r") };
 /** Metres between a handle and the middle of a hand that has it, and of one that has let go. */
 const ON_HANDLE = [0.012, 0.045] as const;
 /** Metres from the handle at which a hand is open for it, and at which it starts to open. */
-const REACHING = [0.09, 0.24] as const;
+const REACHING = [0.07, 0.16] as const;
 /** The part of the bat that a hand can hold, in metres from the bottom hand. */
 const HANDLE = [-0.1, 0.3] as const;
 

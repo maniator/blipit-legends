@@ -19,7 +19,7 @@ SCALE = {"thumb": 1.08, "index": 1.22, "middle": 1.15, "ring": 1.15, "pinky": 1.
 APART = 0.0195
 ORDER = {"index": 1.5, "middle": 0.5, "ring": -0.5, "pinky": -1.45}
 # How far around the handle every fingertip should come, and how much that weighs.
-ROUND = 215 * DEGREE
+ROUND = 240 * DEGREE
 WRAP = 8
 # Bends in degrees: knuckle, middle joint, last joint.
 EASY = {"index": (25, 65, 34), "middle": (30, 75, 38), "ring": (30, 78, 38), "pinky": (25, 75, 38)}
@@ -164,7 +164,7 @@ def hold(hand, lean, before):
     fingers = [hand.bend(name, out[name])[0] for name in FINGERS[1:4]]
 
     # Where the handle leans away from the fingertips, the tip has room on the wood next to the first finger.
-    beyond = np.clip((hand.points["thumb"][1] - hand.grip) @ along, 0.030, 0.056)
+    beyond = np.clip((hand.points["thumb"][1] - hand.grip) @ along, 0.030, 0.050)
 
     def miss_thumb(x):
         joints, skin = hand.bend("thumb", x)
@@ -178,11 +178,11 @@ def hold(hand, lean, before):
                     overlap.append(min(0, space - 0.0165) * 2500)
         gaps = np.array([gap(s) for s in skin[1:]])
         tip = off(joints[3:])[0]
-        over = tip / np.linalg.norm(tip) - [0.35, 0, 0.94]  # over the top, toward the fingertips
+        over = tip / np.linalg.norm(tip) - [0.1, 0, 0.99]  # over the top, toward the fingertips
         near = 6 * (x - before["thumb"]) if before else [0]
         return np.r_[
             gaps * np.where(gaps < 0, 3000, [350, 500]), overlap, over * 4, ((joints[3] - hand.grip) @ along - beyond) * 300,
-            1.5 * x[:3], 4 * (x[3] - 0.3), 4 * (x[4] - 0.6), near,
+            1.5 * x[:3], 6 * (x[3] - 0.45), 6 * (x[4] - 0.8), near,
         ]  # fmt: skip
 
     limits = ([-1.2] * 3 + [0, 0.25], [1.2] * 3 + [1.0, 1.3])
