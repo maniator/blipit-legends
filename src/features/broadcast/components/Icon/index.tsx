@@ -4,6 +4,7 @@ const PATHS = {
   play: "M7 4.5v15l12-7.5z",
   pause: "M6 5h4v14H6zM14 5h4v14h-4z",
   skip: "M5 5v14l9-7zM16 5h3v14h-3z",
+  previous: "M19 5v14l-9-7zM5 5h3v14H5z",
   replay: "M12 5V1.5L6.5 6 12 10.5V7.2a5.3 5.3 0 1 1-5.3 5.3H4.5A7.5 7.5 0 1 0 12 5z",
   manager: "M4 3h16v18H4zM6.5 5.5v13h11v-13zM8.5 8h7v2h-7zM8.5 11.5h7v2h-7zM8.5 15h4.5v2H8.5z",
   settings:

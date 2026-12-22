@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import type { ClipView } from "@feat/broadcast/director/Director";
+import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { ContextValue, DecisionType, PlayEvent } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
@@ -58,6 +60,8 @@ const setup = (
       unfolding: false,
     },
     replay: null,
+    highlights: null,
+    onWatchHighlights: null,
     fullscreen: { active: false, onToggle: vi.fn() },
     floating: null,
     picture: { autoLevel: "medium", size: () => null, onResetView: vi.fn() },
@@ -403,5 +407,63 @@ describe("final card", () => {
     expect(onNewGame).toHaveBeenCalled();
     press("Hide");
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
+  });
+});
+
+describe("highlights", () => {
+  const { events, final } = playGame(42);
+  const homer = events.find((event) => event.kind === "pitch" && event.runs > 0)!;
+  const clip = (patch: Partial<ClipView> = {}): ClipView => ({
+    kind: "highlights",
+    script: buildPlayScript(homer, { stage: null, pacing: "realistic" }),
+    index: 1,
+    count: 6,
+    cover: "open",
+    revealed: false,
+    ...patch,
+  });
+  const controls = (patch: Partial<ClipView> = {}) => ({
+    clip: clip(patch),
+    onNext: vi.fn(),
+    onPrevious: vi.fn(),
+    onExit: vi.fn(),
+  });
+  const shownScore = () =>
+    [0, 1].map((i) => Number(screen.getByTestId(`bug-score-${i}`).textContent));
+
+  it("are offered on the final card, unless nothing was seen", () => {
+    const onWatchHighlights = vi.fn();
+    const { update } = setup(final, { onWatchHighlights });
+    press("Watch highlights");
+    expect(onWatchHighlights).toHaveBeenCalledOnce();
+    update(final, { onWatchHighlights: null });
+    expect(screen.getByTestId("broadcast-final")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Watch highlights" })).toBeNull();
+  });
+
+  it("show the score and inning as they stood, then as the play left them", () => {
+    const { update } = setup(final, { highlights: controls() });
+    expect(shownScore()).toEqual(homer.before.score);
+    expect(screen.getByTestId("highlight-caption")).toHaveTextContent(`of the ${homer.inning}`);
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+    update(final, { highlights: controls({ revealed: true }) });
+    expect(shownScore()).toEqual(homer.after.score);
+    update(final, { highlights: null });
+    expect(shownScore()).toEqual(final.score);
+    expect(screen.getByTestId("broadcast-final")).toBeInTheDocument();
+  });
+
+  it("can be stepped through and left by button or key", () => {
+    const highlights = controls();
+    setup(final, { highlights });
+    expect(screen.getByRole("button", { name: "Next highlight" })).toHaveFocus();
+    press("Next highlight");
+    press("Previous highlight");
+    press("Done");
+    fireEvent.keyDown(document.body, { key: "n" });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(highlights.onNext).toHaveBeenCalledTimes(2);
+    expect(highlights.onPrevious).toHaveBeenCalledOnce();
+    expect(highlights.onExit).toHaveBeenCalledTimes(2);
   });
 });

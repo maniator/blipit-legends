@@ -4,6 +4,7 @@ import BetaNote from "@feat/broadcast/components/BetaNote";
 import BroadcastGate from "@feat/broadcast/components/BroadcastGate";
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
+import { useBestPlays } from "@feat/broadcast/highlights/useBestPlays";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { Strategy } from "@feat/gameplay/context/index";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -134,6 +135,7 @@ const GameControls: React.FunctionComponent<Props> = ({
   );
 
   const inBroadcast = view === "broadcast";
+  const bestPlays = useBestPlays();
   const managerControls: React.ComponentProps<typeof ManagerModeControls> = {
     managerMode,
     strategy,
@@ -275,6 +277,7 @@ const GameControls: React.FunctionComponent<Props> = ({
           onNewGame={onNewGame}
           isCommitting={isCommitting}
           onUnavailable={onBroadcastUnavailable}
+          bestPlays={bestPlays}
         />
       )}
       {!inBroadcast && gameStarted && managerMode && (

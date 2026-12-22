@@ -1,4 +1,5 @@
 import type { BoothLine, VoiceEngineKind } from "@feat/broadcast/booth/types";
+import type { ClipView } from "@feat/broadcast/director/Director";
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
 import type ManagerModeControls from "@feat/gameplay/components/GameControls/ManagerModeControls";
@@ -25,6 +26,14 @@ export interface ReplayControls {
   onSeek: (position: number) => void;
   rate: number;
   onRateChange: (rate: number) => void;
+  onExit: () => void;
+}
+
+/** Set while the best plays of a finished game are on screen. */
+export interface HighlightControls {
+  clip: ClipView;
+  onNext: () => void;
+  onPrevious: () => void;
   onExit: () => void;
 }
 
@@ -79,6 +88,9 @@ export interface BroadcastOverlayProps {
   playback: PlaybackControls;
   /** Set while a replay is on screen. */
   replay: ReplayControls | null;
+  highlights: HighlightControls | null;
+  /** Offered on the final card. Null when no play worth showing was seen. */
+  onWatchHighlights: (() => void) | null;
   fullscreen: FullscreenControls;
   /** Null where the browser cannot float the game. */
   floating: FloatingControls | null;

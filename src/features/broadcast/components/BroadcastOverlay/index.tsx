@@ -1,12 +1,15 @@
 import * as React from "react";
 
 import { ANNOUNCERS } from "@feat/broadcast/booth";
+import type { Highlight } from "@feat/broadcast/highlights/bestPlays";
+import { describeHighlight, scorebugThen } from "@feat/broadcast/highlights/describe";
 import { useGameContext } from "@feat/gameplay/context/index";
 
 import FinalCard from "../FinalCard";
 import FreeViewBar from "../FreeViewBar";
 import GraphicCard from "../GraphicCard";
 import { useGraphicQueue } from "../graphics/useGraphicQueue";
+import { HighlightCaption, HighlightsBar, HighlightWipe } from "../Highlights";
 import Icon from "../Icon";
 import { DecisionDock, ManagerPanel } from "../ManagerDock";
 import type { BroadcastOverlayProps } from "../props";
@@ -44,6 +47,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   onSettingsChange,
   playback,
   replay,
+  highlights,
+  onWatchHighlights,
   fullscreen,
   floating,
   picture,
@@ -61,7 +66,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const [hiddenFinal, setHiddenFinal] = React.useState<string | null>(null);
   const pageHidden = useDocumentHidden();
 
-  const replaying = replay !== null;
+  const replaying = replay !== null || highlights !== null;
   const graphic = useGraphicQueue({
     revealed,
     pacing: settings.pacing,
@@ -70,7 +75,10 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   });
 
   const playOnAir = graphic?.kind === "play" || graphic?.kind === "homerun";
-  const view = (playOnAir && revealed ? thirdOutView(revealed) : null) ?? scorebugView(state);
+  const liveView = (playOnAir && revealed ? thirdOutView(revealed) : null) ?? scorebugView(state);
+  const past = highlights ? (highlights.clip.script.event as Highlight) : null;
+  const view = highlights && past ? scorebugThen(past, highlights.clip.revealed) : liveView;
+  const [awayThen, homeThen] = past?.before.score ?? state.score;
 
   const { controls } = manager;
   const managing = controls !== null && controls.managerMode && !state.gameOver;
@@ -111,11 +119,11 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   useShortcuts(settings.shortcuts, {
     k: state.gameOver ? null : () => playback.onPausedChange(!playback.paused),
-    n: playback.onSkip,
-    r: replay ? replay.onExit : playback.onReplay,
+    n: highlights ? highlights.onNext : playback.onSkip,
+    r: highlights ? null : replay ? replay.onExit : playback.onReplay,
     c: () => onSettingsChange({ camera: nextCamera(settings.camera) }),
     f: fullscreen.onToggle,
-    escape: panel ? () => setPanel(null) : null,
+    escape: panel ? () => setPanel(null) : (highlights?.onExit ?? null),
   });
 
   const controlsIdle = useIdleControls(
@@ -128,6 +136,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
+      {highlights && <HighlightWipe clip={highlights.clip} still={reducedMotion} />}
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
@@ -139,12 +148,19 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           {graphic && !replaying && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
+          {past && (
+            <HighlightCaption
+              text={describeHighlight(past)}
+              score={`${teams[0].abbreviation} ${awayThen}, ${teams[1].abbreviation} ${homeThen}`}
+            />
+          )}
         </LowerSlot>
         {showFinal && (
           <FinalSlot>
             <FinalCard
               onNewGame={onNewGame}
               isCommitting={isCommitting}
+              onWatchHighlights={onWatchHighlights}
               onHide={() => setHiddenFinal(gameKey)}
             />
           </FinalSlot>
@@ -201,7 +217,9 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           $covered={inFront}
           data-idle={controlsIdle}
         >
-          {replay ? (
+          {highlights ? (
+            <HighlightsBar highlights={highlights} />
+          ) : replay ? (
             <ReplayBar replay={replay} />
           ) : (
             <TransportBar

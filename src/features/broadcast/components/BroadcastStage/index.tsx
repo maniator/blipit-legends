@@ -4,6 +4,7 @@ import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
 import MatchupStrip from "@feat/broadcast/components/MatchupStrip";
 import type {
   AlertControls,
+  HighlightControls,
   ManagerControls,
   ReplayControls,
 } from "@feat/broadcast/components/props";
@@ -13,6 +14,9 @@ import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden"
 import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { Director } from "@feat/broadcast/director/Director";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
+import type { Highlight } from "@feat/broadcast/highlights/bestPlays";
+import { buildReel } from "@feat/broadcast/highlights/buildReel";
+import { scorebugThen } from "@feat/broadcast/highlights/describe";
 import {
   autoQuality,
   useBroadcastLoop,
@@ -40,6 +44,8 @@ export interface BroadcastStageProps {
   onPausedChange: (paused: boolean) => void;
   onNewGame?: () => void;
   isCommitting: boolean;
+  /** Best plays so far, including any not shown yet; only for use once the game is over. */
+  bestPlays: readonly Highlight[];
   /** 3D cannot run here; the host goes back to Classic and says why. */
   onUnavailable: (reason: string) => void;
 }
@@ -57,6 +63,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   onPausedChange,
   onNewGame,
   isCommitting,
+  bestPlays,
   onUnavailable,
 }) => {
   const live = useAuthoritativeGameContext();
@@ -156,11 +163,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     if (status.phase === "failed") onUnavailable(status.reason);
   }, [status, onUnavailable]);
 
+  const reel = show.clip?.kind === "highlights" ? show.clip : null;
+  const past = reel ? scorebugThen(reel.script.event as Highlight, reel.revealed) : null;
   const managing = manager.controls?.managerMode === true && !shown.gameOver;
   const floating = useFloatingWindow({
     host: stageRef,
     info: {
-      view: scorebugView(shown),
+      view: past ?? scorebugView(shown),
       teams: looks,
       decision: managing ? shown.pendingDecision : null,
       paused,
@@ -187,7 +196,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     return () => observer.disconnect();
   }, [status, onlyFloating, floatingSize]);
 
-  const { score, inning, atBat, balls, strikes, outs } = shown;
+  const { score, inning, balls, strikes, outs } = past ?? shown;
+  const atBat = past?.half ?? shown.atBat;
   const [awayScore, homeScore] = score;
   React.useEffect(() => {
     if (status.phase !== "ready") return;
@@ -220,7 +230,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         position: [position.x, position.y, position.z],
         forward: [forward.x, forward.y, forward.z],
       });
-      const replay = director.replay();
+      const replay = director.snapshot().clip?.kind === "manual" ? director.replay() : null;
       const now = performance.now();
       if (!replay || now - refreshed.current < REPLAY_REFRESH_MS) return;
       refreshed.current = now;
@@ -229,15 +239,27 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     },
   });
 
-  const replay: ReplayControls | null = show.replaying
-    ? {
-        position: clip?.position ?? 0,
-        rate: clip?.rate ?? 0.5,
-        onSeek: (position) => director.seekReplay(position),
-        onRateChange: (rate) => director.setReplayRate(rate),
-        onExit: () => director.endReplay(),
-      }
-    : null;
+  const highlights: HighlightControls | null = reel && {
+    clip: reel,
+    onNext: () => director.skipClip(1),
+    onPrevious: () => director.skipClip(-1),
+    onExit: () => director.endReplay(),
+  };
+  const watchHighlights = () => {
+    // A game skipped to its end while paused would leave the stadium silent.
+    onPausedChange(false);
+    director.playClips(buildReel(bestPlays), "highlights");
+  };
+  const replay: ReplayControls | null =
+    show.replaying && !reel
+      ? {
+          position: clip?.position ?? 0,
+          rate: clip?.rate ?? 0.5,
+          onSeek: (position) => director.seekReplay(position),
+          onRateChange: (rate) => director.setReplayRate(rate),
+          onExit: () => director.endReplay(),
+        }
+      : null;
 
   return (
     <>
@@ -269,6 +291,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               unfolding: show.unfolding,
             }}
             replay={replay}
+            highlights={highlights}
+            onWatchHighlights={bestPlays.length ? watchHighlights : null}
             fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
             floating={
               floating.supported
