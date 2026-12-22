@@ -604,7 +604,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     // onConsumeGameSetup must be called to clear the pending setup
     expect(onConsumeGameSetup).toHaveBeenCalled();
     expect(vi.mocked(analytics.sendEvent).mock.calls).toEqual([
-      ["game_started", { manager: "off" }],
+      ["game_started", { manager: "off", view: "classic" }],
     ]);
     // No new-game-dialog should exist (it has been removed)
     expect(screen.queryByTestId("new-game-dialog")).not.toBeInTheDocument();
@@ -909,7 +909,7 @@ describe("GameInner — usage reports", () => {
     expect(sent()).toEqual([]);
     rerender(game(true));
     rerender(game(true));
-    expect(sent()).toEqual([["game_finished", { manager: "on" }]]);
+    expect(sent()).toEqual([["game_finished", { manager: "on", view: "classic" }]]);
   });
 
   it("reports nothing for a save that was already finished", async () => {
@@ -944,6 +944,6 @@ describe("GameInner — usage reports", () => {
         </GameProviderWrapper>,
       );
     });
-    expect(sent()).toEqual([["game_started", { manager: "on" }]]);
+    expect(sent()).toEqual([["game_started", { manager: "on", view: "classic" }]]);
   });
 });

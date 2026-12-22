@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { track } from "@feat/broadcast/analytics/events";
 import BetaNote from "@feat/broadcast/components/BetaNote";
 import { useBroadcastSettings } from "@feat/broadcast/components/settings";
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
@@ -151,6 +152,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     (view: GameView) => {
       setBroadcastFailure(null);
       setGameView(view);
+      track("game_view_chosen", { view, place: "game" });
     },
     [setGameView],
   );
@@ -186,7 +188,13 @@ const GameInner: React.FunctionComponent<Props> = ({
   useRxdbGameSync(rxSaveIdRef, actionBufferRef, { wasAlreadyFinalOnLoad });
   const { isCommitting } = useGameHistorySync(rxSaveIdRef, wasAlreadyFinalOnLoad);
   useSeasonGameSync(seasonGameIdRef);
-  useGameFinishedReport({ gameActive, gameOver, wasAlreadyFinalOnLoad, managed: managerMode });
+  useGameFinishedReport({
+    gameActive,
+    gameOver,
+    wasAlreadyFinalOnLoad,
+    managed: managerMode,
+    view: gameView,
+  });
 
   React.useEffect(() => {
     onSavingStateChange?.(isCommitting);
@@ -349,7 +357,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     }
 
     setGameActive(true);
-    reportGameStarted(managedTeam !== null);
+    reportGameStarted(managedTeam !== null, gameView);
     onGameSessionStarted?.();
     setGameKey((k) => k + 1);
   };

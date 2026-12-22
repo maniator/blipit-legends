@@ -16,7 +16,9 @@ test("a new game is reported once, without names", { tag: "@desktop-only" }, asy
     );
   await resetAppState(page);
   await startGameViaPlayBall(page);
-  await expect.poll(started).toEqual([["event", "game_started", { manager: "off" }]]);
+  await expect
+    .poll(started)
+    .toEqual([["event", "game_started", { manager: "off", view: "classic" }]]);
   await page.waitForTimeout(3000);
   expect(await started()).toHaveLength(1);
 });

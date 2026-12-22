@@ -1,3 +1,4 @@
+import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { sendEvent } from "@shared/utils/analytics";
 import { renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -11,6 +12,7 @@ const PLAYING = {
   gameOver: false,
   wasAlreadyFinalOnLoad: false,
   managed: false,
+  view: "classic" as GameView,
 };
 const watch = (initialProps: typeof PLAYING) =>
   renderHook((props) => useGameFinishedReport(props), { initialProps });
@@ -20,9 +22,11 @@ beforeEach(() => vi.mocked(sendEvent).mockClear());
 it("reports a game once when its last out is made", () => {
   const { rerender } = watch(PLAYING);
   expect(sendEvent).not.toHaveBeenCalled();
-  rerender({ ...PLAYING, gameOver: true, managed: true });
+  rerender({ ...PLAYING, gameOver: true, managed: true, view: "broadcast" });
   rerender({ ...PLAYING, gameOver: true });
-  expect(vi.mocked(sendEvent).mock.calls).toEqual([["game_finished", { manager: "on" }]]);
+  expect(vi.mocked(sendEvent).mock.calls).toEqual([
+    ["game_finished", { manager: "on", view: "broadcast" }],
+  ]);
 });
 
 it("reports each of two games played one after the other", () => {

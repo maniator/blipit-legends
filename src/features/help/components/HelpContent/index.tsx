@@ -351,10 +351,11 @@ const HelpContent: React.FunctionComponent = () => (
       <List>
         <Li>Your games, teams and settings are saved on your device.</Li>
         <Li>
-          We use Google Analytics and Vercel Analytics to see how the game is used: which pages
-          people open, when games start and finish, and whether Manager Mode is on. They also record
-          the kind of device and the country. Google Analytics uses cookies. We never send player
-          names, team names or saved games.
+          We use Google Analytics and Vercel Analytics to see how the game is used: which pages and
+          views people open, when games start and finish, how long they watch in 3D, which plays
+          they skip or replay, which settings they choose, and whether 3D runs smoothly. They also
+          record the kind of device and the country. Google Analytics uses cookies. We never send
+          player names, team names or saved games.
         </Li>
       </List>
     </Section>
