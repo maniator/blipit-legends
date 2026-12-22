@@ -182,7 +182,9 @@ export const loadCharacterAssets = async (options: {
   const small = quality === "low" || quality === "medium";
   const texture = (name: string, photo = false) => {
     const face = name.startsWith("faces/");
-    const work = track(loadTexture(`${root}/${name}.webp`, photo, small && face));
+    const work = track(
+      loadTexture(`${root}/${name}.webp`, photo, small && (face || name.startsWith("cloth"))),
+    );
     loading.push(work);
     return work;
   };

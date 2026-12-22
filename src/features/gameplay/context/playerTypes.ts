@@ -18,6 +18,8 @@ export type PlayerCustomization = {
   movementMod?: ModPreset;
   /** Shared stamina modifier (from batting stamina for non-pitchers; pitching stamina when present). */
   staminaMod?: ModPreset;
+  /** Glove rating, 0-100. Absent until someone sets it: the game then uses the player's estimate. */
+  fielding?: number;
 };
 
 export type TeamCustomPlayerOverrides = Record<string, PlayerCustomization>;

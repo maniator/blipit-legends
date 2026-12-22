@@ -11,7 +11,8 @@ import { afterAll, expect, it, vi } from "vitest";
 
 import { _resetDbSingletonForTests, type DbCollections, getDb } from "@storage/db";
 
-vi.mock("@feat/gameplay/sim/headless", async () => ({
+vi.mock("@feat/gameplay/sim/headless", async (importActual) => ({
+  ...(await importActual<typeof import("@feat/gameplay/sim/headless")>()),
   runHeadlessGameSim: (await import("./madeUpGame")).playMadeUpGame,
 }));
 

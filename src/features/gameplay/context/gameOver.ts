@@ -1,6 +1,7 @@
 import type { DecisionType, OnePitchModifier } from "./decisionTypes";
 import type { State } from "./gameStateTypes";
 import type { Strategy } from "./playerTypes";
+import { resolveBatterPlayerId } from "./resolveBatterPlayerId";
 
 export const checkGameOver = (state: State, log: (msg: string) => void): State => {
   if (state.inning >= 9) {
@@ -29,6 +30,9 @@ export const nextHalfInning = (state: State, log: (msg: string) => void): State 
     pinchHitterStrategy: null as Strategy | null,
     defensiveShift: false,
     defensiveShiftOffered: false,
+    unearnedRunnerIds: [] as string[],
+    missedOutRunnerIds: [] as string[],
+    missedOuts: 0,
   };
   let newHalfInning: 0 | 1 = newState.atBat + 1 > 1 ? 0 : ((newState.atBat + 1) as 0 | 1);
   let newInning = newState.inning;
@@ -58,15 +62,17 @@ export const nextHalfInning = (state: State, log: (msg: string) => void): State 
   const isExtra = newInning > 9;
   let extraRunnerId: string | null = null;
   if (isExtra) {
-    const lineupSize = Math.max(1, next.lineupOrder[newHalfInning].length);
+    const lineupSize = next.lineupOrder[newHalfInning].length || 9;
     const lastBatterIdx = (next.batterIndex[newHalfInning] - 1 + lineupSize) % lineupSize;
-    extraRunnerId = next.lineupOrder[newHalfInning][lastBatterIdx] || null;
+    extraRunnerId = resolveBatterPlayerId(next, newHalfInning, lastBatterIdx);
   }
   const nextWithBase = isExtra
     ? {
         ...next,
         baseLayout: [0, 1, 0] as [number, number, number],
         baseRunnerIds: [null, extraRunnerId, null] as [string | null, string | null, string | null],
+        // The pitcher did not put this runner on, so the run is not earned.
+        unearnedRunnerIds: extraRunnerId === null ? [] : [extraRunnerId],
       }
     : next;
 

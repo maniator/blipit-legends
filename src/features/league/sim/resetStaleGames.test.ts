@@ -8,12 +8,14 @@ import { seasonGamesCollectionConfig } from "@feat/league/storage/seasonGamesSch
 import { seasonPlayerStateCollectionConfig } from "@feat/league/storage/seasonPlayerStateSchema";
 import { seasonsCollectionConfig } from "@feat/league/storage/seasonsSchema";
 import { seasonTeamsCollectionConfig } from "@feat/league/storage/seasonTeamsSchema";
+import { patchStored } from "@feat/league/utils/seasonLock";
 import { createRxDatabase } from "rxdb";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// We test the reset logic directly against a real RxDB in-memory instance
-// rather than importing getDb(), which would open IndexedDB in prod mode.
+import type { BallgameDb } from "@storage/db";
+
+import { resetStaleInProgressGames } from "./resetStaleGames";
 
 const makeName = () => `test_reset_${Math.random().toString(36).slice(2, 10)}`;
 
@@ -34,13 +36,7 @@ async function makeTestDb() {
   return db;
 }
 
-// Inline the reset logic pointing at the test db (mirrors resetStaleInProgressGames but db-injectable).
-async function resetStale(db: TestDb): Promise<number> {
-  const stale = await db.seasonGames.find({ selector: { status: "in_progress" } }).exec();
-  if (stale.length === 0) return 0;
-  await Promise.all(stale.map((doc) => doc.patch({ status: "scheduled", claimedBy: null })));
-  return stale.length;
-}
+const resetStale = (db: TestDb) => resetStaleInProgressGames(db as unknown as BallgameDb);
 
 let db: TestDb;
 
@@ -143,5 +139,20 @@ describe("resetStaleInProgressGames", () => {
 
     const count = await resetStale(db);
     expect(count).toBe(2);
+  });
+
+  it("leaves a game alone that another tab finishes at that moment", async () => {
+    const stale = { status: "in_progress", claimedBy: "tok", boxscore: null, completedAt: null };
+    const game = await db.seasonGames.insert({ ...BASE_GAME, ...stale, id: "sg_race" });
+    const storage = db.seasonGames.storageInstance;
+    const write = storage.bulkWrite.bind(storage);
+    vi.spyOn(storage, "bulkWrite").mockImplementationOnce(async (...args) => {
+      await patchStored(game, { status: "completed", claimedBy: null });
+      return write(...args);
+    });
+
+    await resetStale(db);
+
+    expect((await db.seasonGames.findOne("sg_race").exec())?.status).toBe("completed");
   });
 });

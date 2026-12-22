@@ -1005,3 +1005,63 @@ The BB% gap from the target (~8–9%) remains, but the take-base lever is exhaus
 | ~38           | 9.0%       | 23.6%      |
 | ~73           | 10.1%      | 22.9%      |
 | **100**       | **10.20%** | **23.21%** |
+
+---
+
+## Pass 12: called third strikes (2026-12-21)
+
+**Problem:** 60% of strikeouts were looking. In MLB it is about 25%. Swing and called-strike odds barely
+depended on the count, so a two-strike batter took hittable pitches as often as at 0-0.
+
+**Change:** swing base rates 360/450/580 → 390/520/700. Called-strike base 500 → 560, and 220 with two
+strikes. Whiff/foul base 22/33 → 27/37. A 0-2 "protect" swing now also whiffs 15% less often; without
+that, swinging more would no longer have been worth choosing.
+
+**Result:** 500 games with the `metrics-teams.json` teams, through the real `resolvePitch`:
+
+| Metric                        | Before | After | MLB target |
+| ----------------------------- | ------ | ----- | ---------- |
+| Strikeouts looking            | 60%    | 25%   | ~25%       |
+| K%                            | 22.1%  | 21.8% | ~22%       |
+| BB%                           | 10.1%  | 8.4%  | 8–9%       |
+| Batting average               | .291   | .297  | ~.245      |
+| HR per team per game          | 0.79   | 0.82  | ~1.1       |
+| Runs per team per game        | 4.69   | 4.68  | ~4.4       |
+| 0-2 count: K% without protect | 53.0%  | 46.8% |            |
+| 0-2 count: K% with protect    | 47.7%  | 39.8% |            |
+
+Batting average and home runs depend on what happens after contact, which this pass leaves alone.
+Runs: two longer reviews measured a small drop, 4.75 to 4.59 (6,000 games) and 4.71 to 4.64 (2,000).
+
+**With PRs #320 (strategies change whiffs) and #331 (real hit locations)**, measured afterwards, 1,000 games
+each. The numbers above are from before both. "Before" here is those two without this pass.
+
+| Metric                 | Custom before | Custom after | Stock before | Stock after |
+| ---------------------- | ------------- | ------------ | ------------ | ----------- |
+| Strikeouts looking     | 60%           | 25%          | 60%          | 23%         |
+| K%                     | 22.2%         | 21.5%        | 30.2%        | 27.5%       |
+| BB%                    | 9.9%          | 8.3%         | 3.2%         | 2.8%        |
+| Batting average        | .244          | .250         | .239         | .251        |
+| Runs per team per game | 4.80          | 4.77         | 4.31         | 4.51        |
+
+The "stock before" column and the stock looking share are over 600 games.
+
+**In the browser** (45 games each, production builds): looking 62.5% → 25.8%, K% 23.1% → 24.2%, BB%
+10.5% → 8.6%, runs per team 4.88 → 4.57.
+
+**Strategies:** Contact's lead over Balanced shrinks by about 0.3 to 0.5 runs per game, because called
+strikes were what it avoided best. PR #320, which cuts its swinging strikes too, more than restores it: with both, it leads by 0.8 runs per team. Power gives up
+about 0.6 runs (5.46 to 4.89, both teams on it for 2,400 games), because its extra whiffs now multiply a higher
+base. It still beats Balanced and hits the most home runs.
+
+**Average-rated teams still walk too little.** Ratings are read as distance from 60, and the metrics and
+generated teams sit well below that. The two starter teams (Lakewood and Riverside) sit near it, and so
+does an unrated team. Looking strikeouts are fixed for all of them; the rest needs its own pass:
+
+| 1,000 games, starter teams | Before | After |
+| -------------------------- | ------ | ----- |
+| Strikeouts looking         | 59%    | 24%   |
+| K%                         | 28.6%  | 26.9% |
+| BB%                        | 4.7%   | 4.2%  |
+
+`customTeamMetrics.test.ts` now fails if K%, BB% or the looking share leaves its band.

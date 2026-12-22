@@ -2,9 +2,10 @@
  * Contact quality and batted-ball type resolution.
  *
  * Given that a swing made contact, resolves the contact quality (weak/medium/hard)
- * and the specific batted-ball type, which `handleBallInPlay` in `hitBall.ts`
- * maps to a final ball-in-play result.
+ * and the batted-ball type, which the ball-in-play model launches from the bat.
  */
+
+import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 
 import type { Strategy } from "../playerTypes";
 
@@ -14,17 +15,9 @@ export type ContactQuality = "weak" | "medium" | "hard";
 /**
  * The type of ball put in play.
  *
- * This is the explicit intermediate layer between contact quality and the final
- * ball-in-play result.  The final outcome (hit type or out) is determined by
- * `handleBallInPlay()` in `hitBall.ts` using the batted-ball type.
- *
- * Outcome shape per type (approximate):
- *   pop_up       → ~100% out (pop-up)
- *   weak_grounder→ ~65% out (ground out / FC / DP), ~35% infield single
- *   hard_grounder→ ~50% out (ground out / FC / DP), ~50% single
- *   line_drive   → ~20% out (liner caught),          ~80% hit (Single–HR)
- *   medium_fly   → ~70% out (fly out),               ~30% hit (Single–Double)
- *   deep_fly     → ~35% out (warning-track out),     ~65% hit (Double–HR)
+ * This is the layer between contact quality and the play itself. It sets how hard and
+ * how high the ball tends to leave the bat, never whether it is a hit: that depends on
+ * where it goes and who gets to it (see `context/ballInPlay`).
  */
 export type BattedBallType =
   | "pop_up"
@@ -87,7 +80,7 @@ export const resolveContactQuality = (
  * Determine the batted-ball type from contact quality and a 0–99 type roll.
  *
  * This is the explicit ball-in-play intermediate layer:
- *   contact quality → batted-ball type → final result (in `handleBallInPlay`)
+ *   contact quality → batted-ball type → launch, flight and fielding (`context/ballInPlay`)
  *
  * Hard contact skews toward deep fly balls and line drives.
  * Medium contact produces a mix of fly balls, grounders, and liners.
@@ -103,7 +96,17 @@ export interface ResolveBattedBallOptions {
   /** Pitcher fatigue (≥ 1.0; higher = more tired). */
   fatigueFactor?: number;
   hardContactMultiplier?: number;
+  /** The pitch that was hit. Breaking and off-speed pitches are beaten into the ground more. */
+  pitchType?: PitchType;
 }
+
+/** Added to the type roll, so a positive number means more grounders. */
+const PITCH_GROUND_TILT: Record<PitchType, number> = {
+  fastball: -3,
+  slider: 1,
+  curveball: 4,
+  changeup: 4,
+};
 
 export const resolveBattedBallType = (
   contactRoll: number,
@@ -115,6 +118,7 @@ export const resolveBattedBallType = (
     pitcherMovementMod = 0,
     fatigueFactor = 1.0,
     hardContactMultiplier = 1,
+    pitchType,
   }: ResolveBattedBallOptions = {},
 ): BattedBallType => {
   const quality = resolveContactQuality(contactRoll, {
@@ -128,28 +132,29 @@ export const resolveBattedBallType = (
   // Power strategy can upgrade the batted-ball type one tier toward extra bases.
   const powerBoost = strategy === "power" && typeRoll < 15;
 
+  // Each list runs from balls in the air to balls on the ground.
+  const roll = Math.max(0, typeRoll + (pitchType ? PITCH_GROUND_TILT[pitchType] : 0));
+
   switch (quality) {
     case "hard":
-      // Hard contact: deep fly (40%) → line drive (35%) → hard grounder (25%).
-      if (typeRoll < 40) return "deep_fly";
-      if (typeRoll < 75) return "line_drive";
+      if (roll < 42) return "deep_fly";
+      if (roll < 75) return "line_drive";
       return "hard_grounder";
 
     case "medium":
       // Power boost on medium: elevate to deep fly.
       if (powerBoost) return "deep_fly";
-      // medium fly (35%) → hard grounder (20%) → line drive (20%) → weak grounder (25%).
-      if (typeRoll < 35) return "medium_fly";
-      if (typeRoll < 55) return "hard_grounder";
-      if (typeRoll < 75) return "line_drive";
+      if (roll < 25) return "medium_fly";
+      if (roll < 53) return "line_drive";
+      if (roll < 74) return "hard_grounder";
       return "weak_grounder";
 
     case "weak":
-      // Power boost on weak: elevate to medium fly (at least a chance at a hit).
+      // Power boost on weak: elevate to medium fly.
       if (powerBoost) return "medium_fly";
-      // pop up (35%) → weak grounder (45%) → medium fly (20%).
-      if (typeRoll < 35) return "pop_up";
-      if (typeRoll < 80) return "weak_grounder";
-      return "medium_fly";
+      if (roll < 24) return "pop_up";
+      if (roll < 34) return "medium_fly";
+      if (roll < 46) return "line_drive";
+      return "weak_grounder";
   }
 };

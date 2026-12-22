@@ -70,18 +70,10 @@ function lookupRecovery(
 export interface PitcherFatigueUpdateInput {
   seasonId: string;
   rulesetVersion: number;
-  /** seasonTeamId of the winning team. */
-  winnerSeasonTeamId: string;
-  /** seasonTeamId of the losing team. */
-  loserSeasonTeamId: string;
-  /** playerId of the starting pitcher for the winning team. */
-  winnerStartingPitcherId: string;
-  /** playerId of the starting pitcher for the losing team. */
-  loserStartingPitcherId: string;
-  /** playerId of the relief pitcher for the winning team. Empty string if none. */
-  winnerRelieverId?: string;
-  /** playerId of the relief pitcher for the losing team. Empty string if none. */
-  loserRelieverId?: string;
+  /** playerIds of the pitchers who started, one per team. */
+  startingPitcherIds: string[];
+  /** playerIds of every other pitcher who appeared, for both teams. */
+  reliefPitcherIds?: string[];
   /** All SeasonPlayerStateRecord docs for both teams combined. */
   allPlayerStates: SeasonPlayerStateRecord[];
   /**
@@ -107,25 +99,15 @@ export function computePitcherFatigueUpdates(
 ): PitcherFatiguePatches {
   const {
     rulesetVersion,
-    winnerStartingPitcherId,
-    loserStartingPitcherId,
-    winnerRelieverId,
-    loserRelieverId,
+    startingPitcherIds,
+    reliefPitcherIds = [],
     allPlayerStates,
     rosterSnapshotBySeasonTeamId,
   } = input;
 
   const constants = getPitcherFatigueConstants(rulesetVersion);
-  // Exclude empty-string sentinel values — null pitcher IDs (no eligible
-  // pitcher found) should not trigger fatigue updates for a ghost player.
-  const pitched = new Set(
-    [
-      winnerStartingPitcherId,
-      loserStartingPitcherId,
-      winnerRelieverId ?? "",
-      loserRelieverId ?? "",
-    ].filter((id) => id !== ""),
-  );
+  const started = new Set(startingPitcherIds);
+  const pitched = new Set([...startingPitcherIds, ...reliefPitcherIds]);
 
   return allPlayerStates.map((ps) => {
     const snapshot = rosterSnapshotBySeasonTeamId[ps.seasonTeamId] ?? {};
@@ -151,8 +133,8 @@ export function computePitcherFatigueUpdates(
       newAvailability = isBackToBack
         ? constants.rpBackToBackFloor
         : lookupRecovery(role, 0, constants);
-      // Increment start count for SPs only (tracks rotation cycle order).
-      if (role === "SP") {
+      // Count starts of SPs only (tracks rotation cycle order); relief work is not a start.
+      if (role === "SP" && started.has(ps.playerId)) {
         newStartsThisSeason += 1;
       }
     } else {

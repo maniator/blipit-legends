@@ -120,6 +120,9 @@ export default defineConfig(({ mode }) => ({
     // suite (the default "forks" pool retains module caches between files in the
     // same worker process, causing 4-6 GB heap growth on CI).
     pool: "vmForks",
+    // Start a fresh worker once one holds this much. The default is a third of the machine's
+    // memory, which on GitHub is more than Node allows a process, so workers died instead.
+    poolOptions: { vmForks: { memoryLimit: "2GB" } },
     // happy-dom is a lightweight DOM implementation that is significantly
     // faster and uses less memory than jsdom. It also makes window.location
     // fully configurable, which prevents the "Cannot redefine property:

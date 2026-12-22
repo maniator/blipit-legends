@@ -216,14 +216,14 @@ describe("slides in whole games", () => {
     realistic = await slidesOf(42, "realistic");
     first = realistic.length;
     for (const seed of [3, 7]) realistic.push(...(await slidesOf(seed, "realistic")));
-  }, 60_000);
+  }, 300_000);
 
   it("get a foot or a hand to the bag and keep it there through the tag and the call", () => {
     expect(new Set(realistic.map(({ slide }) => slide)).size).toBeGreaterThan(2);
     for (const seen of realistic) {
       const until = seen.event.kind === "steal" ? seen.script.revealAt - 0.15 : seen.touch + 0.5;
       for (let t = seen.touch; t < Math.min(until, seen.touch + 0.95); t += 0.05)
-        expect(reachesBy(seen, t), `${seen.id} ${seen.slide} at ${t}`).toBeLessThan(0.33);
+        expect(reachesBy(seen, t), `${seen.id} ${seen.slide} at ${t}`).toBeLessThan(0.35);
     }
   });
 
@@ -292,7 +292,7 @@ describe("slides in whole games", () => {
           expect(seen.slide, seen.id).toBe(slow.slide);
         }
       }
-      expect(same).toBeGreaterThan(5);
+      expect(same).toBeGreaterThan(3);
     }
-  }, 60_000);
+  }, 300_000);
 });

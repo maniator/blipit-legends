@@ -37,6 +37,9 @@ const WOOD = [0xc79a63, 0xb98550, 0x3a2418, 0x1d1715, 0x8c4a2a];
 const pick = <T>(list: readonly T[], value: number): T =>
   list[Math.min(list.length - 1, Math.floor(value * list.length))];
 
+/** The bat somebody brings to the plate, and leaves on the grass. */
+export const batColorOf = (id: string): number => pick(WOOD, trait(id, "bat"));
+
 const AVERAGE: Physique = { height: 1, heavy: 0, lean: 0, power: 0.12 };
 
 export const createIdentity = (
@@ -57,6 +60,6 @@ export const createIdentity = (
     sleeves: kind === "player" && of("sleeves") < 0.3 ? "both" : "bare",
     battingGloves: of("batting-gloves") < 0.85,
     leather: pick(LEATHER, of("leather")),
-    bat: pick(WOOD, of("bat")),
+    bat: batColorOf(id),
   };
 };
