@@ -112,8 +112,13 @@ export const breakdown = (booth: Booth, { close, available }: BoothRequest): Boo
 
   const opinions = [close.walt, close.josie];
   if (opinions.includes("strike") && opinions.includes("ball")) {
-    const first = fresh(WALT, "thought", available - TURN - ANSWER.color);
-    const second = first.length ? fresh(JOSIE, "thought", after(first, available)) : [];
+    // The argument is what the replay is for: plain opinions may come back later in a game.
+    const opinion = (who: Announcer, seconds: number): BoothLine[] => {
+      const lines = fresh(who, "thought", seconds);
+      return lines.length ? lines : speak(who, CLOSE_PITCH[who].thought, seconds);
+    };
+    const first = opinion(WALT, available - TURN - ANSWER.color);
+    const second = first.length ? opinion(JOSIE, after(first, available)) : [];
     if (first.length) return [...first, ...reply(second)];
   }
   const who = deck.roll("close:who") < 0.35 ? WALT : JOSIE;
