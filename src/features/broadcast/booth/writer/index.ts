@@ -17,7 +17,7 @@ import { halfBreak, stretch } from "./halfInning";
 import { createMemory } from "./memory";
 import * as plays from "./plays";
 import * as setup from "./setup";
-import { estimateSeconds } from "./words";
+import { estimateSeconds, secondsFor } from "./words";
 import { final } from "./wrapup";
 
 /** A request may also say where the pitch crossed, once the presentation decides that. */
@@ -43,6 +43,17 @@ export const fitToTime = (lines: BoothLine[], available: number): BoothLine[] =>
   });
 };
 
+/** A run gets the whole wait to itself, so Josie follows on directly if there is time left. */
+const withReaction = (
+  booth: Booth,
+  { event, significance }: WriterRequest,
+  call: BoothLine[],
+): BoothLine[] => {
+  if (event.kind !== "pitch" || event.runs === 0 || event.result === "homerun") return call;
+  booth.available -= secondsFor(call);
+  return [...call, ...after.aftermath(booth, event, significance)];
+};
+
 const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
   const { beat, event, presented } = request;
   switch (beat) {
@@ -59,9 +70,17 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
       if (event.kind !== "pitch" || !event.contact) return [];
       return plays.contact(booth, presented, event.contact, request.ball);
     case "result":
+      // For anything but a play, the news is the move itself.
+      if (event.kind === "pitching_change" || event.kind === "pinch_hitter")
+        return after.substitution(booth, event);
+      if (event.kind === "defensive_shift") return after.decision(booth, event, presented);
       if (event.kind === "steal") return plays.stealResult(booth, event);
       if (event.kind !== "pitch") return [];
-      return plays.pitchResult(booth, event, request.ball, request.pitchSpot);
+      return withReaction(
+        booth,
+        request,
+        plays.pitchResult(booth, event, request.ball, request.pitchSpot),
+      );
     case "aftermath":
       return after.aftermath(booth, event, request.significance);
     case "substitution":
