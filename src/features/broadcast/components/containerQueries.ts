@@ -10,6 +10,8 @@ export const STAGE_CONTAINER = "broadcast-stage";
 export const cq = {
   /** Phone portrait and other narrow stages. */
   narrow: `@container ${STAGE_CONTAINER} (max-width: 640px)`,
+  /** The smallest phones in portrait. */
+  slim: `@container ${STAGE_CONTAINER} (max-width: 360px)`,
   /** Everything wider than a phone in portrait. */
   notNarrow: `@container ${STAGE_CONTAINER} (min-width: 641px)`,
   /** Phone landscape and short embedded stages. */
