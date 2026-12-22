@@ -1,6 +1,6 @@
+import type { Ballpark, QualityLevel } from "@blipit/scene3d/renderer/types";
 import type { SceneFrame } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
-import type { Ballpark, QualityLevel } from "@feat/broadcast/renderer/types";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 /** What the drawing surface was told to do, in order. */
@@ -28,7 +28,7 @@ vi.mock("three", async (original) => {
   }
   return { ...(await original<typeof import("three")>()), WebGLRenderer: Recorder };
 });
-vi.mock("@feat/broadcast/renderer/finish/PictureFinish", () => ({
+vi.mock("@blipit/scene3d/renderer/finish/PictureFinish", () => ({
   PictureFinish: { create: () => null },
 }));
 

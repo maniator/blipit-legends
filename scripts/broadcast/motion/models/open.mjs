@@ -1,4 +1,5 @@
 /** Serve one of the viewer pages next to this folder and open it in a headless browser. */
+import { publicFiles } from "@blipit/scene3d/publicFiles";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +15,7 @@ export const openPage = async (root, name) => {
     configFile: false,
     root,
     publicDir: path.join(repo, "public"),
+    plugins: [publicFiles()],
     logLevel: "warn",
     cacheDir: path.join(repo, "node_modules/.vite-motion"),
     resolve: {

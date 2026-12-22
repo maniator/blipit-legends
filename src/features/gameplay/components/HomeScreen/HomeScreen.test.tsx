@@ -168,11 +168,12 @@ describe("HomeScreen", () => {
     expect(onContact).toHaveBeenCalledOnce();
   });
 
-  it("shows creator attribution link", () => {
+  it("links to the studio, in a new tab", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
-    const creatorLink = screen.getByRole("link", { name: /naftali.dev/i });
-    expect(creatorLink).toBeInTheDocument();
-    expect(creatorLink).toHaveAttribute("href", "https://naftali.dev");
+    const studioLink = screen.getByRole("link", { name: "A Gumlark game" });
+    expect(studioLink).toHaveAttribute("href", "https://gumlark.com/?utm_source=blipit");
+    expect(studioLink).toHaveAttribute("target", "_blank");
+    expect(screen.queryByText(/created by/i)).toBeNull();
   });
 
   it("always shows the League Mode teaser", () => {

@@ -1,18 +1,21 @@
-import "./inflate.testHelper";
+import "@blipit/scene3d/renderer/ballpark/crowd/inflate.testHelper";
 
+import {
+  behave,
+  type Music,
+  type Reaction,
+} from "@blipit/scene3d/renderer/ballpark/crowd/behavior";
+import { CLIPS } from "@blipit/scene3d/renderer/ballpark/crowd/clips";
+import { plainFaces } from "@blipit/scene3d/renderer/ballpark/crowd/faces";
+import { parseCrowd } from "@blipit/scene3d/renderer/ballpark/crowd/library";
+import { SONG, SONG_CLAPS, SONG_SECONDS } from "@blipit/scene3d/renderer/ballpark/crowd/lyrics";
+import { createWalkers, stepOf } from "@blipit/scene3d/renderer/ballpark/crowd/walkers";
+import type { CrowdReaction } from "@blipit/scene3d/timeline/types";
 import { STRETCH } from "@feat/broadcast/audio/organ/repertoire/ceremony";
-import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
-import { behave, type Music, type Reaction } from "./behavior";
-import { CLIPS } from "./clips";
-import { plainFaces } from "./faces";
-import { parseCrowd } from "./library";
-import { SONG, SONG_CLAPS, SONG_SECONDS } from "./lyrics";
-import { createWalkers, stepOf } from "./walkers";
-
-const file = readFileSync("public/broadcast/ballpark/crowd.bin");
+const file = readFileSync("packages/scene3d/public/broadcast/ballpark/crowd.bin");
 const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
 const library = await parseCrowd(bytes, plainFaces(1));
 

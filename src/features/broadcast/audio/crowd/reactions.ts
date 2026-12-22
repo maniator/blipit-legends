@@ -1,4 +1,4 @@
-import type { CrowdReaction } from "@feat/broadcast/timeline/types";
+import type { CrowdReaction } from "@blipit/scene3d/timeline/types";
 
 import type { ClipName } from "../clips";
 

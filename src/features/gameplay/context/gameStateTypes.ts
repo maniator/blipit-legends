@@ -34,6 +34,11 @@ export interface State {
    * falls back to `saveId` (legacy behaviour, same as before) for those saves.
    */
   gameInstanceId?: string;
+  /**
+   * The id that the result is counted under, when it isn't the game's own: two saves of one game
+   * of the old engine became two games, and only the first to end counts.
+   */
+  countsAs?: string;
   inning: number;
   score: [number, number];
   teams: [string, string];

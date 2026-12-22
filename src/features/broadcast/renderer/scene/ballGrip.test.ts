@@ -1,9 +1,9 @@
+import type { Character, CharacterLibrary, CharacterSpec } from "@blipit/scene3d/renderer/types";
+import { sampleActor } from "@blipit/scene3d/timeline/sampling";
 import { filmGame } from "@feat/broadcast/regressions/games.testHelper";
-import { sampleActor } from "@feat/broadcast/timeline/sampling";
 import { Group, PerspectiveCamera } from "three";
 import { expect, it } from "vitest";
 
-import type { Character, CharacterLibrary, CharacterSpec } from "../types";
 import { ActorPool } from "./ActorPool";
 
 type Looks = ConstructorParameters<typeof ActorPool>[2];

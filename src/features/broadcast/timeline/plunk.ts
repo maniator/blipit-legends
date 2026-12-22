@@ -1,9 +1,9 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
-import { jointsOf } from "@feat/broadcast/motion";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
+import { jointsOf } from "@blipit/scene3d/motion";
+import { toWorld } from "@blipit/scene3d/timeline/sampling";
 
 import type { ActorDraft } from "./actorDraft";
-import { toWorld } from "./sampling";
 
 /** Parts of a body that a pitch gets, between two joints, and metres from the middle to the outside. */
 const PARTS = [

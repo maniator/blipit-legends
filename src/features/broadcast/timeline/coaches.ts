@@ -1,6 +1,6 @@
-import { coachSpot, HOME } from "@feat/broadcast/field/geometry";
-import { yawToward } from "@feat/broadcast/field/geometry";
-import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+import { coachSpot, HOME } from "@blipit/scene3d/field/geometry";
+import { yawToward } from "@blipit/scene3d/field/geometry";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
 import { SETS_OFF, STROLL, walkOut } from "./coachWalk";
@@ -27,7 +27,7 @@ interface CoachOptions {
  */
 export const postCoaches = (
   draft: ScriptDraft,
-  event: PitchEvent | StealEvent,
+  event: PlayEvent,
   { kind, ready, contactAt, over }: CoachOptions,
 ): void => {
   const team = event.battingTeam;
@@ -58,7 +58,7 @@ export const postCoaches = (
       else if (running.some(({ to }) => to === 2))
         coach.play("coach_stop", contactAt + READS_IT + 1);
     }
-    if (event.endsHalf) {
+    if ("endsHalf" in event && event.endsHalf) {
       const t0 = Math.max(over + 0.5, coach.idleFrom);
       const via = wayIn(team, `coach_${base}`);
       const t1 = t0 + routeLength([post, ...via]) / STROLL;

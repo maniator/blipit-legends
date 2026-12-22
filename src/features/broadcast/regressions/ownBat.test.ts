@@ -1,11 +1,12 @@
-import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
-import type { PartSet } from "@feat/broadcast/renderer/characters/assets";
-import { BodyCheck, loadParts } from "@feat/broadcast/renderer/characters/bodyCheck.testHelper";
-import { batOf } from "@feat/broadcast/renderer/characters/hands.testHelper";
-import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters/index";
+import { REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
+import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
+import type { PartSet } from "@blipit/scene3d/renderer/characters/assets";
+import { BodyCheck, loadParts } from "@blipit/scene3d/renderer/characters/bodyCheck.testHelper";
+import { batOf } from "@blipit/scene3d/renderer/characters/hands.testHelper";
+import { bottomHand, sampleActor } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { paceOf } from "@feat/broadcast/renderer/scene/ActorPool";
-import { bottomHand, sampleActor } from "@feat/broadcast/timeline/sampling";
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { Quaternion, Vector3 } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 

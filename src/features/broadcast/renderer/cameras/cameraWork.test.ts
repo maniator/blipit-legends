@@ -1,3 +1,5 @@
+import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it, vi } from "vitest";
@@ -5,10 +7,8 @@ import { expect, it, vi } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "../../timeline/buildScript";
-import { sampleBall } from "../../timeline/sampling";
 import type { Stage } from "../../timeline/stage";
 import { stageAfter } from "../../timeline/stage";
-import { CameraRig } from "./CameraRig";
 
 vi.setConfig({ testTimeout: 300_000 });
 

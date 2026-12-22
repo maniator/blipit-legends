@@ -1,9 +1,10 @@
+import type { EyesAttention } from "@blipit/scene3d/renderer/eyes/EyesView";
+import type { EyesChoice } from "@blipit/scene3d/renderer/eyes/roles";
+import type { Attention } from "@blipit/scene3d/renderer/seat/gaze";
+import type { QualityLevel } from "@blipit/scene3d/renderer/types";
+import type { PregameMoment } from "@blipit/scene3d/timeline/types";
 import type { BoothLine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { ClipView } from "@feat/broadcast/director/Director";
-import type { EyesAttention } from "@feat/broadcast/renderer/eyes/EyesView";
-import type { EyesChoice } from "@feat/broadcast/renderer/eyes/roles";
-import type { Attention } from "@feat/broadcast/renderer/seat/gaze";
-import type { QualityLevel } from "@feat/broadcast/renderer/types";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
 import type ManagerModeControls from "@feat/gameplay/components/GameControls/ManagerModeControls";
 import type { PlayEvent } from "@feat/gameplay/context/index";
@@ -20,6 +21,8 @@ export interface PlaybackControls {
   onSkip: (() => void) | null;
   /** Show the last play again. Null when there is nothing to replay. */
   onReplay: (() => void) | null;
+  /** The introductions before the first pitch, while they are on. */
+  pregame: PregameMoment | null;
   /** The latest result is known but its play has not finished. */
   unfolding: boolean;
 }

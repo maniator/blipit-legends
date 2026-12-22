@@ -1,3 +1,4 @@
+import type { BoothBeat } from "@blipit/scene3d/timeline/types";
 import type {
   Announcer,
   BoothLine,
@@ -5,7 +6,6 @@ import type {
   CommentaryWriter,
   VoiceEngine,
 } from "@feat/broadcast/booth/types";
-import type { BoothBeat } from "@feat/broadcast/timeline/types";
 
 import { createPausableTimers } from "./voice/pausable";
 import { PRIORITY } from "./writer/context";
@@ -135,6 +135,11 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
           prepared: [],
         }),
       );
+      // Planned again after a change: the new words take the place of the old ones.
+      const isStale = (old: Planned) =>
+        batch.some(({ seq, beat }) => seq === old.seq && beat === old.beat);
+      planned.filter(isStale).forEach((old) => old.cancel.abort());
+      planned = planned.filter((old) => !isStale(old));
       planned.push(...batch);
       // Calls first: if synthesis falls behind, it is the small talk that goes missing.
       for (const essential of [true, false]) {
@@ -160,6 +165,7 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
       const next = planned[index];
       planned = planned.slice(index + 1);
       if (next.lines.length === 0) return;
+      writer.aired?.(beat);
       yieldFloor(Math.max(...next.lines.map((l) => l.priority)));
       const turn = new AbortController();
       currentTurn = turn;

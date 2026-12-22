@@ -3,6 +3,8 @@ import { withNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex
 import {
   ENGINE_EXPORT_VERSION,
   exportEngineGame,
+  findCarriedFrom,
+  forgetCarriedAt,
   listEngineSaves,
   readEngineGameFile,
   removeEngineGame,
@@ -13,7 +15,7 @@ import { appLog } from "@shared/utils/logger";
 import { type BallgameDb, getDb } from "@storage/db";
 import { generateSaveId } from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
-import { findStoredDocs, removeStoredDoc } from "@storage/storedDocs";
+import { findStoredDocs, readStoredDocs, removeStoredDoc } from "@storage/storedDocs";
 import type {
   EventRecord,
   GameEvent,
@@ -138,13 +140,26 @@ function buildStore(getDbFn: GetDb) {
     if (oldest) await removeSave(db, oldest.id);
   };
 
-  const removeSave = async (db: BallgameDb, saveId: string): Promise<void> => {
+  const removeEvents = async (db: BallgameDb, saveId: string): Promise<void> => {
+    const events = await findStoredDocs<EventRecord>(db.events, { saveId });
+    await Promise.all(events.map(({ id }) => removeStoredDoc(db.events, id, { payload: {} })));
+  };
+  /** A list on the screen can still name a save that has moved to the new engine since. */
+  const currentIdOf = async (db: BallgameDb, saveId: string): Promise<string> => {
+    const isThere =
+      (await readStoredDocs(db.saves, [saveId])).length > 0 ||
+      (await readStoredDocs(db.engineGames, [saveId])).length > 0;
+    return isThere ? saveId : ((await findCarriedFrom(db, saveId))[0]?.id ?? saveId);
+  };
+  const removeClassicSave = async (db: BallgameDb, saveId: string): Promise<void> => {
     nextIdxMap.delete(saveId);
     appendQueues.delete(saveId);
     // Goes by the disk: another tab may have played on or deleted it, which this one hasn't heard.
     await removeStoredDoc(db.saves, saveId, {});
-    const events = await findStoredDocs<EventRecord>(db.events, { saveId });
-    await Promise.all(events.map(({ id }) => removeStoredDoc(db.events, id, { payload: {} })));
+    await removeEvents(db, saveId);
+  };
+  const removeSave = async (db: BallgameDb, saveId: string): Promise<void> => {
+    await removeClassicSave(db, saveId);
     await removeEngineGame(db, saveId);
   };
 
@@ -318,7 +333,36 @@ function buildStore(getDbFn: GetDb) {
       appendQueues.delete(saveId);
       return inTurn(async () => {
         const db = await getDbFn();
-        await removeSave(db, saveId);
+        await removeSave(db, await currentIdOf(db, saveId));
+      });
+    },
+
+    /**
+     * Deletes a save of the old engine that goes on as a game on the new one, unless somebody
+     * played on or deleted it since `save` was read.
+     */
+    deleteMovedSave({
+      id,
+      updatedAt,
+      progressIdx,
+    }: SaveRecord): Promise<"deleted" | "changed" | "gone"> {
+      return inTurn(async () => {
+        const db = await getDbFn();
+        const look = async () => {
+          const [now] = await readStoredDocs(db.saves, [id]);
+          if (!now) return "gone";
+          return now.updatedAt === updatedAt && now.progressIdx === progressIdx ? null : "changed";
+        };
+        const before = await look();
+        if (before) return before;
+        // The plays go first: nothing would ever delete them once the save is gone.
+        await removeEvents(db, id);
+        const after = await look();
+        if (after) return after;
+        nextIdxMap.delete(id);
+        appendQueues.delete(id);
+        await removeStoredDoc(db.saves, id, {});
+        return "deleted";
       });
     },
 
@@ -337,7 +381,7 @@ function buildStore(getDbFn: GetDb) {
      */
     async exportRxdbSave(saveId: string): Promise<string> {
       const db = await getDbFn();
-      const engineGame = await exportEngineGame(db, saveId);
+      const engineGame = await exportEngineGame(db, await currentIdOf(db, saveId));
       if (engineGame !== null) return engineGame;
       const headerDoc = await db.saves.findOne(saveId).exec();
       if (!headerDoc) throw new Error(`Save not found: ${saveId}`);
@@ -417,6 +461,7 @@ function buildStore(getDbFn: GetDb) {
       const { matchupMode: _drop, ...headerRest } = header as unknown as Record<string, unknown>;
       const cleanHeader = { ...headerRest } as unknown as SaveRecord;
       await inTurn(async () => {
+        await forgetCarriedAt(db, cleanHeader.id);
         await db.saves.upsert(cleanHeader);
         const existingEvents = await db.events
           .find({ selector: { saveId: cleanHeader.id } })

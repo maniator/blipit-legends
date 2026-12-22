@@ -1,4 +1,4 @@
-import type { TeamLook } from "@feat/broadcast/renderer/types";
+import type { TeamLook } from "@blipit/scene3d/renderer/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import { autoTeamColors, matchupColors } from "@shared/utils/teamColors";

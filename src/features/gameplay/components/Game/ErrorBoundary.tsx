@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { theme } from "@shared/theme";
+import { reportError } from "@shared/utils/reportErrors";
 import {
   buildIssueUrl,
   buildReportEmailUrl,
@@ -75,6 +76,10 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
       message: String(err instanceof Error ? err.message : err),
       isChunkLoad: isChunkLoadError(err),
     };
+  }
+
+  componentDidCatch(err: unknown): void {
+    reportError(err, true);
   }
 
   handleReset = () => {

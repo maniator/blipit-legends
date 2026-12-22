@@ -1,8 +1,8 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance } from "@blipit/scene3d/field/geometry";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 
 import type { ActorDraft } from "../actorDraft";
-import { sampleRoot } from "../sampling";
 
 const PLATE: GroundPoint = [0, 0];
 /** Seconds before the plate that a trot begins to turn into a walk. */
