@@ -57,7 +57,7 @@ const unwind = (
   { swung, vary }: { swung: boolean; vary: Cosmetic },
 ): number => {
   const batter = draft.get("batter");
-  if (swung) return batter.play("bat_leave", Math.max(t, batter.idleFrom + 0.5), "bat_rest");
+  if (swung) return batter.play("bat_leave", Math.max(t, batter.idleFrom + 0.15), "bat_rest");
   return vary.chance(0.5)
     ? batter.play("bat_step_out", t, "bat_rest")
     : batter.play("bat_relax", t, "bat_stance");
@@ -72,9 +72,10 @@ export const playTaken = (
   const { outcome, result } = event;
   const batter = draft.get("batter");
   receivePitch(draft, delivery);
-  if (outcome === "swinging_strike")
-    swingAt(draft, delivery, { miss: vary.pick([-1, 1]) * vary.range(0.1, 0.2) });
-  else
+  if (outcome === "swinging_strike") {
+    const miss = vary.pick([-1, 1]) * vary.range(0.1, 0.2);
+    batter.play("bat_recover", swingAt(draft, delivery, { miss }));
+  } else
     batter.sync({ motion: "bat_take", marker: "contact", at: delivery.cross, then: "bat_stance" });
 
   const calledAt = delivery.caught + (outcome === "swinging_strike" ? 0.35 : 0.5);
@@ -111,8 +112,9 @@ export const playFoul = (
   { delivery, vary, hurried }: { delivery: Delivery; vary: Cosmetic; hurried: boolean },
 ): number => {
   const { cross, crossing } = delivery;
-  swingAt(draft, delivery);
-  const late = batterSpot("R")[0] * draft.get("batter").where(cross).at[0] > 0 ? 1 : -1;
+  const batter = draft.get("batter");
+  batter.play("bat_recover", swingAt(draft, delivery));
+  const late = batterSpot("R")[0] * batter.where(cross).at[0] > 0 ? 1 : -1;
   const kind = vary.pick(["back", "back", "stands", "chopper"] as const);
   const hang = { back: 1.1, stands: vary.range(2.6, 3.8), chopper: 1.6 }[kind];
   const to = {
