@@ -19,6 +19,17 @@ Every shipped asset must be listed here before it is merged. Only licenses compa
 | Day and sunset skies                                                               | Kloofendal 48d Partly Cloudy (Pure Sky) and Belfast Sunset (Pure Sky) from [Poly Haven](https://polyhaven.com), read from the mirror `Azily/polyhaven_outdoor` on Hugging Face                                                  | Poly Haven                                                           | CC0 1.0                                                                                             | Upper half, resized and turned by `scripts/broadcast/ballpark/skies/`                                                       | `public/broadcast/ballpark/skies/`                                      |
 | Spectators                                                                         | Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox), read as GLB files from codepawl/rocketbox-avatars-glb on Hugging Face                                                                                   | Microsoft                                                            | MIT, Copyright (c) 2020 Microsoft; notice in `public/broadcast/ballpark/LICENSE.txt`                | Re-rigged, simplified, badges painted out, shirts made recolourable by `scripts/broadcast/ballpark/fans/`                   | `public/broadcast/ballpark/crowd.bin`, `faces.webp`, `cloth.webp`       |
 
+## Software that ships with 3D
+
+Full texts are served at `/broadcast/third-party-licenses.txt` and linked from the credits page.
+
+| Software                                                                      | Version            | License                                   | Shipped as                                                                 |
+| ----------------------------------------------------------------------------- | ------------------ | ----------------------------------------- | -------------------------------------------------------------------------- |
+| three.js                                                                      | see `package.json` | MIT                                       | 3D code, loaded when 3D is first opened                                    |
+| Kokoro-82M model and voices, by hexgrad (npm `kokoro-q8-shards`, `kokoro-js`) | 1.0.0, 1.2.1       | Apache-2.0                                | Optional studio voices, built by `scripts/broadcast/voices/build-pack.mjs` |
+| ONNX Runtime Web, Microsoft                                                   | 1.31.1             | MIT                                       | Optional studio voices                                                     |
+| phonemizer.js, which contains eSpeak NG                                       | 1.2.1              | Apache-2.0; eSpeak NG is GPL-3.0-or-later | Optional studio voices                                                     |
+
 <!-- The in-app credits page (src/features/help/pages/CreditsPage/credits.ts) must name every outside source listed here. -->
 
 ## Evaluated and not used

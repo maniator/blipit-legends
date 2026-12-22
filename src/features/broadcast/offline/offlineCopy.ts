@@ -1,4 +1,5 @@
 import { CODE_CACHE, MEDIA_CACHE } from "./cacheNames";
+import { isPage } from "./isPage";
 
 /**
  * Keeps everything 3D Broadcast needs on the device. Nothing here runs until someone opens 3D or
@@ -8,6 +9,11 @@ interface OfflineFile {
   path: string;
   bytes: number;
   hash: string;
+}
+interface OfflineList {
+  files: OfflineFile[];
+  /** The script the build's page starts with, which changes whenever any code does. */
+  page?: string;
 }
 
 export type OfflineState =
@@ -25,19 +31,31 @@ const url = (path: string): string => new URL(`${import.meta.env.BASE_URL}${path
 const cacheFor = (path: string): string => (path.startsWith("assets/") ? CODE_CACHE : MEDIA_CACHE);
 const total = (files: readonly OfflineFile[]): number => files.reduce((n, f) => n + f.bytes, 0);
 
-const filesOf = async (response: Response | undefined): Promise<OfflineFile[] | null> => {
+const listIn = async (response: Response | undefined): Promise<OfflineList | null> => {
   if (!response?.ok) return null;
-  const list = (await response.json().catch(() => null)) as { files?: OfflineFile[] } | null;
-  return Array.isArray(list?.files) && list.files.length > 0 ? list.files : null;
+  const list = (await response.json().catch(() => null)) as OfflineList | null;
+  return Array.isArray(list?.files) && list.files.length > 0 ? list : null;
 };
-const savedList = async (): Promise<OfflineFile[] | null> =>
-  filesOf(await (await caches.open(MEDIA_CACHE)).match(url(LIST)));
-const currentList = async (): Promise<OfflineFile[] | null> =>
-  filesOf(await fetch(url(LIST), { cache: "no-cache" }).catch(() => undefined));
+const savedList = async (): Promise<OfflineList | null> =>
+  // Opening a cache makes it, and nobody who stays in Classic should have one.
+  (await caches.has(MEDIA_CACHE))
+    ? listIn(await (await caches.open(MEDIA_CACHE)).match(url(LIST)))
+    : null;
+const currentList = async (): Promise<OfflineList | null> =>
+  listIn(await fetch(url(LIST), { cache: "no-cache" }).catch(() => undefined));
 
 const same = (a: readonly OfflineFile[], b: readonly OfflineFile[]): boolean => {
   const known = new Set(a.map((f) => f.path + f.hash));
   return a.length === b.length && b.every((f) => known.has(f.path + f.hash));
+};
+
+/**
+ * A tab left open across an update still runs the build before it. The newer build's files may not
+ * suit it, so its own copy is left alone until the page is reloaded.
+ */
+const isNewerThanPage = ({ page }: OfflineList): boolean => {
+  const running = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src;
+  return Boolean(page && running && url(page) !== running);
 };
 
 let state: OfflineState = { status: "unknown" };
@@ -64,19 +82,22 @@ export const checkOffline = async (): Promise<void> => {
   if (running) return;
   const wanted = current ?? saved;
   if (!wanted) return;
-  const complete = saved !== null && same(saved, wanted);
-  set({ status: complete ? "saved" : "available", bytes: total(wanted) });
+  const complete = saved !== null && (isNewerThanPage(wanted) || same(saved.files, wanted.files));
+  set({ status: complete ? "saved" : "available", bytes: total(wanted.files) });
 };
 
 const save = async (): Promise<void> => {
-  const wanted = await currentList();
-  if (!wanted) {
+  const current = await currentList();
+  if (!current) {
     if (state.status === "available") set({ status: "failed", bytes: state.bytes });
     return;
   }
+  const wanted = current.files;
   const bytes = total(wanted);
-  const saved = (await savedList()) ?? [];
-  if (same(saved, wanted)) return set({ status: "saved", bytes });
+  const copy = await savedList();
+  const saved = copy?.files ?? [];
+  if (same(saved, wanted) || (copy && isNewerThanPage(current)))
+    return set({ status: "saved", bytes });
   const had = new Set(saved.map((f) => f.path + f.hash));
   let loaded = 0;
   set({ status: "saving", loaded, bytes });
@@ -89,6 +110,7 @@ const save = async (): Promise<void> => {
       if (!kept) {
         const response = await fetch(url(file.path), { cache: "no-cache" });
         if (!response.ok) throw new Error(`${file.path}: ${response.status}`);
+        if (isPage(response)) throw new Error(`${file.path}: not on the server`);
         await cache.put(url(file.path), response);
       }
       loaded += file.bytes;
@@ -99,7 +121,7 @@ const save = async (): Promise<void> => {
   try {
     await Promise.all(Array.from({ length: AT_ONCE }, work));
     const media = await caches.open(MEDIA_CACHE);
-    await media.put(url(LIST), new Response(JSON.stringify({ files: wanted })));
+    await media.put(url(LIST), new Response(JSON.stringify(current)));
     // The page may still be running the version before this one, so its files stay one round longer.
     const keep = new Set(
       [LIST, ...wanted.map((f) => f.path), ...saved.map((f) => f.path)].map(url),

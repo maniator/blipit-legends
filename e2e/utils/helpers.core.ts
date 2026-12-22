@@ -189,6 +189,8 @@ export async function closeNewGameDialog(page: Page): Promise<void> {
 export interface GameConfig {
   seed?: string;
   managedTeam?: "0" | "1";
+  /** Teams to import and play with. The default pair has no bench and one pitcher each. */
+  teamsFixture?: string;
 }
 
 export async function configureNewGame(page: Page, options: GameConfig = {}): Promise<void> {
