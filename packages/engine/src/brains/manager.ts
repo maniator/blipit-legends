@@ -150,8 +150,13 @@ const armValue = (arm: Player, batter: Player): number => {
   const { velocity, control, movement } = arm.ratings;
   return velocity + control + movement + (batSide(batter, arm) === arm.throws ? 4 : 0);
 };
-/** Points of ability that a manager gives up to spare a reliever with nothing left. */
+/** Points of ability that a manager gives up to spare a pitcher with nothing left. */
 const SPARED = 24;
+/** The same, less what is missing after yesterday. */
+const worthNow = (arm: Player, batter: Player): number =>
+  armValue(arm, batter) - SPARED * tired(arm);
+/** Points below the next best that the best arm counts for while he is held back for a lead. */
+const HELD_BACK = 5;
 const isSaveSpot = (now: Situation, side: Side, innings: number): boolean => {
   const ahead = lead(now, side);
   return now.inning >= innings && ahead >= 0 && ahead <= 3;
@@ -168,17 +173,21 @@ export const pickReliever = (
   batter: Player,
   innings: number,
 ): PlayerId => {
+  const save = isSaveSpot(now, side, innings);
   const close = now.inning >= innings - 2 && Math.abs(lead(now, side)) <= 2;
-  const matters = close || isSaveSpot(now, side, innings);
-  // The least of them takes a game that is not close, but no tired arm is spent on it.
+  const [first, second] = bullpen.map((arm) => armValue(arm, batter)).sort((a, b) => b - a);
+  const worth = (arm: Player): number => {
+    const able = armValue(arm, batter);
+    if (save) return worthNow(arm, batter);
+    // The least of them takes a game that is not close, but no tired arm is spent on it.
+    if (!close) return -able - SPARED * tired(arm);
+    const isBest = able === first && second !== undefined && first > second;
+    return worthNow(arm, batter) - (isBest ? first - second + HELD_BACK : 0);
+  };
   const wanted = bullpen
-    .map((arm, i) => {
-      const able = armValue(arm, batter);
-      return { arm, i, value: (matters ? able : -able) - SPARED * tired(arm) };
-    })
-    .sort((a, b) => b.value - a.value || (matters ? a.i - b.i : b.i - a.i));
-  const place = !matters || isSaveSpot(now, side, innings) ? 0 : 1;
-  return wanted[Math.min(place, wanted.length - 1)]!.arm.id;
+    .map((arm, i) => ({ id: arm.id, i, worth: worth(arm) }))
+    .sort((a, b) => b.worth - a.worth || (save || close ? a.i - b.i : b.i - a.i));
+  return wanted[0]!.id;
 };
 
 /** Which reliever comes in now, or null to leave the pitcher in. Asked before each new batter. */
@@ -193,9 +202,11 @@ export const hookBrain = (
   if (bullpen.length === 0) return null;
   const { pitches, allowed, settings } = now.teams[side];
   const sooner = settings.quickHook - 0.5;
-  // Runs shorten a pitcher's day, and a gem makes it longer.
+  // Runs shorten a pitcher's day. With a shutout going late, he gets the chance to finish it.
+  const gem = starter && allowed === 0;
+  const going = gem && now.inning >= innings - 2 ? 25 : allowed <= 1 ? 8 : (3 - allowed) * 7;
   const planned = starter
-    ? 88 + pitcher.ratings.stamina * 0.3 - sooner * 50 + (allowed <= 1 ? 8 : (3 - allowed) * 7)
+    ? 88 + pitcher.ratings.stamina * 0.3 - sooner * 50 + going
     : 22 +
       pitcher.ratings.stamina * 0.3 -
       sooner * 20 -
@@ -209,8 +220,7 @@ export const hookBrain = (
     // Nobody starts an inning he won't finish, and a closer closes.
     if (pitches > 0 && pitches >= most * 0.88) return on;
     const closer = bullpen.find((arm) => arm.id === on)!;
-    const better = armValue(closer, batter) - armValue(pitcher, batter) >= 6;
-    const gem = starter && allowed === 0;
+    const better = worthNow(closer, batter) - worthNow(pitcher, batter) >= 6;
     return pitches > 0 && !gem && better && isSaveSpot(now, side, innings) ? on : null;
   }
   const trouble = Math.abs(lead(now, side)) <= 2 && now.bases.some(Boolean);

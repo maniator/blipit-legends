@@ -807,7 +807,7 @@ Taken from today's code. **Fixed** means it changes on purpose.
 **Prompts**
 
 1. Steal: under two outs, next base open, chance above your threshold
-2. The steal chance shown. **Fixed:** it becomes the forecast of a real race
+2. The steal chance shown. **Fixed:** it is held to real races by a test
 3. Bunt: from the 6th, tied or down one or two, at most one ball and one strike; nobody out with a runner on first or second, or one out with a runner on second
 4. 3-0: take or swing. **Fixed:** take never swings, for the computer's batters too
 5. 0-2: protect or normal swing. **Fixed:** protect also cuts misses, not just swings more often

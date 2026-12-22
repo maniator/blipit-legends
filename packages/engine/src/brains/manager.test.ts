@@ -34,7 +34,7 @@ describe("a rested bullpen", () => {
   const comes = (spot: Situation, pen: Player[]) => pickReliever(spot, 1, pen, batter, 9);
 
   it("sends the fresher of two equal arms, in every kind of game", () => {
-    for (const spot of [saves, lost])
+    for (const spot of [saves, close, lost])
       for (const pen of [
         [arm("tired", 0, 0.4), arm("fresh", 0)],
         [arm("fresh", 0), arm("tired", 0, 0.4)],
@@ -42,6 +42,20 @@ describe("a rested bullpen", () => {
         expect(comes(spot, pen)).toBe("fresh");
     const three = [arm("tired", 0, 0.4), arm("fresh", 0), arm("closer", 5)];
     expect(comes(close, three)).toBe("fresh");
+    expect(comes(close, [arm("closer", 5, 0.3), arm("one", 0), arm("two", -1)])).toBe("one");
+    // Better the closer early than somebody with nothing left.
+    expect(comes(close, [arm("closer", 5), arm("tired", 0, 0.2)])).toBe("closer");
+  });
+
+  it("doesn't bring in a spent closer for a fresh pitcher in the ninth", () => {
+    const on = (condition: number) =>
+      hookBrain(
+        { ...saves, teams: saves.teams.map((t) => ({ ...t, pitches: 5 })) as Situation["teams"] },
+        ...([1, arm("p", 0), [arm("closer", 3, condition), arm("r", 0)], batter] as const),
+        { starter: false, innings: 9 },
+      );
+    expect(on(1)).toBe("closer");
+    expect(on(0)).toBeNull();
   });
 
   it("still sends a tired arm who is much better, and nobody is ruled out", () => {
@@ -53,6 +67,16 @@ describe("a rested bullpen", () => {
   it("gives a lost game to the least of the rested arms", () => {
     const pen = [arm("ace", 8), arm("least", -8), arm("tired", -9, 0.2)];
     expect(comes(lost, pen)).toBe("least");
+  });
+
+  it("lets a starter go on with a shutout late in the game", () => {
+    const stays = (inning: number, allowed: number) => {
+      const spot = structuredClone(at(inning, [0, 4])) as Situation;
+      Object.assign(spot.teams[1], { pitches: 92, allowed });
+      const options = { starter: true, innings: 9 };
+      return hookBrain(spot, 1, arm("p", 0), [arm("r", 0)], batter, options) === null;
+    };
+    expect([stays(8, 0), stays(8, 1), stays(5, 0)]).toEqual([true, false, false]);
   });
 
   it("takes a pitcher who came in tired out sooner", () => {

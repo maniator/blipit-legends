@@ -63,11 +63,11 @@ const SECOND_LEAD: Record<1 | 2 | 3, number> = { 1: 5.2, 2: 6.4, 3: 4.2 };
  * seconds less or more that its runners want to spare before they try for an extra base.
  */
 export const RUNNING: Record<Strategy, { lead: number; dares: number }> = {
-  aggressive: { lead: 0.6, dares: 0.12 },
-  contact: { lead: 0.1, dares: 0.03 },
+  aggressive: { lead: 0.35, dares: 0.12 },
+  contact: { lead: 0.06, dares: 0.03 },
   balanced: { lead: 0, dares: 0 },
-  power: { lead: -0.4, dares: -0.03 },
-  patient: { lead: -0.7, dares: -0.08 },
+  power: { lead: -0.12, dares: -0.03 },
+  patient: { lead: -0.25, dares: -0.08 },
 };
 /** The strategy is the manager's. A pinch hitter's own style is only for their bat. */
 export const runningOf = (game: Game) => RUNNING[game.now.teams[batting(game)].strategy];

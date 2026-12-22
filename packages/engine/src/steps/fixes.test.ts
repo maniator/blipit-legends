@@ -91,6 +91,21 @@ describe("an open prompt", () => {
     );
   });
 
+  it("about a steal is asked again when the strategy changes, with the new chance", () => {
+    const game = asked("steal");
+    const side = game.now.batting;
+    const told = (value: "aggressive" | "patient") =>
+      advance(game, { orders: [{ do: "strategy", side, value }], until: "now" }).game.open;
+    const chance = (open: Game["open"]) => (open!.context as { chance: number }).chance;
+    expect(told("aggressive")).toMatchObject({ kind: "steal" });
+    expect(chance(told("aggressive"))).toBeGreaterThan(chance(told("patient")));
+    const same = advance(game, {
+      orders: [{ do: "strategy", side, value: game.now.teams[side].strategy }],
+      until: "now",
+    }).game.open;
+    expect(same!.id).toBe(game.open!.id);
+  });
+
   it("about a steal goes to the pinch runner, with a chance of their own", () => {
     const game = asked("steal");
     const { runner } = game.open!.context as { runner: string };

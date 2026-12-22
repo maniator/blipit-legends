@@ -278,7 +278,6 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
   dead(onlyCount(now, after.balls, after.strikes));
 };
 
-/** One tick of a live ball, and the ruling once it is over. */
 /** Nobody's hands change during a play, so they are worked out once. */
 const known = new WeakMap<At<"live">["play"], Hands>();
 const handsIn = (game: Game, play: At<"live">["play"]): Hands => {
@@ -287,6 +286,7 @@ const handsIn = (game: Game, play: At<"live">["play"]): Hands => {
   return hands;
 };
 
+/** One tick of a live ball, and the ruling once it is over. */
 export const tickLive = (work: Work, phase: At<"live">): void => {
   const { game } = work;
   const { play, decided } = phase;

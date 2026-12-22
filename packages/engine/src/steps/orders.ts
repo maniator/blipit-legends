@@ -235,8 +235,8 @@ const applyBetween = (work: Work, order: Order): RefusalReason | null => {
 };
 
 /**
- * A steal the manager is thinking about stays open when someone is replaced, at the chance that
- * the runner now on that base has, even one that wouldn't have been asked about. True if it did.
+ * A steal the manager is thinking about stays open when someone is replaced or the strategy changes, at
+ * the chance that the runner now on that base has, even one that wouldn't have been asked about. True if it did.
  */
 const askAboutStealAgain = (work: Work): boolean => {
   const { game } = work;
@@ -289,12 +289,16 @@ export const applyWaiting = (work: Work): void => {
         continue;
       }
     }
+    const before = game.now.teams[batting(game)].strategy;
     const reason = applyBetween(work, order);
     // With other people or other settings a steal may be worth asking about after all.
     if (!reason) unmark(game, NO_STEAL);
     // A prompt about someone who has just left makes no sense; it is worked out again.
     if (!reason && (order.do === "substitute" || order.do === "changePitcher"))
       if (!askAboutStealAgain(work)) withdraw(game);
+    // Another strategy is another lead, and so another chance.
+    if (order.do === "strategy" && game.now.teams[batting(game)].strategy !== before)
+      askAboutStealAgain(work);
     emit(work, reason ? { type: "refused", reason, order } : { type: "ordered", order });
   }
 };
