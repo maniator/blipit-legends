@@ -332,10 +332,16 @@ export interface Game {
   /** Seats a person holds, as `seatKey` strings. Every other seat is the computer's. */
   held: string[];
   open: Question | null;
+  /** What a person at bat or on the mound answered, until the next step uses it. */
+  chosen: PitchPlan | SwingAnswer | null;
   /** Orders waiting for a legal moment. */
   waiting: Order[];
   /** Number of the next event. */
   nextEvent: number;
 }
 
-export type StopAt = "tick" | "phase" | "pitch" | "half" | "final";
+/**
+ * How far to move a game. `now` takes the answer and the orders and doesn't move it at all, so
+ * several changes can be made between two pitches.
+ */
+export type StopAt = "now" | "tick" | "phase" | "pitch" | "half" | "final";

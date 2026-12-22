@@ -18,10 +18,12 @@ import type {
   AskMap,
   DecidedBy,
   Game,
+  PitchPlan,
   PlayerId,
   Question,
   Side,
   Strategy,
+  SwingAnswer,
 } from "../contract";
 import { playerOf } from "../people";
 import { awardFirst } from "../referee";
@@ -317,21 +319,18 @@ const isValid = (question: Question, value: unknown): boolean => {
   return prompt.valid(value, question.context as never);
 };
 
-/** Takes the answer to the open question. A player's own answer is handed back for the pitch. */
-export const takeAnswer = (
-  work: Work,
-  answer: Answer,
-): AskMap["pitch" | "swing"]["answer"] | null => {
+/** Takes the answer to the open question. A player's own answer is kept for the next step. */
+export const takeAnswer = (work: Work, answer: Answer): void => {
   const { game } = work;
   const { open } = game;
   if (!open || open.id !== answer.question) {
     emit(work, { type: "refused", reason: "noSuchQuestion", order: null });
-    return null;
+    return;
   }
   const value = answer.by === "person" ? answer.value : open.ifSilent;
   if (!isValid(open, value)) {
     emit(work, { type: "refused", reason: "notAnOption", order: null });
-    return null;
+    return;
   }
   game.open = null;
   if (open.kind === "pitch" || open.kind === "swing") {
@@ -343,9 +342,9 @@ export const takeAnswer = (
       value,
       chance: null,
     });
-    return value as AskMap["pitch" | "swing"]["answer"];
+    game.chosen = value as PitchPlan | SwingAnswer;
+    return;
   }
   if (PROMPTS[open.kind].side === "batting") game.now.asked.push(ONCE_A_BATTER);
   settle(work, open.kind, open.seat.side, value as never, open.context as never, answer.by);
-  return null;
 };

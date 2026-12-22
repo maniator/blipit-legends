@@ -1,8 +1,8 @@
 import { batterBrain, pitcherBrain } from "../brains";
 import type {
-  AskMap,
   Call,
   CalledPitch,
+  Game,
   Phase,
   PitchFlight,
   PitchPlan,
@@ -48,11 +48,18 @@ import {
 
 type At<A extends Phase["at"]> = Extract<Phase, { at: A }>;
 
+/** The answer a person gave to the question that was open, used once. */
+const takeChosen = (game: Game): Game["chosen"] => {
+  const { chosen } = game;
+  game.chosen = null;
+  return chosen;
+};
+
 /** The pitcher picks a pitch. Stops when a person holds that seat. */
-export const choosePitch = (work: Work, answer: AskMap["pitch"]["answer"] | null): void => {
+export const choosePitch = (work: Work): void => {
   const { game } = work;
   const pitcher = pitcherNow(game);
-  let plan: PitchPlan | null = answer;
+  let plan = takeChosen(game) as PitchPlan | null;
   if (!plan) {
     const seat = playerSeat(fielding(game), pitcher.id);
     if (isHeld(game, seat)) {
@@ -99,11 +106,7 @@ export const deliver = (work: Work, { plan }: At<"delivery">): void => {
 };
 
 /** The batter swings or takes. Stops when a person holds that seat. */
-export const chooseSwing = (
-  work: Work,
-  { flight }: At<"flight">,
-  answer: SwingAnswer | null,
-): void => {
+export const chooseSwing = (work: Work, { flight }: At<"flight">): void => {
   const { game } = work;
   const { now } = game;
   const batter = batterNow(game);
@@ -115,7 +118,7 @@ export const chooseSwing = (
     strikes: now.strikes,
     sign: now.order,
   };
-  let swing = answer;
+  let swing = takeChosen(game) as SwingAnswer | null;
   if (!swing) {
     const seat = playerSeat(batting(game), batter.id);
     if (isHeld(game, seat)) {

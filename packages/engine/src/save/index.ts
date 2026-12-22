@@ -148,7 +148,7 @@ const isWholePhase = (phase: Phase): boolean => {
 
 /** Has everything a game needs to go on. Throws, or says no, when something is missing. */
 const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
-  const { now, phase, nextEvent, held, waiting } = snapshot!;
+  const { now, phase, chosen, nextEvent, held, waiting } = snapshot!;
   return (
     setup.teams.length === 2 &&
     setup.teams.every((sheet) => sheetProblem(sheet) === null) &&
@@ -159,6 +159,7 @@ const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
     now.bases.every((r) => r === null || typeof r.id === "string") &&
     now.score.every(Number.isFinite) &&
     isWholePhase(phase) &&
+    (chosen === null || isObject(chosen)) &&
     [held, waiting, now.asked, current, book.plays, book.decisions].every(Array.isArray) &&
     book.teams.every((team) => Array.isArray(team.mound) && isObject(team.batters)) &&
     // The book and the game are saved together, so they must have counted the same events.

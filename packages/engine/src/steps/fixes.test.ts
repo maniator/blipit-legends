@@ -648,3 +648,81 @@ describe("a sign given to one team", () => {
     expect([game.now.order, game.now.going]).toEqual([null, null]);
   });
 });
+
+describe("stopping at now", () => {
+  it("makes several substitutions between two pitches, with no pitch in between", () => {
+    const game = find(
+      (g) => g.phase.at === "between" && g.now.pitchNo > 5 && g.now.bases[0] !== null,
+    );
+    const side = game.now.batting;
+    const { batting: order, up, bench } = game.now.teams[side];
+    const swap = (out: string, on: string): Order => ({ do: "substitute", side, out, in: on });
+    const orders = [
+      swap(order[up]!, bench[0]!),
+      swap(game.now.bases[0]!.id, bench[1]!),
+      swap(order[(up + 1) % 9]!, bench[2]!),
+    ];
+    let next = game;
+    for (const one of orders) {
+      const step = advance(next, { orders: [one], until: "now" });
+      expect(types(step.events)).toEqual(["changed", "ordered"]);
+      next = step.game;
+    }
+    expect(next.now.teams[side].batting).toEqual(expect.arrayContaining(bench.slice(0, 3)));
+    expect(next.phase).toEqual({ at: "between" });
+    expect(next.now.pitchNo).toBe(game.now.pitchNo);
+    // One at a time or all together, the game is the same.
+    const together = advance(game, { orders, until: "final" });
+    expect(advance(next, { until: "final" }).game).toEqual(together.game);
+  });
+
+  it("anywhere in a game changes nothing", () => {
+    const setup = testSetup(14, { spread: 20 });
+    let game = createGame(setup);
+    while (game.phase.at !== "final") {
+      const still = advance(game, { until: "now" });
+      expect(still).toEqual({ game, events: [] });
+      game = advance(still.game, { until: "phase" }).game;
+    }
+    expect(game).toEqual(playGame(setup).game);
+  });
+
+  it.each([
+    ["pitch", "set", { kind: "curveball", target: { x: 0.4, y: -0.9 } }],
+    ["swing", "flight", { swing: true, at: 0.42, aim: { x: 0, y: 0 } }],
+  ])("keeps the %s a person chose, in a save too", (kind, phase, value) => {
+    const { teams } = testSetup(1);
+    const people = teams.flatMap(({ players }, side) =>
+      Object.keys(players).map(
+        (id): Order => ({ do: "takeSeat", seat: { side: side as 0 | 1, role: "player", id } }),
+      ),
+    );
+    let running = startRunning(createGame(testSetup(1)));
+    let give = people;
+    while (running.game.open?.kind !== kind) {
+      const { open } = running.game;
+      const answer: Answer | undefined = open ? { question: open.id, by: "skip" } : undefined;
+      running = keepUp(running, advance(running.game, { answer, orders: give, until: "phase" }));
+      give = [];
+    }
+    const answer = yes(running.game, value);
+    const direct = keepUp(running, advance(running.game, { answer, until: "phase" }));
+    const kept = keepUp(running, advance(running.game, { answer, until: "now" }));
+    expect(kept.game).toMatchObject({ phase: { at: phase }, open: null, chosen: value });
+    const opened = openSaved(JSON.parse(JSON.stringify(saveGame(kept))));
+    if (!opened.ok) throw new Error(opened.why);
+    const later = keepUp(opened.running, advance(opened.running.game, { until: "phase" }));
+    expect(later.game).toEqual(direct.game);
+    expect(later.book).toEqual(direct.book);
+    expect(later.game.chosen).toBeNull();
+  });
+
+  it("leaves an order that needs a dead ball waiting while it is live", () => {
+    const game = find((g) => g.phase.at === "live");
+    const side = game.now.batting === 0 ? 1 : 0;
+    const order: Order = { do: "changePitcher", side, in: game.now.teams[side].bullpen[0]! };
+    const next = advance(game, { orders: [order], until: "now" });
+    expect(next.events).toEqual([]);
+    expect(next.game.waiting).toEqual([order]);
+  });
+});
