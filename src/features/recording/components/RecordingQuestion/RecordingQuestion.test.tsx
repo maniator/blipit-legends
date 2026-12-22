@@ -41,6 +41,15 @@ it("asks nobody and records nothing while it is switched off", async () => {
   expect(recorder.startRecorder).not.toHaveBeenCalled();
 });
 
+it("asks nobody and records nothing on the staging site", async () => {
+  window.blipitReport = Object.assign(reporter("yes"), { environment: "preview" });
+  const { container } = render(<RecordingQuestion />);
+  startRecordingIfAllowed();
+  await Promise.resolve();
+  expect(container).toBeEmptyDOMElement();
+  expect(recorder.startRecorder).not.toHaveBeenCalled();
+});
+
 it("asks nobody where nothing is reported", () => {
   delete window.blipitReport;
   const { container } = render(<RecordingQuestion />);

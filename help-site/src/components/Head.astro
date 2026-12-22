@@ -5,6 +5,8 @@ import { HELP_FRAME_NAME } from "@feat/help/helpAddress";
 import { theme } from "@shared/theme";
 import Analytics from "@vercel/analytics/astro";
 
+import { buildStamp } from "../../../scripts/buildStamp";
+
 const { colors } = theme;
 
 /** The app's colors, under Starlight's names. */
@@ -65,7 +67,13 @@ const isVercelBuild = process.env.VERCEL === "1";
     };
   }
 </script>
-<script is:inline defer src="/visits.js" data-page="help"></script>
+<script
+  is:inline
+  defer
+  src="/visits.js"
+  data-page="help"
+  data-version={buildStamp.version}
+  data-sha={buildStamp.sha}></script>
 <script>
   import "../scripts/inGame";
   import "../scripts/music";

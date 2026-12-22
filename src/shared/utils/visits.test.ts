@@ -12,6 +12,8 @@ const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/1
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15";
 const EDGE = "Mozilla/5.0 (Windows NT 10.0) Chrome/143.0 Safari/537.36 Edg/143.0";
 
+const STAMP = { version: "1.2.0", sha: "abc1234" };
+
 interface Sent {
   api_key: string;
   event: string;
@@ -27,7 +29,7 @@ const visit = (url: string, navigator: object = {}, referrer = "", parent: objec
   const cookies: string[] = [];
   const document = {
     referrer,
-    currentScript: { dataset: isHelp ? { page: "help" } : {} },
+    currentScript: { dataset: { ...STAMP, ...(isHelp && { page: "help" }) } },
     set cookie(cookie: string) {
       cookies.push(cookie);
     },
@@ -71,6 +73,8 @@ it("sends what happened with the page, the kind of device and a random visit", (
   expect(started.distinct_id).toMatch(/^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-/);
   expect(started.properties).toEqual({
     view: "classic",
+    ...STAMP,
+    environment: "production",
     $session_id: started.distinct_id,
     $process_person_profile: false,
     $geoip_disable: true,
@@ -99,9 +103,24 @@ it.each([
     "https://blipit.net/teams",
   );
   expect(sent()[0].properties).toMatchObject({
+    ...STAMP,
     $device_type: type,
     $browser: browser,
     $os: os,
+    $referring_domain: "$direct",
+  });
+});
+
+it("marks what comes from staging", () => {
+  const { sent } = visit(
+    "https://staging.blipit.net/help/",
+    {},
+    "https://staging.blipit.net/teams",
+  );
+  expect(sent()[0].properties).toMatchObject({
+    environment: "preview",
+    $host: "staging.blipit.net",
+    $current_url: "https://staging.blipit.net/help/",
     $referring_domain: "$direct",
   });
 });

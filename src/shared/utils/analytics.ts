@@ -1,5 +1,5 @@
 /**
- * Sends events to PostHog through public/visits.js, which works on the live site only. Everywhere
+ * Sends events to PostHog through public/visits.js, which works on the live and staging sites only. Everywhere
  * else, and when it is blocked or the device is offline, this does nothing.
  *
  * Never send anything a person typed or named: no players, teams, saves or seeds. Describe each
@@ -11,6 +11,7 @@ export type EventParams = Record<string, EventValue>;
 /** What `public/visits.js` offers the game. */
 export interface Reporter {
   (name: string, params: object, page: string): void;
+  environment: "production" | "preview";
   /** Whether the player lets us remember the device and record. Undefined until they are asked. */
   answer?: "yes" | "no";
   setAnswer: (answer: "yes" | "no") => void;

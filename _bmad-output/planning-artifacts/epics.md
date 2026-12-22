@@ -1359,6 +1359,26 @@ The owner on 2026-12-22 wants error reporting in PostHog for all of the studio's
 - **Done when:** Errors that nothing catches reach PostHog by themselves, with a readable place in the code, and without names or save contents.
 - **Depends on:** 22.9
 
+### Story 22.15: Every build says which release it is
+
+The owner on 2026-12-22: "we need to stamp and do version releases like verticopolis".
+
+- **Done when:** `/version.json`, every analytics event of the game and the help pages, and every exported save carry the number in `package.json`; the first two also the commit. Seen on an event from the live site.
+
+### Story 22.16: A staging site
+
+The owner on 2026-12-22: "every merge to main won't goto prod", and a staging address like the one Verticopolis has.
+
+- **Done when:** `staging.blipit.net` shows the newest `master`, keeps its own saves, stays out of search engines and opens on a phone. Its analytics arrive and stay apart from the players' numbers.
+- **Depends on:** 22.15
+
+### Story 22.17: Releases with a number
+
+Only a release goes to `blipit.net`. Merges keep going live as before until this works from start to end.
+
+- **Done when:** Merging a release pull request raises the number, writes the changelog from the notes in `.changes/`, tags the commit, publishes a GitHub release and puts it live. An older release can be put back in one short, written step, and that has been tried. The owner has approved how players see the number and the notes.
+- **Depends on:** 22.15, 22.16
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.
