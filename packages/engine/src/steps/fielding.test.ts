@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import type { FieldView } from "../brains";
+import { readPlay, runnerBrain } from "../brains";
 import type { GameEvent, Launch, LivePlay, Ratings, Setup } from "../contract";
-import { readySpot } from "../physics";
+import { LEG, loosePath, readySpot } from "../physics";
 import { diceFor } from "../random";
 import type { Hands, PlayFact } from "../referee";
 import { ruleOnPlay } from "../referee";
@@ -135,7 +137,7 @@ describe("the defense", () => {
 });
 
 describe("the runners", () => {
-  it("score from second on most singles, and nearly always with two outs", () => {
+  it("often score from second on a single, and nearly always with two outs", () => {
     const from = (outs: number) =>
       share(rolls(SINGLE, { on: [false, true, false], outs }), (h) => scored(h, 2));
     expect(from(0)).toBeGreaterThan(0.2);
@@ -170,11 +172,29 @@ describe("the runners", () => {
           ),
         ),
       );
-      return share(tries, (h) => h.over.ruling.outs.some((o) => o.id === h.mates[2 + on]));
+      return share(
+        tries,
+        (h) =>
+          !!h.over.fieldedBy?.endsWith("F") &&
+          h.over.ruling.outs.some((o) => o.how === "tag" && o.id === h.mates[2 + on]),
+      );
     };
     const often = caught(11, 1, 2);
     expect(often).toBeGreaterThan(0);
     expect(often).toBeLessThan(0.3);
+  });
+
+  it("tag up on a fly caught against the wall, however late it is low enough to catch", () => {
+    let caught = 0;
+    for (let spray = -40; spray <= 40; spray += 4)
+      for (const speed of [43.5, 44, 44.5, 45, 45.5]) {
+        const hit = hitBall(setup, { speed, angle: 36, spray }, { on: [true, true, true] });
+        if (hit.over.ruling.batter !== "sacrificeFly" && !isOut(hit)) continue;
+        caught++;
+        expect(hit.over.ruling.outs).toHaveLength(1);
+        expect(scored(hit, 3)).toBe(true);
+      }
+    expect(caught).toBeGreaterThan(20);
   });
 
   it("freeze on a line drive, so they aren't doubled off every time", () => {
@@ -208,6 +228,26 @@ describe("what the reviews of piece 3 found", () => {
         const doubled = share(sweep(pops, { on, outs }), (h) => h.over.ruling.outs.length > 1);
         expect(doubled).toBeLessThan(0.03);
       }
+  });
+
+  it("a batter waits at first while the runner ahead is still on the way to second", () => {
+    const { play } = hitBall(setup, SINGLE, { on: [true, false, false] });
+    const [ahead, batter] = [play.runners[0]!, play.runners[1]!];
+    const wants = (along: number, touched: 1 | 2) => {
+      const view: FieldView = {
+        ...{ tick: 300, outs: 0, caught: false, throws: 0, going: null, forced: {}, intents: {} },
+        ...{ fielders: play.fielders, inning: 3 },
+        // Lying in the corner, a long way from everyone.
+        ball: { mode: "loose", path: loosePath(0, 0.1, 300, [55, -75]) },
+        runners: [
+          { ...ahead, along, touched },
+          { ...batter, along: LEG, touched: 1 },
+        ],
+      };
+      return runnerBrain(view, readPlay(view), batter.id).do;
+    };
+    expect(wants(1.6 * LEG, 1)).toBe("hold");
+    expect(wants(2.8 * LEG, 2)).toBe("advance");
   });
 
   it("with two outs the sure out at first comes before a runner between bases", () => {

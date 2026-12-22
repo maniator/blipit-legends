@@ -132,11 +132,18 @@ const isWholePhase = (phase: Phase): boolean => {
       return isObject(phase.flight.spot) && isObject(phase.swing);
     case "live": {
       const { ball, fielders, runners, control, intents, tick } = phase.play;
+      const path = ball.mode === "held" ? null : ball.path;
       return (
         [ball, control, intents, phase.pitch].every(isObject) &&
         fielders.length === 9 &&
-        fielders.every((f) => [f.x, f.z, f.vx, f.vz].every(Number.isFinite)) &&
-        runners.every((r) => [r.along, r.pace].every(Number.isFinite)) &&
+        fielders.every((f) =>
+          [f.x, f.z, f.vx, f.vz, f.speed, f.arm, f.ran, f.busyUntil].every(Number.isFinite),
+        ) &&
+        runners.every((r) =>
+          [r.along, r.pace, r.speed, r.from, r.touched, r.starts].every(Number.isFinite),
+        ) &&
+        (path === null ||
+          ([path.startTick, path.lands].every(Number.isFinite) && Array.isArray(path.points))) &&
         Number.isFinite(tick)
       );
     }

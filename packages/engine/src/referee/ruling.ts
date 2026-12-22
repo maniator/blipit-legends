@@ -8,6 +8,7 @@ import type {
   Situation,
 } from "../contract";
 import { isOutfield } from "../people";
+import { TICKS } from "../physics";
 import { cancelsRuns } from "./live";
 
 const HITS = [null, "single", "double", "triple", "homeRun"] as const;
@@ -15,6 +16,12 @@ const HITS = [null, "single", "double", "triple", "homeRun"] as const;
 /** Runs the home team still needs to win on this play, or null if a run can't end the game. */
 export const runsToWin = (now: Situation, rules: Rules): number | null =>
   now.batting === 1 && now.inning >= rules.innings ? now.score[0] - now.score[1] + 1 : null;
+
+/** Ticks before the plate at which a runner is on the way there, and not off a bag because of a mistake. */
+const COMING = 2.4 * TICKS;
+
+/** Would this run have scored without the mistake? Yes if it came first, or was nearly there. */
+const onTheirOwn = (scoredAt: number, mistakeAt: number): boolean => scoredAt < mistakeAt + COMING;
 
 /** What the official scorer calls the batter's part in the play. */
 const judgeBatter = (play: LivePlay, batter: PlayerId, scored: number): BatterResult => {
@@ -29,20 +36,20 @@ const judgeBatter = (play: LivePlay, batter: PlayerId, scored: number): BatterRe
   const spotOf = (id: PlayerId | null) => play.fielders.find((f) => f.id === id)?.spot ?? "";
   const inside =
     play.firstUp !== null && spotOf(play.firstUp) !== "" && !isOutfield(spotOf(play.firstUp));
-  // They went for someone else: on the way to first, or an infielder's play on a runner who
-  // tried for the next bag (rule 9.05).
-  const wentElsewhere = (o: LivePlay["outs"][number]) =>
-    o.how === "force" ||
-    (o.id !== batter &&
-      (o.tick < bags[0]!.tick ||
-        (inside && play.runners.some((r) => r.id === o.id && r.touched === r.from))));
-  if (play.outs.some(wentElsewhere)) return "fieldersChoice";
+  // They went for someone else before the batter was at first.
+  const { tick: atFirst } = bags[0]!;
+  if (play.outs.some((o) => o.how === "force" || (o.id !== batter && o.tick < atFirst)))
+    return "fieldersChoice";
   // An outfielder who bobbles a ball on the grass costs extra bases, not first base.
   const costly = play.errors.find(
     (e) => e.effort === "routine" && (e.inAir || !isOutfield(spotOf(e.id))),
   );
   // A fly comes down after the batter gets to first, but it should have been an out.
-  if (costly && (costly.inAir || costly.tick <= bags[0]!.tick)) return "error";
+  if (costly && (costly.inAir || costly.tick <= atFirst)) return "error";
+  // Or an infielder kept the ball for a runner who tried for the next bag (rule 9.05).
+  const wentLate = (o: LivePlay["outs"][number]) =>
+    o.id !== batter && play.runners.some((r) => r.id === o.id && r.touched === r.from);
+  if (inside && play.outs.some(wentLate)) return "fieldersChoice";
   // Nothing beyond first is a hit if an infielder had the ball, or after a mistake.
   const until = play.errors.find((e) => e.effort === "routine")?.tick ?? Infinity;
   const earned = inside ? 1 : Math.max(1, bags.filter((r) => r.tick < until).length);
@@ -94,7 +101,9 @@ export const ruleOnPlay = (
   const was = (id: PlayerId): OnBase =>
     now.bases.find((r) => r?.id === id) ?? { id, pitcher, earned: !now.spared };
   const batterRan = play.start === "contact";
-  let result = decided ?? (batterRan ? judgeBatter(play, batter, scored.length) : null);
+  const mistake = play.errors.find((e) => e.effort === "routine")?.tick ?? Infinity;
+  const flown = scored.filter((s) => onTheirOwn(s.tick, mistake)).length;
+  let result = decided ?? (batterRan ? judgeBatter(play, batter, flown) : null);
   if (cut && batterRan) {
     // On a game-ending hit the batter gets only as many bases as the winning run needed.
     const winner = scored[scored.length - 1]!.id;
@@ -117,6 +126,9 @@ export const ruleOnPlay = (
     play.outs.filter((o) => o.tick <= tick).length +
     (letOff ? 1 : 0);
   const firstError = play.away === "passedBall" ? 0 : (errorsIn(play, result)[0]?.tick ?? Infinity);
+  // A batter who should have been out puts everything after it down to the mistake.
+  const clean = (tick: number) =>
+    reachedOnError || play.away !== null ? tick < firstError : onTheirOwn(tick, firstError);
   const gift = reachedOnError || play.away === "passedBall";
   const bases: Situation["bases"] = [null, null, null];
   for (const runner of play.runners)
@@ -144,8 +156,8 @@ export const ruleOnPlay = (
       return {
         id: s.id,
         pitcher: runner.pitcher,
-        earned: runner.earned && outsBy(s.tick) < 3 && s.tick < firstError,
-        battedIn: batterRan && !reachedOnError && !doublePlay && s.tick < firstError,
+        earned: runner.earned && outsBy(s.tick) < 3 && clean(s.tick),
+        battedIn: batterRan && !reachedOnError && !doublePlay && clean(s.tick),
       };
     }),
     bases,

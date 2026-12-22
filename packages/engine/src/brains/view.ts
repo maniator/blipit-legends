@@ -114,11 +114,13 @@ interface Spot {
 const spotsOf = (view: FieldView, path: Ball): Spot[] => {
   const end = Math.max(view.tick, restTick(path));
   const spots: Spot[] = [];
-  for (let tick = view.tick; ; tick = Math.min(end, tick + (tick < 80 ? 2 : 5))) {
+  for (let tick = view.tick, step = 0; ; tick = Math.min(end, tick + step)) {
     const { x, z, height, landed } = ballAt(path, tick);
+    // A fly may be low enough for only a tick or two before it hits the wall.
+    step = landed ? (tick < 80 ? 2 : 5) : height < 5 ? 1 : 2;
     if (height < standing.top || tick >= end)
       spots.push({ at: [x, z], in: (tick - view.tick) / TICKS, landed, height });
-    if (tick >= end) return spots;
+    if (!(tick < end)) return spots;
   }
 };
 
@@ -126,7 +128,7 @@ interface Meet {
   f: Fielder;
   at: GroundSpot;
   in: number;
-  /** Seconds, less a little for whoever has already gone for it. */
+  /** Seconds, less a little for whoever has already gone for a ball on the ground. */
   rank: number;
 }
 

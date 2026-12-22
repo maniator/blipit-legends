@@ -85,8 +85,18 @@ const withBall = (view: FieldView, read: Reading, me: Me): FieldIntent => {
     }
     if (!best || score > best.score) best = { bag, score, chance, r, arrives };
   }
+  // A runner who was told to stand between two bases has to be walked up to.
+  const stuck = view.runners.find(
+    (r) =>
+      view.intents[r.id]?.do === "hold" &&
+      !isOnBag(r.along) &&
+      Math.abs(r.pace) < 0.5 &&
+      !view.forced[r.id] &&
+      !r.mustReturn,
+  );
+  if (stuck && !deep && (!best || best.r === stuck)) return { do: "go", to: onPath(stuck.along) };
   if (!best) return deep ? throwIn(view, read) : { do: "hold" };
-  const { bag, chance, r } = best;
+  const { bag, chance } = best;
   const far = distance([me.x, me.z], BAG_AT[bag]);
   const walk = fielderTime(me, BAG_AT[bag], REACH.standing.reach);
   const flies = throwTime(far, me.arm);
@@ -97,12 +107,9 @@ const withBall = (view: FieldView, read: Reading, me: Me): FieldIntent => {
     (me.busyUntil - view.tick) / TICKS,
   );
   const there = read.coverIn(bag);
-  // A runner who has stopped halfway has to be walked up to.
-  if (view.intents[r.id]?.do === "hold" && !isOnBag(r.along) && Math.abs(r.pace) < 0.5)
-    if (!view.forced[r.id] && distance([me.x, me.z], onPath(r.along)) < 20)
-      return { do: "go", to: onPath(r.along) };
   // With time to spare, a toss to first is only a risk.
-  if (bag === 1 && best.arrives - walk > 0.4) return { do: "cover", bag };
+  if (bag === 1 && best.arrives - walk - Math.max(0, me.busyUntil - view.tick) / TICKS > 0.4)
+    return { do: "cover", bag };
   // Go yourself when it is as quick, or after a few throws already.
   if (walk < Math.max(ready + flies, there) || view.throws >= 4) return { do: "cover", bag };
   // Nobody is there to take it yet: wait for them.

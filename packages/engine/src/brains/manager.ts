@@ -74,7 +74,7 @@ export const rankBench = (bench: readonly Player[], pitcher: Player): PlayerId[]
 /**
  * Chance a steal needs before the computer sends the runner. The best moment is one out, a close
  * game and a light bat up; early in the inning or with a good bat there is more to lose. A slow
- * team still runs with its quickest player.
+ * team still runs with its quickest players.
  */
 export const stealNeeds = (
   now: Situation,
@@ -86,13 +86,12 @@ export const stealNeeds = (
   if (ahead <= -4 || ahead >= 5) return 1;
   // Late and two behind, the runner's own run doesn't matter enough.
   if (now.inning >= 8 && ahead <= -2) return 1;
-  return (
-    least +
+  const extra =
     (now.outs === 0 ? 0.16 : 0.07) +
     (lightBat ? 0 : 0.12) +
     (Math.abs(ahead) > 1 ? 0.12 : 0) -
-    (quickest ? 0.08 : 0)
-  );
+    (quickest ? 0.08 : 0);
+  return least + Math.max(0, extra);
 };
 
 /** Late, close, nobody out, a runner on first to move over, and a batter who is no better than the rest of the lineup. */

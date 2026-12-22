@@ -4,10 +4,12 @@ import { takeTurn } from "../../takeTurn";
 import type { Answer, Game, GameEvent, Order, OutMade, Setup } from "../contract";
 import { playerOf } from "../people";
 import { battedPath, landingOf, thrownPath } from "../physics";
+import { diceFor } from "../random";
 import { keepUp, openSaved, saveGame, startRunning, workloads } from "../save";
 import { playGame, problemsIn, testSetup } from "../testing";
 import { stealChance } from "./forecast";
 import { advance, createGame } from "./index";
+import { handsOf, startPlay, stepPlay } from "./play";
 
 /* One test for each bug that the reviews of the first version found. */
 
@@ -79,13 +81,17 @@ describe("the chance of a steal", () => {
     expect(stealChance(two, runner, 64)).toBe(stealChance(fresh, runner, 64));
   });
 
-  const chanceAt = (speed: number, tries = 256) => {
+  const runnerOnFirst = (speed: number) => {
     const setup = structuredClone(testSetup(1)) as Setup;
     const game = advance(createGame(setup), { until: "phase" }).game;
     const id = setup.teams[0].lineup[3]!.id;
     Object.assign(game.setup.teams[0].players[id]!.ratings, { speed });
     game.now.bases = [{ id, pitcher: "x", earned: true }, null, null];
-    return stealChance(game, id, tries);
+    return { game, id };
+  };
+  const chanceAt = (speed: number) => {
+    const { game, id } = runnerOnFirst(speed);
+    return stealChance(game, id, 256);
   };
 
   it("leaves something to ask about on the slowest team, and little doubt with the fastest", () => {
@@ -97,8 +103,24 @@ describe("the chance of a steal", () => {
     expect(chanceAt(20)).toBeLessThan(0.97);
   });
 
-  it("is within two points of what thousands of races give", () => {
-    expect(Math.abs(chanceAt(0) - chanceAt(0, 3000))).toBeLessThan(0.02);
+  it("is what comes out when the race is run with a game's own dice", () => {
+    for (const speed of [-20, 0, 20]) {
+      const { game, id } = runnerOnFirst(speed);
+      const hands = handsOf(game);
+      let safe = 0;
+      for (let i = 0; i < 1500; i++) {
+        const dice = diceFor(99, i);
+        const play = startPlay(game, dice, {
+          ...{ start: "steal", launch: null, going: id, batterRuns: false, bunt: false },
+          ...{ flight: 17 / (39.5 + dice.normal("speed") * 2.8), away: null, outs: [] },
+        });
+        const runner = play.runners.find((r) => r.id === id)!;
+        while (runner.done === null && runner.touched === 1)
+          if (stepPlay(play, hands, dice, [])) break;
+        if (runner.touched > 1) safe++;
+      }
+      expect(Math.abs(stealChance(game, id, 256) - safe / 1500)).toBeLessThan(0.035);
+    }
   });
 });
 
@@ -582,6 +604,33 @@ describe("a broken save", () => {
     expect(game.phase.at).toBe("set");
     for (const at of ["delivery", "flight", "plate", "live", "dead", "final", "odd"])
       expect(openSaved({ ...good, snapshot: { ...good.snapshot, phase: { at } } }).ok).toBe(false);
+  });
+});
+
+describe("a save in the middle of a play", () => {
+  it("is refused when anything the play needs is missing", () => {
+    let running = startRunning(createGame(testSetup(1)));
+    const live = () => {
+      const { phase } = running.game;
+      return phase.at === "live" && phase.play.ball.mode === "batted" && phase.play.runners.length;
+    };
+    while (!live()) running = keepUp(running, advance(running.game, { until: "tick" }));
+    const text = JSON.stringify(saveGame(running));
+    expect(openSaved(JSON.parse(text)).ok).toBe(true);
+    const without = (list: "fielders" | "runners" | "ball", key: string) => {
+      type Part = Record<string, unknown>;
+      const saved = JSON.parse(text) as {
+        snapshot: { phase: { play: { fielders: Part[]; runners: Part[]; ball: Part } } };
+      };
+      const { [list]: part } = saved.snapshot.phase.play;
+      delete (Array.isArray(part) ? part[0]! : part)[key];
+      return openSaved(saved).ok;
+    };
+    for (const key of ["x", "vx", "speed", "arm", "ran", "busyUntil"])
+      expect([key, without("fielders", key)]).toEqual([key, false]);
+    for (const key of ["along", "pace", "speed", "from", "touched", "starts"])
+      expect([key, without("runners", key)]).toEqual([key, false]);
+    expect(without("ball", "path")).toBe(false);
   });
 });
 

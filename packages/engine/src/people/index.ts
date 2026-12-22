@@ -39,8 +39,8 @@ export const battingRatings = (player: Player): Ratings => {
 export const pitcherShape = (player: Player): number => 1 - 0.12 * tired(player);
 
 /**
- * Metres a second at full speed. A rating of 20 is about 0.35 seconds quicker to first. Below
- * average a point costs half: the slowest big leaguer is no statue, and many teams are built slow.
+ * Metres a second at full speed. A rating of 20 is about 0.25 seconds quicker to first. Below
+ * average a point costs less than half: the slowest big leaguer is no statue, and many teams are built slow.
  */
 export const runSpeed = ({ ratings }: Player): number => {
   const speed = clamp(ratings.speed, -20, 20);

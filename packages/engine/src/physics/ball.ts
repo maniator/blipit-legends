@@ -226,7 +226,7 @@ export const battedPath = (launch: Launch, startTick: number, weather?: Weather)
   return { startTick, points, lands: lands ?? points[points.length - 1]![0], leaves };
 };
 
-/** Metres beyond which an outfielder throws to a relay man. */
+/** Metres beyond which a relay man comes out for an outfielder's throw, and gets it unless it goes home. */
 export const LONG_THROW = 72;
 /** With a play at the plate they let it fly from farther out. */
 export const relayFrom = (bag: Bag): number => (bag === 4 ? 92 : LONG_THROW);

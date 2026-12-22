@@ -53,7 +53,7 @@ const TRACK = 5;
 const JUMP = 0;
 /** How much the jump differs from one try to the next, in seconds. */
 const JUMP_LUCK = 0.24;
-/** Metres a runner stands off each base before the pitch, and by the time the ball is hit. */
+/** Metres off each base at which a stealing runner starts, and where the others are at contact. */
 const LEAD: Record<1 | 2 | 3, number> = { 1: 5.5, 2: 7.7, 3: 3 };
 const SECOND_LEAD: Record<1 | 2 | 3, number> = { 1: 5.2, 2: 6.4, 3: 4.2 };
 

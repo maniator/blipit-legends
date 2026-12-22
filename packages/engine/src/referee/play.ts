@@ -135,7 +135,7 @@ const moveFielder = (play: LivePlay, f: FielderNow) => {
         : null;
   if (!to && f.vx === 0 && f.vz === 0) return;
   // Off the ground, nobody stops or turns.
-  if (f.lunge && !to) drift(f);
+  if (f.lunge && intent?.do !== "dive") drift(f);
   else moveToward(f, to);
   [f.x, f.z] = insidePark([f.x, f.z]);
 };

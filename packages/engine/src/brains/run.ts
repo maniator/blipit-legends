@@ -85,25 +85,37 @@ export const runnerBrain = (
   const ahead = view.runners.filter((r) => r.along > me.along);
   const blocked = ahead.some(
     (r) =>
-      r.touched === next && r.along < (next + 0.2) * LEG && view.intents[r.id]?.do !== "advance",
+      r.touched < next ||
+      (r.touched === next && r.along < (next + 0.2) * LEG && view.intents[r.id]?.do !== "advance"),
   );
   const spare = read.ballTo(next) - runnerTo(view, me, next);
-  // Even up when both would get there together, sure with a few steps to spare.
-  const chance = clamp(0.5 + spare * 1.5, 0.05, 0.98);
-  const go = (reason: "tagUp" | "extraBase"): RunIntent => ({
-    do: "advance",
-    why: { reason, chance, instead: "hold" },
-  });
-  if (me.from === 3 && !careful && !view.caught && pairs && upMiddle) return go("extraBase");
+  // Measured over 280 games: a catch and a tag take time too, so a tie goes to the runner.
+  const likely = clamp(0.95 + spare * (spare < 0 ? 2.5 : 0.2), 0.05, 0.98);
+  // While a ball is up, nothing is decided yet.
+  const up = batted && !view.caught && view.tick < ball.path.startTick + ball.path.lands;
+  const go = (chance = likely): RunIntent =>
+    up
+      ? GO
+      : {
+          do: "advance",
+          why: {
+            reason: view.caught && me.touched === me.from ? "tagUp" : "extraBase",
+            chance,
+            instead: "hold",
+          },
+        };
+  if (me.from === 3 && !careful && !view.caught && pairs && upMiddle)
+    return go(Math.max(likely, 0.95));
   const need = daylight(view, me, next);
   if (home) {
     if (careful || blocked || spare <= need) return STAY;
-    return go(view.caught ? "tagUp" : "extraBase");
+    return go();
   }
   // Turning around twice is how runners get caught.
   if (now === "retreat" && ball.mode !== "loose") return BACK;
   const halfway = me.along - me.touched * LEG > LEG * 0.5;
-  if (!blocked && spare > need - (now === "advance" ? (halfway ? 0.4 : 0.15) : 0))
-    return go("extraBase");
+  // Past halfway the way back is the longer one.
+  const least = now !== "advance" ? need : halfway ? Math.min(need - 0.4, 0) : need - 0.15;
+  if (!blocked && spare > least) return go();
   return BACK;
 };

@@ -201,6 +201,53 @@ describe("the scorer", () => {
     expect(rule(grounded, now).runs).toMatchObject([{ battedIn: false }]);
   });
 
+  const wild = (tick: number) => ({
+    ...{ id: "CF", tick, how: "throw" as const, inAir: false, effort: "routine" as const },
+  });
+
+  it("leaves a run alone that was nearly in when a throw got away, and not one the throw let in", () => {
+    const at = (home: number) =>
+      rule(
+        play({
+          scored: [{ id: "r2", tick: home }],
+          errors: [wild(300)],
+          runners: [done(runner("r2", 2), 4, "scored"), done(runner("b", 0), 2)],
+          reached: [reach("b", 1, 210), reach("b", 2, 420), reach("r2", 3, 190)],
+        }),
+        situation({ bases: [null, on("r2"), null] }),
+      );
+    expect(at(335)).toMatchObject({ batter: "single", runs: [{ earned: true, battedIn: true }] });
+    expect(at(480)).toMatchObject({ batter: "single", runs: [{ earned: false, battedIn: false }] });
+  });
+
+  it("calls a fly only an out when the run came in on a wild throw", () => {
+    const at = (home: number) =>
+      rule(
+        play({
+          caught: true,
+          scored: [{ id: "r2", tick: home }],
+          errors: [wild(400)],
+          outs: [{ id: "b", how: "caught", credit: ["CF"], at: null, tick: 200 }],
+          runners: [done(runner("r2", 2), 4, "scored"), done(runner("b", 0), 0, "out")],
+        }),
+        situation({ bases: [null, on("r2"), null] }),
+      ).batter;
+    expect(at(600)).toBe("out");
+    expect(at(300)).toBe("sacrificeFly");
+  });
+
+  it("calls it an error when a wild throw let the batter reach, whoever is tagged after that", () => {
+    const p = play({
+      firstUp: "SS",
+      errors: [{ ...wild(150), id: "SS" }],
+      outs: [{ id: "r3", how: "tag", credit: ["RF", "C"], at: null, tick: 370 }],
+      runners: [done(runner("r3", 3), 3, "out"), done(runner("b", 0), 1)],
+      reached: [reach("b", 1, 208)],
+      fielders: [fielder("SS", 0, -40)],
+    });
+    expect(rule(p, situation({ bases: [null, null, on("r3")] })).batter).toBe("error");
+  });
+
   it("calls it a fielder's choice when they tag the runner going home instead", () => {
     const p = play({
       outs: [{ id: "r3", how: "tag", credit: ["SS", "C"], at: null, tick: 170 }],
