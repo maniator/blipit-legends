@@ -1,0 +1,57 @@
+# Decision log: new game engine
+
+## Naftali's decisions
+
+- 2026-12-21 8:01 PM ET: replace the engine (decision card). Manager Mode is rebuilt, every seed plays differently, balance is redone.
+- 8:01 PM: "the ui and how everything looks is separate." Screens stay.
+- 8:00 PM: skipped league games must be really played.
+- 8:02 PM: write a GDS PRD, debate it in party mode with a swarm; publish as an artifact with architecture diagrams.
+- 8:16 PM: build it, as a monorepo with the engine as its own package, and eventually retire the old engine.
+- 8:17 PM: remove the old engine as soon as the new one is ready, since this is a beta. No 90-day wait. Unfinished old games become view and export only.
+- 8:17 PM: spell out the database and leagues, and commit the requirements to the repository.
+- 8:23 PM: asked whether to use an open source event emitter. Answer below.
+- Earlier: playing it yourself is not V1 but must be supportable. Challenges approved, then paused.
+
+## Settled in party mode, round 2 (Samus, Cloud, Buck, John, Link; Sally in round 1)
+
+- Silence on a manager prompt = no order, never the AI manager. On a managed team nobody steals or bunts without a yes.
+- Future person gone quiet: no swing = take; on a fielder or runner the AI keeps the body moving but makes no daring choice. Cloud prefers standing still. Playtest when built. Seat contract supports both.
+- The live ball starts at delivery (Buck), not at contact.
+- Steal % is a forecast from the same race rules, 256 spare dice sets, computed once and stored in the question.
+- One rule set for watched and skipped games. A quiet pitch ends the live part at once. League days run in a background worker, one game at a time.
+- Structure from the per-player prototype; rules, ratings and tuning from "Add real hit locations and fielding" (branch claude/project-thread-eugq1t, context/ballInPlay, policy.ts, src/test/calibration).
+- Manager Mode is built early. Contract tests are permanent; rate tests are redone when pitches and races are real.
+- V1 rules in: groundout advances, relay double play, errors, HBP, WP/PB, dropped third strike, infield fly, tag-ups, time plays, ground-rule double, simple rundown, one relay man, walk-off scoring, extra-inning runner. If time: throws to first. After: challenges first, pickoffs, long rundowns, balks, steal of home, interference.
+- Snapshot restores a game; recorded answers replay on the same engine version only. New collections, old `saves` schema untouched.
+- Two seams: read-only screen view, and records that read the new game directly.
+- Own math functions (no Math.sin etc. inside the engine), lookups for random draws, 20 ms steps, brains think every 100 ms.
+- 3D track: about 5 KB a play, in memory only (arithmetic, not built).
+
+## Settled in party mode, rounds 3 and 4 (Cloud, Link, Samus, Buck, John), 2026-12-21
+
+- Two new collections, `engineGames` and `engineEvents`. No existing collection changes its layout; `schemaVersion: 2` marks finished games and player rows made by the new engine.
+- Each collection is its own IndexedDB database, so nothing can be written to two of them as one step. A pitch is therefore one write to one record. Events move to `engineEvents` between half innings.
+- A league game's `engineGames` id is its `seasonGames` id, so one fixture can't have two games. A live record beats the schedule's status.
+- A finished game is one record holding everything that follows from it. The rest is updated from it in a fixed order with finished values, and repeated on startup until it is marked settled.
+- Only key, status, updated, season game and format are declared fields; everything else is in one open `body`, so it can grow without an upgrade.
+- An answer is saved before its result shows, so closing the app can't undo a decision.
+- The code that wipes the database after a failed upgrade goes before the new collections ship.
+- A begun league game can't be restarted. Season rules (tired pitchers, tiebreaks, even home games, the DH setting) change only for new seasons, through the rules version each season already stores.
+- Events: no emitter inside the engine, which returns an ordered list. Around it, Nano Events 10.0.0 (MIT) in a small wrapper, two channels, _happened_ and _shown_. Records get the list directly. Tested against Mitt 3.0.1 (no release since 2023; same failure behavior), RxJS 7.8.2 (3 KB if RxDB ever goes; Link preferred it, because it is already there and isolates errors) and EventTarget (not typed by kind).
+- Disagreements kept: Buck wants pitch counts to drive rest in version 1 (stored now, used later) and a one-game playoff for ties (head-to-head instead).
+- "Fix intentional walks and other game bugs" agreed: season code stays, only the part that plays one game is swapped (`gameplay/sim/headless.ts`).
+
+## Measured by the party
+
+- Prototype: 1.4 ms per ball in play and 0.85 ms per steal in Node; steal safe 23% (majors 77%). Estimated 15-game day on a phone: 6 to 9 s with quiet exit, 17 to 26 s without.
+
+- Saving one 55 KB record: 11 ms on desktop Chromium, 36 ms at four times slower. Two records: 20 and 63 ms.
+- Confirmed by test: a failed upgrade wipes the database; closing at the day's last result blocks a season with no team of your own.
+
+## Reviews
+
+- GDS PRD validator (independent): 14 findings, all applied.
+
+## Interfaces
+
+In `packages/engine/src/contract`. `advance(game, { answer?, orders?, until })` returns `{ game, events }`. An open question pauses the game. Folders: `packages/engine/src/{contract,math,random,people,physics,brains,referee,steps,book,testing}`; in the app, `src/features/gameplay/engineAdapter`, `src/storage/engine` and `src/features/league/engineSim`.
