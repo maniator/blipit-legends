@@ -1,0 +1,75 @@
+import type { PartGeometry } from "./assets";
+
+/**
+ * A bat comes off a lathe, so it is made like that here. The model file only has a few of its
+ * corners left, which show as a crumpled knob whenever the camera is on a hitter's hands.
+ */
+
+const SIDES = 18;
+/**
+ * A 33.5 inch wooden bat: metres up from the middle of the bottom hand, and radius. A row that
+ * is given twice in one place makes a sharp edge.
+ */
+const PROFILE = [
+  [-0.075, 0], [-0.075, 0.014], [-0.0742, 0.0195], [-0.072, 0.0232], [-0.0685, 0.0247],
+  [-0.0645, 0.0243], [-0.061, 0.0222], [-0.0575, 0.019], [-0.053, 0.0163], [-0.046, 0.0142],
+  [-0.036, 0.013], [0.025, 0.0122], [0.085, 0.0122], [0.145, 0.0125], [0.205, 0.0135],
+  [0.265, 0.015], [0.32, 0.0174], [0.375, 0.0205], [0.425, 0.0239], [0.475, 0.027],
+  [0.52, 0.0294], [0.565, 0.0312], [0.645, 0.0328], [0.725, 0.0329], [0.755, 0.0325],
+  [0.7655, 0.031], [0.772, 0.0282], [0.7748, 0.0245], [0.7755, 0.0205], [0.7745, 0.0165],
+  [0.769, 0.013], [0.762, 0.008], [0.76, 0],
+] as const; // prettier-ignore
+/** Where the painted wood is on the sheet: its middle and half its width, and up along the bat. */
+const WOOD = { middle: 0.06, half: 0.036, from: 0.014, perMetre: 0.465 } as const;
+const KNOB = -0.063;
+
+const turned = new WeakMap<PartGeometry, PartGeometry>();
+
+/** The bat of the model file, round. It keeps its place in the hand and its paint. */
+export const turnedBat = (bat: PartGeometry): PartGeometry => {
+  const known = turned.get(bat);
+  if (known) return known;
+  const rows = PROFILE.length;
+  // The last corner of a row lies on the first one, with the other end of the grain.
+  const across = SIDES + 1;
+  const count = rows * across;
+  const out: PartGeometry = {
+    ...bat,
+    count,
+    position: new Float32Array(count * 3),
+    normal: new Float32Array(count * 3),
+    uv: new Float32Array(count * 2),
+    skinIndex: new Uint8Array(count * 4),
+    skinWeight: new Float32Array(count * 4),
+    zone: new Uint8Array(count).fill(bat.zone[0]),
+    index: new Uint16Array((rows - 1) * SIDES * 6),
+    shapes: new Map(),
+  };
+  PROFILE.forEach(([up, radius], row) => {
+    const [below, above] = [PROFILE[Math.max(0, row - 1)], PROFILE[Math.min(rows - 1, row + 1)]];
+    const [rise, spread] = [above[0] - below[0], above[1] - below[1]];
+    const steep = Math.hypot(rise, spread);
+    for (let s = 0; s < across; s++) {
+      const i = row * across + s;
+      const angle = (s / SIDES) * 2 * Math.PI;
+      const [x, z] = [Math.sin(angle), Math.cos(angle)];
+      out.position.set([x * radius, up, z * radius], i * 3);
+      out.normal.set([(x * rise) / steep, -spread / steep, (z * rise) / steep], i * 3);
+      // The grain runs up one side and down the other, so that it has no seam.
+      const grain = Math.abs((s / SIDES) * 2 - 1) * 2 - 1;
+      const v = WOOD.from + Math.max(0, up - KNOB) * WOOD.perMetre;
+      out.uv.set([WOOD.middle + grain * WOOD.half, v], i * 2);
+      out.skinIndex.set(bat.skinIndex.subarray(0, 4), i * 4);
+      out.skinWeight.set(bat.skinWeight.subarray(0, 4), i * 4);
+    }
+  });
+  let f = 0;
+  for (let row = 0; row < rows - 1; row++)
+    for (let s = 0; s < SIDES; s++) {
+      const a = row * across + s;
+      out.index.set([a, a + 1, a + across, a + 1, a + across + 1, a + across], f);
+      f += 6;
+    }
+  turned.set(bat, out);
+  return out;
+};

@@ -9,6 +9,7 @@ import type { Outfit, Paint, Piece } from "./outfit";
 import { MIRRORED_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
 import { ABOVE_EARS, goesUnder, HatLining, HATS, tuckChest, tuckUnder } from "./tuck";
+import { turnedBat } from "./turnedBat";
 
 const TILES = Object.values(DECAL_TILES);
 const TILE = Object.fromEntries(Object.keys(DECAL_TILES).map((name, i) => [name, i]));
@@ -87,6 +88,7 @@ export const assemble = (
     const part = parts.get(piece.part);
     if (!part) return [];
     const cuffed = piece.part === "hand" && outfit.paints.hand?.covers;
+    if (piece.part === "bat") return [{ piece, part: turnedBat(part) }];
     return [{ piece, part: cuffed ? withCuff(part) : part }];
   });
   const vertices = chosen.reduce((n, c) => n + c.part.count, 0);

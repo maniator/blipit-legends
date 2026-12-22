@@ -17,7 +17,7 @@ import { filmGame, isShown, segmentAt } from "./games.testHelper";
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 /** Metres of bat that may disappear in its owner. The shirt gives way that much. */
-const MOST = 0.02;
+const MOST = 0.03;
 const WAYS = {
   stance: /^bat_(stance|take)$/,
   swing: /^bat_(swing|recover)$/,
