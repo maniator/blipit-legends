@@ -85,6 +85,9 @@ right. Look at these on a real screen after every change to people or movement:
 - how fingers sit around the bat
 - whether clapping looks natural
 
+The photo booth (`docs/e2e-testing.md`) puts still pictures from before and after a pull request side
+by side. It shows no movement.
+
 ## Adding one
 
 Write the test before the fix, and see it fail. Film a whole game with `filmGame`: several of these
