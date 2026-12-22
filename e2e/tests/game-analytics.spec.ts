@@ -21,6 +21,15 @@ test("a new game is reported once, without names", { tag: "@desktop-only" }, asy
     .toEqual([["game_started", { manager: "off", view: "classic" }, "/game"]]);
   await page.waitForTimeout(3000);
   expect(await started()).toHaveLength(1);
+  const [played] = await page.evaluate(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    const { sent } = window as unknown as { sent: Sent[] };
+    return new Promise<Sent[]>((done) =>
+      setTimeout(() => done(sent.filter(([name]) => name === "session_end")), 2500),
+    );
+  });
+  expect(played).toEqual(["session_end", { seconds: expect.any(Number), final: true }, "/game"]);
+  expect(played[1].seconds).toBeGreaterThan(1);
 });
 
 test("the recording question is asked once and leaves the menu usable", async ({ page }) => {

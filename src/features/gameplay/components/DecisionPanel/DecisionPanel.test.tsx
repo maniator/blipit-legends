@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
 import type { ContextValue, DecisionType } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -9,6 +10,7 @@ import { makeContextValue } from "@test/testHelpers";
 
 import DecisionPanel from ".";
 
+vi.mock("@feat/gameplay/analytics/timePlayed", () => ({ reportCommand: vi.fn() }));
 vi.mock("@feat/gameplay/utils/announce", () => ({
   playDecisionChime: vi.fn(),
   setAnnouncementVolume: vi.fn(),
@@ -32,6 +34,15 @@ const setDocumentHidden = (hidden: boolean) => {
 };
 
 describe("DecisionPanel", () => {
+  it("reports an answer as an order from the player, but not a skip", () => {
+    const ctx = makeContextValue({ pendingDecision: { kind: "bunt" } });
+    renderWithContext(<DecisionPanel strategy="balanced" />, ctx);
+    fireEvent.click(screen.getByRole("button", { name: /skip/i }));
+    expect(reportCommand).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /yes, bunt/i }));
+    expect(reportCommand).toHaveBeenCalledOnce();
+  });
+
   it("renders nothing when pendingDecision is null", () => {
     const { container } = renderWithContext(
       <DecisionPanel strategy="balanced" />,

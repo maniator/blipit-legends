@@ -997,6 +997,11 @@ development_status:
     priority: P2
     description: "Story 22.12: Uncaught errors in PostHog, without names"
 
+  22-15-know-where-visits-come-from-and-how-long-they-last:
+    status: in-progress
+    priority: P1
+    description: "Story 22.15: Arrivals, installed app, time played, studio link, help page errors"
+
   epic-22-retrospective:
     status: optional
     description: "Epic 22 retrospective"

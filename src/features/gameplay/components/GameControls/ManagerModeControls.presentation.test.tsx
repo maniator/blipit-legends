@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import * as timePlayed from "@feat/gameplay/analytics/timePlayed";
 import {
   GameProviderWrapper,
   useAuthoritativeGameContext,
@@ -131,13 +132,16 @@ describe("substitutions in 3D Broadcast", () => {
   });
 
   it("can be made at once while the teams are introduced", () => {
+    const reportCommand = vi.spyOn(timePlayed, "reportCommand");
     const { stage, seen, batter } = setup(true);
     act(() => stage.introduce(seen.lastSeq));
     expect(seen.gate).toMatchObject({ ready: false, open: true });
     openPanel();
     expect(screen.queryByTestId("substitution-wait")).toBeNull();
+    expect(reportCommand).not.toHaveBeenCalled();
     fireEvent.click(subIn());
     expect(seen.live.lineupOrder[0][0]).not.toBe(batter);
+    expect(reportCommand).toHaveBeenCalledOnce();
   });
 
   it("holds the next pitch while the panel is open and lets it go afterwards", () => {

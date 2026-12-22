@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import SubstitutionPanel from "@feat/gameplay/components/SubstitutionPanel";
 import { useGameContext } from "@feat/gameplay/context/index";
@@ -96,6 +97,7 @@ const SubstitutionButton: React.FunctionComponent<{
               : null
           }
           onSubstitute={(payload) => {
+            reportCommand();
             dispatch({
               type: "make_substitution",
               payload: { teamIdx: managedTeam, strategy, ...payload },

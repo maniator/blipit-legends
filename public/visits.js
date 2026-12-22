@@ -60,6 +60,21 @@
     }
   };
 
+  const sectionOf = (pathname) => (/^\/help(\/|$)/.test(pathname) ? "help" : "game");
+  /** Whether this page load came from another site, or from the game or the help. */
+  const arrivedFrom = () => {
+    // The browser repeats the first site when a page is loaded again. Nobody arrives anew then.
+    const [load] = performance.getEntriesByType("navigation");
+    if (load?.type === "reload" || load?.type === "back_forward")
+      return sectionOf(location.pathname);
+    try {
+      const { hostname, pathname } = new URL(document.referrer);
+      return hostname === HOST ? sectionOf(pathname) : "outside";
+    } catch {
+      return "outside";
+    }
+  };
+
   const firstMatch = (names) => names.find(([, sign]) => sign.test(agent))?.[0] ?? "Other";
   // Newer iPads say they are Macs, but no Mac has a touch screen.
   const isIPad = /iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
@@ -96,6 +111,10 @@
     $device_type: device(),
     $browser: browser,
     $os: system,
+    installed:
+      navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches
+        ? "yes"
+        : "no",
   };
   const address = new URLSearchParams(location.search);
   for (const tag of TAGS) {
@@ -115,6 +134,7 @@
   };
 
   let began = Date.now();
+  let nextFrom = arrivedFrom();
   const report = (event, details, page) => {
     // PostHog keeps no visit longer than a day, and an installed game can stay open for weeks.
     if (Date.now() - began > DAY_MS) {
@@ -128,6 +148,10 @@
       $pathname: page,
       $current_url: `https://${HOST}${page}`,
     };
+    if (event === "$pageview") {
+      properties.came_from = nextFrom;
+      nextFrom = "game"; // Only the game opens more than one page in a load.
+    }
     const body = JSON.stringify({
       api_key: PROJECT,
       event,

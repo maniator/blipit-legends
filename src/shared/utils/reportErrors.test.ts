@@ -47,6 +47,15 @@ it("sends what went wrong and where in the game's code", async () => {
   ]);
 });
 
+it("sends errors in the help's own code with the page they were on", async () => {
+  const { setOpenRoute } = await import("./analytics");
+  setOpenRoute("/help/saves/");
+  const file = `${window.location.origin}/help/_astro/page.1.js`;
+  reportError(thrown(new RangeError("Invalid array length"), file));
+  expect(await sent()).toMatchObject([{ stacktrace: { frames: [{ filename: file }] } }]);
+  expect(report.mock.calls[0][2]).toBe("/help/saves/");
+});
+
 it.each([
   [new Error("Team Babe Ruth's Boys not found"), "(message left out)"],
   [new SyntaxError(`Unexpected token 'a', ..."name":"Babe Ru"...`), "(message left out)"],

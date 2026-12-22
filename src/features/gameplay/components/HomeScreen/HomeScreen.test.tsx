@@ -1,9 +1,12 @@
 import * as React from "react";
 
+import { sendEvent } from "@shared/utils/analytics";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import HomeScreen from "./index";
+
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 
 describe("HomeScreen", () => {
   const noop = vi.fn();
@@ -173,6 +176,9 @@ describe("HomeScreen", () => {
     const studioLink = screen.getByRole("link", { name: "A Gumlark game" });
     expect(studioLink).toHaveAttribute("href", "https://gumlark.com/?utm_source=blipit");
     expect(studioLink).toHaveAttribute("target", "_blank");
+    expect(sendEvent).not.toHaveBeenCalled();
+    fireEvent.click(studioLink);
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([["link_clicked", { link: "gumlark" }]]);
     expect(screen.queryByText(/created by/i)).toBeNull();
   });
 

@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { useTimePlayed } from "@feat/gameplay/analytics/timePlayed";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import { ContextValue, Strategy, useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -183,6 +184,7 @@ export const useGameControls = ({
   });
 
   useWakeLock(gameStarted && !gameOver);
+  useTimePlayed(gameStarted && !gameOver && !paused);
 
   React.useEffect(() => {
     setAnnouncementVolume(safeAnnouncementVolume);

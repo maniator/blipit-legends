@@ -9,19 +9,26 @@ What the game tells PostHog. What 3D Broadcast reports is in [broadcast/analytic
 - No player, team or save names, no seeds, nothing anybody typed. `sendEvent` drops any text with a space or a capital letter, but that is a second check: only pass fixed codes. Pages are reported by their route, `/teams/:teamId/edit`, without the id.
 - Reports never influence the game. Do not read anything back from them.
 
-Every event also carries the page, the kind of device (phone, tablet, desktop), browser, system, the site the visitor came from (never the page on it) and plain `utm_source`, `utm_medium` and `utm_campaign` tags. Vercel Analytics, which counts page visits only, does report the country. PostHog gets no location: `$geoip_disable` is on, and the PostHog project must be set to drop IP addresses.
+Every event also carries whether it runs as an installed app (`installed`: `yes`, `no`), the page, the kind of device (phone, tablet, desktop), browser, system, the site the visitor came from (never the page on it) and plain `utm_source`, `utm_medium` and `utm_campaign` tags. Vercel Analytics, which counts page visits only, does report the country. PostHog gets no location: `$geoip_disable` is on, and the PostHog project must be set to drop IP addresses.
 
-| Event           | When                                                                     | Details                                                  |
-| --------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
-| `$pageview`     | A page of the game or the help opens                                     |                                                          |
-| `game_started`  | A new exhibition or league game begins. Continuing a save is not a start | `manager` (`on`, `off`), `view` (`classic`, `broadcast`) |
-| `game_finished` | The last out of a game played here, including one continued from a save  | `manager` (`on`, `off`), `view` (`classic`, `broadcast`) |
+| Event           | When                                                                           | Details                                                  |
+| --------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `$pageview`     | A page of the game or the help opens                                           | `came_from` (`outside`, `game`, `help`)                  |
+| `engaged`       | Once per page load, at the player's first order or after half a minute of play | `engaged_by` (`command`, `play`)                         |
+| `session_end`   | The page is hidden or closed after a game ran in front of the player           | `seconds`, `final` (whether the page was closing)        |
+| `link_clicked`  | A link to another site of the studio is followed                               | `link` (`gumlark`)                                       |
+| `game_started`  | A new exhibition or league game begins. Continuing a save is not a start       | `manager` (`on`, `off`), `view` (`classic`, `broadcast`) |
+| `game_finished` | The last out of a game played here, including one continued from a save        | `manager` (`on`, `off`), `view` (`classic`, `broadcast`) |
+
+- `came_from` says whether a page load is an arrival. The first page of a load goes by the site before it, and a page that is loaded again counts as a move inside the site. Pages opened later in the same load are always `game`.
+- `seconds` is the time so far in this page load during which a game was running where the player could see it, in Classic or 3D. Paused, finished and hidden games don't count; a decision that waits for an answer does. The event is sent again each time the page is hidden, so use the highest number of a visit and never add them up.
+- An order (`command`) is an answer to a manager's question or a substitution. Skipping a question is not one.
 
 League games simulated without being opened are not counted.
 
 ## Reading the numbers
 
-- A finish means the game ran to its end. Games play themselves, also in a hidden tab, so it does not show that somebody watched.
+- A finish means the game ran to its end. Games play themselves, also in a hidden tab, so it does not show that somebody watched. `engaged` and `session_end` do.
 - Finishes divided by starts is a trend, not an exact rate. A game continued from a save can finish days after it started, and a league game left halfway starts over, which counts as another start.
 - `manager` and `view` are the settings at that moment, and people can switch both during a game. Do not split the finish rate by them.
 - A game replayed from an older save counts as finished again. Offline play and blocked trackers are missing.
@@ -33,7 +40,8 @@ League games simulated without being opened are not counted.
 `src/shared/utils/reportErrors.ts` tells PostHog's error tracking about errors that nothing in the game catches, those behind the "something went wrong" page, and those the game logs with `appLog.error` before it goes on. They are sent like the events above: live site only, no cookies, nothing for a browser that asks not to be tracked.
 
 - An error is sent as its type, the place in our code and a short fixed text: the beginning of a message that browsers write themselves, or an error code. Anything else can hold a name or a whole save, so it is left out; the place in the code tells those errors apart.
-- Errors from browser extensions are not sent. Errors inside workers and on the help pages are not covered yet. A page load sends each error once, and ten at most.
+- Errors from browser extensions are not sent. Errors on the help pages are sent too, with the address of the page. Errors inside workers are not covered yet. A page load sends each error once, and ten at most.
+- The help pages have no source maps, so a place in their code stays hard to read.
 - PostHog reads the source maps from the live site, so no upload key is needed. They are public, like the code. After a new release the maps of the old one are gone, so an error first seen from an old copy of the game stays unreadable.
 - The first 100,000 errors a month are free, shared by all of the studio's projects.
 

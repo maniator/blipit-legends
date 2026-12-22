@@ -20,10 +20,18 @@ interface Sent {
 }
 
 /** Runs the file as a page of `url` would. */
-const visit = (url: string, navigator: object = {}, referrer = "", parent: object = {}) => {
+const visit = (
+  url: string,
+  navigator: object = {},
+  referrer = "",
+  { parent = {}, load = "navigate", standalone = false } = {},
+) => {
   const isHelp = new URL(url).pathname.startsWith("/help");
   const sendBeacon = vi.fn((_server: string, _body: string) => true);
-  const page = { parent } as { parent: object; blipitReport?: Reporter };
+  const page: { parent: object; matchMedia: unknown; blipitReport?: Reporter } = {
+    parent,
+    matchMedia: () => ({ matches: standalone }),
+  };
   const cookies: string[] = [];
   const document = {
     referrer,
@@ -32,11 +40,12 @@ const visit = (url: string, navigator: object = {}, referrer = "", parent: objec
       cookies.push(cookie);
     },
   };
-  new Function("window", "location", "navigator", "document", SOURCE)(
+  new Function("window", "location", "navigator", "document", "performance", SOURCE)(
     page,
     new URL(url),
     { userAgent: IPHONE, sendBeacon, ...navigator },
     document,
+    { getEntriesByType: () => [{ type: load }] },
   );
   const sent = () => sendBeacon.mock.calls.map(([, body]) => JSON.parse(body) as Sent);
   return { page, sendBeacon, sent, cookies };
@@ -81,6 +90,7 @@ it("sends what happened with the page, the kind of device and a random visit", (
     $device_type: "Mobile",
     $browser: "Safari",
     $os: "iOS",
+    installed: "no",
     utm_source: "gumlark",
   });
 });
@@ -106,9 +116,39 @@ it.each([
   });
 });
 
+it.each([
+  ["https://www.google.com/", "navigate", "outside"],
+  ["", "navigate", "outside"],
+  ["https://blipit.net/", "navigate", "game"],
+  ["https://blipit.net/help/saves/", "navigate", "help"],
+  // The browser still names the first site then.
+  ["https://www.google.com/", "reload", "game"],
+  ["https://www.google.com/", "back_forward", "game"],
+])("tells an arrival from %j with a %s from a move inside the site", (referrer, load, from) => {
+  const { page, sent } = visit("https://blipit.net/", {}, referrer, { load });
+  page.blipitReport!("game_started", {}, "/");
+  page.blipitReport!("$pageview", {}, "/");
+  page.blipitReport!("$pageview", {}, "/teams");
+  expect(sent().map(({ properties }) => properties.came_from)).toEqual([undefined, from, "game"]);
+});
+
+it("counts a help page that is loaded again as a move inside the help", () => {
+  const google = "https://www.google.com/";
+  const { sent } = visit("https://blipit.net/help/", {}, google, { load: "reload" });
+  expect(sent()[0].properties.came_from).toBe("help");
+});
+
+it.each([
+  ["Android or a computer", {}, true],
+  ["an iPhone", { standalone: true }, false],
+])("knows the installed game on %s", (_where, navigator, standalone) => {
+  const { sent } = visit("https://blipit.net/help/", navigator, "", { standalone });
+  expect(sent()[0].properties.installed).toBe("yes");
+});
+
 it("counts a help page by itself, in the visit of the game around it", () => {
   const { page } = visit("https://blipit.net/game");
-  const inGame = visit("https://blipit.net/help/saves/", {}, "", page).sent();
+  const inGame = visit("https://blipit.net/help/saves/", {}, "", { parent: page }).sent();
   expect(inGame).toHaveLength(1);
   expect(inGame[0]).toMatchObject({
     event: "$pageview",

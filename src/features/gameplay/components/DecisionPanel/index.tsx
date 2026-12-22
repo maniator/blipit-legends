@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
 import { Strategy, useGameContext } from "@feat/gameplay/context/index";
 import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
@@ -42,11 +43,19 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
   const gameInstanceIdRef = React.useRef(gameInstanceId);
   gameInstanceIdRef.current = gameInstanceId;
 
+  const answer: typeof dispatch = React.useCallback(
+    (action) => {
+      reportCommand();
+      dispatch(action);
+    },
+    [dispatch],
+  );
+
   // Listen for actions dispatched from the service worker (notification button taps).
   // Validate the message origin so only same-origin SW messages are processed.
   // SW-to-page postMessages have event.origin === "" (empty string), so we only
   // reject messages whose origin is explicitly a different, non-empty origin.
-  // Registered once with [dispatch] (stable) — reads pitchKey/pendingDecision from refs.
+  // Registered once with [dispatch, answer] (stable) — reads pitchKey/pendingDecision from refs.
   React.useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     const handler = (event: MessageEvent) => {
@@ -76,49 +85,49 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
       switch (action) {
         case "steal":
           // The runner, and so the odds, may have changed since the notification was sent.
-          dispatch({ type: "steal_attempt", payload: currentPendingDecision });
+          answer({ type: "steal_attempt", payload: currentPendingDecision });
           break;
         case "bunt":
-          dispatch({ type: "bunt_attempt", payload });
+          answer({ type: "bunt_attempt", payload });
           break;
         case "take":
-          dispatch({ type: "set_one_pitch_modifier", payload: "take" });
+          answer({ type: "set_one_pitch_modifier", payload: "take" });
           break;
         case "swing":
-          dispatch({ type: "set_one_pitch_modifier", payload: "swing" });
+          answer({ type: "set_one_pitch_modifier", payload: "swing" });
           break;
         case "protect":
-          dispatch({ type: "set_one_pitch_modifier", payload: "protect" });
+          answer({ type: "set_one_pitch_modifier", payload: "protect" });
           break;
         case "normal":
-          dispatch({ type: "set_one_pitch_modifier", payload: "normal" });
+          answer({ type: "set_one_pitch_modifier", payload: "normal" });
           break;
         case "ibb":
-          dispatch({ type: "intentional_walk" });
+          answer({ type: "intentional_walk" });
           break;
         case "skip":
           dispatch({ type: "skip_decision" });
           break;
         case "ph_contact":
-          dispatch({ type: "set_pinch_hitter_strategy", payload: "contact" });
+          answer({ type: "set_pinch_hitter_strategy", payload: "contact" });
           break;
         case "ph_patient":
-          dispatch({ type: "set_pinch_hitter_strategy", payload: "patient" });
+          answer({ type: "set_pinch_hitter_strategy", payload: "patient" });
           break;
         case "ph_power":
-          dispatch({ type: "set_pinch_hitter_strategy", payload: "power" });
+          answer({ type: "set_pinch_hitter_strategy", payload: "power" });
           break;
         case "ph_aggressive":
-          dispatch({ type: "set_pinch_hitter_strategy", payload: "aggressive" });
+          answer({ type: "set_pinch_hitter_strategy", payload: "aggressive" });
           break;
         case "ph_balanced":
-          dispatch({ type: "set_pinch_hitter_strategy", payload: "balanced" });
+          answer({ type: "set_pinch_hitter_strategy", payload: "balanced" });
           break;
         case "shift_on":
-          dispatch({ type: "set_defensive_shift", payload: true });
+          answer({ type: "set_defensive_shift", payload: true });
           break;
         case "shift_off":
-          dispatch({ type: "set_defensive_shift", payload: false });
+          answer({ type: "set_defensive_shift", payload: false });
           break;
         default:
           break; // "focus" — just brings tab to front, no game action needed
@@ -126,7 +135,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
     };
     navigator.serviceWorker.addEventListener("message", handler);
     return () => navigator.serviceWorker.removeEventListener("message", handler);
-  }, [dispatch]);
+  }, [dispatch, answer]);
 
   // Countdown timer + chime + notification on new decision
   React.useEffect(() => {
@@ -189,7 +198,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
         strategy={strategy}
         dueUpSides={dueUpSides}
         onSkip={skip}
-        onDispatch={dispatch}
+        onDispatch={answer}
       />
       <CountdownRow>
         <CountdownTrack

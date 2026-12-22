@@ -87,8 +87,13 @@ export const sendEvent = (name: string, params: EventParams = {}): void =>
 
 export const openRoute = (): string => page;
 
+/** For pages that count themselves. Pass the route as it is written, never a real id. */
+export const setOpenRoute = (route: string): void => {
+  page = route;
+};
+
 /** A page was opened. Pass the route as it is written, `/teams/:teamId/edit`, never a real id. */
 export const sendPageView = (route: string): void => {
-  page = route;
+  setOpenRoute(route);
   send("$pageview", {});
 };
