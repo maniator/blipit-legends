@@ -18,6 +18,16 @@ describe("useGameAudio", () => {
     expect(fanfare).toHaveBeenCalledOnce();
   });
 
+  it("stays quiet when the user's team lost", () => {
+    const fanfare = vi.spyOn(announceModule, "playVictoryFanfare").mockImplementation(() => {});
+    const { rerender } = renderHook(
+      ({ go }) => useGameAudio(9, 1, go, vi.fn(), { userLost: true }),
+      { initialProps: { go: false } },
+    );
+    rerender({ go: true });
+    expect(fanfare).not.toHaveBeenCalled();
+  });
+
   it("does not call playVictoryFanfare when gameOver stays false", () => {
     const fanfare = vi.spyOn(announceModule, "playVictoryFanfare").mockImplementation(() => {});
     const dispatchLog = vi.fn();

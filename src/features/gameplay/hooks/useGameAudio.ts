@@ -3,6 +3,13 @@ import * as React from "react";
 import { LogAction } from "@feat/gameplay/context/index";
 import { play7thInningStretch, playVictoryFanfare } from "@feat/gameplay/utils/announce";
 
+interface GameAudioOptions {
+  /** False while another view supplies the stadium music. */
+  enabled?: boolean;
+  /** The team the user manages is behind, so its end is nothing to celebrate. */
+  userLost?: boolean;
+}
+
 /**
  * Plays audio for special game moments: 7th inning stretch and victory fanfare.
  * No longer manages pause state — the scheduler handles that internally.
@@ -12,8 +19,7 @@ export const useGameAudio = (
   atBat: number,
   gameOver: boolean,
   dispatchLog: (action: LogAction) => void,
-  /** False while another view supplies the stadium music. */
-  enabled = true,
+  { enabled = true, userLost = false }: GameAudioOptions = {},
 ): void => {
   const log = React.useCallback(
     (msg: string) => dispatchLog({ type: "log", payload: msg }),
@@ -35,9 +41,9 @@ export const useGameAudio = (
 
   const prevGameOverRef = React.useRef(gameOver);
   React.useEffect(() => {
-    if (!prevGameOverRef.current && gameOver && enabled) {
+    if (!prevGameOverRef.current && gameOver && enabled && !userLost) {
       playVictoryFanfare();
     }
     prevGameOverRef.current = gameOver;
-  }, [gameOver, enabled]);
+  }, [gameOver, enabled, userLost]);
 };

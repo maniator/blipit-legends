@@ -201,12 +201,28 @@ describe("the view", () => {
 
   it("has a place on the field for every position and umpire, all game long", () => {
     const missing: string[] = [];
+    // Changes between halves come before the next side has left its dugout.
+    const stillInside = ({ actors }: PlayScript, name: string) =>
+      actors.some((track) => track.role === name && track.visible[1] < 0);
     for (const name of ["batter", "P", "C", "CF", "ump_plate", "ump_first"] as const)
       for (const script of game)
         for (const k of [0.1, 0.5, 0.9])
-          if (!personAt(script, k * script.duration, role(name)))
+          if (!personAt(script, k * script.duration, role(name)) && !stillInside(script, name))
             missing.push(`${name}, ${script.event.kind} #${script.event.seq} at ${k}`);
     expect(missing).toEqual([]);
+  });
+
+  it("stays put while the next catcher is still in the dugout", () => {
+    const at = game.findIndex(
+      ({ event, actors }) =>
+        event.kind === "pinch_hitter" && actors.some((a) => a.role === "C" && a.visible[1] < 0),
+    );
+    expect(at).toBeGreaterThan(0);
+    view.choose(role("C"));
+    watch(game[at - 1]!);
+    const left = camera.position.clone();
+    watch(game[at]!, () => expect(camera.position.distanceTo(left)).toBeLessThan(0.01));
+    expect(view.own).toBeNull();
   });
 
   it("watches from the dugout rail while its player is nowhere on the field", () => {

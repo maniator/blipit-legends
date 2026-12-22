@@ -11,11 +11,19 @@ type Props = {
   who: string;
   /** The other controls have stepped out of the picture. */
   idle: boolean;
+  /** The viewer tapped them away. */
+  dismissed: boolean;
   onChangePerson: () => void;
 };
 
 /** Leads back to the play after looking around, and to the list of people. */
-const EyesBar: React.FunctionComponent<Props> = ({ eyes, who, idle, onChangePerson }) => {
+const EyesBar: React.FunctionComponent<Props> = ({
+  eyes,
+  who,
+  idle,
+  dismissed,
+  onChangePerson,
+}) => {
   const following = React.useSyncExternalStore(eyes.subscribe, eyes.attention) === "play";
   const Play = following ? TextButton : QuietButton;
   return (
@@ -24,7 +32,7 @@ const EyesBar: React.FunctionComponent<Props> = ({ eyes, who, idle, onChangePers
       aria-label="Your view"
       data-testid="broadcast-eyes"
       // Whoever looks away keeps the way back in sight.
-      $hidden={idle && following}
+      $hidden={dismissed || (idle && following)}
     >
       <Who role="status">{who}</Who>
       <Play type="button" aria-pressed={following} onClick={eyes.onFollow}>

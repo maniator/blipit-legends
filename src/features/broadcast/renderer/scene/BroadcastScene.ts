@@ -86,6 +86,9 @@ const PIXEL_RATIO: Record<QualityLevel, { min: number; max: number }> = {
 /** Ultra draws finer than an ordinary monitor shows, which steadies thin lines and faces. */
 const ULTRA_FINER_THAN_SCREEN = 1.5;
 
+/** The big screen's picture has about a quarter of the lines, so its players need less detail. */
+const FEED_IS_SMALLER = 4;
+
 /** As many as people ever warm up with at once: pitcher, infield and outfield. */
 const SPARE_BALLS = 3;
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
@@ -339,6 +342,7 @@ export class BroadcastScene {
     if (seated) this.seat.update(frame, dt);
     this.eyes.setActive(inside);
     if (inside && frame) this.eyes.update(frame, dt);
+    let filmed = false;
     if (frame) {
       if (!seated && !inside) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
       this.free?.update(
@@ -347,13 +351,13 @@ export class BroadcastScene {
           .map((track) => sampleRoot(track, frame.time).at),
       );
       this.camera.updateMatrixWorld();
-      if (seated)
-        this.feed?.update({
+      if (seated && this.feed)
+        filmed = this.feed.update({
           frame,
           viewer: this.camera,
           clock: this.clock,
           dt,
-          pose: (camera) => this.pose(frame, camera),
+          pose: (camera) => this.pose(frame, camera, FEED_IS_SMALLER),
         });
       this.pose(frame, this.camera);
       const { script, time, rate = 1 } = frame;
@@ -369,14 +373,18 @@ export class BroadcastScene {
     // Whoever flies the camera decides what to look at, so nothing is left soft.
     // Nor does it streak, and neither for viewers who asked for less motion.
     const own = this.free !== null || seated || inside;
+    // Shadows one frame late go unnoticed, and make room for the picture on the big screen.
+    this.renderer.shadowMap.autoUpdate = !filmed;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
+    this.renderer.shadowMap.autoUpdate = true;
     // A batter who is looked out of has no head to take a picture of.
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
   }
 
   /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */
-  private pose({ script, time }: SceneFrame, camera: PerspectiveCamera): void {
-    this.actors.update(script, time, camera, camera === this.camera ? this.eyes.own : null);
+  private pose({ script, time }: SceneFrame, camera: PerspectiveCamera, smaller = 1): void {
+    const own = camera === this.camera ? this.eyes.own : null;
+    this.actors.update(script, time, camera, { own, smaller });
     this.bat.update(script, time);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
     this.ball.update(shows ? sampleBall(script, time) : null, { ball: script.ball, time }, camera);

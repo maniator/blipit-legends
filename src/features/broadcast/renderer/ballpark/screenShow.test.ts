@@ -50,6 +50,15 @@ describe("the big screen's programme", () => {
     expect(programme.at(30).page.kind).toBe("batter");
   });
 
+  it("does not take the next highlight for the next thing that happened", () => {
+    const programme = createProgramme();
+    programme.follow(feed({ moment: 5 }), 0);
+    programme.follow(feed({ moment: 9, score: [0, 3] }), 10);
+    expect(programme.at(11).page.kind).toBe("batter");
+    programme.follow(feed({ moment: 9, score: [0, 4] }), 12);
+    expect(programme.at(13).page.kind).toBe("shout");
+  });
+
   it("keeps quiet about anything good for the visitors", () => {
     const programme = createProgramme();
     programme.follow(feed({ half: 0 }), 0);

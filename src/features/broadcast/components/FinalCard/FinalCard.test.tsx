@@ -17,7 +17,12 @@ describe("FinalCard", () => {
       <ThemeProvider theme={theme}>
         <GameContext.Provider value={makeContextValue(playGame(5).final)}>
           <GamePlaceProvider value={{ leadsTo: "schedule" }}>
-            <FinalCard onNewGame={onNewGame} isCommitting={false} onHide={vi.fn()} />
+            <FinalCard
+              onNewGame={onNewGame}
+              isCommitting={false}
+              onWatchHighlights={null}
+              onHide={vi.fn()}
+            />
           </GamePlaceProvider>
         </GameContext.Provider>
       </ThemeProvider>,

@@ -1,6 +1,8 @@
 import * as React from "react";
 
 import { ANNOUNCERS } from "@feat/broadcast/booth";
+import type { Highlight } from "@feat/broadcast/highlights/bestPlays";
+import { describeHighlight, scorebugThen } from "@feat/broadcast/highlights/describe";
 import { useGameContext } from "@feat/gameplay/context/index";
 
 import EyesBar from "../EyesBar";
@@ -11,6 +13,7 @@ import FreeViewBar from "../FreeViewBar";
 import GraphicCard from "../GraphicCard";
 import { useCareerBook } from "../graphics/useCareerBook";
 import { useGraphicQueue } from "../graphics/useGraphicQueue";
+import { HighlightCaption, HighlightsBar } from "../Highlights";
 import Icon from "../Icon";
 import { DecisionDock, ManagerPanel } from "../ManagerDock";
 import MorePanel from "../MorePanel";
@@ -57,6 +60,9 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   playback,
   replay,
   autoReplay = false,
+  highlights,
+  onWatchHighlights,
+  replayComing = false,
   fullscreen,
   floating,
   picture,
@@ -78,7 +84,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const [hiddenFinal, setHiddenFinal] = React.useState<string | null>(null);
   const pageHidden = useDocumentHidden();
 
-  const replaying = replay !== null;
+  const replaying = replay !== null || highlights !== null;
   const { controls } = manager;
   const managing = controls !== null && controls.managerMode && !state.gameOver;
   const deciding = managing && state.pendingDecision !== null;
@@ -93,7 +99,9 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   });
 
   const playOnAir = graphic?.kind === "play" || graphic?.kind === "homerun";
-  const view = (playOnAir && revealed ? thirdOutView(revealed) : null) ?? scorebugView(state);
+  const liveView = (playOnAir && revealed ? thirdOutView(revealed) : null) ?? scorebugView(state);
+  const past = highlights ? (highlights.clip.script.event as Highlight) : null;
+  const view = highlights && past ? scorebugThen(past, highlights.clip.revealed) : liveView;
 
   // A game restarted from the final card gets its own final card.
   const gameKey = `${state.gameInstanceId ?? ""}-${revealed?.seq ?? 0}`;
@@ -141,6 +149,19 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       openerRef.current.focus({ preventScroll: true });
   }, [open]);
 
+  // The bar with the focus in it goes away at the end.
+  const watchingHighlights = highlights !== null;
+  React.useEffect(() => {
+    if (!watchingHighlights) return;
+    const overlay = overlayRef.current;
+    return () => {
+      const back =
+        overlay?.querySelector<HTMLElement>('[data-testid="watch-highlights"]') ??
+        overlay?.querySelector<HTMLElement>('[data-testid="more-button"]');
+      if (document.activeElement === document.body) back?.focus({ preventScroll: true });
+    };
+  }, [watchingHighlights]);
+
   // A new view from inside the park has to be in sight while it is being chosen.
   const inPark = seat ?? eyes;
   const inParkRef = React.useRef(inPark);
@@ -154,27 +175,25 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   useShortcuts(settings.shortcuts, {
     k: state.gameOver ? null : () => playback.onPausedChange(!playback.paused),
-    n: playback.onSkip,
-    r: replay ? replay.onExit : playback.onReplay,
-    c:
-      settings.watching === "tv"
+    n: highlights ? highlights.onNext : playback.onSkip,
+    r: highlights ? null : replay ? replay.onExit : playback.onReplay,
+    c: highlights
+      ? null
+      : settings.watching === "tv"
         ? () => onSettingsChange({ camera: nextCamera(settings.camera) })
         : eyes
           ? () => onSettingsChange({ eyes: nextEyes(state, eyes.choice) })
           : seat && (() => seat.onLook(seat.attention() === "play" ? "screen" : "play")),
     f: fullscreen.onToggle,
-    escape: panel ? () => setPanel(null) : null,
+    escape: panel ? () => setPanel(null) : (highlights?.onExit ?? null),
   });
 
-  const controlsIdle = useIdleControls(
-    overlayRef,
-    playback.paused ||
-      replaying ||
-      deciding ||
-      panel !== null ||
-      state.gameOver ||
-      settings.watching === "radio",
-  );
+  const onRadio = settings.watching === "radio";
+  const { idle: controlsIdle, dismissed } = useIdleControls(overlayRef, {
+    held: playback.paused || replay !== null || (state.gameOver && highlights === null),
+    locked: deciding || panel !== null || onRadio,
+    tapEndsReplay: autoReplay || replayComing,
+  });
 
   /** From the list of ways to watch straight on to where from. */
   const goOnTo = (name: PanelName) => {
@@ -207,6 +226,11 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
           {autoReplay && <ReplayTag data-testid="replay-tag">Replay</ReplayTag>}
+          {highlights && (
+            <ReplayTag data-testid="highlights-tag">
+              {highlights.partial ? "Highlights since you came back" : "Highlights"}
+            </ReplayTag>
+          )}
         </BugSlot>
         <LowerSlot
           $covered={deciding || panel !== null}
@@ -217,12 +241,16 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           {graphic && !replaying && !autoReplay && !inPark && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
+          {past && (
+            <HighlightCaption text={describeHighlight(past, highlights?.clip.revealed === true)} />
+          )}
         </LowerSlot>
         {showFinal && (
           <FinalSlot>
             <FinalCard
               onNewGame={onNewGame}
               isCommitting={isCommitting}
+              onWatchHighlights={onWatchHighlights}
               onHide={() => setHiddenFinal(gameKey)}
             />
           </FinalSlot>
@@ -297,6 +325,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         >
           {replay ? (
             <ReplayBar replay={replay} />
+          ) : highlights ? (
+            <HighlightsBar highlights={highlights} />
           ) : (
             <TransportBar
               playback={playback}
@@ -327,13 +357,19 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             )}
         </TransportSlot>
         {seat && !replaying && !deciding && panel === null && (
-          <SeatBar seat={seat} idle={controlsIdle} onChangeSeat={() => togglePanel("seat")} />
+          <SeatBar
+            seat={seat}
+            idle={controlsIdle}
+            dismissed={dismissed}
+            onChangeSeat={() => togglePanel("seat")}
+          />
         )}
         {eyes && !replaying && !deciding && panel === null && (
           <EyesBar
             who={eyesName(state, eyes.choice)}
             eyes={eyes}
             idle={controlsIdle}
+            dismissed={dismissed}
             onChangePerson={() => togglePanel("eyes")}
           />
         )}

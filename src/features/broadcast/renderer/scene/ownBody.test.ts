@@ -31,12 +31,12 @@ it("takes the head from the one person the camera looks out of, and gives it bac
   const headless = () =>
     [...people.values()].filter(({ setHeadless }) => setHeadless.mock.lastCall?.[0]);
 
-  pool.update(script, script.revealAt, camera, { track: batter, unseen: false });
+  pool.update(script, script.revealAt, camera, { own: { track: batter, unseen: false } });
   expect(headless()).toHaveLength(1);
   const [own] = headless();
   expect(own!.object.visible).toBe(true);
 
-  pool.update(script, script.revealAt, camera, { track: batter, unseen: true });
+  pool.update(script, script.revealAt, camera, { own: { track: batter, unseen: true } });
   expect(own!.object.visible).toBe(false);
 
   // A replay, or the camera for the big screen.
