@@ -23,7 +23,7 @@ float softness(float z) {
  * slightly soft stay as they are: smearing would dissolve them into a streaking park.
  */
 float letGo(float soft, float park) {
-  float least = mix(0.0022, ${SHARP.toFixed(4)}, park);
+  float least = mix(0.0014, ${SHARP.toFixed(4)}, park);
   return smoothstep(least, least + 0.001, soft);
 }`;
 

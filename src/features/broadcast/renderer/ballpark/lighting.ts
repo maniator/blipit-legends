@@ -88,17 +88,20 @@ export const createLighting = (
   key.shadow.mapSize.setScalar(SHADOW_SIZE[quality]);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.03;
-  key.shadow.radius = a.floodlights > 0.8 ? 3.5 : 1.6;
+  // Wider than this, the few samples of a soft edge come apart into dots.
+  key.shadow.radius = a.floodlights > 0.8 ? 1.8 : 1;
   group.add(key, key.target);
   // Stands in for the park's own light until `settle`, and for the picture that takes it.
   const early = new HemisphereLight(a.skyLight, a.ground, a.skyFill + 0.9);
   group.add(early);
+  // Sunlit ground lights faces from below, or eyes disappear under every brim.
+  group.add(new HemisphereLight("#000000", a.bounceColor, a.bounce));
   const night = a.floodlights > 0.8;
   // Low goes without the far banks below; more light from all around keeps its stands visible.
   const ambient = a.environment * (night && quality === "low" ? LOW_NIGHT : 1);
   if (night && quality !== "low") {
     // Banks on the other side of the park fill in, as they do at a real night game.
-    const fill = new DirectionalLight("#eaf0ff", 1.9);
+    const fill = new DirectionalLight("#eaf0ff", 1.5);
     fill.position.set(0.4, 0.6, 0.75);
     const back = new DirectionalLight("#eaf0ff", 0.55);
     back.position.set(0.1, 0.7, -0.8);

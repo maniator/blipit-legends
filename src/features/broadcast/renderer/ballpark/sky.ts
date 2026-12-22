@@ -26,6 +26,9 @@ export interface Atmosphere {
   /** Colour of the light that falls from the open sky into shade. */
   skyLight: string;
   skyFill: number;
+  /** Light thrown back up by the ground, onto chins and under brims. */
+  bounceColor: string;
+  bounce: number;
   environment: number;
   fogColor: string;
   fogDensity: number;
@@ -49,7 +52,9 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     ground: "#6c7a52",
     skyLight: "#b9d3f0",
     skyFill: 0.16,
-    environment: 0.74,
+    bounceColor: "#cdbfa8",
+    bounce: 1.4,
+    environment: 0.95,
     fogColor: "#b4cbdf",
     fogDensity: 0.0009,
     floodlights: 0,
@@ -66,6 +71,8 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     ground: "#57553f",
     skyLight: "#b4c4e4",
     skyFill: 0.55,
+    bounceColor: "#d9a884",
+    bounce: 1,
     environment: 1.8,
     fogColor: "#b9a6a4",
     fogDensity: 0.0008,
@@ -83,7 +90,9 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     ground: "#2c3528",
     skyLight: "#5a6888",
     skyFill: 0.8,
-    environment: 0.8,
+    bounceColor: "#c9c4b4",
+    bounce: 1.1,
+    environment: 0.6,
     fogColor: "#141b2c",
     fogDensity: 0.0014,
     floodlights: 1,

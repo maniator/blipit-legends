@@ -126,9 +126,13 @@ void main() {
   color += texture2D(glow, vUv).rgb * 0.10;
   // Television cameras crisp up edges, more so than any lens; blurred parts have none to crisp.
   vec2 step_ = max(texel, vec2(texel.x / texel.y, 1.0) / 1080.0) * 0.9;
-  vec3 around = 0.25 * (at(vUv + vec2(step_.x, 0.0)) + at(vUv - vec2(step_.x, 0.0)) + at(vUv + vec2(0.0, step_.y)) + at(vUv - vec2(0.0, step_.y)));
-  float here = dot(plain.rgb, LUMA), near = dot(around, LUMA);
-  float crisp = clamp((here - near) / (0.5 * (here + near) + 0.04), -0.35, 0.35);
+  vec2 x_ = vec2(step_.x, 0.0), y_ = vec2(0.0, step_.y);
+  float here = dot(plain.rgb, LUMA);
+  float across = dot(at(vUv + x_) + at(vUv - x_), LUMA) * 0.5, upright = dot(at(vUv + y_) + at(vUv - y_), LUMA) * 0.5;
+  float a = here - across, b = here - upright;
+  // An edge stands out one way. What stands out both ways is a speck of a soft shadow's pattern.
+  float edge = a * b > 0.0 ? sign(a) * abs(a - b) : a + b;
+  float crisp = clamp(0.5 * edge / (0.25 * (2.0 * here + across + upright) + 0.04), -0.35, 0.35);
   color *= 1.0 + crisp * CRISP * (1.0 - smear);
 
   vec2 q = vUv - 0.5;
