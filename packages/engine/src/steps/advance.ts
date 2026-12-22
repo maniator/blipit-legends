@@ -5,7 +5,7 @@ import { afterPlay } from "../referee";
 import { askManagers, newBatter, takeAnswer } from "./decide";
 import { applyWaiting, changePitcher, isPitcher, refuseWaiting, takeOrders } from "./orders";
 import { atThePlate, choosePitch, chooseSwing, deliver, tickLive } from "./pitch";
-import { AFTER_WALK, FRESH_HALF, unmark } from "./seats";
+import { AFTER_WALK, FRESH_HALF, NO_STEAL, unmark } from "./seats";
 import { batterId, batterNow, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
 
 /** Changes with every release that can make the same seed play differently. */
@@ -107,6 +107,8 @@ const finishPlay = (work: Work): void => {
   const mound = now.teams[fielding(game)];
   mound.allowed += ruling.runs.filter((run) => run.pitcher === pitcher).length;
   now.score[now.batting] += ruling.runs.length;
+  // Whoever moved up is a new question.
+  if (now.bases.some((runner, bag) => runner?.id !== ruling.bases[bag]?.id)) unmark(game, NO_STEAL);
   now.bases = ruling.bases;
   now.balls = ruling.count.balls;
   now.strikes = ruling.count.strikes;

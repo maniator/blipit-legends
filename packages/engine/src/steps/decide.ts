@@ -29,7 +29,7 @@ import { playerOf } from "../people";
 import { awardFirst } from "../referee";
 import { stealChance } from "./forecast";
 import { bringIn, changePitcher } from "./orders";
-import { AFTER_WALK, isHeld, manager, markOf, ONCE_A_BATTER } from "./seats";
+import { AFTER_WALK, isHeld, manager, markOf, NO_STEAL, ONCE_A_BATTER } from "./seats";
 import { batterId, batterNow, batting, emit, fielding, go, pitcherNow, type Work } from "./work";
 
 type ManagerKind = Exclude<AskKind, "pitch" | "swing">;
@@ -237,12 +237,13 @@ const consider = <K extends ManagerKind>(work: Work, kind: K): boolean => {
   const side = prompt.side === "batting" ? batting(game) : fielding(game);
   const person = isHeld(game, manager(side));
   if (asked.includes(markOf(kind))) return false;
+  if (kind === "steal" && asked.includes(NO_STEAL)) return false;
   if (person && prompt.side === "batting")
     if (asked.includes(ONCE_A_BATTER) || asked.includes(AFTER_WALK)) return false;
   const context = prompt.context(game, person);
   if (!context) {
-    // The race is worked out once per batter, not before every pitch.
-    if (kind === "steal" && wantsStealAsked(game.now)) asked.push(markOf(kind));
+    // The race is worked out once, not before every pitch, for as long as nothing about it changes.
+    if (kind === "steal" && wantsStealAsked(game.now)) asked.push(NO_STEAL);
     return false;
   }
   asked.push(markOf(kind));

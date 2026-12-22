@@ -7,6 +7,7 @@ import { keepUp, openSaved, saveGame, startRunning, workloads } from "../save";
 import { playGame, problemsIn, testSetup } from "../testing";
 import { stealChance } from "./forecast";
 import { advance, createGame } from "./index";
+import { NO_STEAL } from "./seats";
 
 /* One test for each bug that the reviews of the first version found. */
 
@@ -113,11 +114,77 @@ describe("an open prompt", () => {
     expect(next.events).toContainEqual(expect.objectContaining({ type: "changed", as: "run" }));
     expect(next.game.now.bases.some((r) => r?.id === on)).toBe(true);
     expect(next.game.open?.context).toMatchObject({ runner: on });
+    expect(next.events.filter((e) => e.type === "asked")).toHaveLength(1);
     // Told to go and then replaced: the order was for the first runner.
     const going = advance(game, { answer: yes(game, "go"), until: "phase" }).game;
     const told: Game = { ...going, phase: { at: "between" } };
     const after = advance(told, { orders: [swap], until: "pitch" });
     expect(after.events.some((e) => e.type === "going" && e.runner === runner)).toBe(false);
+  });
+});
+
+describe("a steal that wasn't worth asking about", () => {
+  const settle = (side: 0 | 1, stealAt: number): Order => ({
+    do: "settings",
+    side,
+    value: { stealAt, pinchHitter: false, bunt: false },
+  });
+  /** Someone on first, and a manager who only wants to hear about a sure thing. */
+  const quiet = (): Game => {
+    const game = find(
+      ({ phase, now }) =>
+        phase.at === "set" && now.outs < 2 && now.bases[0] !== null && now.bases[1] === null,
+      { orders: [...seats, settle(0, 1), settle(1, 1)] },
+    );
+    // Between two pitches of the same at-bat.
+    return { ...game, phase: { at: "between" } };
+  };
+
+  it("is asked in the same at-bat once the manager wants to hear about it", () => {
+    const game = quiet();
+    expect(advance(game, { until: "phase" }).game.open).toBeNull();
+    const orders = [settle(game.now.batting, 0)];
+    expect(advance(game, { orders, until: "phase" }).game.open?.kind).toBe("steal");
+  });
+
+  it("is not asked again after an answer, whatever the settings", () => {
+    const orders = [settle(0, 0), settle(1, 0)];
+    const held = advance(quiet(), { orders, until: "phase" }).game;
+    const { game } = advance(held, { answer: yes(held, "hold"), until: "phase" });
+    const later: Game = { ...game, phase: { at: "between" } };
+    const again = advance(later, { orders: [settle(game.now.batting, 0.1)], until: "phase" });
+    expect(again.game.open).toBeNull();
+  });
+
+  it("stays open for a pinch runner with too small a chance to be asked about", () => {
+    const orders = [settle(0, 0), settle(1, 0)];
+    const { game } = advance(quiet(), { orders, until: "phase" });
+    const side = game.now.batting;
+    const { runner } = game.open!.context as { runner: string };
+    const on = game.now.teams[side].bench[0]!;
+    const next = advance(game, {
+      orders: [settle(side, 1), { do: "substitute", side, out: runner, in: on }],
+      until: "now",
+    });
+    expect(next.game.open?.context).toMatchObject({ runner: on });
+  });
+
+  it("is looked at again when a wild pitch moves the runner up", () => {
+    const wanted: Order[] = [...seats, settle(0, 1), settle(1, 1)];
+    // The runner on first takes second while the batter's turn goes on.
+    const game = find(
+      ({ phase, now }) =>
+        phase.at === "dead" &&
+        phase.ruling.batter === null &&
+        now.asked.includes(NO_STEAL) &&
+        now.outs + phase.ruling.outs.length < 2 &&
+        now.bases[0] !== null &&
+        phase.ruling.bases[1]?.id === now.bases[0].id &&
+        phase.ruling.bases[2] === null,
+      { orders: wanted },
+    );
+    const ruled = advance(game, { until: "phase" }).game;
+    expect(ruled.now.asked).not.toContain(NO_STEAL);
   });
 });
 
