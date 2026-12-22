@@ -7,6 +7,10 @@ import {
   playersV1CollectionConfig,
   teamsV1CollectionConfig,
 } from "@feat/customTeams/storage/schemaV1";
+import {
+  engineEventsCollectionConfig,
+  engineGamesCollectionConfig,
+} from "@feat/engineGames/storage/schema";
 import { seasonGamesCollectionConfig } from "@feat/league/storage/seasonGamesSchema";
 import { seasonPlayerStateCollectionConfig } from "@feat/league/storage/seasonPlayerStateSchema";
 import { seasonsCollectionConfig } from "@feat/league/storage/seasonsSchema";
@@ -39,6 +43,8 @@ export const createTestDb = async (
       seasonTeams: seasonTeamsCollectionConfig,
       seasonGames: seasonGamesCollectionConfig,
       seasonPlayerState: seasonPlayerStateCollectionConfig,
+      engineGames: engineGamesCollectionConfig,
+      engineEvents: engineEventsCollectionConfig,
     });
   } catch (err) {
     // Best-effort cleanup: close partially-initialized collection slots so that
