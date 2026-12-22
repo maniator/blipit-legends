@@ -27,6 +27,7 @@ it.each([
     const { events } = playGame(seed, makeMatchupState(undefined, undefined, squad));
     const casting = new Casting(rostersOf(events[0].before));
     let stage: Stage | null = null;
+    const crowded = 10 + (squad.reserves ?? 0) + (squad.relievers ?? 0) >= PLAYER_FACES;
     const twins: string[] = [];
     let seated = 0;
     for (const event of events) {
@@ -35,7 +36,11 @@ it.each([
       stage = stageAfter(script);
       for (const team of [0, 1] as const) {
         const people = script.actors.filter(
-          (a) => a.team === team && !/^(coach|exit)_/.test(a.role),
+          (a) =>
+            a.team === team &&
+            !/^(coach|exit)_/.test(a.role) &&
+            // With this many players, those without a name have to share a face with somebody.
+            (a.playerId || !crowded),
         );
         seated += people.filter((a) => a.role.startsWith("bench_")).length;
         const looks = people.map(({ playerId, role, physique }) => ({

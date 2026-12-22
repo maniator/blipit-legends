@@ -7,6 +7,7 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
 
 vi.setConfig({ testTimeout: 300_000 });
 
@@ -26,7 +27,7 @@ it.each([
   ["phone, sideways", 844, 366],
   ["tablet, sideways", 1180, 640],
   ["desktop", 1920, 1080],
-])("cards stay clear of a batter coming up (%s)", (_, width, height) => {
+])("cards stay clear of a batter coming up (%s)", async (_, width, height) => {
   const phone = width <= 640;
   const camera = new PerspectiveCamera(30, width / height, 0.3, 900);
   const rig = new CameraRig(camera);
@@ -34,6 +35,7 @@ it.each([
   let looks = 0;
   let stage: Stage | null = null;
   for (const event of playGame(42).events) {
+    await takeTurn();
     const script = buildPlayScript(event, { stage, pacing: "realistic" });
     stage = stageAfter(script);
     const batter = script.actors.find(({ role }) => role === "batter");

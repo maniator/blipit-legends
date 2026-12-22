@@ -91,8 +91,8 @@ describe("celebrations", () => {
     for (const seed of [9, 10, 11, 5, 777]) all.push(...(await film(seed, wanted)));
     // Grand slams are rare: as many more games as it takes to see one.
     if (!all.some(({ event }) => slam(event))) {
-      const more = playUntil(90, { wanted: slam, count: 1 }).length - 1;
-      all.push(...(await film(90 + more, slam)));
+      const more = playUntil(300, { wanted: slam, count: 1 }).length - 1;
+      all.push(...(await film(300 + more, slam)));
     }
     for (let seed = 3; seed < 40 && only(all, walkOff).length < 4; seed++)
       all.push(...(await film(seed, over, { late: true })));

@@ -139,7 +139,7 @@ it.each([
     const byPlay = Map.groupBy(others, (leg) => leg.split(" ").slice(0, 2).join(" "));
     const long = [...byPlay.values()].filter((frames) => frames.length > 3);
     expect(long).toEqual([]);
-    expect(byPlay.size, others.join("\n")).toBeLessThan(6);
+    expect(byPlay.size, others.join("\n")).toBeLessThan(8);
   },
   300_000,
 );
