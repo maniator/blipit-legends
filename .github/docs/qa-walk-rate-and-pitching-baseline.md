@@ -1031,6 +1031,14 @@ that, swinging more would no longer have been worth choosing.
 | 0-2 count: K% with protect    | 47.7%  | 39.8% |            |
 
 Batting average and home runs depend on what happens after contact, which this pass leaves alone.
+Runs: two longer reviews measured a small drop, 4.75 to 4.59 (6,000 games) and 4.71 to 4.64 (2,000).
+
+**In the browser** (45 games each, production builds): looking 62.5% → 25.8%, K% 23.1% → 24.2%, BB%
+10.5% → 8.6%, runs per team 4.88 → 4.57.
+
+**Strategies:** Contact's lead over Balanced shrinks by about 0.3 to 0.5 runs per game, because called
+strikes were what it avoided best. PR #320, which cuts its swinging strikes too, more than restores it.
+
 Teams without player ratings (`simHarness.test.ts`) go from 29.8% to 27.6% K and 3.3% to 3.0% BB. They
 can't be picked in the app.
 

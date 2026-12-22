@@ -8,7 +8,6 @@
  * This is the deterministic in-process equivalent of metrics-baseline.spec.ts.
  */
 import { customTeamToPlayerOverrides } from "@feat/customTeams/adapters/customTeamAdapter";
-import { selectPitchType } from "@feat/gameplay/constants/pitchTypes";
 import {
   makeAiPitchingDecision,
   makeAiStrategyDecision,
@@ -16,15 +15,8 @@ import {
 } from "@feat/gameplay/context/aiManager";
 import type { GameAction, LogAction, State } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
-import {
-  computeFatigueFactor,
-  computeSwingRate,
-  resolveBattedBallType,
-  resolveSwingOutcome,
-} from "@feat/gameplay/context/pitchSimulation";
+import { resolvePitch } from "@feat/gameplay/context/pitchResolutionPipeline";
 import reducerFactory, { detectDecision } from "@feat/gameplay/context/reducer";
-import { ZERO_MODS } from "@feat/gameplay/context/resolvePlayerMods";
-import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 import { Hit } from "@shared/constants/hitTypes";
 import { restoreRng } from "@shared/utils/rng";
 import { readFileSync } from "fs";
@@ -211,68 +203,16 @@ function runGame(awayTeam: FixtureTeam, homeTeam: FixtureTeam, seedStr: string):
 
     const effectiveStrategy = state.pinchHitterStrategy ?? aiStrategy;
     const onePitchMod = state.onePitchModifier;
-    const pitchType = selectPitchType(state.balls, state.strikes, getRandomInt(100));
-
-    const battingTeam = state.atBat as 0 | 1;
-    const batterSlotIdx = state.batterIndex[battingTeam];
-    const batterId = state.lineupOrder[battingTeam]?.[batterSlotIdx];
-    const batterMods = batterId
-      ? (state.resolvedMods?.[battingTeam]?.[batterId] ?? ZERO_MODS)
-      : ZERO_MODS;
-
-    const pitchingTeam = (1 - (state.atBat as number)) as 0 | 1;
-    const activePitcherId =
-      state.rosterPitchers?.[pitchingTeam]?.[(state.activePitcherIdx ?? [0, 0])[pitchingTeam]];
-    const pitcherMods = activePitcherId
-      ? (state.resolvedMods?.[pitchingTeam]?.[activePitcherId] ?? ZERO_MODS)
-      : ZERO_MODS;
-
-    const pitcherBattersFaced = (state.pitcherBattersFaced ?? [0, 0])[pitchingTeam];
-    const pitcherPitchCount = (state.pitcherPitchCount ?? [0, 0])[pitchingTeam];
-    const fatigueFactor = computeFatigueFactor(
-      pitcherPitchCount,
-      pitcherBattersFaced,
-      pitcherMods.staminaMod,
-    );
-
-    const swingRoll = getRandomInt(1000);
-    const swingRate = computeSwingRate(state.strikes, {
-      strategy: effectiveStrategy,
-      batterContactMod: batterMods.contactMod,
-      pitchType,
+    resolvePitch({
+      currentState: state,
+      effectiveStrategy,
       onePitchMod,
+      dispatch: (action) => {
+        const strikeoutsBefore = state.strikeoutLog.length;
+        dispatch(action);
+        if (action.type === "wait" && state.strikeoutLog.length > strikeoutsBefore) lookingK++;
+      },
     });
-
-    if (swingRoll < swingRate) {
-      const outcomeRoll = getRandomInt(100);
-      const swingOutcome = resolveSwingOutcome(outcomeRoll, {
-        pitcherVelocityMod: pitcherMods.velocityMod,
-        pitcherMovementMod: pitcherMods.movementMod,
-        batterContactMod: batterMods.contactMod,
-        fatigueFactor,
-        onePitchMod,
-      });
-      if (swingOutcome === "whiff") {
-        dispatch({ type: "strike", payload: { swung: true, pitchType } });
-      } else if (swingOutcome === "foul") {
-        dispatch({ type: "foul", payload: { pitchType } });
-      } else {
-        const contactRoll = getRandomInt(100);
-        const typeRoll = getRandomInt(100);
-        const battedBallType = resolveBattedBallType(contactRoll, typeRoll, {
-          strategy: effectiveStrategy,
-          batterPowerMod: batterMods.powerMod,
-          pitcherVelocityMod: pitcherMods.velocityMod,
-          pitcherMovementMod: pitcherMods.movementMod,
-          fatigueFactor,
-        });
-        dispatch({ type: "hit", payload: { battedBallType, strategy: effectiveStrategy } });
-      }
-    } else {
-      const strikeoutsBefore = state.strikeoutLog.length;
-      dispatch({ type: "wait", payload: { strategy: effectiveStrategy, pitchType } });
-      if (state.strikeoutLog.length > strikeoutsBefore) lookingK++;
-    }
   }
 
   let bb = 0;
@@ -401,6 +341,8 @@ const runGamesAndAssert = (
   expect(bbPct, "BB% should be between 6% and 11%").toBeLessThan(11);
   expect(lookingPct, "15% to 35% of strikeouts should be looking").toBeGreaterThan(15);
   expect(lookingPct, "15% to 35% of strikeouts should be looking").toBeLessThan(35);
+  expect(runsPerGame, "runs/game (both teams) should be between 7 and 12").toBeGreaterThan(7);
+  expect(runsPerGame, "runs/game (both teams) should be between 7 and 12").toBeLessThan(12);
 };
 
 // ── Test ───────────────────────────────────────────────────────────────────

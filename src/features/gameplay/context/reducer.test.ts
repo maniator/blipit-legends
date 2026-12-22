@@ -879,7 +879,7 @@ describe("wait – take modifier", () => {
 // Line 272: playerWait default path → called strike
 describe("wait – default (no modifier) → called strike", () => {
   it("random < strikeThreshold → called strike", () => {
-    // strikeThreshold = round(500 / 1.0) = 500 for balanced; random 0.3 → 300 < 500 → strike
+    // strikeThreshold = round(560 / 0.85) = 659 for balanced; random 0.3 → 300 < 659 → strike
     vi.spyOn(rngModule, "random").mockReturnValue(0.3);
     const { state } = dispatchAction(makeState({ strikes: 0 }), "wait", { strategy: "balanced" });
     expect(state.strikes).toBe(1);

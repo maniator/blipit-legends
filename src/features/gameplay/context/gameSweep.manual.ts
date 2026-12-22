@@ -65,7 +65,9 @@ const nextPitchAction = (state: State, strategy = "balanced" as string): GameAct
 
   if (swingRoll < swingRate) {
     const outcomeRoll = getRandomInt(100);
-    const outcome = resolveSwingOutcome(outcomeRoll);
+    const outcome = resolveSwingOutcome(outcomeRoll, {
+      onePitchMod: state.onePitchModifier,
+    });
     if (outcome === "whiff") return { type: "strike", payload: { swung: true, pitchType } };
     if (outcome === "foul") return { type: "foul", payload: { pitchType } };
     const contactRoll = getRandomInt(100);
