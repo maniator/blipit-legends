@@ -66,16 +66,34 @@ const winded = (track: ActorTrack, time: number): number => {
 };
 
 /** 0 before the news arrives, 1 while it is fresh, gone once the next pitch is near. */
-const freshness = (since: number): number => {
+const freshness = (since: number, lasts = 8): number => {
   if (since <= 0) return 0;
-  return since < 0.4 ? since / 0.4 : 1 - clamp((since - 8) / 8);
+  return since < 0.4 ? since / 0.4 : 1 - clamp((since - lasts) / 8);
+};
+const isBig = (event: PlayEvent): boolean =>
+  event.kind === "pitch" && (event.result === "homerun" || event.endsGame);
+/** Seconds a home run or a win keeps a team smiling: the whole way around and the welcome. */
+const JOY = 40;
+/** After the first shout it settles into a grin … */
+const GRIN = 0.75;
+/** … that breaks out again this near the plate, where the others wait. */
+const WELCOME = 7;
+const joyful = (track: ActorTrack, time: number, since: number): number => {
+  const grin = 1 - (1 - GRIN) * clamp((since - 6) / 3);
+  if (since < 9 || track.role === "P") return grin;
+  const { at } = sampleRoot(track, time);
+  const near = clamp((WELCOME - Math.hypot(at[0] - HOME[0], at[1] - HOME[1])) / 3);
+  return grin + (1 - grin) * near;
 };
 
-/** How a play leaves someone feeling: below zero is bad. `since` counts from the outcome. */
+/**
+ * How a play leaves someone feeling: below zero is bad. `since` counts from the outcome, `time`
+ * is where they are in that play, and `next` how far into the following one.
+ */
 const reaction = (
   { event }: PlayScript,
   track: ActorTrack,
-  since: number,
+  { since, time, next = 0 }: { since: number; time: number; next?: number },
 ): { feeling: number; felt: number; strength: number } => {
   const { team, playerId, role } = track;
   const delay = cosmeticFor(`mood:${event.seq}:${playerId ?? role}`).range(0.15, 0.7);
@@ -83,7 +101,12 @@ const reaction = (
   const feeling = fortune(event) * (defending ? -1 : 1) * share(track, event, defending);
   // Some wear their heart on their sleeve and some never give anything away.
   const felt = Math.abs(feeling) * (0.65 + 0.6 * styleOf(playerId));
-  return { feeling, felt, strength: clamp(felt) * freshness(since - delay) };
+  const fresh = since - delay;
+  const joy =
+    feeling > 0 && isBig(event)
+      ? freshness(fresh, JOY) * joyful(track, time, fresh) * (1 - clamp(next / 6))
+      : freshness(fresh);
+  return { feeling, felt, strength: clamp(felt) * joy };
 };
 
 const moodOf = (
@@ -97,9 +120,15 @@ const moodOf = (
   if (team === null) return { mood: "focused", intensity: time < revealAt ? 0.35 : 0 };
 
   const style = styleOf(playerId);
-  const now = reaction(script, track, time - revealAt);
+  const now = reaction(script, track, { since: time - revealAt, time });
   // Close-ups mostly come between plays, when the last one still shows.
-  const then = earlier && reaction(earlier, track, earlier.duration - earlier.revealAt + time);
+  const then =
+    earlier &&
+    reaction(earlier, track, {
+      since: earlier.duration - earlier.revealAt + time,
+      time: earlier.duration,
+      next: time,
+    });
   const { feeling, felt, strength } = then && then.strength > now.strength ? then : now;
   const breath = winded(track, time);
   if (strength > 0.12 && strength > breath * 0.45) {

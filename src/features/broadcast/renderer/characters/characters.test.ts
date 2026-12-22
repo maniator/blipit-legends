@@ -1,6 +1,7 @@
 import rest from "@feat/broadcast/motion/skeletonRest.json";
 import { BONES, type SolvedPose } from "@feat/broadcast/motion/types";
 import type { CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/types";
+import type { Physique } from "@feat/broadcast/timeline/physique";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
@@ -473,6 +474,30 @@ describe("character", () => {
     expect(aim.distanceTo(direction)).toBeLessThan(1e-4);
     character.setBat(null);
     expect(bat.visible).toBe(false);
+  });
+
+  it("lays a hanging bat against the thigh of a big hitter instead of into it", () => {
+    const sink = (shapes: Partial<Physique>) => {
+      const physique = { height: 1, heavy: 0, lean: 0, power: 0, ...shapes };
+      const character = library.create({ ...player, physique });
+      character.applyPose(pose());
+      // Down the side of the leg from a hand on the hip.
+      const root = character.object;
+      const hand = boneAt(root, "hand_l");
+      root.updateMatrixWorld(true);
+      const knee = boneAt(root, "calf_l").getWorldPosition(new Vector3());
+      const from = hand.getWorldPosition(new Vector3());
+      const straight = knee.sub(from).normalize();
+      character.setBat([straight.x, straight.y, straight.z], "l");
+      root.updateMatrixWorld(true);
+      const bat = hand.children.find((c) => "isMesh" in c)!;
+      const aim = new Vector3(0, 1, 0).applyQuaternion(bat.getWorldQuaternion(new Quaternion()));
+      character.dispose();
+      return aim.angleTo(straight);
+    };
+    const [slim, big] = [sink({}), sink({ heavy: 0.4, power: 0.6 })];
+    expect(big).toBeGreaterThan(slim + 0.01);
+    expect(big).toBeLessThan(0.51);
   });
 
   it("puts the bat in the hand that is asked for, whichever hand the player throws with", () => {
