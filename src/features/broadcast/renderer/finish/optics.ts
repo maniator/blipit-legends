@@ -37,7 +37,7 @@ vec2 slideAt(vec2 uv, float z) {
   vec2 slide = (uv - (was.xy / was.w * 0.5 + 0.5)) * swing;
   return slide * min(1.0, 0.07 / max(length(slide), 1e-5));
 }
-/** The same for a slide, of which the shortest ones cannot be seen. */
-float streaks(vec2 slide) {
-  return smoothstep(0.0012, 0.0030, length(slide * vec2(lens.z / lens.w, 1.0)));
-}`;
+/** Length of a slide as a share of the picture's height. */
+float slid(vec2 slide) { return length(slide * vec2(lens.z / lens.w, 1.0)); }
+/** The same as letGo for a slide, of which the shortest ones cannot be seen. */
+float streaks(float far) { return smoothstep(0.0012, 0.0030, far); }`;

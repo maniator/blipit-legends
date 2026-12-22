@@ -28,7 +28,7 @@ void main() {
   }
   float soft = softness(z);
   // Whoever is shown sharp must not lend the blur behind any light.
-  float w = max(soft * letGo(soft * focus.y, park), streaks(slideAt(vUv, z)) * step(0.99, park));
+  float w = max(soft * letGo(soft * focus.y, park), streaks(slid(slideAt(vUv, z))) * step(0.99, park));
   gl_FragColor = vec4(min(c.rgb, vec3(12.0)), 1.0) * (w + 0.0005);
 }`;
 
@@ -108,12 +108,12 @@ void main() {
   float z = viewZ(vUv);
   float soft = softness(z) * focus.y;
 
-  float streak = plain.a > 0.99 ? streaks(slideAt(vUv, z)) : 0.0;
-  float smear = max(letGo(soft, min(plain.a, 1.0)), streak);
+  float far = plain.a > 0.99 ? slid(slideAt(vUv, z)) : 0.0;
+  float smear = max(letGo(soft, min(plain.a, 1.0)), streaks(far));
   if (smear > 0.0) {
     // Four looks between the pixels of the half-size blur cover one tile of its pattern. A slight
     // blur has little pattern, and would grow from looking that far.
-    vec2 reach = texel * mix(1.0, 2.0, max(streak, smoothstep(0.002, 0.005, soft)));
+    vec2 reach = texel * mix(1.0, 2.0, smoothstep(0.002, 0.005, max(soft, far * 0.4)));
     vec4 sum = vec4(0.0);
     for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
       sum += texture2D(smeared, vUv + (vec2(x, y) * 2.0 - 1.0) * reach);
