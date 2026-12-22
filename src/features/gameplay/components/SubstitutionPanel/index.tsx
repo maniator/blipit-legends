@@ -36,6 +36,8 @@ type Props = {
   pitcherRoles?: Record<string, PitchingRole>;
   /** Batters faced by the current pitcher (for fatigue display). */
   pitcherBattersFaced?: number;
+  /** Why nobody can be substituted yet; null when they can. */
+  waitReason?: string | null;
   onSubstitute: (payload: SubstitutePayload) => void;
   onClose: () => void;
 };
@@ -67,6 +69,7 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   substitutedOut = [],
   pitcherRoles = {},
   pitcherBattersFaced = 0,
+  waitReason = null,
   onSubstitute,
   onClose,
 }) => {
@@ -134,11 +137,13 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
         : "low";
 
   const handleBatterSub = () => {
+    if (waitReason) return;
     if (!hasBench || !selectedBenchId) return;
     onSubstitute({ kind: "batter", lineupIdx: selectedLineupIdx, benchPlayerId: selectedBenchId });
   };
 
   const handlePitcherChange = () => {
+    if (waitReason) return;
     if (!hasPitcherReplacement) return;
     onSubstitute({ kind: "pitcher", pitcherIdx: selectedPitcherIdx });
   };
@@ -151,6 +156,12 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
           ✕
         </CloseButton>
       </PanelHeader>
+
+      {waitReason && (
+        <EmptyNote role="status" data-testid="substitution-wait">
+          {waitReason}
+        </EmptyNote>
+      )}
 
       <Section>
         <SectionTitle>Batter Substitution</SectionTitle>
@@ -182,7 +193,11 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
                 </option>
               ))}
             </SelectField>
-            <ActionButton type="button" onClick={handleBatterSub} disabled={!selectedBenchId}>
+            <ActionButton
+              type="button"
+              onClick={handleBatterSub}
+              disabled={!selectedBenchId || waitReason !== null}
+            >
               Sub In
             </ActionButton>
           </Row>
@@ -222,7 +237,11 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
                     </option>
                   ))}
                 </SelectField>
-                <ActionButton type="button" onClick={handlePitcherChange}>
+                <ActionButton
+                  type="button"
+                  onClick={handlePitcherChange}
+                  disabled={waitReason !== null}
+                >
                   Change Pitcher
                 </ActionButton>
               </Row>

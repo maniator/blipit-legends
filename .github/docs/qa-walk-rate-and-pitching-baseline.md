@@ -1039,7 +1039,14 @@ Runs: two longer reviews measured a small drop, 4.75 to 4.59 (6,000 games) and 4
 **Strategies:** Contact's lead over Balanced shrinks by about 0.3 to 0.5 runs per game, because called
 strikes were what it avoided best. PR #320, which cuts its swinging strikes too, more than restores it.
 
-Teams without player ratings (`simHarness.test.ts`) go from 29.8% to 27.6% K and 3.3% to 3.0% BB. They
-can't be picked in the app.
+**Average-rated teams still walk too little.** Ratings are read as distance from 60, and the metrics and
+generated teams sit well below that. The two starter teams (Lakewood and Riverside) sit near it, and so
+does an unrated team. Looking strikeouts are fixed for all of them; the rest needs its own pass:
+
+| 1,000 games, starter teams | Before | After |
+| -------------------------- | ------ | ----- |
+| Strikeouts looking         | 59%    | 24%   |
+| K%                         | 28.6%  | 26.9% |
+| BB%                        | 4.7%   | 4.2%  |
 
 `customTeamMetrics.test.ts` now fails if K%, BB% or the looking share leaves its band.

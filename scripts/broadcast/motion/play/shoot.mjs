@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+/**
+ * Frames of planned plays in the real ballpark.
+ *
+ *   node scripts/broadcast/motion/play/shoot.mjs --scripts plays.json --out /tmp/play --play 11 \
+ *     --from 8 --to 12.5 --fps 30 [--close batter,25,6,1.5,0.95,22] [--size 960x540]
+ *
+ * `plays.json` is an array of `PlayScript`. `--close` is role, degrees from the way they face,
+ * metres, lens height, target height and field of view; without it the broadcast's cameras film.
+ * Runs on software rendering when no GPU is present, so it is slow and says nothing about speed.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+import { openPage } from "../models/open.mjs";
+
+const text = (value) => ({ type: "string", default: value });
+const { values } = parseArgs({
+  options: {
+    scripts: { type: "string" },
+    out: text("motion-play"),
+    play: text("1"),
+    from: text("0"),
+    to: text("1"),
+    fps: text("2"),
+    close: { type: "string" },
+    size: text("960x540"),
+    quality: text("medium"),
+  },
+});
+const plays = JSON.parse(readFileSync(values.scripts, "utf8"));
+const script = plays.find(({ event }) => event.seq === Number(values.play));
+if (!script) throw new Error(`No play ${values.play}`);
+const [width, height] = values.size.split("x").map(Number);
+const [role, angle, metres, lens, aim, fov] = values.close?.split(",") ?? [];
+const close = role
+  ? {
+      role,
+      angle: Number(angle),
+      metres: Number(metres),
+      height: Number(lens),
+      aim: Number(aim),
+      fov: Number(fov),
+    }
+  : null;
+
+mkdirSync(values.out, { recursive: true });
+const here = path.dirname(fileURLToPath(import.meta.url));
+const { page, close: shut } = await openPage(here, "plays");
+try {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(
+    ([first, quality, w, h]) => window.plays.open(first, quality, w, h),
+    [script, values.quality, width, height],
+  );
+  await page.evaluate((all) => void (window.script = all), script);
+  const [from, to, fps] = [values.from, values.to, values.fps].map(Number);
+  const count = Math.round((to - from) * fps) + 1;
+  for (let i = 0; i < count; i += 1) {
+    const image = await page.evaluate(
+      ([t, dt, shot]) => window.plays.frame(window.script, t, dt, shot),
+      [from + i / fps, 1 / fps, close],
+    );
+    const file = path.join(values.out, `${String(i).padStart(4, "0")}.jpg`);
+    writeFileSync(file, Buffer.from(image.split(",")[1], "base64"));
+  }
+  console.log(`${count} frames in ${values.out}`);
+} finally {
+  await shut();
+}

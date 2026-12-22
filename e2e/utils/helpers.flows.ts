@@ -27,7 +27,7 @@ export async function createDefaultCustomTeamsForTest(page: Page): Promise<void>
  */
 export async function startGameViaPlayBall(page: Page, options: GameConfig = {}): Promise<void> {
   await resetAppState(page);
-  await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
+  await importTeamsFixture(page, options.teamsFixture ?? "fixture-teams.json", { minTeams: 2 });
   await page.getByTestId("home-new-game-button").click();
   await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
 
@@ -63,7 +63,10 @@ export async function startGameViaPlayBall(page: Page, options: GameConfig = {})
   );
 
   await expect(setupSurface).not.toBeVisible({ timeout: 25_000 });
-  await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+  // Classic shows the scoreboard; 3D Broadcast replaces it with its own stage.
+  await expect(page.getByTestId("scoreboard").or(page.getByTestId("broadcast-stage"))).toBeVisible({
+    timeout: 15_000,
+  });
   await expectNoRawIdsVisible(page);
 }
 
