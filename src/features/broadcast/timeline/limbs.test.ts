@@ -35,6 +35,7 @@ const LIMITS: Record<keyof LegBends, readonly [least: number, most: number]> = {
   knee: [0, 150],
   ankle: [-75, 48],
   footTwist: [-94, 94],
+  footTilt: [-70, 70],
 };
 
 /** Moments at which a leg of someone running is bent further than a leg goes. */
