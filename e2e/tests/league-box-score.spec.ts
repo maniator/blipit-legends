@@ -50,4 +50,25 @@ test.describe("League box score", { tag: "@league" }, () => {
       .poll(async () => Math.abs((await lastGame.boundingBox())!.y - before))
       .toBeLessThan(3);
   });
+
+  test("opens from a team's results and goes back to where it was", async ({ page }) => {
+    await createAutogenSeason(page);
+    await page.getByTestId("simulate-day-button").click();
+    await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 60_000 });
+    await page.getByTitle("View team").first().click();
+    const teamPage = page.getByTestId("season-team");
+    const team = await teamPage.getByRole("heading", { level: 1 }).innerText();
+    const row = page.getByRole("table", { name: "Game results" }).getByRole("row").last();
+    await row.scrollIntoViewIfNeeded();
+    const before = (await row.boundingBox())!.y;
+
+    // Anywhere on the row, not only on the name.
+    await row.getByText(/^[WLT]$/).click();
+    await expect(page.getByTestId("box-line-score")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(team);
+
+    await page.getByRole("button", { name: `Back to ${team}` }).click();
+    await expect(teamPage).toBeVisible();
+    await expect.poll(async () => Math.abs((await row.boundingBox())!.y - before)).toBeLessThan(3);
+  });
 });

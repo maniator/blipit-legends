@@ -913,13 +913,13 @@ The PRD measures "no season ends stuck" and how many started seasons get finishe
 
 The owner on 2026-12-22: "From clicking on a team in a league, why cant I click player to see stats?" The team page only printed the names.
 
-- **Done when:** Every name on a league team's page opens that player, with this season's stats first and the career one tap away. Back returns to the page the reader came from. It also works for a player without games and for a deleted team.
+- **Done when:** Every name on a league team's page opens that player, with this season's stats first and the career one tap away. Back returns to the page the reader came from. It also works for a player without games and for a deleted team. With a mouse the rows stay close together ("their seems to be a large amount of spacing btw lines"); on a touch screen they are tall enough for a thumb.
 
 ### Story 19.18: A page for every finished league game
 
 The owner on 2026-12-22: "how do I see a game breakdown from the league history page?" and "on wider screen shouldn't I see the full team names?" A finished score in the schedule opened nothing, and a phone held sideways still showed three-letter names.
 
-- **Done when:** Every finished game in the schedule opens its own page, with runs by inning, batting and pitching for both teams, and the winning and losing pitcher. For older skipped games, where only the score was saved, the page says so. Player names open the page of 19.17. The schedule shows full team names wherever they fit.
+- **Done when:** Every finished game in the schedule opens its own page, with runs by inning, batting and pitching for both teams, and the winning and losing pitcher. For older skipped games, where only the score was saved, the page says so. Player names open the page of 19.17. The schedule shows full team names wherever they fit. The results on a team's page open the same pages, with full names too ("why cant I click to see the individual game stats?").
 - **Left for the new engine:** errors, the order in which substitutes came in, and saves, which today's records don't have (18.9 and 18.10)
 
 ### Story 19.19: Team salaries and a payroll limit

@@ -6,16 +6,28 @@ import type {
   SeasonPlayerStateRecord,
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
+import TeamName from "@feat/leagues/components/TeamName";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
+import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
+import {
+  type GameBreakdownLocationState,
+  gameBreakdownPath,
+} from "@feat/leagues/utils/gameBreakdownPath";
 import { seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
+import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import StatusPill from "@shared/components/StatusPill";
 import { useNavigate, useParams } from "react-router";
 
-import { PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
+import { GameLink, PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
+
+const UNKNOWN_OPPONENT: SeasonTeamNames = { full: "Opponent", short: "OPP" };
+
+const gameRowId = (gameId: string) => `team-game-${gameId}`;
 
 /** A player's name and position, which open the player's stats. */
 const RosterPlayer: React.FunctionComponent<{ id: unknown; name: string; role: string }> = ({
@@ -75,23 +87,22 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     [seasonTeams, seasonTeamId],
   );
 
-  // Build lookup: seasonTeamId → abbreviation from rosterSnapshot
-  const abbrById = React.useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const t of seasonTeams) {
-      const snap = t.rosterSnapshot as Record<string, unknown>;
-      const abbrev =
-        typeof snap.abbreviation === "string"
-          ? snap.abbreviation
-          : typeof snap.name === "string"
-            ? snap.name.slice(0, 3).toUpperCase()
-            : t.id.slice(0, 3);
-      map[t.id] = abbrev;
-    }
-    return map;
-  }, [seasonTeams]);
+  const teamNamesById = React.useMemo(
+    () => new Map(seasonTeams.map((team) => [team.id, seasonTeamNames(team)])),
+    [seasonTeams],
+  );
 
-  if (loading || gamesLoading || playerStatesLoading) {
+  const allLoaded = !loading && !gamesLoading && !playerStatesLoading;
+  const { pageRef, rememberSpot } = useReturnToSpot(allLoaded ? games.length : 0);
+
+  const handleOpenGame = (event: React.MouseEvent, gameId: string) => {
+    // The second tap of a double tap would open the page twice, and Back would seem stuck.
+    if (event.detail > 1) event.preventDefault();
+    const opensElsewhere = event.ctrlKey || event.metaKey || event.shiftKey;
+    if (!opensElsewhere) rememberSpot(gameRowId(gameId));
+  };
+
+  if (!allLoaded) {
     return (
       <PageContainer data-testid="season-team">
         <PageHeader>
@@ -163,7 +174,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     : [];
 
   return (
-    <PageContainer data-testid="season-team">
+    <PageContainer ref={pageRef} data-testid="season-team">
       <PageHeader>
         <BackBtn
           type="button"
@@ -260,29 +271,42 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
           </thead>
           <tbody>
             {completedGames.map((g) => {
-              const bs = g.boxscore as Record<string, unknown> | null | undefined;
-              const homeScore = bs && typeof bs.homeScore === "number" ? bs.homeScore : null;
-              const awayScore = bs && typeof bs.awayScore === "number" ? bs.awayScore : null;
               const isHome = g.homeSeasonTeamId === seasonTeamId;
-              const oppId = isHome ? g.awaySeasonTeamId : g.homeSeasonTeamId;
-              const oppAbbr = abbrById[oppId] ?? "OPP";
-              const myScore = isHome ? homeScore : awayScore;
-              const oppScore = isHome ? awayScore : homeScore;
+              const opponent =
+                teamNamesById.get(isHome ? g.awaySeasonTeamId : g.homeSeasonTeamId) ??
+                UNKNOWN_OPPONENT;
+              const finalScore = finalScoreOf(g);
+              const myScore = isHome ? finalScore?.homeScore : finalScore?.awayScore;
+              const oppScore = isHome ? finalScore?.awayScore : finalScore?.homeScore;
 
               let result: "W" | "L" | "T" = "T";
-              if (myScore !== null && oppScore !== null) {
+              if (myScore !== undefined && oppScore !== undefined) {
                 if (myScore > oppScore) result = "W";
                 else if (myScore < oppScore) result = "L";
               }
 
-              const scoreDisplay =
-                myScore !== null && oppScore !== null ? `${myScore}–${oppScore}` : "—";
+              const day = g.gameDay + 1;
+              const score = finalScore ? `${myScore}–${oppScore}` : "—";
+              const state: GameBreakdownLocationState = { fromTeam: seasonTeamName(teamRecord) };
 
               return (
-                <ResultsTr key={g.id}>
-                  <ResultsTd>{g.gameDay + 1}</ResultsTd>
-                  <ResultsTd>{oppAbbr}</ResultsTd>
-                  <ResultsTd>{scoreDisplay}</ResultsTd>
+                <ResultsTr key={g.id} id={gameRowId(g.id)}>
+                  <ResultsTd>{day}</ResultsTd>
+                  <ResultsTd>
+                    {finalScore ? (
+                      <GameLink
+                        to={gameBreakdownPath(season.id, g.id)}
+                        state={state}
+                        onClick={(event) => handleOpenGame(event, g.id)}
+                        aria-label={`Day ${day}, ${opponent.full}, ${score}. Open the box score`}
+                      >
+                        <TeamName names={opponent} />
+                      </GameLink>
+                    ) : (
+                      <TeamName names={opponent} />
+                    )}
+                  </ResultsTd>
+                  <ResultsTd>{score}</ResultsTd>
                   <ResultsTd>
                     <ResultChip $result={result}>{result}</ResultChip>
                   </ResultsTd>

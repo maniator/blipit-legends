@@ -178,6 +178,14 @@ test.describe("League Mode", () => {
       await expect(teamPage).toBeVisible();
       const teamAddress = page.url();
 
+      // The rows are close together for a mouse, and tall enough for a thumb on a touch screen.
+      const mouse = await page.evaluate(() => matchMedia("(hover: hover)").matches);
+      for (const link of await teamPage.getByRole("listitem").getByRole("link").all()) {
+        const { height = 0 } = (await link.boundingBox()) ?? {};
+        expect(height).toBeGreaterThanOrEqual(mouse ? 24 : 43);
+        if (mouse) expect(height).toBeLessThanOrEqual(32);
+      }
+
       const playerPage = page.getByTestId("season-player");
       // The first hitter played on the first day; a team's last reliever may not have.
       await page.getByRole("list", { name: "Starting lineup" }).getByRole("link").first().click();
