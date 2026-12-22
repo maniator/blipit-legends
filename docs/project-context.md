@@ -25,6 +25,7 @@
 - **`@storage/*` alias** — always import from `@storage/db`, `@storage/types`, `@storage/hash`, `@storage/generateId`, `@storage/saveIO`; never relative paths across directories.
 - **`generateId.ts` is the only source of DB IDs** — use `generateTeamId()`, `generatePlayerId()`, `generateSaveId()`. Never `Date.now()` or `Math.random()` for IDs.
 - **`fnv1a` hash from `@storage/hash`** — never reimplement it.
+- **Rules for teams, stats and seasons live in `packages/league`** (`@blipit/league`). They get IDs and times handed in, and never touch the database. Files in `src/` that only re-export them are old import paths.
 - **`announce.ts` is a barrel re-export** — always import from `@feat/gameplay/utils/announce`; never import directly from `tts.ts` or `audio.ts`.
 
 ### Styling Rules
