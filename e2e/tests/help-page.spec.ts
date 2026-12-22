@@ -12,7 +12,7 @@ const TOPIC_COUNT = 13;
 
 const topicPaths = (page: Page): Promise<string[]> =>
   page
-    .locator("main .sl-link-card a")
+    .locator("main .topic-card a")
     .evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
 
 test.describe("Help pages", () => {
