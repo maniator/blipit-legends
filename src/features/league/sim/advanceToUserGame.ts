@@ -36,7 +36,8 @@ export interface AdvanceToUserGameInput {
 export interface AdvanceToUserGameResult {
   /**
    * The seasonGameId of the next game involving the user's team,
-   * or null if the season is complete (no more pending games).
+   * or null if the user has no games left. Every other game has then been
+   * simulated too, unless one is stuck in progress.
    */
   nextGameId: string | null;
   gamesSimulated: number;
@@ -44,7 +45,8 @@ export interface AdvanceToUserGameResult {
 
 /**
  * Advances the season by simulating all scheduled games that precede the
- * user's next game, then returns the user's next game ID.
+ * user's next game, then returns the user's next game ID. When the user has no
+ * games left, the rest of the schedule is simulated.
  */
 export async function advanceToUserGame(
   input: AdvanceToUserGameInput,
@@ -84,19 +86,17 @@ export async function advanceToUserGame(
       (g) => g.homeSeasonTeamId === userSeasonTeamId || g.awaySeasonTeamId === userSeasonTeamId,
     );
 
-    if (!nextUserGame) {
-      // User has no more games — season is functionally complete for this team.
-      return { nextGameId: null, gamesSimulated };
-    }
+    // Find games that must be simulated before the user's next game. Once the user has
+    // no games left that is every remaining game, so the standings are final.
+    const headlessBefore = nextUserGame
+      ? sorted.filter(
+          (g) =>
+            g.gameDay < nextUserGame.gameDay ||
+            (g.gameDay === nextUserGame.gameDay && g.id < nextUserGame.id),
+        )
+      : sorted;
 
-    // Find games that must be simulated before the user's next game.
-    const headlessBefore = sorted.filter(
-      (g) =>
-        g.gameDay < nextUserGame.gameDay ||
-        (g.gameDay === nextUserGame.gameDay && g.id < nextUserGame.id),
-    );
-
-    if (headlessBefore.length === 0) {
+    if (nextUserGame && headlessBefore.length === 0) {
       // Nothing to sim — user's game is next.
       return { nextGameId: nextUserGame.id, gamesSimulated };
     }
@@ -129,7 +129,7 @@ export async function advanceToUserGame(
         `[advanceToUserGame] No progress — ${headlessBefore.length} game(s) stuck ` +
           "(in_progress or not_found). Call resetStaleInProgressGames() and retry.",
       );
-      return { nextGameId: nextUserGame.id, gamesSimulated };
+      return { nextGameId: nextUserGame?.id ?? null, gamesSimulated };
     }
   }
 }

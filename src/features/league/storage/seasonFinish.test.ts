@@ -1,0 +1,152 @@
+/**
+ * How a season ends, with real headless games: however the last game is played, every
+ * game counts and a champion is crowned.
+ */
+import "fake-indexeddb/auto";
+
+import { _resetLockCacheForTests } from "@feat/customTeams/storage/customTeamStore";
+import { deriveStandings } from "@feat/league/utils/deriveStandings";
+import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
+import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { type BallgameDb, getDb } from "@storage/db";
+import { createTestDb } from "@test/helpers/db";
+
+import { makeLeagueStore } from "./leagueStore";
+import type { SeasonGameRecord, SeasonRecord } from "./types";
+
+vi.mock("@storage/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@storage/db")>()),
+  getDb: vi.fn(),
+}));
+
+const SEASON_ID = "s_finish";
+const [USER, A, B, C] = ["st_user", "st_a", "st_b", "st_c"];
+
+let db: BallgameDb;
+let store: ReturnType<typeof makeLeagueStore>;
+
+const addGame = (id: string, gameDay: number, home: string, away: string) =>
+  db.seasonGames.insert({
+    id,
+    seasonId: SEASON_ID,
+    gameDay,
+    homeSeasonTeamId: home,
+    awaySeasonTeamId: away,
+    seriesId: `ser_${id}`,
+    status: "scheduled",
+    boxscore: null,
+    derivedSeed: id,
+    completedAt: null,
+    claimedBy: null,
+  });
+
+const readSeason = async () =>
+  (await db.seasons.findOne(SEASON_ID).exec())!.toJSON() as unknown as SeasonRecord;
+
+const pendingCount = async () =>
+  (await store.getSeasonGames(SEASON_ID)).filter((g) => g.status !== "completed").length;
+
+const standingsLeader = async () => {
+  const games = await store.getSeasonGames(SEASON_ID, "completed");
+  return deriveStandings(games as SeasonGameRecord[], [USER, A, B, C])[0].seasonTeamId;
+};
+
+beforeEach(async () => {
+  db = await createTestDb(getRxStorageMemory());
+  vi.mocked(getDb).mockResolvedValue(db);
+  store = makeLeagueStore(() => Promise.resolve(db));
+  await db.seasons.insert({
+    id: SEASON_ID,
+    name: "Finish",
+    status: "active",
+    createdAt: 1,
+    preset: "mini",
+    seasonLength: "sprint",
+    masterSeed: "finish",
+    leagues: [{ id: "lg", name: "League", teamIds: ["ct_u", "ct_a"], dhEnabled: false }],
+    currentGameDay: 0,
+    rulesetVersion: 1,
+  });
+  await db.seasonTeams.bulkInsert(
+    [USER, A, B, C].map((id) => ({
+      id,
+      seasonId: SEASON_ID,
+      customTeamId: `ct_${id}`,
+      leagueId: "lg",
+      rosterSnapshot: { pitchers: [] },
+      wins: 0,
+      losses: 0,
+      ties: 0,
+      runDifferential: 0,
+    })),
+  );
+});
+
+afterEach(async () => {
+  _resetLockCacheForTests();
+  await db.close();
+});
+
+describe("season finish", () => {
+  it("plays the other teams' remaining games before a managed season ends", async () => {
+    await addGame("sg_1_user", 0, USER, A);
+    await addGame("sg_2_other", 0, B, C);
+    await addGame("sg_3_other", 1, B, A);
+
+    const before = await store.advanceSeason({ seasonId: SEASON_ID, userSeasonTeamId: USER });
+    expect(before).toMatchObject({ nextGameId: "sg_1_user", seasonComplete: false });
+    await applySeasonGameResult(db, "sg_1_user", { homeScore: 2, awayScore: 1 });
+    expect((await readSeason()).status).toBe("active");
+
+    const after = await store.advanceSeason({ seasonId: SEASON_ID, userSeasonTeamId: USER });
+
+    expect(after).toEqual({ nextGameId: null, gamesSimulated: 2, seasonComplete: true });
+    expect(await pendingCount()).toBe(0);
+    const season = await readSeason();
+    expect(season.status).toBe("complete");
+    expect(season.championTeamId).toBe(await standingsLeader());
+  });
+
+  it("does not end a managed season while a game is stuck in progress", async () => {
+    await addGame("sg_1_other", 0, B, C);
+    await db.seasonGames.findOne("sg_1_other").patch({ status: "in_progress" });
+
+    const result = await store.advanceSeason({ seasonId: SEASON_ID, userSeasonTeamId: USER });
+
+    expect(result).toEqual({ nextGameId: null, gamesSimulated: 0, seasonComplete: false });
+    expect((await readSeason()).status).toBe("active");
+  });
+
+  it("crowns a champion as soon as the last game has been watched", async () => {
+    await addGame("sg_1", 0, A, B);
+
+    await applySeasonGameResult(db, "sg_1", { homeScore: 1, awayScore: 5 });
+
+    expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: B });
+  });
+
+  it("crowns a champion for a season already left without one, on the next simulated day", async () => {
+    await addGame("sg_1", 0, A, B);
+    await db.seasonGames.findOne("sg_1").patch({
+      status: "completed",
+      boxscore: { homeScore: 4, awayScore: 0 },
+    });
+
+    expect(await store.simulateNextDay(SEASON_ID)).toEqual({
+      gamesSimulated: 0,
+      seasonComplete: true,
+    });
+    expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: A });
+  });
+
+  it("leaves an abandoned season alone", async () => {
+    await addGame("sg_1", 0, A, B);
+    await db.seasons.findOne(SEASON_ID).patch({ status: "abandoned" });
+
+    await applySeasonGameResult(db, "sg_1", { homeScore: 4, awayScore: 0 });
+
+    expect((await readSeason()).status).toBe("abandoned");
+  });
+});
