@@ -1,3 +1,4 @@
+import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { Hit } from "@shared/constants/hitTypes";
 import { describe, expect, it } from "vitest";
 
@@ -86,6 +87,14 @@ describe("createFreshGameState", () => {
 });
 
 describe("backfillRestoredState", () => {
+  it("keeps a saved crew, and leaves umpires unset on saves that never had one", () => {
+    const umpires = umpiresForSeed("abc");
+    const saved = JSON.parse(JSON.stringify({ ...createFreshGameState(["A", "B"]), umpires }));
+    expect(backfillRestoredState(saved).umpires).toEqual(umpires);
+    delete saved.umpires;
+    expect(backfillRestoredState(saved).umpires).toBeUndefined();
+  });
+
   it("backfills rbi from runs when rbi is missing", () => {
     const entry: PlayLogEntry = {
       inning: 1,

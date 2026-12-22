@@ -1,11 +1,31 @@
 import * as React from "react";
 
-import { whyFailed } from "@feat/broadcast/downloadProblem";
+import { openVisit, visitFailed } from "@feat/broadcast/analytics/visit";
+import { failureReason, whyFailed } from "@feat/broadcast/downloadProblem";
 
 import type BroadcastStage from "../BroadcastStage";
 
 type Stage = typeof BroadcastStage;
 type Props = React.ComponentProps<Stage>;
+
+/** Reports a crash of the 3D view and passes it on to whoever handles it. */
+class ReportCrash extends React.Component<
+  React.PropsWithChildren,
+  { crash: { error: unknown } | null; reported: boolean }
+> {
+  state = { crash: null as { error: unknown } | null, reported: false };
+  static getDerivedStateFromError = (error: unknown) => ({ crash: { error } });
+  componentDidCatch(error: unknown): void {
+    visitFailed(failureReason(error));
+    this.setState({ reported: true });
+  }
+  render(): React.ReactNode {
+    const { crash, reported } = this.state;
+    // Throwing before the report went out would skip it.
+    if (crash && reported) throw crash.error;
+    return crash ? null : this.props.children;
+  }
+}
 
 /**
  * Downloads the 3D view when it is first asked for. Unlike `React.lazy`, a failed download is
@@ -19,15 +39,26 @@ const BroadcastGate: React.FunctionComponent<Props> = (props) => {
   });
   React.useEffect(() => {
     let wanted = true;
+    const leave = openVisit();
     import("../BroadcastStage").then(
       (module) => wanted && setLoaded(() => module.default),
-      (error: unknown) => wanted && report.current(whyFailed(error)),
+      (error: unknown) => {
+        if (!wanted) return;
+        visitFailed(failureReason(error));
+        report.current(whyFailed(error));
+      },
     );
     return () => {
       wanted = false;
+      leave();
     };
   }, []);
-  return Loaded ? <Loaded {...props} /> : null;
+  if (!Loaded) return null;
+  return (
+    <ReportCrash>
+      <Loaded {...props} />
+    </ReportCrash>
+  );
 };
 
 export default BroadcastGate;
