@@ -32,11 +32,13 @@ def bake(parts):
         "glove": ("hand", "glove"), "mitt": ("hand", "mitt"),
     }  # fmt: skip
     base = tree([parts[n] for n in OUTFIT])
+    # The bare arms are thicker than the sleeves that were draped without them.
+    armless = tree([parts[n] for n in OUTFIT if n not in ("arm", "hand")])
     for part in parts.values():
         if part.name in ("bat", "eyes", "mask"):
             part.ao = np.ones(len(part.v))
             continue
-        bvh = base
+        bvh = armless if part.name == "jersey" else base
         if part.name not in OUTFIT:
             old, new = wearing.get(part.name, (None, part.name))
             bvh = tree([parts[n] for n in OUTFIT if n != old] + [parts[new]])

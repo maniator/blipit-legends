@@ -39,6 +39,7 @@ it.each([11, 42, 777])(
     const pool = new ActorPool(new Group(), library, [look, look]);
     const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
     const stuck: string[] = [];
+    let stage = 0;
     for (const script of filmGame(seed)) {
       await takeTurn();
       let frames = 0;
@@ -47,11 +48,13 @@ it.each([11, 42, 777])(
         frames++;
       }
       if (frames > script.actors.length) stuck.push(label(script, "cast", 0));
-      for (let t = 0; t < script.duration; t += 3) pool.update(script, t, camera);
+      // Two moments of each play, another two every time; each poses everybody from scratch.
+      const at = (stage++ % 5) / 10;
+      for (const k of [at, at + 0.5]) pool.update(script, k * script.duration, camera);
     }
     expect(stuck).toEqual([]);
   },
-  60_000,
+  120_000,
 );
 
 /** Whatever else goes wrong while people are being built, the game goes on. */

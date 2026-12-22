@@ -5,7 +5,7 @@ import type { Pacing, PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, expect, it, vi } from "vitest";
 
 import { filmGame } from "../regressions/games.testHelper";
-import { sampleActor, sampleRoot, sampleSpareBall, toWorld, turnBy } from "./sampling";
+import { bodyAt, sampleActor, sampleRoot, sampleSpareBall, toWorld, turnBy } from "./sampling";
 import { castFor } from "./stage";
 import type * as Warmups from "./warmups";
 
@@ -169,8 +169,7 @@ it("moves nobody faster than they can run", () => {
     for (const track of script.actors) {
       let was: Vec3 | null = null;
       for (let t = track.visible[0]; t < Math.min(releaseOf(script), track.visible[1]); t += step) {
-        const { root, scale, pose } = sampleActor(track, t);
-        const now = toWorld(root, scale, pose.pelvis);
+        const now = toWorld(sampleRoot(track, t), track.physique.height, bodyAt(track, t).pelvis);
         const speed = was ? Math.hypot(now[0] - was[0], now[2] - was[2]) / step : 0;
         if (speed > 8) problems.push(`${label(script, track.role, t)}: ${speed.toFixed(1)} m/s`);
         was = now;
