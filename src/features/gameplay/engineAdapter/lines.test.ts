@@ -123,7 +123,8 @@ describe("how the end of a game is told", () => {
         now.bases[2] = { id: "H9", pitcher: "A-arm1", earned: true };
         now.teams[1].up = 0;
       });
-      // The home team can only win in its own half from here.
+      // The home team can only win in its own half from here. Why the computer stole on the last
+      // pitch is told before this line, never after it.
       if (score[1] > score[0]) walkOffs++;
       expect(line).toBe(
         score[1] > score[0] ? "Walk-off! Hosts win!" : "That's the ball game! Visitors win!",

@@ -173,7 +173,7 @@ class Teller {
     const pulledBack = ["ball", "calledStrike", "hitBatter"].includes(play.call ?? "");
     const whole: Play = { ...play, bunt: play.squared && !pulledBack, over };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
-    this.lines.push(...playLines(whole, before), ...ending, ...this.reasons);
+    this.lines.push(...playLines(whole, before), ...this.reasons, ...ending);
     this.reasons = [];
     this.events.push(...pitchEvents(whole, before, this.view));
   }
