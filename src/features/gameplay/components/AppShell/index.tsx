@@ -12,12 +12,30 @@ import { AppVolumeBar } from "./styles";
 
 export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } from "@storage/types";
 
+/** Remembers a game to resume while the player is on the help site, which is outside the app. */
+const RESUME_KEY = "resumeAfterHelp";
+
+/** Browsers can block storage. Then only the Resume button is lost. */
+const withStorage = <T,>(action: (storage: Storage) => T): T | undefined => {
+  try {
+    return action(sessionStorage);
+  } catch {
+    return undefined;
+  }
+};
+
 const AppShell: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
   // True only once a real game session has been started or loaded — gates Resume.
-  const [hasActiveSession, setHasActiveSession] = React.useState(false);
+  const [hasActiveSession, setHasActiveSession] = React.useState(
+    () => withStorage((storage) => storage.getItem(RESUME_KEY)) === "1",
+  );
+  // Good for one return only: a later reload may find that game deleted.
+  React.useEffect(() => {
+    withStorage((storage) => storage.removeItem(RESUME_KEY));
+  }, []);
   // True once at least one completed game has been persisted or a game just ended — gates Career Stats.
   const [hasCareerStats, setHasCareerStats] = React.useState(false);
 
@@ -94,8 +112,9 @@ const AppShell: React.FunctionComponent = () => {
   }, [navigate]);
 
   const handleHelp = React.useCallback(() => {
+    if (hasActiveSession) withStorage((storage) => storage.setItem(RESUME_KEY, "1"));
     navigate("/help");
-  }, [navigate]);
+  }, [navigate, hasActiveSession]);
 
   const handleContact = React.useCallback(() => {
     navigate("/contact");

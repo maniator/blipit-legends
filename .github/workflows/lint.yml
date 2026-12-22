@@ -62,6 +62,9 @@ jobs:
       - name: Typecheck E2E tests
         run: yarn typecheck:e2e
 
+      - name: Typecheck help site
+        run: yarn typecheck:help
+
       - name: Check for empty commits
         if: github.event_name == 'pull_request'
         run: |
