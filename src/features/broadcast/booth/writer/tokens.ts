@@ -103,6 +103,7 @@ export const viewTokens = (view: BoothView): Tokens => {
     lead: lead > 0 ? spell(lead) : undefined,
     leadRuns: lead > 0 ? plural(lead, "run") : undefined,
     runners: runnersPhrase(view),
+    loneBase: view.runnersOn === 1 ? BASE_WORDS[state.baseLayout.findIndex(Boolean)] : undefined,
     line: todayLine(view),
     ifWalkedOnly: flag(view.line.atBats === 0 && view.line.walks === 1),
     pitches: view.pitches > 0 ? spell(view.pitches) : undefined,
