@@ -76,15 +76,22 @@ export const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>):
   return [...new Set(known)].filter((id): id is string => id !== null && !busy.has(id));
 };
 
-/** Places that people without a name may fill: only as many as there are faces left for. */
-const namelessFrom = (state: State, team: 0 | 1): number => {
+/** Fewer people than this in a dugout look like nobody is there. */
+const COMPANY = 5;
+
+/**
+ * Places that people without a name may fill: as many as there are faces left for. A dugout that
+ * would be all but empty gets them anyway, and a face twice is the smaller flaw.
+ */
+const namelessFrom = (state: State, team: 0 | 1, waiting: number): number => {
   const named = new Set([
     ...(state.lineupOrder?.[team] ?? []),
     ...(state.rosterPitchers?.[team] ?? []),
     ...(state.rosterBench?.[team] ?? []),
     ...(state.substitutedOut?.[team] ?? []),
   ]);
-  return SEATS - Math.max(0, Math.min(NAMELESS, PLAYER_FACES - named.size));
+  const wanted = Math.max(PLAYER_FACES - named.size, COMPANY - waiting);
+  return SEATS - Math.max(0, Math.min(NAMELESS, wanted));
 };
 
 /**
@@ -116,7 +123,7 @@ const seatPlan = (
   });
   const standing = waiting.filter((id) => !seated.includes(id));
   for (const place of FAVOURITES) if (free(place)) seated[place] = standing.shift();
-  const from = namelessFrom(state, team);
+  const from = namelessFrom(state, team, waiting.length);
   return seated.map(
     (id, i) => id ?? (i === kept || (i < from && before[i] !== null) ? undefined : null),
   );

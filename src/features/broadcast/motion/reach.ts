@@ -25,6 +25,7 @@ import {
   dot,
   fromYawPitchRoll,
   length,
+  lerp,
   normalize,
   perpendicular,
   reject,
@@ -150,19 +151,19 @@ const easeWrist = (
 
 /**
  * Leans, steps the hips over and sinks until the arm on this side is long enough for where its
- * hand is wanted. `both` hands stay put when they hold one bat.
+ * hand is wanted. `both` hands stay put when they hold one bat. `limit` is how far the arm may go.
  */
 export const leanInto = (
   pose: BodyPose,
   side: Side,
-  { both = false }: { both?: boolean } = {},
+  { both = false, limit = ARM_LIMIT }: { both?: boolean; limit?: number } = {},
 ): BodyPose => {
   const wrist = side === "l" ? pose.handL : pose.handR;
   let next = pose;
   for (let i = 0; i < 4; i += 1) {
     const shoulder = shoulderOf(solveTorso(next, REST_SKELETON), side, wrist);
     const line = sub(wrist, shoulder);
-    const short = length(line) - ARM_LIMIT;
+    const short = length(line) - limit;
     if (short <= 0.001) break;
     const pull = scale(normalize(line), short);
     const shift = legsAllow(next, [pull[0], clamp(pull[1], -0.25, 0.12), pull[2]]);
@@ -214,5 +215,10 @@ export const applyReach = (
     eased = { dir, palm: normalize(reject(add(eased.palm, next.palm), dir), next.palm) };
     wrist = wristFor(eased);
   }
-  return leanInto(withHand(pose, side, { ...eased, wrist }), side);
+  // A hand that was already held out farther than the arm goes comes in with the reach, not at once.
+  const out = length(
+    sub(before.wrist, shoulderOf(solveTorso(pose, REST_SKELETON), side, before.wrist)),
+  );
+  const limit = lerp(Math.max(ARM_LIMIT, out), ARM_LIMIT, clamp(weight, 0, 1));
+  return leanInto(withHand(pose, side, { ...eased, wrist }), side, { limit });
 };

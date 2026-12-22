@@ -27,14 +27,21 @@ export const handleSimAction = (
 
   switch (action.type) {
     case "hit": {
-      const p = action.payload as { battedBallType: BattedBallType; strategy?: Strategy };
+      const p = action.payload as {
+        battedBallType: BattedBallType;
+        strategy?: Strategy;
+        pitchType?: PitchType;
+      };
       const strategy: Strategy = p?.strategy ?? "balanced";
       // Count this pitch (ball in play) before resolving the hit.
       const stateWithPitch = incrementPitchCount(state);
       // Saves restore from stateSnapshot (not event replay), so all "hit" actions
       // in active play carry a battedBallType — no legacy hitType fallback needed.
       return checkWalkoff(
-        handleBallInPlay(p.battedBallType, stateWithPitch, log, { strategy }),
+        handleBallInPlay(p.battedBallType, stateWithPitch, log, {
+          strategy,
+          pitch: { pitchType: p.pitchType },
+        }),
         log,
       );
     }

@@ -1,5 +1,5 @@
 import { distance, dugoutDoor, dugoutSpot, FIRST } from "@feat/broadcast/field/geometry";
-import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
+import { getMotionInfo, REST_SKELETON, solvePose } from "@feat/broadcast/motion";
 import { jointPositions } from "@feat/broadcast/motion/solver";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -7,13 +7,14 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { makeMatchupState, playGame, playUntil } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { isSlide } from "../baserunning";
 import { buildPlayScript } from "../buildScript";
 import { handPoint, sampleActor, sampleBall, sampleRoot } from "../sampling";
 import type { Stage } from "../stage";
 import { stageAfter } from "../stage";
 import type { ActorTrack, Pacing, PlayScript } from "../types";
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 400_000 });
 
 type Shown = Exclude<Pacing, "instant">;
 type Wanted = (event: PlayEvent) => boolean;
@@ -21,6 +22,9 @@ type Wanted = (event: PlayEvent) => boolean;
 const homer: Wanted = (e) => e.kind === "pitch" && e.result === "homerun" && !e.endsGame;
 const slam: Wanted = (e) => homer(e) && e.kind === "pitch" && e.runs === 4;
 const over: Wanted = (e) => (e.kind === "pitch" || e.kind === "steal") && e.endsGame;
+/** The team at bat won it. */
+const walkOff: Wanted = (e) =>
+  over(e) && "battingTeam" in e && e.after.score[e.battingTeam] > e.after.score[1 - e.battingTeam];
 
 /** The scripts of a game that answer to `wanted`, each following on from the play before it. */
 const film = async (
@@ -87,19 +91,16 @@ describe("celebrations", () => {
     for (const seed of [9, 10, 11, 5, 777]) all.push(...(await film(seed, wanted)));
     // Grand slams are rare: as many more games as it takes to see one.
     if (!all.some(({ event }) => slam(event))) {
-      const more = playUntil(90, { wanted: slam, count: 1 }).length - 1;
-      all.push(...(await film(90 + more, slam)));
+      const more = playUntil(300, { wanted: slam, count: 1 }).length - 1;
+      all.push(...(await film(300 + more, slam)));
     }
-    for (const seed of [3, 26, 35]) all.push(...(await film(seed, over, { late: true })));
+    for (let seed = 3; seed < 40 && only(all, walkOff).length < 4; seed++)
+      all.push(...(await film(seed, over, { late: true })));
     homers = only(all, homer);
     slams = only(all, slam);
     const ends = only(all, over);
-    const walked = ({ event }: PlayScript) =>
-      event.kind !== "session" &&
-      "battingTeam" in event &&
-      event.after.score[event.battingTeam] > event.after.score[1 - event.battingTeam];
-    walkOffs = ends.filter(walked);
-    wins = ends.filter((script) => !walked(script));
+    walkOffs = only(ends, walkOff);
+    wins = ends.filter(({ event }) => !walkOff(event));
   });
 
   it("covers every kind of big moment", () => {
@@ -259,6 +260,9 @@ describe("celebrations", () => {
         .filter(({ from, to }) => to === "home" && from !== "batter")
         .map(({ from }) => {
           const track = actors.find((a) => a.role === `runner_${(from as number) + 1}`)!;
+          // Whoever slides in touches the plate long before the hips are near it.
+          const slide = track.segments.find(({ motion, t0 }) => isSlide(motion) && t0 < revealAt);
+          if (slide) return slide.t0 - slide.offset + getMotionInfo(slide.motion).markers.touch!;
           let t = 0;
           while (t < 60 && distance(at(track, t), [0, 0]) > 0.6) t += 0.02;
           return t;
@@ -310,6 +314,28 @@ describe("celebrations", () => {
           expect(blocks, `${label(script)} ${track.role} ${(t - home).toFixed(1)}`).toBe(false);
         }
     }
+  });
+
+  it("gives everyone on a home run trot room to pass the infielders", () => {
+    const close: string[] = [];
+    for (const script of only(all, homer)) {
+      if (script.event.kind !== "pitch") continue;
+      const infield = script.actors.filter(({ role }) => /^(1B|2B|SS|3B)$/.test(role));
+      const trotting = script.actors.filter(({ role }) => /^(batter|runner_)/.test(role));
+      for (const runner of trotting)
+        for (let t = script.revealAt - 4; t < script.duration; t += 0.1) {
+          // Past the last bag they are home, among the others.
+          if (!shownAt(runner, t) || distance(at(runner, t), [0, 0]) < 6) continue;
+          for (const fielder of infield) {
+            const metres = distance(at(runner, t), at(fielder, t));
+            if (metres < 1)
+              close.push(
+                `${label(script)} ${runner.role} ${fielder.role} ${t.toFixed(1)} ${metres.toFixed(2)}`,
+              );
+          }
+        }
+    }
+    expect(close).toEqual([]);
   });
 
   it("leaves nobody standing inside anybody else", () => {

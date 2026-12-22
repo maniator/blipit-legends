@@ -13,6 +13,7 @@ import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
 
+import { Laundry } from "./dirt";
 import { personId } from "./rosters";
 
 interface Entry {
@@ -61,6 +62,7 @@ export class ActorPool {
     private readonly root: Object3D,
     private readonly library: CharacterLibrary,
     private readonly looks: readonly [TeamLook, TeamLook],
+    private readonly laundry = new Laundry(),
   ) {}
 
   private specFor(track: ActorTrack, script: PlayScript): CharacterSpec {
@@ -155,6 +157,7 @@ export class ActorPool {
       const follows = this.current && this.current.event.seq < script.event.seq;
       this.earlier = follows ? this.current : null;
       this.current = script;
+      this.laundry.watch(script);
     }
     const surroundings = { ball: sampleBall(script, time), earlier: this.earlier };
     for (const track of script.actors) {
@@ -163,6 +166,7 @@ export class ActorPool {
       if (time < SETTING_UP && !this.entries.has(keyOf(track))) continue;
       const entry = this.entryFor(track, script);
       entry.usedAt = this.frameNumber;
+      entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
       const distance = this.place(entry.character, track, time, camera);
       if (distance < FACES_WITHIN)
         entry.character.setFace?.(faceFor(script, track, time, surroundings));

@@ -39,6 +39,7 @@ const CareerStatsPage: React.FunctionComponent = () => {
     pitchingRows,
     rbiLeader,
     savesLeader,
+    selectTeam,
     selectableTeamIds,
     selectedCustomTeam,
     selectedTeamId,
@@ -88,7 +89,7 @@ const CareerStatsPage: React.FunctionComponent = () => {
               id="career-stats-team-select"
               data-testid="career-stats-team-select"
               value={selectedTeamId}
-              onChange={(event) => navigate(`/stats/${encodeURIComponent(event.target.value)}`)}
+              onChange={(event) => selectTeam(event.target.value)}
             >
               {selectableTeamIds.map((id) => (
                 <option key={id} value={id}>
@@ -146,8 +147,8 @@ const CareerStatsPage: React.FunctionComponent = () => {
 
           {isEmpty && hasCompletedGames && (
             <EmptyState data-testid="career-stats-empty-headless-only">
-              Player stats are not available for simulated season games. Play or watch a game
-              directly to see batting and pitching stats.
+              This team&apos;s games so far have no player stats. Every new game, played or
+              simulated, adds them.
             </EmptyState>
           )}
 

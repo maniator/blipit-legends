@@ -38,6 +38,15 @@ export interface CharacterSpec {
 
 export type Mood = "calm" | "focused" | "happy" | "annoyed" | "tired" | "shouting";
 
+/** Infield clay on a uniform; each from 0, none, to 1, caked. */
+export interface Dirt {
+  /** From standing, kneeling and running all day: shoes, hems and knees. */
+  worn: number;
+  /** From feet-first slides. */
+  hip: number;
+  /** From head-first slides and dives. */
+  chest: number;
+}
 /** What a mouth is busy with, whatever the mood. */
 export interface MouthHabit {
   chewing: "gum" | "seeds" | null;
@@ -88,6 +97,8 @@ export interface Character {
   ): void;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
+  /** How dirty the uniform is. */
+  setDirt?(dirt: Dirt): void;
   /** Pick a level of detail for the distance from the camera in metres. */
   setDistance(metres: number): void;
   /** True once someone built with a borrowed face could be built again with their own. */
