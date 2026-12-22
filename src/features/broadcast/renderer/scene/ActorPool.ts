@@ -185,7 +185,7 @@ export class ActorPool {
     time: number,
     camera: PerspectiveCamera,
   ): number {
-    const { root, scale, pose, hasBat } = sampleActor(track, time);
+    const { root, scale, pose, hasBat, onBall } = sampleActor(track, time);
     const { object } = character;
     const ground = groundHeight(...root.at);
     object.position.set(root.at[0], ground, root.at[1]);
@@ -203,6 +203,7 @@ export class ActorPool {
     character.applyPose(solvePose(pose, REST_SKELETON));
     const carry = { time, pace: hasBat ? paceOf(track, time) : 0 };
     character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
+    character.setBall?.(track.throws === "R" ? "r" : "l", onBall);
     return distance;
   }
 

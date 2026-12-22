@@ -408,6 +408,8 @@ export interface ActorFrame {
   scale: number;
   pose: BodyPose;
   hasBat: boolean;
+  /** How far the throwing hand is closed on a ball: 0 without one, 1 with one in it. */
+  onBall: number;
 }
 
 /**
@@ -871,8 +873,7 @@ const graspAt = ({ ballInHand = [] }: ActorTrack, t: number): number =>
       smooth(clamp01(Math.min(1 - (from - t) / CLOSING, 1 - (t - to) / OPENING))),
     ),
   );
-const graspBall = (pose: BodyPose, track: ActorTrack, t: number): BodyPose => {
-  const share = graspAt(track, t);
+const graspBall = (pose: BodyPose, track: ActorTrack, share: number): BodyPose => {
   if (share <= 0) return pose;
   const grip = track.throws === "R" ? "gripR" : "gripL";
   return { ...pose, [grip]: pose[grip] + (BALL_GRIP - pose[grip]) * share };
@@ -908,7 +909,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const target = toLocal(root, scale, reach.target);
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
-  return { root, scale, pose: graspBall(pose, track, t), hasBat: holdsBat(track, t) };
+  const onBall = graspAt(track, t);
+  return { root, scale, pose: graspBall(pose, track, onBall), hasBat: holdsBat(track, t), onBall };
 };
 
 /** Where a ball sits in this actor's hand or glove. */

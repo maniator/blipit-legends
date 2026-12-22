@@ -95,6 +95,8 @@ export interface Character {
     hand?: "l" | "r",
     carry?: BatCarry,
   ): void;
+  /** Lays the fingers of a hand on a ball, as far as `share` says. Call after `setBat`. */
+  setBall?(hand: "l" | "r", share: number): void;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
   /** How dirty the uniform is. */

@@ -1,4 +1,6 @@
+import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
 import { REST_SKELETON, sampleMotion, solvePose } from "@feat/broadcast/motion";
+import { BALL_IN_FINGERS } from "@feat/broadcast/motion/skeleton";
 import skeletonRest from "@feat/broadcast/motion/skeletonRest.json";
 import type { BodyPose } from "@feat/broadcast/motion/types";
 import { Vector3 } from "three";
@@ -60,6 +62,32 @@ const bends = (rig: CharacterRig, finger: Finger, side: "l" | "r"): number[] =>
   });
 
 describe.each(SIDES)("fingers of the %s hand", (side) => {
+  it("lie on a ball held in the fingertips", () => {
+    const rig = rigWith(0.7);
+    rig.holdBall(side, 1);
+    const { ahead, out } = inHand(rig, side);
+    const wrist = new Vector3().setFromMatrixPosition(rig.bone(`hand_${side}`).matrixWorld);
+    const ball = wrist
+      .addScaledVector(ahead, BALL_IN_FINGERS.along)
+      .addScaledVector(out, BALL_IN_FINGERS.out);
+    const skin = fingersOf(hand, rig, side);
+    for (const finger of FINGERS) {
+      const nearest = Math.min(...skin[finger].map((p) => p.distanceTo(ball))) - BALL_RADIUS;
+      // The little finger curls up beside the ring finger.
+      const most = finger === "pinky" ? 12 : 4;
+      expect(nearest * 1000, `${finger} off the ball, mm`).toBeLessThan(most);
+      expect(nearest * 1000, `${finger} in the ball, mm`).toBeGreaterThan(-4);
+    }
+    // Two fingers go over the ball and the thumb comes from the other side.
+    const from = (finger: Finger) => {
+      const tips = fingersOf(hand, rig, side, true)[finger];
+      const middle = tips.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(tips.length);
+      return middle.sub(ball).normalize();
+    };
+    for (const finger of ["index", "middle"] as const)
+      expect((from("thumb").angleTo(from(finger)) * 180) / Math.PI, finger).toBeGreaterThan(90);
+  });
+
   it.each([-20, -5, 0, 10, 20, 30])("wrap around a handle that leans %d degrees", (lean) => {
     const rig = rigWith(1);
     rig.hold(side, { lean, share: 1 });

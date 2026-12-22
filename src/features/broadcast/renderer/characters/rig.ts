@@ -62,13 +62,15 @@ interface Helper {
   finger: FingerJoint | null;
 }
 
-/** How one finger joint is turned when the hand hangs loose, makes a fist or holds a bat. */
+/** How one finger joint is turned when the hand hangs loose, makes a fist, or holds a bat or a ball. */
 interface FingerJoint {
   side: "l" | "r";
   loose: Quaternion;
   fist: Quaternion;
   /** Around a handle, for each of the angles in `LEANS`. */
   held: readonly Quaternion[];
+  /** On a ball held in the fingertips. */
+  ball: Quaternion;
 }
 
 /** Which way a handle runs through a hand, and how surely the hand is on it. */
@@ -93,6 +95,7 @@ const fingerJoint = (helper: (typeof rig.helpers)[number]): FingerJoint | null =
         loose: quaternion(helper.loose!),
         fist: quaternion(helper.fist!),
         held: helper.held!.map(quaternion),
+        ball: quaternion(helper.ball!),
       }
     : null;
 
@@ -183,6 +186,13 @@ export class CharacterRig {
       if (finger?.side === side)
         bone.quaternion.slerp(around(finger.held, lean, holding), Math.min(1, share));
     }
+  }
+
+  /** Lays a hand's fingers on a ball. Call after `apply`. */
+  holdBall(side: "l" | "r", share: number): void {
+    if (share <= 0) return;
+    for (const { bone, finger } of this.helpers)
+      if (finger?.side === side) bone.quaternion.slerp(finger.ball, Math.min(1, share));
   }
 
   dispose(): void {
