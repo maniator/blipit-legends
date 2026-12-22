@@ -13,9 +13,9 @@ def key_of(text):
     return re.sub(r"[^a-z0-9']+", " ", text.lower().replace("’", "'")).strip()
 
 
-# Lines that name a player, a team, a city or a spot in the order. No game needs them all, so they
-# are not all saved on a device.
-NAMING = re.compile(r"^((here's|here comes) [\w']+|[\w']+ is next|(that's a base hit|base hit|a single|double|a two base hit) for [\w']+|home run [\w']+|the throw gets [\w']+ at first|(?!everybody|nobody)[\w']+ (is on with a (base hit|single)|is aboard|goes down on strikes|strikes out|is out on strikes|is retired)|the .+ (lead it|win it|are coming to bat)|it's baseball in .+|here's the batting order for the (?!visitors|home team).+|(leading off|batting \w+) the .+)$")
+# Lines that name a player, a team, a city, a spot in the order, a score or where a ball went. No
+# game needs more than a few of them, so they are not all saved on a device.
+NAMING = re.compile(r"^((here's|here comes) [\w']+|[\w']+ is next|(that's a base hit|base hit|a single|double|a two base hit) for [\w']+|home run [\w']+|the throw gets [\w']+ at first|(?!everybody|nobody)[\w']+ (is on with a (base hit|single)|is aboard|goes down on strikes|strikes out|is out on strikes|is retired)|the .+ (lead it|win it|are coming to bat)|it's baseball in .+|here's the batting order for the (?!visitors|home team).+|(leading off|batting \w+) the .+|(one|two|three|four|five|six|seven|eight|nine|ten) to (nothing|one|two|three|four|five|six|seven|eight|nine)|.+ (to (left|right|center) field|to (left|right) center))$")
 
 
 def main():
@@ -39,7 +39,7 @@ def main():
         shutil.copy(f"{clips}/{best['file']}.mp3", new); size += best["bytes"]; seconds += best["seconds"]
     said = manifest["clips"]["play_by_play"]
     # In a batting order a player is only a surname, which looks like any other word.
-    surnames = {k.split()[-1] for k in said if re.match(r"(here's|here comes) [\w']+$", k)}
+    surnames = {k.split()[0 if k.split()[1] == "is" else -1] for k in said if re.match(r"(here's|here comes) [\w']+$|[\w']+ is (next|aboard)$", k)}
     manifest["names"] = sorted({f for k, f in said.items() if NAMING.match(k) or k in surnames})
     json.dump(manifest, open(f"{new}/manifest.json", "w"), indent=0, sort_keys=True)
     shutil.rmtree(out, ignore_errors=True); os.replace(new, out)
