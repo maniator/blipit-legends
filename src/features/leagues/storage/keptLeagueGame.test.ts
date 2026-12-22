@@ -126,7 +126,7 @@ describe("continuing a league game from a save", () => {
     leaveLeagueGame();
     found({ status: "open", playersSide: 0 });
     vi.mocked(countFinishedLeagueGames).mockImplementationOnce(async () => {
-      found({ status: "played" } as never);
+      found({ status: "finished" } as never);
     });
     expect(await open(leagueSave)).toEqual({ status: "not_playable" });
   });
