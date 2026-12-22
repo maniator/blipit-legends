@@ -338,8 +338,8 @@ describe("schema versions", () => {
     expect(db.teams.schema.version).toBe(4);
   });
 
-  it("players collection has schema version 0", () => {
-    expect(db.players.schema.version).toBe(0);
+  it("players collection has schema version 1", () => {
+    expect(db.players.schema.version).toBe(1);
   });
 
   it("completedGames collection has schema version 0", () => {
