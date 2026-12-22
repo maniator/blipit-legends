@@ -53,13 +53,6 @@ File names are relative to `src/features/broadcast/`.
 
 Only crashes, lost data and wrong scores are still fixed in today's engine. Everything else goes on the list "Fixes that must carry over" in the [new engine PRD](../planning-artifacts/new-engine/prd.md), which is the only copy.
 
-Still to be added to the PRD's list. Delete each one when it is there:
-
-- **Seeds are worse than the PRD says.** It lists `review-1` and `review-2`. Also, `worldseries2026` and `worldseries2027` play the same game, and very long seeds all become 0. Two different seed texts should be two different games, whatever their length or signs.
-- A sacrifice bunt that scores a run gives the batter no RBI.
-- "Save current game" during a season game makes a copy that isn't linked to the season. Finishing the copy stores its career stats a second time (story 18.10).
-- React logs an error when a manager decision runs out: `DecisionPanel` updates the game inside a state updater. The skip itself works.
-
 Idea, not decided: allow another manager decision in the same at-bat after a successful steal.
 
 ## Usage reports
