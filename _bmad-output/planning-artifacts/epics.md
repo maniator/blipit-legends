@@ -778,6 +778,12 @@ The PRD measures "no season ends stuck" and how many started seasons get finishe
 
 - **Done when:** Starting, finishing and abandoning a season each send one report. Opening a season that is stuck, has no champion or doesn't add up sends one too. No names or ids.
 
+### Story 19.17: Player stats from a league team
+
+On a league team's page the players were plain text. Each name now opens that player's stats: this season first, the whole career one tap away.
+
+- **Done when:** Hitters, bench and pitchers all open, also without games and after their team was deleted. Back returns to the team.
+
 ## Epic 20: Extra 3D features
 
 Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights restart, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Each has a branch with the work so far, about 680 commits behind `master`, so the first step is merging `master`.

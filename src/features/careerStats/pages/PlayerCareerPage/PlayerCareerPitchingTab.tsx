@@ -1,34 +1,38 @@
 /** Pitching tab panel for the PlayerCareerPage. */
 import * as React from "react";
 
+import { totalPitchingByPlayer } from "@blipit/league";
 import { formatIP } from "@feat/careerStats/utils/computePitcherGameStats";
 import { useTeamDisplayNames } from "@shared/hooks/useTeamDisplayNames";
 
 import type { PitcherGameStatRecord } from "@storage/types";
 
+import type { GameLogContext } from "./gameLogContext";
 import { EmptyState, SectionLabel, StatsTable, TableWrapper, Td, Th, TotalsRow } from "./styles";
-import type { PitchingTotals } from "./usePlayerCareerData";
 import { formatDate, formatERA, formatWHIP } from "./usePlayerCareerData";
 
-type Props = {
+type Props = GameLogContext & {
   pitchingRows: PitcherGameStatRecord[];
-  pitchingTotals: PitchingTotals;
 };
 
 const PlayerCareerPitchingTab: React.FunctionComponent<Props> = ({
   pitchingRows,
-  pitchingTotals,
+  totalsLabel = "Career Totals",
+  emptyText = "No pitching data.",
+  teamNames,
+  gameDays,
 }) => {
   const teamNameMap = useTeamDisplayNames(pitchingRows.map((r) => r.opponentTeamId));
   if (pitchingRows.length === 0) {
-    return <EmptyState>No pitching data.</EmptyState>;
+    return <EmptyState>{emptyText}</EmptyState>;
   }
+  const [pitchingTotals] = totalPitchingByPlayer(pitchingRows);
 
   return (
     <>
-      <SectionLabel>Career Totals</SectionLabel>
+      <SectionLabel>{totalsLabel}</SectionLabel>
       <TableWrapper>
-        <StatsTable>
+        <StatsTable $compact>
           <thead>
             <tr>
               <Th>G</Th>
@@ -77,7 +81,7 @@ const PlayerCareerPitchingTab: React.FunctionComponent<Props> = ({
         <StatsTable>
           <thead>
             <tr>
-              <Th>Date</Th>
+              <Th>{gameDays ? "Day" : "Date"}</Th>
               <Th>Opponent</Th>
               <Th>IP</Th>
               <Th>H</Th>
@@ -96,8 +100,12 @@ const PlayerCareerPitchingTab: React.FunctionComponent<Props> = ({
           <tbody>
             {pitchingRows.map((row) => (
               <tr key={row.id}>
-                <Td>{formatDate(row.createdAt)}</Td>
-                <Td>{teamNameMap.get(row.opponentTeamId) ?? "Unknown Team"}</Td>
+                <Td>{gameDays ? gameDays.get(row.gameId) : formatDate(row.createdAt)}</Td>
+                <Td>
+                  {teamNames?.get(row.opponentTeamId) ??
+                    teamNameMap.get(row.opponentTeamId) ??
+                    "Unknown Team"}
+                </Td>
                 <Td>{formatIP(row.outsPitched)}</Td>
                 <Td>{row.hitsAllowed}</Td>
                 <Td>{row.walksAllowed}</Td>

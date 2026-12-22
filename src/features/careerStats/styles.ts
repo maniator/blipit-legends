@@ -47,11 +47,11 @@ export const TableWrapper = styled.div`
   -webkit-overflow-scrolling: touch;
 `;
 
-/** Full-width stats table. */
-export const StatsTable = styled.table`
+/** Full-width stats table. A $compact one gets as narrow as its numbers, to fit on a phone. */
+export const StatsTable = styled.table<{ $compact?: boolean }>`
   width: 100%;
   border-collapse: collapse;
-  min-width: 600px;
+  min-width: ${({ $compact }) => ($compact ? 0 : "600px")};
 `;
 
 /** Table header cell. */
