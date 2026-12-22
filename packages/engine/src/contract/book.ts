@@ -1,6 +1,6 @@
 import type { BatterResult } from "./game";
 import type { FieldSpot, PlayerId, Side } from "./people";
-import type { AskKind, DecidedBy } from "./seats";
+import type { AskKind, DecidedBy, ManagerSettings, Strategy } from "./seats";
 
 export interface BatterLine {
   pa: number;
@@ -64,12 +64,22 @@ export interface PlayNote {
   outs: number;
   runs: number;
   steal: boolean | null;
+  away: "wildPitch" | "passedBall" | null;
   score: [number, number];
 }
 
 export type DecisionNote = { n: number; inning: number; side: Side } & (
   | { kind: AskKind; by: DecidedBy; value: unknown; chance: number | null }
-  | { kind: "change"; out: PlayerId; in: PlayerId; as: "bat" | "run" | "field" | "pitch" }
+  | {
+      kind: "change";
+      out: PlayerId;
+      in: PlayerId;
+      as: "bat" | "run" | "field" | "pitch";
+      by: "person" | "computer";
+    }
+  | { kind: "strategy"; value: Strategy; by: "person" | "computer" }
+  | { kind: "shiftOrder"; on: boolean; by: "person" }
+  | { kind: "settings"; value: Partial<ManagerSettings>; by: "person" }
 );
 
 export interface TeamBook {
@@ -81,7 +91,7 @@ export interface TeamBook {
   leftOnBase: number;
   /** Everyone who held each of the nine spots in the order, first one first. */
   order: PlayerId[][];
-  /** Everyone who pitched, in turn. */
+  /** Everyone who threw a pitch, in turn. Empty until the team has been in the field. */
   mound: PlayerId[];
   batters: Record<PlayerId, BatterLine>;
   pitchers: Record<PlayerId, PitcherLine>;

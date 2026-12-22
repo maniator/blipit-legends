@@ -33,6 +33,14 @@ export const problemsIn = (game: Game, book: Book): string[] => {
       pitchers.every((p) => p.er <= p.r),
       "more earned runs than runs",
     );
+    want(
+      other.mound.every((id) => other.pitchers[id]) && other.mound.length === pitchers.length,
+      "a pitcher is missing",
+    );
+    want(
+      pitchers.every((p) => p.strikes <= p.pitches),
+      "more strikes than pitches",
+    );
     const { batting, fielders, used } = now.teams[side];
     want(new Set(batting).size === 9, "someone bats twice");
     want(new Set(Object.values(fielders)).size === 9, "someone plays two spots");

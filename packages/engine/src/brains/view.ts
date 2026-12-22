@@ -1,4 +1,12 @@
-import type { Bag, FieldIntent, GroundSpot, LivePlay, PlayerId, RunIntent } from "../contract";
+import type {
+  Bag,
+  FieldIntent,
+  GroundSpot,
+  LivePlay,
+  PlayerId,
+  RunIntent,
+  ThrowTo,
+} from "../contract";
 import { isOutfield, releaseTime } from "../people";
 import { BAG_AT, ballAt, distance, LEG, restTick, TICKS } from "../physics";
 
@@ -11,7 +19,7 @@ export interface FieldView {
   going: PlayerId | null;
   ball:
     | { mode: "batted" | "loose"; path: Ball }
-    | { mode: "thrown"; path: Ball; to: Bag }
+    | { mode: "thrown"; path: Ball; to: ThrowTo }
     | { mode: "held"; by: PlayerId; since: number };
   fielders: readonly Readonly<LivePlay["fielders"][number]>[];
   /** Runners still in the play, lead runner first. */
@@ -101,14 +109,22 @@ const findChaser = (view: FieldView) => {
   };
 };
 
+const isCovering = (view: FieldView, id: PlayerId, bag: Bag): boolean => {
+  const intent = view.intents[id];
+  return intent?.do === "cover" && intent.bag === bag;
+};
+
 const findCover = (view: FieldView, busy: PlayerId | null): Partial<Record<Bag, PlayerId>> => {
   const free = view.fielders.filter((f) => !isOutfield(f.spot) && f.id !== busy);
   const order: Bag[] = [1, 4, 2, 3];
   if (view.ball.mode === "thrown") {
-    const to = view.ball.to;
-    order.splice(order.indexOf(to), 1);
-    order.unshift(to);
+    const { to } = view.ball;
+    if (typeof to === "number") {
+      order.splice(order.indexOf(to), 1);
+      order.unshift(to);
+    }
   }
+  const firstIsOut = !free.some((f) => f.spot === "1B");
   const cover: Partial<Record<Bag, PlayerId>> = {};
   for (const bag of order) {
     let best = -1;
@@ -117,7 +133,10 @@ const findCover = (view: FieldView, busy: PlayerId | null): Partial<Record<Bag, 
       const far =
         distance([f.x, f.z], BAG_AT[bag]) +
         readyIn(view, f) * f.speed +
-        (f.spot === "P" ? 4 : 0) +
+        // The pitcher covers first when the first baseman has gone for the ball.
+        (f.spot === "P" ? (bag === 1 && firstIsOut ? -9 : 4) : 0) -
+        // Whoever is on his way to a bag stays with it.
+        (isCovering(view, f.id, bag) ? 6 : 0) +
         (f.spot === "C" && bag !== 4 ? 40 : 0);
       if (far < least) {
         least = far;
@@ -157,14 +176,12 @@ export const readPlay = (view: FieldView): Reading => {
       );
     }
     if (ball.mode === "thrown") {
-      const rest = Math.max(
-        0,
-        ball.path.hang - (view.tick - ball.path.startTick) / TICKS,
-        coverIn(ball.to),
-      );
-      const f = by(cover[ball.to]);
-      if (ball.to === bag || !f) return rest;
-      return from(f, BAG_AT[ball.to], rest, bag);
+      const { to } = ball;
+      const flies = Math.max(0, ball.path.hang - (view.tick - ball.path.startTick) / TICKS);
+      const rest = typeof to === "number" ? Math.max(flies, coverIn(to)) : flies;
+      const f = by(typeof to === "number" ? cover[to] : to);
+      if (to === bag || !f) return rest;
+      return from(f, typeof to === "number" ? BAG_AT[to] : [f.x, f.z], rest, bag);
     }
     const f = by(chase.chaser);
     return f ? from(f, chase.meetAt, chase.meetIn, bag) : NEVER;

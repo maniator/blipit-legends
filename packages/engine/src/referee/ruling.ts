@@ -7,6 +7,7 @@ import type {
   Ruling,
   Situation,
 } from "../contract";
+import { isOutfield } from "../people";
 import { cancelsRuns } from "./live";
 
 const HITS = [null, "single", "double", "triple", "homeRun"] as const;
@@ -17,7 +18,6 @@ export const runsToWin = (now: Situation, rules: Rules): number | null =>
 
 /** What the official scorer calls the batter's part in the play. */
 const judgeBatter = (play: LivePlay, batter: PlayerId, scored: number): BatterResult => {
-  const firstError = play.errors[0]?.tick ?? Infinity;
   const bags = play.reached.filter((r) => r.id === batter);
   if (play.over === "fence") return "homeRun";
   if (play.infieldFly) return "out";
@@ -26,11 +26,36 @@ const judgeBatter = (play: LivePlay, batter: PlayerId, scored: number): BatterRe
     const helped = play.runners.some((r) => r.from !== 0 && r.done !== "out" && r.touched > r.from);
     return play.bunt && helped && play.outsBefore + play.outs.length < 3 ? "sacrificeBunt" : "out";
   }
-  if (play.outs.some((o) => o.how === "force")) return "fieldersChoice";
-  // Bags reached after an error are the error's doing, not the batter's.
-  const earned = bags.filter((r) => r.tick < firstError).length;
-  if (earned === 0) return "error";
+  // They went for someone else while the batter was still on the way to first.
+  if (play.outs.some((o) => o.how === "force" || (o.id !== batter && o.tick < bags[0]!.tick)))
+    return "fieldersChoice";
+  const spotOf = (id: PlayerId | null) => play.fielders.find((f) => f.id === id)?.spot ?? "";
+  // An outfielder who bobbles a ball on the grass costs extra bases, not first base.
+  const costly = play.errors.find((e) => e.inAir || !isOutfield(spotOf(e.id)));
+  if (costly && costly.tick <= bags[0]!.tick) return "error";
+  // Nothing beyond first is a hit if an infielder had the ball, or after a mistake.
+  const inside =
+    play.firstUp !== null && spotOf(play.firstUp) !== "" && !isOutfield(spotOf(play.firstUp));
+  const until = play.errors[0]?.tick ?? Infinity;
+  const earned = inside ? 1 : Math.max(1, bags.filter((r) => r.tick < until).length);
   return HITS[earned] ?? "single";
+};
+
+/**
+ * The mistakes that were errors: those that let someone reach a bag they would not have reached.
+ * A bobble that costs nothing is no error.
+ */
+export const errorsIn = (play: LivePlay, result: BatterResult | null): LivePlay["errors"] => {
+  const hit = HITS.indexOf(result as (typeof HITS)[number]);
+  const natural = Math.max(1, hit);
+  return play.errors.filter((e, i) => {
+    if (result === "error" && i === 0) return true;
+    return play.reached.some((r) => {
+      const runner = play.runners.find((one) => one.id === r.id);
+      if (!runner || runner.done === "out" || r.tick < e.tick) return false;
+      return r.bag > (runner.from === 0 ? Math.max(0, hit) : runner.from + natural);
+    });
+  });
 };
 
 /** Turns a finished live play into outs, runs, bases and the batter's result. */
@@ -67,10 +92,15 @@ export const ruleOnPlay = (
   }
 
   const reachedOnError = result === "error";
-  const doublePlay = play.outs.length > 1;
-  const inningShouldBeOver =
-    play.outsBefore + now.missedOuts + play.outs.length + (reachedOnError ? 1 : 0) >= 3;
-  const firstError = play.errors[0]?.tick ?? Infinity;
+  // No run is batted in on a grounder into a double play.
+  const doublePlay = !play.caught && play.outs.length > 1;
+  /** Outs there should have been by then, had every play been made. */
+  const outsBy = (tick: number) =>
+    play.outsBefore +
+    now.missedOuts +
+    play.outs.filter((o) => o.tick <= tick).length +
+    (reachedOnError ? 1 : 0);
+  const firstError = play.away === "passedBall" ? 0 : (errorsIn(play, result)[0]?.tick ?? Infinity);
   const bases: Situation["bases"] = [null, null, null];
   for (const runner of play.runners)
     if (runner.done === null && runner.touched >= 1 && runner.touched <= 3) {
@@ -97,7 +127,7 @@ export const ruleOnPlay = (
       return {
         id: s.id,
         pitcher: runner.pitcher,
-        earned: runner.earned && !inningShouldBeOver && s.tick < firstError,
+        earned: runner.earned && outsBy(s.tick) < 3 && s.tick < firstError,
         battedIn: batterRan && !reachedOnError && !doublePlay && s.tick < firstError,
       };
     }),
@@ -149,7 +179,7 @@ export const strikeout = (
   catcher: PlayerId,
   tick: number,
 ): Ruling => ({
-  outs: [{ id: batter, how: "strikeout", credit: [catcher], tick }],
+  outs: [{ id: batter, how: "strikeout", credit: [catcher], at: null, tick }],
   runs: [],
   bases: now.bases,
   batter: "strikeout",

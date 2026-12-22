@@ -1,9 +1,17 @@
 import { openBook, writeBook } from "../book";
-import type { Advance, Book, Game, GameEvent, PlayerId, Setup } from "../contract";
+import type { Advance, Book, Game, GameEvent, PlayerId, Setup, Side } from "../contract";
+import { sheetProblem } from "../people";
 import { ENGINE_VERSION } from "../steps";
 
 /** Layout of a saved game. Goes up when a field changes meaning; old layouts are then upgraded. */
 export const SAVE_FORMAT = 1;
+
+/** A half inning that is over, with everything that happened in it. */
+export interface ClosedHalf {
+  inning: number;
+  batting: Side;
+  events: GameEvent[];
+}
 
 /** A game with its box score and the events of the half inning being played. */
 export interface Running {
@@ -11,13 +19,13 @@ export interface Running {
   book: Book;
   current: GameEvent[];
   /** Half innings that ended in the last `keepUp`, for the app to file away. */
-  closed: GameEvent[][];
+  closed: ClosedHalf[];
 }
 
 /** One whole game as plain data, small enough to be written after every pitch. */
 export interface SavedGame {
   format: number;
-  /** Engine version that made it. */
+  /** Engine version that began it. */
   engine: string;
   setup: Setup;
   /** Where the game stands. Null once it is over. */
@@ -46,14 +54,21 @@ export const startRunning = (game: Game): Running => ({
 const withoutTrack = (e: GameEvent): GameEvent =>
   e.type === "playOver" && e.track ? { ...e, track: null } : e;
 
-/** Adds what `advance` returned. Only the half inning in progress stays in `current`. */
+/**
+ * Adds what `advance` returned. Only the half inning in progress stays in `current`. Adding the
+ * same result twice does nothing the second time.
+ */
 export const keepUp = (running: Running, { game, events }: Advance): Running => {
-  const closed: GameEvent[][] = [];
+  const closed: ClosedHalf[] = [];
   let current = [...running.current];
   for (const e of events) {
-    current.push(e);
-    if (e.type !== "halfEnd" && e.type !== "gameEnd") continue;
-    closed.push(current.map(withoutTrack));
+    if (e.n < running.book.next) continue;
+    // The end of the game belongs to the half inning that ended it.
+    if (e.type === "gameEnd" && closed.length > 0) closed[closed.length - 1]!.events.push(e);
+    else current.push(e);
+    if (e.type !== "halfEnd") continue;
+    const { inning, batting } = e;
+    closed.push({ inning, batting, events: current.map(withoutTrack) });
     current = [];
   }
   return { game, book: writeBook(running.book, events), current, closed };
@@ -88,23 +103,52 @@ export type Opened =
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
+const PHASES = ["between", "set", "delivery", "flight", "plate", "live", "dead"];
+
+/** Has everything a game needs to go on. Throws, or says no, when something is missing. */
+const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
+  const { now, phase, nextEvent, held, waiting } = snapshot!;
+  return (
+    setup.teams.length === 2 &&
+    setup.teams.every((sheet) => sheetProblem(sheet) === null) &&
+    [setup.seed, setup.rules.innings, now.inning, now.outs, now.pitchNo].every(Number.isFinite) &&
+    now.teams.length === 2 &&
+    now.teams.every((team) => team.batting.length === 9 && isObject(team.fielders)) &&
+    now.bases.length === 3 &&
+    now.score.every(Number.isFinite) &&
+    PHASES.includes(phase.at) &&
+    [held, waiting, now.asked, current, book.plays, book.decisions].every(Array.isArray) &&
+    book.teams.every((team) => Array.isArray(team.mound) && isObject(team.batters)) &&
+    // The book and the game are saved together, so they must have counted the same events.
+    Number.isInteger(nextEvent) &&
+    book.next === nextEvent
+  );
+};
+
 /**
  * Opens a saved game to play on. Never throws: a file from a newer app, a finished game and a
- * broken one each say so. A game from an older engine goes on under this one.
+ * broken one each say so. A game from an older engine goes on under this one, and says so.
  */
 export const openSaved = (saved: unknown): Opened => {
-  if (!isObject(saved) || typeof saved.format !== "number") return { ok: false, why: "damaged" };
-  if (saved.format > SAVE_FORMAT) return { ok: false, why: "newer" };
-  const { setup, snapshot, book, current } = saved as unknown as SavedGame;
-  if (snapshot === null && isObject(book)) return { ok: false, why: "finished" };
-  if (!isObject(setup) || !isObject(snapshot) || !isObject(book) || !Array.isArray(current))
-    return { ok: false, why: "damaged" };
-  // The book and the game are saved together, so they must have counted the same events.
-  if (book.next !== snapshot.nextEvent) return { ok: false, why: "damaged" };
-  return {
-    ok: true,
-    running: { game: { ...snapshot, engine: ENGINE_VERSION, setup }, book, current, closed: [] },
-  };
+  const damaged = { ok: false, why: "damaged" } as const;
+  if (!isObject(saved) || !Number.isInteger(saved.format)) return damaged;
+  if ((saved.format as number) > SAVE_FORMAT) return { ok: false, why: "newer" };
+  if ((saved.format as number) < 1) return damaged;
+  const whole = saved as unknown as SavedGame;
+  if (whole.snapshot === null && isObject(whole.book)) return { ok: false, why: "finished" };
+  try {
+    if (!isWhole(whole)) return damaged;
+  } catch {
+    return damaged;
+  }
+  const { setup, snapshot, book, current } = whole;
+  const versions = [snapshot!.engine, ...snapshot!.continuedBy];
+  const continuedBy =
+    versions[versions.length - 1] === ENGINE_VERSION
+      ? snapshot!.continuedBy
+      : [...snapshot!.continuedBy, ENGINE_VERSION];
+  const game: Game = { ...snapshot!, continuedBy, setup };
+  return { ok: true, running: { game, book, current, closed: [] } };
 };
 
 export const workloads = (book: Book): Workload[] =>

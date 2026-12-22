@@ -48,19 +48,38 @@ export const armSpeed = (player: Player, spot: string): number =>
 /** Seconds a fielder needs to get the ball out of the glove and away. */
 export const releaseTime = (spot: string): number => (isOutfield(spot) ? 0.95 : 0.76);
 
+const RATINGS = [
+  "contact",
+  "power",
+  "speed",
+  "stamina",
+  "velocity",
+  "control",
+  "movement",
+  "fielding",
+] as const;
+
 /** Says what is wrong with a team sheet, or null when it can play. */
 export const sheetProblem = (sheet: TeamSheet): string | null => {
   const ids = sheet.lineup.map((entry) => entry.id);
   if (ids.length !== 9) return "A lineup needs nine batters";
+  if (new Set(ids).size !== ids.length) return "A player bats twice";
   const everyone = [...new Set([...ids, sheet.startingPitcher]), ...sheet.bench, ...sheet.bullpen];
   if (new Set(everyone).size !== everyone.length) return "A player is listed twice";
   const unknown = everyone.find((id) => sheet.players[id]?.id !== id);
   if (unknown !== undefined) return `Unknown player ${unknown}`;
+  const unrated = everyone.find(
+    (id) => !RATINGS.every((name) => Number.isFinite(sheet.players[id]!.ratings?.[name])),
+  );
+  if (unrated !== undefined) return `${unrated} has no proper ratings`;
   const pitcher = sheet.lineup.find((entry) => entry.spot === "P");
   if (pitcher && pitcher.id !== sheet.startingPitcher) return "Two starting pitchers";
+  const his = sheet.lineup.find((entry) => entry.id === sheet.startingPitcher);
+  if (his && his.spot !== "P" && his.spot !== "DH") return "The pitcher plays two spots";
   const spots = new Set(sheet.lineup.map((entry) => entry.spot));
   const missing = FIELD_SPOTS.find((spot) => spot !== "P" && !spots.has(spot));
   if (missing) return `Nobody plays ${missing}`;
+  if (spots.size !== ids.length) return "Two players at one spot";
   return null;
 };
 
@@ -72,6 +91,7 @@ export const DEFAULT_SETTINGS: ManagerSettings = {
   pinchHitter: true,
   shift: false,
   stealAt: 0.72,
+  computerStealAt: 0.67,
   quickHook: 0.5,
 };
 
@@ -96,6 +116,8 @@ export const startingTeam = (sheet: TeamSheet): TeamNow => {
     used: [],
     pitches: 0,
     battersFaced: 0,
+    allowed: 0,
+    turns: {},
     strategy: "balanced",
     shift: false,
     settings: { ...DEFAULT_SETTINGS },

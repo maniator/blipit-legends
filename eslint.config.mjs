@@ -136,7 +136,7 @@ export default tseslint.config(
         {
           patterns: [
             {
-              regex: "^(?!\\.)",
+              regex: "^(?!\\.)|^(\\.\\./){2}",
               message: "The engine imports nothing from outside its own folder.",
             },
           ],
@@ -182,6 +182,33 @@ export default tseslint.config(
       "no-console": "error",
     },
   },
+  // Each part of the engine may use only the parts below it.
+  ...Object.entries({
+    contract: ["contract"],
+    math: ["contract"],
+    random: ["contract", "math"],
+    people: ["contract", "math"],
+    physics: ["contract", "math", "random", "people"],
+    brains: ["contract", "math", "people", "physics"],
+    referee: ["contract", "math", "random", "people", "physics"],
+    book: ["contract"],
+    steps: ["contract", "math", "random", "people", "physics", "brains", "referee"],
+  }).map(([part, below]) => ({
+    files: [`packages/engine/src/${part}/**/*.ts`],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: `^(?!\\./|\\.\\./(${below.join("|")})$)`,
+              message: `In the engine, ${part} may import only: ${below.join(", ")}.`,
+            },
+          ],
+        },
+      ],
+    },
+  })),
   {
     files: ["packages/engine/**/*.test.ts", "packages/engine/vitest.config.ts"],
     rules: {

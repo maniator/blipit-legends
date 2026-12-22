@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { Game, Order, Question } from "../contract";
+import type { Answer, Game, Order, Question } from "../contract";
+import { draw } from "../random";
+import { keepUp, startRunning } from "../save";
 import { advance, createGame } from "../steps";
 import { playGame, problemsIn, testSetup, testTeam } from "./index";
 
@@ -21,7 +23,7 @@ describe("whole games", () => {
     for (let seed = 1; seed <= GAMES; seed++) {
       const { game, book, closed } = playGame(testSetup(seed, { spread: seed % 2 ? 20 : 0 }));
       wrong.push(...problemsIn(game, book).map((problem) => `${seed}: ${problem}`));
-      const events = closed.flat();
+      const events = closed.flatMap((half) => half.events);
       if (events.some((e) => e.type === "stopped")) wrong.push(`${seed}: a play never ended`);
     }
     expect(wrong).toEqual([]);
@@ -32,7 +34,7 @@ describe("whole games", () => {
     let [taken, calledStrikes] = [0, 0];
     for (let seed = 1; seed <= 20; seed++) {
       const { book, closed } = playGame(testSetup(seed));
-      for (const e of closed.flat()) {
+      for (const e of closed.flatMap((half) => half.events)) {
         if (e.type !== "call" || (e.call !== "ball" && e.call !== "calledStrike")) continue;
         taken++;
         if (e.call === "calledStrike") calledStrikes++;
@@ -90,6 +92,15 @@ describe("the same game", () => {
     }
   });
 
+  it("goes on exactly when it is reopened after every pitch, over many games", () => {
+    // Seeds that came out differently before the chance of a steal counted every runner.
+    for (const seed of [63, 67, 109, 124, 126, 150, 179, 180, 190, 243]) {
+      const one = testSetup(seed, { spread: 20 });
+      const { game } = playGame(one, { until: "pitch", reopen: true });
+      expect(game).toEqual(playGame(one).game);
+    }
+  });
+
   it("comes out with tracks on, and gets every actor's place in every play", () => {
     const { game, book } = playGame({ ...setup, tracks: true }, { until: "tick" });
     expect(game.now).toEqual(whole.game.now);
@@ -144,7 +155,7 @@ describe("a scripted person", () => {
   const answers = (q: Question): unknown => {
     switch (q.kind) {
       case "pitch":
-        return { kind: "breaking", target: { x: 0.5, y: -0.5 } };
+        return { kind: "slider", target: { x: 0.5, y: -0.5 } };
       case "swing": {
         const { seen, arrives, balls } = q.context;
         return Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1 && balls < 3
@@ -232,5 +243,48 @@ describe("a scripted person", () => {
     expect(problemsIn(game, book)).toEqual([]);
     expect(book.teams.every((team) => team.hits === 0)).toBe(true);
     expect(book.plays.every((p) => p.steal === null)).toBe(true);
+  });
+
+  it("who sends runners and fielders anywhere never makes a player vanish", () => {
+    let steered = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const one = testSetup(seed, { spread: 20 });
+      let running = startRunning(createGame(one));
+      let give = everyone(one);
+      while (running.game.phase.at !== "final") {
+        const { game } = running;
+        const answer: Answer | undefined = game.open
+          ? { question: game.open.id, by: "person", value: answers(game.open) as never }
+          : undefined;
+        if (game.phase.at === "live" && game.phase.play.tick % 20 === 1) {
+          const { play } = game.phase;
+          const at = (id: string, n: number) => Math.floor(draw(seed, [game.nextEvent, id]) * n);
+          const [off, def] = game.now.batting === 0 ? ([0, 1] as const) : ([1, 0] as const);
+          for (const { id } of play.runners.filter((r) => r.done === null)) {
+            const go = (["hold", "advance", "retreat"] as const)[at(id, 3)]!;
+            give.push({ do: "run", side: off, id, intent: { do: go } });
+          }
+          const { id } = play.fielders[at("who", 9)]!;
+          const bag = (1 + at("bag", 4)) as 1 | 2 | 3 | 4;
+          give.push({ do: "field", side: def, id, intent: { do: "throw", to: bag } });
+          steered++;
+        }
+        const next = advance(game, { answer, orders: give, until: "tick" });
+        give = [];
+        for (const e of next.events) {
+          expect(e.type).not.toBe("refused");
+          if (e.type !== "playOver") continue;
+          const people = (bases: Game["now"]["bases"]) => bases.filter(Boolean).length;
+          const { ruling, after } = e;
+          const before = people(game.now.bases) + (ruling.batter === null ? 0 : 1);
+          const gone = ruling.outs.length + ruling.runs.length;
+          if (after.outs < 3 && next.game.phase.at !== "final")
+            expect(people(after.bases) + gone).toBe(before);
+        }
+        running = keepUp(running, next);
+      }
+      expect(problemsIn(running.game, running.book)).toEqual([]);
+    }
+    expect(steered).toBeGreaterThan(500);
   });
 });

@@ -7,7 +7,10 @@ export type Hand = "R" | "L";
 export type FieldSpot = "P" | "C" | "1B" | "2B" | "3B" | "SS" | "LF" | "CF" | "RF";
 export type LineupSpot = FieldSpot | "DH";
 
-/** Ratings run from -20 to 20 around an average player at 0, as in today's team editor. */
+/**
+ * Ratings run from -20 to 20 around an average player at 0. The team editor stores other numbers;
+ * whoever makes the team sheet converts them, as today's game does at the start of a game.
+ */
 export interface Ratings {
   contact: number;
   power: number;

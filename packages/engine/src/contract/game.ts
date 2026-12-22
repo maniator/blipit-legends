@@ -5,11 +5,13 @@ import type {
   ManagerSettings,
   Order,
   PitchKind,
+  PitchOrder,
   PlateSpot,
   Question,
   RunIntent,
   Strategy,
   SwingAnswer,
+  ThrowTo,
 } from "./seats";
 
 export interface Rules {
@@ -18,12 +20,31 @@ export interface Rules {
   extraInningRunner: boolean;
 }
 
+export interface Umpire {
+  id: string;
+  name: string;
+  /** Wrong calls in every 1,000 pitches the batter takes. */
+  missRate: number;
+  /** Which way the mistakes lean. */
+  zone: "tight" | "average" | "wide";
+}
+
+export interface Weather {
+  /** Metres a second, blowing toward: x to the first-base side, z negative to center field. */
+  wind: GroundSpot;
+  celsius: number;
+}
+
 /** Fixed at the first pitch and never changed. */
 export interface Setup {
   gameId: string;
   seed: number;
   teams: readonly [TeamSheet, TeamSheet];
   rules: Rules;
+  /** Absent means an average umpire. */
+  umpires?: { plate: Umpire; first: Umpire; second: Umpire; third: Umpire };
+  /** Absent means a mild day with no wind. */
+  weather?: Weather;
   /** Keep where everyone was during each play, for a picture. Off for skipped games. */
   tracks: boolean;
 }
@@ -36,8 +57,6 @@ export interface OnBase {
   earned: boolean;
 }
 
-export type PitchOrder = "take" | "swing" | "protect" | "bunt" | null;
-
 export interface TeamNow {
   batting: PlayerId[];
   /** Index in `batting` of the batter who is up, or up next. */
@@ -49,6 +68,10 @@ export interface TeamNow {
   used: PlayerId[];
   pitches: number;
   battersFaced: number;
+  /** Runs charged to the pitcher who is in now. */
+  allowed: number;
+  /** Times each batter has come up, which is what tires a hitter during a game. */
+  turns: Record<PlayerId, number>;
   strategy: Strategy;
   shift: boolean;
   settings: ManagerSettings;
@@ -155,7 +178,7 @@ export interface BallPath {
 
 export type BallNow =
   | { mode: "batted" | "loose"; path: BallPath }
-  | { mode: "thrown"; path: BallPath; to: Bag; wild: boolean }
+  | { mode: "thrown"; path: BallPath; to: ThrowTo; wild: boolean }
   | { mode: "held"; by: PlayerId; since: number };
 
 export interface OutMade {
@@ -163,12 +186,16 @@ export interface OutMade {
   how: "strikeout" | "caught" | "force" | "tag" | "doubledOff" | "infieldFly";
   /** Everyone who handled the ball on the way to the out, last one makes it. */
   credit: PlayerId[];
+  /** The bag it was made at, or null for a catch, a tag between bags or a strikeout. */
+  at: Bag | null;
   tick: number;
 }
 
 /** Where everyone was, sampled every `every` ticks. Centimetres, so it stays small. */
 export interface Track {
   every: number;
+  /** Tick of the first row. Above 0 when the game was reopened in the middle of the play. */
+  from: number;
   who: PlayerId[];
   /** One row per sample: x and z for each of `who`, then the ball's x, height and z. */
   rows: number[][];
@@ -177,6 +204,8 @@ export interface Track {
 export interface LivePlay {
   tick: number;
   start: "contact" | "steal" | "loose";
+  /** A pitch that got away: the pitcher's doing, or the catcher's. */
+  away: "wildPitch" | "passedBall" | null;
   /** Runner who left with the pitch and keeps going until the next bag. */
   going: PlayerId | null;
   launch: Launch | null;
@@ -194,7 +223,8 @@ export interface LivePlay {
   firstUp: PlayerId | null;
   /** Players who handled the ball since the last out. */
   handled: PlayerId[];
-  errors: { id: PlayerId; tick: number }[];
+  /** Mistakes. The scorer decides afterwards which of them were errors. */
+  errors: { id: PlayerId; tick: number; how: "drop" | "throw"; inAir: boolean }[];
   caught: boolean;
   infieldFly: boolean;
   over: "fence" | "bounce" | null;
@@ -237,10 +267,18 @@ export type Call = "ball" | "calledStrike" | "swingingStrike" | "foul" | "inPlay
 
 /** What is worth keeping of a live play once it is over. */
 export interface PlaySummary {
+  away: LivePlay["away"];
   steal: { runner: PlayerId; to: Bag; safe: boolean } | null;
   errors: PlayerId[];
   fieldedBy: FieldSpot | null;
   track: Track | null;
+}
+
+/** The pitch behind a ruling, with all that a review of the call needs. */
+export interface CalledPitch {
+  flight: PitchFlight;
+  call: Call;
+  correct: boolean;
 }
 
 /**
@@ -260,13 +298,17 @@ export type Phase =
       count: { balls: number; strikes: number } | null;
       /** What the pitch itself already settled, such as a strikeout. */
       decided: BatterResult | null;
+      pitch: CalledPitch;
     }
   /** Ruled, but not yet written on the scoreboard: the moment a call could be reviewed. */
-  | { at: "dead"; ruling: Ruling; play: PlaySummary | null }
+  | { at: "dead"; ruling: Ruling; play: PlaySummary | null; pitch: CalledPitch | null }
   | { at: "final" };
 
 export interface Game {
+  /** Engine version that began it. */
   engine: string;
+  /** Newer versions that played it on after it was reopened. */
+  continuedBy: string[];
   setup: Setup;
   now: Situation;
   phase: Phase;

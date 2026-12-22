@@ -75,9 +75,20 @@ In `packages/engine/src/contract`. `advance(game, { answer?, orders?, until })` 
 - Steal forecasts use one fixed set of spare dice, so the same people in the same places always show the same chance.
 - Pitchers' and batters' own choices keep seeded variety.
 
-## Piece 1 measured, 2026-12-21
+## Piece 1 measured, 2026-12-21, after the review fixes
 
-- 1,000 full games: all finish, every book adds up, no play hits the time limit (longest 13.5 s of play).
-- Per team per game, before tuning: 4.08 runs, .253 average, .321 on base, .279 on balls in play, 18.4% strikeouts (42% looking), 8.8% walks, 1.40 home runs, 0.44 errors, 1.26 double plays, 0.69 steal tries at 70%, 3.67 pitches per batter, 8.7% of taken pitches called wrong, 36% called strikes. Pieces 2 and 3 tune these.
-- About 0.14 s a game on the test machine, half of it steal forecasts.
-- Sizes: book 18 to 20 KB, saved game 26 to 28 KB, setup 8 KB, events 210 to 250 KB.
+- 1,000 full games: all finish, every book adds up, no play hits the time limit (longest 14.3 s of play).
+- Per team per game, average teams, before tuning: 4.11 runs, .259 average, .325 on base, .286 on balls in play, 18.3% strikeouts (42% looking), 8.6% walks, 1.45 home runs, 0.44 errors, 1.30 double plays, 3.67 pitches per batter, 8.6% of taken pitches called wrong, 36% called strikes. Pieces 2 and 3 tune these.
+- Steals, 200 games each: none between teams where everybody is exactly average, 0.82 tries at 79% when players differ by up to 10 points, 1.5 at 82% at 20 points.
+- About 0.18 s a game with four running at once on the test machine, more than half of it steal forecasts.
+- Sizes over 300 games: book 16 to 35 KB, finished save 24 to 42 KB, live save at most 70 KB, setup 8 KB, events 170 to 425 KB.
+- 100 games with picture tracks come out the same, byte for byte, in Node and Chromium 159. Firefox and Safari not tried: this machine has neither.
+
+## Reviews of piece 1, 2026-12-21
+
+Three code reviews (one with no context, one hunting edge cases, one against the requirements) and a game review.
+
+- Fixed, each with a test: a caught fly let a runner who left early score; two runners could end on one bag; a steal's chance ignored the runner on third; an open question could be lost when the other side changed pitchers; a pitcher who never threw was listed as the starter; orders waiting at the end of a game vanished; nonsense orders were accepted; a half inning could be filed twice; earned runs, runs batted in, errors and fielder's choices were scored too loosely; anyone could take the mound; a stranded runner could freeze a play until the time limit.
+- Computer manager: steals, bunts and walks look at the score and the inning; the best reliever pitches the save; a starter who is being hit comes out; a pinch hitter must be clearly better.
+- Added to the interfaces, so later pieces change no shape: throws to a player as well as a bag, umpires, weather, four pitch types, a bunt as an answer to "swing?", the manager's sign shown to a person at bat, the call and pitch kept while a ruling can still be reviewed, and the version that continued an old save.
+- Layers are enforced: each folder of the engine may import only from the ones below it.

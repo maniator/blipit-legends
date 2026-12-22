@@ -1,4 +1,4 @@
-import type { AskMap, PitchOrder, PitchPlan, Ratings, Strategy, SwingAnswer } from "../contract";
+import type { AskMap, PitchPlan, Ratings, Strategy, SwingAnswer } from "../contract";
 
 /** Numbers from 0 up to 1 (or around 0) that stand for a mood. Brains never draw their own. */
 export interface PitchMood {
@@ -16,7 +16,13 @@ export const pitcherBrain = (
   const behind = count.balls - count.strikes;
   const fastball = 0.54 + behind * 0.08 + ratings.velocity * 0.004;
   const kind =
-    mood.kind < fastball ? "fastball" : mood.kind < fastball + 0.3 ? "breaking" : "changeup";
+    mood.kind < fastball
+      ? "fastball"
+      : mood.kind < fastball + 0.18
+        ? "slider"
+        : mood.kind < fastball + 0.3
+          ? "curveball"
+          : "changeup";
   // Ahead in the count, aim at or past the edge. Behind, aim for a strike.
   const edge =
     count.strikes === 2 && count.balls < 3
@@ -42,20 +48,20 @@ const EAGER: Record<Strategy, number> = {
 /** Swing or not, from what the batter sees on the way in. `timing` is the batter's own guess. */
 export const batterBrain = (
   sees: AskMap["swing"]["context"],
-  order: PitchOrder,
   strategy: Strategy,
   timing: number,
   mood: number,
 ): SwingAnswer => {
-  if (order === "take") return { swing: false };
-  const { seen, balls, strikes } = sees;
+  const { seen, balls, strikes, sign } = sees;
+  if (sign === "take") return { swing: false };
+  if (sign === "bunt") return { swing: "bunt" };
   const off = Math.max(Math.abs(seen.x), Math.abs(seen.y));
   let limit = 0.99 + EAGER[strategy] + mood * 0.22;
   if (strikes === 2) limit += 0.2;
   else if (strikes === 0 && balls === 0) limit -= 0.34;
-  else if (balls === 3) limit -= strikes === 0 && order !== "swing" ? 0.9 : 0.25;
+  else if (balls === 3) limit -= strikes === 0 && sign !== "swing" ? 0.9 : 0.25;
   else if (balls > strikes) limit -= 0.1;
-  if (order === "protect") limit += 0.3;
+  if (sign === "protect") limit += 0.3;
   if (off > limit) return { swing: false };
   return { swing: true, at: timing, aim: { x: seen.x, y: seen.y } };
 };

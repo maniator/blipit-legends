@@ -16,6 +16,7 @@ const situation = (change: Partial<Situation> = {}): Situation => ({
 const play = (change: Partial<LivePlay>): LivePlay => ({
   tick: 300,
   start: "contact",
+  away: null,
   going: null,
   launch: null,
   bunt: false,
@@ -84,15 +85,15 @@ describe("runs on the third out", () => {
     ],
   };
   it("don't count when it is a force, even if the runner was home first", () => {
-    const outs = [{ id: "r1", how: "force" as const, credit: [], tick: 200 }];
+    const outs = [{ id: "r1", how: "force" as const, credit: [], at: null, tick: 200 }];
     expect(rule(play({ ...base, outs }), now).runs).toEqual([]);
   });
   it("count when the runner was home before a tag", () => {
-    const outs = [{ id: "r1", how: "tag" as const, credit: [], tick: 200 }];
+    const outs = [{ id: "r1", how: "tag" as const, credit: [], at: null, tick: 200 }];
     expect(rule(play({ ...base, outs }), now).runs).toHaveLength(1);
   });
   it("don't count when the tag came first", () => {
-    const outs = [{ id: "r1", how: "tag" as const, credit: [], tick: 140 }];
+    const outs = [{ id: "r1", how: "tag" as const, credit: [], at: null, tick: 140 }];
     expect(rule(play({ ...base, outs }), now).runs).toEqual([]);
   });
 });
@@ -133,7 +134,7 @@ describe("the scorer", () => {
   });
   it("gives a batter who reached on an error no hit, and that run isn't earned", () => {
     const reached = [{ id: "b", bag: 1 as const, tick: 210 }];
-    const errors = [{ id: "ss", tick: 100 }];
+    const errors = [{ id: "ss", tick: 100, how: "drop" as const, inAir: false }];
     const ruling = rule(play({ errors, reached, runners: [runner("b", 0, 1)] }), situation());
     expect(ruling.batter).toBe("error");
     expect(ruling.bases[0]).toMatchObject({ id: "b", earned: false });
@@ -144,7 +145,7 @@ describe("the scorer", () => {
       play({
         outsBefore: 1,
         caught: true,
-        outs: [{ id: "b", how: "caught", credit: ["lf"], tick: 200 }],
+        outs: [{ id: "b", how: "caught", credit: ["lf"], at: null, tick: 200 }],
         scored: [{ id: "r3", tick: 420 }],
         runners: [runner("r3", 3, 4, "scored"), runner("b", 0, 0, "out")],
       }),
@@ -158,7 +159,7 @@ describe("the scorer", () => {
     const ruling = rule(
       play({
         bunt: true,
-        outs: [{ id: "b", how: "force", credit: ["p", "2b"], tick: 190 }],
+        outs: [{ id: "b", how: "force", credit: ["p", "2b"], at: 1, tick: 190 }],
         runners: [runner("r1", 1, 2), runner("b", 0, 0, "out")],
       }),
       now,

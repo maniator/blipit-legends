@@ -1,14 +1,43 @@
 import type { Game, Order, PlayerId, RefusalReason, Side } from "../contract";
-import { isHeld, playerSeat, seatKey } from "./seats";
-import { batting, emit, type Work } from "./work";
+import {
+  FRESH_HALF,
+  isHeld,
+  markOf,
+  ONCE_A_BATTER,
+  playerSeat,
+  seatKey,
+  unmark,
+  withdraw,
+} from "./seats";
+import { batting, emit, fielding, type Work } from "./work";
+
+type By = "person" | "computer";
 
 const has = <T>(list: readonly T[], item: T): boolean => list.includes(item);
+
+/** A new player on a bag takes over the run, but not the order to steal. */
+const takeOverRunner = (game: Game, out: PlayerId, on: PlayerId): boolean => {
+  const { now } = game;
+  if (!now.bases.some((r) => r?.id === out)) return false;
+  now.bases = now.bases.map((r) => (r?.id === out ? { ...r, id: on } : r)) as typeof now.bases;
+  if (now.going === out) now.going = null;
+  // Someone else's legs are a new question, even if this batter's one prompt was used.
+  unmark(game, markOf("steal"), ONCE_A_BATTER);
+  return true;
+};
+
+const newArm = (team: Game["now"]["teams"][number]): void => {
+  team.pitches = 0;
+  team.battersFaced = 0;
+  team.allowed = 0;
+};
 
 export const bringIn = (
   work: Work,
   side: Side,
   out: PlayerId,
   on: PlayerId,
+  by: By,
 ): RefusalReason | null => {
   const { game } = work;
   const team = game.now.teams[side];
@@ -17,22 +46,37 @@ export const bringIn = (
   const slot = team.batting.indexOf(out);
   const spot = Object.entries(team.fielders).find(([, id]) => id === out)?.[0];
   if (slot < 0 && spot === undefined) return "notInGame";
+  const atBat = batting(game) === side;
+  // A pinch hitter may bat for the pitcher. In the field the mound belongs to relievers.
+  if (spot === "P" && (!atBat || slot < 0) && team.bullpen.length > 0) return "notAPitcher";
   if (slot >= 0) team.batting[slot] = on;
   if (spot !== undefined) team.fielders[spot as keyof typeof team.fielders] = on;
+  if (spot === "P") newArm(team);
   team.bench = team.bench.filter((id) => id !== on);
   team.used.push(out);
-  // A pinch runner takes over on the bases.
-  if (batting(game) === side)
-    game.now.bases = game.now.bases.map((r) =>
-      r?.id === out ? { ...r, id: on } : r,
-    ) as Game["now"]["bases"];
-  const up = batting(game) === side && slot === team.up;
-  const as = batting(game) !== side ? "field" : up ? "bat" : "run";
-  emit(work, { type: "changed", side, out, in: on, as });
+  const ran = atBat && takeOverRunner(game, out, on);
+  if (atBat && slot === team.up) {
+    // Signs and styles were for the batter who left.
+    game.now.style = null;
+    game.now.order = null;
+  }
+  emit(work, {
+    type: "changed",
+    side,
+    out,
+    in: on,
+    as: !atBat ? "field" : ran ? "run" : "bat",
+    by,
+  });
   return null;
 };
 
-export const changePitcher = (work: Work, side: Side, on: PlayerId): RefusalReason | null => {
+export const changePitcher = (
+  work: Work,
+  side: Side,
+  on: PlayerId,
+  by: By,
+): RefusalReason | null => {
   const { game } = work;
   const team = game.now.teams[side];
   if (has(team.used, on)) return "alreadyUsed";
@@ -43,10 +87,51 @@ export const changePitcher = (work: Work, side: Side, on: PlayerId): RefusalReas
   team.fielders.P = on;
   team.bullpen = team.bullpen.filter((id) => id !== on);
   team.used.push(out);
-  team.pitches = 0;
-  team.battersFaced = 0;
-  emit(work, { type: "changed", side, out, in: on, as: "pitch" });
+  newArm(team);
+  takeOverRunner(game, out, on);
+  // The runner who starts an extra inning on second is on whoever throws its first pitch.
+  if (side === fielding(game) && has(game.now.asked, FRESH_HALF))
+    for (const runner of game.now.bases) if (runner) runner.pitcher = on;
+  emit(work, { type: "changed", side, out, in: on, as: "pitch", by });
   return null;
+};
+
+const isNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+const BAGS: unknown[] = [1, 2, 3, 4];
+const STYLES: unknown[] = ["balanced", "aggressive", "patient", "contact", "power"];
+const ON_OFF: unknown[] = ["steal", "bunt", "intentionalWalk", "pinchHitter", "shift"];
+const SHARES: unknown[] = ["stealAt", "computerStealAt", "quickHook"];
+
+/** Is this something the engine can act on? Orders come from outside, so nothing is trusted. */
+const isSound = (game: Game, order: Order): boolean => {
+  switch (order.do) {
+    case "strategy":
+      return STYLES.includes(order.value);
+    case "shift":
+      return typeof order.on === "boolean";
+    case "settings":
+      return Object.entries(order.value).every(([name, value]) =>
+        ON_OFF.includes(name)
+          ? typeof value === "boolean"
+          : SHARES.includes(name) && isNumber(value) && value >= 0 && value <= 1,
+      );
+    case "run":
+      return ["hold", "advance", "retreat"].includes(order.intent?.do);
+    case "field": {
+      const { intent } = order;
+      if (intent?.do === "go") return intent.to.length === 2 && intent.to.every(isNumber);
+      if (intent?.do === "cover") return BAGS.includes(intent.bag);
+      if (intent?.do === "throw")
+        return (
+          BAGS.includes(intent.to) ||
+          Object.values(game.now.teams[order.side].fielders).some((id) => id === intent.to)
+        );
+      return intent?.do === "hold";
+    }
+    default:
+      return true;
+  }
 };
 
 /** Orders that work at any moment. */
@@ -57,7 +142,7 @@ const applyNow = (game: Game, order: Order): boolean | RefusalReason => {
     if (order.do === "takeSeat") game.held.push(key);
     if (order.do === "leaveSeat") {
       // The computer answers for an empty seat.
-      if (game.open && seatKey(game.open.seat) === key) game.open = null;
+      if (game.open && seatKey(game.open.seat) === key) withdraw(game);
       if (order.seat.role === "player" && game.phase.at === "live")
         delete game.phase.play.control[order.seat.id];
     }
@@ -80,8 +165,8 @@ const applyNow = (game: Game, order: Order): boolean | RefusalReason => {
 
 /** Orders that have to wait until the ball is dead. */
 const applyBetween = (work: Work, order: Order): RefusalReason | null => {
-  if (order.do === "substitute") return bringIn(work, order.side, order.out, order.in);
-  if (order.do === "changePitcher") return changePitcher(work, order.side, order.in);
+  if (order.do === "substitute") return bringIn(work, order.side, order.out, order.in, "person");
+  if (order.do === "changePitcher") return changePitcher(work, order.side, order.in, "person");
   const team = "side" in order ? work.game.now.teams[order.side] : null;
   if (!team) return null;
   if (order.do === "strategy") team.strategy = order.value;
@@ -97,15 +182,22 @@ export const takeOrders = (work: Work, orders: readonly Order[]): void => {
       emit(work, { type: "refused", reason: "gameOver", order });
       continue;
     }
-    const done = applyNow(game, order);
+    const done = isSound(game, order) ? applyNow(game, order) : "notAnOption";
     if (typeof done === "string") emit(work, { type: "refused", reason: done, order });
     else if (!done) game.waiting.push(order);
     else if (order.do === "takeSeat")
       emit(work, { type: "seat", seat: order.seat, holder: "person" });
     else if (order.do === "leaveSeat")
       emit(work, { type: "seat", seat: order.seat, holder: "computer" });
+    else emit(work, { type: "ordered", order });
   }
   if (game.phase.at === "between") applyWaiting(work);
+};
+
+/** Nothing can be done with these any more. */
+export const refuseWaiting = (work: Work): void => {
+  for (const order of work.game.waiting) emit(work, { type: "refused", reason: "gameOver", order });
+  work.game.waiting = [];
 };
 
 export const applyWaiting = (work: Work): void => {
@@ -115,7 +207,7 @@ export const applyWaiting = (work: Work): void => {
   for (const order of waiting) {
     const reason = applyBetween(work, order);
     // A prompt about someone who has just left makes no sense; it is worked out again.
-    if (!reason && (order.do === "substitute" || order.do === "changePitcher")) game.open = null;
+    if (!reason && (order.do === "substitute" || order.do === "changePitcher")) withdraw(game);
     emit(work, reason ? { type: "refused", reason, order } : { type: "ordered", order });
   }
 };

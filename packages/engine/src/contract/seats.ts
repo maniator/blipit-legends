@@ -12,19 +12,25 @@ export interface PlateSpot {
 /** A spot on the field in metres: x toward the first-base side, z negative toward center field. */
 export type GroundSpot = readonly [x: number, z: number];
 
-export type PitchKind = "fastball" | "breaking" | "changeup";
+export type PitchKind = "fastball" | "curveball" | "slider" | "changeup";
 export type Strategy = "balanced" | "aggressive" | "patient" | "contact" | "power";
 
 export type SwingAnswer =
   | { swing: false }
   /** `at` is seconds after release; `aim` is where the barrel goes. */
-  | { swing: true; at: number; aim: PlateSpot };
+  | { swing: true; at: number; aim: PlateSpot }
+  | { swing: "bunt" };
+
+export type PitchOrder = "take" | "swing" | "protect" | "bunt" | null;
+
+/** Where a throw goes: to whoever covers a bag, or to a teammate such as a relay man. */
+export type ThrowTo = Bag | PlayerId;
 
 export type FieldIntent =
   | { do: "hold" }
   | { do: "go"; to: GroundSpot }
   | { do: "cover"; bag: Bag }
-  | { do: "throw"; bag: Bag };
+  | { do: "throw"; to: ThrowTo };
 
 export type RunIntent = { do: "hold" } | { do: "advance" } | { do: "retreat" };
 
@@ -48,7 +54,15 @@ export interface AskMap {
   pitch: { context: { batter: PlayerId }; answer: { kind: PitchKind; target: PlateSpot } };
   swing: {
     /** What a batter can see on the way in, not where the pitch will end up. */
-    context: { kind: PitchKind; seen: PlateSpot; arrives: number; balls: number; strikes: number };
+    context: {
+      kind: PitchKind;
+      seen: PlateSpot;
+      arrives: number;
+      balls: number;
+      strikes: number;
+      /** The manager's sign. A person at bat may do something else. */
+      sign: PitchOrder;
+    };
     answer: SwingAnswer;
   };
 }
@@ -81,8 +95,10 @@ export interface ManagerSettings {
   intentionalWalk: boolean;
   pinchHitter: boolean;
   shift: boolean;
-  /** Lowest chance, 0 to 1, at which a steal is offered or tried. */
+  /** Lowest chance, 0 to 1, at which a person is asked about a steal. */
   stealAt: number;
+  /** Lowest chance at which the computer thinks of one. Above `stealAt` it counts as `stealAt`. */
+  computerStealAt: number;
   /** How soon the computer changes pitchers, 0 (late) to 1 (early). */
   quickHook: number;
 }

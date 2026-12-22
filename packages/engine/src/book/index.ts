@@ -1,6 +1,7 @@
 import type {
   BatterLine,
   Book,
+  DecisionNote,
   EventOf,
   FielderLine,
   GameEvent,
@@ -58,9 +59,9 @@ const teamBook = (sheet: TeamSheet): TeamBook => ({
   errors: 0,
   leftOnBase: 0,
   order: sheet.lineup.map((entry) => [entry.id]),
-  mound: [sheet.startingPitcher],
+  mound: [],
   batters: {},
-  pitchers: { [sheet.startingPitcher]: pitcherLine(0, 0) },
+  pitchers: {},
   fielders: {},
 });
 
@@ -75,9 +76,16 @@ export const openBook = (setup: Setup): Book => ({
   now: { inning: 0, batting: 0, onBase: [], left: 0, toWin: null, toLose: null },
 });
 
-const last = <T>(list: readonly T[]): T => list[list.length - 1]!;
+const last = <T>(list: readonly T[]): T | undefined => list[list.length - 1];
 const other = (side: Side): Side => (side === 0 ? 1 : 0);
 const lead = (book: Book, side: Side) => book.teams[side].runs - book.teams[other(side)].runs;
+
+/** Whoever throws a pitch, or gives a walk without one, has pitched in the game. */
+const onMound = (book: Book, side: Side, id: PlayerId): PitcherLine => {
+  const team = book.teams[side];
+  if (last(team.mound) !== id) team.mound.push(id);
+  return (team.pitchers[id] ??= pitcherLine(lead(book, side), book.now.onBase.length));
+};
 
 const writePlay = (book: Book, e: EventOf<"playOver">): void => {
   const { ruling, batting } = e;
@@ -85,8 +93,7 @@ const writePlay = (book: Book, e: EventOf<"playOver">): void => {
   const def = book.teams[other(batting)];
   const batterOf = (id: PlayerId) => (off.batters[id] ??= batterLine());
   const fielderOf = (id: PlayerId) => (def.fielders[id] ??= fielderLine());
-  const pitcher = def.pitchers[e.pitcher] ?? pitcherLine(0, 0);
-  def.pitchers[e.pitcher] ??= pitcher;
+  const pitcher = onMound(book, other(batting), e.pitcher);
   const { batter: result } = ruling;
 
   if (result !== null) {
@@ -135,7 +142,7 @@ const writePlay = (book: Book, e: EventOf<"playOver">): void => {
   pitcher.outs += ruling.outs.length;
   for (const out of ruling.outs) {
     if (out.credit.length === 0) continue;
-    const maker = last(out.credit);
+    const maker = last(out.credit)!;
     fielderOf(maker).putouts++;
     for (const id of new Set(out.credit)) if (id !== maker) fielderOf(id).assists++;
   }
@@ -156,7 +163,8 @@ const writePlay = (book: Book, e: EventOf<"playOver">): void => {
     if (before === -1 && pitcher.cameInWith > 0) pitcher.lostLead = true;
     if (before === 0) {
       // They have just gone ahead: these two win and lose if it stays that way.
-      book.now.toWin = last(off.mound);
+      // Null stands for a starter who has yet to throw his first pitch.
+      book.now.toWin = last(off.mound) ?? null;
       book.now.toLose = run.pitcher;
     }
     if (before === -1) book.now.toWin = book.now.toLose = null;
@@ -174,6 +182,7 @@ const writePlay = (book: Book, e: EventOf<"playOver">): void => {
       outs: ruling.outs.length,
       runs: ruling.runs.length,
       steal: e.steal ? e.steal.safe : null,
+      away: e.away,
       score: [book.teams[0].runs, book.teams[1].runs],
     });
   book.now.left += (result === null ? 0 : 1) - ruling.runs.length - ruling.outs.length;
@@ -185,7 +194,7 @@ const decide = (book: Book): void => {
   const winner: Side = book.teams[0].runs > book.teams[1].runs ? 0 : 1;
   const { toWin, toLose } = book.now;
   const team = book.teams[winner];
-  let win = toWin;
+  let win = toWin ?? team.mound[0]!;
   // A starter needs five innings to win; otherwise it goes to the reliever who got the most outs.
   if (win === team.mound[0] && team.mound.length > 1 && team.pitchers[win]!.outs < 15)
     win = team.mound
@@ -206,9 +215,26 @@ const decide = (book: Book): void => {
   }
 };
 
+type Unnumbered<T> = T extends unknown ? Omit<T, "n" | "inning"> : never;
+
 const write = (book: Book, e: GameEvent): void => {
   const { now } = book;
+  const decided = (note: Unnumbered<DecisionNote>) =>
+    book.decisions.push({ n: e.n, inning: now.inning, ...note });
   switch (e.type) {
+    case "strategy":
+      decided({ side: e.side, kind: "strategy", value: e.value, by: "computer" });
+      return;
+    case "ordered": {
+      const { order } = e;
+      if (order.do === "strategy")
+        decided({ side: order.side, kind: "strategy", value: order.value, by: "person" });
+      if (order.do === "shift")
+        decided({ side: order.side, kind: "shiftOrder", on: order.on, by: "person" });
+      if (order.do === "settings")
+        decided({ side: order.side, kind: "settings", value: order.value, by: "person" });
+      return;
+    }
     case "halfStart":
       now.inning = e.inning;
       now.batting = e.batting;
@@ -221,33 +247,30 @@ const write = (book: Book, e: GameEvent): void => {
       book.teams[e.batting].leftOnBase += now.left;
       return;
     case "pitch":
-      (book.teams[other(now.batting)].pitchers[e.pitcher] ??= pitcherLine(0, 0)).pitches++;
+      onMound(book, other(now.batting), e.pitcher).pitches++;
       return;
     case "call": {
       const team = book.teams[other(now.batting)];
-      if (e.call !== "ball" && e.call !== "hitBatter") team.pitchers[last(team.mound)]!.strikes++;
+      if (e.call !== "ball" && e.call !== "hitBatter") team.pitchers[last(team.mound)!]!.strikes++;
       return;
     }
     case "changed": {
       const team = book.teams[e.side];
       const slot = team.order.find((held) => last(held) === e.out);
       if (slot) slot.push(e.in);
-      if (e.as === "pitch") {
-        const runners = now.batting === e.side ? 0 : now.onBase.length;
-        team.mound.push(e.in);
-        team.pitchers[e.in] = pitcherLine(lead(book, e.side), runners);
-      } else now.onBase = now.onBase.map((id) => (id === e.out ? e.in : id));
-      const { inning } = now;
-      const { side, out, as } = e;
-      book.decisions.push({ n: e.n, inning, side, kind: "change", out, in: e.in, as });
+      now.onBase = now.onBase.map((id) => (id === e.out ? e.in : id));
+      const { side, out, as, by } = e;
+      // A pinch hitter sent up from the prompt is already in the log.
+      const before = book.decisions[book.decisions.length - 1];
+      if (before?.kind === "pinchHitter" && before.n === e.n - 1 && as === "bat") return;
+      decided({ side, kind: "change", out, in: e.in, as, by });
       return;
     }
     case "decided": {
       // Every pitch and swing is a decision too, but only a person's calls for the log.
       if (e.seat.role === "player") return;
       const { kind, by, value, chance } = e;
-      const { side } = e.seat;
-      book.decisions.push({ n: e.n, inning: now.inning, side, kind, by, value, chance });
+      decided({ side: e.seat.side, kind, by, value, chance });
       return;
     }
     case "playOver":

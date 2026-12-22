@@ -5,7 +5,7 @@ import { diceFor } from "../random";
 import { handsOf, startPlay, stepPlay } from "./play";
 import { batterNow, fielding, pitcherNow } from "./work";
 
-/** Dice no game ever uses. */
+/** Dice no game ever uses: a game counts its pitches up from 0, these count down. */
 const SPARE = 0x5ea1;
 /** Races already run for a game. A race depends only on who is in it, so its result is kept. */
 const known = new WeakMap<Setup, Map<string, number>>();
@@ -19,7 +19,8 @@ export const stealChance = (game: Game, going: PlayerId, tries: number): number 
   const { fielders, shift } = now.teams[fielding(game)];
   const bats = batSide(batterNow(game), pitcherNow(game));
   const base = now.bases.findIndex((r) => r?.id === going);
-  const key = [going, base, tries, bats, shift, ...Object.values(fielders)].join();
+  const on = now.bases.map((r) => r?.id ?? "").join("/");
+  const key = [on, base, tries, bats, shift, ...Object.values(fielders)].join();
   const races = known.get(setup) ?? new Map<string, number>();
   known.set(setup, races);
   const before = races.get(key);
@@ -31,7 +32,7 @@ export const stealChance = (game: Game, going: PlayerId, tries: number): number 
   const speed = 39.5 * (1 + pitcherNow(quiet).ratings.velocity * 0.002);
   let safe = 0;
   for (let i = 0; i < tries; i++) {
-    const dice = diceFor(SPARE, i);
+    const dice = diceFor(SPARE, -1 - i);
     const play = startPlay(quiet, dice, {
       start: "steal",
       launch: null,
@@ -39,6 +40,7 @@ export const stealChance = (game: Game, going: PlayerId, tries: number): number 
       going,
       batterRuns: false,
       bunt: false,
+      away: null,
       outs: [],
     });
     // Nobody in the outfield can change a race to a base.

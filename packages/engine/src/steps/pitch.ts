@@ -2,6 +2,7 @@ import { batterBrain, pitcherBrain } from "../brains";
 import type {
   AskMap,
   Call,
+  CalledPitch,
   Phase,
   PitchFlight,
   PitchPlan,
@@ -25,6 +26,7 @@ import {
   awardFirst,
   canRunOnStrikeThree,
   countAfter,
+  errorsIn,
   onlyCount,
   type PlayFact,
   ruleOnPlay,
@@ -111,12 +113,12 @@ export const chooseSwing = (
     arrives: flight.arrives,
     balls: now.balls,
     strikes: now.strikes,
+    sign: now.order,
   };
-  const bunt = now.order === "bunt";
   let swing = answer;
   if (!swing) {
     const seat = playerSeat(batting(game), batter.id);
-    if (isHeld(game, seat) && !bunt) {
+    if (isHeld(game, seat)) {
       game.open = {
         id: `q${game.nextEvent}`,
         kind: "swing",
@@ -130,16 +132,16 @@ export const chooseSwing = (
     const d = dice(game);
     const strategy = now.style ?? now.teams[batting(game)].strategy;
     const timing = guessArrival(flight, battingRatings(batter), d);
-    swing = batterBrain(context, now.order, strategy, timing, d.normal("eager"));
+    swing = batterBrain(context, strategy, timing, d.normal("eager"));
   }
-  go(work, { at: "plate", flight, swing, bunt });
+  go(work, { at: "plate", flight, swing, bunt: swing.swing === "bunt" });
 };
 
 const live = (
   work: Work,
   from: Omit<PlayStart, "flight" | "going">,
   flight: PitchFlight,
-  rest: Pick<At<"live">, "count" | "decided">,
+  rest: Pick<At<"live">, "count" | "decided" | "pitch">,
 ): void => {
   const { game } = work;
   const play = startPlay(game, dice(game), {
@@ -152,11 +154,6 @@ const live = (
   go(work, { at: "live", play, ...rest });
 };
 
-const dead = (work: Work, ruling: Ruling): void => {
-  for (const out of ruling.outs) emit(work, { type: "out", out });
-  go(work, { at: "dead", ruling, play: null });
-};
-
 /** The ball reaches the plate: a call, contact, or a pitch that hits the batter. */
 export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): void => {
   const { game } = work;
@@ -166,14 +163,18 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
   const pitcher = pitcherNow(game);
   const side = batSide(batter, pitcher);
   const { balls, strikes } = now;
-  const say = (call: Call, correct = true) =>
+  let pitch: CalledPitch = { flight, call: "ball", correct: true };
+  const say = (call: Call, correct = true) => {
+    pitch = { flight, call, correct };
     emit(work, { type: "call", call, count: { balls, strikes }, correct });
+  };
+  const dead = (ruling: Ruling) => go(work, { at: "dead", ruling, play: null, pitch });
 
   let call: Exclude<Call, "inPlay" | "hitBatter">;
-  if (!swing.swing && !bunt) {
+  if (swing.swing === false) {
     if (hitsBatter(flight.spot, side)) {
       say("hitBatter");
-      return dead(work, awardFirst(now, batter.id, pitcher.id, "hitByPitch"));
+      return dead(awardFirst(now, batter.id, pitcher.id, "hitByPitch"));
     }
     const strike = umpireSeesStrike(flight.spot, d);
     call = strike ? "calledStrike" : "ball";
@@ -182,24 +183,30 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
     const strategy = now.style ?? now.teams[batting(game)].strategy;
     const ratings = battingRatings(batter);
     const result =
-      bunt || !swing.swing
+      swing.swing === "bunt"
         ? buntAt(flight, ratings, d)
         : swingAt(flight, swing, ratings, side, strategy, d);
     if (result.hit === "fair") {
       say("inPlay");
       emit(work, { type: "contact", batter: batter.id, launch: result.launch });
       const { launch } = result;
-      return live(work, { start: "contact", launch, batterRuns: true, bunt, outs: [] }, flight, {
-        count: null,
-        decided: null,
-      });
+      return live(
+        work,
+        { start: "contact", launch, batterRuns: true, bunt, away: null, outs: [] },
+        flight,
+        {
+          count: null,
+          decided: null,
+          pitch,
+        },
+      );
     }
     call = result.hit === "foul" ? "foul" : "swingingStrike";
     say(call);
   }
 
   const after = countAfter(now, call, bunt);
-  if (after.ends === "walk") return dead(work, awardFirst(now, batter.id, pitcher.id, "walk"));
+  if (after.ends === "walk") return dead(awardFirst(now, batter.id, pitcher.id, "walk"));
   const catcher = now.teams[fielding(game)].fielders.C;
   const onBase = now.bases.some(Boolean);
   const away =
@@ -208,31 +215,40 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
   const going = now.going !== null && call !== "foul";
   const count = after.ends ? null : { balls: after.balls, strikes: after.strikes };
   const start = away ? "loose" : "steal";
-  const moving = { start, launch: null, bunt: false } as const;
+  // One in the dirt or out of reach is on the pitcher.
+  const far = Math.abs(flight.spot.x) > 1.7 || Math.abs(flight.spot.y) > 1.7;
+  const loose = away ? (far ? "wildPitch" : "passedBall") : null;
+  const moving = { start, launch: null, bunt: false, away: loose } as const;
 
   if (after.ends === "strikeout") {
     if (away && canRunOnStrikeThree(now))
       return live(work, { ...moving, batterRuns: true, outs: [] }, flight, {
         count,
         decided: "strikeout",
+        pitch,
       });
     const out = strikeout(now, batter.id, catcher, 0);
     if (now.outs < 2 && ((away && onBase) || going))
       return live(work, { ...moving, batterRuns: false, outs: out.outs }, flight, {
         count,
         decided: "strikeout",
+        pitch,
       });
-    return dead(work, out);
+    return dead(out);
   }
   if ((away && onBase) || going)
-    return live(work, { ...moving, batterRuns: false, outs: [] }, flight, { count, decided: null });
-  go(work, { at: "dead", ruling: onlyCount(now, after.balls, after.strikes), play: null });
+    return live(work, { ...moving, batterRuns: false, outs: [] }, flight, {
+      count,
+      decided: null,
+      pitch,
+    });
+  dead(onlyCount(now, after.balls, after.strikes));
 };
 
 /** One tick of a live ball, and the ruling once it is over. */
 export const tickLive = (work: Work, phase: At<"live">): void => {
   const { game } = work;
-  const { play, count, decided } = phase;
+  const { play, count, decided, pitch } = phase;
   const facts: PlayFact[] = [];
   const over = stepPlay(play, handsOf(game), dice(game), facts, isRunnerHeld(game));
   for (const fact of facts) emit(work, fact);
@@ -250,9 +266,11 @@ export const tickLive = (work: Work, phase: At<"live">): void => {
   go(work, {
     at: "dead",
     ruling,
+    pitch,
     play: {
+      away: play.away,
       steal: stealOf(play, now.going),
-      errors: play.errors.map((e) => e.id),
+      errors: errorsIn(play, ruling.batter).map((e) => e.id),
       fieldedBy: play.fielders.find((f) => f.id === play.firstUp)?.spot ?? null,
       track: play.track,
     },
@@ -263,5 +281,7 @@ const stealOf = (play: At<"live">["play"], going: PlayerId | null) => {
   if (play.start !== "steal" || !going) return null;
   const runner = play.runners.find((r) => r.id === going)!;
   const safe = runner.touched > runner.from;
+  // Went back in time, or never had to finish: neither a steal nor caught.
+  if (!safe && runner.done !== "out") return null;
   return { runner: going, to: (runner.from + 1) as 2 | 3, safe };
 };

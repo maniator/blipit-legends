@@ -1,3 +1,4 @@
+import { pickReliever } from "../brains";
 import type {
   Advance,
   Answer,
@@ -11,12 +12,13 @@ import type {
   StopAt,
   SwingAnswer,
 } from "../contract";
-import { sheetProblem, startingTeam } from "../people";
+import { playerOf, sheetProblem, startingTeam } from "../people";
 import { afterPlay } from "../referee";
-import { AFTER_WALK, askManagers, newBatter, takeAnswer } from "./decide";
-import { applyWaiting, changePitcher, takeOrders } from "./orders";
+import { askManagers, newBatter, takeAnswer } from "./decide";
+import { applyWaiting, changePitcher, refuseWaiting, takeOrders } from "./orders";
 import { atThePlate, choosePitch, chooseSwing, deliver, tickLive } from "./pitch";
-import { batterId, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
+import { AFTER_WALK, FRESH_HALF, unmark } from "./seats";
+import { batterId, batterNow, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
 
 /** Changes with every release that can make the same seed play differently. */
 export const ENGINE_VERSION = "1";
@@ -26,8 +28,12 @@ export const createGame = (setup: Setup): Game => {
     const problem = sheetProblem(sheet);
     if (problem) throw new Error(`${sheet.name}: ${problem}`);
   }
+  const [away, home] = setup.teams;
+  if (Object.keys(away.players).some((id) => id in home.players))
+    throw new Error("The same player is on both teams");
   return {
     engine: ENGINE_VERSION,
+    continuedBy: [],
     setup,
     now: {
       inning: 0,
@@ -63,16 +69,15 @@ const startHalf = (work: Work): void => {
   const { now, setup } = game;
   now.batting = now.batting === 0 ? 1 : 0;
   if (now.batting === 0) now.inning++;
-  Object.assign(now, { outs: 0, balls: 0, strikes: 0, missedOuts: 0, asked: [], style: null });
+  Object.assign(now, {
+    outs: 0,
+    balls: 0,
+    strikes: 0,
+    missedOuts: 0,
+    asked: [FRESH_HALF],
+    style: null,
+  });
   now.bases = [null, null, null];
-  const def = fielding(game);
-  const team = now.teams[def];
-  team.shift = false;
-  // Someone who batted for the pitcher doesn't take the mound while there is a reliever left.
-  if (!isPitcher(game, def, team.fielders.P) && team.bullpen.length > 0) {
-    const on = team.bullpen[0]!;
-    changePitcher(work, def, on);
-  }
   let runner: PlayerId | null = null;
   if (setup.rules.extraInningRunner && now.inning > setup.rules.innings) {
     const { batting, up } = now.teams[now.batting];
@@ -87,6 +92,21 @@ const startHalf = (work: Work): void => {
   });
 };
 
+/** Someone who batted for the pitcher doesn't take the mound while there is a reliever left. */
+const fillMound = (work: Work): void => {
+  const { game } = work;
+  const def = fielding(game);
+  const { fielders, bullpen } = game.now.teams[def];
+  if (isPitcher(game, def, fielders.P) || bullpen.length === 0) return;
+  const arms = bullpen.map((id) => playerOf(game.setup, def, id));
+  changePitcher(
+    work,
+    def,
+    pickReliever(game.now, def, arms, batterNow(game), game.setup.rules.innings),
+    "computer",
+  );
+};
+
 /** Writes the ruling on the scoreboard and works out what comes next. */
 const finishPlay = (work: Work): void => {
   const { game } = work;
@@ -95,7 +115,11 @@ const finishPlay = (work: Work): void => {
   const { ruling, play } = phase;
   const batter = batterId(game);
   const pitcher = pitcherNow(game).id;
+  // Outs of a live play were announced as they happened; a strikeout waits until it stands.
+  if (!play) for (const out of ruling.outs) emit(work, { type: "out", out });
   now.outs += ruling.outs.length;
+  const mound = now.teams[fielding(game)];
+  mound.allowed += ruling.runs.filter((run) => run.pitcher === pitcher).length;
   now.score[now.batting] += ruling.runs.length;
   now.bases = ruling.bases;
   now.balls = ruling.count.balls;
@@ -111,6 +135,7 @@ const finishPlay = (work: Work): void => {
     pitcher,
     ruling,
     steal: play?.steal ?? null,
+    away: play?.away ?? null,
     errors: play?.errors ?? [],
     fieldedBy: play?.fieldedBy ?? null,
     track: play?.track ?? null,
@@ -125,13 +150,15 @@ const finishPlay = (work: Work): void => {
   if (ruling.batter !== null) {
     const team = now.teams[now.batting];
     team.up = (team.up + 1) % team.batting.length;
-    now.teams[fielding(game)].battersFaced++;
+    team.turns[batter] = (team.turns[batter] ?? 0) + 1;
+    mound.battersFaced++;
     now.style = null;
     now.asked = now.asked.filter((mark) => mark.startsWith("half"));
     if (ruling.batter === "intentionalWalk") now.asked.push(AFTER_WALK);
   }
   const next = afterPlay(now, setup.rules);
   if (next === "goOn") return go(work, { at: "between" });
+  mound.shift = false;
   emit(work, { type: "halfEnd", inning: now.inning, batting: now.batting });
   if (next === "halfOver") {
     startHalf(work);
@@ -139,7 +166,7 @@ const finishPlay = (work: Work): void => {
   }
   const walkOff = now.batting === 1 && now.score[1] > now.score[0];
   emit(work, { type: "gameEnd", score: now.score, walkOff });
-  game.waiting = [];
+  refuseWaiting(work);
   go(work, { at: "final" });
 };
 
@@ -150,8 +177,10 @@ const between = (work: Work): void => {
     startHalf(work);
   }
   applyWaiting(work);
+  fillMound(work);
   newBatter(work);
   if (askManagers(work)) return;
+  unmark(game, FRESH_HALF);
   game.now.pitchNo++;
   go(work, { at: "set" });
 };

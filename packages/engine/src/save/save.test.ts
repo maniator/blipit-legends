@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { advance, createGame } from "../steps";
+import { advance, createGame, ENGINE_VERSION } from "../steps";
 import { playGame, testSetup } from "../testing";
 import { keepUp, openSaved, SAVE_FORMAT, saveGame, startRunning, workloads } from "./index";
 
@@ -16,7 +16,7 @@ describe("a saved game", () => {
         const saved = saveGame(running);
         most = Math.max(most, size(saved));
         snapshot = Math.max(snapshot, size(saved.snapshot));
-        for (const half of running.closed) expect(size(half)).toBeLessThan(100);
+        for (const half of running.closed) expect(size(half.events)).toBeLessThan(100);
       }
       expect(size(running.book)).toBeLessThan(40);
     }
@@ -33,8 +33,33 @@ describe("a saved game", () => {
     expect(openSaved(saveGame(playGame(testSetup(1))))).toEqual({ ok: false, why: "finished" });
     // A book that missed some events doesn't belong to this game.
     const torn = saveGame({ ...fresh, game });
-    for (const bad of [null, "text", [], {}, { ...good, setup: null }, torn])
+    const hollow = { format: 1, setup: {}, snapshot: {}, book: {}, current: [] };
+    const { now } = good.snapshot!;
+    const noTeams = { ...good, snapshot: { ...good.snapshot, now: { ...now, teams: undefined } } };
+    const old = { ...good, format: 0 };
+    for (const bad of [null, "text", [], {}, { ...good, setup: null }, torn, hollow, noTeams, old])
       expect(openSaved(bad)).toEqual({ ok: false, why: "damaged" });
+  });
+
+  it("remembers the version that began it, and those that played it on", () => {
+    const good = saveGame(startRunning(createGame(testSetup(1))));
+    const old = { ...good, snapshot: { ...good.snapshot!, engine: "0" } };
+    const opened = openSaved(old);
+    if (!opened.ok) throw new Error(opened.why);
+    expect(opened.running.game).toMatchObject({ engine: "0", continuedBy: [ENGINE_VERSION] });
+    const again = openSaved(saveGame(opened.running));
+    expect(again.ok && again.running.game.continuedBy).toEqual([ENGINE_VERSION]);
+  });
+
+  it("in the middle of a play says from which tick the picture goes on", () => {
+    let running = startRunning(createGame(testSetup(1, { tracks: true })));
+    const tick = () => (running.game.phase.at === "live" ? running.game.phase.play.tick : 0);
+    while (tick() < 103) running = keepUp(running, advance(running.game, { until: "tick" }));
+    const opened = openSaved(JSON.parse(JSON.stringify(saveGame(running))));
+    if (!opened.ok) throw new Error(opened.why);
+    const { events } = advance(opened.running.game, { until: "pitch" });
+    const play = events.find((e) => e.type === "playOver");
+    expect(play?.type === "playOver" && play.track?.from).toBe(105);
   });
 
   it("skips events it has already written down, and won't miss any", () => {
@@ -51,7 +76,7 @@ describe("a saved game", () => {
     const list = workloads(book);
     expect(list.filter((one) => one.started)).toHaveLength(2);
     expect(list).toHaveLength(book.teams[0].mound.length + book.teams[1].mound.length);
-    expect(list.every((one) => one.pitches >= 0)).toBe(true);
+    expect(list.every((one) => one.pitches > 0)).toBe(true);
     expect(list.reduce((sum, one) => sum + one.outs, 0)).toBeGreaterThanOrEqual(51);
   });
 });

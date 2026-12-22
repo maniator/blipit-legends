@@ -16,7 +16,7 @@ import type { Dice } from "../random";
  * these three functions; the rest of the engine only uses their inputs and outputs.
  */
 
-const TYPICAL_SPEED = { fastball: 42, breaking: 36, changeup: 37.5 };
+const TYPICAL_SPEED = { fastball: 42, curveball: 35, slider: 37.5, changeup: 37.5 };
 /** Seconds from the first move to the release. */
 export const WINDUP = 0.9;
 

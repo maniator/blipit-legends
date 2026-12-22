@@ -26,12 +26,14 @@ export const ballAt = (
     const rolling = Math.min(seconds - path.hang, path.roll / FRICTION);
     gone = path.carry + rolling * (path.roll - (FRICTION * rolling) / 2);
   }
+  // Off the wall is as good as off the ground: it can't be caught for an out any more.
+  const stopped = gone >= path.wall;
   gone = Math.min(gone, path.wall);
   return {
     x: path.from[0] + path.dir[0] * gone,
     z: path.from[1] + path.dir[1] * gone,
     height: heightAt(path, seconds),
-    landed: !inAir,
+    landed: !inAir || stopped,
   };
 };
 

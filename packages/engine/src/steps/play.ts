@@ -41,11 +41,9 @@ import { batterId, batting, fielding, pitcherNow } from "./work";
 
 /** Ticks between two looks at the field. */
 const THINK = 5;
-/** Ticks after which any fly ball is down. */
-const LONG_FLY = 500;
 const TRACK = 5;
 /** Metres a runner stands off each base before the pitch. */
-const LEAD: Record<1 | 2 | 3, number> = { 1: 3.6, 2: 5.4, 3: 3 };
+const LEAD: Record<1 | 2 | 3, number> = { 1: 3.6, 2: 5.9, 3: 3 };
 
 const spotAt = (game: Game, spot: FieldSpot, going: Bag | null): readonly [number, number] => {
   const [x, z] = READY[spot];
@@ -69,6 +67,7 @@ export interface PlayStart {
   going: PlayerId | null;
   batterRuns: boolean;
   bunt: boolean;
+  away: LivePlay["away"];
   outs: OutMade[];
 }
 
@@ -80,7 +79,7 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
     let along = base === 0 ? 0 : base * LEG + LEAD[base];
     if (id === from.going) {
       // Left on the pitcher's first move, after a jump.
-      const ran = WINDUP + from.flight - 0.5 - dice.normal("jump", id) * 0.15;
+      const ran = WINDUP + from.flight - 0.41 - dice.normal("jump", id) * 0.15;
       along += speed * clamp(ran, 0, 3);
     }
     const waits =
@@ -118,6 +117,7 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
   const play: LivePlay = {
     tick: 0,
     start: from.start,
+    away: from.away,
     going: from.going,
     launch: from.launch,
     bunt: from.bunt,
@@ -146,7 +146,7 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
     control: {},
     intents: {},
     track: setup.tracks
-      ? { every: TRACK, who: [...fielders, ...runners].map((p) => p.id), rows: [] }
+      ? { every: TRACK, from: 0, who: [...fielders, ...runners].map((p) => p.id), rows: [] }
       : null,
   };
   if (
@@ -155,16 +155,20 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
   ) {
     play.infieldFly = true;
     play.runners[play.runners.length - 1]!.done = "out";
-    play.outs.push({ id: batter, how: "infieldFly", credit: [nearest(play)], tick: 0 });
+    play.outs.push({ id: batter, how: "infieldFly", credit: [nearest(play)], at: null, tick: 0 });
   }
   return play;
 };
 
 /** The infielder under an infield fly gets the out. */
 const nearest = (play: LivePlay): PlayerId => {
-  const landing = play.launch ? ballAt(battedPath(play.launch, 0), LONG_FLY) : { x: 0, z: 0 };
+  const { ball } = play;
+  const landing =
+    ball.mode === "held" ? { x: 0, z: 0 } : ballAt(ball.path, Math.floor(ball.path.hang * TICKS));
   const far = (f: FielderNow) => distance([f.x, f.z], [landing.x, landing.z]);
-  return play.fielders.reduce((best, f) => (far(f) < far(best) ? f : best)).id;
+  return play.fielders
+    .filter((f) => !isOutfield(f.spot))
+    .reduce((best, f) => (far(f) < far(best) ? f : best)).id;
 };
 
 const viewOf = (play: LivePlay): FieldView => {
@@ -214,6 +218,7 @@ const ballSpot = (play: LivePlay): [number, number, number] => {
 const sample = (play: LivePlay): void => {
   if (!play.track || play.tick % play.track.every !== 0) return;
   const cm = (metres: number) => Math.round(metres * 100);
+  if (play.track.rows.length === 0) play.track.from = play.tick;
   play.track.rows.push([
     ...play.fielders.flatMap((f) => [cm(f.x), cm(f.z)]),
     ...play.runners.flatMap((r) => {
@@ -248,8 +253,8 @@ export const handsOf = (game: Game): Hands => {
   for (const spot of FIELD_SPOTS) {
     const id = game.now.teams[def].fielders[spot];
     const sure = 1 - playerOf(game.setup, def, id).ratings.fielding * 0.03;
-    hands.drop[id] = 0.014 * sure;
-    hands.wild[id] = 0.012 * sure;
+    hands.drop[id] = 0.025 * sure;
+    hands.wild[id] = 0.022 * sure;
   }
   return hands;
 };

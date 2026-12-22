@@ -10,13 +10,15 @@ import type {
   Track,
 } from "./game";
 import type { Bag, FieldSpot, PlayerId, Side } from "./people";
-import type { AskKind, DecidedBy, Order, Question, Seat } from "./seats";
+import type { AskKind, DecidedBy, Order, Question, Seat, Strategy, ThrowTo } from "./seats";
 
 export type RefusalReason =
   | "noSuchQuestion"
   | "notAnOption"
   | "notInGame"
   | "alreadyUsed"
+  /** A bench player can't take the mound from the field; that takes a reliever. */
+  | "notAPitcher"
   | "ballIsLive"
   | "ballIsDead"
   | "seatNotHeld"
@@ -53,7 +55,10 @@ export type EventBody =
       out: PlayerId;
       in: PlayerId;
       as: "bat" | "run" | "field" | "pitch";
+      by: "person" | "computer";
     }
+  /** The computer changed its team's strategy. A person's change is an `ordered` event. */
+  | { type: "strategy"; side: Side; value: Strategy }
   | { type: "seat"; seat: Seat; holder: "person" | "computer" }
   | { type: "pitch"; pitcher: PlayerId; batter: PlayerId; flight: PitchFlight }
   | {
@@ -69,7 +74,7 @@ export type EventBody =
   | { type: "infieldFly" }
   | { type: "fielded"; by: PlayerId; inAir: boolean; tick: number }
   | { type: "misplayed"; by: PlayerId; how: "drop" | "throw"; tick: number }
-  | { type: "threw"; by: PlayerId; to: Bag; tick: number }
+  | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: OutMade }
   | { type: "ballOver"; how: "fence" | "bounce"; tick: number }
@@ -84,6 +89,8 @@ export type EventBody =
       /** Who picked up a ball in play first, for "grounds out to short". */
       fieldedBy: FieldSpot | null;
       steal: { runner: PlayerId; to: Bag; safe: boolean } | null;
+      /** A pitch that got away. */
+      away: "wildPitch" | "passedBall" | null;
       errors: PlayerId[];
       track: Track | null;
       /** Score, outs, count and bases right after the play. */

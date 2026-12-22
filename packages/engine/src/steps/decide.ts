@@ -2,6 +2,7 @@ import {
   buntBrain,
   hookBrain,
   isBetterBat,
+  isWorthABat,
   rankBench,
   stealNeeds,
   strategyBrain,
@@ -26,7 +27,7 @@ import { playerOf } from "../people";
 import { awardFirst } from "../referee";
 import { stealChance } from "./forecast";
 import { bringIn, changePitcher } from "./orders";
-import { isHeld, manager } from "./seats";
+import { AFTER_WALK, isHeld, manager, markOf, ONCE_A_BATTER } from "./seats";
 import { batterId, batterNow, batting, emit, fielding, go, pitcherNow, type Work } from "./work";
 
 type ManagerKind = Exclude<AskKind, "pitch" | "swing">;
@@ -79,14 +80,14 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
     computer: (game) => {
       const { batting: order, up } = game.now.teams[batting(game)];
       const next = playerOf(game.setup, batting(game), order[(up + 1) % order.length]!);
-      return walkBrain(batterNow(game), next, pitcherNow(game));
+      return walkBrain(game.now, batterNow(game), next, pitcherNow(game));
     },
     valid: oneOf("walk", "pitch"),
     apply: (work, _side, value) => {
       if (value !== "walk") return;
       const { game } = work;
       const ruling = awardFirst(game.now, batterId(game), pitcherNow(game).id, "intentionalWalk");
-      go(work, { at: "dead", ruling, play: null });
+      go(work, { at: "dead", ruling, play: null, pitch: null });
     },
   },
   steal: {
@@ -96,9 +97,12 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       const from = settings.steal ? wantsStealAsked(game.now)?.from : undefined;
       if (!from) return null;
       const runner = game.now.bases[from - 1]!.id;
-      const least = person ? settings.stealAt : stealNeeds(game.now, settings.stealAt);
+      const { stealAt, computerStealAt } = settings;
+      const least = person ? stealAt : stealNeeds(game.now, Math.min(stealAt, computerStealAt));
       if (least >= 1) return null;
-      const chance = stealChance(game, runner, person ? 256 : 32);
+      // A quick look first; only a race that could be worth it is run in full.
+      if (!person && stealChance(game, runner, 32) < least - 0.1) return null;
+      const chance = stealChance(game, runner, person ? 256 : 96);
       return chance >= least ? { runner, to: from === 1 ? 2 : 3, chance } : null;
     },
     ifSilent: "hold",
@@ -122,7 +126,9 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       const best = bench[0];
       if (best === undefined) return "stay";
       const [on, off] = [best, batter].map((id) => playerOf(game.setup, batting(game), id));
-      return isBetterBat(on!, off!, pitcherNow(game)) ? { send: best } : "stay";
+      return isWorthABat(game.now) && isBetterBat(on!, off!, pitcherNow(game))
+        ? { send: best }
+        : "stay";
     },
     valid: (value, { bench }) => {
       if (value === "stay") return true;
@@ -132,19 +138,30 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
     },
     apply: (work, side, value, { batter }) => {
       if (value === "stay") return;
-      if ("send" in value) bringIn(work, side, batter, value.send);
+      if ("send" in value)
+        bringIn(
+          work,
+          side,
+          batter,
+          value.send,
+          isHeld(work.game, manager(side)) ? "person" : "computer",
+        );
       else work.game.now.style = value.style;
     },
   },
   bunt: {
     side: "batting",
     context: (game) =>
-      game.now.teams[batting(game)].settings.bunt && wantsBuntAsked(game.now)
+      // Not while the runner is already going.
+      !game.now.going && game.now.teams[batting(game)].settings.bunt && wantsBuntAsked(game.now)
         ? { batter: batterId(game) }
         : null,
     ifSilent: "swingAway",
     computer: (game) => {
-      const order = game.now.teams[batting(game)].batting;
+      const { batting: order, turns } = game.now.teams[batting(game)];
+      // Nobody is sent up from the bench to bunt.
+      const { bench } = game.setup.teams[batting(game)];
+      if (bench.includes(batterId(game)) && !turns[batterId(game)]) return "swingAway";
       const lineup = order.map((id) => playerOf(game.setup, batting(game), id));
       return buntBrain(game.now, batterNow(game), lineup, pitcherNow(game));
     },
@@ -190,11 +207,6 @@ const ORDER: ManagerKind[] = [
   "count30",
   "count02",
 ];
-
-/** Marks in `now.asked`. Those that start with "half" last until the sides change. */
-const ONCE_A_BATTER = "person";
-export const AFTER_WALK = "afterWalk";
-const markOf = (kind: ManagerKind): string => (kind === "shift" ? "half:shift" : kind);
 
 const settle = <K extends ManagerKind>(
   work: Work,
@@ -253,13 +265,20 @@ export const newBatter = (work: Work): void => {
   if (now.asked.includes("met")) return;
   now.asked.push("met");
   const [off, def] = [batting(game), fielding(game)];
-  if (!isHeld(game, manager(off))) now.teams[off].strategy = strategyBrain(now, off);
+  if (!isHeld(game, manager(off))) {
+    const value = strategyBrain(now, off);
+    if (value !== now.teams[off].strategy) emit(work, { type: "strategy", side: off, value });
+    now.teams[off].strategy = value;
+  }
   if (isHeld(game, manager(def))) return;
   const team = now.teams[def];
   const bullpen = team.bullpen.map((id) => playerOf(setup, def, id));
-  const on = hookBrain(now, def, team, pitcherNow(game), bullpen, batterNow(game));
+  const on = hookBrain(now, def, pitcherNow(game), bullpen, batterNow(game), {
+    starter: pitcherNow(game).id === setup.teams[def].startingPitcher,
+    innings: setup.rules.innings,
+  });
   if (!on) return;
-  changePitcher(work, def, on);
+  changePitcher(work, def, on, "computer");
 };
 
 const isNumber = (value: unknown): boolean => typeof value === "number" && Number.isFinite(value);
@@ -277,11 +296,12 @@ const isValid = (question: Question, value: unknown): boolean => {
     if (question.kind === "pitch")
       return (
         "kind" in value &&
-        oneOf("fastball", "breaking", "changeup")(value.kind) &&
+        oneOf("fastball", "curveball", "slider", "changeup")(value.kind) &&
         "target" in value &&
         isSpot(value.target)
       );
     if (!("swing" in value)) return false;
+    if (value.swing === "bunt") return true;
     return (
       value.swing === false ||
       (value.swing === true &&

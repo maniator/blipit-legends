@@ -1,6 +1,6 @@
 import type { Bag, PlayerId, RunIntent } from "../contract";
 import { hypot } from "../math";
-import { isOnBag, LEG } from "../physics";
+import { isOnBag, LEG, TICKS } from "../physics";
 import type { FieldView, Reading } from "./view";
 import { runnerTo } from "./view";
 
@@ -34,7 +34,15 @@ export const runnerBrain = (
     const off = me.along - me.touched * LEG;
     return off > 7 ? BACK : off < 5 ? GO : STAY;
   }
+  if (ball.mode === "batted" && view.outs < 2 && !view.caught) {
+    // Up high it may yet be caught: go part of the way and watch it come down.
+    const { hang, startTick } = ball.path;
+    const left = hang - (view.tick - startTick) / TICKS;
+    if (hang > 1.6 && left > 0) return me.along - me.touched * LEG < 9 ? GO : STAY;
+  }
   if (view.forced[id]) return GO;
+  // The runner behind has this bag now.
+  if (view.runners.some((r) => r.along < me.along && r.touched === me.touched)) return GO;
   if (view.going === id && me.touched === me.from) return GO;
   if (next > 4) return STAY;
   const now = view.intents[id]?.do;
