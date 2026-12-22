@@ -213,9 +213,6 @@ export const Attribution = styled.p`
 `;
 
 export const AttributionLink = styled.a`
-  /* Tall enough to tap without hitting the link on the next line. */
-  display: inline-block;
-  padding: ${({ theme }) => theme.spacing.s10} 0;
   color: ${({ theme }) => theme.colors.textLink};
   text-underline-offset: 2px;
 
