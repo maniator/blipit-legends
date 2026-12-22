@@ -42,7 +42,7 @@ it("asks nobody and records nothing while it is switched off", async () => {
 });
 
 it("asks nobody and records nothing on the staging site", async () => {
-  window.blipitReport = Object.assign(reporter("yes"), { environment: "preview" });
+  window.blipitReport = Object.assign(reporter("yes"), { environment: "staging" });
   const { container } = render(<RecordingQuestion />);
   startRecordingIfAllowed();
   await Promise.resolve();

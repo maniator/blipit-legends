@@ -8,7 +8,7 @@ const seen = new Set<string>();
 let sent = 0;
 
 /**
- * Tells PostHog about an error, on the live and staging sites only. Pass `handled` when the game went on or
+ * Tells PostHog about an error, on the live site only. Pass `handled` when the game went on or
  * showed a message about it. docs/analytics.md says what is sent.
  */
 export const reportError = (error: unknown, handled = false): void => {
