@@ -25,13 +25,15 @@ SAME = {"homerun": "home run", "ok": "okay", "0h": "oh", "whoo": "woo", "o": "oh
 ALIKE = {"owen won": "oh and one", "owing to": "oh and two", "send foul": "sent foul",
          "scent foul": "sent foul", "outta": "out of", "missus": "misses",
          "o1": "oh one", "o2": "oh two",
-         "comes wynn": "comes nguyen", "right is next": "wright is next", "here's zealus": "here's ellis",
-         "it's baseball and ": "it's baseball in ", "in series": "in ceres", "alan is": "allen is"}
+         "comes wynn": "comes nguyen", "right is ": "wright is ", "here's zealus": "here's ellis",
+         "it's baseball and ": "it's baseball in ", "in series": "in ceres", "alan is": "allen is",
+         "a board": "aboard", "bass hit": "base hit", "cruises aboard": "cruz is aboard",
+         "for cruise": "for cruz", "belle is": "bell is", "alan strikes": "allen strikes"}
 
 
 def words_of(text):
     text = re.sub(r"[-–—]", " ", text.lower().replace("’", "'"))
-    for heard, meant in ALIKE.items(): text = text.replace(heard, meant)
+    for heard, meant in ALIKE.items(): text = re.sub(r"\b" + re.escape(heard), meant, text)
     out = []
     for w in re.findall(r"[a-z0-9']+", text):
         w = w.strip("'")
@@ -50,7 +52,11 @@ def agrees(text, heard):
     return facts_of(words_of(text)) == facts_of(heard.split())
 
 
-NAMED = re.compile(r"^(?:here's|here comes|the|it's baseball in) (.+?)(?: (?:lead it|win it|are coming to bat))?$|^(.+) is next$")
+NAMED = re.compile(r"^(?:here's|here comes|that's a base hit for|a single for|the|it's baseball in) (.+?)(?: (?:lead it|win it|are coming to bat))?$"
+                   r"|^(\S+) (?:is next|is on with a base hit|is aboard|goes down on strikes|strikes out|is out on strikes)$")
+
+
+CALL = re.compile(r"^(That's a base hit|A single) for [A-Z]|^[A-Z][\w']+ (is on with|is aboard|goes down on|strikes out|is out on)")
 
 
 def names_of(texts):
@@ -62,6 +68,17 @@ def names_of(texts):
 def mistaken(text, heard, names):
     """"Houston" for "Boston" looks nearly right too, and is another team's city."""
     return bool(names_of([text]) and (set(heard.split()) - set(words_of(text))) & names)
+
+
+def garbled(text, heard):
+    """In a long line a name may be mumbled and most of the words still right."""
+    said, wanted = NAMED.match(heard), NAMED.match(" ".join(words_of(text)))
+    if not wanted: return False
+    if not said: return True
+    said, wanted = (m[1] or m[2] for m in (said, wanted))
+    # "Nellis" for "Ellis" has the end of the line before it still in it.
+    if said != wanted and said[1:].endswith(wanted[1:]) and len(said) > len(wanted): return True
+    return difflib.SequenceMatcher(None, wanted.replace(" ", ""), said.replace(" ", "")).ratio() < .75
 
 
 def same_count(text, heard):
@@ -185,7 +202,7 @@ def main():
     done = json.load(open(report)) if report and os.path.exists(report) else []
     cut = {row["take"] for row in done}
     lines = [text for take in takes for _, text in take["lines"]]
-    names = names_of(t for t in lines if re.search(r"^(Here's|Here comes) [A-Z]|is next|lead it|win it|to bat|baseball in", t))
+    names = names_of(t for t in lines if CALL.search(t) or re.search(r"^(Here's|Here comes) [A-Z]|is next|lead it|win it|to bat|baseball in", t))
     # The rules may have become stricter since.
     for row in done:
         if "bad" in row: continue
@@ -226,6 +243,7 @@ def main():
             row["rate"] = round(len(text) / row["seconds"], 1)
             if row["match"] < .88 and not same_count(text, row["heard"]): row["bad"] = "words"
             elif not agrees(text, row["heard"]) or mistaken(text, row["heard"], names): row["bad"] = "facts"
+            elif CALL.search(text) and garbled(text, row["heard"]): row["bad"] = "name"
             # No measurable pitch means a whisper or a breath.
             elif high(tone) or not tone[0]: row["bad"] = "pitch"
             elif row["rate"] < 5 and len(text) > 14: row["bad"] = "slow"
