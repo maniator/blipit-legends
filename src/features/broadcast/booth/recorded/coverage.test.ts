@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 
 import { airGame, makeNamedMatchup, RUN_WORDS } from "../testing/transcript";
+import type { Announcer } from "../types";
+import { PINCH_RUNNER, PINCH_RUNNER_COLOR } from "../writer/phrases/breaks";
 import type { ClipLibrary } from "./library";
 import { createClipLibrary } from "./library";
 
@@ -49,6 +51,17 @@ it("knows the teams and cities that the game makes up, and tells who leads and w
     ...[...CITIES, "St. Louis", "New York"].map((city) => `It's baseball in ${city}.`),
   ];
   expect(lines.filter((text) => !says(text))).toEqual([]);
+});
+
+it("has a call for a pinch runner at every base, and an answer to it", () => {
+  const says = (by: Announcer, bank: readonly string[], base: string) =>
+    bank
+      .map((line) => line.replace(/\{if\w+\}/g, "").replace("{atBase}", base))
+      .filter((line) => !line.includes("{")) // What names a player or a team is not recorded.
+      .filter((line) => library.find(by, line) === null);
+  for (const base of ["first", "second", "third"])
+    expect(says("play_by_play", PINCH_RUNNER, base)).toEqual([]);
+  expect(says("color", PINCH_RUNNER_COLOR, "")).toEqual([]);
 });
 
 it("knows the last names that the game gives its players", () => {

@@ -104,11 +104,10 @@ const runsBases = (track: ActorTrack): boolean => /^(batter|runner_)/.test(track
 const legsOf = async (
   seed: number,
   pacing: "realistic" | "brisk" | "fast",
-): Promise<{ runners: string[]; others: string[]; plays: number }> => {
+): Promise<{ runners: string[]; others: string[] }> => {
   let stage: Stage | null = null;
-  const { events } = playGame(seed);
-  const legs = { runners: [] as string[], others: [] as string[], plays: events.length };
-  for (const event of events) {
+  const legs = { runners: [] as string[], others: [] as string[] };
+  for (const event of playGame(seed).events) {
     await takeTurn();
     const script = buildPlayScript(event, { stage, pacing });
     stage = stageAfter(script);
@@ -134,12 +133,13 @@ it.each([
 ] as const)(
   "no runner's leg ever bends further than a leg can, game %i, %s",
   async (seed, pacing) => {
-    const { runners, others, plays } = await legsOf(seed, pacing);
+    const { runners, others } = await legsOf(seed, pacing);
     expect(runners).toEqual([]);
-    // A fielder who has to turn right round at once, such as a pitcher straight out of the
-    // delivery, may still do it for a frame or two.
-    const turning = new Set(others.map((leg) => leg.split(" ")[0]));
-    expect(turning.size / plays, others.join("\n")).toBeLessThan(0.02);
+    // A fielder who has to turn right round at once may still do it for a frame or two.
+    const byPlay = Map.groupBy(others, (leg) => leg.split(" ").slice(0, 2).join(" "));
+    const long = [...byPlay.values()].filter((frames) => frames.length > 2);
+    expect(long).toEqual([]);
+    expect(byPlay.size, others.join("\n")).toBeLessThan(6);
   },
   300_000,
 );

@@ -1,5 +1,6 @@
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
+import { isSlide, slidesWith } from "@feat/broadcast/timeline/baserunning";
 import { handPoint, sampleActor, toLocal, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, expect, it } from "vitest";
@@ -14,10 +15,10 @@ interface Tag {
   /** Metres between glove and ball as the throw arrives, and how high that is. */
   missed: number;
   height: number;
-  /** Seconds from catch to tag, and from the runner's foot on the bag to the tag. */
+  /** Seconds from catch to tag, and from the runner reaching the bag to the tag. */
   sweep: number;
   late: number;
-  /** Metres between the glove and the runner's foot at the tag. */
+  /** Metres between the glove and the foot or hand the runner reaches with, at the tag. */
   apart: number;
   /** How far in front of their own hips the fielder tags, metres; behind the back is negative. */
   ahead: number;
@@ -28,6 +29,14 @@ interface Tag {
 const doing = (script: PlayScript, motion: MotionName): ActorTrack =>
   script.actors.find(({ segments }) => segments.some((s) => s.motion === motion))!;
 
+/** Whoever goes into the bag on the ground, and how. */
+const sliding = ({ actors }: PlayScript) => {
+  for (const runner of actors)
+    for (const { motion, params } of runner.segments)
+      if (isSlide(motion)) return { runner, slide: motion, side: params.side };
+  throw new Error("Nobody slides");
+};
+
 /** When a marker of a motion comes round for someone. */
 const markerAt = (track: ActorTrack, motion: MotionName, marker: "catch" | "touch"): number => {
   const { t0, offset } = track.segments.find((s) => s.motion === motion)!;
@@ -36,7 +45,7 @@ const markerAt = (track: ActorTrack, motion: MotionName, marker: "catch" | "touc
 
 const measure = (script: PlayScript): Tag => {
   const fielder = doing(script, "field_tag");
-  const runner = doing(script, "slide_feet");
+  const { runner, slide, side } = sliding(script);
   const tagged = markerAt(fielder, "field_tag", "touch");
   const thrown = script.ball.filter((b) => b.kind === "flight").pop()!;
   const received = script.ball
@@ -51,8 +60,11 @@ const measure = (script: PlayScript): Tag => {
     missed: distance(handPoint(fielder, thrown.t1, "glove"), thrown.to),
     height: thrown.to[1],
     sweep: tagged - thrown.t1,
-    late: tagged - markerAt(runner, "slide_feet", "touch"),
-    apart: distance(handPoint(fielder, tagged, "glove"), toWorld(root, scale, pose.footR)),
+    late: tagged - markerAt(runner, slide, "touch"),
+    apart: distance(
+      handPoint(fielder, tagged, "glove"),
+      toWorld(root, scale, pose[slidesWith(slide, side)]),
+    ),
     ahead: glove[2] - tagger.pose.pelvis[2],
     exchange: thrown.t0 - received.t0,
   };

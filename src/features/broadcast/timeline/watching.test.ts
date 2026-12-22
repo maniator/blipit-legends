@@ -47,7 +47,7 @@ describe("fielders away from the ball", () => {
           for (const trot of trots) {
             const metres = distance(sampleRoot(trot, t).at, sampleRoot(actor, t).at);
             expect(metres, `#${script.event.seq} ${actor.role} at ${t.toFixed(1)}`).toBeGreaterThan(
-              0.5,
+              0.6,
             );
           }
     }

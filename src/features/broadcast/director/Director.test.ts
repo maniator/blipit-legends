@@ -312,3 +312,22 @@ describe("Director clips", () => {
     expect(director.snapshot().clip).toBeNull();
   });
 });
+
+it("offers no replay of an older play once later ones went by at Instant", () => {
+  const plays = events.filter(({ kind }) => kind === "pitch");
+  const director = new Director("fast", {});
+  director.enqueue([plays[0]]);
+  while (!director.snapshot().settled) director.advance(0.1);
+  expect(director.snapshot().canReplay).toBe(true);
+  director.setPacing("instant");
+  expect(director.snapshot().canReplay).toBe(true);
+  director.enqueue([plays[1]]);
+  expect(director.snapshot()).toMatchObject({ canReplay: false, revealedSeq: plays[1].seq });
+  director.startReplay();
+  expect(director.snapshot().replaying).toBe(false);
+  // Back at a speed that shows plays, the next one can be seen again.
+  director.setPacing("fast");
+  director.enqueue([plays[2]]);
+  while (!director.snapshot().settled) director.advance(0.1);
+  expect(director.snapshot().canReplay).toBe(true);
+});
