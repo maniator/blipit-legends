@@ -113,7 +113,17 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "UPDATE_PLAYER": {
       // Use EditorPlayer[] cast so the spread works uniformly across all sections.
       const list = [...(state[action.section] as EditorPlayer[])];
-      list[action.index] = { ...list[action.index], ...action.player } as EditorPlayer;
+      const current = list[action.index];
+      const updated = { ...current, ...action.player } as EditorPlayer;
+      // The role decides who can start or relieve, so it follows a newly chosen position.
+      if (
+        updated.role === "pitcher" &&
+        updated.position !== current.position &&
+        (updated.position === "SP" || updated.position === "RP")
+      ) {
+        updated.pitchingRole = updated.position;
+      }
+      list[action.index] = updated;
       return { ...state, [action.section]: list, error: "" };
     }
     case "ADD_PLAYER":

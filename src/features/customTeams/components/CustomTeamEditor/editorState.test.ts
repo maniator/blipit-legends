@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  type EditorPitcherPlayer,
   editorReducer,
   editorStateToCreateInput,
   initEditorState,
@@ -693,6 +694,40 @@ describe("editorReducer — additional cases", () => {
     expect(next.lineup[1].contact).toBe(80);
     expect(next.lineup[0].name).toBe("Alice");
     expect(next.error).toBe("");
+  });
+
+  it.each(["SP", "RP"] as const)("gives a pitcher moved to %s that role when saved", (position) => {
+    const from = position === "SP" ? "RP" : "SP";
+    const pitcher: EditorPitcherPlayer = {
+      id: "p1",
+      name: "Pat",
+      role: "pitcher",
+      position: from,
+      pitchingRole: from,
+      handedness: "R",
+      velocity: 50,
+      control: 50,
+      movement: 50,
+    };
+    const moved = editorReducer(
+      { ...initEditorState(), pitchers: [pitcher] },
+      { type: "UPDATE_PLAYER", section: "pitchers", index: 0, player: { position } },
+    );
+    expect(editorStateToCreateInput(moved).roster.pitchers?.[0]).toMatchObject({
+      position,
+      pitchingRole: position,
+    });
+  });
+
+  it("keeps a swingman's role when something other than the position changes", () => {
+    const pitchers = [
+      { id: "p1", name: "Pat", role: "pitcher", position: "SP", pitchingRole: "SP/RP" },
+    ] as EditorPitcherPlayer[];
+    const next = editorReducer(
+      { ...initEditorState(), pitchers },
+      { type: "UPDATE_PLAYER", section: "pitchers", index: 0, player: { name: "Sam" } },
+    );
+    expect(next.pitchers[0].pitchingRole).toBe("SP/RP");
   });
 
   it("MOVE_DOWN at last index is a no-op", () => {
